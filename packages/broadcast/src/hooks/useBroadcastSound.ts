@@ -69,6 +69,7 @@ interface Options {
   identity: string;
   game: string;
   settings: BroadcastSettings;
+  musicMaster?: number;
   paused: boolean;
   /** Reads the game as the simulator knows it, for resetting the booth's memory. */
   state: () => State;
@@ -95,7 +96,7 @@ const playInPark = (
 
 /** Stadium sound and the booth, for as long as the broadcast is on screen. */
 export const useBroadcastSound = (options: Options): BroadcastSound => {
-  const { identity, game, settings, paused, state, onMusic } = options;
+  const { identity, game, settings, musicMaster = 1, paused, state, onMusic } = options;
   const audioRef = React.useRef<StadiumAudio | null>(null);
   const boothRef = React.useRef<BoothConductor | null>(null);
   const engineRef = React.useRef<SwitchingEngine | null>(null);
@@ -106,8 +107,8 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const [caption, setCaption] = React.useState<BoothLine | null>(null);
   const [voice, setVoice] = React.useState<VoiceEngineKind>("silent");
   const [voiceReason, setVoiceReason] = React.useState<string | null>(null);
-  const latest = React.useRef({ settings, state, paused, onMusic });
-  latest.current = { settings, state, paused, onMusic };
+  const latest = React.useRef({ settings, musicMaster, state, paused, onMusic });
+  latest.current = { settings, musicMaster, state, paused, onMusic };
 
   const { onBreak, onSaid, onNumber, onOver, onCut, lineFor } = useCommercialLine();
   const onCaption = React.useCallback(
@@ -123,7 +124,10 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const applyVolumes = React.useCallback(() => {
     const { settings: now } = latest.current;
     for (const channel of CHANNELS)
-      audioRef.current?.setVolume(channel, effectiveVolume(now, channel));
+      audioRef.current?.setVolume(
+        channel,
+        effectiveVolume(now, channel) * (channel === "music" ? latest.current.musicMaster : 1),
+      );
     audioRef.current?.setOnAir(!isInPark(now.watching));
     engineRef.current?.setVolume(effectiveVolume(now, "booth"));
   }, []);
@@ -230,7 +234,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     };
   }, [identity, game, applyVolumes, onCaption]);
 
-  React.useEffect(applyVolumes, [applyVolumes, settings]);
+  React.useEffect(applyVolumes, [applyVolumes, settings, musicMaster]);
 
   React.useEffect(() => {
     audioRef.current?.setPaused(paused);

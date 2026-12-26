@@ -22,6 +22,10 @@ const localKeys = new Set([
   "speed",
   "announcementVolume",
   "alertVolume",
+  "musicVolume",
+  "musicVolumeBeforeMute",
+  "alertVolumeBeforeMute",
+  "announcementVolumeBeforeMute",
   "playByPlayEveryPitch",
 ]);
 const tabKeys = new Set([

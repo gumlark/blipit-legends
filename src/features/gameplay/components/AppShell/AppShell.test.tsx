@@ -356,7 +356,7 @@ describe("AppShell", () => {
     await user.click(settings);
     expect(settings).toHaveAttribute("aria-expanded", "true");
     await user.click(within(screen.getByTestId("header-panel")).getByLabelText("Mute music"));
-    expect(localStorage.getItem("alertVolume")).toBe("0");
+    expect(localStorage.getItem("musicVolume")).toBe("0");
     expect(within(screen.getByTestId("app-volume-bar")).getByLabelText("Music volume")).toHaveValue(
       "0",
     );
@@ -366,13 +366,14 @@ describe("AppShell", () => {
   });
 
   it.each(["/", "/saves", "/help", "/game"])(
-    "keeps both volume channels in Settings on %s",
+    "keeps all three volume channels in Settings on %s",
     async (url) => {
       renderAppShell(url);
       expect(screen.queryByTestId("app-volume-bar")).toBeNull();
       await userEvent.click(screen.getByTestId("header-settings"));
       expect(screen.getByRole("slider", { name: /announcement volume/i })).toBeVisible();
       expect(screen.getByRole("slider", { name: /music volume/i })).toBeVisible();
+      expect(screen.getByRole("slider", { name: /alert volume/i })).toBeVisible();
       await userEvent.click(screen.getByTestId("header-close"));
       expect(screen.queryByTestId("app-volume-bar")).toBeNull();
     },

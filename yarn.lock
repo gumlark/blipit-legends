@@ -1607,8 +1607,8 @@ __metadata:
     "@blipit/league": "workspace:*"
     "@blipit/scene3d": "workspace:*"
     "@blipit/testing": "workspace:*"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz"
-    "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-tv-0.6.1.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
+    "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-tv-0.7.0.tgz"
     inkjs: "npm:2.3.2"
     react: "npm:^19.2.4"
     react-dom: "npm:^19.2.4"
@@ -1636,7 +1636,7 @@ __metadata:
   resolution: "@blipit/scene3d@workspace:packages/scene3d"
   dependencies:
     "@blipit/league": "workspace:*"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
     "@types/three": "npm:0.188.0"
     three: "npm:0.188.0"
   languageName: unknown
@@ -2801,9 +2801,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz":
-  version: 0.6.1
-  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz"
+"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz":
+  version: 0.7.0
+  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
   peerDependencies:
     react: ">=18 <20"
     styled-components: ^6.3.10
@@ -2812,30 +2812,30 @@ __metadata:
       optional: true
     styled-components:
       optional: true
-  checksum: 10c0/8e6c141d1d36419b756dd5d0ed7e8498c6d2bbefb6869e1ea3795981f25de628344c680965207260e945573ecbd08eb0e1a68ff7885a6eba4e3b681dc4105f2c
+  checksum: 10c0/ac1bd33c2b97663a12e678085102a4f2fe0c9153f25c36c46711303215684fda584a7c7111a706d5ffd36606244bf69b453c1f5fa1940f7237d587bee82cda3a
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-core-0.6.1.tgz":
-  version: 0.6.1
-  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-core-0.6.1.tgz"
-  checksum: 10c0/5910d9746ac4d50f1648bd552869790628e47a0a49c9c3d7453fe6267a53a070936143e5bcb82db12317c727694e2e78bc4b9758686b55a60d3ebccbf9cca266
+"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-core-0.7.0.tgz":
+  version: 0.7.0
+  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-core-0.7.0.tgz"
+  checksum: 10c0/667699ecb4cb41dc76bb74d60f7bc433390d41d840e67ff320d7219af75a607fc752038d2e3e9af3b62f478385804d0a05d9ce40a11ab888df4a717a861b1b3a
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-saves@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-saves-0.6.1.tgz":
-  version: 0.6.1
-  resolution: "@gumlark/blipit-saves@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-saves-0.6.1.tgz"
-  checksum: 10c0/0d6be1d6e1ff1ce4a159b190096bec0ee403b86502a87576af95ba42c239509ae233dead4888b1c444f9dbc0dee27dcdc89eb7c41ca93017f741121343688bbc
+"@gumlark/blipit-saves@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-saves-0.7.0.tgz":
+  version: 0.7.0
+  resolution: "@gumlark/blipit-saves@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-saves-0.7.0.tgz"
+  checksum: 10c0/78c9f75ba65e79258c4645a11845876d50f2796a9abecbe44b2537977b300bc3c8aa6bcf6d00224fbf2a8fd717542a66b571f2597bf9921e26223c6f41532b53
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-tv-0.6.1.tgz":
-  version: 0.6.1
-  resolution: "@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-tv-0.6.1.tgz"
+"@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-tv-0.7.0.tgz":
+  version: 0.7.0
+  resolution: "@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-tv-0.7.0.tgz"
   peerDependencies:
     react: ">=18 <20"
-  checksum: 10c0/ca2c94af9ca09547744c1b33182f34935266a63aca46913438b7743fe54bd603d89e0954fc5a8d056ae0b6013c406303295f86974361658e892dc10518cd67cf
+  checksum: 10c0/53356a9cea5ec62fa3d6deb7d1913de4a7d43ef482bb3092c5e2a04c35d33e2014ef6d350efea5913c06af13066ab35f789cb65472daf85a205537c7b3a19d88
   languageName: node
   linkType: hard
 
@@ -5615,9 +5615,9 @@ __metadata:
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz"
-    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-core-0.6.1.tgz"
-    "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-saves-0.6.1.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
+    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-core-0.7.0.tgz"
+    "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-saves-0.7.0.tgz"
     "@playwright/test": "npm:1.58.2"
     "@posthog/core": "npm:^1.74.2"
     "@testing-library/dom": "npm:^10.4.0"

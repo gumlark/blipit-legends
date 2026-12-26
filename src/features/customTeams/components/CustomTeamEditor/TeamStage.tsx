@@ -22,7 +22,7 @@ import { positionName } from "./playerConstants";
 import { PlayerDrawing, StillFace } from "./playerStyles";
 import { GenerateBtn } from "./styles";
 import UniformPreview, { lettersOf } from "./UniformPreview";
-import { PictureNote, StageFrame, UniformChoices } from "./workspaceStyles";
+import { DrawingFrame, PictureNote, StageFrame, UniformChoices } from "./workspaceStyles";
 
 type Props = {
   teamId: string;
@@ -107,15 +107,19 @@ export const TeamStage: React.FunctionComponent<Props> = ({
   const uniforms = (
     <UniformPreview team={team} colors={colors} abbreviation={abbreviation} selected={site} />
   );
-  const drawing = face ? (
-    <PlayerDrawing>
-      <StillFace>
-        <FacePicture $at={facePosition(face)} />
-      </StillFace>
-      {uniforms}
-    </PlayerDrawing>
-  ) : (
-    uniforms
+  const drawing = (
+    <DrawingFrame>
+      {face ? (
+        <PlayerDrawing>
+          <StillFace>
+            <FacePicture $at={facePosition(face)} />
+          </StillFace>
+          {uniforms}
+        </PlayerDrawing>
+      ) : (
+        uniforms
+      )}
+    </DrawingFrame>
   );
 
   return (

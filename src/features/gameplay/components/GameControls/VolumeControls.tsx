@@ -5,21 +5,27 @@ import { VolumeRow } from "@gumlark/blipit-components/game/Volume/index";
 type Props = {
   showLabels?: boolean;
   announcementVolume: number;
+  musicVolume: number;
   alertVolume: number;
-  onAnnouncementVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onAlertVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onToggleAnnouncementMute: () => void;
   onToggleAlertMute: () => void;
+  onAnnouncementVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onMusicVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onToggleAnnouncementMute: () => void;
+  onToggleMusicMute: () => void;
 };
 
 const VolumeControls: React.FunctionComponent<Props> = ({
   showLabels,
   announcementVolume,
+  musicVolume,
   alertVolume,
-  onAnnouncementVolumeChange,
   onAlertVolumeChange,
-  onToggleAnnouncementMute,
   onToggleAlertMute,
+  onAnnouncementVolumeChange,
+  onMusicVolumeChange,
+  onToggleAnnouncementMute,
+  onToggleMusicMute,
 }) => (
   <>
     <VolumeRow
@@ -31,11 +37,20 @@ const VolumeControls: React.FunctionComponent<Props> = ({
       onChange={onAnnouncementVolumeChange}
     />
     <VolumeRow
-      volume={alertVolume}
+      volume={musicVolume}
       label={showLabels && "Music"}
       muteLabel="music"
       sliderLabel="Music volume"
       icon="music"
+      onToggle={onToggleMusicMute}
+      onChange={onMusicVolumeChange}
+    />
+    <VolumeRow
+      volume={alertVolume}
+      icon="bell"
+      label={showLabels && "Alerts"}
+      muteLabel="alerts"
+      sliderLabel="Alert volume"
       onToggle={onToggleAlertMute}
       onChange={onAlertVolumeChange}
     />

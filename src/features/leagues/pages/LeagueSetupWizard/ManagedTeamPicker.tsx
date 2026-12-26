@@ -6,52 +6,69 @@ import {
   type WizardAction,
   type WizardState,
 } from "@feat/leagues/wizard/wizardReducer";
+import { ManagedTeamSelect } from "@gumlark/blipit-components/game/Wizard/Page";
 
-import { FieldHint, TeamFieldset, TeamGrid, TeamLegend, TeamOption } from "./styles";
 import { useSeasonTeamNames } from "./useSeasonTeamNames";
 
 interface Props {
+  disabled?: boolean;
   state: WizardState;
   dispatch: React.Dispatch<WizardAction>;
   ownTeams: Array<{ id: string; name: string }>;
 }
 
+// Use stable IDs for owned teams, and a place in the recipe for generated teams. Display
+// names can change after the duplicate-name check returns.
+const optionValue = (team: ManagedTeam) => {
+  switch (team.kind) {
+    case "own":
+      return "own:" + team.teamId;
+    case "generated":
+      return "generated:" + team.index;
+    case "nobody":
+      return "nobody";
+  }
+};
+
 /** Every team of the new season, to choose the one to manage, or none. */
-const ManagedTeamPicker: React.FunctionComponent<Props> = ({ state, dispatch, ownTeams }) => {
+const ManagedTeamPicker: React.FunctionComponent<Props> = ({
+  state,
+  dispatch,
+  ownTeams,
+  disabled,
+}) => {
   const names = useSeasonTeamNames(state, ownTeams);
   const ownIds = ownTeamIds(state);
 
-  const options: Array<{ key: string; name: string; managedTeam: ManagedTeam }> = [
-    ...names.map((name, place) => {
-      const index = place - ownIds.length;
-      return index < 0
-        ? { key: ownIds[place], name, managedTeam: { kind: "own", teamId: ownIds[place] } as const }
-        : { key: `generated-${index}`, name, managedTeam: { kind: "generated", index } as const };
-    }),
-    { key: "nobody", name: "Nobody, just watch", managedTeam: { kind: "nobody" } },
+  const options = names.map((label, place) => {
+    const index = place - ownIds.length;
+    const team: ManagedTeam =
+      index < 0 ? { kind: "own", teamId: ownIds[place] } : { kind: "generated", index };
+    return { value: optionValue(team), label, team };
+  });
+  const nobody: ManagedTeam = { kind: "nobody" };
+  const choices = [
+    ...options,
+    { value: optionValue(nobody), label: "Nobody, just watch", team: nobody },
   ];
-  const chosen = JSON.stringify(state.managedTeam);
-
   return (
-    <TeamFieldset data-testid="managed-team-options">
-      <TeamLegend>Which team will you manage?</TeamLegend>
-      <TeamGrid>
-        {options.map(({ key, name, managedTeam }) => (
-          <TeamOption key={key}>
-            <input
-              type="radio"
-              name="managedTeam"
-              checked={chosen === JSON.stringify(managedTeam)}
-              onChange={() => dispatch({ type: "SET_MANAGED_TEAM", managedTeam })}
-            />
-            <span>{name}</span>
-          </TeamOption>
-        ))}
-      </TeamGrid>
-      {state.managedTeam?.kind === "nobody" && (
-        <FieldHint>You can still pick a team on the season page later.</FieldHint>
-      )}
-    </TeamFieldset>
+    <ManagedTeamSelect
+      testId="managed-team-options"
+      label="Which team will you manage?"
+      disabled={disabled}
+      required
+      value={state.managedTeam ? optionValue(state.managedTeam) : ""}
+      options={choices}
+      onChange={(value) => {
+        const choice = choices.find((option) => option.value === value);
+        if (choice) dispatch({ type: "SET_MANAGED_TEAM", managedTeam: choice.team });
+      }}
+      hint={
+        state.managedTeam?.kind === "nobody"
+          ? "You can still pick a team on the season page later."
+          : undefined
+      }
+    />
   );
 };
 

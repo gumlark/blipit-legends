@@ -55,6 +55,8 @@ export interface BroadcastStageProps {
   savedLooks: SavedLooks;
   manager: ManagerControls;
   alerts: AlertControls;
+  /** Scale the stadium music mix without overwriting its channel fader or mute. */
+  musicMaster?: number;
   paused: boolean;
   onPausedChange: (paused: boolean) => void;
   /** Whether the game should go on while its page is hidden, as radio does. */
@@ -79,6 +81,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   savedLooks,
   manager,
   alerts,
+  musicMaster = 1,
   paused,
   onPausedChange,
   onPlaysUnseenChange,
@@ -107,6 +110,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     identity,
     game: live.teams.join(" at "),
     settings,
+    musicMaster,
     paused,
     state: currentState,
     onMusic: (music) => sceneRef.current?.keepTime(music),

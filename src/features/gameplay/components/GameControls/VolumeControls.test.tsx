@@ -12,16 +12,20 @@ describe("VolumeControls", () => {
   const defaultProps = {
     announcementVolume: 0.8,
     alertVolume: 0.5,
+    musicVolume: 0.35,
+    onMusicVolumeChange: noop,
+    onToggleMusicMute: noop,
     onAnnouncementVolumeChange: noop,
     onAlertVolumeChange: noop,
     onToggleAnnouncementMute: noop,
     onToggleAlertMute: noop,
   };
 
-  it("renders announcement and music volume sliders", () => {
+  it("renders distinct announcement, alert and music volume sliders", () => {
     render(<VolumeControls {...defaultProps} />);
     expect(screen.getByRole("slider", { name: /announcement volume/i })).toBeTruthy();
-    expect(screen.getByRole("slider", { name: /music volume/i })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: /music volume/i })).toHaveValue("0.35");
+    expect(screen.getByRole("slider", { name: /alert volume/i })).toHaveValue("0.5");
   });
 
   it("shows the speaker when announcement volume > 0", () => {
@@ -40,15 +44,15 @@ describe("VolumeControls", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the music note when alert volume > 0", () => {
-    render(<VolumeControls {...defaultProps} alertVolume={0.5} />);
+  it("shows the music note when music volume > 0", () => {
+    render(<VolumeControls {...defaultProps} musicVolume={0.5} />);
     expect(
       screen.getByRole("button", { name: "Mute music" }).querySelector("[data-icon=music]"),
     ).toBeInTheDocument();
   });
 
-  it("shows the crossed-out speaker when alert volume is 0", () => {
-    render(<VolumeControls {...defaultProps} alertVolume={0} />);
+  it("shows the crossed-out speaker when music volume is 0", () => {
+    render(<VolumeControls {...defaultProps} musicVolume={0} />);
     expect(
       screen.getByRole("button", { name: "Unmute music" }).querySelector("[data-icon=mute]"),
     ).toBeInTheDocument();
@@ -61,9 +65,9 @@ describe("VolumeControls", () => {
     expect(onToggle).toHaveBeenCalledOnce();
   });
 
-  it("calls onToggleAlertMute when the music note is clicked", async () => {
+  it("calls onToggleMusicMute when the music note is clicked", async () => {
     const onToggle = vi.fn();
-    render(<VolumeControls {...defaultProps} onToggleAlertMute={onToggle} />);
+    render(<VolumeControls {...defaultProps} onToggleMusicMute={onToggle} />);
     await userEvent.click(screen.getByRole("button", { name: /mute music/i }));
     expect(onToggle).toHaveBeenCalledOnce();
   });
@@ -76,7 +80,7 @@ describe("VolumeControls", () => {
 
   it("renders alert slider with correct value", () => {
     render(<VolumeControls {...defaultProps} alertVolume={0.3} />);
-    const slider = screen.getByRole("slider", { name: /music volume/i }) as HTMLInputElement;
+    const slider = screen.getByRole("slider", { name: /alert volume/i }) as HTMLInputElement;
     expect(slider.value).toBe("0.3");
   });
 });

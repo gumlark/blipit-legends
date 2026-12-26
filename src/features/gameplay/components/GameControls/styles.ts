@@ -69,6 +69,14 @@ export const Button = styled.button<{ $variant?: ButtonVariant }>`
 `;
 
 export const AutoPlayGroup = styled.div`
+  [data-volume-row] :is(button, input) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  [data-volume-row] input {
+    width: clamp(44px, 10vw, 72px);
+  }
+
   display: inline-flex;
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm};

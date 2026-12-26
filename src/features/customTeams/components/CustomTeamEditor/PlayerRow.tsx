@@ -62,7 +62,12 @@ const PlayerRow: React.FunctionComponent<Props> = ({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-testid="custom-team-player-row"
     >
-      <DragHandle type="button" {...attributes} {...listeners} aria-label={`Move ${name}`}>
+      <DragHandle
+        type="button"
+        {...attributes}
+        {...listeners}
+        aria-label={order === undefined ? `Move ${name}` : `Move ${name}, batting order ${order}`}
+      >
         <Grip aria-hidden="true">⠿</Grip>
         {order}
       </DragHandle>

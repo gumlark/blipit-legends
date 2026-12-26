@@ -20,12 +20,14 @@ import { expect, test } from "@playwright/test";
 import { openHeaderSettings, resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
 test.describe("Sound settings", () => {
-  test("settings on home control both channels and survive a reload", async ({ page }) => {
-    // resetAppState mutes announcements on every navigation. Here both values must persist.
+  test("settings on home control all channels and survive a reload", async ({ page }) => {
+    // resetAppState mutes announcements on every navigation. All three levels must persist.
     await page.goto("/");
     const panel = await openHeaderSettings(page);
     const music = panel.getByLabel("Music volume");
     const speech = panel.getByLabel("Announcement volume");
+    const alerts = panel.getByLabel("Alert volume");
+    await alerts.fill("0.2");
     await music.fill("0.4");
     await speech.fill("0.65");
     await page.getByTestId("header-close").click();
@@ -33,6 +35,19 @@ test.describe("Sound settings", () => {
     await page.reload();
     await openHeaderSettings(page);
     await expect(music).toHaveValue("0.4");
+    await expect(speech).toHaveValue("0.65");
+    await expect(alerts).toHaveValue("0.2");
+    await panel.getByRole("button", { name: "Mute music" }).press("Enter");
+    await expect(alerts).toHaveValue("0.2");
+    await panel.getByRole("button", { name: "Mute alerts" }).click();
+    await page.reload();
+    await openHeaderSettings(page);
+    await expect(music).toHaveValue("0");
+    await panel.getByRole("button", { name: "Unmute music" }).press("Space");
+    await expect(music).toHaveValue("0.4");
+    await expect(alerts).toHaveValue("0");
+    await panel.getByRole("button", { name: "Unmute alerts" }).click();
+    await expect(alerts).toHaveValue("0.2");
     await expect(speech).toHaveValue("0.65");
   });
 

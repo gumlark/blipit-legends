@@ -8,7 +8,7 @@ import { useHomeScreenMusic } from "./useHomeScreenMusic";
 afterEach(() => vi.restoreAllMocks());
 
 describe("useHomeScreenMusic", () => {
-  it("calls startHomeScreenMusic on mount when alertVolume > 0", () => {
+  it("calls startHomeScreenMusic on mount when musicVolume > 0", () => {
     const start = vi.spyOn(announceModule, "startHomeScreenMusic").mockImplementation(() => {});
     vi.spyOn(announceModule, "stopHomeScreenMusic").mockImplementation(() => {});
     renderHook(() => useHomeScreenMusic(1));
@@ -26,14 +26,14 @@ describe("useHomeScreenMusic", () => {
     expect(start).toHaveBeenCalledOnce();
   });
 
-  it("does not call startHomeScreenMusic when alertVolume is 0 (muted)", () => {
+  it("does not call startHomeScreenMusic when musicVolume is 0 (muted)", () => {
     const start = vi.spyOn(announceModule, "startHomeScreenMusic").mockImplementation(() => {});
     vi.spyOn(announceModule, "stopHomeScreenMusic").mockImplementation(() => {});
     renderHook(() => useHomeScreenMusic(0));
     expect(start).not.toHaveBeenCalled();
   });
 
-  it("calls stopHomeScreenMusic when alertVolume is 0 (muted on mount)", () => {
+  it("calls stopHomeScreenMusic when musicVolume is 0 (muted on mount)", () => {
     vi.spyOn(announceModule, "startHomeScreenMusic").mockImplementation(() => {});
     const stop = vi.spyOn(announceModule, "stopHomeScreenMusic").mockImplementation(() => {});
     renderHook(() => useHomeScreenMusic(0));

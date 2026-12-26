@@ -54,3 +54,11 @@ BackupPanel owns the file controls and review. The binary Saves package stamps g
 [Core's board catalog](https://github.com/gumlark/blipit-core/blob/v0.6.1/docs/boards.md) owns the seven studio and promotional designs and twelve fictional sponsors. All 19 matched the original Legends renderings at 512 and 1024 pixels. The game keeps wall placement, sponsor selection and scoreboard timing. Dynasty owns rink geometry.
 
 Only staging.legends.blipit.net gets the staging title, Apple label and manifest. The root ID stays stable on that origin. Manifests request same-origin credentials for protected builds. Test the install with sign-in and check Help, recovery and startup offline. An update must wait for the player's consent during play. Deployment protection gates new requests. It cannot erase previously cached copies or local saves. Do not share credentials or progress across origins.
+
+## Season setup and audio in 0.7.0
+
+[Core PR #6](https://github.com/gumlark/blipit-core/pull/6) uses Legends' editor controls and the full-page league setup pattern reviewed with Dynasty at 60e3132. Share WizardPage, WizardActions, Steps, AdvancedSeed, ManagedTeamSelect, the tab keyboard logic and native editor inputs. Both games retain their own drafts, club IDs, roster generation and standings. Baseball uses eight or sixteen teams and wins. Hockey has conference groupings and a points system. A future standings module must take scoring and tiebreak rules from the sport.
+
+Legends moves old seed-step drafts to Teams and exposes both keys before the draw. Check keyboard swapping, direct links, draft recovery and native team selection. At 390 × 844 all sixteen 44px team targets fit above the action row. On smaller screens the content scrolls separately from the actions.
+
+Keep alerts independent of music and speech. The existing alert setting seeds the music level once to honor prior mutes. Stadium music keeps its own channel level under the music control. The two games still store preferences locally. A future opt-in exchange must validate the exact sending and receiving origins, separate staging from production and exclude progress. No domain-wide preference cookie is needed.

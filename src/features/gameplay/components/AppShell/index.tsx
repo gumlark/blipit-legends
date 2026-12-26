@@ -66,8 +66,7 @@ const AppShell: React.FunctionComponent = () => {
   const [openSaves, saves] = React.useState<(() => void) | null>(null);
   const [openHelp, help] = React.useState<(() => void) | null>(null);
   const dialogs = React.useMemo(() => ({ saves, help }), []);
-  // Pass alertVolume = 0 where a game is played to stop music (game has its own audio: fanfare, chimes, stretch).
-  useHomeScreenMusic(isGameRoute ? 0 : volume.alertVolume);
+  useHomeScreenMusic(isGameRoute ? 0 : volume.musicVolume);
 
   // A reload forgets the game that was left, so until one is played the saved games tell.
   const hasPlayedRef = React.useRef(false);
@@ -229,10 +228,13 @@ const AppShell: React.FunctionComponent = () => {
               showLabels
               announcementVolume={volume.announcementVolume}
               alertVolume={volume.alertVolume}
+              musicVolume={volume.musicVolume}
               onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
               onAlertVolumeChange={volume.handleAlertVolumeChange}
+              onMusicVolumeChange={volume.handleMusicVolumeChange}
               onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
               onToggleAlertMute={volume.handleToggleAlertMute}
+              onToggleMusicMute={volume.handleToggleMusicMute}
             />
             {!isGameRoute && <a href="/recover/">Back up or restore progress</a>}
           </AppVolumeBar>

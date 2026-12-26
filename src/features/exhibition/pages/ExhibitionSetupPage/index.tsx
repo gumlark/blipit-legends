@@ -76,6 +76,11 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     handleSubmit,
   } = useExhibitionSetup(onStartGame);
 
+  const errorRef = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => {
+    if (teamValidationError) errorRef.current?.focus();
+  }, [teamValidationError]);
+
   const [view, setView] = useLocalStorage<GameView>("gameView", "classic");
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
 
@@ -124,7 +129,12 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           onSwap={swapSides}
         />
         {(teamValidationError || isSameTeam) && (
-          <TeamValidationError role="alert" data-testid="team-validation-error">
+          <TeamValidationError
+            ref={errorRef}
+            tabIndex={-1}
+            role="alert"
+            data-testid="team-validation-error"
+          >
             <Icon name="warning" />{" "}
             {teamValidationError
               ? teamValidationError

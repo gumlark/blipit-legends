@@ -2,7 +2,7 @@ import { HOME_MELODY_NOTES } from "@feat/gameplay/utils/homeMusicNotes";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setAlertVolume, startHomeScreenMusic, stopHomeScreenMusic } from "./announce";
+import { setMusicVolume, startHomeScreenMusic, stopHomeScreenMusic } from "./announce";
 import { HOME_THEME_CARRY_ON_FADE_SEC, HOME_THEME_WAIT_MS } from "./homeMusic";
 import { findThemePlace, leaveThemePlace, THEME_PLACE_KEPT_MS } from "./themePlace";
 
@@ -59,11 +59,11 @@ beforeEach(() => {
     vi.fn(async () => new Response("mp3")),
   );
   use(makeContext());
-  setAlertVolume(0.7);
+  setMusicVolume(0.7);
 });
 afterEach(() => {
   stopHomeScreenMusic();
-  setAlertVolume(1);
+  setMusicVolume(1);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

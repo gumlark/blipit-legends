@@ -11,6 +11,7 @@ import {
   cancelAnnouncements,
   getAlertVolume,
   getAnnouncementVolume,
+  getMusicVolume,
   isBoothTalking,
   isSpeechPending,
   play7thInningStretch,
@@ -19,6 +20,7 @@ import {
   setAlertVolume,
   setAnnouncementVolume,
   setBoothTalking,
+  setMusicVolume,
   setSpeechRate,
   startHomeScreenMusic,
   stopHomeScreenMusic,
@@ -31,6 +33,7 @@ beforeEach(() => {
   // Reset volumes to defaults before each test
   setAnnouncementVolume(1);
   setAlertVolume(1);
+  setMusicVolume(1);
   cancelAnnouncements();
 });
 
@@ -285,14 +288,47 @@ const mockAudioCtx = (window.AudioContext as ReturnType<typeof vi.fn>)();
 // ---------------------------------------------------------------------------
 // playVictoryFanfare()
 // ---------------------------------------------------------------------------
+describe("separate music and alert levels", () => {
+  it("clamps each channel independently", () => {
+    setAlertVolume(0.4);
+    setMusicVolume(-1);
+    expect(getMusicVolume()).toBe(0);
+    setMusicVolume(1.4);
+    expect(getMusicVolume()).toBe(1);
+    expect(getAlertVolume()).toBe(0.4);
+  });
+
+  it("keeps decision chimes audible with music muted", () => {
+    setMusicVolume(0);
+    playDecisionChime();
+    expect(mockAudioCtx.createOscillator).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([play7thInningStretch, playVictoryFanfare])(
+    "lets music play and change level without alert sounds",
+    (play) => {
+      setAlertVolume(0);
+      setMusicVolume(0.45);
+      play();
+      expect(mockAudioCtx.createOscillator).toHaveBeenCalled();
+      const master = mockAudioCtx.createGain.mock.results[0].value;
+      expect(master.gain.setValueAtTime).toHaveBeenCalledWith(0.45, 0);
+      master.gain.setValueAtTime.mockClear();
+      setAlertVolume(1);
+      expect(master.gain.setValueAtTime).not.toHaveBeenCalled();
+      setMusicVolume(0.1);
+      expect(master.gain.setValueAtTime).toHaveBeenCalledWith(0.1, 0);
+    },
+  );
+});
 describe("playVictoryFanfare", () => {
-  it("does not throw when alert volume > 0", () => {
-    setAlertVolume(1);
+  it("does not throw when music volume > 0", () => {
+    setMusicVolume(1);
     expect(() => playVictoryFanfare()).not.toThrow();
   });
 
-  it("does not call AudioContext when alert volume is 0", () => {
-    setAlertVolume(0);
+  it("does not call AudioContext when music volume is 0", () => {
+    setMusicVolume(0);
     (window.AudioContext as ReturnType<typeof vi.fn>).mockClear();
     playVictoryFanfare();
     expect(window.AudioContext).not.toHaveBeenCalled();
@@ -303,13 +339,13 @@ describe("playVictoryFanfare", () => {
 // play7thInningStretch()
 // ---------------------------------------------------------------------------
 describe("play7thInningStretch", () => {
-  it("does not throw when alert volume > 0", () => {
-    setAlertVolume(1);
+  it("does not throw when music volume > 0", () => {
+    setMusicVolume(1);
     expect(() => play7thInningStretch()).not.toThrow();
   });
 
-  it("does not call AudioContext when alert volume is 0", () => {
-    setAlertVolume(0);
+  it("does not call AudioContext when music volume is 0", () => {
+    setMusicVolume(0);
     (window.AudioContext as ReturnType<typeof vi.fn>).mockClear();
     play7thInningStretch();
     expect(window.AudioContext).not.toHaveBeenCalled();
@@ -331,7 +367,7 @@ describe("play7thInningStretch", () => {
         close: () => Promise.resolve(),
       };
     });
-    setAlertVolume(1);
+    setMusicVolume(1);
     play7thInningStretch();
     // C C A G E G D, then the same again up to the long G.
     const line = [262, 523, 440, 392, 330, 392];
@@ -469,7 +505,7 @@ describe("startHomeScreenMusic", () => {
     vi.useFakeTimers();
     (window.AudioContext as ReturnType<typeof vi.fn>).mockClear();
     stopHomeScreenMusic();
-    setAlertVolume(1);
+    setMusicVolume(1);
   });
 
   afterEach(() => {
@@ -477,17 +513,17 @@ describe("startHomeScreenMusic", () => {
     vi.useRealTimers();
   });
 
-  it("does not throw when alert volume > 0", () => {
+  it("does not throw when music volume > 0", () => {
     expect(() => startHomeScreenMusic("/main-theme.mp3")).not.toThrow();
   });
 
-  it("creates an AudioContext when alert volume > 0", () => {
+  it("creates an AudioContext when music volume > 0", () => {
     startHomeScreenMusic("/main-theme.mp3");
     expect(window.AudioContext).toHaveBeenCalledOnce();
   });
 
-  it("does not create AudioContext when alert volume is 0", () => {
-    setAlertVolume(0);
+  it("does not create AudioContext when music volume is 0", () => {
+    setMusicVolume(0);
     startHomeScreenMusic("/main-theme.mp3");
     expect(window.AudioContext).not.toHaveBeenCalled();
   });
@@ -568,7 +604,7 @@ describe("startHomeScreenMusic", () => {
 describe("stopHomeScreenMusic", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    setAlertVolume(1);
+    setMusicVolume(1);
   });
 
   afterEach(() => {
@@ -630,10 +666,10 @@ describe("stopHomeScreenMusic", () => {
   });
 });
 
-describe("setAlertVolume — master gain integration", () => {
+describe("setMusicVolume — master gain integration", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    setAlertVolume(1);
+    setMusicVolume(1);
   });
 
   afterEach(() => {
@@ -641,7 +677,7 @@ describe("setAlertVolume — master gain integration", () => {
     vi.useRealTimers();
   });
 
-  it("updating alert volume while music plays updates the master gain value", () => {
+  it("updating music volume while music plays updates the master gain value", () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     // Clear so mock.results[0] is the context created by startHomeScreenMusic.
     AudioCtxMock.mockClear();
@@ -658,10 +694,12 @@ describe("setAlertVolume — master gain integration", () => {
         cancelAndHoldAtTime: ReturnType<typeof vi.fn>;
       };
     };
-    // Clear so we can assert on the call from setAlertVolume specifically.
+    // Clear so we can assert on the call from setMusicVolume specifically.
     (masterGainNode.gain.setValueAtTime as ReturnType<typeof vi.fn>).mockClear();
-    setAlertVolume(0.5);
-    // setAlertVolume cancels any automation and schedules the new volume via setValueAtTime.
+    setAlertVolume(0);
+    expect(masterGainNode.gain.setValueAtTime).not.toHaveBeenCalled();
+    setMusicVolume(0.5);
+    // setMusicVolume cancels any automation and schedules the new volume via setValueAtTime.
     expect(masterGainNode.gain.setValueAtTime).toHaveBeenCalledWith(0.5, expect.any(Number));
   });
 });

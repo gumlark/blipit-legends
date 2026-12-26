@@ -3,25 +3,17 @@
  * Silent for someone who came straight to the help, and inside the game's help window.
  */
 import {
-  setAlertVolume,
+  setMusicVolume,
   startHomeScreenMusic,
   stopHomeScreenMusic,
 } from "@feat/gameplay/utils/announce";
 import { findThemePlace } from "@feat/gameplay/utils/themePlace";
 import { HELP_FRAME_NAME } from "@feat/help/helpAddress";
 import { ICON_SHAPES, type IconName } from "@shared/components/Icon/shapes";
+import { getInitialMusicVolume, getMusicVolumeBeforeMute } from "@shared/utils/musicVolume";
 
 /** The app's music volume (`useVolumeControls`), so muting here mutes there too. */
-const VOLUME_KEY = "alertVolume";
-
-const readVolume = (key: string, storage: () => Storage): number => {
-  try {
-    const volume: unknown = JSON.parse(storage().getItem(key) ?? "1");
-    return typeof volume === "number" && volume >= 0 && volume <= 1 ? volume : 1;
-  } catch {
-    return 1;
-  }
-};
+const VOLUME_KEY = "musicVolume";
 
 /** Every help link loads a new page, so the level to go back to is kept outside it. */
 const BEFORE_MUTE_KEY = "musicVolumeBeforeMute";
@@ -35,7 +27,7 @@ const iconMarkup = (name: IconName): string => {
 
 const addMusic = (themeUrl: string): void => {
   let volume = 0;
-  let volumeBeforeMute = readVolume(BEFORE_MUTE_KEY, () => sessionStorage) || 1;
+  let volumeBeforeMute = getMusicVolumeBeforeMute();
   /** Browsers can hold sound back until a tap. The button then offers to play, not to mute. */
   let isHeard = false;
   let wasSilentWhenPressed = false;
@@ -53,7 +45,7 @@ const addMusic = (themeUrl: string): void => {
     const wasPlaying = volume > 0;
     volume = next;
     if (volume > 0) volumeBeforeMute = volume;
-    setAlertVolume(volume);
+    setMusicVolume(volume);
     if (volume === 0) {
       isHeard = false;
       stopHomeScreenMusic();
@@ -78,7 +70,7 @@ const addMusic = (themeUrl: string): void => {
     if (volume > 0 && wasSilent) return;
     const next = volume > 0 ? 0 : volumeBeforeMute;
     try {
-      if (next === 0) sessionStorage.setItem(BEFORE_MUTE_KEY, JSON.stringify(volume));
+      if (next === 0) localStorage.setItem(BEFORE_MUTE_KEY, JSON.stringify(volume));
       localStorage.setItem(VOLUME_KEY, JSON.stringify(next));
     } catch {
       // Storage is blocked: the choice lasts for this page.
@@ -87,13 +79,17 @@ const addMusic = (themeUrl: string): void => {
   });
   // Changed in another tab, or in the app before the browser brought this page back.
   window.addEventListener("storage", (event) => {
-    if (event.key === VOLUME_KEY) apply(readVolume(VOLUME_KEY, () => localStorage));
+    if (event.key === BEFORE_MUTE_KEY) volumeBeforeMute = getMusicVolumeBeforeMute();
+    if (event.key === VOLUME_KEY) apply(getInitialMusicVolume());
   });
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) apply(readVolume(VOLUME_KEY, () => localStorage));
+    if (event.persisted) {
+      volumeBeforeMute = getMusicVolumeBeforeMute();
+      apply(getInitialMusicVolume());
+    }
   });
 
-  apply(readVolume(VOLUME_KEY, () => localStorage));
+  apply(getInitialMusicVolume());
   document.body.append(button);
   document.documentElement.dataset.music = "";
 };

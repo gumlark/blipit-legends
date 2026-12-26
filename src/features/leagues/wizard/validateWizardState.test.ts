@@ -83,10 +83,10 @@ describe("validateWizardState", () => {
     expect(validateWizardState(state)).toHaveLength(0);
   });
 
-  it("step 5: errors when masterSeed is empty", () => {
+  it("step 2: errors when masterSeed is empty", () => {
     const state = {
       ...makeInitialState(),
-      step: 5 as const,
+      step: 2 as const,
       teamMode: "allAutogen" as const,
       masterSeed: "",
     };
@@ -95,18 +95,23 @@ describe("validateWizardState", () => {
     expect(errors[0]).toMatch(new RegExp(ERR_PREFIX_SEED));
   });
 
-  it("step 5: valid when masterSeed is non-empty", () => {
+  it("step 2: valid when masterSeed is non-empty", () => {
     const state = {
       ...makeInitialState(),
-      step: 5 as const,
+      step: 2 as const,
       teamMode: "allAutogen" as const,
       masterSeed: "abc123",
     };
     expect(validateWizardState(state)).toHaveLength(0);
   });
 
-  it("step 5: errors when masterSeed is whitespace-only", () => {
-    const state = { ...makeInitialState(), step: 5 as const, masterSeed: "   " };
+  it("step 2: errors when masterSeed is whitespace-only", () => {
+    const state = {
+      ...makeInitialState(),
+      step: 2 as const,
+      teamMode: "allAutogen" as const,
+      masterSeed: "   ",
+    };
     expect(validateWizardState(state).length).toBeGreaterThan(0);
   });
 });
@@ -151,15 +156,17 @@ describe("validateWizardStep", () => {
     expect(errors[0]).toMatch(new RegExp(ERR_PREFIX_MIXED));
   });
 
-  it("returns seed error only on seed step", () => {
+  it("returns both team and seed problems on Teams", () => {
     const state = {
       ...makeInitialState(),
-      step: 5 as const,
+      step: 2 as const,
+      teamMode: "mixed" as const,
       masterSeed: "",
     };
     const errors = validateWizardStep(state);
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatch(new RegExp(ERR_PREFIX_SEED));
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatch(new RegExp(ERR_PREFIX_MIXED));
+    expect(errors[1]).toMatch(new RegExp(ERR_PREFIX_SEED));
   });
 
   it.each(["handpick", "mixed", "allAutogen"] as const)(

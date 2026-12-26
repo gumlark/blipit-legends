@@ -27,7 +27,7 @@ export function validateWizardState(state: WizardState): string[] {
   // Step 1: only formats that exist are offered — always valid.
   const { teams, hasDivisions } = seasonFormatOf(state);
 
-  // Step 2: team selection constraints.
+  // Step 2: validate team selection and the master seed before drawing divisions.
   if (state.step >= 2) {
     if (state.teamMode === "handpick") {
       if (state.selectedTeamIds.length !== teams) {
@@ -42,11 +42,6 @@ export function validateWizardState(state: WizardState): string[] {
         );
       }
     }
-    // allAutogen: always valid
-  }
-
-  // Step 5: masterSeed must be non-empty.
-  if (state.step >= 5) {
     if (!state.masterSeed || state.masterSeed.trim() === "") {
       errors.push(`${ERR_PREFIX_SEED} must not be empty.`);
     }
@@ -77,14 +72,15 @@ export function validateWizardState(state: WizardState): string[] {
 export function validateWizardStep(state: WizardState): string[] {
   return validateWizardState(state).filter((error) => {
     if (state.step === 2) {
-      return error.startsWith(ERR_PREFIX_HANDPICK) || error.startsWith(ERR_PREFIX_MIXED);
+      return (
+        error.startsWith(ERR_PREFIX_HANDPICK) ||
+        error.startsWith(ERR_PREFIX_MIXED) ||
+        error.startsWith(ERR_PREFIX_SEED)
+      );
     }
     if (state.step === 3) {
       // The number of teams too: one may have been deleted since the player chose them.
       return true;
-    }
-    if (state.step === 5) {
-      return error.startsWith(ERR_PREFIX_SEED);
     }
     if (state.step === 6) {
       return error === ERR_MANAGED_TEAM;

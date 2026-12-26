@@ -246,6 +246,21 @@ export const StageFrame = styled.div`
   }
 `;
 
+/** Room for the 3D load or retry message below the jerseys and for the selectors at the sides. */
+export const DrawingFrame = styled.div`
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: ${({ theme }) => theme.spacing.xs} 0
+    calc(${({ theme }) => theme.sizes.btnLg} + ${({ theme }) => theme.spacing.xl});
+
+  @container (height < 244px) {
+    padding-inline: 64px;
+  }
+`;
+
 export const PictureNote = styled.div`
   position: absolute;
   bottom: ${({ theme }) => theme.spacing.sm};
