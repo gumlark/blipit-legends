@@ -1607,7 +1607,7 @@ __metadata:
     "@blipit/league": "workspace:*"
     "@blipit/scene3d": "workspace:*"
     "@blipit/testing": "workspace:*"
-    "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-tv-0.5.0.tgz"
+    "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-tv-0.5.1.tgz"
     inkjs: "npm:2.3.2"
     react: "npm:^19.2.4"
     react-dom: "npm:^19.2.4"
@@ -2799,9 +2799,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-components-0.5.0.tgz":
-  version: 0.5.0
-  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-components-0.5.0.tgz"
+"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-components-0.5.1.tgz":
+  version: 0.5.1
+  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-components-0.5.1.tgz"
   peerDependencies:
     react: ">=18 <20"
     styled-components: ^6.3.10
@@ -2810,23 +2810,23 @@ __metadata:
       optional: true
     styled-components:
       optional: true
-  checksum: 10c0/2c7a63a243b4833fc12b200274fc55e3ad2de87cfe871a8c7c5df972f37301769f1894031655bfe441394cb79849b9cb19e0d10a075b7f76a5d3291360d1c530
+  checksum: 10c0/01c9d6d2c366747f54805dd4a873d359c31d703b54eb2161b318930bf604f700473e5028cad13b3ac8bfc6c971b114fc075437eb9088411cc46b71e736d9b3bc
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-core-0.5.0.tgz":
-  version: 0.5.0
-  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-core-0.5.0.tgz"
-  checksum: 10c0/233d9012ff18ac5ae72158f4b321cab7f2acffb9033bdeb7357a5ce95db84e3b3152737f160ab9f6ef3fc587784bb903a2f34f00c6f318db7640f2851e6fa272
+"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-core-0.5.1.tgz":
+  version: 0.5.1
+  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-core-0.5.1.tgz"
+  checksum: 10c0/881f2320b0cca9a6b034deec4a2c05c3cfed20fa1670dee6bd2807291dd9cfa6a0283837389402ba56d30b8af5b102024bd9b82528363f35eb0a5a380773378d
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-tv-0.5.0.tgz":
-  version: 0.5.0
-  resolution: "@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-tv-0.5.0.tgz"
+"@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-tv-0.5.1.tgz":
+  version: 0.5.1
+  resolution: "@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-tv-0.5.1.tgz"
   peerDependencies:
     react: ">=18 <20"
-  checksum: 10c0/e3af342add5d02ac076c4b6ddf108de1ad19d1815ba9a74211875954ebde324a21ae795e80d995e65f03ff6ef369546f4d37ee6706cd496ebad7ff8f5ed264d7
+  checksum: 10c0/c99ef6beaca2cbd76675c3c9b617a6ec6223e8b5aba1acbd04a71642a5834ff9e9b76cd9e278fab42ace49d6be67ab6b65047b149126892bfa98d908a781c5f1
   languageName: node
   linkType: hard
 
@@ -5606,8 +5606,8 @@ __metadata:
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-components-0.5.0.tgz"
-    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.5.0/gumlark-blipit-core-0.5.0.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-components-0.5.1.tgz"
+    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.5.1/gumlark-blipit-core-0.5.1.tgz"
     "@playwright/test": "npm:1.58.2"
     "@posthog/core": "npm:^1.74.2"
     "@testing-library/dom": "npm:^10.4.0"
