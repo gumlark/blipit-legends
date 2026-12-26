@@ -127,6 +127,7 @@ export default defineConfig(({ mode }) => ({
           "**/*.{js,css,html,woff2}",
           "images/**",
           "manifest.webmanifest",
+          "staging.webmanifest",
           "help/pagefind/**",
         ],
         globIgnores: [

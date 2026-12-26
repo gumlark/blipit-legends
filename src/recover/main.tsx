@@ -9,11 +9,13 @@ import { createRoot } from "react-dom/client";
 import { BackupPanel } from "@gumlark/blipit-components/game/BackupPanel/index";
 import { matchesTransfer, transferMessage, transferPair } from "@gumlark/blipit-core/progress";
 import { extension, maxFileBytes, SaveFileError } from "@gumlark/blipit-saves";
+import { installIdentity } from "@shared/utils/installation";
 
 import { directory, exclusive } from "@storage/progressProfile";
 
 import { backup, backupFile, restore, review, reviewFile, switchBack } from "./portable";
 
+installIdentity();
 const pair = transferPair(location.origin);
 const from = pair && location.origin === pair.from ? pair : null;
 const to = pair && location.origin === pair.to ? pair : null;

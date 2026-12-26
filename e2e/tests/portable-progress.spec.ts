@@ -26,6 +26,11 @@ test("a new address verifies the copy and preserves earlier progress", async ({
     return route.fulfill({ path: file });
   });
   await page.goto(from + "/recover/");
+  await expect(page).not.toHaveTitle(/Staging/);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+    "href",
+    "/manifest.webmanifest",
+  );
   await page.evaluate(() => {
     localStorage.setItem("speed", "3");
     localStorage.setItem("other", "never-transfer");
@@ -67,6 +72,11 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   if (info.project.use.hasTouch) await action.tap();
   else await action.click();
   const receiver = await opened;
+  await expect(receiver).toHaveTitle(/^Staging · Move your progress/);
+  await expect(receiver.locator('link[rel="manifest"]')).toHaveAttribute(
+    "href",
+    "/staging.webmanifest",
+  );
   const confirm = receiver.getByRole("button", { name: "Use this copy" });
   await expect(confirm).toBeVisible();
   await expect(receiver.getByRole("heading", { name: "Check your backup" })).toBeFocused();

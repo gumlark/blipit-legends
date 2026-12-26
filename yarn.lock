@@ -1607,8 +1607,8 @@ __metadata:
     "@blipit/league": "workspace:*"
     "@blipit/scene3d": "workspace:*"
     "@blipit/testing": "workspace:*"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-components-0.6.0.tgz"
-    "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-tv-0.6.0.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz"
+    "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-tv-0.6.1.tgz"
     inkjs: "npm:2.3.2"
     react: "npm:^19.2.4"
     react-dom: "npm:^19.2.4"
@@ -1636,6 +1636,7 @@ __metadata:
   resolution: "@blipit/scene3d@workspace:packages/scene3d"
   dependencies:
     "@blipit/league": "workspace:*"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz"
     "@types/three": "npm:0.188.0"
     three: "npm:0.188.0"
   languageName: unknown
@@ -2800,9 +2801,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-components-0.6.0.tgz":
-  version: 0.6.0
-  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-components-0.6.0.tgz"
+"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz":
+  version: 0.6.1
+  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz"
   peerDependencies:
     react: ">=18 <20"
     styled-components: ^6.3.10
@@ -2811,30 +2812,30 @@ __metadata:
       optional: true
     styled-components:
       optional: true
-  checksum: 10c0/9dd6710a4fcf0e0e94ca73df1d8a6073492ed2874b4e2ad84a1dfb6b39763f6e1a5dfde50864bff48c24909dd40f908a10c333dc7a57c66395f0672be91df486
+  checksum: 10c0/8e6c141d1d36419b756dd5d0ed7e8498c6d2bbefb6869e1ea3795981f25de628344c680965207260e945573ecbd08eb0e1a68ff7885a6eba4e3b681dc4105f2c
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-core-0.6.0.tgz":
-  version: 0.6.0
-  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-core-0.6.0.tgz"
-  checksum: 10c0/f5fffe8f6e4fa1fe1e3c82df59716eead850df0114954eeb7767b99e7d3e4da904d39477c7d1910f0ff8ba2a603ffdf29f6b11ae9697de623918e2852284c4fe
+"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-core-0.6.1.tgz":
+  version: 0.6.1
+  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-core-0.6.1.tgz"
+  checksum: 10c0/5910d9746ac4d50f1648bd552869790628e47a0a49c9c3d7453fe6267a53a070936143e5bcb82db12317c727694e2e78bc4b9758686b55a60d3ebccbf9cca266
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-saves@https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-saves-0.6.0.tgz":
-  version: 0.6.0
-  resolution: "@gumlark/blipit-saves@https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-saves-0.6.0.tgz"
-  checksum: 10c0/3a1e66afdc61962ba9f56c167e2f0a11f39e8930f4fd2eed5248fd0492dc6c336647f9df4c655fa8f9e68d822427029a594615c355c5106086527256f1939f33
+"@gumlark/blipit-saves@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-saves-0.6.1.tgz":
+  version: 0.6.1
+  resolution: "@gumlark/blipit-saves@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-saves-0.6.1.tgz"
+  checksum: 10c0/0d6be1d6e1ff1ce4a159b190096bec0ee403b86502a87576af95ba42c239509ae233dead4888b1c444f9dbc0dee27dcdc89eb7c41ca93017f741121343688bbc
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-tv-0.6.0.tgz":
-  version: 0.6.0
-  resolution: "@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-tv-0.6.0.tgz"
+"@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-tv-0.6.1.tgz":
+  version: 0.6.1
+  resolution: "@gumlark/blipit-tv@https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-tv-0.6.1.tgz"
   peerDependencies:
     react: ">=18 <20"
-  checksum: 10c0/583bd80b44f52d988705d0ec2e8f0ebb4f1eca147db81565f152e70ab57c45239f29a84b97dd55599cfbfe437c427c4c1314521caa984adb154282520b1f834f
+  checksum: 10c0/ca2c94af9ca09547744c1b33182f34935266a63aca46913438b7743fe54bd603d89e0954fc5a8d056ae0b6013c406303295f86974361658e892dc10518cd67cf
   languageName: node
   linkType: hard
 
@@ -5614,9 +5615,9 @@ __metadata:
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-components-0.6.0.tgz"
-    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-core-0.6.0.tgz"
-    "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.6.0/gumlark-blipit-saves-0.6.0.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-components-0.6.1.tgz"
+    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-core-0.6.1.tgz"
+    "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.6.1/gumlark-blipit-saves-0.6.1.tgz"
     "@playwright/test": "npm:1.58.2"
     "@posthog/core": "npm:^1.74.2"
     "@testing-library/dom": "npm:^10.4.0"

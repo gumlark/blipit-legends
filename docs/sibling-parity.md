@@ -48,3 +48,9 @@ Dynasty [PR #3](https://github.com/gumlark/blipit-dynasty/pull/3) reported the s
 Both editors use LookControls for turning, zoom, face and reset. The games own their actual camera framing and fallback. Baseball shows Home and Road together, then isolates the home player to inspect a face. Hockey uses extra framing for skates, chest and gloves. Test keyboard and pinch, page zoom, free scrolling away from the model, WebGL retry, tab changes and retained edits. The 320, 390, 768, 1024 and 1440px Legends review caught jersey controls covering a face. Separate short-stage edge controls and a header row on tall stages fixed it.
 
 BackupPanel owns the file controls and review. The binary Saves package stamps game, export kind and schema. The browser tests here check baseball's 13 collections, the download and restore path, wrong-game diagnostics, rollback and cross-window verification. Core tests the codec, focus and generic interactions. Keep saves local to each sport and origin. Do not redirect an installation or import data automatically.
+
+## Boards and staging in 0.6.1
+
+[Core's board catalog](https://github.com/gumlark/blipit-core/blob/v0.6.1/docs/boards.md) owns the seven studio and promotional designs and twelve fictional sponsors. All 19 matched the original Legends renderings at 512 and 1024 pixels. The game keeps wall placement, sponsor selection and scoreboard timing. Dynasty owns rink geometry.
+
+Only staging.legends.blipit.net gets the staging title, Apple label and manifest. The root ID stays stable on that origin. Manifests request same-origin credentials for protected builds. Test the install with sign-in and check Help, recovery and startup offline. An update must wait for the player's consent during play. Deployment protection gates new requests. It cannot erase previously cached copies or local saves. Do not share credentials or progress across origins.

@@ -1,3 +1,4 @@
+import { installIdentity } from "./shared/utils/installation";
 import { PROFILE_LOCK, undoInterruptedSwitch } from "./storage/progressProfile";
 
 async function start() {
@@ -20,6 +21,7 @@ async function boot() {
     await closed;
   });
 }
+installIdentity();
 void boot().catch(() => {
   const root = document.getElementById("game")!;
   root.textContent =

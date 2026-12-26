@@ -1,4 +1,5 @@
-import { tower, wordmark } from "../../renderer/ballpark/houseSigns";
+import { tower, wordmark } from "@gumlark/blipit-components/boards";
+
 import { clamp, pop, ramp, smooth } from "../ease";
 import { bend, fill, INK, ink, oval, polygon, stroke } from "../paint";
 import type { Canvas, Commercial } from "./types";
