@@ -46,10 +46,11 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   await prepare.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status")).toContainText("Close the other");
+  await expect(prepare).toBeFocused();
   await another.close();
   await prepare.click();
   const link = page.getByText("Download backup");
-  await expect(link).toBeVisible();
+  await expect(link).toBeFocused();
   const file = await link.evaluate((a) =>
     fetch((a as HTMLAnchorElement).href).then((r) => r.text()),
   );
@@ -66,6 +67,7 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   await receiver.evaluate(() => localStorage.setItem("speed", "8"));
   await confirm.click();
   await expect(page.getByRole("status")).toContainText("verified your copy");
+  await expect(receiver.getByRole("link", { name: "Continue to Legends" })).toBeFocused();
   expect(
     await receiver.evaluate(() => [
       localStorage.getItem("speed"),
@@ -84,7 +86,9 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   await upload(file);
   await confirm.click();
   await expect(receiver.getByRole("status")).toContainText("already in use");
+  await expect(confirm).toBeFocused();
   await receiver.getByRole("button", { name: "Cancel" }).click();
+  await expect(receiver.locator("input[type=file]")).toBeFocused();
   await receiver.getByRole("button", { name: /Switch to/ }).click();
   await expect(receiver.getByRole("status")).toContainText("Earlier progress selected");
   expect(await receiver.evaluate(() => localStorage.getItem("speed"))).toBe("8");

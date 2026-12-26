@@ -38,15 +38,20 @@ function App() {
   const peer = React.useRef<Window | null>(null);
   const reviewHeading = React.useRef<HTMLHeadingElement>(null);
   const file = React.useRef<HTMLInputElement>(null);
+  const downloadLink = React.useRef<HTMLAnchorElement>(null);
+  const continueLink = React.useRef<HTMLAnchorElement>(null);
+  const retry = React.useRef<HTMLElement | null>(null);
   const running = React.useRef(false);
   const run = React.useCallback(async (task: () => Promise<void>) => {
     if (running.current) return;
+    const trigger = document.activeElement;
     running.current = true;
     setBusy(true);
     setStatus("Checking progress…");
     try {
       await task();
     } catch (error) {
+      if (trigger instanceof HTMLElement) retry.current = trigger;
       setStatus(
         error instanceof Error && error.name === "Error"
           ? error.message
@@ -58,6 +63,18 @@ function App() {
     }
   }, []);
 
+  // Disabling a busy control can return keyboard focus to the document body.
+  React.useEffect(() => {
+    if (busy) return;
+    if (document.activeElement === document.body) retry.current?.focus();
+    retry.current = null;
+  }, [busy, status]);
+  React.useEffect(() => {
+    if (download) downloadLink.current?.focus();
+  }, [download]);
+  React.useEffect(() => {
+    if (done) continueLink.current?.focus();
+  }, [done]);
   React.useEffect(() => {
     if (pending) reviewHeading.current?.focus();
   }, [pending]);
@@ -196,7 +213,7 @@ function App() {
       )}
       <p role="status">{status}</p>
       {done ? (
-        <a className="primary" href="/">
+        <a ref={continueLink} className="primary" href="/">
           Continue to Legends
         </a>
       ) : (
@@ -238,6 +255,7 @@ function App() {
                 {download && (
                   <a
                     className="primary"
+                    ref={downloadLink}
                     download={"BlipIt-Legends-" + new Date().toISOString().slice(0, 10) + ".json"}
                     href={download}
                   >

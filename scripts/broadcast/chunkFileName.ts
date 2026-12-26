@@ -7,6 +7,8 @@ const normalize = (id: string): string => id.replaceAll("\\", "/");
 
 export const chunkFileName = ({ moduleIds, facadeModuleId }: Chunk): string => {
   const has = (part: RegExp) => moduleIds.some((id) => part.test(normalize(id)));
+  // The game boots after the progress lock is acquired, including on a first offline reload.
+  if (has(/\/src\/startGame\.tsx$/)) return "assets/[name]-[hash].js";
   // Classic needs the writer offline even when Rollup shares a 3D utility with it.
   if (has(/\/packages\/broadcast\/src\/booth\/(writer|classic)\//))
     return "assets/[name]-[hash].js";
