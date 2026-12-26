@@ -4,6 +4,17 @@ import { describe, expect, it } from "vitest";
 import { chunkFileName } from "../../scripts/broadcast/chunkFileName";
 
 describe("broadcast chunk names", () => {
+  const renderer = join(
+    "/",
+    "project",
+    "packages",
+    "scene3d",
+    "src",
+    "renderer",
+    "scene",
+    "index.ts",
+  );
+
   it("precaches the Classic writer even when it shares a 3D utility", () => {
     expect(
       chunkFileName({
@@ -19,10 +30,7 @@ describe("broadcast chunk names", () => {
   it("precaches the delayed game entry even if it includes a renderer utility", () => {
     expect(
       chunkFileName({
-        moduleIds: [
-          "/project/src/startGame.tsx",
-          "/project/packages/scene3d/src/renderer/ballpark/variety.ts",
-        ],
+        moduleIds: ["/project/src/startGame.tsx", renderer],
         facadeModuleId: "/project/src/startGame.tsx",
       }),
     ).toBe("assets/[name]-[hash].js");
@@ -31,9 +39,7 @@ describe("broadcast chunk names", () => {
   it("keeps a 3D-only chunk out of the initial precache", () => {
     expect(
       chunkFileName({
-        moduleIds: [
-          join("/", "project", "packages", "scene3d", "src", "renderer", "scene", "index.ts"),
-        ],
+        moduleIds: [renderer],
         facadeModuleId: null,
       }),
     ).toBe("assets/broadcast/[name]-[hash].js");
