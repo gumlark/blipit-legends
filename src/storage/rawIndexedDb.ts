@@ -1,4 +1,5 @@
 import { expectNoDatabase } from "./deviceSpace";
+import { databaseName } from "./progressProfile";
 
 /**
  * Direct access to the IndexedDB databases behind RxDB, for when RxDB itself can't open them.
@@ -8,7 +9,7 @@ import { expectNoDatabase } from "./deviceSpace";
  * old and the new version exist.
  */
 
-const NAME_PREFIX = "rxdb-dexie-ballgame--";
+const NAME_PREFIX = `rxdb-dexie-${databaseName()}--`;
 
 const toPromise = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {

@@ -71,6 +71,11 @@ cleanupOutdatedCaches();
 // SPA navigation fallback — serve the precached index.html for every
 // same-origin navigation request so client-side routes work while offline.
 // ---------------------------------------------------------------------------
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL("/recover/index.html"), {
+    allowlist: [/^\/recover\/?(?:\?|$)/],
+  }),
+);
 registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: NOT_PAGES }));
 
 // ---------------------------------------------------------------------------

@@ -34,6 +34,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/recover/?", "destination": "/recover/index.html" },
     {
       "source": "/((?!assets/|broadcast/|.*\\.(?:ico|json|txt|xml)$).*)",
       "destination": "/index.html"

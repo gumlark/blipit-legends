@@ -234,6 +234,7 @@ const AppShell: React.FunctionComponent = () => {
               onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
               onToggleAlertMute={volume.handleToggleAlertMute}
             />
+            {!isGameRoute && <a href="/recover/">Back up or restore progress</a>}
           </AppVolumeBar>
         }
       />

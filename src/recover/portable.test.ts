@@ -1,0 +1,45 @@
+import { encodeBackup } from "@gumlark/blipit-core";
+import { describe, expect, it } from "vitest";
+
+import { COLLECTION_CONFIGS } from "@storage/db";
+
+import { review } from "./portable";
+const make = () => ({
+  prefs: { local: {}, tab: {} },
+  tables: Object.fromEntries(
+    Object.entries(COLLECTION_CONFIGS).map(([key, { schema }]) => [
+      key,
+      { version: schema.version, records: [] as object[] },
+    ]),
+  ),
+});
+const inspect = async (data: object) => review(await encodeBackup("legends", data));
+describe("portable data review before opening a database", () => {
+  it("checks each collection and ignores the time when comparing copies", async () => {
+    const data = make();
+    expect(Object.keys(data.tables)).toHaveLength(13);
+    const first = await inspect(data);
+    expect((await inspect(data)).fingerprint).toBe(first.fingerprint);
+    data.tables.seasons.version++;
+    await expect(inspect(data)).rejects.toThrow(/version/);
+    delete data.tables.seasons;
+    await expect(inspect(data)).rejects.toThrow(/incomplete/);
+  });
+  it("rejects malformed records and duplicate ids even when the checksum matches", async () => {
+    const data = make();
+    data.tables.engineGames.records.push({ id: "test" });
+    await expect(inspect(data)).rejects.toThrow(/engineGames/);
+    const row = {
+      id: "test",
+      seasonGameId: "sg",
+      status: "live",
+      updated: 10,
+      format: 1,
+      body: {},
+    };
+    data.tables.engineGames.records = [row];
+    await expect(inspect(data)).resolves.toBeTruthy();
+    data.tables.engineGames.records.push(row);
+    await expect(inspect(data)).rejects.toThrow(/duplicate/);
+  });
+});

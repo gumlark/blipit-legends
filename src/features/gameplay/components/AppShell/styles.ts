@@ -51,6 +51,17 @@ export const AppVolumeBar = styled.div`
   label {
     font-size: ${({ theme }) => theme.fontSizes.sub};
   }
+  a {
+    display: inline-flex;
+    align-items: center;
+    color: inherit;
+    font-weight: 700;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    text-underline-offset: 0.2em;
+  }
+  a:focus-visible {
+    outline: solid currentColor;
+  }
   button,
   input {
     min-height: ${({ theme }) => theme.sizes.btnLg};

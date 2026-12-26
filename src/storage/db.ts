@@ -42,6 +42,7 @@ import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 addRxPlugin(RxDBMigrationSchemaPlugin);
 
 import { watchOpening, watchWrites } from "./deviceSpace";
+import { databaseName, validName } from "./progressProfile";
 import type {
   BatterGameStatRecord,
   CompletedGameRecord,
@@ -112,7 +113,7 @@ async function giveLooks(db: BallgameDb): Promise<void> {
 
 const UPGRADE_STOPPED_CODE = "UPGRADE_STOPPED";
 
-const COLLECTION_CONFIGS = {
+export const COLLECTION_CONFIGS = {
   saves: savesV1CollectionConfig,
   events: eventsV1CollectionConfig,
   teams: teamsV1CollectionConfig,
@@ -169,7 +170,8 @@ async function upgradeCollections(db: BallgameDb): Promise<void> {
 
 async function initDb(
   storage: RxStorage<unknown, unknown>,
-  name = "ballgame",
+  name = databaseName(),
+  rawCopy = false,
 ): Promise<BallgameDb> {
   const db = await createRxDatabase<DbCollections>({
     name,
@@ -192,6 +194,7 @@ async function initDb(
     );
     await db.addCollections(withoutAutoMigrate(COLLECTION_CONFIGS));
     await upgradeCollections(db);
+    if (rawCopy) return db;
     await restoreHiddenTeams(db);
     await giveShirtNumbers(db);
     await giveLooks(db);
@@ -204,6 +207,11 @@ async function initDb(
   }
 }
 
+/** Explicitly named, short-lived handles for the isolated recovery page. */
+export function openTransferDatabase(name: string): Promise<BallgameDb> {
+  if (!validName(name)) throw new Error("Invalid progress name.");
+  return initDb(getRxStorageDexie(), name, true);
+}
 let dbPromise: Promise<BallgameDb> | null = null;
 
 /** Why the data on this device can't be opened by this version of the app, if it can't. */

@@ -63,6 +63,10 @@ export default defineConfig(({ mode }) => ({
     // public anyway, and only an open developer console downloads them.
     sourcemap: true,
     rollupOptions: {
+      input: {
+        index: path.resolve(__dirname, "src/index.html"),
+        recovery: path.resolve(__dirname, "src/recover/index.html"),
+      },
       output: {
         chunkFileNames: chunkFileName,
         manualChunks(id) {
