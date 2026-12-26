@@ -20,6 +20,7 @@ import { useShortRosters } from "@feat/leagues/hooks/useShortRosters";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import { problemText } from "@feat/space/problemText";
+import { Steps } from "@gumlark/blipit-components/game/Wizard/Steps";
 import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate, useSearchParams } from "react-router";
@@ -55,7 +56,6 @@ import {
   FieldLabel,
   FooterActions,
   PlayingIn,
-  Progress,
   RadioOption,
   RadioRow,
   RangeInput,
@@ -653,29 +653,15 @@ function LeagueSetupWizardInner(): React.ReactElement {
         open
         footer={footer}
       >
-        <Progress
+        <Steps
           ref={progressRef}
-          tabIndex={-1}
-          aria-label={`League setup, step ${position + 1} of ${steps.length}, ${STEP_LABELS[state.step]}`}
-        >
-          {steps.map((step, index) => (
-            <li key={step} aria-current={step === state.step ? "step" : undefined}>
-              {index < position ? (
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={() => {
-                    for (let i = position; i > index; i--) changeStep("PREV_STEP");
-                  }}
-                >
-                  {STEP_LABELS[step]}
-                </button>
-              ) : (
-                STEP_LABELS[step]
-              )}
-            </li>
-          ))}
-        </Progress>
+          steps={steps.map((step) => STEP_LABELS[step])}
+          position={position}
+          disabled={creating}
+          onBack={(index) => {
+            for (let i = position; i > index; i--) changeStep("PREV_STEP");
+          }}
+        />
         {stepContent}
       </WizardDialog>
       {question}

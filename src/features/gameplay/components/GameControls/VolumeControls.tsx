@@ -1,8 +1,6 @@
 import * as React from "react";
 
-import Icon from "@shared/components/Icon";
-
-import { RangeInput, VolumeIcon, VolumeRow } from "./styles";
+import { VolumeRow } from "@gumlark/blipit-components/game/Volume/index";
 
 type Props = {
   showLabels?: boolean;
@@ -24,46 +22,23 @@ const VolumeControls: React.FunctionComponent<Props> = ({
   onToggleAlertMute,
 }) => (
   <>
-    <VolumeRow>
-      <VolumeIcon
-        type="button"
-        onClick={onToggleAnnouncementMute}
-        title={announcementVolume === 0 ? "Unmute announcements" : "Mute announcements"}
-        aria-label={announcementVolume === 0 ? "Unmute announcements" : "Mute announcements"}
-      >
-        <Icon name={announcementVolume === 0 ? "mute" : "sound"} />
-      </VolumeIcon>
-      {showLabels && "Announcers"}
-      <RangeInput
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
-        value={announcementVolume}
-        onChange={onAnnouncementVolumeChange}
-        aria-label="Announcement volume"
-      />
-    </VolumeRow>
-    <VolumeRow>
-      <VolumeIcon
-        type="button"
-        onClick={onToggleAlertMute}
-        title={alertVolume === 0 ? "Unmute music" : "Mute music"}
-        aria-label={alertVolume === 0 ? "Unmute music" : "Mute music"}
-      >
-        <Icon name={alertVolume === 0 ? "mute" : "music"} />
-      </VolumeIcon>
-      {showLabels && "Music"}
-      <RangeInput
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
-        value={alertVolume}
-        onChange={onAlertVolumeChange}
-        aria-label="Music volume"
-      />
-    </VolumeRow>
+    <VolumeRow
+      volume={announcementVolume}
+      label={showLabels && "Announcers"}
+      muteLabel="announcements"
+      sliderLabel="Announcement volume"
+      onToggle={onToggleAnnouncementMute}
+      onChange={onAnnouncementVolumeChange}
+    />
+    <VolumeRow
+      volume={alertVolume}
+      label={showLabels && "Music"}
+      muteLabel="music"
+      sliderLabel="Music volume"
+      icon="music"
+      onToggle={onToggleAlertMute}
+      onChange={onAlertVolumeChange}
+    />
   </>
 );
 
