@@ -23,6 +23,8 @@ import type { Character, CharacterLibrary, DrawLogos, TeamLook } from "./types";
 
 export interface UniformTeam {
   colors: TeamColors;
+  /** A player can try either jersey. The team view can also compare both. */
+  site?: "home" | "road" | "both";
   abbreviation: string;
   /** What the logo is drawn from. */
   logo: NonNullable<TeamLook["logo"]>;
@@ -140,10 +142,12 @@ export class UniformScene {
 
   /** Resolves once they are in the picture. Until then, whoever was there stays. */
   async dress(
-    { colors, abbreviation, logo }: UniformTeam,
+    { colors, abbreviation, logo, site }: UniformTeam,
     players: readonly UniformPlayer[] = SAMPLE_PLAYERS,
   ): Promise<void> {
     const asked = ++this.asked;
+    if (site && site !== "both" && players.length === 2)
+      players = [players[site === "home" ? 0 : 1]];
     await this.library.welcome(players);
     if (asked !== this.asked) return;
     this.cast.forEach((character) => character.dispose());
@@ -154,7 +158,7 @@ export class UniformScene {
         id,
         kind: "player",
         ...(look && { physique: shapeOf(look) }),
-        look: { ...colors, home: i === 0, abbreviation, logo },
+        look: { ...colors, home: site !== "road" && i === 0, abbreviation, logo },
         jerseyName: lastName,
         jerseyNumber: number,
         head: bats ? "helmet" : "cap",
@@ -186,6 +190,14 @@ export class UniformScene {
     if (shot === this.shot) return;
     this.shot = shot;
     this.aim();
+    this.draw();
+  }
+
+  /** Optical zoom around the selected shot. Reframing and resizing retain the lens. */
+  zoom(factor: number): void {
+    if (!Number.isFinite(factor) || factor <= 0 || factor === this.camera.zoom) return;
+    this.camera.zoom = factor;
+    this.camera.updateProjectionMatrix();
     this.draw();
   }
 

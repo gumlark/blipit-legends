@@ -1,20 +1,18 @@
 import "@fontsource-variable/inter";
 import "@fontsource/barlow-condensed/latin-700.css";
+import "@gumlark/blipit-components/backup.css";
 import "./styles.css";
 
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 
-import {
-  matchesTransfer,
-  maxBackupBytes,
-  transferMessage,
-  transferPair,
-} from "@gumlark/blipit-core/progress";
+import { BackupPanel } from "@gumlark/blipit-components/game/BackupPanel/index";
+import { matchesTransfer, transferMessage, transferPair } from "@gumlark/blipit-core/progress";
+import { extension, maxFileBytes, SaveFileError } from "@gumlark/blipit-saves";
 
 import { directory, exclusive } from "@storage/progressProfile";
 
-import { backup, restore, review, switchBack } from "./portable";
+import { backup, backupFile, restore, review, reviewFile, switchBack } from "./portable";
 
 const pair = transferPair(location.origin);
 const from = pair && location.origin === pair.from ? pair : null;
@@ -53,7 +51,7 @@ function App() {
     } catch (error) {
       if (trigger instanceof HTMLElement) retry.current = trigger;
       setStatus(
-        error instanceof Error && error.name === "Error"
+        error instanceof SaveFileError || (error instanceof Error && error.name === "Error")
           ? error.message
           : "Could not complete this step. Check storage space and try again.",
       );
@@ -155,22 +153,20 @@ function App() {
   }
   function save() {
     void run(async () => {
-      const text = await backup();
-      const link = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      const bytes = await backupFile();
+      const link = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
       setDownload(link);
       setStatus(
         "Your file is ready. Keep it private and save it before removing an installed game.",
       );
     });
   }
-  function choose(event: React.ChangeEvent<HTMLInputElement>) {
-    const picked = event.target.files?.[0];
-    event.target.value = "";
-    if (!picked || busy) return;
+  function choose(picked: File) {
+    if (busy) return;
     void run(async () => {
-      if (picked.size > maxBackupBytes) throw new Error("Choose a file smaller than 128 MB.");
+      if (picked.size > maxFileBytes) throw new Error("Choose a file no larger than 128 MiB.");
       setViaTab(false);
-      setPending(await review(await picked.text()));
+      setPending(await reviewFile(await picked.arrayBuffer()));
       setStatus("Review your backup before using it.");
     });
   }
@@ -218,85 +214,66 @@ function App() {
         </a>
       ) : (
         <>
-          {pending ? (
+          {from && !sent && !pending && (
+            <button type="button" disabled={busy} onClick={send} className="primary">
+              Copy to {new URL(from.to).hostname}
+            </button>
+          )}
+          <BackupPanel
+            busy={busy}
+            instructions="Close other Legends windows on this site before starting. Download the .blipit file here, then open it in the game where you want to play."
+            fileLabel="Open a Legends backup (.blipit)"
+            accept={extension}
+            fileRef={file}
+            downloadRef={downloadLink}
+            reviewRef={reviewHeading}
+            onPrepare={save}
+            onChoose={choose}
+            download={
+              download
+                ? {
+                    href: download,
+                    filename: "BlipIt-Legends-" + new Date().toISOString().slice(0, 10) + extension,
+                  }
+                : null
+            }
+            review={
+              pending
+                ? {
+                    label: "Baseball Legends · Full progress",
+                    created: new Date(pending.created).toLocaleString(),
+                    summary: pending.summary,
+                    warning:
+                      "Only open a backup you trust. This copy will become active. Your current progress stays separate and you can switch back here.",
+                  }
+                : null
+            }
+            onConfirm={confirm}
+            onCancel={cancel}
+          >
+            {from && <a href={from.to + "/recover/"}>Open the new game to restore a file</a>}
+          </BackupPanel>
+          {!pending && previous.length > 0 && (
             <section>
-              <h2 ref={reviewHeading} tabIndex={-1}>
-                Check your backup
-              </h2>
-              <p>{new Date(pending.created).toLocaleString()}</p>
-              <p>{pending.summary}</p>
-              <p>
-                Only open a backup you trust. This copy will become active. Your current progress
-                stays separate and you can switch back here.
-              </p>
-              <button type="button" className="primary" onClick={confirm} disabled={busy}>
-                Use this copy
-              </button>
-              <button type="button" disabled={busy} onClick={cancel}>
-                Cancel
-              </button>
+              <h2>Earlier progress</h2>
+              <p>Switching keeps the current copy available here.</p>
+              {previous.map((item) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await switchBack(item.name);
+                      setDone(true);
+                      setStatus("Earlier progress selected.");
+                    })
+                  }
+                >
+                  Switch to {new Date(item.left).toLocaleString()}
+                </button>
+              ))}
             </section>
-          ) : (
-            <>
-              {from && !sent && (
-                <button type="button" disabled={busy} onClick={send} className="primary">
-                  Copy to {new URL(from.to).hostname}
-                </button>
-              )}
-              <section>
-                <h2>Use a backup file</h2>
-                <p>
-                  Close other Legends windows on this site before starting. Download the file here,
-                  then open it in the game where you want to play.
-                </p>
-                <button type="button" disabled={busy} onClick={save}>
-                  Prepare backup
-                </button>
-                {download && (
-                  <a
-                    className="primary"
-                    ref={downloadLink}
-                    download={"BlipIt-Legends-" + new Date().toISOString().slice(0, 10) + ".json"}
-                    href={download}
-                  >
-                    Download backup
-                  </a>
-                )}
-                <label>
-                  Open a Legends backup
-                  <input
-                    ref={file}
-                    type="file"
-                    accept=".json,application/json"
-                    disabled={busy}
-                    onChange={choose}
-                  />
-                </label>
-                {from && <a href={from.to + "/recover/"}>Open the new game to restore a file</a>}
-              </section>
-              {previous.length > 0 && (
-                <section>
-                  <h2>Earlier progress</h2>
-                  <p>Switching keeps the current copy available here.</p>
-                  {previous.map((item) => (
-                    <button
-                      key={item.name}
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () => {
-                          await switchBack(item.name);
-                          setDone(true);
-                          setStatus("Earlier progress selected.");
-                        })
-                      }
-                    >
-                      Switch to {new Date(item.left).toLocaleString()}
-                    </button>
-                  ))}
-                </section>
-              )}
-            </>
           )}
           {!pending && !busy && (
             <a href={sent && from ? from.to + "/" : "/"}>

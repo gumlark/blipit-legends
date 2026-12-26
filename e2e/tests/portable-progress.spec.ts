@@ -1,5 +1,6 @@
+import { decodeFile, encodeFile } from "@gumlark/blipit-saves";
 import { expect, test } from "@playwright/test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
 // Exercise the real origins in a fresh browser context. All requests, including
@@ -51,11 +52,16 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   await prepare.click();
   const link = page.getByText("Download backup");
   await expect(link).toBeFocused();
-  const file = await link.evaluate((a) =>
-    fetch((a as HTMLAnchorElement).href).then((r) => r.text()),
-  );
-  expect(file).not.toContain("never-transfer");
-  expect(Object.keys(JSON.parse(file).body.data.tables)).toHaveLength(13);
+  const waiting = page.waitForEvent("download");
+  await link.click();
+  const download = await waiting;
+  expect(download.suggestedFilename()).toMatch(/BlipIt-Legends-.*[.]blipit$/);
+  const file = readFileSync(await download.path());
+  const expected = { game: "legends", kind: "progress", schemaVersion: 1 } as const;
+  const { data } = await decodeFile(file, expected);
+  expect(JSON.stringify(data)).not.toContain("never-transfer");
+  expect(Object.keys((data as { tables: object }).tables)).toHaveLength(13);
+  await download.delete();
   const opened = context.waitForEvent("page");
   const action = page.getByRole("button", { name: /Copy to/ });
   if (info.project.use.hasTouch) await action.tap();
@@ -75,13 +81,19 @@ test("a new address verifies the copy and preserves earlier progress", async ({
     ]),
   ).toEqual(["3", "{}"]);
   await receiver.goto(to + "/recover/");
-  const upload = (content: string) =>
+  const upload = (content: Uint8Array) =>
     receiver.locator("input[type=file]").setInputFiles({
-      name: "backup.json",
-      mimeType: "application/json",
+      name: "backup.blipit",
+      mimeType: "application/octet-stream",
       buffer: Buffer.from(content),
     });
-  await upload(file.replace("teamDraft:7", "teamDraft:8"));
+  await upload(await encodeFile({ ...expected, game: "dynasty", data: {} }));
+  await expect(receiver.getByRole("status")).toContainText("different BlipIt game");
+  await upload(await encodeFile({ ...expected, kind: "team", data: {} }));
+  await expect(receiver.getByRole("status")).toContainText("different type");
+  const broken = Buffer.from(file);
+  broken[broken.length - 1] ^= 1;
+  await upload(broken);
   await expect(receiver.getByRole("status")).toContainText("damaged");
   await upload(file);
   await confirm.click();
@@ -93,4 +105,43 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   await expect(receiver.getByRole("status")).toContainText("Earlier progress selected");
   expect(await receiver.evaluate(() => localStorage.getItem("speed"))).toBe("8");
   expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("3");
+});
+
+test("a .blipit file restores on its own and leaves the previous profile available", async ({
+  page,
+}) => {
+  await page.goto("/recover/");
+  await page.evaluate(() => localStorage.setItem("speed", "3"));
+  await page.getByRole("button", { name: "Prepare backup" }).click();
+  const ready = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download backup" }).click();
+  const download = await ready;
+  const file = readFileSync(await download.path());
+  await download.delete();
+  expect(file.subarray(0, 6).toString()).toBe("BLIPIT");
+  await page.evaluate(() => localStorage.setItem("speed", "8"));
+  await page.reload();
+  const picker = page.locator("input[type=file]");
+  await picker.setInputFiles({
+    name: "invalid.blipit",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"speed":1}'),
+  });
+  await expect(page.getByRole("status")).toContainText("supported .blipit");
+  expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("8");
+  await picker.setInputFiles({
+    name: "game.blipit",
+    mimeType: "application/octet-stream",
+    buffer: file,
+  });
+  await expect(page.getByRole("heading", { name: "Check your backup" })).toBeFocused();
+  await page.getByRole("button", { name: "Use this copy" }).press("Enter");
+  // Restoring reopens every collection and reads it back before changing profiles.
+  await expect(page.getByRole("status")).toContainText("saved and verified", { timeout: 30_000 });
+  await expect(page.getByRole("link", { name: "Continue to Legends" })).toBeFocused();
+  await page.reload();
+  expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("3");
+  await page.getByRole("button", { name: /Switch to/ }).click();
+  await expect(page.getByRole("status")).toContainText("Earlier progress selected");
+  expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("8");
 });

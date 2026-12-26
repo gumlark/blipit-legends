@@ -2,6 +2,12 @@
 
 Use Settings outside a live game, then Back up or restore progress. The recovery page is a separate HTML entry at /recover/. It starts no game, seeds no teams, offers no new service worker and contains no analytics or recording. It has its own precached document for existing offline installations.
 
+## File format and address rollout
+
+Legends writes and accepts binary .blipit files through @gumlark/blipit-saves. The stamp is legends, progress, schema 1. Only the window-to-window handoff uses the separate string protocol. The same record and preference validation, duplicate detection and verified-copy requirements apply to both paths. Team and single-game tools cannot replace a whole profile.
+
+Keep the current production and staging addresses available. Rehearse opt-in transfer between staging origins first. Test browser, installed app, offline launch, interrupted copy and return to the original device. Do not redirect a player away from the only origin that can read their records. An address change requires matched recovery builds, explicit confirmation, a verified destination and separate owner approval. Leave the original recovery page reachable.
+
 ## What travels
 
 The versioned Legends envelope carries all 13 app collections, their schema versions and selected game preferences. This includes the active engine's games and events, rosters, seasons, career records, broadcast preferences, the current tab's pending games and drafts. Other tabs' session storage cannot be read. Downloaded voice packs and media, browser permissions and analytics identifiers stay behind. Original single-game exports remain separate.

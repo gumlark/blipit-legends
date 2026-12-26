@@ -43,7 +43,7 @@ export const Workspace = styled.div<{ $layout: Layout }>`
       $layout !== "players" &&
       css`
         display: grid;
-        grid-template-columns: 2fr 3fr;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
         grid-template-rows: minmax(0, 1fr);
       `}
   }
@@ -60,7 +60,7 @@ export const Workspace = styled.div<{ $layout: Layout }>`
 /** Holds the one 3D picture. It is never taken away, only hidden, so that it loads once. */
 export const Picture = styled.div<{ $layout: Layout }>`
   flex: none;
-  height: min(30dvh, 200px);
+  height: clamp(160px, 30dvh, 220px);
   ${({ $layout }) => $layout === "players" && "display: none;"}
 
   ${mq.twoColumns} {
@@ -233,10 +233,17 @@ export const StageFrame = styled.div`
   position: relative;
   display: grid;
   place-items: center;
+  container-type: size;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
   background: ${({ theme }) => theme.colors.bgSurface};
   border-radius: ${({ theme }) => theme.radii.lg};
+
+  /* Keep the drawing or model in the flexible row when the choices move to the edges. */
+  > :nth-child(2) {
+    grid-row: 2;
+  }
 `;
 
 export const PictureNote = styled.div`
@@ -249,16 +256,62 @@ export const PictureNote = styled.div`
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
 
-/** Names a uniform, under the player who wears it. */
-export const PictureCaption = styled.span<{ $side: "left" | "right" }>`
+/** Keep the centre of the shot open, especially in a face close-up. */
+export const UniformChoices = styled.div`
   position: absolute;
-  bottom: ${({ theme }) => theme.spacing.sm};
-  ${({ $side }) => $side}: ${({ theme }) => theme.spacing.md};
-  padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.sm};
-  color: ${({ theme }) => theme.colors.textPrimary};
-  background: ${({ theme }) => theme.colors.bgSurface};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
+  top: ${({ theme }) => theme.spacing.xs};
+  left: ${({ theme }) => theme.spacing.xs};
+  right: ${({ theme }) => theme.spacing.xs};
+  z-index: 1;
+  display: grid;
+  justify-self: stretch;
+  grid-template-columns: max-content 1fr max-content;
+  gap: ${({ theme }) => theme.spacing.xs};
+  pointer-events: none;
+
+  /* On short, wide pictures only the sides are free. Keep taps in the middle for the camera. */
+  button:nth-child(2) {
+    grid-column: 3;
+  }
+  button:nth-child(3) {
+    grid-column: 1;
+  }
+
+  /* On taller pictures the uniforms fill the width, so give these a row of their own. */
+  @container (min-height: 244px) {
+    position: static;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding-bottom: ${({ theme }) => theme.spacing.xs};
+  }
+
+  button {
+    pointer-events: auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 ${({ theme }) => theme.spacing.sm};
+    color: ${({ theme }) => theme.colors.textLink};
+    background: ${({ theme }) => theme.colors.bgSurface};
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    border-radius: ${({ theme }) => theme.radii.lg};
+    font: inherit;
+    font-size: ${({ theme }) => theme.fontSizes.base};
+    font-weight: 600;
+    cursor: pointer;
+    &[aria-pressed="true"] {
+      color: ${({ theme }) => theme.colors.accentBright};
+      border-color: currentColor;
+      box-shadow: inset 0 -2px currentColor;
+    }
+    &:hover {
+      color: ${({ theme }) => theme.colors.textPrimary};
+    }
+    &:focus-visible {
+      outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+      outline-offset: -4px;
+    }
+  }
 `;
 
 const focusRing = css`

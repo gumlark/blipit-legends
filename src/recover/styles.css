@@ -55,14 +55,8 @@ p {
   border-left: 4px solid #ffd477;
   padding-left: 0.8rem;
 }
-label {
-  font-weight: 600;
-  display: block;
-  margin-top: 1rem;
-}
 a,
-button,
-input::file-selector-button {
+button {
   color: #ffd477;
   font: inherit;
   font-weight: 700;
@@ -71,7 +65,6 @@ input::file-selector-button {
   align-items: center;
 }
 button,
-input,
 .primary {
   display: block;
   max-width: 100%;
@@ -87,11 +80,6 @@ input,
   color: inherit;
   cursor: pointer;
 }
-input::file-selector-button {
-  background: transparent;
-  border: 0;
-  padding-right: 0.75rem;
-}
 .primary {
   background: #ffd477;
   color: #061917;
@@ -104,7 +92,7 @@ input::file-selector-button {
 button:disabled {
   opacity: 0.65;
 }
-button:enabled:hover,
+button:enabled:not([aria-disabled="true"]):hover,
 a:hover {
   filter: brightness(1.15);
 }

@@ -1,9 +1,10 @@
 import { encodeBackup } from "@gumlark/blipit-core/progress";
+import { encodeFile } from "@gumlark/blipit-saves";
 import { describe, expect, it } from "vitest";
 
 import { COLLECTION_CONFIGS } from "@storage/db";
 
-import { review } from "./portable";
+import { review, reviewFile } from "./portable";
 const make = () => ({
   prefs: { local: {}, tab: {} },
   tables: Object.fromEntries(
@@ -15,6 +16,14 @@ const make = () => ({
 });
 const inspect = async (data: object) => review(await encodeBackup("legends", data));
 describe("portable data review before opening a database", () => {
+  it("matches file and handoff fingerprints and checks the baseball collection version", async () => {
+    const data = make();
+    const stamp = { game: "legends", kind: "progress", schemaVersion: 1, data } as const;
+    const file = await encodeFile(stamp);
+    expect((await reviewFile(file.buffer)).fingerprint).toBe((await inspect(data)).fingerprint);
+    data.tables.seasons.version++;
+    await expect(reviewFile((await encodeFile(stamp)).buffer)).rejects.toThrow(/version/);
+  });
   it("checks each collection and ignores the time when comparing copies", async () => {
     const data = make();
     expect(Object.keys(data.tables)).toHaveLength(13);

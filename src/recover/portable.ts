@@ -1,4 +1,5 @@
 import { decodeBackup, encodeBackup } from "@gumlark/blipit-core/progress";
+import { decodeFile, encodeFile } from "@gumlark/blipit-saves";
 import type { RxCollection } from "rxdb";
 import { createAjv } from "rxdb/plugins/validate-ajv";
 
@@ -68,16 +69,22 @@ async function snapshot() {
   try {
     const data = { tables: await read(db), prefs: preferences() };
     validate(data);
-    return encodeBackup("legends", data);
+    return data;
   } finally {
     await db.close();
   }
 }
 // A read-only file is still useful when the browser lacks Web Locks.
-export const backup = () => (navigator.locks ? exclusive(snapshot) : snapshot());
+const readProgress = () => (navigator.locks ? exclusive(snapshot) : snapshot());
 
-export async function review(file: string) {
-  const { data, created } = await decodeBackup(file, "legends");
+const stamp = { game: "legends", kind: "progress", schemaVersion: 1 } as const;
+// The cross-window protocol carries strings. Files only use the binary container.
+export const backup = async () => encodeBackup(stamp.game, await readProgress());
+export const backupFile = async () => encodeFile({ ...stamp, data: await readProgress() });
+export const review = async (file: string) => checkProgress(await decodeBackup(file, stamp.game));
+export const reviewFile = async (file: ArrayBuffer) => checkProgress(await decodeFile(file, stamp));
+
+async function checkProgress({ data, created }: { data: unknown; created: string }) {
   const progress = data as Data;
   validate(progress);
   const bytes = new TextEncoder().encode(canonical(progress));

@@ -2,9 +2,9 @@
 
 This document is the visual source of truth for BlipIt Legends.
 
-- `src/shared/theme.ts` re-exports the [Legends theme in Components](https://github.com/gumlark/blipit-core/blob/v0.5.1/packages/components/src/theme.ts). Change shared tokens and their contrast tests in Core.
+- `src/shared/theme.ts` re-exports the [Legends theme in Components](https://github.com/gumlark/blipit-core/blob/v0.6.0/packages/components/src/theme.ts). Change shared tokens and their contrast tests in Core.
 - Type binding: `src/styled.d.ts`
-- `src/shared/utils/mediaQueries.ts` exposes the [shared breakpoints](https://github.com/gumlark/blipit-core/blob/v0.5.1/packages/components/src/mediaQueries.ts). Keep the SCSS mirror in sync.
+- `src/shared/utils/mediaQueries.ts` exposes the [shared breakpoints](https://github.com/gumlark/blipit-core/blob/v0.6.0/packages/components/src/mediaQueries.ts). Keep the SCSS mirror in sync.
 - Last audited: 2026-05-11 (Sprint 1, Story 1.2)
 
 ## Sprint 1 audited contrast tokens (F6 Tier 1)

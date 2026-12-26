@@ -18,17 +18,21 @@ vi.mock("three", async (importOriginal) => {
   };
 });
 
+const dressed = vi.hoisted(() => vi.fn());
 vi.mock("./characters", () => ({
   loadCharacterLibrary: vi.fn(async () => ({
     welcome: vi.fn(),
-    create: ({ id }: { id: string }) => ({
-      object: new Group(),
-      scale: id === "tall" ? 1.1 : 1,
-      setDistance: vi.fn(),
-      applyPose: vi.fn(),
-      setBat: vi.fn(),
-      dispose: vi.fn(),
-    }),
+    create: ({ id, look }: { id: string; look: { home: boolean } }) => {
+      dressed(id, look.home);
+      return {
+        object: new Group(),
+        scale: id === "tall" ? 1.1 : 1,
+        setDistance: vi.fn(),
+        applyPose: vi.fn(),
+        setBat: vi.fn(),
+        dispose: vi.fn(),
+      };
+    },
     dispose: vi.fn(),
   })),
 }));
@@ -57,12 +61,26 @@ describe("UniformScene shots", () => {
     scene.resize(400, 600);
     await scene.dress(team, [SAMPLE_PLAYERS[0]]);
     const normalDistance = camera.position.z;
+    const projection = camera.projectionMatrix.elements[5];
+    scene.zoom(1.25);
+    expect(camera.projectionMatrix.elements[5]).toBeCloseTo(projection * 1.25);
+    scene.zoom(Number.NaN);
+    expect(camera.zoom).toBe(1.25);
     scene.frameOn("face");
     expect(camera.position.y).toBeCloseTo(1.695);
     expect(camera.position.z).toBeLessThan(normalDistance);
     const portraitDistance = camera.position.z;
+    await scene.dress({ ...team, site: "road" }, [SAMPLE_PLAYERS[0]]);
+    expect(dressed).toHaveBeenLastCalledWith(SAMPLE_PLAYERS[0].id, false);
+    await scene.dress({ ...team, site: "road" });
+    expect(dressed).toHaveBeenLastCalledWith(SAMPLE_PLAYERS[1].id, false);
+    await scene.dress({ ...team, site: "home" });
+    expect(dressed).toHaveBeenLastCalledWith(SAMPLE_PLAYERS[0].id, true);
     scene.resize(600, 400);
     expect(camera.position.z).toBeLessThanOrEqual(portraitDistance);
+    expect(camera.zoom).toBe(1.25);
+    scene.zoom(1);
+    expect(camera.projectionMatrix.elements[5]).toBeCloseTo(projection);
     await scene.dress(team, [SAMPLE_PLAYERS[0]]);
     expect(camera.position.y).toBeCloseTo(1.695);
     await scene.dress(team, [{ ...SAMPLE_PLAYERS[0], id: "tall" }]);
