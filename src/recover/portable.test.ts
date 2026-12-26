@@ -1,4 +1,4 @@
-import { encodeBackup } from "@gumlark/blipit-core";
+import { encodeBackup } from "@gumlark/blipit-core/progress";
 import { describe, expect, it } from "vitest";
 
 import { COLLECTION_CONFIGS } from "@storage/db";

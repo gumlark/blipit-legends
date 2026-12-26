@@ -10,7 +10,7 @@ import {
   maxBackupBytes,
   transferMessage,
   transferPair,
-} from "@gumlark/blipit-core";
+} from "@gumlark/blipit-core/progress";
 
 import { directory, exclusive } from "@storage/progressProfile";
 

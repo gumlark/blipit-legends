@@ -35,12 +35,15 @@ it("names Gumlark as the publisher of the game and the site", () => {
 });
 
 it("sends an address of the app to the game, but not a missing file", () => {
-  const [{ source }] = JSON.parse(read("vercel.json")).rewrites;
-  const toTheGame = new RegExp(`^${source}$`);
+  const rules: { source: string; destination: string }[] = JSON.parse(read("vercel.json")).rewrites;
+  const destination = (url: string) =>
+    rules.find((rule) => new RegExp("^" + rule.source + "$").test(url))?.destination;
+  for (const address of ["/recover", "/recover/"])
+    expect(destination(address)).toBe("/recover/index.html");
   for (const address of ["/teams/ct_abc123/edit", "/leagues/new", "/help/nope/", "/"])
-    expect(address).toMatch(toTheGame);
+    expect(destination(address)).toBe("/index.html");
   for (const address of ["/favicon.ico", "/llms.txt", "/help/nope.xml", "/assets/old.js"])
-    expect(address).not.toMatch(toTheGame);
+    expect(destination(address)).toBeUndefined();
 });
 
 it("has the service worker leave the same files alone, with or without a query", () => {

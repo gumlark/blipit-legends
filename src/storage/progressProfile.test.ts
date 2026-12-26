@@ -39,19 +39,23 @@ describe("portable progress profiles", () => {
   });
   it("rolls back a failed settings write without changing the selected database", () => {
     localStorage.setItem("speed", "1");
-    const set = Storage.prototype.setItem;
-    const fail = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string,
-    ) {
-      if (key === "speed" && value === "5") throw new DOMException("Full", "QuotaExceededError");
-      set.call(this, key, value);
+    const real = localStorage;
+    vi.stubGlobal("localStorage", {
+      get length() {
+        return real.length;
+      },
+      key: (n: number) => real.key(n),
+      getItem: (key: string) => real.getItem(key),
+      removeItem: (key: string) => real.removeItem(key),
+      setItem(key: string, value: string) {
+        if (key === "speed" && value === "5") throw new DOMException("Full", "QuotaExceededError");
+        real.setItem(key, value);
+      },
     });
     try {
-      expect(() => selectProfile({ name }, prefs)).toThrow();
+      expect(() => selectProfile({ name }, prefs)).toThrow(/Full/);
     } finally {
-      fail.mockRestore();
+      vi.unstubAllGlobals();
     }
     expect(databaseName()).toBe("ballgame");
     expect(localStorage.getItem("speed")).toBe("1");

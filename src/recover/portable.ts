@@ -1,4 +1,4 @@
-import { decodeBackup, encodeBackup } from "@gumlark/blipit-core";
+import { decodeBackup, encodeBackup } from "@gumlark/blipit-core/progress";
 import type { RxCollection } from "rxdb";
 import { createAjv } from "rxdb/plugins/validate-ajv";
 

@@ -63,7 +63,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource/barlow-condensed": "^5.2.5",
-    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.3.0/gumlark-blipit-core-0.3.0.tgz",
+    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.4.0/gumlark-blipit-core-0.4.0.tgz",
     "@posthog/core": "^1.74.2",
     "@vercel/analytics": "^2.0.1",
     "nanoid": "3.3.18",
