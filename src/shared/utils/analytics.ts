@@ -56,7 +56,8 @@ const flush = (): void => {
   waiting = [];
   for (const event of batch) {
     try {
-      window.blipitReport?.(...event);
+      const report = window.blipitReport;
+      if (navigator.onLine && report && (!report.canSend || report.canSend())) report(...event);
     } catch {
       // Statistics are never worth an error in the game.
     }

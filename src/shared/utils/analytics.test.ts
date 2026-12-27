@@ -119,3 +119,21 @@ it("rechecks the current host policy before accepting an event", () => {
     delete window.blipitReport!.canSend;
   }
 });
+
+it("drops pending events if consent changes before idle delivery", () => {
+  const reporter = window.blipitReport!;
+  let allowed = true;
+  reporter.canSend = () => allowed;
+  try {
+    analytics.sendEvent("team_saved", { how: "new" });
+    analytics.sendEvent("one");
+    allowed = false;
+    vi.runAllTimers();
+    allowed = true;
+    analytics.sendEvent("team_saved", { how: "edit" });
+    vi.runAllTimers();
+    expect(report.mock.calls).toEqual([["team_saved", { how: "edit" }, "/"]]);
+  } finally {
+    delete reporter.canSend;
+  }
+});
