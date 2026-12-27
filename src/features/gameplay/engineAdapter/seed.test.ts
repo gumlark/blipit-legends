@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { readableSeed } from "./seed";
 
@@ -37,7 +37,7 @@ describe("seeds", () => {
 
   it("plays review-1 and review-2 as two different games", () => {
     const [one, two] = ["review-1", "review-2"].map((text) => {
-      const game = startNewEngineGame(seedOf(text));
+      const game = startEngineGame(seedOf(text));
       for (let i = 0; i < 60; i++) game.pitch();
       return game.log;
     });

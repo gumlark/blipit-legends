@@ -1,6 +1,6 @@
 /**
- * Turns a game of the old engine into one that the new engine plays on, from where it stands:
- * inning, score, outs, count, runners, lineups, pitch counts and everything in the box score.
+ * Convert a snapshot save to a session, keeping the inning, score, outs, count, runners,
+ * lineups, pitch counts and box score.
  */
 import {
   type BatterLine,
@@ -38,7 +38,7 @@ const activePitcher = (state: State, side: Side): string | undefined =>
 /** Outs and other turns at bat that ended without a hit or a walk. */
 const isAtBat = ({ isSacFly, noAtBat }: StrikeoutEntry): boolean => !isSacFly && !noAtBat;
 
-/** A state of any age, with all that the new engine needs, or null when it has no teams to go on with. */
+/** Fill in missing fields, or return null if the snapshot lacks a playable roster. */
 const prepare = (old: State, id: string): State | null => {
   const state = { ...backfillRestoredState(old), gameInstanceId: id, pendingDecision: null };
   if (!canCarryOver(state)) return null;
@@ -279,7 +279,7 @@ const slotsOf = (state: State, side: Side): string[][] => {
   });
 };
 
-/** The box score so far. The list of plays starts empty: the old engine didn't keep one. */
+/** Rebuild the box score. Snapshot saves lack a play list, so start one at conversion. */
 const bookOf = (state: State, now: Situation, empty: Book): Book => {
   const { inning, atBat, score, inningRuns } = state;
   const lines = both((side) => {
@@ -360,7 +360,7 @@ export const carryOver = (old: State, id: string, seed: number): CarriedGame | n
     const saved = saveGame({ game, book: { ...book, over: true }, current: [], closed: [] });
     return { game: { ...saved, snapshot: null }, view: state };
   }
-  // The engine begins a game when it has said nothing yet, so this one starts counting at 1.
+  // Snapshot saves have no event sequence. Number subsequent plays starting at 1.
   const carried: Game = { ...game, now, nextEvent: 1 };
   const running = { game: carried, book: { ...book, next: 1 }, current: [], closed: [] };
   return { game: saveGame(running), view: show(state, running) };

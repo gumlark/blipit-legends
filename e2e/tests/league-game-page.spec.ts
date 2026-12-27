@@ -196,7 +196,7 @@ test.describe("League game page", { tag: "@league" }, () => {
       .filter((cells) => cells.every((cell) => /^\d+$/.test(cell)))
       .map(([run]) => run);
     expect(runs).toHaveLength(2);
-    // A tester who reloaded here on the earlier engine was sent back to the ninth inning.
+    // Regression check for a reload that returned a finished game to the ninth inning.
     await page.reload();
 
     await expect(page.getByText("Final score.")).toBeVisible({ timeout: 15_000 });
@@ -305,7 +305,7 @@ const seedLeagueSave = async (page: Page) => {
   return { address, name };
 };
 
-test.describe("Saves of league games on the earlier engine", { tag: "@league" }, () => {
+test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
   test.use({ serviceWorkers: "block" });
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);

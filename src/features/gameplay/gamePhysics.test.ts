@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import * as adapter from "./engineAdapter";
 describe("game physics", () => {
@@ -10,7 +10,7 @@ describe("game physics", () => {
     const engine = await adapter.loadGameEngine();
     expect(engine.requiresPhysics).toBe(true);
     const play = () => {
-      const game = startNewEngineGame(58, {}, engine);
+      const game = startEngineGame(58, {}, engine);
       const contacts = [];
       let seq = 0;
       for (let n = 0; n < 60 && contacts.length < 3; n++) {

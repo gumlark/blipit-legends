@@ -1,6 +1,6 @@
 import type { EventOf } from "@blipit/engine";
+import type { UnnumberedPlayEvent } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
-import type { UnnumberedPlayEvent } from "@feat/gameplay/context/newEngine";
 import type {
   BaseIndex,
   BattedResult,
@@ -90,8 +90,8 @@ const recordedPitch = ({
     : undefined;
 
 /**
- * One pitch as the 3D picture, the announcers and the sounds know it. The old engine has no steal
- * during a pitch, so a steal is told as an event of its own right after it.
+ * Events for the broadcast, announcers and stadium audio. Report a steal during a pitch
+ * separately, immediately after the pitch.
  */
 export const pitchEvents = (play: Play, before: State, after: State): UnnumberedPlayEvent[] => {
   const { over, pitch, bunt } = play;

@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { SAVE_FORMAT } from "@blipit/engine";
-import type { NewGame } from "@feat/gameplay/context/newEngine";
+import type { NewGame } from "@feat/gameplay/context/engine";
 import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { makeSaveStore } from "@feat/saves/storage/saveStore";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { fnv1a } from "@storage/hash";
 import { createTestDb } from "@test/helpers/db";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { makeEngineGameStore } from "./engineGameStore";
 import { KNOWN_SAVE_FORMAT } from "./engineSaves";
@@ -45,9 +45,9 @@ const appFor = ({ view }: NewGame, name: string): EngineGameApp => ({
   view,
 });
 
-/** Stores a game on the new engine, half an inning or more into it. */
+/** Stores an engine session, half an inning or more into it. */
 const storeNew = async (id: string, seasonGameId?: string) => {
-  const game = startNewEngineGame(1, { gameInstanceId: id });
+  const game = startEngineGame(1, { gameInstanceId: id });
   const begun = game.session();
   await store.storeEngineGame(id, () =>
     games.create({ running: begun.running, app: appFor(begun, id), seasonGameId }),
@@ -65,8 +65,8 @@ const storeClassic = (id: string) =>
   );
 const ids = async () => (await store.listSaves()).map(({ id }) => id);
 
-describe("saves of games on the new engine", () => {
-  it("are listed with those of the old engine, last played first, without league games", async () => {
+describe("saves of engine sessions", () => {
+  it("lists sessions and snapshot saves by last play, excluding league games", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
     await storeNew("game_1");
     vi.setSystemTime(2_000);
@@ -77,7 +77,7 @@ describe("saves of games on the new engine", () => {
     expect(await ids()).toEqual(["game_2", "save_1", "game_1"]);
   });
 
-  it("share the limit of three with those of the old engine", async () => {
+  it("shares the three-save limit across both formats", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
     await storeNew("game_1");
     for (const [i, id] of ["save_1", "save_2"].entries()) {
@@ -102,7 +102,7 @@ describe("saves of games on the new engine", () => {
     await store.deleteSave("game_1");
     expect(await ids()).toEqual([]);
 
-    expect(await store.importRxdbSave(file)).toMatchObject({ id: "game_1", onNewEngine: true });
+    expect(await store.importRxdbSave(file)).toMatchObject({ id: "game_1", onEngine: true });
     const opened = await games.open("game_1");
     expect(opened.ok && opened.running.book).toEqual(running.book);
     expect(await games.readHalves("game_1")).toMatchObject(halves.map(({ id }) => ({ id })));

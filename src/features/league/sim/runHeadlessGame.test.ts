@@ -4,7 +4,7 @@
  */
 import "fake-indexeddb/auto";
 
-import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
+import { ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import * as adapter from "@feat/gameplay/engineAdapter";
 import { seasonGamesCollectionConfig } from "@feat/league/storage/seasonGamesSchema";
 import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPlayerStateSchema";
@@ -331,12 +331,10 @@ describe("runHeadlessGame — full flow", () => {
   });
 
   it.each([false, true])(
-    "keeps scheduled games on the same engine after a loading failure (%s)",
+    "completes the scheduled game after any required retry (first attempt fails: %s)",
     async (failOnce) => {
       if (failOnce)
-        vi.spyOn(adapter, "runNewEngineGameSim").mockRejectedValueOnce(
-          new Error("could not finish"),
-        );
+        vi.spyOn(adapter, "runEngineGameSim").mockRejectedValueOnce(new Error("could not finish"));
       const { getDb } = await import("@storage/db");
 
       const testDb = await makeTestDb();
@@ -425,7 +423,7 @@ describe("runHeadlessGame — full flow", () => {
       // GameHistoryStore.replaceCompletedGame called with customTeamIds.
       const { GameHistoryStore } = await import("@feat/careerStats/storage/gameHistoryStore");
       const [, stored] = vi.mocked(GameHistoryStore.replaceCompletedGame).mock.lastCall!;
-      expect(stored.schemaVersion).toBe(NEW_ENGINE_HISTORY_VERSION);
+      expect(stored.schemaVersion).toBe(ENGINE_HISTORY_VERSION);
       expect(GameHistoryStore.replaceCompletedGame).toHaveBeenCalledWith(
         gameId,
         expect.objectContaining({

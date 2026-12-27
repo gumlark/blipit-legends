@@ -1,19 +1,19 @@
+import type {
+  EngineState,
+  GameEngine,
+  GameKeeper,
+  ManagerChoices,
+  NewGame,
+} from "@feat/gameplay/context/engine";
+import { goOn, throwPitch, withEngine } from "@feat/gameplay/context/engine";
 import type { GameAction, State } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { LogAction } from "@feat/gameplay/context/logReducer";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import type {
-  GameKeeper,
-  ManagerChoices,
-  NewEngine,
-  NewGame,
-  TwoEngineState,
-} from "@feat/gameplay/context/newEngine";
-import { goOn, throwPitch, withNewEngine } from "@feat/gameplay/context/newEngine";
 import type { ModPreset, TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
 import { withPlayEvents } from "@feat/gameplay/context/playEvents";
 import reducer from "@feat/gameplay/context/reducer";
-import { newEngine } from "@feat/gameplay/engineAdapter";
+import { gameEngine } from "@feat/gameplay/engineAdapter";
 import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { show } from "@feat/gameplay/engineAdapter/view";
 
@@ -21,7 +21,7 @@ const SPOTS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
 const CONTACT: ModPreset[] = [-10, -5, 0, 5, 10];
 
 /** Nine batters, three on the bench and five pitchers, the first and last of them starters. */
-export const makeNewEngineTeams = () => {
+export const makeEngineTeams = () => {
   const overrides = (side: string): TeamCustomPlayerOverrides => {
     const hitters = SPOTS.map((position, i): [string, TeamCustomPlayerOverrides[string]] => [
       `${side}${i + 1}`,
@@ -69,8 +69,8 @@ export const WATCHING: ManagerChoices = {
   decisionValues: DEFAULT_MANAGER_DECISION_VALUES,
 };
 
-/** A new engine whose games stand still and are never stored. */
-export const makeIdleEngine = (change: Partial<NewEngine> = {}): NewEngine => ({
+/** A engine whose games stand still and are never stored. */
+export const makeIdleEngine = (change: Partial<GameEngine> = {}): GameEngine => ({
   start: (state) => ({ view: { ...state }, notes: [] }),
   act: (game) => ({ game, lines: [], events: [] }),
   begin: ({ view }) => makeIdleKeeper(view.gameInstanceId),
@@ -91,25 +91,25 @@ export const makeIdleKeeper = (id = "game"): GameKeeper => ({
   settle: async () => {},
 });
 
-/** For screens that only ask whether the new engine plays. */
+/** Session stub for screens that only need to know whether a game is active. */
 export const someNewGame: NewGame = { view: createFreshGameState(["A", "B"]), notes: [] };
 
 type EngineGame = Session["running"]["game"];
 
-/** A game on the new engine, behind the same reducer that the screens use. */
-export const startNewEngineGame = (
+/** Start a session using the same reducer as the game screens. */
+export const startEngineGame = (
   seed = 1,
   payload: Record<string, unknown> = {},
-  engine: NewEngine = newEngine,
+  engine: GameEngine = gameEngine,
 ) => {
   const log: string[] = [];
   const write = (action: LogAction) => {
     if (action.type === "log" && action.payload) log.push(action.payload);
   };
-  const reduce = withNewEngine(withPlayEvents(reducer(write)), { current: engine }, (line) =>
+  const reduce = withEngine(withPlayEvents(reducer(write)), { current: engine }, (line) =>
     log.push(line),
   );
-  let sim: TwoEngineState = {
+  let sim: EngineState = {
     game: createFreshGameState(["A", "B"]),
     events: [],
     nextSeq: 1,
@@ -123,7 +123,7 @@ export const startNewEngineGame = (
   };
   send({
     type: "setTeams",
-    payload: { ...makeNewEngineTeams(), newEngineSeed: seed, ...payload },
+    payload: { ...makeEngineTeams(), engineSeed: seed, ...payload },
   });
   const session = () => sim.newGame as Session;
   const pitch = (choices: Partial<ManagerChoices> = {}) =>
@@ -155,4 +155,4 @@ export const startNewEngineGame = (
     },
   };
 };
-export type NewEngineGame = ReturnType<typeof startNewEngineGame>;
+export type EngineGameFixture = ReturnType<typeof startEngineGame>;

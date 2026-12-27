@@ -1,5 +1,5 @@
 /**
- * Games on the new engine as the lists of saved games show them, next to those of the old engine.
+ * Present saved sessions alongside snapshot saves in a single list.
  *
  * Part of the app's first download, so nothing here may load the engine.
  */
@@ -33,7 +33,7 @@ export const engineGameAsSave = (record: EngineGameRecord): SaveRecord | null =>
     inningSnapshot: { inning: view.inning, atBat: view.atBat },
     stateSnapshot: { state: view, rngState: null },
     schemaVersion: 1,
-    onNewEngine: true,
+    onEngine: true,
   };
 };
 
@@ -45,7 +45,7 @@ export const engineGamesAsSaves = (records: EngineGameRecord[]): SaveRecord[] =>
 export const listEngineSaves = async (db: BallgameDb): Promise<SaveRecord[]> =>
   engineGamesAsSaves(await findStoredDocs(db.engineGames, { seasonGameId: "" }));
 
-/** The games that go on from this save of the old engine, last played first. */
+/** Sessions converted from this snapshot save, most recently played first. */
 export const findCarriedFrom = async (
   db: BallgameDb,
   saveId: string,
@@ -87,7 +87,7 @@ export const KNOWN_SAVE_FORMAT = 2;
 const signatureOf = (header: unknown, events: unknown): string =>
   fnv1a(EXPORT_KEY + JSON.stringify({ header, events }));
 
-/** The game as a file, or null when no game on the new engine has this id. */
+/** Export a saved session, or return null if the id is missing. */
 export const exportEngineGame = async (db: BallgameDb, id: string): Promise<string | null> => {
   const [record] = await readStoredDocs(db.engineGames, [id]);
   if (!record) return null;

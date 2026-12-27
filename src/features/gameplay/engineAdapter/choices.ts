@@ -1,6 +1,6 @@
 import type { Game, ManagerSettings, Order } from "@blipit/engine";
+import type { ManagerChoices } from "@feat/gameplay/context/engine";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
-import type { ManagerChoices } from "@feat/gameplay/context/newEngine";
 
 import { SIDES } from "./teams";
 

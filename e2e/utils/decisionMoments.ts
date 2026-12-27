@@ -23,9 +23,9 @@ export const runnerOn = (base: 0 | 1 | 2) => ({
 });
 
 /**
- * The engine asks its own questions when the situation calls for them, and pays no attention to the
- * one that waits in an old save. These are situations that call for each. The save itself, with a
- * runner on second and one out in the seventh, calls for a pinch hitter.
+ * Manager questions depend on the situation at resumption. A pending question from a
+ * snapshot save is recalculated. With a runner on second and one out in the seventh,
+ * the fixture prompts for a pinch hitter.
  */
 export const ASKED_WHEN: Record<Question, DecisionMoment> = {
   "3-0 count": { state: { balls: 3 } },

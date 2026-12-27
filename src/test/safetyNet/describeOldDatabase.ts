@@ -68,9 +68,9 @@ const TIMEOUT_MS = 60_000;
 /** Every game left in the season is played pitch by pitch, over a minute on a slow GitHub machine. */
 const SEASON_TIMEOUT_MS = 240_000;
 
-/** Where an app keeps the games it plays on the old engine, and on the new one. */
-const OLD_ENGINE_GAMES = ["saves", "events"];
-const NEW_ENGINE_GAMES = ["engineGames", "engineEvents"];
+/** Where an app keeps the games it plays on the snapshot and session formats. */
+const SNAPSHOT_GAMES = ["saves", "events"];
+const ENGINE_GAMES = ["engineGames", "engineEvents"];
 
 /** Deleted rows stay in the store, marked "1". */
 const STILL_THERE = "0";
@@ -148,9 +148,7 @@ export function describeOldDatabase(name: string): void {
       async () => {
         const db = await getDb();
         const rowsBefore = recordedRows(recording);
-        const mayBeEmpty = rowsBefore.get("engineGames")?.length
-          ? OLD_ENGINE_GAMES
-          : NEW_ENGINE_GAMES;
+        const mayBeEmpty = rowsBefore.get("engineGames")?.length ? SNAPSHOT_GAMES : ENGINE_GAMES;
         for (const [collection, recorded] of rowsBefore) {
           if (!mayBeEmpty.includes(collection))
             expect(recorded.length, `${collection} was recorded empty`).toBeGreaterThan(0);
@@ -222,7 +220,7 @@ export function describeOldDatabase(name: string): void {
       TIMEOUT_MS,
     );
 
-    it("opens every game that was left unfinished on the new engine", async () => {
+    it("opens every unfinished session in the recorded database", async () => {
       const games = recordedRows(recording).get("engineGames") ?? [];
       for (const { id, seasonGameId } of games.filter(({ status }) => status === "live"))
         expect(await EngineGameStore.open(id)).toMatchObject({

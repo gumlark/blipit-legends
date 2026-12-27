@@ -1,8 +1,8 @@
 /*
- * Plays whole games on the new engine with a manager who gives orders all the time, and fails if
+ * Plays whole engine sessions with a manager who gives orders all the time, and fails if
  * any order got lost. About four games a second on one core, so split a long run:
  *
- *   npx esbuild scripts/new-engine/no-lost-order.ts --bundle --platform=node \
+ *   npx esbuild scripts/engine/no-lost-order.ts --bundle --platform=node \
  *     '--define:import.meta.env={}' --outfile=node_modules/.cache/no-lost-order.cjs
  *   node node_modules/.cache/no-lost-order.cjs 1 2500
  */

@@ -234,7 +234,7 @@ const withKinds = (setup: Setup, open: Question | null): Question | null => {
 
 /**
  * Opens a saved game to play on. Never throws: a file from a newer app, a finished game and a
- * broken one each say so. A game from an older engine goes on under this one, and says so.
+ * broken one each say so. A compatible save from an earlier version resumes with an upgrade notice.
  */
 export const openSaved = (saved: unknown): Opened => {
   const damaged = { ok: false, why: "damaged" } as const;

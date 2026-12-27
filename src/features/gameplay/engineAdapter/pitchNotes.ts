@@ -1,6 +1,6 @@
 import { advance, type BatPhysics, type Game, type Phase } from "@blipit/engine";
+import type { PitchNote } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
-import type { PitchNote } from "@feat/gameplay/context/newEngine";
 
 import { milesPerHour, type Play } from "./play";
 import { nameOf } from "./teams";

@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { scheduledTimeOfDay } from "@blipit/league";
-import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
+import { ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -124,7 +124,7 @@ afterEach(async () => {
 });
 
 describe("loadGameBreakdown", () => {
-  it("adds up for skipped games on the new engine, with errors and its own winner and loser", async () => {
+  it("adds up for skipped engine sessions, with errors and its own winner and loser", async () => {
     const ids = Array.from({ length: 10 }, (_, i) => `sg${i}`);
     for (const id of ids) await addGame(id);
     for (const id of ids) {
@@ -150,7 +150,7 @@ describe("loadGameBreakdown", () => {
       expect(winner.pitchers.map(({ playerId }) => playerId)).toContain(pitchersOfRecord?.winnerId);
       expect(loser.pitchers.map(({ playerId }) => playerId)).toContain(pitchersOfRecord?.loserId);
       const [run] = await readStoredDocs(db.completedGames, [id]);
-      expect(run).toMatchObject({ schemaVersion: NEW_ENGINE_HISTORY_VERSION, rngState: null });
+      expect(run).toMatchObject({ schemaVersion: ENGINE_HISTORY_VERSION, rngState: null });
     }
   }, 60_000);
 
@@ -158,7 +158,7 @@ describe("loadGameBreakdown", () => {
     const officialScore = { errors: [2, 0], winnerId: "home_sp1", loserId: "away_sp1" };
     const battingOrder = [[["away_b1", "away_bench"], ["away_b2"]], []];
     const boxscore = { homeScore: 3, awayScore: 0, officialScore, battingOrder };
-    // Older games of the new engine kept only how many errors there were.
+    // Earlier box scores kept only the error count.
     await addGame("sg", { status: "completed", boxscore });
     await addRun("sg", {});
     for (const id of ["away_b2", "away_bench", "away_b1"]) await addBatter("sg", id);

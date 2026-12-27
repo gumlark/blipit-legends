@@ -115,7 +115,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **Pauses when you leave** — the game stops while its tab or app is in the background and goes on when you come back. Picture-in-Picture keeps it playing, and so do the radio announcers unless they use the device's own voice. Chrome and Edge on a computer can open Picture-in-Picture by themselves.
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
 - **Career Stats** — a dedicated stats page tracking every team's win/loss record, run differential, batting leaders (HR, AVG, RBI), and pitching leaders (ERA, SV, K) across all completed games. Drill into any player for a full career batting and pitching breakdown.
-- **RxDB persistence** — game saves and events, custom teams, career stats, league seasons and engine games are stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
+- **RxDB persistence** — game saves and events, custom teams, career stats and league seasons are stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
 - **Save management** — a dedicated saves page for managing game slots and loading previous games. Saves stay in the browser; they can't be exported to or imported from files.
 - **Volume controls** — independent sliders and mute buttons for voice announcements and alert chimes.
 
@@ -173,7 +173,7 @@ yarn build
 | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `src/`                                               | App screens, adapters, 3D Broadcast and persistence                          |
 | [`packages/broadcast`](packages/broadcast/README.md) | `@blipit/broadcast`, broadcast timeline, director, audio, booth and UI       |
-| [`packages/engine`](packages/engine/README.md)       | `@blipit/engine`, the engine for every new watched or skipped game           |
+| [`packages/engine`](packages/engine/README.md)       | `@blipit/engine`, the engine for watched and skipped games                   |
 | [`packages/league`](packages/league/README.md)       | `@blipit/league`, the rules between games: teams, stats and seasons          |
 | [`packages/scene3d`](packages/scene3d/README.md)     | `@blipit/scene3d`, players, motion, ballpark, cameras and uniform previews   |
 | [`packages/testing`](packages/testing/README.md)     | `@blipit/testing`, shared test setup modules for app and package Vitest runs |
@@ -233,7 +233,7 @@ These are the main ones. The full set is in [`e2e/tests/`](e2e/tests).
 - `data-testid` attributes on all critical elements enable stable locators.
 - Each play-by-play log entry has a hidden `data-log-index` attribute (`0` = oldest event), used by `captureGameSignature` to build a stable determinism signature that does not shift as autoplay prepends new entries.
 - The webServer is `vite preview` (production build), not `yarn dev`, to avoid the RxDB dev-mode plugin hanging in headless Chromium.
-- Seeds are set via the seed input field on the New Game form, which calls `reinitSeed(seedStr)` on submit. E2E tests use the seed input field via `configureNewGame(page, { seed: "..." })`.
+- Set the seed in the New Game form. It travels with the game setup. E2E tests use `configureNewGame(page, { seed: "..." })`.
 
 ## UI Style Guide
 

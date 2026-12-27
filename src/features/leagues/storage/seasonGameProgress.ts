@@ -20,7 +20,7 @@ export interface SeasonGameProgress extends Pick<LeftGame, "engineGame"> {
   stateSnapshot: StateSnapshot;
   /** The player went back to this save, so it takes the place of a game that was further. */
   chosen?: true;
-  /** When it was kept. Only for the old engine: the database knows it for the new one. */
+  /** Snapshot timestamp. A session keeps its timestamp in the database. */
   updated?: number;
 }
 
@@ -66,12 +66,12 @@ const moveSingleGame = (): void => {
 };
 
 /**
- * Games on the new engine whose note could not be written. The database has them, so they can go
+ * Engine sessions whose note could not be written. The database has them, so they can go
  * on while this page is open, and the next one finds them again.
  */
 const unwritten = new Map<string, SeasonGameProgress>();
 
-/** A note from before the game moved to the new engine would send it back there. */
+/** A stale snapshot note could rewind a converted session. */
 const dropOldNote = (seasonGameId: string): void => {
   try {
     const noted = parseProgress(localStorage.getItem(KEY_PREFIX + seasonGameId));
@@ -82,8 +82,7 @@ const dropOldNote = (seasonGameId: string): void => {
 };
 
 /**
- * A game that couldn't move to the new engine goes on on the old one. What the player chose holds
- * until it does move.
+ * Preserve the player's choice across snapshot updates until conversion succeeds.
  */
 const isStillChosen = ({ engineGame, setup }: SeasonGameProgress): boolean =>
   !engineGame &&
@@ -170,7 +169,7 @@ export const keptSeasonGameIds = (): string[] => {
     .map((key) => key.slice(KEY_PREFIX.length));
 };
 
-/** Live league games in the new engine's database, which has them also after a crash. */
+/** Read live league sessions from the database even after an interrupted write to localStorage. */
 const liveEngineGames = async (db: BallgameDb): Promise<EngineGameRecord[]> =>
   (await findStoredDocs<EngineGameRecord>(db.engineGames, { status: "live" })).filter(
     ({ seasonGameId }) => seasonGameId !== "",
@@ -201,7 +200,7 @@ const markAsBefore = (last: string | null): void => {
   else markLastSeasonGame(last);
 };
 
-/** Notes the league games on the new engine that are kept, where no note is as far as the game. */
+/** Notes the league engine sessions that are kept, where no note is as far as the game. */
 export const noteKeptEngineGames = async (db: BallgameDb): Promise<void> => {
   const open: EngineGameRecord[] = [];
   for (const game of await liveEngineGames(db)) {

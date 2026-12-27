@@ -2,7 +2,7 @@ import { thrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 
 import type { Clip, DirectorListener } from "../director/Director";
 import { Director, REPLAY_COMES_IN } from "../director/Director";
@@ -25,7 +25,7 @@ let scripts: PlayScript[];
 let again: PlayScript[];
 let strikeout: PlayScript;
 beforeAll(async () => {
-  events = await playNewEngineGame(3);
+  events = await playEngineGame(3);
   let stage: Stage | null = null;
   scripts = events.map((event) => {
     const script = buildPlayScript(event, { stage, pacing: "realistic" });

@@ -69,7 +69,7 @@ const gameNow = (page: Page) =>
   });
 
 for (const { name, title } of [
-  { name: "2026-12-22d", title: "from before the new engine" },
+  { name: "2026-12-22d", title: "in the snapshot format" },
   { name: "2026-12-24-release", title: "from version 1.4.0" },
 ])
   test(`games ${title} are listed, open where they stopped, and go on`, async ({ page }) => {

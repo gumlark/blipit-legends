@@ -4,7 +4,7 @@ import { handPoint, sampleActor, toWorld } from "@blipit/scene3d/timeline/sampli
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { expect, it } from "vitest";
 
-import { makeNewEngineTeams, startNewEngineGame } from "@test/helpers/newEngine";
+import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
@@ -54,11 +54,11 @@ const checkStretches = (script: PlayScript, hand: "L" | "R"): number => {
 it.each(["L", "R"] as const)(
   "keeps the back cleat against first on stretches (throws %s)",
   (hand) => {
-    const teams = makeNewEngineTeams();
+    const teams = makeEngineTeams();
     for (const team of teams.playerOverrides)
       for (const player of Object.values(team))
         if (player.position === "1B") player.throwingHand = hand;
-    const game = startNewEngineGame(1, teams);
+    const game = startEngineGame(1, teams);
     let caught = 0;
     let last = 0;
     game.playOut(() => {

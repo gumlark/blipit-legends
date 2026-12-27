@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { newEngine } from "@feat/gameplay/engineAdapter";
+import { gameEngine } from "@feat/gameplay/engineAdapter";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +8,7 @@ import type { BallgameDb } from "@storage/db";
 import { readStoredDocs, writeStoredDoc } from "@storage/storedDocs";
 import type { GameSaveSetup } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { countFinishedGames } from "./countFinishedGames";
 
@@ -32,9 +32,9 @@ const keepGame = async (
   id: string,
   { pitches = Infinity, isFromBefore = true, countsAs = undefined as string | undefined } = {},
 ) => {
-  const game = startNewEngineGame(1, { gameInstanceId: id });
+  const game = startEngineGame(1, { gameInstanceId: id });
   const labels = { name: id, seed: "a1", createdAt: 5, setup };
-  const keeper = newEngine.begin(game.session(), labels, () => {})!;
+  const keeper = gameEngine.begin(game.session(), labels, () => {})!;
   if (pitches === Infinity) game.playOut();
   else for (let i = 0; i < pitches; i++) game.pitch();
   keeper.keep(game.session(), labels);

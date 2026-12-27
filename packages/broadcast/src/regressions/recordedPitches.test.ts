@@ -5,7 +5,7 @@ import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 
 import { narrate } from "../booth/testing/transcript";
 import { resultText } from "../components/graphics/playText";
@@ -18,8 +18,8 @@ import { stageAfter } from "../timeline/stage";
 import { distance, label } from "./games.testHelper";
 
 /*
- * Asked: "Should try to show as accurate as possible in the rendered game." What a game on the new
- * engine recorded about each pitch is held against what the picture shows.
+ * Asked: "Should try to show as accurate as possible in the rendered game." Compare each recorded
+ * pitch with the motion shown on screen.
  */
 
 interface Shown {
@@ -49,7 +49,7 @@ const shown: Shown[] = [];
 beforeAll(async () => {
   // Two games at least, and more until batters have been hit and a foul stayed up: both are rare.
   for (let seed = 3; games.length < 2 || hitBatters() < 2 || !shown.some(isPop); seed++) {
-    const events = await playNewEngineGame(seed);
+    const events = await playEngineGame(seed);
     if (games.length >= 1 && hitBatters() < 2 && !events.some(isHit)) continue;
     games.push(events);
     let stage: Stage | null = null;
@@ -215,7 +215,7 @@ describe("hit by a pitch", () => {
 
   beforeAll(async () => {
     let n = 0;
-    for (const event of await playNewEngineGame(3)) {
+    for (const event of await playEngineGame(3)) {
       if (event.kind !== "pitch" || !event.recorded || event.seq % 10) continue;
       const plain = buildPlayScript(event, { stage: null, pacing: "realistic" });
       const spot = plain.actors.find(({ role }) => role === "batter")!.path[0].at;

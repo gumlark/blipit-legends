@@ -122,12 +122,19 @@ const GamePage: React.FunctionComponent = () => {
       variant="warn"
       title="This save couldn't be opened"
       action={
-        <ActionBtn type="button" onClick={retry}>
-          Try again
-        </ActionBtn>
+        <>
+          <ActionBtn type="button" onClick={retry}>
+            Try again
+          </ActionBtn>
+          {isLookingUp && (
+            <ActionBtn type="button" onClick={() => navigate("/saves", { replace: true })}>
+              Back to saves
+            </ActionBtn>
+          )}
+        </>
       }
     >
-      It belongs to a league game, and that game couldn&apos;t be reached. The save is unchanged.
+      Legends couldn&apos;t open this save for its league game. Your save is unchanged.
     </GameNote>
   );
 

@@ -3,6 +3,7 @@ import * as React from "react";
 import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
+import { useIsEngineGame } from "@feat/gameplay/context/engine";
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { ContextValue, Strategy, useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -10,7 +11,6 @@ import {
   getDefaultDecisionValues,
   sanitizeManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
-import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useAway } from "@feat/gameplay/hooks/useAway";
@@ -162,12 +162,12 @@ export const useGameControls = ({
     (pendingDecision?.kind === "ibb" || pendingDecision?.kind === "ibb_or_steal") &&
     safeManagerMode &&
     atBat === safeManagedTeam;
-  // A league game left on an older version can hold a question to the other team. The new engine
+  // A league game left on an older version can hold a question to the other team. The engine
   // drops those itself, once it is told who manages.
-  const isNewEngineGame = useIsNewEngineGame();
+  const isEngineGame = useIsEngineGame();
   const asksOtherTeam =
     leagueTeam !== undefined &&
-    !isNewEngineGame &&
+    !isEngineGame &&
     safeManagerMode &&
     pendingDecision !== null &&
     (pendingDecision.kind === "defensive_shift"

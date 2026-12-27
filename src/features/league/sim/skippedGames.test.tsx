@@ -6,7 +6,7 @@ import "fake-indexeddb/auto";
 
 import * as React from "react";
 
-import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
+import { ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import { GameProviderWrapper, type State, useGameContext } from "@feat/gameplay/context/index";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
@@ -175,7 +175,7 @@ describe("playing a skipped game", () => {
   it.each(["sg_1", "sg_2", "sg_3"])("ends %s exactly as if it had been watched", async (id) => {
     const setup = await buildSetup(id);
 
-    // Today's engine writes the play-by-play only for a game on screen.
+    // Only watched games include a play-by-play log.
     const { plays, ...watched } = watch(setup);
     expect(plays?.length).toBeGreaterThan(0);
     const skipped = runHeadlessGameSim({
@@ -225,7 +225,7 @@ describe("what a skipped game leaves behind", () => {
     expect(lineScore.map(sum)).toEqual([awayScore, homeScore]);
 
     const [run] = await readStoredDocs(db.completedGames, ["sg_1"]);
-    expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
+    expect(run.schemaVersion, "session history format").toBe(ENGINE_HISTORY_VERSION);
     const batters = await db.batterGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     const pitchers = await db.pitcherGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     for (const [i, teamId] of ["ct_away", "ct_home"].entries()) {

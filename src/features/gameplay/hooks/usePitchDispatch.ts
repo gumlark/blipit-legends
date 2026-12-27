@@ -6,16 +6,16 @@ import {
   makeAiStrategyDecision,
   makeAiTacticalDecision,
 } from "@feat/gameplay/context/aiManager";
-import { detectFieldingDecision } from "@feat/gameplay/context/fieldingDecision";
-import { GameAction, LogAction, State, Strategy } from "@feat/gameplay/context/index";
-import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
-import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import {
   applyChoices,
   type ManagerChoices,
   throwPitch,
-  useIsNewEngineGame,
-} from "@feat/gameplay/context/newEngine";
+  useIsEngineGame,
+} from "@feat/gameplay/context/engine";
+import { detectFieldingDecision } from "@feat/gameplay/context/fieldingDecision";
+import { GameAction, LogAction, State, Strategy } from "@feat/gameplay/context/index";
+import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
+import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { resolvePitch } from "@feat/gameplay/context/pitchResolutionPipeline";
 import { detectDecision } from "@feat/gameplay/context/reducer";
 
@@ -282,15 +282,15 @@ export const usePitchDispatch = ({
   allTeamPitcherRoles,
   decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
 }: PitchHandlerOptions): (() => void) => {
-  const isNewEngineGame = useIsNewEngineGame();
+  const isEngineGame = useIsEngineGame();
   const { gameInstanceId, gameOver, pendingDecision } = currentState;
   // The settings are a new object on every render; only their contents matter.
   const chosen = JSON.stringify({ managerMode, managedTeam, strategy, decisionValues });
   const choices = React.useMemo(() => JSON.parse(chosen) as ManagerChoices, [chosen]);
-  // The new engine is told at once, so that a question to a manager who just left goes away.
+  // The engine is told at once, so that a question to a manager who just left goes away.
   React.useEffect(() => {
-    if (isNewEngineGame) dispatch(applyChoices(choices));
-  }, [isNewEngineGame, gameInstanceId, choices, dispatch]);
+    if (isEngineGame) dispatch(applyChoices(choices));
+  }, [isEngineGame, gameInstanceId, choices, dispatch]);
 
   const playClassic = React.useMemo(
     () =>
@@ -320,11 +320,11 @@ export const usePitchDispatch = ({
     ],
   );
 
-  // Both managers and every player decide inside the new engine.
+  // Both managers and every player decide inside the engine.
   const playNew = React.useCallback(() => {
     if (gameOver || (managerMode && pendingDecision)) return;
     dispatch(throwPitch(choices));
   }, [choices, dispatch, gameOver, managerMode, pendingDecision]);
 
-  return isNewEngineGame ? playNew : playClassic;
+  return isEngineGame ? playNew : playClassic;
 };

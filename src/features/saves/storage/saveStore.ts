@@ -132,7 +132,7 @@ function buildStore(getDbFn: GetDb) {
   };
 
   /**
-   * Deletes the save played longest ago when there is no room for another, on either engine.
+   * When the combined list is full, delete the least recently played save across both formats.
    *
    * @param newId The save to make room for, if it is stored already.
    */
@@ -149,7 +149,7 @@ function buildStore(getDbFn: GetDb) {
     const events = await findStoredDocs<EventRecord>(db.events, { saveId });
     await Promise.all(events.map(({ id }) => removeStoredDoc(db.events, id, { payload: {} })));
   };
-  /** A list on the screen can still name a save that has moved to the new engine since. */
+  /** A list rendered before conversion may still refer to the original snapshot id. */
   const currentIdOf = async (db: BallgameDb, saveId: string): Promise<string> => {
     const isThere =
       (await readStoredDocs(db.saves, [saveId])).length > 0 ||
@@ -218,8 +218,8 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
-     * Runs `store`, which stores a new game on the new engine under this id, and then makes room
-     * for it: a full device must not cost the player another save.
+     * Store the session under this id before making room in the list. A failed write on a
+     * full device must leave the existing saves intact.
      *
      * @param store Returns false when it stored nothing.
      */
@@ -375,8 +375,7 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
-     * Deletes a save of the old engine that goes on as a game on the new one, unless somebody
-     * played on or deleted it since `save` was read.
+     * Delete a converted snapshot only if it is still present and unchanged since the read.
      */
     deleteMovedSave({
       id,

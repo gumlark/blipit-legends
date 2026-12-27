@@ -4,6 +4,7 @@ import {
   resolveCustomIdsInString,
   resolveTeamLabel,
 } from "@feat/customTeams/adapters/customTeamAdapter";
+import { SaveNewGameContext, useIsEngineGame } from "@feat/gameplay/context/engine";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State, Strategy } from "@feat/gameplay/context/index";
 import { useAuthoritativeGameContext } from "@feat/gameplay/context/index";
@@ -11,7 +12,6 @@ import {
   getDefaultDecisionValues,
   type ManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
-import { SaveNewGameContext, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
 import { MAX_SAVES, saveToReplace } from "@feat/saves/storage/saveLimit";
@@ -74,10 +74,10 @@ export const useSavesModal = ({
     pitchKey,
     ...gameStateRest
   } = useAuthoritativeGameContext();
-  const isNewEngineGame = useIsNewEngineGame();
+  const isEngineGame = useIsEngineGame();
   const { leadsTo } = useGamePlace();
   /** It belongs to its schedule: it is on no list of saves and takes the place of none. */
-  const isKeptLeagueGame = isNewEngineGame && leadsTo === "schedule";
+  const isKeptLeagueGame = isEngineGame && leadsTo === "schedule";
   const saveNewGame = React.useContext(SaveNewGameContext);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave } = useSaveStore();
@@ -110,7 +110,7 @@ export const useSavesModal = ({
 
   const handleSave = () => {
     setSaveError(null);
-    if (isNewEngineGame) {
+    if (isEngineGame) {
       // It has one save, which is kept up to date. This stores it now, or again if it was deleted.
       const isListed = saves.some(({ id }) => id === gameStateRest.gameInstanceId);
       if (!isListed && !mayAddSave()) return;
@@ -212,7 +212,7 @@ export const useSavesModal = ({
   const handleLoadListed = async (slot: SaveRecord) => {
     setSaveError(null);
     // The list can be a play behind the game on screen, which must not go back to that.
-    const isOnScreen = isNewEngineGame && slot.id === gameStateRest.gameInstanceId;
+    const isOnScreen = isEngineGame && slot.id === gameStateRest.gameInstanceId;
     if (isOnScreen && (await saveNewGame()) === null) {
       setSaveError("This game couldn't be saved, so it wasn't loaded again.");
       return;
@@ -223,8 +223,8 @@ export const useSavesModal = ({
   const { handleDelete } = useSaveSlotActions({
     deleteSave,
     onDeleted: (id) => {
-      // A game of the old engine can have got another id when it was loaded.
-      const isOnScreen = isNewEngineGame && gameStateRest.gameInstanceId === id;
+      // Converting a snapshot can assign a different id to the session.
+      const isOnScreen = isEngineGame && gameStateRest.gameInstanceId === id;
       if (currentSaveId === id || isOnScreen) onSaveIdChange(null);
     },
     onError: (msg, err) => log(`${msg}: ${err instanceof Error ? err.message : String(err)}`),

@@ -2,7 +2,7 @@ import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 
 import { breakdownClip } from "../../closePitch/breakdown";
 import type { CloseLook, Impression } from "../../closePitch/closeLook";
@@ -50,7 +50,7 @@ const broadcast = (run: BoothRequest[], game: number, recordings?: ClipLibrary):
 
 beforeAll(async () => {
   requests = [];
-  for (const seed of SEEDS) requests.push(requestsOf(await playNewEngineGame(seed)));
+  for (const seed of SEEDS) requests.push(requestsOf(await playEngineGame(seed)));
   shown = requests.map(({ tv }, i) => broadcast(tv, SEEDS[i]));
   heard = requests.map(({ radio }, i) => broadcast(radio, SEEDS[i]));
 }, 300_000);

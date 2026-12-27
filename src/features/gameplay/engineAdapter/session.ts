@@ -15,13 +15,13 @@ import {
   type Situation,
   startRunning,
 } from "@blipit/engine";
-import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
 import type {
+  GameEngine,
   ManagerChoices,
-  NewEngine,
   NewGameStep,
   PitchNote,
-} from "@feat/gameplay/context/newEngine";
+} from "@feat/gameplay/context/engine";
+import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import type { RecordedStep } from "@feat/gameplay/context/playEvents";
 import { withPlayLines } from "@feat/gameplay/context/playLines";
@@ -67,7 +67,7 @@ const PLAYS_ON = ["go", "bunt", "walk"];
 
 type Decided = EventOf<"decided">;
 
-/** One entry of the decision log, in the form that today's games keep it. */
+/** Format a manager decision for the saved game log. */
 const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): string => {
   if (by === "skip") return "skip";
   if (by === "timeout") return "skip:timeout";
@@ -93,9 +93,9 @@ const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): st
   }
 };
 
-/** Today's game says nothing on screen about a move that can't be made, so this doesn't either. */
+/** Log rejected moves without interrupting play. */
 const refuse = (reason: string, move: unknown): void =>
-  appLog.warn(`Not possible on the new engine (${reason}):`, move);
+  appLog.warn(`Unsupported game action (${reason}):`, move);
 
 const accepted = ({ events }: Advance): boolean => {
   const refusal = events.find((e) => e.type === "refused");
@@ -335,11 +335,11 @@ const act = (session: Session, action: GameAction, physics?: BatPhysics): NewGam
   const teller = new Teller(session, physics);
   const { open, phase } = teller.game;
   if (phase.at === "final") return teller.finish();
-  if (action.type === "new_engine_pitch" || action.type === "new_engine_choices") {
+  if (action.type === "engine_pitch" || action.type === "engine_choices") {
     teller.order(ordersFor(teller.game, action.payload as ManagerChoices));
     // An answer has to be stored before anything that follows from it shows.
-    if (action.type === "new_engine_pitch" && !session.answered) teller.playOn();
-  } else if (action.type === "new_engine_go_on") {
+    if (action.type === "engine_pitch" && !session.answered) teller.playOn();
+  } else if (action.type === "engine_go_on") {
     teller.goOn();
   } else if (action.type === "make_substitution") {
     substitute(teller, session, action.payload as Substitution);
@@ -357,7 +357,7 @@ const start = (teams: State, seed: number): Session => {
   return { running, view: show(state, running), closed: [], notes: [] };
 };
 
-const engineFor = (physics?: BatPhysics): NewEngine => ({
+const engineFor = (physics?: BatPhysics): GameEngine => ({
   ...(physics && { requiresPhysics: true }),
   start,
   act: (game, action) => act(game as Session, action, physics),
@@ -366,10 +366,10 @@ const engineFor = (physics?: BatPhysics): NewEngine => ({
   carryOver: carryOverGame,
 });
 /** CPU and live games require the same loaded port before the first play. */
-export const loadGameEngine = async (): Promise<NewEngine> => {
+export const loadGameEngine = async (): Promise<GameEngine> => {
   const { loadPhysics } = await import("@gumlark/blipit-physics");
   return engineFor(await loadPhysics());
 };
 
 /** Dependency-free reference used by comparison fixtures. */
-export const newEngine = engineFor();
+export const gameEngine = engineFor();

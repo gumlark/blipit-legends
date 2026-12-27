@@ -2,7 +2,7 @@ import type { ThrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
 import { thrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
 import type { PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
 
-import { makeNewEngineTeams, startNewEngineGame } from "@test/helpers/newEngine";
+import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { closeLookOf } from "../../closePitch/closeLook";
@@ -19,18 +19,18 @@ export interface Filmed {
   close: boolean;
 }
 
-/** Every pitch of a game on the new engine that got to the plate. Half the hitters may be lefties. */
+/** Every pitch of an engine session that got to the plate. Half the hitters may be lefties. */
 export const filmGame = async (
   seed: number,
   { lefties = false }: { lefties?: boolean } = {},
 ): Promise<Filmed[]> => {
-  const teams = makeNewEngineTeams();
+  const teams = makeEngineTeams();
   if (lefties)
     for (const side of teams.playerOverrides)
       Object.values(side).forEach((player, i) => {
         if (i % 2) player.handedness = "L";
       });
-  const game = startNewEngineGame(seed, teams);
+  const game = startEngineGame(seed, teams);
   const events: PlayEvent[] = [];
   game.playOut(() => {
     const last = events.at(-1)?.seq ?? 0;

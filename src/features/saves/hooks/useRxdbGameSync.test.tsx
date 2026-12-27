@@ -1,8 +1,8 @@
 import * as React from "react";
 
+import { EngineGameContext } from "@feat/gameplay/context/engine";
 import type { ContextValue, GameAction } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
-import { NewEngineGameContext } from "@feat/gameplay/context/newEngine";
 import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import * as saveStoreModule from "@feat/saves/storage/saveStore";
 import {
@@ -14,7 +14,7 @@ import { askToKeepGame } from "@shared/utils/keepGame";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { someNewGame } from "@test/helpers/newEngine";
+import { someNewGame } from "@test/helpers/engine";
 import { makeContextValue } from "@test/testHelpers";
 
 import { useRxdbGameSync } from "./useRxdbGameSync";
@@ -71,7 +71,7 @@ describe("useRxdbGameSync", () => {
     expect(readStartedGame()).toBeNull();
   });
 
-  it("drops a new-engine game's moves instead of adding them to a save", () => {
+  it("keeps session actions out of snapshot saves", () => {
     const refs = makeRefs();
     const ctx = { current: makeContextValue({ pitchKey: 1, inning: 1 }) };
     const { rerender } = renderHook(
@@ -79,14 +79,12 @@ describe("useRxdbGameSync", () => {
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx.current}>
-            <NewEngineGameContext.Provider value={someNewGame}>
-              {children}
-            </NewEngineGameContext.Provider>
+            <EngineGameContext.Provider value={someNewGame}>{children}</EngineGameContext.Provider>
           </GameContext.Provider>
         ),
       },
     );
-    refs.actionBufferRef.current.push({ type: "new_engine_pitch" });
+    refs.actionBufferRef.current.push({ type: "engine_pitch" });
     ctx.current = makeContextValue({ pitchKey: 2, inning: 1 });
     rerender();
     window.dispatchEvent(new Event("pagehide"));
@@ -95,7 +93,7 @@ describe("useRxdbGameSync", () => {
     expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
   });
 
-  it("doesn't add a new-engine game's last moves to the save that is loaded after it", () => {
+  it("keeps the last session actions out of the next snapshot save", () => {
     const refs = makeRefs(null);
     const now = { onNew: true, ctx: makeContextValue({ pitchKey: 1 }) };
     const { rerender } = renderHook(
@@ -103,9 +101,9 @@ describe("useRxdbGameSync", () => {
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={now.ctx}>
-            <NewEngineGameContext.Provider value={now.onNew ? someNewGame : null}>
+            <EngineGameContext.Provider value={now.onNew ? someNewGame : null}>
               {children}
-            </NewEngineGameContext.Provider>
+            </EngineGameContext.Provider>
           </GameContext.Provider>
         ),
       },

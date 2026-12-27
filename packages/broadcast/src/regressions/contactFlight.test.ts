@@ -6,13 +6,13 @@ import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import * as adapter from "@feat/gameplay/engineAdapter";
 import { expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { buildPlayScript } from "../timeline/buildScript";
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 it("shows recorded pitch and launch velocities, barrel alignment and spin at contact", async () => {
-  const game = startNewEngineGame(58, {}, await adapter.loadGameEngine());
+  const game = startEngineGame(58, {}, await adapter.loadGameEngine());
   let seq = 0,
     checked = 0;
   const errors: number[] = [];

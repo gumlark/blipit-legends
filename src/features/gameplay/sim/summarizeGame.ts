@@ -11,11 +11,11 @@ export interface GameSummary {
   hits: [number, number];
   /** Every pitcher who appeared, per team, the starter first. */
   pitchers: [string[], string[]];
-  /** Only for games of the new engine. */
+  /** Official scoring decisions when recorded. */
   officialScore?: OfficialScore;
-  /** Everyone who batted in each spot, per team, in order. Only for games of the new engine. */
+  /** Everyone who batted in each slot, in order, by team. */
   battingOrder?: [string[][], string[][]];
-  /** Who made each error, per team. Only for games of the new engine. */
+  /** Fielders charged with errors, by team, when recorded. */
   errorsBy?: [string[], string[]];
 }
 

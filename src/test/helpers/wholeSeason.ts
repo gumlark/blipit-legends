@@ -1,7 +1,7 @@
 import { deriveStandings, isPlayoffGame } from "@blipit/league";
 import {
+  ENGINE_HISTORY_VERSION,
   GameHistoryStore,
-  NEW_ENGINE_HISTORY_VERSION,
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { State } from "@feat/gameplay/context/index";
@@ -19,7 +19,7 @@ import { expect, vi } from "vitest";
 import { type BallgameDb, type DbCollections, getDb } from "@storage/db";
 
 import { createTestDb } from "./db";
-import { startNewEngineGame } from "./newEngine";
+import { startEngineGame } from "./engine";
 import { answersTo } from "./restlessManager";
 
 /*
@@ -162,7 +162,7 @@ export async function playManaged(
   const away = await read<SeasonTeamRecord>("seasonTeams", game.awaySeasonTeamId);
   const setup = await buildSeasonGameSetup(db, game, home, away, managedTeam);
   const { asked, state } = withOwnRandomness(game.derivedSeed, () => {
-    const { pitch, send, view } = startNewEngineGame(getSeed()!, buildSetTeamsPayload(setup));
+    const { pitch, send, view } = startEngineGame(getSeed()!, buildSetTeamsPayload(setup));
     let questions = 0;
     while (!view().gameOver) {
       const { pendingDecision } = pitch({
@@ -190,7 +190,7 @@ export async function playManaged(
       homeScore: summary.homeScore,
       awayScore: summary.awayScore,
       innings: summary.innings,
-      schemaVersion: NEW_ENGINE_HISTORY_VERSION,
+      schemaVersion: ENGINE_HISTORY_VERSION,
     },
     statRows,
     pitcherRows,

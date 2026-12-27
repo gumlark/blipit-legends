@@ -1,4 +1,4 @@
-import type { PitchNote } from "@feat/gameplay/context/newEngine";
+import type { PitchNote } from "@feat/gameplay/context/engine";
 
 /** Inches from the middle of the strike zone to its edge: the plate with the ball's own width. */
 export const ACROSS = 10;

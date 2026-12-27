@@ -1,7 +1,6 @@
 /**
- * Moves the unfinished games of the old engine, and its other saves, to the new one. Every game
- * is written in its new form before the old one is deleted, so one that can't be moved, or that
- * the app closes on, is still there as it was.
+ * Convert snapshot saves to sessions. Store each session before deleting its source so
+ * the original remains available if conversion fails or the app closes mid-write.
  */
 import { SAVE_FORMAT } from "@blipit/engine";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
@@ -115,7 +114,7 @@ const asResumable = ({ id, body }: EngineGameRecord): ResumableGame | null => {
   const { view, setup, seed, name } = body.app;
   if (!view || !setup || seed === undefined) return null;
   const stateSnapshot = { state: view, rngState: null };
-  return { id, seed, setup, name, stateSnapshot, onNewEngine: true };
+  return { id, seed, setup, name, stateSnapshot, onEngine: true };
 };
 
 const read = async (db: BallgameDb, id: string) =>
@@ -209,10 +208,11 @@ const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Mo
 const moveLeagueGame = async (
   db: BallgameDb,
   { seed, setup, stateSnapshot, chosen }: SeasonGameProgress,
+  signal?: AbortSignal,
 ): Promise<Moved> => {
   const id = setup.seasonGameId;
-  // A note can be older than the game: one from an older version of the app in another tab, or one
-  // that was left when there was no room for a new one.
+  // A progress note can lag behind the session if another tab uses a previous app version
+  // or storage was full when the note was last written.
   const isOlder = ({ body }: EngineGameRecord): boolean =>
     (body.app.view?.pitchKey ?? 0) < (stateSnapshot.state.pitchKey ?? 0);
   // A game that is over has a result, which only waits to be counted.
@@ -223,7 +223,7 @@ const moveLeagueGame = async (
     return asResumable(record);
   };
   const existing = await read(db, id);
-  if (existing && !isReplaced(existing)) return goOnWith(existing);
+  if (existing && !isReplaced(existing)) return signal ? null : goOnWith(existing);
 
   const labeled = await withLabels(db, stateSnapshot.state);
   const carried = carryOver(labeled, id, toNumber(seed));
@@ -231,17 +231,33 @@ const moveLeagueGame = async (
   const [awayTeam, homeTeam] = carried.view.teamLabels;
   const now = Date.now();
   const app = { name: `${awayTeam} vs ${homeTeam}`, seed, createdAt: now, setup, carriedFrom: id };
-  await store(db, { id, seasonGameId: id, updated: now, carried, app }, isReplaced);
-  if (existing) await removeHalves(db, id);
+  signal?.throwIfAborted();
+  const stored = await store(db, { id, seasonGameId: id, updated: now, carried, app }, isReplaced);
+  if (!stored && signal) return null;
+  if (existing && stored) await removeHalves(db, id);
   return goOnWith((await read(db, id))!);
 };
 
 /**
- * Moves one game, if that wasn't done before.
+ * Choosing an older league save can displace a later checkpoint. Keep the current one
+ * until the selection has converted and the replacement is stored under the league id.
+ */
+export const carryOverLeagueChoice = (
+  db: BallgameDb,
+  progress: SeasonGameProgress,
+  signal: AbortSignal,
+): Promise<boolean> =>
+  inTurn(async () => {
+    signal.throwIfAborted();
+    if (!(await isSeasonGameOpen(progress.setup.seasonGameId, async () => db))) return false;
+    return Boolean(await moveLeagueGame(db, { ...progress, chosen: true }, signal));
+  });
+
+/**
+ * Convert one snapshot save or reuse the session created by a previous conversion.
  *
- * @returns The game to open in its place, or null when it can't go on: it was saved before saves
- * said who plays. It stays as it is then.
- * @throws `SaveIsGone` when it isn't there any more, and another error when it can't be moved now.
+ * @returns The session to open, or null if the snapshot lacks the required roster data.
+ * @throws `SaveIsGone` if the original was deleted, or a storage error if conversion fails.
  */
 export const carryOverGame = (game: ResumableGame): Promise<ResumableGame | null> =>
   inTurn(async () => {

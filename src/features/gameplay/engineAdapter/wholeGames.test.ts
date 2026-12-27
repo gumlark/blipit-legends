@@ -6,22 +6,17 @@ import { summarizeGame } from "@feat/gameplay/sim/summarizeGame";
 import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import {
-  makeNewEngineTeams,
-  type NewEngineGame,
-  startNewEngineGame,
-} from "@test/helpers/newEngine";
+import { type EngineGameFixture, makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 
 /*
- * Whole games on the new engine, read through the state that today's screens use. The engine's own
- * box score says what that state has to add up to.
+ * Compare the state the screens display over a full session with the engine's box score.
  */
 
 const GAMES = 6;
 const POSITIONS_IN_FIELD = ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"];
 
 const fastTeams = () => {
-  const { playerOverrides } = makeNewEngineTeams();
+  const { playerOverrides } = makeEngineTeams();
   for (const team of playerOverrides)
     Object.values(team).forEach((player, i) => {
       if (i % 2 === 0) player.speedMod = 20;
@@ -29,14 +24,14 @@ const fastTeams = () => {
   return { playerOverrides };
 };
 
-describe("whole games on the new engine", () => {
-  const games: NewEngineGame[] = [];
+describe("whole engine sessions", () => {
+  const games: EngineGameFixture[] = [];
   const problems: string[] = [];
-  const events: ReturnType<NewEngineGame["events"]> = [];
+  const events: ReturnType<EngineGameFixture["events"]> = [];
 
   beforeAll(() => {
     for (let seed = 1; seed <= GAMES; seed++) {
-      const game = startNewEngineGame(seed, fastTeams());
+      const game = startEngineGame(seed, fastTeams());
       let last = 0;
       for (let i = 0; i < 2000 && !game.view().gameOver; i++) {
         const lines = game.log.length;
@@ -132,7 +127,7 @@ describe("whole games on the new engine", () => {
     expect(relievers).toBeGreaterThan(5);
   });
 
-  it("saves, holds and blown saves are those of the engine's own scorer", () => {
+  it("matches the official scores for saves, holds and blown saves", () => {
     for (const game of games) {
       const { pitcherGameLog, score, officialScore } = game.view();
       const { teams } = game.session().running.book;
@@ -197,10 +192,10 @@ describe("whole games on the new engine", () => {
   });
 
   it("a result says how many innings an extra-inning game took", () => {
-    // About one game in ten is tied after nine. Which ones changes with every tuning of the engine.
+    // Which seeds reach extra innings can change as the engine is tuned.
     const seeds = Array.from({ length: 200 }, (_, i) => i + 1);
     for (const seed of seeds) {
-      const game = startNewEngineGame(seed);
+      const game = startEngineGame(seed);
       game.playOut();
       const lastPitch = game.events().findLast((event) => event.kind === "pitch");
       if (!lastPitch || lastPitch.before.inning <= 9) continue;
@@ -213,7 +208,7 @@ describe("whole games on the new engine", () => {
   });
 
   it("the same seed plays the same game", () => {
-    const again = startNewEngineGame(1, fastTeams());
+    const again = startEngineGame(1, fastTeams());
     again.playOut();
     expect(again.log).toEqual(games[0].log);
     expect(again.view()).toEqual(games[0].view());

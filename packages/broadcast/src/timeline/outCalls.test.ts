@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { ClipLibrary } from "../booth/recorded/library";
@@ -16,7 +16,7 @@ import { buildPlayScript } from "./buildScript";
 import type { PlayScript } from "./playScript";
 import { TICKS } from "./recordedBall";
 
-/** The earlier engine's games have few of these, and they are quick to play. */
+/** Include snapshot fixtures as well as recorded sessions to cover infrequent ground-ball outs. */
 const GAMES = { recorded: 45, earlier: 30 };
 const GROUNDERS = /grounder/;
 
@@ -40,7 +40,7 @@ const film = (name: string, event: PlayEvent): void => {
 };
 beforeAll(async () => {
   for (let seed = 1; seed <= GAMES.recorded; seed++) {
-    const game = startNewEngineGame(seed);
+    const game = startEngineGame(seed);
     let last = 0;
     game.playOut(() => {
       const events = game.events().filter(({ seq }) => seq > last);
@@ -50,7 +50,7 @@ beforeAll(async () => {
     await takeTurn();
   }
   for (let seed = 1; seed <= GAMES.earlier; seed++)
-    playGame(seed).events.forEach((event) => film(`earlier game ${seed}`, event));
+    playGame(seed).events.forEach((event) => film(`snapshot fixture ${seed}`, event));
 }, 300_000);
 
 /** Seconds between the two outs, where the engine recorded them. */

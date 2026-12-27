@@ -5,13 +5,13 @@ import DecisionPanel from "@feat/gameplay/components/DecisionPanel";
 import * as notifications from "@feat/gameplay/components/DecisionPanel/notificationHelpers";
 import Diamond from "@feat/gameplay/components/Diamond";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
+import type { GameEngine } from "@feat/gameplay/context/engine";
+import { goOn, throwPitch, useIsEngineGame } from "@feat/gameplay/context/engine";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import type { NewEngine } from "@feat/gameplay/context/newEngine";
-import { goOn, throwPitch, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
-import { newEngine } from "@feat/gameplay/engineAdapter";
+import { gameEngine } from "@feat/gameplay/engineAdapter";
 import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { show } from "@feat/gameplay/engineAdapter/view";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
@@ -19,12 +19,12 @@ import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
+import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
 
 /*
- * Manager Mode's screens on the new engine, by number in the checklist of
- * _bmad-output/planning-artifacts/new-engine/prd.md. What the engine does with each answer is in
- * managerMode.test.ts; these check that the screens ask, wait, tell and answer as before.
+ * Screen tests follow the Manager Mode checklist in _bmad-output/planning-artifacts/new-engine/prd.md.
+ * These cover prompts, countdowns, notifications and replies. See managerMode.test.ts
+ * for the effect of each answer on play.
  */
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
@@ -43,11 +43,11 @@ const EVERY_PROMPT: ManagerDecisionValues = {
   defensiveShiftEnabled: true,
 };
 
-/** The new engine, but its games start in a situation that would take long to come up by itself. */
-const startingWith = (change: (now: Situation) => void): NewEngine => ({
-  ...newEngine,
+/** Start a session in a specific situation without waiting for it to occur naturally. */
+const startingWith = (change: (now: Situation) => void): GameEngine => ({
+  ...gameEngine,
   start: (state, seed) => {
-    const started = newEngine.act(newEngine.start(state, seed), throwPitch(WATCHING));
+    const started = gameEngine.act(gameEngine.start(state, seed), throwPitch(WATCHING));
     const { running } = started.game as Session;
     const game = structuredClone(running.game);
     Object.assign(game.now, { inning: 1, batting: 0, outs: 0, balls: 0, strikes: 0 });
@@ -72,7 +72,7 @@ const startScreens = (
   settings: Partial<Settings> = {},
   situation?: (now: Situation) => void,
 ) => {
-  const engine = situation ? startingWith(situation) : newEngine;
+  const engine = situation ? startingWith(situation) : gameEngine;
   let game!: ContextValue;
   let throwNext!: () => void;
   let isNew = false;
@@ -83,7 +83,7 @@ const startScreens = (
     decisionValues = EVERY_PROMPT,
   }) => {
     game = useGameContext();
-    isNew = useIsNewEngineGame();
+    isNew = useIsEngineGame();
     throwNext = usePitchDispatch({
       dispatch: game.dispatch,
       dispatchLog: game.dispatchLog,
@@ -103,14 +103,14 @@ const startScreens = (
     );
   };
   const page = (now: Partial<Settings>) => (
-    <GameProviderWrapper newEngine={engine}>
+    <GameProviderWrapper gameEngine={engine}>
       <Screens {...now} />
     </GameProviderWrapper>
   );
   const { rerender } = render(page(settings));
-  const teams = makeNewEngineTeams();
+  const teams = makeEngineTeams();
   for (const player of teams.playerOverrides.flatMap(Object.values)) player.speedMod = 20;
-  act(() => game.dispatch({ type: "setTeams", payload: { ...teams, newEngineSeed: seed } }));
+  act(() => game.dispatch({ type: "setTeams", payload: { ...teams, engineSeed: seed } }));
   expect(isNew).toBe(true);
   return {
     game: () => game,
@@ -140,7 +140,7 @@ const anyQuestion = () => true;
 const setHidden = (hidden: boolean) =>
   Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
 
-describe("Manager Mode's screens on the new engine", () => {
+describe("Manager Mode screens", () => {
   let tapNotification: (data: unknown) => void;
 
   beforeEach(() => {

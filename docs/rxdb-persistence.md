@@ -12,7 +12,7 @@ Local-only IndexedDB persistence via **RxDB v17** (`rxdb@17.7.2`). No replicatio
 `Game` opens the database via `getDb()`, then wraps the game with `<RxDatabaseProvider database={db}>`. Until the database is open it shows a loading screen.
 
 **`useSaveStore` hook** (`src/features/saves/hooks/useSaveStore.ts`):  
-Uses `useLiveRxQuery` from `rxdb/plugins/react` to subscribe to the `saves` collection reactively. Exposes stable `useCallback` wrappers for all write operations. Always import from `@feat/saves/hooks/useSaveStore`. Inside the provider, take the list of saves from this hook. `SavesPage` is outside it and calls `SaveStore` directly.
+Uses `useLiveRxQuery` from `rxdb/plugins/react` to watch both `saves` and the exhibitions in `engineGames`. It waits for both lists before sorting and removes duplicates during conversion. Exposes stable `useCallback` wrappers for all write operations. Always import from `@feat/saves/hooks/useSaveStore`. Inside the provider, take the list of saves from this hook. `SavesPage` is outside it and calls `SaveStore` directly.
 
 `useSaveStore` **requires `<RxDatabaseProvider>`** in the tree. In component tests mock the entire hook:
 
@@ -57,7 +57,7 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 - On a full disk Chrome refuses `caches.delete(name)`. Use `removeCache`, which deletes the files first.
 - Reading still works, but deleting a save does not: that is a write too.
 - There is no warning beforehand. `navigator.storage.estimate()` does not say how much space is left; Chrome answers what is used plus 10 GB.
-- On a disk with nothing left at all, Chrome 159 erased all databases and caches of the site within 2 to 20 seconds, `navigator.storage.persist()` or not. With 2 MB left it erased nothing in a minute. No page can stop that, which is why the window says not to wait. Writes work again afterwards, so `deviceSpace.ts` looks for RxDB's own database, for a minute after a failed write, now and then after others, and whenever the app opens, and says so (`erased`) when it is gone. The game on screen is then stored again (`storeAgain`, or `saveNow` on the new engine). `ballgame:hasDatabase` in localStorage, which Chrome spares, tells that from a first visit. Call `expectNoDatabase` before deleting the database on purpose.
+- On a disk with nothing left at all, Chrome 159 erased all databases and caches of the site within 2 to 20 seconds, `navigator.storage.persist()` or not. With 2 MB left it erased nothing in a minute. No page can stop that, which is why the window says not to wait. Writes work again afterwards, so `deviceSpace.ts` looks for RxDB's own database, for a minute after a failed write, now and then after others, and whenever the app opens, and says so (`erased`) when it is gone. The game on screen is then stored again (`saveNow`). `ballgame:hasDatabase` in localStorage, which Chrome spares, tells that from a first visit. Call `expectNoDatabase` before deleting the database on purpose.
 - To try it for real, start Chromium with its profile on a small `tmpfs` and fill that up. The quota override in DevTools does not reach IndexedDB there. `e2e/tests/device-full.spec.ts` makes the writes fail instead.
 
 ### Upgrade checklist
@@ -74,8 +74,8 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 
 | Collection          | Purpose                                                                                                                                                                                                                                                                                                                                                         | Schema version |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `saves`             | One header per save game (`SaveRecord`): setup, `progressIdx` and `stateSnapshot` (full game `State` + `rngState`). Starting a new save when there are already three (`MAX_SAVES`) deletes the one played longest ago. Imported saves aren't limited.                                                                                                           | 0              |
-| `events`            | Append-only event log (`EventRecord`). One document per game action, keyed `${saveId}:${idx}`.                                                                                                                                                                                                                                                                  | 0              |
+| `saves`             | Previous save format (`SaveRecord`). Each record includes setup, `progressIdx` and `stateSnapshot` (`State` and `rngState`). See [conversion](#saved-games-and-conversion).                                                                                                                                                                                     | 0              |
+| `events`            | Action log for the previous save format (`EventRecord`), keyed `${saveId}:${idx}`.                                                                                                                                                                                                                                                                              | 0              |
 | `teams`             | Teams (`TeamRecord`): name, colors and metadata, **without the roster**. v0→v1: optional `activeLeagueIds` and `autogen`; v1→v2: new `autogen` marker shape; v2→v3: optional `colors`, read through `teamColorsOf`; v3→v4: optional `logo`, the picked mascot; v4→v5: optional `logo.hiddenOnUniforms`; v5→v6: optional `jersey`, the picked front and stripes. | 6              |
 | `players`           | Players (`PlayerRecord`), keyed by a player ID that stays the same when the player changes teams. `teamId`, `section` and `orderIndex` place the player on a roster; a player without a team has `teamId` `FREE_AGENT_TEAM_ID`. v0→v1: optional `look`: face, body and kit. v1→v2: optional hitter `throwingHand`, left absent for existing players.            | 2              |
 | `completedGames`    | Finished games (`CompletedGameRecord`), keyed by `gameInstanceId`, so several saves of the same game share one record.                                                                                                                                                                                                                                          | 0              |
@@ -85,8 +85,8 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 | `seasonTeams`       | One per team in a season (`SeasonTeamRecord`), with its roster as it was when the season began.                                                                                                                                                                                                                                                                 | 0              |
 | `seasonGames`       | One per scheduled or played league game (`SeasonGameRecord`).                                                                                                                                                                                                                                                                                                   | 0              |
 | `seasonPlayerState` | How tired each pitcher is in a season (`SeasonPlayerStateRecord`), keyed `${seasonId}:${seasonTeamId}:${playerId}`.                                                                                                                                                                                                                                             | 0              |
-| `engineGames`       | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result.                                                                                                                                                                                                                                                                      | 0              |
-| `engineEvents`      | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`.                                                                                                                                                                                                                                           | 0              |
+| `engineGames`       | One record per game (`EngineGameRecord`), from the first pitch to the final result.                                                                                                                                                                                                                                                                             | 0              |
+| `engineEvents`      | The events of one finished half inning (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`.                                                                                                                                                                                                                                                          | 0              |
 
 `TeamWithRoster` is a team with its players put back together (`populateRoster`). It is what the app works with. The players are never stored in the team's own record.
 
@@ -108,20 +108,20 @@ SaveStore.importRxdbSave(json: string): Promise<SaveRecord> // verifies signatur
 
 Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 
-### Games on the new engine
+### Saved games and conversion
 
-`src/features/engineGames/` stores them. `engineAdapter/keeper.ts` connects it to the engine, and the `useNewGameKeeper` hook to the screens.
+`src/features/engineGames/` stores watched games. `engineAdapter/keeper.ts` connects storage to the engine. The hook in `src/features/engineGames/hooks/` connects the keeper to the screens.
 
-- `SaveStore` lists, deletes, exports and imports the saves of both engines, and its limit of three counts them together. Such a save has `onNewEngine: true` (`engineSaves.ts`). That file is part of the first download, so it must not import the engine.
-- A game has one record, which is also its save. `useRxdbGameSync` writes nothing for it.
+- `SaveStore` lists, deletes, exports and imports saves across both formats. The limit of three (`MAX_SAVES`) applies to the combined list. Starting another exhibition replaces the least recently played save when the list is full. Imports can exceed the limit. Keep `engineSaves.ts` free of engine imports because it loads with the first page.
+- One `engineGames` record holds the game and serves as its save.
 - `body.app` is what only the app knows: the save's name, the setup with the manager's settings, and `view`, the `State` that the screens showed. It is written with every state, so the two never disagree.
-- An answer is stored first and played after that (`answered` and `goOn` in `context/newEngine.ts`).
-- A result is stored, counted and only then settled. Finished games and stat rows from this engine have `schemaVersion` 2. Counting holds on to the keeper of the game that ended, because another game may be on screen by then. A game outside a league that was over when the app closed is counted three seconds after the next start (`countFinishedGames.ts`).
+- The keeper flushes a manager’s answer before play continues (`answered` and `goOn` in `context/engine.ts`).
+- A result is stored, counted and only then settled. Finished games and stat rows have `schemaVersion` 2. Counting holds on to the keeper of the game that ended, because another game may be on screen by then. A game outside a league that was over when the app closed is counted three seconds after the next start (`countFinishedGames.ts`).
 - A league game has the id of its scheduled game and `seasonGameId` set, whatever that id looks like. It is on no list of saves and takes the place of none.
   - The season's pages find it by its note in `localStorage` (`seasonGameProgress.ts`), written at every half inning and when the page goes away. `noteKeptEngineGames` writes the note again if only the database has the game.
-  - At its end `countLeagueGame` stores the stats and then the result, from which the season moves on. Opening a league page does the same for a game that was over when the app closed (`finishNewEngineGame.ts`).
-  - Skipped games aren't stored here: `runHeadlessGame` plays them with `runNewEngineGameSim` and keeps the result and stats, as for the earlier engine.
-- When the page goes away, the exact position also goes to `gameLeft` in `sessionStorage`, as for today's games. `openStored` takes whichever of the two is further along, and the other one if that is damaged.
+  - At its end `countLeagueGame` stores the stats and then the result, from which the season moves on. Opening a league page does the same for a game that was over when the app closed (`finishEngineGame.ts`).
+  - `runHeadlessGame` plays skipped games with `runEngineGameSim` and keeps the result and stats. If the game fails to start, the schedule stays open for retry.
+- A hidden or closing page records an exhibition checkpoint in `sessionStorage` under `gameLeft`. `openStored` considers this alongside the database record and resumes the furthest valid position.
 - A game that was left while the device is full is tried again for a minute, every five seconds (`gameSaver.ts`). Opening it again in that minute stores it first.
 
 - `EngineGameStore` creates, keeps, opens, settles and deletes games. `body.game` is what the engine's `saveGame` returned. **Only `openSaved` may look inside its `snapshot`.** Lists and counts use the record's own fields or `body.game.book`.
@@ -129,7 +129,9 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 - Games with a higher `format` than this app knows are never written to, except to delete them.
 - `createGameSaver` stores a game while it is played, at most once a second, and tries again by itself after a failed write. Give it `begin` for a new game. Await its `flush` after an answer and before the result shows. Hand it every `keepUp` result: the half innings it closed are in that one only. On leaving, await `stop` and then release the claim.
 - `claimGame` keeps a game to one tab.
-- Games of the old engine move over (`engineAdapter/carryOverSaves.ts`). `moveOldGames` looks for them after the app starts, and `GameInner` moves the one it opens. The new record is written first, and the old save is deleted after that. `body.app.carriedFrom` names that save, and `carriedAt` says when it was last saved, so a move that was cut short isn't done twice. One tab moves games at a time (a Web Lock), and a save that changed meanwhile is moved again. `canCarryOver` tells which saves can move: those from before February 25, 2026 don't say who pitches. A league game that is already on the new engine only goes back to an older position when the player chose that save (`chosen` in its note). A second save of the same game gets `countsAs`, the id under which its result counts. Both only happen while the new engine is on.
+- `engineAdapter/carryOverSaves.ts` converts idle saves after startup and handles individual saves when opened. `canCarryOver` checks both teams for an active pitcher and enough players to fill the lineup. Saves without that data, including those from before February 25, 2026, stay intact.
+- Conversion writes the destination record before deleting the source. `body.app.carriedFrom` and `carriedAt` identify the source save and revision so an interrupted conversion can finish without creating a duplicate. A Web Lock coordinates tabs when available. If another tab changes a save during conversion, the app checks it again.
+- A league game can go back to an earlier position only when the player chooses that save (`chosen`). A second save of the same game keeps `countsAs` so the same result counts only once.
 - `storedDocs.ts` (`src/storage/`) reads and writes by what is on the disk instead of what this tab last saw. Don't use RxDB's incremental writes or `upsert` in new code (imports and `leagueStore` still use `upsert`): after one failed write that collection's later ones wait forever.
 - RxDB keeps deleted documents on the disk with everything in them, and the app doesn't run its cleanup. That is why `removeStoredDoc` empties the big fields.
 
@@ -192,21 +194,8 @@ The former import flow in `useImportCustomTeams` is retained internally but is n
 
 ### Game Loop Integration
 
-```
-dispatch(action)
-  ├─→ onDispatchRef.current(action)   ← pushes into actionBufferRef (Game/index.tsx)
-  └─→ rawDispatch(action)             ← React state update → pitchKey++
-
-useRxdbGameSync (runs when pitchKey changes, lives in GameInner.tsx)
-  ├─→ drain actionBufferRef, keep only game events (GAME_EVENT_TYPES)
-  └─→ SaveStore.appendEvents(saveId, events)
-
-new save made / half-inning / gameOver / manual save / going to another page of the app (not a reload or closed tab)
-  └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
-```
+`beginKeeping` claims a game and requests its first write immediately. As play advances, the keeper receives game state and screen labels together. It saves through `EngineGameStore`. The `saves` and `events` collections remain readable for [conversion](#saved-games-and-conversion).
 
 **Writes to saves take turns** (`inTurn` in `saveStore.ts`), and what plays or settles season games writes through `patchStored`, or `patchAllStored` for many documents at once (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
 
-**When the page may be going away** (`pagehide`, a hidden tab, or another screen of the app), `useRxdbGameSync` saves the exact position twice: in the save, and in `sessionStorage` under `gameLeft` (`leftGame.ts`), because a page that reloads may not live long enough for the database write. `GameInner` continues from `gameLeft` unless that game's save is further along or gone. Every write also stores the current `setup`, so changes to strategy and Manager Mode survive.
-
-**Until the first save is written**, a started game is kept in `sessionStorage` under `gameBeingSaved` (`startedGame.ts`): its save id, `gameInstanceId`, setup and seed. A reload in that moment starts the same game again, with the same save and the same career stats id. `updateProgress` clears it with the first `stateSnapshot`; the end of the game, New Game and loading another save clear it too. A game that is left while its save is still being made is saved as it stood when it was left.
+On `pagehide`, when the tab becomes hidden or when the game unmounts, the keeper records the position and requests a flush. The browser may close before the database write finishes. The exhibition checkpoint or league progress note lets the app recover that position. A deleted game stays deleted.

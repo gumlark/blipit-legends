@@ -31,15 +31,15 @@ export type PlayerCustomization = {
   fielding?: number;
   /**
    * How rested a player is, from 1 (fresh, also when absent) down to 0. League games supply pitcher rest.
-   * Only the new engine reads it.
+   * Only the engine reads it.
    */
   condition?: number;
   /**
    * Whether a pitcher is in a league team's rotation. The computer spares him in between, also when
-   * his role lets him relieve. Only the new engine reads it.
+   * his role lets him relieve. Only the engine reads it.
    */
   startsSoon?: boolean;
-  /** What the presets above were rounded from. Only the new engine reads these. */
+  /** What the presets above were rounded from. Only the engine reads these. */
   stats?: PlayerStats;
   /** Gameplay measurements captured at setup, in centimetres and kilograms. */
   physical?: { heightCm?: number; weightKg?: number };
