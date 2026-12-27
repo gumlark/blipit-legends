@@ -51,18 +51,21 @@ const MIN_HOP = 0.7;
 const MIN_TEST_SPEED = 31;
 
 /** Approximate the skinned lanes and base cutouts from the engine diamond. */
-const groundAt = (spot: GroundSpot, park?: Ballpark): BallSurface => {
+export const isDirt = (spot: GroundSpot, park?: Ballpark): boolean => {
   const [x, z] = spot;
   const along = alongLine(x, z);
   const across = (-z - Math.abs(x)) * Math.SQRT1_2;
-  const dirt =
+  return (
     (along >= 0 && along <= LEG && Math.abs(across) <= 3 * FOOT) ||
     (along >= LEG - 3 * FOOT && across >= 0 && hypot(x, z + 60.5 * FOOT) <= 95 * FOOT) ||
     distance(spot, BAG_AT[4]) <= 13 * FOOT ||
     distance(spot, BAG_AT[2]) <= 13 * FOOT ||
     distance(spot, BAG_AT[x < 0 ? 3 : 1]) <= 13 * FOOT ||
-    (park?.warningTrackWidth !== undefined && roomAt(spot, park) <= park.warningTrackWidth);
-  return dirt ? (park?.dirt ?? DIRT) : (park?.ground ?? GROUND);
+    (park?.warningTrackWidth !== undefined && roomAt(spot, park) <= park.warningTrackWidth)
+  );
+};
+const groundAt = (spot: GroundSpot, park?: Ballpark): BallSurface => {
+  return isDirt(spot, park) ? (park?.dirt ?? DIRT) : (park?.ground ?? GROUND);
 };
 
 /**

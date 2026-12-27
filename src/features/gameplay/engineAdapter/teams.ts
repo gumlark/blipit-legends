@@ -121,7 +121,7 @@ const sameEverywhere = (value: number): number => Math.round(value * 1e9) / 1e9;
 
 /** The same wind and temperature that the play-by-play announces, in the engine's units. */
 const weatherFrom = (
-  { temperatureF, windMph, windTowardDeg }: GameWeather,
+  { temperatureF, windMph, windTowardDeg, wetness }: GameWeather,
   time: State["timeOfDay"],
 ): Weather => {
   const speed = windMph * METRES_A_SECOND;
@@ -132,6 +132,7 @@ const weatherFrom = (
       number,
     ],
     celsius: ((temperatureF - 32) * 5) / 9,
+    ...(wetness !== undefined && { wetness }),
     ...(time === "day" || time === "sunset"
       ? { sun: [...DAYLIGHT[time]] as [number, number, number] }
       : {}),
