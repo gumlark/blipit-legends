@@ -32,7 +32,7 @@ Turns at bat are a workload proxy. The model does not measure individual throws 
 
 ## What remains approximate
 
-- The selected receiver still comes from the end-of-tick fielding model. Glove reach, foot reach, use of a 1.5 m reception radius on throws and tag preparation time are existing game approximations. The joint drive, masses and torso lean are tuning choices. The sampled arm limits travel toward the observed runner. It does not resolve arbitrary collisions between two whole bodies. The runner uses reference poses without individual build or continuous stride blending.
+- The selected receiver still comes from the end-of-tick fielding model. Glove reach, foot reach, use of a 1.5 m reception radius on throws and tag preparation time are existing game approximations. The joint drive, masses and torso lean are tuning choices. The sampled arm limits travel toward the observed runner. It does not resolve arbitrary collisions between two whole bodies. The [movement profile](realism-body-rig.md) now reflects the runner’s build. Contact geometry still uses sampled poses.
 - The closer timing applies to advancing runners and the first bounce. Retreats, retouch appeals, separate runs competing with a third non-force out in one tick, fielder choice and event timestamps still use the existing tick model. Boundary awards keep their usual handling.
 - [Plate calls](realism-umpires.md) preserve two values, the physical crossing and the human umpire's call. The plate umpire's miss rate and bias affect the latter. [Base calls](../packages/engine/src/referee/judgeBase.ts) also keep physical times separately from the umpire’s ruling on close plays.
 

@@ -1,4 +1,6 @@
-# Player support and movement in engine 7
+# Player support and movement
+
+Introduced in engine revision 7 and retained in [revision 8](realism-game-balance.md). The measurements below describe the movement change in isolation.
 
 ## What the game solves
 

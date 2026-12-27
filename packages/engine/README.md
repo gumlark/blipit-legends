@@ -66,9 +66,11 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 
 ### Rapier in the game
 
-The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method and the two sampled `tagArm` motion curves through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
+The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
 
 Use `loadGamePhysics()` from the app adapter for the same joint motion as live games. The testing helpers accept this option too. Use `playGame(setup, { physics })` for a whole game or `tally.play(setup, physics)` for each seed in a `SeasonTally`.
+
+For 3.0, [engine revision 8](../../docs/realism-game-balance.md) adjusts the aim of computer batters before contact. The simulation keeps the same random draws for that read. Compare team-game rates and plate-appearance rates separately when tuning.
 
 ### Saving
 
