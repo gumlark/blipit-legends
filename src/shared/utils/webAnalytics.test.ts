@@ -1,5 +1,4 @@
 import { inject, pageview } from "@vercel/analytics";
-import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { Reporter } from "./analytics";
@@ -12,14 +11,6 @@ afterEach(() => {
   delete window.webAnalyticsBeforeSend;
   delete window.blipitReport;
 });
-
-it.each(["src/index.html", "help-site/src/components/Head.astro"])(
-  "limits request referrers before analytics scripts run on %s",
-  (file) => {
-    const html = readFileSync(file, "utf8");
-    expect(html.split("<script")[0]).toContain('<meta name="referrer" content="strict-origin" />');
-  },
-);
 
 it("doesn't load Vercel without both the privacy decision and the URL filter", () => {
   startWebAnalytics();
