@@ -1,6 +1,6 @@
 # What’s next after BlipIt Baseball Legends 3.0
 
-**Planning only. Work is paused until the owner asks to resume.** Shipping baseball 3.0 and moving the root website are separate decisions. This page lists the proposed order and the evidence required to finish each item.
+**Active work covers balance research and live manager design.** The remaining proposals are on hold. Shipping baseball 3.0 and moving the root website are separate decisions. This page lists the proposed order and the evidence required to finish each item.
 
 ## What players get in 3.0
 
@@ -20,6 +20,10 @@ Read the [player guide](whats-new-3.0.md) for the changes to hitting, throws, ta
 2. **Test one explanation at a time.** Compare identical seeds before and after, then use untouched seeds with measured players. Publish team-game and plate-appearance rates, confidence intervals and outliers. Require legal play, the same result when watched or skipped, and identical continuation after a save. Keep the existing statistical tests. Never change a score to fit a target.
 3. **Match the replay to the ruling.** Revisit [the recorded plays](realism-body-rig.md#matched-plays) at full speed, then step through slow motion. Start with the catch just above the grass, a short hop, a deflected throw, a runner braking at second and a sliding fielder throwing from one knee. Compare the event clock to glove possession, ground contact, foot plant, release and call. Check varied builds on all nine positions, runners, pitchers and hitters. Review a complete inning with audio and captions on physical phones. Use the [review procedure](baseball-realism-review.md).
 4. **Check the umpire’s view.** Separate the physical timing, the on-field call and what the camera shows. Collect challenged and unchallenged plays before tuning the [close-call model](realism-umpires.md). A physical miss must never become a controlled tag. Keep replay challenges and runner placement as a separate rules decision.
+
+## Manager decisions between pitches
+
+See [Live manager decisions](live-manager.md) for the proposed Manager panel, automatic questions, league and exhibition roles, saved-game recovery and accessibility checks. Keep calls available while watching the game on a phone or desktop, in fullscreen or in the page. Finish a play already in progress before accepting a new sign.
 
 ## 3.1 — installed shortcut and save handoff
 
