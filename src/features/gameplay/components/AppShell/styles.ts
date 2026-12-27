@@ -1,4 +1,5 @@
 import AppHeader from "@shared/components/AppHeader";
+import { mq } from "@shared/utils/mediaQueries";
 import { styled } from "styled-components";
 
 export * from "@gumlark/blipit-components/game/AppShell/styles";
@@ -6,7 +7,14 @@ export * from "@gumlark/blipit-components/game/AppShell/styles";
 // Keep the shared header's single Close button and its focus-return behavior.
 // Only the settings disclosure gets the title row. More retains its two columns.
 export const SettingsHeader = styled(AppHeader)`
-  container-type: inline-size;
+  /* A permanently contained sticky header can leave WebKit's game layout at the
+     old width after rotation. Only panels and the desktop nav labels need a query. */
+  &:has(> section) {
+    container-type: inline-size;
+  }
+  ${mq.desktop} {
+    container-type: inline-size;
+  }
   @container (max-width: 18rem) {
     section[aria-label="More"] {
       grid-template-columns: minmax(0, 1fr);
