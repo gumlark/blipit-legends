@@ -4,11 +4,13 @@ import type {
   PitchKind,
   PitchPlan,
   PlateSpot,
+  PlayerId,
   Ratings,
   SeenPitch,
 } from "../contract";
 import { clamp, keep } from "../math";
 import type { Dice } from "../random";
+import { gripSpeed } from "./pitchStyle";
 
 /** Metres a second out of an average hand: 94.6, 93.5, 89.5, 85.5, 80.3, 86 and 86.8 mph. */
 const TYPICAL_SPEED: Record<PitchKind, number> = {
@@ -42,6 +44,7 @@ const SIDE: Record<PitchKind, number> = {
 };
 
 export interface PitchBy {
+  pitcherId?: PlayerId;
   pitcher: Ratings;
   batter: Ratings;
   /** The pitcher throws from the side the batter stands on. */
@@ -54,11 +57,12 @@ export interface PitchBy {
 
 export const throwPitch = (
   plan: PitchPlan,
-  { pitcher, batter, sameSide, fresh, tracking }: PitchBy,
+  { pitcherId, pitcher, batter, sameSide, fresh, tracking }: PitchBy,
   dice: Dice,
 ): PitchFlight => {
+  const extra = pitcherId === undefined ? 0 : gripSpeed(pitcherId, plan.kind) * 0.44704;
   const speed = keep(
-    TYPICAL_SPEED[plan.kind] * (0.93 + 0.07 * fresh) * (1 + pitcher.velocity * 0.002) +
+    (TYPICAL_SPEED[plan.kind] + extra) * (0.93 + 0.07 * fresh) * (1 + pitcher.velocity * 0.002) +
       dice.normal("speed") * 0.6,
     3,
   );

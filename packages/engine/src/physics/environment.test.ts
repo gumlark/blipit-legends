@@ -233,3 +233,43 @@ describe("surface impulses", () => {
     expect(pass(low.position, vec(0, 2, -3), { landed: true })).toBeNull();
   });
 });
+
+// Inning one, pitch 21 of review-1. Hold exit velocity, direction and spin
+// fixed so only the field and air can change this result.
+it("changes the same drive from a homer to a carom or a first bounce with wind and right-field geometry", () => {
+  const drive: Launch = {
+    speed: 44.98,
+    angle: 23.4,
+    spray: 2.93,
+    origin: [0.2427, 0.4695, -0.653],
+    spin: [212.44, -227.54, 191.7],
+  };
+  const right = (height: number): Ballpark => ({
+    fence: [
+      [-45, 102, 3],
+      [0, 122, 2.6],
+      [20, 108, height],
+      [45, 96, height],
+    ],
+  });
+  const deep: Ballpark = {
+    fence: [
+      [-45, 102, 3],
+      [0, 128, 2.6],
+      [20, 127, 2.6],
+      [45, 105, 3],
+    ],
+  };
+  const outcome = (park: Ballpark, towardHomeMph = 0) => {
+    const path = battedPath(drive, 0, { park, celsius: 22.2, wind: [0, towardHomeMph * 0.44704] });
+    if (path.leaves?.how === "fence") return "home run";
+    const first = path.points.find(([tick]) => tick >= path.lands - 1e-6)!;
+    return first[2] > 0 ? "wall" : "ground";
+  };
+  expect(outcome(right(2.6))).toBe("home run");
+  expect(outcome(right(13))).toBe("wall");
+  expect(outcome(deep)).toBe("ground");
+  expect(outcome(right(13), -10)).toBe("home run");
+  expect(outcome(deep, -10)).toBe("wall");
+  expect(outcome(right(2.6), 10)).toBe("wall");
+});

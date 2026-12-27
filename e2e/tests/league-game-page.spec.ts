@@ -278,8 +278,19 @@ const seedLeagueSave = async (page: Page) => {
       id: "legacy-league",
       name: "Earlier league game",
       seed,
-      setup,
-      stateSnapshot,
+      // The old Save dialog put the season id only in the snapshot, never in setup.
+      setup: {
+        strategy: setup.strategy,
+        managedTeam: setup.managedTeam,
+        managerMode: setup.managerMode,
+        homeTeam: setup.homeTeam,
+        awayTeam: setup.awayTeam,
+        decisionValues: setup.decisionValues,
+      },
+      stateSnapshot: {
+        state: { ...state, gameInstanceId: gameId },
+        rngState: stateSnapshot.rngState,
+      },
       homeTeamId: setup.homeTeam,
       awayTeamId: setup.awayTeam,
       createdAt: Date.now(),

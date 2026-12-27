@@ -112,6 +112,7 @@ export const choosePitch = (work: Work): void => {
 const thrower = (game: Game): Pitcher3D => {
   const pitcher = pitcherNow(game);
   return {
+    pitcherId: pitcher.id,
     throws: pitcher.throws,
     movement: pitcher.ratings.movement,
     heightCm: pitcher.heightCm,
@@ -129,6 +130,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
   const flight = throwPitch(
     plan,
     {
+      pitcherId: physics ? pitcher.id : undefined,
       pitcher: pitcher.ratings,
       batter: batterRatings(game),
       sameSide: batSide(batter, pitcher) === pitcher.throws,

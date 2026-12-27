@@ -1,12 +1,22 @@
-import type { Hand, PitchFlight, PitchKind, PlateSpot, Triple, Weather } from "../contract";
+import type {
+  Hand,
+  PitchFlight,
+  PitchKind,
+  PlateSpot,
+  PlayerId,
+  Triple,
+  Weather,
+} from "../contract";
 import { clamp, hypot, PI } from "../math";
 import type { Dice } from "../random";
 import type { Vector } from "./batPhysics";
 import { add, BALL_MASS, cross, dot, measured, RADIUS, scale } from "./impact";
+import { pitchStyle } from "./pitchStyle";
 
 const HALF_WIDTH = 8.5 * 0.0254;
 
 export interface Pitcher3D {
+  pitcherId?: PlayerId;
   throws: Hand;
   movement: number;
   heightCm?: number;
@@ -138,7 +148,8 @@ const rotation = (
   const total = (grip.rpm * PI) / 30;
   const transverse = Math.min(total, (factor * grip.mph * 0.44704) / RADIUS);
   const gyro = hand * Math.sqrt(total * total - transverse * transverse);
-  const axis = unit(cross(heading, { x: hand * grip.run, y: grip.rise, z: 0 }));
+  const axis =
+    bend > 0 ? unit(cross(heading, { x: hand * grip.run, y: grip.rise, z: 0 })) : heading;
   const spin = add(scale(axis, transverse), heading, gyro);
   return scale(spin, 1 + 0.007 * clamp(movement, -20, 20) + rpmDelta / grip.rpm);
 };
@@ -218,7 +229,19 @@ const delivery = (flight: PitchFlight, by: Pitcher3D, position: Vector, dice?: D
     flight.release[2] < position.z
   )
     return { release: vector(flight.release), spin: vector(flight.spin) };
-  const grip = GRIP[flight.kind];
+  const base = GRIP[flight.kind];
+  const style = by.pitcherId === undefined ? undefined : pitchStyle(by.pitcherId, flight.kind);
+  const grip: Grip = style
+    ? {
+        x: base.x + style.x,
+        height: base.height + style.height,
+        extension: base.extension + style.extension,
+        mph: base.mph + style.mph,
+        rpm: base.rpm + style.rpm,
+        run: base.run + style.run,
+        rise: base.rise + style.rise,
+      }
+    : base;
   const hand = by.throws === "R" ? 1 : -1;
   const size = (by.heightCm ?? 183) / 183;
   const delta = dice ? variation(dice) : { x: 0, height: 0, extension: 0, rpm: 0 };

@@ -42,6 +42,36 @@ describe("a saved game", () => {
       expect(openSaved(bad)).toEqual({ ok: false, why: "damaged" });
   });
 
+  it.each(["between", "flight", "live"] as const)(
+    "continues an engine 3 game at %s under the current solver without rewriting prior events",
+    (phase) => {
+      let previous = startRunning(createGame(testSetup(12)));
+      for (let i = 0; i < 200 && previous.game.phase.at !== phase; i++) {
+        previous = keepUp(previous, advance(previous.game, { until: "phase" }));
+      }
+      expect(previous.game.phase.at).toBe(phase);
+      const saved = saveGame(previous);
+      expect(saved.format).toBe(2);
+      const legacy = { ...saved, engine: "3", snapshot: { ...saved.snapshot!, engine: "3" } };
+      const loaded = openSaved(JSON.parse(JSON.stringify(legacy)));
+      if (!loaded.ok) throw new Error(loaded.why);
+      expect(ENGINE_VERSION).not.toBe("3");
+      expect(loaded.running.game).toMatchObject({ engine: "3", continuedBy: [ENGINE_VERSION] });
+      expect(loaded.running.current).toEqual(legacy.current);
+      const physics = { sweepSphereCapsule: () => ({ status: "miss" }) as const };
+      const step = advance(loaded.running.game, { until: "pitch", physics });
+      const next = saveGame(keepUp(loaded.running, step));
+      expect(next.format).toBe(2);
+      expect(next.engine).toBe("3");
+      const reopened = openSaved(JSON.parse(JSON.stringify(next)));
+      if (!reopened.ok) throw new Error(reopened.why);
+      expect(reopened.running.game.continuedBy).toEqual([ENGINE_VERSION]);
+      expect(advance(reopened.running.game, { until: "pitch", physics })).toEqual(
+        advance(step.game, { until: "pitch", physics }),
+      );
+    },
+  );
+
   it("remembers the version that began it, and those that played it on", () => {
     const good = saveGame(startRunning(createGame(testSetup(1))));
     const old = { ...good, snapshot: { ...good.snapshot!, engine: "0" } };

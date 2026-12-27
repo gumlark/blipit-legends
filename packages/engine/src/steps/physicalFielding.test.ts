@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { PI } from "../math";
 import { armSpeed, fieldSpeed, firstStep, onField, runSpeed } from "../people";
 import { ballAt, type BatPhysics, loosePath, thrownPath } from "../physics";
+import { gripSpeed } from "../physics/pitchStyle";
 import { adjustThrow } from "../physics/throwFlight";
 import { diceFor } from "../random";
 import { testSetup } from "../testing";
 import { createGame } from "./advance";
 import { atThePlate, deliver } from "./pitch";
 import { handsOf, startPlay } from "./play";
-import { startWork } from "./work";
+import { pitcherNow, startWork } from "./work";
 
 const gameWith = (condition?: number) => {
   const game = createGame(testSetup(8, { spread: 0 }));
@@ -220,7 +221,9 @@ describe("the condition of the players in the physical game", () => {
     expect(standard.flight.release).toBeUndefined();
     expect(physical.flight.release).toBeDefined();
     expect(physical.flight.spot).toEqual(standard.flight.spot);
-    expect(physical.flight.speed).toEqual(standard.flight.speed);
+    // A completely tired, otherwise average starter still has an individual grip speed.
+    const offset = gripSpeed(pitcherNow(gameWith(0)).id, "fastball") * 0.44704 * (1 - 0.07 * 0.12);
+    expect(physical.flight.speed - standard.flight.speed).toBeCloseTo(offset, 2);
     expect(run(true, true)).toEqual(physical);
     expect(physical.play.runners[0]!.speed).toBeLessThan(standard.play.runners[0]!.speed);
     const catcher = (p: typeof physical) => p.play.fielders.find((f) => f.spot === "C")!;
