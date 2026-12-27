@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.0.1
+
+- Manager Mode no longer asks about defensive shifts. If you saved while that question was open, play resumes with the normal alignment at the same count.
+
 ## 3.0.0
 
 - Bat speed and the point of contact now shape each hit. In the 3D broadcast, the ball follows its recorded spin and flight through bounces and wall rebounds.
