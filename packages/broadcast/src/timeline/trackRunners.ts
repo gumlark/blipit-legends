@@ -388,9 +388,21 @@ export const runAsRecorded = (
     const { bag, contested, move } = trip;
     const role = roleOf(move);
     const close = contested !== undefined;
+    // A throw to a cutoff is not evidence of an attempt to take the next bag.
+    // Bound any turn by what the runner actually did after touching this one.
+    const turnLimit =
+      bag !== 3 && !close
+        ? trip.way.reduce((far, { at, t }) => {
+            const next = bagSpot((bag + 1) as Bag);
+            const ahead = distance(bagSpot(bag), next) - distance(at, next);
+            return t > trip.arrive ? Math.max(far, ahead) : far;
+          }, 0)
+        : undefined;
+    // First is the only bag the batter can run straight through safely. A
+    // cosmetic turn towards second would show a tag opportunity that never existed.
     const wanted: Finish =
       bag === 0
-        ? byInfield
+        ? byInfield || close || !turnFor({ arrive: trip.arrive, turnLimit })
           ? "through"
           : "round"
         : close
@@ -398,16 +410,6 @@ export const runAsRecorded = (
           : bag === 3
             ? "score"
             : "round";
-    // An unopposed throw to a cutoff says nothing about taking another base. Only
-    // round second or third as far as the track shows after the runner touched it.
-    const turnLimit =
-      (bag === 1 || bag === 2) && !close
-        ? trip.way.reduce((far, { at, t }) => {
-            const next = bagSpot((bag + 1) as Bag);
-            const ahead = distance(bagSpot(bag), next) - distance(at, next);
-            return t > trip.arrive ? Math.max(far, ahead) : far;
-          }, 0)
-        : undefined;
     const {
       at: arrive,
       finish,

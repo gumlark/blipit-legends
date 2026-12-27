@@ -1,3 +1,4 @@
+import { FIRST } from "@blipit/scene3d/field/geometry";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
@@ -12,7 +13,8 @@ import { buildPlayScript } from "./buildScript";
 it("keeps the return throw and advancing runners in the TV picture, including portrait", async () => {
   const engine = await loadGameEngine();
   const game = startEngineGame(37, {}, engine);
-  let returns = 0,
+  let straight = 0,
+    returns = 0,
     holds = 0,
     withRunner = 0;
   for (let i = 0; i < 500 && !game.view().gameOver; i++) {
@@ -33,6 +35,27 @@ it("keeps the return throw and advancing runners in the TV picture, including po
     });
     const fielder = script.hit?.fielder;
     if (!fielder?.endsWith("F")) continue;
+    // The recorded runner holds at first. Verify the rendered run-out even
+    // when there is no throw, and when the TV camera has already cut away.
+    const track = event.recorded.track;
+    const column = track.who.indexOf(event.batterId) * 2;
+    expect(column).toBeGreaterThanOrEqual(0);
+    const last = track.rows.at(-1)!;
+    if (
+      Math.hypot(last[column] / 100 - FIRST[0], last[column + 1] / 100 - FIRST[1]) < 0.5 &&
+      track.rows.every((row) => row[column + 1] / 100 > FIRST[1] - 1)
+    ) {
+      const hitter = script.actors.find((actor) => actor.role === "batter")!;
+      let through = 0;
+      for (let t = 0; t < script.duration; t += 1 / 30) {
+        const [x, z] = sampleRoot(hitter, t).at;
+        if (z >= FIRST[1]) continue;
+        through = Math.max(through, (x - FIRST[0] - (z - FIRST[1])) / Math.SQRT2);
+        expect((FIRST[0] - x + FIRST[1] - z) / Math.SQRT2).toBeLessThan(1.5);
+      }
+      expect(through).toBeGreaterThan(3);
+      straight++;
+    }
     const cast = script.shots.find((s) => s.includeRunners);
     const throwIndex = script.ball.findIndex(
       (part, i) =>
@@ -83,6 +106,7 @@ it("keeps the return throw and advancing runners in the TV picture, including po
     }
     returns++;
   }
+  expect(straight).toBeGreaterThan(0);
   expect(returns).toBeGreaterThan(0);
   expect(holds).toBeGreaterThan(0);
   expect(withRunner).toBeGreaterThan(0);
