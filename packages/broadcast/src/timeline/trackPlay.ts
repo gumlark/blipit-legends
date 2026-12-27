@@ -84,7 +84,7 @@ const TURNS = 1.1;
 const LEAPS = 2.45;
 const LOW = 0.95;
 /** Seconds after a catch and after a throw at which someone is free to go somewhere else. */
-const FREE = { catch: 0.55, throw: 0.6 };
+const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
 /** Metres a second over a run after a ball: the engine's fastest get this far. */
 const FULL_TILT = 8.4;
 /** Metres short of the ball that a dive or a leap comes up. */
@@ -250,11 +250,14 @@ export class Defense {
       (step.touchTick !== undefined || step.inAir || this.play.path?.spins)
         ? this.clock(step.touchTick ?? step.tick)
         : this.meets(role, step.tick);
+    const recovering = !!this.loosePath;
     const at = this.flies(t);
     const way = this.wayFor(role);
     const stands = spotOn(way, t);
     const inAir = step.type === "fielded" ? step.inAir : !this.touched && this.inAirAt(t);
-    const yaw = yawToward(stands, HOME);
+    // Turn to the loose ball. Facing home while trying to gather it can
+    // put the player on the far side, a full stride short of the glove.
+    const yaw = yawToward(stands, recovering ? [at[0], at[2]] : HOME);
     const [dx, dz] = [at[0] - stands[0], at[2] - stands[1]];
     // Their left as they face the plate, where a right-hander wears the glove.
     const left = dx * Math.cos(yaw) - dz * Math.sin(yaw);
@@ -264,7 +267,15 @@ export class Defense {
     const drops = usual === "field_catch_run" && step.type === "misplayed";
     const motion = drops ? "field_catch_high" : usual;
     const there = way.find(({ at: spot, t: when }) => when >= t || distance(spot, stands) < 0.5)!.t;
-    pursue(draft, role, { t0: this.free.get(role)!, t, at, motion, there, pace: FULL_TILT });
+    pursue(draft, role, {
+      t0: this.free.get(role)!,
+      t,
+      at,
+      motion,
+      there,
+      pace: FULL_TILT,
+      yaw: recovering ? yaw : undefined,
+    });
     const secured = step.type === "fielded";
     this.first ??= { role, t, at, caught: inAir && secured, motion: secured ? motion : null };
     this.touched = true;
@@ -332,7 +343,7 @@ export class Defense {
     if (!next || !to || wild || to === from) {
       // A missed glove never changes the direction of a throw. Carry the
       // original flight through the miss until recovery or the end of play.
-      if (next?.type === "misplayed" && next.untouched) this.loosePath = step.path;
+      if (wild) this.loosePath = step.path;
       const target = typeof step.to === "number" ? bagSpot((step.to - 1) as Bag) : HOME;
       const thrower = draft.get(from);
       const turning = this.pivots?.role === from ? this.pivots : null;
@@ -424,7 +435,8 @@ export class Defense {
         : engineSpot;
     const near = distance(thrownFrom, spot) < TOSS;
     const shortHop = step.path && step.path.lands < next.tick - step.tick;
-    const deflectedAt = next.type === "misplayed" ? next.deflection?.points[0]?.[2] : undefined;
+    const tip = next.type === "misplayed" ? next.deflection?.points[0] : undefined;
+    const deflectedAt = tip?.[2];
     const receiveMotion: MotionName =
       shortHop || (deflectedAt !== undefined && deflectedAt < LOW)
         ? "field_ground"
@@ -453,7 +465,11 @@ export class Defense {
     } else {
       const yaw = yawToward(spot, thrownFrom);
       const planted =
-        catchMotion === "field_stretch_first" ? stretchAtFirst(catcher, { yaw, lead }) : spot;
+        catchMotion === "field_stretch_first"
+          ? stretchAtFirst(catcher, { yaw, lead })
+          : tip
+            ? catcher.spotFor(catchMotion, "catch", [tip[1], tip[2], tip[3]], yaw)
+            : spot;
       follow(catcher, way, { from: starts, until, spot: planted, yaw, then: "field_ready" });
     }
     const pivoting = this.pivots?.role === from ? this.pivots : null;
@@ -487,7 +503,8 @@ export class Defense {
     this.pivots = turns ? { role: to, release: arrive + lets - takes } : null;
     this.free.set(from, leaves + FREE.throw);
     const busy = turns ? lets - takes + FREE.throw : onTheRun ? SLOWS_DOWN : FREE.catch;
-    this.free.set(to, arrive + busy);
+    // The fielder can react to a bobble without finishing a clean catch.
+    this.free.set(to, arrive + (secured ? busy : FREE.deflection));
     if (swipe && !onTheRun) {
       const { touch = 0.68, catch: gets = 0.36 } = getMotionInfo("field_tag").markers;
       const [x, z] = edgeOf(bag!);

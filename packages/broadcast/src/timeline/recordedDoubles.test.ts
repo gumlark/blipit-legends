@@ -1,6 +1,7 @@
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, distance, SECOND } from "@blipit/scene3d/field/geometry";
-import { getMotionInfo } from "@blipit/scene3d/motion";
-import { solePoint } from "@blipit/scene3d/motion/reach";
+import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
+import { ballPoint, solePoint } from "@blipit/scene3d/motion/reach";
 import {
   handPoint,
   sampleActor,
@@ -19,11 +20,18 @@ import { buildPlayScript } from "./buildScript";
 import { wayOf } from "./followTrack";
 import { TICKS } from "./recordedBall";
 
-const double = async (seed: number, pitch: number) => {
+const pitchAt = async (seed: number, pitch: number) => {
   const game = startNewEngineGame(seed, {}, await loadGameEngine());
   for (let i = 0; i < pitch && game.session().running.game.now.pitchNo < pitch; i++) game.pitch();
   const event = game.events().findLast((e) => e.kind === "pitch");
-  if (event?.kind !== "pitch" || event.result !== "double" || !event.recorded?.track)
+  if (event?.kind !== "pitch" || !event.recorded?.track)
+    throw new Error(`Missing pitch ${pitch} for seed ${seed}`);
+  return event;
+};
+
+const double = async (seed: number, pitch: number) => {
+  const event = await pitchAt(seed, pitch);
+  if (event.result !== "double" || !event.recorded?.track)
     throw new Error(`Expected a recorded double in game ${seed} on pitch ${pitch}`);
   const { steps, track } = event.recorded;
   const safe = steps.find(
@@ -52,7 +60,7 @@ it("a loose relay skips away from second without a tag or possession until recov
   // The same close race, but the shortstop fails to squeeze the throw.
   const { event, caught, contact, heldAt } = await double(2, 129);
   const recorded = event.recorded!;
-  const { by, tick, effort } = caught;
+  const { by, tick, effort, n, pitchNo } = caught;
   const [x, z] = SECOND;
   const script = buildPlayScript(
     {
@@ -63,6 +71,8 @@ it("a loose relay skips away from second without a tag or possession until recov
           ...recorded.steps.filter((s) => s !== caught),
           {
             type: "misplayed",
+            n,
+            pitchNo,
             by,
             how: "drop",
             tick,
@@ -80,7 +90,7 @@ it("a loose relay skips away from second without a tag or possession until recov
               ],
             },
           },
-          { type: "fielded", by, tick: tick + 60, inAir: false, effort },
+          { type: "fielded", n: n + 1, pitchNo, by, tick: tick + 60, inAir: false, effort },
         ],
       },
     },
@@ -112,7 +122,7 @@ it("a loose relay skips away from second without a tag or possession until recov
 it("a throw that goes through untouched never snaps to the glove or cues a tag", async () => {
   const { event, caught, heldAt } = await double(2, 129);
   const recorded = event.recorded!;
-  const { by, tick, effort } = caught;
+  const { by, tick, effort, n, pitchNo } = caught;
   const script = buildPlayScript(
     {
       ...event,
@@ -120,7 +130,7 @@ it("a throw that goes through untouched never snaps to the glove or cues a tag",
         ...recorded,
         steps: recorded.steps.map((step) =>
           step === caught
-            ? { type: "misplayed", by, how: "drop", effort, tick, untouched: true }
+            ? { type: "misplayed", n, pitchNo, by, how: "drop", effort, tick, untouched: true }
             : step,
         ),
       },
@@ -199,3 +209,64 @@ it("sweeps late with the ball in the glove as the slide beats the throw", async 
     if (t === swipe) expect(Math.hypot(...ball.map((v, i) => v - hand[i]))).toBeLessThan(0.45);
   }
 });
+
+// The logical hand target can be metres beyond the arm. Use the solved
+// joints the mesh draws, for a catcher, a backup and an errant throw.
+it.each([
+  { seed: 8, pitch: 10, role: "C" },
+  { seed: 10, pitch: 265, role: "2B" },
+  { seed: 1, pitch: 163, role: "1B" },
+])(
+  "$role closes the glove on the recorded loose ball ($seed, pitch $pitch)",
+  async ({ seed, pitch, role }) => {
+    const event = await pitchAt(seed, pitch);
+    const steps = event.recorded!.steps;
+    const miss = steps.find((s) => s.type === "misplayed");
+    const pickup = steps.findLast((s) => s.type === "fielded");
+    const pass = steps.find((s) => s.type === "threw");
+    if (!miss || !pickup || !pass?.path) throw Error("Missing loose throw");
+    const path = miss.deflection ?? pass.path;
+    const [, x, , z] = path.points.at(-1)!;
+    const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+    const contact = script.ball.find((s) => s.kind === "flight")!.t1;
+    const recover = contact + pickup.tick / TICKS;
+    const receiver = script.actors.find((a) => a.playerId === pickup.by)!;
+    expect(receiver.role).toBe(role);
+    expect(
+      script.ball.some(
+        (s) => s.kind === "held" && s.t1 > contact + miss.tick / TICKS && s.t0 < recover,
+      ),
+    ).toBe(false);
+    const gap = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const pocket = (at: number) => {
+      const { pose, root, scale } = sampleActor(receiver, at);
+      const joints = jointsOf(pose);
+      const actual = ballPoint(
+        { ...pose, handL: joints.hand_l, handR: joints.hand_r },
+        "glove",
+        receiver.throws,
+      );
+      return toWorld(root, scale, actual);
+    };
+    // These throws roll to rest before the pickup. The glove has to get
+    // there, with the ball staying put until it is actually gathered.
+    expect(path.startTick + path.points.at(-1)![0]).toBeLessThanOrEqual(pickup.tick);
+    expect(gap(pocket(recover - 0.1), sampleBall(script, recover - 0.1)!)).toBeGreaterThan(0.08);
+    expect(gap(sampleBall(script, recover - 0.001)!, [x, BALL_RADIUS, z])).toBeLessThan(0.001);
+    expect(gap(pocket(recover), [x, BALL_RADIUS, z])).toBeLessThan(0.001);
+    for (let frame = -20; frame <= 40; frame++) {
+      const t = recover + frame / 100;
+      const glove = pocket(t);
+      const ball = sampleBall(script, t)!;
+      expect(gap(glove, handPoint(receiver, t, "glove"))).toBeLessThan(0.001);
+      if (frame >= 0) expect(gap(ball, glove)).toBeLessThan(0.001);
+      // Through the scoop, neither a jump from the turf nor a quick
+      // stretch of the wrist may bridge the gap. The arm lifts after it.
+      if (Math.abs(frame) <= 10) {
+        expect(gap(ball, sampleBall(script, t - 0.01)!)).toBeLessThan(0.03);
+        expect(gap(glove, pocket(t - 0.01))).toBeLessThan(0.03);
+      }
+    }
+  },
+  45000,
+);
