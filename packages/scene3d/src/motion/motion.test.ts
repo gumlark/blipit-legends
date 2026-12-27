@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Vec3 } from "../field/geometry";
-import { solePoint } from "./reach";
+import { ballPoint, palmPoint, solePoint } from "./reach";
 import { CLIPS, GAITS, isLocomotion } from "./registry";
 import {
   getMotionExit,
@@ -438,6 +438,66 @@ describe("baseball mechanics", () => {
       expect(distance(joints.hand_r, pose.handR)).toBeLessThan(0.06);
     }
   });
+});
+
+it.each([RIGHT, LEFT])(
+  "lands a headfirst slide on both palms before the chest ($side)",
+  ({ side }) => {
+    // Seed 38, pitch 25. Hands used to hover above the jersey at the plant.
+    const { markers } = getMotionInfo("slide_head");
+    expect(markers.plant).toBe(0.34);
+    expect(markers.touch).toBe(0.62);
+    for (let i = 35; i <= 52; i++) {
+      const { pose, joints } = momentOf("slide_head", i / 100, { side });
+      for (const arm of ["l", "r"] as const) {
+        const wrist = joints[`hand_${arm}`];
+        const palm = arm === "l" ? pose.palmL : pose.palmR;
+        expect(palm[1]).toBeLessThan(-0.85);
+        expect(wrist[1]).toBeGreaterThan(0.065);
+        expect(wrist[1]).toBeLessThan(0.12);
+        expect(wrist[1]).toBeLessThan(joints.spine_03[1] - 0.1);
+        expect(wrist[2]).toBeGreaterThan(joints.head[2] + 0.16);
+      }
+    }
+    // The hand that reaches the bag still hits the original contact point.
+    const original: Vec3 = [side === "R" ? -0.05375 : 0.05375, 0.09905, 3.96966];
+    expect(distance(getMotionPoint("slide_head", "touch", { side })!, original)).toBeLessThan(
+      0.0001,
+    );
+    // Keep the lead hand on the bag while the other braces the rise.
+    for (let i = 62; i <= 162; i++) {
+      const { pose, joints } = momentOf("slide_head", i / 100, { side });
+      const solved = { ...pose, handL: joints.hand_l, handR: joints.hand_r };
+      const lead = palmPoint(solved, side === "R" ? "l" : "r");
+      const brace = palmPoint(solved, side === "R" ? "r" : "l");
+      expect(lead[1]).toBeGreaterThan(0.06);
+      expect(Math.abs(lead[2] - original[2])).toBeLessThan(0.14);
+      expect(brace[1]).toBeGreaterThan(0.035);
+    }
+  },
+);
+
+it.each([RIGHT, LEFT])("presents the glove and loads the legs before a tag ($side)", ({ side }) => {
+  const sign = side === "R" ? 1 : -1;
+  const at = (t: number) => momentOf("field_tag", t, { side });
+  const pocket = (t: number) => {
+    const { pose, joints } = at(t);
+    return ballPoint({ ...pose, handL: joints.hand_l, handR: joints.hand_r }, "glove", side);
+  };
+
+  // Existing throws and placements are aimed at these two pocket positions.
+  const { markers } = getMotionInfo("field_tag");
+  expect(markers.catch).toBe(0.36);
+  expect(markers.touch).toBe(0.68);
+  expect(distance(pocket(0.36), [sign * 0.14336, 0.71177, 0.51498])).toBeLessThan(0.0001);
+  expect(distance(pocket(0.68), [sign * 0.13741, 0.28393, 0.53891])).toBeLessThan(0.0001);
+  expect(pocket(0.15)[1]).toBeGreaterThan(0.86);
+  const { joints } = at(0.36);
+  expect(distance(joints.ball_l, joints.ball_r)).toBeGreaterThan(0.76);
+  expect(joints.pelvis[1]).toBeLessThan(0.6);
+  expect(at(0.48).joints.pelvis[1]).toBeLessThan(0.5);
+  // Bring the mitt back in, clear of the runner getting up.
+  expect(pocket(0.98)[2]).toBeLessThan(0.3);
 });
 
 describe("swings by where the ball goes", () => {

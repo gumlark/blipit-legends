@@ -331,7 +331,7 @@ const nearestTo = (play: LivePlay, spot: GroundSpot): PlayerId => {
     .reduce((best, f) => (far(f) < far(best) ? f : best)).id;
 };
 
-const viewOf = (play: LivePlay, park?: Ballpark, physical = false): FieldView => {
+const viewOf = (play: LivePlay, park?: Ballpark, physical = false, hands?: Hands): FieldView => {
   const runners = running(play);
   const forced: Record<PlayerId, Bag> = {};
   for (const r of runners) {
@@ -342,6 +342,8 @@ const viewOf = (play: LivePlay, park?: Ballpark, physical = false): FieldView =>
   return {
     park,
     physical,
+    reference: hands?.physics?.body,
+    support: hands?.defenders,
     tick: play.tick,
     outs: play.outsBefore + play.outs.length,
     caught: play.caught,
@@ -364,8 +366,9 @@ const think = (
   facts: PlayFact[],
   park?: Ballpark,
   physical = false,
+  hands?: Hands,
 ): void => {
-  const view = viewOf(play, park, physical);
+  const view = viewOf(play, park, physical, hands);
   const read = readPlay(view);
   const intents: LivePlay["intents"] = {};
   for (const f of play.fielders)
@@ -443,11 +446,11 @@ export const stepPlay = (
   physical = false,
 ): boolean => {
   if (play.tick === 0) sample(play);
-  if (play.tick % THINK === 0) think(play, held, facts, hands.weather?.park, physical);
+  if (play.tick % THINK === 0) think(play, held, facts, hands.weather?.park, physical, hands);
   const news = tickPlay(play, hands, dice, facts, physical);
   const over = isPlayOver(play, facts);
   if (over) endPlay(play, facts);
-  else if (news) think(play, held, facts, hands.weather?.park, physical);
+  else if (news) think(play, held, facts, hands.weather?.park, physical, hands);
   sample(play);
   return over;
 };

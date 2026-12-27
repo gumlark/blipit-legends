@@ -66,6 +66,7 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
   return {
     id,
     name: nameOf(state, side, id),
+    ...(player?.physical && { body: { ...player.physical } }),
     ...(typeof height === "number" &&
       Number.isFinite(height) && { heightCm: Math.max(173, Math.min(201, height)) }),
     bats: resolvePlayerHandedness(hand, id),

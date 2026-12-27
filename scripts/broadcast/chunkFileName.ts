@@ -7,19 +7,44 @@ interface Chunk {
 
 const normalize = (id: string): string => id.replaceAll("\\", "/");
 
-export const chunkFileName = ({ moduleIds, facadeModuleId }: Chunk): string => {
+const classicModule = (id: string) =>
+  /\/src\/startGame\.tsx$|\/packages\/broadcast\/src\/booth\/(writer|classic)\//.test(
+    normalize(id),
+  );
+
+/** The bundler can combine a required dependency with a small piece of the
+ * renderer. Its generated name and grouping can differ across machines.
+ * Only follow static edges. Opening TV must remain a separate download. */
+export const startupModules = (
+  ids: Iterable<string>,
+  info: (id: string) => { importedIds: readonly string[] } | null,
+) => {
+  const pending = Array.from(ids).filter(classicModule);
+  const required = new Set<string>();
+  while (pending.length) {
+    const id = pending.pop()!;
+    if (required.has(id)) continue;
+    required.add(id);
+    for (const dep of info(id)?.importedIds ?? []) pending.push(dep);
+  }
+  return required;
+};
+
+export const chunkFileName = (
+  { moduleIds, facadeModuleId }: Chunk,
+  startup?: ReadonlySet<string>,
+): string => {
   const has = (part: RegExp) => moduleIds.some((id) => part.test(normalize(id)));
   if (has(/\/node_modules\/@dimforge\/rapier3d-compat\//)) return "assets/physics/rapier-[hash].js";
   if (has(/\/node_modules\/@gumlark\/blipit-physics\//)) return "assets/[name]-[hash].js";
-  // The game boots after the progress lock is acquired, including on a first offline reload.
-  if (has(/\/src\/startGame\.tsx$/)) return "assets/[name]-[hash].js";
-  // Classic needs the writer offline even when Rollup shares a 3D utility with it.
-  if (has(/\/packages\/broadcast\/src\/booth\/(writer|classic)\//))
-    return "assets/[name]-[hash].js";
+  if (moduleIds.some(classicModule)) return "assets/[name]-[hash].js";
+  // Re-exports on a barrel may appear in the source graph before tree shaking.
+  // Never pull the TV screen or Three into the first install for those edges.
+  if (has(/\/node_modules\/three\/|\/packages\/broadcast\/src\/components\/BroadcastStage\//))
+    return "assets/broadcast/[name]-[hash].js";
   if (
-    has(
-      /\/node_modules\/three\/|\/packages\/scene3d\/src\/renderer\/|\/packages\/broadcast\/src\/(renderer|components\/BroadcastStage)\//,
-    )
+    has(/\/packages\/(scene3d|broadcast)\/src\/renderer\//) &&
+    !moduleIds.some((id) => startup?.has(id))
   )
     return "assets/broadcast/[name]-[hash].js";
   if (facadeModuleId && normalize(facadeModuleId).includes("/engineAdapter/index."))

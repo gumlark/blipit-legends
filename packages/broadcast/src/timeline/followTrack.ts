@@ -133,23 +133,32 @@ interface Follow {
   then?: MotionName;
   /** Metres a second they can keep up over a longer way. */
   pace?: number;
+  /** Preserve short plants even when the player resumes moving immediately. */
+  brakeAtTurns?: boolean;
 }
 
 /** Someone goes where the engine sent them, when it did. */
 export const follow = (
   actor: ActorDraft,
   way: Stop[],
-  { from, until = Infinity, spot, yaw, then, pace = FASTEST }: Follow,
+  {
+    from,
+    until = Infinity,
+    spot,
+    yaw,
+    then,
+    pace = FASTEST,
+    brakeAtTurns = then === "field_ready",
+  }: Follow,
 ): void => {
   const part = way.filter(({ t }) => t >= from && t <= until);
-  // A defender covering a throw can plant for less than a normal pause
-  // and break the other way. Running straight through a reversal swings
-  // the hips around at full speed. Keep ordinary hesitations in stride.
+  // On a relay or a tag-up, a plant before a reversal can last less than
+  // a normal pause. Keep ordinary hesitations in stride.
   const runs: [number, number][] = [];
   for (const [start, stop] of runsIn(part)) {
     if (farthest(part, [start, stop]) <= WORTH_IT) continue;
     let begin = start;
-    if (then === "field_ready") {
+    if (brakeAtTurns) {
       for (let i = start + APART; i + APART <= stop; i++) {
         const { at, t } = part[i];
         const next = part[i + 1];
@@ -161,7 +170,9 @@ export const follow = (
         if (Math.min(incoming, outgoing) < 0.25) continue;
         const dot =
           (before[0] - at[0]) * (after[0] - at[0]) + (before[1] - at[1]) * (after[1] - at[1]);
-        if (dot <= 0.9 * incoming * outgoing) continue;
+        // A reversal can veer slightly off the original line. Stay within
+        // 30 degrees of straight back so ordinary cuts remain in stride.
+        if (dot <= Math.cos(Math.PI / 6) * incoming * outgoing) continue;
         runs.push([begin, i]);
         begin = i + 1;
         i += APART;

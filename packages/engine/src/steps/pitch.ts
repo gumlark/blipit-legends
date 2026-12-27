@@ -336,10 +336,28 @@ export const atThePlate = (
 
 /** Nobody's hands change during a play, so they are worked out once. */
 const known = new WeakMap<At<"live">["play"], { physical: boolean; hands: Hands }>();
-const handsIn = (game: Game, play: At<"live">["play"], physical: boolean): Hands => {
+const handsIn = (
+  game: Game,
+  play: At<"live">["play"],
+  physical: boolean,
+  physics?: BatPhysics,
+): Hands => {
   const cached = known.get(play);
-  if (cached?.physical === physical) return cached.hands;
+  if (cached?.physical === physical && cached.hands.physics === physics) return cached.hands;
   const hands = handsOf(game, physical);
+  hands.physics = physics;
+  if (physics?.bodyFor) {
+    // Team-scoped IDs may repeat on opposing rosters. Only collect those
+    // participating now. These lookups never become part of the saved play.
+    for (const f of play.fielders) {
+      const fit = playerOf(game.setup, fielding(game), f.id).body;
+      if (fit) (hands.defenders ??= new Map()).set(f.id, physics.bodyFor(fit));
+    }
+    for (const r of play.runners) {
+      const fit = playerOf(game.setup, batting(game), r.id).body;
+      if (fit) (hands.runners ??= new Map()).set(r.id, physics.bodyFor(fit));
+    }
+  }
   known.set(play, { physical, hands });
   return hands;
 };
@@ -359,8 +377,7 @@ export const tickLive = (
     emit(work, { type: "infieldFly" });
     emit(work, { type: "out", out: pop });
   }
-  const hands = handsIn(game, play, physical);
-  hands.physics = physics;
+  const hands = handsIn(game, play, physical, physics);
   const over = stepPlay(play, hands, dice(game), facts, isRunnerHeld(game), physical);
   for (const fact of facts) emit(work, fact);
   if (!over) return;

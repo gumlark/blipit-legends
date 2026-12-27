@@ -66,7 +66,7 @@ const exitOf = () => {
 };
 
 /** A glove arm that goes quite straight snaps at the elbow, so it stays a little bent. */
-const SOFT = 0.44;
+const SOFT = 0.38;
 const EASE = 0.05;
 const bentArm = (arm: ArmGoal): ArmGoal => {
   const reach = Math.hypot(...arm.at);
@@ -122,14 +122,28 @@ const playThrow = (t0: number, r: number, end: number): PlayedKeys => {
       pelvis: placed(recorded.pelvis),
       footL: placed(recorded.footL, lerp(1, STEP_HEIGHT, 1 - rise(t, plant, r)) * lifted),
       footR: placed(recorded.footR),
-      armL: bentArm(gloveArm(recorded.armL, t, { opens: before(0.35), plant, release: r })),
+      armL: bentArm(
+        gloveArm(recorded.armL, t, { opens: before(0.35), plant: plant - 0.06 * s, release: r }),
+      ),
       armR: throwingWrist(recorded.armR, t - r),
     };
     const joined = 1 - rise(t, t0, before(0.2));
     const [x, , z, yaw, lift] = mixMoment(moment, gathered, {
       footL: 1 - rise(t, before(0.4), before(0.17)),
     }).footL;
-    const stepped = { ...moment, footL: [x, moment.footL[1], z, yaw, lift] };
+    // Carry the bent lead knee under the hip until the last part of the
+    // stride. Leave both the measured foot plant and release unchanged.
+    const fold = rise(t, before(0.45), before(0.32)) * (1 - rise(t, before(0.28), plant));
+    const stepped = {
+      ...moment,
+      footL: [
+        lerp(x, moment.pelvis[0], 0.18 * fold),
+        moment.footL[1] + 0.055 * fold,
+        lerp(z, moment.pelvis[2], 0.18 * fold),
+        yaw,
+        lift,
+      ],
+    };
     const joinedUp = mixMoment(stepped, gathered, { body: joined, footL: 0, footR: 0 });
     // The arms fold in front of the belt first. Straight down from the follow-through they swing wide.
     const folding = rise(t, r + 0.14, r + 0.42);

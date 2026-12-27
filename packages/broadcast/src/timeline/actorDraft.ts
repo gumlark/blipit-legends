@@ -536,7 +536,7 @@ export class ActorDraft {
     return handPoint(this.fresh(), t, hand);
   }
 
-  /** When between two times the glove and the throwing hand are last together. */
+  /** Closest point of the last exchange before the throwing arm opens. */
   handsMeet(from: number, until: number): number {
     const track = this.fresh();
     let [closest, nearest] = [Infinity, from];
@@ -547,7 +547,7 @@ export class ActorDraft {
         ballPoint(pose, hand, track.throws),
       );
       const metres = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (metres < TOGETHER) return t;
+      if (closest < TOGETHER && metres > closest) break;
       if (metres < closest) [closest, nearest] = [metres, t];
       // Hands far apart are not together a sixtieth of a second later either.
       t -= metres > 0.6 ? 1 / 30 : 1 / 60;

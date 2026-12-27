@@ -41,7 +41,7 @@ import {
   styleLine,
 } from "./lines";
 import { withNineSpots } from "./lineups";
-import { loadGamePhysics } from "./physics";
+import { loadGamePhysics, prepareBodies } from "./physics";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
@@ -367,8 +367,20 @@ const engineFor = (physics?: BatPhysics): GameEngine => ({
   carryOver: carryOverGame,
 });
 /** CPU and live games require the same loaded port before the first play. */
-export const loadGameEngine = async (): Promise<GameEngine> => {
-  return engineFor(await loadGamePhysics());
+export const loadGameEngine = async (initial?: {
+  rosters: State["playerOverrides"];
+  active: () => boolean;
+}): Promise<GameEngine> => {
+  const physics = await loadGamePhysics();
+  // The scoreboard and the first save need the engine, not 40 cold solves.
+  // A play can request a fit immediately. Both paths use the same synchronous
+  // cache, so a miss never changes the body or the outcome of a play.
+  if (initial) {
+    void prepareBodies(physics, initial.rosters, initial.active).catch((error: unknown) => {
+      appLog.warn("Could not prepare player movement in advance", error);
+    });
+  }
+  return engineFor(physics);
 };
 
 /** Dependency-free reference used by comparison fixtures. */

@@ -353,6 +353,12 @@ export class Defense {
           this.lastSeen = [first[1], Math.max(BALL_RADIUS, first[2]), first[3]];
           actor.reach("glove", control, this.lastSeen, Math.min(0.14, control - t));
         }
+        if (motion === "field_slide") {
+          const seen = step.deflection.points
+            .filter(([tick]) => tick <= TICKS)
+            .map(([tick, x, y, z]) => ({ t: control + tick / TICKS, at: [x, y, z] as Vec3 }));
+          if (seen.length) (actor.track.spills ??= []).push(seen);
+        }
         this.loosePath = step.deflection;
       }
       draft.sound(t, "glove_catch", at, 0.35);

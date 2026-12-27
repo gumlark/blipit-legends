@@ -152,7 +152,7 @@ const main = async () => {
     const gloves = { hit: 0, miss: 0, uncertain: 0 };
     const physics: BatPhysics | undefined = solver
       ? {
-          tagArm: solver.tagArm,
+          ...solver,
           sweepSphereCapsule(query) {
             const response = solver.sweepSphereCapsule(query);
             const spin = query.capsule.angularVelocity;

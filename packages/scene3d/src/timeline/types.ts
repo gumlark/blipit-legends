@@ -72,6 +72,7 @@ export interface ReachConstraint {
 }
 
 export interface ActorTrack {
+  movement?: import("./stance").Movement;
   role: ActorRole;
   team: 0 | 1 | null;
   playerId: string | null;
@@ -83,6 +84,8 @@ export interface ActorTrack {
   reaches: ReachConstraint[];
   /** Times of low releases before the fielder regained their feet. */
   kneeThrows?: number[];
+  /** Observed positions after the glove loses a sliding catch. */
+  spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */
   ballInHand?: readonly (readonly [from: number, to: number])[];
   equipment: {

@@ -156,9 +156,15 @@ export const runAsRecorded = (
     const { from } = trip.move;
     const slide = measured(trip.move, to);
     let start = startOf(trip, { to, arrive });
-    // On a direct slide the runner's first step toward the bag is already
-    // recorded. Waiting for the full lead to clear compresses the sprint.
-    if (slide && from !== "batter" && to === from + 1 && caughtAt === null && trip.way.length) {
+    // A runner racing home can cross standing up. Use the same recorded
+    // first step as on a direct slide so the lead does not compress the sprint.
+    if (
+      (slide || to === 3) &&
+      from !== "batter" &&
+      to === from + 1 &&
+      caughtAt === null &&
+      trip.way.length
+    ) {
       const bag = bagSpot(to);
       const lead = distance(trip.way[0].at, bag);
       const first = trip.way.findIndex(({ at }) => distance(at, bag) < lead - 0.05);
@@ -214,15 +220,34 @@ export const runAsRecorded = (
       // The staged lead may be shorter than the simulated one. Blend it
       // into the first few metres instead of doubling back to pick it up.
       const blend = distance(lead, initial) + 1;
+      // On a caught fly the runner can be far off the base at contact,
+      // return to tag up, then break again. Scale the first excursion to
+      // the staged lead. Measuring from the initial position on both legs
+      // would take the runner toward the base twice on the way back.
+      const off = distance(initial, base);
+      const retag =
+        move.from === bag && caughtAt !== null && off > distance(lead, base)
+          ? way.find(({ t, at }) => t < start && distance(at, base) < 0.05)
+          : undefined;
       let weight = 1;
       const route = way.map(({ t, at }): Stop => {
-        weight = Math.min(weight, Math.max(0, 1 - distance(at, initial) / blend));
+        weight = retag
+          ? t < retag.t
+            ? distance(at, base) / off
+            : 0
+          : Math.min(weight, Math.max(0, 1 - distance(at, initial) / blend));
         return {
           t,
           at: [at[0] + (lead[0] - initial[0]) * weight, at[1] + (lead[1] - initial[1]) * weight],
         };
       });
-      follow(runner, route, { from: contactAt + 0.2, until: start, pace: FASTEST, spot: turn?.at });
+      follow(runner, route, {
+        from: contactAt + 0.2,
+        until: start,
+        pace: FASTEST,
+        spot: turn?.at,
+        brakeAtTurns: true,
+      });
     }
     runBases(draft, role, {
       from: bag,

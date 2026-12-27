@@ -22,7 +22,16 @@ export interface Ratings {
   fielding: number;
 }
 
+export interface BodyMeasurements {
+  heightCm?: number;
+  weightKg?: number;
+  bulk?: number;
+  softness?: number;
+}
+
 export interface Player {
+  /** Snapshot for joint dynamics. No physics objects in a saved game. */
+  body?: BodyMeasurements;
   id: PlayerId;
   name: string;
   bats: Hand | "S";

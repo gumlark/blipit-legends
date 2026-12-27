@@ -3,9 +3,10 @@ import { yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { flight } from "@blipit/scene3d/timeline/ballistics";
 import type { HandKind } from "@blipit/scene3d/timeline/sampling";
-import { turnBy } from "@blipit/scene3d/timeline/sampling";
+import { HAND_CHANGE, turnBy } from "@blipit/scene3d/timeline/sampling";
 import type {
   ActorRole,
+  ActorTrack,
   BallSegment,
   BattedDirection,
   Cue,
@@ -13,6 +14,7 @@ import type {
   SoundId,
 } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
+import type { PlayerCustomization } from "@feat/gameplay/context/playerTypes";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorOptions } from "./actorDraft";
@@ -75,6 +77,9 @@ const TRANSFER = 0.8;
 const LET_GO = 0.2;
 
 /** Everything one script needs while it is being written. */
+export type MovementSource =
+  | ActorTrack["movement"]
+  | ((measurements?: PlayerCustomization["physical"]) => ActorTrack["movement"]);
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
   private readonly gameBall = new BallDraft();
@@ -99,10 +104,16 @@ export class ScriptDraft {
   constructor(
     private readonly state: State,
     private readonly saved?: SavedPlayerLooks,
+    private readonly movement?: MovementSource,
   ) {}
 
   add(options: ActorOptions): ActorDraft {
     const actor = new ActorDraft(options, physiqueOf(this.state, options, this.saved));
+    if (this.movement && options.playerId && options.team !== null) {
+      const fit = this.state.playerOverrides?.[options.team]?.[options.playerId]?.physical;
+      actor.track.movement =
+        typeof this.movement === "function" ? this.movement(fit) : this.movement;
+    }
     this.actors.set(options.role, actor);
     return actor;
   }
@@ -152,7 +163,10 @@ export class ScriptDraft {
     const from = Math.max(0, earliest, has ? last.t0 : 0);
     if (has && last.hand === "throwing") return ball.hold(from, by, "throwing");
     const until = Math.max(from, release - LET_GO);
-    ball.hold(this.get(by).handsMeet(from, until), by, "throwing");
+    // The renderer blends both hands over HAND_CHANGE. Centre that
+    // interval on the exchange, while the ball is still in the pocket.
+    const meet = this.get(by).handsMeet(from, until);
+    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing");
   }
 
   fly(...segments: BallSegment[]): void {

@@ -47,6 +47,23 @@ export const physiqueOf = (
   // Someone without a name on the bench still has a body of their own.
   const playerId = known ?? `${state.teams[team]}:${role}`;
   const look = saved[state.teams[team]]?.[playerId];
+  // Season measurements are fixed when the roster is locked. A later edit
+  // may change the kit or face but cannot change leverage mid-season.
+  const fit = state.playerOverrides?.[team]?.[playerId]?.physical;
+  if (
+    fit?.heightCm !== undefined &&
+    Number.isFinite(fit.heightCm) &&
+    fit.bulk !== undefined &&
+    Number.isFinite(fit.bulk) &&
+    fit.softness !== undefined &&
+    Number.isFinite(fit.softness)
+  ) {
+    return shapeOf({
+      height: Math.max(160, Math.min(215, fit.heightCm)),
+      bulk: Math.max(-1, Math.min(1, fit.bulk)),
+      softness: Math.max(0, Math.min(0.8, fit.softness)),
+    });
+  }
   if (look) return shapeOf(look);
   const mods = state.resolvedMods?.[team]?.[playerId];
   const { powerMod = 0, speedMod = 0, velocityMod = 0, staminaMod = 0 } = mods ?? {};

@@ -1,3 +1,5 @@
+import type { PlayerLook } from "@blipit/league";
+import { shapeOf } from "@blipit/scene3d/motion/physique";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayerCustomization } from "@feat/gameplay/context/playerTypes";
 import { buildResolvedMods } from "@feat/gameplay/context/resolvePlayerMods";
@@ -20,6 +22,21 @@ const stateWith = (players: Record<string, PlayerCustomization>): State =>
   });
 const bodyOf = (id: string, player: PlayerCustomization) =>
   physiqueOf(stateWith({ [id]: player }), { team: 1, playerId: id, role: "batter" });
+it.each(["P", "SS", "CF", "batter", "runner_1"])(
+  "uses the locked season build for %s even if the saved team has changed",
+  (role) => {
+    const physical = { heightCm: 192, weightKg: 102, bulk: 0.65, softness: 0.28 };
+    const state = stateWith({ test: { physical } });
+    const edited = { height: 173, bulk: -0.5, softness: 0.7 } as PlayerLook;
+    const saved = { [state.teams[1]]: { test: edited } };
+    const current = physiqueOf(state, { team: 1, playerId: "test", role }, saved);
+    expect(current).toEqual(
+      shapeOf({ height: physical.heightCm, bulk: physical.bulk, softness: physical.softness }),
+    );
+    expect(current).not.toEqual(shapeOf(edited));
+  },
+);
+
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 const averageOf = (player: PlayerCustomization) => {
   const bodies = PEOPLE.map((id) => bodyOf(id, player));

@@ -10,6 +10,7 @@ import {
   chunkFileName,
   MAX_RAPIER_BYTES,
   precacheWithPhysics,
+  startupModules,
 } from "./scripts/broadcast/chunkFileName";
 import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
@@ -57,6 +58,8 @@ const versionFile = (): Plugin => ({
   },
 });
 
+let startup: ReadonlySet<string>;
+
 export default defineConfig(({ mode }) => ({
   root: "src",
   publicDir: path.resolve(__dirname, "public"),
@@ -72,7 +75,7 @@ export default defineConfig(({ mode }) => ({
         recovery: path.resolve(__dirname, "src/recover/index.html"),
       },
       output: {
-        chunkFileNames: chunkFileName,
+        chunkFileNames: (chunk) => chunkFileName(chunk, startup),
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
           if (
@@ -116,6 +119,23 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     helpPagesInDev(),
+    {
+      name: "classic-static-imports",
+      apply: "build",
+      renderStart() {
+        startup = startupModules(this.getModuleIds(), (id) => this.getModuleInfo(id));
+      },
+      // Validate the final static imports too. A rebuild may move a dependency
+      // across chunk boundaries even if our source modules have not changed.
+      generateBundle(_, bundle) {
+        for (const part of Object.values(bundle)) {
+          if (part.type !== "chunk" || part.fileName.startsWith("assets/broadcast/")) continue;
+          const missing = part.imports.find((file) => file.startsWith("assets/broadcast/"));
+          if (missing)
+            this.error(`Offline chunk ${part.fileName} needs optional TV code ${missing}`);
+        }
+      },
+    },
     publicFiles(),
     versionFile(),
     offlineList(path.resolve(__dirname, "dist")),

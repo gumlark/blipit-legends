@@ -8,8 +8,6 @@ import {
   fielderTime,
   insidePark,
   isOnBag,
-  KNEE_SPEED,
-  kneeThrow,
   LEG,
   lungeReach,
   onPath,
@@ -20,7 +18,7 @@ import {
   TICKS,
 } from "../physics";
 import type { FieldView, Reading, Runner } from "./view";
-import { runnerTo } from "./view";
+import { projectedThrow, runnerTo } from "./view";
 
 /** Bag where a runner could be put out right now, if any. */
 const catchAt = (view: FieldView, r: Runner): Bag | null => {
@@ -104,13 +102,14 @@ const withBall = (view: FieldView, read: Reading, me: Me): FieldIntent => {
   const walk =
     fielderTime(me, BAG_AT[bag], REACH.standing.reach) +
     (me.skid ? Math.max(0, me.skid.stand - view.tick) / TICKS : 0);
-  const flies = throwTime(far, me.arm * (kneeThrow(me, view.tick, far) ? KNEE_SPEED : 1));
   const held = view.ball.mode === "held" ? (view.tick - view.ball.since) / TICKS : 0;
-  const ready = Math.max(
-    0,
+  const { ready, arm } = projectedThrow(
+    view,
+    me,
     releaseTime(me.spot, view.throws > 0) - held,
-    (me.busyUntil - view.tick) / TICKS,
+    far,
   );
+  const flies = throwTime(far, arm);
   const there = read.coverIn(bag);
   // With time to spare, a toss to first is only a risk.
   if (bag === 1 && best.arrives - walk - Math.max(0, me.busyUntil - view.tick) / TICKS > 0.4)
