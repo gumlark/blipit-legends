@@ -37,6 +37,10 @@ The steps are in `src/steps/pitch.ts` and `src/steps/advance.ts`.
 - `spot` is where it truly crosses. Control decides how far that is from the target.
 - `seen` is where the batter thinks it will cross. Movement makes the two differ more, and a batter with good contact reads it better.
 
+For physical pitches the hitter sees the ball at release and again at 75 and 150 ms. `projectPitch` in `src/physics/pitchRead.ts` fits a quadratic to the three observed positions. The result supplies the estimated clock (`readTime`) for both a human prompt and the computer batter. A later look can refine the computer batter’s aim until 225 ms after release or 150 ms before the predicted contact, whichever comes first. The manual swing keeps its chosen aim and time. Physical contact and the umpire use the original trajectory.
+
+The observation windows approximate [early trajectory recognition](https://www.sciencedirect.com/science/article/abs/pii/S1469029217306775) and [the time needed for a batting response](https://pmc.ncbi.nlm.nih.gov/articles/PMC4743964/). The 75 ms spacing is a modeling choice. Individual hitters still differ in their location and timing errors. Old saved deliveries without `readTime` retain their original clock.
+
 Each kind has its own row in the tables at the top of the file: how fast it is, how much higher it looks than it ends up (a sinker is beaten into the ground for that reason), how hard it is to read, and how hard to time.
 
 A tired pitcher is worse. The number of pitches thrown (stamina sets when that begins to tell) counts together with how rested the pitcher started the day (`condition` in the team sheet, which a league sets).

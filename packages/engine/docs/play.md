@@ -41,7 +41,7 @@ At each decision, `readPlay` gives the defense and runners one estimate. `foreca
 
 This is an approximation of [continuous tracking in the outfield](https://pubmed.ncbi.nlm.nih.gov/7725104/). The engine measures movement in field coordinates. It does not model eyes or individual sight lines here. Reaction time, acceleration and route all affect coverage, as in [MLB’s Jump metric](https://www.mlb.com/glossary/statcast/jump). The existing first step delay and movement ratings still apply. A player can commit to a dive before the read changes.
 
-`src/brains/tracking.test.ts` compares decisions with identical observed positions and different future paths, including caroms, relays and baserunning. In the seed 3002 fixture, roll 31, the right fielder dives and misses on repeat runs. Explicit historical comparisons retain the old path reader.
+`src/brains/tracking.test.ts` compares decisions with identical observed positions and different future paths, including caroms, relays and baserunning. In the seed 3002 fixture, roll 31, the right fielder dives and misses on repeat runs. With a runner at first in the seed 3001 fixture, roll 153, the runner starts to commit to second and then chooses to retreat just before the ball drops. Explicit historical comparisons retain the old path reader.
 
 - **Fielders** (`field.ts`) can go, cover, throw, hold, dive, or leap. The one with the ball weighs each runner: the chance of an out, and what that out is worth.
 - **Runners** (`run.ts`) can advance, hold, or retreat. They compare their own time to the next bag with the ball's, and ask for more or less room depending on the bag and the outs. They tag up, freeze on line drives, and run on contact with two out.

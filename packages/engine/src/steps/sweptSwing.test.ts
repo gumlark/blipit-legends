@@ -118,6 +118,34 @@ describe("per-call contact physics", () => {
     expect(baseline.events.find((e) => e.type === "call")).not.toHaveProperty("deflection");
   });
 
+  it("offers human hitters only the projected clock and location", () => {
+    const physics: BatPhysics = { sweepSphereCapsule: () => ({ status: "miss" }) };
+    const setup = testSetup(28);
+    const id = setup.teams[0].lineup[0]!.id;
+    const orders = [{ do: "takeSeat", seat: { side: 0, role: "player", id } }] as const;
+    const fresh = startRunning(createGame(setup));
+    const held = keepUp(
+      fresh,
+      advance(fresh.game, { orders: [...orders], until: "pitch", physics }),
+    );
+    const { open, phase } = held.game;
+    if (open?.kind !== "swing" || phase.at !== "flight") throw new Error("Missing swing prompt");
+    const { flight } = phase;
+    expect(open.context.arrives).toBe(flight.readTime);
+    expect(open.context.arrives).not.toBe(flight.arrives);
+    expect(open.context.seen).toEqual(flight.seen);
+    expect(open.context).not.toHaveProperty("spot");
+    expect(open.context).not.toHaveProperty("tracked");
+    const saved = saveGame(held);
+    const opened = openSaved(JSON.parse(JSON.stringify(saved)));
+    if (!opened.ok) throw new Error(opened.why);
+    expect(opened.running.game.open).toEqual(open);
+    for (const bad of [{ readTime: "0.39" }, { readTime: 0 }, { tracked: { x: 4 } }]) {
+      const snapshot = { ...saved.snapshot, phase: { ...phase, flight: { ...flight, ...bad } } };
+      expect(openSaved({ ...saved, snapshot })).toEqual({ ok: false, why: "damaged" });
+    }
+  });
+
   it("matches at the plate after serializing a live pitch, without using a true location to steer", () => {
     const physics: BatPhysics = { sweepSphereCapsule: () => ({ status: "miss" }) };
     let running = startRunning(createGame(testSetup(28)));
@@ -127,7 +155,10 @@ describe("per-call contact physics", () => {
         const { flight } = g.phase;
         const opened = openSaved(JSON.parse(JSON.stringify(saveGame(running))));
         if (!opened.ok) throw new Error(opened.why);
-        const other = { ...g, phase: { ...g.phase, flight: { ...flight, spot: { x: 3, y: -3 } } } };
+        const other = {
+          ...g,
+          phase: { ...g.phase, flight: { ...flight, arrives: 0.8, spot: { x: 3, y: -3 } } },
+        };
         const result = advance(g, { until: "phase", physics }).game;
         if (result.phase.at !== "plate") throw new Error("Did not reach plate");
         if (result.phase.swing.swing === true) {

@@ -10,6 +10,9 @@ import type {
 } from "../contract";
 import { clamp, keep } from "../math";
 import type { Dice } from "../random";
+import { measured } from "./impact";
+import { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
+import { earlyPitch } from "./pitchRead";
 import { gripSpeed } from "./pitchStyle";
 
 /** Metres a second out of an average hand: 94.6, 93.5, 89.5, 85.5, 80.3, 86 and 86.8 mph. */
@@ -53,11 +56,13 @@ export interface PitchBy {
   fresh: number;
   /** Residual location error after tracking the pitch into a committed swing. */
   tracking?: number;
+  /** Physical delivery and the conditions in which it is observed. */
+  observer?: Pitcher3D;
 }
 
 export const throwPitch = (
   plan: PitchPlan,
-  { pitcherId, pitcher, batter, sameSide, fresh, tracking }: PitchBy,
+  { pitcherId, pitcher, batter, sameSide, fresh, tracking, observer }: PitchBy,
   dice: Dice,
 ): PitchFlight => {
   const extra = pitcherId === undefined ? 0 : gripSpeed(pitcherId, plan.kind) * 0.44704;
@@ -77,23 +82,41 @@ export const throwPitch = (
   const fooled = blur * break_ * side * (1 - batter.contact * 0.009);
   const missedX = dice.normal("seenX") * fooled;
   const missedY = dice.normal("seenY") * fooled;
-  return {
+  const flight: PitchFlight = {
     kind: plan.kind,
     speed,
     arrives: keep(17 / speed, 4),
     spot,
-    ...(tracking !== undefined && {
-      tracked: {
-        x: keep(spot.x + missedX * tracking, 4),
-        y: keep(spot.y + (drop * break_ + missedY) * tracking, 4),
-      },
-    }),
-    seen: {
-      x: keep(spot.x + missedX, 4),
-      y: keep(spot.y + drop * break_ + missedY, 4),
-    },
+    seen: { x: 0, y: 0 },
   };
+  let first = spot;
+  let later = spot;
+  if (observer) {
+    const pitch = pitchAtPlate(flight, observer, dice);
+    flight.arrives = keep(pitch.arrives, 4);
+    flight.release = measured(pitch.release);
+    flight.releaseVelocity = measured(pitch.releaseVelocity);
+    flight.position = measured(pitch.position);
+    flight.velocity = measured(pitch.velocity);
+    flight.spin = measured(pitch.spin);
+    flight.crossing = measured(pitch.crossing);
+    flight.crosses = keep(pitch.crosses, 4);
+    const read = earlyPitch(pitch, observer.batterHeightCm, observer.weather);
+    first = read.seen;
+    later = read.tracked;
+    flight.readTime = keep(read.arrives, 4);
+  }
+  flight.seen = { x: keep(first.x + missedX, 4), y: keep(first.y + drop * break_ + missedY, 4) };
+  if (tracking !== undefined)
+    flight.tracked = {
+      x: keep(later.x + missedX * tracking, 4),
+      y: keep(later.y + (drop * break_ + missedY) * tracking, 4),
+    };
+  return flight;
 };
+
+/** Older saved pitches carry only the historical clock. */
+export const readTime = (flight: PitchFlight) => flight.readTime ?? flight.arrives;
 
 /** How far the last pitch pulls a batter's timing toward its own speed. */
 const LEAN = 0.08;
@@ -120,7 +143,7 @@ export const guessArrival = (
   // Multiplied out, because browsers may differ in the last digit of a power.
   const hard = faster * faster * faster;
   return (
-    flight.arrives +
+    readTime(flight) +
     lean * LEAN +
     dice.normal("timing") * TIMING[flight.kind] * hard * (1 - batter.contact * 0.009)
   );

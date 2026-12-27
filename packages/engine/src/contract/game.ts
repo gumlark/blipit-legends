@@ -156,6 +156,8 @@ export interface PitchFlight {
   spot: PlateSpot;
   /** Where the batter thinks it will cross. */
   seen: PlateSpot;
+  /** Seconds to contact projected at the first read. Absent on older deliveries. */
+  readTime?: number;
   /** A later estimate for fine adjustment after committing to a swing. */
   tracked?: PlateSpot;
   /** Optional physical measurements for the picture. Distances in metres, velocities in m/s. */
@@ -232,6 +234,8 @@ export interface RunnerNow {
   pace: number;
   /** Metres a second at full speed. */
   speed: number;
+  /** In a committed slide. Absent for runners on their feet and for older saves. */
+  sliding?: boolean;
   /** Tick from which this runner may move. */
   starts: number;
   /** Has to go back and touch `from` after a catch. */

@@ -24,10 +24,10 @@ import {
   hitsBatter,
   isStrike,
   isSurelyIn,
-  measured,
   pitchAtPlate,
   type Pitcher3D,
   readRelease,
+  readTime,
   sweptSwingAt,
   swingAt,
   throwPitch,
@@ -137,19 +137,11 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
       sameSide: batSide(batter, pitcher) === pitcher.throws,
       fresh,
       tracking: physics ? 0.56 : undefined,
+      observer: physics ? thrower(game) : undefined,
     },
     dice(game),
   );
   if (physics) {
-    const pitch = pitchAtPlate(flight, thrower(game), dice(game));
-    flight.arrives = keep(pitch.arrives, 4);
-    flight.release = measured(pitch.release);
-    flight.releaseVelocity = measured(pitch.releaseVelocity);
-    flight.position = measured(pitch.position);
-    flight.velocity = measured(pitch.velocity);
-    flight.spin = measured(pitch.spin);
-    flight.crossing = measured(pitch.crossing);
-    flight.crosses = keep(pitch.crosses, 4);
     const sun = game.setup.weather?.sun;
     if (sun) readRelease(flight, sun, batSide(batter, pitcher), batter.heightCm);
   }
@@ -171,7 +163,7 @@ export const chooseSwing = (work: Work, { flight }: At<"flight">, physics?: BatP
   const context = {
     kind: flight.kind,
     seen: flight.seen,
-    arrives: flight.arrives,
+    arrives: readTime(flight),
     balls: now.balls,
     strikes: now.strikes,
     sign: now.order,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { BallPath } from "../contract";
+import { diceFor } from "../random";
+import type { PlayFact } from "../referee";
+import { createGame } from "../steps";
+import { handsOf, startPlay, stepPlay } from "../steps/play";
 import { hitBall, testSetup } from "../testing";
 import { fielderBrain } from "./field";
 import { runnerBrain } from "./run";
@@ -68,18 +72,36 @@ const decisions = (
 
 describe("the ball the defense sees", () => {
   it("a late read can leave the right fielder diving in vain", () => {
-    const replay = () =>
-      hitBall(
-        testSetup(3002, { spread: 8 }),
+    const replay = () => {
+      const fresh = createGame(testSetup(3002, { spread: 8 }));
+      const game = { ...fresh, now: { ...fresh.now, inning: 3, pitchNo: 31 } };
+      const rolls = diceFor(game.setup.seed, game.now.pitchNo);
+      const play = startPlay(
+        game,
+        rolls,
         {
-          speed: 44.44,
-          angle: 15.67,
-          spray: 9.51,
-          spin: [224.76, -133.87, -202.43],
-          origin: [-0.0573, 0.5018, -0.3299],
+          start: "contact",
+          flight: 0.42,
+          going: null,
+          batterRuns: true,
+          bunt: false,
+          away: null,
+          outs: [],
+          launch: {
+            speed: 44.44,
+            angle: 15.67,
+            spray: 9.51,
+            spin: [224.76, -133.87, -202.43],
+            origin: [-0.0573, 0.5018, -0.3299],
+          },
         },
-        { roll: 31 },
+        true,
       );
+      const hands = handsOf(game, true);
+      const events: PlayFact[] = [];
+      while (!stepPlay(play, hands, rolls, events, undefined, true));
+      return { play, events };
+    };
     const first = replay();
     const rf = first.play.fielders.find((f) => f.spot === "RF")!;
     const dive = first.events.find(
@@ -88,8 +110,8 @@ describe("the ball the defense sees", () => {
     const miss = first.events.find(
       (e) => e.type === "missed" && e.how === "dive" && e.by === rf.id,
     );
-    expect(dive).toBeDefined();
-    expect(miss).toBeDefined();
+    expect(dive).toMatchObject({ tick: 150 });
+    expect(miss).toMatchObject({ tick: 163 });
     expect(first.events.indexOf(miss!)).toBeGreaterThan(first.events.indexOf(dive!));
     expect(replay().events).toEqual(first.events);
   });
@@ -100,6 +122,49 @@ describe("the ball the defense sees", () => {
         expect(decisions(path(-1), tick, mode)).toEqual(decisions(path(1), tick, mode));
     },
   );
+  it("a runner changes his read before a deep drive actually drops", () => {
+    const game = createGame(testSetup(3001, { spread: 8 }));
+    game.now = { ...game.now, inning: 3, pitchNo: 153 };
+    const { teams, batting } = game.now;
+    const id = teams[batting].batting[3]!;
+    game.now.bases = [
+      { id, pitcher: teams[batting === 0 ? 1 : 0].fielders.P, earned: true },
+      null,
+      null,
+    ];
+    const rolls = diceFor(game.setup.seed, game.now.pitchNo);
+    const live = startPlay(
+      game,
+      rolls,
+      {
+        start: "contact",
+        flight: 0.42,
+        going: null,
+        batterRuns: true,
+        bunt: false,
+        away: null,
+        outs: [],
+        launch: {
+          speed: 43.14,
+          angle: 25.44,
+          spray: 19.65,
+          spin: [185.9, -183.26, 181.61],
+          origin: [0.0162, 0.9006, -0.6238],
+        },
+      },
+      true,
+    );
+    const hands = handsOf(game, true);
+    const events: PlayFact[] = [];
+    const choices: string[] = [];
+    while (!stepPlay(live, hands, rolls, events, undefined, true)) {
+      if (live.ball.mode !== "batted" || live.tick >= live.ball.path.lands) break;
+      const choice = live.intents[id]?.do;
+      if (choice && choice !== choices.at(-1)) choices.push(choice);
+    }
+    expect(live.caught).toBe(false);
+    expect(choices).toEqual(["advance", "hold", "advance", "retreat"]);
+  });
   it("corrects the route as the ball starts to bend", () => {
     const left = decisions(path(-1), 15);
     const right = decisions(path(1), 15);

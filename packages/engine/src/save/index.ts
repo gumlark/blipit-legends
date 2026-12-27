@@ -137,11 +137,13 @@ const isWholeTeam = (team: TeamNow): boolean =>
   [team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
   [team.fielders, team.turns, team.settings].every(isObject);
 
-const isFlight = ({ kind, speed, arrives, spot, seen }: PitchFlight): boolean =>
+const isFlight = ({ kind, speed, arrives, spot, seen, tracked, readTime }: PitchFlight): boolean =>
   KINDS.includes(kind) &&
   [speed, arrives].every((value) => Number.isFinite(value) && value > 0) &&
   isSpot(spot) &&
-  isSpot(seen);
+  isSpot(seen) &&
+  (tracked === undefined || isSpot(tracked)) &&
+  (readTime === undefined || (Number.isFinite(readTime) && readTime > 0));
 
 const isSwing = (swing: SwingAnswer): boolean =>
   swing.swing === false ||
