@@ -10,6 +10,7 @@ import {
   exclusive,
   type Preferences,
   preferences,
+  retireOriginal,
   selectProfile,
   validatePreferences,
 } from "@storage/progressProfile";
@@ -79,7 +80,14 @@ const readProgress = () => (navigator.locks ? exclusive(snapshot) : snapshot());
 
 const stamp = { game: "legends", kind: "progress", schemaVersion: 1 } as const;
 // The cross-window protocol carries strings. Files only use the binary container.
-export const backup = async () => encodeBackup(stamp.game, await readProgress());
+export async function prepareHandoff() {
+  const capture = async () => ({ name: databaseName(), data: await snapshot() });
+  const { name, data } = navigator.locks ? await exclusive(capture) : await capture();
+  const payload = await encodeBackup(stamp.game, data);
+  const { fingerprint, summary, created, canRemove } = await review(payload);
+  return { payload, receipt: { name, fingerprint, summary, created, canRemove } };
+}
+export type Receipt = Awaited<ReturnType<typeof prepareHandoff>>["receipt"];
 export const backupFile = async () => encodeFile({ ...stamp, data: await readProgress() });
 export const review = async (file: string) => checkProgress(await decodeBackup(file, stamp.game));
 export const reviewFile = async (file: ArrayBuffer) => checkProgress(await decodeFile(file, stamp));
@@ -92,23 +100,79 @@ async function checkProgress({ data, created }: { data: unknown; created: string
   const fingerprint = Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join(
     "",
   );
-  const count = (name: Key) => progress.tables[name].records.length;
-  return {
-    progress,
-    created,
-    fingerprint,
-    summary:
-      count("seasons") +
-      " seasons · " +
-      count("teams") +
-      " teams · " +
-      count("saves") +
-      " saves · " +
-      count("engineGames") +
-      " engine games · " +
-      count("completedGames") +
-      " results",
-  };
+  const rows = progress.tables;
+  const count = (n: number, word: string) => n + " " + word + (n === 1 ? "" : "s");
+  const games = rows.engineGames.records.filter((row) => "status" in row && row.status === "live");
+  const names = rows.seasons.records.flatMap((row) =>
+    "name" in row && typeof row.name === "string" ? [row.name] : [],
+  );
+  const items = [
+    count(rows.seasons.records.length, "season"),
+    count(rows.teams.records.length, "team"),
+    count(games.length + rows.saves.records.length, "saved game"),
+    count(rows.completedGames.records.length, "result"),
+  ];
+  const latest = games.reduce<null | Row>(
+    (newest, game) =>
+      !newest ||
+      ("updated" in newest && "updated" in game && Number(game.updated) > Number(newest.updated))
+        ? game
+        : newest,
+    null,
+  );
+  const view = (
+    latest as {
+      body?: { app?: { view?: { inning?: number; teamLabels?: string[]; score?: number[] } } };
+    } | null
+  )?.body?.app?.view;
+  if (names.length) items.push(names.slice(0, 3).join(", "));
+  if (
+    view &&
+    Number.isInteger(view.inning) &&
+    Array.isArray(view.score) &&
+    view.score.length === 2 &&
+    view.score.every(Number.isFinite)
+  ) {
+    const labels = view.teamLabels;
+    const matchup =
+      Array.isArray(labels) &&
+      labels.length === 2 &&
+      labels.every((label) => typeof label === "string")
+        ? labels.join(" vs ") + ", "
+        : "";
+    items.push(matchup + "inning " + view.inning + ", " + view.score.join("–"));
+  }
+  if (!view) {
+    const saves = rows.saves.records as Array<{
+      id: string;
+      updatedAt: number;
+      inningSnapshot?: { inning: number };
+      scoreSnapshot?: { away: number; home: number };
+      setup?: { awayTeam: string; homeTeam: string };
+    }>;
+    const last = [...saves].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    const score = last?.scoreSnapshot;
+    if (
+      last?.inningSnapshot &&
+      Number.isInteger(last.inningSnapshot.inning) &&
+      score &&
+      Number.isFinite(score.away) &&
+      Number.isFinite(score.home)
+    ) {
+      const matchup =
+        typeof last.setup?.awayTeam === "string" && typeof last.setup.homeTeam === "string"
+          ? last.setup.awayTeam + " vs " + last.setup.homeTeam + ", "
+          : "";
+      items.push(
+        matchup + "inning " + last.inningSnapshot.inning + ", " + score.away + "–" + score.home,
+      );
+    }
+  }
+  const canRemove =
+    Object.keys(progress.prefs.tab).length === 0 &&
+    (keys.some((key) => rows[key].records.length > 0) ||
+      Object.keys(progress.prefs.local).some((key) => key.startsWith("seasonGameInProgress")));
+  return { progress, created, fingerprint, summary: items.join(" · "), canRemove };
 }
 
 /** Never import into the active database. Close and reopen the copy so verification
@@ -138,6 +202,7 @@ export function restore(request: Awaited<ReturnType<typeof review>>) {
       if (canonical(persisted) !== canonical(progress.tables))
         throw new Error("The saved copy could not be verified.");
       selectProfile({ name, fingerprint }, progress.prefs);
+      return name;
     } catch (error) {
       // Only the newly allocated database can be discarded on a failed import.
       if (databaseName() !== name) await db.remove().catch(() => undefined);
@@ -159,5 +224,42 @@ export async function switchBack(name: string) {
         throw new Error("This earlier copy is no longer available on your device.");
     }
     selectProfile(saved, saved.prefs);
+  });
+}
+
+/** Stored fingerprints identify a past import, not the contents today. Reopen
+ * the active game and compare every collection and portable preference under
+ * the same lock used by the game. Never accept a tab-only copy for removal. */
+export function withVerifiedProfile<T>(receipt: Receipt, use: () => Promise<T>) {
+  return exclusive(async () => {
+    const changed =
+      "Progress changed or could not be verified. Keep the original and check both games.";
+    if (!receipt.canRemove || databaseName() !== receipt.name) throw new Error(changed);
+    const data = await snapshot();
+    const current = await checkProgress({ data, created: receipt.created });
+    if (
+      !current.canRemove ||
+      current.fingerprint !== receipt.fingerprint ||
+      databaseName() !== receipt.name
+    )
+      throw new Error(changed);
+    return use();
+  });
+}
+
+export function removeOriginal(receipt: Receipt, verifyPeer: () => Promise<void>) {
+  return withVerifiedProfile(receipt, async () => {
+    const prefs = canonical(preferences());
+    const db = await openTransferDatabase(receipt.name);
+    try {
+      await verifyPeer();
+      if (prefs !== canonical(preferences()))
+        throw new Error("Settings changed. Keep the original.");
+      await retireOriginal(receipt.name, async () => {
+        await db.remove();
+      });
+    } finally {
+      await db.close().catch(() => undefined);
+    }
   });
 }
