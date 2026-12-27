@@ -23,3 +23,13 @@ Recovery uses Web Locks to exclude open games during the copy. A browser without
 ## Deployment boundary
 
 Keep the apex and www serving Legends. Keep staging.blipit.net working. Publishing this PR or a new selector preview does not authorize a domain cutover. Test old installed apps online and offline, file fallback, transfer and rollback on both staging origins first. The selector repo keeps future migration artifacts separate from Pages. Preserve the existing manifest identity and /recover/ on the old origin for late returners. The browser's optional installation update does not copy game data. No automatic data deletion or blanket storage reset belongs in the rollout.
+
+## Checking the new copy and keeping the original
+
+On blipit.net and staging.blipit.net, Home offers a one-time copy when this browser has saved games or a season. You can keep playing or postpone the reminder for 30 days. Each address can inspect only its own storage. No automatic redirect or transfer happens. A confirmed handoff suppresses the reminder until this profile has new game or season writes.
+
+Keep both windows open. On the receiving site, check the season names, saved game and score after **Use this copy**. **Continue to Legends** keeps the original. To remove the old copy instead, choose **I checked my copy**, then return to the original window. **Remove original…** opens a separate confirmation with **Keep original** focused. Escape cancels. Only the final delete button requests removal. A .blipit backup is useful insurance before moving.
+
+Removal applies only to the transferred active Legends profile and its portable preferences on this browser’s source origin. Earlier profiles, unrelated site data, installed apps and downloads stay. The feature needs both live documents, an uninterrupted private channel and exclusive access on each origin. It compares current records and preferences against the handoff again. Changes, unavailable locks, stale windows, reloads and file-only restores never authorize removal. If a tab holds a draft or other tab-only progress, continue in the receiving window and keep the original. A reminder timestamp is never a deletion credential.
+
+The two browsers’ databases cannot participate in an atomic transaction. A device or browser failure during physical cleanup may leave a partially removed old profile. Check the verified destination before doing anything further. This flow never deletes the destination.

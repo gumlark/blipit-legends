@@ -16,6 +16,7 @@ import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
 import GamesInProgress, { type ResumeProps } from "./GamesInProgress";
 import LeagueBox, { type LeagueBoxProps } from "./LeagueBox";
+import ProgressReminder from "./ProgressReminder";
 import { HomeContainer } from "./styles";
 
 type Props = LeagueBoxProps &
@@ -47,6 +48,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
   onContact,
   ...leagueBox
 }) => {
+  const shortcuts = React.useRef<HTMLDivElement>(null);
   const { leagues, onOpenLeagues, onStartLeague } = leagueBox;
   const leagueCount = leagues?.inPlay.length ?? 0;
   const start = leagues?.hasPastSeasons ? onStartLeague : onOpenLeagues;
@@ -71,7 +73,12 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         onLoadSave={onLoadSave}
       />
       <LeagueBox {...leagueBox} />
-      <Shortcuts {...SHOWN_IN_RECORDINGS}>
+      <ProgressReminder
+        onDismiss={() =>
+          shortcuts.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus()
+        }
+      />
+      <Shortcuts ref={shortcuts} {...SHOWN_IN_RECORDINGS}>
         <Shortcut
           name="Leagues"
           icon={<Icon name="trophy" size={26} />}

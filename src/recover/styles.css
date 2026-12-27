@@ -96,3 +96,16 @@ button:enabled:not([aria-disabled="true"]):hover,
 a:hover {
   filter: brightness(1.15);
 }
+
+dialog {
+  background: #08221f;
+  color: inherit;
+  border: 1px solid #36776b;
+  border-radius: 1rem;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+dialog::backdrop {
+  background: rgba(0, 10, 10, 0.78);
+}
