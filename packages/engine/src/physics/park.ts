@@ -8,6 +8,7 @@ const CLEARANCE = 0.4;
 /** Validate the whole host profile before using any part of it. No partial custom wall. */
 export const validPark = (park: Ballpark): boolean => {
   if (!park || typeof park !== "object" || Array.isArray(park)) return false;
+  if (park.turf !== undefined && park.turf !== "synthetic" && park.turf !== "grass") return false;
   const { warningTrackWidth: width, fence } = park;
   if (width !== undefined && (!Number.isFinite(width) || width < 0)) return false;
   for (const surface of [park.ground, park.dirt, park.wall]) {

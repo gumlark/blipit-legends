@@ -1,9 +1,11 @@
+import type { SlideTrack } from "@blipit/engine";
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
-import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { bagInset, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, TAG_BAG } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -12,6 +14,7 @@ import { pullUp } from "./celebration/crossPlate";
 import { wayHome } from "./dugoutWay";
 import type { Bag } from "./fielding";
 import { bagSpot, outerEdge } from "./fielding";
+import { TICKS } from "./recordedBall";
 import { TO_FIRST } from "./recordedPlay";
 import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -89,6 +92,8 @@ export interface Run {
   speed?: number;
   /** Where a fielder is who has the ball or goes for it, whom runners have to go round. */
   around?: (t: number) => GroundPoint;
+  /** The lead limb in centimetres on the same clock as the ball. */
+  recordedSlide?: { track: SlideTrack; zero: number };
   /** What a slide is up against, and where its variety comes from. */
   slide?: { against: SlideAgainst; vary: Cosmetic };
   /** When a fielder has the ball at the last bag: whoever goes past it is back on it by then. */
@@ -130,7 +135,7 @@ export const slidesAgainst = (
 type Slide = Extract<MotionName, `slide_${string}`>;
 export const isSlide = (motion: MotionName): motion is Slide => motion.startsWith("slide_");
 
-/** The slide a runner picks. Only the picture depends on it: they arrive at the same moment. */
+/** Animation fallback for plays recorded before slide tracks. */
 export const chooseSlide = (
   { to, against, hooks }: { to: Bag; against: SlideAgainst; hooks: boolean },
   vary: Cosmetic,
@@ -234,7 +239,7 @@ const goingRound = (
 export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
   const { from, to, start, arrive, finish, speed, around } = run;
   const actor = draft.get(role);
-  const bags = bagsBetween(from, to);
+  const bags = run.recordedSlide?.track.way === -1 ? [to] : bagsBetween(from, to);
   if (!bags.length) return;
   const way = [
     ...bags.slice(0, -1).map(bagSpot),
@@ -419,6 +424,22 @@ const roundBag = (
   });
 };
 
+/** Drop into the slide when the limb first passes the near edge. A miss can
+ * leave the runner on the ground well before the first legal touch. */
+const slidePoseAt = ({ track, zero }: NonNullable<Run["recordedSlide"]>, arrive: number) => {
+  const bag = track.bag - 1;
+  const [x, z] = bagSpot(bag as Bag);
+  const [a, b] = bagSpot(((bag - track.way + 4) % 4) as Bag);
+  const half = ((bag === 3 ? 17 : 18) * 0.0254) / 2;
+  const edge = half * Math.hypot(x - a, z - b);
+  for (const [tick, sx, sz] of track.points) {
+    const t = zero + tick / TICKS;
+    if (t >= arrive) break;
+    if ((x - sx / 100) * (x - a) + (z - sz / 100) * (z - b) <= edge) return t;
+  }
+  return arrive;
+};
+
 /** Full speed until the slide begins; the slide itself covers the last few metres. */
 const slideInto = (
   draft: ScriptDraft,
@@ -430,6 +451,7 @@ const slideInto = (
     via,
     heading,
     speed,
+    recordedSlide,
     slide: { against, vary } = {
       against: "throw",
       vary: cosmeticFor(`slide:${actor.track.playerId}`),
@@ -439,10 +461,13 @@ const slideInto = (
   const bag = via[via.length - 1];
   const point: Vec3 = [bag[0], 0.08, bag[1]];
   // The hook goes by on the right-hander's right, which is the side away from the tag at every bag.
-  const slide = chooseSlide({ to, against, hooks: actor.side === "R" }, vary);
+  const slide: Slide = recordedSlide
+    ? `slide_${recordedSlide.track.kind}`
+    : chooseSlide({ to, against, hooks: actor.side === "R" }, vary);
   const takeoff = actor.spotFor(slide, "touch", point, heading);
   const lead = getMotionInfo(slide).markers.touch ?? 0.7;
-  const t1 = arrive - lead;
+  const down = recordedSlide ? slidePoseAt(recordedSlide, arrive) : arrive;
+  const t1 = down - lead;
   actor.go({
     t0: start,
     t1,
@@ -451,8 +476,42 @@ const slideInto = (
     carry: true,
   });
   actor.settleFacing(t1, heading, 0.2);
-  actor.sync({ motion: slide, marker: "touch", at: arrive });
-  draft.sound(arrive - lead * 0.6, "slide", point, 0.7);
+  const end = actor.sync({ motion: slide, marker: "touch", at: down });
+  if (recordedSlide) {
+    const { track, zero } = recordedSlide;
+    const limb = slidesWith(slide, actor.side);
+    // The authored motion supplies the falling body, the replay supplies the
+    // lead limb. Solve the root from the unmodified pose at each sample.
+    const keys = track.points.flatMap(([tick, x, z]) => {
+      const t = zero + tick / TICKS;
+      if (t <= t1 || t >= end - 0.08) return [];
+      const { root, pose, scale } = actor.frame(t);
+      const here = toWorld(root, scale, pose[limb]);
+      const weight = Math.max(0, Math.min(1, 1 + (t - down) / 0.18));
+      const at: GroundPoint = [
+        // The simulation uses a bag-local frame centred on the path vertex.
+        root.at[0] + (x / 100 + bagInset(track.bag) - here[0]) * weight,
+        root.at[1] + (z / 100 - here[2]) * weight,
+      ];
+      return [{ t, at, yaw: root.yaw }];
+    });
+    const last = keys.at(-1);
+    if (last) {
+      const hold = Math.min(end - 0.04, Math.max(last.t, arrive + 0.82));
+      // Keep a lost foot off the base until a recorded reach-back, including
+      // when the play ends with the runner tagged in the middle of a skid.
+      if (hold > last.t) keys.push({ ...last, t: hold });
+      const exit = actor.where(end - 1e-6);
+      const path = actor.track.path;
+      actor.track.path = [
+        ...path.filter((p) => p.t <= t1),
+        ...keys,
+        { t: end, ...exit },
+        ...path.filter((p) => p.t >= end),
+      ];
+    }
+  }
+  draft.sound(down - lead * 0.6, "slide", point, 0.7);
 };
 
 /** Back to first behind the bag, metres from the middle of it. */

@@ -8,6 +8,8 @@ import {
   fielderTime,
   insidePark,
   isOnBag,
+  KNEE_SPEED,
+  kneeThrow,
   LEG,
   lungeReach,
   onPath,
@@ -99,8 +101,10 @@ const withBall = (view: FieldView, read: Reading, me: Me): FieldIntent => {
   if (!best) return deep ? throwIn(view, read) : { do: "hold" };
   const { bag, chance } = best;
   const far = distance([me.x, me.z], BAG_AT[bag]);
-  const walk = fielderTime(me, BAG_AT[bag], REACH.standing.reach);
-  const flies = throwTime(far, me.arm);
+  const walk =
+    fielderTime(me, BAG_AT[bag], REACH.standing.reach) +
+    (me.skid ? Math.max(0, me.skid.stand - view.tick) / TICKS : 0);
+  const flies = throwTime(far, me.arm * (kneeThrow(me, view.tick, far) ? KNEE_SPEED : 1));
   const held = view.ball.mode === "held" ? (view.tick - view.ball.since) / TICKS : 0;
   const ready = Math.max(
     0,
@@ -134,7 +138,7 @@ const SOON = 13;
 
 /** Leave the feet for a ball that is about to go by, or play it standing? */
 const lungeFor = (view: FieldView, me: Me, ball: Reading["ball"]): FieldIntent | null => {
-  if (ball.mode !== "batted" || me.lunge || view.tick < me.busyUntil) return null;
+  if (ball.mode !== "batted" || me.lunge || me.skid || view.tick < me.busyUntil) return null;
   if (me.spot === "C" || me.spot === "P") return null;
   const { standing, dive } = REACH;
   let best: { far: number; at: GroundSpot; ahead: number; how: "dive" | "leap" } | null = null;

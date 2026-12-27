@@ -374,6 +374,9 @@ export class ActorDraft {
 
   /** Whoever is on the move slows down to a stand by `t` instead of stopping dead. */
   halt(t: number): void {
+    // A kneeling throw interrupts a skid. Let face() carry the hips into
+    // the pivot instead of applying a second running stop to the slide.
+    if (this.isCarried(t) && this.track.kneeThrows?.some((at) => at >= t && at - t <= 0.61)) return;
     // Someone at full speed takes longer over it.
     const seconds = Math.max(0.6, sampleRoot(this.fresh(), t - 0.8).speed / 6);
     // One run may be made of several movements: a catch on the way, then the last strides.
@@ -506,9 +509,15 @@ export class ActorDraft {
 
   /** Blends the last strides of a run into the facing wanted on arrival. */
   settleFacing(t: number, yaw: number, seconds = 0.45): void {
-    this.track.path = this.track.path.map((k) =>
-      k.t > t - seconds && k.t <= t
-        ? { ...k, yaw: turnBy(k.yaw ?? yaw, yaw, 1 - (t - k.t) / seconds) }
+    // The first key at a slide's exit belongs to the old stance. Rotating
+    // it swings the outgoing hips around the takeoff spot several metres away.
+    const skid = this.track.segments.findLast(
+      (s) => s.t0 < t && (s.motion === "field_slide" || s.motion === "field_dive"),
+    );
+    const turnFrom = Math.max(t - seconds, skid?.t1 ?? -Infinity);
+    this.track.path = this.track.path.map((k, i, path) =>
+      k.t >= turnFrom && k.t <= t && (!skid || k.t !== skid.t1 || path[i + 1]?.t !== k.t)
+        ? { ...k, yaw: turnBy(k.yaw ?? yaw, yaw, 1 - (t - k.t) / Math.max(0.001, t - turnFrom)) }
         : k,
     );
   }

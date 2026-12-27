@@ -17,7 +17,7 @@ import {
 import { DataUtils } from "three";
 
 import { penDirt, penEnds, penSpotAt } from "../../field/bullpen";
-import { BASES, RUBBER } from "../../field/geometry";
+import { BAG_HALF, bagInset, BASES, RUBBER } from "../../field/geometry";
 import type { ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
@@ -185,17 +185,9 @@ vDirt = dirt;
 const basesGeometry = (): BufferGeometry => {
   const b = new MeshBuilder();
   const white = "#e9e6df";
-  const half = 0.2286;
   BASES.forEach(([x, z], i) => {
-    // First and third sit inside the lines; second is centred on its spot.
-    const shift = i === 1 ? 0 : half;
-    const inward: Point =
-      i === 0
-        ? [x - shift * Math.SQRT2, 0, z]
-        : i === 2
-          ? [x + shift * Math.SQRT2, 0, z]
-          : [x, 0, z];
-    b.box(inward, [half, 0.032, half], Math.PI / 4, white);
+    const inward: Point = [x + bagInset(i + 1), 0, z];
+    b.box(inward, [BAG_HALF, 0.032, BAG_HALF], Math.PI / 4, white);
   });
   b.box(
     [RUBBER[0], groundHeight(...RUBBER) - 0.02, RUBBER[1] - 0.076],

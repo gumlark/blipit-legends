@@ -80,6 +80,7 @@ export type MotionName =
   | "field_catch_run"
   | "field_leap"
   | "field_layout"
+  | "field_slide"
   | "field_wall_catch"
   | "field_wall_leap"
   | "field_throw"

@@ -11,6 +11,8 @@ export interface Weather {
   windMph: number;
   /** Where the wind blows toward: 0 center field, 90 the first-base side, 180 home plate. */
   windTowardDeg: number;
+  /** Surface water at first pitch. An older save defaults to dry. */
+  wetness?: number;
 }
 
 /** Used when a save has no weather. Must not change how the ball flies. */
@@ -20,10 +22,13 @@ export const NEUTRAL_WEATHER: Weather = { temperatureF: 72, windMph: 0, windTowa
 export const weatherForSeed = (seed: number | null): Weather => {
   if (seed === null) return NEUTRAL_WEATHER;
   const roll = createPlayRng(seed)("weather");
+  // Separate from the wind sequence. Most games start on a dry field.
+  const damp = createPlayRng(seed)("surface")();
   return {
     temperatureF: Math.round(clamp(72 + rollBell(roll) * 11, 45, 98)),
     windMph: Math.round(clamp(6 + rollBell(roll) * 4, 0, 20)),
     windTowardDeg: Math.round(roll() * 359),
+    ...(damp < 0.2 && { wetness: Math.round(25 + damp * 250) / 100 }),
   };
 };
 
@@ -46,7 +51,7 @@ const windPhrase = ({ windMph, windTowardDeg }: Weather): string => {
 
 /** For example "Warm, 82 degrees, wind blowing out to left." */
 export const describeWeather = (weather: Weather): string =>
-  `${temperatureWord(weather.temperatureF)}, ${weather.temperatureF} degrees, ${windPhrase(weather)}.`;
+  `${temperatureWord(weather.temperatureF)}, ${weather.temperatureF} degrees, ${windPhrase(weather)}.${weather.wetness ? " The field is damp." : ""}`;
 
 /** For example "Night game. Warm, 82 degrees, wind blowing out to left." */
 export const describeConditions = (weather: Weather, timeOfDay?: TimeOfDay): string => {

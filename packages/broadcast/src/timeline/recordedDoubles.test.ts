@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { BALL_RADIUS, distance, SECOND } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance, SECOND, THIRD } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
 import { ballPoint, solePoint } from "@blipit/scene3d/motion/reach";
 import {
@@ -19,6 +19,186 @@ import { isSlide, slidesWith, turnFor } from "./baserunning";
 import { buildPlayScript } from "./buildScript";
 import { wayOf } from "./followTrack";
 import { TICKS } from "./recordedBall";
+
+it("keeps the solved sliding glove on a deflection and shows it carom away", async () => {
+  const event = await pitchAt(15, 14);
+  const miss = event.recorded!.steps.find((s) => s.type === "misplayed");
+  if (!miss?.deflection || miss.touchTick === undefined) throw Error("No recorded ricochet");
+  expect(miss.skid?.kind).toBe("slide");
+  expect(event.result).toBe("single");
+  const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+  const contact = script.ball.find((s) => s.kind === "flight")!.t1;
+  const actor = script.actors.find((a) => a.playerId === miss.by)!;
+  const t = contact + miss.touchTick / TICKS;
+  const { pose, root, scale } = sampleActor(actor, t);
+  const joints = jointsOf(pose);
+  const pocket = toWorld(
+    root,
+    scale,
+    ballPoint({ ...pose, handL: joints.hand_l, handR: joints.hand_r }, "glove", actor.throws),
+  );
+  const gap = (time: number) =>
+    Math.hypot(...sampleBall(script, time)!.map((v, i) => v - pocket[i]));
+  expect(gap(t + 0.1)).toBeGreaterThan(0.5);
+  expect(gap(t)).toBeLessThan(0.01);
+  expect(gap(t - 0.1)).toBeGreaterThan(0.5);
+}, 45000);
+
+it("gets to one knee without standing or moving back to the dive takeoff", async () => {
+  const event = await pitchAt(15, 25);
+  const steps = event.recorded!.steps;
+  const grab = steps.find((s) => s.type === "fielded");
+  const pass = steps.find((s) => s.type === "threw");
+  if (grab?.touchTick === undefined || !pass?.fromKnees) throw Error("No kneeling throw");
+  expect(event.result).toBe("ground_out");
+  const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+  const contact = script.ball.find((s) => s.kind === "flight")!.t1;
+  const actor = script.actors.find((a) => a.playerId === pass.by)!;
+  const release = contact + pass.tick / TICKS;
+  const pelvis = (t: number) => {
+    const { pose, root, scale } = sampleActor(actor, t);
+    return toWorld(root, scale, pose.pelvis);
+  };
+  for (let t = contact + grab.touchTick / TICKS; t < release; t += 0.01) {
+    const [x, y, z] = pelvis(t);
+    const [a, , b] = pelvis(t + 0.01);
+    expect(y).toBeLessThan(0.57);
+    expect(Math.hypot(x - a, z - b)).toBeLessThan(0.13);
+  }
+  expect(sampleBall(script, release)).toEqual(handPoint(actor, release, "throwing"));
+}, 45000);
+
+const recordedSteal = async () => {
+  const game = startEngineGame(38, {}, await loadGameEngine());
+  for (let i = 0; i < 25; i++) game.pitch();
+  const event = game.events().findLast((e) => e.kind === "steal");
+  if (event?.kind !== "steal" || !event.recorded?.track) throw Error("No recorded steal");
+  return { event, steps: event.recorded.steps, track: event.recorded.track };
+};
+
+it("shows a retouch followed by the catch without inventing a tag on a steal", async () => {
+  const { event, steps, track } = await recordedSteal();
+  const slide = track.slides!.find((s) => s.bag === 2)!;
+  const taken = steps.find((s) => s.type === "fielded")!;
+  expect(track.calls?.some((c) => c.kind === "tag")).toBeFalsy();
+  expect(slide.kind).toBe("head");
+  expect(slide.contact).toBeLessThan(slide.lost!);
+  expect(slide.lost).toBeLessThan(slide.retouch!);
+  expect(slide.retouch).toBeLessThan(taken.tick);
+  const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+  const runner = script.actors.find((a) => a.playerId === slide.runner)!;
+  const segment = runner.segments.find((s) => s.motion === "slide_head")!;
+  const zero = moment(segment, "touch") - slide.contact! / TICKS;
+  const got = script.ball.find((s) => s.kind === "held" && s.by !== "C" && s.t0 > zero)!;
+  expect(got.t0).toBeCloseTo(zero + taken.tick / TICKS, 5);
+  const receiver = script.actors.find((a) => a.playerId === taken.by)!;
+  expect(receiver.segments.some((s) => s.motion === "field_tag")).toBe(false);
+  expect(sampleBall(script, got.t0 + 0.1)).toEqual(handPoint(receiver, got.t0 + 0.1, "glove"));
+  expect(script.revealAt).toBeGreaterThan(got.t0);
+  for (const [tick, x, z] of [...slide.points].reverse()) {
+    if (tick < slide.contact!) break;
+    const { pose, scale, root } = sampleActor(runner, zero + tick / TICKS);
+    const hand = toWorld(root, scale, pose[slidesWith("slide_head", segment.params.side)]);
+    expect(Math.hypot(hand[0] - x / 100, hand[2] - z / 100)).toBeLessThan(0.01);
+  }
+}, 45000);
+
+it("keeps a recorded late tag on the runner even when called safe", async () => {
+  const { event, steps, track } = await recordedSteal();
+  const slide = track.slides!.find((s) => s.bag === 2)!;
+  const taken = steps.find((s) => s.type === "fielded")!;
+  const contactTick = taken.tick + 12.5;
+  const [, x, z] = slide.points.at(-1)!;
+  const tagPoint: [number, number, number] = [x / 100, 0.18, z / 100];
+  const script = buildPlayScript(
+    {
+      ...event,
+      recorded: {
+        ...event.recorded!,
+        track: {
+          ...track,
+          calls: [
+            {
+              runner: slide.runner,
+              by: taken.by,
+              bag: 2,
+              kind: "tag",
+              tagPoint,
+              contactTick,
+              arrivalTick: slide.retouch,
+              out: false,
+              correct: true,
+              screened: false,
+            },
+          ],
+        },
+      },
+    },
+    { stage: null, pacing: "realistic" },
+  );
+  const zero = script.ball.find((s) => s.kind === "flight")!.t1;
+  const receiver = script.actors.find((a) => a.playerId === taken.by)!;
+  const t = zero + contactTick / TICKS;
+  expect(receiver.segments.some((s) => s.motion === "field_tag")).toBe(true);
+  expect(receiver.reaches.find((r) => r.t === t && r.hand === "glove")?.target).toEqual(tagPoint);
+  expect(script.cues.filter((c) => c.kind === "umpire")).toEqual([
+    expect.objectContaining({ call: "safe", t: script.revealAt }),
+  ]);
+  expect(script.revealAt).toBeGreaterThan(t);
+}, 45000);
+
+it("keeps an unfielded steal throw loose without a glove sound or tag", async () => {
+  const { event, steps, track } = await recordedSteal();
+  const pass = steps.find((s) => s.type === "threw");
+  if (!pass?.path) throw Error("Missing throw path");
+  const script = buildPlayScript(
+    {
+      ...event,
+      recorded: { ...event.recorded!, track, steps: steps.filter((s) => s.type !== "fielded") },
+    },
+    { stage: null, pacing: "realistic" },
+  );
+  const release = script.ball.find((s) => s.kind === "flight")!.t1 + pass.tick / TICKS;
+  expect(script.actors.some((a) => a.segments.some((s) => s.motion === "field_tag"))).toBe(false);
+  expect(
+    script.cues.some((c) => c.kind === "sound" && c.sound === "glove_catch" && c.t > release),
+  ).toBe(false);
+  expect(script.ball.some((s) => s.kind === "held" && s.t1 > release + 1e-6)).toBe(false);
+  expect(script.ball.some((s) => s.kind === "flight" && s.t0 >= release - 1e-6)).toBe(true);
+}, 45000);
+
+it("slides over the inside corner of third, loses the bag and gets a foot back", async () => {
+  const e = await pitchAt(15, 311);
+  const slide = e.recorded!.track!.slides!.find((s) => s.bag === 3)!;
+  expect(slide.kind).toBe("hook");
+  expect(slide.retouch!).toBeGreaterThan(slide.lost!);
+  const script = buildPlayScript(e, { stage: null, pacing: "realistic" });
+  const runner = script.actors.find((a) => a.playerId === slide.runner)!;
+  const first = runner.segments.find((s) => s.motion === "slide_hook")!;
+  const zero = moment(first, "touch") - slide.contact! / TICKS;
+  // The mesh sits entirely inside the foul line. Test the leading shoe
+  // against its rotated square, using the corner on the base path.
+  const gap = (tick: number) => {
+    const { root, pose, scale } = sampleActor(runner, zero + tick / TICKS);
+    const [x, , z] = toWorld(root, scale, pose[slidesWith("slide_hook", first.params.side)]);
+    const centerX = THIRD[0] + 0.2286 * Math.SQRT2;
+    return (Math.abs(x - centerX) + Math.abs(z - THIRD[1])) / Math.SQRT2 - 0.2286;
+  };
+  // The throw is late. The third baseman must leave the hook lane
+  // clear instead of running straight through the slide to meet it.
+  const covering = script.actors.find((a) => a.role === "3B")!;
+  const hips = (who: typeof runner, t: number) => {
+    const { pose, root, scale } = sampleActor(who, t);
+    const [x, , z] = toWorld(root, scale, pose.pelvis);
+    return [x, z] as const;
+  };
+  for (let t = zero + slide.contact! / TICKS; t < zero + slide.retouch! / TICKS; t += 0.01)
+    expect(distance(hips(covering, t), hips(runner, t))).toBeGreaterThan(0.85);
+  const reach = 0.055;
+  expect(gap(Math.floor((slide.lost! + slide.retouch!) / 2))).toBeGreaterThan(reach);
+  expect(gap(Math.ceil(slide.contact!))).toBeLessThan(reach + 0.008);
+  expect(gap(Math.ceil(slide.retouch!))).toBeLessThan(reach + 0.008);
+}, 45000);
 
 const pitchAt = async (seed: number, pitch: number) => {
   const game = startEngineGame(seed, {}, await loadGameEngine());
@@ -55,6 +235,48 @@ const double = async (seed: number, pitch: number) => {
     heldAt: contact + caught.tick / TICKS,
   };
 };
+
+it("shows a missed bag on the first pass and delays the call until the hand returns", async () => {
+  const { event, track, contact } = await double(2, 129);
+  const slide = track.slides!.find((s) => s.runner === event.batterId && s.bag === 2)!;
+  const first = Math.ceil(slide.contact!);
+  // Miss the side of second by a hand's breadth, then reach back from beyond the bag.
+  const point = (dt: number, along: number, side: number): [number, number, number] => [
+    first + dt,
+    Math.round(100 * (side - along) * Math.SQRT1_2),
+    Math.round(100 * (SECOND[1] - (along + side) * Math.SQRT1_2)),
+  ];
+  const points = [
+    point(-5, -0.8, 0.25),
+    point(0, -0.2, 0.38),
+    point(5, 0.22, 0.38),
+    point(10, 0.5, 0.38),
+    point(15, 0.6, 0.38),
+    point(20, 0.47, 0.3),
+    point(25, 0.27, 0.17),
+  ];
+  const recovered = first + 25;
+  const script = buildPlayScript(
+    {
+      ...event,
+      recorded: {
+        ...event.recorded!,
+        track: { ...track, slides: [{ ...slide, kind: "head", contact: recovered, points }] },
+      },
+    },
+    { stage: null, pacing: "realistic" },
+  );
+  const runner = script.actors.find((a) => a.role === "batter")!;
+  const segment = runner.segments.find((s) => s.motion === "slide_head")!;
+  const limb = slidesWith("slide_head", segment.params.side);
+  for (const [tick, x, z] of points.slice(1)) {
+    const { pose, root, scale } = sampleActor(runner, contact + tick / TICKS);
+    const hand = toWorld(root, scale, pose[limb]);
+    expect(Math.hypot(hand[0] - x / 100, hand[2] - z / 100)).toBeLessThan(0.01);
+    expect(hand[1]).toBeLessThan(0.2);
+  }
+  expect(script.revealAt).toBeGreaterThan(contact + recovered / TICKS);
+}, 45000);
 
 it("a loose relay skips away from second without a tag or possession until recovered", async () => {
   // The same close race, but the shortstop fails to squeeze the throw.
@@ -155,7 +377,7 @@ const moment = (segment: ActorSegment, marker: "catch" | "touch") =>
   segment.t0 - segment.offset + getMotionInfo(segment.motion).markers[marker]!;
 
 it("pulls up on second when the cutoff takes the ball far away", async () => {
-  const { script, runner, receiver, track, contact, safeAt, heldAt } = await double(1, 234);
+  const { script, runner, receiver, track, contact, safeAt, heldAt } = await double(2, 17);
   const path = wayOf(track, runner.playerId, contact).filter(({ t }) => t >= safeAt);
   expect(path.length).toBeGreaterThan(1);
   expect(path.every(({ at }) => distance(at, SECOND) < 0.02)).toBe(true);
@@ -185,11 +407,13 @@ it("a real turn is bounded by both the recorded advance and the return throw", (
 });
 
 it("sweeps late with the ball in the glove as the slide beats the throw", async () => {
-  const { script, runner, receiver, safeAt, heldAt } = await double(2, 129);
+  const { script, runner, receiver, track, contact, safeAt, heldAt } = await double(2, 129);
   const slide = runner.segments.find((s) => isSlide(s.motion))!;
   const tag = receiver.segments.find((s) => s.motion === "field_tag")!;
   const swipe = moment(tag, "touch");
-  expect(heldAt - safeAt).toBeCloseTo(0.2);
+  expect(heldAt - safeAt).toBeCloseTo(0.24);
+  const touch = track.slides!.find((s) => s.runner === runner.playerId && s.bag === 2)!.contact!;
+  expect(moment(slide, "touch")).toBeCloseTo(contact + touch / TICKS, 5);
   expect(moment(slide, "touch")).toBeLessThan(heldAt);
   expect(moment(tag, "catch")).toBeCloseTo(heldAt);
   expect(swipe).toBeGreaterThan(heldAt);
@@ -213,8 +437,8 @@ it("sweeps late with the ball in the glove as the slide beats the throw", async 
 // The logical hand target can be metres beyond the arm. Use the solved
 // joints the mesh draws, for a catcher, a backup and an errant throw.
 it.each([
-  { seed: 8, pitch: 10, role: "C" },
-  { seed: 10, pitch: 265, role: "2B" },
+  { seed: 40, pitch: 4, role: "C" },
+  { seed: 83, pitch: 237, role: "2B" },
   { seed: 1, pitch: 163, role: "1B" },
 ])(
   "$role closes the glove on the recorded loose ball ($seed, pitch $pitch)",
