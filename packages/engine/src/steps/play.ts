@@ -45,6 +45,7 @@ import {
   LEG,
   loosePath,
   onPath,
+  slidePoint,
   readySpot,
   TICKS,
   WINDUP,
@@ -257,7 +258,13 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
     control: {},
     intents: {},
     track: setup.tracks
-      ? { every: TRACK, from: 0, who: [...fielders, ...runners].map((p) => p.id), rows: [] }
+      ? {
+          every: TRACK,
+          from: 0,
+          slides: [],
+          who: [...fielders, ...runners].map((p) => p.id),
+          rows: [],
+        }
       : null,
   };
   if (
@@ -386,13 +393,35 @@ const ballSpot = (play: LivePlay): [number, number, number] => {
 };
 
 const sample = (play: LivePlay): void => {
-  if (!play.track || play.tick % play.track.every !== 0) return;
+  const { tick, track } = play;
+  if (!track) return;
+  for (const runner of play.runners) {
+    const slide = runner.slide;
+    if (!slide) continue;
+    const slides = (track.slides ??= []);
+    const { bag, start, kind, way, contact, lost, retouch } = slide;
+    let record = slides.find((s) => s.runner === runner.id && s.start === start);
+    if (!record) {
+      record = { runner: runner.id, bag, start, kind, way, points: [] };
+      slides.push(record);
+    }
+    const [sx, sz] = slidePoint(slide);
+    const x = Math.round(sx * 100),
+      z = Math.round(sz * 100);
+    const last = record.points.at(-1);
+    if (!last || x !== last[1] || z !== last[2] || record.retouch !== retouch)
+      record.points.push([tick, x, z]);
+    if (contact !== undefined) record.contact = contact;
+    if (lost !== undefined) record.lost = lost;
+    if (retouch !== undefined) record.retouch = retouch;
+  }
+  if (tick % track.every !== 0) return;
   const cm = (metres: number) => Math.round(metres * 100);
-  if (play.track.rows.length === 0) play.track.from = play.tick;
-  play.track.rows.push([
+  if (track.rows.length === 0) track.from = tick;
+  track.rows.push([
     ...play.fielders.flatMap((f) => [cm(f.x), cm(f.z)]),
     ...play.runners.flatMap((r) => {
-      const [x, z] = onPath(Math.min(r.along, 4 * LEG));
+      const [x, z] = r.slide ? slidePoint(r.slide) : onPath(Math.min(r.along, 4 * LEG));
       return [cm(x), cm(z)];
     }),
     ...ballSpot(play).map(cm),
@@ -425,6 +454,7 @@ export const handsOf = (game: Game, physical = false): Hands => {
   const def = fielding(game);
   const hands: Hands = { drop: {}, wild: {}, hard: {} };
   if (physical && game.setup.weather) hands.weather = game.setup.weather;
+  if (physical && game.setup.umpires) hands.umpires = game.setup.umpires;
   for (const spot of FIELD_SPOTS) {
     const player = activePlayer(game, def, game.now.teams[def].fielders[spot], physical);
     const { drop, wild } = mistakes(player, spot);

@@ -1,5 +1,31 @@
-import type { Bag, BallPath, FielderNow, GroundSpot, LivePlay, RunnerNow } from "../contract";
-import { BAG_AT, ballAt, distance, isOnBag, LEG, onPath, REACH, TICKS } from "../physics";
+import type {
+  Bag,
+  BagCall,
+  BallPath,
+  FielderNow,
+  GroundSpot,
+  LivePlay,
+  RunnerNow,
+  Setup,
+  Triple,
+} from "../contract";
+import {
+  BAG_AT,
+  ballAt,
+  type BatPhysics,
+  distance,
+  isOnBag,
+  LEG,
+  onPath,
+  plantTime,
+  REACH,
+  reachForTag,
+  slidePoint,
+  TICKS,
+  touchRunner,
+} from "../physics";
+import type { Dice } from "../random";
+import { judgeBase } from "./judgeBase";
 import { forcedTo, TOUCH } from "./live";
 
 /** All fractions are local to the present tick. Neither clocks nor interim touches enter saves. */
@@ -8,14 +34,19 @@ export interface Arrival {
   bag: Bag;
   when: number;
   returning: boolean;
+  call?: BagCall;
 }
 
 export interface FieldClock {
   previous: Map<FielderNow, GroundSpot>;
   starts: Map<RunnerNow, number>;
+  slides?: Map<RunnerNow, NonNullable<RunnerNow["slide"]>>;
+  unprotected?: Map<RunnerNow, number>;
   arrivals: Arrival[];
   possession: number;
 }
+
+const BASES = Object.values(BAG_AT);
 
 /** Sweep every held tick. A new receiver cannot tag immediately, but can
  * beat a runner to a force or retouch and can catch before a first hop. */
@@ -26,24 +57,32 @@ export const fieldClock = (play: LivePlay): FieldClock | undefined => {
     const lands = ball.mode === "batted" ? ball.path.startTick + ball.path.lands : Infinity;
     // Even if the runner is still well short, a receiver can secure the
     // throw with a foot on the bag and step away before the sample ends.
-    let nearBag = false;
-    if (ball.mode === "thrown" && typeof ball.to === "number") {
-      const at = ballAt(ball.path, tick);
-      nearBag = distance([at.x, at.z], BAG_AT[ball.to]) <= 4;
-    }
+    // Also clock direct pickups and relay throws beside any bag. The holder
+    // may secure a grounder and step off first in the very same sample.
+    const at = ballAt(ball.path, tick);
+    const nearBag =
+      at.height <= REACH.fence.top &&
+      BASES.some(([x, z]) => Math.abs(x - at.x) <= 4 && Math.abs(z - at.z) <= 4);
     if (
       !nearBag &&
       !(lands > tick - 1 && lands <= tick) &&
       !play.runners.some(
         (r) =>
           r.done === null &&
-          Math.abs(r.along - Math.round(r.along / LEG) * LEG) <=
-            Math.max(Math.abs(r.pace), r.speed) / TICKS,
+          (r.slide ||
+            Math.abs(r.along - Math.round(r.along / LEG) * LEG) <=
+              Math.max(Math.abs(r.pace), r.speed) / TICKS),
       )
     )
       return;
   }
-  return { previous: new Map(), starts: new Map(), arrivals: [], possession: 0 };
+  const clock: FieldClock = { previous: new Map(), starts: new Map(), arrivals: [], possession: 0 };
+  for (const r of play.runners)
+    if (r.slide && r.done === null) {
+      (clock.slides ??= new Map()).set(r, { ...r.slide });
+      clock.unprotected ??= new Map();
+    }
+  return clock;
 };
 
 const interpolate = (a: GroundSpot, b: GroundSpot, t: number): GroundSpot => [
@@ -125,63 +164,136 @@ type Contact =
       when: number;
       along: number;
       at: Bag | null;
-      how: "tag" | "force" | "doubledOff";
+      how: BagCall["kind"];
+      call?: BagCall;
     };
+
+/** Choose one target using only the last observation. A late change in the
+ * runner's route doesn't move the glove until the next sample. */
+const aimGlove = (holder: FielderNow, previous: GroundSpot, since: number, clock: FieldClock) => {
+  let target: RunnerNow | undefined;
+  let at: GroundSpot = previous;
+  let nearest = 3.2;
+  for (const [runner, from] of clock.starts) {
+    if (runner.done !== null || from < 0.5) continue;
+    const slide = clock.slides?.get(runner);
+    if (!slide && isOnBag(from)) continue;
+    const point = slide ? slidePoint(slide) : onPath(from);
+    const far = distance(previous, point);
+    if (far < nearest) {
+      target = runner;
+      nearest = far;
+      at = point;
+    }
+  }
+  if (!target) {
+    delete holder.tag;
+    return;
+  }
+  return reachForTag(holder, since, previous, target, at, clock.slides?.get(target));
+};
 
 /** Order the contacts, not just the runners' arrivals. A tag between bags can
  * remove a force elsewhere, and returning to a bag protects against a tag. */
-export const contacts = (play: LivePlay, clock: FieldClock): Contact[] => {
+export const contacts = (
+  play: LivePlay,
+  clock: FieldClock,
+  hands: { physics?: BatPhysics; umpires?: Setup["umpires"] },
+  dice: Dice,
+): Contact[] => {
   const events: Contact[] = [...clock.arrivals];
   if (play.ball.mode !== "held") return events.sort((a, b) => a.when - b.when);
   const { by, since } = play.ball;
   const holder = play.fielders.find((f) => f.id === by)!;
   const previous = clock.previous.get(holder)!;
   const end: GroundSpot = [holder.x, holder.z];
+  const glove =
+    hands.physics && play.tick > since && play.tick >= holder.busyUntil
+      ? aimGlove(holder, previous, since, clock)
+      : undefined;
   for (const [runner, from] of clock.starts) {
     if (runner.done !== null) continue;
     const arrival = clock.arrivals.find((a) => a.runner === runner);
     const until = arrival?.when ?? 1;
     if (until <= 0) continue;
     const change = runner.along - from;
-    // Contact at the instant of the touch is too late.
-    const before = (t: number) => (arrival ? t < until - 1e-10 : t <= 1);
     const along = (t: number) => from + change * (t / until);
     const appeal = runner.mustReturn && runner.from !== 0 ? runner.from : null;
     const bag = appeal ?? forcedTo(play, runner);
+    const record = (how: BagCall["kind"], at: Bag | null, when: number, point?: Triple) => {
+      if (!(when >= 0 && when <= 1)) return;
+      const base =
+        at ??
+        arrival?.bag ??
+        runner.slide?.bag ??
+        (change < 0 ? Math.floor(from / LEG) : Math.ceil(from / LEG));
+      const call =
+        hands.physics && base >= 1 && base <= 4
+          ? judgeBase(
+              hands.umpires,
+              dice,
+              runner.id,
+              by,
+              base as Bag,
+              how,
+              interpolate(previous, end, when),
+              play.tick - 1 + when,
+              arrival && play.tick - 1 + arrival.when,
+              point,
+            )
+          : undefined;
+      if (!(call?.out ?? (!arrival || when < until - 1e-10))) {
+        if (call && arrival && (!arrival.call || arrival.call.contactTick > call.contactTick))
+          arrival.call = call;
+        return;
+      }
+      // A mistaken out call still has to precede the arrival in the
+      // official ordering. Keep unmodified times on the replay record.
+      const time = Math.min(when, until);
+      events.push({ runner, when: time, along: along(time), at, how, ...(call && { call }) });
+    };
     if (bag) {
       const at = BAG_AT[bag];
-      const foot = Math.max(clock.possession, enters(previous, end, at, at, TOUCH));
+      const foot = hands.physics
+        ? plantTime(hands.physics, bag, holder, previous, clock.possession)
+        : Math.max(clock.possession, enters(previous, end, at, at, TOUCH));
       // A foot that left the base before possession cannot complete the force.
-      if (before(foot) && distance(interpolate(previous, end, foot), at) <= TOUCH + 1e-10)
-        events.push({
-          runner,
-          when: foot,
-          along: along(foot),
-          at: bag,
-          how: appeal ? "doubledOff" : "force",
-        });
+      if (foot <= 1 && distance(interpolate(previous, end, foot), at) <= TOUCH + 1e-10)
+        record(appeal ? "doubledOff" : "force", bag, foot);
     }
     if (play.tick - since <= 4) continue;
-    // A departing runner is protected while still touching the base.
-    let start = 0;
-    if (
-      (isOnBag(from) && Math.round(from / LEG) === runner.touched && change >= 0) ||
-      from <= 0.5
-    ) {
+    // The instant a sliding player leaves the base starts a fresh tag window.
+    const prior = clock.slides?.get(runner);
+    const slide = prior ?? runner.slide;
+    const loss = clock.unprotected?.get(runner);
+    let start = loss ?? 0;
+    if (slide) {
+      if (slide.phase === "held" && loss === undefined && !arrival) continue;
+    } else if ((isOnBag(from) && Math.round(from / LEG) === runner.touched) || from <= 0.5) {
       if (change === 0) continue;
       const edge = from <= 0.5 ? 0.5 : Math.round(from / LEG) * LEG + Math.sign(change) * 0.01;
       start = (until * (edge - from)) / change;
-      if (start < 0 || start >= until) continue;
     }
-    const part = enters(
-      interpolate(previous, end, start),
-      interpolate(previous, end, until),
-      onPath(along(start)),
-      onPath(runner.along),
-      REACH.standing.reach,
-    );
-    const tag = start + (until - start) * part;
-    if (before(tag)) events.push({ runner, when: tag, along: along(tag), at: null, how: "tag" });
+    if (start < 0 || start >= until) continue;
+    if (hands.physics) {
+      if (!glove) continue;
+      const first = prior ? slidePoint(prior) : onPath(from);
+      const last = runner.slide ? slidePoint(runner.slide) : onPath(runner.along);
+      const limb = interpolate(first, last, start / until);
+      const touch =
+        touchRunner(hands.physics, glove, limb, last, slide, start, until) ??
+        (arrival && touchRunner(hands.physics, glove, last, last, slide, until, 1));
+      if (touch) record("tag", null, touch.when, touch.point);
+    } else {
+      const part = enters(
+        interpolate(previous, end, start),
+        interpolate(previous, end, until),
+        onPath(along(start)),
+        onPath(runner.along),
+        REACH.standing.reach,
+      );
+      record("tag", null, start + (until - start) * part);
+    }
   }
   // A run has to be strictly before a third out. Ties on a runner's own
   // base have already been excluded above.

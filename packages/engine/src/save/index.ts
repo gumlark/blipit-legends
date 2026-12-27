@@ -2,12 +2,14 @@ import { openBook, writeBook } from "../book";
 import type {
   Advance,
   Book,
+  FielderNow,
   Game,
   GameEvent,
   Phase,
   PitchFlight,
   PlayerId,
   Question,
+  RunnerNow,
   Setup,
   Side,
   SwingAnswer,
@@ -150,6 +152,107 @@ const isSwing = (swing: SwingAnswer): boolean =>
   swing.swing === "bunt" ||
   (swing.swing === true && Number.isFinite(swing.at) && isSpot(swing.aim));
 
+const validSlide = (r: RunnerNow, tick: number): boolean => {
+  if (r.sliding !== undefined && typeof r.sliding !== "boolean") return false;
+  const s = r.slide;
+  if (s === undefined) return true;
+  if (
+    !s ||
+    !["head", "feet", "hook"].includes(s.kind) ||
+    !["enter", "held", "miss", "over", "return"].includes(s.phase)
+  )
+    return false;
+  if (
+    !isCount(s.bag, 4) ||
+    s.bag < 1 ||
+    (s.way !== 1 && s.way !== -1) ||
+    (s.bag === 4 && s.way === -1)
+  )
+    return false;
+  if (
+    !isCount(s.start, tick) ||
+    ![s.offset, s.lateral, s.speed, s.entry, s.aim, s.drag, s.brace].every(Number.isFinite)
+  )
+    return false;
+  if (s.entry <= 0 || s.drag <= 0 || s.brace <= 0 || Math.abs(s.lateral) > 1 || Math.abs(s.aim) > 1)
+    return false;
+  const { contact, lost, retouch } = s;
+  if (
+    contact !== undefined &&
+    (!Number.isFinite(contact) || contact < s.start - 1 || contact > tick)
+  )
+    return false;
+  if (
+    lost !== undefined &&
+    (!Number.isFinite(lost) || contact === undefined || lost < contact || lost > tick)
+  )
+    return false;
+  if (
+    retouch !== undefined &&
+    (!Number.isFinite(retouch) || lost === undefined || retouch < lost || retouch > tick)
+  )
+    return false;
+  switch (s.phase) {
+    case "enter":
+    case "miss":
+      return contact === undefined && s.speed > 0;
+    case "held":
+      return contact !== undefined && (lost === undefined || retouch !== undefined);
+    case "over":
+      return lost !== undefined && retouch === undefined;
+    case "return":
+      return retouch === undefined && (contact === undefined || lost !== undefined);
+  }
+};
+
+const skidKind = (kind: string): boolean => kind === "dive" || kind === "slide";
+
+const validFieldMotion = ({ tag, skid, pocket, lunge }: FielderNow, tick: number): boolean => {
+  if (lunge?.kind !== undefined && !skidKind(lunge.kind)) return false;
+  if (
+    tag !== undefined &&
+    !(
+      tag &&
+      isCount(tag.since, tick) &&
+      typeof tag.runner === "string" &&
+      Array.isArray(tag.offset) &&
+      tag.offset.length === 3 &&
+      tag.offset.every(Number.isFinite)
+    )
+  )
+    return false;
+  if (
+    skid !== undefined &&
+    !(
+      skid &&
+      skidKind(skid.kind) &&
+      isCount(skid.knees, skid.stand) &&
+      Number.isInteger(skid.stand)
+    )
+  )
+    return false;
+  if (
+    pocket !== undefined &&
+    !(
+      pocket &&
+      skid &&
+      Number.isFinite(pocket.touchTick) &&
+      pocket.touchTick >= 0 &&
+      pocket.touchTick <= tick &&
+      tick < pocket.landing &&
+      isCount(pocket.landing, skid.stand) &&
+      Number.isFinite(pocket.shock) &&
+      pocket.shock >= 0 &&
+      Number.isFinite(pocket.grip) &&
+      typeof pocket.foul === "boolean" &&
+      Array.isArray(pocket.tagged) &&
+      pocket.tagged.every((id) => typeof id === "string")
+    )
+  )
+    return false;
+  return true;
+};
+
 const isWholePhase = (phase: Phase): boolean => {
   switch (phase.at) {
     case "between":
@@ -167,11 +270,15 @@ const isWholePhase = (phase: Phase): boolean => {
       return (
         [ball, control, intents, phase.pitch].every(isObject) &&
         fielders.length === 9 &&
-        fielders.every((f) =>
-          [f.x, f.z, f.vx, f.vz, f.speed, f.arm, f.ran, f.busyUntil].every(Number.isFinite),
+        fielders.every(
+          (f) =>
+            [f.x, f.z, f.vx, f.vz, f.speed, f.arm, f.ran, f.busyUntil].every(Number.isFinite) &&
+            validFieldMotion(f, tick),
         ) &&
-        runners.every((r) =>
-          [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite),
+        runners.every(
+          (r) =>
+            [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite) &&
+            validSlide(r, tick),
         ) &&
         (path === null ||
           ([path.startTick, path.lands].every(Number.isFinite) && Array.isArray(path.points))) &&
@@ -195,6 +302,12 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
   const { now, phase, chosen, nextEvent, held, waiting } = snapshot!;
   return (
     setup.teams.length === 2 &&
+    (setup.weather?.wetness === undefined ||
+      (Number.isFinite(setup.weather.wetness) &&
+        setup.weather.wetness >= 0 &&
+        setup.weather.wetness <= 1)) &&
+    (setup.weather?.park?.turf === undefined ||
+      ["grass", "synthetic"].includes(setup.weather.park.turf)) &&
     setup.teams.every((sheet) => sheetProblem(sheet) === null) &&
     [setup.seed, setup.rules.innings, now.inning, now.pitchNo].every(Number.isFinite) &&
     now.teams.length === 2 &&

@@ -1,4 +1,4 @@
-import type { Bag, FielderNow, LivePlay, OutMade, RunnerNow } from "../contract";
+import type { Bag, FielderNow, LivePlay, OutMade, PlayerId, RunnerNow } from "../contract";
 import { BAG_AT, distance, isOnBag, LEG, onPath, REACH } from "../physics";
 
 /** Runners still in the play, lead runner first. */
@@ -66,11 +66,11 @@ export const outsNow = (
  * Runners off their bag when a ball is caught have to go back and touch it, even one who has
  * already crossed the plate.
  */
-export const caughtFly = (play: LivePlay): void => {
+export const caughtFly = (play: LivePlay, tagged?: readonly PlayerId[]): void => {
   play.caught = true;
   for (const runner of play.runners) {
     if (runner.from === 0 || runner.done === "out") continue;
-    if (Math.abs(runner.along - runner.from * LEG) <= 0.01) continue;
+    if (tagged?.includes(runner.id) || Math.abs(runner.along - runner.from * LEG) <= 0.01) continue;
     runner.mustReturn = true;
     runner.done = null;
     play.scored = play.scored.filter((s) => s.id !== runner.id);

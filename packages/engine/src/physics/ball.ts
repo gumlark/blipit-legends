@@ -343,6 +343,7 @@ export const thrownPath = (
   startTick: number,
   weather?: Weather,
   targetHeight?: number,
+  releaseHeight = 1.2,
 ): BallPath => {
   const dx = to[0] - from[0];
   // Dropped where the thrower stands, it still has to go some way.
@@ -354,10 +355,10 @@ export const thrownPath = (
   const hang = throwTime(far, speed);
   const dir: GroundSpot = [aimX / length, aimZ / length];
   if (targetHeight !== undefined) {
-    const y = (GRAVITY * hang) / 2 + (targetHeight - 1.2) / hang;
+    const y = (GRAVITY * hang) / 2 + (targetHeight - releaseHeight) / hang;
     return freeFlight(
       from,
-      1.2,
+      releaseHeight,
       { x: (dir[0] * far) / hang, y, z: (dir[1] * far) / hang },
       startTick,
       weather,

@@ -239,6 +239,8 @@ export interface FielderNow {
     touchTick: number;
     landing: number;
     foul: boolean;
+    /** Runners who touched their original base after the ball first touched the glove. */
+    tagged: PlayerId[];
     /** Speed the glove must resist at landing, and its available grip, m/s. */
     shock: number;
     grip: number;
@@ -344,9 +346,24 @@ export interface OutMade {
   tick: number;
 }
 
+export interface SlideTrack {
+  runner: PlayerId;
+  bag: Bag;
+  kind: NonNullable<RunnerNow["slide"]>["kind"];
+  start: number;
+  way: 1 | -1;
+  contact?: number;
+  lost?: number;
+  retouch?: number;
+  /** Tick, X and Z of the leading limb, in centimetres. */
+  points: [tick: number, x: number, z: number][];
+}
+
 /** Where everyone was, sampled every `every` ticks. Centimetres, so it stays small. */
 export interface Track {
   calls?: BagCall[];
+  /** Actual lead hand or shoe path. Empty when nobody slid, absent in older recordings. */
+  slides?: SlideTrack[];
   every: number;
   /** Tick of the first row. Above 0 when the game was reopened in the middle of the play. */
   from: number;

@@ -17,6 +17,8 @@ import {
   fielderTime,
   forecastBall,
   isAtFence,
+  KNEE_SPEED,
+  kneeThrow,
   LEG,
   LONG_THROW,
   REACH,
@@ -109,7 +111,8 @@ const LEAVES: Partial<Record<FieldSpot, number>> = { P: 0.25, C: 0.25 };
 const readyIn = (view: FieldView, f: Fielder): number =>
   Math.max(0, f.busyUntil - view.tick) / TICKS;
 const travel = (view: FieldView, f: Fielder, to: GroundSpot, reach: number): number =>
-  readyIn(view, f) + fielderTime(f, to, reach);
+  Math.max(readyIn(view, f), ((f.skid?.stand ?? 0) - view.tick) / TICKS) +
+  fielderTime(f, to, reach);
 
 /** Seconds a runner needs to reach a bag ahead. */
 export const runnerTo = (view: FieldView, r: Runner, bag: Bag): number =>
@@ -381,10 +384,12 @@ export const readPlay = (view: FieldView): Reading => {
   const send = (f: Fielder, at: GroundSpot, ready: number, bag: Bag): number => {
     const far = distance(at, BAG_AT[bag]);
     const passes = isOutfield(f.spot) && far > relayFrom(bag);
+    const low = kneeThrow(f, view.tick + ready * TICKS, far);
     const flies = passes
       ? throwTime(42, f.arm) + releaseTime("SS", true) + throwTime(far - 42, 34)
-      : throwTime(far, f.arm);
-    return Math.max(ready + flies, coverIn(bag));
+      : throwTime(far, f.arm * (low ? KNEE_SPEED : 1));
+    const set = f.skid && !low ? Math.max(ready, (f.skid.stand - view.tick) / TICKS) : ready;
+    return Math.max(set + flies, coverIn(bag));
   };
   const from = (f: Fielder, at: GroundSpot, wait: number, bag: Bag, quick: boolean): number => {
     const settled = chase.inAir && wait - travel(view, f, at, standing.reach) > SETTLED;

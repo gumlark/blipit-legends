@@ -5,11 +5,13 @@ import type {
   Effort,
   FielderNow,
   FieldIntent,
+  FieldSkid,
   GroundSpot,
   LivePlay,
   PlayerId,
   RunIntent,
   RunnerNow,
+  Setup,
   ThrowTo,
   Weather,
   Why,
@@ -21,6 +23,16 @@ import {
   BAG_AT,
   ballAt,
   type BatPhysics,
+  closingGlove,
+  diveContact,
+  freeFlight,
+  groundFielder,
+  kneeThrow,
+  KNEE_SPEED,
+  landingDrop,
+  leaveFeet,
+  skidFielder,
+  beginSlide,
   distance,
   drift,
   fromRest,
@@ -34,18 +46,21 @@ import {
   loosePath,
   LUNGE_LASTS,
   lungeReach,
+  moveSlide,
   moveToward,
   nextPace,
+  planted,
   REACH,
   receiveThrow,
   roundBag,
   runnerPace,
+  slideAlong,
   thrownPath,
   TICKS,
   TURN,
 } from "../physics";
 import type { Dice } from "../random";
-import { caughtFly, contested, forcedTo, outsNow, running, TOUCH } from "./live";
+import { caughtFly, contested, forcedTo, outsNow, running } from "./live";
 import { contacts, type FieldClock, fieldClock, reception } from "./timing";
 
 /** Facts of a play that screens, records and the scorer read afterwards. */
@@ -55,6 +70,7 @@ export type PlayFact =
       by: PlayerId;
       inAir: boolean;
       effort: Effort;
+      skid?: FieldSkid;
       tick: number;
       touchTick?: number;
     }
@@ -64,10 +80,12 @@ export type PlayFact =
       how: "drop" | "throw";
       effort: Effort;
       tick: number;
+      touchTick?: number;
+      skid?: FieldSkid;
       deflection?: BallPath;
       untouched?: boolean;
     }
-  | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number }
+  | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number; skid?: FieldSkid }
   | {
       type: "chose";
       by: PlayerId;
@@ -75,7 +93,7 @@ export type PlayFact =
       why: Why;
       tick: number;
     }
-  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath }
+  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath; fromKnees?: true }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: LivePlay["outs"][number] }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
@@ -83,6 +101,7 @@ export type PlayFact =
 
 /** How sure each fielder's hands and throws are: chance of a mistake, by player. */
 export interface Hands {
+  umpires?: Setup["umpires"];
   physics?: BatPhysics;
   /** Fixed for the whole play. Supplied by the physical engine. */
   weather?: Weather;
@@ -123,16 +142,17 @@ const touch = (play: LivePlay, runner: RunnerNow, bag: Bag, facts: PlayFact[], w
 const GETS_UP = { dive: { held: 1.1, missed: 1.7 }, leap: { held: 0.3, missed: 0.5 } };
 
 /** Starts a dive or a leap, and ends one that came up empty. */
-const lunge = (play: LivePlay, f: FielderNow, facts: PlayFact[]) => {
+const lunge = (play: LivePlay, f: FielderNow, facts: PlayFact[], hands: Hands) => {
   const intent = play.intents[f.id] as FieldIntent | undefined;
   if (f.lunge) {
     if (play.tick < f.lunge.until) return;
     const { how } = f.lunge;
-    land(play, f, "missed");
-    facts.push({ type: "missed", by: f.id, how, tick: play.tick });
+    land(play, f, "missed", hands.weather);
+    facts.push({ type: "missed", by: f.id, how, tick: play.tick, ...(f.skid && { skid: f.skid }) });
   } else if (intent?.do === "dive" || intent?.do === "leap") {
-    if (play.tick < f.busyUntil || play.ball.mode === "held") return;
+    if (play.tick < f.busyUntil || play.ball.mode === "held" || f.skid) return;
     f.lunge = { how: intent.do, until: play.tick + Math.round(LUNGE_LASTS[intent.do] * TICKS) };
+    if (hands.physics && intent.do === "dive") f.lunge.kind = leaveFeet(f, intent.to);
   }
 };
 
@@ -146,10 +166,15 @@ const endLunge = (play: LivePlay, f: FielderNow) => {
 };
 
 /** Back to the ground, and up again. */
-const land = (play: LivePlay, f: FielderNow, how: "held" | "missed") => {
+const land = (play: LivePlay, f: FielderNow, how: "held" | "missed", weather?: Weather) => {
   if (!f.lunge) return;
-  f.busyUntil = play.tick + Math.round(GETS_UP[f.lunge.how][how] * TICKS);
-  [f.vx, f.vz] = [0, 0];
+  if (f.lunge.kind) {
+    f.skid = groundFielder(f, play.tick, weather);
+    f.busyUntil = how === "held" ? f.skid.knees : f.skid.stand;
+  } else {
+    f.busyUntil = play.tick + Math.round(GETS_UP[f.lunge.how][how] * TICKS);
+    [f.vx, f.vz] = [0, 0];
+  }
   endLunge(play, f);
 };
 
@@ -161,7 +186,12 @@ const effortOf = (play: LivePlay, f: FielderNow, inAir: boolean): Effort => {
   return f.ran > (inAir ? 3 : 5.5) && f.ran > 0.9 * flatOut ? "running" : "routine";
 };
 
-const moveFielder = (play: LivePlay, f: FielderNow, park?: Ballpark) => {
+const moveFielder = (play: LivePlay, f: FielderNow, weather?: Weather) => {
+  const park = weather?.park;
+  if (f.skid) {
+    if (play.tick < f.skid.stand) return skidFielder(f, weather);
+    delete f.skid;
+  }
   if (play.tick < f.busyUntil && !f.lunge) {
     if (f.vx !== 0 || f.vz !== 0) moveToward(f, null);
     if (park?.fence) [f.x, f.z] = insidePark([f.x, f.z], park);
@@ -176,10 +206,39 @@ const moveFielder = (play: LivePlay, f: FielderNow, park?: Ballpark) => {
         : null;
   if (!to && f.vx === 0 && f.vz === 0) return;
   // Off the ground, nobody stops or turns.
-  if (f.lunge && intent?.do !== "dive") drift(f);
+  if (f.lunge && (f.lunge.kind || intent?.do !== "dive")) drift(f);
   else moveToward(f, to);
   if (isSurelyIn(f.x, f.z, park)) return;
   [f.x, f.z] = insidePark([f.x, f.z], park);
+};
+
+/** Keep the runner on the same base path during a slide. After first touch
+ * the lead limb can keep moving straight across the base, never around the
+ * corner toward the next one. The existing field clock resolves all ties. */
+const skid = (
+  play: LivePlay,
+  r: RunnerNow,
+  slide: NonNullable<RunnerNow["slide"]>,
+  physics: BatPhysics,
+  clock?: FieldClock,
+) => {
+  const { bag, way } = slide;
+  const step = moveSlide(slide, physics, play.tick);
+  r.along = slideAlong(slide);
+  r.pace = slide.phase === "enter" ? way * slide.speed : 0;
+  if (step.arrival !== undefined) {
+    clock?.arrivals.push({
+      runner: r,
+      bag,
+      when: step.arrival,
+      returning: way < 0 || slide.retouch !== undefined,
+    });
+  }
+  if (step.lost !== undefined) clock?.unprotected?.set(r, step.lost);
+  if (step.finished) {
+    delete r.slide;
+    delete r.sliding;
+  }
 };
 
 const moveRunner = (
@@ -188,11 +247,14 @@ const moveRunner = (
   ahead: RunnerNow | undefined,
   behind: RunnerNow | undefined,
   facts: PlayFact[],
+  hands: Hands,
+  dice: Dice,
   physical: boolean,
   clock?: FieldClock,
 ) => {
   clock?.starts.set(r, r.along);
   if (play.tick < r.starts) return;
+  if (r.slide && hands.physics) return skid(play, r, r.slide, hands.physics, clock);
   // After a catch there is only one way to go.
   const intent = r.mustReturn
     ? "retreat"
@@ -208,7 +270,31 @@ const moveRunner = (
     const challenged =
       !r.sliding && target !== 0 && (way < 0 || (way > 0 && target > 1)) && contested(play, target);
     if (r.mustReturn && r.pace > 0) delete r.sliding;
-    r.pace = runnerPace(r, way, gap, challenged);
+    if (challenged && hands.physics && way && target && gap <= Math.abs(r.pace) * 0.38) {
+      const room =
+        way > 0
+          ? !ahead || ahead.along >= target * LEG + 0.5
+          : !behind || behind.along <= target * LEG - 0.5;
+      if (room) {
+        const defender = play.fielders.find((f) => distance([f.x, f.z], BAG_AT[target]) < 2);
+        const slide = beginSlide(
+          r,
+          target,
+          way,
+          play.tick,
+          play.going === r.id,
+          defender && [defender.x, defender.z],
+          hands.weather,
+          dice,
+        );
+        if (slide) {
+          r.slide = slide;
+          r.sliding = true;
+          return skid(play, r, slide, hands.physics, clock);
+        }
+      }
+    }
+    r.pace = runnerPace(r, way, gap, challenged && !hands.physics);
   } else r.pace = nextPace(r, way);
   let to = r.along + r.pace / TICKS;
   if (r.pace > 0) {
@@ -277,7 +363,9 @@ const throwBall = (
   const toBag = typeof to === "number";
   const distanceToTarget = distance([f.x, f.z], at);
   const scale = clamp(distanceToTarget / 30, 0.15, 1.7);
-  const spread = scale * (0.13 + 3 * (hands.wild[f.id] ?? 0));
+  const fromKnees = kneeThrow(f, play.tick, distanceToTarget);
+  const arm = f.arm * (fromKnees ? KNEE_SPEED : 1);
+  const spread = scale * (0.13 + 3 * (hands.wild[f.id] ?? 0)) * (fromKnees ? 1.3 : 1);
   const aim = (key: string) => spread * clamp(dice.normal(key, play.throws, f.spot), -3, 3);
   const low =
     hands.physics &&
@@ -295,11 +383,12 @@ const throwBall = (
     path: thrownPath(
       [f.x, f.z],
       at,
-      f.arm * (1 + clamp(dice.normal("arm", play.throws), -2, 2) * 0.04),
+      arm * (1 + clamp(dice.normal("arm", play.throws), -2, 2) * 0.04),
       offLine,
       play.tick,
       hands.weather,
       targetHeight,
+      fromKnees ? 0.84 : undefined,
     ),
     to,
     wild,
@@ -310,6 +399,7 @@ const throwBall = (
     by: f.id,
     to,
     tick: play.tick,
+    ...(fromKnees && { fromKnees: true as const }),
     ...(physical && play.track ? { path: play.ball.path } : {}),
   });
 };
@@ -334,12 +424,16 @@ const gather = (
   dice: Dice,
   facts: PlayFact[],
   touchTick?: number,
+  tagged?: readonly PlayerId[],
 ) => {
   const thrown = play.ball.mode === "thrown";
-  const effort =
-    play.ball.mode === "batted" ? effortOf(play, f, inAir) : (f.lunge?.how ?? "routine");
+  const effort = f.skid
+    ? "dive"
+    : play.ball.mode === "batted"
+      ? effortOf(play, f, inAir)
+      : (f.lunge?.how ?? "routine");
   if (f.lunge) land(play, f, "held");
-  else if (!thrown) {
+  else if (!thrown && !f.skid) {
     // Chasing a ball down means stopping and turning before a throw.
     const some = 1 + clamp(dice.normal("turn", f.spot), -1.8, 2) * 0.5;
     const settled = inAir && hypot(f.vx, f.vz) < 2;
@@ -354,10 +448,11 @@ const gather = (
     inAir,
     effort,
     tick: play.tick,
+    ...(f.skid && { skid: f.skid }),
     ...(touchTick !== undefined ? { touchTick } : {}),
   });
   if (!inAir) return;
-  caughtFly(play);
+  caughtFly(play, tagged);
   const batter = play.runners.find((r) => r.from === 0);
   if (batter && batter.done === null)
     putOut(play, { id: batter.id, how: "caught", at: null }, facts);
@@ -365,13 +460,12 @@ const gather = (
 
 const putOut = (
   play: LivePlay,
-  out: Pick<LivePlay["outs"][number], "id" | "how" | "at">,
+  out: Pick<LivePlay["outs"][number], "id" | "how" | "at" | "call">,
   facts: PlayFact[],
 ) => {
   const runner = play.runners.find((r) => r.id === out.id)!;
   runner.done = "out";
-  const { id, how, at } = out;
-  const made = { id, how, credit: [...play.handled], at, tick: play.tick };
+  const made = { ...out, credit: [...play.handled], tick: play.tick };
   play.outs.push(made);
   facts.push({ type: "out", out: made });
   // The fielder who made the out starts the next one.
@@ -432,6 +526,48 @@ const hardness = (
   return inAir ? 0.25 + 0.5 * part : 0.3 + 0.45 * part;
 };
 
+/** Losing a diving catch during the landing never earns a putout. Keep the
+ * actual trajectory for a recovery, even if a teammate makes the pickup. */
+const loseDive = (
+  play: LivePlay,
+  f: FielderNow,
+  inAir: boolean,
+  foul: boolean,
+  touchTick: number,
+  deflection: BallPath,
+  facts: PlayFact[],
+) => {
+  const { tick } = play;
+  const by = f.id;
+  f.busyUntil = f.skid!.stand;
+  play.errors.push({ id: by, tick, how: "drop", inAir, effort: "dive" });
+  play.firstUp ??= by;
+  facts.push({
+    type: "misplayed",
+    by,
+    how: "drop",
+    effort: "dive",
+    tick,
+    touchTick,
+    skid: f.skid,
+    ...(play.track && { deflection }),
+  });
+  release(play, deflection);
+  if (foul && inAir) {
+    play.over = "foul";
+    facts.push({ type: "ballOver", how: "foul", tick });
+  }
+};
+
+/** Tagging up is legal from first touch, even if the pocket closes later. */
+const retouches = (play: LivePlay, f: FielderNow) => {
+  const { tagged } = f.pocket!;
+  for (const r of play.runners) {
+    if (r.from && !r.done && Math.abs(r.along - r.from * LEG) <= 0.01 && !tagged.includes(r.id))
+      tagged.push(r.id);
+  }
+};
+
 const moveBall = (
   play: LivePlay,
   hands: Hands,
@@ -442,6 +578,20 @@ const moveBall = (
 ) => {
   const { ball, tick } = play;
   if (ball.mode === "held") return;
+  // A dive that closed around an airborne ball is still live until landing.
+  if (ball.mode === "batted" && ball.path.startTick > 0) {
+    const f = play.fielders.find((fielder) => fielder.pocket);
+    if (f?.pocket) {
+      retouches(play, f);
+      const { touchTick, landing, foul, tagged } = f.pocket;
+      if (tick < landing) return;
+      const lost = landingDrop(f, ball.path, hands.weather);
+      delete f.pocket;
+      if (lost) return loseDive(play, f, true, foul, touchTick, lost, facts);
+      if (clock) clock.possession = 1;
+      return gather(play, f, true, dice, facts, touchTick, tagged);
+    }
+  }
   const at = ballAt(ball.path, tick);
   const { leaves } = ball.path;
   if (leaves && tick >= leaves.tick) {
@@ -476,7 +626,8 @@ const moveBall = (
           : REACH.standing;
       const reach = Math.max(limits.reach, ball.mode === "thrown" ? 1.5 : 0);
       // Under a glove held out flat, or over one held up.
-      if (tick < f.busyUntil || at.height > limits.top || far >= reach || far >= least) continue;
+      if (f.skid || tick < f.busyUntil || at.height > limits.top || far >= reach || far >= least)
+        continue;
       const margin =
         batted && hands.weather?.sun
           ? gloveMargin(ball.path, tick, f, hands.weather.sun, hands.heights?.[f.id])
@@ -508,16 +659,35 @@ const moveBall = (
     const foulTouch = physical && batted && !isFair([touch.x, touch.z]);
     const effort = effortOf(play, near, inAir);
     const { lunge: leaving } = near;
+    const touchTick = clock ? tick - 1 + clock.possession : tick;
+    const dive =
+      hands.physics && batted && leaving?.kind
+        ? diveContact(
+            hands.physics,
+            near,
+            ball.path,
+            touchTick,
+            least,
+            hands.hard[near.id] ?? 1,
+            dice,
+          )
+        : null;
     if (batted && leaving) {
-      const gets = dice.chance("lunge", near.spot, leaving.until);
-      if (
-        gets <
-        (hands.hard[near.id] ?? 0) *
-          hardness(near, leaving.how, least, at.height, inAir, hands.weather?.park)
-      ) {
-        // Off the end of the glove, and on its way.
-        land(play, near, "missed");
-        facts.push({ type: "missed", by: near.id, how: leaving.how, tick });
+      const missed = dive
+        ? dive.kind === "missed"
+        : dice.chance("lunge", near.spot, leaving.until) <
+          (hands.hard[near.id] ?? 0) *
+            hardness(near, leaving.how, least, at.height, inAir, hands.weather?.park);
+      if (missed) {
+        // No touch. A player committed to a dive still has to land.
+        land(play, near, "missed", hands.weather);
+        facts.push({
+          type: "missed",
+          by: near.id,
+          how: leaving.how,
+          tick,
+          ...(near.skid && { skid: near.skid }),
+        });
         return;
       }
     }
@@ -533,6 +703,20 @@ const moveBall = (
     ) {
       play.over = "foul";
       facts.push({ type: "ballOver", how: "foul", tick });
+      return;
+    }
+    if (dive && dive.kind !== "missed") {
+      land(play, near, "held", hands.weather);
+      if (dive.kind === "deflected") {
+        const path = freeFlight([touch.x, touch.z], touch.height, dive.exit, tick, hands.weather);
+        return loseDive(play, near, inAir, foulTouch, touchTick, path, facts);
+      }
+      if (!inAir) return gather(play, near, false, dice, facts, touchTick);
+      play.ball = {
+        mode: "batted",
+        path: closingGlove(near, ball.path, tick, touchTick, foulTouch, dive, hands.weather),
+      };
+      retouches(play, near);
       return;
     }
     if (ball.mode === "thrown" && hands.physics) {
@@ -561,10 +745,7 @@ const moveBall = (
             ]
           : [near.x, near.z];
         const forceAt =
-          bag &&
-          forced &&
-          (!arrival || arrival.when > fraction) &&
-          distance(foot, BAG_AT[bag]) <= TOUCH
+          bag && forced && (!arrival || arrival.when > fraction) && planted(foot, bag, near)
             ? bag
             : undefined;
         const fault = ball.wild ? play.handled[play.handled.length - 1] : undefined;
@@ -649,11 +830,14 @@ export const tickPlay = (
   const clock = physical ? fieldClock(play) : undefined;
   for (const f of play.fielders) {
     if (clock && (!held || held.by === f.id)) clock.previous.set(f, [f.x, f.z]);
-    lunge(play, f, facts);
-    moveFielder(play, f, hands.weather?.park);
+    lunge(play, f, facts, hands);
+    if (f.tag && held?.by !== f.id) delete f.tag;
+    moveFielder(play, f, hands.weather);
     if (held?.by !== f.id || play.tick < f.busyUntil) continue;
     const intent = play.intents[f.id];
     if (intent?.do !== "throw") continue;
+    if (f.skid && !kneeThrow(f, play.tick, distance([f.x, f.z], targetOf(play, intent.to))))
+      continue;
     // No two throws leave the hand after quite the same time.
     const some = clamp(dice.normal("release", f.spot, play.throws), -2, 2);
     const wait = releaseTime(f.spot, play.throws > 0) * (1 + some * 0.1) * TICKS;
@@ -661,21 +845,47 @@ export const tickPlay = (
   }
   const runners = running(play);
   runners.forEach((r, i) =>
-    moveRunner(play, r, runners[i - 1], runners[i + 1], facts, physical, clock),
+    moveRunner(play, r, runners[i - 1], runners[i + 1], facts, hands, dice, physical, clock),
   );
   moveBall(play, hands, dice, facts, clock, physical);
   if (clock) {
-    for (const event of contacts(play, clock)) {
+    for (const event of contacts(play, clock, hands, dice)) {
       if (outsIn(play) >= 3) break;
       const { runner } = event;
       if (runner.done !== null) continue;
+      if (event.call && play.track && !("how" in event)) (play.track.calls ??= []).push(event.call);
       if ("how" in event) {
         // A trailing out may have dissolved this force earlier in the tick.
         const forced = forcedTo(play, runner);
         if (event.how === "force" && forced !== event.at) continue;
         const how = event.how === "tag" && forced ? "force" : event.how;
         runner.along = event.along;
-        putOut(play, { id: runner.id, how, at: event.at }, facts);
+        // Stop a slide where the tag or force beat it. The later touch
+        // projected by the runner in this same sample is not a real arrival.
+        const afterSlide = runner.slide;
+        const beforeSlide =
+          clock.slides?.get(runner) ??
+          (afterSlide?.start === play.tick
+            ? { ...afterSlide, lateral: 0, offset: -afterSlide.entry }
+            : undefined);
+        if (beforeSlide && afterSlide) {
+          const end = clock.arrivals.find((a) => a.runner === runner)?.when ?? 1;
+          const t = end > 0 ? Math.min(1, event.when / end) : 0;
+          const lost = clock.unprotected?.get(runner);
+          const base =
+            t === 1 || (lost !== undefined && event.when >= lost) ? afterSlide : beforeSlide;
+          runner.slide = {
+            ...base,
+            offset: beforeSlide.offset + t * (afterSlide.offset - beforeSlide.offset),
+            lateral: beforeSlide.lateral + t * (afterSlide.lateral - beforeSlide.lateral),
+          };
+        }
+        if (event.call && play.track) (play.track.calls ??= []).push(event.call);
+        putOut(
+          play,
+          { id: runner.id, how, at: event.at, ...(event.call && { call: event.call }) },
+          facts,
+        );
       } else if (event.returning) {
         runner.touched = event.bag;
         runner.mustReturn = false;
@@ -697,6 +907,7 @@ export const tickPlay = (
     running(play).every(
       (r) =>
         isOnBag(r.along) &&
+        !r.slide &&
         !r.mustReturn &&
         !forcedTo(play, r) &&
         play.intents[r.id]?.do !== "advance",

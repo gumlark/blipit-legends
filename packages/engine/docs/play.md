@@ -50,6 +50,14 @@ Choices that aren't routine, such as a dive, tagging up, or trying for an extra 
 
 Ratings become speeds, reaction times, and chances of a mistake in `src/people`.
 
+### Sliding and diving in the field
+
+On a dive order, a fielder already moving fast along the approach can lead with a knee. A lateral dive gets one final push. The player then coasts along that line, even when the ball takes an unexpected hop. On landing, `src/physics/dives.ts` applies friction from the surface under the player. A miss leaves the ball in play while the player slides past. Wetness, dirt, grass and synthetic turf change stopping distance. The wall limits travel.
+
+The moving glove uses the same Rapier sphere and capsule sweep as a throw. A diving fielder can miss, tip the ball or get it into the pocket. On an airborne pocket catch the play stays live until the glove hits the ground, 2 to 9 ticks later. Runners may tag up at first touch. If the landing jars the ball loose, its new path starts there and the defense still has to recover it. Otherwise the out is recorded when control is secure. A ball scooped after a bounce remains a ground ball.
+
+The `skid` on a fielding event names the movement and gives absolute ticks for throwing from the knees and standing up. Short throws can leave from the knees at a lower height (0.84 m), with less speed and more scatter. The fielder stands for longer throws. Timing, grip and release parameters are tuning estimates. The game saves the outstanding catch and motion as plain data. `src/referee/dives.test.ts` covers a save between glove contact and control.
+
 ## Mistakes
 
 A fielder can drop a ball or throw it away. A dive or a leap can come up empty, which is `missed` and never an error. Every mistake carries the effort of the chance: `routine`, `running`, `dive`, or `leap`.

@@ -1,0 +1,239 @@
+import { loadPhysics } from "@gumlark/blipit-physics";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { FielderNow, LivePlay, RunnerNow, Weather } from "../contract";
+import {
+  ballAt,
+  type BatPhysics,
+  groundFielder,
+  LEG,
+  roomAt,
+  skidFielder,
+  TICKS,
+} from "../physics";
+import { diceFor } from "../random";
+import { type PlayFact, tickPlay } from "./play";
+
+let physics: BatPhysics;
+beforeAll(async () => {
+  physics = await loadPhysics();
+});
+const defender = (): FielderNow => ({
+  id: "SS",
+  spot: "SS",
+  speed: 7.5,
+  arm: 34,
+  vx: 5.5,
+  vz: 0,
+  x: 0,
+  z: -36,
+  lunge: null,
+  busyUntil: 0,
+  ran: 5,
+});
+const batter = (): RunnerNow => ({
+  id: "hitter",
+  from: 0,
+  touched: 0,
+  along: 0,
+  speed: 8,
+  pace: 0,
+  starts: 0,
+  mustReturn: false,
+  done: null,
+});
+
+/** A low liner or a bouncing ball arriving at tick six. */
+const chance = (height = 0.6, forward = true): LivePlay => ({
+  tick: 5,
+  start: "contact",
+  away: null,
+  going: null,
+  launch: null,
+  bunt: false,
+  landing: null,
+  foul: false,
+  fielders: [defender()],
+  runners: [batter()],
+  ball: {
+    mode: "batted",
+    path: {
+      startTick: 0,
+      points: [
+        [0, 0.8, height, -33],
+        [6, 0.8, height, -36],
+        [18, 0.8, 0, -42],
+      ],
+      lands: height === 0 ? 0 : 18,
+      leaves: null,
+    },
+  },
+  outsBefore: 0,
+  outs: [],
+  scored: [],
+  reached: [],
+  firstUp: null,
+  handled: [],
+  errors: [],
+  caught: false,
+  infieldFly: false,
+  over: null,
+  throws: 0,
+  quiet: 0,
+  control: {},
+  track: { who: ["SS", "hitter"], every: 5, from: 0, rows: [] },
+  intents: { SS: { do: "dive", to: forward ? [2, -36] : [0, -38] }, hitter: { do: "advance" } },
+});
+const until = (play: LivePlay, stop: number, hard = 0, seed = 3) => {
+  const facts: PlayFact[] = [];
+  while (play.tick < stop)
+    tickPlay(
+      play,
+      { physics, hard: { SS: hard }, wild: {}, drop: {} },
+      diceFor(seed, 1),
+      facts,
+      true,
+    );
+  return facts;
+};
+
+describe("going to ground with a batted ball", () => {
+  it("keeps momentum after an empty dive, changing skid distance with the surface", () => {
+    const skid = (weather: Weather) => {
+      const f = defender();
+      f.z = -80;
+      const { stand } = groundFielder(f, 0, weather);
+      for (let i = 1; i < stand; i++) {
+        const before = f.vx;
+        skidFielder(f, weather);
+        expect(f.vx).toBeLessThanOrEqual(before);
+      }
+      expect(f.vx).toBe(0);
+      return f.x;
+    };
+    const dry: Weather = { celsius: 20, wind: [0, 0] };
+    expect(skid({ ...dry, wetness: 1 })).toBeGreaterThan(skid(dry));
+    expect(skid(dry)).toBeGreaterThan(1);
+    expect(skid({ ...dry, park: { turf: "synthetic" } })).toBeLessThan(skid(dry));
+  });
+
+  it("cannot steer through a dive, miss and instantly reverse or run through a wall", () => {
+    const play = chance(1, false);
+    const f = play.fielders[0]!;
+    f.x = 9;
+    until(play, 6);
+    const vx = f.vx;
+    play.intents.SS = { do: "go", to: [-5, -36] };
+    until(play, 12);
+    expect(f.vx).toBe(vx);
+    const events = until(play, 24);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "missed", how: "dive", skid: f.skid }),
+    );
+    expect(f.busyUntil).toBe(f.skid!.stand);
+    const x = f.x;
+    until(play, 30);
+    expect(f.x).toBeGreaterThan(x);
+    expect(play.errors).toEqual([]);
+    const park = {
+      fence: [
+        [-45, 70, 3],
+        [45, 70, 3],
+      ],
+    } as const;
+    Object.assign(f, { x: 0, z: -69.65, vz: -7, vx: 0 });
+    for (let i = 0; i < 20; i++) skidFielder(f, { wind: [0, 0], celsius: 20, park });
+    expect(roomAt([f.x, f.z], park)).toBeGreaterThan(0);
+    expect(f.vz).toBe(0);
+  });
+
+  it("reserves the out until landing, allows tagging at first touch and resumes identically", () => {
+    const play = chance();
+    const onThird = {
+      ...batter(),
+      id: "third",
+      from: 3 as const,
+      touched: 3 as const,
+      along: 3 * LEG,
+    };
+    play.runners.unshift(onThird);
+    until(play, 6);
+    const f = play.fielders[0]!;
+    expect(f.skid?.kind).toBe("slide");
+    expect(f.pocket?.touchTick).toBe(6);
+    expect(f.vx).toBeGreaterThan(0);
+    play.intents.third = { do: "advance" };
+    const landing = f.pocket!.landing;
+    until(play, landing - 1);
+    expect(play.caught).toBe(false);
+    expect(play.outs).toEqual([]);
+    expect(play.handled).toEqual([]);
+    const resume: LivePlay = JSON.parse(JSON.stringify(play));
+    const facts = until(play, landing);
+    expect(until(resume, landing)).toEqual(facts);
+    expect(resume).toEqual(play);
+    expect(onThird.along).toBeGreaterThan(3 * LEG);
+    expect(onThird.mustReturn).toBe(false);
+    expect(play.outs[0]?.how).toBe("caught");
+    expect(facts[0]).toMatchObject({
+      type: "fielded",
+      effort: "dive",
+      inAir: true,
+      touchTick: 6,
+      tick: landing,
+      skid: f.skid,
+    });
+  });
+
+  it("can lose a catch on impact, ricochet immediately, or miss without a touch", () => {
+    const outcomes = new Set<string>();
+    for (let seed = 1; seed <= 80; seed++) {
+      const play = chance(1.15, false);
+      const events = until(play, 15, 1.3, seed);
+      const first = events[0];
+      if (first?.type === "misplayed") {
+        expect(play.handled).toEqual([]);
+        expect(play.outs).toEqual([]);
+        expect(play.caught).toBe(false);
+        expect(play.ball.mode).toBe("loose");
+        expect(first.deflection?.startTick).toBe(first.tick);
+        expect(first.skid?.kind).toBe("dive");
+        if (first.tick > first.touchTick!) {
+          const loose = first.deflection!;
+          expect(ballAt(loose, first.tick + 1).height).toBeGreaterThan(
+            ballAt(loose, first.tick).height,
+          );
+          outcomes.add("jarred");
+        } else outcomes.add("tipped");
+      } else if (first?.type === "missed") {
+        expect(play.errors).toEqual([]);
+        expect(play.ball.mode).toBe("batted");
+        outcomes.add("missed");
+      } else if (first?.type === "fielded") outcomes.add("caught");
+    }
+    expect(outcomes).toEqual(new Set(["jarred", "tipped", "missed", "caught"]));
+  });
+
+  it("releases a short throw from the knees, but stands for a long throw", () => {
+    for (const long of [false, true]) {
+      const play = chance(0);
+      const facts = until(play, 6);
+      expect(facts[0]).toMatchObject({ type: "fielded", inAir: false });
+      const { knees, stand } = play.fielders[0]!.skid!;
+      if (long) play.fielders.push({ ...defender(), id: "RF", spot: "RF", x: 45, z: -70, vx: 0 });
+      play.intents.SS = { do: "throw", to: long ? "RF" : 1 };
+      expect(until(play, knees - 1)).toEqual([]);
+      const relay = until(play, stand + 1).find((f) => f.type === "threw");
+      expect(relay?.path?.points[0]![2]).toBe(long ? 1.2 : 0.84);
+      if (long) {
+        expect(relay?.fromKnees).toBeUndefined();
+        expect(relay?.tick).toBeGreaterThanOrEqual(stand);
+      } else {
+        expect(relay?.fromKnees).toBe(true);
+        expect(relay?.tick).toBeGreaterThanOrEqual(knees);
+        expect(relay?.tick).toBeLessThan(stand);
+        expect(relay?.path!.arrives).toBeGreaterThan((25 / 34) * TICKS);
+      }
+    }
+  });
+});

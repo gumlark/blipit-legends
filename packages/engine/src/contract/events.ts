@@ -3,6 +3,7 @@ import type {
   BatterResult,
   Call,
   Effort,
+  FieldSkid,
   Game,
   Launch,
   OutMade,
@@ -96,6 +97,7 @@ export type EventBody =
       by: PlayerId;
       inAir: boolean;
       effort: Effort;
+      skid?: FieldSkid;
       tick: number;
       touchTick?: number;
     }
@@ -105,11 +107,13 @@ export type EventBody =
       how: "drop" | "throw";
       effort: Effort;
       tick: number;
+      touchTick?: number;
+      skid?: FieldSkid;
       deflection?: BallPath;
       untouched?: boolean;
     }
   /** A dive or a leap that came up empty. Never an error. */
-  | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number }
+  | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number; skid?: FieldSkid }
   /** A runner or a fielder chose something that isn't routine. */
   | {
       type: "chose";
@@ -118,7 +122,7 @@ export type EventBody =
       why: Why;
       tick: number;
     }
-  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath }
+  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath; fromKnees?: true }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: OutMade }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
