@@ -7,6 +7,7 @@ import {
   loadFixture,
   loadLocalSaveByName,
   pauseGame,
+  preferClassic,
   resetAppState,
   seedSaveFixture,
   SOFTWARE_3D,
@@ -74,6 +75,7 @@ const prepare = async (page: Page, view?: "broadcast"): Promise<void> => {
   if (view) await enter3D(page, { pacing: "fast" });
   await page.addInitScript(() => localStorage.setItem("speed", "150"));
   await resetAppState(page);
+  if (!view) await preferClassic(page);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 };

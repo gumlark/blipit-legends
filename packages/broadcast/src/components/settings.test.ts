@@ -17,6 +17,13 @@ import {
 describe("broadcast settings", () => {
   beforeEach(() => localStorage.clear());
 
+  it("starts with TV captions and preserves a saved choice to turn them off", () => {
+    expect(sanitizeBroadcastSettings(undefined)).toMatchObject({ watching: "tv", captions: true });
+    expect(sanitizeBroadcastSettings({ captions: false, watching: "radio" })).toMatchObject({
+      watching: "radio",
+      captions: false,
+    });
+  });
   it.each([null, "text", 4, [], { pacing: "warp", volumes: 3, muted: null }])(
     "falls back to defaults for %j",
     (raw) => expect(sanitizeBroadcastSettings(raw)).toEqual(DEFAULT_BROADCAST_SETTINGS),
