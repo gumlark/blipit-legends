@@ -23,9 +23,9 @@ export const runnerOn = (base: 0 | 1 | 2) => ({
 });
 
 /**
- * Manager questions depend on the situation at resumption. A pending question from a
- * snapshot save is recalculated. With a runner on second and one out in the seventh,
- * the fixture prompts for a pinch hitter.
+ * Start each synthetic situation before a question has been asked. The loaders clear
+ * the fixture's saved pinch-hitter prompt so the engine can ask about the new situation.
+ * An unchanged snapshot with a pending question reopens that exact decision.
  */
 export const ASKED_WHEN: Record<Question, DecisionMoment> = {
   "3-0 count": { state: { balls: 3 } },
