@@ -63,7 +63,7 @@ Sub-agents **must never** run `git push`, `gh`, or `report_progress`. Sub-agents
 | Look up baseball rules, rates, equipment or footage      | [Realism research](../../.agents/skills/blipit-realism-research/SKILL.md)         |
 | Baseball video analysis, joint physics and animation     | [Baseball realism skills](../../docs/baseball-realism-review.md)                  |
 | Game review (play it; look, feel and baseball)           | `blipit-game-review` skill, not run by the author                                 |
-| One reviewer's view (TV director, umpire, players, fans) | see `.agents/skills/blipit-game-review/references/reviewers.md`                   |
+| Game reviewers (TV, radio, umpire, players and fans)     | see `.agents/skills/blipit-game-review/references/reviewers.md`                   |
 | Simulation correctness bug (broken/impossible state)     | `bmad-agent-dev` (Amelia) → SC menu                                               |
 | RxDB schema change, migration, SaveStore                 | `bmad-agent-dev` (Amelia) → RX menu                                               |
 | Safe refactor (behavior-preserving)                      | `bmad-agent-dev` (Amelia) → SR menu                                               |
