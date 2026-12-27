@@ -34,7 +34,7 @@ ENGINE_GAMES=1600 yarn test src/features/gameplay/engineAdapter/majors.test.ts
 
 Confirm the package layout and test commands in both checkouts. Use the engine tests for league-wide rates and the adapter tests to measure the teams the app generates.
 
-Major League figures for 2026, worked out from StatMuse league totals about 70% through the season. Refresh them when they matter to a decision.
+Major League figures for 2026, worked out from StatMuse league totals about 70% through the season. Treat them as a historical snapshot. Before tuning, use [realism research](../../blipit-realism-research/SKILL.md) to check the target season, sample size and denominator for each rate.
 
 | Per plate appearance unless noted | Majors  |
 | --------------------------------- | ------- |

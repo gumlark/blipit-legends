@@ -15,7 +15,7 @@ A code review asks whether the code is right. A game review asks whether the gam
 - **Whoever wrote the change does not review it.** If that is you, say so at the top of the report and call it a self-check.
 - **Play first, then read the diff.** Reading first tells you what to see.
 - **Every finding has evidence:** a screenshot, a film sheet, a log line or a measurement, and how to get there again (seed, screen, inning or play number).
-- **Say what you did not judge.** Without a graphics card you cannot judge frame rate. You cannot hear. Emulated phones are not phones. A guess written as a check is worse than a gap.
+- **Say what you did not judge.** Without a graphics card you cannot judge frame rate. Judge sound only when you actually heard the recording. Emulated phones are not phones. A guess written as a check is worse than a gap.
 - **Report, don't fix.** Findings go to the author. Presentation never changes game rules, results or seeds.
 - One reviewer does all of this and takes each point of view in turn. Start subagents or party mode only when the person asks for them.
 
@@ -77,6 +77,8 @@ At most two 3D runs at a time on a machine without a graphics card. Both scripts
 **Then use what changed.** `play.mjs` only starts an exhibition game and answers its decisions. Saves, leagues, the team editor and anything else need a short Playwright script of your own; borrow the setup from `play.mjs`. Open it, cancel it, do it twice, do it while a decision waits, reload halfway.
 
 ## 4. Judge
+
+After playing, use [realism research](../blipit-realism-research/SKILL.md) for claims about real baseball. Compare the same game situation and cite the source beside the finding. Keep the first viewing separate from the research.
 
 Work through the lists that fit the size:
 
