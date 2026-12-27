@@ -13,8 +13,9 @@ import {
   TEAM_KINDS,
   testSetup,
 } from "@blipit/engine/testing";
-import { loadPhysics } from "@gumlark/blipit-physics";
 import { log } from "node:console";
+
+import { loadGamePhysics } from "../../src/features/gameplay/engineAdapter/physics";
 
 const groups = () => ({
   balls: 0,
@@ -138,7 +139,7 @@ const main = async () => {
     throw new Error(
       "Usage: yarn tsx scripts/physics/benchmark.ts [games] [firstSeed] [--historical]",
     );
-  const solver = mode ? undefined : await loadPhysics();
+  const solver = mode ? undefined : await loadGamePhysics();
   const columns: Record<string, ReturnType<SeasonTally["sum"]>> = {};
   log(
     `Engine ${ENGINE_VERSION}, ${solver ? "Rapier" : "historical"}, ${games} games per roster, seeds ${first}–${first + games - 1}`,
@@ -151,6 +152,7 @@ const main = async () => {
     const gloves = { hit: 0, miss: 0, uncertain: 0 };
     const physics: BatPhysics | undefined = solver
       ? {
+          tagArm: solver.tagArm,
           sweepSphereCapsule(query) {
             const response = solver.sweepSphereCapsule(query);
             const spin = query.capsule.angularVelocity;

@@ -41,6 +41,7 @@ import {
   styleLine,
 } from "./lines";
 import { withNineSpots } from "./lineups";
+import { loadGamePhysics } from "./physics";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
@@ -367,8 +368,7 @@ const engineFor = (physics?: BatPhysics): GameEngine => ({
 });
 /** CPU and live games require the same loaded port before the first play. */
 export const loadGameEngine = async (): Promise<GameEngine> => {
-  const { loadPhysics } = await import("@gumlark/blipit-physics");
-  return engineFor(await loadPhysics());
+  return engineFor(await loadGamePhysics());
 };
 
 /** Dependency-free reference used by comparison fixtures. */

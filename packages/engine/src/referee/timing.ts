@@ -171,7 +171,14 @@ type Contact =
 
 /** Choose one target using only the last observation. A late change in the
  * runner's route doesn't move the glove until the next sample. */
-const aimGlove = (holder: FielderNow, previous: GroundSpot, since: number, clock: FieldClock) => {
+const aimGlove = (
+  holder: FielderNow,
+  previous: GroundSpot,
+  since: number,
+  clock: FieldClock,
+  tick: number,
+  physics: BatPhysics,
+) => {
   let target: RunnerNow | undefined;
   let at: GroundSpot = previous;
   let nearest = 3.2;
@@ -191,7 +198,16 @@ const aimGlove = (holder: FielderNow, previous: GroundSpot, since: number, clock
     delete holder.tag;
     return;
   }
-  return reachForTag(holder, since, previous, target, at, clock.slides?.get(target));
+  return reachForTag(
+    holder,
+    since,
+    previous,
+    target,
+    at,
+    clock.slides?.get(target),
+    tick,
+    physics.tagArm,
+  );
 };
 
 /** Order the contacts, not just the runners' arrivals. A tag between bags can
@@ -210,7 +226,7 @@ export const contacts = (
   const end: GroundSpot = [holder.x, holder.z];
   const glove =
     hands.physics && play.tick > since && play.tick >= holder.busyUntil
-      ? aimGlove(holder, previous, since, clock)
+      ? aimGlove(holder, previous, since, clock, play.tick, hands.physics)
       : undefined;
   for (const [runner, from] of clock.starts) {
     if (runner.done !== null) continue;
@@ -283,7 +299,7 @@ export const contacts = (
       const limb = interpolate(first, last, start / until);
       const touch =
         touchRunner(hands.physics, glove, limb, last, slide, start, until) ??
-        (arrival && touchRunner(hands.physics, glove, last, last, slide, until, 1));
+        (arrival && touchRunner(hands.physics, glove, last, last, slide, until, 1, first));
       if (touch) record("tag", null, touch.when, touch.point);
     } else {
       const part = enters(
