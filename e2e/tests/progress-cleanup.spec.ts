@@ -252,3 +252,67 @@ test.describe("When removing the original is unsafe", { tag: "@desktop-only" }, 
     });
   }
 });
+
+test.describe("Original installed icons after cutover", { tag: "@desktop-only" }, () => {
+  const launch = from + "/recover/#installed";
+  const install = async (page: Page, ios: boolean) => {
+    await page.addInitScript((ios) => {
+      if (ios) Object.defineProperty(navigator, "standalone", { value: true });
+      else {
+        const match = window.matchMedia.bind(window);
+        window.matchMedia = (query) =>
+          query === "(display-mode: standalone)" ? match("all") : match(query);
+      }
+    }, ios);
+    await page.route(to + "/", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Legends destination</h1>" }),
+    );
+  };
+  for (const ios of [true, false])
+    test(
+      (ios ? "iOS" : "display-mode") + " reopens a verified and unchanged copy only",
+      async ({ page }) => {
+        const receiver = await copy(page);
+        await receiver.close();
+        // Even a current receipt may not redirect an ordinary tab.
+        await page.goto(launch);
+        await page.reload();
+        await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
+        await install(page, ios);
+        await page.goto(from + "/recover/");
+        await page.reload();
+        await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
+        await page.goto(launch);
+        await page.reload();
+        await expect(page).toHaveURL(to + "/", { timeout });
+        await page.goto(from + "/recover/");
+        await page.evaluate(() => localStorage.setItem("speed", "4"));
+        await page.goto(launch);
+        await page.reload();
+        await expect(page.getByRole("status")).toContainText("original Legends shortcut", {
+          timeout,
+        });
+        expect(await speed(page)).toBe("4");
+        await expect(remove(page)).toBeHidden();
+      },
+    );
+  test("a stale hostname, interrupted draft or offline device stays at recovery", async ({
+    page,
+  }) => {
+    await install(page, true);
+    await page.evaluate((to) => localStorage.setItem("blipit:verified-destination", to), to);
+    await page.goto(launch);
+    await page.reload();
+    await expect(page.getByRole("status")).toContainText("original Legends shortcut");
+    const receiver = await copy(page);
+    await receiver.close();
+    await page.evaluate(() => sessionStorage.setItem("teamDraft:3", "{}"));
+    await page.reload();
+    await expect(page.getByRole("status")).toContainText("original Legends shortcut");
+    await page.evaluate(() => sessionStorage.removeItem("teamDraft:3"));
+    await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { value: false }));
+    await page.reload();
+    await expect(page.getByRole("status")).toContainText("original Legends shortcut");
+    await expect(page.getByRole("button", { name: "Prepare backup" })).toBeVisible();
+  });
+});
