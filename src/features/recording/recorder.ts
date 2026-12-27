@@ -13,6 +13,8 @@ const page = (): string => `${window.location.origin}${openRoute()}`;
  * through `public/visits.js`, under the same ids, and nothing is kept on the device here.
  */
 export const startRecorder = (reporter: Reporter): void => {
+  const allowed = () => reporter.answer === "yes" && reporter.canSend?.() !== false;
+  if (!allowed()) return;
   const ids = { distinctID: reporter.visitor, sessionID: reporter.visit };
   if (posthog.__loaded) {
     if (posthog.get_distinct_id() !== reporter.visitor)
@@ -37,7 +39,7 @@ export const startRecorder = (reporter: Reporter): void => {
     advanced_disable_feature_flags_on_first_load: true,
     enable_recording_console_log: false,
     before_send: (event) => {
-      if (event?.event !== "$snapshot") return null;
+      if (event?.event !== "$snapshot" || !allowed()) return null;
       event.properties.$current_url = page();
       return event;
     },

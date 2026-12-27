@@ -166,6 +166,19 @@ describe("ContactPage", () => {
       expect(screen.getByTestId("home-page-mock")).toBeInTheDocument();
     });
 
+    it.each([
+      [window.location.origin + "/", true],
+      ["https://elsewhere.invalid/", false],
+      ["", false],
+    ] as const)("checks the origin of the Help marker (%s)", (referrer, fromHelp) => {
+      const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+      vi.spyOn(document, "referrer", "get").mockReturnValue(referrer);
+      vi.spyOn(window.history, "length", "get").mockReturnValue(2);
+      renderPage("/contact?from=help");
+      fireEvent.click(screen.getByTestId("contact-page-back-button"));
+      expect(back).toHaveBeenCalledTimes(fromHelp ? 1 : 0);
+    });
+
     it("returns to the help page that linked here", () => {
       const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
       comeFrom(helpPage, 2);

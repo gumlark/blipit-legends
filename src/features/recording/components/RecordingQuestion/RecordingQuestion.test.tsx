@@ -41,14 +41,17 @@ it("asks nobody and records nothing while it is switched off", async () => {
   expect(recorder.startRecorder).not.toHaveBeenCalled();
 });
 
-it("asks nobody and records nothing on the staging site", async () => {
-  window.blipitReport = Object.assign(reporter("yes"), { environment: "staging" });
-  const { container } = render(<RecordingQuestion />);
-  startRecordingIfAllowed();
-  await Promise.resolve();
-  expect(container).toBeEmptyDOMElement();
-  expect(recorder.startRecorder).not.toHaveBeenCalled();
-});
+it.each([{ environment: "staging" }, { environment: "production", isTest: true }])(
+  "asks nobody and records nothing on %o",
+  async (mode) => {
+    window.blipitReport = Object.assign(reporter("yes"), mode);
+    const { container } = render(<RecordingQuestion />);
+    startRecordingIfAllowed();
+    await Promise.resolve();
+    expect(container).toBeEmptyDOMElement();
+    expect(recorder.startRecorder).not.toHaveBeenCalled();
+  },
+);
 
 it("asks nobody where nothing is reported", () => {
   delete window.blipitReport;
@@ -84,6 +87,20 @@ it("goes on recording at the next visit of a player who said yes", async () => {
   window.blipitReport = reporter("yes");
   startRecordingIfAllowed();
   await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalled());
+});
+
+it("does not start a recording offline and checks the choice again on reconnect", async () => {
+  const canSend = vi.fn(() => false);
+  window.blipitReport = Object.assign(reporter("yes"), { canSend });
+  startRecordingIfAllowed();
+  await Promise.resolve();
+  expect(recorder.startRecorder).not.toHaveBeenCalled();
+  canSend.mockReturnValue(true);
+  act(() => void window.dispatchEvent(new Event("online")));
+  await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalled());
+  canSend.mockReturnValue(false);
+  act(() => void window.dispatchEvent(new Event("offline")));
+  await waitFor(() => expect(recorder.stopRecorder).toHaveBeenCalled());
 });
 
 it("stops when the player says no in another tab", async () => {

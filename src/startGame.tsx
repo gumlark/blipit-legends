@@ -17,7 +17,7 @@ import { appLog } from "@shared/utils/logger";
 import { titlePages } from "@shared/utils/pageTitles";
 import { reportPages } from "@shared/utils/reportPages";
 import { initSeed } from "@shared/utils/rng";
-import { Analytics } from "@vercel/analytics/react";
+import { startWebAnalytics } from "@shared/utils/webAnalytics";
 import { RouterProvider } from "react-router";
 import { ThemeProvider } from "styled-components";
 
@@ -31,6 +31,7 @@ titlePages(router);
 reportPages(router);
 reportFull();
 startRecordingIfAllowed();
+if (__IS_VERCEL_BUILD__) startWebAnalytics();
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
 const UPDATE_DELAY_MS = 15_000;
@@ -56,6 +57,5 @@ createRoot(document.getElementById("game")!).render(
   <ThemeProvider theme={theme}>
     <StudioIntro />
     <RouterProvider router={router} />
-    {__IS_VERCEL_BUILD__ && <Analytics beforeSend={window.webAnalyticsBeforeSend} />}
   </ThemeProvider>,
 );
