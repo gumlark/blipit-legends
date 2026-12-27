@@ -1,6 +1,7 @@
 import type { Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { DEFENSIVE_POSITIONS, distance } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 
 import type { ActorDraft } from "./actorDraft";
@@ -47,7 +48,13 @@ export const spotOn = (way: Stop[], t: number): GroundPoint =>
 /** Keep the fielder on the measured route through the catch. The authored
  * slide brakes before its glove marker. Playing that displacement followed by
  * the recorded skid would accelerate the fielder a second time. */
-export const slideApproach = (actor: ActorDraft, way: Stop[], free: number, at: number) => {
+export const slideApproach = (
+  actor: ActorDraft,
+  way: Stop[],
+  free: number,
+  at: number,
+  glide: number,
+) => {
   const approach = actor.track.path.filter((k) => k.t < at);
   const slide = actor.track.segments.find(
     (s) => s.motion === "field_slide" && s.t0 < at && s.t1 >= at,
@@ -58,18 +65,35 @@ export const slideApproach = (actor: ActorDraft, way: Stop[], free: number, at: 
   const first = spotOn(way, free);
   const last = spotOn(way, at);
 
-  // Align the start of the pursuit and the glove contact. Finish blending
-  // the placement difference before the player leaves their feet.
+  // Align the pursuit with contact. On a short reaction the placement
+  // change spans the first part of the slide as well, so it cannot turn
+  // a single step into a sprint before takeoff.
+  const transition = Math.min(at - free, Math.max(0.65, slide.t0 - free));
+  // The player contacts the grass before the glove reaches the ball.
+  // Start decelerating at that plant instead of sprinting while seated.
+  const planted = slide.t0 + (getMotionInfo("field_slide").markers.plant ?? 0);
+  const braking = Math.max(0, at - planted);
+  // The offset fades at half the recorded rate at contact. Match that
+  // slope on the way in so the glove placement does not cause a jolt.
+  const split = 0.1;
+  const arriving = distance(spotOn(way, at - split), last) / split;
+  const leaving = distance(last, spotOn(way, at + split)) / split;
+  const reach = distance(body, last);
+  const rate = glide
+    ? leaving / (2 * glide) + Math.max(0, arriving - leaving) / Math.max(reach, 0.01)
+    : 0;
   const carry = (t: number): GroundPoint => {
     const step = actor.where(t).at;
     const here = actor.setsOffFrom(t).at;
     const now = spotOn(way, t);
-    const u = Math.min(1, (t - free) / (slide.t0 - free));
+    const u = Math.min(1, (t - free) / transition);
     const blend = u * u * (3 - 2 * u);
+    const before = Math.min(braking, at - t);
+    const extra = braking ? before * rate * (1 - before / (2 * braking)) : 0;
     const offset = (i: 0 | 1) =>
       now[i] +
       (begin[i] - first[i]) * (1 - blend) +
-      (body[i] - last[i]) * blend -
+      (body[i] - last[i]) * blend * (1 + extra) -
       (here[i] - step[i]);
     return [offset(0), offset(1)];
   };
@@ -118,7 +142,33 @@ export const follow = (
   { from, until = Infinity, spot, yaw, then, pace = FASTEST }: Follow,
 ): void => {
   const part = way.filter(({ t }) => t >= from && t <= until);
-  const runs = part.length > 1 ? runsIn(part).filter((run) => farthest(part, run) > WORTH_IT) : [];
+  // A defender covering a throw can plant for less than a normal pause
+  // and break the other way. Running straight through a reversal swings
+  // the hips around at full speed. Keep ordinary hesitations in stride.
+  const runs: [number, number][] = [];
+  for (const [start, stop] of runsIn(part)) {
+    if (farthest(part, [start, stop]) <= WORTH_IT) continue;
+    let begin = start;
+    if (then === "field_ready") {
+      for (let i = start + APART; i + APART <= stop; i++) {
+        const { at, t } = part[i];
+        const next = part[i + 1];
+        if (distance(at, next.at) >= STANDS * (next.t - t)) continue;
+        const before = part[i - APART].at;
+        const after = part[i + APART].at;
+        const incoming = distance(before, at);
+        const outgoing = distance(after, at);
+        if (Math.min(incoming, outgoing) < 0.25) continue;
+        const dot =
+          (before[0] - at[0]) * (after[0] - at[0]) + (before[1] - at[1]) * (after[1] - at[1]);
+        if (dot <= 0.9 * incoming * outgoing) continue;
+        runs.push([begin, i]);
+        begin = i + 1;
+        i += APART;
+      }
+    }
+    runs.push([begin, stop]);
+  }
   let free = from;
   runs.forEach(([start, stop], i) => {
     const last = i === runs.length - 1;

@@ -66,7 +66,58 @@ it("carries just one slide through the high attempt and the dropped ball", async
   expect(
     Math.hypot(...handPoint(actor, t, "glove").map((v, i) => v - sampleBall(script, t)![i])),
   ).toBeLessThan(0.01);
+  // Brake before the pocket reaches the ball, then turn low to pick up
+  // the drop. Standing between clips made the gather look like a new play.
+  expect(speed(0)).toBeLessThan(speed(-4) * 0.8);
+  const pickup = event.recorded!.steps.find((s) => s.type === "fielded");
+  if (!pickup || pickup.by !== spill.by) throw Error("Expected a second chance");
+  const at = t + (pickup.tick - spill.touchTick) / TICKS;
+  for (let frame = 0; frame <= TICKS; frame++) {
+    const { root, scale, pose } = sampleActor(actor, at - frame / TICKS);
+    expect(toWorld(root, scale, pose.pelvis)[1]).toBeLessThan(0.7);
+  }
+  expect(
+    Math.hypot(...handPoint(actor, at, "glove").map((v, i) => v - sampleBall(script, at)![i])),
+  ).toBeLessThan(0.01);
 }, 45000);
+
+it.each([
+  [37, 81, "P", 4.08],
+  [18, 121, "P", 4.08],
+  [5, 108, "SS", 1.2],
+  [17, 241, "1B", 0.4],
+] as const)(
+  "keeps the rendered pursuit continuous in %i/%i for %s",
+  async (seed, pitch, role, when) => {
+    const event = await pitchAt(seed, pitch);
+    const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+    const zero = script.ball.find((b) => b.kind === "flight")!.t1;
+    const actor = script.actors.find((a) => a.role === role)!;
+    expect(
+      actor.segments.some(
+        (s) =>
+          s.motion ===
+          (role === "P" ? "field_catch_run" : role === "SS" ? "field_catch_high" : "field_slide"),
+      ),
+    ).toBe(true);
+    const hips = (t: number) => {
+      const { root, scale, pose } = sampleActor(actor, t);
+      const [x, , z] = toWorld(root, scale, pose.pelvis);
+      return [x, z] as const;
+    };
+    // Compare adjoining 80 ms intervals at several frame offsets. A key
+    // discontinuity can otherwise fall on the boundary of two samples.
+    const dt = 4 / TICKS;
+    const speed = (t: number) => distance(hips(t - dt), hips(t)) / dt;
+    for (let frame = -12; frame <= 12; frame++) {
+      const at = zero + when + frame / 60;
+      const pace = speed(at);
+      expect(pace).toBeLessThan(12);
+      expect(pace - speed(at - dt)).toBeLessThan(4);
+    }
+  },
+  45000,
+);
 
 it("gets to one knee without standing or moving back to the dive takeoff", async () => {
   const event = await pitchAt(15, 25);

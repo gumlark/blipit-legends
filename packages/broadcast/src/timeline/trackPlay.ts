@@ -308,6 +308,16 @@ export class Defense {
       // without pulling the pocket short of the recorded ball.
       target: step.skid?.kind === "dive" && !gloveSide ? [-1.72, 0.29, 0.23] : undefined,
     });
+    if (recovering && motion === "field_ground") {
+      // On an immediate second chance, finish turning while still low.
+      // Spreading this turn over the whole clip turns the glove away at pickup.
+      const clips = actor.track.segments;
+      const pickup = clips.findIndex((s) => s.motion === motion && s.t0 <= t && t < s.t1);
+      const previous = clips[pickup - 1];
+      if (previous?.motion === "field_slide" && t - previous.t1 > 0.1) {
+        actor.face(previous.t1, [at[0], at[2]], t - previous.t1);
+      }
+    }
     if (step.skid) {
       this.skid(role, t, step.skid.stand);
     }
@@ -366,13 +376,26 @@ export class Defense {
     const end = this.clock(stand);
     const path = actor.track.path;
     const body = actor.setsOffFrom(at).at;
+    const finish = spotOn(way, end);
+    const sliding = actor.track.segments.some(
+      (s) => s.motion === "field_slide" && s.t0 < at && s.t1 >= at,
+    );
+    const travel = distance(start, finish);
+    // With enough room to stop, take up the reach over distance. A short
+    // skid or a dive may land behind the glove or double back.
+    const forward =
+      (body[0] - start[0]) * (finish[0] - start[0]) + (body[1] - start[1]) * (finish[1] - start[1]);
+    const gliding = sliding && travel > 2 * distance(body, start) && forward > 0;
     // The glove can lead the tracked centre by a full stride at impact.
     // Blend that offset away through the skid and count the clip's own
     // travel only once. Keep the paired path keys at its exit intact.
     const drift = (time: number) => {
       const now = spotOn(way, time);
       const here = actor.setsOffFrom(time).at;
-      const fade = 1 - Math.min(1, Math.max(0, (time - at - 0.2) / Math.max(0.2, end - at - 0.4)));
+      const fraction = gliding ? Math.min(1, distance(start, now) / travel) : 0;
+      const fade = gliding
+        ? 1 - (fraction * (1 + fraction)) / 2
+        : 1 - Math.min(1, Math.max(0, (time - at - 0.2) / Math.max(0.2, end - at - 0.4)));
       return [
         now[0] - here[0] + (body[0] - start[0]) * fade,
         now[1] - here[1] + (body[1] - start[1]) * fade,
@@ -392,7 +415,7 @@ export class Defense {
         return { ...k, at: [k.at[0] + x, k.at[1] + z] as GroundPoint };
       });
     const [dx, dz] = drift(end);
-    const approach = slideApproach(actor, way, this.free.get(role)!, at);
+    const approach = slideApproach(actor, way, this.free.get(role)!, at, gliding ? travel : 0);
     actor.track.path = [
       ...approach,
       ...keys,
@@ -620,7 +643,11 @@ export class Defense {
       ? stanceForTag(catcher, { point, cover: spot, from: thrownFrom })
       : undefined;
     if (onTheRun) {
-      catcher.go({ t0: starts, t1: arrive, via: [spot], carry: true, gait: "run" });
+      // A covering pitcher tagging a runner up the line takes the throw
+      // short of the base. Running all the way to the bag before reaching
+      // back for the tag snaps the body a second time on release.
+      const receive = physicalTag?.tagPoint ? engineSpot : spot;
+      catcher.go({ t0: starts, t1: arrive, via: [receive], carry: true, gait: "run" });
       catcher.coast(arrive, SLOWS_DOWN);
       catcher.sync({ motion: "field_catch_run", marker: "catch", at: arrive, then: "jog" });
       catcher.loop("stand", arrive + SLOWS_DOWN);
@@ -759,7 +786,12 @@ export class Defense {
               t < s.t1 &&
               t >= s.t0 - s.offset + getMotionInfo(s.motion).markers.touch!,
           );
-        actor.reach("glove", t, point ?? call.tagPoint, late ? 0.35 : 0.17);
+        // A pitcher is still braking as he reaches across the line. Let
+        // the hips recover over the running catch instead of snapping back.
+        const running = actor.track.segments.some(
+          (s) => s.motion === "field_catch_run" && s.t0 <= t && t < s.t1,
+        );
+        actor.reach("glove", t, point ?? call.tagPoint, late ? 0.35 : running ? 0.3 : 0.17);
       }
     }
   }
