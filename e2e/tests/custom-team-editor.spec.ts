@@ -347,7 +347,7 @@ test.describe("The team editor on a phone", () => {
     }
   });
 
-  test("turn buttons sit at the edges of the picture, clear of the face", async ({
+  test("the preview toolbar sits below the picture, clear of the face", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "Run this mobile-viewport geometry check once.");
@@ -363,29 +363,23 @@ test.describe("The team editor on a phone", () => {
     expect(pictureBox!.height).toBeGreaterThan(50);
     const viewport = page.viewportSize()!;
 
-    const turnLeft = model.getByRole("button", { name: "Turn left" });
-    const turnRight = model.getByRole("button", { name: "Turn right" });
+    const toolbar = model.getByTestId("look-controls");
+    const turnLeft = toolbar.getByRole("button", { name: "Turn left" });
+    const turnRight = toolbar.getByRole("button", { name: "Turn right" });
     await expect(turnLeft).toBeVisible();
     await expect(turnRight).toBeVisible();
-    const leftBox = await turnLeft.boundingBox();
-    const rightBox = await turnRight.boundingBox();
-    expect(leftBox).not.toBeNull();
-    expect(rightBox).not.toBeNull();
-    const center = pictureBox!.x + pictureBox!.width / 2;
-    // The buttons stand at the two edges, so the face in the middle stays clear.
-    expect(leftBox!.x + leftBox!.width).toBeLessThan(center);
-    expect(rightBox!.x).toBeGreaterThan(center);
-    for (const actionBox of [leftBox!, rightBox!]) {
-      expect(actionBox.y).toBeGreaterThanOrEqual(pictureBox!.y - 1);
-      expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(
-        pictureBox!.y + pictureBox!.height + 1,
-      );
-      expect(actionBox.x).toBeGreaterThanOrEqual(0);
-      expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(viewport.width);
-      expect(actionBox.y).toBeGreaterThanOrEqual(0);
-      expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(viewport.height);
+    const buttons = await toolbar.getByRole("button").all();
+    for (const button of buttons) {
+      await expect(button).toHaveAccessibleName(/\S/);
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.y).toBeGreaterThanOrEqual(pictureBox!.y + pictureBox!.height - 1);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     }
-
     await turnLeft.click();
     await expect(turnLeft).toBeVisible();
     await expect(turnRight).toBeVisible();

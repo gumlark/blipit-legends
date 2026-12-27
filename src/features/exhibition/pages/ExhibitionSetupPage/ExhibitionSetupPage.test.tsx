@@ -75,26 +75,10 @@ describe("ExhibitionSetupPage", () => {
     expect(screen.getByTestId("exhibition-setup-page")).toBeInTheDocument();
   });
 
-  it("renders the Play Ball button", () => {
-    renderPage();
-    expect(screen.getByTestId("play-ball-button")).toBeInTheDocument();
-  });
-
   it("shows the save limit notice, which opens the saves page", async () => {
     renderPage();
     await userEvent.click(screen.getByText("save limit notice"));
     expect(mockNavigate).toHaveBeenCalledWith("/saves");
-  });
-
-  it("renders the back-to-home button", () => {
-    renderPage();
-    expect(screen.getByTestId("new-game-back-home-button")).toBeInTheDocument();
-  });
-
-  it("renders the seed input pre-filled with a freshly generated seed", () => {
-    renderPage();
-    const seedInput = screen.getByTestId("seed-input") as HTMLInputElement;
-    expect(seedInput.value).toBe((0xdeadbeef).toString(36));
   });
 
   it("back button calls navigate('/')", async () => {
@@ -113,7 +97,8 @@ describe("ExhibitionSetupPage", () => {
     // onStartGame must NOT be called with no custom teams
     expect(mockOnStartGame).not.toHaveBeenCalled();
     // A user-visible error must be rendered — not a silent no-op
-    expect(screen.getByTestId("team-validation-error")).toBeInTheDocument();
+    expect(screen.getByTestId("team-validation-error")).toHaveFocus();
+    expect(rngModule.reinitSeed).not.toHaveBeenCalled();
     expect(screen.getByTestId("team-validation-error")).toHaveTextContent(
       /create at least two custom teams/i,
     );

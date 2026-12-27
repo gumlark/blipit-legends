@@ -1,4 +1,3 @@
-import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 /** As large as whatever it is put in. */
@@ -10,9 +9,11 @@ export const ModelFrame = styled.div`
   overflow: hidden;
   background: ${({ theme }) => theme.colors.fieldGrass};
   border-radius: ${({ theme }) => theme.radii.lg};
-  cursor: grab;
-  /* Sideways drags turn the players; up and down still scrolls the page. */
-  touch-action: pan-y;
+  & > [role="group"] {
+    flex: none;
+    background: ${({ theme }) => theme.colors.bgSurface};
+    padding-top: ${({ theme }) => theme.spacing.xs};
+  }
 `;
 
 export const ModelPicture = styled.div`
@@ -22,10 +23,16 @@ export const ModelPicture = styled.div`
   overflow: hidden;
 `;
 
-export const CanvasHolder = styled.div<{ $shown: boolean }>`
+export const Surface = styled.div<{ $shown: boolean }>`
   position: absolute;
   inset: 0;
   visibility: ${({ $shown }) => ($shown ? "visible" : "hidden")};
+
+  &:focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.bgSurface};
+    outline-offset: -4px;
+    box-shadow: inset 0 0 0 6px ${({ theme }) => theme.colors.accentBright};
+  }
 
   & > canvas {
     display: block;
@@ -58,42 +65,4 @@ export const ModelNote = styled.p`
   background: ${({ theme }) => theme.colors.bgSurface};
   border-radius: ${({ theme }) => theme.radii.lg};
   font-size: ${({ theme }) => theme.fontSizes.base};
-`;
-
-/** At both edges, where the buttons cover nobody. */
-export const TurnButtons = styled.div`
-  position: absolute;
-  inset: 0 ${({ theme }) => theme.spacing.sm};
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-
-  > button {
-    pointer-events: auto;
-  }
-`;
-
-export const TurnButton = styled.button`
-  display: grid;
-  place-items: center;
-  width: ${({ theme }) => theme.sizes.btnLg};
-  height: ${({ theme }) => theme.sizes.btnLg};
-  color: ${({ theme }) => theme.colors.textPrimary};
-  background: ${({ theme }) => theme.colors.bgSurface};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.full};
-  font-size: ${({ theme }) => theme.fontSizes.lg};
-  cursor: pointer;
-
-  ${mq.canHover} {
-    &:hover {
-      border-color: ${({ theme }) => theme.colors.textSecondaryLink};
-    }
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-  }
 `;

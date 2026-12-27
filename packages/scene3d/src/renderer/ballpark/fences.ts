@@ -1,3 +1,4 @@
+import type { HouseSign } from "@gumlark/blipit-components/boards";
 import {
   DataTexture,
   DoubleSide,
@@ -15,7 +16,6 @@ import { penEnds, penGate } from "../../field/bullpen";
 import { FENCE_HEIGHT } from "../../field/geometry";
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
-import type { HouseSign } from "./houseSigns";
 import {
   DUGOUT,
   dugoutCentre,

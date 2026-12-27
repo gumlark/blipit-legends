@@ -1,69 +1,59 @@
 import * as React from "react";
 
-import Icon from "@shared/components/Icon";
-
-import { RangeInput, VolumeIcon, VolumeRow } from "./styles";
+import { VolumeRow } from "@gumlark/blipit-components/game/Volume/index";
 
 type Props = {
   showLabels?: boolean;
   announcementVolume: number;
+  musicVolume: number;
   alertVolume: number;
-  onAnnouncementVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onAlertVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onToggleAnnouncementMute: () => void;
   onToggleAlertMute: () => void;
+  onAnnouncementVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onMusicVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onToggleAnnouncementMute: () => void;
+  onToggleMusicMute: () => void;
 };
 
 const VolumeControls: React.FunctionComponent<Props> = ({
   showLabels,
   announcementVolume,
+  musicVolume,
   alertVolume,
-  onAnnouncementVolumeChange,
   onAlertVolumeChange,
-  onToggleAnnouncementMute,
   onToggleAlertMute,
+  onAnnouncementVolumeChange,
+  onMusicVolumeChange,
+  onToggleAnnouncementMute,
+  onToggleMusicMute,
 }) => (
   <>
-    <VolumeRow>
-      <VolumeIcon
-        type="button"
-        onClick={onToggleAnnouncementMute}
-        title={announcementVolume === 0 ? "Unmute announcements" : "Mute announcements"}
-        aria-label={announcementVolume === 0 ? "Unmute announcements" : "Mute announcements"}
-      >
-        <Icon name={announcementVolume === 0 ? "mute" : "sound"} />
-      </VolumeIcon>
-      {showLabels && "Announcers"}
-      <RangeInput
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
-        value={announcementVolume}
-        onChange={onAnnouncementVolumeChange}
-        aria-label="Announcement volume"
-      />
-    </VolumeRow>
-    <VolumeRow>
-      <VolumeIcon
-        type="button"
-        onClick={onToggleAlertMute}
-        title={alertVolume === 0 ? "Unmute music" : "Mute music"}
-        aria-label={alertVolume === 0 ? "Unmute music" : "Mute music"}
-      >
-        <Icon name={alertVolume === 0 ? "mute" : "music"} />
-      </VolumeIcon>
-      {showLabels && "Music"}
-      <RangeInput
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
-        value={alertVolume}
-        onChange={onAlertVolumeChange}
-        aria-label="Music volume"
-      />
-    </VolumeRow>
+    <VolumeRow
+      volume={announcementVolume}
+      label={showLabels && "Announcers"}
+      muteLabel="announcements"
+      sliderLabel="Announcement volume"
+      onToggle={onToggleAnnouncementMute}
+      onChange={onAnnouncementVolumeChange}
+    />
+    <VolumeRow
+      volume={musicVolume}
+      label={showLabels && "Music"}
+      muteLabel="music"
+      sliderLabel="Music volume"
+      icon="music"
+      onToggle={onToggleMusicMute}
+      onChange={onMusicVolumeChange}
+    />
+    <VolumeRow
+      volume={alertVolume}
+      icon="bell"
+      label={showLabels && "Alerts"}
+      muteLabel="alerts"
+      sliderLabel="Alert volume"
+      onToggle={onToggleAlertMute}
+      onChange={onAlertVolumeChange}
+    />
   </>
 );
 

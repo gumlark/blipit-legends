@@ -24,3 +24,41 @@ The [home captures](../e2e/tests/visual/home-and-dialogs.visual.spec.ts-snapshot
 - [Navigation](../e2e/tests/global-header.spec.ts), [resume combinations](../e2e/tests/home-in-progress.spec.ts), [viewport checks](../e2e/tests/visual/global-header.visual.spec.ts) and [axe scans](../e2e/tests/header-accessibility.spec.ts) cover touch, keyboard, new and returning players. Review screenshots at 320, 390, 768, 1024 and 1440px. Follow the [accessibility checklist](e2e-testing.md#accessibility-review) on each UI review.
 - Compare Ice’s TV menu, footer, card and mixed game states against these references when its updates land. Confirm both games on physical phones and with screen readers.
 - The future private package review can start with the [component list](identity.md#handoff-for-a-future-sports-package). Keep routing, persistence, simulation, device integration and sport-specific content in the games. No package dependency is needed for this PR.
+
+## Shared controls and addresses, December 2026
+
+Legends PR #587 started from 40d6f30aa. Its TV transport, replay, binoculars, idle, shortcut and fullscreen adapters use [BlipIt Core](https://github.com/gumlark/blipit-core), retaining Legends icons, overlay placement, scoreboard, baseball camera and game decisions. Components supplies brand, header, footer, sport card and theme primitives. TV supplies the broadcast UI and hooks. Keep venue maps, sport scoring and manager decisions in each game. Core's browser tests cover keyboard, touch, fullscreen fallback and axe at 320, 390, 768, 1024 and 1440px.
+
+The hockey team's [DNS handoff](https://github.com/gumlark/blipit-dynasty/blob/7b6cb84/docs/dns-migration.md) identifies gumlark/blipit-dynasty as the active source and blipit-ice as the existing Vercel project. The historical Ice references above describe the original comparison. The production game addresses are legends.blipit.net and dynasty.blipit.net. Staging uses staging.legends.blipit.net and staging.dynasty.blipit.net. Hockey staging may require sign-in.
+
+Keep blipit.net, www.blipit.net and staging.blipit.net on Legends until the owner approves the main site change. The directory is a [Pages preview](https://gumlark.github.io/blipit.net/) only. Independent game development and package adoption continue. No changes to DNS, canonicals, stored data or release status follow from this handoff. See [portable progress](portable-progress.md) for recovery and browser checks.
+
+## Shared components in 0.5.1
+
+[Core UI and differences](https://github.com/gumlark/blipit-core/blob/v0.5.1/docs/shared-ui.md) records the extraction from Legends 40d6f30aa with Dynasty 4d625d3. The game entry in Components now owns the theme defaults, header, footer, home, dialogs, career card, wizard, schedule navigation, page styles, intro and common controls. TV supplies the shared broadcast interactions. Keep the 44px phone targets, league-first actions and game-specific real stills. Keep React routes and guardian prompts in the host. This game still owns scores, innings, existing saves, audio and pending decisions.
+
+Compare the phone and wide layouts when changing those modules. The extraction comparison covered home, settings and empty leagues at 320, 390, 768, 1024 and 1440px plus More on both phones. The home header measures 63px through 768 and 76px at 1024 and 1440. Keep the Legends tests for navigation, live settings, season and update state. The reusable icon, confirmation, touch help, canvas drawing and sound timing tests live in Core. Follow [the collection and ranking proposal](https://github.com/gumlark/blipit-core/blob/v0.5.1/docs/domain-and-storage.md) for future work. No save conversion is part of this UI change.
+
+Dynasty [PR #3](https://github.com/gumlark/blipit-dynasty/pull/3) reported the shared footer targets fixed at 390px. Core 0.5.1 lets Steps wrap at 320px and 200% text. Keep physical scene framing local so ice and field views preserve their own score and play areas. Candidate shared views for the next review include install, available space screens and a time-of-day and viewing switcher. The host must supply offline assets, checkpoint handling and supported viewing modes.
+
+## Help, editor cameras and backup files in 0.6.0
+
+[Core PR #4](https://github.com/gumlark/blipit-core/pull/4) and [the interactive guide](https://gumlark.github.io/blipit-core/) cover the next shared controls. Legends supplies the reference help layout. Both readers use the same topic card styles. Legends keeps Starlight pages, baseball diagrams, the offline index and in-game frame. Dynasty uses HelpReader with hockey articles, controlled query restoration and local section links inside the game. A section jump must leave the running game's URL and pending decision alone.
+
+Both editors use LookControls for turning, zoom, face and reset. The games own their actual camera framing and fallback. Baseball shows Home and Road together, then isolates the home player to inspect a face. Hockey uses extra framing for skates, chest and gloves. Test keyboard and pinch, page zoom, free scrolling away from the model, WebGL retry, tab changes and retained edits. The 320, 390, 768, 1024 and 1440px Legends review caught jersey controls covering a face. Separate short-stage edge controls and a header row on tall stages fixed it.
+
+BackupPanel owns the file controls and review. The binary Saves package stamps game, export kind and schema. The browser tests here check baseball's 13 collections, the download and restore path, wrong-game diagnostics, rollback and cross-window verification. Core tests the codec, focus and generic interactions. Keep saves local to each sport and origin. Do not redirect an installation or import data automatically.
+
+## Boards and staging in 0.6.1
+
+[Core's board catalog](https://github.com/gumlark/blipit-core/blob/v0.6.1/docs/boards.md) owns the seven studio and promotional designs and twelve fictional sponsors. All 19 matched the original Legends renderings at 512 and 1024 pixels. The game keeps wall placement, sponsor selection and scoreboard timing. Dynasty owns rink geometry.
+
+Only staging.legends.blipit.net gets the staging title, Apple label and manifest. The root ID stays stable on that origin. Manifests request same-origin credentials for protected builds. Test the install with sign-in and check Help, recovery and startup offline. An update must wait for the player's consent during play. Deployment protection gates new requests. It cannot erase previously cached copies or local saves. Do not share credentials or progress across origins.
+
+## Season setup and audio in 0.7.0
+
+[Core PR #6](https://github.com/gumlark/blipit-core/pull/6) uses Legends' editor controls and the full-page league setup pattern reviewed with Dynasty at 60e3132. Share WizardPage, WizardActions, Steps, AdvancedSeed, ManagedTeamSelect, the tab keyboard logic and native editor inputs. Both games retain their own drafts, club IDs, roster generation and standings. Baseball uses eight or sixteen teams and wins. Hockey has conference groupings and a points system. A future standings module must take scoring and tiebreak rules from the sport.
+
+Legends moves old seed-step drafts to Teams and exposes both keys before the draw. Check keyboard swapping, direct links, draft recovery and native team selection. At 390 × 844 all sixteen 44px team targets fit above the action row. On smaller screens the content scrolls separately from the actions.
+
+Keep alerts independent of music and speech. The existing alert setting seeds the music level once to honor prior mutes. Stadium music keeps its own channel level under the music control. The two games still store preferences locally. A future opt-in exchange must validate the exact sending and receiving origins, separate staging from production and exclude progress. No domain-wide preference cookie is needed.

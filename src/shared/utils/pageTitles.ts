@@ -1,5 +1,7 @@
 import type { createBrowserRouter } from "react-router";
 
+import { pageTitle } from "./installation";
+
 type Router = Pick<ReturnType<typeof createBrowserRouter>, "state" | "subscribe">;
 
 const GAME = "BlipIt Baseball Legends";
@@ -49,7 +51,9 @@ export const titlePages = (router: Router): void => {
     if (!initialized || navigation.state !== "idle") return;
     const path = `/${matches.flatMap(({ route }) => route.path ?? []).join("/")}`;
     const page = PAGE_TITLES[path];
-    document.title = page ? `${partOf(path, location.search)}${page} | ${GAME}` : homeTitle;
+    document.title = pageTitle(
+      page ? `${partOf(path, location.search)}${page} | ${GAME}` : homeTitle,
+    );
   };
   update(router.state);
   router.subscribe(update);

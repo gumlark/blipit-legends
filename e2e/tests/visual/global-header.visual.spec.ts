@@ -75,15 +75,17 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     await page.reload();
     await disableAnimations(page);
     await page.getByRole("radio", { name: "16 teams" }).check();
-    await expect(page.getByRole("list", { name: /step 1 of 5/ })).toBeVisible();
-    for (let i = 0; i < 4; i++) {
+    await expect(page.getByRole("list", { name: /step 1 of 4/ })).toBeVisible();
+    for (let i = 0; i < 3; i++) {
       await next.click();
       await expect(
-        page.getByRole("list", { name: new RegExp(`step ${i + 2} of 5`) }),
+        page.getByRole("heading", { name: new RegExp("New League.*" + (i + 2) + " of 4", "i") }),
       ).toBeFocused();
-      if (i === 2) {
+      if (i === 1) {
         await page.setViewportSize({ width: 390, height: 844 });
-        await expect(page.getByRole("dialog").locator("button[aria-pressed]")).toHaveCount(16);
+        await expect(
+          page.getByTestId("league-setup-wizard").locator("button[aria-pressed]"),
+        ).toHaveCount(16);
         await expect(page).toHaveScreenshot("divisions-390.png");
         await page.setViewportSize({ width: 320, height: 568 });
       }

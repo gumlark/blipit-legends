@@ -7,10 +7,14 @@ test("the season setup shows its choices, and doesn't shrink to a strip", async 
   await resetAppState(page);
   await page.goto("/leagues/new?mode=allAutogen");
   await page.getByRole("radio", { name: "16 teams" }).check();
-  for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
+  for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
 
-  await expect(page.locator("button[aria-pressed]")).toHaveCount(16);
-  const dialog = await page.getByRole("dialog").boundingBox();
+  await expect(page.getByTestId("league-setup-wizard").locator("button[aria-pressed]")).toHaveCount(
+    16,
+  );
+  await expect(page.getByTestId("global-header")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const wizard = await page.getByTestId("league-setup-wizard").boundingBox();
   const screen = page.viewportSize();
-  expect(dialog?.height).toBeGreaterThan(Math.min(screen?.height ?? 0, 820) * 0.7);
+  expect(wizard?.height).toBeGreaterThan(Math.min(screen?.height ?? 0, 820) * 0.7);
 });

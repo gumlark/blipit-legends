@@ -53,6 +53,14 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
     }
     await page.setViewportSize({ width: 1280, height: 800 });
 
+    // Recovery has a separate HTML entry. Both directions must work on a fresh install.
+    await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+    await page.getByRole("link", { name: "Back up or restore progress" }).press("Enter");
+    await page.getByRole("button", { name: "Prepare backup" }).click();
+    await expect(page.getByText("Download backup", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Back to home" }).click();
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+
     // Step 5: Navigate directly to a client-side route while offline
     await page.goto("/exhibition/new", { waitUntil: "domcontentloaded" });
 

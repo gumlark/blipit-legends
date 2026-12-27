@@ -20,6 +20,7 @@ import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seaso
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import { problemText } from "@feat/space/problemText";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import { ScheduleDays } from "@gumlark/blipit-components/game/Schedule/index";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -33,7 +34,6 @@ import type { LeagueGameLocationState } from "@storage/types";
 
 import {
   DayHeader,
-  DayPicker,
   DaySection,
   FinishedGameRow,
   GameRow,
@@ -220,38 +220,13 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
       </PageHeader>
       <PageTitle>Schedule</PageTitle>
       {chosen && (
-        <DayPicker aria-label="Schedule days">
-          {season.status === "active" && (
-            <div>
-              {["Yesterday", "Today", "Tomorrow"].map((label, i) => {
-                const day = today + i - 1;
-                return (
-                  <button
-                    key={label}
-                    type="button"
-                    aria-pressed={!all && chosen[0] === day}
-                    disabled={!byDay.some(([n]) => n === day)}
-                    onClick={() => showDay(String(day + 1))}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <select
-            aria-label="Schedule day"
-            value={all ? "all" : String(chosen[0] + 1)}
-            onChange={(e) => showDay(e.target.value)}
-          >
-            <option value="all">Full schedule</option>
-            {byDay.map(([day, items]) => (
-              <option key={day} value={day + 1}>
-                {headingOf(season, items)}
-              </option>
-            ))}
-          </select>
-        </DayPicker>
+        <ScheduleDays
+          days={byDay.map(([day, items]) => ({ day: day + 1, label: headingOf(season, items) }))}
+          currentDay={today + 1}
+          selected={all ? "all" : chosen[0] + 1}
+          active={season.status === "active"}
+          onChange={(day) => showDay(String(day))}
+        />
       )}
 
       {byDay.length === 0 ? (

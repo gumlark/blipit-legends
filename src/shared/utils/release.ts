@@ -1,3 +1,5 @@
+import { LEGENDS_STAGING } from "./installation";
+
 /** What /version.json says about the release that an address serves (vite.config.ts). */
 export interface Release {
   version: string;
@@ -9,7 +11,10 @@ export interface Release {
 /** The release that is running. Trial sites also show the commit, since many share a version. */
 export const runningVersion = (hostname = window.location.hostname): string => {
   const { VITE_APP_VERSION: version, VITE_APP_SHA: sha } = import.meta.env;
-  const isTrial = hostname === "staging.blipit.net" || hostname.endsWith(".vercel.app");
+  const isTrial =
+    hostname === LEGENDS_STAGING ||
+    hostname === "staging.blipit.net" ||
+    hostname.endsWith(".vercel.app");
   return isTrial ? `${version} (${sha})` : version;
 };
 

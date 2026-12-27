@@ -92,10 +92,37 @@ describe("useVolumeControls", () => {
 
   it("notices music muted in the help when the browser brings this page back", () => {
     const { result } = renderHook(() => useVolumeControls());
-    localStorage.setItem("alertVolume", "0");
+    localStorage.setItem("musicVolume", "0");
     act(() => {
       window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
     });
+    expect(result.current.musicVolume).toBe(0);
+    expect(result.current.alertVolume).toBe(1);
+  });
+  it("inherits an existing mute once, then keeps an independent audible level per channel", () => {
+    localStorage.setItem("alertVolume", "0");
+    const first = renderHook(useVolumeControls);
+    expect(first.result.current.musicVolume).toBe(0);
+    const input = (n: string) => ({ target: { value: n } }) as React.ChangeEvent<HTMLInputElement>;
+    act(() => first.result.current.handleAlertVolumeChange(input("0.2")));
+    expect(first.result.current.musicVolume).toBe(0);
+    act(() => first.result.current.handleMusicVolumeChange(input("0.45")));
+    act(() => first.result.current.handleAnnouncementVolumeChange(input("0.8")));
+    act(() => first.result.current.handleToggleMusicMute());
+    expect(first.result.current.alertVolume).toBe(0.2);
+    act(() => first.result.current.handleToggleAlertMute());
+    act(() => first.result.current.handleToggleAnnouncementMute());
+    first.unmount();
+    const { result } = renderHook(useVolumeControls);
+    expect(result.current.musicVolume).toBe(0);
+    act(() => result.current.handleToggleMusicMute());
     expect(result.current.alertVolume).toBe(0);
+    act(() => result.current.handleToggleAlertMute());
+    act(() => result.current.handleToggleAnnouncementMute());
+    expect(result.current).toMatchObject({
+      musicVolume: 0.45,
+      alertVolume: 0.2,
+      announcementVolume: 0.8,
+    });
   });
 });

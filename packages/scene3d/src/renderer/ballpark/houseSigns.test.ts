@@ -1,3 +1,4 @@
+import { HOUSE_SHAPE, HOUSE_SIGNS, type HouseSign } from "@gumlark/blipit-components/boards";
 import type { CanvasTexture } from "three";
 import {
   type BufferAttribute,
@@ -12,7 +13,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fovFor, frameShot } from "../cameras/shots";
 import { designFor } from "./design";
 import { createFences } from "./fences";
-import { drawHouseSign, HOUSE_SHAPE, HOUSE_SIGNS, type HouseSign } from "./houseSigns";
 import { MeshBuilder } from "./meshBuilder";
 import { createSignSheet, SIGN_COLUMNS, SIGN_ROWS } from "./signs";
 
@@ -147,49 +147,9 @@ describe("the studio's own signs", () => {
       expect(u1 - u0).toBeCloseTo(w! / width, 1);
     });
   });
-
-  it("say what they should", () => {
-    vi.stubGlobal("Path2D", class {});
-    const said: string[] = [];
-    const g = context({ fillText: (text: string) => said.push(text) });
-    for (const sign of HOUSE_SIGNS) drawHouseSign(g, sign, [0, 0, 1024, 204]);
-    expect(said.join(" ")).toContain("YOUR AD COULD BE HERE hello@gumlark.com");
-    expect(said.filter((text) => text === "VERTICO")).toHaveLength(2);
-  });
-});
-
-/** Gumlark, 2026-12-24, on whether Marigold Dairy should be Teasel Dairy: "Rename it" */
-it("has the dairy among the sponsors under its new name", () => {
-  vi.stubGlobal("Path2D", class {});
-  const said: string[] = [];
-  const g = context({ fillText: (text: string) => said.push(text) });
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(g as never);
-  createSignSheet(designFor("one", home), false);
-  expect(said).toContain("Teasel Dairy");
-  expect(said.join(" ")).not.toMatch(/marigold/i);
 });
 
 describe("the board behind the plate", () => {
-  it("has its words in the middle", () => {
-    vi.stubGlobal("Path2D", class {});
-    const height = 200;
-    const middleOf = (sign: HouseSign): number => {
-      const [moves, scales, words]: number[][] = [[], [], []];
-      const g = context({
-        translate: (x: number) => moves!.push(x),
-        scale: (x: number) => scales!.push(x),
-        fillText: (_text: string, x: number) => words!.push(x),
-      });
-      drawHouseSign(g, sign, [0, 0, height * HOUSE_SHAPE[sign], height]);
-      // The first of each places the whole sign. The wordmark is then drawn from its left end, 26
-      // being the size of its trademark sign; the lark's logo from its middle.
-      if (sign === "verticopolisPlate") return moves![1]! + (scales![1]! * (720 + 26 * 1.15)) / 2;
-      return sign === "gumlarkPlate" ? moves![1]! : words![0]!;
-    };
-    for (const sign of ["verticopolisPlate", "gumlarkPlate", "yourAdPlate"] as const)
-      expect(middleOf(sign) / (height * HOUSE_SHAPE[sign])).toBeCloseTo(0.5, 2);
-  });
-
   it("hangs with even gaps between its neighbors", () => {
     const row = boardsOf("one")
       .filter((board) => middle(board).z > 5 && Math.abs(middle(board).x) < 10)

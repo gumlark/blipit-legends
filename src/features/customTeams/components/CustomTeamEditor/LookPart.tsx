@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { tabId, useTabs } from "@gumlark/blipit-components/game/Tabs/index";
+
 import type { TeamColors } from "@storage/types";
 
 import type { EditorAction, EditorState } from "./editorState";
@@ -15,7 +17,7 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-const STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
+const PANEL_ID = "look-panel";
 
 type Props = {
   teamId: string;
@@ -35,43 +37,18 @@ export const LookPart: React.FunctionComponent<Props> = ({
   children,
 }) => {
   const [open, setOpen] = React.useState<TabId>("colors");
-  const tabs = React.useRef<HTMLDivElement>(null);
-
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    const at = TABS.findIndex(({ id }) => id === open);
-    const to =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? TABS.length - 1
-          : at + (STEP[event.key] ?? 0);
-    if (to === at) return;
-    event.preventDefault();
-    const next = TABS[(to + TABS.length) % TABS.length].id;
-    setOpen(next);
-    tabs.current?.querySelector<HTMLElement>(`#look-tab-${next}`)?.focus();
-  };
+  const getTabProps = useTabs({ tabs: TABS, open, panelId: PANEL_ID, onOpen: setOpen });
 
   return (
     <>
-      <LookTabs ref={tabs} role="tablist" aria-label="Look" onKeyDown={onKeyDown}>
+      <LookTabs role="tablist" aria-label="Look">
         {TABS.map(({ id, label }) => (
-          <LookTab
-            key={id}
-            type="button"
-            role="tab"
-            id={`look-tab-${id}`}
-            aria-selected={id === open}
-            aria-controls="look-panel"
-            tabIndex={id === open ? 0 : -1}
-            onClick={() => setOpen(id)}
-            data-testid={`look-tab-${id}`}
-          >
+          <LookTab key={id} {...getTabProps(id)} data-testid={`look-tab-${id}`}>
             {label}
           </LookTab>
         ))}
       </LookTabs>
-      <Scroller role="tabpanel" id="look-panel" aria-labelledby={`look-tab-${open}`}>
+      <Scroller role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(PANEL_ID, open)}>
         {children}
         {open === "colors" && (
           <TeamColorsSection

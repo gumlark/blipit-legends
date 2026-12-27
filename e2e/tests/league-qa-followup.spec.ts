@@ -67,12 +67,9 @@ test.describe("League QA — mixed-mode wizard validation", () => {
       }
       await page.locator('input[type="checkbox"]').first().check();
 
-      // Seed and Review are left.
-      for (let step = 2; step <= 3; step++) {
-        await advanceWizardStep(page);
-      }
+      await advanceWizardStep(page);
 
-      // Step 6 (review): managed-team list must be visible, Create must be disabled.
+      // Review requires a managed team or an explicit choice to watch.
       await expect(page.getByTestId("managed-team-options")).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId("create-season-button")).toBeDisabled();
       await expect(page.getByText("Choose the team you will manage, or just watch.")).toBeVisible();
@@ -224,8 +221,8 @@ test.describe("League QA — abandon season", () => {
       const taken = page.getByRole("checkbox", { name: /Playing in Coast League/ });
       await expect(taken.first()).toBeDisabled();
       await page.getByRole("radio", { name: "All autogen" }).check();
-      for (let step = 2; step <= 3; step++) await page.getByTestId("wizard-next-button").click();
-      await page.getByTestId("managed-team-options").getByRole("radio").last().check();
+      await advanceWizardStep(page);
+      await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
       await page.getByTestId("season-name-field").fill("Hill League");
       await page.getByTestId("create-season-button").click();
       await expect(page.getByTestId("season-home")).toBeVisible({ timeout: 20_000 });

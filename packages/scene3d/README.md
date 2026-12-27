@@ -30,7 +30,7 @@ The class that runs a whole game on screen, `BroadcastScene`, is in `packages/br
 
 ESLint checks the first two (`eslint.config.mjs`).
 
-- **Import nothing from the app.** Only its own files, `three` and `@blipit/league`.
+- **Import nothing from the app.** Only its own files, three, @blipit/league and the offline @gumlark/blipit-components/boards renderer. The shared artwork loads no React or Three.js.
 - **Never call `Math.random()`,** and never use the game's random numbers. `cosmeticFor(text)` in `src/timeline/cosmetic.ts` gives the same variety for the same text.
 - **Never decide what happens,** or show a result before the script's `revealAt`.
 - **Keep three.js out of `field`, `motion` and `timeline`,** so that they can be tested as plain functions.

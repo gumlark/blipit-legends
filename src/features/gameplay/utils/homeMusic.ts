@@ -1,4 +1,4 @@
-import { _alertVolume, _setHomeMasterGain } from "./audio";
+import { _setHomeMasterGain, getMusicVolume } from "./audio";
 import { HOME_BEAT, scheduleHomePass } from "./homeMusicNotes";
 import { loadHomeTheme, playHomeTheme } from "./homeTheme";
 import { findThemePlace, leaveThemePlace } from "./themePlace";
@@ -61,7 +61,7 @@ const runWhileVisible = (): void => {
 /**
  * Start looping home-screen music: the recorded theme, or its simple built-in version when the
  * recording can't be loaded in time. Carries on from where the page before this one left it.
- * Volume is controlled by alert volume via master gain. `onFirstSound` runs once the browser lets
+ * The music slider changes the master gain as the theme plays. `onFirstSound` runs once the browser lets
  * it play, which can take a tap.
  */
 export const startHomeScreenMusic = (
@@ -69,7 +69,7 @@ export const startHomeScreenMusic = (
   onFirstSound: () => void = () => {},
 ): void => {
   stopHomeScreenMusic();
-  if (_alertVolume === 0) return;
+  if (getMusicVolume() === 0) return;
   const placeAtStart = findThemePlace()?.seconds ?? 0;
   _themeUrl = themeUrl;
   _onFirstSound = onFirstSound;
@@ -112,7 +112,7 @@ export const startHomeScreenMusic = (
     const fadeIn = (seconds: number): number => {
       const now = _homeCtx?.currentTime ?? 0;
       _localMasterGain?.gain.setValueAtTime(0, now);
-      _localMasterGain?.gain.linearRampToValueAtTime(_alertVolume, now + seconds);
+      _localMasterGain?.gain.linearRampToValueAtTime(getMusicVolume(), now + seconds);
       return now;
     };
 

@@ -5,11 +5,13 @@ import {
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
 import { estimatedFielding } from "@shared/utils/fielding";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { initEditorState } from "./editorState";
 import PlayerStatFields from "./PlayerStatFields";
 import { HITTER_STAT_CAP, PITCHER_STAT_CAP } from "./statBudget";
+import { usePlayerView } from "./usePlayerView";
 
 const makeHitter = (contact = 30, power = 30, speed = 30) => ({
   id: "p1",
@@ -257,6 +259,25 @@ describe("PlayerStatFields — fielding", () => {
   it("costs a hitter one point of the cap for every two", () => {
     render(<PlayerStatFields player={{ ...makeHitter(), fielding: 100 }} onChange={vi.fn()} />);
     expect(screen.getByText(/= 140 \/ 180/i)).toBeInTheDocument();
+  });
+
+  it("only warns in the Ratings tab when the hitter's fielding exceeds the allowance", () => {
+    const { result, rerender } = renderHook(
+      (fielding: number) =>
+        usePlayerView({
+          state: initEditorState(),
+          player: { ...makeHitter(50, 50, 50), fielding, givenFielding: 80 },
+          looks: new Map(),
+          savedNumbers: new Map(),
+          isExistingPlayer: false,
+          isLocked: false,
+        }),
+      { initialProps: 80 },
+    );
+    act(() => result.current.openTab("ratings"));
+    expect(result.current.message).toBe("190 points, allowed with this fielding");
+    rerender(90);
+    expect(result.current.message).toBe("195 of 180 points, 15 too many");
   });
 
   it("lets a hitter keep a good glove they came with, and says so", () => {

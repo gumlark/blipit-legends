@@ -5,26 +5,18 @@ import NameStamp from "@feat/gameplay/components/NameStamp";
 import { HELP_HOME, WHATS_NEW } from "@feat/help/helpAddress";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
+import { HomeHero, StudioFooter } from "@gumlark/blipit-components/game/Home/index";
 import Icon from "@shared/components/Icon";
-import { Shortcut, TitleScreen } from "@shared/components/TitleScreen";
+import { Shortcut } from "@shared/components/TitleScreen";
 import { Shortcuts } from "@shared/components/TitleScreen/styles";
 import UpdateButton from "@shared/components/UpdateButton";
 import { sendEvent } from "@shared/utils/analytics";
-import { stackedTitle } from "@shared/utils/mediaQueries";
 import { runningVersion } from "@shared/utils/release";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
 import GamesInProgress, { type ResumeProps } from "./GamesInProgress";
 import LeagueBox, { type LeagueBoxProps } from "./LeagueBox";
-import {
-  Actions,
-  Artwork,
-  Footer,
-  FooterLink,
-  HomeContainer,
-  PrimaryBtn,
-  SecondaryBtn,
-} from "./styles";
+import { HomeContainer } from "./styles";
 
 type Props = LeagueBoxProps &
   ResumeProps & {
@@ -40,12 +32,6 @@ type Props = LeagueBoxProps &
     /** Opens the contact page. When provided, the menu ends with a report link, which uses it offline. */
     onContact?: () => void;
   };
-
-const follow = (action?: () => void) => (event: React.MouseEvent<HTMLAnchorElement>) => {
-  if (!action || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  action();
-};
 
 const HomeScreen: React.FunctionComponent<Props> = ({
   onNewGame,
@@ -63,55 +49,21 @@ const HomeScreen: React.FunctionComponent<Props> = ({
 }) => {
   const { leagues, onOpenLeagues, onStartLeague } = leagueBox;
   const leagueCount = leagues?.inPlay.length ?? 0;
-  const solo = leagueCount === 1 ? leagues?.inPlay[0] : undefined;
   const start = leagues?.hasPastSeasons ? onStartLeague : onOpenLeagues;
   return (
     <HomeContainer data-testid="home-screen">
-      <TitleScreen
-        presenter="Gumlark presents"
+      <HomeHero
         title={<NameStamp $large />}
         name="BlipIt Baseball Legends"
         tagline="Build your roster. Call the shots. Chase the pennant."
-        artwork={
-          <Artwork>
-            <source media={stackedTitle} srcSet="/images/at-bat-phone.webp" />
-            <img src="/images/at-bat.webp" alt="" fetchPriority="high" data-testid="home-art" />
-          </Artwork>
-        }
-      >
-        <Actions>
-          <div data-testid="league-play-teaser" aria-busy={!leagues}>
-            {solo ? (
-              <PrimaryBtn
-                data-testid="home-continue-season-button"
-                onClick={() => leagueBox.onContinueSeason?.(solo.id)}
-              >
-                <Icon name="trophy" size={21} />
-                <span>
-                  Continue {solo.name} <small>{solo.progress}</small>
-                </span>
-              </PrimaryBtn>
-            ) : (
-              <PrimaryBtn
-                disabled={!leagues}
-                onClick={leagueCount ? onOpenLeagues : start}
-                data-testid="home-browse-leagues-button"
-                {...SHOWN_IN_RECORDINGS}
-              >
-                <Icon name="trophy" size={20} />
-                {leagueCount ? `Your Leagues (${leagueCount})` : "Start a League"}
-              </PrimaryBtn>
-            )}
-          </div>
-          <SecondaryBtn
-            onClick={onNewGame}
-            data-testid="home-new-game-button"
-            {...SHOWN_IN_RECORDINGS}
-          >
-            New Exhibition Game
-          </SecondaryBtn>
-        </Actions>
-      </TitleScreen>
+        art={{ desktop: "/images/at-bat.webp", phone: "/images/at-bat-phone.webp" }}
+        leagues={leagues?.inPlay}
+        onLeague={leagueBox.onContinueSeason}
+        onStart={start}
+        onBrowse={onOpenLeagues}
+        onExhibition={onNewGame}
+        publicProps={SHOWN_IN_RECORDINGS}
+      />
       <GamesInProgress
         leagues={leagues}
         onResumeCurrent={onResumeCurrent}
@@ -150,53 +102,17 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         />
       </Shortcuts>
       <InstalledAppOffer />
-      <Footer {...SHOWN_IN_RECORDINGS}>
-        <div>
-          <FooterLink
-            href="https://gumlark.com/?utm_source=blipit"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => sendEvent("link_clicked", { link: "gumlark" })}
-            data-testid="home-studio-link"
-          >
-            A Gumlark game
-          </FooterLink>
-          <FooterLink href={WHATS_NEW} data-testid="home-version">
-            Version {runningVersion()}
-          </FooterLink>
-          <UpdateButton />
-        </div>
-        <div>
-          <FooterLink href="/credits" onClick={follow(onCredits)}>
-            Credits
-          </FooterLink>
-          <FooterLink href="/contact" onClick={follow(onContact)}>
-            Contact
-          </FooterLink>
-          {onHelp && (
-            // A link, so that search engines find the help from here.
-            <FooterLink href={HELP_HOME} onClick={follow(onHelp)} data-testid="home-help-button">
-              <Icon name="help" /> How to Play
-            </FooterLink>
-          )}
-          {onContact && (
-            <FooterLink
-              href={ISSUE_FORMS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(event) => {
-                if (navigator.onLine) return;
-                // GitHub can't open, but the contact page can.
-                event.preventDefault();
-                onContact();
-              }}
-              data-testid="home-report-link"
-            >
-              <Icon name="contact" /> Report a bug or idea
-            </FooterLink>
-          )}
-        </div>
-      </Footer>
+      <StudioFooter
+        publicProps={SHOWN_IN_RECORDINGS}
+        version={runningVersion()}
+        news={{ href: WHATS_NEW }}
+        update={<UpdateButton />}
+        onStudio={() => sendEvent("link_clicked", { link: "gumlark" })}
+        credits={{ href: "/credits", onPress: onCredits }}
+        contact={{ href: "/contact", onPress: onContact }}
+        help={onHelp ? { href: HELP_HOME, onPress: onHelp, icon: <Icon name="help" /> } : undefined}
+        feedback={onContact ? { href: ISSUE_FORMS_URL, icon: <Icon name="contact" /> } : undefined}
+      />
       <RecordingQuestion />
     </HomeContainer>
   );
