@@ -1,4 +1,4 @@
-import { hand, joints } from "../arms";
+import { hand } from "../arms";
 import { pin } from "../clip";
 import { rise } from "../recorded/fielding";
 import type { Keys } from "../tracks";
@@ -120,7 +120,7 @@ export const fieldTag: ClipBuilder = () => {
   const c = 0.36;
   const touch = 0.68;
   /** The body is down before the glove is: legs that drop at the last moment look like a fall. */
-  const down = 0.62;
+  const down = 0.52;
   return {
     duration: 1.4,
     loop: false,
@@ -128,7 +128,7 @@ export const fieldTag: ClipBuilder = () => {
     reach: { marker: "touch", with: "glove", before: 0.2, after: 0.25 },
     pelvis: [
       key(0, READY.pelvis),
-      [c, 0, 0.7, -0.1],
+      [c, 0, 0.56, -0.1],
       [down, 0.04, 0.46, -0.1],
       [touch + 0.14, 0.04, 0.46, -0.1],
       [1.1, 0, 0.88, -0.02],
@@ -159,11 +159,14 @@ export const fieldTag: ClipBuilder = () => {
     ],
     armL: [
       [0, readyArmL],
-      [c - 0.08, hand("l", [0.0, -0.1, 0.42], { elbow: [0.7, -0.7, 0], turn: 0, flex: -35 })],
-      [c, hand("l", [0.0, -0.1, 0.4], { elbow: [0.7, -0.7, 0], turn: 0, flex: -30 })],
+      // Show the mitt while sinking, keeping the original receiving pocket
+      // fixed in the fielding frame as the shoulder comes down.
+      [0.15, pin("l", [0.22, 0.9, 0.35], { elbow: [0.7, -0.7, 0], turn: 0, flex: -35 })],
+      [c - 0.08, pin("l", [0.21, 0.8, 0.42], { elbow: [0.7, -0.7, 0], turn: 0, flex: -35 })],
+      [c, pin("l", [0.21804, 0.69778, 0.42289], { elbow: [0.7, -0.7, 0], turn: 0, flex: -30 })],
       [touch, pin("l", [0.24, 0.3, 0.48], { ...DROP, turn: 10, flex: 10 })],
       [touch + 0.12, pin("l", [0.22, 0.32, 0.44], { ...DROP, turn: 10, flex: 15 })],
-      [0.98, joints("l", { raise: 95, forward: 60, external: 75, bend: 80, flex: 20 })],
+      [0.98, hand("l", [0.0, -0.26, 0.19], { elbow: [0.7, -0.7, 0], turn: -20, flex: 5 })],
       [1.4, gatherL],
     ],
     armR: [
@@ -173,8 +176,8 @@ export const fieldTag: ClipBuilder = () => {
       [1.4, gatherR],
     ],
     footL: [
-      key(0, READY.footL),
-      [0.95, ...READY.footL],
+      [0, 0.42, 0, 0.15, 18, 6],
+      [0.95, 0.42, 0, 0.15, 18, 6],
       [1.1, 0.26, 0.05, 0.12, 14, 10],
       key(1.25, STAND.footL),
     ],
