@@ -82,20 +82,49 @@ test.describe("Required game physics", { tag: "@desktop-only" }, () => {
   test.describe("before an offline copy is installed", () => {
     test.use({ serviceWorkers: "block" });
 
-    test("a failed Rapier download waits for Retry before starting a game", async ({ page }) => {
-      await chooseClassic(page);
-      await page.route(RAPIER, (route) => route.abort("connectionreset"));
-      await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
-      await page.goto("/exhibition/new");
-      await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
-      await page.getByTestId("seed-input").fill("retry-physics");
-      await page.getByTestId("play-ball-button").click();
-      await expect(page.getByRole("alert")).toContainText("Your progress is unchanged");
-      await expect(page.locator("[data-engine]")).toHaveCount(0);
-      await page.unroute(RAPIER);
-      await page.getByRole("button", { name: "Retry", exact: true }).click();
-      await expect(page.locator('[data-engine="new"]')).toBeVisible({ timeout: 15_000 });
-      await waitForLogLines(page, 3);
-    });
+    for (const interrupted of [false, true]) {
+      const start = interrupted ? "after reconnecting and pressing Retry" : "on the first try";
+      test(`the chosen game starts ${start}`, async ({ page, context }) => {
+        await chooseClassic(page);
+        if (interrupted) {
+          await page.route(RAPIER, async (route) => {
+            await context.setOffline(true);
+            await route.abort("connectionreset");
+          });
+        }
+        await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+        await page.goto("/exhibition/new");
+        const home = page.getByTestId("new-game-custom-home-team-select");
+        const away = page.getByTestId("new-game-custom-away-team-select");
+        await expect(home).not.toHaveValue("");
+        await expect(away).not.toHaveValue("");
+        const homeTeam = await home.inputValue();
+        const awayTeam = await away.inputValue();
+        await page.getByTestId("seed-input").fill("nodrop");
+        await page.getByRole("radio", { name: /^Home \(/ }).check();
+        await page.getByRole("radio", { name: "Night" }).check();
+        await page.getByTestId("play-ball-button").click();
+        if (interrupted) {
+          await expect(page.getByRole("alert")).toContainText("Your progress is unchanged");
+          await expect(page.locator("[data-engine]")).toHaveCount(0);
+          await page.keyboard.press("Tab");
+          await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeFocused();
+          await page.unroute(RAPIER);
+          await context.setOffline(false);
+          await page.keyboard.press("Enter");
+        }
+        await expect(page.locator('[data-engine="new"]')).toBeVisible({ timeout: 15_000 });
+        await waitForLogLines(page, 3);
+        const kept = await page.evaluate(() => {
+          window.dispatchEvent(new Event("pagehide"));
+          return JSON.parse(sessionStorage.getItem("gameLeft") ?? "null");
+        });
+        expect(kept).toMatchObject({
+          seed: "nodrop",
+          setup: { homeTeam, awayTeam, managerMode: true, managedTeam: 1 },
+          stateSnapshot: { state: { timeOfDay: "night" } },
+        });
+      });
+    }
   });
 });
