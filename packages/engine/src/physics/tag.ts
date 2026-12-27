@@ -22,8 +22,16 @@ const sweepDistance = (arm: BatPhysics["tagArm"], down: boolean, age: number) =>
   const last = samples.length - 1;
   const distanceAt = (tick: number) => {
     const frame = tick / (TICKS * arm.stepSeconds);
-    // Once extended, follow the moving target at the stroke's mean speed.
-    if (frame >= last) return samples[last]! * (frame / last);
+    // Blend the last extension velocity into the follow speed over three
+    // samples. Integrating the ramp keeps distance continuous at both ends.
+    if (frame > last) {
+      const tail = frame - last;
+      const blend = Math.min(tail, 3);
+      const final = samples[last]! - samples[last - 1]!;
+      const mean = samples[last]! / last;
+      return samples[last]! + tail * mean + (final - mean) * blend * (1 - blend / 6);
+    }
+    if (frame === last) return samples[last]!;
     const i = Math.floor(frame);
     return samples[i]! + (samples[i + 1]! - samples[i]!) * (frame - i);
   };

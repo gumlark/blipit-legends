@@ -1,6 +1,6 @@
 # Close plays in the physical game
 
-The release engine supplies the physical flag to [tickPlay](../packages/engine/src/referee/play.ts). The plain path is retained for test comparisons. Rapier handles bat contact. Base calls use arithmetic on the engine's player positions and ball path. They require no second physics world or additional random draw.
+The release engine supplies the physical flag to [tickPlay](../packages/engine/src/referee/play.ts). The plain path is retained for test comparisons. Rapier handles bat contact and swept glove contact. The game adapter also [solves the tag arm](../src/features/gameplay/engineAdapter/tagArm.ts) when it loads the solver. Two short-lived worlds each drive a shoulder and elbow with limited rotation and motor torque. The forearm carries a braced wrist and a loaded glove. The game reuses the resulting distances on every play and keeps no world in a save.
 
 ## When the runner and the throw arrive together
 
@@ -14,7 +14,7 @@ A successful tag between bases counts as a force when the runner is still forced
 
 ## Tags and catches
 
-The [tag definition](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=170) requires secure possession and contact. In the physical game, the existing standing glove reach of 1.05 m replaces a 1.25 m tag radius. The calculation sweeps the fielder and advancing runner up to the instant the runner reaches the bag and retains the existing four-tick tag preparation delay. A runner standing safely on the bag is protected.
+The [tag definition](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=170) requires secure possession and contact. The four-tick possession check still applies. A fielder may gather the glove while waiting. The arm's stroke starts with the first attempt, even if the fielder has held the ball for several seconds. The fielder aims at the last observed position. The [relative sweep](../packages/engine/src/physics/tag.ts) compares the moving glove to [the runner's body segments](../packages/engine/src/physics/runnerShapes.ts) until the runner touches the bag. Sliding off the bag can expose the runner again.
 
 The [catch definition](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=160) requires the fielder to secure the ball in flight. A successful catch before the first bounce can now count even if the ball would have landed before the end of that tick. A catch at or after the bounce is a pickup. The existing drops and missed lunges give no possession and no airborne out. There is no extra error probability.
 
@@ -32,9 +32,9 @@ Turns at bat are a workload proxy. The model does not measure individual throws 
 
 ## What remains approximate
 
-- The selected receiver still comes from the end-of-tick fielding model. Glove reach, foot reach, use of a 1.5 m reception radius on throws and tag preparation time are existing game approximations. Player centres represent the fielder and runner. Individual shoe, glove and sliding-hand poses, bag surfaces and collisions with other players are outside this calculation.
+- The selected receiver still comes from the end-of-tick fielding model. Glove reach, foot reach, use of a 1.5 m reception radius on throws and tag preparation time are existing game approximations. The joint drive, masses and torso lean are tuning choices. The sampled arm limits travel toward the observed runner. It does not resolve arbitrary collisions between two whole bodies. The runner uses reference poses without individual build or continuous stride blending.
 - The closer timing applies to advancing runners and the first bounce. Retreats, retouch appeals, separate runs competing with a third non-force out in one tick, fielder choice and event timestamps still use the existing tick model. Boundary awards keep their usual handling.
-- [Plate calls](realism-umpires.md) preserve two values, the physical crossing and the human umpire's call. The plate umpire's miss rate and bias affect the latter. Setup also names base umpires, but the current model has no equivalent adjudication or reversal path at bases. The engine records the physical result there. It does not repurpose the plate miss rate as an estimate of tag or force errors.
+- [Plate calls](realism-umpires.md) preserve two values, the physical crossing and the human umpire's call. The plate umpire's miss rate and bias affect the latter. [Base calls](../packages/engine/src/referee/judgeBase.ts) also keep physical times separately from the umpire’s ruling on close plays.
 
 ## Verification
 

@@ -8,6 +8,7 @@ import {
   LEG,
   planted,
   plantTime,
+  reachForTag,
   slidePoint,
   touchRunner,
 } from "../physics";
@@ -104,6 +105,31 @@ function step(play: LivePlay) {
 }
 
 describe("tagging a runner with the ball under control", () => {
+  it("starts the arm at the attempt, retains it on reload and resets after a new catch", () => {
+    const play = atSecond(pose());
+    const ss = play.fielders[0]!;
+    const runner = play.runners[0]!;
+    delete ss.tag;
+    const arm = {
+      stepSeconds: 0.02,
+      standing: [0, 0.03, 0.12, 0.16],
+      skid: [0, 0.01, 0.04, 0.065],
+    };
+    const sweep = (who: FielderNow, since: number, tick: number) =>
+      reachForTag(who, since, second, runner, second, runner.slide, tick, arm);
+    expect(sweep(ss, 0, 20).delta.y).toBeCloseTo(-0.03);
+    expect(play.fielders[0]!.tag?.began).toBe(20);
+    const restored: FielderNow = JSON.parse(JSON.stringify(ss));
+    expect(sweep(ss, 0, 21)).toEqual(sweep(restored, 0, 21));
+    expect(restored.tag?.offset[1]).toBeCloseTo(0.92 - 0.12);
+    expect(sweep(ss, 0, 22).delta.y).toBeCloseTo(-0.04);
+    expect(sweep(ss, 0, 23).delta.y).toBeLessThan(-0.04);
+    expect(sweep(ss, 0, 27).delta.y).toBeCloseTo(-0.16 / 3);
+    ss.skid = { kind: "slide", knees: 32, stand: 38 };
+    expect(sweep(ss, 28, 29).delta.y).toBeCloseTo(-0.01);
+    expect(play.fielders[0]!.tag?.began).toBe(29);
+  });
+
   it("finds the first touch between samples in the moving runner's frame", () => {
     const glove = { from: { x: -0.25, y: 0.85, z: 0 }, delta: { x: 0.5, y: 0, z: 0 } };
     const hit = touchRunner(physics, glove, [0.15, 0], [-0.15, 0], undefined, 0, 1);

@@ -78,7 +78,7 @@ The chance shown to a manager is a formula (`stealChance` in `src/steps/forecast
 
 `physics/slide.ts` follows the leading hand or shoe through the approach, contact, loss of grip and a possible reach back. A runner can slide past second without advancing toward third. A force depends on whether the runner arrived before the defender touched the bag with control. A later tag can still get the runner while the hand or shoe is off the bag.
 
-`physics/tag.ts` sweeps the glove relative to the runner. Rapier tests simplified shapes for the limbs, body and bag. The 17-inch plate is projected into the approach plane. Grip, braking, surface friction and umpire sight lines are approximations. `referee/judgeBase.ts` preserves the measured contact times even when the umpire gets a very close play wrong.
+`physics/tag.ts` sweeps the glove relative to the runner. When a defender begins to tag, the glove follows a travel budget sampled from Rapier shoulder and elbow joints. Standing and sliding use different curves. The starting tick and the previous glove position carry across saves. Sixteen capsules cover the runner from helmet to shoes in a reference pose for running, leading off or sliding headfirst, feet first or around the tag. A bounds check rejects distant limbs. Rapier tests the remaining candidates in the runner's moving frame. The first measured contact counts. The 17-inch plate is projected into the approach plane. Grip, braking, surface friction and umpire sight lines are approximations. `referee/judgeBase.ts` preserves the measured contact times even when the umpire gets a very close play wrong.
 
 ## Tracks
 

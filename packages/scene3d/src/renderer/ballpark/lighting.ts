@@ -86,8 +86,10 @@ export const createLighting = (
   const key = new DirectionalLight(a.sunColor, a.sunPower);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(SHADOW_SIZE[quality]);
-  key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.03;
+  // Bias is a fraction of the shadow camera's depth. The former 0.0004
+  // displaced close shadows 8.8 cm along the light, clear of a whole shoe.
+  key.shadow.bias = -0.012 / (SHADOW_DEPTH - 1);
+  key.shadow.normalBias = quality === "low" ? 0.016 : 0.011;
   // Wider than this, the few samples of a soft edge come apart into dots.
   key.shadow.radius = a.floodlights > 0.8 ? 1.8 : 1;
   group.add(key, key.target);

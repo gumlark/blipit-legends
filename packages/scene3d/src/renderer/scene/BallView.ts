@@ -9,6 +9,7 @@ import type { BallSegment } from "../../timeline/types";
 import { movesByItself } from "../finish/moving";
 import type { Smear } from "./baseball";
 import { baseballMaterial, baseballShape } from "./baseball";
+import { shadowBall } from "./contactSources";
 
 /** Smallest share of the picture's height the ball may shrink to, so a phone can follow it. */
 const MIN_SCREEN = 0.0052;
@@ -72,7 +73,8 @@ export class BallView {
 
   constructor(private readonly scene: Scene) {
     this.mesh = new Mesh(baseballShape(), movesByItself(baseballMaterial()));
-    this.mesh.castShadow = true;
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    shadowBall(this.mesh);
     scene.add(this.mesh);
   }
 

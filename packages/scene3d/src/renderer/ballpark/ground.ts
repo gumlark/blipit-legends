@@ -226,6 +226,8 @@ export const createGround = (
     new Mesh(penGeometry(0), pens),
     new Mesh(penGeometry(1), pens),
   ];
+  // Only the raised bags and rubber can cast onto the playing surface.
+  parts[2].castShadow = true;
   for (const mesh of parts) {
     mesh.receiveShadow = true;
     group.add(mesh);
