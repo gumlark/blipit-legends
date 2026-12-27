@@ -19,11 +19,28 @@ test(
   "a recording shows the page but no name that was typed",
   { tag: "@desktop-only" },
   async ({ page }) => {
-    let recorded = "";
+    const snapshots: string[] = [];
+    const secret = "Secretive";
+    const masked = "*".repeat(secret.length);
+    // rrweb incremental snapshot (3), input source (5). Other masked
+    // attributes on the page may also contain nine or more asterisks.
+    const sawMaskedInput = () =>
+      snapshots.some((batch) => {
+        const events: {
+          properties: {
+            $snapshot_data: { type: number; data: { source?: number; text?: string } }[];
+          };
+        }[] = JSON.parse(batch);
+        return events.some(({ properties }) =>
+          properties.$snapshot_data.some(
+            ({ type, data }) => type === 3 && data.source === 5 && data.text === masked,
+          ),
+        );
+      });
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
     await page.route(`${SERVER}/**`, async (route) => {
       const body = route.request().postDataBuffer();
-      if (body && route.request().url().includes("/s/")) recorded += unpack(body);
+      if (body && route.request().url().includes("/s/")) snapshots.push(unpack(body));
       await route.fulfill({ headers: cors, json: { sessionRecording: { endpoint: "/s/" } } });
     });
     await page.addInitScript((server) => {
@@ -38,14 +55,26 @@ test(
       Object.assign(window, { blipitReport: Object.assign(() => {}, reporter) });
     }, SERVER);
 
+    // The recorder loads asynchronously. Keep the public home page visible
+    // through its test server's initial configuration request.
+    const started = page.waitForResponse(
+      (response) =>
+        response.url().startsWith(`${SERVER}/`) && response.request().method() !== "OPTIONS",
+    );
     await page.goto("/");
+    await started;
+    await page.getByTestId("home-manage-teams-button").hover();
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
-    await page.getByRole("textbox", { name: /Team Name/ }).fill("Secretive");
-    await expect(page.getByText("Secretive").first()).toBeVisible();
-    await expect.poll(() => recorded, { timeout: 15_000 }).toContain('*********"');
-    expect(recorded).toContain("New Exhibition Game");
-    expect(recorded).not.toContain("Secretive");
+    const name = page.getByRole("textbox", { name: /Team Name/ });
+    await name.fill(secret);
+    await name.blur();
+    await expect(page.getByText(secret).first()).toBeVisible();
+    // Flush the final input even if no further interaction starts a batch.
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+    await expect.poll(sawMaskedInput, { timeout: 15_000 }).toBe(true);
+    expect(snapshots.some((batch) => batch.includes("New Exhibition Game"))).toBe(true);
+    expect(snapshots.some((batch) => batch.includes(secret))).toBe(false);
   },
 );
 

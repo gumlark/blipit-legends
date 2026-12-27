@@ -1,7 +1,8 @@
-import type { FielderNow, GroundSpot, RunnerNow } from "../contract";
+import type { Ballpark, FielderNow, GroundSpot, RunnerNow } from "../contract";
 import { clamp, hypot } from "../math";
 import { TICKS } from "./ball";
-import { isAtFence } from "./field";
+import type { BodyResponse } from "./bodyResponse";
+import { isAtFence, LEG } from "./field";
 
 /** Metres a second gained every second. A fielder reads the ball while speeding up; a runner just goes. */
 const FIELDER_PICKUP = 4.6;
@@ -48,27 +49,43 @@ export const runnerTime = (distance: number, pace: number, top: number): number 
   timeFor(distance, pace, top, RUNNER_PICKUP);
 
 /** One tick toward a spot, or to a stop. */
-export const moveToward = (f: FielderNow, to: GroundSpot | null): void => {
+export const moveToward = (
+  f: FielderNow,
+  to: GroundSpot | null,
+  body?: BodyResponse,
+  wetness = 0,
+): void => {
   // Fifty times a second for everyone on the field, so without building any lists.
   const dx = to ? to[0] - f.x : 0;
   const dz = to ? to[1] - f.z : 0;
   const far = hypot(dx, dz);
-  // There already.
-  if (far < 0.05 && hypot(f.vx, f.vz) < 0.2) {
+  // A wet field cuts cleat traction. The wet penalty is a tuning factor,
+  // distinct from uniform-on-ground skid friction.
+  const grip = body && Number.isFinite(wetness) ? 1 - 0.25 * clamp(wetness, 0, 1) : 1;
+  const brake = body ? Math.min(FIELDER_BRAKE, body.stop * grip) : FIELDER_BRAKE;
+  const drive = body ? Math.min(FIELDER_PICKUP, body.drive) * grip : FIELDER_PICKUP;
+  if (far < 0.05 && hypot(f.vx, f.vz) < Math.min(0.2, brake / TICKS)) {
     f.vx = 0;
     f.vz = 0;
     return;
   }
   // Full speed until the last steps.
-  const want = Math.min(f.speed, far / 0.3);
+  const want = Math.min(f.speed, far / 0.3, body ? Math.sqrt(2 * brake * far) : f.speed);
   const ax = far > 0 ? (dx / far) * want - f.vx : -f.vx;
   const az = far > 0 ? (dz / far) * want - f.vz : -f.vz;
   const change = hypot(ax, az);
   const slows = ax * f.vx + az * f.vz < 0;
-  const most = (slows ? FIELDER_BRAKE : FIELDER_PICKUP) / TICKS;
+  const most = (slows ? brake : drive) / TICKS;
   const share = change > most ? most / change : 1;
-  f.vx += ax * share;
-  f.vz += az * share;
+  const vx = f.vx + ax * share;
+  const vz = f.vz + az * share;
+  // Braking across the old heading cannot provide extra acceleration in
+  // a new one. Project onto the reachable speed disk on a hard turn.
+  const cap = body && slows ? hypot(f.vx, f.vz) + drive / TICKS : Infinity;
+  const speed = body && slows ? hypot(vx, vz) : 0;
+  const keep = speed > cap ? cap / speed : 1;
+  f.vx = vx * keep;
+  f.vz = vz * keep;
   f.x += f.vx / TICKS;
   f.z += f.vz / TICKS;
   f.ran += hypot(f.vx, f.vz) / TICKS;
@@ -81,6 +98,8 @@ export const drift = (f: FielderNow): void => {
   f.ran += hypot(f.vx, f.vz) / TICKS;
 };
 
+export { beginSlide, moveSlide, slideAlong, slidePoint } from "./slide";
+
 /** A runner's pace one tick later: `way` is 1 to go on, -1 to go back, 0 to stop. */
 export const nextPace = ({ pace, speed }: RunnerNow, way: -1 | 0 | 1): number => {
   const slows = way === 0 || pace * way < 0;
@@ -88,6 +107,38 @@ export const nextPace = ({ pace, speed }: RunnerNow, way: -1 | 0 | 1): number =>
   const aim = way * speed;
   return pace < aim ? Math.min(aim, pace + step) : Math.max(aim, pace - step);
 };
+/** Model a feet-first slide as an unpowered skid with constant friction.
+ * The dry infield coefficient and entry time are gameplay approximations.
+ * Distances refer to the leading foot, which never jumps ahead on entry. */
+const SKID = 0.4 * 9.81;
+export const runnerPace = (r: RunnerNow, way: -1 | 0 | 1, gap: number, contested: boolean) => {
+  const speed = Math.abs(r.pace);
+  // A late throw can't trigger a slide after the last stride. Starting one
+  // also requires enough momentum to reach the bag without pushing off again.
+  if (
+    !r.sliding &&
+    contested &&
+    way * r.pace > 0 &&
+    gap >= 0.75 &&
+    gap <= speed * 0.35 &&
+    speed * speed > 2 * SKID * gap
+  )
+    r.sliding = true;
+  if (!r.sliding) return nextPace(r, way);
+  const slower = speed - SKID / TICKS;
+  if (slower <= 0) {
+    delete r.sliding;
+    return 0;
+  }
+  return r.pace < 0 ? -slower : slower;
+};
+
+/** A right-angle turn on the diamond has limited room. Use a quarter
+ * baseline as the effective rounding radius and a = v²/r as the lateral
+ * acceleration limit. A slow approach need not shed another fixed percent. */
+export const roundBag = (pace: number): number =>
+  Math.min(pace, Math.sqrt((RUNNER_PICKUP * LEG) / 4));
+
 /** How far a runner has come, and how fast they go, after running from a standstill. */
 export const jumpOff = (seconds: number, speed: number): { ran: number; pace: number } => {
   const time = Math.max(0, seconds);
@@ -111,7 +162,7 @@ export const REACH = {
   pitcher: { reach: 0.5, top: 2.4 },
 } as const;
 /** How far someone in a dive or a leap reaches from this spot. */
-export const lungeReach = (how: "dive" | "leap", spot: GroundSpot) =>
-  how === "leap" && isAtFence(spot) ? REACH.fence : REACH[how];
+export const lungeReach = (how: "dive" | "leap", spot: GroundSpot, park?: Ballpark) =>
+  how === "leap" && isAtFence(spot, park) ? REACH.fence : REACH[how];
 /** Seconds a dive and a leap last. */
 export const LUNGE_LASTS = { dive: 0.35, leap: 0.45 };

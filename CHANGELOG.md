@@ -2,6 +2,22 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.0.0
+
+- Bat speed and the point of contact now shape each hit. In the 3D broadcast, the ball follows its recorded spin and flight through bounces and wall rebounds.
+- Watch a drive spin, bounce and kick off the wall in 3D. A short hop can glance off the glove and give a runner time to take another base.
+- Resume your saved games and leagues where you left off. Recorded results stay put, and the next pitch uses the new physics.
+- Computer hitters can misread a pitch even after tracking it, bringing strikeouts closer to major league rates.
+- A tag now depends on the path of the glove and which part of the runner it touches. Fielders tuck their trailing leg when sliding and stay closer to the ground through the throw.
+- Players shift their weight through running strides, sliding stops, fielding and throws. Watch the plant foot as they slow down and turn.
+- The original installed shortcut can check this device for changed progress before opening Legends at its new address. Your games stay available for review.
+- Home can help you copy saved games and leagues to the new Legends address. Check the new copy first and keep the original unless you choose to remove it.
+- Runners can slide past a bag and reach back for it. Fielders carry momentum through dives and can lose the ball on landing. Damp ground changes how far players slide.
+- Throws can take a short hop, glance off the glove or sail past. The fielder has to recover the ball before making a tag or a force play.
+- If a game cannot open, retry it or return to the schedule. Your save and the previous checkpoint stay available.
+- Runners hold second on a standing double. Watch for a late tag on a close slide, and follow the ball through short hops, wall rebounds and throws in 3D.
+- Batting helmets, mitts and towels on the dugout shelves are easier to recognize in close-ups.
+
 ## 2.2.0
 
 - New games open in 3D with captions on when supported. Saved viewing and caption choices still take priority.

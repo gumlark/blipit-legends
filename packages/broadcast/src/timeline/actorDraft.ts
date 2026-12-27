@@ -278,10 +278,10 @@ export class ActorDraft {
   }
 
   /** Shapes the swing in progress at `t` once it is known where the ball goes. */
-  aimSwing(t: number, aim: MotionParams["aim"]): void {
+  aimSwing(t: number, aim: MotionParams["aim"], impact?: MotionParams["impact"]): void {
     this.track.segments = this.track.segments.map((s) =>
       s.motion === "bat_swing" && s.t0 <= t && t < s.t1
-        ? { ...s, params: { ...s.params, aim } }
+        ? { ...s, params: { ...s.params, aim, ...(impact && { impact }) } }
         : s,
     );
   }
@@ -374,6 +374,9 @@ export class ActorDraft {
 
   /** Whoever is on the move slows down to a stand by `t` instead of stopping dead. */
   halt(t: number): void {
+    // A kneeling throw interrupts a skid. Let face() carry the hips into
+    // the pivot instead of applying a second running stop to the slide.
+    if (this.isCarried(t) && this.track.kneeThrows?.some((at) => at >= t && at - t <= 0.61)) return;
     // Someone at full speed takes longer over it.
     const seconds = Math.max(0.6, sampleRoot(this.fresh(), t - 0.8).speed / 6);
     // One run may be made of several movements: a catch on the way, then the last strides.
@@ -506,9 +509,15 @@ export class ActorDraft {
 
   /** Blends the last strides of a run into the facing wanted on arrival. */
   settleFacing(t: number, yaw: number, seconds = 0.45): void {
-    this.track.path = this.track.path.map((k) =>
-      k.t > t - seconds && k.t <= t
-        ? { ...k, yaw: turnBy(k.yaw ?? yaw, yaw, 1 - (t - k.t) / seconds) }
+    // The first key at a slide's exit belongs to the old stance. Rotating
+    // it swings the outgoing hips around the takeoff spot several metres away.
+    const skid = this.track.segments.findLast(
+      (s) => s.t0 < t && (s.motion === "field_slide" || s.motion === "field_dive"),
+    );
+    const turnFrom = Math.max(t - seconds, skid?.t1 ?? -Infinity);
+    this.track.path = this.track.path.map((k, i, path) =>
+      k.t >= turnFrom && k.t <= t && (!skid || k.t !== skid.t1 || path[i + 1]?.t !== k.t)
+        ? { ...k, yaw: turnBy(k.yaw ?? yaw, yaw, 1 - (t - k.t) / Math.max(0.001, t - turnFrom)) }
         : k,
     );
   }
@@ -527,7 +536,7 @@ export class ActorDraft {
     return handPoint(this.fresh(), t, hand);
   }
 
-  /** When between two times the glove and the throwing hand are last together. */
+  /** Closest point of the last exchange before the throwing arm opens. */
   handsMeet(from: number, until: number): number {
     const track = this.fresh();
     let [closest, nearest] = [Infinity, from];
@@ -538,7 +547,7 @@ export class ActorDraft {
         ballPoint(pose, hand, track.throws),
       );
       const metres = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (metres < TOGETHER) return t;
+      if (closest < TOGETHER && metres > closest) break;
       if (metres < closest) [closest, nearest] = [metres, t];
       // Hands far apart are not together a sixtieth of a second later either.
       t -= metres > 0.6 ? 1 / 30 : 1 / 60;

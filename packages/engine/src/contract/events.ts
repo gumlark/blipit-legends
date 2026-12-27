@@ -1,7 +1,9 @@
 import type {
+  BallPath,
   BatterResult,
   Call,
   Effort,
+  FieldSkid,
   Game,
   Launch,
   OutMade,
@@ -80,6 +82,8 @@ export type EventBody =
   | {
       type: "call";
       call: Call;
+      /** A swept ball fouled out of play. The picture may show it, but there is no live contact. */
+      deflection?: Launch;
       /** Balls and strikes before the pitch. */
       count: { balls: number; strikes: number };
       /** False when the umpire missed a taken pitch. */
@@ -88,10 +92,28 @@ export type EventBody =
   | { type: "contact"; batter: PlayerId; launch: Launch }
   | { type: "going"; runner: PlayerId; to: Bag }
   | { type: "infieldFly" }
-  | { type: "fielded"; by: PlayerId; inAir: boolean; effort: Effort; tick: number }
-  | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; effort: Effort; tick: number }
+  | {
+      type: "fielded";
+      by: PlayerId;
+      inAir: boolean;
+      effort: Effort;
+      skid?: FieldSkid;
+      tick: number;
+      touchTick?: number;
+    }
+  | {
+      type: "misplayed";
+      by: PlayerId;
+      how: "drop" | "throw";
+      effort: Effort;
+      tick: number;
+      touchTick?: number;
+      skid?: FieldSkid;
+      deflection?: BallPath;
+      untouched?: boolean;
+    }
   /** A dive or a leap that came up empty. Never an error. */
-  | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number }
+  | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number; skid?: FieldSkid }
   /** A runner or a fielder chose something that isn't routine. */
   | {
       type: "chose";
@@ -100,7 +122,7 @@ export type EventBody =
       why: Why;
       tick: number;
     }
-  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number }
+  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath; fromKnees?: true }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: OutMade }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }

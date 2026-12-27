@@ -1,8 +1,8 @@
+import { applyChoices, type ManagerChoices } from "@feat/gameplay/context/engine";
 import type { GameAction, State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import { applyChoices, type ManagerChoices } from "@feat/gameplay/context/newEngine";
 
-import { makeNewEngineTeams, type NewEngineGame, startNewEngineGame } from "./newEngine";
+import { type EngineGameFixture, makeEngineTeams, startEngineGame } from "./engine";
 
 /** The manager's own dice, so that a game with a lost order can be played again. */
 const dice = (seed: number) => {
@@ -67,7 +67,7 @@ const showsIn = (action: GameAction, before: State, after: State, lines: string[
 
 /** Swaps somebody for somebody else and tells whether that shows. Null with nobody to bring in. */
 const substitute = (
-  game: NewEngineGame,
+  game: EngineGameFixture,
   side: 0 | 1,
   roll: (sides: number) => number,
 ): boolean | null => {
@@ -112,11 +112,11 @@ const substitute = (
  */
 export const playRestlessly = (seed: number, lost: string[]): number => {
   const roll = dice(seed);
-  const teams = makeNewEngineTeams();
+  const teams = makeEngineTeams();
   teams.playerOverrides.flatMap(Object.values).forEach((player, i) => {
     if (i % 2 === 0) player.speedMod = 20;
   });
-  const game = startNewEngineGame(seed, teams);
+  const game = startEngineGame(seed, teams);
   const choices: ManagerChoices = {
     managerMode: true,
     managedTeam: (seed % 2) as 0 | 1,

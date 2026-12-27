@@ -36,6 +36,8 @@ export interface BoothRequest {
   outsFollow?: boolean;
   /** Where the play script sends the ball, so words and pictures agree. */
   ball?: BattedDirection;
+  /** A runner visibly leaving the bag as the catch is called. The result is still unknown. */
+  tagging?: "home" | "next";
   /** What the two made of a close pitch. Only once the umpire's call is public. */
   close?: CloseLook;
   /** The close pitch is about to be shown again, and there will be time to discuss it then. */

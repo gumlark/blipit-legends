@@ -2,7 +2,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { EMPTY_HISTORY } from "./graphics/atBatHistory";
 import { buildGraphics } from "./graphics/buildGraphics";
@@ -65,10 +65,10 @@ describe("thirdOutView", () => {
 });
 
 describe("pitchReading", () => {
-  it("reads every pitch of a game on the new engine, the ones with a steal too", () => {
+  it("reads every pitch of an engine session, the ones with a steal too", () => {
     const plays = new Map<number, PlayEvent>();
     for (const seed of [11, 12, 13]) {
-      const game = startNewEngineGame(seed);
+      const game = startEngineGame(seed);
       const add = () => game.events().forEach((e) => plays.set(seed * 1e4 + e.seq, e));
       game.playOut(add);
     }
@@ -88,7 +88,7 @@ describe("pitchReading", () => {
     expect([...kinds].sort()).toEqual(["pitch", "steal"]);
   });
 
-  it("has nothing to say about today's engine", () => {
+  it("omits the pitch reading when the recording has no speed", () => {
     expect(playGame(7).events.map(pitchReading).filter(Boolean)).toEqual([]);
   });
 });

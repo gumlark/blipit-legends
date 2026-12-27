@@ -20,14 +20,18 @@ import { umpiresForSeasonGame } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { makeLeagueStore } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
-import { defaultPlayerWeightLb, KG_PER_POUND } from "@shared/utils/playerMeasurements";
+import {
+  defaultPlayerWeightLb,
+  KG_PER_POUND,
+  playerWeightKg,
+} from "@shared/utils/playerMeasurements";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
 import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
 
@@ -283,7 +287,8 @@ describe("buildSeasonGameSetup", () => {
     },
   );
 
-  it("uses original weights from version-4 enrollment snapshots", async () => {
+  const snapshots = [MEASUREMENT_EFFECTS_RULESET, BODY_WEIGHT_RULESET, CURRENT_RULESET_VERSION];
+  it.each(snapshots)("keeps version-%i weights with no build recorded", async (version) => {
     await db.seasons.insert({
       id: "season-1",
       name: "Spring",
@@ -295,7 +300,7 @@ describe("buildSeasonGameSetup", () => {
       masterSeed: "seed",
       leagues: [],
       currentGameDay: 0,
-      rulesetVersion: MEASUREMENT_EFFECTS_RULESET,
+      rulesetVersion: version,
       userCustomTeamId: null,
     });
     const store = makeCustomTeamStore(() => Promise.resolve(db));
@@ -359,7 +364,12 @@ describe("buildSeasonGameSetup", () => {
             lineup: positions.map((position, playerIndex) =>
               makePlayer({ name: `Batter ${teamIndex}-${playerIndex}`, position, look }),
             ),
-            bench: [],
+            bench: [
+              makePlayer({
+                name: `Reserve ${teamIndex}`,
+                look: { ...look, bulk: -0.5, softness: 0 },
+              }),
+            ],
             pitchers: [makePlayer({ name: `Pitcher ${teamIndex}`, role: "pitcher", look })],
           },
         }),
@@ -396,23 +406,29 @@ describe("buildSeasonGameSetup", () => {
       const team = (await teamStore.getCustomTeam(seasonTeam.customTeamId))!;
       const snapshot = seasonTeam.rosterSnapshot as {
         lineup: Array<{ id: string; look?: Record<string, unknown> }>;
+        bench: Array<{ id: string; look?: Record<string, unknown> }>;
         pitchers: Array<{ id: string; look?: Record<string, unknown> }>;
       };
       for (const [player, savedPlayer] of [
         [team.roster.lineup[0], snapshot.lineup[0]],
+        [team.roster.bench![0], snapshot.bench[0]],
         [team.roster.pitchers[0], snapshot.pitchers[0]],
       ] as const) {
         const look = parseLook(player.look)!;
         expect(savedPlayer.id).toBe(player.id);
         expect(savedPlayer.look).toEqual({
           height: look.height,
-          weightKg: expect.any(Number),
+          weightKg: playerWeightKg(look),
+          bulk: look.bulk,
+          softness: look.softness,
         });
         expect(savedPlayer.look).not.toHaveProperty("face");
         expect(savedPlayer.look).not.toHaveProperty("beard");
         expect(setup.playerOverrides[side][player.id].physical).toEqual({
           heightCm: look.height,
           weightKg: savedPlayer.look!.weightKg,
+          bulk: look.bulk,
+          softness: look.softness,
         });
       }
     }
@@ -421,24 +437,28 @@ describe("buildSeasonGameSetup", () => {
       rulesetVersion: MEASUREMENT_EFFECTS_RULESET - 1,
     });
     const oldRulesSetup = await buildSeasonGameSetup(db, game, home, away, null);
-    const currentGame = startNewEngineGame(183, buildSetTeamsPayload(setup));
-    const oldRulesGame = startNewEngineGame(183, buildSetTeamsPayload(oldRulesSetup));
+    const currentGame = startEngineGame(183, buildSetTeamsPayload(setup));
+    const oldRulesGame = startEngineGame(183, buildSetTeamsPayload(oldRulesSetup));
     for (const [seasonTeam, side] of [
       [home, "home"],
       [away, "away"],
     ] as const) {
       const snapshot = seasonTeam.rosterSnapshot as {
         lineup: Array<{ id: string }>;
+        bench: Array<{ id: string }>;
         pitchers: Array<{ id: string }>;
       };
-      for (const player of [snapshot.lineup[0], snapshot.pitchers[0]]) {
-        expect(oldRulesSetup.playerOverrides[side][player.id].physical).toBeUndefined();
-        const teamIndex = side === "away" ? 0 : 1;
-        const current =
-          currentGame.session().running.game.setup.teams[teamIndex].players[player.id];
-        const old = oldRulesGame.session().running.game.setup.teams[teamIndex].players[player.id];
-        expect(current.ratings.power - old.ratings.power).toBeCloseTo(1.5);
-        expect(current.ratings.speed - old.ratings.speed).toBeCloseTo(-1.5);
+      const teamIndex = side === "away" ? 0 : 1;
+      const current = currentGame.session().running.game.setup.teams[teamIndex].players;
+      const old = oldRulesGame.session().running.game.setup.teams[teamIndex].players;
+      for (const { id } of [snapshot.lineup[0], snapshot.bench[0], snapshot.pitchers[0]]) {
+        expect(oldRulesSetup.playerOverrides[side][id].physical).toBeUndefined();
+        expect(current[id].body).toEqual(setup.playerOverrides[side][id].physical);
+        expect(old[id].body).toBeUndefined();
+      }
+      for (const { id } of [snapshot.lineup[0], snapshot.pitchers[0]]) {
+        expect(current[id].ratings.power - old[id].ratings.power).toBeCloseTo(1.5);
+        expect(current[id].ratings.speed - old[id].ratings.speed).toBeCloseTo(-1.5);
       }
     }
     currentGame.pitch();

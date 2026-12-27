@@ -2,7 +2,7 @@
 
 One baseball game, pitch by pitch. Every player decides and moves, and the result follows from that. It never rolls "single" and then makes up a play to match.
 
-> **Status:** this engine plays every new game. Where the app uses it is described in the [architecture page](../../docs/architecture.md#the-engine-plugged-in). What is left to build is in the [requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
+> The app uses this engine for watched and skipped games. See [how the app connects it](../../docs/architecture.md#the-engine-plugged-in) and the [original requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
 
 - [How a pitch works](docs/pitch.md)
 - [How a play works](docs/play.md)
@@ -64,6 +64,14 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 
 **Units** are metric: metres, seconds, metres a second. On the field, `x` grows toward first base and `z` is negative toward center field. At the plate, the strike zone runs from -1 to 1 both ways.
 
+### Rapier in the game
+
+The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
+
+Use `loadGamePhysics()` from the app adapter for the same joint motion as live games. The testing helpers accept this option too. Use `playGame(setup, { physics })` for a whole game or `tally.play(setup, physics)` for each seed in a `SeasonTally`.
+
+For 3.0, [engine revision 8](../../docs/realism-game-balance.md) adjusts the aim of computer batters before contact. The simulation keeps the same random draws for that read. Compare team-game rates and plate-appearance rates separately when tuning.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
@@ -76,10 +84,10 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 | `"finished"` | Nothing left to play                            |
 | `"damaged"`  | Something the game needs is missing             |
 
-- Raise `ENGINE_VERSION` with a release in which the same seed can play differently. A game saved by an older version still opens, goes on under the new one, and lists it in `continuedBy`.
+- Raise `ENGINE_VERSION` when a release can change how a seed plays. A compatible save resumes under the installed version and records it in `continuedBy`.
 - Raise `SAVE_FORMAT` when a saved field changes its meaning, and upgrade the older layout in `openSaved`.
 
-Where the app stores these games is in the [persistence page](../../docs/rxdb-persistence.md#games-on-the-new-engine).
+See [saved games and conversion](../../docs/rxdb-persistence.md#saved-games-and-conversion) for the app’s storage and recovery rules.
 
 ## How it is built
 

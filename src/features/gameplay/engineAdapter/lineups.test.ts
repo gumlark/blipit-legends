@@ -2,11 +2,11 @@ import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { BATTING_POSITIONS } from "@shared/utils/roster";
 import { describe, expect, it } from "vitest";
 
-import { makeNewEngineTeams, startNewEngineGame } from "@test/helpers/newEngine";
+import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 
 import { withNineSpots } from "./lineups";
 
-const fresh = startNewEngineGame().view();
+const fresh = startEngineGame().view();
 
 /** The away team, as it takes the field after `change`. */
 const fix = (change: (state: State) => Partial<State>) => {
@@ -83,7 +83,7 @@ describe("putting nine batters at nine spots", () => {
 });
 
 describe("teams that no editor would make", () => {
-  const { lineupOrder, rosterBench, rosterPitchers } = makeNewEngineTeams();
+  const { lineupOrder, rosterBench, rosterPitchers } = makeEngineTeams();
 
   it.each([
     [
@@ -105,7 +105,7 @@ describe("teams that no editor would make", () => {
     ["one pitcher", { rosterPitchers: [["A-arm1"], rosterPitchers[1]] }],
     ["nobody on the bench", { rosterBench: [[], rosterBench[1]] }],
   ])("play a whole game with %s", (_, payload) => {
-    const game = startNewEngineGame(7, payload);
+    const game = startEngineGame(7, payload);
     game.playOut();
     expect(game.view().gameOver).toBe(true);
     expect(new Set(game.view().slotHistory![0].flat()).size).toBeGreaterThanOrEqual(9);

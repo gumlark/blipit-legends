@@ -21,7 +21,20 @@ import type {
   MotionParams,
   SampleMotion,
 } from "./types";
-import { add, addScaled, clamp, length, lerp, normalize, scale, smooth, sub } from "./vec";
+import {
+  add,
+  addScaled,
+  axisAngle,
+  clamp,
+  length,
+  lerp,
+  mix,
+  normalize,
+  rotate,
+  scale,
+  smooth,
+  sub,
+} from "./vec";
 
 /** Styles are quantized so a whole roster shares a small set of compiled clips. */
 const STYLE_STEPS = 16;
@@ -181,6 +194,27 @@ const leaning = (ready: ReadyClip, frame: Frame, { t, delta }: { t: number; delt
   } satisfies Frame;
 };
 
+/** The measured bat drives both hands near contact. Outside that short
+ * interval the authored windup and follow-through still drive the body. */
+const throughImpact = (frame: Frame, params: MotionParams, seconds: number): Frame => {
+  const { impact } = params;
+  if (!impact || !frame.bat || Math.abs(seconds) >= 0.045) return frame;
+  const { pivot, direction, omega, gripOffset } = impact;
+  const spin = axisAngle(normalize(omega), length(omega) * seconds);
+  const axis = rotate(spin, direction);
+  const grip = addScaled(pivot, axis, gripOffset);
+  const side = (v: Vec3) => (params.side === "L" ? mirrorVec(v) : v);
+  const weight = smooth((0.045 - Math.abs(seconds)) / 0.035);
+  return {
+    ...frame,
+    bat: {
+      ...frame.bat,
+      dir: normalize(mix(frame.bat.dir, side(axis), weight)),
+      grip: mix(frame.bat.grip, side(grip), weight),
+    },
+  };
+};
+
 const sampleAuthored = (name: ClipName, time: number, params: MotionParams, target?: Vec3) => {
   const ready = clipFor(name, params, target);
   const t = localTime(ready.clip, time);
@@ -190,8 +224,10 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
     return finishFrame(!reach && target ? watching(frame, target) : frame);
   const w = window(t, markers[reach.marker] ?? 0, reach.before, reach.after);
   const delta = sub(target, ready.contact);
-  if (reach.with === "bat")
-    return finishFrame(aimBat(leaning(ready, frame, { t, delta }), delta, w));
+  if (reach.with === "bat") {
+    const aimed = aimBat(leaning(ready, frame, { t, delta }), delta, w);
+    return finishFrame(throughImpact(aimed, params, t - (markers.contact ?? 0)));
+  }
   if (reach.with === "glove" || reach.with === "throwing") {
     const pose = finishFrame(frame);
     return applyReach(

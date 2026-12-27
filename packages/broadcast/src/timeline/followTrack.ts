@@ -1,6 +1,7 @@
 import type { Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { DEFENSIVE_POSITIONS, distance } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 
 import type { ActorDraft } from "./actorDraft";
@@ -44,6 +45,68 @@ export const spotOn = (way: Stop[], t: number): GroundPoint =>
     t,
   );
 
+/** Keep the fielder on the measured route through the catch. The authored
+ * slide brakes before its glove marker. Playing that displacement followed by
+ * the recorded skid would accelerate the fielder a second time. */
+export const slideApproach = (
+  actor: ActorDraft,
+  way: Stop[],
+  free: number,
+  at: number,
+  glide: number,
+) => {
+  const approach = actor.track.path.filter((k) => k.t < at);
+  const slide = actor.track.segments.find(
+    (s) => s.motion === "field_slide" && s.t0 < at && s.t1 >= at,
+  );
+  if (!slide || slide.t0 <= free) return approach;
+  const begin = actor.where(free).at;
+  const body = actor.setsOffFrom(at).at;
+  const first = spotOn(way, free);
+  const last = spotOn(way, at);
+
+  // Align the pursuit with contact. On a short reaction the placement
+  // change spans the first part of the slide as well, so it cannot turn
+  // a single step into a sprint before takeoff.
+  const transition = Math.min(at - free, Math.max(0.65, slide.t0 - free));
+  // The player contacts the grass before the glove reaches the ball.
+  // Start decelerating at that plant instead of sprinting while seated.
+  const planted = slide.t0 + (getMotionInfo("field_slide").markers.plant ?? 0);
+  const braking = Math.max(0, at - planted);
+  // The offset fades at half the recorded rate at contact. Match that
+  // slope on the way in so the glove placement does not cause a jolt.
+  const split = 0.1;
+  const arriving = distance(spotOn(way, at - split), last) / split;
+  const leaving = distance(last, spotOn(way, at + split)) / split;
+  const reach = distance(body, last);
+  const rate = glide
+    ? leaving / (2 * glide) + Math.max(0, arriving - leaving) / Math.max(reach, 0.01)
+    : 0;
+  const carry = (t: number): GroundPoint => {
+    const step = actor.where(t).at;
+    const here = actor.setsOffFrom(t).at;
+    const now = spotOn(way, t);
+    const u = Math.min(1, (t - free) / transition);
+    const blend = u * u * (3 - 2 * u);
+    const before = Math.min(braking, at - t);
+    const extra = braking ? before * rate * (1 - before / (2 * braking)) : 0;
+    const offset = (i: 0 | 1) =>
+      now[i] +
+      (begin[i] - first[i]) * (1 - blend) +
+      (body[i] - last[i]) * blend * (1 + extra) -
+      (here[i] - step[i]);
+    return [offset(0), offset(1)];
+  };
+  // Sample against the unmodified path before installing the corrected keys.
+  const keys = approach.map((key) => (key.t > free ? { ...key, at: carry(key.t) } : key));
+  for (let i = 1; i < (at - slide.t0) * TICKS; i++) {
+    const t = slide.t0 + i / TICKS;
+    if (at - t > 1e-6 && !approach.some((k) => Math.abs(k.t - t) < 1e-6))
+      keys.push({ t, at: carry(t), yaw: actor.where(t).yaw });
+  }
+  return keys.sort((a, b) => a.t - b.t);
+};
+
 /** First and last sample of every run, with short stops left out. */
 const runsIn = (way: Stop[]): [number, number][] => {
   const runs: [number, number][] = [];
@@ -70,16 +133,53 @@ interface Follow {
   then?: MotionName;
   /** Metres a second they can keep up over a longer way. */
   pace?: number;
+  /** Preserve short plants even when the player resumes moving immediately. */
+  brakeAtTurns?: boolean;
 }
 
 /** Someone goes where the engine sent them, when it did. */
 export const follow = (
   actor: ActorDraft,
   way: Stop[],
-  { from, until = Infinity, spot, yaw, then, pace = FASTEST }: Follow,
+  {
+    from,
+    until = Infinity,
+    spot,
+    yaw,
+    then,
+    pace = FASTEST,
+    brakeAtTurns = then === "field_ready",
+  }: Follow,
 ): void => {
   const part = way.filter(({ t }) => t >= from && t <= until);
-  const runs = part.length > 1 ? runsIn(part).filter((run) => farthest(part, run) > WORTH_IT) : [];
+  // On a relay or a tag-up, a plant before a reversal can last less than
+  // a normal pause. Keep ordinary hesitations in stride.
+  const runs: [number, number][] = [];
+  for (const [start, stop] of runsIn(part)) {
+    if (farthest(part, [start, stop]) <= WORTH_IT) continue;
+    let begin = start;
+    if (brakeAtTurns) {
+      for (let i = start + APART; i + APART <= stop; i++) {
+        const { at, t } = part[i];
+        const next = part[i + 1];
+        if (distance(at, next.at) >= STANDS * (next.t - t)) continue;
+        const before = part[i - APART].at;
+        const after = part[i + APART].at;
+        const incoming = distance(before, at);
+        const outgoing = distance(after, at);
+        if (Math.min(incoming, outgoing) < 0.25) continue;
+        const dot =
+          (before[0] - at[0]) * (after[0] - at[0]) + (before[1] - at[1]) * (after[1] - at[1]);
+        // A reversal can veer slightly off the original line. Stay within
+        // 30 degrees of straight back so ordinary cuts remain in stride.
+        if (dot <= Math.cos(Math.PI / 6) * incoming * outgoing) continue;
+        runs.push([begin, i]);
+        begin = i + 1;
+        i += APART;
+      }
+    }
+    runs.push([begin, stop]);
+  }
   let free = from;
   runs.forEach(([start, stop], i) => {
     const last = i === runs.length - 1;

@@ -6,6 +6,8 @@ import type { SaveRecord } from "@storage/types";
 export interface GamePlace {
   /** Where leaving the game leads. The page does the navigating; this picks the words. */
   leadsTo: "home" | "schedule" | "final" | "playoffs";
+  /** Resume only the game named by the route, even if this tab left another game open. */
+  seasonGameId?: string;
   /**
    * Opens a save that the player picked, on another page or with `loadHere`, which replaces the
    * game on screen. Without it every save is loaded here.

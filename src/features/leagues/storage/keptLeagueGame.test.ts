@@ -1,4 +1,4 @@
-import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishEngineGame";
 import { type LeagueGame, loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { keepLeftGame, type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { keepStartedGame, readStartedGame } from "@feat/saves/storage/startedGame";
@@ -19,9 +19,19 @@ import {
   writeSeasonGameProgress,
 } from "./seasonGameProgress";
 
+vi.mock("@feat/gameplay/engineAdapter", () => ({
+  loadGameEngine: vi.fn().mockResolvedValue({ requiresPhysics: true }),
+}));
+// Isolate route choices from the actual adapter and database, exercised in carryOverSaves.test.
+vi.mock("@feat/gameplay/engineAdapter/carryOverSaves", () => ({
+  carryOverLeagueChoice: async (
+    _db: unknown,
+    progress: Parameters<typeof writeSeasonGameProgress>[0],
+  ) => writeSeasonGameProgress(progress),
+}));
 vi.mock("@storage/db", () => ({ getDb: vi.fn().mockResolvedValue({}) }));
 vi.mock("@feat/leagues/utils/leagueGame", () => ({ loadLeagueGame: vi.fn() }));
-vi.mock("@feat/leagues/utils/finishNewEngineGame", () => ({ countFinishedLeagueGames: vi.fn() }));
+vi.mock("@feat/leagues/utils/finishEngineGame", () => ({ countFinishedLeagueGames: vi.fn() }));
 
 const leaveLeagueGame = () =>
   writeSeasonGameProgress({
@@ -51,7 +61,7 @@ describe("kept league game", () => {
     expect(lastLeagueGameId()).toBeNull();
   });
 
-  it("gives way to another game that this tab was playing, until it is continued", () => {
+  it("keeps this tab's checkpoint until the league game has actually opened", () => {
     leaveLeagueGame();
     keepLeftGame({
       id: "save_1",
@@ -62,8 +72,8 @@ describe("kept league game", () => {
     } as LeftGame);
     expect(lastLeagueGameId()).toBeNull();
     expect(continueLeagueGame("sg_1", 0)).toBe(true);
-    expect(readLeftGame()).toBeNull();
-    expect(lastLeagueGameId()).toBe("sg_1");
+    expect(readLeftGame()?.id).toBe("save_1");
+    expect(lastLeagueGameId()).toBeNull();
   });
 
   it("becomes the last game again when it is continued, unchanged", () => {
@@ -79,7 +89,7 @@ describe("kept league game", () => {
     expect(continueLeagueGame("sg_1", 0)).toBe(true);
     expect(lastLeagueGameId()).toBe("sg_1");
     expect(readSeasonGameProgress("sg_1")).toEqual({ ...left, updated: expect.any(Number) });
-    expect(readStartedGame()).toBeNull();
+    expect(readStartedGame()?.saveId).toBe("save_1");
   });
 
   it("does not continue a league game that was not the one kept", () => {
@@ -131,6 +141,7 @@ describe("continuing a league game from a save", () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.mocked(loadLeagueGame).mockReset();
   });
 
@@ -191,12 +202,21 @@ describe("continuing a league game from a save", () => {
     expect(keptLeagueGame("sg_1")?.inning).toBe(4);
   });
 
+  it("keeps the current checkpoint if physics cannot load", async () => {
+    leaveLeagueGame();
+    found({ status: "open", playersSide: 0 });
+    const { loadGameEngine } = await import("@feat/gameplay/engineAdapter");
+    vi.mocked(loadGameEngine).mockRejectedValueOnce(new Error("offline"));
+    await expect(open(leagueSave)).rejects.toThrow("offline");
+    expect(keptLeagueGame("sg_1")?.inning).toBe(4);
+  });
+
   it("fails when the game can't be kept", async () => {
     found({ status: "open", playersSide: 0 });
     const full = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
       throw new Error("full");
     });
-    await expect(open(leagueSave)).rejects.toThrow("No room");
+    await expect(open(leagueSave)).rejects.toThrow("could not be opened");
     full.mockRestore();
   });
 

@@ -32,9 +32,9 @@ vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
   const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
   return {
     ...actual,
-    runNewEngineGameSim: async (options: HeadlessGameOptions) =>
+    runEngineGameSim: async (options: HeadlessGameOptions) =>
       others.areReal
-        ? actual.runNewEngineGameSim(options)
+        ? actual.runEngineGameSim(options)
         : (await import("../safetyNet/madeUpGame")).playMadeUpGame(options),
   };
 });

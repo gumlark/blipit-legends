@@ -21,6 +21,7 @@ export const lateness = ({ flight, swing }: RecordedPitch): number =>
  * each other, so each makes up its share of the difference.
  */
 export const meetsAfter = (recorded: RecordedPitch): number => {
+  if (recorded.launch?.after !== undefined) return recorded.launch.after;
   const { speed } = recorded.flight;
   const after = (lateness(recorded) * BARREL_SPEED) / (speed + BARREL_SPEED);
   return Math.max(-REACHES.front / speed, Math.min(REACHES.back / speed, after));

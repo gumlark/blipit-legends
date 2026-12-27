@@ -1,14 +1,14 @@
 import * as React from "react";
 
-import { useGameContext } from "@feat/gameplay/context/index";
-import type { GameKeeper, GameLabels, OpenedGame } from "@feat/gameplay/context/newEngine";
+import type { GameKeeper, GameLabels, OpenedGame } from "@feat/gameplay/context/engine";
 import {
+  EngineContext,
+  EngineGameContext,
   goOn,
-  NewEngineContext,
-  NewEngineGameContext,
   type NewGame,
   showNewGame,
-} from "@feat/gameplay/context/newEngine";
+} from "@feat/gameplay/context/engine";
+import { useGameContext } from "@feat/gameplay/context/index";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
 import { keepGameWhenAsked } from "@shared/utils/keepGame";
@@ -24,7 +24,7 @@ export type NotOpened = Extract<OpenedGame, { ok: false }>["why"] | "no engine";
 export type NotSaved = "deleted" | "failed";
 
 export interface NewGameKeeper {
-  /** Stores the game that the new engine has just started. */
+  /** Stores the game that the engine has just started. */
   begin: (name: GameName) => void;
   /**
    * Opens a stored game and puts it on screen in the place of the one that is there. That one
@@ -50,14 +50,14 @@ export interface NewGameKeeper {
 }
 
 /**
- * Keeps a game on the new engine stored while it is on screen: after every pitch, with every
+ * Keeps an engine session stored while it is on screen: after every pitch, with every
  * answer before its result shows, and at the exact position when the page goes away.
  */
 export const useNewGameKeeper = (
   management: Omit<GameSaveSetup, "homeTeam" | "awayTeam">,
 ): NewGameKeeper => {
-  const engine = React.useContext(NewEngineContext);
-  const game = React.useContext(NewEngineGameContext);
+  const engine = React.useContext(EngineContext);
+  const game = React.useContext(EngineGameContext);
   const { dispatch } = useGameContext();
   const [notSaved, setNotSaved] = React.useState<NotSaved | null>(null);
   const keeperRef = React.useRef<GameKeeper | null>(null);

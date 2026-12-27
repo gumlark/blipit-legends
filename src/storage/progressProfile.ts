@@ -164,3 +164,22 @@ export async function exclusive<T>(run: () => Promise<T>): Promise<T> {
     },
   );
 }
+
+/** Recovery alone owns the origin lock here. Never delete a database while it is
+ * active. The profile switch journals the old settings, and keeps the original
+ * selectable until RxDB finishes removing precisely that profile. */
+export async function retireOriginal(name: string, remove: () => Promise<void>) {
+  const current = directory();
+  if (current.active.name !== name || current.previous.some((row) => row.name === name))
+    throw new Error("Progress changed. The original is still here.");
+  const fresh = "ballgameimport" + crypto.randomUUID().replaceAll("-", "");
+  selectProfile({ name: fresh }, { local: {}, tab: {} });
+  try {
+    await remove();
+    write({ active: { name: fresh }, previous: current.previous });
+  } catch {
+    throw new Error(
+      "Could not finish removing the original. Check your verified copy before continuing.",
+    );
+  }
+}

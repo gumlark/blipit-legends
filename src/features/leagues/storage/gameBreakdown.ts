@@ -215,7 +215,7 @@ export async function loadGameBreakdown(
       runs: side === 0 ? saved.awayScore : saved.homeScore,
       hits: saved.hits?.[side] ?? null,
       errors,
-      // A game that moved from the old engine halfway may know only some of them.
+      // A mid-game snapshot may lack the names of fielders charged with earlier errors.
       errorsBy: errorsBy.length === errors ? errorsBy : [],
       batters: inOrderOf(batters.filter(isOurs), [
         ...(saved.battingOrder?.[side].flat() ?? []),

@@ -1,6 +1,6 @@
 # 3D Broadcast
 
-Judge every item twice: in the normal broadcast shots, and up close with `--close`. Compare with real games as you know them, or with openly licensed photos. Never use another team's footage in the game.
+Judge every item twice: in the normal broadcast shots, and up close with `--close`. Use [realism research](../../blipit-realism-research/SKILL.md) to find comparable broadcast footage or openly licensed photos. Never use another team's footage in the game.
 
 Many small faults show in fewer than one play in a hundred. Broadcast code and tests now live under `packages/broadcast/` after #536 merged. Find regression tests through `docs/repo-layout.md` and the package README in the checked-out commit; trust a whole-game count over three films, and ask for a test when a finding has none.
 
@@ -45,7 +45,7 @@ Before the result is known (white times on a film sheet), nothing gives it away:
 
 ## Sound
 
-You cannot hear it. Check what you can and pass the rest on:
+When audio is available, record the clip time for each audible cue and compare it with the picture. Otherwise inspect the event log and captions and mark the sound unjudged.
 
 - Each sound comes with its action, and stops with pause, skip and leaving the page.
 - The stadium announcer is clearly in the stadium: echoing and formal. The booth is close and relaxed. "Now batting" and "ladies and gentlemen" belong to the stadium.

@@ -4,13 +4,13 @@ import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { createGameSaver, type GameSaver } from "@feat/engineGames/storage/gameSaver";
 import type { EngineGameApp } from "@feat/engineGames/storage/types";
 import type {
+  GameEngine,
   GameKeeper,
   GameLabels,
-  NewEngine,
   NewGame,
   OnSaving,
   OpenedGame,
-} from "@feat/gameplay/context/newEngine";
+} from "@feat/gameplay/context/engine";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
 import { withTimeOfDay } from "@shared/utils/timeOfDay";
@@ -132,7 +132,7 @@ const finishedKeeper = (id: string, claim: GameClaim): GameKeeper => {
   };
 };
 
-export const beginKeeping: NewEngine["begin"] = (game, labels, onSaving) => {
+export const beginKeeping: GameEngine["begin"] = (game, labels, onSaving) => {
   const { running } = game as Partial<Session>;
   if (!running) return null;
   const id = running.game.setup.gameId;
@@ -166,7 +166,7 @@ const read = ({ game, app }: Stored): Playable | "newer" | "damaged" => {
 };
 
 const open = async (
-  save: Parameters<NewEngine["open"]>[0],
+  save: Parameters<GameEngine["open"]>[0],
   claim: GameClaim,
   onSaving: OnSaving,
 ): Promise<OpenedGame> => {
@@ -213,7 +213,7 @@ const open = async (
   return { ok: true, game, labels, keeper, settled: true };
 };
 
-export const openStored: NewEngine["open"] = async (save, onSaving) => {
+export const openStored: GameEngine["open"] = async (save, onSaving) => {
   await lettingGo;
   await finishLeft(save.id);
   let claim: GameClaim | null = null;

@@ -1,9 +1,10 @@
 import * as React from "react";
 
 import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
+import type { GameEngine } from "@feat/gameplay/context/engine";
+import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { GameAction } from "@feat/gameplay/context/index";
 import { GameProviderWrapper } from "@feat/gameplay/context/index";
-import type { NewEngine } from "@feat/gameplay/context/newEngine";
 import { cancelAnnouncements } from "@feat/gameplay/utils/announce";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -37,6 +38,25 @@ type Props = {
   onGameOver?: () => void;
 };
 
+// A roster the engine cannot start must never lead to the app-wide reset option.
+class StartFailed extends Error {}
+
+class OpeningBoundary extends React.Component<
+  React.PropsWithChildren<{ failure: React.ReactNode }>,
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(error: unknown) {
+    if (!(error instanceof StartFailed)) throw error;
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.failure : this.props.children;
+  }
+}
+
 const Game: React.FunctionComponent<Props> = ({
   onBackToHome,
   onNewGame,
@@ -48,18 +68,51 @@ const Game: React.FunctionComponent<Props> = ({
   onSavingStateChange,
   onGameOver,
 }) => {
+  const { leadsTo } = useGamePlace();
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
-  // Undefined until the new engine is loaded, null when that failed.
-  const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(undefined);
+  // Snapshot the opening teams before the route consumes its pending setup.
+  const opening = pendingGameSetup?.playerOverrides;
+  const initialRosters = React.useRef(
+    opening
+      ? ([opening.away, opening.home] as const)
+      : pendingLoadSave?.stateSnapshot?.state.playerOverrides,
+  );
+  // Do not dispatch a game action until collision detection is ready.
+  const [gameEngine, setGameEngine] = React.useState<GameEngine | undefined>(undefined);
+  const [unavailable, setUnavailable] = React.useState(false);
   React.useEffect(() => {
-    import("@feat/gameplay/engineAdapter")
-      .then((loaded) => setNewEngine(loaded.newEngine))
+    let live = true;
+    void import("@feat/gameplay/engineAdapter")
+      .then((adapter) => {
+        const rosters = initialRosters.current;
+        return adapter.loadGameEngine(
+          rosters ? { rosters: [rosters[0], rosters[1]], active: () => live } : undefined,
+        );
+      })
+      .then((engine) => {
+        if (!live) return;
+        if (!engine?.requiresPhysics) throw new Error("Game physics is unavailable");
+        setGameEngine({
+          ...engine,
+          start(state, seed) {
+            try {
+              return engine.start(state, seed);
+            } catch (cause) {
+              throw new StartFailed("The game could not start", { cause });
+            }
+          },
+        });
+      })
       .catch((err: unknown) => {
-        appLog.error("The new engine could not be loaded, so the old engine plays:", err);
-        setNewEngine(null);
+        if (!live) return;
+        appLog.error("Game physics could not start", err);
+        setUnavailable(true);
       });
+    return () => {
+      live = false;
+    };
   }, []);
 
   // Cancel any in-flight TTS when the game page unmounts (e.g. user navigates away).
@@ -80,42 +133,61 @@ const Game: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     getDb()
       .then(setDb)
-      .catch((err: unknown) => appLog.error("DB init failed:", err));
+      .catch((err: unknown) => {
+        appLog.error("DB init failed:", err);
+        setUnavailable(true);
+      });
   }, []);
 
   const onDispatch = React.useCallback((action: GameAction) => {
     actionBufferRef.current.push(action);
   }, []);
 
-  if (!db || newEngine === undefined) return <LoadingScreen>Loading game…</LoadingScreen>;
+  const failure = (
+    <LoadingScreen>
+      <span role="alert">The game couldn’t start. Your progress is unchanged.</span>
+      <button type="button" onClick={() => window.location.reload()}>
+        Retry
+      </button>
+      {onBackToHome && (
+        <button type="button" onClick={onBackToHome}>
+          {leadsTo === "home" ? "Back to Home" : LEAVING[leadsTo].afterGame}
+        </button>
+      )}
+    </LoadingScreen>
+  );
+  if (unavailable) return failure;
+  if (!db || gameEngine === undefined) return <LoadingScreen>Loading game…</LoadingScreen>;
 
   return (
-    <RxDatabaseProvider
-      // BallgameDb is a typed RxDatabase subtype that is structurally compatible
-      // with RxDatabaseProvider's expected database prop at runtime. The cast is
-      // necessary because RxDB's React types use opaque generics that don't
-      // align with our concrete BallgameDb type without explicit coercion.
-      database={db as unknown as Parameters<typeof RxDatabaseProvider>[0]["database"]}
-    >
-      <GameProviderWrapper
-        onDispatch={onDispatch}
-        announcePreprocessor={announcePreprocessor}
-        newEngine={newEngine}
+    <OpeningBoundary failure={failure}>
+      <RxDatabaseProvider
+        // BallgameDb is a typed RxDatabase subtype that is structurally compatible
+        // with RxDatabaseProvider's expected database prop at runtime. The cast is
+        // necessary because RxDB's React types use opaque generics that don't
+        // align with our concrete BallgameDb type without explicit coercion.
+        database={db as unknown as Parameters<typeof RxDatabaseProvider>[0]["database"]}
       >
-        <GameInner
-          actionBufferRef={actionBufferRef}
-          onBackToHome={onBackToHome}
-          onNewGame={onNewGame}
-          onGameSessionStarted={onGameSessionStarted}
-          pendingGameSetup={pendingGameSetup}
-          onConsumeGameSetup={onConsumeGameSetup}
-          pendingLoadSave={pendingLoadSave}
-          onConsumePendingLoad={onConsumePendingLoad}
-          onSavingStateChange={onSavingStateChange}
-          onGameOver={onGameOver}
-        />
-      </GameProviderWrapper>
-    </RxDatabaseProvider>
+        <GameProviderWrapper
+          onDispatch={onDispatch}
+          announcePreprocessor={announcePreprocessor}
+          gameEngine={gameEngine}
+        >
+          <GameInner
+            actionBufferRef={actionBufferRef}
+            onBackToHome={onBackToHome}
+            onNewGame={onNewGame}
+            onGameSessionStarted={onGameSessionStarted}
+            pendingGameSetup={pendingGameSetup}
+            onConsumeGameSetup={onConsumeGameSetup}
+            pendingLoadSave={pendingLoadSave}
+            onConsumePendingLoad={onConsumePendingLoad}
+            onSavingStateChange={onSavingStateChange}
+            onGameOver={onGameOver}
+          />
+        </GameProviderWrapper>
+      </RxDatabaseProvider>
+    </OpeningBoundary>
   );
 };
 

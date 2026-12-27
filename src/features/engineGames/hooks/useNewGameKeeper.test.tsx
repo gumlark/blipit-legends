@@ -3,11 +3,11 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import { scheduledTimeOfDay, type TimeOfDay } from "@blipit/league";
+import type { NewGame } from "@feat/gameplay/context/engine";
+import { EngineGameContext, throwPitch } from "@feat/gameplay/context/engine";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
-import type { NewGame } from "@feat/gameplay/context/newEngine";
-import { NewEngineGameContext, throwPitch } from "@feat/gameplay/context/newEngine";
-import { newEngine } from "@feat/gameplay/engineAdapter";
+import { gameEngine } from "@feat/gameplay/engineAdapter";
 import { readSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { removeStoredDoc } from "@storage/storedDocs";
 import { createTestDb } from "@test/helpers/db";
-import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
+import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
 
 import { EngineGameStore } from "../storage/engineGameStore";
 import { type NewGameKeeper, useNewGameKeeper } from "./useNewGameKeeper";
@@ -56,12 +56,12 @@ const openPage = () => {
   const now = {} as { ctx: ContextValue; keeper: NewGameKeeper; game: NewGame | null };
   const Page: React.FunctionComponent = () => {
     now.ctx = useGameContext();
-    now.game = React.useContext(NewEngineGameContext);
+    now.game = React.useContext(EngineGameContext);
     now.keeper = useNewGameKeeper(MANAGEMENT);
     return null;
   };
   const { unmount } = render(
-    <GameProviderWrapper newEngine={newEngine}>
+    <GameProviderWrapper gameEngine={gameEngine}>
       <Page />
     </GameProviderWrapper>,
   );
@@ -73,7 +73,7 @@ const openPage = () => {
     unmount,
     send,
     start: async (gameInstanceId = ID, seasonGameId?: string, timeOfDay?: TimeOfDay) => {
-      const payload = { ...makeNewEngineTeams(), newEngineSeed: 1, gameInstanceId, timeOfDay };
+      const payload = { ...makeEngineTeams(), engineSeed: 1, gameInstanceId, timeOfDay };
       await send({ type: "setTeams", payload });
       await act(async () => now.keeper.begin({ ...NAME, seasonGameId }));
     },
@@ -104,7 +104,7 @@ describe("useNewGameKeeper", () => {
           ...NAME,
           name: "Visitors vs Hosts · Inning 1",
           id: ID,
-          onNewEngine: true,
+          onEngine: true,
           homeTeamId: "home",
           setup: MANAGEMENT,
         },

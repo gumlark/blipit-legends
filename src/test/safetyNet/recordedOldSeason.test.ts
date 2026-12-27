@@ -16,7 +16,7 @@ import { playAndDescribe } from "./playRecordedSeason";
 
 vi.mock("@feat/gameplay/engineAdapter", async (importActual) => ({
   ...(await importActual<typeof import("@feat/gameplay/engineAdapter")>()),
-  runNewEngineGameSim: async (options: HeadlessGameOptions) =>
+  runEngineGameSim: async (options: HeadlessGameOptions) =>
     (await import("./madeUpGame")).playMadeUpGame(options),
 }));
 

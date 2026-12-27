@@ -29,8 +29,35 @@ export interface Umpire {
   zone: "tight" | "average" | "wide";
 }
 
+/** Normal restitution and sliding friction. Both coefficients are dimensionless. */
+export interface BallSurface {
+  restitution: number;
+  friction: number;
+  /** Ground only. Reference speed ratio for a 30-degree impact without spin. */
+  pace?: number;
+}
+
+/** Optional park dimensions and materials. No park is inferred from a team or seed. */
+export interface Ballpark {
+  /** The top dressing between the dirt and the warning track. */
+  turf?: "grass" | "synthetic";
+  ground?: BallSurface;
+  dirt?: BallSurface;
+  wall?: BallSurface;
+  /** Metres of skinned track inside the wall. */
+  warningTrackWidth?: number;
+  /** Fair wall samples, ordered from -45 to +45 degrees. Distances and heights in metres. */
+  fence?: readonly (readonly [spray: number, distance: number, height: number])[];
+}
+
 export interface Weather {
+  /** Ballpark direction toward unobscured sunlight. Omitted at night or for old games. */
+  sun?: Triple;
+  /** Optional physics-only park inputs. The standard setup leaves them absent. */
+  park?: Ballpark;
   /** Metres a second, blowing toward: x to the first-base side, z negative to center field. */
+  /** Surface water, from dry (0) to saturated (1). Absent on existing saves. */
+  wetness?: number;
   wind: GroundSpot;
   celsius: number;
 }
@@ -120,6 +147,9 @@ export interface PitchPlan {
   target: PlateSpot;
 }
 
+/** World axes. x toward first, y up, z toward the catcher. */
+export type Triple = [x: number, y: number, z: number];
+
 export interface PitchFlight {
   kind: PitchKind;
   /** Metres a second at release. */
@@ -130,6 +160,21 @@ export interface PitchFlight {
   spot: PlateSpot;
   /** Where the batter thinks it will cross. */
   seen: PlateSpot;
+  /** Seconds to contact projected at the first read. Absent on older deliveries. */
+  readTime?: number;
+  /** A later estimate for fine adjustment after committing to a swing. */
+  tracked?: PlateSpot;
+  /** Optional physical measurements for the picture. Distances in metres, velocities in m/s. */
+  release?: Triple;
+  releaseVelocity?: Triple;
+  /** Spin vector in radians per second. */
+  spin?: Triple;
+  /** Ball centre and velocity at the nominal contact plane (z = −0.5 m) at `arrives`. */
+  position?: Triple;
+  velocity?: Triple;
+  /** Ball centre at the centre of home plate, with time in seconds since release. */
+  crossing?: Triple;
+  crosses?: number;
 }
 
 export interface Launch {
@@ -139,9 +184,38 @@ export interface Launch {
   angle: number;
   /** Degrees from center field; 45 is the first-base line, -45 the third-base line. */
   spray: number;
+  /** Measured from the collision, radians per second about x, y, z. Older launches omit it. */
+  spin?: Triple;
+  /** Ball centre in metres at first contact. */
+  origin?: Triple;
+  /** Contact time in seconds relative to the flight's nominal arrival. Negative means early. */
+  after?: number;
+  /** Measured at first touch. A replay can orient the bat without inferring a swing from the result. */
+  bat?: {
+    /** Unit axis from knob to tip. */
+    direction: Triple;
+    /** Fixed point 16.5 mm along the axis from the knob, in metres. */
+    pivot: Triple;
+    /** Radians per second. */
+    angularVelocity: Triple;
+    /** Point on the wood in metres and its instantaneous velocity in m/s. */
+    point: Triple;
+    surfaceVelocity: Triple;
+    /** Unit normal from the wood toward the ball. */
+    normal: Triple;
+  };
+}
+
+/** How the player went to ground and the first ticks they can throw and run. */
+export interface FieldSkid {
+  kind: "slide" | "dive";
+  knees: number;
+  stand: number;
 }
 
 export interface FielderNow {
+  /** Glove offset at the end of the last tag sweep. */
+  tag?: { since: number; began?: number; runner: PlayerId; offset: Triple };
   id: PlayerId;
   spot: FieldSpot;
   x: number;
@@ -158,7 +232,15 @@ export interface FielderNow {
   /** Metres run in this play. */
   ran: number;
   /** In the middle of a dive or a leap, until that tick. */
-  lunge: { how: "dive" | "leap"; until: number } | null;
+  lunge: { how: "dive" | "leap"; until: number; kind?: FieldSkid["kind"] } | null;
+  skid?: FieldSkid;
+  /** An airborne ball in the closing glove, still to survive landing. */
+  pocket?: FlyTouch & {
+    landing: number;
+    /** Speed the glove must resist at landing, and its available grip, m/s. */
+    shock: number;
+    grip: number;
+  };
 }
 
 export interface RunnerNow {
@@ -173,6 +255,29 @@ export interface RunnerNow {
   pace: number;
   /** Metres a second at full speed. */
   speed: number;
+  /** In a committed slide. Absent for runners on their feet and for older saves. */
+  sliding?: boolean;
+  /** Persistent motion of the lead hand or shoe in a slide, including a scramble back. */
+  slide?: {
+    kind: "feet" | "head" | "hook";
+    bag: Bag;
+    way: 1 | -1;
+    start: number;
+    phase: "enter" | "held" | "over" | "miss" | "return";
+    /** Metres beyond the near edge, toward the runner's right, and m/s along the approach. */
+    offset: number;
+    lateral: number;
+    speed: number;
+    /** Entry distance, signed aim across the bag, ground drag and braking under load. */
+    entry: number;
+    aim: number;
+    drag: number;
+    brace: number;
+    /** Fractional field ticks. A miss has no contact until the runner gets back. */
+    contact?: number;
+    lost?: number;
+    retouch?: number;
+  };
   /** Tick from which this runner may move. */
   starts: number;
   /** Has to go back and touch `from` after a catch. */
@@ -191,14 +296,26 @@ export interface BallPath {
   startTick: number;
   /** In order of time. The ball stays at the last one. */
   points: readonly BallPoint[];
+  /** Physical launches only. Rad/s about world axes from this relative tick until the next sample. */
+  spins?: [tick: number, x: number, y: number, z: number][];
   /** Ticks from the release until it touches the ground or a wall: no catch is an out after that. */
   lands: number;
+  /** Relative target crossing on a throw, distinct from a short hop or a missed catch. */
+  arrives?: number;
   /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
   leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
 }
 
+/** The first glove fixes fair or foul and starts the tag-up window. */
+export interface FlyTouch {
+  touchTick: number;
+  foul: boolean;
+  tagged: PlayerId[];
+}
+
 export type BallNow =
-  | { mode: "batted" | "loose"; path: BallPath }
+  | { mode: "batted"; path: BallPath; tip?: FlyTouch }
+  | { mode: "loose"; path: BallPath }
   | { mode: "thrown"; path: BallPath; to: ThrowTo; wild: boolean }
   | { mode: "held"; by: PlayerId; since: number };
 
@@ -208,7 +325,22 @@ export type BallNow =
  */
 export type Effort = "routine" | "running" | "dive" | "leap";
 
+/** Continuous times relative to the start of this play, in engine ticks. */
+export interface BagCall {
+  runner: PlayerId;
+  by: PlayerId;
+  bag: Bag;
+  kind: "tag" | "force" | "doubledOff";
+  contactTick: number;
+  arrivalTick?: number;
+  tagPoint?: Triple;
+  correct: boolean;
+  out: boolean;
+  screened: boolean;
+}
+
 export interface OutMade {
+  call?: BagCall;
   id: PlayerId;
   how: "strikeout" | "caught" | "force" | "tag" | "doubledOff" | "infieldFly";
   /** Everyone who handled the ball on the way to the out, last one makes it. */
@@ -218,8 +350,24 @@ export interface OutMade {
   tick: number;
 }
 
+export interface SlideTrack {
+  runner: PlayerId;
+  bag: Bag;
+  kind: NonNullable<RunnerNow["slide"]>["kind"];
+  start: number;
+  way: 1 | -1;
+  contact?: number;
+  lost?: number;
+  retouch?: number;
+  /** Tick, X and Z of the leading limb, in centimetres. */
+  points: [tick: number, x: number, z: number][];
+}
+
 /** Where everyone was, sampled every `every` ticks. Centimetres, so it stays small. */
 export interface Track {
+  calls?: BagCall[];
+  /** Actual lead hand or shoe path. Empty when nobody slid, absent in older recordings. */
+  slides?: SlideTrack[];
   every: number;
   /** Tick of the first row. Above 0 when the game was reopened in the middle of the play. */
   from: number;
@@ -257,7 +405,17 @@ export interface LivePlay {
   /** Players who handled the ball since the last out. */
   handled: PlayerId[];
   /** Mistakes. The scorer decides afterwards which of them were errors. */
-  errors: { id: PlayerId; tick: number; how: "drop" | "throw"; inAir: boolean; effort: Effort }[];
+  errors: {
+    id: PlayerId;
+    tick: number;
+    how: "drop" | "throw";
+    inAir: boolean;
+    effort: Effort;
+    /** A failed reception of a throw rather than a batted ball. */
+    receivedThrow?: boolean;
+    /** Bag where securing the throw in time would have retired a forced runner. */
+    forceAt?: Bag;
+  }[];
   caught: boolean;
   infieldFly: boolean;
   over: "fence" | "bounce" | "foul" | null;

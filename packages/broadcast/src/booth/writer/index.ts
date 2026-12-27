@@ -85,9 +85,17 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
     case "contact":
       if (event.kind === "steal") return plays.runnerGoes(booth);
       if (event.kind !== "pitch" || !event.contact) return [];
-      return plays.contact(booth, presented, event.contact, request.ball);
+      return plays.contact(
+        booth,
+        presented,
+        event.contact,
+        request.ball,
+        event.recorded?.launch?.angle,
+      );
     case "caught":
-      return event.kind === "pitch" ? plays.catchMade(booth, event, request.ball) : [];
+      return event.kind === "pitch"
+        ? plays.catchMade(booth, event, request.ball, request.tagging)
+        : [];
     case "first_out":
       return event.kind === "pitch" ? outs.firstOut(booth, event) : [];
     case "second_out":
@@ -124,7 +132,6 @@ const OUTS = /\b(one|two) (outs?|down|away|gone)\b/i;
 /** Beats that follow the reveal. A pending decision or a windup still has a secret to keep. */
 const isPublic = ({ beat, event }: BoothRequest): boolean =>
   beat === "result" ||
-  beat === "caught" ||
   beat === "aftermath" ||
   beat === "substitution" ||
   event.kind === "defensive_shift" ||

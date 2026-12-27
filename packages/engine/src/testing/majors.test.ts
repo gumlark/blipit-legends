@@ -38,6 +38,29 @@ describe("a season of games", () => {
     60_000 + GAMES * 3000,
   );
 
+  it("counts both teams in each game and weights rates by opportunities", () => {
+    const tally = new SeasonTally();
+    const totals = { pa: 0, h: 0, bb: 0, so: 0 };
+    for (const seed of [3, 17]) {
+      const { book } = tally.play(testSetup(seed));
+      for (const team of book.teams) {
+        for (const batter of Object.values(team.batters)) {
+          totals.pa += batter.pa;
+          totals.h += batter.h;
+          totals.bb += batter.bb;
+          totals.so += batter.so;
+        }
+      }
+    }
+    const season = tally.sum();
+    expect(season.plateAppearances.value).toBe(totals.pa / 4);
+    expect(season.hits.value).toBe(totals.h / 4);
+    expect(season.walksPerGame.value).toBe(totals.bb / 4);
+    expect(season.strikeoutsPerGame.value).toBe(totals.so / 4);
+    expect(season.walks.value).toBe(totals.bb / totals.pa);
+    expect(season.strikeouts.value).toBe(totals.so / totals.pa);
+  });
+
   it("is out of range when a number moves too far, and says which", () => {
     const real = Object.fromEntries(
       Object.entries(MAJORS).map(([name, { majors }]) => [name, { value: majors, luck: 0.001 }]),

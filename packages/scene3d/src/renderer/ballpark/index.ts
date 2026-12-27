@@ -1,5 +1,6 @@
 import { Group, type Material, Mesh, OrthographicCamera, type Texture } from "three";
 
+import { createContactLayer } from "../scene/contactShadows";
 import type { Ballpark, CreateBallpark, QualityLevel } from "../types";
 import { buildBowl } from "./bowl";
 import { createCrowd } from "./crowd";
@@ -86,7 +87,10 @@ const assemble = (
     glow: new MeshBuilder(),
   };
   buildBowl(builders, design);
-  buildDugouts(teams, builders, design);
+  // The low tier skips the heavy stands in the shadow map. Separate out
+  // the dugout ceilings and walls so the equipment under them still sits in shade.
+  const shelter = quality === "low" ? new MeshBuilder() : builders.masonry;
+  buildDugouts(teams, { ...builders, masonry: shelter }, design);
   const fences = own(createFences(design, sheet, builders.painted, builders.metal));
   const inStands = atmosphere.floodlights > 0.8 ? 0.62 : 1;
   const neighbours = () => loadNeighbours(options.baseUrl, anisotropy);
@@ -123,10 +127,24 @@ const assemble = (
     mesh.castShadow = quality !== "low";
     return mesh;
   });
+  if (shelter !== builders.masonry) {
+    const roof = new Mesh(own(shelter.build()), surfaces.masonry);
+    roof.castShadow = roof.receiveShadow = true;
+    structures.push(roof);
+  }
   const windows = new Mesh(own(builders.glow.build()), glow);
   const seats = own(createSeats(design, quality, inStands));
 
-  root.add(sky, lighting.group, ground.group, fences.group, board.group, around.group);
+  const contacts = own(createContactLayer(scene));
+  root.add(
+    sky,
+    lighting.group,
+    ground.group,
+    fences.group,
+    board.group,
+    around.group,
+    contacts.mesh,
+  );
   root.add(...structures, windows, seats.group, crowd.group);
   scene.add(root);
   undo.push(() => scene.remove(root));

@@ -127,6 +127,8 @@ const physicalOf = (
         physical: {
           ...(heightCm !== undefined && { heightCm }),
           ...(weightKg !== undefined && { weightKg }),
+          ...(!legacyMeasurements && Number.isFinite(look.bulk) && { bulk: look.bulk }),
+          ...(!legacyMeasurements && Number.isFinite(look.softness) && { softness: look.softness }),
         },
       };
 };

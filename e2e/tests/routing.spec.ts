@@ -316,9 +316,21 @@ test.describe("Routing — direct-navigation smoke tests", { tag: "@desktop-only
     });
   });
 
-  test("direct visit to /game shows scoreboard", async ({ page }) => {
+  test("direct visit to /game without a save offers a new exhibition", async ({ page }) => {
     await page.goto("/game");
-    // Direct visit with no pending setup auto-restores or shows empty game state.
+    await expect(page.getByRole("status").filter({ hasText: "No game in progress" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId("scoreboard")).toHaveCount(0);
+    await page.getByRole("button", { name: "New game", exact: true }).click();
+    await expect(page).toHaveURL("/exhibition/new");
+    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible();
+  });
+
+  test("direct visit to /game with a saved game restores the scoreboard", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "routing-direct-save" });
+    await saveCurrentGame(page);
+    await page.goto("/game");
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
   });
 });

@@ -5,6 +5,59 @@ import type { Keys } from "../tracks";
 import type { ClipBuilder } from "./shared";
 import { key, STAND, standArmL, standArmR } from "./shared";
 
+/** Carry a fielding glove low outside the lead knee, then protect the
+ * pocket against the chest through the skid. */
+export const fieldSlide: ClipBuilder = (params) => {
+  const slide = slideFeet(params);
+  const t = slide.markers.touch!;
+  return {
+    ...slide,
+    markers: { plant: slide.markers.plant, catch: t },
+    reach: { marker: "catch", with: "glove", before: 0.32, after: 0.2 },
+    // Settle on the bent leg, then take the weight on the lead heel.
+    // Unlike a runner there is no bag under the fielder's cleat.
+    pelvis: [
+      ...slide.pelvis.filter(([time]) => time < 0.27),
+      [0.27, 0.04, 0.21, 1.86],
+      [0.34, 0.05, 0.12, 2.2],
+      [0.48, 0.05, 0.11, 2.7],
+      [t, 0.05, 0.115, 3.04],
+      [0.8, 0.05, 0.128, 3.24],
+      [1.3, 0.05, 0.15, 3.32],
+      ...slide.pelvis.filter(([time]) => time > 1.3),
+    ],
+    footL: [
+      ...slide.footL.filter(([time]) => time < 0.19),
+      [0.19, 0.0, 0.07, 1.42, -34, 40, 20, 0.8],
+      ...slide.footL.filter(([time]) => time > 0.19 && time < 1.52),
+      [1.52, -0.02, -0.012, 3.6, -44, 46, 32, 0.8],
+      [1.62, 0.03, 0.027, 3.6, -26, 40, 18, 0.5],
+      [1.7, 0.06, 0.02, 3.6, -14, 36, 6, 0.25],
+      ...slide.footL.filter(([time]) => time > 1.7),
+    ],
+    footR: [
+      ...slide.footR.filter(([time]) => time < 0.27),
+      [0.27, -0.05, 0.16, 2.72, 0, -22, 0, 0.6],
+      [0.34, -0.04, 0.076, 3.16, 0, -28, 0, 0.5],
+      [0.48, -0.03, 0.076, 3.67, 4, -30, 0, 0.2],
+      [t, -0.03, 0.069, 4, 6, -28],
+      [0.94, -0.06, 0.036, 4, 4, -16],
+      [1.26, -0.12, 0, 3.87, 0, 0],
+      [2.2, -0.12, 0, 3.87, 0, 6],
+      [2.29, -0.14, 0.04, 3.78, -8, 10],
+      [2.38, -0.15, 0, 3.66, -14, 0],
+    ],
+    armL: [
+      ...slide.armL.slice(0, 1),
+      [0.28, hand("l", [0.27, -0.24, 0.16], { turn: -25 })],
+      [t, pin("l", [0.48, 0.23, 3.02], { elbow: [0.55, -0.12, -0.6], turn: -48, flex: 0 })],
+      [t + 0.29, hand("l", [0.18, -0.29, 0.14], { turn: -25 })],
+      [1.56, hand("l", [0.13, -0.14, 0.24], { turn: -15 })],
+      [2.3, standArmL],
+    ],
+  };
+};
+
 /** Slides start in a sprint and put the lead foot, or the hands, on a base at this distance. */
 export const SLIDE_REACH = 4;
 /** The run a slide comes out of, as the left foot lands. */
@@ -393,8 +446,15 @@ export const slideHead: ClipBuilder = () => {
     armL: [
       [0, sprint().armL],
       [0.2, hand("l", [0.06, 0.24, 0.38], { elbow: [0.8, -0.1, -0.3], turn: 60 })],
-      [0.38, hand("l", [0.0, 0.5, 0.18], { elbow: [0.9, 0, -0.4], turn: 60, flex: -20 })],
+      // The palms skim the dirt just ahead of the chest. Leave the
+      // reaching hand free to lift onto the bag at the touch marker.
+      [0.34, pin("l", [0.24, 0.085, 3.03], { elbow: [0.8, 0.1, -0.4], turn: -25, flex: -35 })],
+      [0.38, pin("l", [0.22, 0.085, 3.24], { elbow: [0.8, 0.1, -0.4], turn: -25, flex: -30 })],
+      [0.45, pin("l", [0.18, 0.08, 3.52], { elbow: [0.8, 0.1, -0.4], turn: -20, flex: -25 })],
+      [0.52, pin("l", [0.14, 0.085, 3.73], { elbow: [0.8, 0.1, -0.4], turn: 10, flex: -20 })],
       [touch, pin("l", [0.03, 0.13, z], { elbow: [0.9, 0.2, -0.4], turn: 70, flex: -20 })],
+      [1.15, pin("l", [0.03, 0.16, z], { elbow: [0.8, 0.2, -0.55], turn: 70, flex: -34 })],
+      [1.4, pin("l", [0.03, 0.155, z], { elbow: [0.75, 0.2, -0.6], turn: 70, flex: -42 })],
       [1.62, pin("l", [0.03, 0.135, z], { elbow: [0.7, 0.2, -0.7], turn: 70, flex: -45 })],
       [2, hand("l", [0.14, -0.38, 0.26], { turn: 30 })],
       [2.36, standArmL],
@@ -402,11 +462,20 @@ export const slideHead: ClipBuilder = () => {
     armR: [
       [0, sprint().armR],
       [0.2, hand("r", [0.06, 0.24, 0.38], { elbow: [0.8, -0.1, -0.3], turn: 60 })],
-      [0.38, hand("r", [0.03, 0.47, 0.14], { elbow: [0.9, 0, -0.4], turn: 60, flex: -20 })],
+      [0.35, pin("r", [-0.26, 0.1, 3.03], { elbow: [0.8, 0.1, -0.4], turn: -25, flex: -35 })],
+      [0.38, pin("r", [-0.26, 0.1, 3.2], { elbow: [0.8, 0.1, -0.4], turn: -25, flex: -30 })],
+      [0.45, pin("r", [-0.24, 0.095, 3.47], { elbow: [0.8, 0.1, -0.4], turn: -20, flex: -25 })],
+      [0.52, pin("r", [-0.23, 0.105, 3.68], { elbow: [0.8, 0.1, -0.4], turn: 10, flex: -20 })],
       [touch, pin("r", [-0.2, 0.12, z - 0.08], { elbow: [0.9, 0.2, -0.4], turn: 70, flex: -20 })],
-      [0.85, pin("r", [-0.22, 0.1, z - 0.08], { elbow: [0.9, 0.2, -0.4], turn: 70, flex: -20 })],
-      [1.2, pin("r", [-0.26, 0.1, base + 0.64], { elbow: [0.6, 0.2, -0.8], turn: 80, flex: -60 })],
-      [1.66, pin("r", [-0.24, 0.1, base + 0.7], { elbow: [0.6, 0.2, -0.8], turn: 80, flex: -60 })],
+      [0.85, pin("r", [-0.22, 0.125, z - 0.08], { elbow: [0.9, 0.2, -0.4], turn: 70, flex: -20 })],
+      [1.0, pin("r", [-0.24, 0.11, z - 0.25], { elbow: [0.75, 0.2, -0.6], turn: 74, flex: -37 })],
+      [1.2, pin("r", [-0.26, 0.09, base + 0.64], { elbow: [0.6, 0.2, -0.8], turn: 80, flex: -34 })],
+      [1.4, pin("r", [-0.25, 0.08, base + 0.68], { elbow: [0.6, 0.2, -0.8], turn: 80, flex: -38 })],
+      [
+        1.52,
+        pin("r", [-0.25, 0.09, base + 0.68], { elbow: [0.6, 0.2, -0.8], turn: 80, flex: -48 }),
+      ],
+      [1.66, pin("r", [-0.24, 0.11, base + 0.7], { elbow: [0.6, 0.2, -0.8], turn: 80, flex: -60 })],
       [2, hand("r", [0.12, -0.4, 0.25], { turn: 30 })],
       [2.36, standArmR],
     ],

@@ -2,12 +2,15 @@ import { openBook, writeBook } from "../book";
 import type {
   Advance,
   Book,
+  FielderNow,
+  FlyTouch,
   Game,
   GameEvent,
   Phase,
   PitchFlight,
   PlayerId,
   Question,
+  RunnerNow,
   Setup,
   Side,
   SwingAnswer,
@@ -137,16 +140,124 @@ const isWholeTeam = (team: TeamNow): boolean =>
   [team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
   [team.fielders, team.turns, team.settings].every(isObject);
 
-const isFlight = ({ kind, speed, arrives, spot, seen }: PitchFlight): boolean =>
+const isFlight = ({ kind, speed, arrives, spot, seen, tracked, readTime }: PitchFlight): boolean =>
   KINDS.includes(kind) &&
   [speed, arrives].every((value) => Number.isFinite(value) && value > 0) &&
   isSpot(spot) &&
-  isSpot(seen);
+  isSpot(seen) &&
+  (tracked === undefined || isSpot(tracked)) &&
+  (readTime === undefined || (Number.isFinite(readTime) && readTime > 0));
 
 const isSwing = (swing: SwingAnswer): boolean =>
   swing.swing === false ||
   swing.swing === "bunt" ||
   (swing.swing === true && Number.isFinite(swing.at) && isSpot(swing.aim));
+
+const validSlide = (r: RunnerNow, tick: number): boolean => {
+  if (r.sliding !== undefined && typeof r.sliding !== "boolean") return false;
+  const s = r.slide;
+  if (s === undefined) return true;
+  if (
+    !s ||
+    !["head", "feet", "hook"].includes(s.kind) ||
+    !["enter", "held", "miss", "over", "return"].includes(s.phase)
+  )
+    return false;
+  if (
+    !isCount(s.bag, 4) ||
+    s.bag < 1 ||
+    (s.way !== 1 && s.way !== -1) ||
+    (s.bag === 4 && s.way === -1)
+  )
+    return false;
+  if (
+    !isCount(s.start, tick) ||
+    ![s.offset, s.lateral, s.speed, s.entry, s.aim, s.drag, s.brace].every(Number.isFinite)
+  )
+    return false;
+  if (s.entry <= 0 || s.drag <= 0 || s.brace <= 0 || Math.abs(s.lateral) > 1 || Math.abs(s.aim) > 1)
+    return false;
+  const { contact, lost, retouch } = s;
+  if (
+    contact !== undefined &&
+    (!Number.isFinite(contact) || contact < s.start - 1 || contact > tick)
+  )
+    return false;
+  if (
+    lost !== undefined &&
+    (!Number.isFinite(lost) || contact === undefined || lost < contact || lost > tick)
+  )
+    return false;
+  if (
+    retouch !== undefined &&
+    (!Number.isFinite(retouch) || lost === undefined || retouch < lost || retouch > tick)
+  )
+    return false;
+  switch (s.phase) {
+    case "enter":
+    case "miss":
+      return contact === undefined && s.speed > 0;
+    case "held":
+      return contact !== undefined && (lost === undefined || retouch !== undefined);
+    case "over":
+      return lost !== undefined && retouch === undefined;
+    case "return":
+      return retouch === undefined && (contact === undefined || lost !== undefined);
+  }
+};
+
+const skidKind = (kind: string): boolean => kind === "dive" || kind === "slide";
+
+const validFlyTouch = (touch: FlyTouch, tick: number): boolean =>
+  !!touch &&
+  Number.isFinite(touch.touchTick) &&
+  touch.touchTick >= 0 &&
+  touch.touchTick <= tick &&
+  typeof touch.foul === "boolean" &&
+  Array.isArray(touch.tagged) &&
+  touch.tagged.every((id) => typeof id === "string");
+
+const validFieldMotion = ({ tag, skid, pocket, lunge }: FielderNow, tick: number): boolean => {
+  if (lunge?.kind !== undefined && !skidKind(lunge.kind)) return false;
+  if (
+    tag !== undefined &&
+    !(
+      tag &&
+      isCount(tag.since, tick) &&
+      (tag.began === undefined || (isCount(tag.began, tick) && tag.began >= tag.since)) &&
+      typeof tag.runner === "string" &&
+      Array.isArray(tag.offset) &&
+      tag.offset.length === 3 &&
+      tag.offset.every(Number.isFinite)
+    )
+  )
+    return false;
+  if (
+    skid !== undefined &&
+    !(
+      skid &&
+      skidKind(skid.kind) &&
+      isCount(skid.knees, skid.stand) &&
+      Number.isInteger(skid.stand)
+    )
+  )
+    return false;
+  if (
+    pocket !== undefined &&
+    !(
+      pocket &&
+      skid &&
+      validFlyTouch(pocket, tick) &&
+      tick < pocket.landing &&
+      isCount(pocket.landing, skid.stand) &&
+      Number.isFinite(pocket.shock) &&
+      pocket.shock >= 0 &&
+      Number.isFinite(pocket.grip)
+    )
+  )
+    return false;
+  return true;
+};
 
 const isWholePhase = (phase: Phase): boolean => {
   switch (phase.at) {
@@ -164,12 +275,21 @@ const isWholePhase = (phase: Phase): boolean => {
       const path = ball.mode === "held" ? null : ball.path;
       return (
         [ball, control, intents, phase.pitch].every(isObject) &&
+        (ball.mode !== "batted" ||
+          ball.tip === undefined ||
+          (validFlyTouch(ball.tip, ball.path.startTick) &&
+            ball.path.startTick <= tick &&
+            tick < ball.path.startTick + ball.path.lands)) &&
         fielders.length === 9 &&
-        fielders.every((f) =>
-          [f.x, f.z, f.vx, f.vz, f.speed, f.arm, f.ran, f.busyUntil].every(Number.isFinite),
+        fielders.every(
+          (f) =>
+            [f.x, f.z, f.vx, f.vz, f.speed, f.arm, f.ran, f.busyUntil].every(Number.isFinite) &&
+            validFieldMotion(f, tick),
         ) &&
-        runners.every((r) =>
-          [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite),
+        runners.every(
+          (r) =>
+            [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite) &&
+            validSlide(r, tick),
         ) &&
         (path === null ||
           ([path.startTick, path.lands].every(Number.isFinite) && Array.isArray(path.points))) &&
@@ -193,6 +313,12 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
   const { now, phase, chosen, nextEvent, held, waiting } = snapshot!;
   return (
     setup.teams.length === 2 &&
+    (setup.weather?.wetness === undefined ||
+      (Number.isFinite(setup.weather.wetness) &&
+        setup.weather.wetness >= 0 &&
+        setup.weather.wetness <= 1)) &&
+    (setup.weather?.park?.turf === undefined ||
+      ["grass", "synthetic"].includes(setup.weather.park.turf)) &&
     setup.teams.every((sheet) => sheetProblem(sheet) === null) &&
     [setup.seed, setup.rules.innings, now.inning, now.pitchNo].every(Number.isFinite) &&
     now.teams.length === 2 &&
@@ -232,7 +358,7 @@ const withKinds = (setup: Setup, open: Question | null): Question | null => {
 
 /**
  * Opens a saved game to play on. Never throws: a file from a newer app, a finished game and a
- * broken one each say so. A game from an older engine goes on under this one, and says so.
+ * broken one each say so. A compatible save from an earlier version resumes with an upgrade notice.
  */
 export const openSaved = (saved: unknown): Opened => {
   const damaged = { ok: false, why: "damaged" } as const;

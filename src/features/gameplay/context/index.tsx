@@ -1,16 +1,11 @@
 import * as React from "react";
 
+import type { GameEngine, PitchNote } from "./engine";
+import { EngineContext, EngineGameContext, PitchNotesContext, withEngine } from "./engine";
 import type { ContextValue, GameAction, State } from "./gameStateTypes";
 import { createFreshGameState } from "./initialState";
 import type { LogAction } from "./logReducer";
 import { logReducer } from "./logReducer";
-import type { NewEngine, PitchNote } from "./newEngine";
-import {
-  NewEngineContext,
-  NewEngineGameContext,
-  PitchNotesContext,
-  withNewEngine,
-} from "./newEngine";
 import type { PlayEvent } from "./playEvents";
 import { withPlayEvents } from "./playEvents";
 import reducer from "./reducer";
@@ -62,9 +57,9 @@ export const GameProviderWrapper: React.FunctionComponent<{
   children?: React.ReactNode;
   onDispatch?: (action: GameAction) => void;
   announcePreprocessor?: (text: string) => string;
-  /** The new engine, once loaded. Without it the earlier engine plays. */
-  newEngine?: NewEngine | null;
-}> = ({ children, onDispatch, announcePreprocessor, newEngine = null }) => {
+  /** Game adapter supplied after startup. Fixtures can omit it. */
+  gameEngine?: GameEngine | null;
+}> = ({ children, onDispatch, announcePreprocessor, gameEngine = null }) => {
   const [logState, dispatchLogger] = React.useReducer(logReducer, { announcements: [] });
 
   // Use a ref so the wrapped dispatch is stable even if onDispatch identity changes.
@@ -95,11 +90,11 @@ export const GameProviderWrapper: React.FunctionComponent<{
     dispatchLogger({ ...action, preprocessor: combined });
   }).current;
 
-  const newEngineRef = React.useRef(newEngine);
-  newEngineRef.current = newEngine;
+  const gameEngineRef = React.useRef(gameEngine);
+  gameEngineRef.current = gameEngine;
 
   const [{ game: state, events, newGame }, rawDispatch] = React.useReducer(
-    withNewEngine(withPlayEvents(reducer(injectingDispatch)), newEngineRef, (line) =>
+    withEngine(withPlayEvents(reducer(injectingDispatch)), gameEngineRef, (line) =>
       injectingDispatch({ type: "log", payload: line }),
     ),
     { game: initialState, events: [], nextSeq: 1, newGame: null },
@@ -121,13 +116,13 @@ export const GameProviderWrapper: React.FunctionComponent<{
     <AuthoritativeGameContext.Provider value={value}>
       <GameContext.Provider value={value}>
         <PlayEventsContext.Provider value={events}>
-          <NewEngineContext.Provider value={newEngine}>
-            <NewEngineGameContext.Provider value={newGame}>
+          <EngineContext.Provider value={gameEngine}>
+            <EngineGameContext.Provider value={newGame}>
               <PitchNotesContext.Provider value={newGame?.notes ?? NO_NOTES}>
                 {children}
               </PitchNotesContext.Provider>
-            </NewEngineGameContext.Provider>
-          </NewEngineContext.Provider>
+            </EngineGameContext.Provider>
+          </EngineContext.Provider>
         </PlayEventsContext.Provider>
       </GameContext.Provider>
     </AuthoritativeGameContext.Provider>

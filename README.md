@@ -1,8 +1,8 @@
-# ⚾ Ballgame
+# ⚾ BlipIt Baseball Legends
 
 A self-playing, talking baseball simulator that runs entirely in your browser. Watch a full 9-inning game unfold pitch by pitch, on a classic scoreboard or in a 3D ballpark, or jump in as the Manager and call the shots yourself.
 
-**[▶ Play it live](https://blipit.net/)**
+**[▶ Play it live](https://blipit.net/)** · [What’s new in 3.0](docs/whats-new-3.0.md) · [What’s next](docs/whats-next.md)
 
 > **Install as an app** — open [blipit.net](https://blipit.net/) on Android or desktop Chrome, tap the browser menu, and choose **"Add to Home Screen"** (or "Install app") to get a native-feeling PWA with its own icon.
 
@@ -81,7 +81,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 ## Features
 
 - **Installable PWA** — add to your Android or desktop home screen for a native app experience with its own icon.
-- **3D Broadcast (beta)** — watch the same game like a TV broadcast, in a 3D ballpark with a crowd, replays and announcers. See [3D Broadcast](#3d-broadcast-beta).
+- **3D Broadcast** — watch the same game like a TV broadcast, in a 3D ballpark with a crowd, replays and announcers. See [3D Broadcast](#3d-broadcast).
 - **League Mode** — create a season with 8 teams and 14, 28 or 42 games each, or 16 teams in two leagues of two divisions with 60 games each, and full standings tracking. Choose All autogen, Mixed, or Hand-pick team mode. Four autogen themes: Classic (city + animal), Sci-fi (planet + role), Whimsical (food + verb-er), or Mix. Use the parity slider to control how evenly matched teams are. Manage one team or just watch, and advance the season day by day. Games you skip are really played, with the same rules as the ones you watch, and follow from the season's one seed: the same seed with the same teams gives the same season, playoffs included.
 - **Auto-play** — the game plays itself at Slow, Normal, Fast or Instant speed. (3D Broadcast has its own speeds.) Pause and resume whenever you like.
 - **Play-by-play announcements** — in the Classic view, two recorded announcers call the pitches, hits and outs, and talk about the big ones. Without the recordings, for example offline, the browser's own voice (Web Speech API) calls the whole game instead. 3D Broadcast has two announcers.
@@ -115,15 +115,15 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **Pauses when you leave** — the game stops while its tab or app is in the background and goes on when you come back. Picture-in-Picture keeps it playing, and so do the radio announcers unless they use the device's own voice. Chrome and Edge on a computer can open Picture-in-Picture by themselves.
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
 - **Career Stats** — a dedicated stats page tracking every team's win/loss record, run differential, batting leaders (HR, AVG, RBI), and pitching leaders (ERA, SV, K) across all completed games. Drill into any player for a full career batting and pitching breakdown.
-- **RxDB persistence** — game saves and events, custom teams, career stats, league seasons and engine games are stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
+- **RxDB persistence** — game saves and events, custom teams, career stats and league seasons are stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
 - **Save management** — a dedicated saves page for managing game slots and loading previous games. Saves stay in the browser; they can't be exported to or imported from files.
 - **Volume controls** — independent sliders and mute buttons for voice announcements and alert chimes.
 
-### 3D Broadcast (beta)
+### 3D Broadcast
 
-3D Broadcast is another way to watch, not another game: the same simulation decides every play, and 3D shows it. It is in beta, so expect a few visual errors on the field.
+3D Broadcast shows the same plays and results as Classic. You can switch views during a game.
 
-- **Turn it on** under **How do you want to watch?** on the New Game screen, or with the switch at any time during a game. Classic is the default.
+- **Choose a view** in game setup or during play. New players start in 3D with captions on when supported. The game remembers your choice and can fall back to Classic.
 - **Watch your way:** on TV, on the radio (which needs no 3D picture), or from a seat you pick in the stands.
 - **Announcers:** two voices, in a television or a radio style, with optional captions.
 - **Cameras and replays:** an automatic director, fixed cameras, a free view, and replays.
@@ -173,7 +173,7 @@ yarn build
 | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `src/`                                               | App screens, adapters, 3D Broadcast and persistence                          |
 | [`packages/broadcast`](packages/broadcast/README.md) | `@blipit/broadcast`, broadcast timeline, director, audio, booth and UI       |
-| [`packages/engine`](packages/engine/README.md)       | `@blipit/engine`, the engine for every new watched or skipped game           |
+| [`packages/engine`](packages/engine/README.md)       | `@blipit/engine`, the engine for watched and skipped games                   |
 | [`packages/league`](packages/league/README.md)       | `@blipit/league`, the rules between games: teams, stats and seasons          |
 | [`packages/scene3d`](packages/scene3d/README.md)     | `@blipit/scene3d`, players, motion, ballpark, cameras and uniform previews   |
 | [`packages/testing`](packages/testing/README.md)     | `@blipit/testing`, shared test setup modules for app and package Vitest runs |
@@ -233,7 +233,7 @@ These are the main ones. The full set is in [`e2e/tests/`](e2e/tests).
 - `data-testid` attributes on all critical elements enable stable locators.
 - Each play-by-play log entry has a hidden `data-log-index` attribute (`0` = oldest event), used by `captureGameSignature` to build a stable determinism signature that does not shift as autoplay prepends new entries.
 - The webServer is `vite preview` (production build), not `yarn dev`, to avoid the RxDB dev-mode plugin hanging in headless Chromium.
-- Seeds are set via the seed input field on the New Game form, which calls `reinitSeed(seedStr)` on submit. E2E tests use the seed input field via `configureNewGame(page, { seed: "..." })`.
+- Set the seed in the New Game form. It travels with the game setup. E2E tests use `configureNewGame(page, { seed: "..." })`.
 
 ## UI Style Guide
 

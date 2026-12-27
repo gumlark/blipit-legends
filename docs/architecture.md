@@ -1,4 +1,4 @@
-# Architecture Reference
+# BlipIt Baseball Legends — Architecture
 
 > Part of the Ballgame reference docs. See the [docs index](README.md) or [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) (Copilot-specific).
 
@@ -7,34 +7,36 @@
 ```mermaid
 flowchart TB
   subgraph app["The app (src/)"]
-    sim["The earlier engine<br/>features/gameplay/context"]
+    adapter["Game adapter<br/>features/gameplay/engineAdapter"]
     classic["Classic view"]
-    three["3D Broadcast (beta)<br/>packages/broadcast"]
+    three["3D Broadcast<br/>packages/broadcast"]
     teamEditor["Team editor<br/>features/customTeams"]
     league["League Mode<br/>features/league, features/leagues"]
     db[("RxDB<br/>src/storage")]
-    store["Saved games of the new engine<br/>features/engineGames"]
+    store["Saved games<br/>features/engineGames"]
   end
+  physics["Rapier via @gumlark/blipit-physics<br/>and sampled body and arm motion"]
+  adapter -- "prepare" --> physics
+  physics -- "sweeps and support measurements" --> engine
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
   scene["@blipit/scene3d<br/>packages/scene3d"]
-  sim -- "games saved on it" --> classic
-  sim -- "play events" --> three
-  sim -- "saves, stats" --> db
-  league -- "plays skipped games" --> engine
+  adapter -- "screen state" --> classic
+  adapter -- "play events" --> three
+  adapter -- "saves" --> store
+  league -- "skipped games" --> adapter
   league --> db
   league --> rules
-  engine -- "every new game" --> classic
-  engine -- "every new game" --> three
-  engine -- "saves" --> store
+  adapter -- "orders" --> engine
+  engine -- "game state" --> adapter
   three -- "play scripts" --> scene
   teamEditor -- "uniform preview" --> scene
   scene --> rules
   store -.-> db
 ```
 
-- **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The engine in `src/features/gameplay/context/` remains for older saves and load fallback. Parts of this page that name files in that folder describe the earlier engine.
-- **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
+- **Watched and skipped games run on [`packages/engine`](#the-engine-plugged-in).** Classic and 3D show the same result. The app converts compatible saves from the previous format before resuming play.
+- **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast).
 - **`packages/engine` holds the rules and the players' decisions,** and knows nothing of the app. See [Packages](#packages).
 
 ## Packages
@@ -51,20 +53,20 @@ Each package describes itself, and its README is the place for details:
 | [`@blipit/scene3d`](../packages/scene3d/README.md)     | Draws 3D Broadcast: players, movements, ballpark and cameras. Knows no rules and no screens |                                                                                                                                             |
 | [`@blipit/testing`](../packages/testing/README.md)     | Shared Vitest setup modules used by root app tests and package tests                        |                                                                                                                                             |
 
-None of them imports from the app, which ESLint enforces. The engine and the league also use no database, page or clock, and keep an order between their folders. `@blipit/engine` plays every new game: how the app plugs it in is [below](#the-engine-plugged-in), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
+None of them imports from the app, which ESLint enforces. The engine and the league also use no database, page or clock, and keep an order between their folders. See [how the app runs a game](#the-engine-plugged-in) and [how it saves and converts games](rxdb-persistence.md#saved-games-and-conversion).
 
 **A new package needs a README,** which `yarn lint` checks. [CONTRIBUTING.md](../CONTRIBUTING.md#package-docs) says what goes in it.
 
-## 3D Broadcast (beta)
+## 3D Broadcast
 
-3D Broadcast (`packages/broadcast/src/`, drawn by [`packages/scene3d`](../packages/scene3d/README.md)) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
+3D Broadcast (`packages/broadcast/src/`, drawn by [`packages/scene3d`](../packages/scene3d/README.md)) shows a game like a TV broadcast. With no saved preference, `gameView` starts as `"broadcast"` and captions start on. Setup and in-game controls share this setting. Unsupported graphics or a failed load let the player continue in Classic without erasing the stored choice. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
 
-- **It reads, and never decides.** `playEvents.ts` turns each change of `State` into typed facts, using no random numbers. 3D acts those out. Seeds, saves and results are the same in both views.
+- **It reads, and never decides.** The [adapter](../src/features/gameplay/engineAdapter/playEvents.ts) maps recorded facts into typed events without drawing from the simulation's random stream. 3D acts those out. Seeds, saves and results are the same in both views.
 - **Two states, one game.** `PresentationProvider` (`context/presentation.tsx`) holds back what the page shows until the play has been seen, so nothing gives it away. Saving, career stats and league results run in `GameInner`, above the provider, so they see the real state. Code below the provider that needs it uses `useAuthoritativeGameContext`. In Classic there is nothing to wait for.
 - **It holds the next pitch.** Auto-play waits until everything simulated has been shown (`usePresentationGate`).
 - **It loads only when asked for.** `BroadcastGate` downloads it on first use, so Classic games never fetch three.js. (The team editor's uniform preview fetches it when opened.) If it can't load or crashes, the game goes on in Classic. The service worker leaves it out of the first install and keeps it after that.
 
-## Route Architecture (Stage 4A)
+## Route Architecture
 
 The app uses **React Router v7** (`react-router` package — not `react-router-dom`) with the data router API (`createBrowserRouter` + `RouterProvider`) defined in `src/router.tsx`. `AppShell` keeps one [shared header](identity.md#shared-components) and an `<Outlet context={outletContext} />`. It owns audio settings, home music and resume availability. During play, Saves and Help register the live dialogs with the header. Opening a header panel temporarily pauses play. `Game` lives at the `/game` route as a real route element (`GamePage`) that mounts on entry and unmounts on navigation away. League games have their own route, described below.
 
@@ -127,31 +129,44 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 | What                                                               | Where                                                       |
 | ------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Game save state + events                                           | RxDB (`saves` + `events` collections via `useRxdbGameSync`) |
+| Game save state + events                                           | RxDB (`engineGames` + `engineEvents` via `EngineGameStore`) |
 | UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage`                                              |
 
 ---
 
 ## Manager Mode & Decision System
 
-- **Batting decisions** (`detectDecision` from `src/features/gameplay/context/reducer.ts`) — evaluated before each pitch in `usePitchDispatch` for the team at bat. Returns one of: `steal`, `bunt`, `count30`, `count02`, `pinch_hitter`, or `null`.
-- **Fielding decisions** — the intentional walk (`ibb`, from `detectFieldingDecision` in `src/features/gameplay/context/fieldingDecision.ts`) and the `defensive_shift` belong to the team in the field. Each side's decisions go to that side's manager: a prompt for the human, `makeAiTacticalDecision` for an unmanaged team.
-- `ibb_or_steal` is never offered (the two choices belong to opposing managers). The kind remains for saves that may hold it.
+- `packages/engine/src/steps/decide.ts` determines when to ask the manager for a decision. Each side controls its own choices, such as a steal for the batting team or an intentional walk for the fielding team. `brains/manager.ts` handles computer decisions.
+- `src/features/gameplay/engineAdapter/prompts.ts` translates a question for the panel and maps button and notification actions back to an answer.
 - `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a 10-second countdown bar.
 
 ### The engine plugged in
 
-`packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`). The earlier engine plays one that the new engine can't be loaded for or can't finish. The parts:
+`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics. A startup failure there leaves the scheduled game open for retry.
 
-- `context/newEngine.ts` is the bridge and type boundary to the engine adapter. `withNewEngine` wraps the earlier engine's reducer and hands every action of a new-engine game to that adapter.
+- `src/features/gameplay/context/engine.ts` defines the interface between the screens and the adapter. Keep the implementation behind the dynamic import.
 - `engineAdapter/` is imported dynamically as `@feat/gameplay/engineAdapter` by `Game/index.tsx`. It translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
 - `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
 - `engineAdapter/teams.ts` makes a small, bounded power/speed tradeoff from rostered players' height and weight when building the team sheet. Each measurement works independently; a missing weight is estimated from height, and a player without a look stays neutral. The saved engine setup contains the adjusted ratings, so changing a roster later cannot change a game already in progress; no extra random draws are made. New games made from older teams with generated heights can differ from earlier versions.
-- Every pitch it throws has a speed. The last entry of `State.atBatPitches` carries it as `reading`, with the kind of pitch, and `readingText()` puts it in words ("94 mph Fastball"). `LineScore` and the 3D score box show it. The earlier engine throws nothing at any speed, so its pitches have no `reading`: never make one up.
-- `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
-- The earlier engine still finishes games saved on it, and steps in when the new one can't be loaded or can't play the teams.
+- `State.atBatPitches` carries the pitch kind and speed in `reading`. `readingText()` formats them for `LineScore` and the 3D score box (for example, “94 mph Fastball”). Omit the reading if the saved pitch has no measurement.
+- See [saved games and conversion](rxdb-persistence.md#saved-games-and-conversion) for checkpoints, interrupted writes and resuming from a previous save format.
 
-Opening any page of the app (not the help) with `?engine=new` adds a "Last pitch" card to games in that browser: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`). `?engine=today` takes it away again.
+To inspect a pitch during development, open an app page with `?pitchNotes=on`. The “Last pitch” card (`components/PitchNoteCard`) shows what the batter saw, how they swung and what came of it. Use `?pitchNotes=off` to hide the card.
+
+#### What 3.0 calculates
+
+The app version and `ENGINE_VERSION` are separate. Revision 7 introduced the connected movement model and revision 8 changes tracked batting aim. The [pitch step](../packages/engine/src/steps/pitch.ts) adjusts the computer hitter’s estimate from early observations. The actual sweep still determines contact. Use the [per-game comparison](realism-game-balance.md) to evaluate changes across rosters. A recorded result stays fixed when a compatible game resumes. Future pitches use the installed revision.
+
+1. [Player setup](../src/features/gameplay/engineAdapter/teams.ts) builds team sheets. Season snapshots carry measurements for starters, reserves and pitchers. Preserve missing fields on older records. Ratings, fatigue and build have different roles.
+2. The [physics adapter](../src/features/gameplay/engineAdapter/physics.ts) loads the shared sweep solver, drives the tag arm and samples [connected body movements](realism-body-rig.md). It prepares players between frames while the game can already save. A first use can solve synchronously. Cache keys use bounded dimensions rather than identity. Keep up to 2,048 compact movement responses and 64 animation clips. A discarded clip can be rebuilt. Neither a Rapier world nor a cache belongs in a save.
+3. The [field clock](../packages/engine/src/referee/timing.ts) orders possession, contact and arrival within a tick. The [base umpire](realism-umpires.md) can make a close call while preserving the underlying contact times. Broadcast samples those plays against its own presentation clock. A camera change cannot change the call.
+4. A [same-address upgrade](rxdb-persistence.md#saved-games-and-conversion) reopens the existing database. A [copy between addresses](portable-progress.md) needs a separate verified handoff. Installing a new worker does not move origin storage.
+
+#### Profiling player decisions
+
+The game adapter runs the simulation on the calling thread. Between batches, the headless adapter yields through a MessageChannel. Before moving the player decisions into a worker, compare the same seeded games in a watched inning and a skipped league game. Measure time in decisions, Rapier, message copies, first load and frame stalls separately on a phone and desktop.
+
+The [3.x proposal](wasm-threading.md) starts with one worker for complete skipped games and keeps writes on the page. Live player decisions and shared-memory WebAssembly need separate measurements. All three are deferred.
 
 ### `managerModeAllowed` semantics
 
@@ -175,32 +190,16 @@ In a league game, `leagueTeam` wins over the `managedTeam` in `localStorage` (`u
 
 ### Handedness/Platoon Methodology
 
-- Matchups are resolved from batter/pitcher handedness buckets (`R_R`, `R_L`, `L_R`, `L_L`, `S_R`, `S_L`) in `src/features/gameplay/context/handednessMatchup.ts`.
-- Switch hitters use an opposite-side batting profile (`S_R` behaves like `L_R`; `S_L` behaves like `R_L`).
-- Outcome multipliers are intentionally modest and affect swing, whiff, walk/called-strike, and hard-contact rates without overpowering core player mods.
-- Calibration target is directionally MLB-like platoon behavior rather than exact season replication:
-  - Same-side buckets slightly favor the pitcher (more whiffs/called strikes, fewer walks/hard contact).
-  - Opposite-side buckets slightly favor the batter (fewer whiffs/called strikes, more walks/hard contact).
-- Prompt deltas (`promptDeltaPct`) are informational UI values for manager decisions and AI tie-breakers, not direct stat percentages.
+`batSide` in `packages/engine/src/people/index.ts` chooses the batting side. A switch hitter bats opposite the pitcher’s throwing hand. `steps/pitch.ts` passes the matchup into the pitch calculation. `brains/manager.ts` considers handedness when choosing hitters and pitchers.
 
 ---
 
-## Balls in play (`src/features/gameplay/context/ballInPlay/`)
+## Balls in play
 
-A ball in play is decided by a pure model, then applied to the game:
+`packages/engine/src/steps/play.ts` advances the play. Runners and fielders choose actions in `brains/`, the ball and players move according to `physics/`, and `referee/` resolves outs, scoring and errors. The adapter sends the resulting events to the views. See [how a play works](../packages/engine/docs/play.md).
 
-1. `handleBallInPlay` draws one number from the game's random sequence and calls it `playSeed`.
-2. `buildPlayInput` reads the batter, runners, fielders, weather and situation out of `State`.
-3. `resolveBallInPlay` works out the launch, the flight, who gets to the ball, any error, the throws and where every runner ends up. It returns one `PlayResult`.
-4. `applyPlay` writes that result into `State`. It draws no random numbers.
-
-Rules for changing it:
-
-- New rolls come from a new named stream (`rng("dive:SS")`), so they never disturb other rolls or the rest of the game.
-- Use only `+ - * /` and `Math.sqrt` for physics (`playMath.ts`). Other `Math` functions can differ between browsers, and a seed must play the same game everywhere. A test enforces this.
-- What a player chooses to do goes in `policy.ts`. Whether it works is physics.
-- A change that makes a seed play out differently bumps `RULES_VERSION` in `initialState.ts`.
-- After tuning, run `BALANCE_GAMES=1000 yarn test src/test/calibration/ballInPlayRates.test.ts`. It prints every rate and checks the bands.
+- Use purpose-keyed draws from `packages/engine/src/random/` so an additional draw leaves unrelated outcomes alone.
+- Raise `ENGINE_VERSION` for a release that can change how the same seed plays. See the [engine README](../packages/engine/README.md) for rate checks with the test rosters and teams generated by the app.
 
 `State.lastBattedBall` describes the latest ball in play for anything that shows it. `State.errorLog` holds every error, and `State.weather` the game's temperature and wind.
 
@@ -208,7 +207,7 @@ Rules for changing it:
 
 `src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), serves those files from the cache, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
 
-**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
+The build follows the static imports needed by the game and Rapier for offline play. Code shared with Classic, including people and studio voice helpers, must remain in the first install. **Optional 3D Broadcast** files stay outside this list. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 

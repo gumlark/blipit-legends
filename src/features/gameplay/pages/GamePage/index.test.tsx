@@ -161,6 +161,13 @@ describe("GamePage", () => {
       expect(await screen.findByTestId("saves-page")).toBeInTheDocument();
     });
 
+    it("offers a return to saves after the league handoff fails", async () => {
+      vi.mocked(continueLeagueGameFromSave).mockRejectedValue(new Error("unsupported"));
+      renderGamePage("/game", { pendingGameSetup: null, pendingLoadSave });
+      fireEvent.click(await screen.findByRole("button", { name: "Back to saves" }));
+      expect(await screen.findByTestId("saves-page")).toBeInTheDocument();
+    });
+
     it("doesn't open it while the season can't be read, and can try again", async () => {
       vi.mocked(continueLeagueGameFromSave).mockRejectedValue(new Error("no database"));
       renderGamePage("/game", { pendingGameSetup: null, pendingLoadSave });

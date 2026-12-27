@@ -2,6 +2,7 @@ import type { BoothBeat, Cue, Pacing, PregameMoment, Shot } from "@blipit/scene3
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { appLog } from "@shared/utils/logger";
 
 import { buildPlayScript } from "../timeline/buildScript";
@@ -382,6 +383,7 @@ export class Director {
     const pacing = this.pacing === "instant" ? "realistic" : this.pacing;
     this.script = attempt("setting the field", () =>
       buildPlayScript(event, {
+        movement: currentMovement,
         stage: null,
         pacing,
         fromStands: this.fromStands,
@@ -500,6 +502,7 @@ export class Director {
       const joining = !last || (last.event.kind === "session" && !last.boards);
       const act = last && actAt(last, time);
       return buildPlayScript(event, {
+        movement: currentMovement,
         stage: joining || !act ? this.stage : stageAfter(act.script, act.time),
         pacing,
         fromStands,

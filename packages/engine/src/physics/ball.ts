@@ -1,6 +1,9 @@
-import type { Bag, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
+import type { Bag, Ballpark, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { clamp, cos, hypot, keep, radians, sin } from "../math";
-import { intoWall, isFair, roomAt, wallHeight } from "./field";
+import type { Vector } from "./batPhysics";
+import { intoWall, isFair, roomAt, validPark, wallHeight } from "./field";
+import { spinningPath } from "./spinningPath";
+import { adjustThrow } from "./throwFlight";
 
 export const TICKS = 50;
 const GRAVITY = 9.81;
@@ -136,6 +139,8 @@ const FINE = 100;
 const LONGEST_FLIGHT = 14 * FINE;
 
 export const battedPath = (launch: Launch, startTick: number, weather?: Weather): BallPath => {
+  if (launch.spin) return spinningPath(launch, startTick, weather, TICKS);
+  const park = weather?.park?.fence && validPark(weather.park) ? weather.park : undefined;
   const angle = radians(launch.angle);
   const spray = radians(launch.spray);
   const across = launch.speed * cos(angle);
@@ -180,9 +185,9 @@ export const battedPath = (launch: Launch, startTick: number, weather?: Weather)
     h += vh / FINE;
     z += vz / FINE;
 
-    if (hypot(x, z) > (isFair([x, z]) ? 100 : 15) && roomAt([x, z]) <= 0) {
+    if ((park || hypot(x, z) > (isFair([x, z]) ? 100 : 15)) && roomAt([x, z], park) <= 0) {
       const how = !isFair([x, z]) && lands === null ? "foul" : lands === null ? "fence" : "bounce";
-      if (h > wallHeight([x, z])) {
+      if (h > wallHeight([x, z], park)) {
         mark(tick);
         leave(tick, how);
         // The rest of the way down, for the picture.
@@ -198,13 +203,13 @@ export const battedPath = (launch: Launch, startTick: number, weather?: Weather)
         break;
       }
       // Back off the wall, and no longer a catch.
-      const [nx, nz] = intoWall([x, z]);
+      const [nx, nz] = intoWall([x, z], park);
       const into = vx * nx + vz * nz;
       if (into > 0) {
         vx = (vx - 2 * into * nx) * WALL;
         vz = (vz - 2 * into * nz) * WALL;
       }
-      const back = roomAt([x, z]) - 0.05;
+      const back = roomAt([x, z], park) - 0.05;
       x += nx * back;
       z += nz * back;
       mark(tick);
@@ -248,11 +253,85 @@ export const throwTime = (far: number, arm: number): number =>
   (far / arm) * (1 + Math.max(0, far - 55) * 0.004);
 
 /** Metres a ball can go in a direction before it reaches the wall. */
-const roomAhead = (from: GroundSpot, dir: GroundSpot, most: number): number => {
+const roomAhead = (from: GroundSpot, dir: GroundSpot, most: number, park?: Ballpark): number => {
   for (let gone = 0; gone < most; gone += 0.5)
-    if (roomAt([from[0] + dir[0] * gone, from[1] + dir[1] * gone]) < 0.3)
+    if (roomAt([from[0] + dir[0] * gone, from[1] + dir[1] * gone], park) < 0.3)
       return Math.max(0, gone - 0.5);
   return most;
+};
+
+/** A thrown ball may cross its target in mid-air or after a short hop.
+ * Keep the target clock separate from the time of the first ground contact.
+ * The same free flight continues from a glancing glove impact. */
+export const freeFlight = (
+  from: GroundSpot,
+  height: number,
+  velocity: Vector,
+  startTick: number,
+  weather?: Weather,
+  targetSeconds?: number,
+): BallPath => {
+  const speed = hypot(velocity.x, velocity.z);
+  const dir: GroundSpot = speed > 0 ? [velocity.x / speed, velocity.z / speed] : [0, 0];
+  const points: BallPoint[] = [[0, from[0], height, from[1]]];
+  let t = 0,
+    travel = 0,
+    h = height,
+    up = velocity.y,
+    pace = speed;
+  let lands = Infinity;
+  // A fixed barrier stops the horizontal motion. Find the crossing within the segment.
+  let stopped = false;
+  const append = (seconds: number, metres: number, y: number) => {
+    const at = (d: number): GroundSpot => [from[0] + dir[0] * d, from[1] + dir[1] * d];
+    const last = points[points.length - 1]!;
+    if (seconds * TICKS <= last[0] + 1e-9) return;
+    if (!stopped && roomAt(at(metres), weather?.park) < 0) {
+      let lo = hypot(last[1] - from[0], last[3] - from[1]),
+        hi = metres;
+      for (let i = 0; i < 20; i++) {
+        const mid = (lo + hi) / 2;
+        if (roomAt(at(mid), weather?.park) < 0) hi = mid;
+        else lo = mid;
+      }
+      stopped = true;
+      travel = lo;
+      lands = Math.min(lands, seconds * TICKS);
+    }
+    const [x, z] = at(stopped ? travel : metres);
+    points.push([seconds * TICKS, keep(x, 3), keep(Math.max(y, 0), 3), keep(z, 3)]);
+  };
+  for (let hop = 0; hop < 3; hop++) {
+    const end = (up + Math.sqrt(up * up + 2 * GRAVITY * h)) / GRAVITY;
+    const sample = (s: number) =>
+      append(t + s, travel + s * pace, h + s * (up - (GRAVITY * s) / 2));
+    for (let s = 0.06; s < end; s += 0.06) sample(s);
+    sample(end);
+    if (!stopped) travel += pace * end;
+    t += end;
+    lands = Math.min(lands, t * TICKS);
+    h = 0;
+    if (stopped) break;
+    // Lose vertical speed on the bounce and horizontal speed on the dirt.
+    up = (GRAVITY * end - up) * HOP;
+    pace *= 0.68;
+    if (up < 0.6 || hop === 2) break;
+  }
+  if (!stopped) {
+    pace = Math.min(12, pace);
+    const stop = pace / FRICTION;
+    for (let s = 0.1; s < stop && !stopped; s += 0.1)
+      append(t + s, travel + s * (pace - (FRICTION * s) / 2), 0);
+    if (!stopped) append(t + stop, travel + (pace * stop) / 2, 0);
+  }
+  const path: BallPath = {
+    startTick,
+    points,
+    lands,
+    leaves: null,
+    ...(targetSeconds === undefined ? {} : { arrives: targetSeconds * TICKS }),
+  };
+  return weather && speed > 0 && lands > 0 ? adjustThrow(path, weather, dir, speed, TICKS) : path;
 };
 
 /** A throw at chest height. `offLine` is how far beside the target it goes, in metres. */
@@ -262,6 +341,9 @@ export const thrownPath = (
   speed: number,
   offLine: number,
   startTick: number,
+  weather?: Weather,
+  targetHeight?: number,
+  releaseHeight = 1.2,
 ): BallPath => {
   const dx = to[0] - from[0];
   // Dropped where the thrower stands, it still has to go some way.
@@ -272,7 +354,18 @@ export const thrownPath = (
   const length = hypot(aimX, aimZ);
   const hang = throwTime(far, speed);
   const dir: GroundSpot = [aimX / length, aimZ / length];
-  return trace(
+  if (targetHeight !== undefined) {
+    const y = (GRAVITY * hang) / 2 + (targetHeight - releaseHeight) / hang;
+    return freeFlight(
+      from,
+      releaseHeight,
+      { x: (dir[0] * far) / hang, y, z: (dir[1] * far) / hang },
+      startTick,
+      weather,
+      hang,
+    );
+  }
+  const path = trace(
     {
       from,
       dir,
@@ -280,10 +373,14 @@ export const thrownPath = (
       carry: far,
       peak: (GRAVITY * hang * hang) / 8,
       roll: 12,
-      wall: Math.max(far, roomAhead(from, dir, far + 14)),
+      wall:
+        weather?.park?.fence && validPark(weather.park)
+          ? roomAhead(from, dir, far + 14, weather.park)
+          : Math.max(far, roomAhead(from, dir, far + 14)),
     },
     startTick,
   );
+  return weather ? adjustThrow(path, weather, dir, far / hang, TICKS) : path;
 };
 
 /** A ball rolling free: a pitch that got past the catcher, or one that was bobbled. */
@@ -292,8 +389,9 @@ export const loosePath = (
   speed: number,
   startTick: number,
   from: GroundSpot = [0, 1.75],
+  park?: Ballpark,
 ): BallPath => {
   const dir: GroundSpot = [sin(side), cos(side)];
-  const wall = roomAhead(from, dir, 14);
+  const wall = roomAhead(from, dir, 14, park);
   return trace({ from, dir, hang: 0, carry: 0, peak: 0, roll: speed, wall }, startTick);
 };

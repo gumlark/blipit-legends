@@ -105,7 +105,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
-    │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
+    │   ├── engineGames/            # Saved games, keeper hook and storage. See docs/rxdb-persistence.md
     │   ├── (no broadcast folder)   # 3D Broadcast code moved to packages/broadcast/src; this tree keeps route-level app integration
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
     │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts and drawFieldLogo.ts for 3D
@@ -156,7 +156,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   │   ├── index.tsx           # Save row list UI + Load/Delete buttons
     │   │   │   └── styles.ts           # Styled components for save slot list
     │   │   ├── hooks/
-    │   │   │   ├── useRxdbGameSync.ts  # Drains actionBufferRef → appendEvents on pitchKey advance
     │   │   │   ├── useSaveSlotActions.ts  # Stable callbacks for loading and deleting saves
     │   │   │   └── useSaveStore.ts     # useLiveRxQuery wrapper for reactive saves list + stable write callbacks
     │   │   └── storage/
@@ -224,7 +223,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │       ├── customTeamStore.ts      # CustomTeamStore singleton + makeCustomTeamStore() factory
     │   │       ├── schemaV1.ts             # teams (v6) + players (v2) schemas
     │   │       └── types.ts                # TeamRecord, TeamPlayer, CreateCustomTeamInput, …
-    │   └── gameplay/               # Gameplay simulation engine, shell components, hooks, and pages
+    │   └── gameplay/               # Game adapter, shell components, hooks and pages
     │       ├── analytics/          # Reports game starts and finishes; see docs/analytics.md
     │       ├── components/
     │       │   ├── AppShell/
@@ -287,24 +286,18 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   ├── types.ts            # Umpire, GameUmpires
     │       │   ├── pool.ts             # 40 invented umpires in 10 crews; list order is part of the seed contract
     │       │   └── assignUmpires.ts    # umpiresForSeed (exhibition), umpiresForSeasonGame (series crews, daily rotation)
-    │       ├── context/                # Simulation engine — strict cycle-free dependency order
-    │       │   ├── index.tsx           # GameContext, useGameContext(), State, ContextValue, GameProviderWrapper
-    │       │   │                       #   Exports: LogAction, GameAction, Strategy, DecisionType, OnePitchModifier
-    │       │   ├── strategy.ts         # stratMod(strategy, stat) — probability multipliers per strategy
-    │       │   ├── advanceRunners.ts   # advanceRunners(type, baseLayout) — pure base-advancement logic
-    │       │   ├── gameOver.ts         # checkGameOver, checkWalkoff, nextHalfInning
-    │       │   ├── playerOut.ts        # playerOut — handles out count, 3-out half-inning transitions
-    │       │   ├── ballInPlay/         # Pure model of a batted ball: launch → flight → pursuit → throws and runners
-    │       │   │                       #   policy.ts holds the players' choices; playInput.ts is the only file that reads State
-    │       │   ├── earnedRuns.ts       # Which runs are unearned
-    │       │   ├── hitBall.ts          # handleBallInPlay + applyPlay (writes a play into State); hitBall for walks and bunts
-    │       │   ├── buntAttempt.ts      # buntAttempt — fielder's choice, sacrifice bunt, bunt single, pop-out
-    │       │   ├── playerActions.ts    # playerStrike, playerBall, playerWait, stealAttempt
-    │       │   ├── reducer.ts          # Reducer factory; exports detectDecision(), re-exports stratMod
-    │       │   ├── fieldingDecision.ts # detectFieldingDecision(): intentional walk for the team in the field
-    │       │   ├── handlers/           # Action-specific reducer handlers (decisions, lifecycle, setup, sim)
-    │       │   ├── pitchLocation/      # Where each pitch crossed the plate (State.atBatPitches); never affects results
-    │       │   └── pitchSimulation/    # Pitch simulation modules (battedBall, fatigue, swingDecision, swingOutcome)
+    │       ├── context/                # Screen state and the interface to the engine
+    │       │   ├── index.tsx           # React context and game provider
+    │       │   ├── engine.ts           # Adapter interface, game state and keeper contracts
+    │       │   ├── gameStateTypes.ts   # State and actions consumed by the screens
+    │       │   └── presentation.tsx    # Time screen updates to the broadcast
+    │       ├── engineAdapter/          # Connect @blipit/engine to the app
+    │       │   ├── carryOver.ts        # Convert the previous save format
+    │       │   ├── carryOverSaves.ts   # Coordinate conversion across tabs
+    │       │   ├── headless.ts         # Simulate skipped league games
+    │       │   ├── keeper.ts           # Store and reopen game state
+    │       │   ├── prompts.ts          # Translate manager questions and answers
+    │       │   └── view.ts             # Build screen state from the game
     │       ├── hooks/
     │       │   ├── useAutoPlayScheduler.ts  # Speech-gated setTimeout scheduler; pauses on manager decisions
     │       │   ├── useGameAudio.ts     # Victory fanfare + 7th-inning stretch audio playback

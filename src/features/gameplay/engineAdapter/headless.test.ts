@@ -4,11 +4,12 @@ import { getRngState, getSeed, reinitSeed, restoreRng } from "@shared/utils/rng"
 import { describe, expect, it } from "vitest";
 
 import type { ExhibitionGameSetup } from "@storage/types";
-import { makeNewEngineTeams, startNewEngineGame } from "@test/helpers/newEngine";
+import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 
-import { runNewEngineGameSim } from "./headless";
+import { runEngineGameSim } from "./headless";
+import { loadGameEngine } from "./session";
 
-const teams = makeNewEngineTeams();
+const teams = makeEngineTeams();
 const setup: ExhibitionGameSetup & { seed: string } = {
   homeTeam: "home",
   awayTeam: "away",
@@ -32,13 +33,17 @@ const setup: ExhibitionGameSetup & { seed: string } = {
   },
 };
 
-describe("runNewEngineGameSim", () => {
+describe("runEngineGameSim", () => {
   it("plays the game that somebody who watches it sees", async () => {
     reinitSeed(setup.seed);
-    const watched = startNewEngineGame(getSeed()!, buildSetTeamsPayload(setup));
+    const watched = startEngineGame(
+      getSeed()!,
+      buildSetTeamsPayload(setup),
+      await loadGameEngine(),
+    );
     watched.playOut();
 
-    const { finalState, rngState } = (await runNewEngineGameSim({ setup }))!;
+    const { finalState, rngState } = (await runEngineGameSim({ setup }))!;
     expect(finalState).toEqual(watched.view());
     expect(rngState).toBeNull();
 
@@ -55,7 +60,7 @@ describe("runNewEngineGameSim", () => {
 
   it("says so when it can't play the teams", async () => {
     const nobody = { ...setup.playerOverrides, awayOrder: [] };
-    expect(await runNewEngineGameSim({ setup: { ...setup, playerOverrides: nobody } })).toBeNull();
+    expect(await runEngineGameSim({ setup: { ...setup, playerOverrides: nobody } })).toBeNull();
   });
 
   it("gives the page turns, and leaves the generator of a game on screen alone", async () => {
@@ -64,7 +69,7 @@ describe("runNewEngineGameSim", () => {
     let turns = 0;
     let isOver = false;
     const page = setInterval(() => turns++, 0);
-    const game = runNewEngineGameSim({ setup }).then(() => (isOver = true));
+    const game = runEngineGameSim({ setup }).then(() => (isOver = true));
     expect([isOver, getRngState()]).toEqual([false, 1234]);
     await game;
     clearInterval(page);

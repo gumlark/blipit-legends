@@ -7,7 +7,10 @@ import { outsideBy } from "./umpire";
  * What a swing comes to. A ball launched past a foul line is one a fielder may still catch: it is
  * played out, and is a foul only once it comes down.
  */
-export type SwingResult = { hit: "miss" } | { hit: "foul" } | { hit: "ball"; launch: Launch };
+export type SwingResult =
+  | { hit: "miss" }
+  | { hit: "foul"; deflection?: Launch }
+  | { hit: "ball"; launch: Launch };
 
 /** `room` is how far off a swing may be and still touch the ball, `drive` metres a second. */
 const STYLE: Record<Strategy, { room: number; drive: number }> = {

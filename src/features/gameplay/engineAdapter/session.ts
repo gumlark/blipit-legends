@@ -2,6 +2,7 @@ import {
   type Advance,
   advance,
   type Answer,
+  type BatPhysics,
   battedPath,
   type ClosedHalf,
   createGame,
@@ -14,13 +15,13 @@ import {
   type Situation,
   startRunning,
 } from "@blipit/engine";
-import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
 import type {
+  GameEngine,
   ManagerChoices,
-  NewEngine,
   NewGameStep,
   PitchNote,
-} from "@feat/gameplay/context/newEngine";
+} from "@feat/gameplay/context/engine";
+import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import type { RecordedStep } from "@feat/gameplay/context/playEvents";
 import { withPlayLines } from "@feat/gameplay/context/playLines";
@@ -40,6 +41,7 @@ import {
   styleLine,
 } from "./lines";
 import { withNineSpots } from "./lineups";
+import { loadGamePhysics, prepareBodies } from "./physics";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
@@ -66,7 +68,7 @@ const PLAYS_ON = ["go", "bunt", "walk"];
 
 type Decided = EventOf<"decided">;
 
-/** One entry of the decision log, in the form that today's games keep it. */
+/** Format a manager decision for the saved game log. */
 const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): string => {
   if (by === "skip") return "skip";
   if (by === "timeout") return "skip:timeout";
@@ -92,9 +94,9 @@ const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): st
   }
 };
 
-/** Today's game says nothing on screen about a move that can't be made, so this doesn't either. */
+/** Log rejected moves without interrupting play. */
 const refuse = (reason: string, move: unknown): void =>
-  appLog.warn(`Not possible on the new engine (${reason}):`, move);
+  appLog.warn(`Unsupported game action (${reason}):`, move);
 
 const accepted = ({ events }: Advance): boolean => {
   const refusal = events.find((e) => e.type === "refused");
@@ -123,7 +125,10 @@ class Teller {
   private closed: readonly ClosedHalf[];
   private answered: Session["answered"];
 
-  constructor(private readonly from: Session) {
+  constructor(
+    private readonly from: Session,
+    private readonly physics?: BatPhysics,
+  ) {
     this.running = from.running;
     this.view = from.view;
     this.notes = from.notes;
@@ -147,14 +152,15 @@ class Teller {
   playOn(): void {
     this.answered = undefined;
     if (this.game.open) return;
-    if (this.game.phase.at === "between") this.tell(advance(this.game, { until: "phase" }));
+    if (this.game.phase.at === "between")
+      this.tell(advance(this.game, { physics: this.physics, until: "phase" }));
     if (this.game.open || this.game.phase.at === "final") return;
-    this.swing = nextSwing(this.game);
-    this.tell(advance(this.game, { until: "pitch" }));
+    this.swing = nextSwing(this.game, this.physics);
+    this.tell(advance(this.game, { physics: this.physics, until: "pitch" }));
   }
 
   answer(answer: Answer): void {
-    const result = advance(this.game, { answer, until: "now" });
+    const result = advance(this.game, { physics: this.physics, answer, until: "now" });
     if (!accepted(result)) return;
     const playsOn = "value" in answer && PLAYS_ON.includes(answer.value as string);
     this.answered = playsOn ? "play" : "wait";
@@ -173,10 +179,13 @@ class Teller {
   order(orders: Order[]): void {
     if (orders.length === 0) return;
     const wasAsked = this.game.open !== null;
-    const result = advance(this.game, { orders, until: "now" });
+    const result = advance(this.game, { physics: this.physics, orders, until: "now" });
     if (!accepted(result)) return;
     // Someone else is up or on base now: whatever was asked is worked out for them at once.
-    const again = wasAsked && !result.game.open ? advance(result.game, { until: "phase" }) : null;
+    const again =
+      wasAsked && !result.game.open
+        ? advance(result.game, { physics: this.physics, until: "phase" })
+        : null;
     this.tell(
       again?.game.open ? { game: again.game, events: [...result.events, ...again.events] } : result,
     );
@@ -198,8 +207,10 @@ class Teller {
       else if (e.type === "changed") this.changed(e, result.game.now);
       else if (e.type === "pitch") play.pitch = e;
       else if (e.type === "swing") play.swing = e;
-      else if (e.type === "call") play.call = e.call;
-      else if (e.type === "misplayed") play.misplayed.push(e);
+      else if (e.type === "call") {
+        play.call = e.call;
+        if (e.deflection) play.deflection = e.deflection;
+      } else if (e.type === "misplayed") play.misplayed.push(e);
       else if (e.type === "playOver") over = e;
       else if (e.type === "halfStart") ending.push(...halfLines(e, this.view));
       else if (e.type === "gameEnd") ending.push(...endLines(e, this.view));
@@ -212,7 +223,8 @@ class Teller {
       return;
     }
     const pulledBack = ["ball", "calledStrike", "hitBatter"].includes(play.call ?? "");
-    const path = over.launch && battedPath(over.launch, 0, this.game.setup.weather);
+    const launch = over.launch ?? play.deflection ?? null;
+    const path = launch && battedPath(launch, 0, this.game.setup.weather);
     const whole: Play = { ...play, bunt: play.squared && !pulledBack, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.lines.push(...playLines(whole, before), ...this.reasons, ...ending);
@@ -318,17 +330,17 @@ const substitute = (teller: Teller, { view }: Session, change: Substitution): vo
   teller.order([{ do: "substitute", side, out, in: benchPlayerId }]);
 };
 
-const act = (session: Session, action: GameAction): NewGameStep => {
+const act = (session: Session, action: GameAction, physics?: BatPhysics): NewGameStep => {
   // One that was over when it was opened has nothing left to play.
   if (session.view.gameOver) return { game: session, lines: [], events: [] };
-  const teller = new Teller(session);
+  const teller = new Teller(session, physics);
   const { open, phase } = teller.game;
   if (phase.at === "final") return teller.finish();
-  if (action.type === "new_engine_pitch" || action.type === "new_engine_choices") {
+  if (action.type === "engine_pitch" || action.type === "engine_choices") {
     teller.order(ordersFor(teller.game, action.payload as ManagerChoices));
     // An answer has to be stored before anything that follows from it shows.
-    if (action.type === "new_engine_pitch" && !session.answered) teller.playOn();
-  } else if (action.type === "new_engine_go_on") {
+    if (action.type === "engine_pitch" && !session.answered) teller.playOn();
+  } else if (action.type === "engine_go_on") {
     teller.goOn();
   } else if (action.type === "make_substitution") {
     substitute(teller, session, action.payload as Substitution);
@@ -346,10 +358,30 @@ const start = (teams: State, seed: number): Session => {
   return { running, view: show(state, running), closed: [], notes: [] };
 };
 
-export const newEngine: NewEngine = {
+const engineFor = (physics?: BatPhysics): GameEngine => ({
+  ...(physics && { requiresPhysics: true }),
   start,
-  act: (game, action) => act(game as Session, action),
+  act: (game, action) => act(game as Session, action, physics),
   begin: beginKeeping,
   open: openStored,
   carryOver: carryOverGame,
+});
+/** CPU and live games require the same loaded port before the first play. */
+export const loadGameEngine = async (initial?: {
+  rosters: State["playerOverrides"];
+  active: () => boolean;
+}): Promise<GameEngine> => {
+  const physics = await loadGamePhysics();
+  // The scoreboard and the first save need the engine, not 40 cold solves.
+  // A play can request a fit immediately. Both paths use the same synchronous
+  // cache, so a miss never changes the body or the outcome of a play.
+  if (initial) {
+    void prepareBodies(physics, initial.rosters, initial.active).catch((error: unknown) => {
+      appLog.warn("Could not prepare player movement in advance", error);
+    });
+  }
+  return engineFor(physics);
 };
+
+/** Dependency-free reference used by comparison fixtures. */
+export const gameEngine = engineFor();

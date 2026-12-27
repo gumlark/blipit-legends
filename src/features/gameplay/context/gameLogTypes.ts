@@ -39,7 +39,7 @@ export type StrikeoutEntry = {
   rbi?: number;
   /**
    * A plate appearance that is neither an at-bat nor a sacrifice fly: a sacrifice bunt or a hit
-   * batter. Set by the new engine only.
+   * batter. Snapshot saves can omit this flag.
    */
   noAtBat?: boolean;
   /**
@@ -88,7 +88,7 @@ export type PitcherLogEntry = {
   runsAllowed: number;
   /**
    * Whether the other team tied the game or went ahead while this pitcher was in. Absent in games
-   * of today's engine and in older saves.
+   * converted from snapshot saves and in records that predate this field.
    */
   gaveUpLead?: boolean;
   /** How many runners were on base when this pitcher came in. Absent in the same games. */

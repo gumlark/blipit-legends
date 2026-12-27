@@ -86,7 +86,7 @@ export const loadScenario = async (page: Page, scenario: Scenario = {}): Promise
   const save = JSON.parse(readFileSync(file, "utf8"));
   const { setup, stateSnapshot } = save.header;
   const moment = ASKED_WHEN[scenario.question ?? "pinch hitter"];
-  Object.assign(stateSnapshot.state, BASE, moment.state, scenario.state);
+  Object.assign(stateSnapshot.state, { pendingDecision: null }, BASE, moment.state, scenario.state);
   stateSnapshot.state.playerOverrides = stateSnapshot.state.playerOverrides.map(
     (known: object, team: number) => ({ ...known, ...EXTRA_PLAYERS[team] }),
   );

@@ -5,7 +5,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import { describe, expect, it } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
-import { makeNewEngineTeams, startNewEngineGame } from "@test/helpers/newEngine";
+import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 
 const BAT = "bat";
 const RUN = "run";
@@ -132,15 +132,15 @@ describe("play-by-play lines", () => {
     expect(game.plays).toHaveLength(2);
   });
 
-  it("accounts for every run of whole games, on both engines", () => {
+  it("accounts for every run in snapshot fixtures and full sessions", () => {
     for (let seed = 1; seed <= 3; seed++) {
       const { final } = playGame(seed, namedMatchup());
-      expect(tally(final), `today's engine, ${seed}`).toEqual(final.score);
+      expect(tally(final), `snapshot fixture, ${seed}`).toEqual(final.score);
       expect(nameless(final)).toEqual([]);
 
-      const game = startNewEngineGame(seed, makeNewEngineTeams());
+      const game = startEngineGame(seed, makeEngineTeams());
       while (!game.view().gameOver) game.pitch();
-      expect(tally(game.view()), `new engine, ${seed}`).toEqual(game.view().score);
+      expect(tally(game.view()), `engine, ${seed}`).toEqual(game.view().score);
       expect(nameless(game.view())).toEqual([]);
     }
   });

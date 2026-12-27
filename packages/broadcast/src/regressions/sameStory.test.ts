@@ -11,7 +11,7 @@ import type {
 } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../timeline/buildScript";
@@ -54,7 +54,7 @@ beforeAll(async () => {
   const missing = () => RARE.filter((line) => said.filter((text) => line.test(text)).length < 2);
   let games = 0;
   for (let seed = 3; seed < 3 + GAMES.most; seed++) {
-    const game = startNewEngineGame(seed);
+    const game = startEngineGame(seed);
     const turns: { events: PlayEvent[]; lines: string[] }[] = [];
     let [last, read] = [0, 0];
     game.playOut(() => {
@@ -163,7 +163,7 @@ const holders = (one: Told): string[] =>
 
 const recordedOf = ({ event }: Told): RecordedPitch => (event as PitchEvent | StealEvent).recorded!;
 
-/** When something happened, in ticks of the engine. */
+/** Event time in simulation ticks. */
 const tickOf = (step: RecordedPitch["steps"][number]): number =>
   step.type === "out" ? step.out.tick : "tick" in step ? step.tick : 0;
 

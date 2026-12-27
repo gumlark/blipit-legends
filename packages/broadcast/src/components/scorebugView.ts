@@ -31,8 +31,8 @@ export interface ScorebugView {
 }
 
 /**
- * How hard the pitch of this play was and what it was. Null where nothing measured it. The new
- * engine tells a steal as a play of its own, right after the pitch it came with.
+ * Show the recorded pitch type and speed when available. A steal appears as a separate
+ * event immediately after the pitch and shares its reading.
  */
 export const pitchReading = (play: PlayEvent | null): string | null => {
   if (play?.kind !== "pitch" && play?.kind !== "steal") return null;

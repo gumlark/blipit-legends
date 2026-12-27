@@ -32,9 +32,9 @@ ENGINE_GAMES=1500 yarn workspace @blipit/engine test
 ENGINE_GAMES=1600 yarn test src/features/gameplay/engineAdapter/majors.test.ts
 ```
 
-`src/test/calibration/customTeamMetrics.test.ts` measures the earlier engine; use it only when the change affects that compatibility path. Confirm the tested commit's package layout and test commands, especially when reviewing a workspace move such as #536.
+Confirm the package layout and test commands in both checkouts. Use the engine tests for league-wide rates and the adapter tests to measure the teams the app generates.
 
-Major League figures for 2026, worked out from StatMuse league totals about 70% through the season. Refresh them when they matter to a decision.
+Major League figures for 2026, worked out from StatMuse league totals about 70% through the season. Treat them as a historical snapshot. Before tuning, use [realism research](../../blipit-realism-research/SKILL.md) to check the target season, sample size and denominator for each rate.
 
 | Per plate appearance unless noted | Majors  |
 | --------------------------------- | ------- |
@@ -48,4 +48,4 @@ Earlier measurements of this simulator are in `.github/docs/qa-run-scoring-basel
 
 ## Same seed, same game
 
-Play one seed on both branches with the same teams, rules, and manager answers. (With `--manage`, the countdown sometimes answers first and the games part ways.) If the logs differ, the change altered the game. That is Blocking unless the pull request says it means to. Engine-package draws are purpose-keyed; the earlier engine's random stream is sequential, so first confirm which path the tested commit uses.
+Play one seed on both branches with the same teams, rules, and manager answers. (With `--manage`, the countdown sometimes answers first and the games part ways.) If the logs differ, the change altered the game. That is Blocking unless the pull request says it means to. Check the seed and the purpose of each changed draw in `packages/engine/src/random/` when tracing a difference.

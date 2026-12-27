@@ -87,9 +87,9 @@ automatically" in the settings turns them off.
 ### Close pitches
 
 `closePitch/closeLook.ts` decides which taken pitches the announcers find close. Each of them judges
-the pitch by eye, so either can be wrong about a call that was right, or the other way round. It
-needs what the new engine records (where the pitch crossed, apart from the call), so games on the
-older engine have none of this. None of it changes the game, and the same game has the same talk.
+the pitch by eye, so either can be wrong about a call that was right, or the other way round.
+The segment needs both the umpire’s call and the recorded plate crossing. Skip it when the crossing
+is missing. None of it changes the game, and the same game has the same talk.
 
 - **A glance:** the strike zone, the way of the pitch and where it crossed appear over the live
   center field picture for a moment after the call. An amber disc touched the zone, a green ring did

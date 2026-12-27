@@ -1,5 +1,6 @@
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
+  bagInset,
   batterSpot,
   DEFENSIVE_POSITIONS,
   distance,
@@ -14,9 +15,10 @@ import type { StealEvent } from "@feat/gameplay/context/playEvents";
 import { headIn, isSlide, runBases, settleOnBag, slidesWith, slideVariety } from "./baserunning";
 import { callAtBag, showCall } from "./calls";
 import type { Bag } from "./fielding";
-import { bagSpot } from "./fielding";
+import { bagSpot, offBag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch } from "./pitchSequence";
+import { recordedThrow, TICKS } from "./recordedBall";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Seconds from a runner's first step to the bag, slide included. */
@@ -46,8 +48,16 @@ export const playSteal = (
   const runner = draft.get(role);
 
   receivePitch(draft, delivery);
-  // The first step comes as the pitcher's front foot leaves the ground.
-  const breakAt = delivery.release - vary.range(0.78, 0.92);
+  // A measured runner may have a better jump than the staged delivery
+  // suggests. Allow the whole run from the lead, including the break clip.
+  const { track, steps } = event.recorded ?? {};
+  const measured = track?.slides?.find((s) => s.runner === move.playerId && s.bag === bag + 1);
+  const clock = (tick: number) => delivery.caught + tick / TICKS;
+  const touch = measured?.contact ?? measured?.points.at(-1)?.[0];
+  const jump = delivery.release - vary.range(0.78, 0.92);
+  const runningTime = STEAL_TIME * (bag === 2 ? 0.96 : 1);
+  const breakAt =
+    touch === undefined ? jump : Math.max(0, Math.min(jump, clock(touch) - runningTime));
   // The booth sees the runner go when everybody does.
   draft.cue({ t: breakAt + 0.1, kind: "booth", beat: "contact" });
   const off = runner.play("runner_break", breakAt, "run");
@@ -62,14 +72,31 @@ export const playSteal = (
     (getMotionInfo("catcher_throw").markers.release ?? 0.7) * 0.7;
   const metres = distance(draft.get("C").where(delivery.caught).at, bagSpot(bag));
   const ball = throwAt + throwTime(metres, 35);
-  const natural = breakAt + STEAL_TIME * (bag === 2 ? 0.96 : 1);
+  const natural = breakAt + runningTime;
   // Catch and tag are one movement, so the ball is always there first.
   const tag = getMotionInfo("field_tag").markers;
   const sweep = (tag.touch ?? 0.6) - (tag.catch ?? 0.35);
   const early = sweep + vary.range(0, 0.1);
-  const arrive = event.success ? natural : Math.max(natural, ball + early);
-  const ballAt = event.success ? Math.max(ball, arrive + vary.range(0, 0.2)) : arrive - early;
-  const tagAt = ballAt + sweep;
+  // Reconstruct an old steal only when the delivery has no measured slide.
+  const pass = steps?.find((s) => s.type === "threw");
+  const taken = steps?.find((s) => s.type === "fielded");
+  const call = track?.calls?.find((c) => c.runner === move.playerId && c.kind === "tag");
+  const arrive =
+    touch === undefined
+      ? event.success
+        ? natural
+        : Math.max(natural, ball + early)
+      : clock(touch);
+  const ballAt = measured
+    ? taken
+      ? clock(taken.tick)
+      : arrive
+    : event.success
+      ? Math.max(ball, arrive + vary.range(0, 0.2))
+      : arrive - early;
+  const release = pass && measured ? clock(pass.tick) : ballAt - throwTime(metres, 35);
+  const swipe = !measured || !!call;
+  const tagAt = call ? clock(call.contactTick) : swipe ? ballAt + sweep : ballAt;
 
   runBases(draft, role, {
     from,
@@ -77,6 +104,7 @@ export const playSteal = (
     start: off,
     arrive,
     finish: "slide",
+    recordedSlide: measured && { track: measured, zero: delivery.caught },
     speed: 7,
     slide: { against: "steal", vary: slideVariety(event, from) },
   });
@@ -86,13 +114,21 @@ export const playSteal = (
   const foot = shin.pose[slidesWith(slide, runner.side)];
   const c = Math.cos(shin.root.yaw);
   const s = Math.sin(shin.root.yaw);
-  const leg: Vec3 = [
-    shin.root.at[0] + (foot[0] * c + foot[2] * s) * shin.scale,
-    Math.max(0.2, foot[1] + 0.12),
-    shin.root.at[1] + (foot[2] * c - foot[0] * s) * shin.scale,
-  ];
+  const leg: Vec3 = call?.tagPoint
+    ? [
+        call.tagPoint[0] + (measured ? bagInset(measured.bag) : 0),
+        call.tagPoint[1],
+        call.tagPoint[2],
+      ]
+    : [
+        shin.root.at[0] + (foot[0] * c + foot[2] * s) * shin.scale,
+        Math.max(0.2, foot[1] + 0.12),
+        shin.root.at[1] + (foot[2] * c - foot[0] * s) * shin.scale,
+      ];
   // Astride the bag, where the runner's foot comes in under the glove.
-  const spot = fielder.spotFor("field_tag", "touch", leg, yawToward(bagSpot(bag), HOME));
+  const spot = swipe
+    ? fielder.spotFor("field_tag", "touch", leg, yawToward(bagSpot(bag), HOME))
+    : offBag(bag);
   fielder.go({
     t0: breakAt + 0.3,
     t1: ballAt - 0.7,
@@ -102,18 +138,46 @@ export const playSteal = (
   });
   // Seen by the catcher, who faces the field, a left-handed batter stands on the right.
   const batterOnRight = draft.get("batter").where(delivery.caught).at[0] * batterSpot("L")[0] > 0;
-  draft.throwTo({
-    from: "C",
-    to: cover,
-    release: ballAt - throwTime(metres, 35),
-    arrive: ballAt,
-    throwMotion: "catcher_throw",
-    catchMotion: "field_tag",
-    clear: batterOnRight === (draft.get("C").track.throws === "R"),
-  });
-  fielder.reach("glove", tagAt, leg, 0.35);
+  const clearBatter = batterOnRight === (draft.get("C").track.throws === "R");
+  if (measured && !taken) {
+    // No throw leaves the ball with the catcher. An unrecovered throw
+    // follows its measured flight past the bag without a catch or tag.
+    if (pass?.path) {
+      const catcher = draft.get("C");
+      catcher.face(release - 0.6, yawToward(catcher.where(release).at, bagSpot(bag)), 0.3);
+      catcher.sync({ motion: "catcher_throw", marker: "release", at: release, clear: clearBatter });
+      draft.passToHand("C", release);
+      const seconds = pass.path.points.at(-1)![0] / TICKS;
+      const path = recordedThrow(
+        pass.path,
+        seconds,
+        release,
+        release + seconds,
+        catcher.hand("throwing", release),
+      );
+      draft.fly(...path);
+      draft.dead(release + seconds, path.at(-1)!.to);
+    }
+  } else {
+    draft.throwTo({
+      from: "C",
+      to: cover,
+      release,
+      path:
+        measured && pass?.path && ballAt > release
+          ? (hand, glove) =>
+              recordedThrow(pass.path!, ballAt - release, release, ballAt, hand, glove)
+          : undefined,
+      arrive: ballAt,
+      throwMotion: "catcher_throw",
+      catchMotion: swipe ? "field_tag" : "field_catch_chest",
+      clear: clearBatter,
+    });
+    if (swipe) fielder.reach("glove", tagAt, leg, 0.35);
+  }
 
-  const calledAt = tagAt + 0.55;
+  const safeAt = measured?.retouch === undefined ? arrive : clock(measured.retouch);
+  const calledAt = Math.max(tagAt, event.success ? safeAt : 0) + 0.55;
   callAtBag(draft, bag, {
     t: calledAt,
     call: event.success ? "safe" : "out",

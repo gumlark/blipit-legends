@@ -297,7 +297,7 @@ describe("a season of two leagues with divisions", () => {
     await checkSchedule(second);
   });
 
-  it("can be generated, with 16 names that need no number", async () => {
+  it("generates 16 distinct team names and freezes every player’s measurements", async () => {
     const season = await store.quickStart({
       masterSeed: "qs_16",
       dhEnabled: true,
@@ -310,6 +310,22 @@ describe("a season of two leagues with divisions", () => {
     expect(new Set(names).size).toBe(16);
     expect(names.join()).not.toMatch(/\d/);
     expect(teams.map((t) => t.customTeamId)).toContain(season.userCustomTeamId);
+
+    // Generated players follow the same enrollment path as edited rosters.
+    for (const { rosterSnapshot } of teams) {
+      for (const section of ["lineup", "bench", "pitchers"]) {
+        const players = rosterSnapshot[section] as { look?: unknown }[];
+        expect(players.length).toBeGreaterThan(0);
+        for (const player of players) {
+          expect(player.look).toEqual({
+            height: expect.any(Number),
+            weightKg: expect.any(Number),
+            bulk: expect.any(Number),
+            softness: expect.any(Number),
+          });
+        }
+      }
+    }
   });
 
   it.each([

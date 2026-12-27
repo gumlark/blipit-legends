@@ -371,6 +371,11 @@ describe("AppShell", () => {
       renderAppShell(url);
       expect(screen.queryByTestId("app-volume-bar")).toBeNull();
       await userEvent.click(screen.getByTestId("header-settings"));
+      const panel = within(screen.getByTestId("header-panel"));
+      expect(panel.getByRole("heading", { name: "Settings" })).toBeVisible();
+      const backup = panel.queryByRole("link", { name: "Back up or restore progress" });
+      if (url === "/game") expect(backup).toBeNull();
+      else expect(backup).toHaveAttribute("href", "/recover/");
       expect(screen.getByRole("slider", { name: /announcement volume/i })).toBeVisible();
       expect(screen.getByRole("slider", { name: /music volume/i })).toBeVisible();
       expect(screen.getByRole("slider", { name: /alert volume/i })).toBeVisible();

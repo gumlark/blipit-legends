@@ -7,12 +7,8 @@ import type { Strategy } from "./playerTypes";
 import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
 
 /**
- * Increments the pitching team's pitch count.
- * Called once per pitch event to a batter in this engine:
- * balls, called/swinging strikes, fouls (whether count advances or stays),
- * balls in play, and intentional_walk events all count.
- * An intentional walk is modeled as a single pitch event here (not four pitches as in real baseball).
- * Steal attempts do NOT count — they are baserunning events, not pitches to the batter.
+ * Count each ball, called or swinging strike, foul and ball in play as one pitch.
+ * An intentional walk contributes one pitch event here. A steal attempt contributes none.
  */
 export const incrementPitchCount = (state: State): State => {
   const pitchingTeam = (1 - (state.atBat as number)) as 0 | 1;

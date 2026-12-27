@@ -23,13 +23,32 @@ import {
   shiftArms,
   UNMOVED,
 } from "../motion";
+import { ankleOver } from "../motion/frame";
 import { solePoint } from "../motion/reach";
-import type { Side } from "../motion/skeleton";
+import { boneLength, boneOffset, REST_SKELETON, type Side } from "../motion/skeleton";
+import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
 import type { Quat } from "../motion/types";
-import { axisAngle, cross, fromBasis, multiply, normalize, reject } from "../motion/vec";
+import {
+  add,
+  addScaled,
+  axisAngle,
+  clamp,
+  cross,
+  dot,
+  fromBasis,
+  fromYawPitchRoll,
+  length,
+  mix,
+  multiply,
+  normalize,
+  reject,
+  rotate,
+  sub,
+} from "../motion/vec";
 import { flightPosition } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
+import { loadStance } from "./stance";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
@@ -159,8 +178,10 @@ const strideGoesOn = (track: ActorTrack, before: ActorSegment, after: ActorSegme
   return Math.max(...[-0.05, 0.05].map((d) => sampleRoot(track, t0 + d).speed)) > UNDER_WAY;
 };
 
-/** Side steps leave from the ready stance and end in it, and place their own feet. */
+/** A sliding stop carries its own feet even after a short approach or a
+ * last turn. Planting stopping steps here leaves the trail foot behind. */
 const slidesOn = (before: ActorSegment, after: ActorSegment): boolean =>
+  after.motion === "field_slide" ||
   (before.motion === "field_ready" && after.motion === "field_shuffle") ||
   before.motion === "field_shuffle";
 
@@ -650,9 +671,14 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     const running = RUNS.has(seg.motion);
     return { from, before, after, turn, travel: [x, z] as const, stopping, running };
   };
+  // A skid into a kneeling throw has no standing steps. Its own leg
+  // transfer starts where the throw interrupts the skid.
+  const kneelingThrow = track.kneeThrows?.some((at) => at >= t0 && at - t0 <= KNEEL_LEAD + 1e-4);
   const goesOn =
-    start.segment > 0 &&
-    (strideGoesOn(track, segments[start.leaving], seg) || slidesOn(segments[start.leaving], seg));
+    kneelingThrow ||
+    (start.segment > 0 &&
+      (strideGoesOn(track, segments[start.leaving], seg) ||
+        slidesOn(segments[start.leaving], seg)));
   let t1 = end(HURRIED);
   let steps = reach(t1);
   if (goesOn || !needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
@@ -785,12 +811,53 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
 /** Seconds before and after a greeting that a hand is led to the other one. */
 const AIMED = 0.26;
 
+/** A nearby bobble after a feet-first stop is one recovery. Start the
+ * scoop as the cleat plants, retaining the skid's feet and the turn's steps. */
+const intoScoop = (track: ActorTrack, t: number, i: number, pose: BodyPose): BodyPose => {
+  const { segments } = track;
+  const { motion } = segments[i];
+  if (motion !== "field_slide" && motion !== "field_ground") return pose;
+  const index = motion === "field_slide" ? i : i - 1;
+  const slide = segments[index];
+  const pickup = segments[index + 1];
+  if (slide?.motion !== "field_slide" || pickup?.motion !== "field_ground") return pose;
+
+  const lift = smooth(clamp01((t - slide.t0 + slide.offset - 1.42) / 0.5));
+  const touch = getMotionInfo(pickup.motion, pickup.params).markers.catch!;
+  const when = pickup.t0 - pickup.offset + touch;
+  if (lift <= 0 || t >= when) return pose;
+  const { at } = sampleRoot(track, pickup.t0);
+  const { at: end } = sampleRoot(track, when);
+  if (Math.hypot(end[0] - at[0], end[1] - at[1]) > 0.5) return pose;
+
+  // Enter the recorded bend with hands already down. Keep advancing
+  // into the original marker so the glove still arrives on time.
+  const crouch = sampleMotion(
+    pickup.motion,
+    touch - Math.min(0.18, (when - t) * 0.2),
+    pickup.params,
+  );
+  const x = pose.pelvis[0] - crouch.pelvis[0];
+  const z = pose.pelvis[2] - crouch.pelvis[2];
+  return {
+    ...blendPoses(pose, movePose(crouch, x, z, 0), lift),
+    footL: pose.footL,
+    footR: pose.footR,
+    footRotL: pose.footRotL,
+    footRotR: pose.footRotR,
+    footLoose: pose.footLoose,
+    kneeL: pose.kneeL,
+    kneeR: pose.kneeR,
+  };
+};
+
 /** The body with its feet, before the arms are moved clear of it and any hand is pulled to the ball. */
 export const bodyAt = (track: ActorTrack, t: number): BodyPose => {
-  const stepping = steppingAt(track, t);
-  const pose = holdsBat(track, t) ? closeOnBat(stepping, bottomHand(track)) : stepping;
   const { segments } = track;
-  if (RUNS.has(segments[segmentIndex(segments, t)].motion)) return easeLegs(pose);
+  const i = segmentIndex(segments, t);
+  const stepping = intoScoop(track, t, i, loadStance(track, segments[i], t, steppingAt(track, t)));
+  const pose = holdsBat(track, t) ? closeOnBat(stepping, bottomHand(track)) : stepping;
+  if (RUNS.has(segments[i].motion)) return easeLegs(pose);
   // The run is still in the body for as long as it blends into what comes next.
   const now = changeAt(track, t);
   if (!now || !RUNS.has(segments[now.start.leaving]?.motion)) return pose;
@@ -870,12 +937,19 @@ const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
 };
 
 /** The points a hand is on its way to or from, and how much each has of it. */
-const pullsOn = (track: ActorTrack, hand: HandKind, t: number): { target: Vec3; share: number }[] =>
+const pullsOn = (
+  track: ActorTrack,
+  hand: HandKind,
+  t: number,
+): { target: Vec3; share: number; motion: MotionName }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
     if (reach.hand !== hand || reach.like || !reach.target || off >= ease) return [];
-    return [{ target: reach.target, share: smooth(1 - off / ease) }];
+    // A quick throw can start before the glove has released a pickup.
+    // Keep the motion that owns the reach until its influence fades.
+    const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
+    return [{ target: reach.target, share: smooth(1 - off / ease), motion }];
   });
 
 /** How far the fingers close on a ball; most clips describe an empty hand. */
@@ -896,21 +970,224 @@ const graspBall = (pose: BodyPose, track: ActorTrack, share: number): BodyPose =
   return { ...pose, [grip]: pose[grip] + (BALL_GRIP - pose[grip]) * share };
 };
 
+/** The throw starts with a pivot 0.6 seconds before release. */
+const KNEEL_LEAD = 0.6;
+
+/** Tuck the throwing-side leg under the hips and plant the opposite cleat.
+ * Keep the throwing arc attached to the shoulder as the pelvis drops. */
+const kneeling = (pose: BodyPose, track: ActorTrack, t: number): BodyPose => {
+  const release = track.kneeThrows?.find((at) => t >= at - KNEEL_LEAD && t < at + 0.59);
+  if (release === undefined) return pose;
+  const right = track.throws === "R";
+  const elapsed = t - (release - KNEEL_LEAD);
+  // Use the first half of the pivot to brace and thread the knee.
+  const gather = KNEEL_LEAD / 2;
+  const tuck = smooth(clamp01(elapsed / gather));
+  const lift = smooth(clamp01((elapsed - 0.06) / (gather - 0.06)));
+  const hold = smooth(clamp01((release + 0.59 - t) / 0.39));
+  const [x, y, z] = pose.pelvis;
+  // Blend straight from the skid into the kneel. A standing crossfade capped at
+  // knee height used to propel the hips upward and then stop them halfway.
+  const kneelHeight = 0.5;
+  const start = tuck < 1 ? bodyAt(track, release - KNEEL_LEAD) : pose;
+  const diving = start.pelvisRot[1] > 0.6;
+  const brace = smooth(clamp01(elapsed / (diving ? 0.14 : 0.08)));
+  const height = start.pelvis[1] + (kneelHeight - start.pelvis[1]) * lift;
+  const drop = (height - y) * hold;
+  const lower = ([px, py, pz]: Vec3): Vec3 => [px, py + drop, pz];
+  const side = right ? 1 : -1;
+  const bent = [0, 1.08] as const;
+  const plant = [0, 0] as const;
+  const front = ankleOver({ ball: [x + side * 0.2, 0, z + 0.52], yaw: 0, pitch: 0 });
+  const back = ankleOver({ ball: [x - side * 0.21, 0, z - 0.45], yaw: 0, pitch: bent[1] });
+  const knee: Vec3 = [-side * 0.4, -1, 0.18];
+  const lead: Vec3 = [side * 0.18, 0, 1];
+  // Work from the actual skid. Blending the legs of a half-standing pose
+  // into another bend used to accelerate the rear foot twice in one step.
+  const from = tuck < 1 ? movePose(start, x - start.pelvis[0], z - start.pelvis[2], 0) : pose;
+  const lowerBody = blendPoses(
+    from,
+    {
+      ...pose,
+      pelvis: [x, height, z],
+      footL: right ? front : back,
+      footR: right ? back : front,
+      footRotL: right ? plant : bent,
+      footRotR: right ? bent : plant,
+      footLoose: undefined,
+      kneeL: right ? lead : knee,
+      kneeR: right ? knee : lead,
+    },
+    tuck * hold,
+  );
+  // Swing the cleats around the hips. In a straight blend the back
+  // foot crosses the lead ankle while the knees go through the dirt.
+  const arc = 4 * tuck * (1 - tuck);
+  // The rear cleat comes around the side it started on. Taking that
+  // direction from the blending foot can reverse it mid-swing and make
+  // the bent knee cut through the turf on a backhand dive.
+  const rear = right ? start.footR : start.footL;
+  const across = (rear[0] - start.pelvis[0]) * side > 0;
+  const forward = right ? lowerBody.footL : lowerBody.footR;
+  const backward = right ? lowerBody.footR : lowerBody.footL;
+  const trailing: Vec3 = [
+    backward[0] + side * arc * (across ? 0.05 : -0.24),
+    backward[1] + arc * 0.07,
+    backward[2] - arc * (across ? 0.22 : 0),
+  ];
+  const [kx, ky, kz] = mix(right ? from.kneeR : from.kneeL, knee, tuck * hold);
+  const folded = normalize([
+    kx + (across ? side * arc : 0),
+    ky + arc * (diving ? 0.5 : 0.1),
+    kz + arc * 1.15,
+  ]);
+  const [lx, ly, lz] = mix(right ? from.kneeL : from.kneeR, lead, tuck * hold);
+  const open = normalize([lx + side * arc * 0.25, ly + arc * 0.6, lz + arc * 1.6]);
+  const loose = lowerBody.footLoose;
+  const legs: BodyPose = {
+    ...pose,
+    pelvis: [x, y + drop, z],
+    footL: right ? forward : trailing,
+    footR: right ? trailing : forward,
+    footRotL: lowerBody.footRotL,
+    footRotR: lowerBody.footRotR,
+    footLoose: loose && [loose[0] * (right ? 1 - brace : 1), loose[1] * (right ? 1 : 1 - brace)],
+    kneeL: right ? open : folded,
+    kneeR: right ? folded : open,
+  };
+  // A loose boot rotates with the shin. As the heel rolls up, solve the
+  // ground clearance at the ball of the foot.
+  const support = right ? "l" : "r";
+  const boot = right ? "footL" : "footR";
+  const gap = solePoint(legs, support)[1];
+  legs[boot] = [forward[0], forward[1] - (gap < 0 ? gap : gap * brace * hold), forward[2]];
+
+  // The knee sweeps a circle around the hip-to-ankle axis. Rotate the
+  // bend to the dirt boundary if a low dive would fold through it.
+  if (tuck < 1) {
+    const rotation = fromYawPitchRoll(legs.pelvisRot);
+    for (const leg of ["l", "r"] as const) {
+      const pole = leg === "l" ? "kneeL" : "kneeR";
+      const hip = add(legs.pelvis, rotate(rotation, boneOffset(REST_SKELETON, `thigh_${leg}`)));
+      const ankle = leg === "l" ? legs.footL : legs.footR;
+      const { joint, bend } = solveJoint(
+        hip,
+        ankle,
+        legs[pole],
+        boneLength(REST_SKELETON, `thigh_${leg}`, `calf_${leg}`),
+        boneLength(REST_SKELETON, `calf_${leg}`, `foot_${leg}`),
+      );
+      // Roll over the throwing knee after a dive. Keeping the same
+      // bend direction throughout the roll avoids a flip under the hips.
+      const rearLeg = diving && leg !== support;
+      const floor = rearLeg ? 0.085 : 0.05;
+      if (!rearLeg && joint[1] >= floor) continue;
+      const axis = normalize(sub(ankle, hip));
+      const radius = length(reject(sub(joint, hip), axis));
+      const up = normalize(reject([0, 1, 0], axis));
+      const lateral = cross(axis, up);
+      const rise = clamp(
+        (bend[1] + (floor - joint[1]) / Math.max(radius, 1e-5)) / Math.max(up[1], 1e-5),
+        -1,
+        1,
+      );
+      const reach =
+        (rearLeg ? -side : dot(lateral, bend) < 0 ? -1 : 1) * Math.sqrt(1 - rise * rise);
+      const grounded = addScaled(addScaled([0, 0, 0], up, rise), lateral, reach);
+      const pressure = smooth(clamp01(Math.min(elapsed, gather - elapsed) / 0.055));
+      legs[pole] = rearLeg ? normalize(mix(bend, grounded, pressure)) : grounded;
+    }
+  }
+  return {
+    ...legs,
+    handL: lower(pose.handL),
+    handR: lower(pose.handR),
+  };
+};
+
+/** A sliding catch comes from the trunk. Reaching with the hips here
+ * would lift the whole fielder off the grass for a high catch. */
+const seatedReach = (pose: BodyPose, target: Vec3, weight: number, throws: "R" | "L"): BodyPose => {
+  const high = smooth(clamp01((target[1] - 0.25) / 0.85));
+  const ahead = clamp(target[2] - pose.pelvis[2] - 0.25, 0, 0.5);
+  const [yaw, recline, tilt] = pose.pelvisRot;
+  const [twist, bend, roll] = pose.chestRot;
+  const side = throws === "R" ? 1 : -1;
+  const seated: BodyPose = {
+    ...pose,
+    pelvisRot: [yaw, recline + weight * (0.24 + 0.62 * high + ahead), tilt],
+    // Counter the torso bend when the pocket reaches above the shoulder.
+    headRot: [pose.headRot[0], pose.headRot[1] - weight * high * 0.62, pose.headRot[2]],
+    // At a landing drop the pocket can be on the grass. Dip the
+    // glove-side shoulder so the wrist reaches it with the hips planted.
+    chestRot: [
+      twist,
+      bend,
+      roll + side * weight * ((high - 0.5) * 0.54 - 0.18 * smooth(clamp01(1 - target[1] / 0.25))),
+    ],
+  };
+  const reach = applyReach(seated, "glove", target, weight, throws);
+  return { ...reach, pelvis: [reach.pelvis[0], seated.pelvis[1], reach.pelvis[2]] };
+};
+
+/** When the hips pass over the heels for a low pickup, let the knees
+ * open to either side of the glove instead of folding under the ground. */
+const squat = (pose: BodyPose): BodyPose => {
+  const bend = 0.5 * smooth(clamp01((0.5 - pose.pelvis[1]) / 0.2));
+  if (!bend) return pose;
+  const open = ([x, y, z]: Vec3, side: number): Vec3 => normalize([x + side * bend, y + bend, z]);
+  return { ...pose, kneeL: open(pose.kneeL, 1), kneeR: open(pose.kneeR, -1) };
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
   const { throws } = track;
-  let pose = onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, scale);
+  let pose = kneeling(
+    onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, scale),
+    track,
+    t,
+  );
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
     let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
-    for (const { target, share } of pullsOn(track, hand, t)) {
+    const pulls = pullsOn(track, hand, t);
+    for (const { target, share } of pulls) {
       pull += share;
       goal = goal.map((v, n) => v + target[n] * share) as unknown as Vec3;
     }
     if (pull <= 0) continue;
     const target = toLocal(root, scale, goal.map((v) => v / pull) as unknown as Vec3);
-    pose = applyReach(pose, hand, target, Math.min(1, pull), throws);
+    const weight = Math.min(1, pull);
+    // Solve once for the common point. If two kinds of reach overlap,
+    // crossfade their stances instead of changing at a clip boundary.
+    const base = pose;
+    let total = 0;
+    for (const { motion, share } of pulls) {
+      if (share <= 0) continue;
+      let solved: BodyPose;
+      if (hand === "glove" && motion === "field_slide") {
+        solved = seatedReach(base, target, weight, throws);
+      } else if (hand === "glove" && (motion === "field_ground" || motion === "field_catch_high")) {
+        // Start leaning before full extension. Interpolate just the torso:
+        // rebuilding the elbow from a pose blend can rotate the wrist
+        // differently on either side of the exact ball contact frame.
+        const full = applyReach(base, hand, target, 1, throws);
+        solved =
+          weight === 1
+            ? full
+            : {
+                ...applyReach(base, hand, target, weight, throws),
+                pelvis: mix(base.pelvis, full.pelvis, weight),
+                chestRot: mix(base.chestRot, full.chestRot, weight),
+              };
+        if (motion === "field_ground") solved = squat(solved);
+      } else {
+        solved = applyReach(base, hand, target, weight, throws);
+      }
+      pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
+      total += share;
+    }
   }
   for (const reach of track.reaches) {
     if (!reach.like) continue;
@@ -926,9 +1203,41 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
+  if (track.spills) pose = followSpill(track, root, scale, pose, t);
   const onBall = graspAt(track, t);
   return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };
 };
+
+/** Follow the observed carom after a reaction delay, never the future pickup. */
+function followSpill(track: ActorTrack, root: Root, scale: number, pose: BodyPose, t: number) {
+  for (const samples of track.spills ?? []) {
+    const age = t - samples[0].t;
+    if (age <= 0.12 || age >= 1.4) continue;
+    let index = 0;
+    while (index + 1 < samples.length && samples[index + 1].t <= t) index++;
+    const last = samples[index],
+      before = samples[Math.max(0, index - 1)];
+    const span = Math.max(0.001, last.t - before.t);
+    const at = mix(before.at, last.at, clamp((t - last.t) / span, 0, 1));
+    const [x, , z] = toLocal(root, scale, at);
+    const dx = x - pose.pelvis[0],
+      dz = z - pose.pelvis[2];
+    const weight = smooth((age - 0.12) / 0.36) * smooth((1.4 - age) / 0.47);
+    const [yaw, pitch, tilt] = pose.headRot;
+    const turn = Math.atan2(dx, Math.max(0.15, dz)) - pose.pelvisRot[0] - pose.chestRot[0];
+    const dip =
+      Math.atan2(pose.pelvis[1] + 0.48, Math.max(0.4, Math.hypot(dx, dz))) -
+      pose.pelvisRot[1] -
+      pose.chestRot[1];
+    const headRot: Vec3 = [
+      yaw + (clamp(turn, -0.95, 0.95) - yaw) * weight,
+      pitch + (clamp(dip, -0.55, 0.65) - pitch) * weight,
+      tilt,
+    ];
+    return { ...pose, headRot };
+  }
+  return pose;
+}
 
 /** Where a ball sits in this actor's hand or glove. */
 export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 => {

@@ -22,7 +22,7 @@ import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAsRecorded, swingAt } from "./pitchSequence";
 import type { PlayScript } from "./playScript";
 import { recordedPitchOf } from "./recordedPitch";
-import { ScriptDraft } from "./scriptDraft";
+import { type MovementSource, ScriptDraft } from "./scriptDraft";
 import { significanceOf } from "./significance";
 import type { Stage } from "./stage";
 import { playSteal } from "./steal";
@@ -30,6 +30,7 @@ import { playAsRecorded, recordedPlayOf } from "./trackPlay";
 import { makeRoom, standDown, watchPlay } from "./watching";
 
 export interface BuildOptions {
+  movement?: MovementSource;
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
   stage: Stage | null;
   pacing: Exclude<Pacing, "instant">;
@@ -68,7 +69,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const { stage, pacing, fromStands = false, plans } = options;
   const pens = (seconds: number) => ({ stage, plans, seconds, fromStands });
   const bench = (seconds: number) => ({ stage, seconds });
-  const draft = new ScriptDraft(event.before, options.saved);
+  const draft = new ScriptDraft(event.before, options.saved, options.movement);
   draft.significance = significanceOf(event);
 
   if (event.kind !== "pitch" && event.kind !== "steal") {

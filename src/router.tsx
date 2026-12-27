@@ -9,7 +9,7 @@ import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
-import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishEngineGame";
 import { type HomeLeagues, loadHomeLeagues } from "@feat/leagues/utils/homeLeagues";
 import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { leagueGamePath } from "@shared/utils/gamePath";

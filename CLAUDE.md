@@ -74,35 +74,30 @@ Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` i
 
 `InstructionsModal`, `SavesModal`, and `DecisionPanel` are lazy-loaded via `React.lazy()` in `GameControls/index.tsx`.
 
-### Gameplay Context (Simulation Engine)
+### Game engine and screens
 
-On current `master`, `packages/engine` (`@blipit/engine`) plays every new game: rules, players' decisions and the ball. `src/features/gameplay/engineAdapter/` connects it to the screens. The earlier engine in `src/features/gameplay/context/` remains for old saves and as a fallback. The #537 engine-package cutover removes that runtime path; check the checked-out branch's architecture and persistence docs before relying on compatibility behavior.
+`packages/engine` (`@blipit/engine`) plays every game, including skipped league games. It handles rules, player decisions and ball movement. Follow the layer boundaries in [the package README](packages/engine/README.md).
 
-On current `master`, `src/features/gameplay/context/` holds the screens' state and the earlier engine, which remains for old saves and load fallback. State lives in React Context backed by `useReducer` — not Redux. A separate `logReducer` tracks play-by-play announcements. The #537 cutover branch removes the earlier engine runtime; follow that branch's docs and source.
-
-**Cycle-free module order (enforced — do not break):**
-`strategy` → `advanceRunners` → `gameOver` → `playerOut` → `hitBall` → `buntAttempt` → `playerActions` → `reducer`
-
-No module may import from a module later in this chain.
+`src/features/gameplay/engineAdapter/` connects the engine to the app. `src/features/gameplay/context/` holds the screens’ state in React Context. A separate `logReducer` tracks play-by-play announcements. If the game cannot start, preserve progress and allow a retry.
 
 Auto-play is driven by `useAutoPlayScheduler` — a speech-gated `setTimeout` loop that calls `handlePitch()` and pauses for Manager Mode decisions.
 
 ### Persistence
 
-| What                                                  | Where                                                                                              |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Earlier-engine saves + event log                      | RxDB (`saves` + `events` collections)                                                              |
-| New-engine games + events                             | RxDB (`engineGames` + `engineEvents` collections)                                                  |
-| Custom teams                                          | RxDB (`teams` + `players` collections)                                                             |
-| Career stats                                          | RxDB (`completedGames`, `batterGameStats` + `pitcherGameStats` collections)                        |
-| League seasons and engine games                       | RxDB (`seasons`, `seasonTeams`, `seasonGames`, `seasonPlayerState`, `engineGames`, `engineEvents`) |
-| UI preferences (speed, volume, managerMode, strategy) | `localStorage`                                                                                     |
+| What                                                  | Where                                                                       |
+| ----------------------------------------------------- | --------------------------------------------------------------------------- |
+| Previous save format + event log                      | RxDB (`saves` + `events` collections)                                       |
+| Games + events                                        | RxDB (`engineGames` + `engineEvents` collections)                           |
+| Custom teams                                          | RxDB (`teams` + `players` collections)                                      |
+| Career stats                                          | RxDB (`completedGames`, `batterGameStats` + `pitcherGameStats` collections) |
+| League seasons                                        | RxDB (`seasons`, `seasonTeams`, `seasonGames`, `seasonPlayerState`)         |
+| UI preferences (speed, volume, managerMode, strategy) | `localStorage`                                                              |
 
-On current `master`, earlier-engine game state is flushed to RxDB on `GamePage` unmount via `useRxdbGameSync`; engine-package games use the engine game keeper and `EngineGameStore`. **RxDB schema changes MUST bump `version` and add a migration strategy** — same-version schema changes cause a DB6 hash mismatch for all existing users. For the #537 cutover, inspect the branch's old-save migration and unavailable-save behavior.
+The game keeper saves progress through `EngineGameStore`. See [saved games and conversion](docs/rxdb-persistence.md#saved-games-and-conversion) before changing how the app opens a previous save format. **RxDB schema changes MUST bump `version` and add a migration strategy** — same-version schema changes cause a DB6 hash mismatch for all existing users.
 
 ### Seeded Randomness
 
-New games use keyed draws from `packages/engine/src/random/`: the same seed and draw key always give the same number, and the engine saves its seed rather than a mutable PRNG stream. Older-engine saves use the sequential PRNG in `src/shared/utils/rng.ts` and preserve its state for mid-game resumes. Never use `Math.random()` for simulation.
+The engine stores the seed with the game. `draw(seed, key)` in `packages/engine/src/random/` returns the same number for a given seed and purpose. Never use `Math.random()` for simulation.
 
 ## Critical Code Conventions
 
@@ -130,6 +125,10 @@ New games use keyed draws from `packages/engine/src/random/`: the same seed and 
 - Open `blipit.net` and `staging.blipit.net` with `?count=off`, in every new browser tab, so that the visit stays out of the players' numbers. Only to check the counting itself, use `?count=test&utm_source=setup_<word>`, in as few visits as that takes. How it works: `docs/analytics.md`, "Tests and AI visits".
 
 ## Testing Notes
+
+For real-world rules, rates, equipment, movement or audio, use [realism research](.agents/skills/blipit-realism-research/SKILL.md) to search public sources and cite the evidence.
+
+For gameplay footage, movement, body physics or an independent baseball audit, use the [baseball realism skills](docs/baseball-realism-review.md).
 
 - Unit tests co-located with source files; `@test/testHelpers` for shared setup.
 - E2E tests in `e2e/tests/` use `@playwright/test` against a `vite preview` build (production, not dev server).

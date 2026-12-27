@@ -1,6 +1,6 @@
-import { advance, type Game, type Phase } from "@blipit/engine";
+import { advance, type BatPhysics, type Game, type Phase } from "@blipit/engine";
+import type { PitchNote } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
-import type { PitchNote } from "@feat/gameplay/context/newEngine";
 
 import { milesPerHour, type Play } from "./play";
 import { nameOf } from "./teams";
@@ -14,12 +14,12 @@ const MOST_STEPS = 8;
  * What the batter is going to do with the next pitch. The engine doesn't report it, but a game
  * always goes on the same way, so a copy that is thrown away can be asked.
  */
-export const nextSwing = (game: Game): NextSwing | null => {
+export const nextSwing = (game: Game, physics?: BatPhysics): NextSwing | null => {
   let copy = game;
   for (let step = 0; step < MOST_STEPS; step++) {
     if (copy.phase.at === "plate") return copy.phase.swing;
     if (copy.open || copy.phase.at === "final") return null;
-    copy = advance(copy, { until: "phase" }).game;
+    copy = advance(copy, { physics, until: "phase" }).game;
   }
   return null;
 };

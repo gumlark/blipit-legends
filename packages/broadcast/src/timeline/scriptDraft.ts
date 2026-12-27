@@ -3,9 +3,10 @@ import { yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { flight } from "@blipit/scene3d/timeline/ballistics";
 import type { HandKind } from "@blipit/scene3d/timeline/sampling";
-import { turnBy } from "@blipit/scene3d/timeline/sampling";
+import { HAND_CHANGE, turnBy } from "@blipit/scene3d/timeline/sampling";
 import type {
   ActorRole,
+  ActorTrack,
   BallSegment,
   BattedDirection,
   Cue,
@@ -13,6 +14,7 @@ import type {
   SoundId,
 } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
+import type { PlayerCustomization } from "@feat/gameplay/context/playerTypes";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorOptions } from "./actorDraft";
@@ -47,6 +49,8 @@ interface Throw {
   throwMotion?: MotionName | null;
   /** Null when the receiver is already playing the motion that catches it. */
   catchMotion?: MotionName | null;
+  /** An open stance lets the receiver catch and tag without moving the feet. */
+  catchYaw?: number;
   /** The thrower steps clear of somebody standing on the throwing side. */
   clear?: boolean;
   /** There is time to stop and turn before the throw begins. */
@@ -61,6 +65,8 @@ interface Throw {
   ball?: BallDraft;
   /** The way from hand to glove, when it isn't straight through the air. */
   path?: (from: Vec3, to: Vec3) => BallSegment[];
+  /** A deflection touches the pocket without giving the receiver possession. */
+  secured?: boolean;
   /** How loud the catch is. */
   gain?: number;
 }
@@ -71,6 +77,9 @@ const TRANSFER = 0.8;
 const LET_GO = 0.2;
 
 /** Everything one script needs while it is being written. */
+export type MovementSource =
+  | ActorTrack["movement"]
+  | ((measurements?: PlayerCustomization["physical"]) => ActorTrack["movement"]);
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
   private readonly gameBall = new BallDraft();
@@ -95,10 +104,16 @@ export class ScriptDraft {
   constructor(
     private readonly state: State,
     private readonly saved?: SavedPlayerLooks,
+    private readonly movement?: MovementSource,
   ) {}
 
   add(options: ActorOptions): ActorDraft {
     const actor = new ActorDraft(options, physiqueOf(this.state, options, this.saved));
+    if (this.movement && options.playerId && options.team !== null) {
+      const fit = this.state.playerOverrides?.[options.team]?.[options.playerId]?.physical;
+      actor.track.movement =
+        typeof this.movement === "function" ? this.movement(fit) : this.movement;
+    }
     this.actors.set(options.role, actor);
     return actor;
   }
@@ -148,7 +163,10 @@ export class ScriptDraft {
     const from = Math.max(0, earliest, has ? last.t0 : 0);
     if (has && last.hand === "throwing") return ball.hold(from, by, "throwing");
     const until = Math.max(from, release - LET_GO);
-    ball.hold(this.get(by).handsMeet(from, until), by, "throwing");
+    // The renderer blends both hands over HAND_CHANGE. Centre that
+    // interval on the exchange, while the ball is still in the pocket.
+    const meet = this.get(by).handsMeet(from, until);
+    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing");
   }
 
   fly(...segments: BallSegment[]): void {
@@ -167,6 +185,7 @@ export class ScriptDraft {
     arrive,
     throwMotion = "field_throw",
     catchMotion = "field_catch_high",
+    catchYaw,
     clear,
     onward,
     unhurried,
@@ -174,11 +193,21 @@ export class ScriptDraft {
     then = "stand",
     ball = this.gameBall,
     path = (hand, glove) => [flight(release, arrive, hand, glove)],
-    gain = 0.7,
+    secured = true,
+    gain = secured ? 0.7 : 0.35,
   }: Throw): Vec3 {
     const thrower = this.get(from);
     const catcher = this.get(to);
-    const target = this.receive({ to, from, arrive, catchMotion, onward, then, stillComing });
+    const target = this.receive({
+      to,
+      from,
+      arrive,
+      catchMotion,
+      catchYaw,
+      onward,
+      then,
+      stillComing,
+    });
     if (throwMotion) {
       const start = Math.max(0, release - (unhurried ? 1.3 : 0.6));
       thrower.halt(start);
@@ -191,7 +220,7 @@ export class ScriptDraft {
     }
     this.passToHand(from, release, { ball });
     ball.fly(...path(thrower.hand("throwing", release), target));
-    ball.hold(arrive, to, "glove");
+    if (secured) ball.hold(arrive, to, "glove");
     this.sound(arrive, "glove_catch", target, gain);
     return target;
   }
@@ -201,11 +230,12 @@ export class ScriptDraft {
     from,
     arrive,
     catchMotion,
+    catchYaw,
     onward,
     then,
     stillComing,
   }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then" | "stillComing">> &
-    Pick<Throw, "onward">): Vec3 {
+    Pick<Throw, "onward" | "catchYaw">): Vec3 {
     const catcher = this.get(to);
     const source = this.get(from).where(arrive).at;
     if (!catchMotion) {
@@ -215,7 +245,7 @@ export class ScriptDraft {
     const here = catcher.where(arrive);
     const { yaw, turn } = onward
       ? squaredBetween(yawToward(here.at, source), yawToward(here.at, onward))
-      : { yaw: yawToward(here.at, source), turn: 0 };
+      : { yaw: catchYaw ?? yawToward(here.at, source), turn: 0 };
     // Turning would stop someone who is still on the way to the bag.
     const there = stillComing ? Math.min(catcher.arrival, arrive - SQUARES.latest) : 0;
     catcher.face(Math.max(0, arrive - SQUARES.first, there), yaw, 0.25);

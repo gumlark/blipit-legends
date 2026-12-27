@@ -15,7 +15,7 @@ A code review asks whether the code is right. A game review asks whether the gam
 - **Whoever wrote the change does not review it.** If that is you, say so at the top of the report and call it a self-check.
 - **Play first, then read the diff.** Reading first tells you what to see.
 - **Every finding has evidence:** a screenshot, a film sheet, a log line or a measurement, and how to get there again (seed, screen, inning or play number).
-- **Say what you did not judge.** Without a graphics card you cannot judge frame rate. You cannot hear. Emulated phones are not phones. A guess written as a check is worse than a gap.
+- **Say what you did not judge.** Without a graphics card you cannot judge frame rate. Judge sound only when you actually heard the recording. Emulated phones are not phones. A guess written as a check is worse than a gap.
 - **Report, don't fix.** Findings go to the author. Presentation never changes game rules, results or seeds.
 - One reviewer does all of this and takes each point of view in turn. Start subagents or party mode only when the person asks for them.
 
@@ -44,9 +44,9 @@ yarn install --immutable                 # don't link another checkout's node_mo
 yarn vite --port 5199 --host 127.0.0.1   # film.mjs needs this dev server
 ```
 
-When a review is part of a stack, identify the exact base and commits in the checked-out worktree before judging anything. #536's workspace/package and Turborepo changes are merged to `master`; #537 is the engine-package cutover based on that work. Review only what is present in the tested commit, and compare "new" versus "already there" against that PR's actual merge target; verify the current merge target rather than relying on this status note.
+When a review is part of a stack, identify the tested commit, its ancestry and the actual merge target. Compare the tested commit against that target to separate regressions from existing behavior.
 
-For engine cutover or save-opening changes, test older saves, migration and export paths, and league games that cannot be played. The #537 cutover removes the earlier-engine runtime fallback; do not assume a failed engine-package load will continue in the compatibility engine.
+For changes to game startup or loading, check a save in the previous format, a save that cannot be converted, and the export path. Interrupt loading and retry. Verify that a failed start preserves progress and leaves the league result undecided.
 
 Offline use, downloads and file sizes only show in a production build: `yarn build && yarn vite preview`. Without one, list them under "Not judged".
 
@@ -77,6 +77,8 @@ At most two 3D runs at a time on a machine without a graphics card. Both scripts
 **Then use what changed.** `play.mjs` only starts an exhibition game and answers its decisions. Saves, leagues, the team editor and anything else need a short Playwright script of your own; borrow the setup from `play.mjs`. Open it, cancel it, do it twice, do it while a decision waits, reload halfway.
 
 ## 4. Judge
+
+After playing, use [realism research](../blipit-realism-research/SKILL.md) for claims about real baseball. Compare the same game situation and cite the source beside the finding. Keep the first viewing separate from the research.
 
 Work through the lists that fit the size:
 

@@ -1,5 +1,6 @@
 import type {
   Bag,
+  Ballpark,
   FieldIntent,
   FieldSpot,
   GroundSpot,
@@ -14,7 +15,10 @@ import {
   ballAt,
   distance,
   fielderTime,
+  forecastBall,
   isAtFence,
+  KNEE_SPEED,
+  kneeThrow,
   LEG,
   LONG_THROW,
   REACH,
@@ -28,6 +32,10 @@ import {
 
 /** What anyone on the field can see. No dice, no throw that is about to go wrong. */
 export interface FieldView {
+  reference?: ThrowSupport;
+  support?: ReadonlyMap<PlayerId, ThrowSupport>;
+  physical?: boolean;
+  park?: Ballpark;
   tick: number;
   outs: number;
   caught: boolean;
@@ -47,12 +55,40 @@ export interface FieldView {
   forced: Readonly<Record<PlayerId, Bag>>;
   intents: Readonly<Record<PlayerId, FieldIntent | RunIntent>>;
 }
+interface ThrowSupport {
+  kneeRatio?: number;
+  windup: number;
+  kneeWindup: number;
+}
 type Ball = Extract<LivePlay["ball"], { path: unknown }>["path"];
 type Fielder = FieldView["fielders"][number];
 export type Runner = FieldView["runners"][number];
 
+/** Predict which leg can actually support the throw at release. A
+ * transfer can overlap a skid, but the drive starts on a planted knee or foot.
+ * Round up to the next live tick at the boundary between the two stances. */
+export function projectedThrow(
+  view: Pick<FieldView, "tick" | "reference" | "support">,
+  f: Fielder,
+  exchange: number,
+  metres: number,
+) {
+  const body = view.support?.get(f.id) ?? view.reference;
+  const support = Math.max(f.busyUntil, f.skid?.knees ?? 0);
+  const low = Math.max(exchange, (support - view.tick) / TICKS + (body?.kneeWindup ?? 0), 0);
+  if (kneeThrow(f, view.tick + Math.ceil(low * TICKS - 1e-9), metres))
+    return { ready: low, arm: f.arm * (body?.kneeRatio ?? KNEE_SPEED) };
+  const upright = Math.max(f.busyUntil, f.skid?.stand ?? 0);
+  return {
+    ready: Math.max(exchange, (upright - view.tick) / TICKS + (body?.windup ?? 0), 0),
+    arm: f.arm,
+  };
+}
+
 /** What everyone reads from the play: who gets the ball, who covers, and how long it takes. */
 export interface Reading {
+  /** Visible ball and estimated trajectory for this decision. */
+  ball: FieldView["ball"];
   chaser: PlayerId | null;
   meetAt: GroundSpot;
   /** Seconds until the chaser has it. */
@@ -103,7 +139,8 @@ const LEAVES: Partial<Record<FieldSpot, number>> = { P: 0.25, C: 0.25 };
 const readyIn = (view: FieldView, f: Fielder): number =>
   Math.max(0, f.busyUntil - view.tick) / TICKS;
 const travel = (view: FieldView, f: Fielder, to: GroundSpot, reach: number): number =>
-  readyIn(view, f) + fielderTime(f, to, reach);
+  Math.max(readyIn(view, f), ((f.skid?.stand ?? 0) - view.tick) / TICKS) +
+  fielderTime(f, to, reach);
 
 /** Seconds a runner needs to reach a bag ahead. */
 export const runnerTo = (view: FieldView, r: Runner, bag: Bag): number =>
@@ -131,7 +168,7 @@ const spotsOf = (view: FieldView, path: Ball): Spot[] => {
     if (
       tick >= end ||
       (height < standing.top && !(gone && !landed)) ||
-      (leaps && !gone && isAtFence([x, z]))
+      (leaps && !gone && isAtFence([x, z], view.park))
     )
       spots.push({ at: [x, z], in: (tick - view.tick) / TICKS, landed, height });
     if (!(tick < end)) return spots;
@@ -174,7 +211,8 @@ const findChaser = (view: FieldView) => {
   if (view.ball.mode === "held") return none;
   const { path, mode } = view.ball;
   // A throw is for whoever it is meant for, until it has gone by.
-  if (mode === "thrown" && view.tick <= path.startTick + path.lands + 2) return none;
+  if (mode === "thrown" && view.tick <= path.startTick + (path.arrives ?? path.lands) + 2)
+    return none;
   const batted = mode === "batted";
   const spots = spotsOf(view, path);
   const last = spots[spots.length - 1]!;
@@ -273,7 +311,7 @@ const findRelay = (
   const { ball } = view;
   if (ball.mode === "thrown" && typeof ball.to !== "number") {
     // He gives a target, and only sees where it is really going once it is near.
-    const down = ball.path.startTick + ball.path.lands;
+    const down = ball.path.startTick + (ball.path.arrives ?? ball.path.lands);
     const man = view.fielders.find((f) => f.id === ball.to)!;
     const { x, z } = down - view.tick < NEAR * TICKS ? ballAt(ball.path, down) : man;
     return { id: ball.to, at: [x, z] };
@@ -338,7 +376,22 @@ const findCover = (
   return cover;
 };
 
+const forecast = (view: FieldView) => {
+  const { ball, tick, park } = view;
+  if (ball.mode === "held" || (!view.physical && !ball.path.spins)) return;
+  let target: GroundSpot | undefined;
+  if (ball.mode === "thrown") {
+    const man = view.fielders.find((f) => f.id === ball.to);
+    if (typeof ball.to === "number") target = BAG_AT[ball.to];
+    else if (man) target = [man.x, man.z];
+  }
+  return forecastBall(ball.path, tick, ball.mode, park, target);
+};
+
 export const readPlay = (view: FieldView): Reading => {
+  const estimated = forecast(view);
+  if (estimated && view.ball.mode !== "held")
+    view = { ...view, ball: { ...view.ball, path: estimated } };
   const chase = findChaser(view);
   const by = (id: PlayerId | null | undefined) => view.fielders.find((f) => f.id === id);
   const holder = view.ball.mode === "held" ? view.ball.by : null;
@@ -359,10 +412,11 @@ export const readPlay = (view: FieldView): Reading => {
   const send = (f: Fielder, at: GroundSpot, ready: number, bag: Bag): number => {
     const far = distance(at, BAG_AT[bag]);
     const passes = isOutfield(f.spot) && far > relayFrom(bag);
+    const { ready: set, arm } = projectedThrow(view, f, ready, far);
     const flies = passes
       ? throwTime(42, f.arm) + releaseTime("SS", true) + throwTime(far - 42, 34)
-      : throwTime(far, f.arm);
-    return Math.max(ready + flies, coverIn(bag));
+      : throwTime(far, arm);
+    return Math.max(set + flies, coverIn(bag));
   };
   const from = (f: Fielder, at: GroundSpot, wait: number, bag: Bag, quick: boolean): number => {
     const settled = chase.inAir && wait - travel(view, f, at, standing.reach) > SETTLED;
@@ -396,5 +450,5 @@ export const readPlay = (view: FieldView): Reading => {
     const f = by(chase.chaser);
     return f ? from(f, chase.meetAt, chase.meetIn, bag, false) : NEVER;
   };
-  return { ...chase, relay, cover, ballTo, coverIn };
+  return { ball: view.ball, ...chase, relay, cover, ballTo, coverIn };
 };

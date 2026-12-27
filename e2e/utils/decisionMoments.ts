@@ -23,9 +23,9 @@ export const runnerOn = (base: 0 | 1 | 2) => ({
 });
 
 /**
- * The engine asks its own questions when the situation calls for them, and pays no attention to the
- * one that waits in an old save. These are situations that call for each. The save itself, with a
- * runner on second and one out in the seventh, calls for a pinch hitter.
+ * Start each synthetic situation before a question has been asked. The loaders clear
+ * the fixture's saved pinch-hitter prompt so the engine can ask about the new situation.
+ * An unchanged snapshot with a pending question reopens that exact decision.
  */
 export const ASKED_WHEN: Record<Question, DecisionMoment> = {
   "3-0 count": { state: { balls: 3 } },

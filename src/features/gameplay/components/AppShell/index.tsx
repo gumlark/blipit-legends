@@ -4,6 +4,7 @@ import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControl
 import { GameHeaderActions, HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
+import Icon from "@shared/components/Icon";
 import UpdateButton from "@shared/components/UpdateButton";
 import { isGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
@@ -223,21 +224,30 @@ const AppShell: React.FunctionComponent = () => {
         openSaves={openSaves}
         onPanelChange={setPanelOpen}
         settings={
-          <AppVolumeBar data-testid="app-volume-bar">
-            <VolumeControls
-              showLabels
-              announcementVolume={volume.announcementVolume}
-              alertVolume={volume.alertVolume}
-              musicVolume={volume.musicVolume}
-              onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
-              onAlertVolumeChange={volume.handleAlertVolumeChange}
-              onMusicVolumeChange={volume.handleMusicVolumeChange}
-              onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
-              onToggleAlertMute={volume.handleToggleAlertMute}
-              onToggleMusicMute={volume.handleToggleMusicMute}
-            />
-            {!isGameRoute && <a href="/recover/">Back up or restore progress</a>}
-          </AppVolumeBar>
+          <>
+            <h2>Settings</h2>
+            <AppVolumeBar data-testid="app-volume-bar">
+              <VolumeControls
+                showLabels
+                announcementVolume={volume.announcementVolume}
+                alertVolume={volume.alertVolume}
+                musicVolume={volume.musicVolume}
+                onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
+                onAlertVolumeChange={volume.handleAlertVolumeChange}
+                onMusicVolumeChange={volume.handleMusicVolumeChange}
+                onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
+                onToggleAlertMute={volume.handleToggleAlertMute}
+                onToggleMusicMute={volume.handleToggleMusicMute}
+              />
+            </AppVolumeBar>
+            {!isGameRoute && (
+              <a href="/recover/">
+                <Icon name="saves" size={20} />
+                Back up or restore progress
+                <Icon name="back" size={16} />
+              </a>
+            )}
+          </>
         }
       />
       <GameHeaderActions.Provider value={dialogs}>

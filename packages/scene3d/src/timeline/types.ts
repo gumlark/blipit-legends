@@ -72,6 +72,7 @@ export interface ReachConstraint {
 }
 
 export interface ActorTrack {
+  movement?: import("./stance").Movement;
   role: ActorRole;
   team: 0 | 1 | null;
   playerId: string | null;
@@ -81,6 +82,10 @@ export interface ActorTrack {
   path: PathKey[];
   segments: ActorSegment[];
   reaches: ReachConstraint[];
+  /** Times of low releases before the fielder regained their feet. */
+  kneeThrows?: number[];
+  /** Observed positions after the glove loses a sliding catch. */
+  spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */
   ballInHand?: readonly (readonly [from: number, to: number])[];
   equipment: {
@@ -98,7 +103,18 @@ export interface ActorTrack {
 export type BallSegment =
   | { t0: number; t1: number; kind: "held"; by: ActorRole; hand: "glove" | "throwing" }
   /** Constant-acceleration flight; `accel` includes gravity plus pitch break. */
-  | { t0: number; t1: number; kind: "flight"; from: Vec3; to: Vec3; accel: Vec3 }
+  | {
+      t0: number;
+      t1: number;
+      kind: "flight";
+      from: Vec3;
+      to: Vec3;
+      accel: Vec3;
+      /** True for another sample on this arc, false for a hop or wall deflection.
+       * Absent on an independent flight, such as a pitch, throw or hit. */
+      continuation?: boolean;
+      /** Recorded angular velocity about world axes, rad/s. */ spin?: Vec3;
+    }
   | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }
   | { t0: number; t1: number; kind: "dead"; at: Vec3 };
 

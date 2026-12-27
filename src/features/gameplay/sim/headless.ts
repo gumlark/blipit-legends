@@ -32,7 +32,7 @@ export interface HeadlessGameOptions {
 
 export interface HeadlessGame {
   finalState: State;
-  /** PRNG position after the last pitch. Null on the new engine, which has its own. */
+  /** PRNG position after the last pitch. Sessions use keyed draws and return null. */
   rngState: number | null;
 }
 

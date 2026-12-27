@@ -47,20 +47,28 @@ const footAt = (side: Side, { stood, lands, swing, heel }: PushOff): Placed => {
   const [from, to] = [placedFoot(stood, side), placedFoot(lands[side], side)];
   const k = swing[side];
   const round = wrap(to.yaw - from.yaw);
-  const up = lerp(from.pitch, Math.max(from.pitch, PUSHING), smooth(heel[side]));
+  // A long second step needs the heel up before the toe leaves its
+  // mark. Otherwise the trailing leg pulls the hips down mid-stride.
+  const far = Math.hypot(to.ball[0] - from.ball[0], to.ball[2] - from.ball[2]);
+  const drive = smooth(far / (THIGH + SHIN) - 2);
+  const push = PUSHING + 8 * DEG * drive;
+  const up = lerp(from.pitch, Math.max(from.pitch, push), smooth(heel[side]));
   // A foot pivots on its ball once the heel is up.
   const pivot = smooth((heel[side] - 0.4) / 0.6) * 0.35;
   const { loose } = from;
   if (k <= 0) return { ball: from.ball, yaw: from.yaw + round * pivot, pitch: up, loose };
   // The heel comes up first and the foot follows the knee: it is highest early on, behind the body,
   // and comes in low. Carried ahead at that height it would be someone climbing a stair.
-  const along = smooth(k ** 1.35);
-  const far = Math.hypot(to.ball[0] - from.ball[0], to.ball[2] - from.ball[2]);
+  // Bring the cleat forward sooner on a long stride, easing the lift
+  // from rest at toe-off. The landing time and both anchors stay fixed.
+  const along = smooth(k ** lerp(1.35, 1, drive));
+  const lift = (amount: number) => amount ** (1 + 0.5 * drive);
   const [x, y, z] = mix(from.ball, to.ball, along);
   const high = 0.03 + 0.09 * Math.min(1, far);
-  const trailing = 44 * DEG * Math.min(1, far) * Math.sin(Math.PI * Math.min(1, k * 1.4));
+  const trailing =
+    (92 * DEG - push) * Math.min(1, far) * lift(Math.sin(Math.PI * Math.min(1, k * 1.4)));
   return {
-    ball: [x, y + high * EARLY * k * (1 - k) ** 2, z],
+    ball: [x, y + high * lift(EARLY * k * (1 - k) ** 2), z],
     yaw: from.yaw + round * lerp(pivot, 1, along),
     pitch: lerp(up, to.pitch, along) + trailing,
     loose: lerp(loose, to.loose, along),

@@ -140,31 +140,124 @@ export const runAsRecorded = (
   const ballBy = (bag: Bag, t: number): number | undefined =>
     atBags.filter((ball) => ball.bag === bag && ball.t > t - 2).sort((a, b) => a.t - b.t)[0]?.t;
 
+  const measured = (move: RunnerMove, bag: Bag) =>
+    play.track.slides?.find((s) => s.runner === move.playerId && s.bag === bag + 1 && s.way === 1);
+
   /** Runs somebody to a bag. Returns when they got there, and how. */
   const run = (
     trip: Trip,
-    { to, arrive, finish: wanted }: { to: Bag; arrive: number; finish: Finish },
+    {
+      to,
+      arrive,
+      finish: wanted,
+      turnLimit,
+    }: { to: Bag; arrive: number; finish: Finish; turnLimit?: number },
   ): { at: number; finish: Finish; ballAt?: number } => {
     const { from } = trip.move;
-    const start = startOf(trip, { to, arrive });
+    const slide = measured(trip.move, to);
+    let start = startOf(trip, { to, arrive });
+    // A runner racing home can cross standing up. Use the same recorded
+    // first step as on a direct slide so the lead does not compress the sprint.
+    if (
+      (slide || to === 3) &&
+      from !== "batter" &&
+      to === from + 1 &&
+      caughtAt === null &&
+      trip.way.length
+    ) {
+      const bag = bagSpot(to);
+      const lead = distance(trip.way[0].at, bag);
+      const first = trip.way.findIndex(({ at }) => distance(at, bag) < lead - 0.05);
+      if (first > 0) start = Math.max(earliest, Math.min(start, trip.way[first - 1].t));
+    }
     // Out of the box a hitter is a few strides up the line already, and running.
     const possible =
       from === "batter"
         ? start + (distance(draft.get("batter").where(start).at, bagSpot(0)) + to * LEG) / FASTEST
         : start + metresTo(from, to) / FASTEST + GETS_GOING;
-    const there = Math.max(arrive, possible);
+    const tick = slide?.contact ?? slide?.points.at(-1)?.[0];
+    const there = tick === undefined ? Math.max(arrive, possible) : clock(tick);
     const ballAt = ballBy(to, there);
-    const stops = wanted === "round" && turnFor({ arrive: there, ballAt }) === 0;
+    const stops = wanted === "round" && turnFor({ arrive: there, ballAt, turnLimit }) === 0;
     // Nobody pulls up on a bag with the ball right behind them. Otherwise they slow down into it.
     const hurried = stops && ballAt !== undefined && ballAt - there < CLOSE;
-    const finish: Finish = hurried ? (to === 0 ? "through" : "slide") : wanted;
-    const at = stops && !hurried ? Math.max(there, possible + SLOWS_DOWN) : there;
+    const finish: Finish = slide ? "slide" : hurried ? (to === 0 ? "through" : "slide") : wanted;
+    const at = !slide && stops && !hurried ? Math.max(there, possible + SLOWS_DOWN) : there;
     runBases(draft, roleOf(trip.move), {
-      ...{ from, to, start, finish, arrive: at, ballAt },
+      ...{ from, to, start, finish, arrive: at, ballAt, turnLimit },
       slide: slideFor(live, trip.move, to),
+      recordedSlide: slide && { track: slide, zero: contactAt },
       speed: from === "batter" ? OUT_OF_BOX : undefined,
     });
     return { at, finish, ballAt };
+  };
+
+  // A runner scrambling back after a catch already ran part of the next leg.
+  // Follow that path to the turn and use the measured limb on the return.
+  const retreat = ({ move, way }: Trip) => {
+    const track = play.track.slides?.findLast((s) => s.runner === move.playerId && s.way === -1);
+    const tick = track?.contact ?? track?.points.at(-1)?.[0];
+    if (!track || tick === undefined) return;
+    const role = roleOf(move);
+    const bag = (track.bag - 1) as Bag;
+    const arrive = clock(tick);
+    // Split the path where the runner actually reversed. Following the whole
+    // route as one run puts a hairpin at full speed and a stop mid-return.
+    const base = bagSpot(bag);
+    const turn = way.findLast(
+      ({ at, t }, i) =>
+        i > 0 &&
+        i + 1 < way.length &&
+        t < clock(track.start) &&
+        distance(at, base) >= distance(way[i - 1].at, base) &&
+        distance(at, base) > distance(way[i + 1].at, base),
+    );
+    const start = Math.min(turn?.t ?? clock(track.start), arrive - 0.95);
+    if (start > contactAt + 0.2 && way.length) {
+      const runner = draft.get(role);
+      const lead = runner.where(contactAt).at;
+      const initial = way[0].at;
+      // The staged lead may be shorter than the simulated one. Blend it
+      // into the first few metres instead of doubling back to pick it up.
+      const blend = distance(lead, initial) + 1;
+      // On a caught fly the runner can be far off the base at contact,
+      // return to tag up, then break again. Scale the first excursion to
+      // the staged lead. Measuring from the initial position on both legs
+      // would take the runner toward the base twice on the way back.
+      const off = distance(initial, base);
+      const retag =
+        move.from === bag && caughtAt !== null && off > distance(lead, base)
+          ? way.find(({ t, at }) => t < start && distance(at, base) < 0.05)
+          : undefined;
+      let weight = 1;
+      const route = way.map(({ t, at }): Stop => {
+        weight = retag
+          ? t < retag.t
+            ? distance(at, base) / off
+            : 0
+          : Math.min(weight, Math.max(0, 1 - distance(at, initial) / blend));
+        return {
+          t,
+          at: [at[0] + (lead[0] - initial[0]) * weight, at[1] + (lead[1] - initial[1]) * weight],
+        };
+      });
+      follow(runner, route, {
+        from: contactAt + 0.2,
+        until: start,
+        pace: FASTEST,
+        spot: turn?.at,
+        brakeAtTurns: true,
+      });
+    }
+    runBases(draft, role, {
+      from: bag,
+      to: bag,
+      start,
+      arrive,
+      finish: "slide",
+      recordedSlide: { track, zero: contactAt },
+    });
+    return track.retouch === undefined ? arrive : clock(track.retouch);
   };
 
   const lastOut = Math.max(...outs.map(({ t }) => t));
@@ -178,11 +271,14 @@ export const runAsRecorded = (
     // A tag counts for the bag it was nearest to, which can be the one they came from.
     const behind = (reached === "batter" ? 3 : reached) as Bag;
     const near = distance(here, bagSpot(behind)) < distance(here, bagSpot(ahead)) ? behind : ahead;
-    const bag = out.bag ?? near;
+    const advance = play.track.slides?.findLast((s) => s.runner === move.playerId && s.way === 1);
+    const bag = advance ? ((advance.bag - 1) as Bag) : (out.bag ?? near);
     const left = distance(here, bagSpot(bag));
     const more = out.t < lastOut;
     let there = out.t;
-    if (back || (out.how === "tag" && (left > SLIDES_FROM || bag !== ahead))) {
+    const returned = !advance ? retreat(trip) : undefined;
+    if (returned !== undefined) there = returned;
+    else if (!advance && (back || (out.how === "tag" && (left > SLIDES_FROM || bag !== ahead)))) {
       // Caught between two bags, or on the way back to one.
       const start = move.from === "batter" ? leaveBox(live) : contactAt + 0.22;
       follow(draft.get(role), way, { from: start, until: out.t + 0.3, pace: FASTEST });
@@ -218,10 +314,14 @@ export const runAsRecorded = (
       goes = Math.max(at + 0.6, start + 0.7);
       const origin = batter.where(start).at;
       const spot = spotOn(way, at);
-      const far = distance(origin, spot);
-      const k = Math.min(1, ((goes - start) * 5) / Math.max(0.1, far));
+      // On a lineout the recorded stop can be behind the last stride of
+      // the bat drop. Brake straight ahead before turning for the dugout.
+      const firstBase = bagSpot(0);
+      const far = distance(origin, firstBase);
+      const gone = far - distance(spot, firstBase);
+      const k = Math.min(Math.max(gone, OUT_OF_BOX * 0.35), (goes - start) * 5) / far;
       const via: GroundPoint[] = [
-        [origin[0] + (spot[0] - origin[0]) * k, origin[1] + (spot[1] - origin[1]) * k],
+        [origin[0] + (firstBase[0] - origin[0]) * k, origin[1] + (firstBase[1] - origin[1]) * k],
       ];
       batter.go({ t0: start, t1: goes, from: OUT_OF_BOX, via });
     }
@@ -243,7 +343,11 @@ export const runAsRecorded = (
       const touch = trip.touched.find(
         (one) => one.bag === bag && (caughtAt === null || one.t > caughtAt - 0.1),
       );
-      const arrive = touch?.t ?? naturalArrival(trip.move.from, bag, contactAt);
+      const touchTick = measured(trip.move, bag)?.contact;
+      const arrive =
+        touchTick !== undefined
+          ? clock(touchTick)
+          : (touch?.t ?? naturalArrival(trip.move.from, bag, contactAt));
       return { ...trip, bag, arrive, contested: contestAt(bag, arrive) };
     });
   const won = winningRun(event, moving);
@@ -266,7 +370,12 @@ export const runAsRecorded = (
       const role = roleOf(move);
       const base = bagSpot(move.from as Bag);
       const roams = Math.max(...way.map(({ at }) => distance(at, base)), 0) > WANDERS;
-      if (!roams) bluff(draft, role, { base: move.from as Bag, t: contactAt });
+      const returned = retreat(trip);
+      if (returned !== undefined) {
+        settledAt = Math.max(settledAt, returned + 0.15);
+        if (!event.endsHalf && !event.endsGame)
+          settleOnBag(draft, role, move.from as Bag, returned + 2.2);
+      } else if (!roams) bluff(draft, role, { base: move.from as Bag, t: contactAt });
       else {
         follow(draft.get(role), way, { from: contactAt + 0.2, pace: FASTEST });
         // Once the half or the game is over nobody goes back.
@@ -289,20 +398,33 @@ export const runAsRecorded = (
           : bag === 3
             ? "score"
             : "round";
+    // An unopposed throw to a cutoff says nothing about taking another base. Only
+    // round second or third as far as the track shows after the runner touched it.
+    const turnLimit =
+      (bag === 1 || bag === 2) && !close
+        ? trip.way.reduce((far, { at, t }) => {
+            const next = bagSpot((bag + 1) as Bag);
+            const ahead = distance(bagSpot(bag), next) - distance(at, next);
+            return t > trip.arrive ? Math.max(far, ahead) : far;
+          }, 0)
+        : undefined;
     const {
       at: arrive,
       finish,
       ballAt,
-    } = run(trip, { to: bag, arrive: trip.arrive, finish: wanted });
-    if (trip.move === won?.move) wonAt = arrive;
+    } = run(trip, { to: bag, arrive: trip.arrive, finish: wanted, turnLimit });
+    // Even without a close throw, the result waits for an overslide to resolve.
+    const retouch = measured(move, bag)?.retouch;
+    const secured = retouch === undefined ? arrive : clock(retouch);
+    if (trip.move === won?.move) wonAt = secured;
     if (called.some((one) => one.move === move)) {
-      const t = Math.max(arrive + 0.5, close ? contested + 0.5 : 0);
+      const t = Math.max(arrive + 0.5, close ? contested + 0.5 : 0, secured + 0.35);
       const more = decisive?.move !== move;
       callAtBag(draft, bag, { t, call: "safe", from: contactAt + MOVES_IN, beaten: arrive, more });
       settledAt = Math.max(settledAt, t);
     }
-    settledAt = Math.max(settledAt, arrive + 0.15);
-    if (bag !== 3) backToBag(draft, role, { to: bag, arrive, finish, ballAt });
+    settledAt = Math.max(settledAt, secured + 0.15);
+    if (bag !== 3) backToBag(draft, role, { to: bag, arrive, finish, ballAt, turnLimit });
     else if (!draft.wonBy)
       headIn(draft, role, {
         ...{ t: arrive + (close ? 1.85 : SCORED), team, jog: true },

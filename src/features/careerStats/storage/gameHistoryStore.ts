@@ -42,12 +42,12 @@ export { MIN_AB_FOR_AVG_LEADER, MIN_OUTS_FOR_ERA_LEADER };
 
 /** Schema version written to every new CompletedGameRecord / stat row. */
 const HISTORY_SCHEMA_VERSION = 1;
-/** The version of games and stat rows that come from the new engine. */
-export const NEW_ENGINE_HISTORY_VERSION = 2;
+/** Schema version for completed sessions and their stat rows. */
+export const ENGINE_HISTORY_VERSION = 2;
 
 /** The version of a row from a file. */
 const versionOf = ({ schemaVersion }: { schemaVersion?: number }): number =>
-  schemaVersion === NEW_ENGINE_HISTORY_VERSION ? schemaVersion : HISTORY_SCHEMA_VERSION;
+  schemaVersion === ENGINE_HISTORY_VERSION ? schemaVersion : HISTORY_SCHEMA_VERSION;
 
 /** Signing key for game-history export bundles. */
 export const GAME_HISTORY_EXPORT_KEY = "ballgame:gameHistory:v1";
@@ -96,7 +96,7 @@ function buildStore(getDbFn: GetDb) {
     const isOfAnother = (counted: CompletedGameRecord | undefined): boolean => {
       if (!counted) return false;
       if (versionOf(counted) !== versionOf({ schemaVersion })) return true;
-      if (schemaVersion !== NEW_ENGINE_HISTORY_VERSION) return false;
+      if (schemaVersion !== ENGINE_HISTORY_VERSION) return false;
       return !isSameRun(counted, gameMeta) || !isSameSave(counted, gameMeta);
     };
     const readCounted = async () => (await readStoredDocs(db.completedGames, [gameInstanceId]))[0];

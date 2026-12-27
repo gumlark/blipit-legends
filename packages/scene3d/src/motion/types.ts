@@ -80,6 +80,7 @@ export type MotionName =
   | "field_catch_run"
   | "field_leap"
   | "field_layout"
+  | "field_slide"
   | "field_wall_catch"
   | "field_wall_leap"
   | "field_throw"
@@ -229,6 +230,8 @@ export interface MotionParams {
    * side; `loft` from -1, on the ground, to 1, in the air. Changes the turn, barrel and finish.
    */
   aim?: { pull: number; loft: number };
+  /** Physical bat at contact in the hitter's local coordinates, before handedness mirroring. */
+  impact?: { pivot: Vec3; direction: Vec3; omega: Vec3; gripOffset: number };
   /** Follows straight on from a run, so the body arrives with its speed. */
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */

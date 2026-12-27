@@ -1,4 +1,5 @@
 import type { LineupSpot, Player, Setup, TeamSheet, Weather } from "@blipit/engine";
+import { DAYLIGHT } from "@blipit/scene3d/field/daylight";
 import type { Weather as GameWeather } from "@feat/gameplay/context/ballInPlay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
@@ -20,7 +21,7 @@ export const nameOf = (state: State, side: Side, id: string): string =>
 const canRelieve = (player: PlayerCustomization | undefined): boolean =>
   player?.pitchingRole !== "SP";
 
-/** The number that today's game measures its presets from. */
+/** Baseline for the app’s team presets. */
 const PRESET_ZERO = 60;
 
 /**
@@ -56,6 +57,7 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
   const player = state.playerOverrides[side][id];
   const mods = state.resolvedMods[side][id] ?? ZERO_MODS;
   const physical = physicalAdjustments(player?.physical);
+  const height = player?.physical?.heightCm;
   // Teams without the numbers themselves only have the presets, which are rounded.
   const rating = (name: keyof PlayerStats): number => {
     const stat = player?.stats?.[name] ?? PRESET_ZERO + mods[`${name}Mod`];
@@ -64,6 +66,9 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
   return {
     id,
     name: nameOf(state, side, id),
+    ...(player?.physical && { body: { ...player.physical } }),
+    ...(typeof height === "number" &&
+      Number.isFinite(height) && { heightCm: Math.max(173, Math.min(201, height)) }),
     bats: resolvePlayerHandedness(hand, id),
     throws: pitches
       ? resolvePitcherHandedness(hand, id)
@@ -78,7 +83,7 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
       movement: rating("movement"),
       fielding: toEngine((player?.fielding ?? estimatedFielding(id)) - AVERAGE_FIELDING),
     },
-    ...(pitches && player?.condition !== undefined && { condition: player.condition }),
+    ...(player?.condition !== undefined && { condition: player.condition }),
     ...(pitches && player?.startsSoon && { startsSoon: true }),
   };
 };
@@ -116,7 +121,10 @@ const METRES_A_SECOND = 0.44704;
 const sameEverywhere = (value: number): number => Math.round(value * 1e9) / 1e9;
 
 /** The same wind and temperature that the play-by-play announces, in the engine's units. */
-const weatherFrom = ({ temperatureF, windMph, windTowardDeg }: GameWeather): Weather => {
+const weatherFrom = (
+  { temperatureF, windMph, windTowardDeg, wetness }: GameWeather,
+  time: State["timeOfDay"],
+): Weather => {
   const speed = windMph * METRES_A_SECOND;
   const toward = (windTowardDeg * Math.PI) / 180;
   return {
@@ -125,6 +133,10 @@ const weatherFrom = ({ temperatureF, windMph, windTowardDeg }: GameWeather): Wea
       number,
     ],
     celsius: ((temperatureF - 32) * 5) / 9,
+    ...(wetness !== undefined && { wetness }),
+    ...(time === "day" || time === "sunset"
+      ? { sun: [...DAYLIGHT[time]] as [number, number, number] }
+      : {}),
   };
 };
 
@@ -135,7 +147,7 @@ export const setupFrom = (state: State, seed: number): Setup => ({
   teams: [sheetFrom(state, 0), sheetFrom(state, 1)],
   rules: { innings: 9, extraInningRunner: true },
   umpires: state.umpires,
-  ...(state.weather && { weather: weatherFrom(state.weather) }),
+  ...(state.weather && { weather: weatherFrom(state.weather, state.timeOfDay) }),
   // For the 3D picture. Saves leave them out.
   tracks: true,
 });

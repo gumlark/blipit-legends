@@ -1,8 +1,8 @@
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 
 /**
- * Whether a game of the old engine can go on on the new one. Those saved before February 25, 2026
- * can't, because they don't say who pitches.
+ * A snapshot needs a playable lineup and an active pitcher on both teams. Saves from
+ * before February 25, 2026 omit the pitchers.
  *
  * Part of the app's first download, so nothing here may load the engine.
  */

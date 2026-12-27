@@ -1,28 +1,30 @@
-const KEY = "_newEngineTrial";
+const KEY = "blipit:pitch-notes";
+// Existing opt-ins and bookmarked links only affect the card.
+const PREVIOUS_KEY = "_newEngineTrial";
 
-/** Does this browser show how each swing came about? */
 export const showsPitchNotes = (): boolean => {
   try {
-    return localStorage.getItem(KEY) === "1";
+    return (localStorage.getItem(KEY) ?? localStorage.getItem(PREVIOUS_KEY)) === "1";
   } catch {
     return false;
   }
 };
 
-/**
- * Opening any page with `?engine=new` shows the "Last pitch" card in this browser's games, and
- * `?engine=today` takes it away. The address is cleaned up afterwards.
- */
+/** ?pitchNotes=on shows the last pitch card until ?pitchNotes=off. */
 export const followPitchNoteLink = (): void => {
   const url = new URL(window.location.href);
-  const wanted = url.searchParams.get("engine");
-  if (wanted !== "new" && wanted !== "today") return;
+  const previous = url.searchParams.get("engine");
+  const alias = previous === "new" ? "on" : previous === "today" ? "off" : null;
+  const wanted = url.searchParams.get("pitchNotes") ?? alias;
+  if (wanted !== "on" && wanted !== "off") return;
   try {
-    if (wanted === "new") localStorage.setItem(KEY, "1");
+    if (wanted === "on") localStorage.setItem(KEY, "1");
     else localStorage.removeItem(KEY);
+    localStorage.removeItem(PREVIOUS_KEY);
   } catch {
-    // Without storage there is no card, and the game is the same.
+    // No storage available. The game itself is unaffected.
   }
-  url.searchParams.delete("engine");
+  url.searchParams.delete("pitchNotes");
+  if (alias) url.searchParams.delete("engine");
   window.history.replaceState(window.history.state, "", url);
 };

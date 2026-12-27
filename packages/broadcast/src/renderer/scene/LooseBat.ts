@@ -3,6 +3,7 @@ import { groundHeight } from "@blipit/scene3d/field/ground";
 import { batColorOf } from "@blipit/scene3d/renderer/characters/identity";
 import { BAT_PROFILE } from "@blipit/scene3d/renderer/characters/turnedBat";
 import { movesByItself } from "@blipit/scene3d/renderer/finish/moving";
+import { shadowBat } from "@blipit/scene3d/renderer/scene/contactSources";
 import { bottomHand, handPoint, sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { Scene } from "three";
 import { LatheGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from "three";
@@ -30,7 +31,8 @@ export class LooseBat {
       new LatheGeometry(outline, 18),
       movesByItself(new MeshStandardMaterial({ roughness: 0.42 })),
     );
-    this.mesh.castShadow = true;
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    shadowBat(this.mesh);
     this.mesh.visible = false;
     scene.add(this.mesh);
   }

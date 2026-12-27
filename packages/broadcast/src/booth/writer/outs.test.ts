@@ -1,4 +1,5 @@
-import type { BoothBeat } from "@blipit/scene3d/timeline/types";
+import { BASES, HOME } from "@blipit/scene3d/field/geometry";
+import type { ActorTrack, BoothBeat } from "@blipit/scene3d/timeline/types";
 import { repositoryPath } from "@blipit/testing/paths";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { readFileSync } from "node:fs";
@@ -6,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { boothRequests } from "../../hooks/boothRequests";
+import type { PlayScript } from "../../timeline/playScript";
 import type { ClipLibrary } from "../recorded/library";
 import { createClipLibrary } from "../recorded/library";
 import { makeNamedMatchup } from "../testing/transcript";
@@ -84,6 +87,127 @@ const GAMES = Array.from({ length: 12 }, (_, i) => `game-${i}`);
 const VOICES = ["television", "radio"].flatMap((style) =>
   ["recorded", "studio"].map((voice) => ({ style: style as CommentaryStyle, voice })),
 );
+
+describe("what a catch reveals", () => {
+  const game = (goes: boolean): PlayScript => ({
+    event: ended({
+      result: "sacrifice_fly",
+      contact: "deep_fly",
+      outs: 1,
+      runs: 1,
+      moves: [{ from: 2, to: "home", playerId: null }],
+    }),
+    duration: 12,
+    revealAt: 8,
+    significance: 1,
+    highlight: [2, 10],
+    ball: [],
+    spareBalls: [],
+    shots: [],
+    hit: { toward: "left", fielder: "LF", great: "turn" },
+    cues: [
+      { t: 2, kind: "booth", beat: "contact" },
+      { t: 5, kind: "booth", beat: "caught" },
+      { t: 8.05, kind: "booth", beat: "result" },
+    ],
+    actors: [
+      {
+        role: "runner_3",
+        path: [
+          { t: 4.8, at: BASES[2] },
+          { t: 5, at: goes ? [BASES[2][0] * 0.96, BASES[2][1] * 0.96] : BASES[2] },
+          { t: 8, at: HOME },
+        ],
+      } as ActorTrack,
+    ],
+  });
+  const live = (script: PlayScript) => boothRequests(script, { style: "television", rate: 1 });
+
+  it("calls only a visible break from the bag, even when that runner scores later", () => {
+    const [contact, still, result] = live(game(false));
+    expect(contact.ball?.fielder).toBeNull();
+    expect(contact.significance).toBe(0);
+    expect(still.tagging).toBeUndefined();
+    expect(live(game(true))[1].tagging).toBe("home");
+    expect(result.presented).toBe(result.event.after);
+    expect(result.significance).toBe(1);
+  });
+
+  it("cannot read the final score, throw or runner outcome when the glove closes", () => {
+    const guarded = new Set([
+      "after",
+      "moves",
+      "outs",
+      "runs",
+      "result",
+      "outcome",
+      "endsGame",
+      "endsHalf",
+    ]);
+    for (const moving of [true, false]) {
+      const request = live(game(moving))[1];
+      const event = new Proxy(request.event, {
+        get(target, key, receiver) {
+          if (guarded.has(String(key))) throw new Error("catch read " + String(key));
+          return Reflect.get(target, key, receiver);
+        },
+      });
+      for (const seed of GAMES) {
+        const writer = createCommentaryWriter();
+        writer.reset({ ...before, gameInstanceId: seed });
+        const said = writer
+          .write({ ...request, event })
+          .map((l) => l.text)
+          .join(" ");
+        expect(said).not.toBe("");
+        expect(said).not.toMatch(/double play|turn two|scores|safe at|two down|two out/i);
+        if (!moving) expect(said).not.toMatch(/runner|tagging/i);
+      }
+    }
+  });
+
+  it("doesn't predict the bounce of a rising low liner", () => {
+    for (const contact of ["hard_grounder", "weak_grounder"] as const) {
+      const delivered = {
+        ...oneOut,
+        contact,
+        recorded: { launch: { angle: 4 } } as PitchEvent["recorded"],
+      };
+      for (const seed of GAMES) {
+        const words = booth(seed, "radio", library)("contact", delivered);
+        expect(words).not.toBe("");
+        expect(words).not.toMatch(/ground|bounc|roller|caught|safe|out!/i);
+        expect(booth(seed, "radio", library)("contact", { ...delivered, result: "line_out" })).toBe(
+          words,
+        );
+      }
+    }
+  });
+
+  it("never plans an early result for a pitch, catch, hit or play at a base", () => {
+    const script = game(false);
+    script.cues = [
+      { t: 1, kind: "booth", beat: "windup" },
+      { t: 7.99, kind: "booth", beat: "result" },
+      { t: 7.995, kind: "booth", beat: "aftermath" },
+      { t: 8, kind: "booth", beat: "result" },
+    ];
+    for (const result of [
+      null,
+      "strikeout",
+      "walk",
+      "homerun",
+      "fly_out",
+      "reached_on_error",
+      "double_play",
+    ] as const) {
+      const requests = live({ ...script, event: { ...oneOut, result } });
+      expect(requests.map(({ beat }) => beat)).toEqual(["windup", "result"]);
+      expect(requests[0].close).toBeUndefined();
+      expect(requests[1].presented).toBe(oneOut.after);
+    }
+  });
+});
 
 describe.each(VOICES)("outs called as they are made, $voice on $style", ({ style, voice }) => {
   const open = (game: string) => booth(game, style, voice === "recorded" ? library : undefined);

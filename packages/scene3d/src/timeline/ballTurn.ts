@@ -54,6 +54,9 @@ const touchesGround = ([x, y, z]: Vec3): boolean =>
 
 /** Axis and speed of a flight's spin. Whatever bends its path is what the spin does to it. */
 const spinOf = (seg: Flight): { axis: Vec3; speed: number } => {
+  // A stored angular velocity can be zero, axial, or faster than the cosmetic cap.
+  // Only old recordings and throws without a release model need the visual fallback.
+  if (seg.spin) return { axis: normalize(seg.spin, [1, 0, 0]), speed: length(seg.spin) };
   const way = flightVelocity(seg, seg.t0);
   const lift: Vec3 = [seg.accel[0], seg.accel[1] + GRAVITY, seg.accel[2]];
   const bends = length(lift) > HARDLY;

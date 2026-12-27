@@ -1,20 +1,20 @@
 # 3D Broadcast — Architecture
 
-An immersive, television-style way to watch a Ballgame. The existing simulator decides everything; the broadcast only illustrates what it decided.
+Classic and 3D present the same game. A fresh install starts with 3D and captions on supported devices. A stored Classic preference survives updates.
 
-**Status: beta.** It is on `master` and opt-in; Classic stays the default. It shows games of the engine in `packages/engine`, and those saved on the earlier one (`src/features/gameplay/context/`), through the same play events. [Architecture Reference](../architecture.md#3d-broadcast-beta) covers how it plugs into the app.
+The [engine adapter](../../src/features/gameplay/engineAdapter/session.ts) opens compatible saves and supplies the recorded play events. [Architecture Reference](../architecture.md#3d-broadcast) covers how it plugs into the app.
 
 ## One direction of flow
 
 ```
-GameAction → reducer → State ──────────────► saves, stats, Manager Mode (authoritative, immediate)
+Engine orders → recorded game facts → adapter ─► saves, stats, Manager Mode
                   └──► PlayEvent ─► PlayScript ─► BroadcastDirector clock
                                                    ├─ renderer (actors, ball, cameras)
                                                    ├─ booth and stadium audio
                                                    └─ presented State (scorebug, log, stats)
 ```
 
-1. **`PlayEvent`** (`src/features/gameplay/context/playEvents.ts`) — typed facts derived purely from `(before, action, after)`. No play-by-play text is read, no PRNG is consumed, and nothing is added to `State`, so saves and seeds are untouched.
+1. **`PlayEvent`** (`src/features/gameplay/context/playEvents.ts`) — the [event adapter](../../src/features/gameplay/engineAdapter/playEvents.ts) translates the recorded facts. Use recorded flight, bounces, touches and base calls where available. The timeline samples [player movements](../realism-body-rig.md) to show them. It cannot reroll a contact or infer the ruling from the animation.
 2. **`PlayScript`** (`packages/broadcast/src/timeline/`) — a pure function of one event. It holds every actor's path and motions, the ball's flight, camera shots, sound cues and the moment the result may be revealed. It is built once and then only sampled, so pause, seek, skip and replay cannot drift.
 3. **Director** (`packages/broadcast/src/director/`) — owns a queue of scripts and one clock. Autoplay asks it whether the last play has finished before throwing the next pitch.
 4. **Presented state** — the scoreboard, log and stats read `event.before` until the script's reveal time and `event.after` from then on. Saves and manager decisions always use the authoritative state.

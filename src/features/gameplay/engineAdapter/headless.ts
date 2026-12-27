@@ -1,11 +1,11 @@
+import { type ManagerChoices, type NewGame, throwPitch } from "@feat/gameplay/context/engine";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
-import { type ManagerChoices, type NewGame, throwPitch } from "@feat/gameplay/context/newEngine";
 import type { HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { MAX_PITCHES, setUpGame, withOwnRandomness } from "@feat/gameplay/sim/headless";
 import { appLog } from "@shared/utils/logger";
 import { getSeed } from "@shared/utils/rng";
 
-import { newEngine } from "./session";
+import { loadGameEngine } from "./session";
 
 /** A game takes half a second or more, so the page gets a turn this often. */
 const TURN_MS = 30;
@@ -22,14 +22,14 @@ const letPageGoOn = (): Promise<void> =>
   });
 
 /**
- * Plays the game described by `setup` on the new engine, from its seed to the last out: the same
- * game that somebody who only watches would see, with the manager settings as they come. Stores
- * nothing.
- * @returns Null when the new engine can't play these teams.
+ * Simulate a game through the last out with the same seed and default manager settings
+ * as a watched game. The caller stores the result.
+ * @returns Null when the engine can't play these teams.
  */
-export const runNewEngineGameSim = async ({
+export const runEngineGameSim = async ({
   setup,
 }: Pick<HeadlessGameOptions, "setup">): Promise<HeadlessGame | null> => {
+  const engine = await loadGameEngine();
   const choices: ManagerChoices = {
     managerMode: false,
     managedTeam: 0,
@@ -39,9 +39,9 @@ export const runNewEngineGameSim = async ({
   // Only the start draws from the generator that a game on screen may be using too.
   const started = withOwnRandomness(setup.seed, () => {
     try {
-      return newEngine.start(setUpGame(setup), getSeed() ?? 0);
+      return engine.start(setUpGame(setup), getSeed() ?? 0);
     } catch (error) {
-      appLog.error("The new engine can't play these teams:", error);
+      appLog.error("The engine can't play these teams:", error);
       return null;
     }
   });
@@ -51,7 +51,7 @@ export const runNewEngineGameSim = async ({
   for (let pitch = 0; !game.view.gameOver; pitch++) {
     if (pitch >= MAX_PITCHES)
       throw new Error(`The game with seed ${setup.seed} did not end after ${pitch} pitches`);
-    game = newEngine.act(game, throwPitch(choices)).game;
+    game = engine.act(game, throwPitch(choices)).game;
     if (performance.now() - turnStarted < TURN_MS) continue;
     await letPageGoOn();
     turnStarted = performance.now();

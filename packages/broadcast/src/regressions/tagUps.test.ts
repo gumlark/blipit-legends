@@ -1,7 +1,7 @@
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 
 import { outOnFly } from "../booth/writer/advances";
 import { RUNNER_OUT_ON_FLY } from "../booth/writer/phrases/advances";
@@ -30,7 +30,7 @@ const races: Race[] = [];
 beforeAll(async () => {
   const missing = () => WANTED.some((kind) => races.filter(({ event }) => kind(event)).length < 2);
   for (let seed = 1; missing() && seed <= MOST_GAMES; seed++)
-    for (const event of await playNewEngineGame(seed))
+    for (const event of await playEngineGame(seed))
       if (event.kind === "pitch" && isRunOnCatch(event))
         races.push({ event, script: buildPlayScript(event, { stage: null, pacing: "realistic" }) });
 }, 300_000);

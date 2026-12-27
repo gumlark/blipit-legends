@@ -14,7 +14,7 @@ const PLAYING = {
   wasAlreadyFinalOnLoad: false,
   managed: false,
   view: "classic" as GameView,
-  isNewEngine: false,
+  isEngineBacked: false,
   continued: false,
 };
 const watch = (initialProps: typeof PLAYING) =>
@@ -30,7 +30,7 @@ it("reports a game once when its last out is made", () => {
     gameOver: true,
     managed: true,
     view: "broadcast",
-    isNewEngine: true,
+    isEngineBacked: true,
     continued: true,
   });
   rerender({ ...PLAYING, gameOver: true });

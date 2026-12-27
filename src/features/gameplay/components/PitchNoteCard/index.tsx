@@ -1,8 +1,8 @@
 import * as React from "react";
 
 import { HeadingRow } from "@feat/gameplay/components/PlayByPlay/styles";
+import { PitchNotesContext } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
-import { PitchNotesContext } from "@feat/gameplay/context/newEngine";
 import { showsPitchNotes } from "@feat/gameplay/engineAdapter/pitchNoteLink";
 
 import { ACROSS, describePitch, UP } from "./describe";

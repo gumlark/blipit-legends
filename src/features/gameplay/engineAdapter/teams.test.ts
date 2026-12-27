@@ -9,14 +9,14 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { describe, expect, it } from "vitest";
 
 import { createTestDb } from "@test/helpers/db";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { setupFrom } from "./teams";
 import { restoreThrows, show } from "./view";
 
-const state = startNewEngineGame().view();
+const state = startEngineGame().view();
 
-describe("what the new engine is told before the first pitch", () => {
+describe("what the engine is told before the first pitch", () => {
   it.each([
     ["out to center", 0, [0, -4.4704]],
     ["to the first-base side", 90, [4.4704, 0]],
@@ -29,6 +29,14 @@ describe("what the new engine is told before the first pitch", () => {
     expect(celsius).toBeCloseTo(25);
   });
 
+  it("uses the park's daylight, never the night-time fill light or an unknown sky", () => {
+    const sun = (timeOfDay: typeof state.timeOfDay) =>
+      setupFrom({ ...state, weather: NEUTRAL_WEATHER, timeOfDay }, 1).weather?.sun;
+    expect(sun("day")).toEqual([-0.62, 0.72, -0.16]);
+    expect(sun("sunset")).toEqual([-0.78, 0.36, 0.2]);
+    expect(sun("night")).toBeUndefined();
+    expect(sun(undefined)).toBeUndefined();
+  });
   it("leaves the weather out when the game has none", () => {
     expect(setupFrom({ ...state, weather: null }, 1)).not.toHaveProperty("weather");
     expect(setupFrom({ ...state, weather: NEUTRAL_WEATHER }, 1)).toHaveProperty("weather");
@@ -45,14 +53,15 @@ describe("what the new engine is told before the first pitch", () => {
     expect(bullpen).toEqual(expect.arrayContaining([third, fourth]));
   });
 
-  it("passes on how rested a pitcher is, and only a pitcher", () => {
+  it("passes on the starting condition of pitchers and position players", () => {
     const rested = structuredClone(state);
     const home = rested.playerOverrides[1];
     const arm = rested.rosterPitchers[1][1];
     const batter = rested.lineupOrder[1][0];
     home[arm] = { ...home[arm], condition: 0.4, startsSoon: true };
     home[batter] = { ...home[batter], condition: 0.4 };
-    expect(JSON.stringify(setupFrom(rested, 1)).match(/"condition":0.4/g)).toHaveLength(1);
+    expect(setupFrom(rested, 1).teams[1].players[batter].condition).toBe(0.4);
+    expect(setupFrom(rested, 1).teams[1].players[arm].condition).toBe(0.4);
     expect(setupFrom(rested, 1).teams[1].players[arm].startsSoon).toBe(true);
     expect(JSON.stringify(setupFrom(state, 1))).not.toContain("condition");
   });
@@ -205,6 +214,7 @@ describe("what the new engine is told before the first pitch", () => {
       physical: { weightKg: 115 },
     };
     const players = setupFrom(team, 1).teams[0].players;
+    expect(players[batter].heightCm).toBe(200);
     expect(players[batter].ratings.power - original[batter].ratings.power).toBeCloseTo(0.5);
     expect(players[batter].ratings.speed - original[batter].ratings.speed).toBeCloseTo(-0.5);
     expect(players[pitcher].ratings.power - original[pitcher].ratings.power).toBeCloseTo(1);
@@ -212,10 +222,12 @@ describe("what the new engine is told before the first pitch", () => {
     expect(players[pitcher].ratings.velocity).toBe(original[pitcher].ratings.velocity);
 
     team.playerOverrides[0][batter].physical = { heightCm: 999, weightKg: -999 };
+    expect(setupFrom(team, 1).teams[0].players[batter].heightCm).toBe(201);
     const bounded = setupFrom(team, 1).teams[0].players[batter].ratings;
     expect(bounded.power - original[batter].ratings.power).toBeCloseTo(-0.5);
     expect(bounded.speed - original[batter].ratings.speed).toBeCloseTo(0.5);
     team.playerOverrides[0][batter].physical = { heightCm: NaN, weightKg: 100 };
+    expect(setupFrom(team, 1).teams[0].players[batter].heightCm).toBeUndefined();
     expect(setupFrom(team, 1).teams[0].players[batter].ratings.power).toBeCloseTo(
       original[batter].ratings.power + 0.4,
     );

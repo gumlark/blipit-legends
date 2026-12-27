@@ -1,13 +1,10 @@
 /**
- * The league games that were left before their end, for the pages around them.
- *
- * The only place where pages ask this. They are kept in localStorage. Games of the new
- * engine are in the engineGames collection, and have a note here (`seasonGameProgress.ts`).
+ * Lookup for unfinished league games. Snapshot saves keep their position in localStorage.
+ * Sessions use the engineGames collection with a local progress note (`seasonGameProgress.ts`).
  */
 import { loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
-import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
-import { forgetStartedGame } from "@feat/saves/storage/startedGame";
+import { readLeftGame } from "@feat/saves/storage/leftGame";
 
 import { getDb } from "@storage/db";
 import type { SaveRecord } from "@storage/types";
@@ -61,9 +58,7 @@ export const continueLeagueGame = (seasonGameId: string, playersSide: 0 | 1 | nu
   if (!kept) return false;
   const managedTeam = kept.setup.managedTeam === null ? null : playersSide;
   writeSeasonGameProgress({ ...kept, setup: { ...kept.setup, managedTeam } });
-  // `Game` would prefer another game that this tab was playing.
-  forgetStartedGame();
-  forgetLeftGame();
+  // The route names this game explicitly. Only a successful open releases the tab's checkpoint.
   return true;
 };
 
@@ -87,13 +82,13 @@ export const continueLeagueGameFromSave = async (
 ): Promise<SavedLeagueGame> => {
   const { seed, setup, stateSnapshot } = save;
   const id = leagueGameIdOfSave(save);
-  if (id === null || !stateSnapshot || stateSnapshot.state.gameOver) {
+  if (id === null || !stateSnapshot?.state || !setup || stateSnapshot.state.gameOver) {
     return { status: "not_playable" };
   }
   const db = await getDb();
   // One that is over but wasn't counted yet still looks open. Home shows this file's games too,
   // and has no other use for what counts them.
-  const { countFinishedLeagueGames } = await import("@feat/leagues/utils/finishNewEngineGame");
+  const { countFinishedLeagueGames } = await import("@feat/leagues/utils/finishEngineGame");
   await countFinishedLeagueGames(db);
   const game = await loadLeagueGame(db, id);
   signal.throwIfAborted();
@@ -114,6 +109,11 @@ export const continueLeagueGameFromSave = async (
     );
     if (!goBack) return { status: "declined" };
   }
-  if (!writeSeasonGameProgress(progress)) throw new Error("No room to keep the league game");
+  // A failed physics download must not rewind a season to the chosen save.
+  const { loadGameEngine } = await import("@feat/gameplay/engineAdapter");
+  if (!(await loadGameEngine()).requiresPhysics) throw new Error("Game physics is unavailable");
+  const { carryOverLeagueChoice } = await import("@feat/gameplay/engineAdapter/carryOverSaves");
+  if (!(await carryOverLeagueChoice(db, progress, signal)))
+    throw new Error("The selected league save could not be opened");
   return { status: "continued", seasonGameId: id };
 };
