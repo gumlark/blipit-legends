@@ -66,6 +66,24 @@ describe.each(["R", "L"] as const)("%s-handed sliding stop", (side) => {
     expect(glove(1.62)).toBeCloseTo(height, 2);
   });
 
+  it("releases a low pickup continuously when the throw starts early", () => {
+    // Fast replay of a shortstop in game 5. The throw starts 57.5 ms
+    // before the glove finishes easing out of its reach.
+    const cut = 0.6925;
+    const sign = side === "L" ? 1 : -1;
+    const actor: ActorTrack = {
+      ...track,
+      path: [{ t: 0, at: [0, -36], yaw: sign * 0.4 }],
+      segments: [
+        { t0: 0, t1: cut, motion: "field_ground", offset: 0, params: { side } },
+        { t0: cut, t1: cut + 1.35, motion: "field_throw", offset: 0, params: { side } },
+      ],
+      reaches: [{ hand: "glove", target: [sign * 0.11, 0.16, -35.4], t: 0.5, ease: 0.25 }],
+    };
+    const hip = (t: number) => sampleActor(actor, t).pose.pelvis;
+    expect(distance(hip(cut - 0.00005), hip(cut + 0.00005))).toBeLessThan(0.001);
+  });
+
   it("shifts the hips into a loose-ball pickup throughout the reach", () => {
     // The 37/4 bobble ends with a stationary turn to a ball just over a metre away.
     const sign = side === "R" ? 1 : -1;

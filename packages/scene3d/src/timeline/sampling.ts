@@ -919,12 +919,19 @@ const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
 };
 
 /** The points a hand is on its way to or from, and how much each has of it. */
-const pullsOn = (track: ActorTrack, hand: HandKind, t: number): { target: Vec3; share: number }[] =>
+const pullsOn = (
+  track: ActorTrack,
+  hand: HandKind,
+  t: number,
+): { target: Vec3; share: number; motion: MotionName }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
     if (reach.hand !== hand || reach.like || !reach.target || off >= ease) return [];
-    return [{ target: reach.target, share: smooth(1 - off / ease) }];
+    // A quick throw can start before the glove has released a pickup.
+    // Keep the motion that owns the reach until its influence fades.
+    const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
+    return [{ target: reach.target, share: smooth(1 - off / ease), motion }];
   });
 
 /** How far the fingers close on a ball; most clips describe an empty hand. */
@@ -1031,7 +1038,13 @@ const seatedReach = (pose: BodyPose, target: Vec3, weight: number, throws: "R" |
   const seated: BodyPose = {
     ...pose,
     pelvisRot: [yaw, recline + weight * (0.24 + 0.62 * high + ahead), tilt],
-    chestRot: [twist, bend, roll + side * weight * (high - 0.5) * 0.54],
+    // At a landing drop the pocket can be on the grass. Dip the
+    // glove-side shoulder so the wrist reaches it with the hips planted.
+    chestRot: [
+      twist,
+      bend,
+      roll + side * weight * ((high - 0.5) * 0.54 - 0.18 * smooth(clamp01(1 - target[1] / 0.25))),
+    ],
   };
   const reach = applyReach(seated, "glove", target, weight, throws);
   return { ...reach, pelvis: [reach.pelvis[0], seated.pelvis[1], reach.pelvis[2]] };
@@ -1058,26 +1071,32 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
     let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
-    for (const { target, share } of pullsOn(track, hand, t)) {
+    const pulls = pullsOn(track, hand, t);
+    for (const { target, share } of pulls) {
       pull += share;
       goal = goal.map((v, n) => v + target[n] * share) as unknown as Vec3;
     }
     if (pull <= 0) continue;
     const target = toLocal(root, scale, goal.map((v) => v / pull) as unknown as Vec3);
     const weight = Math.min(1, pull);
-    const segment = track.segments[segmentIndex(track.segments, t)];
-    if (hand === "glove" && segment.motion === "field_slide") {
-      pose = seatedReach(pose, target, weight, throws);
-    } else if (
-      hand === "glove" &&
-      (segment.motion === "field_ground" || segment.motion === "field_catch_high")
-    ) {
-      // Shift the hips throughout a planted reach. A hand-first reach otherwise waits
-      // for full extension before lunging sideways, then recoils just as quickly.
-      pose = blendPoses(pose, applyReach(pose, hand, target, 1, throws), weight);
-      if (segment.motion === "field_ground") pose = squat(pose);
-    } else {
-      pose = applyReach(pose, hand, target, weight, throws);
+    // Solve once for the common point. If two kinds of reach overlap,
+    // crossfade their stances instead of changing at a clip boundary.
+    const base = pose;
+    let total = 0;
+    for (const { motion, share } of pulls) {
+      if (share <= 0) continue;
+      let solved: BodyPose;
+      if (hand === "glove" && motion === "field_slide") {
+        solved = seatedReach(base, target, weight, throws);
+      } else if (hand === "glove" && (motion === "field_ground" || motion === "field_catch_high")) {
+        // Move the hips through the whole reach, before full extension.
+        solved = blendPoses(base, applyReach(base, hand, target, 1, throws), weight);
+        if (motion === "field_ground") solved = squat(solved);
+      } else {
+        solved = applyReach(base, hand, target, weight, throws);
+      }
+      pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
+      total += share;
     }
   }
   for (const reach of track.reaches) {
