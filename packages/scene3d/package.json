@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@blipit/league": "workspace:*",
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-components-0.8.0.tgz",
     "three": "0.188.0"
   },
   "devDependencies": {

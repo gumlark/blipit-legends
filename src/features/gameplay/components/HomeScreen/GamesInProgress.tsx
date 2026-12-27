@@ -2,12 +2,14 @@ import * as React from "react";
 
 import type { HomeLeagues } from "@feat/leagues/utils/homeLeagues";
 import { isLeagueSave } from "@feat/leagues/utils/leagueSave";
+import {
+  GamesInProgress as ResumeList,
+  type HomeRow,
+} from "@gumlark/blipit-components/game/Home/index";
 import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
 import type { SaveRecord } from "@storage/types";
-
-import { InProgress, Resume } from "./styles";
 
 export type ResumeProps = {
   onResumeCurrent?: () => void;
@@ -47,46 +49,33 @@ export default function GamesInProgress({
     };
   }, [currentLeague, onLoadSave]);
 
-  if (!onResumeCurrent && !games.length) return null;
-  return (
-    <InProgress aria-label="Games in progress">
-      <h2>Games in progress</h2>
-      <div>
-        {games.map((game) => {
-          const current = game.current && onResumeCurrent;
-          return (
-            <Resume
-              key={game.id}
-              data-testid={current ? "home-resume-current-game-button" : "home-resume-league-game"}
-              onClick={onResumeLeagueGame ? () => onResumeLeagueGame(game.id) : onResumeCurrent}
-            >
-              <Icon name="play" />
-              <span>
-                {game.league}
-                <small>{game.matchup}</small>
-                {game.line && <small>{game.line}</small>}
-              </span>
-              <strong>Resume</strong>
-            </Resume>
-          );
-        })}
-        {!currentLeague && onResumeCurrent && (
-          <Resume onClick={onResumeCurrent} data-testid="home-resume-current-game-button">
-            <Icon name="play" />
-            <span>Resume Current Game{leagues?.exhibition && <small>Exhibition</small>}</span>
-            <Icon name="open" size={18} />
-          </Resume>
-        )}
-        {currentLeague && saved && onLoadSave && (
-          <Resume onClick={() => onLoadSave(saved)} data-testid="home-resume-exhibition">
-            <Icon name="play" />
-            <span>
-              Exhibition<small>{saved.name}</small>
-            </span>
-            <strong>Resume</strong>
-          </Resume>
-        )}
-      </div>
-    </InProgress>
-  );
+  const rows: HomeRow[] = games.map((game) => ({
+    id: game.id,
+    label: game.league,
+    detail: game.matchup,
+    score: game.line,
+    testId:
+      game.current && onResumeCurrent
+        ? "home-resume-current-game-button"
+        : "home-resume-league-game",
+    onPress: onResumeLeagueGame ? () => onResumeLeagueGame(game.id) : onResumeCurrent,
+  }));
+  if (!currentLeague && onResumeCurrent)
+    rows.push({
+      id: "current",
+      label: "Resume Current Game",
+      detail: leagues?.exhibition ? "Exhibition" : undefined,
+      action: <Icon name="open" size={18} />,
+      onPress: onResumeCurrent,
+      testId: "home-resume-current-game-button",
+    });
+  if (currentLeague && saved && onLoadSave)
+    rows.push({
+      id: "exhibition",
+      label: "Exhibition",
+      detail: saved.name,
+      onPress: () => onLoadSave(saved),
+      testId: "home-resume-exhibition",
+    });
+  return <ResumeList games={rows} />;
 }

@@ -51,16 +51,35 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       const next = page.getByTestId("wizard-next-button");
       await expect(next).toBeVisible();
       await page.getByRole("radio", { name: "16 teams" }).check();
-      for (const name of ["Format", "Teams", "Seed", "Divisions", "Review"]) {
-        if (name === "Seed") await page.getByTestId("master-seed-input").fill("pennant");
+      const wizard = page.getByTestId("league-setup-wizard");
+      await expect(page.getByTestId("global-header")).toBeVisible();
+      for (const name of ["Format", "Teams", "Divisions", "Review"]) {
+        if (name === "Teams") {
+          const seed = page.getByTestId("master-seed-input");
+          await expect(seed).toBeHidden();
+          await audit(page, "Teams defaults");
+          await wizard.getByText("Advanced", { exact: true }).press("Enter");
+          await seed.fill(" ");
+          await expect(next).toBeDisabled();
+          await seed.fill("pennant");
+        }
         if (name === "Divisions") {
-          const teams = page.getByRole("dialog").locator("button[aria-pressed]");
+          const teams = wizard.locator("button[aria-pressed]");
           await expect(teams).toHaveCount(16);
           for (const team of await teams.all()) {
             await expect(team).toBeInViewport({ ratio: 1 });
             expect((await team.boundingBox())!.height).toBeGreaterThanOrEqual(44);
           }
           await expect(next).toBeInViewport({ ratio: 1 });
+        }
+        if (name === "Review") {
+          const picker = wizard.getByRole("combobox", { name: "Which team will you manage?" });
+          await expect(picker).toBeInViewport({ ratio: 1 });
+          expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          await expect(wizard.getByTestId("create-season-button")).toBeDisabled();
+          await picker.selectOption({ label: "Nobody, just watch" });
+          await expect(wizard.getByTestId("create-season-button")).toBeEnabled();
+          await wizard.getByTestId("create-season-button").focus();
         }
         await audit(page, name);
         if (name !== "Review") await next.click();

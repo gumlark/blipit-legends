@@ -39,9 +39,9 @@ test("four teams play semifinals and a final", { tag: "@league" }, async ({ page
   await resetAppState(page);
   await page.goto("/leagues/new?mode=allAutogen");
   await page.getByRole("radio", { name: "Four-team playoffs" }).check();
-  for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
+  for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
   await expect(page.getByText("Four-team playoffs")).toBeVisible();
-  await page.getByRole("radio", { name: "Nobody, just watch" }).check();
+  await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
   await page.getByTestId("create-season-button").click();
   await playRegularSeason(page);
 

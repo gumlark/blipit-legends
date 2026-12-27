@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { tabId } from "@gumlark/blipit-components/game/Tabs/index";
+
 import type { PlayerLook } from "@storage/types";
 
 import { BodyPanel } from "./BodyPanel";
@@ -10,7 +12,7 @@ import { InfoPanel } from "./InfoPanel";
 import { type LookPart, PLAYER_TABS, type PlayerTab } from "./playerParts";
 import PlayerStatFields from "./PlayerStatFields";
 import { PlayerPanel } from "./playerStyles";
-import { tabId, Tabs } from "./Tabs";
+import { Tabs } from "./Tabs";
 import { Scroller } from "./workspaceStyles";
 
 type Props = {

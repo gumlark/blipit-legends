@@ -8,6 +8,8 @@ App routes and gameplay state still live in `src/`; this package reads authorita
 
 Fielders use their recorded throwing hand for their glove and movements, independently of their batting side. Without one, they throw from their batting side; switch hitters default to right.
 
+A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
+
 ## What is in it
 
 | Folder            | Purpose                                           |

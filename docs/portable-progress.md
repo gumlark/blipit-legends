@@ -1,0 +1,25 @@
+# Portable Legends progress
+
+Use Settings outside a live game, then Back up or restore progress. The recovery page is a separate HTML entry at /recover/. It starts no game, seeds no teams, offers no new service worker and contains no analytics or recording. It has its own precached document for existing offline installations.
+
+## File format and address rollout
+
+Legends writes and accepts binary .blipit files through @gumlark/blipit-saves. The stamp is legends, progress, schema 1. Only the window-to-window handoff uses the separate string protocol. The same record and preference validation, duplicate detection and verified-copy requirements apply to both paths. Team and single-game tools cannot replace a whole profile.
+
+Keep the current production and staging addresses available. Rehearse opt-in transfer between staging origins first. Test browser, installed app, offline launch, interrupted copy and return to the original device. Do not redirect a player away from the only origin that can read their records. An address change requires matched recovery builds, explicit confirmation, a verified destination and separate owner approval. Leave the original recovery page reachable.
+
+## What travels
+
+The versioned Legends envelope carries all 13 app collections, their schema versions and selected game preferences. This includes the active engine's games and events, rosters, seasons, career records, broadcast preferences, the current tab's pending games and drafts. Other tabs' session storage cannot be read. Downloaded voice packs and media, browser permissions and analytics identifiers stay behind. Original single-game exports remain separate.
+
+The checksum catches accidental damage. Open only trusted files. A valid checksum cannot prove provenance. Collection validators check row schemas, IDs and versions. Gameplay-specific nested payloads still belong to the game readers. The current release accepts matching schema versions only, with a 128 MiB limit. Keep a file in a private location.
+
+## Moving between addresses
+
+Close other windows of the same game first. A user gesture opens only the matching production or staging Legends address. Both sides require the expected origin, window reference, protocol and message. No save data goes in a URL. If a popup, independent app container or blocked opener prevents handoff, download a file in the original installed app and open it in the destination. Inspect the summary and choose Use this copy. Open the new game in that same window to retain tab-only state. Verify the season and games before removing any old shortcut.
+
+Recovery uses Web Locks to exclude open games during the copy. A browser without that API can still export a file. Rows are inserted into a separate database and read back after closing. The profile pointer changes only after verification. A journal restores settings on interruption. Reopening the same backup never overwrites subsequent progress. Earlier profiles remain on this device and use disk space. This is a one-time copy. Profiles do not synchronize. Older versions predating the lock must be closed manually.
+
+## Deployment boundary
+
+Keep the apex and www serving Legends. Keep staging.blipit.net working. Publishing this PR or a new selector preview does not authorize a domain cutover. Test old installed apps online and offline, file fallback, transfer and rollback on both staging origins first. The selector repo keeps future migration artifacts separate from Pages. Preserve the existing manifest identity and /recover/ on the old origin for late returners. The browser's optional installation update does not copy game data. No automatic data deletion or blanket storage reset belongs in the rollout.

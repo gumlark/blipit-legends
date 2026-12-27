@@ -7,12 +7,15 @@ import { useLocation, useNavigate } from "react-router";
  */
 export const useBackFromHelp = (otherwise: string): (() => void) => {
   const navigate = useNavigate();
-  const { key } = useLocation();
+  const { key, search } = useLocation();
 
   return () => {
     const isFirstPage = key === "default";
     const cameFromHelp =
-      isFirstPage && document.referrer.startsWith(`${window.location.origin}${HELP_HOME}`);
+      isFirstPage &&
+      (document.referrer.startsWith(`${window.location.origin}${HELP_HOME}`) ||
+        (document.referrer === window.location.origin + "/" &&
+          new URLSearchParams(search).get("from") === "help"));
     if (cameFromHelp && window.history.length > 1) {
       window.history.back();
       return;

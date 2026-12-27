@@ -4,6 +4,16 @@ import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
 type Sent = [name: string, params: Record<string, unknown>, page: string];
 
+for (const path of ["/", "/help/saves/"]) {
+  test(`protects sensitive referrers before loading analytics on ${path}`, async ({ page }) => {
+    const request = page.waitForRequest((req) => new URL(req.url()).pathname === "/visits.js");
+    await page.goto(path + "?private=must-stay-local");
+    await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "strict-origin");
+    const referer = (await request).headers().referer;
+    expect([undefined, new URL(page.url()).origin + "/"]).toContain(referer);
+  });
+}
+
 test("a new game is reported once, without names", { tag: "@desktop-only" }, async ({ page }) => {
   // The live site tells PostHog; here a stand-in writes down what it would be sent.
   await page.addInitScript(() => {

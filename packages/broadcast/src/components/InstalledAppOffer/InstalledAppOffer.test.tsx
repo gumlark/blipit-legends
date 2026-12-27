@@ -19,7 +19,7 @@ beforeEach(() => localStorage.clear());
 it.each([
   { installed: true, view: "broadcast", offered: true },
   { installed: true, view: "classic", offered: false },
-  { installed: true, view: null, offered: false },
+  { installed: true, view: null, offered: true },
   { installed: false, view: "broadcast", offered: false },
 ])("offers 3D downloads: %o", ({ installed, view, offered }) => {
   app.installed = installed;

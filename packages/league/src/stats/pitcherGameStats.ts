@@ -83,8 +83,7 @@ export const computePitcherGameStats = (
     const entries = pitcherGameLog[teamIdx];
     if (entries.length === 0) continue;
 
-    // Only award saves to the WINNING team's pitchers (and BS/HLD to any team in save sit).
-    // Ties result in teamWon=false for both teams — no SV/HLD awarded on a tied final.
+    // Only saves require a win. A tied score still has no final holds.
     const otherIdx = teamIdx === 0 ? 1 : 0;
     const teamWon = finalScore[teamIdx] > finalScore[otherIdx];
 
@@ -126,7 +125,7 @@ export const computePitcherGameStats = (
           homersAllowed: entry.homersAllowed,
           earnedRuns: entry.runsAllowed - (entry.unearnedRuns ?? 0),
           saves: svhb.saves,
-          holds: svhb.holds,
+          holds: finalScore[0] === finalScore[1] ? 0 : svhb.holds,
           blownSaves: svhb.blownSaves,
         },
       });

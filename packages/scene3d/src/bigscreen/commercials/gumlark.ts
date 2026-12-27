@@ -1,4 +1,5 @@
-import { gumlark } from "../../renderer/ballpark/houseSigns";
+import { gumlark } from "@gumlark/blipit-components/boards";
+
 import { pop, ramp, smooth } from "../ease";
 import { fill, ink, oval, polygon, stroke } from "../paint";
 import type { Commercial } from "./types";

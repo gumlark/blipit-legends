@@ -66,12 +66,16 @@ export const InfoGrid = styled.div<{ $short?: boolean }>`
   }
 `;
 
-/** Over the picture: a button at a lower corner. */
-export const PictureButton = styled.button<{ $side: "left" | "right" }>`
-  position: absolute;
-  bottom: ${({ theme }) => theme.spacing.s6};
-  ${({ $side }) => $side}: ${({ theme }) => theme.spacing.sm};
-  z-index: 1;
+/** Appearance actions stay with their tab so they never cover the camera controls. */
+export const PictureActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
+`;
+
+export const PictureButton = styled.button`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s7};
@@ -99,23 +103,15 @@ export const PictureButton = styled.button<{ $side: "left" | "right" }>`
   }
 `;
 
-/** Over the picture, at the top: something about what is shown. */
 export const PictureMessage = styled.p`
-  position: absolute;
-  top: ${({ theme }) => theme.spacing.s6};
-  left: 50%;
-  z-index: 1;
-  max-width: 94%;
+  width: 100%;
   margin: 0;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
-  overflow: hidden;
-  transform: translateX(-50%);
   color: ${({ theme }) => theme.colors.textPrimary};
   background: ${({ theme }) => theme.colors.bgSurface};
   border-radius: ${({ theme }) => theme.radii.dialog};
   font-size: ${({ theme }) => theme.fontSizes.base};
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 
   &:empty {
     display: none;

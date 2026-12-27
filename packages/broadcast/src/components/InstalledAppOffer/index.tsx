@@ -14,7 +14,7 @@ import VoiceQuestion from "../VoiceQuestion";
  */
 const InstalledAppOffer: React.FunctionComponent = () => {
   const installed = useMediaQuery("(display-mode: standalone)");
-  const [view] = useLocalStorage<GameView>("gameView", "classic");
+  const [view] = useLocalStorage<GameView>("gameView", "broadcast");
   return installed && view === "broadcast" ? <Offer /> : null;
 };
 

@@ -22,7 +22,7 @@ import { positionName } from "./playerConstants";
 import { PlayerDrawing, StillFace } from "./playerStyles";
 import { GenerateBtn } from "./styles";
 import UniformPreview, { lettersOf } from "./UniformPreview";
-import { PictureCaption, PictureNote, StageFrame } from "./workspaceStyles";
+import { DrawingFrame, PictureNote, StageFrame, UniformChoices } from "./workspaceStyles";
 
 type Props = {
   teamId: string;
@@ -35,8 +35,7 @@ type Props = {
   shot?: UniformShot;
   /** Shows them with a bat, whatever they play. */
   withBat?: boolean;
-  /** Buttons and words over the picture. */
-  children?: React.ReactNode;
+  tab?: string;
 };
 
 /** People who asked their browser to save data get the 2 MB of 3D only when they want it. */
@@ -70,10 +69,14 @@ export const TeamStage: React.FunctionComponent<Props> = ({
   savedNumbers,
   shot = "waist",
   withBat = false,
-  children,
+  tab,
 }) => {
   const [canShow3D] = React.useState(canRun3D);
-  const [wants3D, setWants3D] = React.useState(() => !savesData());
+  const [defer3D] = React.useState(savesData);
+  const [wants3D, setWants3D] = React.useState(!defer3D);
+  const [teamSite, setTeamSite] = React.useState<"both" | "home" | "road">("both");
+  const [playerSite, setPlayerSite] = React.useState<"home" | "road">("home");
+  const site = player ? playerSite : teamSite;
   const { name, city, jersey, abbreviation } = state;
   const colors = teamColorsOf({ id: teamId, colors: state.colors });
   const team = { id: teamId, name, city, logo: logoChoiceOf(state), jersey };
@@ -95,33 +98,50 @@ export const TeamStage: React.FunctionComponent<Props> = ({
   const players = player
     ? [uniformed(player, showsBat)]
     : pair && [uniformed(pair[0]), uniformed(pair[1], true)];
+  const uniform = site === "both" ? "home and road uniforms" : site + " uniform";
   const label = player
-    ? `${[player.name.trim() || "New player", positionName(player.position)].filter(Boolean).join(", ")}, in the home uniform`
-    : `Players in the home and road uniforms, ${colorName(colors.primary)} and ${colorName(colors.secondary)}`;
+    ? `${[player.name.trim() || "New player", positionName(player.position)].filter(Boolean).join(", ")}, in the ${uniform}`
+    : `${site === "both" ? "Players" : "Player"} in the ${uniform}, ${colorName(colors.primary)} and ${colorName(colors.secondary)}`;
   const shows3D = canShow3D && wants3D;
   const face = player && looks.get(player.id)?.face;
   const uniforms = (
-    <UniformPreview
-      team={team}
-      colors={colors}
-      abbreviation={abbreviation}
-      homeOnly={!!player}
-      captions={!shows3D && !player}
-    />
+    <UniformPreview team={team} colors={colors} abbreviation={abbreviation} selected={site} />
   );
-  const drawing = face ? (
-    <PlayerDrawing>
-      <StillFace>
-        <FacePicture $at={facePosition(face)} />
-      </StillFace>
-      {uniforms}
-    </PlayerDrawing>
-  ) : (
-    uniforms
+  const drawing = (
+    <DrawingFrame>
+      {face ? (
+        <PlayerDrawing>
+          <StillFace>
+            <FacePicture $at={facePosition(face)} />
+          </StillFace>
+          {uniforms}
+        </PlayerDrawing>
+      ) : (
+        uniforms
+      )}
+    </DrawingFrame>
   );
 
   return (
     <StageFrame data-testid="team-stage">
+      <UniformChoices role="group" aria-label="Uniform">
+        {(["home", "road", "both"] as const).map((choice) => {
+          if (choice === "both" && player) return null;
+          return (
+            <button
+              key={choice}
+              type="button"
+              aria-pressed={site === choice}
+              onClick={() => {
+                if (player && choice !== "both") setPlayerSite(choice);
+                else setTeamSite(choice);
+              }}
+            >
+              {{ home: "Home", road: "Road", both: "Both" }[choice]}
+            </button>
+          );
+        })}
+      </UniformChoices>
       {shows3D ? (
         <UniformModel
           colors={colors}
@@ -130,6 +150,10 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           players={players ?? undefined}
           label={label}
           shot={player && shot}
+          site={site}
+          focusOnLoad={defer3D}
+          viewKey={player ? `${player.id}:${tab}:${withBat}` : teamId}
+          onInspectHome={() => setTeamSite("home")}
         >
           {drawing}
         </UniformModel>
@@ -147,13 +171,6 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           </PictureNote>
         </>
       )}
-      {shows3D && !player && (
-        <>
-          <PictureCaption $side="left">Home</PictureCaption>
-          <PictureCaption $side="right">Road</PictureCaption>
-        </>
-      )}
-      {children}
     </StageFrame>
   );
 };

@@ -209,6 +209,7 @@ test.describe("Metrics baseline — 200 games via Instant mode (desktop only)", 
       // Configure localStorage before the app mounts so Instant mode and
       // muted announcements are active from the very first navigation.
       await page.addInitScript(() => {
+        localStorage.setItem("gameView", JSON.stringify("classic")); // Reads the scoreboard below.
         localStorage.setItem("speed", "0"); // SPEED_INSTANT = 0
         localStorage.setItem("announcementVolume", "0"); // mute TTS
         localStorage.setItem("alertVolume", "0"); // mute alert sounds

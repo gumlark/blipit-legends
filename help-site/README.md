@@ -33,6 +33,7 @@ yarn typecheck:help
 - **With `yarn dev`:** run `yarn build:help` first to see the help inside the app.
 - **From a question:** when the game is waiting for a decision, the help opens on that question. The game and the countdown wait meanwhile.
 - **Music:** every help page is a new page load, so the main theme can't play straight through. Each page notes how far it got (`themePlace.ts` in the app, in `sessionStorage`), and the next one goes on from there (`src/scripts/music.ts`, with a mute button). It is silent in the game's help window, and for someone who opens the help without having heard the theme.
+- **Usage reports** use the published topic from `Head.astro`. On Vercel builds the help site uses the same [privacy checks and URL filter](../docs/analytics.md) as the game.
 - **Other addresses:** the app only sees `/help/x` without its final slash, which `HelpFallbackPage` passes on, and pages that don't exist.
 
 The rest of the app is described in the [architecture page](../docs/architecture.md).

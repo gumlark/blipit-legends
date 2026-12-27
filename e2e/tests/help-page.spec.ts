@@ -116,7 +116,10 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     }
 
     // Muting anywhere mutes everywhere, and unmuting goes back to the player's own level.
-    await page.evaluate(() => localStorage.setItem("alertVolume", "0.3"));
+    await page.evaluate(() => {
+      localStorage.setItem("musicVolume", "0.3");
+      localStorage.setItem("alertVolume", "0.65");
+    });
     await page.getByTestId("home-help-button").click();
     // The app has a button of that name too.
     await expect(page).toHaveURL(/\/help\/$/);
@@ -124,15 +127,25 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     await page.getByRole("main").getByRole("link", { name: "Manager Mode" }).click();
     await page.getByRole("button", { name: "Unmute music" }).click();
     await expect(page.getByRole("button", { name: "Mute music" })).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem("alertVolume"))).toBe("0.3");
+    expect(await page.evaluate(() => localStorage.getItem("musicVolume"))).toBe("0.3");
     const otherTab = await page.context().newPage();
     await otherTab.goto("/help/");
-    await otherTab.evaluate(() => localStorage.setItem("alertVolume", "0"));
+    await otherTab.evaluate(() => localStorage.setItem("musicVolume", "0"));
     await otherTab.close();
     await expect(page.getByRole("button", { name: "Unmute music" })).toBeVisible();
+    // Simulate returning from the back/forward cache after another page changed the saved level.
+    await page.evaluate(() => {
+      localStorage.setItem("musicVolumeBeforeMute", "0.45");
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    await page.getByRole("button", { name: "Unmute music" }).press("Enter");
+    expect(await page.evaluate(() => localStorage.getItem("musicVolume"))).toBe("0.45");
+    await page.getByRole("button", { name: "Mute music" }).click();
+    expect(await page.evaluate(() => localStorage.getItem("musicVolumeBeforeMute"))).toBe("0.45");
     await page.getByRole("link", { name: "← Home" }).click();
     const panel = await openHeaderSettings(page);
     await expect(panel.getByLabel("Music volume")).toHaveValue("0");
+    await expect(panel.getByLabel("Alert volume")).toHaveValue("0.65");
   });
 
   test("someone who comes straight to the help hears nothing", async ({ page }) => {

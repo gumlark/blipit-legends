@@ -9,6 +9,7 @@ const create = vi.mocked(UniformScene.create);
 const scene = {
   dress: vi.fn(),
   turn: vi.fn(),
+  zoom: vi.fn(),
   frameOn: vi.fn(),
   resize: vi.fn(),
   dispose: vi.fn(),
@@ -57,13 +58,43 @@ describe("UniformModel", () => {
     expect(scene.dress).toHaveBeenCalledTimes(3);
   });
 
-  it("turns the players with buttons, and by dragging", async () => {
-    render(<UniformModel label={label} {...team} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Turn right" }));
-    expect(scene.turn).toHaveBeenLastCalledWith(Math.PI / 4);
-    fireEvent.click(screen.getByRole("button", { name: "Turn left" }));
-    fireEvent.click(screen.getByRole("button", { name: "Turn left" }));
-    expect(scene.turn).toHaveBeenLastCalledWith(-Math.PI / 4);
+  it("frames a new body part without redressing or rebuilding the player", async () => {
+    const { rerender } = render(
+      <UniformModel label={label} {...team} site="home" shot="whole" viewKey="body" />,
+    );
+    const surface = await screen.findByRole("img", { name: label });
+    surface.focus();
+    fireEvent.keyDown(surface, { key: "+" });
+    expect(scene.zoom).toHaveBeenLastCalledWith(1.25);
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in on face" }));
+    expect(scene.frameOn).toHaveBeenLastCalledWith("face");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(scene.zoom).toHaveBeenLastCalledWith(0.8);
+    rerender(<UniformModel label={label} {...team} site="home" shot="whole" viewKey="gear" />);
+    expect(scene.frameOn).toHaveBeenLastCalledWith("whole");
+    expect(scene.zoom).toHaveBeenLastCalledWith(1);
+    expect(scene.dress).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("inspects the home face from a pair, then restores the pair when requested", async () => {
+    const inspect = vi.fn();
+    const { rerender } = render(
+      <UniformModel label={label} {...team} site="both" onInspectHome={inspect} />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Zoom in on face" }));
+    expect(inspect).toHaveBeenCalledOnce();
+    rerender(<UniformModel label={label} {...team} site="home" />);
+    expect(scene.frameOn).toHaveBeenLastCalledWith("face");
+    rerender(<UniformModel label={label} {...team} site="road" />);
+    await waitFor(() =>
+      expect(scene.dress).toHaveBeenLastCalledWith({ ...team, site: "road" }, undefined),
+    );
+    expect(scene.frameOn).toHaveBeenLastCalledWith("face");
+    rerender(<UniformModel label={label} {...team} site="both" />);
+    expect(scene.frameOn).toHaveBeenLastCalledWith(undefined);
+    expect(screen.getByRole("button", { name: "Zoom in on face" })).toBeVisible();
+    expect(create).toHaveBeenCalledOnce();
   });
 
   it("frames the part of a player that is being changed", async () => {
@@ -117,6 +148,7 @@ describe("UniformModel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(scene.dress).toHaveBeenCalledWith(team, [smith]));
     expect(screen.queryByText(/couldn't load/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("img")).toHaveFocus());
   });
 
   it("says so and can retry when dressing newly opened players fails", async () => {
@@ -133,12 +165,13 @@ describe("UniformModel", () => {
   it("offers to try again when the graphics card drops the picture", async () => {
     const { container, rerender } = render(<UniformModel label={label} {...team} />);
     await waitFor(() => expect(scene.dress).toHaveBeenCalled());
+    (await screen.findByRole("button", { name: "Turn left" })).focus();
     fireEvent(container.querySelector("canvas")!, new Event("webglcontextlost"));
     // Picking another color must not bring back an empty picture.
     rerender(<UniformModel label={label} {...team} abbreviation="NEW" />);
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(scene.dress).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
   });
 
   it("throws away players that finish loading after it closed", async () => {

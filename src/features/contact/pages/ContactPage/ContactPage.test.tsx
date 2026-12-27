@@ -81,7 +81,7 @@ describe("ContactPage", () => {
         const form = readFileSync(
           path.resolve(__dirname, "../../../../../.github/ISSUE_TEMPLATE", template),
           "utf8",
-        );
+        ).replace(/\r\n/g, "\n");
         expect(form).toContain(`name: ${link.textContent}\n`);
         for (const id of Object.keys(fields)) expect(form).toContain(`id: ${id}\n`);
       }
@@ -164,6 +164,19 @@ describe("ContactPage", () => {
     it("goes to the home screen", () => {
       comeFrom("", 3);
       expect(screen.getByTestId("home-page-mock")).toBeInTheDocument();
+    });
+
+    it.each([
+      [window.location.origin + "/", true],
+      ["https://elsewhere.invalid/", false],
+      ["", false],
+    ] as const)("checks the origin of the Help marker (%s)", (referrer, fromHelp) => {
+      const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+      vi.spyOn(document, "referrer", "get").mockReturnValue(referrer);
+      vi.spyOn(window.history, "length", "get").mockReturnValue(2);
+      renderPage("/contact?from=help");
+      fireEvent.click(screen.getByTestId("contact-page-back-button"));
+      expect(back).toHaveBeenCalledTimes(fromHelp ? 1 : 0);
     });
 
     it("returns to the help page that linked here", () => {

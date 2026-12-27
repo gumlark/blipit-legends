@@ -18,14 +18,9 @@ import { useClassicBooth } from "@feat/gameplay/hooks/useClassicBooth";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
+import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
 import { useWakeLock } from "@feat/gameplay/hooks/useWakeLock";
-import {
-  cancelAnnouncements,
-  setAlertVolume,
-  setAnnouncementVolume,
-  setSpeechRate,
-  stopTune,
-} from "@feat/gameplay/utils/announce";
+import { cancelAnnouncements, setSpeechRate, stopTune } from "@feat/gameplay/utils/announce";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -59,8 +54,7 @@ export const useGameControls = ({
   const { pendingDecision, teams, inning, atBat, gameOver, score } = currentState;
 
   const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
-  const [announcementVolume, setAnnouncementVolumeState] = useLocalStorage("announcementVolume", 1);
-  const [alertVolume, setAlertVolumeState] = useLocalStorage("alertVolume", 1);
+  const volume = useVolumeControls();
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
@@ -85,12 +79,6 @@ export const useGameControls = ({
   const safeManagedTeam = leagueTeam ?? pickedTeam;
   const safeSpeed = VALID_SPEEDS.includes(speed) ? speed : SPEED_NORMAL;
   const safeManagerMode = managerModeAllowed && managerMode === true;
-  const safeAnnouncementVolume =
-    typeof announcementVolume === "number" && announcementVolume >= 0 && announcementVolume <= 1
-      ? announcementVolume
-      : 1;
-  const safeAlertVolume =
-    typeof alertVolume === "number" && alertVolume >= 0 && alertVolume <= 1 ? alertVolume : 1;
   const decisionValues: ManagerDecisionValues = sanitizeManagerDecisionValues(
     rawDecisionValues ?? {},
   );
@@ -101,10 +89,6 @@ export const useGameControls = ({
     if (managedTeam !== 0 && managedTeam !== 1) setManagedTeam(0);
     if (!VALID_SPEEDS.includes(speed)) setSpeed(SPEED_NORMAL);
     if (typeof managerMode !== "boolean") setManagerMode(false);
-    if (typeof announcementVolume !== "number" || announcementVolume < 0 || announcementVolume > 1)
-      setAnnouncementVolumeState(1);
-    if (typeof alertVolume !== "number" || alertVolume < 0 || alertVolume > 1)
-      setAlertVolumeState(1);
     // Evict corrupt/partial decisionValues so localStorage stays consistent with
     // the sanitized object — same self-heal pattern as the other settings above.
     if (
@@ -150,10 +134,10 @@ export const useGameControls = ({
     stopTune();
   }, [away, broadcasting]);
 
-  // A tune that has begun doesn't follow the volume, and shouldn't outlast the view it is for.
+  // End Classic's tune when muted or switching to the broadcast.
   React.useEffect(() => {
-    if (broadcasting || alertVolume === 0) stopTune();
-  }, [broadcasting, alertVolume]);
+    if (broadcasting || volume.musicVolume === 0) stopTune();
+  }, [broadcasting, volume.musicVolume]);
   React.useEffect(() => stopTune, []);
 
   const userLost = safeManagerMode && score[safeManagedTeam] < score[1 - safeManagedTeam];
@@ -199,7 +183,7 @@ export const useGameControls = ({
     pendingDecision,
     managerMode: safeManagerMode,
     gameOver,
-    muted: !broadcasting && safeAnnouncementVolume === 0,
+    muted: !broadcasting && volume.announcementVolume === 0,
     speed: presentation ? (presentation.instant ? 0 : BROADCAST_PITCH_DELAY) : safeSpeed,
     paused: paused || presentation?.ready === false || presentation?.held === true,
     handlePitch,
@@ -208,9 +192,9 @@ export const useGameControls = ({
   });
 
   useClassicBooth({
-    active: gameStarted && !broadcasting && safeAnnouncementVolume > 0,
+    active: gameStarted && !broadcasting && volume.announcementVolume > 0,
     state: currentState,
-    volume: safeAnnouncementVolume,
+    volume: volume.announcementVolume,
     speed: safeSpeed,
     quick: safeSpeed === SPEED_FAST,
     paused,
@@ -223,22 +207,10 @@ export const useGameControls = ({
   useGameStuckReport(isRunning && !isAsked && !broadcasting, currentState.pitchKey);
 
   React.useEffect(() => {
-    setAnnouncementVolume(safeAnnouncementVolume);
-  }, [safeAnnouncementVolume]);
-  React.useEffect(() => {
-    setAlertVolume(safeAlertVolume);
-  }, [safeAlertVolume]);
-  React.useEffect(() => {
     if (safeSpeed > 0) setSpeechRate(safeSpeed);
   }, [safeSpeed]);
 
-  const playerControls = usePlayerControls({
-    setManagerMode,
-    announcementVolume: safeAnnouncementVolume,
-    setAnnouncementVolumeState,
-    alertVolume: safeAlertVolume,
-    setAlertVolumeState,
-  });
+  const playerControls = usePlayerControls({ setManagerMode });
 
   const setDecisionValues = React.useCallback(
     (values: ManagerDecisionValues) => {
@@ -258,8 +230,7 @@ export const useGameControls = ({
     paused,
     pausedByUser,
     setPaused,
-    announcementVolume: safeAnnouncementVolume,
-    alertVolume: safeAlertVolume,
+    ...volume,
     managerMode: safeManagerMode,
     setManagerMode,
     strategy: safeStrategy,

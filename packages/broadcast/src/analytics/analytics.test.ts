@@ -105,7 +105,7 @@ describe("a visit to 3D", () => {
         picture: "auto",
         time_of_day: "night",
         announcers: "radio",
-        captions: "off",
+        captions: "on",
         manager: "off",
       },
     ]);

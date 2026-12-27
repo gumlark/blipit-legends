@@ -49,6 +49,19 @@ it("sends what went wrong and where in the game's code", async () => {
   ]);
 });
 
+it("keeps link parameters and arbitrary error names out of exception reports", async () => {
+  const error = Object.assign(new Error("Secret is not defined"), { name: "Secret" });
+  reportError(thrown(error, OWN + "?seed=Secret#Secret"));
+  const list = await sent();
+  expect(list).toMatchObject([{ type: "Error", stacktrace: { frames: [{ filename: OWN }] } }]);
+  expect(JSON.stringify(list)).not.toContain("Secret");
+});
+
+it("keeps an arbitrary DOMException name out of the message too", async () => {
+  reportError(thrown(new DOMException("message", "Secret")));
+  expect(JSON.stringify(await sent())).not.toContain("Secret");
+});
+
 it("sends errors in the help's own code with the page they were on", async () => {
   const { setOpenRoute } = await import("./analytics");
   setOpenRoute("/help/saves/");

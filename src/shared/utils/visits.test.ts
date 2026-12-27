@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Reporter } from "./analytics";
 
@@ -26,7 +26,7 @@ const visit = (
   url: string,
   navigator: object = {},
   referrer = "",
-  { parent = {}, load = "navigate", standalone = false } = {},
+  { parent = {}, load = "navigate", standalone = false, helpRoute = "/help/" } = {},
 ) => {
   const isHelp = new URL(url).pathname.startsWith("/help");
   const sendBeacon = vi.fn((_server: string, _body: string) => true);
@@ -42,21 +42,42 @@ const visit = (
   const cookies: string[] = [];
   const document = {
     referrer,
-    currentScript: { dataset: { ...STAMP, ...(isHelp && { page: "help" }) } },
+    currentScript: { dataset: { ...STAMP, ...(isHelp && { page: "help", route: helpRoute }) } },
     set cookie(cookie: string) {
       cookies.push(cookie);
     },
   };
-  new Function("window", "location", "navigator", "document", "performance", SOURCE)(
-    page,
-    new URL(url),
-    { userAgent: IPHONE, sendBeacon, ...navigator },
-    document,
-    { getEntriesByType: () => [{ type: load }] },
-  );
+  const browser = {
+    userAgent: IPHONE,
+    sendBeacon,
+    onLine: true,
+    globalPrivacyControl: false,
+    doNotTrack: "0",
+    ...navigator,
+  };
+  const kept = {
+    getItem: localStorage.getItem.bind(localStorage),
+    setItem: localStorage.setItem.bind(localStorage),
+    removeItem: localStorage.removeItem.bind(localStorage),
+  };
+  new Function(
+    "window",
+    "location",
+    "navigator",
+    "document",
+    "performance",
+    "localStorage",
+    SOURCE,
+  )(page, new URL(url), browser, document, { getEntriesByType: () => [{ type: load }] }, kept);
   const sent = () => sendBeacon.mock.calls.map(([, body]) => JSON.parse(body) as Sent);
-  return { page, sendBeacon, sent, cookies };
+  return { page, browser, sendBeacon, sent, cookies, kept };
 };
+
+afterEach(() => {
+  delete window.blipitReport;
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -68,10 +89,11 @@ it.each([
   ["Do Not Track", "https://blipit.net/help/", { doNotTrack: "1" }],
   ["Global Privacy Control", "https://blipit.net/help/?count=test", { globalPrivacyControl: true }],
   ["Do Not Track", "https://blipit.net/help/?count=test", { doNotTrack: "1" }],
-])("reports nothing to PostHog for %s from %s", (_why, url, navigator) => {
+])("reports nothing to either provider for %s from %s", (_why, url, navigator) => {
   const { page, sendBeacon } = visit(url, navigator);
   expect(page.blipitReport).toBeUndefined();
   expect(sendBeacon).not.toHaveBeenCalled();
+  expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toBeNull();
 });
 
 const ROBOT = { webdriver: true };
@@ -81,6 +103,8 @@ const PREVIEW = "https://blipit-legends-git-x.vercel.app/help/";
 
 it.each([
   ["a preview", PREVIEW, {}],
+  ["the Legends alias", "https://legends.blipit.net/help/", {}],
+  ["the staging alias", "https://staging.legends.blipit.net/help/", {}],
   ["a build on this computer", "http://localhost:5173/help/", {}],
   ["an automated browser", LIVE, ROBOT],
   ["an automated browser on staging", STAGING, ROBOT],
@@ -92,7 +116,7 @@ it.each([
   const { page, sendBeacon } = visit(url, navigator);
   expect(page.blipitReport).toBeUndefined();
   expect(sendBeacon).not.toHaveBeenCalled();
-  expect(page.webAnalyticsBeforeSend!({ url })).toBeNull();
+  expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toBeNull();
 });
 
 it.each([
@@ -106,7 +130,9 @@ it.each([
   expect(sent()).toHaveLength(1);
   expect(sent()[0].properties.environment).toBe(environment);
   expect(sent()[0].properties.is_test).toBe(isTest);
-  expect(page.webAnalyticsBeforeSend!({ url })).toEqual(isTest ? null : { url });
+  expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toEqual(
+    isTest ? null : { type: "pageview", url: new URL(url).origin + "/help/" },
+  );
 });
 
 it("remembers ?count for the tab only, until the other word is used", () => {
@@ -142,6 +168,7 @@ it("sends what happened with the page, the kind of device and a random visit", (
   expect(started.distinct_id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-/);
   expect(started.properties).toEqual({
     view: "classic",
+    app: "legends",
     ...STAMP,
     environment: "production",
     $session_id: started.distinct_id,
@@ -150,12 +177,11 @@ it("sends what happened with the page, the kind of device and a random visit", (
     $host: "blipit.net",
     $pathname: "/teams/:teamId/edit",
     $current_url: "https://blipit.net/teams/:teamId/edit",
-    $referring_domain: "www.example.com",
+    $referring_domain: "other",
     $device_type: "Mobile",
     $browser: "Safari",
     $os: "iOS",
     installed: "no",
-    utm_source: "gumlark",
   });
 });
 
@@ -213,17 +239,90 @@ it.each([
 
 it("counts a help page by itself, in the visit of the game around it", () => {
   const { page } = visit("https://blipit.net/game");
-  const inGame = visit("https://blipit.net/help/saves/", {}, "", { parent: page }).sent();
+  const inGame = visit("https://blipit.net/help/saves/", {}, "", {
+    parent: page,
+    helpRoute: "/help/saves/",
+  }).sent();
   expect(inGame).toHaveLength(1);
   expect(inGame[0]).toMatchObject({
     event: "$pageview",
     distinct_id: page.blipitReport!.visit,
     properties: { $pathname: "/help/saves/" },
   });
-  const [alone] = visit("https://blipit.net/help/saves").sent();
+  const [alone] = visit("https://blipit.net/help/saves", {}, "", {
+    helpRoute: "/help/saves/",
+  }).sent();
   expect(alone.properties.$pathname).toBe("/help/saves/");
   expect(alone.distinct_id).not.toBe(page.blipitReport!.visit);
 });
+
+it("uses the published help topic, even if the address contains personal text", () => {
+  const url = "https://blipit.net/help/secret/?utm_campaign=secret&utm_medium=secret#secret";
+  const { page, sent } = visit(url, {}, "https://secret.example/secret", {
+    helpRoute: "/help/saves/",
+  });
+  expect(sent()[0].properties.$pathname).toBe("/help/saves/");
+  expect(JSON.stringify(sent())).not.toContain("secret");
+  expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toEqual({
+    type: "pageview",
+    url: LIVE + "saves/",
+  });
+});
+
+it("only passes same-site page views with router templates to Vercel", () => {
+  const { page, sent } = visit(HOME);
+  const filter = page.webAnalyticsBeforeSend!;
+  const url = HOME + "leagues/secret/teams/secret/players/secret?seed=secret#secret";
+  const route = "/leagues/:seasonId/teams/:seasonTeamId/players/:playerId";
+  expect(filter({ type: "pageview", url })).toEqual({
+    type: "pageview",
+    url: "https://blipit.net" + route,
+  });
+  expect(filter({ type: "event", url })).toBeNull();
+  expect(filter({ type: "pageview", url: "https://other.example/teams" })).toBeNull();
+  expect(filter({ type: "pageview", url: HOME + "secret/" })).toBeNull();
+  expect(filter({ type: "pageview", url: "https://[" })).toBeNull();
+  page.blipitReport!("$pageview", {}, "/teams/secret/edit?seed=secret");
+  expect(JSON.stringify(sent())).not.toContain("secret");
+});
+
+it("keeps the published route list in sync with the game", () => {
+  const router = readFileSync(path.resolve(process.cwd(), "src/router.tsx"), "utf8");
+  const { page } = visit(HOME);
+  for (const [, route] of router.matchAll(/path: "([^"]+)"/g)) {
+    if (["*", "help/*", "career-stats"].includes(route)) continue;
+    const url = HOME + route.replace(/:\w+/g, "secret");
+    expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toEqual({
+      type: "pageview",
+      url: HOME + route,
+    });
+  }
+});
+
+it("keeps help page visits off both transports while offline", () => {
+  const { page, sent } = visit(LIVE, { onLine: false });
+  expect(sent()).toEqual([]);
+  expect(page.webAnalyticsBeforeSend!({ type: "pageview", url: LIVE })).toBeNull();
+});
+
+it.each([{ onLine: false }, { globalPrivacyControl: true }, { doNotTrack: "1" }])(
+  "checks privacy and the network again when the game queue flushes (%o)",
+  async (change) => {
+    vi.useFakeTimers();
+    const { page, browser, sent } = visit(HOME);
+    window.blipitReport = page.blipitReport;
+    const { sendPageView } = await import("./analytics");
+    sendPageView("/teams");
+    Object.assign(browser, change);
+    vi.runAllTimers();
+    expect(sent()).toEqual([]);
+    expect(page.webAnalyticsBeforeSend!({ type: "pageview", url: HOME })).toBeNull();
+    Object.assign(browser, { onLine: true, globalPrivacyControl: false, doNotTrack: "0" });
+    sendPageView("/leagues");
+    vi.runAllTimers();
+    expect(sent().map((event) => event.properties.$pathname)).toEqual(["/leagues"]);
+  },
+);
 
 it("starts another visit after a day", () => {
   const { page, sent } = visit("https://blipit.net/");
@@ -263,6 +362,43 @@ it("keeps nothing on the device until the player answers", () => {
   expect(localStorage.length).toBe(0);
 });
 
+it("never treats a no as permission to use a stored id", () => {
+  localStorage.setItem(
+    "blipit:recordingAnswer",
+    JSON.stringify({ answer: "no", at: Date.now(), visitor: "secret" }),
+  );
+  const { page, sent } = visit(LIVE);
+  expect(page.blipitReport!.answer).toBe("no");
+  expect(page.blipitReport!.visitor).toBeUndefined();
+  expect(sent()[0].distinct_id).toBe(page.blipitReport!.visit);
+});
+
+it.each([
+  { answer: "yes", visitor: "secret", at: Date.now() },
+  { answer: "yes", visitor: "01a29f87-3900-7c18-a214-dc5db859a1be", at: Date.now() + DAY_MS },
+  { answer: "yes", at: Date.now() },
+  { answer: "maybe", at: Date.now() },
+])("rejects a malformed recording preference (%o)", (saved) => {
+  localStorage.setItem("blipit:recordingAnswer", JSON.stringify(saved));
+  const { page, sent } = visit(LIVE);
+  expect(page.blipitReport!.answer).toBeUndefined();
+  expect(sent()[0].distinct_id).toBe(page.blipitReport!.visit);
+});
+
+it("keeps staging and tests separate from a real recording choice", () => {
+  const first = visit(HOME).page.blipitReport!;
+  first.setAnswer("yes");
+  const before = localStorage.getItem("blipit:recordingAnswer");
+  for (const address of [STAGING, LIVE + "?count=test"]) {
+    const { page, sent } = visit(address);
+    const report = page.blipitReport!;
+    expect(report.answer).toBeUndefined();
+    expect(sent()[0].distinct_id).toBe(report.visit);
+    report.setAnswer("no");
+    expect(localStorage.getItem("blipit:recordingAnswer")).toBe(before);
+  }
+});
+
 it("knows a player again who said yes", () => {
   const first = visit(HOME).page.blipitReport!;
   first.setAnswer("yes");
@@ -271,6 +407,22 @@ it("knows a player again who said yes", () => {
   expect(page.blipitReport!.visit).not.toBe(first.visit);
   expect(sent()[0].distinct_id).toBe(first.visitor);
   expect(sent()[0].properties.$session_id).toBe(page.blipitReport!.visit);
+});
+
+it("removes a remembered yes even if writing the new no fails", () => {
+  const { page, kept } = visit(HOME);
+  const report = page.blipitReport!;
+  report.setAnswer("yes");
+  const known = report.visitor;
+  const blocked = vi.spyOn(kept, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  report.setAnswer("no");
+  blocked.mockRestore();
+  expect(report.answer).toBe("no");
+  expect(report.visitor).toBeUndefined();
+  expect(localStorage.getItem("blipit:recordingAnswer")).toBeNull();
+  expect(visit(HOME).page.blipitReport!.visitor).not.toBe(known);
 });
 
 it("forgets the player after a no, also when it comes later", () => {

@@ -18,6 +18,7 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   playDecisionChime: vi.fn(),
   setAnnouncementVolume: vi.fn(),
   setAlertVolume: vi.fn(),
+  setMusicVolume: vi.fn(),
   getAnnouncementVolume: vi.fn().mockReturnValue(1),
   getAlertVolume: vi.fn().mockReturnValue(1),
   announce: vi.fn(),

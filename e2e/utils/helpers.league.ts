@@ -3,26 +3,15 @@ import { expect, type Page } from "@playwright/test";
 import { resetAppState } from "./helpers.core";
 import { importTeamsFixture } from "./helpers.flows";
 
-/**
- * Advances through one wizard step by clicking the stable "wizard-next-button"
- * testid and waiting for the modal title to change, confirming the next step
- * has rendered. This is deterministic and avoids the flakiness of a fixed timeout.
- * Asserts the title is visible and non-empty before reading it to prevent
- * not.toHaveText("") from passing immediately on a null/empty title.
- */
+/** Advance only once the current step is known, then wait for its replacement. */
 export async function advanceWizardStep(page: Page): Promise<void> {
-  const nextBtn = page.getByTestId("wizard-next-button");
-  await expect(nextBtn).toBeEnabled({ timeout: 10_000 });
-  // Capture current title to detect step transition.
-  const titleEl = page.locator('[data-testid="league-setup-wizard"] dialog h2').first();
-  // Assert title is visible and non-empty before reading — prevents not.toHaveText("") from
-  // passing immediately when the dialog is still rendering.
-  await expect(titleEl).toBeVisible();
-  await expect(titleEl).toHaveText(/.+/);
-  const titleBefore = (await titleEl.textContent()) as string;
-  await nextBtn.click();
-  // Wait for the title to change — deterministic indicator that the next step rendered.
-  await expect(titleEl).not.toHaveText(titleBefore, { timeout: 10_000 });
+  const next = page.getByTestId("wizard-next-button");
+  await expect(next).toBeEnabled({ timeout: 10_000 });
+  const current = page.getByTestId("league-setup-wizard").locator('[aria-current="step"]');
+  await expect(current).toHaveText(/.+/);
+  const previous = await current.innerText();
+  await next.click();
+  await expect(current).not.toHaveText(previous, { timeout: 10_000, useInnerText: true });
 }
 
 /** Answers a short-roster question, then waits until the season page is up. */
@@ -61,14 +50,14 @@ export async function createAutogenSeason(
   // Wait for the DB-backed wizard to finish loading and show the Next button.
   await expect(page.getByTestId("wizard-next-button")).toBeVisible({ timeout: 15_000 });
 
-  // Format, Teams and Seed come before Review.
-  for (let step = 1; step <= 3; step++) {
+  // Format and Teams come before Review.
+  for (let step = 1; step <= 2; step++) {
     await advanceWizardStep(page);
   }
 
   // Review: choose who to manage, then create the season.
-  const options = page.getByTestId("managed-team-options").getByRole("radio");
-  await (manage ? options.first() : options.last()).check();
+  const picker = page.getByTestId("managed-team-options");
+  await picker.selectOption(manage ? { index: 1 } : { label: "Nobody, just watch" });
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });
   await page.getByTestId("create-season-button").click();
   await finishCreatingSeason(page);
@@ -106,13 +95,10 @@ export async function createMixedManagedSeason(
   await expect(firstCheckbox).toBeVisible({ timeout: 5_000 });
   await firstCheckbox.check();
 
-  // Seed and Review are left.
-  for (let step = 2; step <= 3; step++) {
-    await advanceWizardStep(page);
-  }
+  await advanceWizardStep(page);
 
-  // Review: the imported team comes first in the list of teams to manage.
-  await page.getByTestId("managed-team-options").getByRole("radio").first().check();
+  // The imported team comes first after the empty prompt.
+  await page.getByTestId("managed-team-options").selectOption({ index: 1 });
   if (name) await page.getByTestId("season-name-field").fill(name);
 
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });

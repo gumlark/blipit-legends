@@ -20,10 +20,22 @@ import { useShortRosters } from "@feat/leagues/hooks/useShortRosters";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import { problemText } from "@feat/space/problemText";
+import {
+  AdvancedSeed,
+  WizardActions,
+  WizardPage,
+} from "@gumlark/blipit-components/game/Wizard/Page";
+import { Steps } from "@gumlark/blipit-components/game/Wizard/Steps";
 import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
-import { useNavigate, useSearchParams } from "react-router";
-import { RxDatabaseProvider, useLiveRxQuery } from "rxdb/plugins/react";
+import {
+  useBeforeUnload,
+  useBlocker,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
+import { RxDatabaseProvider } from "rxdb/plugins/react";
 
 import { type BallgameDb, getDb } from "@storage/db";
 import type { SeasonRecord, TeamRecord } from "@storage/types";
@@ -34,7 +46,7 @@ import { validateAllSteps, validateWizardStep } from "../../wizard/validateWizar
 import type { WizardState } from "../../wizard/wizardReducer";
 import {
   clearWizardState,
-  loadWizardState,
+  loadWizardDraft,
   makeInitialState,
   PLAYOFFS,
   saveWizardState,
@@ -53,9 +65,7 @@ import {
   FieldGroup,
   FieldHint,
   FieldLabel,
-  FooterActions,
   PlayingIn,
-  Progress,
   RadioOption,
   RadioRow,
   RangeInput,
@@ -67,14 +77,13 @@ import {
   SummaryKey,
   SummaryTable,
   SummaryValue,
-  WizardDialog,
 } from "./styles";
 
 // ---------------------------------------------------------------------------
 // Step renderers
 // ---------------------------------------------------------------------------
 
-const ALL_SEASONS = { selector: {} };
+const ALL_RECORDS = { selector: {} };
 
 interface OwnTeam {
   id: string;
@@ -84,13 +93,20 @@ interface OwnTeam {
 }
 
 interface Step2Props {
+  showSeeds: boolean;
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
   customTeams: OwnTeam[];
   errors: string[];
 }
 
-function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.ReactElement {
+function Step2({
+  showSeeds,
+  state,
+  dispatch,
+  customTeams,
+  errors,
+}: Step2Props): React.ReactElement {
   const { teams } = seasonFormatOf(state);
   const freeCount = customTeams.filter(({ playingIn }) => playingIn === null).length;
   const parityLabel = PARITY_LABELS[parityFromSlider(state.autogenParity)];
@@ -189,10 +205,11 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
               ))}
             </RadioRow>
             <div style={{ marginTop: "12px" }}>
-              <FieldLabel>Team parity ({parityLabel})</FieldLabel>
+              <FieldLabel htmlFor="team-parity">Team parity ({parityLabel})</FieldLabel>
               <SeedRow>
                 <span style={{ fontSize: "12px", opacity: 0.7 }}>Lopsided</span>
                 <RangeInput
+                  id="team-parity"
                   type="range"
                   min={0}
                   max={100}
@@ -206,66 +223,40 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
                 <span style={{ fontSize: "12px", opacity: 0.7 }}>Balanced</span>
               </SeedRow>
             </div>
-            <div style={{ marginTop: "12px" }}>
-              <FieldLabel>Autogen seed</FieldLabel>
+          </div>
+        )}
+        <AdvancedSeed
+          label="Master seed"
+          value={state.masterSeed}
+          defaultOpen={showSeeds}
+          invalid={!state.masterSeed?.trim()}
+          describedBy={!state.masterSeed?.trim() ? "team-validation" : undefined}
+          inputId="master-seed"
+          inputTestId="master-seed-input"
+          onChange={(seed) => dispatch({ type: "SET_MASTER_SEED", seed })}
+          onRandomize={() => dispatch({ type: "REROLL_MASTER_SEED" })}
+          randomizeLabel="Re-roll master seed"
+          hint="The same seed with the same teams and settings gives the same season, playoffs included. Your decisions as a manager can change it."
+        >
+          {state.teamMode !== "handpick" && (
+            <div>
+              <FieldLabel htmlFor="autogen-seed">Autogen seed</FieldLabel>
               <SeedRow>
-                <SeedInput value={state.autogenSeed} readOnly aria-label="Autogen seed" />
+                <SeedInput id="autogen-seed" value={state.autogenSeed} readOnly />
                 <SecondaryButton
                   type="button"
+                  aria-label="Re-roll autogen seed"
                   onClick={() => dispatch({ type: "REROLL_AUTOGEN_SEED" })}
                 >
                   Re-roll
                 </SecondaryButton>
               </SeedRow>
             </div>
-          </div>
-        )}
+          )}
+        </AdvancedSeed>
       </FieldGroup>
       {errors.length > 0 && (
-        <ErrorList role="status" aria-live="polite">
-          {errors.map((err) => (
-            <ErrorText key={err}>
-              <Icon name="warning" /> {err}
-            </ErrorText>
-          ))}
-        </ErrorList>
-      )}
-    </StepContainer>
-  );
-}
-
-interface Step5Props {
-  state: WizardState;
-  dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
-  errors: string[];
-}
-
-function Step5({ state, dispatch, errors }: Step5Props): React.ReactElement {
-  return (
-    <StepContainer>
-      <StepTitle>Season Seed</StepTitle>
-      <FieldGroup>
-        <div>
-          <FieldLabel>Master seed</FieldLabel>
-          <SeedRow>
-            <SeedInput
-              value={state.masterSeed}
-              onChange={(e) => dispatch({ type: "SET_MASTER_SEED", seed: e.target.value })}
-              aria-label="Master seed"
-              data-testid="master-seed-input"
-            />
-            <SecondaryButton type="button" onClick={() => dispatch({ type: "REROLL_MASTER_SEED" })}>
-              Re-roll
-            </SecondaryButton>
-          </SeedRow>
-          <FieldHint>
-            The same seed with the same teams and settings gives the same season, playoffs included.
-            What you decide as a manager can change it.
-          </FieldHint>
-        </div>
-      </FieldGroup>
-      {errors.length > 0 && (
-        <ErrorList role="status" aria-live="polite">
+        <ErrorList id="team-validation" role="status" aria-live="polite">
           {errors.map((err) => (
             <ErrorText key={err}>
               <Icon name="warning" /> {err}
@@ -296,6 +287,7 @@ function DivisionNames({ state }: { state: WizardState }): React.ReactElement {
 }
 
 interface Step6Props {
+  creating: boolean;
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
   errors: string[];
@@ -305,6 +297,7 @@ interface Step6Props {
 }
 
 function Step6({
+  creating,
   state,
   dispatch,
   errors,
@@ -348,8 +341,6 @@ function Step6({
             </SummaryValue>
           </>
         )}
-        <SummaryKey>Master seed</SummaryKey>
-        <SummaryValue>{state.masterSeed || <em>empty</em>}</SummaryValue>
       </SummaryTable>
 
       <FieldGroup>
@@ -358,6 +349,7 @@ function Step6({
           <SeedRow>
             <SeedInput
               id="season-name"
+              disabled={creating}
               type="text"
               value={state.seasonName}
               maxLength={SEASON_NAME_MAX_LENGTH}
@@ -367,7 +359,12 @@ function Step6({
             />
           </SeedRow>
         </div>
-        <ManagedTeamPicker state={state} dispatch={dispatch} ownTeams={customTeams} />
+        <ManagedTeamPicker
+          disabled={creating}
+          state={state}
+          dispatch={dispatch}
+          ownTeams={customTeams}
+        />
       </FieldGroup>
 
       {errors.length > 0 && (
@@ -390,28 +387,67 @@ function Step6({
 const STEP_LABELS: Record<WizardState["step"], string> = {
   1: "Format",
   2: "Teams",
-  5: "Seed",
   3: "Divisions",
   6: "Review",
 };
 
-function LeagueSetupWizardInner(): React.ReactElement {
+interface SetupProps {
+  onClose: () => void;
+  onRetry: () => void;
+}
+
+function SetupStatus({ onClose, onRetry, failed }: SetupProps & { failed: boolean }) {
+  return (
+    <WizardPage
+      title="New League"
+      stepKey={failed ? "error" : "loading"}
+      onClose={onClose}
+      testId="league-setup-wizard"
+    >
+      {failed ? (
+        <FieldGroup>
+          <ErrorText role="alert">Could not load your leagues and teams.</ErrorText>
+          <ActionButton type="button" onClick={onRetry}>
+            Try again
+          </ActionButton>
+        </FieldGroup>
+      ) : (
+        <p role="status">Loading…</p>
+      )}
+    </WizardPage>
+  );
+}
+
+// Wait for both first results before pruning an old draft. A temporarily empty query must
+// never clear a selected team or change the division draw.
+function LeagueSetupData(props: SetupProps) {
+  const teams = useStoredRecords<TeamRecord>("teams", ALL_RECORDS);
+  const seasons = useStoredRecords<SeasonRecord>("seasons", ALL_RECORDS);
+  const failed = teams.error !== null || seasons.error !== null;
+  if (teams.loading || seasons.loading || failed) return <SetupStatus {...props} failed={failed} />;
+  return (
+    <LeagueSetupWizardInner
+      teams={teams.records}
+      seasons={seasons.records}
+      onClose={props.onClose}
+    />
+  );
+}
+
+function LeagueSetupWizardInner({
+  teams,
+  seasons,
+  onClose,
+}: {
+  teams: TeamRecord[];
+  seasons: SeasonRecord[];
+  onClose: () => void;
+}): React.ReactElement {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { records: seasons } = useStoredRecords<SeasonRecord>("seasons", ALL_SEASONS);
-  const modeParam = searchParams.get("mode");
-  const requestedTeamMode: WizardState["teamMode"] | null =
-    modeParam === "allAutogen" ? "allAutogen" : null;
-
-  const customTeamsQuery = React.useMemo(() => ({ selector: {} }), []);
-  const { results: customTeamResults } = useLiveRxQuery<TeamRecord>({
-    collection: "teams",
-    query: customTeamsQuery,
-  });
   const customTeams = React.useMemo((): OwnTeam[] => {
     const seasonOf = seasonByPlayingTeam(seasons);
-    return customTeamResults
-      .map((d) => d.toJSON() as unknown as TeamRecord)
+    return teams
       .filter((team) => team.metadata?.archived !== true)
       .map((team) => ({
         id: team.id,
@@ -419,14 +455,17 @@ function LeagueSetupWizardInner(): React.ReactElement {
         playingIn: seasonOf.get(team.id)?.name ?? null,
       }))
       .sort((a, b) => Number(a.playingIn !== null) - Number(b.playingIn !== null));
-  }, [customTeamResults, seasons]);
+  }, [teams, seasons]);
 
-  const [state, dispatch] = React.useReducer(wizardReducer, undefined, () => {
-    const draft = loadWizardState();
-    if (draft && !requestedTeamMode) return draft;
-    return wizardReducer(draft ?? makeInitialState(), {
-      type: "SET_TEAM_MODE",
-      mode: "allAutogen",
+  const [restored] = React.useState(loadWizardDraft);
+  const [state, dispatch] = React.useReducer(wizardReducer, restored?.state, (draft) => {
+    const initial =
+      draft && searchParams.get("mode") !== "allAutogen"
+        ? draft
+        : wizardReducer(draft ?? makeInitialState(), { type: "SET_TEAM_MODE", mode: "allAutogen" });
+    return wizardReducer(initial, {
+      type: "KEEP_TEAMS",
+      teamIds: customTeams.filter(({ playingIn }) => playingIn === null).map(({ id }) => id),
     });
   });
 
@@ -435,40 +474,40 @@ function LeagueSetupWizardInner(): React.ReactElement {
     seasons.map(({ name }) => name),
   );
 
-  // A setup is kept while the player looks elsewhere, and a chosen team may be deleted there or
-  // start to play in another league. Asked directly, because the live query has no teams yet when it first says that it is done loading.
-  React.useEffect(() => {
-    let cancelled = false;
-    getDb()
-      .then(async (db) => {
-        const teams = await db.teams.find().exec();
-        const active = await db.seasons.find({ selector: { status: "active" } }).exec();
-        const seasonOf = seasonByPlayingTeam(active.map((doc) => doc.toJSON() as SeasonRecord));
-        if (cancelled) return;
-        const onOffer = teams.filter(
-          ({ id, metadata }) => metadata?.archived !== true && !seasonOf.has(id),
-        );
-        dispatch({ type: "KEEP_TEAMS", teamIds: onOffer.map(({ id }) => id) });
-      })
-      .catch((err: unknown) => appLog.error("[LeagueSetupWizard] could not check teams:", err));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const [creating, setCreating] = React.useState(false);
-  const [createError, setCreateError] = React.useState<string | null>(null);
+  const [createError, setCreateError] = React.useState<{
+    message: string;
+    teamsChanged: boolean;
+  } | null>(null);
+  const errorRef = React.useRef<HTMLParagraphElement>(null);
+  React.useLayoutEffect(() => {
+    if (createError) errorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [createError]);
   const { askAboutRosters, question } = useShortRosters();
 
   React.useEffect(() => {
     saveWizardState(state);
   }, [state]);
 
-  const handleClose = React.useCallback(() => {
-    navigate(-1);
-  }, [navigate]);
+  // Also guard browser Back and shell links. Never replay a blocked navigation over an error
+  // or the newly created season. Release synchronously before navigating on success.
+  const saving = React.useRef(false);
+  const blocker = useBlocker(React.useCallback(() => saving.current, []));
+  React.useEffect(() => {
+    if (blocker.state === "blocked") blocker.reset();
+  }, [blocker]);
+  useBeforeUnload(
+    React.useCallback((event) => {
+      if (saving.current) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    }, []),
+  );
 
   const handleCreateSeason = React.useCallback(async () => {
+    if (saving.current) return;
+    saving.current = true;
     setCreateError(null);
     setCreating(true);
     try {
@@ -501,17 +540,18 @@ function LeagueSetupWizardInner(): React.ReactElement {
         const problem = missingTeamsReason(allTeamIds.map((id) => ({ exists: storedIds.has(id) })));
         if (problem) {
           dispatch({ type: "KEEP_TEAMS", teamIds: [...storedIds] });
-          throw new Error(problem);
+          setCreateError({ message: problem, teamsChanged: true });
+          return;
         }
         const { playingIds, problem: playingProblem } = await findPlayingTeams(db, allTeamIds);
         if (playingProblem) {
           const free = allTeamIds.filter((id) => !playingIds.includes(id));
           dispatch({ type: "KEEP_TEAMS", teamIds: free });
-          throw new Error(playingProblem);
+          setCreateError({ message: playingProblem, teamsChanged: true });
+          return;
         }
         // Also before, so that going back to the setup leaves no team behind.
         if (!(await askAboutRosters(allTeamIds, "Create League"))) {
-          setCreating(false);
           return;
         }
 
@@ -539,10 +579,18 @@ function LeagueSetupWizardInner(): React.ReactElement {
       }
       reportLeagueStarted(season, state.teamMode === "allAutogen" ? "generated" : "picked");
       clearWizardState();
-      navigate(`/leagues/${season.id}`);
+      saving.current = false;
+      navigate(`/leagues/${season.id}`, { replace: true });
     } catch (err) {
-      setCreateError(problemText(err, "Failed to create the league."));
-      setCreating(false);
+      setCreateError({
+        message: problemText(err, "Failed to create the league."),
+        teamsChanged: false,
+      });
+    } finally {
+      if (saving.current) {
+        saving.current = false;
+        setCreating(false);
+      }
     }
   }, [state, defaultName, navigate, askAboutRosters]);
 
@@ -553,7 +601,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
   const currentStepErrors = React.useMemo(() => validateWizardStep(state), [state]);
 
   const changeStep = (type: "PREV_STEP" | "NEXT_STEP") => {
-    // An old problem must not block the Create button once the player has been to fix it.
+    if (saving.current) return;
     setCreateError(null);
     dispatch({ type });
   };
@@ -561,49 +609,21 @@ function LeagueSetupWizardInner(): React.ReactElement {
   const isFirstStep = state.step === 1;
   const isLastStep = state.step === 6;
 
-  const footer = (
-    <FooterActions>
-      <SecondaryButton
-        type="button"
-        onClick={() => changeStep("PREV_STEP")}
-        disabled={isFirstStep || creating}
-      >
-        ← Back
-      </SecondaryButton>
-      {isLastStep ? (
-        <ActionButton
-          type="button"
-          onClick={handleCreateSeason}
-          disabled={creating || createError !== null || step6Errors.length > 0}
-          data-testid="create-season-button"
-        >
-          {creating ? "Creating…" : "Create League"}
-        </ActionButton>
-      ) : (
-        <ActionButton
-          type="button"
-          data-testid="wizard-next-button"
-          onClick={() => changeStep("NEXT_STEP")}
-          disabled={creating || currentStepErrors.length > 0}
-        >
-          Next →
-        </ActionButton>
-      )}
-    </FooterActions>
-  );
-
   const steps = stepsOf(state);
   const position = steps.indexOf(state.step);
-  const title = `New League · ${position + 1} of ${steps.length}`;
-  const progressRef = React.useRef<HTMLOListElement>(null);
-  const previousStep = React.useRef(state.step);
-  React.useLayoutEffect(() => {
-    if (previousStep.current === state.step) return;
-    previousStep.current = state.step;
-    const progress = progressRef.current;
-    if (progress?.parentElement) progress.parentElement.scrollTop = 0;
-    progress?.focus({ preventScroll: true });
-  }, [state.step]);
+  const actions = (
+    <WizardActions
+      onBack={() => changeStep("PREV_STEP")}
+      onNext={isLastStep ? handleCreateSeason : () => changeStep("NEXT_STEP")}
+      backDisabled={isFirstStep}
+      nextDisabled={
+        createError?.teamsChanged || (isLastStep ? step6Errors : currentStepErrors).length > 0
+      }
+      busy={creating}
+      nextLabel={isLastStep ? (creating ? "Creating…" : "Create League") : "Next →"}
+      nextTestId={isLastStep ? "create-season-button" : "wizard-next-button"}
+    />
+  );
 
   const stepContent = (() => {
     switch (state.step) {
@@ -612,14 +632,13 @@ function LeagueSetupWizardInner(): React.ReactElement {
       case 2:
         return (
           <Step2
+            showSeeds={restored?.showSeeds ?? false}
             state={state}
             dispatch={dispatch}
             customTeams={customTeams}
             errors={currentStepErrors}
           />
         );
-      case 5:
-        return <Step5 state={state} dispatch={dispatch} errors={currentStepErrors} />;
       case 3:
         return (
           <DivisionsStep
@@ -632,9 +651,10 @@ function LeagueSetupWizardInner(): React.ReactElement {
       case 6:
         return (
           <Step6
+            creating={creating}
             state={state}
             dispatch={dispatch}
-            errors={[...(createError !== null ? [createError] : []), ...step6Errors]}
+            errors={step6Errors}
             customTeams={customTeams}
             defaultName={defaultName}
           />
@@ -645,66 +665,78 @@ function LeagueSetupWizardInner(): React.ReactElement {
   })();
 
   return (
-    <div data-testid="league-setup-wizard">
-      <WizardDialog
-        $wide={state.step === 3}
-        title={title}
-        onClose={handleClose}
-        open
-        footer={footer}
+    <>
+      <WizardPage
+        testId="league-setup-wizard"
+        title="New League"
+        stepKey={state.step}
+        counter={`${position + 1} of ${steps.length}`}
+        onClose={onClose}
+        blocked={creating}
+        actions={actions}
+        steps={
+          <Steps
+            steps={steps.map((step) => STEP_LABELS[step])}
+            position={position}
+            disabled={creating}
+            onBack={(index) => {
+              setCreateError(null);
+              dispatch({ type: "GO_TO_STEP", step: steps[index] });
+            }}
+          />
+        }
       >
-        <Progress
-          ref={progressRef}
-          tabIndex={-1}
-          aria-label={`League setup, step ${position + 1} of ${steps.length}, ${STEP_LABELS[state.step]}`}
-        >
-          {steps.map((step, index) => (
-            <li key={step} aria-current={step === state.step ? "step" : undefined}>
-              {index < position ? (
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={() => {
-                    for (let i = position; i > index; i--) changeStep("PREV_STEP");
-                  }}
-                >
-                  {STEP_LABELS[step]}
-                </button>
-              ) : (
-                STEP_LABELS[step]
-              )}
-            </li>
-          ))}
-        </Progress>
         {stepContent}
-      </WizardDialog>
+        {createError && (
+          <ErrorText ref={errorRef} role="alert">
+            <Icon name="warning" /> {createError.message}
+          </ErrorText>
+        )}
+      </WizardPage>
       {question}
-    </div>
+    </>
   );
 }
 
 export default function LeagueSetupWizard(): React.ReactElement {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [db, setDb] = React.useState<BallgameDb | null>(null);
-
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
   React.useEffect(() => {
+    let active = true;
     getDb()
-      .then(setDb)
-      .catch((err: unknown) => appLog.error("[LeagueSetupWizard] DB init failed:", err));
-  }, []);
+      .then((database) => {
+        if (active) setDb(database);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        appLog.error("[LeagueSetupWizard] DB init failed:", err);
+        setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
 
-  if (!db) {
-    return (
-      <div data-testid="league-setup-wizard" style={{ padding: "24px" }}>
-        Loading…
-      </div>
-    );
-  }
+  const onClose = React.useCallback(() => {
+    if (location.key === "default") navigate("/leagues", { replace: true });
+    else navigate(-1);
+  }, [location.key, navigate]);
+  const onRetry = () => {
+    setDb(null);
+    setFailed(false);
+    setAttempt((number) => number + 1);
+  };
+
+  if (!db) return <SetupStatus failed={failed} onClose={onClose} onRetry={onRetry} />;
 
   return (
     <RxDatabaseProvider
       database={db as unknown as Parameters<typeof RxDatabaseProvider>[0]["database"]}
     >
-      <LeagueSetupWizardInner />
+      <LeagueSetupData onClose={onClose} onRetry={onRetry} />
     </RxDatabaseProvider>
   );
 }

@@ -2,9 +2,8 @@ import * as React from "react";
 
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
+import { CareerCard as PlayerCard } from "@gumlark/blipit-components/game/CareerCard/index";
 import { teamColorsOf } from "@shared/utils/teamColors";
-
-import { Basics, Card, CardHead, CardMessage, Fact, Name, Number, Who } from "./styles";
 
 export interface CardPlayer {
   name: string;
@@ -38,38 +37,29 @@ const CareerCard: React.FunctionComponent<Props> = ({
   message,
   children,
 }) => (
-  <Card
-    $color={team ? teamColorsOf(team).primary : "transparent"}
-    aria-label="Player card"
-    data-testid="player-card"
+  <PlayerCard
+    name={name}
+    number={number}
+    teamName={teamName}
+    details={
+      position || handedness ? (
+        <>
+          {position && <span>{position}</span>}
+          {position && handedness && " · "}
+          {handedness && (
+            <span>
+              {role === "pitcher" ? "Throws" : "Bats"} {HANDS[handedness]}
+            </span>
+          )}
+        </>
+      ) : null
+    }
+    portrait={portrait ?? (team && <TeamLogo team={team} size={72} />)}
+    color={team ? teamColorsOf(team).primary : undefined}
+    message={message}
+    fact={fact}
   >
-    <CardHead>
-      {number !== undefined && <Number data-testid="shirt-number">{number}</Number>}
-      <Who>
-        <Name>{name}</Name>
-        {teamName && <Basics>{teamName}</Basics>}
-        {(position || handedness) && (
-          <Basics>
-            {position && <span>{position}</span>}
-            {position && handedness && " · "}
-            {handedness && (
-              <span>
-                {role === "pitcher" ? "Throws" : "Bats"} {HANDS[handedness]}
-              </span>
-            )}
-          </Basics>
-        )}
-      </Who>
-      {portrait ?? (team && <TeamLogo team={team} size={72} />)}
-    </CardHead>
-    {message && <CardMessage>{message}</CardMessage>}
     {children}
-    {fact && (
-      <Fact>
-        <strong>Did you know?</strong> {fact}
-      </Fact>
-    )}
-  </Card>
+  </PlayerCard>
 );
-
 export default CareerCard;

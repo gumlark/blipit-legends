@@ -337,8 +337,10 @@ export default tseslint.config(
         {
           patterns: [
             {
-              regex: "^(?!\\.|three($|/)|@blipit/league$)|\\.\\./src/",
-              message: "The 3D package imports only its own files, three and @blipit/league.",
+              regex:
+                "^(?!\\.|three($|/)|@blipit/league$|@gumlark/blipit-components/boards$)|\\.\\./src/",
+              message:
+                "The 3D package imports only local code, three, @blipit/league and the offline board renderer.",
             },
           ],
         },

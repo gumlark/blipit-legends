@@ -28,7 +28,10 @@ export default defineConfig({
     : [["line"], ["json", { outputFile: "playwright-report/report.json" }]],
   use: {
     baseURL: "http://localhost:5173",
-    storageState: introSeenAt("http://localhost:5173"),
+    // Standard projects follow the Classic scoreboard, including direct league and save routes.
+    storageState: introSeenAt("http://localhost:5173", [
+      { name: "gameView", value: JSON.stringify("classic") },
+    ]),
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     // Recording every test, only to throw nearly all videos away, took a third of the time.
@@ -79,7 +82,12 @@ export default defineConfig({
       name: "broadcast",
       testMatch: BROADCAST_3D,
       grepInvert: /@flaky/,
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        // No saved view. Exercise the real default or choose a view in the test.
+        storageState: introSeenAt("http://localhost:5173"),
+      },
     },
 
     // ── All other tests ────────────────────────────────────────────────────
