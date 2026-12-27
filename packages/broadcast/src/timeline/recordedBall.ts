@@ -89,7 +89,10 @@ export const battedKeys = (
 ): BallKey[] =>
   points.map(([tick, x, height, z], i) => ({
     t: t0 + tick / TICKS,
-    at: i === 0 ? from : onField([x, height, z]),
+    // A recorded batted path has zero height when it touches the turf.
+    // The renderer positions the centre of the ball. Clamping to its radius
+    // erased the remaining daylight on catches just before the first bounce.
+    at: i === 0 ? from : onField([x, height + BALL_RADIUS, z]),
   }));
 
 /** Where the ball was all through the play, a tenth of a second apart. */

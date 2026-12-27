@@ -1,13 +1,21 @@
 import type { BallPath, Track } from "@blipit/engine";
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
-import { DEFENSIVE_POSITIONS, distance, HOME, yawToward } from "@blipit/scene3d/field/geometry";
-import { getMotionInfo } from "@blipit/scene3d/motion";
+import {
+  DEFENSIVE_POSITIONS,
+  distance,
+  FIRST,
+  HOME,
+  yawToward,
+} from "@blipit/scene3d/field/geometry";
+import { getMotionInfo, sampleMotion } from "@blipit/scene3d/motion";
+import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
 
+import type { ActorDraft } from "./actorDraft";
 import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, pursue } from "./fielding";
@@ -38,6 +46,7 @@ import {
   trackedKeys,
   untilPicked,
 } from "./recordedBall";
+import { offsetBy } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import { directionOf } from "./toward";
 import { type BallAtBag, type OutOnBases, runAsRecorded } from "./trackRunners";
@@ -87,6 +96,22 @@ const HANDLED = new Set<RecordedStep["type"]>(["fielded", "misplayed", "ballOver
 
 const nearestBag = (at: GroundPoint): Bag | null =>
   BAGS.find((bag) => distance(bagSpot(bag), at) < COVERS) ?? null;
+
+/** Plant the back cleat against the infield side of first. FIRST marks the outside
+ * corner, so the centre of the 18-inch bag is half a diagonal to its left. */
+const stretchAtFirst = (
+  catcher: ActorDraft,
+  { yaw, lead }: { yaw: number; lead: number },
+): GroundPoint => {
+  const half = 0.2286;
+  const { side, scale } = catcher;
+  const pose = sampleMotion("field_stretch_first", lead, { side });
+  const [x, , z] = solePoint(pose, side === "L" ? "l" : "r");
+  // solePoint is under the ball of the foot. Leave room for the side of the shoe.
+  const back = (half + 0.04 * scale) / Math.SQRT2;
+  const foot: GroundPoint = [FIRST[0] - half * Math.SQRT2 - back, FIRST[1] - back];
+  return offsetBy(foot, yaw, -x * scale, -z * scale);
+};
 
 /** The movement that takes a ball where it was taken. */
 const takesWith = (
@@ -205,7 +230,10 @@ export class Defense {
   private take(role: DefensivePosition, step: StepOf<"fielded" | "misplayed">): void {
     const { draft } = this.live;
     const actor = draft.get(role);
-    const t = this.meets(role, step.tick);
+    // A short hop can roll on to the fielder. An airborne catch must
+    // meet the recorded flight before its first bounce or wall contact.
+    const t =
+      step.type === "fielded" && step.inAir ? this.clock(step.tick) : this.meets(role, step.tick);
     const at = this.flies(t);
     const way = this.wayFor(role);
     const stands = spotOn(way, t);
@@ -378,7 +406,9 @@ export class Defense {
       catcher.loop("stand", arrive + SLOWS_DOWN);
     } else {
       const yaw = yawToward(spot, thrownFrom);
-      follow(catcher, way, { from: starts, until, spot, yaw, then: "field_ready" });
+      const planted =
+        catchMotion === "field_stretch_first" ? stretchAtFirst(catcher, { yaw, lead }) : spot;
+      follow(catcher, way, { from: starts, until, spot: planted, yaw, then: "field_ready" });
     }
     const pivoting = this.pivots?.role === from ? this.pivots : null;
     const leaves = pivoting

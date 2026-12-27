@@ -4,6 +4,8 @@ Gumlark's own reactions while playing, collected through 2026-12-21. Check each 
 
 ## Movement
 
+- A chased outfield fly appeared to bounce in front of a low glove before the third out. Check the ball against the grass and the glove through the catch in both live play and replay.
+
 - Legs that bend or break when a runner hits the bag.
 - Hopping runs, knees lifted high under the hands, legs stuttering out of the batter's box.
 - Robotic, even steps. Stiffness between plays. Players standing around.
