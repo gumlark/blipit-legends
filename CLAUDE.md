@@ -126,6 +126,8 @@ The engine stores the seed with the game. `draw(seed, key)` in `packages/engine/
 
 ## Testing Notes
 
+For gameplay footage, movement, body physics or an independent baseball audit, use the [baseball realism skills](docs/baseball-realism-review.md).
+
 - Unit tests co-located with source files; `@test/testHelpers` for shared setup.
 - E2E tests in `e2e/tests/` use `@playwright/test` against a `vite preview` build (production, not dev server).
 - For RxDB tests: import `fake-indexeddb/auto` at top of file, use `makeSaveStore(_createTestDb(getRxStorageMemory()))`.

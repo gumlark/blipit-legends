@@ -8,6 +8,7 @@ This repository is `gumlark/blipit-legends`. All agent-routing guidance, custom 
 | bmad persistent facts for all agents                            | [`docs/project-context.md`](docs/project-context.md)                                  |
 | Code conventions, global rules & critical notes                 | [`.github/copilot-instructions.md`](.github/copilot-instructions.md)                  |
 | Gameplay realism (Buck ⚾)                                      | `.agents/skills/bmad-agent-baseball-manager/`                                         |
+| Baseball video, motion, joint physics and independent review    | [Baseball realism skills](docs/baseball-realism-review.md)                            |
 | Game reviewers (TV director, umpire, players, fans, developers) | `.agents/skills/blipit-game-review/references/reviewers.md`                           |
 | Planning / baseball rules (John 📋)                             | `.agents/skills/bmad-agent-pm/` + `_bmad/custom/bmad-agent-pm.toml`                   |
 | Engineering sign-off / architecture (Winston 🏗️)                | `.agents/skills/bmad-agent-architect/` + `_bmad/custom/bmad-agent-architect.toml`     |
