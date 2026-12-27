@@ -2,6 +2,7 @@ import { PEN, penEnds, penMoundHeight, penPoint, penYaw } from "../../field/bull
 import type { TeamLook } from "../types";
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
+import { battingHelmet, benchTowel, mitt, shelfContact, towel } from "./dugoutGear";
 import { BULLPEN, DUGOUT, dugoutCentre, offsetPoint, stops, wallAt } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { rowPath } from "./stands";
@@ -28,24 +29,49 @@ const facing = (u: number): number => {
   return Math.atan2(-w.nx, -w.nz);
 };
 
-const HELMET = [[0.115, 0], [0.13, 0.06], [0.125, 0.12], [0.09, 0.18], [0.03, 0.205], [0, 0.205]] as const; // prettier-ignore
-
 /** Half a season of clutter for one stretch of bench: helmets, gloves, bags, towels and bottles. */
 const stow = (mid: number, back: number, yaw: number, look: TeamLook, parts: Parts): void => {
   const { painted } = parts;
   const p = (channel: number): number => pick(seedOf(look.abbreviation), Math.round(mid * 10), channel); // prettier-ignore
   [-0.55, -0.18, 0.2, 0.56].forEach((x, i) => {
-    const spot = mid + x + (p(i) - 0.5) * 0.12;
-    const shelf = back - 0.17;
-    if (p(i + 10) < 0.7) painted.turned(at(spot, shelf, 1.49), HELMET, look.primary);
-    else painted.box(at(spot, shelf, 1.49), [0.13, 0.07, 0.1], yaw + p(i), "#6b4427");
-    if (p(i + 20) < 0.5)
-      painted.box(
-        at(spot, shelf, 1.84),
-        [0.14, 0.05 + p(i + 30) * 0.08, 0.12],
-        yaw,
-        choose(["#e6e4de", "#2a2d31", look.secondary, "#8f9296"], p(i + 40)),
+    const spot = mid + x + (p(i) - 0.5) * 0.04;
+    const shelf = back - 0.16;
+    const turn = facing(spot) + (p(i + 30) - 0.5) * 1.35;
+    const base = at(spot, shelf, 1.49);
+    shelfContact(painted, base, 0.127);
+    if (p(i + 10) < 0.7) battingHelmet(painted, base, turn, look.primary);
+    else mitt(painted, base, turn);
+    if (p(i + 20) < 0.28) {
+      shelfContact(painted, at(spot, shelf, 1.84), 0.138);
+      towel(painted, at(spot - 0.065, shelf, 1.84), yaw, look.primary);
+      towel(painted, at(spot + 0.065, shelf, 1.84), yaw, look.secondary);
+      if (p(i + 40) > 0.5) towel(painted, at(spot, shelf, 1.953), yaw, look.primary);
+    } else if (p(i + 20) < 0.56) {
+      const bottle = at(spot, shelf, 1.84);
+      shelfContact(painted, bottle, 0.057);
+      painted.turned(
+        bottle,
+        [
+          [0.042, 0],
+          [0.045, 0.14],
+          [0.034, 0.163],
+          [0.034, 0.183],
+          [0, 0.183],
+        ],
+        "#28715d",
       );
+      painted.turned(
+        bottle,
+        [
+          [0.034, 0.183],
+          [0.034, 0.204],
+          [0.012, 0.21],
+          [0.012, 0.221],
+          [0, 0.221],
+        ],
+        "#f4792a",
+      );
+    }
   });
   if (p(50) < 0.6) {
     // An equipment bag on the floor, slumped against the bench.
@@ -54,7 +80,7 @@ const stow = (mid: number, back: number, yaw: number, look: TeamLook, parts: Par
     painted.box([spot[0], 0.27, spot[2]], [0.3, 0.02, 0.1], yaw + (p(52) - 0.5) * 0.5, look.primary); // prettier-ignore
   }
   if (p(53) < 0.55)
-    painted.box(at(mid + p(54) - 0.5, back - 0.37, 0.7), [0.16, 0.12, 0.035], yaw, "#dcdad4");
+    benchTowel(painted, at(mid + p(54) - 0.5, back - 0.36, 0.89), yaw, look.primary);
   for (let i = 0; i < 3; i++)
     if (p(60 + i) < 0.6)
       painted.turned(
