@@ -44,7 +44,7 @@ import {
   ruleOnPlay,
   strikeout,
 } from "../referee";
-import { handsOf, isRunnerHeld, type PlayStart, startPlay, stepPlay } from "./play";
+import { callInfieldFly, handsOf, isRunnerHeld, type PlayStart, startPlay, stepPlay } from "./play";
 import { isHeld, playerSeat } from "./seats";
 import {
   batterId,
@@ -266,8 +266,10 @@ export const atThePlate = (
     if (result.hit === "ball") {
       const { launch } = result;
       // In foul ground it is a foul or an out, and nobody knows which until it comes down.
-      const foul = battedPath(launch, 0, game.setup.weather).leaves?.how === "foul";
-      if (foul) pitch = { flight, call: "inPlay", correct: true };
+      // Every physical contact has the same public event prefix. Announce
+      // fair or foul only after an observed touch or the end of flight.
+      const foul = !physics && battedPath(launch, 0, game.setup.weather).leaves?.how === "foul";
+      if (physics || foul) pitch = { flight, call: "inPlay", correct: true };
       else say("inPlay");
       emit(work, { type: "contact", batter: batter.id, launch });
       return live(
@@ -347,6 +349,11 @@ export const tickLive = (work: Work, phase: At<"live">, physical = false): void 
   const { game } = work;
   const { play, decided } = phase;
   const facts: PlayFact[] = [];
+  const pop = physical && callInfieldFly(game, play);
+  if (pop) {
+    emit(work, { type: "infieldFly" });
+    emit(work, { type: "out", out: pop });
+  }
   const over = stepPlay(
     play,
     handsIn(game, play, physical),
@@ -359,7 +366,11 @@ export const tickLive = (work: Work, phase: At<"live">, physical = false): void 
   if (!over) return;
   const { now, setup } = game;
   let { count, pitch } = phase;
-  if (play.foul) {
+  if (physical && play.start === "contact") {
+    play.foul = play.over === "foul";
+    count = play.foul ? { balls: now.balls, strikes: Math.min(2, now.strikes + 1) } : null;
+  }
+  if (play.foul || (physical && play.start === "contact")) {
     // Now it is known whether it was only a strike.
     const call = play.over === "foul" ? "foul" : "inPlay";
     pitch = { ...pitch, call };

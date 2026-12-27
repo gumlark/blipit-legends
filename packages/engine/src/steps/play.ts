@@ -6,6 +6,7 @@ import type {
   FielderNow,
   FieldSpot,
   Game,
+  GroundSpot,
   Launch,
   LivePlay,
   OutMade,
@@ -34,9 +35,11 @@ import {
   ballAt,
   battedPath,
   distance,
+  forecastBall,
   freshness,
   HOME,
   insidePark,
+  isFair,
   jumpOff,
   landingOf,
   LEG,
@@ -220,7 +223,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
     going: from.going,
     launch: from.launch,
     landing: batted && landingOf(batted),
-    foul: batted?.leaves?.how === "foul",
+    foul: !physical && batted?.leaves?.how === "foul",
     bunt: from.bunt,
     ...(style.dares !== 0 && { dares: style.dares }),
     ball: batted
@@ -258,6 +261,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
       : null,
   };
   if (
+    !physical &&
     play.ball.mode === "batted" &&
     !play.foul &&
     isInfieldFly(now, from.launch!, distance(HOME, play.landing!), from.bunt)
@@ -274,7 +278,47 @@ const nearest = (play: LivePlay): PlayerId => {
   const { ball } = play;
   const landing =
     ball.mode === "held" ? { x: 0, z: 0 } : ballAt(ball.path, Math.floor(ball.path.lands));
-  const far = (f: FielderNow) => distance([f.x, f.z], [landing.x, landing.z]);
+  return nearestTo(play, [landing.x, landing.z]);
+};
+
+/** At the first settled look, call an infield fly if fair from observed
+ * flight. The umpire can't see a future landing, bad hop or glove error. */
+export function callInfieldFly(game: Game, play: LivePlay) {
+  const { ball, launch, tick } = play;
+  if (
+    tick !== Math.round(0.6 * TICKS) ||
+    play.infieldFly ||
+    !launch ||
+    launch.angle <= 45 ||
+    ball.mode !== "batted" ||
+    play.bunt ||
+    game.now.outs >= 2 ||
+    !game.now.bases[0] ||
+    !game.now.bases[1]
+  )
+    return;
+  const at = ballAt(ball.path, tick);
+  if (at.landed) return;
+  const projected = forecastBall(ball.path, tick, "batted", game.setup.weather?.park);
+  const spot = landingOf(projected);
+  if (!isFair(spot) || !isInfieldFly(game.now, launch, distance(HOME, spot), play.bunt)) return;
+  const batter = play.runners.find((r) => r.from === 0 && !r.done);
+  if (!batter) return;
+  play.infieldFly = true;
+  batter.done = "out";
+  const out: OutMade = {
+    id: batter.id,
+    how: "infieldFly",
+    credit: [nearestTo(play, spot)],
+    at: null,
+    tick,
+  };
+  play.outs.push(out);
+  return out;
+}
+
+const nearestTo = (play: LivePlay, spot: GroundSpot): PlayerId => {
+  const far = (f: FielderNow) => distance([f.x, f.z], spot);
   return play.fielders
     .filter((f) => !isOutfield(f.spot))
     .reduce((best, f) => (far(f) < far(best) ? f : best)).id;
