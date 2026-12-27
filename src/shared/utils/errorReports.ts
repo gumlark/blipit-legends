@@ -18,13 +18,40 @@ const KNOWN_MESSAGES = [
   /^Cannot (read|set) properties of (undefined|null)/,
   /^(undefined|null) is not an object/,
   /^can't access property/,
-  /^[\w$.]+ is not (a function|a constructor|defined|iterable)/,
+  / is not (a function|a constructor|defined|iterable)/,
   /^Maximum call stack size exceeded|^too much recursion/,
   /^Invalid (array length|time value|date)/,
   /^Failed to fetch( dynamically imported module)?|^Load failed|^NetworkError/,
   /^error loading dynamically imported module|^Importing a module script failed/,
 ];
 const ERROR_CODE = /^[A-Z]{1,8}\d{0,3}$/;
+
+// Both Error.name and DOMException.name can be arbitrary strings from application code.
+const KNOWN_NAMES = new Set([
+  "Error",
+  "TypeError",
+  "RangeError",
+  "SyntaxError",
+  "ReferenceError",
+  "URIError",
+  "AggregateError",
+  "DOMException",
+  "QuotaExceededError",
+  "AbortError",
+  "NotAllowedError",
+  "InvalidStateError",
+  "DataError",
+  "DataCloneError",
+  "NotFoundError",
+  "SecurityError",
+  "NetworkError",
+  "TimeoutError",
+  "ConstraintError",
+  "VersionError",
+  "RxError",
+  "RxTypeError",
+]);
+const safeName = (name?: string) => (name && KNOWN_NAMES.has(name) ? name : "Error");
 
 const builder = new ErrorPropertiesBuilder(
   [new DOMExceptionCoercer(), new ErrorCoercer()],
@@ -33,22 +60,29 @@ const builder = new ErrorPropertiesBuilder(
 
 /** The place in the code says which error it was when its message is left out. */
 const safeMessage = (message: string, error: unknown): string => {
-  if (error instanceof DOMException) return error.name; // "QuotaExceededError"
+  if (error instanceof DOMException) return safeName(error.name);
   const code = (error as { code?: unknown } | undefined)?.code;
   if (typeof code === "string" && ERROR_CODE.test(code)) return code;
   for (const known of KNOWN_MESSAGES) {
     const [start] = known.exec(message) ?? [];
-    if (start) return start;
+    if (start) return start.trim();
   }
   return "(message left out)";
 };
 
-const OWN_FOLDERS = ["/assets/", "/help/_astro/"];
+const OWN_SCRIPT = /^\/(assets\/(broadcast\/|recording\/)?|help\/_astro\/)[\w.-]+\.m?js$/;
 
 /** Only our own files: an address of a page has ids in it, and extensions are not ours. */
 const ownFrames = (exception: Exception) =>
-  exception.stacktrace?.frames?.filter(({ filename }) =>
-    OWN_FOLDERS.some((folder) => filename?.startsWith(`${window.location.origin}${folder}`)),
+  exception.stacktrace?.frames?.flatMap(
+    ({ filename, platform, function: method, lineno, colno, in_app }) => {
+      const origin = window.location.origin;
+      if (!filename?.startsWith(origin)) return [];
+      const path = filename.slice(origin.length).split(/[?#]/, 1)[0];
+      if (!OWN_SCRIPT.test(path)) return [];
+      const name = method && /^[\w$.]+$/.test(method) ? method : undefined;
+      return [{ platform, filename: origin + path, function: name, lineno, colno, in_app }];
+    },
   );
 
 /** Sends an error to PostHog's error tracking, unless other people's code made it. */
@@ -60,7 +94,7 @@ export const sendError = (error: Error | DOMException, handled: boolean): boolea
   if (thrown.stacktrace?.frames?.length && !ownFrames(thrown)?.length) return false;
   let source: unknown = error;
   const $exception_list = list.map((exception) => {
-    const type = exception.type ?? "Error";
+    const type = safeName(exception.type);
     const value = safeMessage(exception.value ?? "", source);
     source = (source as Error | undefined)?.cause;
     const frames = ownFrames(exception);

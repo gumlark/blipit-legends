@@ -3,7 +3,6 @@ import Default from "@astrojs/starlight/components/Head.astro";
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import { HELP_FRAME_NAME } from "@feat/help/helpAddress";
 import { theme } from "@shared/theme";
-import Analytics from "@vercel/analytics/astro";
 
 import { buildStamp } from "../../../scripts/buildStamp";
 
@@ -62,6 +61,7 @@ const breadcrumbs = {
 const isVercelBuild = process.env.VERCEL === "1";
 ---
 
+<meta name="referrer" content="strict-origin" />
 <Default />
 <meta name="theme-color" content={colors.bgSurface} />
 <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
@@ -91,6 +91,8 @@ const isVercelBuild = process.env.VERCEL === "1";
   defer
   src="/visits.js"
   data-page="help"
+  data-route={Astro.url.pathname}
+  data-vercel={isVercelBuild ? "yes" : undefined}
   data-version={buildStamp.version}
   data-sha={buildStamp.sha}></script>
 <script>
@@ -108,4 +110,3 @@ const isVercelBuild = process.env.VERCEL === "1";
     search.removeAttribute("aria-label");
   }
 </script>
-{isVercelBuild && <Analytics />}

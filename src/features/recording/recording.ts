@@ -8,7 +8,7 @@ type Answer = "yes" | "no";
 const reporterToAsk = (): Reporter | undefined => {
   const reporter = window.blipitReport;
   const isLive = !reporter?.environment || reporter.environment === "production";
-  return QUESTION_IS_ON && isLive ? reporter : undefined;
+  return QUESTION_IS_ON && isLive && !reporter?.isTest ? reporter : undefined;
 };
 
 let wanted = false;
@@ -18,7 +18,7 @@ const listeners = new Set<() => void>();
 /** Starts or stops recording, whichever the answer now calls for. */
 const follow = (): void => {
   const reporter = reporterToAsk();
-  wanted = reporter?.answer === "yes";
+  wanted = reporter?.answer === "yes" && reporter.canSend?.() !== false;
   if (reporter && (wanted || recorderAsked)) {
     recorderAsked = true;
     void import("./recorder")
@@ -53,6 +53,8 @@ export const startRecordingIfAllowed = (): void => {
     if (currentAnswer() !== before || reporterToAsk()?.visitor !== visitor) follow();
   };
   window.addEventListener("storage", lookAgain);
+  window.addEventListener("online", follow);
+  window.addEventListener("offline", follow);
   // A page that comes back as it was left has missed those messages.
   window.addEventListener("pageshow", (event) => event.persisted && lookAgain());
   follow();
