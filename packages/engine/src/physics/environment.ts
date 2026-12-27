@@ -2,6 +2,7 @@ import type { Ballpark, BallSurface, GroundSpot } from "../contract";
 import { hypot } from "../math";
 import type { Vector } from "./batPhysics";
 import {
+  alongLine,
   BAG_AT,
   distance,
   intoWall,
@@ -19,8 +20,10 @@ interface Segment {
   to: Vector;
   velocity: Vector;
   spin: Vector;
-  /** A previous fair ground or wall contact ended the fly. */
+  /** A previous ground or wall contact ended the fly. */
   landed: boolean;
+  /** Already touched a fair wall or passed a bag on a bound. */
+  fair?: boolean;
   park?: Ballpark;
 }
 
@@ -50,7 +53,7 @@ const MIN_TEST_SPEED = 31;
 /** Approximate the skinned lanes and base cutouts from the engine diamond. */
 const groundAt = (spot: GroundSpot, park?: Ballpark): BallSurface => {
   const [x, z] = spot;
-  const along = (Math.abs(x) - z) * Math.SQRT1_2;
+  const along = alongLine(x, z);
   const across = (-z - Math.abs(x)) * Math.SQRT1_2;
   const dirt =
     (along >= 0 && along <= LEG && Math.abs(across) <= 3 * FOOT) ||
@@ -119,6 +122,16 @@ export const environmentImpact = (segment: Segment): Contact | null => {
   const ground =
     to.y <= 0 && diff.y < 0 && velocity.y < 0 ? Math.max(0, -from.y / diff.y) : Infinity;
   const end = ground <= 1 ? at(ground) : to;
+  // A bounding ball can cross either line repeatedly before passing the bag.
+  // Judge the crossing itself, including a roll without another impact.
+  const pending = landed && !segment.fair && alongLine(from.x, from.z) < LEG;
+  if (pending && alongLine(end.x, end.z) >= LEG) {
+    const side = Math.sign(end.x);
+    const fraction = (LEG * Math.SQRT2 - (side * from.x - from.z)) / (side * diff.x - diff.z);
+    const position = at(fraction);
+    if (!isFair([position.x, position.z]))
+      return { how: "foul", fraction, position, velocity, spin };
+  }
   const room = isSurelyIn(end.x, end.z, park) ? Infinity : roomAt([end.x, end.z], park);
   if (room <= RADIUS) {
     const gap = (t: number) => {
@@ -148,12 +161,12 @@ export const environmentImpact = (segment: Segment): Contact | null => {
         const position = at(plane);
         const spot: GroundSpot = [position.x, position.z];
         if (position.y > wallHeight(spot, park)) {
-          const how = landed ? "bounce" : isFair(spot) ? "fence" : "foul";
+          const how = landed && !pending ? "bounce" : isFair(spot) ? "fence" : "foul";
           return { how, position, fraction: plane, velocity, spin };
         }
       }
       const spot: GroundSpot = [contact.x, contact.z];
-      if (!landed && !isFair(spot))
+      if ((!landed || pending) && !isFair(spot))
         return { how: "foul", position: contact, fraction: face, velocity, spin };
       const [nx, nz] = intoWall(spot, park);
       const normal = { x: -nx, y: 0, z: -nz };
@@ -165,7 +178,9 @@ export const environmentImpact = (segment: Segment): Contact | null => {
   if (ground > 1) return null;
   const position = { ...end, y: 0 };
   const spot: GroundSpot = [end.x, end.z];
-  if (!landed && !isFair(spot)) return { how: "foul", fraction: ground, position, velocity, spin };
+  // Before either bag the first bounce alone cannot decide fair or foul.
+  if (!landed && alongLine(end.x, end.z) >= LEG && !isFair(spot))
+    return { how: "foul", fraction: ground, position, velocity, spin };
   const result = hop(segment, groundAt(spot, park));
   return { how: "hop", fraction: ground, position, ...result };
 };

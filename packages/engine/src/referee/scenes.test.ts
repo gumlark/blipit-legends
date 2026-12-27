@@ -626,7 +626,26 @@ describe("close plays under physical rules", () => {
     expect(fast.runners[0]!.pace).toBeCloseTo(Math.sqrt((7 * LEG) / 4));
   });
 
-  it("uses only the observed airborne first touch to call a foul bobble", () => {
+  it.each([-1, 1])("calls a spinning grounder by where it is fielded on side %i", (side) => {
+    const path = battedPath(
+      { speed: 35, angle: -5, spray: 44 * side, spin: [0, -200 * side, 0], origin: [0, 0.8, 0] },
+      0,
+    );
+    const at = ballAt(path, 20);
+    expect(at.landed).toBe(true);
+    expect(Math.abs(at.x)).toBeGreaterThan(-at.z);
+    const p = play({
+      tick: 19,
+      fielders: [fielder("SS", at.x, at.z)],
+      handled: [],
+      ball: { mode: "batted", path },
+    });
+    expect(tick(p)).toContainEqual({ type: "ballOver", how: "foul", tick: 20 });
+    expect(p.handled).toEqual([]);
+    expect(p.errors).toEqual([]);
+  });
+
+  it("judges bobbles before the bag at first touch", () => {
     const bobble = (x: number, landed: boolean) => {
       const p = play({
         tick: 9,
@@ -650,7 +669,7 @@ describe("close plays under physical rules", () => {
     };
     expect(bobble(11, false)).toBe("foul");
     expect(bobble(10, false)).toBeNull();
-    expect(bobble(11, true)).toBeNull();
+    expect(bobble(11, true)).toBe("foul");
   });
 
   it("does not reinstate a force after a trailing out", () => {

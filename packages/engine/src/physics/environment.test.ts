@@ -69,8 +69,9 @@ describe("first contact with a park", () => {
     expect(pass(vec(41, 0.02, -40), vec(5, -8, -5))?.how).toBe("foul");
     expect(pass(vec(0, 2, 18.4), vec(0, 0, 25))?.how).toBe("foul");
     expect(pass(vec(0, 0.6, 18.4), vec(0, 0, 25))?.how).toBe("foul");
-    expect(pass(vec(0, 2, 18.4), vec(0, 0, 25), { landed: true })?.how).toBe("bounce");
-    expect(pass(vec(0, 0, 18.4), vec(0, 0, 25), { landed: true })?.how).toBe("rebound");
+    expect(pass(vec(0, 2, 18.4), vec(0, 0, 25), { landed: true })?.how).toBe("foul");
+    expect(pass(vec(0, 2, 18.4), vec(0, 0, 25), { landed: true, fair: true })?.how).toBe("bounce");
+    expect(pass(vec(0, 0, 18.4), vec(0, 0, 25), { landed: true, fair: true })?.how).toBe("rebound");
   });
 
   it("uses only explicit park samples, including their local surface normal", () => {
@@ -136,6 +137,22 @@ describe("batted paths through different parks", () => {
     const homeRun = battedPath(launch, 100, { ...weather, park: testPark(FENCE_HEIGHT, 110) });
     expect(homeRun.spins).toEqual([[0, 250, 0, 0]]);
     expect(battedPath(base, 100, weather)).not.toHaveProperty("spins");
+  });
+
+  it.each([-1, 1])("waits for a grounder to pass the bag or settle on side %i", (side) => {
+    const path = (spray: number, spin: number, speed = 35) =>
+      battedPath(
+        { speed, angle: -5, spray: spray * side, spin: [0, spin * side, 0], origin: [0, 0.8, 0] },
+        100,
+        weather,
+      );
+    const out = path(44, -200);
+    expect(out.leaves?.how).toBe("foul");
+    expect(out.leaves!.tick).toBeGreaterThan(120);
+    const back = path(46, 200);
+    expect(back.leaves).toBeNull();
+    expect(path(65, 0, 5).leaves?.how).toBe("foul");
+    expect(path(25, 0, 5).leaves).toBeNull();
   });
 
   it("follows the rolling direction and speed until the ball stops", () => {

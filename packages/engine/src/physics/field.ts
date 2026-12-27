@@ -11,6 +11,9 @@ export const BAG_AT: Record<Bag, GroundSpot> = {
   3: [-HALF, -HALF],
   4: HOME,
 };
+/** Distance projected along the nearer foul line. First and third lie at LEG. */
+export const alongLine = (x: number, z: number) => (Math.abs(x) - z) * Math.SQRT1_2;
+
 export const READY: Record<FieldSpot, GroundSpot> = {
   P: [0, -17.1],
   C: [0, 1.75],

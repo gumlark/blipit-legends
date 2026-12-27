@@ -17,6 +17,7 @@ import type {
 import { clamp, hypot } from "../math";
 import { releaseTime, turnTime } from "../people";
 import {
+  alongLine,
   BAG_AT,
   ballAt,
   distance,
@@ -447,6 +448,8 @@ const moveBall = (
       batted &&
       (!at.landed ||
         (clock !== undefined && gone - 1 + clock.possession < ball.path.lands - 1e-10));
+    const touch = clock ? ballAt(ball.path, tick - 1 + clock.possession) : at;
+    const foulTouch = physical && batted && !isFair([touch.x, touch.z]);
     const effort = effortOf(play, near, inAir);
     const { lunge: leaving } = near;
     if (batted && leaving) {
@@ -462,6 +465,20 @@ const moveBall = (
         return;
       }
     }
+    // A miss is no touch. A pickup or bobble before the bag fixes a
+    // grounder's status at contact, even if it first bounced fair.
+    if (
+      foulTouch &&
+      !inAir &&
+      alongLine(touch.x, touch.z) < LEG &&
+      !ball.path.points.some(
+        ([t, x, , z]) => t >= ball.path.lands && t <= gone && alongLine(x, z) >= LEG,
+      )
+    ) {
+      play.over = "foul";
+      facts.push({ type: "ballOver", how: "foul", tick });
+      return;
+    }
     const slips =
       inAir && effort === "running"
         ? 0.07 * (hands.hard[near.id] ?? 0)
@@ -476,7 +493,7 @@ const moveBall = (
       play,
       loosePath(angle, 2 + 3 * dice.chance("kick"), tick, [at.x, at.z], hands.weather?.park),
     );
-    if (physical ? batted && !at.landed && !isFair([at.x, at.z]) : play.foul) {
+    if (physical ? foulTouch && inAir : play.foul) {
       play.over = "foul";
       facts.push({ type: "ballOver", how: "foul", tick });
     }
