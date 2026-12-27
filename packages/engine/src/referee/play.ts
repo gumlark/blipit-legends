@@ -48,7 +48,14 @@ import { contacts, type FieldClock, fieldClock, reception } from "./timing";
 
 /** Facts of a play that screens, records and the scorer read afterwards. */
 export type PlayFact =
-  | { type: "fielded"; by: PlayerId; inAir: boolean; effort: Effort; tick: number }
+  | {
+      type: "fielded";
+      by: PlayerId;
+      inAir: boolean;
+      effort: Effort;
+      tick: number;
+      touchTick?: number;
+    }
   | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; effort: Effort; tick: number }
   | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number }
   | {
@@ -58,7 +65,7 @@ export type PlayFact =
       why: Why;
       tick: number;
     }
-  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number }
+  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: LivePlay["outs"][number] }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
@@ -250,6 +257,7 @@ const throwBall = (
   hands: Hands,
   dice: Dice,
   facts: PlayFact[],
+  physical: boolean,
 ) => {
   play.throws++;
   const wild = dice.chance("wild", play.throws, f.spot) < (hands.wild[f.id] ?? 0);
@@ -269,7 +277,13 @@ const throwBall = (
     wild,
   };
   f.busyUntil = play.tick + 20;
-  facts.push({ type: "threw", by: f.id, to, tick: play.tick });
+  facts.push({
+    type: "threw",
+    by: f.id,
+    to,
+    tick: play.tick,
+    ...(physical && play.track ? { path: play.ball.path } : {}),
+  });
 };
 
 const mistake = (
@@ -285,7 +299,14 @@ const mistake = (
   facts.push({ type: "misplayed", by, how, effort, tick: play.tick });
 };
 
-const gather = (play: LivePlay, f: FielderNow, inAir: boolean, dice: Dice, facts: PlayFact[]) => {
+const gather = (
+  play: LivePlay,
+  f: FielderNow,
+  inAir: boolean,
+  dice: Dice,
+  facts: PlayFact[],
+  touchTick?: number,
+) => {
   const thrown = play.ball.mode === "thrown";
   const effort =
     play.ball.mode === "batted" ? effortOf(play, f, inAir) : (f.lunge?.how ?? "routine");
@@ -299,7 +320,14 @@ const gather = (play: LivePlay, f: FielderNow, inAir: boolean, dice: Dice, facts
   play.ball = { mode: "held", by: f.id, since: play.tick };
   play.handled.push(f.id);
   play.firstUp ??= f.id;
-  facts.push({ type: "fielded", by: f.id, inAir, effort, tick: play.tick });
+  facts.push({
+    type: "fielded",
+    by: f.id,
+    inAir,
+    effort,
+    tick: play.tick,
+    ...(touchTick !== undefined ? { touchTick } : {}),
+  });
   if (!inAir) return;
   caughtFly(play);
   const batter = play.runners.find((r) => r.from === 0);
@@ -484,7 +512,14 @@ const moveBall = (
         ? 0.07 * (hands.hard[near.id] ?? 0)
         : (hands.drop[near.id] ?? 0) * (inAir ? 0.25 : 1);
     if (!batted || dice.chance("glove", near.spot, play.errors.length) >= slips)
-      return gather(play, near, inAir, dice, facts);
+      return gather(
+        play,
+        near,
+        inAir,
+        dice,
+        facts,
+        batted && clock ? tick - 1 + clock.possession : undefined,
+      );
     mistake(play, near.id, "drop", inAir, effort, facts);
     endLunge(play, near);
     near.busyUntil = tick + 40;
@@ -531,7 +566,7 @@ export const tickPlay = (
     // No two throws leave the hand after quite the same time.
     const some = clamp(dice.normal("release", f.spot, play.throws), -2, 2);
     const wait = releaseTime(f.spot, play.throws > 0) * (1 + some * 0.1) * TICKS;
-    if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts);
+    if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts, physical);
   }
   const runners = running(play);
   runners.forEach((r, i) =>

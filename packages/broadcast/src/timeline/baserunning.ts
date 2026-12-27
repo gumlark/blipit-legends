@@ -93,6 +93,8 @@ export interface Run {
   slide?: { against: SlideAgainst; vary: Cosmetic };
   /** When a fielder has the ball at the last bag: whoever goes past it is back on it by then. */
   ballAt?: number;
+  /** On a recorded turn, never go farther toward the next base than the runner did. */
+  turnLimit?: number;
 }
 
 /** Nobody who scores stops on the plate: on between the catcher and the umpire, slowing down. */
@@ -375,9 +377,13 @@ const TO_SPARE = 0.15;
  * Metres past the bag that there is time for. Only first can be overrun: anywhere else a runner off
  * the bag is out as soon as he is tagged. 0 for pulling up on the bag itself.
  */
-export const turnFor = ({ arrive, ballAt = Infinity }: Pick<Run, "arrive" | "ballAt">): number => {
+export const turnFor = ({
+  arrive,
+  ballAt = Infinity,
+  turnLimit = Infinity,
+}: Pick<Run, "arrive" | "ballAt" | "turnLimit">): number => {
   const time = ballAt - arrive - TO_SPARE - TURNS_ROUND;
-  const far = Math.min(TURN.far, time / (1 / SLOWS + 1 / HURRIES_BACK));
+  const far = Math.min(turnLimit, TURN.far, time / (1 / SLOWS + 1 / HURRIES_BACK));
   return far < TURN.least ? 0 : far;
 };
 
@@ -387,9 +393,9 @@ export const turnFor = ({ arrive, ballAt = Infinity }: Pick<Run, "arrive" | "bal
  */
 const roundBag = (
   actor: ActorDraft,
-  { to, start, arrive, via, speed, ballAt }: Run & { via: GroundPoint[] },
+  { to, start, arrive, via, speed, ballAt, turnLimit }: Run & { via: GroundPoint[] },
 ): void => {
-  const far = turnFor({ arrive, ballAt });
+  const far = turnFor({ arrive, ballAt, turnLimit });
   const bag = via[via.length - 1];
   const next = bagSpot((to + 1) as Bag);
   const metres = distance(bag, next);
@@ -552,9 +558,12 @@ const GETS_UP = 2.1;
 export const backToBag = (
   draft: ScriptDraft,
   role: ActorRole,
-  { to, arrive, finish, ballAt = Infinity }: Pick<Run, "to" | "arrive" | "finish" | "ballAt">,
+  run: Pick<Run, "to" | "arrive" | "finish" | "ballAt" | "turnLimit">,
 ): void => {
-  const far = turnFor({ arrive, ballAt });
+  const { to, arrive, finish, ballAt = Infinity } = run;
+  const far = turnFor(run);
+  // If the recording ends on the bag, leave the planted foot there.
+  if (finish === "round" && run.turnLimit !== undefined && far === 0) return;
   if (finish !== "round") settleOnBag(draft, role, to, arrive + GETS_UP);
   else if (far === 0) settleOnBag(draft, role, to, arrive + 0.5);
   else settleOnBag(draft, role, to, arrive + far / SLOWS + 0.1, ballAt - TO_SPARE);

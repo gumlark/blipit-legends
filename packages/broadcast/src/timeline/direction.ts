@@ -1,6 +1,7 @@
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { flightSpanAt } from "@blipit/scene3d/timeline/flightSpan";
 import type { ActorRole, CrowdReaction, OrganPiece, Pacing } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
@@ -121,7 +122,7 @@ const CHASE = { after: 2.4, atLeast: 1.3 };
 
 /** When a batted ball first comes down, clears the wall or is caught, and when somebody has it. */
 const flightOf = ({ ball, revealAt }: ScriptDraft, contactAt: number) => {
-  const hit = ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contactAt - 0.01);
+  const hit = flightSpanAt(ball, contactAt);
   const held = ball.find(({ kind, t0 }) => kind === "held" && t0 > contactAt);
   const lands = hit?.t1 ?? contactAt;
   return { down: Math.min(lands, revealAt), lands, gathered: held?.t0 ?? null };
@@ -155,8 +156,8 @@ const leadDoing = (draft: ScriptDraft, doing: MotionName): ActorRole | null =>
 /** Whoever is back on a bag, unless only somebody who knows how the play ends would be. */
 const onBag = (draft: ScriptDraft, contactAt: number): ActorRole | null => {
   const who = leadDoing(draft, "runner_tag");
-  const hit = draft.ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contactAt - 0.01);
-  if (!who || hit?.kind !== "flight") return null;
+  const hit = flightSpanAt(draft.ball, contactAt);
+  if (!who || !hit) return null;
   const fly = { hang: hit.t1 - contactAt, metres: Math.hypot(hit.to[0], hit.to[2]) };
   return everyoneWaits((Number(who.at(-1)) - 1) as Bag, fly) ? who : null;
 };
