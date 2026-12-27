@@ -133,6 +133,15 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     await otherTab.evaluate(() => localStorage.setItem("musicVolume", "0"));
     await otherTab.close();
     await expect(page.getByRole("button", { name: "Unmute music" })).toBeVisible();
+    // Simulate returning from the back/forward cache after another page changed the saved level.
+    await page.evaluate(() => {
+      localStorage.setItem("musicVolumeBeforeMute", "0.45");
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    await page.getByRole("button", { name: "Unmute music" }).press("Enter");
+    expect(await page.evaluate(() => localStorage.getItem("musicVolume"))).toBe("0.45");
+    await page.getByRole("button", { name: "Mute music" }).click();
+    expect(await page.evaluate(() => localStorage.getItem("musicVolumeBeforeMute"))).toBe("0.45");
     await page.getByRole("link", { name: "← Home" }).click();
     const panel = await openHeaderSettings(page);
     await expect(panel.getByLabel("Music volume")).toHaveValue("0");
