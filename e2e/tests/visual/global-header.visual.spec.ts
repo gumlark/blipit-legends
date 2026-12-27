@@ -106,6 +106,21 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     await expect(header).toHaveScreenshot("more-320.png");
     await page.getByTestId("header-settings").click();
     await expect(page.getByLabel("Music volume")).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId("header-close")).toBeInViewport({ ratio: 1 });
+    const panel = page.getByTestId("header-panel");
+    const close = panel.getByTestId("header-close");
+    await expect(close).toBeInViewport({ ratio: 1 });
+    const heading = panel.getByRole("heading", { name: "Settings" });
+    await expect(heading).toBeVisible();
+    expect(
+      Math.abs((await heading.boundingBox())!.y - (await close.boundingBox())!.y),
+    ).toBeLessThan(20);
+    const ranges = await panel
+      .getByRole("slider")
+      .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().left));
+    expect(ranges).toHaveLength(3);
+    expect(Math.max(...ranges) - Math.min(...ranges)).toBeLessThan(1);
+    await expect(panel.getByRole("link", { name: "Back up or restore progress" })).toBeInViewport({
+      ratio: 1,
+    });
   });
 });

@@ -2,13 +2,13 @@ import * as React from "react";
 
 import NameStamp from "@feat/gameplay/components/NameStamp";
 import { HELP_HOME } from "@feat/help/helpAddress";
-import AppHeader, { type HeaderItem } from "@shared/components/AppHeader";
+import type { HeaderItem } from "@shared/components/AppHeader";
 import Icon from "@shared/components/Icon";
 import { useLocation, useNavigate } from "react-router";
 
 import type { AppShellOutletContext } from "@storage/types";
 
-import { BrandLockup } from "./styles";
+import { BrandLockup, SettingsHeader } from "./styles";
 
 type Props = {
   actions: AppShellOutletContext;
@@ -83,7 +83,7 @@ export default function Navigation({
   ];
 
   return (
-    <AppHeader
+    <SettingsHeader
       route={key}
       home={{
         label: "BlipIt Baseball Legends Home",
