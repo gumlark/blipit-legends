@@ -111,7 +111,7 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   timeOfDay: "day",
   commentary: "television",
   studioVoices: "ask",
-  captions: false,
+  captions: true,
   shortcuts: true,
   volumes: { booth: 1, crowd: 0.7, effects: 0.8, music: 0.6, pa: 0.6 },
   muted: { booth: false, crowd: false, effects: false, music: false, pa: false },

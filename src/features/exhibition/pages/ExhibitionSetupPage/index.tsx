@@ -81,7 +81,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     if (teamValidationError) errorRef.current?.focus();
   }, [teamValidationError]);
 
-  const [view, setView] = useLocalStorage<GameView>("gameView", "classic");
+  const [view, setView] = useLocalStorage<GameView>("gameView", "broadcast");
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
 
   const handleViewChange = (chosen: GameView) => {

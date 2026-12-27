@@ -1,4 +1,4 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 import { cq, STAGE_CONTAINER } from "../containerQueries";
 import { focusRing, panelSurface } from "../shared.styles";
@@ -43,6 +43,15 @@ export const Frame = styled.div<{ $busy: boolean }>`
     }
   }
   ${cq.squat} {
+    /* With the browser bars, captions and controls up, put the card beside the score. */
+    ${({ $busy }) =>
+      !$busy &&
+      css`
+        grid-template:
+          "bug lower side" minmax(0, 1fr)
+          "caption caption caption" auto
+          "transport transport transport" auto / auto minmax(0, 1fr) auto;
+      `}
     gap: ${({ theme }) => theme.spacing.xs};
     padding-top: max(${({ theme }) => theme.spacing.s6}, env(safe-area-inset-top));
     padding-bottom: max(${({ theme }) => theme.spacing.s6}, env(safe-area-inset-bottom));
@@ -107,6 +116,10 @@ export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
   min-width: 0;
   min-height: 0;
 
+  ${cq.squat} {
+    /* The empty manager dock stays mounted for notifications. Use its space too. */
+    ${({ $covered }) => !$covered && "grid-column-end: -1;"}
+  }
   ${cq.narrow} {
     visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
   }
