@@ -170,6 +170,9 @@ export const slidesWith = (slide: Slide, side: "L" | "R") => {
  */
 const slideEdge = (to: Bag): GroundPoint => {
   const [x, z] = outerEdge(to);
+  // At second, aim the slide 3 cm inside the outside corner
+  // so the ankle and toe stay over the bag through the sweep.
+  if (to === 1) return [x - 0.02, z + 0.02];
   if (to === 2) return [x + 0.24, z];
   return to === 3 ? [-0.08, -0.14] : [x, z];
 };

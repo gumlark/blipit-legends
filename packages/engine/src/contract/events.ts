@@ -99,7 +99,15 @@ export type EventBody =
       tick: number;
       touchTick?: number;
     }
-  | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; effort: Effort; tick: number }
+  | {
+      type: "misplayed";
+      by: PlayerId;
+      how: "drop" | "throw";
+      effort: Effort;
+      tick: number;
+      deflection?: BallPath;
+      untouched?: boolean;
+    }
   /** A dive or a leap that came up empty. Never an error. */
   | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number }
   /** A runner or a fielder chose something that isn't routine. */

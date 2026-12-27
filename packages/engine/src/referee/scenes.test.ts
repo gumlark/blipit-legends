@@ -1,3 +1,4 @@
+import { loadPhysics } from "@gumlark/blipit-physics";
 import { describe, expect, it } from "vitest";
 
 import type { FielderNow, GameEvent, LivePlay, OnBase, RunnerNow, Situation } from "../contract";
@@ -488,6 +489,33 @@ describe("close plays under physical rules", () => {
     tickPlay(p, { ...nobodyErrs, drop: { SS: drop } }, dice, facts, physical);
     return facts;
   };
+
+  it.each([1, 2, 3, 4] as const)("keeps a tip off the glove live at bag %i", async (bag) => {
+    const physics = await loadPhysics();
+    const run = (gap: number, side: number) => {
+      const p = race(bag, gap);
+      const facts: PlayFact[] = [];
+      const placed = {
+        ...dice,
+        normal: (key: string | number) => (key === "gloveSide" ? side : 0),
+      };
+      tickPlay(p, { ...nobodyErrs, physics, drop: { SS: 0.05 } }, placed, facts, true);
+      return { p, facts };
+    };
+    const clean = run(0.12, 0);
+    expect(clean.p.outs).toHaveLength(1);
+    const { p, facts } = run(0.12, 3.7);
+    expect(p.outs).toEqual([]);
+    expect(p.handled).toEqual(["RF"]);
+    expect(p.reached).toContainEqual({ id: "lead", bag, tick: 10 });
+    expect(p.errors).toMatchObject([{ id: "SS", how: "drop", forceAt: bag, receivedThrow: true }]);
+    expect(p.ball.mode).toBe("loose");
+    expect(facts.map((f) => f.type)).toEqual(["misplayed", "touched"]);
+    expect(run(0.04, 3.7).p.errors[0]?.forceAt).toBeUndefined();
+    const miss = run(0.12, 6);
+    expect(miss.facts[0]).toMatchObject({ type: "misplayed", untouched: true });
+    expect(miss.p.ball).toMatchObject({ mode: "loose", path: { startTick: 0 } });
+  });
 
   it.each([1, 2, 3, 4] as const)("compares secure possession and the runner at base %i", (bag) => {
     // At 8 m/s these gaps close in 15 ms, 10 ms and 5 ms respectively.

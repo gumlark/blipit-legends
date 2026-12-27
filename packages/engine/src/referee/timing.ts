@@ -71,7 +71,9 @@ export const reception = (
     return (
       ball.height <= top &&
       distance(at, interpolate(from, [receiver.x, receiver.z], t)) <= reach &&
-      (!throwTarget || last - 1 + t > path.lands || distance(at, throwTarget) <= 4)
+      (!throwTarget ||
+        last - 1 + t > (path.arrives ?? path.lands) ||
+        distance(at, throwTarget) <= 4)
     );
   };
   let hi = 1,

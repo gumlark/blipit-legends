@@ -23,6 +23,16 @@ const COMING = 2.4 * TICKS;
 /** Would this run have scored without the mistake? Yes if it came first, or was nearly there. */
 const onTheirOwn = (scoredAt: number, mistakeAt: number): boolean => scoredAt < mistakeAt + COMING;
 
+/** The receiver could have made the force, and the runner actually got that base. */
+const lostForce = (play: LivePlay, mistake: LivePlay["errors"][number]): boolean => {
+  const { forceAt } = mistake;
+  if (forceAt === undefined) return false;
+  const runner = play.runners.find((r) => r.from === forceAt - 1);
+  return play.reached.some(
+    (r) => r.id === runner?.id && r.bag === forceAt && r.tick >= mistake.tick,
+  );
+};
+
 /** What the official scorer calls the batter's part in the play. */
 const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterResult => {
   const bags = play.reached.filter((r) => r.id === batter);
@@ -42,16 +52,20 @@ const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterRe
     return "fieldersChoice";
   // An outfielder who bobbles a ball on the grass costs extra bases, not first base.
   const costly = play.errors.find(
-    (e) => e.effort === "routine" && (e.inAir || !isOutfield(spotOf(e.id))),
+    (e) =>
+      e.effort === "routine" &&
+      (e.receivedThrow ? lostForce(play, e) : e.inAir || !isOutfield(spotOf(e.id))),
   );
   // A fly comes down after the batter gets to first, but it should have been an out.
-  if (costly && (costly.inAir || costly.tick <= atFirst)) return "error";
+  if (costly && (costly.inAir || costly.receivedThrow || costly.tick <= atFirst)) return "error";
   // Or an infielder kept the ball for a runner who tried for the next bag (rule 9.05).
   const wentLate = (o: LivePlay["outs"][number]) =>
     o.id !== batter && play.runners.some((r) => r.id === o.id && r.touched === r.from);
   if (inside && play.outs.some(wentLate)) return "fieldersChoice";
   // Nothing beyond first is a hit if an infielder had the ball, or after a mistake.
-  const until = play.errors.find((e) => e.effort === "routine")?.tick ?? Infinity;
+  const mistake = play.errors.find((e) => e.effort === "routine");
+  // A base touched in the same tick cannot have been gained on a dropped relay.
+  const until = mistake ? mistake.tick + (mistake.receivedThrow ? 1 : 0) : Infinity;
   const earned = inside ? 1 : Math.max(1, bags.filter((r) => r.tick < until).length);
   return HITS[earned] ?? "single";
 };
@@ -67,10 +81,12 @@ export const errorsIn = (play: LivePlay, result: BatterResult | null): LivePlay[
   // A foul fly that should have been caught gave the batter another life.
   if (play.over === "foul") return ordinary;
   return ordinary.filter((e, i) => {
-    if (result === "error" && i === 0) return true;
+    if (e.receivedThrow ? lostForce(play, e) : result === "error" && i === 0) return true;
     return play.reached.some((r) => {
       const runner = play.runners.find((one) => one.id === r.id);
       if (!runner || runner.done === "out" || r.tick < e.tick) return false;
+      // A relay that got away must have cost an extra base to count.
+      if (e.receivedThrow) return r.tick > e.tick && r.bag > runner.from + natural;
       return r.bag > (runner.from === 0 ? Math.max(0, hit) : runner.from + natural);
     });
   });

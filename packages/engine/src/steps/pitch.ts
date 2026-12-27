@@ -345,7 +345,12 @@ const handsIn = (game: Game, play: At<"live">["play"], physical: boolean): Hands
 };
 
 /** One tick of a live ball, and the ruling once it is over. */
-export const tickLive = (work: Work, phase: At<"live">, physical = false): void => {
+export const tickLive = (
+  work: Work,
+  phase: At<"live">,
+  physical = false,
+  physics?: BatPhysics,
+): void => {
   const { game } = work;
   const { play, decided } = phase;
   const facts: PlayFact[] = [];
@@ -354,14 +359,9 @@ export const tickLive = (work: Work, phase: At<"live">, physical = false): void 
     emit(work, { type: "infieldFly" });
     emit(work, { type: "out", out: pop });
   }
-  const over = stepPlay(
-    play,
-    handsIn(game, play, physical),
-    dice(game),
-    facts,
-    isRunnerHeld(game),
-    physical,
-  );
+  const hands = handsIn(game, play, physical);
+  hands.physics = physics;
+  const over = stepPlay(play, hands, dice(game), facts, isRunnerHeld(game), physical);
   for (const fact of facts) emit(work, fact);
   if (!over) return;
   const { now, setup } = game;

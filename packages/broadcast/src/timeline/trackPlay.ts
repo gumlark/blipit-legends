@@ -84,7 +84,7 @@ const TURNS = 1.1;
 const LEAPS = 2.45;
 const LOW = 0.95;
 /** Seconds after a catch and after a throw at which someone is free to go somewhere else. */
-const FREE = { catch: 0.55, throw: 0.6 };
+const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
 /** Metres a second over a run after a ball: the engine's fastest get this far. */
 const FULL_TILT = 8.4;
 /** Metres short of the ball that a dive or a leap comes up. */
@@ -141,6 +141,7 @@ export class Defense {
   private holder: { role: DefensivePosition; since: number } | null = null;
   /** When the ball last left a bat, a hand or a glove. */
   private loose: number;
+  private loosePath?: BallPath;
   private touched = false;
   first: {
     role: DefensivePosition;
@@ -191,6 +192,12 @@ export class Defense {
 
   /** The ball on its own from when it was last touched until `t`, when it may be picked up. */
   private flies(t: number, picked = true): Vec3 {
+    if (this.loosePath && t > this.loose) {
+      const legs = recordedThrow(this.loosePath, t - this.loose, this.loose, t, this.lastSeen);
+      this.loosePath = undefined;
+      this.live.draft.fly(...legs);
+      return legs[legs.length - 1].to;
+    }
     const rolls = this.touched || !this.play.path;
     const keys = partOf(
       rolls && picked ? untilPicked(this.whole(), { since: this.loose, t }) : this.whole(),
@@ -243,11 +250,14 @@ export class Defense {
       (step.touchTick !== undefined || step.inAir || this.play.path?.spins)
         ? this.clock(step.touchTick ?? step.tick)
         : this.meets(role, step.tick);
+    const recovering = !!this.loosePath;
     const at = this.flies(t);
     const way = this.wayFor(role);
     const stands = spotOn(way, t);
     const inAir = step.type === "fielded" ? step.inAir : !this.touched && this.inAirAt(t);
-    const yaw = yawToward(stands, HOME);
+    // Turn to the loose ball. Facing home while trying to gather it can
+    // put the player on the far side, a full stride short of the glove.
+    const yaw = yawToward(stands, recovering ? [at[0], at[2]] : HOME);
     const [dx, dz] = [at[0] - stands[0], at[2] - stands[1]];
     // Their left as they face the plate, where a right-hander wears the glove.
     const left = dx * Math.cos(yaw) - dz * Math.sin(yaw);
@@ -257,7 +267,15 @@ export class Defense {
     const drops = usual === "field_catch_run" && step.type === "misplayed";
     const motion = drops ? "field_catch_high" : usual;
     const there = way.find(({ at: spot, t: when }) => when >= t || distance(spot, stands) < 0.5)!.t;
-    pursue(draft, role, { t0: this.free.get(role)!, t, at, motion, there, pace: FULL_TILT });
+    pursue(draft, role, {
+      t0: this.free.get(role)!,
+      t,
+      at,
+      motion,
+      there,
+      pace: FULL_TILT,
+      yaw: recovering ? yaw : undefined,
+    });
     const secured = step.type === "fielded";
     this.first ??= { role, t, at, caught: inAir && secured, motion: secured ? motion : null };
     this.touched = true;
@@ -321,8 +339,11 @@ export class Defense {
     this.holder = null;
     this.loose = release;
     const to = next && this.roles.get(next.by);
-    const wild = next?.type === "misplayed" && next.how === "throw";
+    const wild = next?.type === "misplayed" && (next.how === "throw" || next.untouched);
     if (!next || !to || wild || to === from) {
+      // A missed glove never changes the direction of a throw. Carry the
+      // original flight through the miss until recovery or the end of play.
+      if (wild) this.loosePath = step.path;
       const target = typeof step.to === "number" ? bagSpot((step.to - 1) as Bag) : HOME;
       const thrower = draft.get(from);
       const turning = this.pivots?.role === from ? this.pivots : null;
@@ -385,13 +406,15 @@ export class Defense {
     rest: RecordedStep[];
   }): void {
     const { draft } = this.live;
+    const secured = next.type === "fielded";
     const arrive = this.clock(next.tick);
     const catcher = draft.get(to);
     const way = this.wayFor(to);
     const engineSpot = spotOn(way, arrive);
     const bag = typeof step.to === "number" ? ((step.to - 1) as Bag) : nearestBag(engineSpot);
     const covers = bag !== null && distance(bagSpot(bag), engineSpot) < COVERS;
-    const later = rest.slice(rest.indexOf(next) + 1);
+    // A bobbled relay cannot be turned or tagged before a separate recovery.
+    const later = secured ? rest.slice(rest.indexOf(next) + 1) : [];
     const throwsOn = later.find(
       (one): one is StepOf<"threw"> => one.type === "threw" && one.by === next.by,
     );
@@ -403,10 +426,7 @@ export class Defense {
         one.type === "out" && one.out.how === "tag" && this.clock(one.out.tick) - arrive < 0.8,
     );
     const swipe =
-      covers &&
-      next.type === "fielded" &&
-      !turns &&
-      (tagged || (!throwsOn && this.lateSwipe(bag, next.tick)));
+      covers && secured && !turns && (tagged || (!throwsOn && this.lateSwipe(bag, next.tick)));
     const thrownFrom = draft.get(from).where(release).at;
     const spot = turns
       ? pivotSpot(catcher, { bag: bag!, from: thrownFrom, onward: onward! })
@@ -414,13 +434,22 @@ export class Defense {
         ? inFrontOf(bag!)
         : engineSpot;
     const near = distance(thrownFrom, spot) < TOSS;
+    const shortHop = step.path && step.path.lands < next.tick - step.tick;
+    const tip = next.type === "misplayed" ? next.deflection?.points[0] : undefined;
+    const deflectedAt = tip?.[2];
+    const receiveMotion: MotionName =
+      shortHop || (deflectedAt !== undefined && deflectedAt < LOW)
+        ? "field_ground"
+        : deflectedAt !== undefined && deflectedAt < 1.6
+          ? "field_catch_chest"
+          : "field_catch_high";
     const catchMotion: MotionName = turns
       ? "field_pivot"
       : swipe
         ? "field_tag"
         : covers && bag === 0
           ? "field_stretch_first"
-          : "field_catch_high";
+          : receiveMotion;
     const lead = getMotionInfo(catchMotion).markers.catch ?? 0.5;
     const starts = this.free.get(to)!;
     const until = arrive - lead - 0.05;
@@ -436,7 +465,11 @@ export class Defense {
     } else {
       const yaw = yawToward(spot, thrownFrom);
       const planted =
-        catchMotion === "field_stretch_first" ? stretchAtFirst(catcher, { yaw, lead }) : spot;
+        catchMotion === "field_stretch_first"
+          ? stretchAtFirst(catcher, { yaw, lead })
+          : tip
+            ? catcher.spotFor(catchMotion, "catch", [tip[1], tip[2], tip[3]], yaw)
+            : spot;
       follow(catcher, way, { from: starts, until, spot: planted, yaw, then: "field_ready" });
     }
     const pivoting = this.pivots?.role === from ? this.pivots : null;
@@ -445,6 +478,7 @@ export class Defense {
       : Math.min(release, arrive - 0.15);
     const target = draft.throwTo({
       stillComing: true,
+      secured,
       from,
       to,
       release: leaves,
@@ -469,7 +503,8 @@ export class Defense {
     this.pivots = turns ? { role: to, release: arrive + lets - takes } : null;
     this.free.set(from, leaves + FREE.throw);
     const busy = turns ? lets - takes + FREE.throw : onTheRun ? SLOWS_DOWN : FREE.catch;
-    this.free.set(to, arrive + busy);
+    // The fielder can react to a bobble without finishing a clean catch.
+    this.free.set(to, arrive + (secured ? busy : FREE.deflection));
     if (swipe && !onTheRun) {
       const { touch = 0.68, catch: gets = 0.36 } = getMotionInfo("field_tag").markers;
       const [x, z] = edgeOf(bag!);
@@ -477,10 +512,14 @@ export class Defense {
       this.free.set(to, arrive + 1.1);
     }
     this.lastSeen = target;
-    if (next.type === "misplayed") this.loose = arrive;
-    else this.holder = { role: to, since: arrive };
+    if (secured) {
+      this.holder = { role: to, since: arrive };
+      if (covers) this.atBags.push({ bag: bag!, t: arrive });
+    } else {
+      this.loose = arrive;
+      this.loosePath = next.deflection;
+    }
     this.taken = next;
-    if (covers) this.atBags.push({ bag: bag!, t: arrive });
   }
 
   /** A turn at a bag in progress: the ball leaves in the same movement. */
@@ -532,9 +571,10 @@ export class Defense {
       if (!role) return;
       if (step.type === "missed") return this.miss(role, this.clock(step.tick), step.how);
       // A throw that got away is told by where the ball goes.
-      if (step.type === "misplayed" && step.how === "throw") return;
+      if (step.type === "misplayed" && (step.how === "throw" || step.untouched)) return;
       this.take(role, step);
     });
+    if (this.loosePath) this.fliesOut();
   }
 
   /** A ball that leaves the park, over the wall or on a bounce. Returns when it was gone. */

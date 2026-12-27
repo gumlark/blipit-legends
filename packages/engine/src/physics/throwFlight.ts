@@ -23,6 +23,7 @@ export const adjustThrow = (
   const air = { windX, windZ, densityFactor: airAt(weather.celsius), spin: calm.spin };
   const [dx, dz] = dir;
   const points: BallPoint[] = [path.points[0]!];
+  let arrives = path.arrives;
   let dvx = 0,
     dvz = 0,
     side = 0,
@@ -45,6 +46,9 @@ export const adjustThrow = (
       if (!(forward > 0)) return path;
       const dt = (nominal * pace) / forward;
       side += (dx * midZ - dz * midX) * dt;
+      if (path.arrives !== undefined && path.arrives > before && path.arrives <= t) {
+        arrives = before + delay + ((path.arrives - before) * dt) / nominal;
+      }
       delay += (dt - nominal) * ticks;
       dvx += ax * dt;
       dvz += az * dt;
@@ -71,5 +75,11 @@ export const adjustThrow = (
     }
     points.push([t + delay, at[0], h, at[1]]);
   }
-  return { ...path, points, lands: path.lands + delay };
+  if (path.arrives !== undefined && path.arrives > path.lands) arrives = path.arrives + delay;
+  return {
+    ...path,
+    points,
+    lands: path.lands + delay,
+    ...(arrives === undefined ? {} : { arrives }),
+  };
 };
