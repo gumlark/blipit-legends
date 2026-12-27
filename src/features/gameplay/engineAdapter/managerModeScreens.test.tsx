@@ -40,7 +40,6 @@ vi.mock("@shared/hooks/useTeamWithRoster", () => ({ useTeamWithRoster: () => nul
 const EVERY_PROMPT: ManagerDecisionValues = {
   ...DEFAULT_MANAGER_DECISION_VALUES,
   stealMinOfferPct: 65,
-  defensiveShiftEnabled: true,
 };
 
 /** Start a session in a specific situation without waiting for it to occur naturally. */
@@ -219,7 +218,6 @@ describe("Manager Mode screens", () => {
       0,
       (now) => Object.assign(now, late, { outs: 1, bases: [null, onBase("A9"), null] }),
     ],
-    ["defensive_shift", 1, () => {}],
   ];
   /** What each button leaves in the decision log. */
   const LOGGED: Record<string, RegExp> = {
@@ -236,8 +234,6 @@ describe("Manager Mode screens", () => {
       ]),
     ),
     steal: /:steal:0:\d+$/,
-    shift_on: /:shift:on$/,
-    shift_off: /:shift:off$/,
   };
   it.each(KINDS)(
     "19 and 20, same: every notification button answers: %s",
@@ -246,7 +242,6 @@ describe("Manager Mode screens", () => {
         ...EVERY_PROMPT,
         stealEnabled: kind === "steal",
         pinchHitterEnabled: kind === "pinch_hitter",
-        defensiveShiftEnabled: kind === "defensive_shift",
       };
       const buttons = notifications.getNotificationActions({ kind } as DecisionType);
       expect(buttons.length).toBeGreaterThan(1);
@@ -278,8 +273,7 @@ describe("Manager Mode screens", () => {
   );
 
   it("a pinch runner keeps the steal on the panel, at a chance of their own", () => {
-    const decisionValues = { ...EVERY_PROMPT, defensiveShiftEnabled: false };
-    const screens = startScreens(1, { decisionValues }, (now) => (now.bases[0] = onBase("A9")));
+    const screens = startScreens(1, {}, (now) => (now.bases[0] = onBase("A9")));
     screens.pitch();
     const { pendingDecision } = screens.game();
     screens.dispatch({

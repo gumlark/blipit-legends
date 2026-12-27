@@ -6,6 +6,7 @@ import {
   type LoadDecisionOptions,
   loadFixture,
   resetAppState,
+  showEveryPitch,
   startGameViaPlayBall,
 } from "../utils/helpers";
 
@@ -39,10 +40,21 @@ test.describe("Manager Mode", () => {
     await expect(strategy).toHaveText(/Contact/);
   });
 
-  test("manager decision panel appears and action can be taken", async ({ page }) => {
-    // Load a fixture that already has pendingDecision=defensive_shift and
-    // managerMode=true — the panel is visible immediately, no autoplay wait needed.
+  test("an old shift prompt resumes in normal alignment without a decision", async ({ page }) => {
     await loadFixture(page, "pending-decision.json");
+    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
+    await showEveryPitch(page);
+    await expect(page.getByText("Shift the infield?")).toHaveCount(0);
+    await expect(page.getByTestId("play-by-play-log")).toContainText(
+      /ball 1|strike 1|out|single|double|triple|home run|foul/i,
+      { timeout: 30000 },
+    );
+    await expect(page.getByTestId("play-by-play-log")).not.toContainText("Defensive shift on");
+  });
+
+  test("manager decision panel appears and action can be taken", async ({ page }) => {
+    // Begin at a 3–0 count rather than waiting for autoplay.
+    await importDecision(page, "3-0 count");
 
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
 
@@ -56,7 +68,7 @@ test.describe("Manager Mode", () => {
 
   test("a waiting decision waits as long as the game is paused", async ({ page }) => {
     await page.clock.install();
-    await loadFixture(page, "pending-decision.json");
+    await importDecision(page, "3-0 count");
     const panel = page.getByTestId("manager-decision-panel");
     await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
@@ -84,7 +96,7 @@ test.describe("Manager Mode", () => {
     test(`a waiting decision is not skipped behind ${name} on a phone`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.clock.install();
-      await loadFixture(page, "pending-decision.json");
+      await importDecision(page, "3-0 count");
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
@@ -103,7 +115,7 @@ test.describe("Manager Mode", () => {
   test("Decision Tuning never hides a running clock when the phone is turned", async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.clock.install();
-    await loadFixture(page, "pending-decision.json");
+    await importDecision(page, "3-0 count");
     const panel = page.getByTestId("manager-decision-panel");
     await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
@@ -126,7 +138,7 @@ test.describe("Manager Mode", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      await loadFixture(page, "pending-decision.json");
+      await importDecision(page, "3-0 count");
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toBeVisible({ timeout: 10_000 });
       await page.getByRole("button", { name: /Decision Tuning/ }).click();

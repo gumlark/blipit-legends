@@ -8,7 +8,7 @@ import { findPitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
 import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
 import { describe, expect, it } from "vitest";
 
-import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
+import { makeEngineTeams, startEngineGame, WATCHING } from "@test/helpers/engine";
 import { simulateGame } from "@test/helpers/simulateGame";
 
 import { type CarriedGame, carryOver } from "./carryOver";
@@ -57,22 +57,28 @@ const GAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed, states: statesOf(s
 const EVERY = 23;
 
 describe("resuming from a snapshot save", () => {
-  it("keeps a waiting shift through save, reopen and a single answer", () => {
+  it("retires a waiting shift without advancing the snapshot or changing its history", () => {
     const original = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
     const old: State = { ...original, pendingDecision: { kind: "defensive_shift" } };
     const session = reopen(carryOver(old, "decision", SEED)!);
-    const side = old.atBat === 0 ? 1 : 0;
-    expect(session.view.pendingDecision).toEqual(old.pendingDecision);
-    expect(session.running.game.open).toMatchObject({
-      kind: "shift",
-      seat: { side, role: "manager" },
+    expect(session.running.game.open).toBeNull();
+    expect(session.view).toMatchObject({
+      pendingDecision: null,
+      defensiveShift: false,
+      decisionLog: old.decisionLog,
+      pitchKey: old.pitchKey,
+      balls: old.balls,
+      strikes: old.strikes,
     });
-    const result = gameEngine.act(session, { type: "set_defensive_shift", payload: true })
-      .game as Session;
-    expect(result.running.game.now.teams[side].shift).toBe(true);
-    expect(result.running.game.open).toBeNull();
-    expect(result.view.pendingDecision).toBeNull();
-    expect(result.view.pitchKey).toBe(old.pitchKey);
+  });
+
+  it("preserves a shift already in effect, even before the first pitch", () => {
+    const original = startEngineGame(SEED).view();
+    const old = { ...original, defensiveShift: true, defensiveShiftOffered: true };
+    const session = reopen(carryOver(old, "already-shifted", SEED)!);
+    expect(session.view.defensiveShift).toBe(true);
+    expect(session.running.game.now.teams[1].shift).toBe(true);
+    expect(session.view.pitchKey).toBe(0);
   });
 
   it("can dismiss a waiting batting decision without advancing the count", () => {

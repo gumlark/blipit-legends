@@ -15,7 +15,8 @@ const DECISION_HEADINGS: Record<DecisionType["kind"], string> = {
   pinch_hitter: "pinch-hitter",
   ibb: "issue-an-intentional-walk",
   ibb_or_steal: "issue-an-intentional-walk",
-  defensive_shift: "deploy-defensive-shift",
+  // Older saves can still name this retired question.
+  defensive_shift: "what-each-question-means",
 };
 
 export const decisionHelp = (kind: DecisionType["kind"]): string =>

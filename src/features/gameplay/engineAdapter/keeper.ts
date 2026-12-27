@@ -1,4 +1,12 @@
-import { openSaved, type Running, SAVE_FORMAT, type SavedGame, saveGame } from "@blipit/engine";
+import {
+  advance,
+  keepUp,
+  openSaved,
+  type Running,
+  SAVE_FORMAT,
+  type SavedGame,
+  saveGame,
+} from "@blipit/engine";
 import { claimGame, type GameClaim } from "@feat/engineGames/storage/claimGame";
 import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { createGameSaver, type GameSaver } from "@feat/engineGames/storage/gameSaver";
@@ -15,6 +23,7 @@ import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
 import { withTimeOfDay } from "@shared/utils/timeOfDay";
 
+import { decisionFor } from "./prompts";
 import type { Session } from "./sessionType";
 import { restoreThrowingSetup, restoreThrows, show, withThrowingHands } from "./view";
 
@@ -155,8 +164,20 @@ const read = ({ game, app }: Stored): Playable | "newer" | "damaged" => {
   const view = withTimeOfDay(stored, labels);
   const opened = openSaved(game);
   if (opened.ok) {
-    const running = restoreThrows(view, opened.running);
-    return { running, view: show(view, running), labels };
+    let running = restoreThrows(view, opened.running);
+    const { open } = running.game;
+    // Older saves can be waiting for a shift. Settle the question in the scorebook
+    // before the first render, without throwing a pitch or undoing an existing shift.
+    if (open?.kind === "shift") {
+      const answer = { question: open.id, by: "skip" } as const;
+      running = keepUp(running, advance(running.game, { answer, until: "now" }));
+    }
+    const shown = show(view, running);
+    if (open?.kind === "shift" || shown.pendingDecision?.kind === "defensive_shift") {
+      const current = running.game.open;
+      shown.pendingDecision = current && decisionFor(shown, current);
+    }
+    return { running, view: shown, labels };
   }
   if (opened.why === "finished") {
     const savedSetup = restoreThrowingSetup(view, game.setup);

@@ -380,9 +380,9 @@ describe("GameControls", () => {
       { asked: { kind: "bunt" as const }, atBat: 0 as const, dropped: true },
       { asked: { kind: "bunt" as const }, atBat: 1 as const, dropped: false },
       { asked: { kind: "defensive_shift" as const }, atBat: 1 as const, dropped: true },
-      { asked: { kind: "defensive_shift" as const }, atBat: 0 as const, dropped: false },
+      { asked: { kind: "defensive_shift" as const }, atBat: 0 as const, dropped: true },
     ])(
-      "drops a question to the other team ($asked.kind, team $atBat at bat: $dropped)",
+      "drops retired or opposing questions ($asked.kind, team $atBat at bat: $dropped)",
       ({ asked, atBat, dropped }) => {
         localStorage.setItem("managerMode", "true");
         const dispatch = vi.fn();

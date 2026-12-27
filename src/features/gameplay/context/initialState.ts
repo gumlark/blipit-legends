@@ -121,6 +121,7 @@ export const backfillRestoredState = (restored: State): State => {
   // that may survive in saves from older code that wrote null instead of [].
   return {
     ...base,
+    pendingDecision: base.pendingDecision?.kind === "defensive_shift" ? null : base.pendingDecision,
     playLog,
     teamLabels: base.teamLabels ?? base.teams,
     strikeoutLog: base.strikeoutLog ?? [],

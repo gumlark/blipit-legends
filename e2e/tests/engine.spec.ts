@@ -1,10 +1,10 @@
 /**
- * Test Manager Mode from the first pitch, then cover session recovery and snapshot conversion.
- * Runs on desktop only (playwright.config.ts). In a game with the shift allowed, the fielding
- * manager is asked before the first pitch.
+ * Test Classic Manager Mode, then cover session recovery and snapshot conversion.
+ * Runs on desktop only (playwright.config.ts).
  */
 import { expect, type Page, test } from "@playwright/test";
 
+import { loadScenario, openIn } from "../utils/broadcastManager";
 import {
   captureGameSignature,
   createMixedManagedSeason,
@@ -25,36 +25,48 @@ const logOf = (page: Page) => page.getByTestId("play-by-play-log");
 const secondsLeft = (page: Page) =>
   panelOf(page).getByRole("progressbar").getAttribute("aria-valuenow");
 
-/** A game that waits for its first decision: whether to play the shift. */
-const startWithQuestion = async (page: Page, seed = "asked"): Promise<void> => {
-  await page.addInitScript(() => {
-    localStorage.setItem("managerDecisionValues", JSON.stringify({ defensiveShiftEnabled: true }));
-  });
-  await startGameViaPlayBall(page, {
-    seed,
-    managedTeam: "1",
-    teamsFixture: "full-squad-teams.json",
-  });
-  await expect(panelOf(page)).toContainText(/shift/i, { timeout: 15_000 });
+/** Two outs in the seventh, a runner on second and the home manager in the field. */
+const startWithQuestion = async (page: Page): Promise<void> => {
+  await openIn(page, "classic");
+  await loadScenario(page, { question: "intentional walk" });
+  await expect(panelOf(page)).toContainText("Issue an intentional walk?", { timeout: 15_000 });
 };
 
-test.describe("Manager Mode from first pitch", () => {
+test.describe("Classic Manager Mode", () => {
+  test("an old shift preference leaves no opening prompt or tuning toggle", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "managerDecisionValues",
+        JSON.stringify({ defensiveShiftEnabled: true }),
+      );
+    });
+    await startGameViaPlayBall(page, {
+      seed: "asked",
+      managedTeam: "1",
+      teamsFixture: "full-squad-teams.json",
+    });
+    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
+    await showEveryPitch(page);
+    await expect(logOf(page)).toContainText(/\d+ degrees, .*wind/);
+    // Wait for either the first pitch after the weather or the old prompt, before it can time out.
+    const firstPitch = logOf(page).locator('[data-log-index="1"]');
+    await expect(firstPitch.or(panelOf(page))).toBeVisible({ timeout: 15_000 });
+    await expect(panelOf(page)).toHaveCount(0, { timeout: 1_000 });
+    await expect(firstPitch).toBeVisible();
+    await page.getByTestId("manager-decision-tuning-toggle").click();
+    await expect(page.getByTestId("ibb-enabled-toggle")).toBeVisible();
+    await expect(page.getByTestId("defensive-shift-enabled-toggle")).toHaveCount(0);
+  });
+
   test("the game holds for a decision, and goes on once it is answered", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("speed", "0"));
     await page.clock.install();
     await startWithQuestion(page);
     await showEveryPitch(page);
     await page.clock.runFor(5_000);
-    // The weather is announced before the game; nothing else happens until there is an answer.
-    await expect(logOf(page).locator("[data-log-index]")).toHaveCount(1);
-    await expect(logOf(page)).toContainText(/\d+ degrees, .*wind/);
-
-    await panelOf(page)
-      .getByRole("button", { name: /shift on/i })
-      .click();
-    await expect(logOf(page)).toContainText("Defensive shift on");
-    await page.clock.runFor(5_000);
-    await expect.poll(() => logOf(page).innerText()).toMatch(/ball 1|strike 1|out/i);
+    await expect(logOf(page)).toContainText("No pitches since the game was opened");
+    await panelOf(page).getByRole("button", { name: "Yes, walk them" }).click();
+    await expect(logOf(page)).toContainText("manager issues an intentional walk");
+    await waitForLogLines(page, 2);
   });
 
   test("a decision nobody answers is skipped after ten seconds, not while paused", async ({
@@ -128,7 +140,7 @@ test.describe("Manager Mode from first pitch", () => {
     await button.click();
     await page.getByRole("button", { name: /^sub in$/i }).click();
     await expect(logOf(page)).toContainText(/ in for /);
-    await expect(panelOf(page)).toContainText(/shift/i);
+    await expect(panelOf(page)).toContainText("Issue an intentional walk?");
 
     // The hitter who left keeps a line under the one who came in.
     await page.getByTestId("team-tab-home").click();
@@ -145,9 +157,7 @@ test.describe("Manager Mode from first pitch", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await expect
-      .poll(() =>
-        said.some((line) => line.includes('showManagerNotification — kind="defensive_shift"')),
-      )
+      .poll(() => said.some((line) => line.includes('showManagerNotification — kind="ibb"')))
       .toBe(true);
   });
 

@@ -13,7 +13,6 @@ import { appLog } from "@shared/utils/logger";
 
 import { DECISION_TIMEOUT_SEC } from "./constants";
 import DecisionButtons from "./DecisionButtons";
-import { describeDueUpSides } from "./dueUpSides";
 import {
   closeManagerNotification,
   type ManagerNotificationData,
@@ -31,7 +30,9 @@ type Props = {
 
 const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
   const game = useGameContext();
-  const { dispatch, gameInstanceId, pendingDecision, pitchKey } = game;
+  const { dispatch, gameInstanceId, pitchKey } = game;
+  const pendingDecision =
+    game.pendingDecision?.kind === "defensive_shift" ? null : game.pendingDecision;
   const isEngineGame = useIsEngineGame();
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
 
@@ -133,12 +134,6 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
         case "ph_balanced":
           answer({ type: "set_pinch_hitter_strategy", payload: "balanced" });
           break;
-        case "shift_on":
-          answer({ type: "set_defensive_shift", payload: true });
-          break;
-        case "shift_off":
-          answer({ type: "set_defensive_shift", payload: false });
-          break;
         default:
           break; // "focus" — just brings tab to front, no game action needed
       }
@@ -198,8 +193,6 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
 
   if (!pendingDecision) return null;
 
-  const dueUpSides =
-    pendingDecision.kind === "defensive_shift" ? describeDueUpSides(game) : undefined;
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
 
   return (
@@ -207,7 +200,6 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       <DecisionButtons
         pendingDecision={pendingDecision}
         strategy={strategy}
-        dueUpSides={dueUpSides}
         onSkip={skip}
         onDispatch={answer}
       />
