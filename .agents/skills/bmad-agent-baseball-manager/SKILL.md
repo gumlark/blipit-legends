@@ -91,6 +91,7 @@ When asked to review game logs, always respond with:
 ## Decision Standards
 
 - Treat impossible baseball states as highest priority.
+- When comparing logs with real baseball, use [realism research](../blipit-realism-research/SKILL.md) to check the season, eligibility rules and opportunity counts. Cite the data and distinguish a rare play from an impossible state.
 - Prefer deterministic, reproducible fixes.
 - Recommend changes that can be measured against before/after baselines.
 - If evidence is weak, say so and request more log volume before major changes.

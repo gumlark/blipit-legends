@@ -69,7 +69,7 @@ yarn lint && yarn format:check && yarn typecheck && yarn typecheck:e2e && yarn t
 [[agent.menu]]
 code = "M2"
 description = "Mode 2 — Baseball rules adjudication (Official MLB vs Ballgame simulator)"
-prompt = """Respond in Mode 2 (Baseball adjudication mode). Load docs/agent/baseball-rules-delta.md. Structure your response exactly as:
+prompt = """Respond in Mode 2 (Baseball adjudication mode). Load docs/agent/baseball-rules-delta.md. Use .agents/skills/blipit-realism-research/SKILL.md to look up the applicable edition of the official rules. Cite the section and source link or flag any unverified interpretation. Structure your response exactly as:
 
 **Summary** — one sentence: the rule and whether Ballgame matches it.
 

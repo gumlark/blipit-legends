@@ -7,6 +7,8 @@ description: Implement or diagnose physical movement in BlipIt Baseball Legends.
 
 Start with one reproducible baseball question. For a throw after a diving stop, ask when the player has possession, first has support and can release. Record the setup, engine revision, seed, pitch and expected observable before tuning.
 
+Use [realism research](../blipit-realism-research/SKILL.md) to check dimensions, inertia, joint loads and test conditions against published measurements. Keep legal limits, measured inputs and chosen model parameters distinct.
+
 ## Trace the physical inputs
 
 1. Follow player data from the roster through `src/features/gameplay/engineAdapter/teams.ts`, then `packages/engine/src/people` and `steps/play.ts`. Check both teams, substitutions and pitcher fielding. Use team and player identity together. An edited appearance is not a measurement of athletic ability.
