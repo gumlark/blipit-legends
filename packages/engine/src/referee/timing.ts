@@ -101,9 +101,10 @@ export const reception = (
   reach: number,
   top: number,
   throwTarget: GroundSpot | null,
+  tipped = false,
 ): number => {
   const last = tick - path.startTick;
-  if (last <= 6 || receiver.busyUntil >= tick) return 1;
+  if ((!tipped && last <= 6) || receiver.busyUntil >= tick) return 1;
   const close = (t: number) => {
     const ball = ballAt(path, tick - 1 + t);
     const at: GroundSpot = [ball.x, ball.z];

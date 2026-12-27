@@ -14,7 +14,7 @@ import type { StealEvent } from "@feat/gameplay/context/playEvents";
 import { headIn, isSlide, runBases, settleOnBag, slidesWith, slideVariety } from "./baserunning";
 import { callAtBag, showCall } from "./calls";
 import type { Bag } from "./fielding";
-import { bagSpot } from "./fielding";
+import { bagSpot, offBag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch } from "./pitchSequence";
 import { recordedThrow, TICKS } from "./recordedBall";
@@ -82,14 +82,16 @@ export const playSteal = (
         ? natural
         : Math.max(natural, ball + early)
       : clock(touch);
-  const ballAt =
-    taken && measured
+  const ballAt = measured
+    ? taken
       ? clock(taken.tick)
-      : event.success
-        ? Math.max(ball, arrive + vary.range(0, 0.2))
-        : arrive - early;
+      : arrive
+    : event.success
+      ? Math.max(ball, arrive + vary.range(0, 0.2))
+      : arrive - early;
   const release = pass && measured ? clock(pass.tick) : ballAt - throwTime(metres, 35);
-  const tagAt = call ? clock(call.contactTick) : ballAt + sweep;
+  const swipe = !measured || !!call;
+  const tagAt = call ? clock(call.contactTick) : swipe ? ballAt + sweep : ballAt;
 
   runBases(draft, role, {
     from,
@@ -113,7 +115,9 @@ export const playSteal = (
     shin.root.at[1] + (foot[2] * c - foot[0] * s) * shin.scale,
   ];
   // Astride the bag, where the runner's foot comes in under the glove.
-  const spot = fielder.spotFor("field_tag", "touch", leg, yawToward(bagSpot(bag), HOME));
+  const spot = swipe
+    ? fielder.spotFor("field_tag", "touch", leg, yawToward(bagSpot(bag), HOME))
+    : offBag(bag);
   fielder.go({
     t0: breakAt + 0.3,
     t1: ballAt - 0.7,
@@ -123,22 +127,46 @@ export const playSteal = (
   });
   // Seen by the catcher, who faces the field, a left-handed batter stands on the right.
   const batterOnRight = draft.get("batter").where(delivery.caught).at[0] * batterSpot("L")[0] > 0;
-  draft.throwTo({
-    from: "C",
-    to: cover,
-    release,
-    path:
-      measured && pass?.path && ballAt > release
-        ? (hand, glove) => recordedThrow(pass.path!, ballAt - release, release, ballAt, hand, glove)
-        : undefined,
-    arrive: ballAt,
-    throwMotion: "catcher_throw",
-    catchMotion: "field_tag",
-    clear: batterOnRight === (draft.get("C").track.throws === "R"),
-  });
-  if (!measured || call || event.success) fielder.reach("glove", tagAt, leg, 0.35);
+  const clearBatter = batterOnRight === (draft.get("C").track.throws === "R");
+  if (measured && !taken) {
+    // No throw leaves the ball with the catcher. An unrecovered throw
+    // follows its measured flight past the bag without a catch or tag.
+    if (pass?.path) {
+      const catcher = draft.get("C");
+      catcher.face(release - 0.6, yawToward(catcher.where(release).at, bagSpot(bag)), 0.3);
+      catcher.sync({ motion: "catcher_throw", marker: "release", at: release, clear: clearBatter });
+      draft.passToHand("C", release);
+      const seconds = pass.path.points.at(-1)![0] / TICKS;
+      const path = recordedThrow(
+        pass.path,
+        seconds,
+        release,
+        release + seconds,
+        catcher.hand("throwing", release),
+      );
+      draft.fly(...path);
+      draft.dead(release + seconds, path.at(-1)!.to);
+    }
+  } else {
+    draft.throwTo({
+      from: "C",
+      to: cover,
+      release,
+      path:
+        measured && pass?.path && ballAt > release
+          ? (hand, glove) =>
+              recordedThrow(pass.path!, ballAt - release, release, ballAt, hand, glove)
+          : undefined,
+      arrive: ballAt,
+      throwMotion: "catcher_throw",
+      catchMotion: swipe ? "field_tag" : "field_catch_chest",
+      clear: clearBatter,
+    });
+    if (swipe) fielder.reach("glove", tagAt, leg, 0.35);
+  }
 
-  const calledAt = Math.max(tagAt, event.success ? clock(measured?.retouch ?? 0) : 0) + 0.55;
+  const safeAt = measured?.retouch === undefined ? arrive : clock(measured.retouch);
+  const calledAt = Math.max(tagAt, event.success ? safeAt : 0) + 0.55;
   callAtBag(draft, bag, {
     t: calledAt,
     call: event.success ? "safe" : "out",

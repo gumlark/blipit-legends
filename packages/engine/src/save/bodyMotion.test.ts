@@ -74,6 +74,31 @@ describe("mid-play saves with physical movement", () => {
       "live",
     );
   });
+  it("preserves the first glove and rejects malformed or expired deflections", () => {
+    const { saved, play } = live();
+    const startTick = play.tick - 1;
+    const tip = { touchTick: startTick - 0.1, foul: false, tagged: [play.runners[0]!.id] };
+    const path = {
+      startTick,
+      points: [
+        [0, 0, 1, -36],
+        [4, 1, 0, -36],
+      ] as const,
+      lands: 4,
+      leaves: null,
+    };
+    play.ball = { mode: "batted", path, tip };
+    const result = openSaved(saved);
+    if (!result.ok) throw Error(result.why);
+    expect(result.running.game.phase).toMatchObject({ at: "live", play: { ball: { tip } } });
+    for (const patch of [{ touchTick: startTick + 0.1 }, { tagged: [null] }, { foul: 1 }]) {
+      play.ball.tip = { ...tip, ...patch } as typeof tip;
+      expect(openSaved(saved)).toEqual(damaged);
+    }
+    play.ball.tip = tip;
+    path.lands = 1;
+    expect(openSaved(saved)).toEqual(damaged);
+  });
   it("allows valid landing and glove states and rejects incomplete ones", () => {
     const { saved, play, fielder } = live();
     const t = play.tick;

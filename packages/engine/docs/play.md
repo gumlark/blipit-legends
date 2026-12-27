@@ -54,7 +54,7 @@ Ratings become speeds, reaction times, and chances of a mistake in `src/people`.
 
 On a dive order, a fielder already moving fast along the approach can lead with a knee. A lateral dive gets one final push. The player then coasts along that line, even when the ball takes an unexpected hop. On landing, `src/physics/dives.ts` applies friction from the surface under the player. A miss leaves the ball in play while the player slides past. Wetness, dirt, grass and synthetic turf change stopping distance. The wall limits travel.
 
-The moving glove uses the same Rapier sphere and capsule sweep as a throw. A diving fielder can miss, tip the ball or get it into the pocket. On an airborne pocket catch the play stays live until the glove hits the ground, 2 to 9 ticks later. Runners may tag up at first touch. If the landing jars the ball loose, its new path starts there and the defense still has to recover it. Otherwise the out is recorded when control is secure. A ball scooped after a bounce remains a ground ball.
+The moving glove uses the same Rapier sphere and capsule sweep as a throw. A diving fielder can miss, tip the ball or get it into the pocket. On an airborne pocket catch the play stays live until the glove hits the ground, 2 to 9 ticks later. Runners may tag up at first touch. If the landing jars the ball loose, its new path starts there and the defense still has to recover it. Otherwise the out is recorded when control is secure. A glancing tip still in the air can be caught by a teammate. The first glove fixes fair or foul and starts the tag-up clock. A save during the deflection keeps that ruling and the runners who have already retouched. A ball scooped after a bounce remains a ground ball.
 
 The `skid` on a fielding event names the movement and gives absolute ticks for throwing from the knees and standing up. Short throws can leave from the knees at a lower height (0.84 m), with less speed and more scatter. The fielder stands for longer throws. Timing, grip and release parameters are tuning estimates. The game saves the outstanding catch and motion as plain data. `src/referee/dives.test.ts` covers a save between glove contact and control.
 
@@ -74,9 +74,15 @@ At the end of the game, `src/book/index.ts` awards a [hold](https://www.mlb.com/
 
 The chance shown to a manager is a formula (`stealChance` in `src/steps/forecast.ts`): the pitch, the release, and the throw against the runner's lead and speed. The computer goes by the same number. It doesn't follow by itself when running, throwing, or tagging changes: `steals.test.ts` runs the real race many times and fails when the two drift apart.
 
+## Slides and close plays
+
+`physics/slide.ts` follows the leading hand or shoe through the approach, contact, loss of grip and a possible reach back. A runner can slide past second without advancing toward third. A force depends on whether the runner arrived before the defender touched the bag with control. A later tag can still get the runner while the hand or shoe is off the bag.
+
+`physics/tag.ts` sweeps the glove relative to the runner. Rapier tests simplified shapes for the limbs, body and bag. The 17-inch plate is projected into the approach plane. Grip, braking, surface friction and umpire sight lines are approximations. `referee/judgeBase.ts` preserves the measured contact times even when the umpire gets a very close play wrong.
+
 ## Tracks
 
-With `setup.tracks` on, `playOver.track` has everyone's place every five ticks, in centimetres, for a picture. Leave it off for games that nobody watches.
+With `setup.tracks` on, `playOver.track` has everyone's place every five ticks, in centimetres, for a picture. Leave it off for games that nobody watches. During a slide, `track.slides` also records the leading limb at each change. `contact`, `lost` and `retouch` are fractional ticks. `track.calls` keeps the decision and any recorded glove position. Neither the simulation nor the save loader needs a broadcast track.
 
 ## Rules without a play
 

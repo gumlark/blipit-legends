@@ -3,6 +3,7 @@ import type {
   Advance,
   Book,
   FielderNow,
+  FlyTouch,
   Game,
   GameEvent,
   Phase,
@@ -207,6 +208,15 @@ const validSlide = (r: RunnerNow, tick: number): boolean => {
 
 const skidKind = (kind: string): boolean => kind === "dive" || kind === "slide";
 
+const validFlyTouch = (touch: FlyTouch, tick: number): boolean =>
+  !!touch &&
+  Number.isFinite(touch.touchTick) &&
+  touch.touchTick >= 0 &&
+  touch.touchTick <= tick &&
+  typeof touch.foul === "boolean" &&
+  Array.isArray(touch.tagged) &&
+  touch.tagged.every((id) => typeof id === "string");
+
 const validFieldMotion = ({ tag, skid, pocket, lunge }: FielderNow, tick: number): boolean => {
   if (lunge?.kind !== undefined && !skidKind(lunge.kind)) return false;
   if (
@@ -236,17 +246,12 @@ const validFieldMotion = ({ tag, skid, pocket, lunge }: FielderNow, tick: number
     !(
       pocket &&
       skid &&
-      Number.isFinite(pocket.touchTick) &&
-      pocket.touchTick >= 0 &&
-      pocket.touchTick <= tick &&
+      validFlyTouch(pocket, tick) &&
       tick < pocket.landing &&
       isCount(pocket.landing, skid.stand) &&
       Number.isFinite(pocket.shock) &&
       pocket.shock >= 0 &&
-      Number.isFinite(pocket.grip) &&
-      typeof pocket.foul === "boolean" &&
-      Array.isArray(pocket.tagged) &&
-      pocket.tagged.every((id) => typeof id === "string")
+      Number.isFinite(pocket.grip)
     )
   )
     return false;
@@ -269,6 +274,11 @@ const isWholePhase = (phase: Phase): boolean => {
       const path = ball.mode === "held" ? null : ball.path;
       return (
         [ball, control, intents, phase.pitch].every(isObject) &&
+        (ball.mode !== "batted" ||
+          ball.tip === undefined ||
+          (validFlyTouch(ball.tip, ball.path.startTick) &&
+            ball.path.startTick <= tick &&
+            tick < ball.path.startTick + ball.path.lands)) &&
         fielders.length === 9 &&
         fielders.every(
           (f) =>

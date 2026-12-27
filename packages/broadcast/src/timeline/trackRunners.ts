@@ -198,7 +198,7 @@ export const runAsRecorded = (
       finish: "slide",
       recordedSlide: { track, zero: contactAt },
     });
-    return arrive;
+    return track.retouch === undefined ? arrive : clock(track.retouch);
   };
 
   const lastOut = Math.max(...outs.map(({ t }) => t));
@@ -309,6 +309,7 @@ export const runAsRecorded = (
       const roams = Math.max(...way.map(({ at }) => distance(at, base)), 0) > WANDERS;
       const returned = retreat(trip);
       if (returned !== undefined) {
+        settledAt = Math.max(settledAt, returned + 0.15);
         if (!event.endsHalf && !event.endsGame)
           settleOnBag(draft, role, move.from as Bag, returned + 2.2);
       } else if (!roams) bluff(draft, role, { base: move.from as Bag, t: contactAt });
@@ -349,19 +350,17 @@ export const runAsRecorded = (
       finish,
       ballAt,
     } = run(trip, { to: bag, arrive: trip.arrive, finish: wanted, turnLimit });
-    if (trip.move === won?.move) wonAt = arrive;
+    // Even without a close throw, the result waits for an overslide to resolve.
+    const retouch = measured(move, bag)?.retouch;
+    const secured = retouch === undefined ? arrive : clock(retouch);
+    if (trip.move === won?.move) wonAt = secured;
     if (called.some((one) => one.move === move)) {
-      const retouch = measured(move, bag)?.retouch;
-      const t = Math.max(
-        arrive + 0.5,
-        close ? contested + 0.5 : 0,
-        retouch !== undefined ? clock(retouch) + 0.35 : 0,
-      );
+      const t = Math.max(arrive + 0.5, close ? contested + 0.5 : 0, secured + 0.35);
       const more = decisive?.move !== move;
       callAtBag(draft, bag, { t, call: "safe", from: contactAt + MOVES_IN, beaten: arrive, more });
       settledAt = Math.max(settledAt, t);
     }
-    settledAt = Math.max(settledAt, arrive + 0.15);
+    settledAt = Math.max(settledAt, secured + 0.15);
     if (bag !== 3) backToBag(draft, role, { to: bag, arrive, finish, ballAt, turnLimit });
     else if (!draft.wonBy)
       headIn(draft, role, {

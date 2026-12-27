@@ -295,14 +295,17 @@ export class Defense {
     }
     const secured = step.type === "fielded";
     const control = step.skid ? this.clock(step.tick) : t;
-    this.first ??= {
-      role,
-      t,
-      control,
-      at,
-      caught: inAir && secured,
-      motion: secured ? motion : null,
-    };
+    // On a tipped fly the first glove frees runners to leave. Possession,
+    // the camera and the out signal belong to whoever completes the catch.
+    if (!this.first || (recovering && inAir && secured && !this.first.caught))
+      this.first = {
+        role,
+        t: this.first?.t ?? t,
+        control,
+        at,
+        caught: inAir && secured,
+        motion: secured ? motion : null,
+      };
     this.touched = true;
     this.lastSeen = at;
     const info = getMotionInfo(motion);
@@ -808,7 +811,7 @@ export const playAsRecorded = (
   draft.revealAt = Math.max(settledAt, first?.caught ? first.control + 0.15 : 0);
   if (event.outs === 0 && wonAt !== null) draft.revealAt = Math.min(draft.revealAt, wonAt + 0.1);
   // The catch is called when it is made, and the runner when he gets there.
-  if (first?.caught && callsCatch(event) && draft.revealAt - first.t > CALLS_APART)
+  if (first?.caught && callsCatch(event) && draft.revealAt - first.control > CALLS_APART)
     draft.cue({ t: first.control + 0.15, kind: "booth", beat: "caught" });
   cueOuts(draft, event, { outsAt: defense.outs.map(({ t }) => t), pacing });
   draft.highlight = [start, draft.revealAt + 1.2];

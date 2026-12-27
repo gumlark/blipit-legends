@@ -97,6 +97,116 @@ const until = (play: LivePlay, stop: number, hard = 0, seed = 3) => {
   return facts;
 };
 
+/** Place the same diving chance on either side of the foul line. */
+const tippedFly = (foul: boolean) => {
+  for (let seed = 1; seed <= 80; seed++) {
+    const play = chance(1.15, false);
+    if (play.ball.mode !== "batted") throw Error("Expected a fly");
+    if (foul) {
+      play.ball.path.points = play.ball.path.points.map(([t, x, h, z]) => [t, x + 37, h, z]);
+      play.fielders[0]!.x += 37;
+      play.intents.SS = { do: "dive", to: [37, -38] };
+    }
+    play.runners.unshift(
+      { ...batter(), id: "third", from: 3, touched: 3, along: 3 * LEG },
+      { ...batter(), id: "second", from: 2, touched: 2, along: 2 * LEG + 2 },
+    );
+    const facts = until(play, 6, 1.3, seed);
+    if (!play.ball.tip) continue;
+    expect(facts[0]).toMatchObject({ type: "misplayed", by: "SS", touchTick: 6 });
+    expect(play.ball.tip).toEqual({ touchTick: 6, foul, tagged: ["third"] });
+    expect(play.over).toBeNull();
+    expect(play.outs).toEqual([]);
+    play.intents.third = { do: "advance" };
+    return { play, path: play.ball.path };
+  }
+  throw Error("Expected a glancing deflection");
+};
+
+const backup = (play: LivePlay, x: number, z: number) => {
+  play.fielders.push({ ...defender(), id: "LF", spot: "LF", vx: 0, x, z });
+};
+
+describe("a fly tipped by a diving fielder", () => {
+  it.each([false, true])(
+    "keeps the first tag-up window through a second glove (foul %s)",
+    (foul) => {
+      const { play, path } = tippedFly(foul);
+      until(play, 10);
+      const at = ballAt(path, 11);
+      expect(at.landed).toBe(false);
+      backup(play, at.x, at.z);
+      const resumed: LivePlay = JSON.parse(JSON.stringify(play));
+      const facts = until(play, 11);
+      expect(until(resumed, 11)).toEqual(facts);
+      expect(resumed).toEqual(play);
+      expect(facts[0]).toMatchObject({ type: "fielded", by: "LF", inAir: true });
+      expect(play.outs[0]).toMatchObject({ how: "caught", credit: ["LF"] });
+      expect(play.runners[0]!.along).toBeGreaterThan(3 * LEG + 0.01);
+      expect(play.runners[0]!.mustReturn).toBe(false);
+      expect(play.runners[1]!.mustReturn).toBe(true);
+      expect(play.over).toBeNull();
+    },
+  );
+
+  it.each([false, true])(
+    "waits for the first bounce before closing the catch window (foul %s)",
+    (foul) => {
+      const { play, path } = tippedFly(foul);
+      const down = path.startTick + Math.ceil(path.lands);
+      until(play, down - 1);
+      expect(play.over).toBeNull();
+      expect(play.ball.mode).toBe("batted");
+      const events = until(play, down);
+      expect(play.ball.mode).toBe("loose");
+      if (foul) {
+        expect(events).toContainEqual({ type: "ballOver", how: "foul", tick: down });
+        expect(play.over).toBe("foul");
+      } else {
+        const at = ballAt(path, down + 1);
+        backup(play, at.x, at.z);
+        expect(until(play, down + 1)[0]).toMatchObject({ type: "fielded", by: "LF", inAir: false });
+      }
+      expect(play.outs).toEqual([]);
+      expect(play.caught).toBe(false);
+    },
+  );
+
+  it("carries a foul-side touch across the line into a second diving pocket", () => {
+    const { play, path } = tippedFly(true);
+    path.lands = 14;
+    path.points = [
+      [0, 37.8, 1.15, -36],
+      [6, 36, 0.7, -37],
+      [14, 33, 0, -38],
+    ];
+    until(play, 11);
+    backup(play, 36.5, -37);
+    play.intents.LF = { do: "dive", to: [35, -37] };
+    until(play, 12);
+    const pocket = play.fielders[1]!.pocket!;
+    expect(pocket).toMatchObject({ foul: true, tagged: ["third"] });
+    expect(play.outs).toEqual([]);
+    until(play, pocket.landing);
+    expect(play.outs[0]).toMatchObject({ how: "caught", credit: ["LF"] });
+    expect(play.runners[0]!.mustReturn).toBe(false);
+    expect(play.runners[1]!.mustReturn).toBe(true);
+  });
+
+  it.each([0.5, 0.7])("orders a second glove at %s against a bounce at 0.6 ticks", (when) => {
+    const { play, path } = tippedFly(false);
+    path.lands = 0.6;
+    path.points = [
+      [0, 0, 0.05, -36],
+      [0.6, 0.6, 0, -36],
+      [1, 1, 0.02, -36],
+    ];
+    backup(play, 1.05 + when, -36);
+    expect(until(play, 7)[0]).toMatchObject({ type: "fielded", by: "LF", inAir: when < 0.6 });
+    expect(play.caught).toBe(when < 0.6);
+  });
+});
+
 describe("going to ground with a batted ball", () => {
   it("keeps momentum after an empty dive, changing skid distance with the surface", () => {
     const skid = (weather: Weather) => {
@@ -195,7 +305,9 @@ describe("going to ground with a batted ball", () => {
         expect(play.handled).toEqual([]);
         expect(play.outs).toEqual([]);
         expect(play.caught).toBe(false);
-        expect(play.ball.mode).toBe("loose");
+        const stillFlying =
+          first.tick === first.touchTick && !ballAt(first.deflection!, play.tick).landed;
+        expect(play.ball.mode).toBe(stillFlying ? "batted" : "loose");
         expect(first.deflection?.startTick).toBe(first.tick);
         expect(first.skid?.kind).toBe("dive");
         if (first.tick > first.touchTick!) {

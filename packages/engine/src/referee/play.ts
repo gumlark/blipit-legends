@@ -6,6 +6,7 @@ import type {
   FielderNow,
   FieldIntent,
   FieldSkid,
+  FlyTouch,
   GroundSpot,
   LivePlay,
   PlayerId,
@@ -526,8 +527,20 @@ const hardness = (
   return inAir ? 0.25 + 0.5 * part : 0.3 + 0.45 * part;
 };
 
-/** Losing a diving catch during the landing never earns a putout. Keep the
- * actual trajectory for a recovery, even if a teammate makes the pickup. */
+const callFoul = (play: LivePlay, facts: PlayFact[]) => {
+  play.over = "foul";
+  facts.push({ type: "ballOver", how: "foul", tick: play.tick });
+};
+
+/** Tagging up is legal from first touch, even if a different glove completes the catch. */
+const retouches = (play: LivePlay, { tagged }: FlyTouch) => {
+  for (const r of play.runners) {
+    if (r.from && !r.done && Math.abs(r.along - r.from * LEG) <= 0.01 && !tagged.includes(r.id))
+      tagged.push(r.id);
+  }
+};
+
+/** A tip can still be caught. A ball jarred loose on landing is already down. */
 const loseDive = (
   play: LivePlay,
   f: FielderNow,
@@ -536,6 +549,7 @@ const loseDive = (
   touchTick: number,
   deflection: BallPath,
   facts: PlayFact[],
+  tip?: FlyTouch,
 ) => {
   const { tick } = play;
   const by = f.id;
@@ -552,20 +566,18 @@ const loseDive = (
     skid: f.skid,
     ...(play.track && { deflection }),
   });
-  release(play, deflection);
-  if (foul && inAir) {
-    play.over = "foul";
-    facts.push({ type: "ballOver", how: "foul", tick });
+  if (tip) {
+    retouches(play, tip);
+    play.ball = { mode: "batted", path: deflection, tip };
+    return;
   }
+  release(play, deflection);
+  if (foul && inAir) callFoul(play, facts);
 };
 
-/** Tagging up is legal from first touch, even if the pocket closes later. */
-const retouches = (play: LivePlay, f: FielderNow) => {
-  const { tagged } = f.pocket!;
-  for (const r of play.runners) {
-    if (r.from && !r.done && Math.abs(r.along - r.from * LEG) <= 0.01 && !tagged.includes(r.id))
-      tagged.push(r.id);
-  }
+const tipDown = (play: LivePlay, path: BallPath, tip: FlyTouch, facts: PlayFact[]) => {
+  release(play, path);
+  if (tip.foul) callFoul(play, facts);
 };
 
 const moveBall = (
@@ -582,7 +594,7 @@ const moveBall = (
   if (ball.mode === "batted" && ball.path.startTick > 0) {
     const f = play.fielders.find((fielder) => fielder.pocket);
     if (f?.pocket) {
-      retouches(play, f);
+      retouches(play, f.pocket);
       const { touchTick, landing, foul, tagged } = f.pocket;
       if (tick < landing) return;
       const lost = landingDrop(f, ball.path, hands.weather);
@@ -605,8 +617,12 @@ const moveBall = (
     return;
   }
   const gone = tick - ball.path.startTick;
-  if (gone < 6) return;
   const batted = ball.mode === "batted";
+  const tip = batted ? ball.tip : undefined;
+  // A second glove can reach a ricochet immediately, even in the first
+  // six ticks that protect the original release from instant pickups.
+  if (gone < 6 && !tip) return;
+  if (tip) retouches(play, tip);
   let near: FielderNow | null = null;
   let least = Infinity;
   let glove = 0,
@@ -649,6 +665,7 @@ const moveBall = (
         glove,
         top,
         ball.mode === "thrown" ? targetOf(play, ball.to) : null,
+        !!tip,
       );
     }
     const inAir =
@@ -656,7 +673,14 @@ const moveBall = (
       (!at.landed ||
         (clock !== undefined && gone - 1 + clock.possession < ball.path.lands - 1e-10));
     const touch = clock ? ballAt(ball.path, tick - 1 + clock.possession) : at;
-    const foulTouch = physical && batted && !isFair([touch.x, touch.z]);
+    // Check the fractional reception before ruling a tipped ball down.
+    // Its first glove fixed fair/foul even if it has since crossed the line.
+    if (tip && !inAir) {
+      tipDown(play, ball.path, tip, facts);
+      if (!tip.foul) gather(play, near, false, dice, facts);
+      return;
+    }
+    const foulTouch = tip?.foul ?? (physical && batted && !isFair([touch.x, touch.z]));
     const effort = effortOf(play, near, inAir);
     const { lunge: leaving } = near;
     const touchTick = clock ? tick - 1 + clock.possession : tick;
@@ -688,6 +712,7 @@ const moveBall = (
           tick,
           ...(near.skid && { skid: near.skid }),
         });
+        if (tip && at.landed) tipDown(play, ball.path, tip, facts);
         return;
       }
     }
@@ -701,22 +726,22 @@ const moveBall = (
         ([t, x, , z]) => t >= ball.path.lands && t <= gone && alongLine(x, z) >= LEG,
       )
     ) {
-      play.over = "foul";
-      facts.push({ type: "ballOver", how: "foul", tick });
-      return;
+      return callFoul(play, facts);
     }
     if (dive && dive.kind !== "missed") {
       land(play, near, "held", hands.weather);
       if (dive.kind === "deflected") {
         const path = freeFlight([touch.x, touch.z], touch.height, dive.exit, tick, hands.weather);
-        return loseDive(play, near, inAir, foulTouch, touchTick, path, facts);
+        const first = inAir ? (tip ?? { touchTick, foul: foulTouch, tagged: [] }) : undefined;
+        return loseDive(play, near, inAir, foulTouch, touchTick, path, facts, first);
       }
       if (!inAir) return gather(play, near, false, dice, facts, touchTick);
       play.ball = {
         mode: "batted",
         path: closingGlove(near, ball.path, tick, touchTick, foulTouch, dive, hands.weather),
       };
-      retouches(play, near);
+      if (tip) near.pocket!.tagged = tip.tagged;
+      retouches(play, near.pocket!);
       return;
     }
     if (ball.mode === "thrown" && hands.physics) {
@@ -790,7 +815,8 @@ const moveBall = (
         inAir,
         dice,
         facts,
-        batted && clock ? tick - 1 + clock.possession : undefined,
+        batted && (clock || tip) ? touchTick : undefined,
+        tip?.tagged,
       );
     mistake(play, near.id, "drop", inAir, effort, facts);
     endLunge(play, near);
@@ -800,12 +826,10 @@ const moveBall = (
       play,
       loosePath(angle, 2 + 3 * dice.chance("kick"), tick, [at.x, at.z], hands.weather?.park),
     );
-    if (physical ? foulTouch && inAir : play.foul) {
-      play.over = "foul";
-      facts.push({ type: "ballOver", how: "foul", tick });
-    }
+    if (physical ? foulTouch && inAir : play.foul) callFoul(play, facts);
     return;
   }
+  if (tip && at.landed) tipDown(play, ball.path, tip, facts);
   if (ball.mode === "thrown" && gone > (ball.path.arrives ?? ball.path.lands) + 5) {
     const thrower = play.handled[play.handled.length - 1];
     if (ball.wild && thrower) mistake(play, thrower, "throw", false, "routine", facts);

@@ -235,12 +235,8 @@ export interface FielderNow {
   lunge: { how: "dive" | "leap"; until: number; kind?: FieldSkid["kind"] } | null;
   skid?: FieldSkid;
   /** An airborne ball in the closing glove, still to survive landing. */
-  pocket?: {
-    touchTick: number;
+  pocket?: FlyTouch & {
     landing: number;
-    foul: boolean;
-    /** Runners who touched their original base after the ball first touched the glove. */
-    tagged: PlayerId[];
     /** Speed the glove must resist at landing, and its available grip, m/s. */
     shock: number;
     grip: number;
@@ -310,8 +306,16 @@ export interface BallPath {
   leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
 }
 
+/** The first glove fixes fair or foul and starts the tag-up window. */
+export interface FlyTouch {
+  touchTick: number;
+  foul: boolean;
+  tagged: PlayerId[];
+}
+
 export type BallNow =
-  | { mode: "batted" | "loose"; path: BallPath }
+  | { mode: "batted"; path: BallPath; tip?: FlyTouch }
+  | { mode: "loose"; path: BallPath }
   | { mode: "thrown"; path: BallPath; to: ThrowTo; wild: boolean }
   | { mode: "held"; by: PlayerId; since: number };
 

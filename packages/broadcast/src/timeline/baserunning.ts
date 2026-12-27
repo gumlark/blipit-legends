@@ -92,9 +92,9 @@ export interface Run {
   speed?: number;
   /** Where a fielder is who has the ball or goes for it, whom runners have to go round. */
   around?: (t: number) => GroundPoint;
-  /** What a slide is up against, and where its variety comes from. */
-  /** The lead limb in metres on the same clock as the ball. */
+  /** The lead limb in centimetres on the same clock as the ball. */
   recordedSlide?: { track: SlideTrack; zero: number };
+  /** What a slide is up against, and where its variety comes from. */
   slide?: { against: SlideAgainst; vary: Cosmetic };
   /** When a fielder has the ball at the last bag: whoever goes past it is back on it by then. */
   ballAt?: number;
@@ -424,6 +424,22 @@ const roundBag = (
   });
 };
 
+/** Drop into the slide when the limb first passes the near edge. A miss can
+ * leave the runner on the ground well before the first legal touch. */
+const slidePoseAt = ({ track, zero }: NonNullable<Run["recordedSlide"]>, arrive: number) => {
+  const bag = track.bag - 1;
+  const [x, z] = bagSpot(bag as Bag);
+  const [a, b] = bagSpot(((bag - track.way + 4) % 4) as Bag);
+  const half = ((bag === 3 ? 17 : 18) * 0.0254) / 2;
+  const edge = half * Math.hypot(x - a, z - b);
+  for (const [tick, sx, sz] of track.points) {
+    const t = zero + tick / TICKS;
+    if (t >= arrive) break;
+    if ((x - sx / 100) * (x - a) + (z - sz / 100) * (z - b) <= edge) return t;
+  }
+  return arrive;
+};
+
 /** Full speed until the slide begins; the slide itself covers the last few metres. */
 const slideInto = (
   draft: ScriptDraft,
@@ -450,7 +466,8 @@ const slideInto = (
     : chooseSlide({ to, against, hooks: actor.side === "R" }, vary);
   const takeoff = actor.spotFor(slide, "touch", point, heading);
   const lead = getMotionInfo(slide).markers.touch ?? 0.7;
-  const t1 = arrive - lead;
+  const down = recordedSlide ? slidePoseAt(recordedSlide, arrive) : arrive;
+  const t1 = down - lead;
   actor.go({
     t0: start,
     t1,
@@ -459,7 +476,7 @@ const slideInto = (
     carry: true,
   });
   actor.settleFacing(t1, heading, 0.2);
-  const end = actor.sync({ motion: slide, marker: "touch", at: arrive });
+  const end = actor.sync({ motion: slide, marker: "touch", at: down });
   if (recordedSlide) {
     const { track, zero } = recordedSlide;
     const limb = slidesWith(slide, actor.side);
@@ -470,7 +487,7 @@ const slideInto = (
       if (t <= t1 || t >= end - 0.08) return [];
       const { root, pose, scale } = actor.frame(t);
       const here = toWorld(root, scale, pose[limb]);
-      const weight = Math.max(0, Math.min(1, 1 + (t - arrive) / 0.18));
+      const weight = Math.max(0, Math.min(1, 1 + (t - down) / 0.18));
       const at: GroundPoint = [
         root.at[0] + (x / 100 - here[0]) * weight,
         root.at[1] + (z / 100 - here[2]) * weight,
@@ -493,7 +510,7 @@ const slideInto = (
       ];
     }
   }
-  draft.sound(arrive - lead * 0.6, "slide", point, 0.7);
+  draft.sound(down - lead * 0.6, "slide", point, 0.7);
 };
 
 /** Back to first behind the bag, metres from the middle of it. */

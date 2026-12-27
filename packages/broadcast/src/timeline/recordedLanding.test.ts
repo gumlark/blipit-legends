@@ -1,5 +1,5 @@
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
-import { jointsOf } from "@blipit/scene3d/motion";
+import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
 import { ballPoint } from "@blipit/scene3d/motion/reach";
 import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
@@ -72,4 +72,76 @@ it("shows the sliding fielder losing the ball on landing before recording a clea
   expect(sampleBall(script, bounce)![1]).toBeCloseTo(BALL_RADIUS, 3);
   expect(sampleBall(script, recover - 0.001)![1]).toBeCloseTo(BALL_RADIUS, 3);
   expect(segment(recover + 0.001)).toMatchObject({ kind: "held", by: fielder.role, hand: "glove" });
+}, 45000);
+
+it("waits for the teammate to control a tipped fly before signaling the out", async () => {
+  const game = startEngineGame(37, {}, await loadGameEngine());
+  for (let i = 0; i < 4; i++) game.pitch();
+  const event = game.events().findLast((e) => e.kind === "pitch");
+  if (!event?.recorded?.track) throw Error("Missing pitch");
+  const record = event.recorded;
+  const first = record.steps.find((s) => s.type === "misplayed");
+  if (!first?.deflection || first.touchTick === undefined) throw Error("No deflection");
+  // Same approach, but send the ball up to the covering centre fielder.
+  const tip = first.touchTick;
+  const caught = tip + 60;
+  const by = "H7";
+  const script = buildPlayScript(
+    {
+      ...event,
+      outs: 1,
+      result: "fly_out",
+      moves: [{ from: "batter", to: "out", playerId: event.batterId }],
+      recorded: {
+        ...record,
+        steps: [
+          {
+            ...first,
+            tick: tip,
+            deflection: {
+              startTick: tip,
+              lands: 66,
+              leaves: null,
+              points: [
+                [0, 6.19, 1.22, -57.11],
+                [30, 6.94, 2.83, -60.25],
+                [60, 7.7, 0.85, -63.4],
+                [66, 7.85, 0, -64],
+              ],
+            },
+          },
+          {
+            type: "fielded",
+            n: first.n + 1,
+            pitchNo: first.pitchNo,
+            by,
+            effort: "running",
+            inAir: true,
+            tick: caught,
+          },
+          {
+            type: "out",
+            n: first.n + 2,
+            pitchNo: first.pitchNo,
+            out: { id: event.batterId, how: "caught", at: null, credit: [by], tick: caught },
+          },
+        ],
+      },
+    },
+    { stage: null, pacing: "realistic" },
+  );
+  const zero = script.ball.find((s) => s.kind === "flight")!.t1;
+  const catchAt = zero + caught / TICKS;
+  expect(script.ball.find((s) => s.kind === "held" && s.t0 > zero)).toMatchObject({
+    by: "CF",
+    t0: catchAt,
+  });
+  expect(script.revealAt).toBeGreaterThanOrEqual(catchAt);
+  const signal = script.actors
+    .find((a) => a.role === "ump_second")!
+    .segments.find((s) => s.motion === "umpire_out")!;
+  expect(signal.t0 - signal.offset + getMotionInfo("umpire_out").markers.call!).toBeCloseTo(
+    catchAt + 0.5,
+    5,
+  );
 }, 45000);
