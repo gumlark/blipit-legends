@@ -1,7 +1,7 @@
 import type { Vec3 } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import { contactOf } from "../../timeline/contact";
-import { sampleActor, sampleBall, toWorld } from "../../timeline/sampling";
+import { sampleActor, sampleBall, sampleRoot, toWorld } from "../../timeline/sampling";
 import type { PlayScript, Shot } from "../../timeline/types";
 import { castPlanned, castReplay } from "./casting";
 import type { Framing, ShotContext } from "./shots";
@@ -99,6 +99,34 @@ const contextAt = (
   };
 };
 
+/** High home looks down the negative z axis. Project onto a plane 60 m away before
+ * fitting the shot so a nearby runner gets as much room as the ball in deep right.
+ * The camera operator smooths this aim along with the rest of the live picture. */
+const returnThrow = (frame: Framing, script: PlayScript, time: number, ball: Vec3): Framing => {
+  const [x, y, z] = frame.position;
+  const depth = 60;
+  const points: Vec3[] = [ball];
+  for (const actor of script.actors) {
+    if (actor.role !== "batter" && !actor.role.startsWith("runner_")) continue;
+    if (time < actor.visible[0] || time > actor.visible[1]) continue;
+    const { at } = sampleRoot(actor, time);
+    points.push([at[0], 1, at[1]]);
+  }
+  if (points.length === 1) return frame;
+  const across = points.map((p) => ((p[0] - x) * depth) / Math.max(1, z - p[2]));
+  const up = points.map((p) => ((p[1] - y) * depth) / Math.max(1, z - p[2]));
+  const left = Math.min(...across),
+    right = Math.max(...across);
+  const low = Math.min(...up),
+    high = Math.max(...up);
+  return {
+    position: frame.position,
+    target: [x + (left + right) / 2, y + (low + high) / 2, z - depth],
+    span: [Math.max(16, (right - left) * 1.2 + 8), Math.max(11, (high - low) * 1.2 + 7)],
+    whole: true,
+  };
+};
+
 /** The framings one camera has worked out for its present assignment, by sample number. */
 export class Operator {
   private readonly framings = new Map<number, Framing>();
@@ -118,6 +146,8 @@ export class Operator {
         station: this.station,
       });
       framing = frameShot(this.assignment.shot.kind, context);
+      if (this.assignment.shot.includeRunners && context.ball)
+        framing = returnThrow(framing, this.assignment.script, sample * EVERY, context.ball);
       const caught = catchAt(this.assignment, sample * EVERY);
       if (caught) framing = { ...framing, target: caught, span: FANS };
       this.framings.set(sample, framing);
@@ -184,6 +214,7 @@ export class Operator {
       mine.shot.t === shot.t &&
       mine.shot.kind === shot.kind &&
       mine.shot.subject === shot.subject &&
+      mine.shot.includeRunners === shot.includeRunners &&
       mine.upright === upright &&
       mine.fresh === fresh &&
       mine.again === again
