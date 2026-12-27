@@ -530,6 +530,129 @@ describe("close plays under physical rules", () => {
     expect(late.outs).toEqual([]);
   });
 
+  it("finds a glancing tag between samples as the runner and glove pass one another", () => {
+    const meet = (offset: number, since: number) => {
+      const p = race(2, 0.12);
+      const x = BAG_AT[1][0] / 2;
+      const z = (BAG_AT[1][1] + BAG_AT[2][1]) / 2;
+      const unit = 1 / Math.sqrt(2);
+      // The runner and fielder close at 16 m/s. Both endpoints are beyond standing reach.
+      const f = fielder("SS", x + (offset - 0.08) * unit, z - (offset + 0.08) * unit);
+      f.speed = 8;
+      f.vx = f.vz = 8 * unit;
+      p.fielders = [f];
+      p.intents.SS = { do: "go", to: [f.x + 4, f.z + 4] };
+      p.runners = [{ ...runner("lead", 1, 1.5 * LEG - 0.08), pace: 8 }];
+      p.ball = { mode: "held", by: f.id, since };
+      tick(p);
+      return p;
+    };
+    const tagged = meet(1.045, 0);
+    expect(tagged.outs).toMatchObject([{ id: "lead", how: "tag", at: null }]);
+    expect(tagged.runners[0]!.along).toBeGreaterThan(1.5 * LEG - 0.08);
+    expect(tagged.runners[0]!.along).toBeLessThan(1.5 * LEG);
+    expect(meet(1.055, 0).outs).toEqual([]);
+    expect(meet(1.045, 6).outs).toEqual([]);
+  });
+
+  it("compares the returning foot and the throw without awarding a second advance", () => {
+    for (const gap of [0.04, 0.08, 0.12]) {
+      const p = race(1, gap);
+      p.runners = [{ ...runner("lead", 1, LEG + gap), mustReturn: true, pace: -8 }];
+      tick(p);
+      expect(p.reached).toEqual([]);
+      if (gap > 0.08) {
+        expect(p.outs).toMatchObject([{ how: "doubledOff", at: 1 }]);
+        expect(p.runners[0]!.along).toBeCloseTo(LEG + 0.04);
+      } else {
+        expect(p.outs).toEqual([]);
+        expect(p.runners[0]).toMatchObject({ mustReturn: false, along: LEG, pace: 0 });
+      }
+    }
+  });
+
+  it("orders plate touches against a non-force third out within one tick", () => {
+    for (const gap of [0.04, 0.08, 0.12]) {
+      const p = race(4, gap);
+      p.runners = [p.runners[0]!, runner("r1", 1, 1.5 * LEG)];
+      p.outsBefore = 2;
+      p.ball = { mode: "held", by: "SS", since: 0 };
+      const x = BAG_AT[1][0] / 2,
+        z = (BAG_AT[1][1] + BAG_AT[2][1]) / 2;
+      p.fielders = [{ ...fielder("SS", x + 1.13, z), vx: -8, speed: 8 }];
+      p.intents.SS = { do: "go", to: [x - 5, z] };
+      const facts = tick(p);
+      expect(p.outs).toMatchObject([{ id: "r1", how: "tag", tick: 10 }]);
+      expect(facts.map((f) => f.type)).toEqual(gap < 0.08 ? ["touched", "out"] : ["out"]);
+      expect(
+        rule(p, situation({ outs: 2, bases: [on("r1"), null, on("lead")] })).runs,
+      ).toHaveLength(gap < 0.08 ? 1 : 0);
+    }
+  });
+
+  it("skids into a contested bag, carries momentum through first, and resumes the same slide", () => {
+    const approach = (bag: 1 | 2, future: number) => {
+      const p = race(bag, 2.4);
+      p.fielders = [fielder("SS", 0, -70)];
+      if (p.ball.mode !== "thrown") throw new Error("Expected a throw");
+      p.ball.path.points = [...p.ball.path.points, [16, future, 0, -45]];
+      tick(p);
+      return p;
+    };
+    const slide = approach(2, 0);
+    expect(slide.runners).toEqual(approach(2, 35).runners);
+    expect(slide.runners[0]!.sliding).toBe(true);
+    expect(slide.runners[0]!.pace).toBeCloseTo(8 - (0.4 * 9.81) / 50);
+    const first = approach(1, 0);
+    expect(first.runners[0]!.sliding).toBeUndefined();
+    expect(first.runners[0]!.pace).toBeCloseTo(8);
+    const restored: LivePlay = JSON.parse(JSON.stringify(slide));
+    for (const p of [slide, restored]) {
+      for (let i = 0; i < 25 && !p.reached.length; i++) tick(p);
+      expect(p.reached).toMatchObject([{ bag: 2, id: "lead" }]);
+      expect(p.runners[0]!.sliding).toBeUndefined();
+      expect(p.runners[0]!.pace).toBe(0);
+    }
+    expect(restored).toEqual(slide);
+  });
+
+  it("caps the exit speed on a sharp turn without charging a slower runner twice", () => {
+    const slow = race(2, 0.02),
+      fast = race(2, 0.02);
+    slow.runners[0]!.pace = slow.runners[0]!.speed = 4;
+    tick(slow);
+    tick(fast);
+    expect(slow.runners[0]!.pace).toBe(4);
+    expect(fast.runners[0]!.pace).toBeCloseTo(Math.sqrt((7 * LEG) / 4));
+  });
+
+  it("uses only the observed airborne first touch to call a foul bobble", () => {
+    const bobble = (x: number, landed: boolean) => {
+      const p = play({
+        tick: 9,
+        foul: false,
+        fielders: [fielder("SS", x, -10)],
+        ball: {
+          mode: "batted",
+          path: {
+            startTick: 0,
+            lands: landed ? 7 : 20,
+            leaves: null,
+            points: [
+              [9, x, 1, -10],
+              [10, x, 1, -10],
+            ],
+          },
+        },
+      });
+      tick(p, true, 8);
+      return p.over;
+    };
+    expect(bobble(11, false)).toBe("foul");
+    expect(bobble(10, false)).toBeNull();
+    expect(bobble(11, true)).toBeNull();
+  });
+
   it("does not reinstate a force after a trailing out", () => {
     const p = race(2, 0.12);
     p.runners[1]!.done = "out";
@@ -603,6 +726,22 @@ describe("close plays under physical rules", () => {
     tick(p);
     expect(p.outs).toMatchObject([{ id: "lead", how: "force", at: null }]);
     expect(rule(p, situation({ outs: 2, bases: [on("lead"), null, on("r3")] })).runs).toEqual([]);
+  });
+
+  it("keeps a force when a receiver steps off after possession and the runner is still far away", () => {
+    const p = race(1, 6);
+    const f = p.fielders[0]!;
+    f.x -= 1.16;
+    f.vx = -6;
+    p.intents.SS = { do: "go", to: [f.x - 5, f.z] };
+    if (p.ball.mode !== "thrown") throw new Error("Expected a throw");
+    p.ball.path.points = [
+      [9, f.x + 2, 1, f.z],
+      [10, f.x + 1, 1, f.z],
+    ];
+    tick(p);
+    expect(BAG_AT[1][0] - f.x).toBeGreaterThan(1.25);
+    expect(p.outs).toMatchObject([{ id: "lead", how: "force", at: 1 }]);
   });
 
   it("denies a force when the fielder leaves the base before securing the throw", () => {

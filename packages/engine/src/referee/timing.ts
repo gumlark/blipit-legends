@@ -1,37 +1,49 @@
 import type { Bag, BallPath, FielderNow, GroundSpot, LivePlay, RunnerNow } from "../contract";
-import { BAG_AT, ballAt, distance, LEG, onPath, REACH, TICKS } from "../physics";
+import { BAG_AT, ballAt, distance, isOnBag, LEG, onPath, REACH, TICKS } from "../physics";
 import { forcedTo, TOUCH } from "./live";
 
 /** All fractions are local to the present tick. Neither clocks nor interim touches enter saves. */
 export interface Arrival {
   runner: RunnerNow;
   bag: Bag;
-  from: number;
   when: number;
+  returning: boolean;
 }
 
 export interface FieldClock {
   previous: Map<FielderNow, GroundSpot>;
+  starts: Map<RunnerNow, number>;
   arrivals: Arrival[];
   possession: number;
 }
 
-/** Only snapshot the field on ticks that can include an arrival or first bounce. */
+/** Sweep every held tick. A new receiver cannot tag immediately, but can
+ * beat a runner to a force or retouch and can catch before a first hop. */
 export const fieldClock = (play: LivePlay): FieldClock | undefined => {
   const { ball, tick } = play;
-  if (ball.mode !== "held" && ball.path.leaves && tick >= ball.path.leaves.tick) return;
-  const lands = ball.mode === "batted" ? ball.path.startTick + ball.path.lands : Infinity;
-  if (
-    !(lands > tick - 1 && lands <= tick) &&
-    !play.runners.some(
-      (r) =>
-        r.done === null &&
-        !r.mustReturn &&
-        r.along + Math.max(r.pace, r.speed) / TICKS >= (r.touched + 1) * LEG,
+  if (ball.mode !== "held") {
+    if (ball.path.leaves && tick >= ball.path.leaves.tick) return;
+    const lands = ball.mode === "batted" ? ball.path.startTick + ball.path.lands : Infinity;
+    // Even if the runner is still well short, a receiver can secure the
+    // throw with a foot on the bag and step away before the sample ends.
+    let nearBag = false;
+    if (ball.mode === "thrown" && typeof ball.to === "number") {
+      const at = ballAt(ball.path, tick);
+      nearBag = distance([at.x, at.z], BAG_AT[ball.to]) <= 4;
+    }
+    if (
+      !nearBag &&
+      !(lands > tick - 1 && lands <= tick) &&
+      !play.runners.some(
+        (r) =>
+          r.done === null &&
+          Math.abs(r.along - Math.round(r.along / LEG) * LEG) <=
+            Math.max(Math.abs(r.pace), r.speed) / TICKS,
+      )
     )
-  )
-    return;
-  return { previous: new Map(), arrivals: [], possession: 0 };
+      return;
+  }
+  return { previous: new Map(), starts: new Map(), arrivals: [], possession: 0 };
 };
 
 const interpolate = (a: GroundSpot, b: GroundSpot, t: number): GroundSpot => [
@@ -104,33 +116,74 @@ const enters = (
   return (-d - Math.sqrt(discriminant)) / length;
 };
 
-/** Test the force and the tag before committing an otherwise simultaneous runner touch. */
-export const beatenToBag = (play: LivePlay, clock: FieldClock, arrival: Arrival) => {
-  if (play.ball.mode !== "held" || arrival.when <= 0) return null;
-  const { runner, bag, from, when } = arrival;
+type Contact =
+  | Arrival
+  | {
+      runner: RunnerNow;
+      when: number;
+      along: number;
+      at: Bag | null;
+      how: "tag" | "force" | "doubledOff";
+    };
+
+/** Order the contacts, not just the runners' arrivals. A tag between bags can
+ * remove a force elsewhere, and returning to a bag protects against a tag. */
+export const contacts = (play: LivePlay, clock: FieldClock): Contact[] => {
+  const events: Contact[] = [...clock.arrivals];
+  if (play.ball.mode !== "held") return events.sort((a, b) => a.when - b.when);
   const { by, since } = play.ball;
   const holder = play.fielders.find((f) => f.id === by)!;
   const previous = clock.previous.get(holder)!;
   const end: GroundSpot = [holder.x, holder.z];
-  const at = BAG_AT[bag];
-  const forced = forcedTo(play, runner) === bag;
-  const foot = Math.max(clock.possession, enters(previous, end, at, at, TOUCH));
-  // A foot that left before the transfer cannot complete a force.
-  const force =
-    forced && foot <= 1 && distance(interpolate(previous, end, foot), at) <= TOUCH + 1e-10
-      ? foot
-      : Infinity;
-  // Retain the existing delay to make a tag after securing the ball.
-  const tag =
-    play.tick - since > 4
-      ? when *
-        enters(previous, interpolate(previous, end, when), onPath(from), at, REACH.standing.reach)
-      : Infinity;
-  const first = Math.min(force, tag);
-  if (!(first < when - 1e-10)) return null;
-  return {
-    when: first,
-    how: forced ? ("force" as const) : ("tag" as const),
-    at: force <= tag ? bag : null,
-  };
+  for (const [runner, from] of clock.starts) {
+    if (runner.done !== null) continue;
+    const arrival = clock.arrivals.find((a) => a.runner === runner);
+    const until = arrival?.when ?? 1;
+    if (until <= 0) continue;
+    const change = runner.along - from;
+    // Contact at the instant of the touch is too late.
+    const before = (t: number) => (arrival ? t < until - 1e-10 : t <= 1);
+    const along = (t: number) => from + change * (t / until);
+    const appeal = runner.mustReturn && runner.from !== 0 ? runner.from : null;
+    const bag = appeal ?? forcedTo(play, runner);
+    if (bag) {
+      const at = BAG_AT[bag];
+      const foot = Math.max(clock.possession, enters(previous, end, at, at, TOUCH));
+      // A foot that left the base before possession cannot complete the force.
+      if (before(foot) && distance(interpolate(previous, end, foot), at) <= TOUCH + 1e-10)
+        events.push({
+          runner,
+          when: foot,
+          along: along(foot),
+          at: bag,
+          how: appeal ? "doubledOff" : "force",
+        });
+    }
+    if (play.tick - since <= 4) continue;
+    // A departing runner is protected while still touching the base.
+    let start = 0;
+    if (
+      (isOnBag(from) && Math.round(from / LEG) === runner.touched && change >= 0) ||
+      from <= 0.5
+    ) {
+      if (change === 0) continue;
+      const edge = from <= 0.5 ? 0.5 : Math.round(from / LEG) * LEG + Math.sign(change) * 0.01;
+      start = (until * (edge - from)) / change;
+      if (start < 0 || start >= until) continue;
+    }
+    const part = enters(
+      interpolate(previous, end, start),
+      interpolate(previous, end, until),
+      onPath(along(start)),
+      onPath(runner.along),
+      REACH.standing.reach,
+    );
+    const tag = start + (until - start) * part;
+    if (before(tag)) events.push({ runner, when: tag, along: along(tag), at: null, how: "tag" });
+  }
+  // A run has to be strictly before a third out. Ties on a runner's own
+  // base have already been excluded above.
+  return events.sort((a, b) =>
+    Math.abs(a.when - b.when) > 1e-10 ? a.when - b.when : Number("how" in b) - Number("how" in a),
+  );
 };

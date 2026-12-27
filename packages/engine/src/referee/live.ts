@@ -23,6 +23,16 @@ export const forcedTo = (play: LivePlay, runner: RunnerNow): Bag | null => {
 export const TOUCH = 1.25;
 const TAG = 1.25;
 
+/** A visible throw at this base or a defender already there with the ball.
+ * Never read the eventual landing point, error or recipient from the path. */
+export const contested = (play: LivePlay, bag: Bag): boolean => {
+  const ball = play.ball;
+  if (ball.mode === "thrown") return ball.to === bag;
+  if (ball.mode !== "held") return false;
+  const f = play.fielders.find((f) => f.id === ball.by)!;
+  return distance([f.x, f.z], BAG_AT[bag]) <= TOUCH + REACH.standing.reach;
+};
+
 /** Who the fielder with the ball puts out from where they stand, by the rules. */
 export const outsNow = (
   play: LivePlay,

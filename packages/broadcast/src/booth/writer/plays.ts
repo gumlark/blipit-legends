@@ -1,5 +1,5 @@
 import type { State } from "@feat/gameplay/context/index";
-import type { BattedResult, PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import { isThrownOutTagging } from "../../timeline/tagUps";
@@ -79,6 +79,7 @@ export const contact = (
   presented: State,
   kind: Contact,
   ball?: BattedBall,
+  angle?: number,
 ): BoothLine[] => {
   const view = buildView(presented);
   const tokens = {
@@ -93,7 +94,15 @@ export const contact = (
   const grounder = kind === "weak_grounder" || kind === "hard_grounder";
   const forTwo = grounder && Boolean(presented.baseLayout[0]) && presented.outs < 2;
   const maxSeconds = Math.min(booth.available, forTwo ? BEFORE_THE_OUT : Infinity);
-  const call = booth.deck.draw(CONTACT[kind], tokens, { maxSeconds });
+  // The engine groups low liners with grounders. An upward launch can still be
+  // snared before its first bounce. Keep the same words whether or not it is.
+  const bank =
+    grounder && angle !== undefined && angle >= 0
+      ? kind === "hard_grounder"
+        ? ["Hit sharply.", "That one's ripped {toward}!"]
+        : ["In the air.", "Hit in the air."]
+      : CONTACT[kind];
+  const call = booth.deck.draw(bank, tokens, { maxSeconds });
   const flight =
     booth.style === "radio" && booth.available > 4
       ? booth.deck.draw(FLIGHT_RADIO[kind] ?? [], tokens)
@@ -338,22 +347,37 @@ const callEnergy = (event: PitchEvent): Energy => {
 const tellsOfTheCatch = (words: string): boolean => !/^(\{\w+\})?\{batter\} is retired/.test(words);
 
 /** The catch itself, called when it is made. What the runners do with it is still to be seen. */
-export const catchMade = (booth: Booth, event: PitchEvent, ball?: BattedBall): BoothLine[] => {
-  if (!event.result) return [];
-  // Whether a runner is out as well is still to be seen, so only the catch counts.
-  const view = buildView(settledState({ ...event, outs: 1 }));
-  const tokens = pitchTokens(booth, view, event, ball);
+export const catchMade = (
+  booth: Booth,
+  event: Pick<PitchEvent, "before" | "seq" | "contact" | "recorded">,
+  ball?: BattedBall,
+  tagging?: BoothRequest["tagging"],
+): BoothLine[] => {
+  const view = buildView(event.before);
+  const tokens = {
+    ...viewTokens(view),
+    ...ballTokens(ball),
+    fielder: fielderName(booth, view, ball),
+    outNumber: (!booth.outsFollow && OUT_NUMBER[event.before.outs + 1]) || undefined,
+    ifRocket: flag((event.recorded?.launch?.speed ?? 0) >= ROCKET_MPH * 0.44704),
+  };
   const { deck, available: maxSeconds } = booth;
-  const great = ball?.great;
+  // A later throw or double play can never be known at the catch.
+  const great =
+    ball?.great && ["run", "snag", "leap", "dive"].includes(ball.great) ? ball.great : null;
   const special = great ? deck.draw(GREAT_PLAY[great], tokens, { maxSeconds }) : null;
-  const goes = special ? [] : tagsUp(booth, event, maxSeconds);
+  const goes = special ? [] : tagsUp(booth, tagging, maxSeconds);
   if (goes.length) {
     booth.caught = booth.going = event.seq;
     return goes;
   }
-  const { result } = event;
+  const { contact } = event;
   const plain =
-    result === "sacrifice_fly" || result === "double_play" ? "fly_out" : (result as BattedResult);
+    contact === "pop_up" || contact === "bunt"
+      ? "pop_out"
+      : contact === "line_drive" || contact === "weak_grounder" || contact === "hard_grounder"
+        ? "line_out"
+        : "fly_out";
   const lines = pbp(
     special ?? deck.draw(RES.RESULT[plain].filter(tellsOfTheCatch), tokens, { maxSeconds }),
     great ? "electric" : "engaged",

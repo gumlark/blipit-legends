@@ -76,16 +76,22 @@ describe("booth conductor", () => {
   });
 
   it("prepares a play at once but says nothing before its cue", async () => {
-    const { booth, plan, prepared, said } = setUp([
+    const { booth, plan, prepared, said, captions } = setUp([
       { windup: [line("Deals.")], result: [line("Nice.", 4, "color"), line("Gone!", 10)] },
     ]);
     plan(1);
     await pass(5000);
     expect(prepared).toEqual(["Deals.", "Gone!", "Nice."]);
     expect(said).toEqual([]);
+    expect(captions).toEqual([]);
     booth.cue(1, "windup");
     await pass(3000);
     expect(said).toEqual(["Deals."]);
+    expect(captions.filter(Boolean)).toEqual(said);
+    booth.cue(1, "result");
+    await pass(3500);
+    expect(said).toEqual(["Deals.", "Nice.", "Gone!"]);
+    expect(captions.filter(Boolean)).toEqual(said);
   });
 
   it("knows whether something is still to be said", async () => {

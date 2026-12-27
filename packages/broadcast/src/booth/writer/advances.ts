@@ -1,14 +1,7 @@
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
-import {
-  isCaught,
-  isRunOnCatch,
-  isTagUp,
-  isThrownOutTagging,
-  lostOnFly,
-  tookABase,
-} from "../../timeline/tagUps";
-import type { BoothLine } from "../types";
+import { isCaught, isTagUp, isThrownOutTagging, lostOnFly, tookABase } from "../../timeline/tagUps";
+import type { BoothLine, BoothRequest } from "../types";
 import type { Booth } from "./context";
 import { pbp, PRIORITY } from "./context";
 import { spokenPlayer } from "./names";
@@ -30,10 +23,14 @@ const bankFor = (event: PitchEvent): Record<"third" | "second" | "both", string[
 };
 
 /** The catch, called with the runner who leaves on it. Nothing when everybody stays. */
-export const runnerGoes = ({ deck }: Booth, event: PitchEvent, maxSeconds: number): BoothLine[] => {
-  if (!isRunOnCatch(event)) return [];
+export const runnerGoes = (
+  { deck }: Booth,
+  tagging: BoothRequest["tagging"],
+  maxSeconds: number,
+): BoothLine[] => {
+  if (!tagging) return [];
   const { home, any } = MOVED.RUNNER_GOES;
-  const bank = event.runs > 0 ? [...home, ...any] : any;
+  const bank = tagging === "home" ? [...home, ...any] : any;
   return pbp(deck.draw(bank, {}, { maxSeconds, strict: true }), "electric", PRIORITY.call);
 };
 
