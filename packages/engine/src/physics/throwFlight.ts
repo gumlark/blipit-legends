@@ -52,8 +52,22 @@ export const adjustThrow = (
     const at: GroundSpot = [keep(x - dz * side, 3), keep(z + dx * side, 3)];
     if (roomAt(at, weather.park) < 0) {
       // A crosswind can carry a missed throw to the wall before the original roll ends.
-      const end = points[points.length - 1]![0];
-      return { ...path, points, lands: Math.min(path.lands + delay, end) };
+      const [previous, x0, y0, z0] = points[points.length - 1]!;
+      const along = (p: number): GroundSpot => [x0 + p * (at[0] - x0), z0 + p * (at[1] - z0)];
+      let inside = 0,
+        outside = 1;
+      for (let j = 0; j < 24; j++) {
+        const mid = (inside + outside) / 2;
+        if (roomAt(along(mid), weather.park) >= 0) inside = mid;
+        else outside = mid;
+      }
+      const [wallX, wallZ] = along(inside);
+      const height = y0 + inside * (h - y0);
+      const hit = previous + inside * (t + delay - previous);
+      if (hit > previous) points.push([hit, wallX, height, wallZ]);
+      // Throws stop horizontally at the boundary. Let an airborne ball fall to the ground.
+      if (height > 0) points.push([hit + ticks * Math.sqrt((2 * height) / 9.81), wallX, 0, wallZ]);
+      return { ...path, points, lands: Math.min(path.lands + delay, hit) };
     }
     points.push([t + delay, at[0], h, at[1]]);
   }

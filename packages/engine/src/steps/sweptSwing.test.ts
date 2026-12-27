@@ -13,7 +13,7 @@ import { testSetup } from "../testing/teams";
 import { batterNow } from "./work";
 
 describe("per-call contact physics", () => {
-  it("routes full swings through the port and leaves the default game unchanged", () => {
+  it("routes full swings through the port and preserves historical comparisons", () => {
     const game = createGame(testSetup(8));
     let queries = 0;
     const physics: BatPhysics = {
@@ -23,12 +23,12 @@ describe("per-call contact physics", () => {
       },
     };
     const before = advance(game, { until: "half" });
-    const trial = advance(game, { until: "half", physics });
+    const simulated = advance(game, { until: "half", physics });
     expect(queries).toBeGreaterThan(0);
     const oldPitch = before.events.find((e) => e.type === "pitch")!.flight;
     expect(oldPitch).not.toHaveProperty("spin");
     expect(oldPitch).not.toHaveProperty("tracked");
-    const pitch = trial.events.find((e) => e.type === "pitch")!.flight;
+    const pitch = simulated.events.find((e) => e.type === "pitch")!.flight;
     expect(pitch.position![2]).toBe(-0.5);
     expect(pitch.crossing![2]).toBe(-0.2159);
     expect(pitch.crosses).toBeGreaterThan(pitch.arrives);
@@ -36,15 +36,15 @@ describe("per-call contact physics", () => {
     expect(Math.hypot(...pitch.velocity!)).toBeLessThan(pitch.speed);
     expect(Math.hypot(...pitch.spin!)).toBeGreaterThan(90);
     expect(
-      trial.events.filter((e) => e.type === "call").some((e) => e.call === "swingingStrike"),
+      simulated.events.filter((e) => e.type === "call").some((e) => e.call === "swingingStrike"),
     ).toBe(true);
     expect(advance(game, { until: "half" })).toEqual(before);
-    expect(Object.keys(trial).sort()).toEqual(["events", "game"]);
-    const saved = saveGame(keepUp(startRunning(game), trial));
+    expect(Object.keys(simulated).sort()).toEqual(["events", "game"]);
+    const saved = saveGame(keepUp(startRunning(game), simulated));
     const resumed = openSaved(JSON.parse(JSON.stringify(saved)));
     if (!resumed.ok) throw new Error(resumed.why);
     expect(advance(resumed.running.game, { until: "half", physics })).toEqual(
-      advance(trial.game, { until: "half", physics }),
+      advance(simulated.game, { until: "half", physics }),
     );
   });
 
@@ -108,12 +108,12 @@ describe("per-call contact physics", () => {
         surfaceVelocity: { x: 0, y: 0, z: -32 },
       }),
     };
-    const trial = advance(game, { until: "phase", physics });
-    expect(trial.events.map((e) => e.type)).toEqual(["swing", "call"]);
-    const foul = trial.events.find((e) => e.type === "call")!;
+    const simulated = advance(game, { until: "phase", physics });
+    expect(simulated.events.map((e) => e.type)).toEqual(["swing", "call"]);
+    const foul = simulated.events.find((e) => e.type === "call")!;
     expect(foul.call).toBe("foul");
     expect(foul.deflection?.bat?.surfaceVelocity).toEqual([0, 0, -32]);
-    expect(trial.game.phase.at).toBe("dead");
+    expect(simulated.game.phase.at).toBe("dead");
     const baseline = advance(game, { until: "phase" });
     expect(baseline.events.find((e) => e.type === "call")).not.toHaveProperty("deflection");
   });

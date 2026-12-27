@@ -245,7 +245,7 @@ const reached = (until: StopAt, before: Game, now: Game): boolean => {
 /**
  * Moves a game on. It stops at `until`, or sooner when someone has to answer a question. With
  * `now` it only takes the answer and the orders; those that need a dead ball still wait for one.
- * The game passed in is never changed. Pass the same optional physics port on every move of a trial.
+ * The game passed in is never changed. App play passes the same physics port on every move.
  */
 export const advance = (
   game: Game,

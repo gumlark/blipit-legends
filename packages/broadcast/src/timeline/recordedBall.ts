@@ -2,7 +2,6 @@ import type { BallPath, Track } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
-
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 
 /** Ticks of the engine in a second. */

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PI } from "../math";
 import { armSpeed, fieldSpeed, firstStep, onField, runSpeed } from "../people";
 import { ballAt, type BatPhysics, loosePath, thrownPath } from "../physics";
+import { adjustThrow } from "../physics/throwFlight";
 import { diceFor } from "../random";
 import { testSetup } from "../testing";
 import { createGame } from "./advance";
@@ -93,6 +94,34 @@ describe("the air around a field throw", () => {
       expect(z).toBeLessThan(-69);
     }
     expect(empty.points.at(-1)![3]).toBeLessThan(-70);
+  });
+  it("keeps the wall contact and lets a wind-blown throw drop to a playable height", () => {
+    const fence = [
+      [-45, 70, 3],
+      [45, 70, 3],
+    ] as const;
+    const path = adjustThrow(
+      {
+        startTick: 0,
+        points: [
+          [0, 0, 1.2, -10],
+          [50, 0, 4, -43],
+          [90, 0, 2, -70],
+          [95, 0, 0, -73],
+        ],
+        lands: 95,
+        leaves: null,
+      },
+      { wind: [8, 0], celsius: 22.2, park: { fence } },
+      [0, -1],
+      33,
+      50,
+    );
+    const hit = ballAt(path, path.lands);
+    expect(hit.height).toBeGreaterThan(0);
+    expect(Math.sqrt(hit.x * hit.x + hit.z * hit.z)).toBeCloseTo(70, 4);
+    expect(ballAt(path, path.lands + 100).height).toBe(0);
+    expect(path.points.at(-1)![0]).toBeGreaterThan(path.lands);
   });
   it("uses weather from setup only for a physical throw", () => {
     const game = gameWith(1);

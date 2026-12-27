@@ -54,7 +54,6 @@ const Game: React.FunctionComponent<Props> = ({
   // Do not dispatch a game action until collision detection is ready.
   const [newEngine, setNewEngine] = React.useState<NewEngine | undefined>(undefined);
   const [unavailable, setUnavailable] = React.useState(false);
-  const [retry, retryLoad] = React.useReducer((n: number) => n + 1, 0);
   React.useEffect(() => {
     let live = true;
     void import("@feat/gameplay/engineAdapter")
@@ -70,7 +69,7 @@ const Game: React.FunctionComponent<Props> = ({
     return () => {
       live = false;
     };
-  }, [retry]);
+  }, []);
 
   // Cancel any in-flight TTS when the game page unmounts (e.g. user navigates away).
   React.useEffect(() => {
@@ -101,13 +100,7 @@ const Game: React.FunctionComponent<Props> = ({
     return (
       <LoadingScreen>
         <span role="alert">The game couldn’t start. Your progress is unchanged.</span>
-        <button
-          type="button"
-          onClick={() => {
-            setUnavailable(false);
-            retryLoad();
-          }}
-        >
+        <button type="button" onClick={() => window.location.reload()}>
           Retry
         </button>
         {onBackToHome && (

@@ -37,14 +37,14 @@ export interface BallSurface {
   pace?: number;
 }
 
-/** Explicit inputs for the opt-in contact model. No park is inferred from a team or seed. */
+/** Optional park dimensions and materials. No park is inferred from a team or seed. */
 export interface Ballpark {
   ground?: BallSurface;
   dirt?: BallSurface;
   wall?: BallSurface;
   /** Metres of skinned track inside the wall. */
   warningTrackWidth?: number;
-  /** Experimental fair wall samples, ordered from -45 to +45 degrees. Distances and heights in metres. */
+  /** Fair wall samples, ordered from -45 to +45 degrees. Distances and heights in metres. */
   fence?: readonly (readonly [spray: number, distance: number, height: number])[];
 }
 

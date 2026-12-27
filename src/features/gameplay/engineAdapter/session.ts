@@ -1,8 +1,8 @@
 import {
   type Advance,
   advance,
-  type BatPhysics,
   type Answer,
+  type BatPhysics,
   battedPath,
   type ClosedHalf,
   createGame,

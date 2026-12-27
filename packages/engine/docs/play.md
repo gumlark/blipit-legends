@@ -23,7 +23,15 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 The drag coefficient starts near the [Statcast four-seam baseline](https://baseballsavant.mlb.com/drag-dashboard). Its rise toward lower speed approximates the [transition in airflow around a baseball](https://baseball.physics.illinois.edu/TrackingTechnologiesBaseball.pdf). The model interpolates from 0.34 at 40 m/s to 0.446 at 18 m/s. This slope is a calibration parameter. The model holds spin constant in free flight and assumes dry air at sea level.
 
-`environmentImpact` finds the first ground or wall contact along each step. Any remaining fraction of the step uses the new velocity and spin. The first landing ends the chance to catch the ball in the air. A fair ball clearing a wall after it has bounced earns two bases. The optional `weather.park` supplies test profiles for surface materials and fence geometry. Old launches and bunts keep their existing path.
+`environmentImpact` finds the first ground or wall contact along each step. Any remaining fraction of the step uses the new velocity and spin. The first landing ends the chance to catch the ball in the air. A fair ball clearing a wall after it has bounced earns two bases. Old launches and bunts keep their original flight model and share the field boundary.
+
+### Park geometry for a future renderer
+
+The app still uses the standard park. For geometry tests, `weather.park.fence` gives triples of spray degrees, distance and height in metres. Supply at least two points in strictly increasing order from −45° at the left pole to +45° at the right pole. Keep every radius beyond second base plus 0.4 m and heights positive. `validPark(park)` checks the entire profile, including finite dimensions, nonnegative track width and surface parameters. Invalid input falls back to the standard park as a whole.
+
+Use `fenceDistance(degrees, park)` for the fair wall and `boundaryAt([x, z], park)` for signed room, top height and the outward unit normal. At angle θ the fair wall is at `[distance × sin(θ), −distance × cos(θ)]`. Distance and height interpolate linearly in degrees. Room is radial in fair territory, positive inside. A shared vertex takes its normal from the segment to its left. The warning track extends inward by `warningTrackWidth` using the same room measurement. Ball paths, rebounds, defensive positions, wall leaps and robbery checks use this boundary.
+
+The low foul rails stretch from their 27 m post to the corresponding pole. The infield seats and backstop keep their original positions. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
 
 ## The players
 
