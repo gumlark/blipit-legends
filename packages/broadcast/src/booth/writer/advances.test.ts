@@ -117,7 +117,11 @@ describe("what the runners do with an out", () => {
   });
 
   /** A fly ball called as it is made, and then the runner, as in the 3D view. */
-  const callInSteps = (event: PitchEvent, recordings?: ClipLibrary) => {
+  const callInSteps = (
+    event: PitchEvent,
+    recordings?: ClipLibrary,
+    tagging: "next" | "home" = "next",
+  ) => {
     const writer = createCommentaryWriter(undefined, recordings);
     writer.reset(initial);
     return (["caught", "result"] as const).map((beat) =>
@@ -126,6 +130,7 @@ describe("what the runners do with an out", () => {
         event,
         presented: beat === "caught" ? event.before : event.after,
         available: 5,
+        tagging: beat === "caught" ? tagging : undefined,
         style: "television",
         significance: 0.4,
         ball: { toward: "center", fielder: "CF", great: null },
@@ -146,7 +151,7 @@ describe("what the runners do with an out", () => {
   });
 
   it("calls the runner home on a sacrifice fly, and the run in once", () => {
-    const [leaves, arrives] = callInSteps(sacrifice());
+    const [leaves, arrives] = callInSteps(sacrifice(), undefined, "home");
     expect([...RUNNER_GOES.home, ...RUNNER_GOES.any]).toContain(wordsOf(leaves));
     expect(wordsOf(arrives).match(/plate|run scores|that's a run/gi)).not.toBeNull();
   });

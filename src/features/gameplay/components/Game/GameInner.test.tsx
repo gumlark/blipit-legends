@@ -516,11 +516,9 @@ describe("GameInner — auto-save resume", () => {
 });
 
 describe("Game", () => {
-  it("renders the full game without crashing", async () => {
-    await act(async () => {
-      render(<Game />);
-    });
-    expect(screen.getByTestId("scoreboard")).toBeInTheDocument();
+  it("shows the scoreboard once the game engine is ready", async () => {
+    render(<Game />);
+    expect(await screen.findByTestId("scoreboard")).toBeInTheDocument();
   });
 });
 

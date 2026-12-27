@@ -1,4 +1,5 @@
 import type { BatterLine, GameEvent, PitchKind, Setup } from "../contract";
+import type { BatPhysics } from "../physics";
 import { playGame } from "./run";
 
 /**
@@ -68,8 +69,9 @@ export class SeasonTally {
   private readonly sums = { pitches: 0, fourSeams: 0, hit: 0, exit: 0, grounders: 0 };
   private bunting = false;
 
-  play(setup: Setup): void {
-    const { game, book, closed } = playGame(setup);
+  play(setup: Setup, physics?: BatPhysics): ReturnType<typeof playGame> {
+    const result = playGame(setup, { physics });
+    const { game, book, closed } = result;
     const [away, home] = game.now.score;
     this.runs.push(away, home);
     this.margins.push(Math.abs(away - home));
@@ -80,6 +82,7 @@ export class SeasonTally {
       for (const batter of Object.values(team.batters)) this.add(batter);
     }
     for (const half of closed) for (const event of half.events) this.see(event);
+    return result;
   }
 
   private add(batter: BatterLine): void {

@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@shared/utils/rng", () => ({
   getSeed: vi.fn(() => 0xdeadbeef),
-  reinitSeed: vi.fn(),
   generateFreshSeed: vi.fn(() => 0xdeadbeef),
 }));
 
@@ -98,7 +97,6 @@ describe("ExhibitionSetupPage", () => {
     expect(mockOnStartGame).not.toHaveBeenCalled();
     // A user-visible error must be rendered — not a silent no-op
     expect(screen.getByTestId("team-validation-error")).toHaveFocus();
-    expect(rngModule.reinitSeed).not.toHaveBeenCalled();
     expect(screen.getByTestId("team-validation-error")).toHaveTextContent(
       /create at least two custom teams/i,
     );
@@ -152,6 +150,9 @@ describe("ExhibitionSetupPage", () => {
     const user = userEvent.setup();
     renderPage();
 
+    const seed = screen.getByTestId("seed-input");
+    await user.clear(seed);
+    await user.type(seed, "9IX");
     expect(screen.getByRole("radio", { name: "Day" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Night" }));
     await act(async () => {
@@ -163,6 +164,7 @@ describe("ExhibitionSetupPage", () => {
         homeTeam: "ct_home",
         awayTeam: "ct_away",
         timeOfDay: "night",
+        seed: "9ix",
         managedTeam: null,
         playerOverrides: expect.objectContaining({
           awayOrder: expect.any(Array),
@@ -170,7 +172,11 @@ describe("ExhibitionSetupPage", () => {
         }),
       }),
     );
-    expect(rngModule.reinitSeed).toHaveBeenCalled();
+    // A blank field chooses a seed before navigation so Retry reuses it.
+    await user.clear(seed);
+    vi.mocked(rngModule.generateFreshSeed).mockReturnValueOnce(42);
+    await user.click(screen.getByTestId("play-ball-button"));
+    expect(mockOnStartGame).toHaveBeenLastCalledWith(expect.objectContaining({ seed: "16" }));
   });
 
   it("clicking Go to Manage Teams navigates to /teams", async () => {

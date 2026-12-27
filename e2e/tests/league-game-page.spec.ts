@@ -1,6 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { createMixedManagedSeason, pitchesKept, resetAppState } from "../utils/helpers";
+import {
+  createMixedManagedSeason,
+  pitchesKept,
+  resetAppState,
+  seedSaveData,
+} from "../utils/helpers";
 
 const dropKeptGames = (page: Page) =>
   page.evaluate(() => {
@@ -255,32 +260,69 @@ test.describe("League game page", { tag: "@league" }, () => {
   });
 });
 
-/**
- * Only games on the earlier engine have a save of a league game, so the new one is kept from
- * loading here.
- */
+/** Preserve the actual teams, game id, manager choice and lineup from the live schedule.
+ * Earlier versions wrote this snapshot as a user-visible save, without an engine checkpoint. */
+const seedLeagueSave = async (page: Page) => {
+  await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+  const address = page.url();
+  const id = address.split("/").pop()!;
+  await page.goto("/leagues");
+  const header = await page.evaluate((gameId) => {
+    const raw = localStorage.getItem("seasonGameInProgress:" + gameId);
+    if (!raw) throw new Error("The league game has no progress to save");
+    const { seed, setup, stateSnapshot } = JSON.parse(raw);
+    const { state } = stateSnapshot;
+    if (setup.seasonGameId !== gameId || !state.pitchKey)
+      throw new Error("Expected the current league game");
+    return {
+      id: "legacy-league",
+      name: "Earlier league game",
+      seed,
+      // The old Save dialog put the season id only in the snapshot, never in setup.
+      setup: {
+        strategy: setup.strategy,
+        managedTeam: setup.managedTeam,
+        managerMode: setup.managerMode,
+        homeTeam: setup.homeTeam,
+        awayTeam: setup.awayTeam,
+        decisionValues: setup.decisionValues,
+      },
+      stateSnapshot: {
+        state: { ...state, gameInstanceId: gameId },
+        rngState: stateSnapshot.rngState,
+      },
+      homeTeamId: setup.homeTeam,
+      awayTeamId: setup.awayTeam,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      schemaVersion: 1,
+      progressIdx: state.pitchKey,
+      inningSnapshot: { inning: state.inning, atBat: state.atBat },
+      scoreSnapshot: { away: state.score[0], home: state.score[1] },
+    };
+  }, id);
+  const name = await seedSaveData(page, { header, events: [] });
+  return { address, name };
+};
+
 test.describe("Saves of league games on the earlier engine", { tag: "@league" }, () => {
   test.use({ serviceWorkers: "block" });
   test.beforeEach(async ({ page }) => {
-    await page.route(/engineAdapter-.*\.js/, (route) => route.abort());
     await resetAppState(page);
     await createMixedManagedSeason(page, { name: "Harbor Summer" });
   });
 
   test("a save of a league game that is over stays a copy over a reload", async ({ page }) => {
     await openNextGame(page, "watch");
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
-    await page.getByTestId("saves-button").click();
-    await page.getByTestId("save-game-button").click();
-    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
-    await page.goto("/leagues");
+    const { name } = await seedLeagueSave(page);
     await page.getByTestId("abandon-season-button").click();
     await page.getByTestId("confirm-abandon-season").click();
     await expect(page.getByTestId("abandon-season-button")).toHaveCount(0);
 
     await page.goto("/saves");
-    await expect(page.getByTestId("slot-league")).toHaveText("League game");
-    await page.getByTestId("load-save-button").first().click();
+    const row = page.getByTestId("saves-list-item").filter({ hasText: name });
+    await expect(row.getByTestId("slot-league")).toHaveText("League game");
+    await row.getByTestId("load-save-button").click();
 
     const note = page.getByText("Copy of a league game");
     await expect(note).toBeVisible();
@@ -292,17 +334,15 @@ test.describe("Saves of league games on the earlier engine", { tag: "@league" },
 
   test("a league game loaded from Saves goes on as the league game", async ({ page }) => {
     await openNextGame(page, "play");
-    const address = page.url();
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
-    await page.getByTestId("saves-button").click();
-    await page.getByTestId("save-game-button").click();
-    // The button changes once the save is stored.
-    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
+    const { address, name } = await seedLeagueSave(page);
     await page.goto("/saves");
-    // Without what was kept, only the save can bring the game back.
+    // The saved snapshot explicitly takes priority over a newer engine checkpoint.
     await dropKeptGames(page);
-
-    await page.getByTestId("load-save-button").first().click();
+    await page
+      .getByTestId("saves-list-item")
+      .filter({ hasText: name })
+      .getByTestId("load-save-button")
+      .click();
 
     await expect(page).toHaveURL(address);
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });

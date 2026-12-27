@@ -1,7 +1,11 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { chunkFileName } from "../../scripts/broadcast/chunkFileName";
+import {
+  chunkFileName,
+  MAX_RAPIER_BYTES,
+  precacheWithPhysics,
+} from "../../scripts/broadcast/chunkFileName";
 
 describe("broadcast chunk names", () => {
   const renderer = join(
@@ -36,6 +40,17 @@ describe("broadcast chunk names", () => {
     ).toBe("assets/[name]-[hash].js");
   });
 
+  it("keeps Rapier and the shared physics adapter with the game, even alongside a renderer utility", () => {
+    const name = (module: string) =>
+      chunkFileName({ moduleIds: [renderer, module], facadeModuleId: null });
+    expect(name("C:\\project\\node_modules\\@dimforge\\rapier3d-compat\\dist\\rapier.mjs")).toBe(
+      "assets/physics/rapier-[hash].js",
+    );
+    expect(name("/project/node_modules/@gumlark/blipit-physics/index.js")).toBe(
+      "assets/[name]-[hash].js",
+    );
+  });
+
   it("keeps a 3D-only chunk out of the initial precache", () => {
     expect(
       chunkFileName({
@@ -43,5 +58,34 @@ describe("broadcast chunk names", () => {
         facadeModuleId: null,
       }),
     ).toBe("assets/broadcast/[name]-[hash].js");
+  });
+});
+
+describe("the offline game", () => {
+  const rapier = { url: "assets/physics/rapier-8J2_XA-W.js", size: 4_340_292 };
+  const game = { url: "assets/index-4aeP.js", size: 900_000 };
+  const read = (url: string) => new TextEncoder().encode(url);
+  it("binds the required engine to its built contents", () => {
+    const { manifest } = precacheWithPhysics([game, rapier], read);
+    expect(manifest[0]).toEqual(game);
+    expect(manifest[1]).toMatchObject({ ...rapier, integrity: expect.stringMatching(/^sha384-/) });
+    const changed = precacheWithPhysics([rapier], () => read("changed module"));
+    expect(changed.manifest[0]).not.toEqual(manifest[1]);
+  });
+
+  it("fails the build if the required module is missing or only in optional TV", () => {
+    expect(() => precacheWithPhysics([game], read)).toThrow(/Rapier/);
+    expect(() =>
+      precacheWithPhysics([{ ...rapier, url: "assets/broadcast/rapier-xyz.js" }], read),
+    ).toThrow(/Rapier/);
+  });
+
+  it("allows the larger inline WASM module alone, with a fixed upper bound", () => {
+    expect(() => precacheWithPhysics([rapier, { ...game, size: 2_097_153 }], read)).toThrow(
+      /Too large/,
+    );
+    expect(() => precacheWithPhysics([{ ...rapier, size: MAX_RAPIER_BYTES + 1 }], read)).toThrow(
+      /Too large/,
+    );
   });
 });

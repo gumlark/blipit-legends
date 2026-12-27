@@ -97,8 +97,8 @@ export type ExhibitionGameSetup = {
   /**
    * PRNG seed for this game. When provided, GameInner will call reinitSeed()
    * before starting the game so the random sequence is deterministic.
-   * Required for league season games; optional for exhibition games (which
-   * already call reinitSeed via ExhibitionSetupPage before navigation).
+   * New exhibitions and league games carry this through navigation so a
+   * reload during startup preserves the same game. Older setups may omit it.
    */
   seed?: string;
   /**

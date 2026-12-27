@@ -17,9 +17,31 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 `battedPath` (`src/physics/ball.ts`) works out the whole path at contact, with drag, lift, wind, temperature, bounces, and walls. Throws and loose balls have a path of their own. Any tick can be read from the path, so a skipped game and a watched one see the same ball.
 
+### When the launch has spin
+
+`spinningPath` takes the measured ball centre from `launch.origin` and subtracts the 36.8 mm radius once. Path heights measure clearance under the ball. Zero means ground contact. The top of a wall uses the same clearance, while a side impact occurs one radius before the centre reaches the wall. Gravity, wind relative to the ball, drag and lift act every 10 ms. Pitches and batted balls use the same air density from temperature and the same [spin-dependent lift curve](https://baseball.physics.illinois.edu/lift.pdf). Lift acts along the cross product of the spin vector and the air-relative velocity. The spin parameter stops at 0.6, the high end of the measured range.
+
+The drag coefficient starts near the [Statcast four-seam baseline](https://baseballsavant.mlb.com/drag-dashboard). Its rise toward lower speed approximates the [transition in airflow around a baseball](https://baseball.physics.illinois.edu/TrackingTechnologiesBaseball.pdf). The model interpolates from 0.34 at 40 m/s to 0.446 at 18 m/s. This slope is a calibration parameter. The model holds spin constant in free flight and assumes dry air at sea level.
+
+`environmentImpact` finds the first ground or wall contact along each step. Any remaining fraction of the step uses the new velocity and spin. The first landing ends the chance to catch the ball in the air. A fair ball clearing a wall after it has bounced earns two bases. Old launches and bunts keep their original flight model and share the field boundary.
+
+### Park geometry for a future renderer
+
+The app still uses the standard park. For geometry tests, `weather.park.fence` gives triples of spray degrees, distance and height in metres. Supply at least two points in strictly increasing order from −45° at the left pole to +45° at the right pole. Keep every radius beyond second base plus 0.4 m and heights positive. `validPark(park)` checks the entire profile, including finite dimensions, nonnegative track width and surface parameters. Invalid input falls back to the standard park as a whole.
+
+Use `fenceDistance(degrees, park)` for the fair wall and `boundaryAt([x, z], park)` for signed room, top height and the outward unit normal. At angle θ the fair wall is at `[distance × sin(θ), −distance × cos(θ)]`. Distance and height interpolate linearly in degrees. Room is radial in fair territory, positive inside. A shared vertex takes its normal from the segment to its left. The warning track extends inward by `warningTrackWidth` using the same room measurement. Ball paths, rebounds, defensive positions, wall leaps and robbery checks use this boundary.
+
+The low foul rails stretch from their 27 m post to the corresponding pole. The infield seats and backstop keep their original positions. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
+
 ## The players
 
 Brains are in `src/brains`. They get a view of the field (`view.ts`) with no dice in it, and nothing that a player couldn't see, such as that a throw is about to go wrong. `readPlay` works out what all of them read from it: who gets to the ball, who covers which bag, who backs up, who takes a relay.
+
+At each decision, `readPlay` gives the defense and runners one estimate. `forecastBall` in `src/physics/track.ts` measures motion over the last 100 ms. A third observation supplies vertical curvature. Its projection follows the current horizontal direction with gravity, drag and estimated lift. It uses the park surfaces for predicted hops, approximating rolling spin from displacement after the first bounce. A throw starts with its intended target. New observations correct the estimate, including sideways drift, unexpected hops and throws that miss their targets.
+
+This is an approximation of [continuous tracking in the outfield](https://pubmed.ncbi.nlm.nih.gov/7725104/). The engine measures movement in field coordinates. It does not model eyes or individual sight lines here. Reaction time, acceleration and route all affect coverage, as in [MLB’s Jump metric](https://www.mlb.com/glossary/statcast/jump). The existing first step delay and movement ratings still apply. A player can commit to a dive before the read changes.
+
+`src/brains/tracking.test.ts` compares decisions with identical observed positions and different future paths, including caroms, relays and baserunning. In the seed 3002 fixture, roll 31, the right fielder dives and misses on repeat runs. With a runner at first in the seed 3001 fixture, roll 153, the runner starts to commit to second and then chooses to retreat just before the ball drops. Explicit historical comparisons retain the old path reader.
 
 - **Fielders** (`field.ts`) can go, cover, throw, hold, dive, or leap. The one with the ball weighs each runner: the chance of an out, and what that out is worth.
 - **Runners** (`run.ts`) can advance, hold, or retreat. They compare their own time to the next bag with the ball's, and ask for more or less room depending on the bag and the outs. They tag up, freeze on line drives, and run on contact with two out.

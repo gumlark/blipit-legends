@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { track } from "@blipit/broadcast/analytics/events";
-import BetaNote from "@blipit/broadcast/components/BetaNote";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@blipit/broadcast/components/VoiceQuestion";
@@ -1016,7 +1015,6 @@ const GameInner: React.FunctionComponent<Props> = ({
             </FieldPanel>
           )}
           <LogPanel data-testid="log-panel">
-            {inBroadcast && <BetaNote />}
             {inBroadcast && <VoiceQuestion />}
             <PitchNoteCard />
             {inBroadcast ? (

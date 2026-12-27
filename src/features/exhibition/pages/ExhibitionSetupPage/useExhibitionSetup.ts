@@ -14,7 +14,7 @@ import {
 } from "@feat/customTeams/adapters/customTeamAdapter";
 import { readableSeed } from "@feat/gameplay/engineAdapter/seed";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { generateFreshSeed, reinitSeed } from "@shared/utils/rng";
+import { generateFreshSeed } from "@shared/utils/rng";
 import { isTimeOfDay } from "@shared/utils/timeOfDay";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -143,8 +143,10 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     }
 
     setTeamValidationError("");
-    reinitSeed(readableSeed(seedInput));
+    // Retry can reload this page before GameInner starts. Keep even a randomly
+    // chosen seed with the pending setup so that it survives the reload.
     onStartGame({
+      seed: readableSeed(seedInput) || generateFreshSeed().toString(36),
       homeTeam: customTeamToGameId(homeDoc),
       awayTeam: customTeamToGameId(awayDoc),
       homeTeamLabel: homeLabel,

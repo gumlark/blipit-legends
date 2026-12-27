@@ -6,6 +6,7 @@ import { makeState } from "@test/testHelpers";
 
 import { FakeAudioContext } from "../audio/fakeAudio.testHelper";
 import type { CrowdMusic } from "../audio/types";
+import * as booth from "../booth/index";
 import { keyOf } from "../booth/recorded/library";
 import { sponsorOf } from "../booth/writer/commercials";
 import { COMMERCIALS } from "../booth/writer/phrases/commercials";
@@ -63,6 +64,24 @@ beforeEach(() => {
   );
 });
 afterEach(() => vi.unstubAllGlobals());
+
+it("waits for the reveal even if an earlier result cue has the same name", async () => {
+  const create = booth.createBoothConductor;
+  const heard = vi.fn();
+  const spy = vi
+    .spyOn(booth, "createBoothConductor")
+    .mockImplementation((options) => ({ ...create(options), cue: heard }));
+  try {
+    const during = { ...script, revealAt: 4 };
+    const early: Cue = { kind: "booth", beat: "result", t: 3.99 };
+    await listen(DEFAULT_BROADCAST_SETTINGS, [early, during]);
+    expect(heard).not.toHaveBeenCalled();
+    await listen(DEFAULT_BROADCAST_SETTINGS, [{ ...early, t: 4 }, during]);
+    expect(heard).toHaveBeenCalledExactlyOnceWith(1, "result");
+  } finally {
+    spy.mockRestore();
+  }
+});
 
 it("tells the stands when the song starts and when it is cut short", async () => {
   const [song, stop, ...rest] = await listen(DEFAULT_BROADCAST_SETTINGS);

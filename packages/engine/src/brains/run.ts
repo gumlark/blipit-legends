@@ -45,7 +45,7 @@ export const runnerBrain = (
   if (me.mustReturn) return BACK;
   const next = (me.touched + 1) as Bag;
   const home = isOnBag(me.along);
-  const { ball } = view;
+  const { ball } = read;
   const batted = ball.mode === "batted";
   // After an infield fly the batter is out already, and a catch no longer ends the inning.
   const onContact = view.outs === 2 && view.runners.some((r) => r.from === 0);

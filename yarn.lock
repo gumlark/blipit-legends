@@ -1897,7 +1897,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@dimforge/rapier3d-compat@npm:~0.21.0":
+"@dimforge/rapier3d-compat@npm:0.21.0, @dimforge/rapier3d-compat@npm:~0.21.0":
   version: 0.21.0
   resolution: "@dimforge/rapier3d-compat@npm:0.21.0"
   checksum: 10c0/9699df8f9d0b31acd4694a786c396fb44402b7bfa977cab99cbb1e17dc7af2cd034ef9c7f413c29408adee7dfd82ec6e4375d66820b72e0cc089ee01280693c4
@@ -2820,6 +2820,15 @@ __metadata:
   version: 0.8.0
   resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-core-0.8.0.tgz"
   checksum: 10c0/82d8a99390ff82280a0099d89410b124e484c487883ac4bd1ad9296140807a1d5c5ac5f6abd15fd8b064279e8548b731f94de469fa858773870ceca8b44c512f
+  languageName: node
+  linkType: hard
+
+"@gumlark/blipit-physics@https://github.com/gumlark/blipit-core/releases/download/v0.9.0/gumlark-blipit-physics-0.9.0.tgz":
+  version: 0.9.0
+  resolution: "@gumlark/blipit-physics@https://github.com/gumlark/blipit-core/releases/download/v0.9.0/gumlark-blipit-physics-0.9.0.tgz"
+  dependencies:
+    "@dimforge/rapier3d-compat": "npm:0.21.0"
+  checksum: 10c0/1ed3377b269ca93942c5e2d78a5c994a28f62f729e3dffa8471bd0caf3d28f7118d2dad75fb9467f823875cc08987f77b523826e744393bbc7007196d6c45da4
   languageName: node
   linkType: hard
 
@@ -5617,6 +5626,7 @@ __metadata:
     "@fontsource/barlow-condensed": "npm:^5.2.5"
     "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-components-0.8.0.tgz"
     "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-core-0.8.0.tgz"
+    "@gumlark/blipit-physics": "https://github.com/gumlark/blipit-core/releases/download/v0.9.0/gumlark-blipit-physics-0.9.0.tgz"
     "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-saves-0.8.0.tgz"
     "@playwright/test": "npm:1.58.2"
     "@posthog/core": "npm:^1.74.2"

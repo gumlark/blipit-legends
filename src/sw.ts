@@ -52,7 +52,9 @@ registerRoute(
 
 // ---------------------------------------------------------------------------
 // Precache all build output entries injected by vite-plugin-pwa and wire up
-// cache-first routing for those entries.
+// cache-first routing for those entries. Rapier is required even in Classic.
+// Its integrity in this manifest prevents a missing script or sign-in page
+// from replacing the working game during a service worker update.
 // ---------------------------------------------------------------------------
 precacheAndRoute(self.__WB_MANIFEST, {
   // Help addresses may carry a query, such as a share tag or the timestamp its search adds.

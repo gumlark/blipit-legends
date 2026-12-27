@@ -367,12 +367,7 @@ test.describe("Games that were started on the old engine", () => {
           "null",
       )
     `);
-  const ENGINE = /engineAdapter-.*\.js/;
-  /** Without the new engine's file the earlier one plays, as it did before the update. */
-  const loseNewEngine = (page: Page) => page.route(ENGINE, (route) => route.abort());
-  const getNewEngine = (page: Page) => page.unroute(ENGINE);
-
-  const oldSavesLeft = (page: Page) =>
+  const oldSaves = (page: Page) =>
     page.evaluate(async () => {
       const done = <T>(request: IDBRequest<T>) =>
         new Promise<T>((resolve, reject) => {
@@ -384,10 +379,32 @@ test.describe("Games that were started on the old engine", () => {
       const db = await done(indexedDB.open(name!));
       const docs = await done(db.transaction("docs").objectStore("docs").getAll());
       db.close();
-      return docs.filter((doc) => !Number(doc._deleted)).length;
+      return docs
+        .filter((doc) => !Number(doc._deleted))
+        .map((doc) => ({
+          id: doc.id,
+          name: doc.name,
+          revision: doc._rev,
+          updatedAt: doc.updatedAt,
+          progress: doc.progressIdx,
+          score: doc.scoreSnapshot,
+          inning: doc.inningSnapshot,
+        }));
     });
 
   const LEGACY_FIXTURE_NAME = "E2E inning eight legacy fixture";
+
+  const rowFor = (page: Page, name: string) =>
+    page.getByTestId("saves-list-item").filter({ hasText: name });
+
+  const seedRecentSave = async (page: Page) => {
+    await importTeamsFixture(page, "pr-regression-teams.json");
+    const updated = await page.evaluate(() => Date.now());
+    return seedSaveFixture(page, "pr-regression-inning8-save.json", ({ header }) => {
+      header["name"] = LEGACY_FIXTURE_NAME;
+      header["updatedAt"] = updated;
+    });
+  };
 
   /** An old save of the eighth inning, with 3 to 4 on the scoreboard. */
   const expectSavedGameGoesOn = async (page: Page) => {
@@ -427,50 +444,86 @@ test.describe("Games that were started on the old engine", () => {
   });
 
   test("a save moves by itself when the app was updated", async ({ page }) => {
-    await loseNewEngine(page);
-    await importTeamsFixture(page, "pr-regression-teams.json");
-    const saveName = await seedSaveFixture(
-      page,
-      "pr-regression-inning8-save.json",
-      ({ header }) => {
-        header["name"] = "E2E inning eight legacy fixture";
-      },
-    );
-    await startGameViaPlayBall(page, { seed: "before-import", withoutNewEngine: true });
-    await loadLocalSaveByName(page, saveName);
-    await expect.poll(async () => (await gameNow(page))?.stateSnapshot.state.inning).toBe(8);
-    expect((await gameNow(page))?.engineGame).toBeUndefined();
-    expect(await oldSavesLeft(page)).toBeGreaterThan(0);
-
-    await getNewEngine(page);
-    // Leave the game before advancing time. Otherwise its final autosave can be
-    // stamped an hour ahead too, so it correctly remains protected as active.
+    const name = await seedRecentSave(page);
     await page.goto("/saves");
-    await expect(page.getByText(LEGACY_FIXTURE_NAME)).toBeVisible();
-    await page.evaluate(() => sessionStorage.removeItem("gameLeft"));
-    await page.clock.setSystemTime(Date.now() + 60 * 60 * 1000);
+    await expect(rowFor(page, name)).toBeVisible();
+    expect(await oldSaves(page)).toHaveLength(1);
+
+    // A freshly saved game may still be open in another tab. Only idle games move at startup.
+    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 60 * 60 * 1000);
     await page.reload();
-    await expect.poll(() => oldSavesLeft(page), { timeout: 15_000 }).toBe(0);
+    await expect.poll(() => oldSaves(page), { timeout: 15_000 }).toHaveLength(0);
     await page.reload();
-    const row = page.getByRole("listitem").filter({ hasText: LEGACY_FIXTURE_NAME });
+    const row = page.getByTestId("saves-list-item").filter({ hasText: LEGACY_FIXTURE_NAME });
+    await expect(row).toHaveCount(1);
     await row.getByTestId("load-save-button").click();
     await expectSavedGameGoesOn(page);
   });
 
+  test("an interrupted physics download leaves a legacy save intact through an online reload", async ({
+    page,
+  }) => {
+    const name = await seedRecentSave(page);
+    const physics = /\/assets\/physics\/rapier-[\w-]+\.js$/;
+    let interrupted = false;
+    await page.route(physics, (route) => {
+      interrupted = true;
+      return route.abort("connectionreset");
+    });
+    await page.goto("/saves");
+    const row = rowFor(page, name);
+    await expect(row).toBeVisible();
+    const before = await oldSaves(page);
+    expect(before).toHaveLength(1);
+    await row.getByTestId("load-save-button").click();
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "The game couldn’t start. Your progress is unchanged." }),
+    ).toBeVisible({ timeout: 15_000 });
+    expect(interrupted).toBe(true);
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+    await expect(page.locator("[data-engine]")).toHaveCount(0);
+    expect(await oldSaves(page)).toEqual(before);
+
+    await page.goto("/saves");
+    await page.unroute(physics);
+    await page.reload();
+    expect(await oldSaves(page)).toEqual(before);
+    await expect(rowFor(page, name)).toHaveCount(1);
+    await rowFor(page, name).getByTestId("load-save-button").click();
+    await expectSavedGameGoesOn(page);
+    await expect(page.locator('[data-engine="new"]')).toHaveCount(1);
+    await page.goto("/saves");
+    await expect(
+      page.getByTestId("saves-list-item").filter({ hasText: LEGACY_FIXTURE_NAME }),
+    ).toHaveCount(1);
+  });
+
   test("a league game goes on from the pitch where it was left", async ({ page }) => {
-    await loseNewEngine(page);
     await createMixedManagedSeason(page, { name: "Harbor Summer" });
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
     await expect.poll(() => pitchesKept(page), { timeout: 40_000 }).toBeGreaterThan(5);
-    const left = (await gameNow(page))!;
-    expect(left.engineGame).toBeUndefined();
-
-    await getNewEngine(page);
-    await page.reload();
+    const address = page.url();
+    const id = address.split("/").pop()!;
+    await page.goto("/saves");
+    // Seed the pre-migration note after leaving the game so the final autosave cannot
+    // overwrite it. A chosen snapshot takes priority over an existing engine checkpoint.
+    const left = await page.evaluate((gameId) => {
+      const key = "seasonGameInProgress:" + gameId;
+      const { seed, setup, stateSnapshot } = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(
+        key,
+        JSON.stringify({ seed, setup, stateSnapshot, chosen: true, updated: Date.now() }),
+      );
+      return stateSnapshot.state.pitchKey as number;
+    }, id);
+    expect(left).toBeGreaterThan(5);
+    await page.goto(address);
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => !!(await gameNow(page))?.engineGame).toBe(true);
-    expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left.stateSnapshot.state.pitchKey);
+    expect(await pitchesKept(page, id)).toBeGreaterThanOrEqual(left);
     await waitForLogLines(page, 3);
   });
 });

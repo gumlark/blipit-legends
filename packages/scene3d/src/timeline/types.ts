@@ -98,7 +98,15 @@ export interface ActorTrack {
 export type BallSegment =
   | { t0: number; t1: number; kind: "held"; by: ActorRole; hand: "glove" | "throwing" }
   /** Constant-acceleration flight; `accel` includes gravity plus pitch break. */
-  | { t0: number; t1: number; kind: "flight"; from: Vec3; to: Vec3; accel: Vec3 }
+  | {
+      t0: number;
+      t1: number;
+      kind: "flight";
+      from: Vec3;
+      to: Vec3;
+      accel: Vec3;
+      /** Recorded angular velocity about world axes, rad/s. */ spin?: Vec3;
+    }
   | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }
   | { t0: number; t1: number; kind: "dead"; at: Vec3 };
 

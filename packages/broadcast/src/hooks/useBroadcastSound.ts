@@ -26,7 +26,7 @@ import { RUNDOWN } from "../timeline/pregame";
 import { checkStudioVoices, studioVoicePack } from "../voices/studioVoices";
 import type { SwitchingEngine } from "../voices/switchingEngine";
 import { createSwitchingEngine } from "../voices/switchingEngine";
-import { boothRequests } from "./boothRequests";
+import { boothRequests, mayCallAt } from "./boothRequests";
 import { commercialReader, useCommercialLine } from "./useCommercialLine";
 
 const CHANNELS: AudioChannel[] = ["booth", "crowd", "effects", "music", "pa"];
@@ -304,6 +304,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
           });
           break;
         case "booth":
+          if (!mayCallAt(cue.beat, cue.t, script.revealAt)) return;
           if (cue.beat === "windup") {
             audio.fadeOrgan(0.8);
             onOver();

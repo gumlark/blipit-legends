@@ -92,25 +92,24 @@ const GamePage: React.FunctionComponent = () => {
     [],
   );
 
-  // Guard prevents re-clearing on subsequent renders if location.state changes.
-  const hasClearedStateRef = React.useRef(false);
-
-  // Clear location state after capturing so browser back/forward doesn't re-trigger.
-  // hasClearedStateRef ensures this runs at most once regardless of re-renders.
-  React.useEffect(() => {
-    if (!hasClearedStateRef.current && location.state) {
-      hasClearedStateRef.current = true;
-      navigate("/game", { replace: true, state: null });
-    }
-  }, [location.state, navigate]);
-
+  // Browsers cache a rejected dynamic import until a full reload. Keep the
+  // pending setup or save on this history entry while the engine loads, then
+  // consume it once so Back does not launch a second game.
+  const hasIntent = React.useRef(!!gameState);
+  const clearIntent = React.useCallback(() => {
+    if (!hasIntent.current) return;
+    hasIntent.current = false;
+    navigateRef.current("/game", { replace: true, state: null });
+  }, []);
   const handleConsumeSetup = React.useCallback(() => {
     pendingSetupRef.current = null;
-  }, []);
+    clearIntent();
+  }, [clearIntent]);
 
   const handleConsumeLoad = React.useCallback(() => {
     pendingLoadRef.current = null;
-  }, []);
+    clearIntent();
+  }, [clearIntent]);
 
   const handleNewGame = React.useCallback(() => {
     navigate("/exhibition/new");

@@ -37,6 +37,10 @@ The steps are in `src/steps/pitch.ts` and `src/steps/advance.ts`.
 - `spot` is where it truly crosses. Control decides how far that is from the target.
 - `seen` is where the batter thinks it will cross. Movement makes the two differ more, and a batter with good contact reads it better.
 
+For physical pitches the hitter sees the ball at release and again at 75 and 150 ms. `projectPitch` in `src/physics/pitchRead.ts` fits a quadratic to the three observed positions. The result supplies the estimated clock (`readTime`) for both a human prompt and the computer batter. A later look can refine the computer batter’s aim until 225 ms after release or 150 ms before the predicted contact, whichever comes first. The manual swing keeps its chosen aim and time. Physical contact and the umpire use the original trajectory.
+
+The observation windows approximate [early trajectory recognition](https://www.sciencedirect.com/science/article/abs/pii/S1469029217306775) and [the time needed for a batting response](https://pmc.ncbi.nlm.nih.gov/articles/PMC4743964/). The 75 ms spacing is a modeling choice. Individual hitters still differ in their location and timing errors. Old saved deliveries without `readTime` retain their original clock.
+
 Each kind has its own row in the tables at the top of the file: how fast it is, how much higher it looks than it ends up (a sinker is beaten into the ground for that reason), how hard it is to read, and how hard to time.
 
 A tired pitcher is worse. The number of pitches thrown (stamina sets when that begins to tell) counts together with how rested the pitcher started the day (`condition` in the team sheet, which a league sets).
@@ -47,12 +51,64 @@ A tired pitcher is worse. The number of pitches thrown (stamina sets when that b
 
 ## 4. Miss, foul, or contact
 
-`swingAt` (`src/physics/swing.ts`) compares where and when the bat came through with where and when the ball was:
+The historical calculation in `swingAt` (`src/physics/swing.ts`) compares where and when the bat came through with where and when the ball was:
 
 - Too far off: a miss. Off by a little less: a foul.
 - Otherwise the ball leaves the bat with a speed, an angle, and a direction. Over the ball drives it down, under it lifts it. Early is pulled, late goes the other way. Power adds speed, and so does a faster pitch, by about 0.18 for each unit when it is hit flush. The team's strategy (`STYLE`) trades contact for speed: Power hits the most home runs and strikes out the most, and no strategy wins more than another.
 
 **There is no roll for a hit or an out.** The fielders decide that. A ball hit high into foul ground is played too, because someone may catch it. Bunts are simpler: `buntAt` rolls whether it is missed, fouled, or put down.
+
+### Moving bat
+
+In the next release, the app uses Rapier for full swings. It loads the shared solver once, outside the engine, and passes the same synchronous `BatPhysics` port on every `advance`, including after reopening a game. The port stays outside snapshots. Replays use recorded launches and pitches. Resumed play uses the current engine from the next unsimulated step. Unit fixtures and historical comparisons may omit the port.
+
+1. The pitcher chooses and misses a target as before. `pitchAtPlate` solves the release velocity, spin and flight to that spot. A taken pitch is judged using the ball's position over the centre of the plate, with the configured umpire's usual error.
+2. The computer commits to a swing using the original `seen` estimate. It then gets a later, still imperfect reading (`tracked`) of the location. A human's answer supplies its own aim and time. Bat geometry uses only this aim, the swing time, the batter and the approach. Earlier saved pitches may lack a later reading.
+3. `planBat` turns a rigid bat through a short arc about a point near the knob. The barrel tilt depends on pitch height. A right-handed and a left-handed swing mirror each other. The grip is outside the three overlapping capsule sections for handle, taper and barrel. The shared solver sweeps each against a sphere moving on the tangent to the pitch at the plate. Only the first confirmed, closing contact imparts an impulse. An unresolved tangent by itself earns no contact. Bunts still use `buntAt`.
+4. `rebound` uses the velocity of the surface at that point. Moving away from the centre of mass changes the bat's effective mass. Striking away from the sweet spot also loses energy to vibration. Slip includes incoming spin, and friction limits the tangential impulse. Power changes bat speed once, before impact. The same impulses determine the launch and spin. The angle, speed and spray still drive the existing rules, including a chance to catch a pop-up in foul ground. `origin` gives the ball's centre at impact and `after` gives seconds relative to the nominal arrival. `launch.bat` records the pivot, axis, angular velocity, contact point, surface velocity and outward normal in the field's coordinate system. `flight.position` and `flight.velocity` are sampled at the nominal contact time `arrives`. The later time `crosses` gives the centre-plane crossing for an unstruck pitch. Positive spin about x gives a pitch travelling toward the catcher topspin and a ball flying toward centre field backspin. On a dead foul the same launch measurements appear on `call.deflection`. There is no live `contact` event in this case.
+
+#### Inputs and limits
+
+- The measured wood bat W in [Nathan et al., tables 1–2 and equations 1–3](https://baseball.physics.illinois.edu/ComparativeBatStudy.pdf) is 0.86 m and 0.88 kg. Its centre of mass is 0.58 m from the knob and inertia there is 0.346 − 0.88 × 0.58² = 0.049968 kg·m². With the study's 0.452 normal restitution and a 145 g ball, a square collision at the sweet spot between a 32 m/s bat and 38 m/s pitch returns about 46 m/s. The axial inertia estimate uses the 23.1 mm radius of gyration in [Sawicki et al., table I](https://baseball.physics.illinois.edu/AJP-Nov03.pdf). The 36.8 mm ball radius matches Legends' field.
+- The tangential restitution of 0.30 and slip limit of 0.15 are from [Nathan et al.'s high-speed impact tests](https://baseball.physics.illinois.edu/ProcediaEngineering34Spin.pdf). The [free-bat equations](https://baseball.physics.illinois.edu/ObliqueCollisionsWSU-AJP.pdf) account for rotation and recoil. Extending the planar model to all slip directions is an approximation, especially at the rounded end of the bat.
+- [Statcast bat tracking](https://www.mlb.com/news/what-you-need-to-know-about-statcast-bat-tracking) places the reference speed of 72 mph six inches from the tip. MLB reports a mean [attack angle](https://www.mlb.com/glossary/statcast/attack-angle) of 10° and [swing path tilt](https://www.mlb.com/glossary/statcast/swing-path-tilt) near 32°. The model uses a fixed axis during the short encounter. The whole swing and grip forces are outside that interval.
+- The barrel profile, off-centre vibration width, reach, aim bias and tracking error are model parameters. The vibration curve approximates the near-peak curvature of the comparative study's figure 1. Its 13 cm half-width is a calibration choice. A late read retains 56% of the initial location error and targets 15 mm below centre. These values let the measured ball and bat radii stand without inflating contact surfaces. The heading spread and per-rating changes are calibration choices. Keep testing them against full seasons, both hands and matched pitches.
+
+#### How two swings by the same hitter differ
+
+The computer's read and timing already vary by pitch. For a fixed answer, `planBat` also samples four physical inputs before testing for contact. The game seed, pitch number and a different key for each input select the same draws when a saved pitch resumes. The replay reads the recorded bat and ball instead of sampling again.
+
+- At average contact, the standard deviations of the inputs are 1.6 m/s for sweet-spot speed, 4° for the angle of the forward tangent, 3.25° for barrel tilt and 9° for turn about the swing axis. Limit each normal draw to three standard deviations. The actual attack angle depends on the tangent, tilt, turn and time of contact.
+- Each point of contact skill reduces the spread by 0.9% of its baseline. Protecting the plate multiplies it by 0.7, a contact approach by 0.9 and a power approach by 1.1. These are game assumptions. Power changes the mean by 0.18 m/s a point. The existing `battingRatings` applies fatigue to base ratings once. A fully tired, average-stamina batter with five turns loses seven contact and five power. A matched test checks that all three swept sections have exactly the geometry and velocities of a fresh batter with those lower ratings.
+- For a field reference, use the [three June 2025 Savant downloads](../../../docs/realism-pitch.md). Keep regular-season rows with numeric `bat_speed` of at least 60 mph, `attack_angle`, `swing_path_tilt` and a zone from 1 through 9. Group by batter and zone and keep groups with at least three swings. For 2,056 swings in 558 groups, divide the summed squared deviations from each group's mean by 2,056 − 558 and take the square root. The pooled spread was 3.61 mph for speed, 8.99° for attack and 3.37° for path tilt. Counts, pitches and timing also varied within each group.
+- Hold the swing fixed at 0.4 s and centre aim, balanced approach, zero power, no strikes. Use `diceFor(seed, 61)` for seeds 1–4096 and measure the sweet-spot velocity at the intended time. Tilt is the angle between the rotation axis and vertical. Both hands give the same spread. This is a repeatability check on one swing, with less attack variation than the observed sample.
+
+| Contact rating | Bat speed SD (mph) | Attack SD | Path tilt SD |
+| -------------: | -----------------: | --------: | -----------: |
+|            −20 |               4.28 |     6.85° |        3.83° |
+|              0 |               3.63 |     5.82° |        3.25° |
+|            +20 |               2.98 |     4.79° |        2.67° |
+
+#### Measurements on December 26, 2026
+
+The local simulation used the physics branch based on `4932e282b` and the working shared Rapier adapter. This snapshot included pitch release and bat variation and the correction for clearance beneath the ball. It preceded weather on fielding throws. Each column is an independent `SeasonTally` over the same seeds 3001 through 3250. The first uses `testSetup(seed, { spread: 8 })` and the second uses `TEAM_KINDS.generated` as the spread. Each received the initialized port via `tally.play(setup, physics)`. The reference ranges are the engine's [regular-season checks](../src/testing/majors.ts). The operator supplied no custom fence or weather.
+
+| Measure                  | Reference range | Average teams | Generated teams |
+| ------------------------ | --------------: | ------------: | --------------: |
+| Exit speed (mph)         |           87–90 |         88.56 |           88.60 |
+| Ground balls             |      42.5–47.5% |        45.84% |          45.58% |
+| Strikeouts               |        21–23.5% |        20.09% |          20.01% |
+| Walks                    |        8.2–9.5% |         9.09% |           9.01% |
+| Batting average          |       .236–.252 |          .233 |            .229 |
+| Average on balls in play |       .282–.300 |          .262 |            .259 |
+| Singles per team         |         5.0–5.9 |         4.874 |           4.588 |
+| Triples per team         |         .08–.22 |          .038 |            .052 |
+| Home runs per team       |       1.05–1.25 |         1.284 |           1.192 |
+| Runs per team            |         4.2–4.8 |         4.290 |           3.978 |
+
+All 195,726 capsule queries returned a hit or miss. Hits in play, triples and strikeouts remain below the reference ranges. These samples do not replace full season checks. Recheck them after fielding and surface changes.
+
+For both hands the direct collision check took a 42 m/s middle fastball at 0.4 s, paired `diceFor(42, i)` for `i` from 1 to 1000, and the first away player's ratings in `testSetup(8)`. The pitcher threw from the batter's side. Changing only power from −20 to 0 to 20 produced mean exit speeds of 41.07, 45.23 and 49.39 m/s. Every one of the 1,000 swings per hand producing a launch at all three settings was monotonic. Repeating with vertical aims −0.08 and +0.17 at the original power gave 3,942 measured launches. Each produced the expected opposing backspin or topspin sign. The largest distance between recorded ball centre and surface point plus radius along the normal was 0.143 mm. Seeds 43, 101, 208 and 384 produced identical final game situations and box scores for uninterrupted play and reopening after every pitch.
 
 ## 5. The call
 

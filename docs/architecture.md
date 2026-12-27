@@ -9,7 +9,7 @@ flowchart TB
   subgraph app["The app (src/)"]
     sim["The earlier engine<br/>features/gameplay/context"]
     classic["Classic view"]
-    three["3D Broadcast (beta)<br/>packages/broadcast"]
+    three["3D Broadcast<br/>packages/broadcast"]
     teamEditor["Team editor<br/>features/customTeams"]
     league["League Mode<br/>features/league, features/leagues"]
     db[("RxDB<br/>src/storage")]
@@ -34,7 +34,7 @@ flowchart TB
 ```
 
 - **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The engine in `src/features/gameplay/context/` remains for older saves and load fallback. Parts of this page that name files in that folder describe the earlier engine.
-- **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
+- **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast).
 - **`packages/engine` holds the rules and the players' decisions,** and knows nothing of the app. See [Packages](#packages).
 
 ## Packages
@@ -55,7 +55,7 @@ None of them imports from the app, which ESLint enforces. The engine and the lea
 
 **A new package needs a README,** which `yarn lint` checks. [CONTRIBUTING.md](../CONTRIBUTING.md#package-docs) says what goes in it.
 
-## 3D Broadcast (beta)
+## 3D Broadcast
 
 3D Broadcast (`packages/broadcast/src/`, drawn by [`packages/scene3d`](../packages/scene3d/README.md)) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
 

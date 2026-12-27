@@ -51,15 +51,24 @@ const Game: React.FunctionComponent<Props> = ({
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
-  // Undefined until the new engine is loaded, null when that failed.
-  const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(undefined);
+  // Do not dispatch a game action until collision detection is ready.
+  const [newEngine, setNewEngine] = React.useState<NewEngine | undefined>(undefined);
+  const [unavailable, setUnavailable] = React.useState(false);
   React.useEffect(() => {
-    import("@feat/gameplay/engineAdapter")
-      .then((loaded) => setNewEngine(loaded.newEngine))
+    let live = true;
+    void import("@feat/gameplay/engineAdapter")
+      .then((adapter) => adapter.loadGameEngine())
+      .then((engine) => {
+        if (live) setNewEngine(engine);
+      })
       .catch((err: unknown) => {
-        appLog.error("The new engine could not be loaded, so the old engine plays:", err);
-        setNewEngine(null);
+        if (!live) return;
+        appLog.error("Game physics could not start", err);
+        setUnavailable(true);
       });
+    return () => {
+      live = false;
+    };
   }, []);
 
   // Cancel any in-flight TTS when the game page unmounts (e.g. user navigates away).
@@ -87,6 +96,20 @@ const Game: React.FunctionComponent<Props> = ({
     actionBufferRef.current.push(action);
   }, []);
 
+  if (unavailable)
+    return (
+      <LoadingScreen>
+        <span role="alert">The game couldn’t start. Your progress is unchanged.</span>
+        <button type="button" onClick={() => window.location.reload()}>
+          Retry
+        </button>
+        {onBackToHome && (
+          <button type="button" onClick={onBackToHome}>
+            Back to Home
+          </button>
+        )}
+      </LoadingScreen>
+    );
   if (!db || newEngine === undefined) return <LoadingScreen>Loading game…</LoadingScreen>;
 
   return (
