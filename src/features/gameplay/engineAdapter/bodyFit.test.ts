@@ -1,6 +1,33 @@
 import { expect, it } from "vitest";
 
-import { currentMovement, loadGamePhysics } from "./physics";
+import { currentMovement, loadGamePhysics, prepareBodies } from "./physics";
+
+it("yields between expensive players, skips absent measurements and stops after navigation", async () => {
+  const actual = await loadGamePhysics();
+  const calls: number[] = [];
+  let live = true,
+    elapsed = 0,
+    yields = 0;
+  await prepareBodies(
+    {
+      ...actual,
+      bodyFor(fit) {
+        calls.push(fit.heightCm!);
+        elapsed += 10;
+        return actual.body!;
+      },
+    },
+    [{ a: {}, b: { physical: { heightCm: 172 } }, c: { physical: { heightCm: 205 } } }],
+    () => live,
+    async () => {
+      yields++;
+      live = false;
+    },
+    () => elapsed,
+  );
+  expect(calls).toEqual([172]);
+  expect(yields).toBe(1);
+});
 
 it("fits a player by body dimensions and shares the actual solver result with the camera", async () => {
   const [a, b] = await Promise.all([loadGamePhysics(), loadGamePhysics()]);

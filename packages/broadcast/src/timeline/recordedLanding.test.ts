@@ -3,6 +3,7 @@ import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
 import { ballPoint } from "@blipit/scene3d/motion/reach";
 import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -27,11 +28,30 @@ it("shows the sliding fielder losing the ball on landing before recording a clea
   expect(steps.some((s) => s.type === "out")).toBe(false);
   expect(event).toMatchObject({ result: "single", outs: 0 });
 
-  const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+  const script = buildPlayScript(event, {
+    stage: null,
+    pacing: "realistic",
+    movement: currentMovement,
+  });
   const fielder = script.actors.find((a) => a.playerId === lost.by)!;
   const contact = script.ball.find((s) => s.kind === "flight")!.t1;
   const touch = contact + lost.touchTick / TICKS;
   const landing = contact + lost.tick / TICKS;
+  expect(fielder.movement).toBe(currentMovement());
+  const plain = { ...fielder, spills: undefined };
+  const look = (time: number) => sampleActor(fielder, time).pose.headRot;
+  expect(look(landing + 0.08)).toEqual(sampleActor(plain, landing + 0.08).pose.headRot);
+  const looking = landing + 0.54;
+  const after = look(looking);
+  expect(after).not.toEqual(sampleActor(plain, looking).pose.headRot);
+  // Removing unseen positions must not change the direction of the gaze.
+  const truncated = {
+    ...fielder,
+    spills: fielder.spills?.map((samples) => samples.filter((point) => point.t <= looking)),
+  };
+  expect(sampleActor(truncated, looking).pose.headRot).toEqual(after);
+  expect(look(landing + 0.08)).toEqual(sampleActor(plain, landing + 0.08).pose.headRot);
+  expect(look(looking)).toEqual(after);
   const bounce = landing + lost.deflection.lands / TICKS;
   const recover = contact + pickup.tick / TICKS;
   // During the pivot to collect the loose ball, the root changes from the

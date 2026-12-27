@@ -72,13 +72,25 @@ const Game: React.FunctionComponent<Props> = ({
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
+  // Snapshot the opening teams before the route consumes its pending setup.
+  const opening = pendingGameSetup?.playerOverrides;
+  const initialRosters = React.useRef(
+    opening
+      ? ([opening.away, opening.home] as const)
+      : pendingLoadSave?.stateSnapshot?.state.playerOverrides,
+  );
   // Do not dispatch a game action until collision detection is ready.
   const [gameEngine, setGameEngine] = React.useState<GameEngine | undefined>(undefined);
   const [unavailable, setUnavailable] = React.useState(false);
   React.useEffect(() => {
     let live = true;
     void import("@feat/gameplay/engineAdapter")
-      .then((adapter) => adapter.loadGameEngine())
+      .then((adapter) => {
+        const rosters = initialRosters.current;
+        return adapter.loadGameEngine(
+          rosters ? { rosters: [rosters[0], rosters[1]], active: () => live } : undefined,
+        );
+      })
       .then((engine) => {
         if (!live) return;
         if (!engine?.requiresPhysics) throw new Error("Game physics is unavailable");

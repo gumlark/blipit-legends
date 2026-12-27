@@ -3,7 +3,7 @@ import { yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { flight } from "@blipit/scene3d/timeline/ballistics";
 import type { HandKind } from "@blipit/scene3d/timeline/sampling";
-import { turnBy } from "@blipit/scene3d/timeline/sampling";
+import { HAND_CHANGE, turnBy } from "@blipit/scene3d/timeline/sampling";
 import type {
   ActorRole,
   ActorTrack,
@@ -163,7 +163,10 @@ export class ScriptDraft {
     const from = Math.max(0, earliest, has ? last.t0 : 0);
     if (has && last.hand === "throwing") return ball.hold(from, by, "throwing");
     const until = Math.max(from, release - LET_GO);
-    ball.hold(this.get(by).handsMeet(from, until), by, "throwing");
+    // The renderer blends both hands over HAND_CHANGE. Centre that
+    // interval on the exchange, while the ball is still in the pocket.
+    const meet = this.get(by).handsMeet(from, until);
+    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing");
   }
 
   fly(...segments: BallSegment[]): void {

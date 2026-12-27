@@ -28,6 +28,31 @@ function profiles(build: (fit: BodyMeasurements) => BodyResponse) {
   };
 }
 
+/** Complete one player at a time during game loading. A cold synchronous
+ * roster solve would otherwise land inside the first live play or replay.
+ * Keep hot lookups in the same slice, and allow unmount to stop the work. */
+export async function prepareBodies(
+  physics: BatPhysics,
+  rosters: readonly Record<string, { physical?: BodyMeasurements }>[],
+  active: () => boolean,
+  yieldFrame: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve, 0)),
+  now: () => number = () => performance.now(),
+) {
+  if (!physics.bodyFor) return;
+  let start = now();
+  for (const roster of rosters) {
+    for (const player of Object.values(roster)) {
+      if (!active()) return;
+      if (!player.physical) continue;
+      physics.bodyFor(player.physical);
+      if (now() - start >= 8) {
+        await yieldFrame();
+        start = now();
+      }
+    }
+  }
+}
+
 /** Live games, simulations and the benchmark all use one port. Only cache
  * successful loads, so opening a game can retry after an offline failure. */
 export async function loadGamePhysics(): Promise<BatPhysics> {
