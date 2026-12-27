@@ -8,7 +8,7 @@
  *                       pitcher, did not blow the lead, and either entered with a lead ≤ 3 runs
  *                       and got ≥ 3 outs, or entered with the tying run on base, at bat or on
  *                       deck, or pitched three innings.
- *  HOLD (HLD)        — non-closing relief pitcher (i !== 0, i !== finisher) on the winning team,
+ *  HOLD (HLD)        — non-closing relief pitcher on either team,
  *                       who isn't the winning pitcher, entered in a save situation, ≥ 1 out
  *                       pitched, left lead intact.
  *  BLOWN SAVE (BS)   — any relief pitcher who entered in a save situation and allowed the tying
@@ -44,15 +44,10 @@ export function computeSaveHoldBS(
     return result[id];
   };
 
-  // The "finishing pitcher" is the last entry with outsPitched > 0.
-  // Used to distinguish SV candidates from HLD candidates.
-  let finisherIdx = -1;
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (entries[i].outsPitched > 0) {
-      finisherIdx = i;
-      break;
-    }
-  }
+  // The winner records the final out. A walk-off can end the loser's outing before any out.
+  const finisherIdx = teamWon
+    ? entries.findLastIndex((entry) => entry.outsPitched > 0)
+    : entries.length - 1;
 
   // Iterate ALL entries (including 0-out appearances) so that a pitcher who
   // enters in a save situation and gives up runs without recording an out
@@ -100,8 +95,8 @@ export function computeSaveHoldBS(
         r.saves++;
       }
       // Finisher with < 3 outs and the tying run far away: no save, no hold.
-    } else if (i !== finisherIdx && i !== 0 && teamWon) {
-      // Relief pitcher (not the starter, not the finisher) who preserved a lead for the winning team.
+    } else if (i !== finisherIdx && i !== 0) {
+      // The hold is earned when the next pitcher takes over with a lead.
       r.holds++;
     }
   }

@@ -38,6 +38,8 @@ A fielder can drop a ball or throw it away. A dive or a leap can come up empty, 
 
 The game then stands at `dead`, with the ruling in `game.phase.ruling`. The next step puts it on the scoreboard and emits it in the `playOver` event.
 
+At the end of the game, `src/book/index.ts` awards a [hold](https://www.mlb.com/glossary/standard-stats/hold) to a reliever who entered in a save situation, recorded an out and handed over the lead to another pitcher. A later loss leaves the hold intact. The book records one decision per pitcher, so a personal win or loss takes priority. The [league stats](../../league/docs/teams-and-stats.md#pitching-lines-saves-and-holds) count holds separately.
+
 ## Steals
 
 The chance shown to a manager is a formula (`stealChance` in `src/steps/forecast.ts`): the pitch, the release, and the throw against the runner's lead and speed. The computer goes by the same number. It doesn't follow by itself when running, throwing, or tagging changes: `steals.test.ts` runs the real race many times and fails when the two drift apart.

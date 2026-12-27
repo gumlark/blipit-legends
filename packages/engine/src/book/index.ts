@@ -217,7 +217,10 @@ const decide = (book: Book): void => {
       else if (side === winner && leads && i === mound.length - 1) {
         const isSave = line.outs >= 9 || (close && line.outs >= (near ? 1 : 3));
         line.decision = isSave ? "save" : null;
-      } else if (side === winner && close && line.outs > 0) line.decision = "hold";
+      } else if (close && i < mound.length - 1 && line.outs > 0) {
+        // A later reliever losing the lead cannot take away this hold.
+        line.decision = "hold";
+      }
     });
   }
 };

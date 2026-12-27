@@ -427,7 +427,7 @@ describe("computePitcherGameStats — SV/HLD/BS rules", () => {
     expect(closer?.result.holds).toBe(0);
   });
 
-  it("does NOT award a hold when the team loses (even if pitcher preserved lead while in game)", () => {
+  it("credits a hold even when the closer later loses the lead and the game", () => {
     // Team ultimately loses — middle reliever held the lead in the 7th, but another pitcher
     // blew the save and the team lost 3-4.
     const homeStarter = makePitcherEntry({
@@ -455,20 +455,52 @@ describe("computePitcherGameStats — SV/HLD/BS rules", () => {
     const result = computePitcherGameStats([[], [homeStarter, homeSetup, homeCloser]], [4, 3]);
 
     const setup = result.find((r) => r.result.pitcherId === "home_setup");
-    // Team lost → no hold awarded even though the pitcher preserved the lead while in.
-    expect(setup?.result.holds).toBe(0);
+    expect(setup?.result.holds).toBe(1);
     expect(setup?.result.saves).toBe(0);
 
     const closer = result.find((r) => r.result.pitcherId === "home_closer");
     expect(closer?.result.blownSaves).toBe(1);
   });
 
+  it.each([
+    { inherited: 1, holds: 0 },
+    { inherited: 2, holds: 1 },
+  ])(
+    "checks the tying run with $inherited inherited before a zero-out walk-off loss",
+    ({ inherited, holds }) => {
+      const starter = makePitcherEntry({ pitcherId: "starter", outsPitched: 23 });
+      const setup = makePitcherEntry({
+        pitcherId: "setup",
+        scoreOnEntry: [4, 0],
+        runnersOnEntry: inherited,
+        outsPitched: 1,
+        runsAllowed: 2,
+        gaveUpLead: false,
+      });
+      const closer = makePitcherEntry({
+        pitcherId: "closer",
+        scoreOnEntry: [4, 2],
+        outsPitched: 0,
+        runsAllowed: 3,
+      });
+      const lines = computePitcherGameStats([[starter, setup, closer], []], [4, 5]);
+      expect(lines.map(({ result }) => result.holds)).toEqual([0, holds, 0]);
+      expect(lines[2].result.blownSaves).toBe(1);
+    },
+  );
+
   it("does NOT award a save or hold when finalScore is tied (teamWon=false for both teams)", () => {
     // Game ends in a tie 3-3 — no team can win, so no SV or HLD.
+    const homeSetup = makePitcherEntry({
+      teamIdx: 1,
+      pitcherId: "home_setup",
+      outsPitched: 3,
+      scoreOnEntry: [1, 3],
+    });
     const homeStarter = makePitcherEntry({
       teamIdx: 1,
       pitcherId: "home_starter",
-      outsPitched: 18,
+      outsPitched: 15,
       scoreOnEntry: [0, 0],
       runsAllowed: 1,
     });
@@ -480,7 +512,8 @@ describe("computePitcherGameStats — SV/HLD/BS rules", () => {
       runsAllowed: 2, // gave up 2 — game tied 3-3
     });
 
-    const result = computePitcherGameStats([[], [homeStarter, homeCloser]], [3, 3]);
+    const result = computePitcherGameStats([[], [homeStarter, homeSetup, homeCloser]], [3, 3]);
+    expect(result.find((r) => r.result.pitcherId === "home_setup")?.result.holds).toBe(0);
 
     const closer = result.find((r) => r.result.pitcherId === "home_closer");
     expect(closer?.result.saves).toBe(0); // no SV — tied

@@ -36,6 +36,16 @@ describe("whole games", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("preserves holds when the next reliever gives up the lead", () => {
+    const { book } = playGame(testSetup(1, { spread: TEAM_KINDS.generated }));
+    const { pitchers } = book.teams[1];
+    expect(book.teams.map((team) => team.runs)).toEqual([13, 9]);
+    expect(pitchers["home-R4-2"]).toMatchObject({ cameInWith: 1, outs: 3, decision: "hold" });
+    expect(pitchers["home-R2-2"]).toMatchObject({ lostLead: false, decision: "hold" });
+    expect(pitchers["home-R3-2"]?.decision).toBe("blownSave");
+    expect(pitchers["home-R6-2"]?.decision).toBe("loss");
+  });
+
   it("keep sacrifice bunts out of at-bats, and replaced hitters in the book", async () => {
     let [bunts, replaced] = [0, 0];
     // Bunts are rare, so play on until there is one.
