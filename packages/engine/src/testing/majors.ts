@@ -197,20 +197,109 @@ export const outOfRange = (season: Season, errors = 3): string[] =>
 const show = (value: number): string =>
   value < 0.5 ? value.toFixed(3).slice(1) : value.toFixed(2);
 
+/** Retrosheet regular seasons, pooled by opportunity. See docs/mlb-balance-followup.md. */
+const pooled = {
+  games: 12148,
+  runs: 107975,
+  oneRunGames: 3432,
+  winsByFive: 3410,
+  extraInnings: 1051,
+  shutouts: 1603,
+  pa: 915380,
+  ab: 818563,
+  h: 200324,
+  two: 39177,
+  three: 3351,
+  hr: 27761,
+  bb: 77317,
+  k: 205197,
+  hbp: 10224,
+  sf: 6320,
+  sb: 16335,
+  cs: 4611,
+  left: 164036,
+  pitchers: 103869,
+  errors: 12634,
+  dp: 18839,
+};
+const fiveSeasons = (): Partial<Record<Measure, number>> => {
+  const {
+    games,
+    runs,
+    oneRunGames,
+    winsByFive,
+    extraInnings,
+    shutouts,
+    pa,
+    ab,
+    h,
+    two,
+    three,
+    hr,
+    bb,
+    k,
+    hbp,
+    sf,
+    sb,
+    cs,
+    left,
+    pitchers,
+    errors,
+    dp,
+  } = pooled;
+  const teams = games * 2;
+  return {
+    runs: runs / teams,
+    plateAppearances: pa / teams,
+    hits: h / teams,
+    walksPerGame: bb / teams,
+    strikeoutsPerGame: k / teams,
+    average: h / ab,
+    onBase: (h + bb + hbp) / (ab + bb + hbp + sf),
+    slugging: (h + two + 2 * three + 3 * hr) / ab,
+    ballsInPlay: (h - hr) / (ab - k - hr + sf),
+    strikeouts: k / pa,
+    walks: bb / pa,
+    hitBatters: hbp / pa,
+    singles: (h - two - three - hr) / teams,
+    doubles: two / teams,
+    triples: three / teams,
+    homeRuns: hr / teams,
+    errors: errors / teams,
+    doublePlays: dp / teams,
+    stealsTried: (sb + cs) / teams,
+    stealsSafe: sb / (sb + cs),
+    leftOnBase: left / teams,
+    pitchers: pitchers / teams,
+    oneRunGames: oneRunGames / games,
+    winsByFive: winsByFive / games,
+    shutouts: shutouts / games,
+    extraInnings: extraInnings / games,
+  };
+};
+
 /** One row for each number: the majors, what is accepted, and each kind of team. */
 export const seasonTable = (seasons: Readonly<Record<string, Season>>): string => {
   const kinds = Object.keys(seasons);
+  const reference = fiveSeasons();
   const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
   return [
-    row(["Measure", "Majors 2026", "Accepted", ...kinds]),
-    row(["---", "---", "---", ...kinds.map(() => "---")]),
+    row(["Measure", "Majors 2026", "MLB 2022–26", "Accepted", ...kinds]),
+    row(["---", "---", "---", "---", ...kinds.map(() => "---")]),
     ...(Object.keys(MAJORS) as Measure[]).map((measure) => {
       const { majors, low, high } = MAJORS[measure];
       const ours = kinds.map((kind) => {
         const { value } = seasons[kind]![measure];
         return show(value) + (value < low || value > high ? " (out)" : "");
       });
-      return row([measure, show(majors), `${show(low)} to ${show(high)}`, ...ours]);
+      const comparison = reference[measure];
+      return row([
+        measure,
+        show(majors),
+        comparison === undefined ? "—" : show(comparison),
+        `${show(low)} to ${show(high)}`,
+        ...ours,
+      ]);
     }),
   ].join("\n");
 };
