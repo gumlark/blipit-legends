@@ -15,26 +15,32 @@ export const ResetRow = styled.div`
 
 export const UniformRow = styled.div`
   display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
   justify-content: center;
-  gap: ${({ theme }) => theme.spacing.xxxl};
-  margin-bottom: ${({ theme }) => theme.spacing.md};
+  gap: ${({ theme }) => theme.spacing.sm};
 `;
 
 export const UniformFigure = styled.figure`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  min-width: 0;
   margin: 0;
-  text-align: center;
+
+  ${mq.desktop} {
+    width: 160px;
+  }
 `;
 
 export const UniformSvg = styled.svg`
   display: block;
-  width: 112px;
-  height: 140px;
-
-  ${mq.desktop} {
-    width: 160px;
-    height: 200px;
-  }
-
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 4 / 5;
   padding: ${({ theme }) => theme.spacing.xs};
   background: ${({ theme }) => theme.colors.fieldGrass};
   border-radius: ${({ theme }) => theme.radii.lg};
@@ -42,6 +48,9 @@ export const UniformSvg = styled.svg`
 
 export const UniformCaption = styled.figcaption`
   margin-top: ${({ theme }) => theme.spacing.xs};
+  padding-inline: ${({ theme }) => theme.spacing.xs};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.colors.bgSurface};
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.sm};
 `;

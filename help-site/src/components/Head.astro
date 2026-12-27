@@ -66,7 +66,11 @@ const isVercelBuild = process.env.VERCEL === "1";
 <meta name="theme-color" content={colors.bgSurface} />
 <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
 <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
-<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+<script>
+  import { installIdentity } from "@shared/utils/installation";
+  installIdentity();
+</script>
 <script is:inline type="application/ld+json" set:html={JSON.stringify(breadcrumbs)} />
 <style is:inline set:html={css}></style>
 <script is:inline define:vars={{ frameName: HELP_FRAME_NAME }}>

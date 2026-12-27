@@ -40,8 +40,8 @@ export const PLAYOFFS: Record<PlayoffChoice, { label: string; hint: string }> = 
 
 export interface WizardState {
   _v: 1;
-  /** 1 format, 2 teams, 5 seed, 3 divisions (only for a format that has them), 6 review. */
-  step: 1 | 2 | 3 | 5 | 6;
+  /** Keep the persisted IDs. 1 format, 2 teams and seeds, 3 divisions (if applicable), 6 review. */
+  step: 1 | 2 | 3 | 6;
   preset: SeasonFormat["preset"];
   seasonLength: SeasonFormat["seasonLength"];
   playoffFormat: PlayoffChoice;
@@ -87,7 +87,7 @@ export type WizardAction =
   | { type: "SET_DIVISION_NAME"; id: string; name: string }
   | { type: "RESET" };
 
-const STEP_ORDER: Array<WizardState["step"]> = [1, 2, 5, 3, 6];
+const STEP_ORDER: Array<WizardState["step"]> = [1, 2, 3, 6];
 
 const DEFAULT_LEAGUES: WizardLeague[] = [{ id: "league_0", name: "League" }];
 
@@ -279,6 +279,11 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
 const SESSION_KEY = "league_wizard_v1";
 
 export function loadWizardState(): WizardState | null {
+  return loadWizardDraft()?.state ?? null;
+}
+
+/** Disclosure state is local to this visit, never part of the persisted setup. */
+export function loadWizardDraft(): { state: WizardState; showSeeds: boolean } | null {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
@@ -293,7 +298,11 @@ export function loadWizardState(): WizardState | null {
       divisionSetup: { order: null, names: {} },
       ...parsed,
     } as WizardState;
-    return stepsOf(state).includes(state.step) ? state : { ...state, step: 5 };
+    // The former Seed step and obsolete format-specific steps resume at Teams, before the draw.
+    return {
+      state: stepsOf(state).includes(state.step) ? state : { ...state, step: 2 },
+      showSeeds: "step" in parsed && parsed.step === 5,
+    };
   } catch {
     return null;
   }

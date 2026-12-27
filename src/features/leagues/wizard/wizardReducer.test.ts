@@ -25,15 +25,12 @@ vi.mock("@storage/generateId", () => ({
 }));
 
 describe("wizardReducer", () => {
-  it("NEXT_STEP advances through [1, 2, 5, 6]", () => {
+  it("NEXT_STEP advances through [1, 2, 6]", () => {
     let state = makeInitialState();
     expect(state.step).toBe(1);
 
     state = wizardReducer(state, { type: "NEXT_STEP" });
     expect(state.step).toBe(2);
-
-    state = wizardReducer(state, { type: "NEXT_STEP" });
-    expect(state.step).toBe(5);
 
     state = wizardReducer(state, { type: "NEXT_STEP" });
     expect(state.step).toBe(6);
@@ -43,14 +40,11 @@ describe("wizardReducer", () => {
     expect(state.step).toBe(6);
   });
 
-  it("PREV_STEP reverses through [6, 5, 2, 1]", () => {
+  it("PREV_STEP reverses through [6, 2, 1]", () => {
     let state: ReturnType<typeof makeInitialState> = {
       ...makeInitialState(),
       step: 6 as WizardState["step"],
     };
-
-    state = wizardReducer(state, { type: "PREV_STEP" });
-    expect(state.step).toBe(5);
 
     state = wizardReducer(state, { type: "PREV_STEP" });
     expect(state.step).toBe(2);
@@ -158,10 +152,10 @@ describe("wizardReducer", () => {
     const swapped = wizardReducer(sixteen, { type: "SWAP_TEAMS", places: [0, 9] });
 
     it("have a step of their own, only in a season that has them", () => {
-      const atSeed = { ...sixteen, step: 5 as const };
-      const divisions = wizardReducer(atSeed, { type: "NEXT_STEP" });
+      const atTeams = { ...sixteen, step: 2 as const };
+      const divisions = wizardReducer(atTeams, { type: "NEXT_STEP" });
       expect(divisions.step).toBe(3);
-      expect(wizardReducer(divisions, { type: "PREV_STEP" }).step).toBe(5);
+      expect(wizardReducer(divisions, { type: "PREV_STEP" }).step).toBe(2);
       const review = wizardReducer(divisions, { type: "NEXT_STEP" });
       expect(review.step).toBe(6);
       expect(wizardReducer(review, { type: "PREV_STEP" }).step).toBe(3);
@@ -224,8 +218,8 @@ describe("wizardReducer", () => {
 
   it("GO_TO_STEP jumps directly to a step", () => {
     const state = makeInitialState();
-    const next = wizardReducer(state, { type: "GO_TO_STEP", step: 5 });
-    expect(next.step).toBe(5);
+    const next = wizardReducer(state, { type: "GO_TO_STEP", step: 2 });
+    expect(next.step).toBe(2);
   });
 
   it("SET_LEAGUE_COUNT updates leagueCount and resizes leagues array", () => {
@@ -307,10 +301,21 @@ describe("sessionStorage round-trip", () => {
     expect(loadWizardState()?.seasonName).toBe("");
   });
 
+  it("resumes former Seed drafts at Teams without changing the keys or selection", () => {
+    const draft = {
+      ...makeInitialState(),
+      masterSeed: "master",
+      autogenSeed: "teams",
+      selectedTeamIds: ["ct_1"],
+    };
+    sessionStorage.setItem("league_wizard_v1", JSON.stringify({ ...draft, step: 5 }));
+    expect(loadWizardState()).toEqual({ ...draft, step: 2 });
+  });
+
   it("goes on with a setup that was left on the former designated hitter step", () => {
     const { managedTeam: _, ...older } = makeInitialState();
     sessionStorage.setItem("league_wizard_v1", JSON.stringify({ ...older, step: 3 }));
-    expect(loadWizardState()).toMatchObject({ step: 5, managedTeam: null });
+    expect(loadWizardState()).toMatchObject({ step: 2, managedTeam: null });
   });
 
   it("returns null for missing key", () => {

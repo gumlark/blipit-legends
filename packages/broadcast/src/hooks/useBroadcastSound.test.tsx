@@ -24,6 +24,7 @@ const cue: Cue = { t: 0.5, kind: "organ", piece: "stretch", maxDuration: 45 };
 const listen = async (
   settings: BroadcastSettings,
   [asked, during]: [Cue, PlayScript] = [cue, script],
+  musicMaster = 1,
 ): Promise<(CrowdMusic | null)[]> => {
   const heard: (CrowdMusic | null)[] = [];
   const { result, unmount } = renderHook(() =>
@@ -31,6 +32,7 @@ const listen = async (
       identity: "Mesa Foxes",
       game: "a at b",
       settings,
+      musicMaster,
       paused: false,
       state: makeState,
       onMusic: (music) => heard.push(music),
@@ -76,6 +78,14 @@ it("tells them nothing with the sound off, so they keep their own time", async (
   expect(await listen(muted)).toEqual([]);
 });
 
+it("silences the organ under the music master and keeps the saved stadium level", async () => {
+  const level = DEFAULT_BROADCAST_SETTINGS.volumes.music;
+  expect(await listen(DEFAULT_BROADCAST_SETTINGS, undefined, 0)).toEqual([]);
+  expect(DEFAULT_BROADCAST_SETTINGS.volumes.music).toBe(level);
+  expect((await listen(DEFAULT_BROADCAST_SETTINGS, undefined, 0.5))[0]).toMatchObject({
+    sung: true,
+  });
+});
 /** Songs and themes, by name, that were played. */
 const played = () =>
   FakeAudioContext.latest!.nodes.flatMap(({ buffer, startedAt }) =>

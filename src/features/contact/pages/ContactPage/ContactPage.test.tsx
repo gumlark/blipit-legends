@@ -81,7 +81,7 @@ describe("ContactPage", () => {
         const form = readFileSync(
           path.resolve(__dirname, "../../../../../.github/ISSUE_TEMPLATE", template),
           "utf8",
-        );
+        ).replace(/\r\n/g, "\n");
         expect(form).toContain(`name: ${link.textContent}\n`);
         for (const id of Object.keys(fields)) expect(form).toContain(`id: ${id}\n`);
       }

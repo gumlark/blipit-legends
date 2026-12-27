@@ -6,6 +6,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("shows players the number, and the commit too on trial sites", () => {
   expect(runningVersion("blipit.net")).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(runningVersion("staging.legends.blipit.net")).toContain("(");
+  expect(runningVersion("legends.blipit.net")).not.toContain("(");
   expect(runningVersion("staging.blipit.net")).toMatch(/^\d+\.\d+\.\d+ \(\w+\)$/);
   expect(runningVersion("blipit-legends-abc.vercel.app")).toContain("(");
 });

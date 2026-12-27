@@ -1,4 +1,5 @@
-import { CONTACT } from "../../renderer/ballpark/houseSigns";
+import { CONTACT } from "@gumlark/blipit-components/boards";
+
 import { pop, ramp, smooth } from "../ease";
 import { bend, blob, fill, INK, ink, lettering, oval, stroke } from "../paint";
 import type { Canvas, Commercial } from "./types";

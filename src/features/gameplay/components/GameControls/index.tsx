@@ -84,6 +84,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     setPaused,
     announcementVolume,
     alertVolume,
+    musicVolume,
     managerMode,
     strategy,
     setStrategy,
@@ -99,8 +100,10 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleRequestNotifPermission,
     handleAnnouncementVolumeChange,
     handleAlertVolumeChange,
+    handleMusicVolumeChange,
     handleToggleAnnouncementMute,
     handleToggleAlertMute,
+    handleToggleMusicMute,
     currentSaveId,
     setCurrentSaveId,
     pendingDecision,
@@ -316,10 +319,13 @@ const GameControls: React.FunctionComponent<Props> = ({
               <VolumeControls
                 announcementVolume={announcementVolume}
                 alertVolume={alertVolume}
+                musicVolume={musicVolume}
                 onAnnouncementVolumeChange={handleAnnouncementVolumeChange}
                 onAlertVolumeChange={handleAlertVolumeChange}
+                onMusicVolumeChange={handleMusicVolumeChange}
                 onToggleAnnouncementMute={handleToggleAnnouncementMute}
                 onToggleAlertMute={handleToggleAlertMute}
+                onToggleMusicMute={handleToggleMusicMute}
               />
             )}
             {gameStarted && managerModeAllowed && <ManagerModeControls {...managerControls} />}
@@ -332,6 +338,7 @@ const GameControls: React.FunctionComponent<Props> = ({
           teams={teams}
           players={[Object.keys(playerOverrides[0]), Object.keys(playerOverrides[1])]}
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
+          musicMaster={musicVolume}
           alerts={{
             volume: alertVolume,
             onVolumeChange: handleAlertVolumeChange,

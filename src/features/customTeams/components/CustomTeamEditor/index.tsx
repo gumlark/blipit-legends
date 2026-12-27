@@ -32,7 +32,7 @@ import { PlayerIndex } from "./PlayerIndex";
 import { PlayerMenu } from "./PlayerMenu";
 import { openButtonId } from "./PlayerRow";
 import { PlayerScreen } from "./PlayerScreen";
-import { PictureButton, PictureMessage, Toast } from "./playerStyles";
+import { PictureActions, PictureButton, PictureMessage, Toast } from "./playerStyles";
 import { rolled } from "./randomLooks";
 import { RosterSections, sectionHeadingId } from "./RosterSections";
 import { StepNav } from "./StepNav";
@@ -550,36 +550,8 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
             savedNumbers={savedNumbers}
             shot={view.shot}
             withBat={view.withBat}
-          >
-            {open && (
-              <>
-                <PictureMessage role="status" data-testid="picture-message">
-                  {view.message}
-                </PictureMessage>
-                {view.part && view.look && !isLocked && (
-                  <PictureButton
-                    type="button"
-                    $side="left"
-                    onClick={roll}
-                    data-testid="roll-look-button"
-                  >
-                    <Icon name="random" /> Random {view.part}
-                  </PictureButton>
-                )}
-                {view.part && view.isLookChanged && (
-                  <PictureButton
-                    type="button"
-                    $side="right"
-                    aria-pressed={view.showsBefore}
-                    onClick={view.toggleBefore}
-                    data-testid="show-before-button"
-                  >
-                    {view.showsBefore ? "Show now" : "Show before"}
-                  </PictureButton>
-                )}
-              </>
-            )}
-          </TeamStage>
+            tab={view.tab}
+          />
         </Picture>
         {isDesktop && (
           <Side>
@@ -688,6 +660,26 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
               onSay={setSaid}
             >
               {notesHere}
+              <PictureActions>
+                <PictureMessage role="status" data-testid="picture-message">
+                  {view.message}
+                </PictureMessage>
+                {view.part && view.look && !isLocked && (
+                  <PictureButton type="button" onClick={roll} data-testid="roll-look-button">
+                    <Icon name="random" /> Random {view.part}
+                  </PictureButton>
+                )}
+                {view.part && view.isLookChanged && (
+                  <PictureButton
+                    type="button"
+                    aria-pressed={view.showsBefore}
+                    onClick={view.toggleBefore}
+                    data-testid="show-before-button"
+                  >
+                    {view.showsBefore ? "Show now" : "Show before"}
+                  </PictureButton>
+                )}
+              </PictureActions>
             </PlayerScreen>
           )}
         </Main>

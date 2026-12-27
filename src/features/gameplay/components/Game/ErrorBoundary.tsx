@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { theme } from "@shared/theme";
+import { ErrorScreen } from "@gumlark/blipit-components/game/ErrorScreen";
 import { reportError } from "@shared/utils/reportErrors";
 import {
   buildIssueUrl,
@@ -13,6 +13,10 @@ const GAME_LS_KEYS = [
   "speed",
   "announcementVolume",
   "alertVolume",
+  "musicVolume",
+  "musicVolumeBeforeMute",
+  "alertVolumeBeforeMute",
+  "announcementVolumeBeforeMute",
   "managerMode",
   "strategy",
   "managedTeam",
@@ -51,20 +55,6 @@ interface State {
   message: string;
   isChunkLoad: boolean;
 }
-
-const BTN_STYLE: React.CSSProperties = {
-  border: "none",
-  padding: "12px 24px",
-  borderRadius: 8,
-  cursor: "pointer",
-  fontSize: 15,
-  fontFamily: "inherit",
-  fontWeight: "bold",
-};
-
-const LINK_STYLE: React.CSSProperties = {
-  color: theme.colors.textLink,
-};
 
 export class ErrorBoundary extends React.Component<React.PropsWithChildren, State> {
   state: State = { hasError: false, message: "", isChunkLoad: false };
@@ -121,114 +111,16 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
     const emailUrl = buildReportEmailUrl(details);
 
     return (
-      <div
-        style={{
-          color: theme.colors.textPrimary,
-          padding: "40px 24px",
-          fontFamily: "Lucida Console, monospace",
-          background: theme.colors.bgVoid,
-          minHeight: "100vh",
-        }}
-      >
-        <h1 style={{ color: theme.colors.accentPrimary }}>Something went wrong</h1>
-        <p style={{ color: theme.colors.textError, fontSize: 13 }}>{message}</p>
-        {isChunkLoad ? (
-          <>
-            <p style={{ color: theme.colors.textBody, fontSize: 14, maxWidth: 480 }}>
-              This usually happens after an update. Reloading should fix it.
-            </p>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <button
-                onClick={this.handleReload}
-                style={{
-                  ...BTN_STYLE,
-                  background: theme.colors.accentPrimary,
-                  color: theme.colors.btnPrimaryText,
-                }}
-              >
-                Reload app
-              </button>
-              <button
-                onClick={this.handleHardReload}
-                style={{
-                  ...BTN_STYLE,
-                  background: theme.colors.bgInput,
-                  color: theme.colors.textPrimary,
-                }}
-              >
-                Hard reload (clear cache)
-              </button>
-            </div>
-            <p
-              style={{ color: theme.colors.textDimmer, fontSize: 12, maxWidth: 480, marginTop: 24 }}
-            >
-              Still broken after reloading?
-            </p>
-            <p style={{ color: theme.colors.textBody, fontSize: 13, maxWidth: 480 }}>
-              Please report it{" "}
-              <a href={issueUrl} target="_blank" rel="noopener noreferrer" style={LINK_STYLE}>
-                on GitHub
-              </a>{" "}
-              or email{" "}
-              <a href={emailUrl} style={LINK_STYLE}>
-                {CONTACT_EMAIL}
-              </a>
-              .
-            </p>
-            <button
-              onClick={this.handleReset}
-              style={{
-                ...BTN_STYLE,
-                background: theme.colors.bgDecisionButton,
-                color: theme.colors.textPrimary,
-                fontSize: 13,
-              }}
-            >
-              Clear all app data &amp; reload
-            </button>
-          </>
-        ) : (
-          <>
-            <p style={{ color: theme.colors.textBody, fontSize: 14, maxWidth: 480 }}>
-              Your saved data may be corrupted. Try a hard reload first. If the problem persists,
-              resetting will clear local app data (including saves) and reload the page.
-            </p>
-            <p style={{ color: theme.colors.textBody, fontSize: 13, maxWidth: 480 }}>
-              If this keeps happening, please report it{" "}
-              <a href={issueUrl} target="_blank" rel="noopener noreferrer" style={LINK_STYLE}>
-                on GitHub
-              </a>{" "}
-              or email{" "}
-              <a href={emailUrl} style={LINK_STYLE}>
-                {CONTACT_EMAIL}
-              </a>
-              .
-            </p>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <button
-                onClick={this.handleHardReload}
-                style={{
-                  ...BTN_STYLE,
-                  background: theme.colors.bgInput,
-                  color: theme.colors.textPrimary,
-                }}
-              >
-                Hard reload (clear cache)
-              </button>
-              <button
-                onClick={this.handleReset}
-                style={{
-                  ...BTN_STYLE,
-                  background: theme.colors.bgDecisionButton,
-                  color: theme.colors.textPrimary,
-                }}
-              >
-                Reset &amp; Reload
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+      <ErrorScreen
+        message={message}
+        isChunkLoad={isChunkLoad}
+        contactEmail={CONTACT_EMAIL}
+        issueUrl={issueUrl}
+        emailUrl={emailUrl}
+        onReload={this.handleReload}
+        onHardReload={this.handleHardReload}
+        onReset={this.handleReset}
+      />
     );
   }
 }

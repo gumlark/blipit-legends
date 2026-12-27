@@ -106,6 +106,9 @@ describe("team colors in the editor", () => {
     expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
     expect(screen.getByTestId("uniform-home")).toBeInTheDocument();
     expect(screen.getByText(/this device can’t show 3D/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Road" }));
+    expect(screen.getByTestId("uniform-road")).toBeInTheDocument();
+    expect(screen.queryByTestId("uniform-home")).not.toBeInTheDocument();
   });
 
   it("moves the picture to what is being changed, with a bat for its color", () => {
@@ -126,6 +129,30 @@ describe("team colors in the editor", () => {
     expect(model().players[0].holds).not.toBe("bat");
     openTab("face");
     expect(model().shot).toBe("face");
+  });
+
+  it("compares both jerseys and keeps a player's selected jersey while changing tabs", () => {
+    show(team);
+    const model = () => JSON.parse(screen.getByTestId("uniform-model").textContent!);
+    const choose = (name: string) =>
+      fireEvent.click(
+        within(screen.getByRole("group", { name: "Uniform" })).getByRole("button", { name }),
+      );
+    fireEvent.click(swatch("main", "Navy"));
+    const swatchColor = swatch("main", "Navy").value;
+    expect(model().site).toBe("both");
+    choose("Road");
+    expect(model().site).toBe("road");
+    expect(model().colors.primary).toBe(swatch("main", "Navy").value);
+    choose("Both");
+    expect(model().site).toBe("both");
+    openPlayer(roster.lineup[0].name, "body");
+    expect(model().site).toBe("home");
+    choose("Road");
+    openTab("face");
+    expect(model()).toMatchObject({ site: "road", shot: "face" });
+    expect(model().players).toHaveLength(1);
+    expect(model().colors.primary).toBe(swatchColor);
   });
 
   it("asks before the 3D download when the browser saves data", () => {

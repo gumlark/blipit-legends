@@ -11,6 +11,7 @@ import * as fs from "fs";
 import * as path from "path";
 
 import {
+  advanceWizardStep,
   importHistoryFixture,
   loadFixture,
   resetAppState,
@@ -279,15 +280,13 @@ test.describe("Documentation Screenshots", () => {
         timeout: 15_000,
       });
 
-      // Format, Teams and Seed: all defaults are fine for a documentation screenshot.
-      for (let step = 1; step <= 3; step++) {
-        await page.getByRole("button", { name: /next →/i }).click();
-        // Wait briefly for the next step to render before proceeding.
-        await page.waitForTimeout(300);
+      // Use the default format and teams for the documentation screenshot.
+      for (let step = 1; step <= 2; step++) {
+        await advanceWizardStep(page);
       }
 
       // Final step: just watch, then click "Create League".
-      await page.getByTestId("managed-team-options").getByRole("radio").last().check();
+      await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
       await page.getByTestId("create-season-button").click();
 
       // After creation the app should redirect to /leagues/:id (season home).

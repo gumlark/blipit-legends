@@ -10,8 +10,8 @@ import { afterStudioIntro } from "@shared/components/StudioIntro/turn";
  * Smooth volume changes via the master gain are handled inside audio.ts — this
  * hook only manages the muted ↔ unmuted lifecycle transition.
  */
-export const useHomeScreenMusic = (alertVolume: number): void => {
-  const isUnmuted = alertVolume > 0;
+export const useHomeScreenMusic = (musicVolume: number): void => {
+  const isUnmuted = musicVolume > 0;
   React.useEffect(() => {
     if (!isUnmuted) {
       stopHomeScreenMusic();

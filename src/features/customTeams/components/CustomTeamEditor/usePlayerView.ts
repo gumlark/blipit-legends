@@ -8,6 +8,7 @@ import type { EditorPlayer, EditorState } from "./editorState";
 import { hitterBudgetOf } from "./editorState";
 import type { GearInView } from "./GearPanel";
 import { isLookPart, type LookPart, type PlayerTab } from "./playerParts";
+import { isOverCap } from "./playerSummary";
 import { HITTER_STAT_CAP, hitterStatTotal, PITCHER_STAT_CAP, pitcherStatTotal } from "./statBudget";
 
 type Options = {
@@ -39,6 +40,7 @@ const pointsText = (player: EditorPlayer): string => {
     ? pitcherStatTotal(player.velocity, player.control, player.movement)
     : hitterStatTotal(hitterBudgetOf(player).stats);
   const cap = isPitcher ? PITCHER_STAT_CAP : HITTER_STAT_CAP;
+  if (total > cap && !isOverCap(player)) return `${total} points, allowed with this fielding`;
   return `${total} of ${cap} points${total > cap ? `, ${total - cap} too many` : ""}`;
 };
 

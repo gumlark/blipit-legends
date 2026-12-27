@@ -74,7 +74,7 @@ export const startGameIn3D = async (page: Page, options: GameConfig = {}): Promi
 };
 
 export const introButton = (page: Page): Locator =>
-  page.getByRole("button", { name: "Skip the introductions" });
+  page.getByRole("button", { name: "Skip intro and start play" });
 
 /** Ends the pregame of a new game, which takes a minute and a half. The first pitch comes next. */
 export const skipIntroductions = async (page: Page): Promise<void> => {

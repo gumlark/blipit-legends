@@ -101,7 +101,6 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    reinitSeed(readableSeed(seedInput));
     const mt: ManagedTeam = managed === "none" ? null : (Number(managed) as 0 | 1);
 
     if (customTeams.length < 2) {
@@ -144,6 +143,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     }
 
     setTeamValidationError("");
+    reinitSeed(readableSeed(seedInput));
     onStartGame({
       homeTeam: customTeamToGameId(homeDoc),
       awayTeam: customTeamToGameId(awayDoc),

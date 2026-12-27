@@ -256,6 +256,7 @@ test.describe("The last pitch, by link", () => {
     });
 
     await page.goto("/exhibition/new?engine=today");
+    await expect(page).toHaveURL(/\/exhibition\/new$/);
     await page.goto("/");
     await startGameViaPlayBall(page, { seed: "bylink" });
     await waitForLogLines(page, 3);
@@ -442,10 +443,12 @@ test.describe("Games that were started on the old engine", () => {
     expect(await oldSavesLeft(page)).toBeGreaterThan(0);
 
     await getNewEngine(page);
-    // A save that was used just now stays, because another tab may still be playing it.
-    await page.clock.setSystemTime(Date.now() + 60 * 60 * 1000);
+    // Leave the game before advancing time. Otherwise its final autosave can be
+    // stamped an hour ahead too, so it correctly remains protected as active.
     await page.goto("/saves");
-    await page.evaluate(() => sessionStorage.clear());
+    await expect(page.getByText(LEGACY_FIXTURE_NAME)).toBeVisible();
+    await page.evaluate(() => sessionStorage.removeItem("gameLeft"));
+    await page.clock.setSystemTime(Date.now() + 60 * 60 * 1000);
     await page.reload();
     await expect.poll(() => oldSavesLeft(page), { timeout: 15_000 }).toBe(0);
     await page.reload();

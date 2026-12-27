@@ -11,9 +11,7 @@ type Props = {
   team: TeamWithLogo;
   colors: TeamColors;
   abbreviation: string;
-  homeOnly?: boolean;
-  /** Off where the picture around it has its own. */
-  captions?: boolean;
+  selected: "home" | "road" | "both";
 };
 
 const SITES = [
@@ -29,20 +27,21 @@ const UniformPreview: React.FunctionComponent<Props> = ({
   team,
   colors,
   abbreviation,
-  homeOnly = false,
-  captions = true,
+  selected,
 }) => {
   const letters = lettersOf(abbreviation);
   return (
     <UniformRow>
-      {(homeOnly ? SITES.slice(0, 1) : SITES).map(({ site, label }) => (
-        <UniformFigure key={site}>
-          <UniformSvg viewBox="0 0 120 150" aria-hidden="true" data-testid={`uniform-${site}`}>
-            <UniformDrawing team={team} colors={colors} letters={letters} site={site} />
-          </UniformSvg>
-          {captions && <UniformCaption>{label}</UniformCaption>}
-        </UniformFigure>
-      ))}
+      {SITES.filter(({ site }) => selected === "both" || site === selected).map(
+        ({ site, label }) => (
+          <UniformFigure key={site}>
+            <UniformSvg viewBox="0 0 120 150" aria-hidden="true" data-testid={`uniform-${site}`}>
+              <UniformDrawing team={team} colors={colors} letters={letters} site={site} />
+            </UniformSvg>
+            <UniformCaption>{label}</UniformCaption>
+          </UniformFigure>
+        ),
+      )}
     </UniformRow>
   );
 };

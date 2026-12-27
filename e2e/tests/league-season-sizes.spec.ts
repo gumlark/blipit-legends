@@ -7,8 +7,8 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await resetAppState(page);
     await page.goto("/leagues/new?mode=allAutogen");
     await page.getByRole("radio", { name: "28 games" }).check();
-    for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
-    await page.getByRole("radio", { name: "Nobody, just watch" }).check();
+    for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
+    await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
     await page.getByTestId("create-season-button").click();
 
     await expect(page.getByText("Day 1 / 28", { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -26,8 +26,8 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await resetAppState(page);
     await page.goto("/leagues/new?mode=allAutogen");
     await page.getByRole("radio", { name: "16 teams" }).check();
-    for (let i = 0; i < 4; i++) await page.getByTestId("wizard-next-button").click();
-    await page.getByRole("radio", { name: "Nobody, just watch" }).check();
+    for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
+    await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
     await page.getByTestId("create-season-button").click();
 
     await expect(page.getByText("Day 1 / 60", { exact: true })).toBeVisible();
@@ -52,9 +52,9 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await resetAppState(page);
     await page.goto("/leagues/new?mode=allAutogen");
     await page.getByRole("radio", { name: "16 teams" }).check();
-    for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
+    for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
 
-    const teams = page.locator("button[aria-pressed]");
+    const teams = page.getByTestId("league-setup-wizard").locator("button[aria-pressed]");
     await expect(teams).toHaveCount(16);
     const before = await teams.allTextContents();
     await page.getByRole("textbox", { name: "Name of league 1", exact: true }).focus();
@@ -71,7 +71,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await expect(teams.nth(4)).toBeFocused();
 
     await page.getByTestId("wizard-next-button").click();
-    await page.getByRole("radio", { name: "Nobody, just watch" }).check();
+    await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
     await page.getByTestId("create-season-button").click();
     await expect(page.getByRole("heading", { name: "Coast League" })).toBeVisible();
     await expect(page.getByRole("table").first()).toContainText(before[4]);
@@ -84,16 +84,16 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await resetAppState(page);
     await page.goto("/leagues/new?mode=allAutogen");
     await page.getByRole("radio", { name: "16 teams" }).check();
-    for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
+    for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
 
     // Divisions of the player's own must seed the playoffs as drawn ones do.
-    const teams = page.locator("button[aria-pressed]");
+    const teams = page.getByTestId("league-setup-wizard").locator("button[aria-pressed]");
     await teams.nth(0).click();
     await teams.nth(12).click();
     await page.getByRole("textbox", { name: "Name of league 1", exact: true }).fill("Coast League");
     await page.getByTestId("wizard-next-button").click();
     await expect(page.getByText("Four teams of each league")).toBeVisible();
-    await page.getByRole("radio", { name: "Nobody, just watch" }).check();
+    await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
     await page.getByTestId("create-season-button").click();
 
     await page.getByRole("button", { name: "Play to the playoffs" }).click();
