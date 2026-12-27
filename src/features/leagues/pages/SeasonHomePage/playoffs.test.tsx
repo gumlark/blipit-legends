@@ -553,7 +553,14 @@ describe("a four-team playoff", () => {
     await winGame(gameId("semi2", 2), "Foxes");
 
     fireEvent.click(await screen.findByTestId("simulate-rest-button"));
-    const card = await screen.findByTestId("champion-card", undefined, { timeout: 20_000 });
+    // The final is best of five. Check each guaranteed game on the same
+    // budget as a single playoff game before waiting for the deciding result.
+    for (const number of [1, 2, 3]) {
+      await waitFor(async () => expect(await statusOf(gameId("final", number))).toBe("completed"), {
+        timeout: GAME_MS,
+      });
+    }
+    const card = await screen.findByTestId("champion-card", undefined, { timeout: GAME_MS });
     expect(card).toHaveTextContent(/and lost 0–2 to Foxes in the semifinal\./);
     expect(await readSeason()).toMatchObject({ status: "complete" });
     vi.unstubAllGlobals();

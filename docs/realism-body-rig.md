@@ -1,4 +1,6 @@
-# Player support and movement in engine 7
+# Player support and movement
+
+Introduced in engine revision 7 and retained in [revision 8](realism-game-balance.md). The measurements below describe the movement change in isolation.
 
 ## What the game solves
 
@@ -25,6 +27,8 @@ The baseline is staging revision `084dd98a5`. The comparison movies hold the ori
 | 10 / 129 and 131 / 190 | Runner retreat and a fielder going back for the relay at third.                                                                                                              | The retreat peaked at 17.49 m/s before the fix and 7.25 m/s after it. The third baseman slows at both reversals.                                                                                                                                            |
 
 ## Reproduce the checks
+
+The [recording helper](../src/test/helpers/recordedGame.ts) holds the original tracking input at 0.56 while recreating the plays above. Changing the hitter’s read changes the sequence of pitches, so the same seed alone no longer identifies these motions in a new game. The helper restores normal tracking before playback. The separate live bounce check in `recordedDoubles.test.ts` finds three ground contacts by their recorded facts with the current hitting model and compares the rendered time and position.
 
 From the appropriate workspace, run Vitest against `bodyRig.test.ts`, `bodyFit.test.ts`, `fieldersRig.test.ts`, `tagResume.test.ts`, `referee/support.test.ts`, `recordedLanding.test.ts`, `recordedDoubles.test.ts`, `followTrack.test.ts`, `runnerContinuity.test.ts` and `smoothness.test.ts`. Use the [baseball review skills](baseball-realism-review.md) for a separate real-speed review.
 

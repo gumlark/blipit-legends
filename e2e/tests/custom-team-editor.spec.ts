@@ -83,6 +83,11 @@ test.describe("The guide for a new team", () => {
     await openNewTeam(page);
     await page.getByTestId("custom-team-name-input").fill("Otters");
     await page.getByTestId("custom-team-next-step").click();
+    // Wait for the same first 3D preview and focus handoff as the forward path.
+    await expect(page.getByTestId("team-step-look")).toHaveAttribute("aria-current", "step", {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId("team-editor-title")).toBeFocused();
     await expect(page.getByTestId("look-tab-colors")).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId("custom-team-name-input")).toHaveValue("Otters");

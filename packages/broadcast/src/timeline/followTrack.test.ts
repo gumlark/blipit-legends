@@ -6,7 +6,7 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
 import { makeMatchupState } from "@test/helpers/broadcast";
-import { startEngineGame } from "@test/helpers/engine";
+import { recordedGame } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "./buildScript";
 import { follow, wayOf } from "./followTrack";
@@ -14,9 +14,7 @@ import { TICKS } from "./recordedBall";
 import { ScriptDraft } from "./scriptDraft";
 
 it("brakes at both recorded reversals before covering third for the relay", async () => {
-  const game = startEngineGame(131, {}, await loadGameEngine());
-  for (let i = 0; i < 190 && game.session().running.game.now.pitchNo < 190; i++) game.pitch();
-  const event = game.events().findLast((e) => e.kind === "pitch");
+  const event = recordedGame(131, 190, await loadGameEngine()).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing 131/190 relay");
   const script = buildPlayScript(event, {
     stage: null,

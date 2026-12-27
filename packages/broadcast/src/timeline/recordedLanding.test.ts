@@ -6,15 +6,13 @@ import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
+import { recordedGame } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "./buildScript";
 import { TICKS } from "./recordedBall";
 
 it("shows the sliding fielder losing the ball on landing before recording a clean pickup", async () => {
-  const game = startEngineGame(37, {}, await loadGameEngine());
-  for (let i = 0; i < 4; i++) game.pitch();
-  const event = game.events().findLast((e) => e.kind === "pitch");
+  const event = recordedGame(37, 4, await loadGameEngine()).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing recorded slide");
   const { steps } = event.recorded;
   const lost = steps.find((s) => s.type === "misplayed");
@@ -95,9 +93,7 @@ it("shows the sliding fielder losing the ball on landing before recording a clea
 }, 45000);
 
 it("waits for the teammate to control a tipped fly before signaling the out", async () => {
-  const game = startEngineGame(37, {}, await loadGameEngine());
-  for (let i = 0; i < 4; i++) game.pitch();
-  const event = game.events().findLast((e) => e.kind === "pitch");
+  const event = recordedGame(37, 4, await loadGameEngine()).findLast((e) => e.kind === "pitch");
   if (!event?.recorded?.track) throw Error("Missing pitch");
   const record = event.recorded;
   const first = record.steps.find((s) => s.type === "misplayed");

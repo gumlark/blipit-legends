@@ -1,8 +1,8 @@
-# ⚾ Ballgame
+# ⚾ BlipIt Baseball Legends
 
 A self-playing, talking baseball simulator that runs entirely in your browser. Watch a full 9-inning game unfold pitch by pitch, on a classic scoreboard or in a 3D ballpark, or jump in as the Manager and call the shots yourself.
 
-**[▶ Play it live](https://blipit.net/)**
+**[▶ Play it live](https://blipit.net/)** · [What’s new in 3.0](docs/whats-new-3.0.md) · [What’s next](docs/whats-next.md)
 
 > **Install as an app** — open [blipit.net](https://blipit.net/) on Android or desktop Chrome, tap the browser menu, and choose **"Add to Home Screen"** (or "Install app") to get a native-feeling PWA with its own icon.
 
@@ -123,7 +123,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 
 3D Broadcast shows the same plays and results as Classic. You can switch views during a game.
 
-- **Turn it on** under **How do you want to watch?** on the New Game screen, or with the switch at any time during a game. Classic is the default.
+- **Choose a view** in game setup or during play. New players start in 3D with captions on when supported. The game remembers your choice and can fall back to Classic.
 - **Watch your way:** on TV, on the radio (which needs no 3D picture), or from a seat you pick in the stands.
 - **Announcers:** two voices, in a television or a radio style, with optional captions.
 - **Cameras and replays:** an automatic director, fixed cameras, a free view, and replays.

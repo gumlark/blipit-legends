@@ -14,6 +14,12 @@ import { playGame } from "./run";
  */
 export const MAJORS = {
   runs: { majors: 4.48, low: 4.2, high: 4.8 },
+  // Per team per game, across 4,858 team lines. The fractions below use plate
+  // appearances or at-bats, so they can hide a change in lineup turnover.
+  plateAppearances: { majors: 37.84, low: 36.5, high: 39.2 },
+  hits: { majors: 8.2, low: 7.8, high: 8.6 },
+  walksPerGame: { majors: 3.36, low: 3.05, high: 3.7 },
+  strikeoutsPerGame: { majors: 8.38, low: 7.85, high: 8.95 },
   average: { majors: 0.244, low: 0.236, high: 0.252 },
   onBase: { majors: 0.318, low: 0.31, high: 0.326 },
   slugging: { majors: 0.401, low: 0.385, high: 0.42 },
@@ -142,6 +148,10 @@ export class SeasonTally {
     const bases = h + doubles + 2 * triples + 3 * hr;
     return {
       runs: { value: runs, luck: Math.sqrt(spread / teams) },
+      plateAppearances: each(pa),
+      hits: each(h),
+      walksPerGame: each(bb),
+      strikeoutsPerGame: each(so),
       average: share(h, ab),
       onBase: share(h + bb + hbp, ab + bb + hbp + sf),
       slugging: { value: bases / ab, luck: 0.85 / Math.sqrt(ab) },

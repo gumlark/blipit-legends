@@ -7,7 +7,7 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
 import { makeMatchupState } from "@test/helpers/broadcast";
-import { startEngineGame } from "@test/helpers/engine";
+import { recordedGame } from "@test/helpers/recordedGame";
 
 import { runBases } from "./baserunning";
 import { buildPlayScript } from "./buildScript";
@@ -16,9 +16,7 @@ import { TICKS } from "./recordedBall";
 import { ScriptDraft } from "./scriptDraft";
 
 const play = async (seed: number, pitch: number, kind: "pitch" | "steal" = "pitch") => {
-  const game = startEngineGame(seed, {}, await loadGameEngine());
-  for (let i = 0; i < pitch && game.session().running.game.now.pitchNo < pitch; i++) game.pitch();
-  const event = game.events().findLast((e) => e.kind === kind);
+  const event = recordedGame(seed, pitch, await loadGameEngine()).findLast((e) => e.kind === kind);
   if ((event?.kind !== "pitch" && event?.kind !== "steal") || !event.recorded?.track)
     throw Error(`Missing ${kind} in game ${seed} at pitch ${pitch}`);
   const script = buildPlayScript(event, {

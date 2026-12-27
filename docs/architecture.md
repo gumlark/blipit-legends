@@ -1,4 +1,4 @@
-# Architecture Reference
+# BlipIt Baseball Legends — Architecture
 
 > Part of the Ballgame reference docs. See the [docs index](README.md) or [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) (Copilot-specific).
 
@@ -15,6 +15,9 @@ flowchart TB
     db[("RxDB<br/>src/storage")]
     store["Saved games<br/>features/engineGames"]
   end
+  physics["Rapier via @gumlark/blipit-physics<br/>and sampled body and arm motion"]
+  adapter -- "prepare" --> physics
+  physics -- "sweeps and support measurements" --> engine
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
   scene["@blipit/scene3d<br/>packages/scene3d"]
@@ -56,14 +59,14 @@ None of them imports from the app, which ESLint enforces. The engine and the lea
 
 ## 3D Broadcast
 
-3D Broadcast (`packages/broadcast/src/`, drawn by [`packages/scene3d`](../packages/scene3d/README.md)) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
+3D Broadcast (`packages/broadcast/src/`, drawn by [`packages/scene3d`](../packages/scene3d/README.md)) shows a game like a TV broadcast. With no saved preference, `gameView` starts as `"broadcast"` and captions start on. Setup and in-game controls share this setting. Unsupported graphics or a failed load let the player continue in Classic without erasing the stored choice. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
 
-- **It reads, and never decides.** `playEvents.ts` turns each change of `State` into typed facts, using no random numbers. 3D acts those out. Seeds, saves and results are the same in both views.
+- **It reads, and never decides.** The [adapter](../src/features/gameplay/engineAdapter/playEvents.ts) maps recorded facts into typed events without drawing from the simulation's random stream. 3D acts those out. Seeds, saves and results are the same in both views.
 - **Two states, one game.** `PresentationProvider` (`context/presentation.tsx`) holds back what the page shows until the play has been seen, so nothing gives it away. Saving, career stats and league results run in `GameInner`, above the provider, so they see the real state. Code below the provider that needs it uses `useAuthoritativeGameContext`. In Classic there is nothing to wait for.
 - **It holds the next pitch.** Auto-play waits until everything simulated has been shown (`usePresentationGate`).
 - **It loads only when asked for.** `BroadcastGate` downloads it on first use, so Classic games never fetch three.js. (The team editor's uniform preview fetches it when opened.) If it can't load or crashes, the game goes on in Classic. The service worker leaves it out of the first install and keeps it after that.
 
-## Route Architecture (Stage 4A)
+## Route Architecture
 
 The app uses **React Router v7** (`react-router` package — not `react-router-dom`) with the data router API (`createBrowserRouter` + `RouterProvider`) defined in `src/router.tsx`. `AppShell` keeps one [shared header](identity.md#shared-components) and an `<Outlet context={outletContext} />`. It owns audio settings, home music and resume availability. During play, Saves and Help register the live dialogs with the header. Opening a header panel temporarily pauses play. `Game` lives at the `/game` route as a real route element (`GamePage`) that mounts on entry and unmounts on navigation away. League games have their own route, described below.
 
@@ -150,11 +153,20 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 To inspect a pitch during development, open an app page with `?pitchNotes=on`. The “Last pitch” card (`components/PitchNoteCard`) shows what the batter saw, how they swung and what came of it. Use `?pitchNotes=off` to hide the card.
 
+#### What 3.0 calculates
+
+The app version and `ENGINE_VERSION` are separate. Revision 7 introduced the connected movement model and revision 8 changes tracked batting aim. The [pitch step](../packages/engine/src/steps/pitch.ts) adjusts the computer hitter’s estimate from early observations. The actual sweep still determines contact. Use the [per-game comparison](realism-game-balance.md) to evaluate changes across rosters. A recorded result stays fixed when a compatible game resumes. Future pitches use the installed revision.
+
+1. [Player setup](../src/features/gameplay/engineAdapter/teams.ts) builds team sheets. Season snapshots carry measurements for starters, reserves and pitchers. Preserve missing fields on older records. Ratings, fatigue and build have different roles.
+2. The [physics adapter](../src/features/gameplay/engineAdapter/physics.ts) loads the shared sweep solver, drives the tag arm and samples [connected body movements](realism-body-rig.md). It prepares players between frames while the game can already save. A first use can solve synchronously. Cache keys use bounded dimensions rather than identity. Keep up to 2,048 compact movement responses and 64 animation clips. A discarded clip can be rebuilt. Neither a Rapier world nor a cache belongs in a save.
+3. The [field clock](../packages/engine/src/referee/timing.ts) orders possession, contact and arrival within a tick. The [base umpire](realism-umpires.md) can make a close call while preserving the underlying contact times. Broadcast samples those plays against its own presentation clock. A camera change cannot change the call.
+4. A [same-address upgrade](rxdb-persistence.md#saved-games-and-conversion) reopens the existing database. A [copy between addresses](portable-progress.md) needs a separate verified handoff. Installing a new worker does not move origin storage.
+
 #### Profiling player decisions
 
 The game adapter runs the simulation on the calling thread. Between batches, the headless adapter yields through a MessageChannel. Before moving the player decisions into a worker, compare the same seeded games in a watched inning and a skipped league game. Measure time in decisions, Rapier, message copies, first load and frame stalls separately on a phone and desktop.
 
-First try a dedicated worker that owns a complete simulation between manager prompts. Compare threaded WebAssembly only if the decisions still dominate that profile. Check offline startup, browser isolation requirements, cancellation, replay order and save/resume equivalence before shipping either option. Keep a single owner of game state and the seeded decision order.
+The [3.x proposal](wasm-threading.md) starts with one worker for complete skipped games and keeps writes on the page. Live player decisions and shared-memory WebAssembly need separate measurements. All three are deferred.
 
 ### `managerModeAllowed` semantics
 
@@ -195,7 +207,7 @@ In a league game, `leagueTeam` wins over the `managedTeam` in `localStorage` (`u
 
 `src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), serves those files from the cache, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
 
-**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
+The build follows the static imports needed by the game and Rapier for offline play. Code shared with Classic, including people and studio voice helpers, must remain in the first install. **Optional 3D Broadcast** files stay outside this list. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 
