@@ -64,6 +64,12 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 
 **Units** are metric: metres, seconds, metres a second. On the field, `x` grows toward first base and `z` is negative toward center field. At the plate, the strike zone runs from -1 to 1 both ways.
 
+### Trying the moving bat
+
+An optional `physics` argument to `advance(game, { until, physics })` accepts the shared solver's synchronous `sweepSphereCapsule` method. Load it in the host. Supply that port consistently on every call within an experiment, including watched games, skipped games and after reopening. The engine stores only baseball data. The existing calculation remains the default. See [pitch and bat](docs/pitch.md#opt-in-moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
+
+The testing helpers accept this option too. Use `playGame(setup, { physics })` for a whole game or `tally.play(setup, physics)` for each seed in a `SeasonTally`.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.

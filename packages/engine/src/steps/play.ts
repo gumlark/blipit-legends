@@ -22,6 +22,7 @@ import {
   hardMisses,
   isOutfield,
   mistakes,
+  onField,
   playerOf,
   runSpeed,
 } from "../people";
@@ -125,12 +126,13 @@ export interface PlayStart {
   outs: OutMade[];
 }
 
-export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => {
+export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = false): LivePlay => {
   const { setup, now } = game;
   const [off, def] = [batting(game), fielding(game)];
   const style = runningOf(game);
   const runner = (id: PlayerId, base: 0 | 1 | 2 | 3): RunnerNow => {
-    const speed = runSpeed(playerOf(setup, off, id)) * (1 + dice.normal("legs", id) * 0.02);
+    const speed =
+      runSpeed(onField(playerOf(setup, off, id), physical)) * (1 + dice.normal("legs", id) * 0.02);
     const goes = id === from.going;
     let along = base === 0 ? 0 : base * LEG + (goes ? LEAD[base] + style.lead : SECOND_LEAD[base]);
     let pace = 0;
@@ -165,7 +167,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
   const by = alignment(game, from);
   const fielders = FIELD_SPOTS.map((spot): FielderNow => {
     const id = now.teams[def].fielders[spot];
-    const player = playerOf(setup, def, id);
+    const player = onField(playerOf(setup, def, id), physical);
     const [x, z] = spotAt(spot, by, from.start === "steal" ? goingTo : null);
     return {
       id,
@@ -326,10 +328,11 @@ export const stepPlay = (
   dice: Dice,
   facts: PlayFact[],
   held: (id: PlayerId) => boolean = nobody,
+  physical = false,
 ): boolean => {
   if (play.tick === 0) sample(play);
   if (play.tick % THINK === 0) think(play, held, facts);
-  const news = tickPlay(play, hands, dice, facts);
+  const news = tickPlay(play, hands, dice, facts, physical);
   const over = isPlayOver(play, facts);
   if (over) endPlay(play, facts);
   else if (news) think(play, held, facts);
@@ -338,11 +341,11 @@ export const stepPlay = (
 };
 
 /** Chance of a mistake with the glove or the arm, by fielder. */
-export const handsOf = (game: Game): Hands => {
+export const handsOf = (game: Game, physical = false): Hands => {
   const def = fielding(game);
   const hands: Hands = { drop: {}, wild: {}, hard: {} };
   for (const spot of FIELD_SPOTS) {
-    const player = playerOf(game.setup, def, game.now.teams[def].fielders[spot]);
+    const player = onField(playerOf(game.setup, def, game.now.teams[def].fielders[spot]), physical);
     const { drop, wild } = mistakes(player, spot);
     hands.drop[player.id] = drop;
     hands.wild[player.id] = wild;

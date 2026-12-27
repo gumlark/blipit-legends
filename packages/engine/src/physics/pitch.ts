@@ -48,11 +48,13 @@ export interface PitchBy {
   sameSide: boolean;
   /** What is left of the pitcher, from `freshness`. */
   fresh: number;
+  /** Residual location error after tracking the pitch into a committed swing. */
+  tracking?: number;
 }
 
 export const throwPitch = (
   plan: PitchPlan,
-  { pitcher, batter, sameSide, fresh }: PitchBy,
+  { pitcher, batter, sameSide, fresh, tracking }: PitchBy,
   dice: Dice,
 ): PitchFlight => {
   const speed = keep(
@@ -69,14 +71,22 @@ export const throwPitch = (
   const break_ = (1 + pitcher.movement * 0.007) * (0.88 + 0.12 * fresh);
   const side = 1 + (sameSide ? 1 : -1) * SIDE[plan.kind];
   const fooled = blur * break_ * side * (1 - batter.contact * 0.009);
+  const missedX = dice.normal("seenX") * fooled;
+  const missedY = dice.normal("seenY") * fooled;
   return {
     kind: plan.kind,
     speed,
     arrives: keep(17 / speed, 4),
     spot,
+    ...(tracking !== undefined && {
+      tracked: {
+        x: keep(spot.x + missedX * tracking, 4),
+        y: keep(spot.y + (drop * break_ + missedY) * tracking, 4),
+      },
+    }),
     seen: {
-      x: keep(spot.x + dice.normal("seenX") * fooled, 4),
-      y: keep(spot.y + drop * break_ + dice.normal("seenY") * fooled, 4),
+      x: keep(spot.x + missedX, 4),
+      y: keep(spot.y + drop * break_ + missedY, 4),
     },
   };
 };

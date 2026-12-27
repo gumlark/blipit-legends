@@ -1,5 +1,10 @@
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
-import { type ManagerChoices, type NewGame, throwPitch } from "@feat/gameplay/context/newEngine";
+import {
+  type ManagerChoices,
+  type NewEngine,
+  type NewGame,
+  throwPitch,
+} from "@feat/gameplay/context/newEngine";
 import type { HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { MAX_PITCHES, setUpGame, withOwnRandomness } from "@feat/gameplay/sim/headless";
 import { appLog } from "@shared/utils/logger";
@@ -27,9 +32,10 @@ const letPageGoOn = (): Promise<void> =>
  * nothing.
  * @returns Null when the new engine can't play these teams.
  */
-export const runNewEngineGameSim = async ({
-  setup,
-}: Pick<HeadlessGameOptions, "setup">): Promise<HeadlessGame | null> => {
+export const runNewEngineGameSim = async (
+  { setup }: Pick<HeadlessGameOptions, "setup">,
+  engine: NewEngine = newEngine,
+): Promise<HeadlessGame | null> => {
   const choices: ManagerChoices = {
     managerMode: false,
     managedTeam: 0,
@@ -39,8 +45,9 @@ export const runNewEngineGameSim = async ({
   // Only the start draws from the generator that a game on screen may be using too.
   const started = withOwnRandomness(setup.seed, () => {
     try {
-      return newEngine.start(setUpGame(setup), getSeed() ?? 0);
+      return engine.start(setUpGame(setup), getSeed() ?? 0);
     } catch (error) {
+      if (engine.requiresPhysics) throw error;
       appLog.error("The new engine can't play these teams:", error);
       return null;
     }
@@ -51,7 +58,7 @@ export const runNewEngineGameSim = async ({
   for (let pitch = 0; !game.view.gameOver; pitch++) {
     if (pitch >= MAX_PITCHES)
       throw new Error(`The game with seed ${setup.seed} did not end after ${pitch} pitches`);
-    game = newEngine.act(game, throwPitch(choices)).game;
+    game = engine.act(game, throwPitch(choices)).game;
     if (performance.now() - turnStarted < TURN_MS) continue;
     await letPageGoOn();
     turnStarted = performance.now();

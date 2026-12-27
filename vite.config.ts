@@ -133,6 +133,7 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
+          "assets/physics/**",
           // Only for players who say yes to being recorded, and useless offline.
           "assets/recording/**",
           "**/*.worker-*.js",

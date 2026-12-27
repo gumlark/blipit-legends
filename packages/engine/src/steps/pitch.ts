@@ -3,6 +3,7 @@ import type {
   Call,
   CalledPitch,
   Game,
+  Launch,
   Phase,
   PitchFlight,
   PitchPlan,
@@ -14,6 +15,7 @@ import type {
 import { keep } from "../math";
 import { arsenalOf, batSide, kindsOf, pitcherShape, playerOf } from "../people";
 import {
+  type BatPhysics,
   battedPath,
   buntAt,
   freshness,
@@ -22,6 +24,10 @@ import {
   hitsBatter,
   isStrike,
   isSurelyIn,
+  measured,
+  pitchAtPlate,
+  type Pitcher3D,
+  sweptSwingAt,
   swingAt,
   throwPitch,
   umpireSeesStrike,
@@ -103,7 +109,18 @@ export const choosePitch = (work: Work): void => {
   go(work, { at: "delivery", plan });
 };
 
-export const deliver = (work: Work, { plan }: At<"delivery">): void => {
+const thrower = (game: Game): Pitcher3D => {
+  const pitcher = pitcherNow(game);
+  return {
+    throws: pitcher.throws,
+    movement: pitcher.ratings.movement,
+    heightCm: pitcher.heightCm,
+    batterHeightCm: batterNow(game).heightCm,
+    weather: game.setup.weather,
+  };
+};
+
+export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysics): void => {
   const { game } = work;
   const pitcher = pitcherNow(game);
   const batter = batterNow(game);
@@ -116,9 +133,21 @@ export const deliver = (work: Work, { plan }: At<"delivery">): void => {
       batter: batterRatings(game),
       sameSide: batSide(batter, pitcher) === pitcher.throws,
       fresh,
+      tracking: physics ? 0.56 : undefined,
     },
     dice(game),
   );
+  if (physics) {
+    const pitch = pitchAtPlate(flight, thrower(game), dice(game));
+    flight.arrives = keep(pitch.arrives, 4);
+    flight.release = measured(pitch.release);
+    flight.releaseVelocity = measured(pitch.releaseVelocity);
+    flight.position = measured(pitch.position);
+    flight.velocity = measured(pitch.velocity);
+    flight.spin = measured(pitch.spin);
+    flight.crossing = measured(pitch.crossing);
+    flight.crosses = keep(pitch.crosses, 4);
+  }
   team.pitches++;
   emit(work, { type: "pitch", pitcher: pitcher.id, batter: batterId(game), flight });
   const { going, bases } = game.now;
@@ -130,7 +159,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">): void => {
 };
 
 /** The batter swings or takes. Stops when a person holds that seat. */
-export const chooseSwing = (work: Work, { flight }: At<"flight">): void => {
+export const chooseSwing = (work: Work, { flight }: At<"flight">, physics?: BatPhysics): void => {
   const { game } = work;
   const { now } = game;
   const batter = batterNow(game);
@@ -161,29 +190,40 @@ export const chooseSwing = (work: Work, { flight }: At<"flight">): void => {
     const ratings = batterRatings(game);
     const timing = guessArrival(flight, ratings, now.thrown, d);
     swing = batterBrain(context, strategy, timing, d.chance("eager"), ratings.contact);
+    if (physics && swing.swing === true && flight.tracked) swing.aim = flight.tracked;
   }
   go(work, { at: "plate", flight, swing, bunt: swing.swing === "bunt" });
 };
 
 const live = (
   work: Work,
+  physical: boolean,
   from: Omit<PlayStart, "flight" | "going">,
   flight: PitchFlight,
   rest: Pick<At<"live">, "count" | "decided" | "pitch">,
 ): void => {
   const { game } = work;
-  const play = startPlay(game, dice(game), {
-    ...from,
-    flight: flight.arrives,
-    going: game.now.going,
-  });
+  const play = startPlay(
+    game,
+    dice(game),
+    {
+      ...from,
+      flight: flight.arrives + (from.launch?.after ?? 0),
+      going: game.now.going,
+    },
+    physical,
+  );
   if (play.infieldFly) emit(work, { type: "infieldFly" });
   for (const out of play.outs) emit(work, { type: "out", out });
   go(work, { at: "live", play, ...rest });
 };
 
 /** The ball reaches the plate: a call, contact, or a pitch that hits the batter. */
-export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): void => {
+export const atThePlate = (
+  work: Work,
+  { flight, swing, bunt }: At<"plate">,
+  physics?: BatPhysics,
+): void => {
   const { game } = work;
   const { now } = game;
   const d = dice(game);
@@ -194,9 +234,15 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   let pitch: CalledPitch = { flight, call: "ball", correct: true };
   const answer = swing.swing === true ? { ...swing, at: keep(swing.at, 4) } : swing;
   emit(work, { type: "swing", batter: batter.id, answer });
-  const say = (call: Call, correct = true) => {
+  const say = (call: Call, correct = true, deflection?: Launch) => {
     pitch = { flight, call, correct };
-    emit(work, { type: "call", call, count: { balls, strikes }, correct });
+    emit(work, {
+      type: "call",
+      call,
+      count: { balls, strikes },
+      correct,
+      ...(deflection && { deflection }),
+    });
   };
   const dead = (ruling: Ruling) => go(work, { at: "dead", ruling, play: null, pitch });
 
@@ -206,21 +252,20 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
       say("hitBatter");
       return dead(awardFirst(now, batter.id, pitcher.id, "hitByPitch"));
     }
-    const strike = umpireSeesStrike(flight.spot, game.setup.umpires?.plate, d);
+    const margin = physics ? pitchAtPlate(flight, thrower(game)).outsideBy : undefined;
+    const strike = umpireSeesStrike(flight.spot, game.setup.umpires?.plate, d, margin);
     call = strike ? "calledStrike" : "ball";
-    say(call, strike === isStrike(flight.spot));
+    say(call, strike === (margin === undefined ? isStrike(flight.spot) : margin <= 0));
   } else {
     const strategy = now.style ?? now.teams[batting(game)].strategy;
     const ratings = batterRatings(game);
+    const by = { batter: ratings, side, strategy, strikes, protect: now.order === "protect" };
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)
-        : swingAt(
-            flight,
-            swing,
-            { batter: ratings, side, strategy, strikes, protect: now.order === "protect" },
-            d,
-          );
+        : physics && answer.swing === true
+          ? sweptSwingAt(flight, answer, by, d, physics, thrower(game))
+          : swingAt(flight, swing, by, d);
     if (result.hit === "ball") {
       const { launch } = result;
       // In foul ground it is a foul or an out, and nobody knows which until it comes down.
@@ -230,6 +275,7 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
       emit(work, { type: "contact", batter: batter.id, launch });
       return live(
         work,
+        physics !== undefined,
         { start: "contact", launch, batterRuns: true, bunt, away: null, outs: [] },
         flight,
         {
@@ -240,7 +286,7 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
       );
     }
     call = result.hit === "foul" ? "foul" : "swingingStrike";
-    say(call);
+    say(call, true, result.hit === "foul" ? result.deflection : undefined);
   }
 
   const after = countAfter(now, call, bunt);
@@ -260,22 +306,28 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
 
   if (after.ends === "strikeout") {
     if (away && canRunOnStrikeThree(now))
-      return live(work, { ...moving, batterRuns: true, outs: [] }, flight, {
+      return live(work, physics !== undefined, { ...moving, batterRuns: true, outs: [] }, flight, {
         count,
         decided: "strikeout",
         pitch,
       });
     const out = strikeout(now, batter.id, catcher, 0);
     if (now.outs < 2 && ((away && onBase) || going))
-      return live(work, { ...moving, batterRuns: false, outs: out.outs }, flight, {
-        count,
-        decided: "strikeout",
-        pitch,
-      });
+      return live(
+        work,
+        physics !== undefined,
+        { ...moving, batterRuns: false, outs: out.outs },
+        flight,
+        {
+          count,
+          decided: "strikeout",
+          pitch,
+        },
+      );
     return dead(out);
   }
   if ((away && onBase) || going)
-    return live(work, { ...moving, batterRuns: false, outs: [] }, flight, {
+    return live(work, physics !== undefined, { ...moving, batterRuns: false, outs: [] }, flight, {
       count,
       decided: null,
       pitch,
@@ -284,19 +336,28 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
 };
 
 /** Nobody's hands change during a play, so they are worked out once. */
-const known = new WeakMap<At<"live">["play"], Hands>();
-const handsIn = (game: Game, play: At<"live">["play"]): Hands => {
-  const hands = known.get(play) ?? handsOf(game);
-  known.set(play, hands);
+const known = new WeakMap<At<"live">["play"], { physical: boolean; hands: Hands }>();
+const handsIn = (game: Game, play: At<"live">["play"], physical: boolean): Hands => {
+  const cached = known.get(play);
+  if (cached?.physical === physical) return cached.hands;
+  const hands = handsOf(game, physical);
+  known.set(play, { physical, hands });
   return hands;
 };
 
 /** One tick of a live ball, and the ruling once it is over. */
-export const tickLive = (work: Work, phase: At<"live">): void => {
+export const tickLive = (work: Work, phase: At<"live">, physical = false): void => {
   const { game } = work;
   const { play, decided } = phase;
   const facts: PlayFact[] = [];
-  const over = stepPlay(play, handsIn(game, play), dice(game), facts, isRunnerHeld(game));
+  const over = stepPlay(
+    play,
+    handsIn(game, play, physical),
+    dice(game),
+    facts,
+    isRunnerHeld(game),
+    physical,
+  );
   for (const fact of facts) emit(work, fact);
   if (!over) return;
   const { now, setup } = game;

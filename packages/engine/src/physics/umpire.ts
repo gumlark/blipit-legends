@@ -36,8 +36,9 @@ export const umpireSeesStrike = (
   spot: PlateSpot,
   umpire: Pick<Umpire, "missRate" | "zone"> | undefined,
   dice: Dice,
+  margin = outsideBy(spot),
 ): boolean => {
   const { missRate, zone } = umpire ?? { missRate: AVERAGE_MISSES, zone: "average" };
   const { blur, edge } = EYE[zone];
-  return outsideBy(spot) + dice.normal("umpire") * blur * missRate <= edge * missRate;
+  return margin + dice.normal("umpire") * blur * missRate <= edge * missRate;
 };

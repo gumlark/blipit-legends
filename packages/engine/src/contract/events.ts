@@ -80,6 +80,8 @@ export type EventBody =
   | {
       type: "call";
       call: Call;
+      /** A swept ball fouled out of play. The picture may show it, but there is no live contact. */
+      deflection?: Launch;
       /** Balls and strikes before the pitch. */
       count: { balls: number; strikes: number };
       /** False when the umpire missed a taken pitch. */

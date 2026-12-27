@@ -71,6 +71,7 @@ const movesIn = (play: Play, before: State): RunnerMove[] => {
 const recordedPitch = ({
   pitch,
   call,
+  deflection,
   swing,
   over,
   path,
@@ -81,7 +82,7 @@ const recordedPitch = ({
         flight: pitch.flight,
         call,
         swing: swing.answer,
-        launch: over.launch,
+        launch: over.launch ?? deflection ?? null,
         path,
         track: over.track,
         steps,

@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { BALL_RADIUS, distance } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance, GRAVITY } from "@blipit/scene3d/field/geometry";
 import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
 import { batSweetSpot, getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
@@ -163,8 +163,11 @@ export const deliver = (
   const recorded = recordedPitchOf(event);
   const kind = recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
   const pitch = PITCHES[kind] ?? PITCHES.fastball;
-  const from = pitcher.hand("throwing", release);
-  const crossing = locate(event, { batterScale: draft.get("batter").scale, vary });
+  const measured = recorded?.flight;
+  if (measured?.release) pitcher.reach("throwing", release, measured.release, 0.18);
+  const from = measured?.release ?? pitcher.hand("throwing", release);
+  const located = locate(event, { batterScale: draft.get("batter").scale, vary });
+  const crossing = measured?.position ?? located;
   const arm = pitcher.track.throws === "R" ? -1 : 1;
   const bend: Vec3 = [pitch.bend[0] * arm, pitch.bend[1], pitch.bend[2]];
   // Drawn either way, so that a known speed changes nothing else about the play.
@@ -172,9 +175,22 @@ export const deliver = (
   const time = recorded?.flight.arrives ?? invented;
   const cross = release + time;
   const caught = release + time * ((MITT_Z - from[2]) / (CONTACT_Z - from[2]));
-  const through = { t: cross, at: crossing };
-  const end = flightThrough({ t0: release, t1: caught, from, through, spin: bend });
-  const path = flight(release, caught, from, end, bend);
+  const impact = recorded?.launch?.origin;
+  const through =
+    impact && recorded
+      ? { t: cross + meetsAfter(recorded), at: impact }
+      : { t: cross, at: crossing };
+  // With a measured release, match both the initial velocity and the exact
+  // contact point. A pitch-type curve would bend it a second time.
+  const dt = through.t - release;
+  const velocity = measured?.releaseVelocity;
+  const acceleration = (i: number) =>
+    (2 * ((through.at[i] - from[i]) / dt - (velocity?.[i] ?? 0))) / dt;
+  const curve: Vec3 =
+    velocity && dt > 0 ? [acceleration(0), acceleration(1) + GRAVITY, acceleration(2)] : bend;
+  const end = flightThrough({ t0: release, t1: caught, from, through, spin: curve });
+  const path = flight(release, caught, from, end, curve);
+  if (measured?.spin) path.spin = measured.spin;
   const low = flightReaches(path, LOWEST_MITT);
 
   draft.passToHand("P", release, { earliest: release - lead });
@@ -187,7 +203,7 @@ export const deliver = (
     const at = flightPosition(path, turns);
     const mitt: Vec3 = [end[0], LOWEST_MITT, MITT_Z];
     const hop = flight(turns, caught, at, mitt);
-    draft.fly(flight(release, turns, from, at, bend), hop);
+    draft.fly({ ...path, t1: turns, to: at }, hop);
     ballAt = (t) => flightPosition(t < turns ? path : hop, t);
   }
   draft.shot({ t: 0, kind: "pitcher_close", subject: "P" });
@@ -320,6 +336,33 @@ export const swingAsRecorded = (
   const hands = Math.sign(batter.where(delivery.cross).at[0]);
   const motion = swing.swing === "bunt" ? "bat_bunt" : "bat_swing";
   if (wasHit(recorded)) {
+    const bat = recorded.launch?.bat;
+    if (bat && motion === "bat_swing") {
+      const at = delivery.cross;
+      const { root } = batter.frame(at);
+      const local = ([x, y, z]: Vec3): Vec3 => [
+        x * Math.cos(root.yaw) - z * Math.sin(root.yaw),
+        y,
+        x * Math.sin(root.yaw) + z * Math.cos(root.yaw),
+      ];
+      const direction = local(bat.direction);
+      const pivot = toLocal(root, batter.scale, bat.pivot);
+      // Rig grip centre is 70 mm up from the knob. The physical pivot is at 16.5 mm.
+      const gripOffset = 0.07 - 0.0165 / batter.scale;
+      const target = pivot.map((p, i) => p + direction[i] * (gripOffset + 0.62)) as unknown as Vec3;
+      const end = batter.sync({ motion, marker: "contact", at, then: "stand", target });
+      batter.aimSwing(
+        at,
+        { pull: pulled(recorded, hands), loft: underneath(recorded) },
+        {
+          pivot,
+          direction,
+          omega: local(bat.angularVelocity),
+          gripOffset,
+        },
+      );
+      return end;
+    }
     const end = swingAt(draft, delivery, { motion, loft: underneath(recorded) });
     const aim = { pull: pulled(recorded, hands), loft: underneath(recorded) };
     batter.aimSwing(delivery.cross, aim);

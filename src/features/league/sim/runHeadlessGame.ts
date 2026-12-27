@@ -23,6 +23,7 @@ import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
 import { loadSeasonTeamRoster } from "@feat/leagues/utils/loadSeasonTeamRoster";
+import { inPhysicsTrial, prepareEngine } from "@feat/gameplay/physicsTrial";
 import { appLog } from "@shared/utils/logger";
 
 import type { BallgameDb } from "@storage/db";
@@ -81,10 +82,14 @@ const playToTheEnd = async (
   options: HeadlessGameOptions,
 ): Promise<HeadlessGame & { onNewEngine: boolean }> => {
   try {
-    const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
-    const game = await runNewEngineGameSim(options);
+    const adapter = await import("@feat/gameplay/engineAdapter");
+    const game = inPhysicsTrial
+      ? await adapter.runNewEngineGameSim(options, await prepareEngine(adapter))
+      : await adapter.runNewEngineGameSim(options);
+    if (!game && inPhysicsTrial) throw Error("The trial engine could not start this game.");
     if (game) return { ...game, onNewEngine: true };
   } catch (err) {
+    if (inPhysicsTrial) throw err;
     // The seed would fail the same way every time, and the season could never go on.
     appLog.error("[runHeadlessGame] the old engine plays, because the new one failed:", err);
   }

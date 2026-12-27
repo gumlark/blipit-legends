@@ -205,6 +205,7 @@ describe("what the new engine is told before the first pitch", () => {
       physical: { weightKg: 115 },
     };
     const players = setupFrom(team, 1).teams[0].players;
+    expect(players[batter].heightCm).toBe(200);
     expect(players[batter].ratings.power - original[batter].ratings.power).toBeCloseTo(0.5);
     expect(players[batter].ratings.speed - original[batter].ratings.speed).toBeCloseTo(-0.5);
     expect(players[pitcher].ratings.power - original[pitcher].ratings.power).toBeCloseTo(1);
@@ -212,10 +213,12 @@ describe("what the new engine is told before the first pitch", () => {
     expect(players[pitcher].ratings.velocity).toBe(original[pitcher].ratings.velocity);
 
     team.playerOverrides[0][batter].physical = { heightCm: 999, weightKg: -999 };
+    expect(setupFrom(team, 1).teams[0].players[batter].heightCm).toBe(201);
     const bounded = setupFrom(team, 1).teams[0].players[batter].ratings;
     expect(bounded.power - original[batter].ratings.power).toBeCloseTo(-0.5);
     expect(bounded.speed - original[batter].ratings.speed).toBeCloseTo(0.5);
     team.playerOverrides[0][batter].physical = { heightCm: NaN, weightKg: 100 };
+    expect(setupFrom(team, 1).teams[0].players[batter].heightCm).toBeUndefined();
     expect(setupFrom(team, 1).teams[0].players[batter].ratings.power).toBeCloseTo(
       original[batter].ratings.power + 0.4,
     );

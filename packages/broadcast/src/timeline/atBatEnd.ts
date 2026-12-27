@@ -298,7 +298,7 @@ export const playFoul = (
   const recorded = recordedPitchOf(event);
   const { kind, hang, to, rolls, flies } = recorded
     ? recorded.path
-      ? followFoul(recorded.path, { t0: cross, from: crossing })
+      ? followFoul(recorded.path, { t0: cross, from: crossing, launch: recorded.launch })
       : planFoul(foulLaunch(recorded, bats))
     : inventFoul(bats === "R" ? 1 : -1, vary);
   const swung = recorded

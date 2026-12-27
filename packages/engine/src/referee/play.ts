@@ -37,6 +37,7 @@ import {
 } from "../physics";
 import type { Dice } from "../random";
 import { caughtFly, forcedTo, outsNow, running } from "./live";
+import { beatenToBag, type FieldClock, fieldClock, reception } from "./timing";
 
 /** Facts of a play that screens, records and the scorer read afterwards. */
 export type PlayFact =
@@ -149,6 +150,7 @@ const moveRunner = (
   ahead: RunnerNow | undefined,
   behind: RunnerNow | undefined,
   facts: PlayFact[],
+  clock?: FieldClock,
 ) => {
   if (play.tick < r.starts) return;
   // After a catch there is only one way to go.
@@ -170,7 +172,12 @@ const moveRunner = (
     }
     // Someone who has to go back can't get anywhere by coming to a stop.
     else if (r.mustReturn) r.pace = 0;
-    else touch(play, r, next, facts);
+    else if (clock) {
+      const when = ((next * LEG - r.along) * TICKS) / r.pace;
+      clock.arrivals.push({ runner: r, bag: next, from: r.along, when });
+      // Block the following runner while the play at this base is being resolved.
+      r.along = next * LEG;
+    } else touch(play, r, next, facts);
     return;
   }
   if (r.pace < 0) {
@@ -303,7 +310,13 @@ const hardness = (f: FielderNow, how: Lunge, far: number, height: number, inAir:
   return inAir ? 0.25 + 0.5 * part : 0.3 + 0.45 * part;
 };
 
-const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) => {
+const moveBall = (
+  play: LivePlay,
+  hands: Hands,
+  dice: Dice,
+  facts: PlayFact[],
+  clock?: FieldClock,
+) => {
   const { ball, tick } = play;
   if (ball.mode === "held") return;
   const at = ballAt(ball.path, tick);
@@ -323,6 +336,8 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
   const batted = ball.mode === "batted";
   let near: FielderNow | null = null;
   let least = Infinity;
+  let glove = 0,
+    top = 0;
   // Nobody cuts off a throw on its way to a bag.
   const there =
     ball.mode !== "thrown" ||
@@ -342,9 +357,25 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
       if (getsEasier(play, f, ball.path, far)) continue;
       least = far;
       near = f;
+      glove = reach;
+      top = limits.top;
     }
   if (near) {
-    const inAir = batted && !at.landed;
+    if (clock) {
+      clock.possession = reception(
+        ball.path,
+        tick,
+        near,
+        clock.previous.get(near)!,
+        glove,
+        top,
+        ball.mode === "thrown" ? targetOf(play, ball.to) : null,
+      );
+    }
+    const inAir =
+      batted &&
+      (!at.landed ||
+        (clock !== undefined && gone - 1 + clock.possession < ball.path.lands - 1e-10));
     const effort = effortOf(play, near, inAir);
     const { lunge: leaving } = near;
     if (batted && leaving) {
@@ -387,11 +418,19 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
  * Moves everything on the field one fiftieth of a second, by what each player is trying to do,
  * and rules on what happened. Returns true when the players should think again at once.
  */
-export const tickPlay = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]): boolean => {
+export const tickPlay = (
+  play: LivePlay,
+  hands: Hands,
+  dice: Dice,
+  facts: PlayFact[],
+  physical = false,
+): boolean => {
   const before = facts.length;
   play.tick++;
   const held = play.ball.mode === "held" ? play.ball : null;
+  const clock = physical ? fieldClock(play) : undefined;
   for (const f of play.fielders) {
+    clock?.previous.set(f, [f.x, f.z]);
     lunge(play, f, facts);
     moveFielder(play, f);
     if (held?.by !== f.id || play.tick < f.busyUntil) continue;
@@ -403,13 +442,25 @@ export const tickPlay = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFa
     if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts);
   }
   const runners = running(play);
-  runners.forEach((r, i) => moveRunner(play, r, runners[i - 1], runners[i + 1], facts));
-  moveBall(play, hands, dice, facts);
+  runners.forEach((r, i) => moveRunner(play, r, runners[i - 1], runners[i + 1], facts, clock));
+  moveBall(play, hands, dice, facts, clock);
+  if (clock) {
+    for (const arrival of clock.arrivals.sort((a, b) => a.when - b.when)) {
+      const { runner, bag, from, when } = arrival;
+      if (outsIn(play) >= 3) break;
+      if (runner.done !== null || runner.mustReturn) continue;
+      const out = beatenToBag(play, clock, arrival);
+      if (out) {
+        runner.along = from + ((bag * LEG - from) * out.when) / when;
+        putOut(play, { id: runner.id, how: out.how, at: out.at }, facts);
+      } else touch(play, runner, bag, facts);
+    }
+  }
   if (play.ball.mode === "held") {
     const { by, since } = play.ball;
     const holder = play.fielders.find((f) => f.id === by)!;
     for (;;) {
-      const [out] = outsIn(play) < 3 ? outsNow(play, holder, since) : [];
+      const [out] = outsIn(play) < 3 ? outsNow(play, holder, since, physical) : [];
       if (!out) break;
       putOut(play, out, facts);
     }

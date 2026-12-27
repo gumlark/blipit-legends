@@ -3,6 +3,8 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 
+import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
+
 /** Ticks of the engine in a second. */
 export const TICKS = 50;
 
@@ -10,6 +12,8 @@ export const TICKS = 50;
 export interface BallKey {
   t: number;
   at: Vec3;
+  spin?: Vec3;
+  velocity?: Vec3;
 }
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
@@ -47,8 +51,28 @@ const cameOff = (keys: BallKey[], i: number): boolean => {
   return Math.min(fast, back) > MOVING && inX * outX + inZ * outZ < 0.7 * fast * back;
 };
 
+/** Fit only between adjacent physical samples. A single fit over the whole arc
+ * changes exit speed and smooths away drag. Never fit across an impact. */
+const measuredLegs = (keys: BallKey[]): Flight[] =>
+  keys.slice(1).map((next, i) => {
+    const here = keys[i];
+    const leg = smoothly([here, next]);
+    const dt = next.t - here.t;
+    if (here.velocity && dt > 1e-6) {
+      const v = here.velocity;
+      const a = (n: number) => (2 * ((next.at[n] - here.at[n]) / dt - v[n])) / dt;
+      leg.accel = [a(0), a(1), a(2)];
+    } else if (keys[i + 2] && here.spin === next.spin) {
+      leg.accel = smoothly([here, next, keys[i + 2]]).accel;
+    } else if (i && keys[i - 1].spin === here.spin) {
+      leg.accel = smoothly([keys[i - 1], here, next]).accel;
+    }
+    return { ...leg, spin: here.spin };
+  });
+
 /** The way through these points: one stretch from bounce to bounce, off a wall too, and one along the ground. */
 export const legsThrough = (keys: BallKey[]): Flight[] => {
+  if (keys[0]?.spin) return measuredLegs(keys);
   const low = keys.map(({ at }) => at[1] <= ON_GROUND);
   const turns = keys.flatMap((_, i) => {
     const end = i === 0 || i === keys.length - 1;
@@ -84,16 +108,35 @@ export const partOf = (keys: BallKey[], from: number, until: number): BallKey[] 
 
 /** A batted ball's way as the engine worked it out, from the spot where the bat met it. */
 export const battedKeys = (
-  { points }: BallPath,
-  { t0, from }: { t0: number; from: Vec3 },
-): BallKey[] =>
-  points.map(([tick, x, height, z], i) => ({
-    t: t0 + tick / TICKS,
-    // A recorded batted path has zero height when it touches the turf.
-    // The renderer positions the centre of the ball. Clamping to its radius
-    // erased the remaining daylight on catches just before the first bounce.
-    at: i === 0 ? from : onField([x, height + BALL_RADIUS, z]),
-  }));
+  { points, spins }: BallPath,
+  { t0, from, launch }: { t0: number; from: Vec3; launch?: RecordedPitch["launch"] },
+): BallKey[] => {
+  let spin: Vec3 | undefined;
+  let index = 0;
+  return points.map(([tick, x, height, z], i) => {
+    const key: BallKey = {
+      t: t0 + tick / TICKS,
+      // The engine records clearance. The renderer positions the centre.
+      at: i === 0 ? from : onField([x, height + BALL_RADIUS, z]),
+    };
+    while (spins && index < spins.length && spins[index][0] <= tick) {
+      const [, wx, wy, wz] = spins[index++];
+      spin = [wx, wy, wz];
+    }
+    if (spin) key.spin = spin;
+    if (i === 0 && spin && launch) {
+      const angle = (launch.angle * Math.PI) / 180;
+      const spray = (launch.spray * Math.PI) / 180;
+      const across = launch.speed * Math.cos(angle);
+      key.velocity = [
+        across * Math.sin(spray),
+        launch.speed * Math.sin(angle),
+        -across * Math.cos(spray),
+      ];
+    }
+    return key;
+  });
+};
 
 /** Where the ball was all through the play, a tenth of a second apart. */
 export const trackedKeys = ({ rows, from, every }: Track, t0: number): BallKey[] =>

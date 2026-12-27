@@ -1,6 +1,7 @@
 import type { Bag, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { clamp, cos, hypot, keep, radians, sin } from "../math";
 import { intoWall, isFair, roomAt, wallHeight } from "./field";
+import { spinningPath } from "./spinningPath";
 
 export const TICKS = 50;
 const GRAVITY = 9.81;
@@ -136,6 +137,7 @@ const FINE = 100;
 const LONGEST_FLIGHT = 14 * FINE;
 
 export const battedPath = (launch: Launch, startTick: number, weather?: Weather): BallPath => {
+  if (launch.spin) return spinningPath(launch, startTick, weather, TICKS);
   const angle = radians(launch.angle);
   const spray = radians(launch.spray);
   const across = launch.speed * cos(angle);

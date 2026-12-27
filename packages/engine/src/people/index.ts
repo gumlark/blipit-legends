@@ -31,6 +31,24 @@ export const batSide = (batter: Player, pitcher: Player): Hand =>
 /** From 0, fresh, to 1. */
 export const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
 
+/** Same bounded cost as the hitter's pregame condition. The trial reads this temporary view
+ * from the original team sheet once per action, never from an already reduced rating. */
+const conditionLoss = (player: Player): number => 4 * tired(player);
+
+export const onField = (player: Player, physical: boolean): Player => {
+  const lost = physical ? conditionLoss(player) : 0;
+  if (lost === 0) return player;
+  const { ratings } = player;
+  return {
+    ...player,
+    ratings: {
+      ...ratings,
+      speed: clamp(ratings.speed - lost, -20, 20),
+      fielding: clamp(ratings.fielding - lost, -20, 20),
+    },
+  };
+};
+
 /** Turns at bat that stamina adds or takes away, at the same points as in Manager Mode's prompt. */
 const staminaSteps = (size: number): number => (size < 1 ? 0 : size < 5 ? 1 : 2);
 
@@ -42,7 +60,7 @@ export const battingRatings = (player: Player, turns = 0): Ratings => {
   const { contact, power, stamina } = player.ratings;
   const fresh = 3 + Math.sign(stamina) * staminaSteps(Math.abs(stamina));
   const long = Math.min(8, Math.max(0, turns - fresh));
-  const lost = 4 * tired(player);
+  const lost = conditionLoss(player);
   if (lost === 0 && long === 0) return player.ratings;
   return {
     ...player.ratings,

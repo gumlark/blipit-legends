@@ -1,7 +1,11 @@
 export * from "./ball";
+export type { BatPhysics } from "./batPhysics";
 export * from "./field";
+export { measured } from "./impact";
 export * from "./move";
 export * from "./pitch";
+export { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 export * from "./spots";
+export { sweptSwingAt } from "./sweptSwing";
 export * from "./swing";
 export * from "./umpire";

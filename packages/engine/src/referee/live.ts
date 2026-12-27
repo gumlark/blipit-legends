@@ -1,5 +1,5 @@
 import type { Bag, FielderNow, LivePlay, OutMade, RunnerNow } from "../contract";
-import { BAG_AT, distance, isOnBag, LEG, onPath } from "../physics";
+import { BAG_AT, distance, isOnBag, LEG, onPath, REACH } from "../physics";
 
 /** Runners still in the play, lead runner first. */
 export const running = (play: LivePlay): RunnerNow[] => play.runners.filter((r) => r.done === null);
@@ -20,11 +20,16 @@ export const forcedTo = (play: LivePlay, runner: RunnerNow): Bag | null => {
 };
 
 /** Metres from which a foot on the bag is a step away. */
-const TOUCH = 1.25;
+export const TOUCH = 1.25;
 const TAG = 1.25;
 
 /** Who the fielder with the ball puts out from where they stand, by the rules. */
-export const outsNow = (play: LivePlay, holder: FielderNow, since: number): OutMade[] => {
+export const outsNow = (
+  play: LivePlay,
+  holder: FielderNow,
+  since: number,
+  physical = false,
+): OutMade[] => {
   const at = [holder.x, holder.z] as const;
   const outs: OutMade[] = [];
   const out = (runner: RunnerNow, how: OutMade["how"], bag: Bag | null) =>
@@ -38,9 +43,9 @@ export const outsNow = (play: LivePlay, holder: FielderNow, since: number): OutM
       !isOnBag(runner.along) &&
       runner.along > 0.5 &&
       play.tick - since > 4 &&
-      distance(at, onPath(runner.along)) < TAG
+      distance(at, onPath(runner.along)) < (physical ? REACH.standing.reach : TAG)
     )
-      out(runner, "tag", null);
+      out(runner, physical && forced ? "force" : "tag", null);
     // One at a time: an out can take a force off the others.
     if (outs.length > 0) break;
   }

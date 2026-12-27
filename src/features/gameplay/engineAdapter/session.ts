@@ -1,6 +1,7 @@
 import {
   type Advance,
   advance,
+  type BatPhysics,
   type Answer,
   battedPath,
   type ClosedHalf,
@@ -123,7 +124,10 @@ class Teller {
   private closed: readonly ClosedHalf[];
   private answered: Session["answered"];
 
-  constructor(private readonly from: Session) {
+  constructor(
+    private readonly from: Session,
+    private readonly physics?: BatPhysics,
+  ) {
     this.running = from.running;
     this.view = from.view;
     this.notes = from.notes;
@@ -147,14 +151,15 @@ class Teller {
   playOn(): void {
     this.answered = undefined;
     if (this.game.open) return;
-    if (this.game.phase.at === "between") this.tell(advance(this.game, { until: "phase" }));
+    if (this.game.phase.at === "between")
+      this.tell(advance(this.game, { physics: this.physics, until: "phase" }));
     if (this.game.open || this.game.phase.at === "final") return;
-    this.swing = nextSwing(this.game);
-    this.tell(advance(this.game, { until: "pitch" }));
+    this.swing = nextSwing(this.game, this.physics);
+    this.tell(advance(this.game, { physics: this.physics, until: "pitch" }));
   }
 
   answer(answer: Answer): void {
-    const result = advance(this.game, { answer, until: "now" });
+    const result = advance(this.game, { physics: this.physics, answer, until: "now" });
     if (!accepted(result)) return;
     const playsOn = "value" in answer && PLAYS_ON.includes(answer.value as string);
     this.answered = playsOn ? "play" : "wait";
@@ -173,10 +178,13 @@ class Teller {
   order(orders: Order[]): void {
     if (orders.length === 0) return;
     const wasAsked = this.game.open !== null;
-    const result = advance(this.game, { orders, until: "now" });
+    const result = advance(this.game, { physics: this.physics, orders, until: "now" });
     if (!accepted(result)) return;
     // Someone else is up or on base now: whatever was asked is worked out for them at once.
-    const again = wasAsked && !result.game.open ? advance(result.game, { until: "phase" }) : null;
+    const again =
+      wasAsked && !result.game.open
+        ? advance(result.game, { physics: this.physics, until: "phase" })
+        : null;
     this.tell(
       again?.game.open ? { game: again.game, events: [...result.events, ...again.events] } : result,
     );
@@ -198,8 +206,10 @@ class Teller {
       else if (e.type === "changed") this.changed(e, result.game.now);
       else if (e.type === "pitch") play.pitch = e;
       else if (e.type === "swing") play.swing = e;
-      else if (e.type === "call") play.call = e.call;
-      else if (e.type === "misplayed") play.misplayed.push(e);
+      else if (e.type === "call") {
+        play.call = e.call;
+        if (e.deflection) play.deflection = e.deflection;
+      } else if (e.type === "misplayed") play.misplayed.push(e);
       else if (e.type === "playOver") over = e;
       else if (e.type === "halfStart") ending.push(...halfLines(e, this.view));
       else if (e.type === "gameEnd") ending.push(...endLines(e, this.view));
@@ -212,7 +222,8 @@ class Teller {
       return;
     }
     const pulledBack = ["ball", "calledStrike", "hitBatter"].includes(play.call ?? "");
-    const path = over.launch && battedPath(over.launch, 0, this.game.setup.weather);
+    const launch = over.launch ?? play.deflection ?? null;
+    const path = launch && battedPath(launch, 0, this.game.setup.weather);
     const whole: Play = { ...play, bunt: play.squared && !pulledBack, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.lines.push(...playLines(whole, before), ...this.reasons, ...ending);
@@ -318,10 +329,10 @@ const substitute = (teller: Teller, { view }: Session, change: Substitution): vo
   teller.order([{ do: "substitute", side, out, in: benchPlayerId }]);
 };
 
-const act = (session: Session, action: GameAction): NewGameStep => {
+const act = (session: Session, action: GameAction, physics?: BatPhysics): NewGameStep => {
   // One that was over when it was opened has nothing left to play.
   if (session.view.gameOver) return { game: session, lines: [], events: [] };
-  const teller = new Teller(session);
+  const teller = new Teller(session, physics);
   const { open, phase } = teller.game;
   if (phase.at === "final") return teller.finish();
   if (action.type === "new_engine_pitch" || action.type === "new_engine_choices") {
@@ -346,10 +357,12 @@ const start = (teams: State, seed: number): Session => {
   return { running, view: show(state, running), closed: [], notes: [] };
 };
 
-export const newEngine: NewEngine = {
+export const engineFor = (physics?: BatPhysics): NewEngine => ({
+  ...(physics && { requiresPhysics: true }),
   start,
-  act: (game, action) => act(game as Session, action),
+  act: (game, action) => act(game as Session, action, physics),
   begin: beginKeeping,
   open: openStored,
   carryOver: carryOverGame,
-};
+});
+export const newEngine = engineFor();

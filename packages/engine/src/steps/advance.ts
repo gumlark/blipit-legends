@@ -1,7 +1,7 @@
 import { pickReliever } from "../brains";
 import type { Advance, Answer, Game, Order, PlayerId, Setup, StopAt } from "../contract";
 import { playerOf, sheetProblem, startingTeam } from "../people";
-import { isUmpire } from "../physics";
+import { type BatPhysics, isUmpire } from "../physics";
 import { afterPlay } from "../referee";
 import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
@@ -202,7 +202,7 @@ const between = (work: Work): void => {
   go(work, { at: "set" });
 };
 
-const step = (work: Work): void => {
+const step = (work: Work, physics?: BatPhysics): void => {
   const { phase } = work.game;
   switch (phase.at) {
     case "between":
@@ -210,13 +210,13 @@ const step = (work: Work): void => {
     case "set":
       return choosePitch(work);
     case "delivery":
-      return deliver(work, phase);
+      return deliver(work, phase, physics);
     case "flight":
-      return chooseSwing(work, phase);
+      return chooseSwing(work, phase, physics);
     case "plate":
-      return atThePlate(work, phase);
+      return atThePlate(work, phase, physics);
     case "live":
-      return tickLive(work, phase);
+      return tickLive(work, phase, physics !== undefined);
     case "dead":
       return finishPlay(work);
     case "final":
@@ -245,17 +245,22 @@ const reached = (until: StopAt, before: Game, now: Game): boolean => {
 /**
  * Moves a game on. It stops at `until`, or sooner when someone has to answer a question. With
  * `now` it only takes the answer and the orders; those that need a dead ball still wait for one.
- * The game passed in is never changed.
+ * The game passed in is never changed. Pass the same optional physics port on every move of a trial.
  */
 export const advance = (
   game: Game,
-  { answer, orders = [], until }: { answer?: Answer; orders?: readonly Order[]; until: StopAt },
+  {
+    answer,
+    orders = [],
+    until,
+    physics,
+  }: { answer?: Answer; orders?: readonly Order[]; until: StopAt; physics?: BatPhysics },
 ): Advance => {
   const work = startWork(game);
   if (orders.length > 0) takeOrders(work, orders);
   if (answer) takeAnswer(work, answer);
   while (until !== "now" && !work.game.open && work.game.phase.at !== "final") {
-    step(work);
+    step(work, physics);
     if (reached(until, game, work.game)) break;
   }
   return work;

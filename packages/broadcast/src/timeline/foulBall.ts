@@ -113,7 +113,10 @@ const ROLLING = 0.1;
 const isFoul = ([x, , z]: Vec3): boolean => Math.abs(x) > -z;
 
 /** The engine's own way of a foul, until the screen or somebody in the seats stops it. */
-export const followFoul = (path: BallPath, start: { t0: number; from: Vec3 }): FoulPlan => {
+export const followFoul = (
+  path: BallPath,
+  start: { t0: number; from: Vec3; launch?: Launch | null },
+): FoulPlan => {
   const { t0 } = start;
   const legs = legsThrough(battedKeys(path, start));
   const flies: BallSegment[] = [];

@@ -115,6 +115,8 @@ export interface NewGameStep {
 }
 
 export interface NewEngine {
+  /** In the trial, an unavailable engine cannot silently change a result. */
+  readonly requiresPhysics?: boolean;
   /** Starts a game from the state that `setTeams` made. Throws when the teams can't play. */
   start: (state: State, seed: number) => NewGame;
   act: (game: NewGame, action: GameAction) => NewGameStep;
@@ -198,6 +200,7 @@ export const withNewEngine =
       const started = engine.start(next.game, seed);
       return { ...next, newGame: started, game: started.view };
     } catch (error) {
+      if (engine.requiresPhysics) throw error;
       appLog.error("The new engine can't play these teams, so the old engine does:", error);
       return next;
     }

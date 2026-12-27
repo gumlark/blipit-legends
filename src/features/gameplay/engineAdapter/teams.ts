@@ -56,6 +56,7 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
   const player = state.playerOverrides[side][id];
   const mods = state.resolvedMods[side][id] ?? ZERO_MODS;
   const physical = physicalAdjustments(player?.physical);
+  const height = player?.physical?.heightCm;
   // Teams without the numbers themselves only have the presets, which are rounded.
   const rating = (name: keyof PlayerStats): number => {
     const stat = player?.stats?.[name] ?? PRESET_ZERO + mods[`${name}Mod`];
@@ -64,6 +65,8 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
   return {
     id,
     name: nameOf(state, side, id),
+    ...(typeof height === "number" &&
+      Number.isFinite(height) && { heightCm: Math.max(173, Math.min(201, height)) }),
     bats: resolvePlayerHandedness(hand, id),
     throws: pitches
       ? resolvePitcherHandedness(hand, id)

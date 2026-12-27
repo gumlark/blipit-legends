@@ -17,6 +17,14 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 `battedPath` (`src/physics/ball.ts`) works out the whole path at contact, with drag, lift, wind, temperature, bounces, and walls. Throws and loose balls have a path of their own. Any tick can be read from the path, so a skipped game and a watched one see the same ball.
 
+### When the launch has spin
+
+`spinningPath` takes the measured ball centre from `launch.origin` and subtracts the 36.8 mm radius once. Path heights measure clearance under the ball. Zero means ground contact. The top of a wall uses the same clearance, while a side impact occurs one radius before the centre reaches the wall. Gravity, wind relative to the ball, drag and lift act every 10 ms. Pitches and batted balls use the same air density from temperature and the same [spin-dependent lift curve](https://baseball.physics.illinois.edu/lift.pdf). Lift acts along the cross product of the spin vector and the air-relative velocity. The spin parameter stops at 0.6, the high end of the measured range.
+
+The drag coefficient starts near the [Statcast four-seam baseline](https://baseballsavant.mlb.com/drag-dashboard). Its rise toward lower speed approximates the [transition in airflow around a baseball](https://baseball.physics.illinois.edu/TrackingTechnologiesBaseball.pdf). The model interpolates from 0.34 at 40 m/s to 0.446 at 18 m/s. This slope is a calibration parameter. The model holds spin constant in free flight and assumes dry air at sea level.
+
+`environmentImpact` finds the first ground or wall contact along each step. Any remaining fraction of the step uses the new velocity and spin. The first landing ends the chance to catch the ball in the air. A fair ball clearing a wall after it has bounced earns two bases. The optional `weather.park` supplies test profiles for surface materials and fence geometry. Old launches and bunts keep their existing path.
+
 ## The players
 
 Brains are in `src/brains`. They get a view of the field (`view.ts`) with no dice in it, and nothing that a player couldn't see, such as that a throw is about to go wrong. `readPlay` works out what all of them read from it: who gets to the ball, who covers which bag, who backs up, who takes a relay.

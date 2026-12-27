@@ -29,7 +29,28 @@ export interface Umpire {
   zone: "tight" | "average" | "wide";
 }
 
+/** Normal restitution and sliding friction. Both coefficients are dimensionless. */
+export interface BallSurface {
+  restitution: number;
+  friction: number;
+  /** Ground only. Reference speed ratio for a 30-degree impact without spin. */
+  pace?: number;
+}
+
+/** Explicit inputs for the opt-in contact model. No park is inferred from a team or seed. */
+export interface Ballpark {
+  ground?: BallSurface;
+  dirt?: BallSurface;
+  wall?: BallSurface;
+  /** Metres of skinned track inside the wall. */
+  warningTrackWidth?: number;
+  /** Experimental fair wall samples, ordered from -45 to +45 degrees. Distances and heights in metres. */
+  fence?: readonly (readonly [spray: number, distance: number, height: number])[];
+}
+
 export interface Weather {
+  /** Optional physics-only park inputs. The standard setup leaves them absent. */
+  park?: Ballpark;
   /** Metres a second, blowing toward: x to the first-base side, z negative to center field. */
   wind: GroundSpot;
   celsius: number;
@@ -120,6 +141,9 @@ export interface PitchPlan {
   target: PlateSpot;
 }
 
+/** World axes. x toward first, y up, z toward the catcher. */
+export type Triple = [x: number, y: number, z: number];
+
 export interface PitchFlight {
   kind: PitchKind;
   /** Metres a second at release. */
@@ -130,6 +154,19 @@ export interface PitchFlight {
   spot: PlateSpot;
   /** Where the batter thinks it will cross. */
   seen: PlateSpot;
+  /** A later estimate for fine adjustment after committing to a swing. */
+  tracked?: PlateSpot;
+  /** Optional physical measurements for the picture. Distances in metres, velocities in m/s. */
+  release?: Triple;
+  releaseVelocity?: Triple;
+  /** Spin vector in radians per second. */
+  spin?: Triple;
+  /** Ball centre and velocity at the nominal contact plane (z = −0.5 m) at `arrives`. */
+  position?: Triple;
+  velocity?: Triple;
+  /** Ball centre at the centre of home plate, with time in seconds since release. */
+  crossing?: Triple;
+  crosses?: number;
 }
 
 export interface Launch {
@@ -139,6 +176,26 @@ export interface Launch {
   angle: number;
   /** Degrees from center field; 45 is the first-base line, -45 the third-base line. */
   spray: number;
+  /** Measured from the collision, radians per second about x, y, z. Older launches omit it. */
+  spin?: Triple;
+  /** Ball centre in metres at first contact. */
+  origin?: Triple;
+  /** Contact time in seconds relative to the flight's nominal arrival. Negative means early. */
+  after?: number;
+  /** Measured at first touch. A replay can orient the bat without inferring a swing from the result. */
+  bat?: {
+    /** Unit axis from knob to tip. */
+    direction: Triple;
+    /** Fixed point 16.5 mm along the axis from the knob, in metres. */
+    pivot: Triple;
+    /** Radians per second. */
+    angularVelocity: Triple;
+    /** Point on the wood in metres and its instantaneous velocity in m/s. */
+    point: Triple;
+    surfaceVelocity: Triple;
+    /** Unit normal from the wood toward the ball. */
+    normal: Triple;
+  };
 }
 
 export interface FielderNow {
@@ -191,6 +248,8 @@ export interface BallPath {
   startTick: number;
   /** In order of time. The ball stays at the last one. */
   points: readonly BallPoint[];
+  /** Physical launches only. Rad/s about world axes from this relative tick until the next sample. */
+  spins?: [tick: number, x: number, y: number, z: number][];
   /** Ticks from the release until it touches the ground or a wall: no catch is an out after that. */
   lands: number;
   /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */

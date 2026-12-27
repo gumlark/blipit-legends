@@ -63,7 +63,11 @@ export const recordedPlayOf = ({ recorded, outcome }: PitchEvent): RecordedPlay 
     : null;
 
 /** A live ball as the engine recorded it: hit, or one that nobody hit and that has no `path`. */
-export type LiveRecord = Pick<RecordedPitch, "steps"> & { path: BallPath | null; track: Track };
+export type LiveRecord = Pick<RecordedPitch, "steps"> & {
+  launch?: RecordedPitch["launch"];
+  path: BallPath | null;
+  track: Track;
+};
 
 type StepOf<T extends RecordedStep["type"]> = Extract<RecordedStep, { type: T }>;
 
@@ -162,7 +166,7 @@ export class Defense {
     }
     this.tracked = trackedKeys(play.track, contactAt);
     this.batted = play.path
-      ? battedKeys(play.path, { t0: contactAt, from })
+      ? battedKeys(play.path, { t0: contactAt, from, launch: play.launch })
       : dropsFrom(this.tracked, from);
     this.loose = contactAt;
     if (!held) return;

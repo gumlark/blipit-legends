@@ -449,3 +449,219 @@ describe("over many games", () => {
     expect(scored).toBeGreaterThan(0);
   });
 });
+
+describe("the physical trial's close plays", () => {
+  const race = (bag: 1 | 2 | 3 | 4, gap: number) => {
+    const from = (bag - 1) as 0 | 1 | 2 | 3;
+    const [x, z] = BAG_AT[bag];
+    const lead = { ...runner("lead", from, bag * LEG - gap), pace: 8 };
+    const trailing = Array.from({ length: from }, (_, i) =>
+      runner("r" + i, (from - 1 - i) as 0 | 1 | 2),
+    );
+    return play({
+      tick: 9,
+      firstUp: "RF",
+      handled: ["RF"],
+      throws: 1,
+      fielders: [fielder("SS", x, z)],
+      runners: [lead, ...trailing],
+      intents: { lead: { do: "advance" } },
+      // 1.5 m reception reach crossed halfway through tick ten.
+      ball: {
+        mode: "thrown",
+        to: bag,
+        wild: false,
+        path: {
+          startTick: 0,
+          points: [
+            [9, x + 2, 1, z],
+            [10, x + 1, 1, z],
+          ],
+          lands: 11,
+          leaves: null,
+        },
+      },
+    });
+  };
+  const tick = (p: LivePlay, physical = true, drop = 0) => {
+    const facts: PlayFact[] = [];
+    tickPlay(p, { ...nobodyErrs, drop: { SS: drop } }, dice, facts, physical);
+    return facts;
+  };
+
+  it.each([1, 2, 3, 4] as const)("compares secure possession and the runner at base %i", (bag) => {
+    // At 8 m/s these gaps close in 15 ms, 10 ms and 5 ms respectively.
+    const late = race(bag, 0.12);
+    const facts = tick(late);
+    expect(late.outs).toMatchObject([{ id: "lead", how: "force", at: bag, credit: ["RF", "SS"] }]);
+    expect(late.runners[0]!.along).toBeCloseTo(bag * LEG - 0.04, 8);
+    expect(late.reached).toEqual([]);
+    expect(late.scored).toEqual([]);
+    expect(facts.map((f) => f.type)).toEqual(["fielded", "out"]);
+    for (const gap of [0.08, 0.04]) {
+      const safe = race(bag, gap);
+      tick(safe);
+      expect(safe.outs).toEqual([]);
+      expect(safe.reached).toMatchObject([{ id: "lead", bag }]);
+      expect(safe.scored).toHaveLength(bag === 4 ? 1 : 0);
+    }
+    const ordinary = race(bag, 0.12);
+    tick(ordinary, false);
+    expect(ordinary.outs).toEqual([]);
+    expect(ordinary.reached).toHaveLength(1);
+  });
+
+  it("requires a foot in reach while holding the ball", () => {
+    const crossing = (gap: number) => {
+      const p = race(1, gap);
+      const f = p.fielders[0]!;
+      f.x += 1.3;
+      f.vx = -5;
+      p.ball = { mode: "held", by: "SS", since: 8 };
+      p.intents.SS = { do: "cover", bag: 1 };
+      tick(p);
+      return p;
+    };
+    expect(crossing(0.12).outs[0]?.how).toBe("force");
+    expect(crossing(0.04).outs).toEqual([]);
+    const late = race(1, 0.12);
+    late.fielders[0]!.busyUntil = 10;
+    tick(late);
+    expect(late.outs).toEqual([]);
+  });
+
+  it("does not reinstate a force after a trailing out", () => {
+    const p = race(2, 0.12);
+    p.runners[1]!.done = "out";
+    tick(p);
+    expect(p.outs).toEqual([]);
+    expect(p.reached).toMatchObject([{ id: "lead", bag: 2 }]);
+  });
+
+  it("requires a reachable tag before the runner gets there", () => {
+    const tag = (beyond: number, since: number) => {
+      const p = race(2, 0.12);
+      p.runners.pop();
+      p.ball = { mode: "held", by: "SS", since };
+      const f = p.fielders[0]!;
+      f.x -= beyond / Math.sqrt(2);
+      f.z -= beyond / Math.sqrt(2);
+      tick(p);
+      return p;
+    };
+    expect(tag(1, 0).outs).toMatchObject([{ id: "lead", how: "tag", at: null }]);
+    expect(tag(1.05, 0).outs).toEqual([]);
+    expect(tag(1.1, 0).outs).toEqual([]);
+    expect(tag(1, 8).outs).toEqual([]);
+  });
+
+  it("keeps the standing glove's reach for a tag between bags", () => {
+    const p = race(2, 0.12);
+    p.runners = [runner("lead", 1, 1.5 * LEG)];
+    p.intents = {};
+    p.ball = { mode: "held", by: "SS", since: 0 };
+    const halfwayX = BAG_AT[1][0] / 2;
+    p.fielders = [fielder("SS", halfwayX + 1.1, (BAG_AT[1][1] + BAG_AT[2][1]) / 2)];
+    tick(p);
+    expect(p.outs).toEqual([]);
+    p.fielders[0]!.x = halfwayX + 1;
+    tick(p);
+    expect(p.outs).toMatchObject([{ id: "lead", how: "tag" }]);
+  });
+
+  it("varies a fielder's release and speed on repeated orders, with identical replay", () => {
+    const thrown = (seed: number, wild: number, physical = true) => {
+      const p = play({ intents: { SS: { do: "throw", to: 1 } } });
+      const d = diceFor(seed, 7);
+      const facts: PlayFact[] = [];
+      for (let i = 0; i < 80 && p.ball.mode === "held"; i++) {
+        tickPlay(p, { ...nobodyErrs, wild: { SS: wild } }, d, facts, physical);
+      }
+      if (p.ball.mode !== "thrown") throw new Error("expected a throw");
+      return p.ball;
+    };
+    const ordinary = thrown(3, 0, false);
+    expect(thrown(3, 0)).toEqual(ordinary);
+    expect(thrown(3, 0)).toEqual(thrown(3, 0));
+    const trials = Array.from({ length: 48 }, (_, seed) => thrown(seed, 0));
+    expect(new Set(trials.map((b) => b.path.startTick)).size).toBeGreaterThan(4);
+    expect(new Set(trials.map((b) => b.path.lands)).size).toBeGreaterThan(10);
+    expect(trials.every((b) => b.to === 1 && !b.wild)).toBe(true);
+    const missed = thrown(3, 1);
+    expect(missed.wild).toBe(true);
+    expect(missed.path.points).not.toEqual(ordinary.path.points);
+  });
+
+  it("scores a tag of a forced runner as a force even between bags", () => {
+    const p = race(2, 0.12);
+    p.outsBefore = 2;
+    p.runners[0] = runner("lead", 1, 1.5 * LEG);
+    p.intents = {};
+    p.ball = { mode: "held", by: "SS", since: 0 };
+    p.fielders = [fielder("SS", BAG_AT[1][0] / 2, (BAG_AT[1][1] + BAG_AT[2][1]) / 2)];
+    p.scored = [{ id: "r3", tick: 8 }];
+    tick(p);
+    expect(p.outs).toMatchObject([{ id: "lead", how: "force", at: null }]);
+    expect(rule(p, situation({ outs: 2, bases: [on("lead"), null, on("r3")] })).runs).toEqual([]);
+  });
+
+  it("denies a force when the fielder leaves the base before securing the throw", () => {
+    const p = race(1, 0.12);
+    const f = p.fielders[0]!;
+    f.x -= 1.23;
+    f.vx = -5;
+    // Ball ends in the moving fielder's reach, but only after the foot has left.
+    if (p.ball.mode !== "thrown") throw new Error("expected a throw");
+    p.ball.path.points = [
+      [9, f.x + 2, 1, f.z],
+      [10, f.x + 1, 1, f.z],
+    ];
+    tick(p);
+    expect(p.ball.mode).toBe("held");
+    expect(p.outs).toEqual([]);
+    expect(p.reached).toMatchObject([{ id: "lead", bag: 1 }]);
+  });
+
+  it("uses secure possession before the bounce and never gives a catch on a drop", () => {
+    const shortHop = (x: number) => {
+      const p = play({
+        tick: 9,
+        handled: [],
+        firstUp: null,
+        runners: [runner("b", 0)],
+        fielders: [fielder("SS", 0, -35)],
+        ball: {
+          mode: "batted",
+          path: {
+            startTick: 0,
+            points: [
+              [9, 1.25, 0.5, -35],
+              [9.8, x, 0, -35],
+              [10, 0.75, 0.1, -35],
+            ],
+            lands: 9.8,
+            leaves: null,
+          },
+        },
+      });
+      return p;
+    };
+    const fly = shortHop(0.85);
+    tick(fly);
+    expect(fly.caught).toBe(true);
+    expect(fly.outs).toMatchObject([{ id: "b", how: "caught" }]);
+    for (const x of [1.05, 1.1]) {
+      const hop = shortHop(x);
+      tick(hop);
+      expect(hop.ball.mode).toBe("held");
+      expect(hop.caught).toBe(false);
+      expect(hop.outs).toEqual([]);
+    }
+    const drop = shortHop(0.85);
+    tick(drop, true, 4);
+    expect(drop.errors).toMatchObject([{ how: "drop", inAir: true }]);
+    expect(drop.ball.mode).toBe("loose");
+    expect(drop.caught).toBe(false);
+    expect(drop.outs).toEqual([]);
+  });
+});

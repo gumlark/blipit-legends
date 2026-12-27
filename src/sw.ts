@@ -87,6 +87,15 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { deny
 // ---------------------------------------------------------------------------
 // The page saves files with a plain request; imports and images ask with other headers.
 const SAVED_BY_PAGE = { ignoreVary: true };
+// The trial engine has its own lifetime and is never part of the optional TV download.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && /^\/assets\/physics\/[^/]+\.js$/.test(url.pathname),
+  new CacheFirst({
+    cacheName: "blipit-contacts-v1",
+    matchOptions: SAVED_BY_PAGE,
+    plugins: [neverAPage],
+  }),
+);
 registerRoute(
   ({ url, sameOrigin }) =>
     sameOrigin && /\/assets\/(broadcast\/|[^/]*\.worker-)/.test(url.pathname),
