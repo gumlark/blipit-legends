@@ -2,6 +2,14 @@
 
 Start from the [3.0 player guide](whats-new-3.0.md) and [release plan](whats-next.md). GitHub release v3.0.0 and the public version files pointed to `dd6d68e` on December 27, 2026. The linked pull requests track subsequent work. Check the latest head and review threads before picking up a branch.
 
+## Next release
+
+Include #608 and #610 after their checks and reviews. Confirm both change notes on the release branch. Keep experiments separate.
+
+## Performance and camera review
+
+Use [the sustained-play plan](mobile-performance.md) for the Pixel heat report, Chromebook rendering, memory and WASM work. Compare whole frames with the recorded ball and runners. Check throw release, relay catch, tags, ball readability against the score, replay cuts and rotating a phone mid-throw. A wide shot must never suggest an attempt to advance that the simulation did not record.
+
 ## Player reports and verification
 
 | Work                                                                             | Starting point                        | How to check                                                                                                                                                                                                     |
