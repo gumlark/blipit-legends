@@ -23,8 +23,15 @@ const Notice = styled.section`
   overflow-wrap: anywhere;
   line-height: 1.45;
 
-  > div {
+  > div:first-child {
     flex: 1 1 24rem;
+    min-width: 0;
+  }
+  > div:last-child {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: inherit;
     min-width: 0;
   }
   h2,
@@ -103,18 +110,20 @@ export default function ProgressReminder({ onDismiss }: { onDismiss: () => void 
           Settings.
         </p>
       </div>
-      <a href="/recover/">Review copy options</a>
-      <button
-        type="button"
-        onClick={() => {
-          request.current++;
-          remindLater();
-          setDestination(null);
-          onDismiss();
-        }}
-      >
-        Remind me in 30 days
-      </button>
+      <div>
+        <a href="/recover/">Review copy options</a>
+        <button
+          type="button"
+          onClick={() => {
+            request.current++;
+            remindLater();
+            setDestination(null);
+            onDismiss();
+          }}
+        >
+          Remind me in 30 days
+        </button>
+      </div>
     </Notice>
   );
 }

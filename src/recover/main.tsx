@@ -43,7 +43,9 @@ function App() {
   const [done, setDone] = React.useState(false);
   const [sent, setSent] = React.useState(false);
   const [received, setReceived] = React.useState<Receipt | null>(null);
+  const [understood, setUnderstood] = React.useState(false);
   const [checked, setChecked] = React.useState(false);
+  const [disconnected, setDisconnected] = React.useState(false);
   const [removed, setRemoved] = React.useState(false);
   const channel = React.useRef<MessagePort | null>(null);
   const original = React.useRef<Receipt | null>(null);
@@ -51,8 +53,9 @@ function App() {
   const returnButton = React.useRef<HTMLButtonElement>(null);
   const confirmRemoval = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => {
-    if (sent) returnButton.current?.focus();
-  }, [sent, removed]);
+    if (sent && disconnected) document.querySelector<HTMLAnchorElement>("a.primary")?.focus();
+    else if (sent) returnButton.current?.focus();
+  }, [sent, removed, disconnected]);
   const [viaTab, setViaTab] = React.useState(false);
   const [download, setDownload] = React.useState("");
   const delivered = React.useRef(false);
@@ -222,10 +225,29 @@ function App() {
     const receipt = original.current;
     const target = peer.current;
     const port = channel.current;
-    if (!from || !checked || !receipt || !target || !port || removed || busy) return;
+    if (
+      !understood ||
+      !confirmRemoval.current?.open ||
+      !from ||
+      !checked ||
+      !receipt ||
+      !target ||
+      !port ||
+      removed ||
+      busy
+    )
+      return;
     confirmRemoval.current?.close();
     void run(async () => {
-      await removeAfterRecheck(receipt, target, port);
+      try {
+        await removeAfterRecheck(receipt, target, port);
+      } catch (error) {
+        setDisconnected(true);
+        port.close();
+        if (target.closed) throw new Error("The copy window closed. The original was kept.");
+        throw error;
+      }
+      port.postMessage("removed");
       resetVerifiedCopy();
       port.close();
       setRemoved(true);
@@ -271,13 +293,13 @@ function App() {
               <h2>Your copy on {location.hostname}</h2>
               <p>{received.summary}</p>
               <p>Copied {new Date(received.created).toLocaleString()}</p>
-              {viaTab && <p>Continue here to keep both copies. Changes won’t sync.</p>}
+              {viaTab && <p>Continue here to play on this site. Changes won’t sync.</p>}
             </section>
           )}
           <a ref={continueLink} className="primary" href="/">
             Continue to Legends
           </a>
-          {viaTab && received?.canRemove && channel.current && opener && (
+          {viaTab && !checked && received?.canRemove && channel.current && opener && (
             <section>
               <h2>Want to remove the original?</h2>
               <p>
@@ -288,11 +310,11 @@ function App() {
                 type="button"
                 disabled={checked}
                 onClick={() => {
-                  allowRecheck(channel.current!, received);
-                  setChecked(true);
-                  setStatus(
-                    "Copy checked. Return to the original window to decide whether to remove it.",
+                  allowRecheck(channel.current!, received, () =>
+                    setStatus("Original removed. Continue here to play your verified game."),
                   );
+                  setChecked(true);
+                  setStatus("Copy checked. Removal is managed in the original window.");
                   continueLink.current?.focus();
                   opener.focus();
                 }}
@@ -307,29 +329,40 @@ function App() {
           <h2>Verified on {new URL(from.to).hostname}</h2>
           <p>{original.current.summary}</p>
           <p>Copied {new Date(original.current.created).toLocaleString()}</p>
-          <button
-            type="button"
-            className="primary"
-            ref={returnButton}
-            onClick={() => {
-              if (peer.current && !peer.current.closed) peer.current.focus();
-              else
-                setStatus(
-                  "The copy window closed. Open Legends at " +
-                    new URL(from.to).hostname +
-                    " to check your progress.",
-                );
-            }}
-          >
-            Return to the copied game
-          </button>
-          {!removed && checked && (
+          {disconnected ? (
+            <a className="primary" href={from.to + "/"}>
+              Open the copied game
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="primary"
+              ref={returnButton}
+              onClick={() => {
+                if (peer.current && !peer.current.closed) peer.current.focus();
+                else {
+                  setDisconnected(true);
+                  setStatus(
+                    "The copy window closed. Open Legends at " +
+                      new URL(from.to).hostname +
+                      " to check your progress.",
+                  );
+                }
+              }}
+            >
+              Return to the copied game
+            </button>
+          )}
+          {!removed && !disconnected && checked && (
             <>
               <p>Keeping the original is safest. The two copies won’t sync.</p>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => confirmRemoval.current?.showModal()}
+                onClick={() => {
+                  setUnderstood(false);
+                  confirmRemoval.current?.showModal();
+                }}
               >
                 Remove original…
               </button>
@@ -348,13 +381,21 @@ function App() {
                 >
                   Keep original
                 </button>
-                <button type="button" onClick={erase}>
+                <label className="consent">
+                  <input
+                    type="checkbox"
+                    checked={understood}
+                    onChange={(event) => setUnderstood(event.target.checked)}
+                  />
+                  I understand this permanently removes the original from this browser.
+                </label>
+                <button type="button" disabled={!understood || busy} onClick={erase}>
                   Delete original from {location.hostname}
                 </button>
               </dialog>
             </>
           )}
-          {!removed && !checked && (
+          {!removed && !disconnected && !checked && (
             <p>
               {original.current.canRemove
                 ? "If you want to remove the original, check your copy in the new window first."

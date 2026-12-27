@@ -13,6 +13,13 @@ const timeout = 30_000;
 const remove = (page: Page) => page.getByRole("button", { name: /^Remove original/i });
 const erase = (page: Page) =>
   page.getByRole("button", { name: "Delete original from staging.blipit.net", exact: true });
+async function acknowledge(page: Page) {
+  const consent = page.getByRole("checkbox", { name: /I understand/ });
+  await expect(consent).not.toBeChecked();
+  await expect(erase(page)).toBeDisabled();
+  await consent.check();
+  await expect(erase(page)).toBeEnabled();
+}
 const checked = (page: Page) => page.getByRole("button", { name: "I checked my copy" });
 const useCopy = (page: Page) => page.getByRole("button", { name: "Use this copy" });
 const speed = (page: Page) => page.evaluate(() => localStorage.getItem("speed"));
@@ -134,6 +141,7 @@ test(
     const summary = /Harbor Summer.*Harbor vs East, inning 6, 7–2/;
     await expect(receiver.getByText(summary)).toBeVisible();
     await expect(page.getByRole("dialog").getByText(summary)).toBeVisible();
+    await acknowledge(page);
     await page.keyboard.press("Escape");
     await expect(erase(page)).toBeHidden();
     await expect(remove(page)).toBeFocused();
@@ -141,8 +149,10 @@ test(
     expect(await hasOriginal()).toBe(true);
 
     await remove(page).click();
+    await acknowledge(page);
     await erase(page).click();
     await expect(page.getByRole("status")).toContainText("Original removed", { timeout });
+    await expect(receiver.getByRole("status")).toContainText("Original removed");
     expect(await hasOriginal()).toBe(false);
     expect(await page.evaluate(() => localStorage.getItem("unrelated"))).toBe("leave alone");
     await receiver.reload();
@@ -165,6 +175,7 @@ test(
   async ({ page }) => {
     const original = await readProgress(page);
     const receiver = await requestRemoval(page);
+    await acknowledge(page);
     await erase(page).press("Enter");
     await expect(page.getByRole("status")).toContainText("Original removed", { timeout });
     await page.reload();
@@ -206,10 +217,12 @@ test.describe("When removing the original is unsafe", { tag: "@desktop-only" }, 
       }
       const status = page.getByRole("status");
       const old = await status.innerText();
+      await acknowledge(page);
       await erase(page).click();
       await expect(status).not.toHaveText(old, { timeout });
       await expect(status).toContainText(/original/i, { timeout });
       await expect(status).not.toContainText("Original removed");
+      await expect(remove(page)).toBeHidden();
       await page.reload();
       expect(await readProgress(page)).toEqual(before);
       if (!receiver.isClosed())

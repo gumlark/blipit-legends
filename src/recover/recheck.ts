@@ -3,8 +3,13 @@ import { type Receipt, removeOriginal, withVerifiedProfile } from "./portable";
 // This port belongs only to the two documents that exchanged the progress.
 // A stored receipt, a later navigation or a different tab can never grant removal.
 const timeout = 15000;
-export function allowRecheck(port: MessagePort, receipt: Receipt) {
+export function allowRecheck(port: MessagePort, receipt: Receipt, removed: () => void) {
   port.onmessage = (event) => {
+    if (event.data === "removed") {
+      removed();
+      port.close();
+      return;
+    }
     const reply = event.ports[0];
     if (event.data !== "verify" || !reply) return;
     void withVerifiedProfile(
@@ -28,7 +33,7 @@ export function allowRecheck(port: MessagePort, receipt: Receipt) {
 
 export async function removeAfterRecheck(receipt: Receipt, peer: Window, port: MessagePort) {
   const failure = new Error(
-    "Could not verify both games. Keep the original. Close other game windows and try again.",
+    "Could not verify both games. Your original was kept. Check your progress on each site.",
   );
   if (peer.closed) throw failure;
   const { port1, port2 } = new MessageChannel();
