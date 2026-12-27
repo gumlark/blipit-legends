@@ -9,21 +9,37 @@ export const currentMovement = (fit?: BodyMeasurements) =>
 const bounded = (value: number | undefined, low: number, high: number, fallback: number) =>
   value !== undefined && Number.isFinite(value) ? Math.max(low, Math.min(value, high)) : fallback;
 
-/** Keep a couple of rosters at most. Key by dimensions, never a player ID:
- * changing a look must invalidate the response even in the same session. */
-function profiles(build: (fit: BodyMeasurements) => BodyResponse) {
-  const recent = new Map<string, BodyResponse>();
+/** A simulation only needs seven numbers per build. Retain those through
+ * a league rotation without keeping thousands of animation clips alive.
+ * Both caches use exact dimensions, so edits never reuse an old response. */
+export function profiles(build: (fit: BodyMeasurements) => BodyResponse) {
+  const responses = new Map<string, BodyResponse>();
+  const clips = new Map<string, BodyResponse["rig"]>();
+  function remember(key: string, rig: BodyResponse["rig"]) {
+    if (clips.size >= 64) clips.delete(clips.keys().next().value!);
+    clips.set(key, rig);
+    return rig;
+  }
   return (fit: BodyMeasurements) => {
     const heightCm = bounded(fit.heightCm, 160, 215, 183);
     const weightKg = bounded(fit.weightKg, 45, 180, 84);
     const bulk = bounded(fit.bulk, -1, 1, 0);
     const softness = bounded(fit.softness, 0, 0.8, 0);
     const key = [heightCm, weightKg, bulk, softness].join("/");
-    const existing = recent.get(key);
+    const existing = responses.get(key);
     if (existing) return existing;
-    const response = build({ heightCm, weightKg, bulk, softness });
-    if (recent.size >= 64) recent.delete(recent.keys().next().value!);
-    recent.set(key, response);
+    const dimensions = { heightCm, weightKg, bulk, softness };
+    const { rig, ...support } = build(dimensions);
+    remember(key, rig);
+    const response = {
+      ...support,
+      // A broadcast can revisit a build after its poses were evicted.
+      get rig() {
+        return clips.get(key) ?? remember(key, build(dimensions).rig);
+      },
+    };
+    if (responses.size >= 2048) responses.delete(responses.keys().next().value!);
+    responses.set(key, response);
     return response;
   };
 }
@@ -44,7 +60,7 @@ export async function prepareBodies(
     for (const player of Object.values(roster)) {
       if (!active()) return;
       if (!player.physical) continue;
-      physics.bodyFor(player.physical);
+      void physics.bodyFor(player.physical).rig;
       if (now() - start >= 8) {
         await yieldFrame();
         start = now();

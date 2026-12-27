@@ -30,6 +30,26 @@ it("yields between expensive players, skips absent measurements and stops after 
   expect(yields).toBe(1);
 });
 
+it("keeps the league's support values after the corresponding clips are evicted", async () => {
+  const reference = (await loadGamePhysics()).body!;
+  const solve = vi.fn(() => reference);
+  const lookup = physics.profiles(solve);
+  const players = Array.from({ length: 200 }, (_, i) => ({ weightKg: 70 + i / 10 }));
+  const profiles = players.map(lookup);
+  expect(solve).toHaveBeenCalledTimes(200);
+  for (const player of players) expect(lookup(player).stop).toBe(reference.stop);
+  expect(solve).toHaveBeenCalledTimes(200);
+
+  // A camera needs poses again. The first read rebuilds the missing frames.
+  expect(profiles[0]!.rig).toBe(reference.rig);
+  expect(lookup({ ...players[0] }).rig).toBe(reference.rig);
+  expect(solve).toHaveBeenCalledTimes(201);
+  // Even the small responses have a limit when cycling through many leagues.
+  for (let i = 0; i < 2048; i++) lookup({ weightKg: 100 + i / 100 });
+  expect(lookup(players[0]!).stop).toBe(reference.stop);
+  expect(solve).toHaveBeenCalledTimes(2250);
+});
+
 it("lets the game start while other players are waiting for their first solve", async () => {
   const { loadGameEngine } = await import("./session");
   await loadGamePhysics();
