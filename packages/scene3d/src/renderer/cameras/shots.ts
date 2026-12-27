@@ -307,10 +307,11 @@ export const fovFor = (
   { span, whole }: Pick<Framing, "span" | "whole">,
   metres: number,
   aspect: number,
+  widest = 72,
 ): number => {
   // Upright screens cannot fit a wide scene and still show people: keep to the heart of it.
   const width = whole ? span[0] : span[0] * Math.min(1, 0.32 + aspect * 0.68);
   const height = Math.max(span[1], width / aspect);
   const fov = (2 * Math.atan(height / 2 / Math.max(1, metres)) * 180) / Math.PI;
-  return Math.min(72, Math.max(LONGEST, fov));
+  return Math.min(widest, Math.max(LONGEST, fov));
 };

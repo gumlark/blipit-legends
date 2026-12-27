@@ -53,6 +53,12 @@ it("keeps the return throw and advancing runners in the TV picture, including po
     for (const aspect of [390 / 844, 16 / 9]) {
       const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
       const rig = new CameraRig(camera);
+      if (aspect < 1) {
+        camera.aspect = 16 / 9;
+        rig.update({ script, time: cast!.t, replaying: false }, "auto", 1 / 30);
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
       for (let time = cast!.t; time < caught.t0 + 0.1; time += 1 / 30) {
         rig.update({ script, time, replaying: false }, "auto", 1 / 30);
         camera.updateMatrixWorld();

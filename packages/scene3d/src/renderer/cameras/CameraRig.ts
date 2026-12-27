@@ -75,6 +75,7 @@ export const onAir = (script: PlayScript, time: number): { shot: Shot; until: nu
 export class CameraRig {
   private kind: ShotKind | null = null;
   private place: Vec3 | null = null;
+  private aspect = 0;
   private operator: Operator | null = null;
   /** Aim x, y, z and lens angle on screen now. */
   private aim = [0, 1, 0, 30];
@@ -120,11 +121,22 @@ export class CameraRig {
     const framing = this.operator.at(time);
     const { position, target } = framing;
     this.metres = Math.hypot(...target.map((v, axis) => v - position[axis]));
-    const wanted = [...target, fovFor(framing, this.metres, this.camera.aspect)];
+    // On a tall screen a relay can span both foul lines. Give only this wide view
+    // a little more horizontal room, without changing fixed or replay lenses.
+    const widest = shot.includeRunners && upright ? 92 : undefined;
+    const wanted = [...target, fovFor(framing, this.metres, this.camera.aspect, widest)];
 
     // The same camera swings round to its next subject; any other is a cut.
     const moved = this.place && Math.hypot(...position.map((v, axis) => v - this.place![axis]));
-    if (kind !== this.kind || moved === null || moved > ONE_CAMERA) this.returning = 0;
+    // An aspect change invalidates the old lens. Easing from it crops the play
+    // for the first frames after rotating a phone or entering fullscreen.
+    if (
+      this.aspect !== this.camera.aspect ||
+      kind !== this.kind ||
+      moved === null ||
+      moved > ONE_CAMERA
+    )
+      this.returning = 0;
     else if (handover) {
       this.drift = this.aim.map((v, i) => v - wanted[i]);
       const picture =
@@ -132,6 +144,7 @@ export class CameraRig {
       this.returning = Math.hypot(...this.drift.slice(0, 3)) < SHORT_SWING * picture ? 1 : 0;
     }
     this.kind = kind;
+    this.aspect = this.camera.aspect;
     this.place = position;
     this.returning = Math.max(0, this.returning - dt / RETURN);
     const left = this.returning * this.returning * (3 - 2 * this.returning);
