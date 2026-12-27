@@ -30,7 +30,6 @@ const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 const MOST_BYTES = 5_000_000;
 /** Share of the calls that may be lost for want of a recording. */
 const SILENT = 0.03;
-const withShifts = { ...DEFAULT_MANAGER_DECISION_VALUES, defensiveShiftEnabled: true };
 
 let library: ClipLibrary;
 beforeAll(async () => {
@@ -226,7 +225,7 @@ describe.each([
     for (const seed of [1, 2, 3]) {
       await takeTurn();
       const initial = makeNamedMatchup(seed);
-      const { events } = playGame(seed, initial, withShifts);
+      const { events } = playGame(seed, initial, DEFAULT_MANAGER_DECISION_VALUES);
       beats.push(...airGame(events, initial, { style, pacing, ...(recorded ? { library } : {}) }));
     }
     return beats;

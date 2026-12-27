@@ -426,11 +426,6 @@ describe("manager decisions", () => {
     [{ kind: "ibb" }, "Yes, walk them", { type: "intentional_walk" }],
     [{ kind: "ibb_or_steal", ...steal }, "Skip", { type: "skip_decision" }],
     [
-      { kind: "defensive_shift" },
-      "Normal Alignment",
-      { type: "set_defensive_shift", payload: false },
-    ],
-    [
       { kind: "pinch_hitter", candidates, teamIdx: 0, lineupIdx: 3 },
       "Send up pinch hitter",
       {
@@ -971,7 +966,7 @@ describe("the card for a show the announcers promote", () => {
     const byHand = { position: 0, rate: 0.5, onSeek: vi.fn(), onRateChange: vi.fn() };
     update({}, { replay: { ...byHand, onExit: vi.fn() } });
     expect(card()).toBeNull();
-    update({ pendingDecision: { kind: "defensive_shift" } });
+    update({ pendingDecision: { kind: "bunt" } });
     expect(card()).toBeNull();
     update({ gameOver: true });
     expect(card()).toBeNull();
