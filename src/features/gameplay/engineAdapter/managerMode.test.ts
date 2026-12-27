@@ -349,25 +349,17 @@ describe("prompts", () => {
     },
   );
 
-  it("10, same: the shift is off by default and asked once a half inning at 0-0", () => {
-    expect(kind(midGame().pitch(HOSTS))).toBeNull();
+  it("ignores legacy shift settings for both the manager and the computer", () => {
     const decisionValues = settings({ defensiveShiftEnabled: true });
-    const game = midGame();
-    expect(kind(game.pitch({ ...HOSTS, decisionValues }))).toBe("defensive_shift");
-    const on = game.send({ type: "set_defensive_shift", payload: true });
-    expect(on).toMatchObject({ defensiveShift: true, defensiveShiftOffered: true });
-    expect(game.log.at(-1)).toBe(
-      "Hosts manager: Defensive shift on. The infield moves to the pull side.",
-    );
-    const more: string[] = [];
-    playWhile(
-      game,
-      { ...HOSTS, decisionValues },
-      (view) => view.atBat === 0,
-      (one) => more.push(one),
-    );
-    expect(more).not.toContain("defensive_shift");
-    expect(game.view().defensiveShift).toBe(false);
+    for (const choices of [HOSTS, WATCHING]) {
+      const game = midGame();
+      const before = game.view().pitchKey;
+      const view = game.pitch({ ...choices, decisionValues });
+      expect(view.pitchKey).toBeGreaterThan(before);
+      expect(view.pendingDecision).toBeNull();
+      expect(view.defensiveShift).toBe(false);
+      expect(view.decisionLog.some((entry) => entry.includes(":shift:"))).toBe(false);
+    }
   });
 
   it("11, same: a walk and a steal are never on offer at once", () => {
@@ -731,13 +723,6 @@ describe("computer manager", () => {
         "Hosts manager issues an intentional walk.",
         "The manager: intentional walk to set up the force out.",
       ],
-    },
-    {
-      name: "shifts",
-      off: { defensiveShiftEnabled: true },
-      spot: () => {},
-      logged: "shift:on",
-      told: ["Hosts manager: Defensive shift on. The infield moves to the pull side."],
     },
     {
       name: "protects the plate",

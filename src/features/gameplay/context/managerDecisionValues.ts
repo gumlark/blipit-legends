@@ -25,8 +25,8 @@
  *   here as the canonical fix; the new default 67 sits just above the realistic
  *   MLB break-even noise floor (~65–70 %) so the AI runs decisively when the
  *   numbers favor it without chasing high-variance attempts.
- * - defensiveShiftEnabled defaults to false to reflect the 2023 MLB shift ban
- *   (Rule 5.02(c)). Users can enable it for a pre-2023 / old-school experience.
+ * - Old saves may include an enabled shift preference. Leave the field in the
+ *   saved settings but disable future shift decisions for both managers.
  *
  * A/B experiment:
  * - Set `localStorage.__blip_ab_decision_variant = "b"` to opt into Variant B.
@@ -63,8 +63,7 @@ export interface ManagerDecisionValues {
   /**
    * Whether the steal option is offered to the human manager / attempted by
    * the AI. Default: true. When false, no steal is ever offered or attempted —
-   * a team-wide "stop sign" managerial directive (mirrors how `defensiveShiftEnabled`
-   * and `ibbEnabled` work for those tactics).
+   * a team-wide "stop sign" managerial directive.
    */
   stealEnabled: boolean;
 
@@ -86,11 +85,7 @@ export interface ManagerDecisionValues {
    */
   pinchHitterEnabled: boolean;
 
-  /**
-   * Whether the defensive shift is offered to the human manager / applied by
-   * the AI. Defaults to false to reflect the 2023 MLB shift ban. Enable for
-   * pre-2023 / old-school rules.
-   */
+  /** Retained for older saved settings. Always false after sanitizing. */
   defensiveShiftEnabled: boolean;
 
   /**
@@ -231,10 +226,7 @@ export const sanitizeManagerDecisionValues = (
       typeof raw.pinchHitterEnabled === "boolean"
         ? raw.pinchHitterEnabled
         : defaults.pinchHitterEnabled,
-    defensiveShiftEnabled:
-      typeof raw.defensiveShiftEnabled === "boolean"
-        ? raw.defensiveShiftEnabled
-        : defaults.defensiveShiftEnabled,
+    defensiveShiftEnabled: false,
     aiPitchingChangeAggressiveness: aggressiveness,
   };
 };

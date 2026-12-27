@@ -397,14 +397,12 @@ describe("backfillRestoredState", () => {
 
   // -------------------------------------------------------------------------
   // Manager decision fields round-trip through backfillRestoredState.
-  // These are part of State and must survive restore unchanged.
   // -------------------------------------------------------------------------
-  it("preserves pendingDecision when present in restored state", () => {
-    const restored = makeState({
-      pendingDecision: { kind: "defensive_shift" },
-    });
-    const result = backfillRestoredState(restored);
-    expect(result.pendingDecision).toEqual({ kind: "defensive_shift" });
+  it("clears only a retired shift question in a restored snapshot", () => {
+    const shift = makeState({ pendingDecision: { kind: "defensive_shift" } });
+    expect(backfillRestoredState(shift).pendingDecision).toBeNull();
+    const walk = makeState({ pendingDecision: { kind: "ibb" } });
+    expect(backfillRestoredState(walk).pendingDecision).toEqual({ kind: "ibb" });
   });
 
   it("defaults pendingDecision to null when absent from restored state", () => {

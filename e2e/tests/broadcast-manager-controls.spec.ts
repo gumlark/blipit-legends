@@ -23,7 +23,7 @@ import { createAutogenSeason, SOFTWARE_3D, waitForPicture } from "../utils/helpe
 test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
 
-const SHIFT = { question: "shift" } as const;
+const BUNT = { question: "bunt" } as const;
 const STEAL = { question: "steal", state: { inning: 5 } } as const;
 const QUIET = {
   state: {
@@ -78,7 +78,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
           );
       });
     await openIn(page, "classic");
-    await loadScenario(page, SHIFT);
+    await loadScenario(page, BUNT);
     await page.getByRole("button", { name: "Substitution", exact: true }).click();
     await page.getByTestId("manager-decision-tuning-toggle").click();
     const classic = await controls();
@@ -140,17 +140,20 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     });
   }
 
-  test("a kind of decision is offered once it is switched on", async ({ page }) => {
+  test("an older saved preference cannot bring back defensive shifts", async ({ page }) => {
     await openIn(page, "broadcast");
-    await loadScenario(page, { ...QUIET, managedTeam: 1 });
-    // Off by default, so the at-bat simply starts.
+    await loadScenario(page, {
+      ...QUIET,
+      managedTeam: 1,
+      decisionValues: { defensiveShiftEnabled: true },
+    });
     await expect.poll(() => pitchCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(decisionPanel(page)).toHaveCount(0);
     const panel = await openManager(page);
     await panel.getByTestId("manager-decision-tuning-toggle").click();
-    await panel.getByTestId("defensive-shift-enabled-toggle").check();
-    await playToDecision(page);
-    await expect(decisionPanel(page)).toContainText("Shift the infield?");
+    await expect(panel.getByTestId("ibb-enabled-toggle")).toBeChecked();
+    await expect(panel.getByText(/defensive shift/i)).toHaveCount(0);
+    expect((await playByPlay(page)).join()).not.toContain("Defensive shift on");
   });
 
   test("turning Manager Mode off lets a waiting game go on, and on again asks", async ({
@@ -346,7 +349,7 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
 
   test("a hidden page holds the timer", async ({ page }) => {
     await openIn(page, "broadcast");
-    await loadScenario(page, SHIFT);
+    await loadScenario(page, BUNT);
     await expect(decisionPanel(page)).toBeVisible();
     await setHidden(page, true);
     await expectTimerHeld(page);
@@ -360,11 +363,11 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
       localStorage.setItem("broadcastSettings", JSON.stringify(settings));
     });
     await openIn(page, "broadcast");
-    await loadScenario(page, SHIFT);
+    await loadScenario(page, BUNT);
     await expect(decisionPanel(page)).toBeVisible();
     await setHidden(page, true);
     const onLockScreen = () => page.evaluate(() => navigator.mediaSession.metadata?.artist);
-    await expect.poll(onLockScreen).toBe("Your call: shift?");
+    await expect.poll(onLockScreen).toBe("Your call: bunt?");
     await expectTimerHeld(page);
     await setHidden(page, false);
     await expect(decisionPanel(page)).toHaveCount(0, { timeout: 15_000 });
@@ -385,7 +388,7 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
 
   test("a dialog over the game holds the timer", async ({ page }) => {
     await openIn(page, "broadcast");
-    await loadScenario(page, SHIFT);
+    await loadScenario(page, BUNT);
     await expect(decisionPanel(page)).toBeVisible();
     await page.getByTestId("saves-button").click();
     await expect(page.getByTestId("saves-modal")).toBeVisible();

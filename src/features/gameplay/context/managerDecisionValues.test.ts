@@ -93,7 +93,7 @@ describe("sanitizeManagerDecisionValues", () => {
     expect(result.defensiveShiftEnabled).toBe(false);
   });
 
-  it("preserves all valid fields from a complete object", () => {
+  it("resets an old shift preference without changing the other fields", () => {
     const input = {
       stealMinOfferPct: 73,
       aiStealThreshold: 67,
@@ -105,7 +105,7 @@ describe("sanitizeManagerDecisionValues", () => {
       aiPitchingChangeAggressiveness: 75,
     };
     const result = sanitizeManagerDecisionValues(input);
-    expect(result).toEqual(input);
+    expect(result).toEqual({ ...input, defensiveShiftEnabled: false });
   });
 
   it("coerces non-boolean stealEnabled to default (true)", () => {

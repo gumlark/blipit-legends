@@ -170,10 +170,10 @@ export const useGameControls = ({
     !isEngineGame &&
     safeManagerMode &&
     pendingDecision !== null &&
-    (pendingDecision.kind === "defensive_shift"
-      ? atBat === leagueTeam
-      : !["ibb", "ibb_or_steal"].includes(pendingDecision.kind) && atBat !== leagueTeam);
-  const dropsQuestion = asksToWalkOwnBatter || asksOtherTeam;
+    !["ibb", "ibb_or_steal"].includes(pendingDecision.kind) &&
+    atBat !== leagueTeam;
+  const dropsQuestion =
+    asksToWalkOwnBatter || asksOtherTeam || pendingDecision?.kind === "defensive_shift";
   React.useEffect(() => {
     if (dropsQuestion) dispatch({ type: "skip_decision" });
   }, [dropsQuestion, dispatch]);

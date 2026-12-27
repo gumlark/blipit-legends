@@ -233,24 +233,28 @@ test("Resume Current Game is still there after reading the help", async ({ page 
 });
 
 test("a waiting decision holds its countdown and opens its own explanation", async ({ page }) => {
-  await loadFixture(page, "pending-decision.json");
+  await loadFixture(
+    page,
+    "pending-decision-pinch-hitter.json",
+    "pending-decision-pinch-hitter-teams.json",
+  );
   const panel = page.getByTestId("manager-decision-panel");
   await expect(panel).toBeVisible({ timeout: 10_000 });
   await page.getByTestId("instructions-help-button").click();
   await expect(
     page
       .frameLocator('[data-testid="instructions-frame"]')
-      .getByRole("heading", { name: "Deploy defensive shift?" }),
+      .getByRole("heading", { name: "Pinch hitter?" }),
   ).toBeInViewport();
   // On narrow screens a bar names the section being read.
   const sectionBar = page
     .frameLocator('[data-testid="instructions-frame"]')
     .locator(".display-current");
-  if (await sectionBar.isVisible()) await expect(sectionBar).toHaveText("Deploy defensive shift?");
+  if (await sectionBar.isVisible()) await expect(sectionBar).toHaveText("Pinch hitter?");
   await expect(panel.getByText("timer paused")).toBeVisible();
   await page.getByTestId("instructions-close-button").click();
   await expect(panel.getByText("timer paused")).toBeHidden();
-  await panel.getByRole("button", { name: "Normal Alignment" }).click();
+  await panel.getByRole("button", { name: "Skip" }).click();
   await expect(panel).toBeHidden();
 });
 
