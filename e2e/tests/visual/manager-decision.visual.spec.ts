@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { disableAnimations, loadFixture, resetAppState } from "../../utils/helpers";
+import { disableAnimations, importDecision, loadFixture, resetAppState } from "../../utils/helpers";
 
 /**
  * Visual regression snapshots for the Manager Decision Panel.
@@ -21,16 +21,13 @@ test.describe("Visual — Manager decision panel", { tag: "@desktop-only" }, () 
    * Manager decision panel screenshot — captures the DecisionPanel UI that
    * appears when Manager Mode is active and a decision point is reached.
    *
-   * Uses a pre-crafted save fixture (pending-decision.json) that already has
-   * pendingDecision set to "defensive_shift", making this test instant instead
-   * of waiting up to 120 s for autoplay to reach a decision point.
+   * Start at a 3–0 count, with the batting team managed.
    *
    * Restricted to desktop because the panel layout is identical across viewports.
    */
   test("manager decision panel screenshot", async ({ page }) => {
-    await loadFixture(page, "pending-decision.json");
-    // The fixture has pendingDecision=defensive_shift and managerMode=true,
-    // so the panel is visible immediately after load.
+    await importDecision(page, "3-0 count");
+
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
 
     // Snapshot just the decision panel itself so the screenshot is stable
@@ -88,7 +85,7 @@ test.describe(
 // Captures the expanded "Decision Tuning" panel inside the Manager Mode
 // Controls sidebar.  The panel is collapsed by default; this test clicks the
 // toggle to expand it and screenshots the resulting panel.
-// Uses the pending-decision.json fixture which already carries managerMode=true,
+// Uses a managed 3–0 count,
 // so the toggle is visible without any extra interaction.
 // Restricted to desktop only.
 test.describe(
@@ -106,7 +103,7 @@ test.describe(
      * Screenshots the expanded panel element for visual regression coverage.
      */
     test("decision tuning panel expands and shows controls", async ({ page }) => {
-      await loadFixture(page, "pending-decision.json");
+      await importDecision(page, "3-0 count");
 
       // The fixture has managerMode=true, so the Decision Tuning toggle is
       // present inside the Manager Mode Controls area immediately after load.

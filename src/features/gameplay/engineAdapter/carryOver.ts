@@ -337,12 +337,9 @@ const resumeQuestion = (game: Game, pending: State["pendingDecision"]): Game["op
   const team = teams[batting];
   const batter = team.batting[team.up];
   if (!batter) return null;
-  const side =
-    pending.kind === "defensive_shift" || pending.kind === "ibb" ? other(batting) : batting;
+  const side = pending.kind === "ibb" ? other(batting) : batting;
   const base = { id: "carried-question", seat: { role: "manager" as const, side } };
   switch (pending.kind) {
-    case "defensive_shift":
-      return { ...base, kind: "shift", context: { batter }, ifSilent: "normal" };
     case "ibb":
       return { ...base, kind: "intentionalWalk", context: { batter }, ifSilent: "pitch" };
     case "bunt":
@@ -398,8 +395,8 @@ export const carryOver = (old: State, id: string, seed: number): CarriedGame | n
     })),
   });
   const empty = openBook(game.setup);
-  // Before the first pitch there is nothing to carry over but the teams.
-  if (state.pitchKey === 0 && !state.gameOver && !old.pendingDecision) {
+  // A manager may already have set the alignment before the first pitch.
+  if (state.pitchKey === 0 && !state.gameOver && !old.pendingDecision && !state.defensiveShift) {
     const running = { game, book: empty, current: [], closed: [] };
     return { game: saveGame(running), view: show(state, running) };
   }
@@ -416,8 +413,7 @@ export const carryOver = (old: State, id: string, seed: number): CarriedGame | n
   if (question) {
     carried.open = question;
     carried.held = [`${question.seat.side}:manager`];
-    const mark = question.kind === "shift" ? "half:shift" : question.kind;
-    if (!now.asked.includes(mark)) now.asked.push(mark);
+    if (!now.asked.includes(question.kind)) now.asked.push(question.kind);
     state.pendingDecision = decisionFor(state, question);
   }
   const running = { game: carried, book: { ...book, next: 1 }, current: [], closed: [] };

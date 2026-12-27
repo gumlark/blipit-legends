@@ -9,8 +9,6 @@ import { ActionButton, Odds, Prompt, SkipButton } from "./styles";
 type Props = {
   pendingDecision: DecisionType;
   strategy: Strategy;
-  /** Which side the next batters hit from, for example "L, R, R". */
-  dueUpSides?: string;
   onSkip: () => void;
   onDispatch: (action: { type: string; payload?: unknown }) => void;
 };
@@ -18,7 +16,6 @@ type Props = {
 const DecisionButtons: React.FunctionComponent<Props> = ({
   pendingDecision,
   strategy,
-  dueUpSides,
   onSkip,
   onDispatch,
 }) => {
@@ -127,20 +124,6 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
           onSkip={onSkip}
           onDispatch={onDispatch}
         />
-      );
-    case "defensive_shift":
-      return (
-        <>
-          <Prompt>Shift the infield?</Prompt>
-          <Odds>Helps against lefties only.{dueUpSides ? ` Due up: ${dueUpSides}.` : ""}</Odds>
-          <ActionButton onClick={() => onDispatch({ type: "set_defensive_shift", payload: true })}>
-            Shift On
-          </ActionButton>
-          <ActionButton onClick={() => onDispatch({ type: "set_defensive_shift", payload: false })}>
-            Normal Alignment
-          </ActionButton>
-          <SkipButton onClick={onSkip}>Skip</SkipButton>
-        </>
       );
     default:
       return null;

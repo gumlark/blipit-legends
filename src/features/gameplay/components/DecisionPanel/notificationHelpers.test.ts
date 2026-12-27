@@ -171,12 +171,6 @@ describe("getNotificationBody – new decision types", () => {
       getNotificationBody({ kind: "pinch_hitter", candidates: [], teamIdx: 0, lineupIdx: 0 }),
     ).toBe("Nobody is left on the bench. Pick a batting style.");
   });
-
-  it("returns defensive_shift message", () => {
-    expect(getNotificationBody({ kind: "defensive_shift" })).toBe(
-      "Shift the infield? Helps against left-handed batters.",
-    );
-  });
 });
 
 describe("getNotificationActions – new decision types", () => {
@@ -197,12 +191,7 @@ describe("getNotificationActions – new decision types", () => {
     ]);
   });
 
-  it("returns defensive_shift actions with shift_on, shift_off, and skip", () => {
-    const actions = getNotificationActions({ kind: "defensive_shift" });
-    expect(actions).toEqual([
-      { action: "shift_on", title: "Shift On" },
-      { action: "shift_off", title: "Normal" },
-      { action: "skip", title: "Skip" },
-    ]);
+  it("does not offer retired shift actions", () => {
+    expect(getNotificationActions({ kind: "defensive_shift" })).toEqual([]);
   });
 });

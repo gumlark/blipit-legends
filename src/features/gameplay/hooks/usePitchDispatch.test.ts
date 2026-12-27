@@ -39,7 +39,7 @@ describe("usePitchDispatch", () => {
 
   it("dispatches strike when swing (random < swingRate)", () => {
     const dispatch = vi.fn();
-    const state = makeState({ defensiveShiftOffered: true });
+    const state = makeState();
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0)
       .mockReturnValueOnce(0.001)
@@ -70,7 +70,7 @@ describe("usePitchDispatch", () => {
     // swing outcome (0.9→90≥64→contact), contact roll (0.0→0<25→hard),
     // hit type roll (0.5→50 ≥ 40 and < 75 → line_drive).
     const dispatch = vi.fn();
-    const state = makeState({ defensiveShiftOffered: true });
+    const state = makeState();
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
       .mockReturnValueOnce(0.001) // swing roll: 1 < 390 → swing
@@ -121,7 +121,7 @@ describe("usePitchDispatch", () => {
   it("dispatches hit: hard contact + typeRoll 15-39 → deep_fly", () => {
     // Hard contact (contactRoll=0 < 25) + typeRoll=17 (17 < 40 → deep_fly).
     const dispatch = vi.fn();
-    const state = makeState({ defensiveShiftOffered: true });
+    const state = makeState();
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
       .mockReturnValueOnce(0.001) // swing
@@ -155,7 +155,7 @@ describe("usePitchDispatch", () => {
   it("dispatches hit: hard contact + typeRoll 40-74 → line_drive", () => {
     // Hard contact (contactRoll=0 < 25) + typeRoll=50 (40 ≤ 50 < 75 → line_drive).
     const dispatch = vi.fn();
-    const state = makeState({ defensiveShiftOffered: true });
+    const state = makeState();
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
       .mockReturnValueOnce(0.001) // swing
@@ -189,7 +189,7 @@ describe("usePitchDispatch", () => {
   it("dispatches hit: hard contact + typeRoll 15-39 → deep_fly (balanced strategy)", () => {
     // Hard contact (contactRoll=0 < 25) + typeRoll=17 (17 < 40 → deep_fly).
     const dispatch = vi.fn();
-    const state = makeState({ defensiveShiftOffered: true });
+    const state = makeState();
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
       .mockReturnValueOnce(0.001) // swing
@@ -222,7 +222,7 @@ describe("usePitchDispatch", () => {
 
   it("dispatches hit: hard contact + typeRoll 40-74 → line_drive (balanced strategy)", () => {
     const dispatch = vi.fn();
-    const state = makeState({ defensiveShiftOffered: true });
+    const state = makeState();
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
       .mockReturnValueOnce(0.001) // swing
@@ -258,7 +258,7 @@ describe("usePitchDispatch — power strategy hits", () => {
   // power swing rate: computeSwingRate(0, { strategy: "power", pitchType: "fastball" }) = round(390 * 0.95) = 371
   // Contact path: swing roll 0.001 (1<371), swing outcome 0.9 (90≥64→contact)
   const makeHitState = (contactRoll: number, typeRoll: number) => {
-    const state = makeState({ defensiveShiftOffered: true });
+    const state = makeState();
     vi.spyOn(rngModule, "random")
       .mockReturnValueOnce(0.0) // pitch type → fastball
       .mockReturnValueOnce(0.001) // swing roll: 1 < 371 → swing
@@ -362,7 +362,6 @@ describe("usePitchDispatch — suppressNextDecision", () => {
       baseLayout: [0, 0, 0],
       outs: 0,
       suppressNextDecision: true,
-      defensiveShiftOffered: true, // already offered, so shift prompt is skipped
     });
     const { result } = renderHook(() =>
       usePitchDispatch({
@@ -393,7 +392,6 @@ describe("usePitchDispatch — suppressNextDecision", () => {
     vi.spyOn(rngModule, "random").mockReturnValue(0.5);
     const state = makeState({
       suppressNextDecision: true,
-      defensiveShiftOffered: true, // skip shift check; focus on suppress clear
     });
     const { result } = renderHook(() =>
       usePitchDispatch({
@@ -431,7 +429,6 @@ describe("usePitchDispatch — AI intentional walk (pitch-replacing)", () => {
       balls: 0,
       strikes: 0,
       suppressNextDecision: false,
-      defensiveShiftOffered: true, // skip shift check; focus on IBB
     });
     const { result } = renderHook(() =>
       usePitchDispatch({
@@ -518,37 +515,31 @@ describe("usePitchDispatch — intentional walk belongs to the fielding team", (
   });
 });
 
-describe("usePitchDispatch — AI defensive shift (no dead tick)", () => {
-  it("dispatches set_defensive_shift AND a normal pitch in the same tick", () => {
-    // AI defensive shift is always applied at 0-0 count when not yet offered.
-    // After dispatching the shift, pitching must still proceed in the same tick
-    // so no dead click/interval is introduced.
+describe("usePitchDispatch — retired shift preference", () => {
+  it.each([true, false])("pitches normally with managerMode=%s", (managerMode) => {
     const dispatch = vi.fn();
     vi.spyOn(rngModule, "random").mockReturnValue(0.5);
-    const state = makeState({
-      defensiveShiftOffered: false, // shift not yet offered — AI will apply it
-      balls: 0,
-      strikes: 0,
-      atBat: 0, // away team batting; home team (1) is fielding (unmanaged)
-    });
+    const state = makeState({ defensiveShiftOffered: false, balls: 0, strikes: 0, atBat: 0 });
     const { result } = renderHook(() =>
       usePitchDispatch({
         dispatch,
         currentState: state,
-        managerMode: false,
+        managerMode,
         strategy: "balanced",
-        managedTeam: 0,
+        managedTeam: 1,
         skipDecision: false,
-        dispatchLog: undefined,
-        allTeamPitcherRoles: [{}, {}],
         decisionValues: { ...DEFAULT_MANAGER_DECISION_VALUES, defensiveShiftEnabled: true },
       }),
     );
     act(() => {
       result.current();
     });
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "set_defensive_shift" }));
-    // A normal pitch must ALSO be dispatched in the same tick (no dead tick).
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "set_defensive_shift" }),
+    );
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "set_pending_decision" }),
+    );
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: expect.stringMatching(/^(strike|foul|hit|wait)$/) }),
     );
@@ -623,7 +614,6 @@ describe("usePitchDispatch — AI steal threshold gate (aiStealThreshold)", () =
   it("AI attempts steal when successPct (70) > aiStealThreshold (65) but NOT > stealMinOfferPct (70)", () => {
     const dispatch = vi.fn();
     // Runner on 1st, no runner on 2nd — steal 2nd candidate.
-    // defensiveShiftOffered=true so the shift check is skipped cleanly.
     const state = makeState({
       baseLayout: [1, 0, 0],
       outs: 0,
@@ -632,7 +622,6 @@ describe("usePitchDispatch — AI steal threshold gate (aiStealThreshold)", () =
       inning: 4,
       score: [0, 0],
       suppressNextDecision: false,
-      defensiveShiftOffered: true,
     });
 
     const { result } = renderHook(() =>
@@ -669,7 +658,6 @@ describe("usePitchDispatch — AI steal threshold gate (aiStealThreshold)", () =
       inning: 4,
       score: [0, 0],
       suppressNextDecision: false,
-      defensiveShiftOffered: true,
     });
 
     const { result } = renderHook(() =>
