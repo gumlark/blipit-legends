@@ -3,8 +3,9 @@ import { getMotionInfo } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { flightSpanAt } from "@blipit/scene3d/timeline/flightSpan";
 import { sampleActor, sampleBall, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -86,10 +87,10 @@ const gone = ({ result, before }: PitchEvent): boolean =>
   result === "homerun" && before.outs < 2 && (!!before.baseLayout[1] || !!before.baseLayout[2]);
 
 /** The first flight off the bat. */
-const flyOf = (script: PlayScript): Extract<BallSegment, { kind: "flight" }> => {
-  const contactAt = contactOf(script);
-  for (const b of script.ball) if (b.kind === "flight" && b.t0 >= contactAt) return b;
-  throw new Error("nothing hit");
+const flyOf = (script: PlayScript) => {
+  const flight = flightSpanAt(script.ball, contactOf(script));
+  if (!flight) throw new Error("nothing hit");
+  return flight;
 };
 
 /** Metres to either side that a fielder covers without a dive. */

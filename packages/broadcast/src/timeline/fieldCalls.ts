@@ -2,8 +2,10 @@ import type { DefensivePosition, GroundPoint } from "@blipit/scene3d/field/geome
 import { DEFENSIVE_POSITIONS, distance } from "@blipit/scene3d/field/geometry";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { FlightSpan } from "@blipit/scene3d/timeline/flightSpan";
+import { flightSpanAt } from "@blipit/scene3d/timeline/flightSpan";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole, BallSegment, Cue, PlayerCall } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, Cue, PlayerCall } from "@blipit/scene3d/timeline/types";
 
 import type { PlayScript } from "./playScript";
 
@@ -12,8 +14,6 @@ import type { PlayScript } from "./playScript";
  * moment, such as somebody standing under the ball or a runner on the move. It never follows from
  * how the play ends, or regular viewers would learn to hear the result.
  */
-
-type Flight = Extract<BallSegment, { kind: "flight" }>;
 
 /** Four men share the field: one for the outfield, one at short, one for the other infielders. */
 export type PlayerVoice = "outfield" | "infield" | "short" | "catcher";
@@ -74,7 +74,7 @@ const speaksUp = ({ event }: PlayScript): boolean =>
   cosmeticFor(`shout:${event.before.gameInstanceId ?? ""}:${event.seq}`).chance(SPEAKS_UP);
 
 /** Whoever is under a high ball claims it, and a teammate close by leaves it to them. */
-const underIt = (script: PlayScript, ball: Flight): Cue[] => {
+const underIt = (script: PlayScript, ball: FlightSpan): Cue[] => {
   const by = DEFENSIVE_POSITIONS.find((role) => role === script.hit?.fielder);
   if (!by || ball.t1 - ball.t0 < HANG) return [];
   const down: GroundPoint = [ball.to[0], ball.to[2]];
@@ -124,10 +124,7 @@ const runnerGoes = (script: PlayScript): Cue[] => {
 
 export const fieldCalls = (script: PlayScript): Cue[] => {
   if (script.event.kind === "steal") return runnerGoes(script);
-  const contactAt = contactOf(script);
-  const hit = script.ball.find(
-    (leg): leg is Flight => leg.kind === "flight" && leg.t0 >= contactAt - 0.01,
-  );
+  const hit = flightSpanAt(script.ball, contactOf(script));
   return hit ? [...underIt(script, hit), ...whereTo(script)] : [];
 };
 

@@ -32,6 +32,7 @@ import {
   pivotSpot,
   QUICK_TROT,
   roundTheBases,
+  slideFor,
 } from "./inPlay";
 import { keepApart } from "./keepApart";
 import { cueOuts } from "./outCalls";
@@ -42,6 +43,7 @@ import {
   dropsFrom,
   legsThrough,
   partOf,
+  recordedThrow,
   TICKS,
   trackedKeys,
   untilPicked,
@@ -237,7 +239,10 @@ export class Defense {
     // A short hop can roll on to the fielder. An airborne catch must
     // meet the recorded flight before its first bounce or wall contact.
     const t =
-      step.type === "fielded" && step.inAir ? this.clock(step.tick) : this.meets(role, step.tick);
+      step.type === "fielded" &&
+      (step.touchTick !== undefined || step.inAir || this.play.path?.spins)
+        ? this.clock(step.touchTick ?? step.tick)
+        : this.meets(role, step.tick);
     const at = this.flies(t);
     const way = this.wayFor(role);
     const stands = spotOn(way, t);
@@ -349,6 +354,21 @@ export class Defense {
     return role === "C" && !this.play.path && !this.first ? "catcher_throw" : "field_throw";
   }
 
+  /** A non-force runner has only just beaten the throw. The sweep still follows the catch. */
+  private lateSwipe(bag: Bag, tick: number): boolean {
+    if (bag !== 1 && bag !== 2) return false;
+    const { touch, catch: takes } = getMotionInfo("field_tag").markers;
+    const sweep = (touch! - takes!) * TICKS;
+    return this.play.steps.some((step) => {
+      if (step.type !== "touched" || step.bag !== bag + 1) return false;
+      if (tick < step.tick || tick - step.tick > sweep) return false;
+      const move = this.live.event.moves.find((m) => m.playerId === step.runner);
+      return (
+        move?.to === bag && move.from !== bag && slideFor(this.live, move, bag)?.against === "throw"
+      );
+    });
+  }
+
   private receive({
     from,
     to,
@@ -382,6 +402,11 @@ export class Defense {
       (one) =>
         one.type === "out" && one.out.how === "tag" && this.clock(one.out.tick) - arrive < 0.8,
     );
+    const swipe =
+      covers &&
+      next.type === "fielded" &&
+      !turns &&
+      (tagged || (!throwsOn && this.lateSwipe(bag, next.tick)));
     const thrownFrom = draft.get(from).where(release).at;
     const spot = turns
       ? pivotSpot(catcher, { bag: bag!, from: thrownFrom, onward: onward! })
@@ -391,7 +416,7 @@ export class Defense {
     const near = distance(thrownFrom, spot) < TOSS;
     const catchMotion: MotionName = turns
       ? "field_pivot"
-      : covers && tagged
+      : swipe
         ? "field_tag"
         : covers && bag === 0
           ? "field_stretch_first"
@@ -424,6 +449,18 @@ export class Defense {
       to,
       release: leaves,
       arrive,
+      path:
+        step.path && next.tick > step.tick
+          ? (hand, glove) =>
+              recordedThrow(
+                step.path!,
+                (next.tick - step.tick) / TICKS,
+                leaves,
+                arrive,
+                hand,
+                glove,
+              )
+          : undefined,
       throwMotion: pivoting ? null : near ? "field_toss" : this.throwsWith(from),
       catchMotion: onTheRun ? null : catchMotion,
       onward: turns ? onward : undefined,
@@ -433,7 +470,7 @@ export class Defense {
     this.free.set(from, leaves + FREE.throw);
     const busy = turns ? lets - takes + FREE.throw : onTheRun ? SLOWS_DOWN : FREE.catch;
     this.free.set(to, arrive + busy);
-    if (tagged && covers) {
+    if (swipe && !onTheRun) {
       const { touch = 0.68, catch: gets = 0.36 } = getMotionInfo("field_tag").markers;
       const [x, z] = edgeOf(bag!);
       catcher.reach("glove", arrive + touch - gets, [x, 0.25, z], 0.3);
