@@ -7,7 +7,7 @@ import type { Strategy } from "@feat/gameplay/context/playerTypes";
 /** The engine works with exact chances; the screens show whole percents. */
 export const percent = (chance: number): number => Math.round(chance * 100);
 
-/** Ranked as today's game ranks them. The engine's own order is for the computer's choice. */
+/** Show the panel’s ranking. The computer manager uses its own order. */
 const pinchHitters = (view: State, { context }: QuestionOf<"pinchHitter">): DecisionType => {
   const shown = describePinchHitters(view);
   return {

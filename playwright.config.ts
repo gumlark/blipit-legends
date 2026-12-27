@@ -109,7 +109,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
-        "**/new-engine.spec.ts",
+        "**/engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -124,7 +124,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
-        "**/new-engine.spec.ts",
+        "**/engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -139,7 +139,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
-        "**/new-engine.spec.ts",
+        "**/engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -154,7 +154,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
-        "**/new-engine.spec.ts",
+        "**/engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -169,7 +169,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
-        "**/new-engine.spec.ts",
+        "**/engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",

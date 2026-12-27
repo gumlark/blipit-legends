@@ -4,7 +4,7 @@ import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 
-/** Ticks of the engine in a second. */
+/** Simulation ticks per second. */
 export const TICKS = 50;
 
 /** Where the ball was at a moment of the script. */

@@ -27,7 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
 
@@ -421,8 +421,8 @@ describe("buildSeasonGameSetup", () => {
       rulesetVersion: MEASUREMENT_EFFECTS_RULESET - 1,
     });
     const oldRulesSetup = await buildSeasonGameSetup(db, game, home, away, null);
-    const currentGame = startNewEngineGame(183, buildSetTeamsPayload(setup));
-    const oldRulesGame = startNewEngineGame(183, buildSetTeamsPayload(oldRulesSetup));
+    const currentGame = startEngineGame(183, buildSetTeamsPayload(setup));
+    const oldRulesGame = startEngineGame(183, buildSetTeamsPayload(oldRulesSetup));
     for (const [seasonTeam, side] of [
       [home, "home"],
       [away, "away"],

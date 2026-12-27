@@ -1,7 +1,6 @@
 /**
- * Moves the unfinished games of the old engine, and its other saves, to the new one. Every game
- * is written in its new form before the old one is deleted, so one that can't be moved, or that
- * the app closes on, is still there as it was.
+ * Convert snapshot saves to sessions. Store each session before deleting its source so
+ * the original remains available if conversion fails or the app closes mid-write.
  */
 import { SAVE_FORMAT } from "@blipit/engine";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
@@ -36,6 +35,7 @@ import { findStoredDocs, readStoredDocs, writeStoredDoc } from "@storage/storedD
 import type { SaveRecord, TeamRecord } from "@storage/types";
 
 import { type CarriedGame, carryOver } from "./carryOver";
+import { recoverMissingRoster } from "./recoverMissingRoster";
 
 /** A tab that the browser has put to sleep can hold the lock for as long as it sleeps. */
 const MAX_WAIT_MS = 5000;
@@ -75,10 +75,11 @@ const inTurn = <T>(task: () => Promise<T>): Promise<T> => {
 
 const toNumber = (seed: string): number => (parseInt(seed, 36) || 0) >>> 0;
 
-const withLabels = async (db: BallgameDb, state: State): Promise<State> => {
+const withLabels = async (db: BallgameDb, state: State, recover = false): Promise<State> => {
   const teams = (await db.teams.findByIds(state.teams ?? []).exec()).values();
   const known = [...teams].map((team) => team.toJSON() as unknown as TeamRecord);
-  return { ...state, teamLabels: resolveRestoreLabels(state, known as never) };
+  const labeled = { ...state, teamLabels: resolveRestoreLabels(state, known as never) };
+  return recover ? recoverMissingRoster(db, labeled, known) : labeled;
 };
 
 interface NewRecord extends Pick<EngineGameRecord, "id" | "seasonGameId" | "updated"> {
@@ -115,7 +116,7 @@ const asResumable = ({ id, body }: EngineGameRecord): ResumableGame | null => {
   const { view, setup, seed, name } = body.app;
   if (!view || !setup || seed === undefined) return null;
   const stateSnapshot = { state: view, rngState: null };
-  return { id, seed, setup, name, stateSnapshot, onNewEngine: true };
+  return { id, seed, setup, name, stateSnapshot, onEngine: true };
 };
 
 const read = async (db: BallgameDb, id: string) =>
@@ -147,7 +148,12 @@ const isTaken = async (db: BallgameDb, id: string, isOver: boolean): Promise<boo
   // A game that is over adds nothing to that result.
   (!isOver && (await readStoredDocs(db.completedGames, [id])).length > 0);
 
-const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Moved> => {
+const moveSave = async (
+  db: BallgameDb,
+  saveId: string,
+  recover = false,
+  attempt = 1,
+): Promise<Moved> => {
   const [stored] = await readStoredDocs<SaveRecord>(db.saves, [saveId]);
   const before = await findCarriedFrom(db, saveId);
   if (!stored) return before.length > 0 ? asResumable(before[0]) : undefined;
@@ -172,7 +178,7 @@ const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Mo
   const isOver = stateSnapshot.state.gameOver === true;
   const id = (await isTaken(db, ownId, isOver)) ? generateGameInstanceId() : ownId;
 
-  const labeled = await withLabels(db, stateSnapshot.state);
+  const labeled = await withLabels(db, stateSnapshot.state, recover && !leagueGame);
   const carried = carryOver(labeled, id, toNumber(seed));
   if (!carried) return null;
   if (id !== ownId) carried.view.countsAs = ownId;
@@ -185,14 +191,14 @@ const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Mo
     carriedAt: updatedAt,
   };
   if (!(await store(db, { id, seasonGameId: "", updated: updatedAt, carried, app }))) {
-    if (attempt < MAX_ATTEMPTS) return moveSave(db, saveId, attempt + 1);
+    if (attempt < MAX_ATTEMPTS) return moveSave(db, saveId, recover, attempt + 1);
     throw new Error(`There is a game ${id} already`);
   }
   const old = await deleteOld(stored);
   if (old === "gone" || (old === "changed" && attempt < MAX_ATTEMPTS)) {
     await removeEngineGame(db, id);
     // The player deleted it meanwhile or played on, or another tab moved it.
-    return moveSave(db, saveId, attempt + 1);
+    return moveSave(db, saveId, recover, attempt + 1);
   }
   if (left?.id === saveId) {
     const { game, view } = carried;
@@ -209,10 +215,11 @@ const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Mo
 const moveLeagueGame = async (
   db: BallgameDb,
   { seed, setup, stateSnapshot, chosen }: SeasonGameProgress,
+  signal?: AbortSignal,
 ): Promise<Moved> => {
   const id = setup.seasonGameId;
-  // A note can be older than the game: one from an older version of the app in another tab, or one
-  // that was left when there was no room for a new one.
+  // A progress note can lag behind the session if another tab uses a previous app version
+  // or storage was full when the note was last written.
   const isOlder = ({ body }: EngineGameRecord): boolean =>
     (body.app.view?.pitchKey ?? 0) < (stateSnapshot.state.pitchKey ?? 0);
   // A game that is over has a result, which only waits to be counted.
@@ -223,7 +230,7 @@ const moveLeagueGame = async (
     return asResumable(record);
   };
   const existing = await read(db, id);
-  if (existing && !isReplaced(existing)) return goOnWith(existing);
+  if (existing && !isReplaced(existing)) return signal ? null : goOnWith(existing);
 
   const labeled = await withLabels(db, stateSnapshot.state);
   const carried = carryOver(labeled, id, toNumber(seed));
@@ -231,17 +238,33 @@ const moveLeagueGame = async (
   const [awayTeam, homeTeam] = carried.view.teamLabels;
   const now = Date.now();
   const app = { name: `${awayTeam} vs ${homeTeam}`, seed, createdAt: now, setup, carriedFrom: id };
-  await store(db, { id, seasonGameId: id, updated: now, carried, app }, isReplaced);
-  if (existing) await removeHalves(db, id);
+  signal?.throwIfAborted();
+  const stored = await store(db, { id, seasonGameId: id, updated: now, carried, app }, isReplaced);
+  if (!stored && signal) return null;
+  if (existing && stored) await removeHalves(db, id);
   return goOnWith((await read(db, id))!);
 };
 
 /**
- * Moves one game, if that wasn't done before.
+ * Choosing an older league save can displace a later checkpoint. Keep the current one
+ * until the selection has converted and the replacement is stored under the league id.
+ */
+export const carryOverLeagueChoice = (
+  db: BallgameDb,
+  progress: SeasonGameProgress,
+  signal: AbortSignal,
+): Promise<boolean> =>
+  inTurn(async () => {
+    signal.throwIfAborted();
+    if (!(await isSeasonGameOpen(progress.setup.seasonGameId, async () => db))) return false;
+    return Boolean(await moveLeagueGame(db, { ...progress, chosen: true }, signal));
+  });
+
+/**
+ * Convert one snapshot save or reuse the session created by a previous conversion.
  *
- * @returns The game to open in its place, or null when it can't go on: it was saved before saves
- * said who plays. It stays as it is then.
- * @throws `SaveIsGone` when it isn't there any more, and another error when it can't be moved now.
+ * @returns The session to open, or null if the snapshot lacks the required roster data.
+ * @throws `SaveIsGone` if the original was deleted, or a storage error if conversion fails.
  */
 export const carryOverGame = (game: ResumableGame): Promise<ResumableGame | null> =>
   inTurn(async () => {
@@ -255,7 +278,7 @@ export const carryOverGame = (game: ResumableGame): Promise<ResumableGame | null
           ...{ seed, stateSnapshot, chosen },
           setup: { ...setup, seasonGameId },
         })
-      : await moveSave(db, game.id);
+      : await moveSave(db, game.id, true);
     if (moved === undefined) throw new SaveIsGone(game.id);
     return moved;
   });

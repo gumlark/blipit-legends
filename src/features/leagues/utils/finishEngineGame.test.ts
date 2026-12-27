@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { newEngine } from "@feat/gameplay/engineAdapter";
+import { gameEngine } from "@feat/gameplay/engineAdapter";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import {
   clearSeasonGameProgress,
@@ -18,10 +18,10 @@ import type { BallgameDb } from "@storage/db";
 import { readStoredDocs } from "@storage/storedDocs";
 import type { GameSaveSetup } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
+import { startEngineGame } from "@test/helpers/engine";
 import { makeRosterSnapshot } from "@test/helpers/league";
-import { startNewEngineGame } from "@test/helpers/newEngine";
 
-import { countFinishedLeagueGames } from "./finishNewEngineGame";
+import { countFinishedLeagueGames } from "./finishEngineGame";
 
 const disk = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@storage/db", async (importOriginal) => ({
@@ -57,9 +57,9 @@ const addGame = async (id: string) => {
 /** A league game as the game page stores it, left after `pitches` or played to its end. */
 const keepGame = async (id: string, pitches: number) => {
   const teams: [string, string] = ["ct_away", "ct_home"];
-  const game = startNewEngineGame(1, { teams, gameInstanceId: id });
+  const game = startEngineGame(1, { teams, gameInstanceId: id });
   const labels = { name: id, seed: "a1", createdAt: 5, setup: { ...setup, seasonGameId: id } };
-  const keeper = newEngine.begin(game.session(), labels, () => {})!;
+  const keeper = gameEngine.begin(game.session(), labels, () => {})!;
   if (pitches === Infinity) game.playOut();
   else for (let i = 0; i < pitches; i++) game.pitch();
   keeper.keep(game.session(), labels);
@@ -122,7 +122,7 @@ afterEach(async () => {
   await db.close();
 });
 
-describe("league games on the new engine, when the league pages open", () => {
+describe("league engine sessions, when the league pages open", () => {
   it.each([
     { id: "sg_first", wins: [0, 1] },
     // Its id looks different, and the final is not part of the standings.

@@ -48,7 +48,7 @@ export const useSaveStore = (): SaveStoreHook => {
       isLoading
         ? []
         : lastPlayedFirst([
-            // One that is moving to the new engine is in both for a moment.
+            // During conversion, the same game may briefly appear in both collections.
             ...results
               .map((d) => d.toJSON() as unknown as SaveRecord)
               .filter(({ id }) => !engineGames.some((game) => game.primary === id)),

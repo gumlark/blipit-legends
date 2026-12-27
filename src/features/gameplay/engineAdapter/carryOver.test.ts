@@ -1,30 +1,30 @@
 import { openSaved, type Running } from "@blipit/engine";
 import { problemsIn } from "@blipit/engine/testing";
 import { computePitcherGameStats } from "@feat/careerStats/utils/computePitcherGameStats";
+import { throwPitch } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/index";
 import { checkGameInvariants } from "@feat/gameplay/context/invariants";
-import { throwPitch } from "@feat/gameplay/context/newEngine";
 import { findPitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
 import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
 import { describe, expect, it } from "vitest";
 
-import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
+import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
 import { simulateGame } from "@test/helpers/simulateGame";
 
 import { type CarriedGame, carryOver } from "./carryOver";
-import { newEngine } from "./session";
+import { gameEngine } from "./session";
 import type { Session } from "./sessionType";
 
 const SEED = 77;
 
-/** Every state that a game of the old engine went through, with both managers at work. */
+/** Collect snapshots throughout a game with both managers making decisions. */
 const statesOf = (seed: number): State[] => {
   const states: State[] = [];
   const roles = (side: string) =>
     Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`${side}-arm${n}`, n % 4 === 1 ? "SP" : "RP"]));
   simulateGame({
     seed,
-    setup: makeNewEngineTeams(),
+    setup: makeEngineTeams(),
     pitcherRoles: [roles("A"), roles("H")],
     onStep: ({ after }) => void states.push(after),
   });
@@ -41,14 +41,14 @@ const reopen = ({ game, view }: CarriedGame): Session => {
 const playOut = (session: Session, afterPitch: (view: State) => void = () => {}): Session => {
   let now = session;
   for (let i = 0; i < 2000 && !now.view.gameOver; i++) {
-    now = newEngine.act(now, throwPitch(WATCHING)).game as Session;
+    now = gameEngine.act(now, throwPitch(WATCHING)).game as Session;
     afterPitch(now.view);
   }
   if (!now.view.gameOver) throw new Error("The game never ended");
   return now;
 };
 
-/** The old engine never wrote down who scored a run, nor who made an out in the field. */
+/** The snapshot format lacks individual runs scored and fielding putouts. */
 const NOT_KNOWN = ["batters' runs don't add up", "putouts and outs differ"];
 const boxOf = ({ game, book }: Running) =>
   problemsIn(game, book).filter((problem) => !NOT_KNOWN.includes(problem));
@@ -56,7 +56,36 @@ const boxOf = ({ game, book }: Running) =>
 const GAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed, states: statesOf(seed) }));
 const EVERY = 23;
 
-describe("a game of the old engine goes on where it stands", () => {
+describe("resuming from a snapshot save", () => {
+  it("keeps a waiting shift through save, reopen and a single answer", () => {
+    const original = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
+    const old: State = { ...original, pendingDecision: { kind: "defensive_shift" } };
+    const session = reopen(carryOver(old, "decision", SEED)!);
+    const side = old.atBat === 0 ? 1 : 0;
+    expect(session.view.pendingDecision).toEqual(old.pendingDecision);
+    expect(session.running.game.open).toMatchObject({
+      kind: "shift",
+      seat: { side, role: "manager" },
+    });
+    const result = gameEngine.act(session, { type: "set_defensive_shift", payload: true })
+      .game as Session;
+    expect(result.running.game.now.teams[side].shift).toBe(true);
+    expect(result.running.game.open).toBeNull();
+    expect(result.view.pendingDecision).toBeNull();
+    expect(result.view.pitchKey).toBe(old.pitchKey);
+  });
+
+  it("can dismiss a waiting batting decision without advancing the count", () => {
+    const original = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
+    const old: State = { ...original, pendingDecision: { kind: "bunt" } };
+    const session = reopen(carryOver(old, "decision", SEED)!);
+    expect(session.running.game.open).toMatchObject({ kind: "bunt", seat: { side: old.atBat } });
+    const result = gameEngine.act(session, { type: "skip_decision" }).game as Session;
+    expect(result.running.game.open).toBeNull();
+    expect(result.view.pendingDecision).toBeNull();
+    expect(result.view.pitchKey).toBe(old.pitchKey);
+  });
+
   it.each(GAMES)("game $seed, stopped at many points", ({ seed, states }) => {
     const live = states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0);
     for (let i = seed; i < live.length; i += EVERY) {

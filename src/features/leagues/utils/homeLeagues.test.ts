@@ -66,7 +66,7 @@ describe("loadHomeLeagues", () => {
     });
   });
 
-  it("counts a game that was left before its end, on either engine", async () => {
+  it("counts unfinished league games in either save format", async () => {
     await addSeason("Coast", { currentGameDay: 1 });
     await addGame("Coast", 0, 900);
     await addSeason("Hill");

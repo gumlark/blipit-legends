@@ -1,6 +1,6 @@
+import type { PitchNote } from "@feat/gameplay/context/engine";
+import { PitchNotesContext } from "@feat/gameplay/context/engine";
 import { GameContext } from "@feat/gameplay/context/index";
-import type { PitchNote } from "@feat/gameplay/context/newEngine";
-import { PitchNotesContext } from "@feat/gameplay/context/newEngine";
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 

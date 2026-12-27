@@ -12,8 +12,7 @@ import type { PlayEvent, SimulationState } from "./playEvents";
 import { PLAY_EVENT_BUFFER } from "./playEvents";
 
 /*
- * Where the new engine plugs in. The engine is a chunk of its own, loaded when a game page opens,
- * so nothing here may import it. See engineAdapter/ for the part that does.
+ * The game page loads the engine separately. Keep runtime imports inside engineAdapter/.
  */
 
 /** What the person in charge has set in the controls. Part of every pitch. */
@@ -30,7 +29,7 @@ interface PlateSpot {
   y: number;
 }
 
-/** What went into one pitch, for whoever tries out the new engine. Never part of a rule. */
+/** Pitch details for the optional Last pitch card. These never affect play. */
 export interface PitchNote {
   /** The `pitchKey` of the game before this pitch. */
   pitchKey: number;
@@ -48,9 +47,9 @@ export interface PitchNote {
   offTheBat: { milesPerHour: number; degreesUp: number } | null;
 }
 
-/** A game on the new engine. Only the engine's side knows what else is in it. */
+/** The session data visible to the app. The adapter owns the rest. */
 export interface NewGame {
-  /** The game as today's screens read it. */
+  /** The state shown on screen. */
   readonly view: State;
   /** The latest pitches, oldest first. */
   readonly notes: readonly PitchNote[];
@@ -61,7 +60,7 @@ export interface NewGame {
   readonly answered?: "play" | "wait";
 }
 
-/** What is stored with a game besides what the engine knows. */
+/** App metadata stored alongside the session. */
 export interface GameLabels {
   name: string;
   seed: string;
@@ -114,21 +113,20 @@ export interface NewGameStep {
   events: UnnumberedPlayEvent[];
 }
 
-export interface NewEngine {
+export interface GameEngine {
   /** An unavailable physics engine cannot silently change a result. */
   readonly requiresPhysics?: boolean;
   /** Starts a game from the state that `setTeams` made. Throws when the teams can't play. */
   start: (state: State, seed: number) => NewGame;
   act: (game: NewGame, action: GameAction) => NewGameStep;
   /**
-   * Stores a game that isn't stored yet, and goes on doing so. Returns null for one that was over
-   * when it was opened, of which only the last picture is left.
+   * Start keeping a session in storage. Return null if it was already complete when opened
+   * and only its final view remains.
    */
   begin: (game: NewGame, labels: GameLabels, onSaving: OnSaving) => GameKeeper | null;
   /**
-   * Turns a game of the old engine into one of this engine, which goes on from where it stands,
-   * and stores it in the old one's place. Null when the save is too old to say who plays; it stays
-   * as it is then, as it does when this rejects.
+   * Convert a snapshot save in place, preserving the position. A save without enough roster
+   * information returns null. The original stays intact if conversion fails.
    */
   carryOver: (game: ResumableGame) => Promise<ResumableGame | null>;
   /** Opens a stored game, or where this tab left it if that is further. Never rejects. */
@@ -140,40 +138,40 @@ export interface NewEngine {
 
 /** Plays on until the next pitch is over or a manager has to decide something. */
 export const throwPitch = (payload: ManagerChoices): GameAction => ({
-  type: "new_engine_pitch",
+  type: "engine_pitch",
   payload,
 });
 /** Tells the engine about a changed setting without playing on. */
 export const applyChoices = (payload: ManagerChoices): GameAction => ({
-  type: "new_engine_choices",
+  type: "engine_choices",
   payload,
 });
 /** The answer is stored, so the game may go on. Does nothing when it has gone on already. */
-export const goOn = (): GameAction => ({ type: "new_engine_go_on" });
+export const goOn = (): GameAction => ({ type: "engine_go_on" });
 /** Puts a game that was opened on the screen. */
 export const showNewGame = (payload: NewGame): GameAction => ({
-  type: "new_engine_restore",
+  type: "engine_restore",
   payload,
 });
-const OWN_ACTIONS = ["new_engine_pitch", "new_engine_choices", "new_engine_go_on"];
+const OWN_ACTIONS = ["engine_pitch", "engine_choices", "engine_go_on"];
 const SESSION_ACTIONS = ["reset", "setTeams", "restore_game"];
 
-export interface TwoEngineState extends SimulationState {
-  /** Set while the game on screen is played by the new engine. */
+export interface EngineState extends SimulationState {
+  /** Active session, or null during setup. */
   newGame: NewGame | null;
 }
 
-/** Lets a game that asks for it, when its teams are set, be played by the new engine. */
-export const withNewEngine =
+/** Start a session for a seeded team setup and route play actions to it. */
+export const withEngine =
   (
     classic: (sim: SimulationState, action: GameAction) => SimulationState,
-    engineRef: { current: NewEngine | null },
+    engineRef: { current: GameEngine | null },
     log: (line: string) => void,
   ) =>
-  (sim: TwoEngineState, action: GameAction): TwoEngineState => {
+  (sim: EngineState, action: GameAction): EngineState => {
     const { newGame } = sim;
     const engine = engineRef.current;
-    if (action.type === "new_engine_restore") {
+    if (action.type === "engine_restore") {
       const opened = action.payload as NewGame;
       const next = classic(sim, { type: "restore_game", payload: opened.view });
       return { ...next, newGame: opened, game: opened.view };
@@ -192,8 +190,8 @@ export const withNewEngine =
     }
     if (OWN_ACTIONS.includes(action.type)) return sim;
 
-    const next: TwoEngineState = { ...classic(sim, action), newGame: null };
-    const seed = (action.payload as { newEngineSeed?: number } | undefined)?.newEngineSeed;
+    const next: EngineState = { ...classic(sim, action), newGame: null };
+    const seed = (action.payload as { engineSeed?: number } | undefined)?.engineSeed;
     if (action.type !== "setTeams" || seed === undefined || !engine)
       return next.game === sim.game && newGame === null ? sim : next;
     try {
@@ -201,17 +199,17 @@ export const withNewEngine =
       return { ...next, newGame: started, game: started.view };
     } catch (error) {
       if (engine.requiresPhysics) throw error;
-      appLog.error("The new engine can't play these teams, so the old engine does:", error);
+      appLog.error("Unable to start a session for these teams:", error);
       return next;
     }
   };
 
-/** Empty for games on the old engine. */
+/** Empty for games in snapshot format. */
 export const PitchNotesContext = React.createContext<readonly PitchNote[]>([]);
 
-export const NewEngineGameContext = React.createContext<NewGame | null>(null);
-/** Null where the new engine isn't loaded. */
-export const NewEngineContext = React.createContext<NewEngine | null>(null);
+export const EngineGameContext = React.createContext<NewGame | null>(null);
+/** Null where the engine isn't loaded. */
+export const EngineContext = React.createContext<GameEngine | null>(null);
 /**
  * Stores the game on screen when the player asks for it, and returns the id it is stored under, or
  * null when that failed.
@@ -221,7 +219,6 @@ export const SaveNewGameContext = React.createContext<() => Promise<string | nul
 );
 
 /**
- * True while the game on screen is played by the new engine. Its state is only a picture of the
- * game for the screens, so it must never be stored as one of today's saves.
+ * A session has its own save. Never write its screen state as a separate snapshot save.
  */
-export const useIsNewEngineGame = (): boolean => React.useContext(NewEngineGameContext) !== null;
+export const useIsEngineGame = (): boolean => React.useContext(EngineGameContext) !== null;

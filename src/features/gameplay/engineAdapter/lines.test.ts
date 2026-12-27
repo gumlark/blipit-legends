@@ -2,14 +2,14 @@ import type { Situation } from "@blipit/engine";
 import type { State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { changeLine, playLines } from "./lines";
 import { contactOf, type Play } from "./play";
 
 /** The last line of a game that is played on from this situation in the ninth. */
 const lastLine = (seed: number, change: (now: Situation) => void) => {
-  const game = startNewEngineGame(seed);
+  const game = startEngineGame(seed);
   game.pitch();
   game.arrange((now) => {
     Object.assign(now, { inning: 9, outs: 0, balls: 0, strikes: 0, bases: [null, null, null] });
@@ -59,7 +59,7 @@ describe("how an out is told", () => {
     { pitches: 40, inning: 8, arms: 2, why: "pitcher fatigue becoming a concern" },
     { pitches: 5, inning: 9, arms: 2, why: "looking fresh arm late in the game" },
   ])("says why the computer changes pitchers: $why", ({ pitches, inning, arms, why }) => {
-    const view = startNewEngineGame(1).view();
+    const view = startEngineGame(1).view();
     const [away, [line]] = view.pitcherGameLog;
     const before: State = {
       ...view,
@@ -76,7 +76,7 @@ describe("how an out is told", () => {
     let [ends, tagged] = [0, 0];
     // Until a runner has also tagged up with fewer than two outs, which is still told of.
     for (let seed = 1; seed <= 80 && (ends === 0 || tagged === 0); seed++) {
-      const game = startNewEngineGame(seed);
+      const game = startEngineGame(seed);
       let said = 0;
       game.playOut(() => {
         const event = game.events().at(-1);
@@ -99,7 +99,7 @@ describe("how an out is told", () => {
   it("says where every ball in play went, and who fielded the outs", () => {
     const told: string[] = [];
     for (let seed = 1; seed <= 6; seed++) {
-      const game = startNewEngineGame(seed);
+      const game = startEngineGame(seed);
       let said = 0;
       game.playOut(() => {
         const event = game.events().at(-1);
@@ -130,7 +130,7 @@ describe("how an out is told", () => {
   it("doesn't call a ball in the air that dropped a ground ball", () => {
     const told = new Map<string, number>();
     for (let seed = 1; seed <= 40 && told.size < 2; seed++) {
-      const game = startNewEngineGame(seed);
+      const game = startEngineGame(seed);
       let said = 0;
       game.playOut(() => {
         const event = game.events().at(-1);
@@ -152,7 +152,7 @@ describe("how an out is told", () => {
 
 describe("a home run taken away", () => {
   it("is told as one, and any other catch is not", () => {
-    const before = startNewEngineGame(1).view();
+    const before = startEngineGame(1).view();
     const outs = [{ id: "A1", how: "caught", credit: ["H8"], at: null, tick: 280 }];
     const ruling = { batter: "out", outs, runs: [], bases: [null, null, null] };
     const told = (robbed?: true) =>
@@ -212,7 +212,7 @@ describe("what happens on the bases", () => {
   const caught = { id: "A1", how: "caught", credit: ["H8"], at: null, tick: 280 };
   /** A line drive to center by A1, with A2 on first. */
   const told = (ruling: object, { errors = [] as string[], outs = 0, others = {} } = {}) => {
-    const view = startNewEngineGame(1).view();
+    const view = startEngineGame(1).view();
     const before: State = { ...view, outs, baseRunnerIds: ["A2", null, null], ...others };
     const play = {
       ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false, bunt: false },

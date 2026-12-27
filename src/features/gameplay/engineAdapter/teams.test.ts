@@ -9,14 +9,14 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { describe, expect, it } from "vitest";
 
 import { createTestDb } from "@test/helpers/db";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { setupFrom } from "./teams";
 import { restoreThrows, show } from "./view";
 
-const state = startNewEngineGame().view();
+const state = startEngineGame().view();
 
-describe("what the new engine is told before the first pitch", () => {
+describe("what the engine is told before the first pitch", () => {
   it.each([
     ["out to center", 0, [0, -4.4704]],
     ["to the first-base side", 90, [4.4704, 0]],

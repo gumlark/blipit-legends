@@ -1,10 +1,10 @@
 import { readingText } from "@feat/gameplay/context/pitchLocation";
 import { expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
-it("every pitch of a game has the engine's own speed and kind, bunts too", () => {
-  const game = startNewEngineGame(5);
+it("reports the recorded speed and kind for every pitch, including bunts", () => {
+  const game = startEngineGame(5);
   let pitches = 0;
   game.playOut(() => {
     const pitch = game.view().atBatPitches!.at(-1)!;
@@ -13,7 +13,7 @@ it("every pitch of a game has the engine's own speed and kind, bunts too", () =>
       return;
     }
     pitches++;
-    // The note about the same pitch, for whoever tries the engine out, says the same.
+    // The scoreboard and pitch note must agree.
     const note = game.session().notes.find(({ pitchKey }) => pitchKey === pitch.pitchKey);
     expect(pitch.reading).toEqual({ pitch: note!.pitch, milesPerHour: note!.milesPerHour });
     expect(pitch.reading!.milesPerHour).toBeGreaterThan(60);

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { continueLeagueGame, keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
-import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishEngineGame";
 import {
   loadLeagueGame,
   loadStarterChoices,
@@ -22,7 +22,7 @@ vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({
   keptLeagueGame: vi.fn(),
 }));
 vi.mock("@feat/leagues/storage/seasonGameProgress", () => ({ noteKeptEngineGames: vi.fn() }));
-vi.mock("@feat/leagues/utils/finishNewEngineGame", () => ({ countFinishedLeagueGames: vi.fn() }));
+vi.mock("@feat/leagues/utils/finishEngineGame", () => ({ countFinishedLeagueGames: vi.fn() }));
 vi.mock("@feat/leagues/utils/leagueGame", () => ({
   loadLeagueGame: vi.fn(),
   loadStarterChoices: vi.fn(),

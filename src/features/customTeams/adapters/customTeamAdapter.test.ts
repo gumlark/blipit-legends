@@ -2,7 +2,7 @@ import { setupFrom } from "@feat/gameplay/engineAdapter/teams";
 import { describe, expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import {
   customTeamToAbbreviation,
@@ -144,7 +144,7 @@ describe("customTeamToPlayerOverrides", () => {
     expect(
       customTeamToPlayerOverrides(team, { legacyMeasurements: true })[player.id].physical!.weightKg,
     ).toBe(150);
-    const game = structuredClone(startNewEngineGame().view());
+    const game = structuredClone(startEngineGame().view());
     const id = game.lineupOrder[0][0];
     player.look = { ...look, bulk: -0.5 } as NonNullable<typeof player.look>;
     game.playerOverrides[0][id].physical = customTeamToPlayerOverrides(team)[player.id].physical;
@@ -186,9 +186,9 @@ describe("customTeamToPlayerOverrides", () => {
     expect(customTeamToPlayerOverrides(team).p2.physical).toBeUndefined();
   });
 
-  it("uses a displayed height and weight independently in a new engine sheet", () => {
+  it("uses a displayed height and weight independently in a engine sheet", () => {
     const roster = makeTeam();
-    const game = structuredClone(startNewEngineGame().view());
+    const game = structuredClone(startEngineGame().view());
     const id = game.lineupOrder[0][0];
     const old = setupFrom(game, 19).teams[0].players[id].ratings;
     const player = roster.roster.lineup[0];
@@ -219,7 +219,7 @@ describe("customTeamToPlayerOverrides", () => {
     ],
   ])("applies %s to hitter and pitcher power and speed", (_name, light, heavy) => {
     const roster = makeTeam();
-    const game = structuredClone(startNewEngineGame().view());
+    const game = structuredClone(startEngineGame().view());
     const hitterId = game.lineupOrder[0][0];
     const pitcherId = game.rosterPitchers[0][0];
     const ratings = (body: typeof light) => {

@@ -31,8 +31,8 @@ import {
 import { nameOf, type Side } from "./teams";
 
 /*
- * Play-by-play in the words that the old engine uses, in the same order. Only what the
- * old engine can't do, such as an error or a wild pitch, has words of its own.
+ * Preserve the wording and order of play-by-play from snapshot saves. Supply additional
+ * lines for events such as errors and wild pitches.
  */
 
 const BASES = ["1st", "2nd", "3rd", "home"] as const;

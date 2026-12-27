@@ -1,8 +1,8 @@
 import * as React from "react";
 
+import { useIsEngineGame } from "@feat/gameplay/context/engine";
 import type { GameAction } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
-import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { keepLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
@@ -63,17 +63,17 @@ export const useRxdbGameSync = (
 ): { captureProgress: () => GameProgress } => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
-  const isNewEngineGame = useIsNewEngineGame();
+  const isEngineGame = useIsEngineGame();
 
   // Always-current ref of game state — read by effects without re-creating them.
   const gameStateRef = React.useRef(gameState);
   gameStateRef.current = gameState;
-  const isNewEngineGameRef = React.useRef(isNewEngineGame);
-  isNewEngineGameRef.current = isNewEngineGame;
+  const isEngineGameRef = React.useRef(isEngineGame);
+  isEngineGameRef.current = isEngineGame;
   const setupRef = React.useRef(setup);
   setupRef.current = setup;
   const gameShownRef = React.useRef(gameShown);
-  gameShownRef.current = gameShown && !isNewEngineGame;
+  gameShownRef.current = gameShown && !isEngineGame;
 
   // Always-current ref for wasAlreadyFinalOnLoad so the gameOver effect can read
   // the latest value without being in its dependency array.  The value can change
@@ -104,8 +104,8 @@ export const useRxdbGameSync = (
 
   const saveProgress = React.useCallback(
     (saveId: string, when: string) => {
-      // The new engine's games are stored by `useNewGameKeeper`.
-      if (isNewEngineGameRef.current) return;
+      // Engine sessions are stored by `useNewGameKeeper`.
+      if (isEngineGameRef.current) return;
       const { pitchKey: position, summary } = captureProgress();
       // An old tab with this game must not undo what was played in another one.
       const options = { unlessAhead: true };
@@ -115,12 +115,12 @@ export const useRxdbGameSync = (
     },
     [captureProgress],
   );
-  // What was done in a new engine's game must not end up in the save that is loaded after it.
-  const wasNewEngineGameRef = React.useRef(isNewEngineGame);
+  // What was done in a engine's game must not end up in the save that is loaded after it.
+  const wasEngineGameRef = React.useRef(isEngineGame);
   React.useEffect(() => {
-    if (wasNewEngineGameRef.current && !isNewEngineGame) actionBufferRef.current.length = 0;
-    wasNewEngineGameRef.current = isNewEngineGame;
-  }, [isNewEngineGame, actionBufferRef]);
+    if (wasEngineGameRef.current && !isEngineGame) actionBufferRef.current.length = 0;
+    wasEngineGameRef.current = isEngineGame;
+  }, [isEngineGame, actionBufferRef]);
 
   const prevPitchKeyRef = React.useRef<number | null>(null);
 
@@ -136,7 +136,7 @@ export const useRxdbGameSync = (
     const eventAt = prevPitchKeyRef.current;
     prevPitchKeyRef.current = pitchKey;
 
-    if (isNewEngineGame) {
+    if (isEngineGame) {
       // These games keep their own events, and their moves must not end up in another game's save.
       actionBufferRef.current.length = 0;
       return;
@@ -171,7 +171,7 @@ export const useRxdbGameSync = (
         appLog.error("useRxdbGameSync: failed to append events", err);
       });
     }
-  }, [pitchKey, rxSaveIdRef, actionBufferRef, isNewEngineGame]);
+  }, [pitchKey, rxSaveIdRef, actionBufferRef, isEngineGame]);
 
   // Update progress on half-inning transitions — store a full stateSnapshot
   // so the save can be resumed without replaying all events.
@@ -215,7 +215,7 @@ export const useRxdbGameSync = (
     // is redundant and triggers a console error from updateProgress.
     if (wasAlreadyFinalOnLoadRef.current) return;
     const saveId = rxSaveIdRef.current;
-    if (!saveId || isNewEngineGameRef.current) return;
+    if (!saveId || isEngineGameRef.current) return;
     // No later write would make up for this one.
     const { pitchKey: position, summary } = captureProgress();
     keepTrying(

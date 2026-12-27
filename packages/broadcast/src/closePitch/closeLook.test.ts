@@ -1,7 +1,7 @@
 import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 
 import { closeLookOf, edgeOf } from "./closeLook";
 
@@ -12,7 +12,7 @@ const isPitch = (event: PlayEvent): event is PitchEvent => event.kind === "pitch
 let pitches: PitchEvent[];
 let called: PitchEvent;
 beforeAll(async () => {
-  pitches = (await Promise.all([3, 4].map(playNewEngineGame))).flat().filter(isPitch);
+  pitches = (await Promise.all([3, 4].map(playEngineGame))).flat().filter(isPitch);
   called = pitches.find(({ recorded, result }) => recorded?.call === "calledStrike" && !result)!;
 });
 
@@ -83,7 +83,7 @@ describe("what the announcers find close", () => {
     expect(at(0.5)).toBeNull();
   });
 
-  it("leaves alone what cannot be judged: the older engine, the last out, intentional walks", () => {
+  it("leaves alone what cannot be judged: missing pitch data, the last out, intentional walks", () => {
     const close = { ...called, seq: 1, recorded: undefined };
     expect(closeLookOf(close)).toBeNull();
     expect(thrownAt(1.01, 0, { endsGame: true }).every((look) => look === null)).toBe(true);

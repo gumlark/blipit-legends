@@ -2,7 +2,7 @@
  * Plays one scheduled season game without a screen, for the games a player skips:
  *   1. Claim it: scheduled → in_progress with a claimedBy token.
  *   2. Build the same setup a watched game gets: locked rosters and rotation starters.
- *   3. Play it from its derivedSeed with the engine of a watched game.
+ *   3. Run the same simulation as a watched game using the scheduled game's derivedSeed.
  *   4. Store the players' career stats.
  *   5. Record the result; standings, pitcher rest and the current day follow from it.
  *
@@ -12,8 +12,8 @@
  * nobody comes back for them.
  */
 import {
+  ENGINE_HISTORY_VERSION,
   GameHistoryStore,
-  NEW_ENGINE_HISTORY_VERSION,
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
@@ -78,8 +78,8 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
 
 /** A failed load releases the scheduled game for retry. Never score it with different physics. */
 const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessGame> => {
-  const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
-  const game = await runNewEngineGameSim(options);
+  const { runEngineGameSim } = await import("@feat/gameplay/engineAdapter");
+  const game = await runEngineGameSim(options);
   if (!game) throw new Error("The league game could not start with these rosters.");
   return game;
 };
@@ -127,7 +127,7 @@ async function playAndRecord(
     homeScore,
     awayScore,
     innings,
-    schemaVersion: NEW_ENGINE_HISTORY_VERSION,
+    schemaVersion: ENGINE_HISTORY_VERSION,
   };
   for (let attempt = 1; attempt <= MAX_STATS_ATTEMPTS; attempt++) {
     try {

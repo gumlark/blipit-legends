@@ -13,10 +13,10 @@
 
 ### Never Break These
 
-- **Every new game on current `master` uses the engine package in `packages/engine`.** `src/features/gameplay/engineAdapter/` connects it to the app. The earlier engine in `src/features/gameplay/context/` remains for older saves and as a fallback on `master`; the #537 cutover removes that runtime path. Check the checked-out branch's architecture and persistence docs before relying on compatibility behavior.
-- **Determinism is sacred.** Engine-package randomness uses `draw(seed, key)` in `packages/engine/src/random/`: the same seed and key always give the same number, and adding a draw under a new key does not shift other outcomes. The earlier engine uses the sequential PRNG in `src/shared/utils/rng.ts`, where call-order changes can alter later outcomes. Never use `Math.random()` for simulation.
+- **Watched and skipped games use `packages/engine`.** `src/features/gameplay/engineAdapter/` connects it to the app. If startup fails, preserve the save and leave the result undecided. See [architecture](architecture.md#the-engine-plugged-in) and [saved games and conversion](rxdb-persistence.md#saved-games-and-conversion).
+- **Determinism is sacred.** `draw(seed, key)` in `packages/engine/src/random/` always gives the same number for a given seed and key. An additional key leaves unrelated draws unchanged. Never use `Math.random()` for simulation.
 - **RxDB schema changes MUST bump `version` + add `migrationStrategies`.** Same-version schema changes cause DB6 hash mismatch for all users, blocking app startup.
-- **Earlier-engine reducer cycle-free order is enforced:** `strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer`. No module may import from a module later in this chain. The engine package has its own layer boundaries; follow its README and lint rules.
+- **Follow the engine’s layer boundaries.** See the [package README](../packages/engine/README.md) and lint rules. Keep app code and storage outside `packages/engine`.
 - **Never import `GameContext` directly** — always use the `useGameContext()` hook from `@feat/gameplay/context/index`.
 - **Service worker must NOT use RxDB** — RxDB is window-only.
 
@@ -51,8 +51,8 @@
 | Area                 | Key Files                                                                                                 |
 | -------------------- | --------------------------------------------------------------------------------------------------------- |
 | Simulation engine    | `packages/engine` (rules and decisions), `src/features/gameplay/engineAdapter/` (its link to the screens) |
-| Earlier engine       | `src/features/gameplay/context/reducer.ts` and adjacent files: old-save compatibility and load fallback   |
-| PRNG                 | New games: `packages/engine/src/random/`; earlier-engine compatibility: `src/shared/utils/rng.ts`         |
+| Save conversion      | `src/features/gameplay/engineAdapter/carryOverSaves.ts`                                                   |
+| Seeded draws         | `packages/engine/src/random/`                                                                             |
 | RxDB persistence     | `src/storage/db.ts`, `src/features/saves/storage/saveStore.ts`                                            |
 | Custom teams         | `src/features/customTeams/storage/customTeamStore.ts`                                                     |
 | Routes               | `src/router.tsx`                                                                                          |

@@ -1,7 +1,7 @@
 import type { ClosedHalf, Running } from "@blipit/engine";
 import { appLog } from "@shared/utils/logger";
 
-import type { EngineGameStoreApi, NewEngineGame } from "./engineGameStore";
+import type { EngineGameFixture, EngineGameStoreApi } from "./engineGameStore";
 import type { EngineGameBody } from "./types";
 
 /** At fast speeds a game is stored at most this often. */
@@ -16,7 +16,7 @@ export const MAX_WAIT_MS = 5_000;
 interface GameSaverOptions {
   store: Pick<EngineGameStoreApi, "create" | "keep">;
   /** For a new game: what to store with it. Leave it out for a game that was opened. */
-  begin?: Omit<NewEngineGame, "running">;
+  begin?: Omit<EngineGameFixture, "running">;
   /** Told once when the game can't be stored, and not again until it could be. */
   onProblem: () => void;
   /** Told when it could be stored again after a problem. */

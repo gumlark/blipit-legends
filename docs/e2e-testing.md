@@ -25,7 +25,7 @@ The device projects also leave out the 3D specs, which set their own viewports.
 
 Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. With both opt-in projects enabled there are 10. Each spec's header says how to run it. The `testIgnore` and `grepInvert` lists in `playwright.config.ts` are the source of truth for exactly which specs run in each project.
 
-Every project plays its games on the new engine; `startGameViaPlayBall` checks that. `new-engine.spec.ts` holds the tests of a game as a whole, and runs only on `desktop`.
+`startGameViaPlayBall` checks game startup across projects. `engine.spec.ts` covers whole games, save conversion and retry after interrupted startup on `desktop`.
 
 Every test starts as if the Gumlark studio's intro had been shown, or it would cover the first page: `introSeenAt` in `e2e/utils/studioIntro.ts` fills in `storageState`. A project or test with a `storageState` of its own must use it too. Only `studio-intro.spec.ts` plays the intro.
 
@@ -45,7 +45,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 ### Key design decisions
 
 - **`vite preview` webServer** — E2E tests run against the production build (`dist/`), not `yarn dev`. This avoids the RxDB `RxDBDevModePlugin` dynamic import hanging the DB initialisation in headless Chromium.
-- **Seeded games** — seeds are set via the seed input field in the New Game form, which calls `reinitSeed(seedStr)` on submit. The seed is not written to the URL. E2E tests use `configureNewGame(page, { seed: "..." })` to fill the input field.
+- **Seeded games** — `configureNewGame(page, { seed: "..." })` fills the seed input on the New Game form. The submitted seed travels in the game setup and stays out of the URL.
 - **`data-log-index` on log entries** — each play-by-play `<Log>` element has `data-log-index={log.length - 1 - arrayIndex}` (0 = oldest event). `captureGameSignature` reads indices 0–4 to get a stable deterministic signature regardless of how many new entries autoplay has prepended.
 - **Fresh context per determinism run** — `browser.newContext()` gives each game run its own IndexedDB, preventing the auto-save from the first run from restoring mid-game state in the second run and breaking seed reproducibility.
 - **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), Playwright's 6 device projects include mobile emulations (Pixel-5, Pixel-7, iPhone) where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so all projects pass.
@@ -291,7 +291,7 @@ Save fixtures retain their historical JSON bundle shape. The test helper reads t
 
 ### State restoration mechanics
 
-The Saves page loads the seeded local record through the normal save restoration path. Legacy fixtures may be migrated to the current engine before play resumes; tests should assert the intended restored state rather than rely on a file-import path.
+The Saves page opens the seeded local record through the normal restoration path. For a fixture in a previous save format, verify the restored position after conversion. For an unsupported save, verify that the original remains available.
 
 ---
 
@@ -685,12 +685,7 @@ For a quick summary filtered to actionable errors only (excludes known noise lik
 
 ```js
 // Evaluate this on any page after the batch to see filtered errors
-const KNOWN_NOISE = [
-  "ERR_BLOCKED_BY_CLIENT",
-  "RxDB Open Core RxStorage",
-  "AudioContext",
-  "useRxdbGameSync: failed to update progress",
-];
+const KNOWN_NOISE = ["ERR_BLOCKED_BY_CLIENT", "RxDB Open Core RxStorage", "AudioContext"];
 const msgs = JSON.parse(localStorage.getItem("metricsConsoleErrors") || "[]");
 const filtered = msgs.filter((m) => !KNOWN_NOISE.some((n) => m.includes(n)));
 filtered.length ? filtered.slice(0, 20).join("\n") : "No unexpected errors";
@@ -698,12 +693,10 @@ filtered.length ? filtered.slice(0, 20).join("\n") : "No unexpected errors";
 
 Common expected errors during Instant-mode batch runs:
 
-| Error                                                      | Cause                                   | Impact               |
-| ---------------------------------------------------------- | --------------------------------------- | -------------------- |
-| `useRxdbGameSync: failed to update progress (game over)`   | Rapid navigation races RxDB write chain | None — cosmetic only |
-| `useRxdbGameSync: failed to update progress (half-inning)` | Same as above                           | None — cosmetic only |
-| `ERR_BLOCKED_BY_CLIENT` (GTM)                              | Ad-blocker in browser                   | None                 |
-| RxDB premium upsell banner                                 | Expected on every RxDB init             | None                 |
+| Error                         | Cause                       | Impact |
+| ----------------------------- | --------------------------- | ------ |
+| `ERR_BLOCKED_BY_CLIENT` (GTM) | Ad-blocker in browser       | None   |
+| RxDB premium upsell banner    | Expected on every RxDB init | None   |
 
 If you see errors outside this table — especially React render errors, unhandled rejections, or `TypeError` — investigate before accepting the metrics.
 

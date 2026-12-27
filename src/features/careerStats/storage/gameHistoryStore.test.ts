@@ -13,9 +13,9 @@ import type {
 import { createTestDb } from "@test/helpers/db";
 
 import {
+  ENGINE_HISTORY_VERSION,
   GAME_HISTORY_EXPORT_KEY,
   makeGameHistoryStore,
-  NEW_ENGINE_HISTORY_VERSION,
 } from "./gameHistoryStore";
 
 let db: BallgameDb;
@@ -69,7 +69,7 @@ describe("GameHistoryStore.commitCompletedGame", () => {
   it("counts only the first of two games that go on from the same one", async () => {
     const byGame = (committedBySaveId: string) => ({
       ...gameMeta,
-      ...{ committedBySaveId, schemaVersion: NEW_ENGINE_HISTORY_VERSION },
+      ...{ committedBySaveId, schemaVersion: ENGINE_HISTORY_VERSION },
     });
     const rows = (...ids: string[]) => ids.map((id) => makeStatRow("game_run", id));
     await store.commitCompletedGame("game_run", byGame("first"), rows("p1"));
@@ -82,8 +82,8 @@ describe("GameHistoryStore.commitCompletedGame", () => {
 
   it.each([
     ["another end of it, from a file", { schemaVersion: 2, homeScore: 99 }, { schemaVersion: 2 }],
-    ["the old engine's end of it", { schemaVersion: 1 }, { schemaVersion: 2 }],
-    ["the new engine's end of it", { schemaVersion: 2 }, { schemaVersion: 1 }],
+    ["the snapshot record", { schemaVersion: 1 }, { schemaVersion: 2 }],
+    ["the session record", { schemaVersion: 2 }, { schemaVersion: 1 }],
   ])("doesn't mix a counted game with %s", async (_, later, first) => {
     await store.commitCompletedGame("g", { ...gameMeta, ...first }, [makeStatRow("g", "p1")]);
     await store.commitCompletedGame("g", { ...gameMeta, ...later }, [makeStatRow("g", "p2")]);

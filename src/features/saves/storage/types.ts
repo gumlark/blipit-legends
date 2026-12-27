@@ -59,8 +59,8 @@ export interface SaveRecord {
   /** Full game State + rngState captured on each half-inning, for restore. */
   stateSnapshot?: StateSnapshot;
   schemaVersion: number;
-  /** A game on the new engine. It is stored in `engineGames`; this is how the lists show it. */
-  onNewEngine?: true;
+  /** This list entry refers to a session stored in `engineGames`. */
+  onEngine?: true;
 }
 
 /** Append-only event document (one per game event). */

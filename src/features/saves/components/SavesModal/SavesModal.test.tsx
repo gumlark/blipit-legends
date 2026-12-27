@@ -1,14 +1,14 @@
 import * as React from "react";
 
+import { EngineGameContext, SaveNewGameContext } from "@feat/gameplay/context/engine";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
-import { NewEngineGameContext, SaveNewGameContext } from "@feat/gameplay/context/newEngine";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
-import { someNewGame } from "@test/helpers/newEngine";
+import { someNewGame } from "@test/helpers/engine";
 import { makeSaveDoc } from "@test/helpers/saves";
 import { makeContextValue, makeState } from "@test/testHelpers";
 
@@ -378,14 +378,14 @@ describe("SavesModal", () => {
   it.each([
     { id: "game_1", said: "Game saved!" },
     { id: null, said: "Failed to save game" },
-  ])("stores a game on the new engine under its own id: $said", async ({ id, said }) => {
+  ])("stores an engine session under its own id: $said", async ({ id, said }) => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const store = makeMockStore();
     vi.mocked(useSaveStore).mockReturnValue(store);
     const log = vi.fn();
     const onSaveIdChange = vi.fn();
     render(
-      <NewEngineGameContext.Provider value={someNewGame}>
+      <EngineGameContext.Provider value={someNewGame}>
         <SaveNewGameContext.Provider value={async () => id}>
           <GameContext.Provider value={makeContextValue({ dispatchLog: log })}>
             <SavesModal
@@ -398,7 +398,7 @@ describe("SavesModal", () => {
             />
           </GameContext.Provider>
         </SaveNewGameContext.Provider>
-      </NewEngineGameContext.Provider>,
+      </EngineGameContext.Provider>,
     );
     await openPanel();
     fireEvent.click(screen.getByTestId("save-game-button"));
@@ -422,7 +422,7 @@ describe("SavesModal", () => {
     vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ saves: [slot] }));
     const steps: string[] = [];
     render(
-      <NewEngineGameContext.Provider value={someNewGame}>
+      <EngineGameContext.Provider value={someNewGame}>
         <SaveNewGameContext.Provider
           value={async () => {
             steps.push("stored");
@@ -441,7 +441,7 @@ describe("SavesModal", () => {
             />
           </GameContext.Provider>
         </SaveNewGameContext.Provider>
-      </NewEngineGameContext.Provider>,
+      </EngineGameContext.Provider>,
     );
     await openPanel();
     await act(async () => {
@@ -451,10 +451,10 @@ describe("SavesModal", () => {
     expect(screen.queryAllByText(/wasn't loaded again/)).toHaveLength(loads ? 0 : 1);
   });
 
-  it("offers no save button in a league game on the new engine, which saves itself", async () => {
+  it("offers no save button in a league game with automatic progress saving", async () => {
     render(
       <GamePlaceProvider value={{ leadsTo: "schedule" }}>
-        <NewEngineGameContext.Provider value={someNewGame}>
+        <EngineGameContext.Provider value={someNewGame}>
           <GameContext.Provider value={makeContextValue()}>
             <SavesModal
               strategy="balanced"
@@ -465,7 +465,7 @@ describe("SavesModal", () => {
               gameStarted
             />
           </GameContext.Provider>
-        </NewEngineGameContext.Provider>
+        </EngineGameContext.Provider>
       </GamePlaceProvider>,
     );
     await openPanel();

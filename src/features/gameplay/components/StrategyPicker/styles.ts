@@ -86,6 +86,9 @@ export const Choice = styled.button<{ $chosen: boolean }>`
 
   &:hover {
     background: ${({ theme }) => theme.colors.helpButtonBgHover};
+    ${Effect} {
+      color: inherit;
+    }
   }
   ${focusRing}
 `;

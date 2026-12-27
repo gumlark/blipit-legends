@@ -1,7 +1,6 @@
 /**
- * The end of a league game that was watched or managed on the new engine. The game itself is on
- * the disk with its result, so when the app closes before all of this is done, it is done again
- * when the league pages open. Doing it twice changes nothing.
+ * Count the result of a watched or managed league game. The saved session holds the result
+ * so reopening a league page can finish an interrupted update without counting it twice.
  */
 import type { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
@@ -50,11 +49,11 @@ export const countFinishedLeagueGames = async (
     if (seasonGameId === "" || !view?.gameOver) continue;
     try {
       await countLeagueGame(seasonGameId, view, storedResult(view, game));
-      // Loads the new engine, which the pages around a game have no other use for.
+      // Loads the engine, which the pages around a game have no other use for.
       const { EngineGameStore } = await import("@feat/engineGames/storage/engineGameStore");
       await EngineGameStore.settle(id);
     } catch (err) {
-      appLog.warn(`[finishNewEngineGame] could not count ${id}, which is tried again:`, err);
+      appLog.warn(`[finishEngineGame] could not count ${id}, which is tried again:`, err);
     }
   }
 };

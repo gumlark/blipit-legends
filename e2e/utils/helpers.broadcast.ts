@@ -105,7 +105,7 @@ export const importDecision = async (
   const save = JSON.parse(readFileSync(file, "utf8"));
   const { setup, stateSnapshot } = save.header;
   const moment = ASKED_WHEN[question];
-  Object.assign(stateSnapshot.state, moment.state);
+  Object.assign(stateSnapshot.state, { pendingDecision: null }, moment.state);
   setup.managedTeam = managedTeam ?? moment.managedTeam ?? 0;
   setup.decisionValues = { ...setup.decisionValues, ...moment.decisionValues };
   editState?.(stateSnapshot.state);

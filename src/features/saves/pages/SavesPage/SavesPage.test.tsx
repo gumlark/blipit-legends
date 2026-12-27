@@ -85,7 +85,7 @@ describe("SavesPage", () => {
     expect(screen.getByText(/no saves yet/i)).toBeInTheDocument();
   });
 
-  it("shows the saves under their new ids when they moved to the new engine meanwhile", async () => {
+  it("refreshes the listed ids when snapshot conversion finishes", async () => {
     vi.mocked(SaveStore.listSaves).mockResolvedValue([makeSaveDoc({ ...pageDefaults })]);
     renderSavesPage();
     await screen.findByText("Team A vs Team B");

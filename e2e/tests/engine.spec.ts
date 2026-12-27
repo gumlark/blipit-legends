@@ -1,8 +1,5 @@
 /**
- * Manager Mode in a game that the new engine plays, from the first pitch.
- *
- * Some specs load a save that is too old to be carried over, which the earlier engine plays, so their
- * twins are here.
+ * Test Manager Mode from the first pitch, then cover session recovery and snapshot conversion.
  * Runs on desktop only (playwright.config.ts). In a game with the shift allowed, the fielding
  * manager is asked before the first pitch.
  */
@@ -41,7 +38,7 @@ const startWithQuestion = async (page: Page, seed = "asked"): Promise<void> => {
   await expect(panelOf(page)).toContainText(/shift/i, { timeout: 15_000 });
 };
 
-test.describe("Manager Mode on the new engine", () => {
+test.describe("Manager Mode from first pitch", () => {
   test("the game holds for a decision, and goes on once it is answered", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("speed", "0"));
     await page.clock.install();
@@ -247,7 +244,7 @@ test.describe("Manager Mode on the new engine", () => {
 
 test.describe("The last pitch, by link", () => {
   test("one link shows a card about each swing, the other takes it away", async ({ page }) => {
-    await page.goto("/exhibition/new?engine=new");
+    await page.goto("/exhibition/new?pitchNotes=on");
     await expect(page).toHaveURL(/\/exhibition\/new$/);
     await page.goto("/");
     await startGameViaPlayBall(page, { seed: "bylink" });
@@ -255,7 +252,7 @@ test.describe("The last pitch, by link", () => {
       timeout: 30_000,
     });
 
-    await page.goto("/exhibition/new?engine=today");
+    await page.goto("/exhibition/new?pitchNotes=off");
     await expect(page).toHaveURL(/\/exhibition\/new$/);
     await page.goto("/");
     await startGameViaPlayBall(page, { seed: "bylink" });
@@ -278,7 +275,7 @@ test.describe("How hard each pitch was", () => {
     });
 });
 
-test.describe("Saved games on the new engine", () => {
+test.describe("Saved engine sessions", () => {
   test("a game has one save, which stays deleted until the player saves again", async ({
     page,
   }) => {
@@ -307,7 +304,7 @@ test.describe("Saved games on the new engine", () => {
   });
 });
 
-test.describe("League games on the new engine", () => {
+test.describe("League engine sessions", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("speed", "0"));
     await resetAppState(page);
@@ -349,7 +346,7 @@ test.describe("League games on the new engine", () => {
   });
 });
 
-test.describe("Games that were started on the old engine", () => {
+test.describe("Games that were started in snapshot format", () => {
   // A service worker would hand out the file that a test takes away.
   test.use({ serviceWorkers: "block" });
   type Kept = {
@@ -409,7 +406,7 @@ test.describe("Games that were started on the old engine", () => {
   /** An old save of the eighth inning, with 3 to 4 on the scoreboard. */
   const expectSavedGameGoesOn = async (page: Page) => {
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
-    // The game before it is on this engine too, and stays on screen until this one is there.
+    // The previous game stays visible until the selected session finishes loading.
     await expect
       .poll(async () => (await gameNow(page))?.stateSnapshot.state.inning)
       .toBeGreaterThanOrEqual(8);

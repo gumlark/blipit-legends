@@ -21,7 +21,7 @@ export const nameOf = (state: State, side: Side, id: string): string =>
 const canRelieve = (player: PlayerCustomization | undefined): boolean =>
   player?.pitchingRole !== "SP";
 
-/** The number that today's game measures its presets from. */
+/** Baseline for the app’s team presets. */
 const PRESET_ZERO = 60;
 
 /**

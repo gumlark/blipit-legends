@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { useSaveStore } from "./useSaveStore";
 
@@ -66,10 +66,10 @@ describe("useSaveStore", () => {
     expect(result.current.saves[0].name).toBe("Test Save");
   });
 
-  it("shows no list before it has the games of both engines", async () => {
+  it("waits for sessions and snapshot saves before showing the list", async () => {
     const setup = { homeTeamId: "A", awayTeamId: "B", seed: "abc", setup: {} as never };
     await testStore.createSave(setup, { id: "save_1" });
-    const { session } = startNewEngineGame(1, { gameInstanceId: "game_1" });
+    const { session } = startEngineGame(1, { gameInstanceId: "game_1" });
     const { running, view } = session();
     const app = { name: "", seed: "1", createdAt: 1, setup: setup.setup, view };
     await makeEngineGameStore(async () => db).create({ running, app });

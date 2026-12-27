@@ -1,13 +1,13 @@
-import type { PitchNote } from "@feat/gameplay/context/newEngine";
+import type { PitchNote } from "@feat/gameplay/context/engine";
 import { describe, expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { nextSwing } from "./pitchNotes";
 
 /** A finished game with the notes about all of its pitches. */
 const playNoted = (seed: number) => {
-  const game = startNewEngineGame(seed);
+  const game = startEngineGame(seed);
   const notes = new Map<number, PitchNote>();
   game.playOut(() => {
     for (const note of game.session().notes) notes.set(note.pitchKey, note);
@@ -58,7 +58,7 @@ describe("notes about pitches", () => {
   });
 
   it("leaves the game it looks into alone", () => {
-    const { running } = startNewEngineGame(3).session();
+    const { running } = startEngineGame(3).session();
     const before = structuredClone(running.game);
     nextSwing(running.game);
     expect(running.game).toEqual(before);

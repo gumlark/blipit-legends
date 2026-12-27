@@ -11,7 +11,7 @@ import type { SaveRecord } from "@storage/types";
 export type LeftGame = Required<
   Pick<SaveRecord, "id" | "seed" | "progressIdx" | "setup" | "stateSnapshot">
 > & {
-  /** Only for a game on the new engine: what its engine needs to play on. */
+  /** The checkpoint needed to resume a session. */
   engineGame?: {
     game: SavedGame;
     /** Whether the database has had the game. If it is gone from there now, it was deleted. */
@@ -24,7 +24,7 @@ export type LeftGame = Required<
 /** What it takes to continue a game: a save, or a season game with an empty id. */
 export type ResumableGame = Pick<
   SaveRecord,
-  "id" | "seed" | "setup" | "stateSnapshot" | "onNewEngine"
+  "id" | "seed" | "setup" | "stateSnapshot" | "onEngine"
 > &
   Partial<Pick<LeftGame, "engineGame"> & Pick<SaveRecord, "name">>;
 

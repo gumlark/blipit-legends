@@ -1,22 +1,22 @@
 import { advance, type Situation } from "@blipit/engine";
+import { applyChoices, type ManagerChoices } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import { applyChoices, type ManagerChoices } from "@feat/gameplay/context/newEngine";
 import { reinitSeed } from "@shared/utils/rng";
 import { describe, expect, it } from "vitest";
 
 import {
-  makeNewEngineTeams,
-  type NewEngineGame,
-  startNewEngineGame,
+  type EngineGameFixture,
+  makeEngineTeams,
+  startEngineGame,
   WATCHING,
-} from "@test/helpers/newEngine";
+} from "@test/helpers/engine";
 import { answersTo } from "@test/helpers/restlessManager";
 
 /*
- * The Manager Mode checklist in _bmad-output/planning-artifacts/new-engine/prd.md, on the new
- * engine. "Same" works as in today's game; "fixed on purpose" is a difference listed there.
+ * See the Manager Mode checklist in _bmad-output/planning-artifacts/new-engine/prd.md.
+ * “Same” and “fixed on purpose” refer to the behavior specified there.
  * Items about the panel, the countdown, sounds and notifications are in
  * managerModeScreens.test.tsx.
  */
@@ -38,10 +38,10 @@ const NOTHING = settings({
 });
 
 /** Away batting, one pitch thrown long ago, so that only what a test sets up matters. */
-const midGame = (change: (now: Situation) => void = () => {}, fast = false): NewEngineGame => {
-  const teams = makeNewEngineTeams();
+const midGame = (change: (now: Situation) => void = () => {}, fast = false): EngineGameFixture => {
+  const teams = makeEngineTeams();
   if (fast) for (const id of ["A1", "A2"]) teams.playerOverrides[0][id].stats = { speed: 100 };
-  const game = startNewEngineGame(5, { playerOverrides: teams.playerOverrides });
+  const game = startEngineGame(5, { playerOverrides: teams.playerOverrides });
   game.pitch();
   game.arrange((now) => {
     Object.assign(now, { inning: 1, batting: 0, outs: 0, balls: 0, strikes: 0, asked: ["met"] });
@@ -54,7 +54,7 @@ const midGame = (change: (now: Situation) => void = () => {}, fast = false): New
 
 /** Throws pitches while `on` holds, saying no to every prompt but telling `asked` about it. */
 const playWhile = (
-  game: NewEngineGame,
+  game: EngineGameFixture,
   choices: Partial<ManagerChoices>,
   on: (view: State) => boolean,
   asked: (kind: string) => void = () => {},
@@ -81,7 +81,7 @@ const stealSpot = (now: Situation) => {
  */
 const playAgainstComputer = (seed: number, answer: "yes" | "pass", others = seed) => {
   reinitSeed(String(seed));
-  const game = startNewEngineGame(seed);
+  const game = startEngineGame(seed);
   reinitSeed(String(others));
   for (let i = 0; i < 2000 && !game.view().gameOver; i++) {
     const { pendingDecision } = game.pitch(VISITORS);
@@ -641,7 +641,7 @@ describe("substitutions", () => {
   });
 
   it("33, same: batters faced count up for the marks at 12 and 18", () => {
-    const game = startNewEngineGame(3);
+    const game = startEngineGame(3);
     playWhile(game, HOSTS, (view) => view.pitcherBattersFaced[1] < 12);
     expect(game.view().pitcherBattersFaced[1]).toBeGreaterThanOrEqual(12);
     expect(game.view().pitcherBattersFaced[1]).toBe(
@@ -687,7 +687,7 @@ describe("substitutions", () => {
 describe("computer manager", () => {
   it("34, same: it picks a strategy from the situation", () => {
     const styles = new Set<string>();
-    const game = startNewEngineGame(8);
+    const game = startEngineGame(8);
     game.playOut(() => styles.add(game.session().running.game.now.teams[0].strategy));
     expect(styles.size).toBeGreaterThan(1);
   });
@@ -782,12 +782,12 @@ describe("computer manager", () => {
         [2, 3],
       ] as [number, number][])
         for (let pitchNo = 100; pitchNo < 400; pitchNo += 100) {
-          const { playerOverrides } = makeNewEngineTeams();
+          const { playerOverrides } = makeEngineTeams();
           const [away] = playerOverrides;
           // The batter due up is the worst in the lineup, and the bench only a little better.
           for (let slot = 1; slot <= 9; slot++) away[`A${slot}`].contactMod = 20;
           away[`A${up + 1}`].contactMod = -20;
-          const game = startNewEngineGame(5, { playerOverrides });
+          const game = startEngineGame(5, { playerOverrides });
           game.pitch();
           game.arrange((now) => {
             Object.assign(now, { inning: 8, batting: 0, outs: 0, balls: 0, strikes: 0, score });
@@ -827,7 +827,7 @@ describe("computer manager", () => {
   });
 
   it("37, same: pitches tire a pitcher and turns at bat tire a hitter", () => {
-    const game = startNewEngineGame(4);
+    const game = startEngineGame(4);
     for (let i = 0; i < 40; i++) game.pitch({ decisionValues: NOTHING });
     const { pitcherPitchCount, batterPlateAppearances } = game.view();
     expect(pitcherPitchCount[0] + pitcherPitchCount[1]).toBe(40);

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 import { loadScenario, openIn, openManager } from "../utils/broadcastManager";
-import { SOFTWARE_3D } from "../utils/helpers";
+import { pauseGame, SOFTWARE_3D } from "../utils/helpers";
 
 /** The strategy picker for people who use a keyboard, a screen reader, zoom or large taps. */
 test.use({ launchOptions: SOFTWARE_3D });
@@ -53,6 +53,9 @@ for (const view of ["classic", "broadcast"] as const) {
       await openIn(page, view);
       await loadScenario(page, QUIET);
       if (view === "broadcast") await openManager(page);
+      // A fresh timed question intentionally dismisses the phone sheet.
+      // Keep the current pitch still during the keyboard walk and axe scan.
+      else await pauseGame(page);
       const picker = page.getByTestId("strategy-picker");
       const button = picker.getByTestId("strategy-button");
       await expect(button).toHaveAccessibleName(/^Strategy: Balanced/);

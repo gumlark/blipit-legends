@@ -1,9 +1,10 @@
 import "fake-indexeddb/auto";
 
 import { scheduledTimeOfDay } from "@blipit/league";
+import { writePlayerRecords } from "@feat/customTeams/storage/customTeamPlayerDocs";
 import { storeEngineGameFile } from "@feat/engineGames/storage/engineSaves";
+import { throwPitch } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/index";
-import { throwPitch } from "@feat/gameplay/context/newEngine";
 import {
   lastSeasonGameId,
   readSeasonGameProgress,
@@ -19,18 +20,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
 import { readStoredDocs, writeStoredDoc } from "@storage/storedDocs";
-import type { GameSaveSetup, SaveRecord } from "@storage/types";
+import type { GameSaveSetup, SaveRecord, TeamRecord, TeamRoster } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
-import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
+import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
 import { simulateGame } from "@test/helpers/simulateGame";
 
+import clubs from "../../../../e2e/fixtures/fixture-teams.json";
+import midGame from "../../../../e2e/fixtures/mid-game-with-rbi.json";
 import pinchHitter from "../../../../e2e/fixtures/pending-decision-pinch-hitter.json";
 import inning8 from "../../../../e2e/fixtures/pr-regression-inning8-save.json";
 import noLineups from "../../../../e2e/fixtures/sample-save.json";
 import database from "../../../test/safetyNet/databases/2026-12-22.json";
 import databaseBeforeNumbers from "../../../test/safetyNet/databases/2026-12-22-before-numbers.json";
 import newestDatabase from "../../../test/safetyNet/databases/2026-12-22b.json";
-import { carryOverAll, newEngine } from ".";
+import { carryOverAll, gameEngine } from ".";
+import { carryOverLeagueChoice } from "./carryOverSaves";
 
 const disk = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@storage/db", async (importOriginal) => ({
@@ -43,7 +47,7 @@ let db: BallgameDb;
 const states: State[] = [];
 simulateGame({
   seed: 3,
-  setup: makeNewEngineTeams(),
+  setup: makeEngineTeams(),
   onStep: ({ after }) => void states.push({ ...after, gameInstanceId: "game_run" }),
 });
 const stateAt = (share: number) => states[Math.floor((states.length - 1) * share)];
@@ -78,11 +82,11 @@ const isOldSaveThere = async (id: string) => (await readStoredDocs(db.saves, [id
 
 /** Opens a stored game as the game page does, and plays it to its end. */
 const playToTheEnd = async (id: string): Promise<State> => {
-  const opened = await newEngine.open({ id }, () => {});
+  const opened = await gameEngine.open({ id }, () => {});
   if (!opened.ok) throw new Error(opened.why);
   let { game } = opened;
   for (let i = 0; i < 2000 && !game.view.gameOver; i++)
-    game = newEngine.act(game, throwPitch(WATCHING)).game;
+    game = gameEngine.act(game, throwPitch(WATCHING)).game;
   opened.keeper.keep(game, opened.labels);
   await opened.keeper.settle();
   return game.view;
@@ -129,8 +133,8 @@ afterEach(async () => {
   await db.close();
 });
 
-describe("old saves, when the app has been updated", () => {
-  it("become games on the new engine, in the same place on the list", async () => {
+describe("snapshot conversion after an app update", () => {
+  it("preserves the order of saved games", async () => {
     const state = stateAt(0.4);
     await put(saveOf("save_1", state));
     await carryOverAll();
@@ -141,7 +145,7 @@ describe("old saves, when the app has been updated", () => {
     expect(more).toEqual([]);
     expect(listed).toMatchObject({
       id: "game_run",
-      onNewEngine: true,
+      onEngine: true,
       name: `Visitors vs Hosts · Inning ${state.inning}`,
       createdAt: 10,
       updatedAt: 20,
@@ -158,7 +162,7 @@ describe("old saves, when the app has been updated", () => {
     expect(await db.engineEvents.find().exec()).toHaveLength(0);
   });
 
-  it("two of one game become two games, and only the first to end counts", async () => {
+  it("creates separate sessions for two snapshots but counts only the first finish", async () => {
     await put(saveOf("save_early", stateAt(0.2)));
     await put(saveOf("save_late", stateAt(0.6)));
     await carryOverAll();
@@ -172,22 +176,90 @@ describe("old saves, when the app has been updated", () => {
     expect((await gameOf("game_run"))?.body.app.view?.countsAs).toBeUndefined();
   });
 
-  it("one that is over is only looked at, and isn't counted again", async () => {
+  it("opens a finished snapshot for viewing without counting it twice", async () => {
     await put(saveOf("save_over", states.at(-1)!));
     await carryOverAll();
     expect((await SaveStore.listSaves())[0].name).toBe("Visitors vs Hosts · Final");
-    const opened = await newEngine.open({ id: "game_run" }, () => {});
+    const opened = await gameEngine.open({ id: "game_run" }, () => {});
     expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
   });
 
-  it("one that says nothing about its players stays as it is", async () => {
+  const installTeams = async (count = 2) => {
+    for (const { roster, ...team } of clubs.payload.teams.slice(0, count)) {
+      await db.teams.insert({
+        ...team,
+        nameLowercase: team.name.toLowerCase(),
+        rosterSchemaVersion: 1,
+      } as TeamRecord);
+      await writePlayerRecords(db, team.id, roster as unknown as TeamRoster);
+    }
+  };
+
+  it("recovers absent players by exact team ID only when the owner opens the save", async () => {
+    const save = noLineups.header as unknown as SaveRecord;
+    await installTeams();
+    await put(save);
+    await carryOverAll();
+    expect(await isOldSaveThere(save.id)).toBe(true);
+    const moved = await gameEngine.carryOver(save);
+    const view = moved?.stateSnapshot?.state;
+    expect(view).toMatchObject({
+      inning: 2,
+      score: [1, 0],
+      balls: 2,
+      strikes: 1,
+      outs: 2,
+      pitchKey: 12,
+      batterIndex: [3, 0],
+    });
+    expect(view?.lineupOrder[0]).toEqual(clubs.payload.teams[0].roster.lineup.map((p) => p.id));
+    expect(view?.rosterPitchers).toEqual([["p_fix_away_p1"], ["p_fix_home_p1"]]);
+    expect(await isOldSaveThere(save.id)).toBe(false);
+    expect((await playToTheEnd(moved!.id)).gameOver).toBe(true);
+  });
+
+  it("keeps the source untouched if one of the original teams is missing", async () => {
+    const save = noLineups.header as unknown as SaveRecord;
+    await installTeams(1);
+    await put(save);
+    expect(await gameEngine.carryOver(save)).toBeNull();
+    expect(await isOldSaveThere(save.id)).toBe(true);
+    expect(await db.engineGames.find().exec()).toHaveLength(0);
+  });
+
+  it("leaves a save intact when the matching roster has no pitcher", async () => {
+    const save = noLineups.header as unknown as SaveRecord;
+    await installTeams();
+    await db.players.findOne("p_fix_home_p1").remove();
+    await put(save);
+    expect(await gameEngine.carryOver(save)).toBeNull();
+    expect(await isOldSaveThere(save.id)).toBe(true);
+    expect(await db.engineGames.find().exec()).toHaveLength(0);
+  });
+
+  it("keeps the saved batting order, overrides and progress when only pitchers are missing", async () => {
+    const save = structuredClone(midGame.header) as unknown as SaveRecord;
+    const snap = save.stateSnapshot!.state;
+    snap.lineupOrder[0].reverse();
+    snap.playerOverrides[0]["p_fix_away_1"] = { nickname: "Saved name" };
+    await installTeams();
+    await put(save);
+    const view = (await gameEngine.carryOver(save))?.stateSnapshot?.state;
+    expect(view?.lineupOrder[0]).toEqual(snap.lineupOrder[0]);
+    expect(view?.playerOverrides[0]["p_fix_away_1"].nickname).toBe("Saved name");
+    expect(view?.playLog).toEqual(snap.playLog);
+    expect(view?.score).toEqual(snap.score);
+    expect(view?.rosterPitchers[0]).toEqual(["p_fix_away_p1"]);
+  });
+
+  it("preserves a snapshot that lacks player data", async () => {
     await put(noLineups.header as unknown as SaveRecord);
     await carryOverAll();
     expect(await isOldSaveThere(noLineups.header.id)).toBe(true);
     expect(await db.engineGames.find().exec()).toHaveLength(0);
   });
 
-  it("stay when the new game can't be stored, and move the next time", async () => {
+  it("preserves the original after a failed write and retries conversion", async () => {
     vi.spyOn(appLog, "error").mockImplementation(() => {});
     await put(saveOf("save_1", stateAt(0.4)));
     const write = vi
@@ -200,7 +272,7 @@ describe("old saves, when the app has been updated", () => {
     expect(await isOldSaveThere("save_1")).toBe(false);
   });
 
-  it("move once when the app closed before the old one was deleted", async () => {
+  it("converts once if the app closed before deleting the source snapshot", async () => {
     vi.spyOn(appLog, "error").mockImplementation(() => {});
     await put(saveOf("save_1", stateAt(0.4)));
     vi.spyOn(SaveStore, "deleteMovedSave").mockRejectedValueOnce(new Error("closed"));
@@ -211,19 +283,19 @@ describe("old saves, when the app has been updated", () => {
     expect(await isOldSaveThere("save_1")).toBe(false);
   });
 
-  it("are found again when the old one couldn't be deleted, also once the game was played on", async () => {
+  it("keeps progress when the source snapshot could not be deleted", async () => {
     vi.spyOn(appLog, "error").mockImplementation(() => {});
     const save = saveOf("save_1", stateAt(0.4));
     await put(save);
     vi.spyOn(SaveStore, "deleteMovedSave").mockRejectedValueOnce(new Error("closed"));
-    expect((await newEngine.carryOver(save))?.id).toBe("game_run");
+    expect((await gameEngine.carryOver(save))?.id).toBe("game_run");
     await playToTheEnd("game_run");
     await carryOverAll();
     expect(await SaveStore.listSaves()).toHaveLength(1);
     expect(await isOldSaveThere("save_1")).toBe(false);
   });
 
-  it("move with what an older app saved in the meantime", async () => {
+  it("converts the latest revision if an earlier app version writes to the save", async () => {
     const further = stateAt(0.5);
     await put(saveOf("save_1", stateAt(0.4)));
     const deleteOld = SaveStore.deleteMovedSave;
@@ -240,7 +312,7 @@ describe("old saves, when the app has been updated", () => {
     expect(await isOldSaveThere("save_1")).toBe(false);
   });
 
-  it("stay deleted when the player deletes one while it moves", async () => {
+  it("respects deletion during conversion", async () => {
     await put(saveOf("save_1", stateAt(0.4)));
     const deleteOld = SaveStore.deleteMovedSave;
     vi.spyOn(SaveStore, "deleteMovedSave").mockImplementationOnce(async (save) => {
@@ -251,7 +323,7 @@ describe("old saves, when the app has been updated", () => {
     expect(await SaveStore.listSaves()).toEqual([]);
   });
 
-  it("can still be exported and deleted from a list that shows the old ones", async () => {
+  it("allows export and deletion from a list that still shows the snapshot", async () => {
     await put(saveOf("save_1", stateAt(0.4)));
     const told = vi.fn();
     const stop = onSavesMoved(told);
@@ -263,14 +335,14 @@ describe("old saves, when the app has been updated", () => {
     expect(await SaveStore.listSaves()).toEqual([]);
   });
 
-  it("wait while another tab may still be playing them", async () => {
+  it("waits while another tab may still be playing", async () => {
     await put(saveOf("save_now", stateAt(0.4), { updatedAt: Date.now() }));
     await carryOverAll();
     expect(await isOldSaveThere("save_now")).toBe(true);
   });
 });
 
-describe("one old game that is opened", () => {
+describe("opening a snapshot save", () => {
   it.each([false, true])(
     "shows the right fielding arms immediately when opening a saved game (finished: %s)",
     async (finished) => {
@@ -296,7 +368,7 @@ describe("one old game that is opened", () => {
         }
         return { ...stored!, body };
       });
-      const opened = await newEngine.open({ id: "game_run" }, () => {});
+      const opened = await gameEngine.open({ id: "game_run" }, () => {});
       if (!opened.ok) throw new Error(opened.why);
       expect(opened.game.view.playerOverrides[1][legacy].throwingHand).toBe("L");
       expect(opened.game.view.playerOverrides[1][recorded].throwingHand).toBe("L");
@@ -313,12 +385,12 @@ describe("one old game that is opened", () => {
       ...{ id, seed, setup, progressIdx: further.pitchKey },
       stateSnapshot: { state: further, rngState: 7 },
     });
-    const moved = await newEngine.carryOver(save);
-    expect(moved).toMatchObject({ id: "game_run", onNewEngine: true });
+    const moved = await gameEngine.carryOver(save);
+    expect(moved).toMatchObject({ id: "game_run", onEngine: true });
     expect(moved?.stateSnapshot?.state.pitchKey).toBe(further.pitchKey);
-    // A reload finds it under its new id, and the old one leads there too.
+    // Both the session id and the original snapshot id lead to the same game after reload.
     expect(readLeftGame()).toMatchObject({ id: "game_run", engineGame: { stored: true } });
-    expect((await newEngine.carryOver(save))?.id).toBe("game_run");
+    expect((await gameEngine.carryOver(save))?.id).toBe("game_run");
   });
 
   it("can come from an old file, also when the game from it was played on since", async () => {
@@ -336,10 +408,10 @@ describe("one old game that is opened", () => {
     await playToTheEnd("game_run");
 
     const imported = await store.importRxdbSave(file);
-    const again = await newEngine.carryOver(imported);
+    const again = await gameEngine.carryOver(imported);
     expect(again?.id).not.toBe("game_run");
     expect(again?.stateSnapshot?.state).toMatchObject({ gameOver: false, countsAs: "game_run" });
-    // From now on it is exported as the new kind.
+    // The converted session exports in format 3.
     expect(JSON.parse(await store.exportRxdbSave(again!.id)).version).toBe(3);
   });
 
@@ -379,12 +451,12 @@ describe("one old game that is opened", () => {
       await deleteOld(stored);
       return "gone";
     });
-    expect((await newEngine.carryOver(save))?.id).toBe("game_other_tab");
+    expect((await gameEngine.carryOver(save))?.id).toBe("game_other_tab");
     expect(await SaveStore.listSaves()).toHaveLength(1);
   });
 
   it("says so when it was deleted", async () => {
-    await expect(newEngine.carryOver(saveOf("save_1", stateAt(0.4)))).rejects.toThrow(SaveIsGone);
+    await expect(gameEngine.carryOver(saveOf("save_1", stateAt(0.4)))).rejects.toThrow(SaveIsGone);
   });
 
   describe("while tabs share a lock", () => {
@@ -397,7 +469,7 @@ describe("one old game that is opened", () => {
       withLocks(request);
       const save = saveOf("save_1", stateAt(0.4));
       await put(save);
-      expect((await newEngine.carryOver(save))?.id).toBe("game_run");
+      expect((await gameEngine.carryOver(save))?.id).toBe("game_run");
       expect(request).toHaveBeenCalledOnce();
     });
 
@@ -405,7 +477,7 @@ describe("one old game that is opened", () => {
       withLocks(() => Promise.reject(new DOMException("too long", "TimeoutError")));
       const save = saveOf("save_1", stateAt(0.4));
       await put(save);
-      expect((await newEngine.carryOver(save))?.id).toBe("game_run");
+      expect((await gameEngine.carryOver(save))?.id).toBe("game_run");
     });
   });
 
@@ -438,6 +510,41 @@ describe("one old game that is opened", () => {
       await carryOverAll();
     });
 
+    it("commits a chosen checkpoint only after it converts", async () => {
+      const chosen = noteOf(stateAt(0.3));
+      expect(await carryOverLeagueChoice(db, chosen, new AbortController().signal)).toBe(true);
+      expect(await pitchStored()).toBe(stateAt(0.3).pitchKey);
+      expect(readSeasonGameProgress("sg_1")?.stateSnapshot.state.pitchKey).toBe(
+        stateAt(0.3).pitchKey,
+      );
+    });
+
+    it.each(["unsupported", "storage full", "cancelled"])(
+      "keeps the later checkpoint and database game when the choice fails (%s)",
+      async (problem) => {
+        const chosen = noteOf(stateAt(0.3));
+        const prior = readSeasonGameProgress("sg_1");
+        const abort = new AbortController();
+        if (problem === "unsupported") chosen.stateSnapshot.state.rosterPitchers = [[], []];
+        if (problem === "cancelled") abort.abort();
+        const fail =
+          problem === "storage full"
+            ? vi
+                .spyOn(db.engineGames.storageInstance, "bulkWrite")
+                .mockRejectedValue(new Error("full"))
+            : null;
+        try {
+          const commit = carryOverLeagueChoice(db, chosen, abort.signal);
+          if (problem === "unsupported") await expect(commit).resolves.toBe(false);
+          else await expect(commit).rejects.toThrow();
+        } finally {
+          fail?.mockRestore();
+        }
+        expect(readSeasonGameProgress("sg_1")).toEqual(prior);
+        expect(await pitchStored()).toBe(stateAt(0.5).pitchKey);
+      },
+    );
+
     it("and doesn't go back to an older note", async () => {
       writeSeasonGameProgress(noteOf(stateAt(0.3)));
       await carryOverAll();
@@ -449,7 +556,7 @@ describe("one old game that is opened", () => {
     });
 
     it("is played at the time on the schedule, which it was begun without", async () => {
-      const opened = await newEngine.open(
+      const opened = await gameEngine.open(
         { ...noteOf(stateAt(0.5)), ...readSeasonGameProgress("sg_1")!, id: "sg_1" },
         vi.fn(),
       );
@@ -462,7 +569,7 @@ describe("one old game that is opened", () => {
     it("but does go back when the player chose an older save", async () => {
       const chosen = noteOf(stateAt(0.3), true);
       writeSeasonGameProgress(chosen);
-      expect((await newEngine.carryOver({ ...chosen, id: "" }))?.id).toBe("sg_1");
+      expect((await gameEngine.carryOver({ ...chosen, id: "" }))?.id).toBe("sg_1");
       expect(await pitchStored()).toBe(stateAt(0.3).pitchKey);
       // Once is enough: from here on it is a game like any other.
       expect(readSeasonGameProgress("sg_1")?.chosen).toBeUndefined();
@@ -470,7 +577,7 @@ describe("one old game that is opened", () => {
 
     it("and does so also after the choice couldn't be stored and it was played on", async () => {
       writeSeasonGameProgress(noteOf(stateAt(0.2), true));
-      // The old engine goes on with it, and notes it without knowing about the choice.
+      // A later snapshot records progress without repeating the player's choice.
       writeSeasonGameProgress(noteOf(stateAt(0.3)));
       await carryOverAll();
       expect(await pitchStored()).toBe(stateAt(0.3).pitchKey);
@@ -482,8 +589,9 @@ describe("one old game that is opened", () => {
         status: "final" as const,
       }));
       const chosen = noteOf(stateAt(0.3), true);
+      expect(await carryOverLeagueChoice(db, chosen, new AbortController().signal)).toBe(false);
       writeSeasonGameProgress(chosen);
-      await newEngine.carryOver({ ...chosen, id: "" });
+      await gameEngine.carryOver({ ...chosen, id: "" });
       expect(await gameOf("sg_1")).toMatchObject({ status: "final" });
       expect(await pitchStored()).toBe(stateAt(0.5).pitchKey);
     });
@@ -492,12 +600,12 @@ describe("one old game that is opened", () => {
       const chosen = noteOf(stateAt(0.3), true);
       writeSeasonGameProgress(chosen);
       vi.spyOn(db.engineGames.storageInstance, "bulkWrite").mockRejectedValue(new Error("full"));
-      await expect(newEngine.carryOver({ ...chosen, id: "" })).rejects.toThrow();
+      await expect(gameEngine.carryOver({ ...chosen, id: "" })).rejects.toThrow();
       vi.restoreAllMocks();
       expect(await pitchStored()).toBe(stateAt(0.5).pitchKey);
     });
 
-    it("and has no old note left when there is no room for the new one", async () => {
+    it("removes the stale progress note if storage is full during conversion", async () => {
       localStorage.setItem("seasonGameInProgress:sg_1", JSON.stringify(noteOf(stateAt(0.3))));
       vi.spyOn(localStorage, "setItem").mockImplementation(() => {
         throw new Error("full");
@@ -514,7 +622,7 @@ describe("one old game that is opened", () => {
     await put(save);
     await carryOverAll();
     expect(await isOldSaveThere("save_1")).toBe(true);
-    expect((await newEngine.carryOver(save))?.id).toBe("copy:save_1:sg_9");
+    expect((await gameEngine.carryOver(save))?.id).toBe("copy:save_1:sg_9");
   });
 });
 
@@ -543,7 +651,7 @@ describe("saves from real older versions", () => {
         unknown
       >;
       await put(record as never);
-      const moved = await newEngine.carryOver(save);
+      const moved = await gameEngine.carryOver(save);
       expect(moved?.stateSnapshot?.state).toMatchObject({
         ...{ inning: before.inning, atBat: before.atBat, score: before.score },
         ...{ outs: before.outs, balls: before.balls, strikes: before.strikes },

@@ -8,7 +8,7 @@ import type { GamePlace } from "@feat/gameplay/context/gamePlace";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import { continueLeagueGame, keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
-import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishEngineGame";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
 import {
   loadLeagueGame,
@@ -74,7 +74,7 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       if (game.status === "unknown") return { name: "notice", game };
       seasonId = game.seasonId;
       if (game.status !== "open") return { name: "notice", game };
-      // On the new engine the database has the game that was left, also when its note is gone.
+      // Rebuild any missing progress note from the saved league session.
       await noteKeptEngineGames(db);
       // In the playoffs, the player also says who starts for their team, unless the game has begun.
       const mayChooseStarter =
@@ -115,12 +115,13 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
   const place = React.useMemo<GamePlace>(
     () => ({
       leadsTo,
+      seasonGameId,
       openSave: (save) => {
         const state: GameLocationState = { pendingLoadSave: save, pendingGameSetup: null };
         navigate("/game", { state });
       },
     }),
-    [navigate, leadsTo],
+    [navigate, leadsTo, seasonGameId],
   );
 
   if (view.name === "loading") return <AppLoadingFallback label="Loading game…" />;

@@ -6,8 +6,8 @@ import "fake-indexeddb/auto";
 
 import { FINAL_FORMAT } from "@blipit/league";
 import {
+  ENGINE_HISTORY_VERSION,
   GameHistoryStore,
-  NEW_ENGINE_HISTORY_VERSION,
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
 import * as mockedEngine from "@feat/gameplay/engineAdapter";
@@ -51,9 +51,9 @@ vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
   const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
   return {
     ...actual,
-    runNewEngineGameSim: vi.fn(async (options: HeadlessGameOptions) =>
+    runEngineGameSim: vi.fn(async (options: HeadlessGameOptions) =>
       process.env.REAL_GAMES === "1"
-        ? actual.runNewEngineGameSim(options)
+        ? actual.runEngineGameSim(options)
         : (await import("../../../test/safetyNet/madeUpGame")).playMadeUpGame(options),
     ),
   };
@@ -146,7 +146,7 @@ describe("overlapping advances in one tab", () => {
     expect(played.map((day) => day.gamesSimulated)).toEqual(Array(days).fill(4));
     expect(await readScores(busy)).toEqual(expected);
     for (const run of await busy.completedGames.find().exec())
-      expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
+      expect(run.schemaVersion, "session history format").toBe(ENGINE_HISTORY_VERSION);
     const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
     expect(wins).toBeLessThanOrEqual(days * 4);
   });
@@ -219,9 +219,9 @@ describe("playing ahead", () => {
     expect(await store.playAhead({ seasonId: id })).toEqual({ gamesSimulated: 0 });
   });
 
-  // GitHub's slow machines need over a minute for it on the new engine.
+  // This simulation can take over a minute on GitHub runners.
   it("stops after the game being played, and goes on from there with the same results", async () => {
-    // A week, or on the new engine the days that `toPlay` gives it.
+    // Simulate up to a week, subject to the configured day limit.
     const days = Math.min(7, daysToPlay());
     const { id, startAgain } = await startTwice();
     const whole = await startAgain();
@@ -430,10 +430,10 @@ describe("writing to a season", () => {
     const db = await memoryDb();
     await startSeason();
     // Made-up games have no batting lines.
-    const { runNewEngineGameSim } = await vi.importActual<
+    const { runEngineGameSim } = await vi.importActual<
       typeof import("@feat/gameplay/engineAdapter")
     >("@feat/gameplay/engineAdapter");
-    vi.mocked(mockedEngine.runNewEngineGameSim).mockImplementationOnce(runNewEngineGameSim);
+    vi.mocked(mockedEngine.runEngineGameSim).mockImplementationOnce(runEngineGameSim);
     const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
     vi.spyOn(db.batterGameStats.storageInstance, "bulkWrite").mockRejectedValueOnce(
       new Error("disk full"),

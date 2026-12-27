@@ -13,7 +13,7 @@ import type { ActorSegment } from "@blipit/scene3d/timeline/types";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { isSlide, slidesWith, turnFor } from "./baserunning";
 import { buildPlayScript } from "./buildScript";
@@ -21,7 +21,7 @@ import { wayOf } from "./followTrack";
 import { TICKS } from "./recordedBall";
 
 const pitchAt = async (seed: number, pitch: number) => {
-  const game = startNewEngineGame(seed, {}, await loadGameEngine());
+  const game = startEngineGame(seed, {}, await loadGameEngine());
   for (let i = 0; i < pitch && game.session().running.game.now.pitchNo < pitch; i++) game.pitch();
   const event = game.events().findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track)

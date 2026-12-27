@@ -1,7 +1,7 @@
 import * as React from "react";
 
+import { useIsEngineGame } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
-import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { summarizeGame } from "@feat/gameplay/sim/headless";
 import { withSeasonLock } from "@feat/league/utils/seasonLock";
 import { clearSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
@@ -30,7 +30,7 @@ export const useSeasonGameSync = (
   const gameState = useGameContext();
   const { gameOver } = gameState;
   // Those games are counted in one go with their stats (useGameHistorySync).
-  const isNewEngineGame = useIsNewEngineGame();
+  const isEngineGame = useIsEngineGame();
   const gameStateRef = React.useRef(gameState);
   gameStateRef.current = gameState;
 
@@ -50,7 +50,7 @@ export const useSeasonGameSync = (
   });
 
   React.useEffect(() => {
-    if (!gameOver || isNewEngineGame) return;
+    if (!gameOver || isEngineGame) return;
     const seasonGameId = seasonGameIdRef.current;
     if (!seasonGameId) return;
     if (committedRef.current) return;
@@ -68,5 +68,5 @@ export const useSeasonGameSync = (
         // Reset so the user can retry by re-navigating (edge case only).
         committedRef.current = false;
       });
-  }, [gameOver, seasonGameIdRef, isNewEngineGame]);
+  }, [gameOver, seasonGameIdRef, isEngineGame]);
 };

@@ -3,7 +3,7 @@ import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 import { expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { buildPlayScript } from "./buildScript";
 import { battedKeys, TICKS } from "./recordedBall";
@@ -17,7 +17,7 @@ it.each([
 ])(
   "keeps the ball above grass through the catch in game %i, event %i",
   (seed, seq) => {
-    const game = startNewEngineGame(seed);
+    const game = startEngineGame(seed);
     let checked = false;
     game.playOut(() => {
       if (checked) return;

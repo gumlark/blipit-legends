@@ -29,29 +29,29 @@ The agent **must cite a source from this map** for every simulator claim. Any an
 
 ### A2. Gameplay engine source files
 
-On current `master`, every new game, watched or skipped, uses `packages/engine` through the app adapter. The earlier engine in `src/features/gameplay/context/` remains for older saves and as a fallback. The engine-cutover work in #537 removes that runtime fallback and changes old-save handling; use the checked-out branch's architecture/persistence docs and cite the source path for the engine actually used.
+`packages/engine` plays every game. Follow the app adapter for watched and skipped games. For saves from a previous version, check [conversion and recovery](../rxdb-persistence.md#saved-games-and-conversion) before reporting a change to the rules.
 
-| File / source                                      | What it governs                                                                                                          |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `packages/engine/src/steps/advance.ts`             | Game creation and advancing until a pitch, half inning, or final result                                                  |
-| `packages/engine/src/steps/pitch.ts`               | Pitch, swing, contact, and live-play progression                                                                         |
-| `packages/engine/src/steps/decide.ts`              | Manager questions, player answers, and automatic decisions                                                               |
-| `packages/engine/src/steps/orders.ts`              | Applying strategy and roster/pitcher orders                                                                              |
-| `packages/engine/src/brains/manager.ts`            | Computer-manager tactics, including steals, bunts, walks, substitutions, and pitching changes                            |
-| `packages/engine/src/brains/plate.ts`              | Pitcher and batter choices at the plate                                                                                  |
-| `packages/engine/src/brains/run.ts`, `field.ts`    | Runner and fielder choices                                                                                               |
-| `packages/engine/src/referee/rules.ts`             | Counts, outs, force plays, extra-inning rules, and other rule checks                                                     |
-| `packages/engine/src/referee/ruling.ts`, `play.ts` | Scoring, rulings, and resolving a play                                                                                   |
-| `packages/engine/src/physics/`                     | Pitch, swing, ball flight, movement, and field positioning                                                               |
-| `packages/engine/src/random/index.ts`              | Seeded, purpose-keyed draws; new keys do not shift unrelated draws                                                       |
-| `packages/engine/src/book/`                        | Box-score facts derived from engine events                                                                               |
-| `packages/engine/src/testing/`                     | Whole-game checks and MLB-rate calibration (`rates.test.ts`, `majors.test.ts`)                                           |
-| `packages/league/src/`                             | League schedules, standings, roster/team rules, player stats, and season state                                           |
-| `src/features/gameplay/engineAdapter/`             | Mapping between app state/teams and the engine; includes tests for generated-league-team calibration                     |
-| `src/features/league/sim/runHeadlessGame.ts`       | Skipped league games; on current `master`, engine-package simulation with earlier-engine fallback; #537 removes fallback |
-| `src/features/gameplay/context/`                   | Earlier-engine state and behavior; cite only for an older-engine save or a fallback path                                 |
-| `src/shared/utils/rng.ts`                          | Sequential PRNG for the earlier engine and compatibility paths, not the engine package's keyed-draw implementation       |
-| `help-site/src/content/docs/`                      | In-app rules text — the game's own user-facing rulebook                                                                  |
+| File / source                                      | What it governs                                                                                      |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `packages/engine/src/steps/advance.ts`             | Game creation and advancing until a pitch, half inning, or final result                              |
+| `packages/engine/src/steps/pitch.ts`               | Pitch, swing, contact, and live-play progression                                                     |
+| `packages/engine/src/steps/decide.ts`              | Manager questions, player answers, and automatic decisions                                           |
+| `packages/engine/src/steps/orders.ts`              | Applying strategy and roster/pitcher orders                                                          |
+| `packages/engine/src/brains/manager.ts`            | Computer-manager tactics, including steals, bunts, walks, substitutions, and pitching changes        |
+| `packages/engine/src/brains/plate.ts`              | Pitcher and batter choices at the plate                                                              |
+| `packages/engine/src/brains/run.ts`, `field.ts`    | Runner and fielder choices                                                                           |
+| `packages/engine/src/referee/rules.ts`             | Counts, outs, force plays, extra-inning rules, and other rule checks                                 |
+| `packages/engine/src/referee/ruling.ts`, `play.ts` | Scoring, rulings, and resolving a play                                                               |
+| `packages/engine/src/physics/`                     | Pitch, swing, ball flight, movement, and field positioning                                           |
+| `packages/engine/src/random/index.ts`              | Seeded, purpose-keyed draws; new keys do not shift unrelated draws                                   |
+| `packages/engine/src/book/`                        | Box-score facts derived from engine events                                                           |
+| `packages/engine/src/testing/`                     | Whole-game checks and MLB-rate calibration (`rates.test.ts`, `majors.test.ts`)                       |
+| `packages/league/src/`                             | League schedules, standings, roster/team rules, player stats, and season state                       |
+| `src/features/gameplay/engineAdapter/`             | Mapping between app state/teams and the engine; includes tests for generated-league-team calibration |
+| `src/features/league/sim/runHeadlessGame.ts`       | Skipped league games, scheduled seeds and result recording                                           |
+| `src/features/gameplay/context/engine.ts`          | Interface between screen state and the engine adapter                                                |
+| `src/features/gameplay/engineAdapter/carryOver.ts` | Converting game state from the previous save format                                                  |
+| `help-site/src/content/docs/`                      | In-app rules text — the game's own user-facing rulebook                                              |
 
 ### A3. Agent and project sources
 
@@ -119,7 +119,7 @@ Layer C is supplementary. Prefer Layer A citations over Layer C inferences.
 | New RxDB schema version bump                                     | Update `rxdb-persistence.md` reference; flag migration requirement in PM planning responses         |
 | New Playwright project added                                     | Update `e2e-testing.md` reference in A1                                                             |
 | New manager question, answer, or order kind in `packages/engine` | Re-verify the A2 sources and update the rules delta if behavior changes                             |
-| Earlier-engine compatibility decision type changed               | Update the legacy source note and add a delta row if behavior changes                               |
+| Saved manager decision changes                                   | Check conversion and resumption of pending decisions. Update the rules delta if behavior changes.   |
 | MLB rule change                                                  | Update B1 section references; update delta table                                                    |
 | Monthly cadence                                                  | Spot-check all Layer A2 files for drift between source and delta table claims                       |
 

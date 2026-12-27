@@ -1,6 +1,6 @@
 import {
+  ENGINE_HISTORY_VERSION,
   GameHistoryStore,
-  NEW_ENGINE_HISTORY_VERSION,
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { EngineGameRecord } from "@feat/engineGames/storage/types";
@@ -21,7 +21,7 @@ export const storedResult = (view: State, { updated, body }: EngineGameRecord) =
   homeScore: view.score[1],
   awayScore: view.score[0],
   innings: countInnings(view),
-  schemaVersion: NEW_ENGINE_HISTORY_VERSION,
+  schemaVersion: ENGINE_HISTORY_VERSION,
 });
 
 /**
@@ -42,7 +42,7 @@ export const countFinishedGames = async (db: BallgameDb): Promise<void> => {
       const { statRows, pitcherRows } = buildGameStatRows(view, countsAs);
       const result = { ...storedResult(view, game), committedBySaveId: game.id };
       await GameHistoryStore.commitCompletedGame(countsAs, result, statRows, pitcherRows);
-      // Loads the new engine, which the pages around a game have no other use for.
+      // Loads the engine, which the pages around a game have no other use for.
       const { EngineGameStore } = await import("@feat/engineGames/storage/engineGameStore");
       await EngineGameStore.settle(game.id);
     } catch (err) {

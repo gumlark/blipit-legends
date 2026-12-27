@@ -14,9 +14,9 @@ The PM Agent must consult this document for every baseball-rule question. Respon
 
 ---
 
-## Which engine
+## Where the rules live
 
-On current `master`, every new game is played by the engine package (`packages/engine`), which this document describes. Paths are under `packages/engine/src` unless they start with `src/`. The earlier engine in `src/features/gameplay/context/` remains for older saves and as a fallback. The engine-cutover work in #537 removes that runtime path; check the current branch's architecture and persistence docs before relying on compatibility behavior.
+`packages/engine` plays watched and skipped games. Paths below are relative to `packages/engine/src` unless they start with `src/`. The app [connects the engine to the screens](../architecture.md#the-engine-plugged-in) and [converts compatible saves](../rxdb-persistence.md#saved-games-and-conversion) before resuming play.
 
 ## Core game flow
 

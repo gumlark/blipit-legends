@@ -4,8 +4,8 @@ import { FULL_ROSTER, generateLeagueTeams } from "@feat/league/autogen/generateL
 import { expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
+import { startEngineGame } from "@test/helpers/engine";
 import { customMatchup } from "@test/helpers/metricsTeams";
-import { startNewEngineGame } from "@test/helpers/newEngine";
 
 /** `ENGINE_GAMES=1600` measures closely and prints the table. */
 const GAMES = Number(process.env.ENGINE_GAMES ?? 60);
@@ -51,7 +51,7 @@ it(
         return { ...team, roster: { ...team.roster, pitchers: [starter, ...pitchers] } };
       });
       const { setup, teams: sheets, pitcherRoles } = customMatchup(away, home);
-      const game = startNewEngineGame(1 + g, { ...setup, teams: sheets, pitcherRoles }).session();
+      const game = startEngineGame(1 + g, { ...setup, teams: sheets, pitcherRoles }).session();
       tally.play(game.running.game.setup);
       if (g % 10 === 0) await new Promise((done) => setTimeout(done));
     }

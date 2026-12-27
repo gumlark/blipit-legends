@@ -5,7 +5,7 @@ import type { PlayEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../timeline/buildScript";
@@ -83,17 +83,17 @@ const watch = (script: PlayScript): Seen[] => {
   return event.moves.flatMap(safe);
 };
 
-const throughNewEngine = (seed: number): PlayEvent[] => {
-  const game = startNewEngineGame(seed);
+const throughEngine = (seed: number): PlayEvent[] => {
+  const game = startEngineGame(seed);
   const all = new Map<number, PlayEvent>();
   game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
   return [...all.values()].sort((a, b) => a.seq - b.seq);
 };
 
 describe.each([
-  ["today's engine", (seed: number) => playGame(seed).events, [1, 2, 3, 4, 20, 22]],
-  ["the new engine", throughNewEngine, [5, 6, 8, 10]],
-] as const)("with plays of %s", (_, play, seeds) => {
+  ["snapshot fixtures", (seed: number) => playGame(seed).events, [1, 2, 3, 4, 20, 22]],
+  ["recorded sessions", throughEngine, [5, 6, 8, 10]],
+] as const)("with plays from %s", (_, play, seeds) => {
   const seen: Seen[] = [];
   beforeAll(async () => {
     for (const seed of seeds) {

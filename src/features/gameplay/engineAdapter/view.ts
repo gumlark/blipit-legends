@@ -21,7 +21,7 @@ const scoreboard = ({ game, book }: Running): Scoreboard => {
   const clear = { ...EMPTY, outs: 0, balls: 0, strikes: 0, gameOver };
   // The engine starts the first inning with the first pitch.
   if (now.inning === 0) return { ...clear, inning: 1, atBat: 0 } as unknown as Scoreboard;
-  // Today's screens show a finished game at the start of the half inning that won't be played,
+  // The scoreboard shows a final game at the start of the next half inning,
   // except after a walk-off.
   if (gameOver && !book.walkOff) {
     const topEnded = now.batting === 0;
@@ -55,7 +55,7 @@ const officialScore = ({ teams }: Running["book"]): OfficialScore => {
   };
 };
 
-/** Older engine saves had no fielder throwing hands; keep any hands already recorded in the view. */
+/** Restore throwing hands from the view if the saved setup predates that field. */
 export const restoreThrowingSetup = (view: State, setup: Running["game"]["setup"]) => {
   const teams = both((side) => {
     const sheet = setup.teams[side];
@@ -93,7 +93,7 @@ export const withThrowingHands = (view: State, setup: Running["game"]["setup"]):
   })),
 });
 
-/** Reads where the engine's game stands into the state that today's screens show. */
+/** Map the running game to the state displayed by the app. */
 export const show = (view: State, running: Running): State => {
   const { game, book } = running;
   const { now } = game;

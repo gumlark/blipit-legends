@@ -1,15 +1,15 @@
 import * as React from "react";
 
 import {
+  ENGINE_HISTORY_VERSION,
   GameHistoryStore,
-  NEW_ENGINE_HISTORY_VERSION,
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
+import { type GameKeeper, useIsEngineGame } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
-import { type GameKeeper, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { countInnings } from "@feat/gameplay/sim/summarizeGame";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
-import { countLeagueGame } from "@feat/leagues/utils/finishNewEngineGame";
+import { countLeagueGame } from "@feat/leagues/utils/finishEngineGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState, getSeed } from "@shared/utils/rng";
 
@@ -19,7 +19,7 @@ const MAX_COMMIT_RETRIES = 3;
 type ResultKeeper = Pick<GameKeeper, "id" | "flush" | "isGone" | "settle">;
 
 /**
- * A result of the new engine is on the disk before it is counted, and marked as counted after. If
+ * Store the result before counting it and mark it settled afterward. If
  * the app closes in between, it is counted when the game is opened again.
  */
 const countAndSettle = async (keeper: ResultKeeper, count: () => Promise<void>): Promise<void> => {
@@ -53,14 +53,14 @@ export const useGameHistorySync = (
   wasAlreadyFinalOnLoad: boolean,
   /** Set while a league season game is played. */
   seasonGameIdRef?: React.MutableRefObject<string | undefined>,
-  /** What keeps the game on screen, if the new engine plays it. */
+  /** What keeps the game on screen, if the engine plays it. */
   currentKeeper?: () => ResultKeeper | null,
   /** Whether the game can be stored at the moment. When it can again, its result is counted. */
   canBeStored = true,
 ): { isCommitting: boolean } => {
   const gameContext = useGameContext();
   const { gameOver, gameInstanceId } = gameContext;
-  const isNewEngineGame = useIsNewEngineGame();
+  const isEngineGame = useIsEngineGame();
 
   // The game that is over and has been committed, until another one is played.
   const committedRef = React.useRef<string | null>(null);
@@ -95,7 +95,7 @@ export const useGameHistorySync = (
     // Fall back to saveId as a safeguard. If both are absent bail out.
     const gameId = seasonGameIdRef?.current ?? state.countsAs ?? state.gameInstanceId ?? saveId;
     if (!gameId) return;
-    // Two games on the new engine can count as one, and each of them has to be settled.
+    // Two sessions converted from the same game share one result. Settle both.
     const ownId = state.gameInstanceId ?? gameId;
     const inFlight = inFlightRef.current;
     if (committedRef.current === ownId || inFlight.has(ownId)) return;
@@ -106,29 +106,29 @@ export const useGameHistorySync = (
     const gameMeta = {
       playedAt: Date.now(),
       seed: getSeed()?.toString(36) ?? "",
-      // The new engine has dice of its own. Counting a game again must find the same run.
-      rngState: isNewEngineGame ? null : getRngState(),
+      // The engine has dice of its own. Counting a game again must find the same run.
+      rngState: isEngineGame ? null : getRngState(),
       homeTeamId: state.teams[1],
       awayTeamId: state.teams[0],
       homeScore: state.score[1],
       awayScore: state.score[0],
       innings: countInnings(state),
-      ...(isNewEngineGame && { schemaVersion: NEW_ENGINE_HISTORY_VERSION }),
+      ...(isEngineGame && { schemaVersion: ENGINE_HISTORY_VERSION }),
       // Two games can count as one, when they go on from two saves of it.
-      ...(isNewEngineGame && !seasonGameIdRef?.current
+      ...(isEngineGame && !seasonGameIdRef?.current
         ? { committedBySaveId: state.gameInstanceId }
         : saveId && { committedBySaveId: saveId }),
     };
 
     const isLeagueGame = Boolean(seasonGameIdRef?.current);
     const count = () => {
-      // On the old engine, useSeasonGameSync stores the result of a league game.
-      if (isLeagueGame && isNewEngineGame) return countLeagueGame(gameId, state, gameMeta);
+      // For snapshot saves, useSeasonGameSync records the league result.
+      if (isLeagueGame && isEngineGame) return countLeagueGame(gameId, state, gameMeta);
       const { statRows, pitcherRows } = buildGameStatRows(state, gameId);
       const commit = isLeagueGame ? commitSeasonGameStats : GameHistoryStore.commitCompletedGame;
       return commit(gameId, gameMeta, statRows, pitcherRows);
     };
-    const keeper = isNewEngineGame ? currentKeeperRef.current?.() : null;
+    const keeper = isEngineGame ? currentKeeperRef.current?.() : null;
     const isKept = keeper && keeper.id === (state.countsAs ? state.gameInstanceId : gameId);
     const counted = isKept ? countAndSettle(keeper, count) : count();
     counted
@@ -152,7 +152,7 @@ export const useGameHistorySync = (
     rxSaveIdRef,
     seasonGameIdRef,
     retryCount,
-    isNewEngineGame,
+    isEngineGame,
     canBeStored,
   ]);
 

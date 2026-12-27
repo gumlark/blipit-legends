@@ -6,8 +6,8 @@ import {
   decisionShown,
 } from "@feat/gameplay/analytics/managerDecisions";
 import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
+import { useIsEngineGame } from "@feat/gameplay/context/engine";
 import { Strategy, useGameContext } from "@feat/gameplay/context/index";
-import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
@@ -32,7 +32,7 @@ type Props = {
 const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
   const game = useGameContext();
   const { dispatch, gameInstanceId, pendingDecision, pitchKey } = game;
-  const isNewEngineGame = useIsNewEngineGame();
+  const isEngineGame = useIsEngineGame();
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
 
   // Read by the interval so that pausing does not restart the decision effect (and its chime).
@@ -184,17 +184,17 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       if (countdownPausedRef.current) return;
       left = left <= 1 ? DECISION_TIMEOUT_SEC : left - 1;
       setSecondsLeft(left);
-      // The new engine's log tells an answer that never came from a skip.
+      // The engine's log tells an answer that never came from a skip.
       if (left === DECISION_TIMEOUT_SEC) {
         decisionEnded("timed_out");
-        dispatch({ type: "skip_decision", ...(isNewEngineGame && { payload: TIMED_OUT }) });
+        dispatch({ type: "skip_decision", ...(isEngineGame && { payload: TIMED_OUT }) });
       }
     }, 1000);
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [pendingDecision, dispatch, gameInstanceId, pitchKey, isNewEngineGame]);
+  }, [pendingDecision, dispatch, gameInstanceId, pitchKey, isEngineGame]);
 
   if (!pendingDecision) return null;
 

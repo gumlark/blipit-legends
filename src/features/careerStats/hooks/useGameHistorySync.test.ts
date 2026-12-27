@@ -4,14 +4,14 @@ import { Hit } from "@shared/constants/hitTypes";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeIdleKeeper, someNewGame } from "@test/helpers/newEngine";
+import { makeIdleKeeper, someNewGame } from "@test/helpers/engine";
 import { makeContextValue } from "@test/testHelpers";
 
 // Mocks must use inline vi.fn() — no top-level variables before vi.mock().
 // Only commitCompletedGame is used by the hook; the full store API is not needed here.
 vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
   GameHistoryStore: { commitCompletedGame: vi.fn() },
-  NEW_ENGINE_HISTORY_VERSION: 2,
+  ENGINE_HISTORY_VERSION: 2,
 }));
 
 vi.mock("@feat/leagues/utils/commitSeasonGameStats", () => ({ commitSeasonGameStats: vi.fn() }));
@@ -25,8 +25,8 @@ vi.mock("@shared/utils/rng", () => ({
 
 // Import the hook and mocked modules after vi.mock declarations.
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import { EngineGameContext } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
-import { NewEngineGameContext } from "@feat/gameplay/context/newEngine";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { appLog } from "@shared/utils/logger";
 
@@ -96,7 +96,7 @@ describe("useGameHistorySync", () => {
       expect(result.current.isCommitting).toBe(false);
     });
 
-    it("counts a game on the new engine between storing its result and settling it", async () => {
+    it("counts an engine session between storing its result and settling it", async () => {
       vi.spyOn(appLog, "error").mockImplementation(() => {});
       vi.mocked(useGameContext).mockReturnValue(
         makeContextValue({ gameOver: true, gameInstanceId: "game_1" }),
@@ -116,7 +116,7 @@ describe("useGameHistorySync", () => {
       const saveId = makeRef<string | null>("game_1");
       renderHook(() => useGameHistorySync(saveId, false, undefined, () => keeper), {
         wrapper: ({ children }: { children: React.ReactNode }) =>
-          React.createElement(NewEngineGameContext.Provider, { value: someNewGame }, children),
+          React.createElement(EngineGameContext.Provider, { value: someNewGame }, children),
       });
       // The first time it can't be stored, so it isn't counted either.
       await waitFor(() => expect(order).toEqual(["store", "store", "count", "settle"]));
@@ -136,7 +136,7 @@ describe("useGameHistorySync", () => {
       const saveId = makeRef<string | null>("save_1");
       renderHook(() => useGameHistorySync(saveId, false, undefined, () => keeper), {
         wrapper: ({ children }: { children: React.ReactNode }) =>
-          React.createElement(NewEngineGameContext.Provider, { value: someNewGame }, children),
+          React.createElement(EngineGameContext.Provider, { value: someNewGame }, children),
       });
       await waitFor(() => expect(settle).toHaveBeenCalledOnce());
       const [id, meta] = vi.mocked(GameHistoryStore.commitCompletedGame).mock.lastCall!;
@@ -157,7 +157,7 @@ describe("useGameHistorySync", () => {
       show(id);
       const { rerender } = renderHook(() => useGameHistorySync(saveId, false, undefined, keeper), {
         wrapper: ({ children }: { children: React.ReactNode }) =>
-          React.createElement(NewEngineGameContext.Provider, { value: someNewGame }, children),
+          React.createElement(EngineGameContext.Provider, { value: someNewGame }, children),
       });
       await waitFor(() => expect(settled).toEqual(["save_1"]));
       id = "save_2";
@@ -179,7 +179,7 @@ describe("useGameHistorySync", () => {
         {
           initialProps: { works: false },
           wrapper: ({ children }: { children: React.ReactNode }) =>
-            React.createElement(NewEngineGameContext.Provider, { value: someNewGame }, children),
+            React.createElement(EngineGameContext.Provider, { value: someNewGame }, children),
         },
       );
       await waitFor(() => expect(flush).toHaveBeenCalledTimes(4));

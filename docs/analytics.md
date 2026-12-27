@@ -38,7 +38,7 @@ Every event also carries the release that sent it (`version`, the number in `pac
 
 League games simulated without being opened are not counted as games.
 
-- `engine` says which engine plays the game. `continued` says that the game was opened again, from a save or after the page was reloaded. A game reloaded before its first save was stored starts over, which is another start.
+- `engine` retains the existing values for compatibility with historical reports. Use `view` to compare Classic with 3D Broadcast. `continued` marks a game reopened from a save or after a reload. A game restarted before its first save counts as another start.
 - `manager_decisions` counts the questions Manager Mode asked since the last such report, and is sent when a game ends or is left and when the page is hidden. Add the numbers up. A question can be shown in one report and answered in the next. One that is dropped, because Manager Mode was switched off, has no outcome, and a reload shows it once more.
 - `games` is how many each team plays before any playoffs. A season that ends in another tab is reported there. Seasons finished or given up before this was added have no `league_started`.
 - `save_failed` is about what the player tried to do. A game that is open in another tab is no failure. `open` includes the game that goes on by itself after a reload.

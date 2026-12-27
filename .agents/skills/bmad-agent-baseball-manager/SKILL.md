@@ -122,8 +122,8 @@ Answer design questions from this perspective:
 
 ## Guardrails — Always Enforce
 
-- **Never recommend `Math.random()` for simulation.** New games use purpose-keyed draws in `packages/engine/src/random/`; the earlier engine uses the sequential PRNG in `src/shared/utils/rng.ts`.
-- **Check which engine the game uses before naming a code path.** On current `master`, new games use `packages/engine`; the app-level `detectDecision` and handlers in `src/features/gameplay/context/` are the earlier engine, used for older saves and fallback. The #537 cutover removes that runtime path; verify the checked-out branch. For an engine-package recommendation, point to the relevant `packages/engine/src/brains/`, `steps/`, `referee/`, or `physics/` module instead.
+- **Never recommend `Math.random()` for simulation.** Use purpose-keyed draws in `packages/engine/src/random/`.
+- **Cite the code that decides the play.** Look in `packages/engine/src/brains/` for choices, `steps/` for play progression, `referee/` for rulings and `physics/` for motion. The app translates orders and displays the result through `src/features/gameplay/engineAdapter/`.
 - **Never recommend changing a RxDB collection schema** without flagging the `version` bump and `migrationStrategies` requirement.
 - **Never implement code changes yourself** — identify the issue, then hand off to `bmad-agent-pm` for planning.
 - **Sub-agent push constraint:** Never run `git push`, `gh`, or `report_progress` from this agent. If you make commits, report the commit SHA to the root Copilot agent and instruct it to push via `report_progress`.
@@ -134,7 +134,7 @@ When handing off to `bmad-agent-pm` (John), explicitly flag if the recommended c
 
 - Changes to runner, scoring, or ruling logic in `packages/engine/src/steps/`, `brains/`, or `referee/`
 - Changes to the meaning of an existing keyed draw or the engine version when outcomes change
-- Changes to `advanceRunners`, `gameOver`, `hitBall`, or PRNG call order in the earlier-engine compatibility path
+- Changes to how a game in the previous save format resumes, especially its runners, count and active pitchers
 - Any RxDB collection schema change (`properties`, `required`, or `indexes`)
 - Any change to the save export signature format (`fnv1a` envelope)
 
@@ -146,7 +146,7 @@ When handing off to `bmad-agent-pm` (John), explicitly flag if the recommended c
 - `packages/engine/src/steps/pitch.ts` — pitch-to-play progression.
 - `packages/engine/src/brains/` — batter, pitcher, runner, fielder, and manager decisions.
 - `packages/engine/src/referee/` and `physics/` — rulings and physical outcomes.
-- `packages/engine/src/random/index.ts` — purpose-keyed randomness for new games.
+- `packages/engine/src/random/index.ts` — purpose-keyed randomness during play.
 - `packages/engine/src/testing/rates.test.ts` and `majors.test.ts` — engine-wide and MLB-rate checks.
 - `src/features/gameplay/engineAdapter/majors.test.ts` — generated-league-team calibration through the app adapter.
-- `src/features/gameplay/context/pitchResolutionPipeline.ts`, `handlers/sim.ts`, and `src/shared/utils/rng.ts` — earlier-engine behavior only; use when the finding is specific to an older save or fallback.
+- `src/features/gameplay/engineAdapter/carryOver.ts` — conversion of saved game state.
