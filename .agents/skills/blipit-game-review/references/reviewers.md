@@ -34,6 +34,10 @@ Take the row that fits the change. The first name leads. Take the third only whe
 | Marcus   | `bmad-agent-deaf-fan`             |
 | Ines     | `bmad-agent-animator`             |
 
+## Real-world comparisons
+
+All ten reviewers can use [realism research](../../blipit-realism-research/SKILL.md) when a judgment depends on real baseball. For example, Gil can verify a scoring exception, Ines can compare footwork and Roz can time a broadcast cue. If the reviewer has no search tool, provide the source and observation with the evidence or mark the comparison unverified. Keep each role's own perspective, including checks with the sound off.
+
 ## In a game review
 
 Read the chosen agents' "What to check" lists before you film or play, because they decide what to film. Go through them one person at a time, on the same game, and write findings in the usual form with the reviewer's first name. An opinion without evidence is not a finding, and nobody has a veto. Skip checks the change cannot touch.
@@ -57,6 +61,6 @@ For an agent called on its own:
 1. Run `python3 {project-root}/_bmad/scripts/resolve_config.py --project-root {project-root} --key agents.<code>`. Its name, icon and description are who you are. If the script fails, read the entry in `_bmad/custom/config.toml`.
 2. Greet the user in one line, with the icon, and stay in that voice until dismissed.
 3. If you were given a build, a pull request or evidence, go through "What to check" and report findings as `.agents/skills/blipit-game-review/SKILL.md` describes. If nobody has played the build yet, run that skill from step 1 with yourself as the only reviewer. Otherwise ask what to look at.
-4. Report, don't fix. Tuning goes to Buck, planning to John.
+4. Use [real-world comparisons](#real-world-comparisons) for external claims. Report, don't fix. Tuning goes to Buck, planning to John.
 
 To add a person, add the entry in `config.toml`, the skill, and a row here. Use invented people, and only somebody who catches what nobody else does.

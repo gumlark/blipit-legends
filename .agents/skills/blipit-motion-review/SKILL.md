@@ -7,6 +7,8 @@ description: Diagnose Baseball Legends 3D foot sliding, double accelerations, gl
 
 Take the same recorded event through the baseline and candidate. Hold the camera, time range and playback rate constant. A seed can produce a different play after a simulation change. If the outcome changes, make a separate live run and label it. Use [baseball video review](../blipit-video-review/SKILL.md) for a short timecoded comparison.
 
+After the first viewing, use [realism research](../blipit-realism-research/SKILL.md) to find a comparable real play when judging mechanics. Match handedness, direction of travel and camera angle before drawing conclusions about footwork.
+
 ## Locate the discontinuity
 
 - Start with normal playback through the approach, contact and recovery. Use a wide view to judge speed and a low, fixed view to judge support. Slow down only after recording your first impression.
