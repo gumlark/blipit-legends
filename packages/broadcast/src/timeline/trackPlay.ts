@@ -1,6 +1,7 @@
 import type { BallPath, Track } from "@blipit/engine";
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
+  BALL_RADIUS,
   DEFENSIVE_POSITIONS,
   distance,
   FIRST,
@@ -148,6 +149,7 @@ export class Defense {
     t: number;
     at: Vec3;
     caught: boolean;
+    control: number;
     /** How it was taken; null when it came out again. */
     motion: MotionName | null;
   } | null = null;
@@ -246,8 +248,8 @@ export class Defense {
     // A short hop can roll on to the fielder. An airborne catch must
     // meet the recorded flight before its first bounce or wall contact.
     const t =
-      step.type === "fielded" &&
-      (step.touchTick !== undefined || step.inAir || this.play.path?.spins)
+      step.touchTick !== undefined ||
+      (step.type === "fielded" && (step.inAir || this.play.path?.spins))
         ? this.clock(step.touchTick ?? step.tick)
         : this.meets(role, step.tick);
     const recovering = !!this.loosePath;
@@ -265,7 +267,13 @@ export class Defense {
     const usual = takesWith({ inAir, effort: step.effort }, { height: at[1], gloveSide });
     // Whoever drops it stops for it instead of running on.
     const drops = usual === "field_catch_run" && step.type === "misplayed";
-    const motion = drops ? "field_catch_high" : usual;
+    const motion = step.skid
+      ? step.skid.kind === "slide"
+        ? "field_slide"
+        : "field_dive"
+      : drops
+        ? "field_catch_high"
+        : usual;
     const there = way.find(({ at: spot, t: when }) => when >= t || distance(spot, stands) < 0.5)!.t;
     pursue(draft, role, {
       t0: this.free.get(role)!,
@@ -274,41 +282,106 @@ export class Defense {
       motion,
       there,
       pace: FULL_TILT,
-      yaw: recovering ? yaw : undefined,
+      yaw:
+        step.skid?.kind === "slide"
+          ? yawToward(actor.setsOffFrom(this.free.get(role)!).at, [at[0], at[2]])
+          : recovering
+            ? yaw
+            : undefined,
+      target: step.skid?.kind === "dive" && !gloveSide ? [-1.48, 0.29, 0.23] : undefined,
     });
+    if (step.skid) {
+      this.skid(role, t, step.skid.stand);
+    }
     const secured = step.type === "fielded";
-    this.first ??= { role, t, at, caught: inAir && secured, motion: secured ? motion : null };
+    const control = step.skid ? this.clock(step.tick) : t;
+    this.first ??= {
+      role,
+      t,
+      control,
+      at,
+      caught: inAir && secured,
+      motion: secured ? motion : null,
+    };
     this.touched = true;
     this.lastSeen = at;
     const info = getMotionInfo(motion);
     const rest = info.duration - (info.markers.catch ?? 0);
-    this.free.set(role, t + (motion === "field_dive" ? rest : FREE.catch));
+    this.free.set(
+      role,
+      step.skid ? this.clock(step.skid.stand) : t + (motion === "field_dive" ? rest : FREE.catch),
+    );
     if (step.type === "misplayed") {
-      this.loose = t;
+      this.loose = control;
+      if (step.deflection) {
+        if (control > t) {
+          draft.hold(t, role, "glove");
+          const first = step.deflection.points[0]!;
+          this.lastSeen = [first[1], Math.max(BALL_RADIUS, first[2]), first[3]];
+          actor.reach("glove", control, this.lastSeen, Math.min(0.14, control - t));
+        }
+        this.loosePath = step.deflection;
+      }
       draft.sound(t, "glove_catch", at, 0.35);
       return;
     }
     draft.hold(t, role, "glove");
     draft.sound(t, "glove_catch", at, 0.75);
-    this.holder = { role, since: t };
+    this.holder = { role, since: control };
   }
 
   private inAirAt(t: number): boolean {
     return this.play.path !== null && t < this.clock(this.play.path.lands);
   }
 
+  /** The motion clip provides the reach. Beyond contact the measured ground
+   * travel follows the field surface, including lateral movement. */
+  private skid(role: DefensivePosition, at: number, stand: number): void {
+    const actor = this.live.draft.get(role);
+    const way = this.wayFor(role);
+    const start = spotOn(way, at);
+    const root = actor.where(at);
+    const end = this.clock(stand);
+    const path = actor.track.path;
+    const drift = (time: number) => {
+      const now = spotOn(way, time);
+      return [now[0] - start[0], now[1] - start[1]] as const;
+    };
+    const keys = [at, ...way.filter((p) => p.t > at && p.t < end).map((p) => p.t), end].map((t) => {
+      const [x, z] = drift(t);
+      return { t, yaw: root.yaw, at: [root.at[0] + x, root.at[1] + z] as GroundPoint };
+    });
+    const [dx, dz] = drift(end);
+    actor.track.path = [
+      ...path.filter((k) => k.t < at),
+      ...keys,
+      ...path
+        .filter((k) => k.t > end)
+        .map((k) => ({ ...k, at: [k.at[0] + dx, k.at[1] + dz] as GroundPoint })),
+    ];
+  }
+
   /** A dive or a leap that comes up empty. */
-  private miss(role: DefensivePosition, t: number, how: "dive" | "leap"): void {
+  private miss(
+    role: DefensivePosition,
+    t: number,
+    how: "dive" | "leap",
+    skid?: StepOf<"missed">["skid"],
+  ): void {
     const { draft } = this.live;
     const way = this.wayFor(role);
     const close = partOf(this.whole(), t - 0.6, t)
       .map((key) => ({ ...key, far: distance([key.at[0], key.at[2]], spotOn(way, key.t)) }))
       .sort((a, b) => a.far - b.far)[0];
     if (close.far > 4) return;
-    const motion = how === "leap" ? "field_leap" : "field_dive";
+    const motion =
+      how === "leap" ? "field_leap" : skid?.kind === "slide" ? "field_slide" : "field_dive";
     const actor = draft.get(role);
     const stands = spotOn(way, close.t);
-    const yaw = yawToward(stands, HOME);
+    const yaw =
+      skid?.kind === "slide"
+        ? yawToward(actor.setsOffFrom(this.free.get(role)!).at, [close.at[0], close.at[2]])
+        : yawToward(stands, HOME);
     const lead = getMotionInfo(motion).markers.catch ?? 0.5;
     const target = actor.spotFor(motion, "catch", close.at, yaw);
     const from = this.free.get(role)!;
@@ -323,7 +396,9 @@ export class Defense {
     if (t1 <= from + 0.1 || (metres * k) / (t1 - from) > 8) return;
     actor.go({ t0: from, t1, via: [spot], carry: true });
     actor.settleFacing(t1, yaw, 0.3);
-    this.free.set(role, actor.sync({ motion, marker: "catch", at: close.t }));
+    const end = actor.sync({ motion, marker: "catch", at: close.t });
+    if (skid) this.skid(role, close.t, skid.stand);
+    this.free.set(role, skid ? this.clock(skid.stand) : end);
   }
 
   /** What becomes of a throw: who has it next, or that it got away. */
@@ -332,6 +407,7 @@ export class Defense {
     const from = this.roles.get(step.by);
     if (!from) return;
     const release = this.clock(step.tick);
+    if (step.fromKnees) (draft.get(from).track.kneeThrows ??= []).push(release);
     const next = rest.find(
       (one): one is StepOf<"fielded" | "misplayed"> =>
         one.type === "fielded" || one.type === "misplayed",
@@ -425,8 +501,18 @@ export class Defense {
       (one) =>
         one.type === "out" && one.out.how === "tag" && this.clock(one.out.tick) - arrive < 0.8,
     );
+    const physicalTag = this.play.track.calls?.find(
+      (call) =>
+        call.by === next.by &&
+        call.kind === "tag" &&
+        call.contactTick >= next.tick &&
+        call.contactTick < next.tick + TICKS,
+    );
     const swipe =
-      covers && secured && !turns && (tagged || (!throwsOn && this.lateSwipe(bag, next.tick)));
+      covers &&
+      secured &&
+      !turns &&
+      (physicalTag || tagged || (!throwsOn && this.lateSwipe(bag, next.tick)));
     const thrownFrom = draft.get(from).where(release).at;
     const spot = turns
       ? pivotSpot(catcher, { bag: bag!, from: thrownFrom, onward: onward! })
@@ -508,7 +594,7 @@ export class Defense {
     if (swipe && !onTheRun) {
       const { touch = 0.68, catch: gets = 0.36 } = getMotionInfo("field_tag").markers;
       const [x, z] = edgeOf(bag!);
-      catcher.reach("glove", arrive + touch - gets, [x, 0.25, z], 0.3);
+      if (!physicalTag?.tagPoint) catcher.reach("glove", arrive + touch - gets, [x, 0.25, z], 0.3);
       this.free.set(to, arrive + 1.1);
     }
     this.lastSeen = target;
@@ -530,7 +616,7 @@ export class Defense {
   /** An out on the bases, and whoever had to carry the ball there. */
   private retire({ out }: StepOf<"out">): void {
     if (out.how === "strikeout" || out.how === "caught" || out.how === "infieldFly") return;
-    const t = this.clock(out.tick);
+    const t = this.clock(out.call?.contactTick ?? out.tick);
     this.outs.push({ id: out.id, t, how: out.how, bag: out.at && ((out.at - 1) as Bag) });
     const { holder } = this;
     if (!holder || t - holder.since < 0.3) return;
@@ -569,12 +655,20 @@ export class Defense {
       if (step.type === "touched" || step.type === "ballOver") return;
       const role = this.roles.get(step.by);
       if (!role) return;
-      if (step.type === "missed") return this.miss(role, this.clock(step.tick), step.how);
+      if (step.type === "missed")
+        return this.miss(role, this.clock(step.tick), step.how, step.skid);
       // A throw that got away is told by where the ball goes.
       if (step.type === "misplayed" && (step.how === "throw" || step.untouched)) return;
       this.take(role, step);
     });
     if (this.loosePath) this.fliesOut();
+    for (const call of this.play.track.calls ?? []) {
+      const defender = this.roles.get(call.by);
+      if (defender && call.tagPoint)
+        this.live.draft
+          .get(defender)
+          .reach("glove", this.clock(call.contactTick), call.tagPoint, 0.17);
+    }
   }
 
   /** A ball that leaves the park, over the wall or on a bounce. Returns when it was gone. */
@@ -674,7 +768,7 @@ export const playAsRecorded = (
   }
   if (first?.caught)
     callCatch(draft, first.role, {
-      t: first.t + 0.5,
+      t: first.control + 0.5,
       from: contactAt + MOVES_IN,
       at: [first.at[0], first.at[2]],
     });
@@ -692,11 +786,11 @@ export const playAsRecorded = (
   defense.goOn();
   // The party at the plate waits for whoever ran all the way round.
   if (event.result === "homerun") draft.plateAt = settledAt;
-  draft.revealAt = Math.max(settledAt, first?.caught ? first.t + 0.15 : 0);
+  draft.revealAt = Math.max(settledAt, first?.caught ? first.control + 0.15 : 0);
   if (event.outs === 0 && wonAt !== null) draft.revealAt = Math.min(draft.revealAt, wonAt + 0.1);
   // The catch is called when it is made, and the runner when he gets there.
   if (first?.caught && callsCatch(event) && draft.revealAt - first.t > CALLS_APART)
-    draft.cue({ t: first.t + 0.15, kind: "booth", beat: "caught" });
+    draft.cue({ t: first.control + 0.15, kind: "booth", beat: "caught" });
   cueOuts(draft, event, { outsAt: defense.outs.map(({ t }) => t), pacing });
   draft.highlight = [start, draft.revealAt + 1.2];
   const lastCatch = Math.max(

@@ -155,7 +155,7 @@ const moment = (segment: ActorSegment, marker: "catch" | "touch") =>
   segment.t0 - segment.offset + getMotionInfo(segment.motion).markers[marker]!;
 
 it("pulls up on second when the cutoff takes the ball far away", async () => {
-  const { script, runner, receiver, track, contact, safeAt, heldAt } = await double(1, 234);
+  const { script, runner, receiver, track, contact, safeAt, heldAt } = await double(2, 17);
   const path = wayOf(track, runner.playerId, contact).filter(({ t }) => t >= safeAt);
   expect(path.length).toBeGreaterThan(1);
   expect(path.every(({ at }) => distance(at, SECOND) < 0.02)).toBe(true);
@@ -185,11 +185,13 @@ it("a real turn is bounded by both the recorded advance and the return throw", (
 });
 
 it("sweeps late with the ball in the glove as the slide beats the throw", async () => {
-  const { script, runner, receiver, safeAt, heldAt } = await double(2, 129);
+  const { script, runner, receiver, track, contact, safeAt, heldAt } = await double(2, 129);
   const slide = runner.segments.find((s) => isSlide(s.motion))!;
   const tag = receiver.segments.find((s) => s.motion === "field_tag")!;
   const swipe = moment(tag, "touch");
-  expect(heldAt - safeAt).toBeCloseTo(0.2);
+  expect(heldAt - safeAt).toBeCloseTo(0.24);
+  const touch = track.slides!.find((s) => s.runner === runner.playerId && s.bag === 2)!.contact!;
+  expect(moment(slide, "touch")).toBeCloseTo(contact + touch / TICKS, 5);
   expect(moment(slide, "touch")).toBeLessThan(heldAt);
   expect(moment(tag, "catch")).toBeCloseTo(heldAt);
   expect(swipe).toBeGreaterThan(heldAt);
@@ -213,8 +215,8 @@ it("sweeps late with the ball in the glove as the slide beats the throw", async 
 // The logical hand target can be metres beyond the arm. Use the solved
 // joints the mesh draws, for a catcher, a backup and an errant throw.
 it.each([
-  { seed: 8, pitch: 10, role: "C" },
-  { seed: 10, pitch: 265, role: "2B" },
+  { seed: 40, pitch: 4, role: "C" },
+  { seed: 83, pitch: 237, role: "2B" },
   { seed: 1, pitch: 163, role: "1B" },
 ])(
   "$role closes the glove on the recorded loose ball ($seed, pitch $pitch)",

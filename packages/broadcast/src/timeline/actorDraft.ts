@@ -374,6 +374,9 @@ export class ActorDraft {
 
   /** Whoever is on the move slows down to a stand by `t` instead of stopping dead. */
   halt(t: number): void {
+    // A kneeling throw interrupts a skid. Let face() carry the hips into
+    // the pivot instead of applying a second running stop to the slide.
+    if (this.isCarried(t) && this.track.kneeThrows?.some((at) => at >= t && at - t <= 0.61)) return;
     // Someone at full speed takes longer over it.
     const seconds = Math.max(0.6, sampleRoot(this.fresh(), t - 0.8).speed / 6);
     // One run may be made of several movements: a catch on the way, then the last strides.

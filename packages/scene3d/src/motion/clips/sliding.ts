@@ -5,6 +5,26 @@ import type { Keys } from "../tracks";
 import type { ClipBuilder } from "./shared";
 import { key, STAND, standArmL, standArmR } from "./shared";
 
+/** Carry a fielding glove low outside the lead knee, then protect the
+ * pocket against the chest through the skid. */
+export const fieldSlide: ClipBuilder = (params) => {
+  const slide = slideFeet(params);
+  const t = slide.markers.touch!;
+  return {
+    ...slide,
+    markers: { plant: slide.markers.plant, catch: t },
+    reach: { marker: "catch", with: "glove", before: 0.32, after: 0.2 },
+    armL: [
+      ...slide.armL.slice(0, 1),
+      [0.28, hand("l", [0.32, 0.16, 0.38], { turn: -25 })],
+      [t, pin("l", [0.48, 0.23, 3.02], { elbow: [0.55, -0.12, -0.6], turn: -48, flex: 0 })],
+      [t + 0.29, hand("l", [0.18, 0.15, 0.28], { turn: -25 })],
+      [1.56, hand("l", [0.13, 0.05, 0.26], { turn: -15 })],
+      [2.3, standArmL],
+    ],
+  };
+};
+
 /** Slides start in a sprint and put the lead foot, or the hands, on a base at this distance. */
 export const SLIDE_REACH = 4;
 /** The run a slide comes out of, as the left foot lands. */

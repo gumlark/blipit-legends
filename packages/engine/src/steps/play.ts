@@ -45,8 +45,8 @@ import {
   LEG,
   loosePath,
   onPath,
-  slidePoint,
   readySpot,
+  slidePoint,
   TICKS,
   WINDUP,
 } from "../physics";
@@ -409,8 +409,11 @@ const sample = (play: LivePlay): void => {
     const x = Math.round(sx * 100),
       z = Math.round(sz * 100);
     const last = record.points.at(-1);
-    if (!last || x !== last[1] || z !== last[2] || record.retouch !== retouch)
+    if (!last || x !== last[1] || z !== last[2] || record.retouch !== retouch) {
+      // Hold still until the reach-back starts, even when replay interpolates.
+      if (last && tick > last[0] + 1) record.points.push([tick - 1, last[1], last[2]]);
       record.points.push([tick, x, z]);
+    }
     if (contact !== undefined) record.contact = contact;
     if (lost !== undefined) record.lost = lost;
     if (retouch !== undefined) record.retouch = retouch;

@@ -17,6 +17,7 @@ import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch } from "./pitchSequence";
+import { recordedThrow, TICKS } from "./recordedBall";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Seconds from a runner's first step to the bag, slide included. */
@@ -67,9 +68,28 @@ export const playSteal = (
   const tag = getMotionInfo("field_tag").markers;
   const sweep = (tag.touch ?? 0.6) - (tag.catch ?? 0.35);
   const early = sweep + vary.range(0, 0.1);
-  const arrive = event.success ? natural : Math.max(natural, ball + early);
-  const ballAt = event.success ? Math.max(ball, arrive + vary.range(0, 0.2)) : arrive - early;
-  const tagAt = ballAt + sweep;
+  // Reconstruct an old steal only when the delivery has no measured slide.
+  const { track, steps } = event.recorded ?? {};
+  const measured = track?.slides?.find((s) => s.runner === move.playerId && s.bag === bag + 1);
+  const pass = steps?.find((s) => s.type === "threw");
+  const taken = steps?.find((s) => s.type === "fielded");
+  const call = track?.calls?.find((c) => c.runner === move.playerId && c.kind === "tag");
+  const clock = (tick: number) => delivery.caught + tick / TICKS;
+  const touch = measured?.contact ?? measured?.points.at(-1)?.[0];
+  const arrive =
+    touch === undefined
+      ? event.success
+        ? natural
+        : Math.max(natural, ball + early)
+      : clock(touch);
+  const ballAt =
+    taken && measured
+      ? clock(taken.tick)
+      : event.success
+        ? Math.max(ball, arrive + vary.range(0, 0.2))
+        : arrive - early;
+  const release = pass && measured ? clock(pass.tick) : ballAt - throwTime(metres, 35);
+  const tagAt = call ? clock(call.contactTick) : ballAt + sweep;
 
   runBases(draft, role, {
     from,
@@ -77,6 +97,7 @@ export const playSteal = (
     start: off,
     arrive,
     finish: "slide",
+    recordedSlide: measured && { track: measured, zero: delivery.caught },
     speed: 7,
     slide: { against: "steal", vary: slideVariety(event, from) },
   });
@@ -86,7 +107,7 @@ export const playSteal = (
   const foot = shin.pose[slidesWith(slide, runner.side)];
   const c = Math.cos(shin.root.yaw);
   const s = Math.sin(shin.root.yaw);
-  const leg: Vec3 = [
+  const leg: Vec3 = call?.tagPoint ?? [
     shin.root.at[0] + (foot[0] * c + foot[2] * s) * shin.scale,
     Math.max(0.2, foot[1] + 0.12),
     shin.root.at[1] + (foot[2] * c - foot[0] * s) * shin.scale,
@@ -105,15 +126,19 @@ export const playSteal = (
   draft.throwTo({
     from: "C",
     to: cover,
-    release: ballAt - throwTime(metres, 35),
+    release,
+    path:
+      measured && pass?.path && ballAt > release
+        ? (hand, glove) => recordedThrow(pass.path!, ballAt - release, release, ballAt, hand, glove)
+        : undefined,
     arrive: ballAt,
     throwMotion: "catcher_throw",
     catchMotion: "field_tag",
     clear: batterOnRight === (draft.get("C").track.throws === "R"),
   });
-  fielder.reach("glove", tagAt, leg, 0.35);
+  if (!measured || call || event.success) fielder.reach("glove", tagAt, leg, 0.35);
 
-  const calledAt = tagAt + 0.55;
+  const calledAt = Math.max(tagAt, event.success ? clock(measured?.retouch ?? 0) : 0) + 0.55;
   callAtBag(draft, bag, {
     t: calledAt,
     call: event.success ? "safe" : "out",

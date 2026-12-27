@@ -896,11 +896,50 @@ const graspBall = (pose: BodyPose, track: ActorTrack, share: number): BodyPose =
   return { ...pose, [grip]: pose[grip] + (BALL_GRIP - pose[grip]) * share };
 };
 
+/** Tuck the throwing-side leg under the hips and plant the opposite cleat.
+ * Keep the throwing arc attached to the shoulder as the pelvis drops. */
+const kneeling = (pose: BodyPose, track: ActorTrack, t: number): BodyPose => {
+  const release = track.kneeThrows?.find((at) => t >= at - 0.76 && t < at + 0.59);
+  if (release === undefined) return pose;
+  const right = track.throws === "R";
+  const weight = smooth(
+    clamp01(Math.min((t - release + 0.76) / 0.21, (release + 0.59 - t) / 0.39)),
+  );
+  const [x, y, z] = pose.pelvis;
+  const height = Math.min(y, 0.45);
+  const lower = ([px, py, pz]: Vec3): Vec3 => [px, py - y + height, pz];
+  const front: Vec3 = [x + (right ? 0.2 : -0.2), 0.09, z + 0.39];
+  const back: Vec3 = [x + (right ? -0.21 : 0.21), 0.11, z - 0.43];
+  const bent = [0, 1.08] as const;
+  const plant = [0, 0] as const;
+  const knee: Vec3 = [0, -1, 0.18];
+  return blendPoses(
+    pose,
+    {
+      ...pose,
+      pelvis: [x, height, z],
+      footL: right ? front : back,
+      footR: right ? back : front,
+      footRotL: right ? plant : bent,
+      footRotR: right ? bent : plant,
+      kneeL: right ? pose.kneeL : knee,
+      kneeR: right ? knee : pose.kneeR,
+      handL: lower(pose.handL),
+      handR: lower(pose.handR),
+    },
+    weight,
+  );
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
   const { throws } = track;
-  let pose = onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, scale);
+  let pose = kneeling(
+    onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, scale),
+    track,
+    t,
+  );
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
     let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];

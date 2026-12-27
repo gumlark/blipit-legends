@@ -81,6 +81,8 @@ export interface ActorTrack {
   path: PathKey[];
   segments: ActorSegment[];
   reaches: ReachConstraint[];
+  /** Times of low releases before the fielder regained their feet. */
+  kneeThrows?: number[];
   /** When a ball is in the throwing hand, whose fingers close on it. */
   ballInHand?: readonly (readonly [from: number, to: number])[];
   equipment: {
