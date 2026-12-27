@@ -31,9 +31,9 @@ export function benchTowel(mesh: MeshBuilder, base: Point, yaw: number, trim: st
   for (let i = -4; i < 4; i++) {
     mesh.quad(
       at(i * 0.036, 0, -0.036),
-      at((i + 1) * 0.036, 0, -0.036),
-      fold(i + 1, 0),
       fold(i, 0),
+      fold(i + 1, 0),
+      at((i + 1) * 0.036, 0, -0.036),
       "#e6e4de",
     );
     for (const [a, b, c] of [
@@ -111,7 +111,7 @@ export function battingHelmet(mesh: MeshBuilder, base: Point, yaw: number, shell
       at(
         side * 0.109,
         0.055 + 0.018 * Math.cos((i * Math.PI) / 4),
-        0.009 + 0.016 * Math.sin((i * Math.PI) / 4),
+        0.009 + side * 0.016 * Math.sin((i * Math.PI) / 4),
       );
     for (let i = 0; i < 8; i += 2)
       mesh.quad(at(side * 0.109, 0.055, 0.009), p(i), p(i + 1), p(i + 2), LINER);

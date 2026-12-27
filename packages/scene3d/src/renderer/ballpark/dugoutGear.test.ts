@@ -1,9 +1,31 @@
 import { describe, expect, it } from "vitest";
 
-import { battingHelmet, mitt, towel } from "./dugoutGear";
+import { battingHelmet, benchTowel, mitt, towel } from "./dugoutGear";
 import { MeshBuilder } from "./meshBuilder";
 
 describe("gear behind the batter", () => {
+  it("faces the cloth up over the bench and out toward the field below the fold", () => {
+    const mesh = new MeshBuilder();
+    benchTowel(mesh, [0, 0, 0], 0, "#387489");
+    const geometry = mesh.build();
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    let across = 0,
+      hanging = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getZ(i) < 0) {
+        expect(normal.getY(i)).toBeGreaterThan(0.85);
+        across++;
+      }
+      if (position.getY(i) < -0.05) {
+        expect(normal.getZ(i)).toBeGreaterThan(0.7);
+        hanging++;
+      }
+    }
+    expect(across).toBeGreaterThan(0);
+    expect(hanging).toBeGreaterThan(0);
+    geometry.dispose();
+  });
   it.each([0, Math.PI / 2, Math.PI])("points the bill toward the field at yaw %f", (yaw) => {
     const mesh = new MeshBuilder();
     battingHelmet(mesh, [0, 1.49, 0], yaw, "#e76216");
