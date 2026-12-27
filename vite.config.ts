@@ -125,7 +125,7 @@ export default defineConfig(({ mode }) => ({
       renderStart() {
         startup = startupModules(this.getModuleIds(), (id) => this.getModuleInfo(id));
       },
-      // Validate the final static imports too. Rollup may move a dependency
+      // Validate the final static imports too. A rebuild may move a dependency
       // across chunk boundaries even if our source modules have not changed.
       generateBundle(_, bundle) {
         for (const part of Object.values(bundle)) {
