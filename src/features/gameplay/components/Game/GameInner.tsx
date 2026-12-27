@@ -240,7 +240,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     getDefaultDecisionValues(),
   );
 
-  const [storedView, setGameView] = useLocalStorage<GameView>("gameView", "classic");
+  const [storedView, setGameView] = useLocalStorage<GameView>("gameView", "broadcast");
   const [broadcastSettings] = useBroadcastSettings();
   // Why 3D is off for the rest of this session; the stored preference is left alone.
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
