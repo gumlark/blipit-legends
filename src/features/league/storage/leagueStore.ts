@@ -68,7 +68,8 @@ import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
 import type { TeamPlayer, TeamRecord } from "@storage/types";
 
-/** Keep appearance out of season rosters, but retain measurements used by their ruleset. */
+/** Freeze the measurements used by ratings and movement. Older snapshots
+ * may have only height and weight. Faces and uniforms stay on the team. */
 const withoutAppearance = (players: readonly TeamPlayer[] = []) =>
   players.map(({ look, ...player }) => ({
     ...player,
@@ -77,6 +78,8 @@ const withoutAppearance = (players: readonly TeamPlayer[] = []) =>
         look: {
           height: look.height,
           weightKg: playerWeightKg(look),
+          ...(Number.isFinite(look.bulk) && { bulk: look.bulk }),
+          ...(Number.isFinite(look.softness) && { softness: look.softness }),
         },
       }),
   }));
