@@ -1,6 +1,7 @@
 export * from "./ball";
 export type { BatPhysics } from "./batPhysics";
 export * from "./field";
+export { receiveThrow } from "./glove";
 export { measured } from "./impact";
 export * from "./move";
 export * from "./pitch";

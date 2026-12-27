@@ -100,7 +100,12 @@ const between = (a: BallKey, b: BallKey, t: number): BallKey => {
 };
 
 /** The part of a way from one moment to another. */
-export const partOf = (keys: BallKey[], from: number, until: number): BallKey[] => {
+export const partOf = (
+  keys: BallKey[],
+  from: number,
+  until: number,
+  tolerance = keys[0]?.spin ? 1e-6 : 1e-3,
+): BallKey[] => {
   const at = (t: number): BallKey => {
     const after = keys.findIndex((key) => key.t >= t);
     if (after === 0) return { ...keys[0], t };
@@ -109,7 +114,6 @@ export const partOf = (keys: BallKey[], from: number, until: number): BallKey[] 
     return { ...between(keys[after - 1], keys[after], t), spin: keys[after - 1].spin };
   };
   // Do not erase a short hop just before the glove closes.
-  const tolerance = keys[0]?.spin ? 1e-6 : 1e-3;
   const inside = keys.filter(({ t }) => t > from + tolerance && t < until - tolerance);
   return [at(from), ...inside, at(until)];
 };
@@ -155,19 +159,27 @@ export const recordedThrow = (
   t0: number,
   t1: number,
   hand: Vec3,
-  glove: Vec3,
+  glove?: Vec3,
 ): Flight[] => {
   const keys = partOf(
     path.points.map(([tick, x, y, z]) => ({ t: tick / TICKS, at: onField([x, y, z]) })),
     0,
     seconds,
+    1e-6,
   );
   const end = keys[keys.length - 1].at;
   const ground = path.lands / TICKS;
   const adjusted = keys.map(({ t, at }, i): BallKey => {
     if (!i) return { t: t0, at: hand };
-    if (i === keys.length - 1) return { t: t1, at: glove };
     const k = t / seconds;
+    // A deflection starts at the animated pocket. From the first hop onward,
+    // use the recorded ball alone, even for a pickup between tracking samples.
+    if (!glove) {
+      const fade = ground > 0 ? Math.max(0, 1 - t / Math.min(seconds, ground)) : 0;
+      const offset = (n: number) => at[n] + fade * (hand[n] - keys[0].at[n]);
+      return { t: t0 + k * (t1 - t0), at: onField([offset(0), offset(1), offset(2)]) };
+    }
+    if (i === keys.length - 1) return { t: t1, at: glove };
     const shift = (n: number) =>
       at[n] + (1 - k) * (hand[n] - keys[0].at[n]) + k * (glove[n] - end[n]);
     const height =

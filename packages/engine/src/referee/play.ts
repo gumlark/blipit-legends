@@ -20,6 +20,7 @@ import {
   alongLine,
   BAG_AT,
   ballAt,
+  type BatPhysics,
   distance,
   drift,
   fromRest,
@@ -36,6 +37,7 @@ import {
   moveToward,
   nextPace,
   REACH,
+  receiveThrow,
   roundBag,
   runnerPace,
   thrownPath,
@@ -43,7 +45,7 @@ import {
   TURN,
 } from "../physics";
 import type { Dice } from "../random";
-import { caughtFly, contested, forcedTo, outsNow, running } from "./live";
+import { caughtFly, contested, forcedTo, outsNow, running, TOUCH } from "./live";
 import { contacts, type FieldClock, fieldClock, reception } from "./timing";
 
 /** Facts of a play that screens, records and the scorer read afterwards. */
@@ -56,7 +58,15 @@ export type PlayFact =
       tick: number;
       touchTick?: number;
     }
-  | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; effort: Effort; tick: number }
+  | {
+      type: "misplayed";
+      by: PlayerId;
+      how: "drop" | "throw";
+      effort: Effort;
+      tick: number;
+      deflection?: BallPath;
+      untouched?: boolean;
+    }
   | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number }
   | {
       type: "chose";
@@ -73,6 +83,7 @@ export type PlayFact =
 
 /** How sure each fielder's hands and throws are: chance of a mistake, by player. */
 export interface Hands {
+  physics?: BatPhysics;
   /** Fixed for the whole play. Supplied by the physical engine. */
   weather?: Weather;
   heights?: Record<PlayerId, number>;
@@ -263,15 +274,32 @@ const throwBall = (
   const wild = dice.chance("wild", play.throws, f.spot) < (hands.wild[f.id] ?? 0);
   const side = dice.chance("wildSide", play.throws) < 0.5 ? -1 : 1;
   const at = targetOf(play, to);
+  const toBag = typeof to === "number";
+  const distanceToTarget = distance([f.x, f.z], at);
+  const scale = clamp(distanceToTarget / 30, 0.15, 1.7);
+  const spread = scale * (0.13 + 3 * (hands.wild[f.id] ?? 0));
+  const aim = (key: string) => spread * clamp(dice.normal(key, play.throws, f.spot), -3, 3);
+  const low =
+    hands.physics &&
+    !wild &&
+    distanceToTarget > 12 &&
+    dice.chance("inDirt", play.throws, f.spot) < (hands.wild[f.id] ?? 0) * scale;
+  const targetHeight = hands.physics
+    ? low
+      ? -0.25 - 0.7 * dice.chance("hopDepth", play.throws)
+      : (toBag ? 1.12 : 1.27) + aim("throwHeight")
+    : undefined;
+  const offLine = wild ? side * 3.2 : hands.physics ? aim("throwSide") : 0;
   play.ball = {
     mode: "thrown",
     path: thrownPath(
       [f.x, f.z],
       at,
       f.arm * (1 + clamp(dice.normal("arm", play.throws), -2, 2) * 0.04),
-      wild ? side * 3.2 : 0,
+      offLine,
       play.tick,
       hands.weather,
+      targetHeight,
     ),
     to,
     wild,
@@ -437,7 +465,7 @@ const moveBall = (
   const there =
     ball.mode !== "thrown" ||
     distance([at.x, at.z], targetOf(play, ball.to)) < 4 ||
-    gone > ball.path.lands;
+    gone > (ball.path.arrives ?? ball.path.lands);
   if (there)
     for (const f of play.fielders) {
       const far = distance([f.x, f.z], [at.x, at.z]);
@@ -507,6 +535,69 @@ const moveBall = (
       facts.push({ type: "ballOver", how: "foul", tick });
       return;
     }
+    if (ball.mode === "thrown" && hands.physics) {
+      const result = receiveThrow(
+        hands.physics,
+        ball.path,
+        tick,
+        near,
+        play.throws,
+        hands.drop[near.id] ?? 0,
+        dice,
+        hands.weather,
+      );
+      if (result.kind !== "held") {
+        // A touch does not put the ball in the hand. Leave it live, without
+        // force, tag, relay or fly-out credit, until somebody recovers it.
+        const bag = typeof ball.to === "number" ? ball.to : undefined;
+        const forced = bag && running(play).find((r) => forcedTo(play, r) === bag);
+        const arrival = clock?.arrivals.find((a) => a.runner === forced && a.bag === bag);
+        const fraction = clock?.possession ?? 1;
+        const previous = clock?.previous.get(near);
+        const foot: GroundSpot = previous
+          ? [
+              previous[0] + (near.x - previous[0]) * fraction,
+              previous[1] + (near.z - previous[1]) * fraction,
+            ]
+          : [near.x, near.z];
+        const forceAt =
+          bag &&
+          forced &&
+          (!arrival || arrival.when > fraction) &&
+          distance(foot, BAG_AT[bag]) <= TOUCH
+            ? bag
+            : undefined;
+        const fault = ball.wild ? play.handled[play.handled.length - 1] : undefined;
+        const effort: Effort = near.lunge?.how ?? "routine";
+        play.errors.push({
+          id: fault ?? near.id,
+          tick,
+          how: fault ? "throw" : "drop",
+          inAir: false,
+          effort,
+          receivedThrow: true,
+          ...(forceAt ? { forceAt } : {}),
+        });
+        // The play log identifies whose glove the ball passed. The scorer
+        // separately attributes a wayward delivery to the thrower.
+        facts.push({
+          type: "misplayed",
+          by: near.id,
+          how: "drop",
+          effort,
+          tick,
+          ...(result.kind === "missed"
+            ? { untouched: true }
+            : play.track
+              ? { deflection: result.path }
+              : {}),
+        });
+        endLunge(play, near);
+        near.busyUntil = tick + Math.ceil(TICKS * 0.32);
+        release(play, result.kind === "missed" ? ball.path : result.path);
+        return;
+      }
+    }
     const slips =
       inAir && effort === "running"
         ? 0.07 * (hands.hard[near.id] ?? 0)
@@ -534,7 +625,7 @@ const moveBall = (
     }
     return;
   }
-  if (ball.mode === "thrown" && gone > ball.path.lands + 5) {
+  if (ball.mode === "thrown" && gone > (ball.path.arrives ?? ball.path.lands) + 5) {
     const thrower = play.handled[play.handled.length - 1];
     if (ball.wild && thrower) mistake(play, thrower, "throw", false, "routine", facts);
     release(play, ball.path);

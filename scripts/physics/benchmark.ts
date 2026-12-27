@@ -1,19 +1,20 @@
 /**
  * From the Legends root: yarn tsx scripts/physics/benchmark.ts 250 3001
  * Arguments are games per roster, first seed, and optional --historical for comparison.
- * One worker, no saved baselines. Sweep counts refer to bat sections, not swings.
+ * One worker, no saved baselines. Sweep counts separate individual bat sections from glove checks.
  * Angle groups cover non-bunts with initial spray within 45 degrees and a completed
  * batting result. Live base counts exclude automatic awards over the wall.
  */
 import { type BatPhysics, ENGINE_VERSION, type GameEvent } from "@blipit/engine";
 import {
   problemsIn,
-  SeasonTally,
   seasonTable,
+  SeasonTally,
   TEAM_KINDS,
   testSetup,
 } from "@blipit/engine/testing";
 import { loadPhysics } from "@gumlark/blipit-physics";
+import { log } from "node:console";
 
 const groups = () => ({
   balls: 0,
@@ -27,6 +28,9 @@ const groups = () => ({
   dives: 0,
 });
 const detail = () => ({
+  throws: 0,
+  receivedDrops: 0,
+  missedGlove: 0,
   ground: groups(),
   line: groups(),
   fly: groups(),
@@ -42,6 +46,7 @@ const detail = () => ({
 // Inspect only the first pickup, so a relay catch never counts as a caught fly.
 const inspect = (events: GameEvent[], totals: ReturnType<typeof detail>) => {
   let first: Extract<GameEvent, { type: "fielded" }> | undefined;
+  let receiving = false;
   let second = false,
     third = false,
     over = false;
@@ -49,7 +54,17 @@ const inspect = (events: GameEvent[], totals: ReturnType<typeof detail>) => {
   let bunt = false;
   for (const event of events) {
     if (event.type === "stopped") throw new Error(`Play stopped at pitch ${event.pitchNo}`);
+    if (event.type === "threw") {
+      totals.throws++;
+      receiving = true;
+    }
+    if (event.type === "misplayed" && receiving && event.how === "drop") {
+      if (event.untouched) totals.missedGlove++;
+      else totals.receivedDrops++;
+    }
+    if (event.type === "fielded" || event.type === "misplayed") receiving = false;
     if (event.type === "pitch") {
+      receiving = false;
       totals.pitches++;
       batter = event.batter;
       first = undefined;
@@ -125,7 +140,7 @@ const main = async () => {
     );
   const solver = mode ? undefined : await loadPhysics();
   const columns: Record<string, ReturnType<SeasonTally["sum"]>> = {};
-  console.log(
+  log(
     `Engine ${ENGINE_VERSION}, ${solver ? "Rapier" : "historical"}, ${games} games per roster, seeds ${first}–${first + games - 1}`,
   );
   for (const [label, spread] of [
@@ -133,11 +148,14 @@ const main = async () => {
     ["generated", TEAM_KINDS.generated],
   ] as const) {
     const sweeps = { hit: 0, miss: 0, uncertain: 0 };
+    const gloves = { hit: 0, miss: 0, uncertain: 0 };
     const physics: BatPhysics | undefined = solver
       ? {
           sweepSphereCapsule(query) {
             const response = solver.sweepSphereCapsule(query);
-            sweeps[response.status]++;
+            const spin = query.capsule.angularVelocity;
+            const counter = spin.x === 0 && spin.y === 0 && spin.z === 0 ? gloves : sweeps;
+            counter[response.status]++;
             return response;
           },
         }
@@ -153,8 +171,8 @@ const main = async () => {
     columns[label] = tally.sum();
     for (const row of [totals.ground, totals.line, totals.fly, totals.pop])
       row.meanMph = Number(row.meanMph.toFixed(2));
-    console.log(JSON.stringify({ label, sweeps, ...totals }));
+    log(JSON.stringify({ label, sweeps, gloves, ...totals }));
   }
-  console.log(seasonTable(columns));
+  log(seasonTable(columns));
 };
 void main();
