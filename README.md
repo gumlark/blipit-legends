@@ -81,7 +81,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 ## Features
 
 - **Installable PWA** — add to your Android or desktop home screen for a native app experience with its own icon.
-- **3D Broadcast (beta)** — watch the same game like a TV broadcast, in a 3D ballpark with a crowd, replays and announcers. See [3D Broadcast](#3d-broadcast-beta).
+- **3D Broadcast** — watch the same game like a TV broadcast, in a 3D ballpark with a crowd, replays and announcers. See [3D Broadcast](#3d-broadcast).
 - **League Mode** — create a season with 8 teams and 14, 28 or 42 games each, or 16 teams in two leagues of two divisions with 60 games each, and full standings tracking. Choose All autogen, Mixed, or Hand-pick team mode. Four autogen themes: Classic (city + animal), Sci-fi (planet + role), Whimsical (food + verb-er), or Mix. Use the parity slider to control how evenly matched teams are. Manage one team or just watch, and advance the season day by day. Games you skip are really played, with the same rules as the ones you watch, and follow from the season's one seed: the same seed with the same teams gives the same season, playoffs included.
 - **Auto-play** — the game plays itself at Slow, Normal, Fast or Instant speed. (3D Broadcast has its own speeds.) Pause and resume whenever you like.
 - **Play-by-play announcements** — in the Classic view, two recorded announcers call the pitches, hits and outs, and talk about the big ones. Without the recordings, for example offline, the browser's own voice (Web Speech API) calls the whole game instead. 3D Broadcast has two announcers.
@@ -119,9 +119,9 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **Save management** — a dedicated saves page for managing game slots and loading previous games. Saves stay in the browser; they can't be exported to or imported from files.
 - **Volume controls** — independent sliders and mute buttons for voice announcements and alert chimes.
 
-### 3D Broadcast (beta)
+### 3D Broadcast
 
-3D Broadcast is another way to watch, not another game: the same simulation decides every play, and 3D shows it. It is in beta, so expect a few visual errors on the field.
+3D Broadcast shows the same plays and results as Classic. You can switch views during a game.
 
 - **Turn it on** under **How do you want to watch?** on the New Game screen, or with the switch at any time during a game. Classic is the default.
 - **Watch your way:** on TV, on the radio (which needs no 3D picture), or from a seat you pick in the stands.
