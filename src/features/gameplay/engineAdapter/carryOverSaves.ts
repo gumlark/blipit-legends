@@ -35,6 +35,7 @@ import { findStoredDocs, readStoredDocs, writeStoredDoc } from "@storage/storedD
 import type { SaveRecord, TeamRecord } from "@storage/types";
 
 import { type CarriedGame, carryOver } from "./carryOver";
+import { recoverMissingRoster } from "./recoverMissingRoster";
 
 /** A tab that the browser has put to sleep can hold the lock for as long as it sleeps. */
 const MAX_WAIT_MS = 5000;
@@ -74,10 +75,11 @@ const inTurn = <T>(task: () => Promise<T>): Promise<T> => {
 
 const toNumber = (seed: string): number => (parseInt(seed, 36) || 0) >>> 0;
 
-const withLabels = async (db: BallgameDb, state: State): Promise<State> => {
+const withLabels = async (db: BallgameDb, state: State, recover = false): Promise<State> => {
   const teams = (await db.teams.findByIds(state.teams ?? []).exec()).values();
   const known = [...teams].map((team) => team.toJSON() as unknown as TeamRecord);
-  return { ...state, teamLabels: resolveRestoreLabels(state, known as never) };
+  const labeled = { ...state, teamLabels: resolveRestoreLabels(state, known as never) };
+  return recover ? recoverMissingRoster(db, labeled, known) : labeled;
 };
 
 interface NewRecord extends Pick<EngineGameRecord, "id" | "seasonGameId" | "updated"> {
@@ -146,7 +148,12 @@ const isTaken = async (db: BallgameDb, id: string, isOver: boolean): Promise<boo
   // A game that is over adds nothing to that result.
   (!isOver && (await readStoredDocs(db.completedGames, [id])).length > 0);
 
-const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Moved> => {
+const moveSave = async (
+  db: BallgameDb,
+  saveId: string,
+  recover = false,
+  attempt = 1,
+): Promise<Moved> => {
   const [stored] = await readStoredDocs<SaveRecord>(db.saves, [saveId]);
   const before = await findCarriedFrom(db, saveId);
   if (!stored) return before.length > 0 ? asResumable(before[0]) : undefined;
@@ -171,7 +178,7 @@ const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Mo
   const isOver = stateSnapshot.state.gameOver === true;
   const id = (await isTaken(db, ownId, isOver)) ? generateGameInstanceId() : ownId;
 
-  const labeled = await withLabels(db, stateSnapshot.state);
+  const labeled = await withLabels(db, stateSnapshot.state, recover && !leagueGame);
   const carried = carryOver(labeled, id, toNumber(seed));
   if (!carried) return null;
   if (id !== ownId) carried.view.countsAs = ownId;
@@ -184,14 +191,14 @@ const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Mo
     carriedAt: updatedAt,
   };
   if (!(await store(db, { id, seasonGameId: "", updated: updatedAt, carried, app }))) {
-    if (attempt < MAX_ATTEMPTS) return moveSave(db, saveId, attempt + 1);
+    if (attempt < MAX_ATTEMPTS) return moveSave(db, saveId, recover, attempt + 1);
     throw new Error(`There is a game ${id} already`);
   }
   const old = await deleteOld(stored);
   if (old === "gone" || (old === "changed" && attempt < MAX_ATTEMPTS)) {
     await removeEngineGame(db, id);
     // The player deleted it meanwhile or played on, or another tab moved it.
-    return moveSave(db, saveId, attempt + 1);
+    return moveSave(db, saveId, recover, attempt + 1);
   }
   if (left?.id === saveId) {
     const { game, view } = carried;
@@ -271,7 +278,7 @@ export const carryOverGame = (game: ResumableGame): Promise<ResumableGame | null
           ...{ seed, stateSnapshot, chosen },
           setup: { ...setup, seasonGameId },
         })
-      : await moveSave(db, game.id);
+      : await moveSave(db, game.id, true);
     if (moved === undefined) throw new SaveIsGone(game.id);
     return moved;
   });

@@ -57,6 +57,35 @@ const GAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed, states: statesOf(s
 const EVERY = 23;
 
 describe("resuming from a snapshot save", () => {
+  it("keeps a waiting shift through save, reopen and a single answer", () => {
+    const original = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
+    const old: State = { ...original, pendingDecision: { kind: "defensive_shift" } };
+    const session = reopen(carryOver(old, "decision", SEED)!);
+    const side = old.atBat === 0 ? 1 : 0;
+    expect(session.view.pendingDecision).toEqual(old.pendingDecision);
+    expect(session.running.game.open).toMatchObject({
+      kind: "shift",
+      seat: { side, role: "manager" },
+    });
+    const result = gameEngine.act(session, { type: "set_defensive_shift", payload: true })
+      .game as Session;
+    expect(result.running.game.now.teams[side].shift).toBe(true);
+    expect(result.running.game.open).toBeNull();
+    expect(result.view.pendingDecision).toBeNull();
+    expect(result.view.pitchKey).toBe(old.pitchKey);
+  });
+
+  it("can dismiss a waiting batting decision without advancing the count", () => {
+    const original = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
+    const old: State = { ...original, pendingDecision: { kind: "bunt" } };
+    const session = reopen(carryOver(old, "decision", SEED)!);
+    expect(session.running.game.open).toMatchObject({ kind: "bunt", seat: { side: old.atBat } });
+    const result = gameEngine.act(session, { type: "skip_decision" }).game as Session;
+    expect(result.running.game.open).toBeNull();
+    expect(result.view.pendingDecision).toBeNull();
+    expect(result.view.pitchKey).toBe(old.pitchKey);
+  });
+
   it.each(GAMES)("game $seed, stopped at many points", ({ seed, states }) => {
     const live = states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0);
     for (let i = seed; i < live.length; i += EVERY) {

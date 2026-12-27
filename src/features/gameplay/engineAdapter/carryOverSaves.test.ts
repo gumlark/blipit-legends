@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { scheduledTimeOfDay } from "@blipit/league";
+import { writePlayerRecords } from "@feat/customTeams/storage/customTeamPlayerDocs";
 import { storeEngineGameFile } from "@feat/engineGames/storage/engineSaves";
 import { throwPitch } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/index";
@@ -19,11 +20,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
 import { readStoredDocs, writeStoredDoc } from "@storage/storedDocs";
-import type { GameSaveSetup, SaveRecord } from "@storage/types";
+import type { GameSaveSetup, SaveRecord, TeamRecord, TeamRoster } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
 import { simulateGame } from "@test/helpers/simulateGame";
 
+import clubs from "../../../../e2e/fixtures/fixture-teams.json";
+import midGame from "../../../../e2e/fixtures/mid-game-with-rbi.json";
 import pinchHitter from "../../../../e2e/fixtures/pending-decision-pinch-hitter.json";
 import inning8 from "../../../../e2e/fixtures/pr-regression-inning8-save.json";
 import noLineups from "../../../../e2e/fixtures/sample-save.json";
@@ -179,6 +182,74 @@ describe("snapshot conversion after an app update", () => {
     expect((await SaveStore.listSaves())[0].name).toBe("Visitors vs Hosts · Final");
     const opened = await gameEngine.open({ id: "game_run" }, () => {});
     expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
+  });
+
+  const installTeams = async (count = 2) => {
+    for (const { roster, ...team } of clubs.payload.teams.slice(0, count)) {
+      await db.teams.insert({
+        ...team,
+        nameLowercase: team.name.toLowerCase(),
+        rosterSchemaVersion: 1,
+      } as TeamRecord);
+      await writePlayerRecords(db, team.id, roster as unknown as TeamRoster);
+    }
+  };
+
+  it("recovers absent players by exact team ID only when the owner opens the save", async () => {
+    const save = noLineups.header as unknown as SaveRecord;
+    await installTeams();
+    await put(save);
+    await carryOverAll();
+    expect(await isOldSaveThere(save.id)).toBe(true);
+    const moved = await gameEngine.carryOver(save);
+    const view = moved?.stateSnapshot?.state;
+    expect(view).toMatchObject({
+      inning: 2,
+      score: [1, 0],
+      balls: 2,
+      strikes: 1,
+      outs: 2,
+      pitchKey: 12,
+      batterIndex: [3, 0],
+    });
+    expect(view?.lineupOrder[0]).toEqual(clubs.payload.teams[0].roster.lineup.map((p) => p.id));
+    expect(view?.rosterPitchers).toEqual([["p_fix_away_p1"], ["p_fix_home_p1"]]);
+    expect(await isOldSaveThere(save.id)).toBe(false);
+    expect((await playToTheEnd(moved!.id)).gameOver).toBe(true);
+  });
+
+  it("keeps the source untouched if one of the original teams is missing", async () => {
+    const save = noLineups.header as unknown as SaveRecord;
+    await installTeams(1);
+    await put(save);
+    expect(await gameEngine.carryOver(save)).toBeNull();
+    expect(await isOldSaveThere(save.id)).toBe(true);
+    expect(await db.engineGames.find().exec()).toHaveLength(0);
+  });
+
+  it("leaves a save intact when the matching roster has no pitcher", async () => {
+    const save = noLineups.header as unknown as SaveRecord;
+    await installTeams();
+    await db.players.findOne("p_fix_home_p1").remove();
+    await put(save);
+    expect(await gameEngine.carryOver(save)).toBeNull();
+    expect(await isOldSaveThere(save.id)).toBe(true);
+    expect(await db.engineGames.find().exec()).toHaveLength(0);
+  });
+
+  it("keeps the saved batting order, overrides and progress when only pitchers are missing", async () => {
+    const save = structuredClone(midGame.header) as unknown as SaveRecord;
+    const snap = save.stateSnapshot!.state;
+    snap.lineupOrder[0].reverse();
+    snap.playerOverrides[0]["p_fix_away_1"] = { nickname: "Saved name" };
+    await installTeams();
+    await put(save);
+    const view = (await gameEngine.carryOver(save))?.stateSnapshot?.state;
+    expect(view?.lineupOrder[0]).toEqual(snap.lineupOrder[0]);
+    expect(view?.playerOverrides[0]["p_fix_away_1"].nickname).toBe("Saved name");
+    expect(view?.playLog).toEqual(snap.playLog);
+    expect(view?.score).toEqual(snap.score);
+    expect(view?.rosterPitchers[0]).toEqual(["p_fix_away_p1"]);
   });
 
   it("preserves a snapshot that lacks player data", async () => {

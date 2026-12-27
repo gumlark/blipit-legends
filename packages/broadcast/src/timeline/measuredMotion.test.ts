@@ -8,7 +8,7 @@ import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { expect, it } from "vitest";
 
-import { startNewEngineGame } from "@test/helpers/newEngine";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { buildPlayScript } from "./buildScript";
 import { battedKeys, legsThrough, partOf, recordedThrow, TICKS } from "./recordedBall";
@@ -77,7 +77,7 @@ it("preserves the drift and timing of a deflected throw between the hand and glo
   expect(bounced.at(-1)!.continuation).toBe(false);
 });
 it("keeps the actual physical hops, spin and glove time when sampling live play and scrubbing backwards", async () => {
-  const game = startNewEngineGame(1, {}, await loadGameEngine());
+  const game = startEngineGame(1, {}, await loadGameEngine());
   let checked = 0,
     seq = 0,
     throws = 0;

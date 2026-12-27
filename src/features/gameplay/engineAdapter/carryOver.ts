@@ -22,6 +22,7 @@ import { canCarryOver } from "@feat/gameplay/utils/canCarryOver";
 import { Hit } from "@shared/constants/hitTypes";
 
 import { withNineSpots } from "./lineups";
+import { decisionFor } from "./prompts";
 import { setupFrom, type Side, SIDES } from "./teams";
 import { show } from "./view";
 
@@ -40,7 +41,7 @@ const isAtBat = ({ isSacFly, noAtBat }: StrikeoutEntry): boolean => !isSacFly &&
 
 /** Fill in missing fields, or return null if the snapshot lacks a playable roster. */
 const prepare = (old: State, id: string): State | null => {
-  const state = { ...backfillRestoredState(old), gameInstanceId: id, pendingDecision: null };
+  const state: State = { ...backfillRestoredState(old), gameInstanceId: id, pendingDecision: null };
   if (!canCarryOver(state)) return null;
   // Nobody comes back into a game, so they can't fill an open spot either.
   const benches = both((side) =>
@@ -328,6 +329,55 @@ const withPitcher = (
 ): readonly string[] =>
   pitcher === startingPitcher || bullpen.includes(pitcher) ? bullpen : [...bullpen, pitcher];
 
+/** Reopen an unanswered snapshot decision against the actual batter, runners and bench.
+ * Use a separate id so an old answer cannot also answer the next fresh question. */
+const resumeQuestion = (game: Game, pending: State["pendingDecision"]): Game["open"] => {
+  if (!pending) return null;
+  const { batting, teams, bases } = game.now;
+  const team = teams[batting];
+  const batter = team.batting[team.up];
+  if (!batter) return null;
+  const side =
+    pending.kind === "defensive_shift" || pending.kind === "ibb" ? other(batting) : batting;
+  const base = { id: "carried-question", seat: { role: "manager" as const, side } };
+  switch (pending.kind) {
+    case "defensive_shift":
+      return { ...base, kind: "shift", context: { batter }, ifSilent: "normal" };
+    case "ibb":
+      return { ...base, kind: "intentionalWalk", context: { batter }, ifSilent: "pitch" };
+    case "bunt":
+      return { ...base, kind: "bunt", context: { batter }, ifSilent: "swingAway" };
+    case "count30":
+      return { ...base, kind: "count30", context: { batter }, ifSilent: "noOrder" };
+    case "count02":
+      return { ...base, kind: "count02", context: { batter }, ifSilent: "normal" };
+    case "pinch_hitter":
+      return {
+        ...base,
+        kind: "pinchHitter",
+        context: { batter, bench: team.bench.slice() },
+        ifSilent: "stay",
+      };
+    case "ibb_or_steal":
+    case "steal": {
+      const runner = bases[pending.base];
+      if (!runner || bases[pending.base + 1] || !Number.isFinite(pending.successPct)) return null;
+      return {
+        ...base,
+        kind: "steal",
+        context: {
+          runner: runner.id,
+          to: pending.base === 0 ? 2 : 3,
+          chance: Math.max(0, Math.min(1, pending.successPct / 100)),
+        },
+        ifSilent: "hold",
+      };
+    }
+    default:
+      return null;
+  }
+};
+
 /**
  * @param id The game's own id, which its result is counted under.
  * @returns Null when the save is too old to go on: it says nothing about who plays.
@@ -349,7 +399,7 @@ export const carryOver = (old: State, id: string, seed: number): CarriedGame | n
   });
   const empty = openBook(game.setup);
   // Before the first pitch there is nothing to carry over but the teams.
-  if (state.pitchKey === 0 && !state.gameOver) {
+  if (state.pitchKey === 0 && !state.gameOver && !old.pendingDecision) {
     const running = { game, book: empty, current: [], closed: [] };
     return { game: saveGame(running), view: show(state, running) };
   }
@@ -362,6 +412,14 @@ export const carryOver = (old: State, id: string, seed: number): CarriedGame | n
   }
   // Snapshot saves have no event sequence. Number subsequent plays starting at 1.
   const carried: Game = { ...game, now, nextEvent: 1 };
+  const question = resumeQuestion(carried, old.pendingDecision);
+  if (question) {
+    carried.open = question;
+    carried.held = [`${question.seat.side}:manager`];
+    const mark = question.kind === "shift" ? "half:shift" : question.kind;
+    if (!now.asked.includes(mark)) now.asked.push(mark);
+    state.pendingDecision = decisionFor(state, question);
+  }
   const running = { game: carried, book: { ...book, next: 1 }, current: [], closed: [] };
   return { game: saveGame(running), view: show(state, running) };
 };
