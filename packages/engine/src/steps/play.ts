@@ -280,7 +280,7 @@ const nearest = (play: LivePlay): PlayerId => {
     .reduce((best, f) => (far(f) < far(best) ? f : best)).id;
 };
 
-const viewOf = (play: LivePlay, park?: Ballpark): FieldView => {
+const viewOf = (play: LivePlay, park?: Ballpark, physical = false): FieldView => {
   const runners = running(play);
   const forced: Record<PlayerId, Bag> = {};
   for (const r of runners) {
@@ -290,6 +290,7 @@ const viewOf = (play: LivePlay, park?: Ballpark): FieldView => {
   const { ball } = play;
   return {
     park,
+    physical,
     tick: play.tick,
     outs: play.outsBefore + play.outs.length,
     caught: play.caught,
@@ -311,8 +312,9 @@ const think = (
   held: (id: PlayerId) => boolean,
   facts: PlayFact[],
   park?: Ballpark,
+  physical = false,
 ): void => {
-  const view = viewOf(play, park);
+  const view = viewOf(play, park, physical);
   const read = readPlay(view);
   const intents: LivePlay["intents"] = {};
   for (const f of play.fielders)
@@ -365,11 +367,11 @@ export const stepPlay = (
   physical = false,
 ): boolean => {
   if (play.tick === 0) sample(play);
-  if (play.tick % THINK === 0) think(play, held, facts, hands.weather?.park);
+  if (play.tick % THINK === 0) think(play, held, facts, hands.weather?.park, physical);
   const news = tickPlay(play, hands, dice, facts, physical);
   const over = isPlayOver(play, facts);
   if (over) endPlay(play, facts);
-  else if (news) think(play, held, facts, hands.weather?.park);
+  else if (news) think(play, held, facts, hands.weather?.park, physical);
   sample(play);
   return over;
 };
@@ -382,6 +384,8 @@ export const handsOf = (game: Game, physical = false): Hands => {
   for (const spot of FIELD_SPOTS) {
     const player = activePlayer(game, def, game.now.teams[def].fielders[spot], physical);
     const { drop, wild } = mistakes(player, spot);
+    if (hands.weather?.sun && player.heightCm !== undefined)
+      (hands.heights ??= {})[player.id] = player.heightCm;
     hands.drop[player.id] = drop;
     hands.wild[player.id] = wild;
     hands.hard[player.id] = hardMisses(player);

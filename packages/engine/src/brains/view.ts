@@ -15,6 +15,7 @@ import {
   ballAt,
   distance,
   fielderTime,
+  forecastBall,
   isAtFence,
   LEG,
   LONG_THROW,
@@ -29,6 +30,7 @@ import {
 
 /** What anyone on the field can see. No dice, no throw that is about to go wrong. */
 export interface FieldView {
+  physical?: boolean;
   park?: Ballpark;
   tick: number;
   outs: number;
@@ -55,6 +57,8 @@ export type Runner = FieldView["runners"][number];
 
 /** What everyone reads from the play: who gets the ball, who covers, and how long it takes. */
 export interface Reading {
+  /** Visible ball and estimated trajectory for this decision. */
+  ball: FieldView["ball"];
   chaser: PlayerId | null;
   meetAt: GroundSpot;
   /** Seconds until the chaser has it. */
@@ -340,7 +344,22 @@ const findCover = (
   return cover;
 };
 
+const forecast = (view: FieldView) => {
+  const { ball, tick, park } = view;
+  if (ball.mode === "held" || (!view.physical && !ball.path.spins)) return;
+  let target: GroundSpot | undefined;
+  if (ball.mode === "thrown") {
+    const man = view.fielders.find((f) => f.id === ball.to);
+    if (typeof ball.to === "number") target = BAG_AT[ball.to];
+    else if (man) target = [man.x, man.z];
+  }
+  return forecastBall(ball.path, tick, ball.mode, park, target);
+};
+
 export const readPlay = (view: FieldView): Reading => {
+  const estimated = forecast(view);
+  if (estimated && view.ball.mode !== "held")
+    view = { ...view, ball: { ...view.ball, path: estimated } };
   const chase = findChaser(view);
   const by = (id: PlayerId | null | undefined) => view.fielders.find((f) => f.id === id);
   const holder = view.ball.mode === "held" ? view.ball.by : null;
@@ -398,5 +417,5 @@ export const readPlay = (view: FieldView): Reading => {
     const f = by(chase.chaser);
     return f ? from(f, chase.meetAt, chase.meetIn, bag, false) : NEVER;
   };
-  return { ...chase, relay, cover, ballTo, coverIn };
+  return { ball: view.ball, ...chase, relay, cover, ballTo, coverIn };
 };

@@ -8,6 +8,7 @@ import {
   Vector3,
 } from "three";
 
+import { DAYLIGHT } from "../../field/daylight";
 import { UNDEVELOPED } from "../finish/filmCurve";
 import type { TimeOfDay } from "../types";
 
@@ -41,7 +42,7 @@ export interface Atmosphere {
  */
 export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   day: {
-    sun: new Vector3(-0.62, 0.72, -0.16).normalize(),
+    sun: new Vector3(...DAYLIGHT.day).normalize(),
     sunColor: "#fff0dc",
     sunPower: 7.2,
     zenith: "#1f58a8",
@@ -60,7 +61,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     floodlights: 0,
   },
   sunset: {
-    sun: new Vector3(-0.78, 0.36, 0.2).normalize(),
+    sun: new Vector3(...DAYLIGHT.sunset).normalize(),
     sunColor: "#ffd2a1",
     sunPower: 6,
     zenith: "#5b88d0",

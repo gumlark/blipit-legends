@@ -29,6 +29,14 @@ describe("what the new engine is told before the first pitch", () => {
     expect(celsius).toBeCloseTo(25);
   });
 
+  it("uses the park's daylight, never the night-time fill light or an unknown sky", () => {
+    const sun = (timeOfDay: typeof state.timeOfDay) =>
+      setupFrom({ ...state, weather: NEUTRAL_WEATHER, timeOfDay }, 1).weather?.sun;
+    expect(sun("day")).toEqual([-0.62, 0.72, -0.16]);
+    expect(sun("sunset")).toEqual([-0.78, 0.36, 0.2]);
+    expect(sun("night")).toBeUndefined();
+    expect(sun(undefined)).toBeUndefined();
+  });
   it("leaves the weather out when the game has none", () => {
     expect(setupFrom({ ...state, weather: null }, 1)).not.toHaveProperty("weather");
     expect(setupFrom({ ...state, weather: NEUTRAL_WEATHER }, 1)).toHaveProperty("weather");

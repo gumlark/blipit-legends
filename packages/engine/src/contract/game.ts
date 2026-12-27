@@ -49,6 +49,8 @@ export interface Ballpark {
 }
 
 export interface Weather {
+  /** Ballpark direction toward unobscured sunlight. Omitted at night or for old games. */
+  sun?: Triple;
   /** Optional physics-only park inputs. The standard setup leaves them absent. */
   park?: Ballpark;
   /** Metres a second, blowing toward: x to the first-base side, z negative to center field. */

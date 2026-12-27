@@ -22,6 +22,7 @@ import {
   distance,
   drift,
   fromRest,
+  gloveMargin,
   HOME,
   insidePark,
   isOnBag,
@@ -63,6 +64,7 @@ export type PlayFact =
 export interface Hands {
   /** Fixed for the whole play. Supplied by the physical engine. */
   weather?: Weather;
+  heights?: Record<PlayerId, number>;
   drop: Record<PlayerId, number>;
   wild: Record<PlayerId, number>;
   /** How often a hard chance gets away: 1 for an average fielder, never when absent. */
@@ -296,10 +298,24 @@ const getsEasier = (
   path: BallPath,
   far: number,
   park?: Ballpark,
+  physical = false,
 ): boolean => {
   if (!f.lunge || play.tick + 1 >= f.lunge.until) return false;
-  if (path.leaves && play.tick + 1 >= path.leaves.tick) return false;
-  const [now, next] = [ballAt(path, play.tick), ballAt(path, play.tick + 1)];
+  if (!physical && path.leaves && play.tick + 1 >= path.leaves.tick) return false;
+  const now = ballAt(path, play.tick);
+  // A diving glove can wait for an approaching ball, but cannot anticipate a
+  // bad hop or a carom. Only the historical engine reads the next sample.
+  const last = ballAt(path, play.tick - 1);
+  if (physical && last.landed !== now.landed) return false;
+  const next = physical
+    ? {
+        x: 2 * now.x - last.x,
+        z: 2 * now.z - last.z,
+        height: 2 * now.height - last.height,
+        landed: now.landed,
+      }
+    : ballAt(path, play.tick + 1);
+  if (physical && !now.landed && next.height <= 0) return false;
   const { reach, top } = lungeReach(f.lunge.how, [f.x, f.z], park);
   if (next.height > top || next.landed !== now.landed) return false;
   const then = distance([f.x + f.vx / TICKS, f.z + f.vz / TICKS], [next.x, next.z]);
@@ -334,7 +350,8 @@ const moveBall = (
   hands: Hands,
   dice: Dice,
   facts: PlayFact[],
-  clock?: FieldClock,
+  clock: FieldClock | undefined,
+  physical: boolean,
 ) => {
   const { ball, tick } = play;
   if (ball.mode === "held") return;
@@ -373,11 +390,16 @@ const moveBall = (
       const reach = Math.max(limits.reach, ball.mode === "thrown" ? 1.5 : 0);
       // Under a glove held out flat, or over one held up.
       if (tick < f.busyUntil || at.height > limits.top || far >= reach || far >= least) continue;
-      if (getsEasier(play, f, ball.path, far, hands.weather?.park)) continue;
+      const margin =
+        batted && hands.weather?.sun
+          ? gloveMargin(ball.path, tick, f, hands.weather.sun, hands.heights?.[f.id])
+          : 0;
+      if (far >= reach - margin || at.height > limits.top - margin) continue;
+      if (getsEasier(play, f, ball.path, far, hands.weather?.park, physical)) continue;
       least = far;
       near = f;
-      glove = reach;
-      top = limits.top;
+      glove = reach - margin;
+      top = limits.top - margin;
     }
   if (near) {
     if (clock) {
@@ -466,7 +488,7 @@ export const tickPlay = (
   }
   const runners = running(play);
   runners.forEach((r, i) => moveRunner(play, r, runners[i - 1], runners[i + 1], facts, clock));
-  moveBall(play, hands, dice, facts, clock);
+  moveBall(play, hands, dice, facts, clock, physical);
   if (clock) {
     for (const arrival of clock.arrivals.sort((a, b) => a.when - b.when)) {
       const { runner, bag, from, when } = arrival;

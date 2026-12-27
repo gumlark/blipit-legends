@@ -27,6 +27,7 @@ import {
   measured,
   pitchAtPlate,
   type Pitcher3D,
+  readRelease,
   sweptSwingAt,
   swingAt,
   throwPitch,
@@ -149,6 +150,8 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
     flight.spin = measured(pitch.spin);
     flight.crossing = measured(pitch.crossing);
     flight.crosses = keep(pitch.crosses, 4);
+    const sun = game.setup.weather?.sun;
+    if (sun) readRelease(flight, sun, batSide(batter, pitcher), batter.heightCm);
   }
   team.pitches++;
   emit(work, { type: "pitch", pitcher: pitcher.id, batter: batterId(game), flight });

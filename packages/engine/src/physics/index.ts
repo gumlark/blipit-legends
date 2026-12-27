@@ -8,4 +8,6 @@ export { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 export * from "./spots";
 export { sweptSwingAt } from "./sweptSwing";
 export * from "./swing";
+export { forecastBall } from "./track";
 export * from "./umpire";
+export { gloveMargin, readRelease } from "./vision";
