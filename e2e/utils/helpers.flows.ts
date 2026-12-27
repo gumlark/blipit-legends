@@ -34,17 +34,20 @@ export async function createDefaultCustomTeamsForTest(page: Page): Promise<void>
   await importTeamsFixture(page, "fixture-teams.json");
 }
 
+/** Scoreboard fixtures use Classic unless a test already chose another view. */
+export const preferClassic = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    if (localStorage.getItem("gameView") === null)
+      localStorage.setItem("gameView", JSON.stringify("classic"));
+  });
+
 /**
  * Starts the game by importing default fixture teams, configuring setup, and
  * clicking Play Ball.
  */
 export async function startGameViaPlayBall(page: Page, options: GameConfig = {}): Promise<void> {
   await resetAppState(page);
-  if (!options.freshView)
-    await page.evaluate(() => {
-      if (localStorage.getItem("gameView") === null)
-        localStorage.setItem("gameView", JSON.stringify("classic"));
-    });
+  if (!options.freshView) await preferClassic(page);
   await importTeamsFixture(page, options.teamsFixture ?? "fixture-teams.json", { minTeams: 2 });
   await page.getByTestId("home-new-game-button").click();
   await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
@@ -105,6 +108,7 @@ export async function loadFixture(
   await ensureMutedAnnouncementsInit(page);
   await ensureDemoSeedSuppressed(page);
   await importTeamsFixture(page, teamsFixtureName);
+  await preferClassic(page);
 
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
   const saveName = await seedSaveFixture(page, fixtureName);

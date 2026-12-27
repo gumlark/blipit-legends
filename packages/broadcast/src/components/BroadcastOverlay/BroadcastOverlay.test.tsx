@@ -564,8 +564,9 @@ describe("controls", () => {
     expect(props.onSettingsChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ commentary: "radio" }),
     );
+    expect(panel.getByLabelText("Captions")).toBeChecked();
     fireEvent.click(panel.getByLabelText("Captions"));
-    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ captions: true });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ captions: false });
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByTestId("broadcast-settings")).toBeNull();
   });
@@ -605,7 +606,7 @@ describe("controls", () => {
     expect(opener).toHaveFocus();
   });
 
-  it("captions the booth when asked", () => {
+  it("captions the booth by default and respects switching captions off", () => {
     const caption = {
       speaker: "color" as const,
       text: "He sat on that one.",
@@ -613,9 +614,9 @@ describe("controls", () => {
       priority: 1,
     };
     const { update } = setup({}, { caption });
-    expect(screen.queryByTestId("broadcast-caption")).toBeNull();
-    update({}, { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: true } });
     expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JimHe sat on that one.");
+    update({}, { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: false } });
+    expect(screen.queryByTestId("broadcast-caption")).toBeNull();
   });
 });
 
@@ -987,7 +988,10 @@ describe("the card for a show the announcers promote", () => {
   });
 
   it("moves down into the place of the controls while they are away, unless captions are there", () => {
-    const { props, update } = setup({}, { caption });
+    const { props, update } = setup(
+      {},
+      { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: false } },
+    );
     const row = () => getComputedStyle(card()!.parentElement!).gridRow;
     expect(row()).not.toMatch(/transport/);
     act(() => vi.advanceTimersByTime(60_000));
