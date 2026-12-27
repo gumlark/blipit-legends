@@ -44,6 +44,45 @@ export const spotOn = (way: Stop[], t: number): GroundPoint =>
     t,
   );
 
+/** Keep the fielder on the measured route through the catch. The authored
+ * slide brakes before its glove marker. Playing that displacement followed by
+ * the recorded skid would accelerate the fielder a second time. */
+export const slideApproach = (actor: ActorDraft, way: Stop[], free: number, at: number) => {
+  const approach = actor.track.path.filter((k) => k.t < at);
+  const slide = actor.track.segments.find(
+    (s) => s.motion === "field_slide" && s.t0 < at && s.t1 >= at,
+  );
+  if (!slide || slide.t0 <= free) return approach;
+  const begin = actor.where(free).at;
+  const body = actor.setsOffFrom(at).at;
+  const first = spotOn(way, free);
+  const last = spotOn(way, at);
+
+  // Align the start of the pursuit and the glove contact. Finish blending
+  // the placement difference before the player leaves their feet.
+  const carry = (t: number): GroundPoint => {
+    const step = actor.where(t).at;
+    const here = actor.setsOffFrom(t).at;
+    const now = spotOn(way, t);
+    const u = Math.min(1, (t - free) / (slide.t0 - free));
+    const blend = u * u * (3 - 2 * u);
+    const offset = (i: 0 | 1) =>
+      now[i] +
+      (begin[i] - first[i]) * (1 - blend) +
+      (body[i] - last[i]) * blend -
+      (here[i] - step[i]);
+    return [offset(0), offset(1)];
+  };
+  // Sample against the unmodified path before installing the corrected keys.
+  const keys = approach.map((key) => (key.t > free ? { ...key, at: carry(key.t) } : key));
+  for (let i = 1; i < (at - slide.t0) * TICKS; i++) {
+    const t = slide.t0 + i / TICKS;
+    if (at - t > 1e-6 && !approach.some((k) => Math.abs(k.t - t) < 1e-6))
+      keys.push({ t, at: carry(t), yaw: actor.where(t).yaw });
+  }
+  return keys.sort((a, b) => a.t - b.t);
+};
+
 /** First and last sample of every run, with short stops left out. */
 const runsIn = (way: Stop[]): [number, number][] => {
   const runs: [number, number][] = [];
