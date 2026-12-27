@@ -47,9 +47,21 @@ const SLIDES = new Set<MotionName>([
   "slide_popup",
   "slide_hook",
   "slide_head",
+  "field_slide",
   "field_dive",
   "field_layout",
 ]);
+
+it("keeps the bent-leg slide under the fielder while reaching with the glove", () => {
+  for (const side of [LEFT, RIGHT]) {
+    for (let t = 0; t < 2.44; t += 1 / 60) {
+      const runner = sampleMotion("slide_feet", t, side);
+      const fielder = sampleMotion("field_slide", t, side);
+      expect(fielder.footL).toEqual(runner.footL);
+      expect(fielder.footR).toEqual(runner.footR);
+    }
+  }
+});
 
 describe.each(ALL_MOTIONS)("%s", (name) => {
   const moments = play(name, RIGHT);
@@ -213,6 +225,8 @@ describe("neighboring motions", () => {
     ["runner_break", "run"],
     ["runner_tag", "runner_tag_break"],
     ["runner_tag_break", "run"],
+    ["run", "field_slide"],
+    ["field_slide", "stand"],
     ["run", "slide_feet"],
     ["run", "slide_popup"],
     ["run", "slide_hook"],

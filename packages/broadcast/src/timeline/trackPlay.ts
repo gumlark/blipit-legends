@@ -309,7 +309,9 @@ export class Defense {
     const rest = info.duration - (info.markers.catch ?? 0);
     this.free.set(
       role,
-      step.skid ? this.clock(step.skid.stand) : t + (motion === "field_dive" ? rest : FREE.catch),
+      step.skid
+        ? this.clock(step.skid.stand) - (secured ? 0 : 0.5)
+        : t + (motion === "field_dive" ? rest : FREE.catch),
     );
     if (step.type === "misplayed") {
       this.loose = control;
@@ -340,17 +342,34 @@ export class Defense {
     const actor = this.live.draft.get(role);
     const way = this.wayFor(role);
     const start = spotOn(way, at);
-    const root = actor.where(at);
     const end = this.clock(stand);
     const path = actor.track.path;
+    const body = actor.setsOffFrom(at).at;
+    // The glove can lead the tracked centre by a full stride at impact.
+    // Blend that offset away through the skid and count the clip's own
+    // travel only once. Keep the paired path keys at its exit intact.
     const drift = (time: number) => {
       const now = spotOn(way, time);
-      return [now[0] - start[0], now[1] - start[1]] as const;
+      const here = actor.setsOffFrom(time).at;
+      const fade = 1 - Math.min(1, Math.max(0, (time - at - 0.2) / Math.max(0.2, end - at - 0.4)));
+      return [
+        now[0] - here[0] + (body[0] - start[0]) * fade,
+        now[1] - here[1] + (body[1] - start[1]) * fade,
+      ] as const;
     };
-    const keys = [at, ...way.filter((p) => p.t > at && p.t < end).map((p) => p.t), end].map((t) => {
-      const [x, z] = drift(t);
-      return { t, yaw: root.yaw, at: [root.at[0] + x, root.at[1] + z] as GroundPoint };
-    });
+    const keys = [at, ...way.filter((p) => p.t > at && p.t < end).map((p) => p.t), end]
+      .filter((t) => !path.some((k) => k.t === t))
+      .map((t) => ({ t, ...actor.where(t) }))
+      .concat(
+        path
+          .filter((k) => k.t >= at && k.t <= end)
+          .map((k) => ({ ...k, yaw: k.yaw ?? actor.where(k.t).yaw })),
+      )
+      .sort((a, b) => a.t - b.t)
+      .map((k) => {
+        const [x, z] = drift(k.t);
+        return { ...k, at: [k.at[0] + x, k.at[1] + z] as GroundPoint };
+      });
     const [dx, dz] = drift(end);
     actor.track.path = [
       ...path.filter((k) => k.t < at),

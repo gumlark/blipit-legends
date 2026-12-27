@@ -1,5 +1,7 @@
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
-import { handPoint, sampleBall } from "@blipit/scene3d/timeline/sampling";
+import { jointsOf } from "@blipit/scene3d/motion";
+import { ballPoint } from "@blipit/scene3d/motion/reach";
+import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { expect, it } from "vitest";
 
@@ -32,6 +34,29 @@ it("shows the sliding fielder losing the ball on landing before recording a clea
   const landing = contact + lost.tick / TICKS;
   const bounce = landing + lost.deflection.lands / TICKS;
   const recover = contact + pickup.tick / TICKS;
+  // During the pivot to collect the loose ball, the root changes from the
+  // slide's takeoff point to its exit. The body must stay in the same place.
+  const hips = (t: number) => {
+    const { pose, root, scale } = sampleActor(fielder, t);
+    return toWorld(root, scale, pose.pelvis);
+  };
+  for (let t = landing; t < recover; t += 0.01) {
+    const [x, , z] = hips(t);
+    const [nextX, , nextZ] = hips(t + 0.01);
+    expect(Math.hypot(x - nextX, z - nextZ)).toBeLessThan(0.14);
+  }
+  // A held-ball target is not proof that the mesh can reach it.
+  for (const t of [touch, landing, recover]) {
+    const { pose, root, scale } = sampleActor(fielder, t);
+    const joints = jointsOf(pose);
+    const actual = toWorld(
+      root,
+      scale,
+      ballPoint({ ...pose, handL: joints.hand_l, handR: joints.hand_r }, "glove", fielder.throws),
+    );
+    const ball = sampleBall(script, t)!;
+    expect(Math.hypot(...ball.map((v, i) => v - actual[i]))).toBeLessThan(0.01);
+  }
   const segment = (t: number) => script.ball.find((s) => s.t0 <= t && t < s.t1);
   expect(segment(touch - 0.001)?.kind).toBe("flight");
   // Seeking backwards through the drop should show the ball in the glove

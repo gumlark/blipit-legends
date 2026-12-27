@@ -20,6 +20,78 @@ import { buildPlayScript } from "./buildScript";
 import { wayOf } from "./followTrack";
 import { TICKS } from "./recordedBall";
 
+it("keeps the solved sliding glove on a deflection and shows it carom away", async () => {
+  const event = await pitchAt(15, 14);
+  const miss = event.recorded!.steps.find((s) => s.type === "misplayed");
+  if (!miss?.deflection || miss.touchTick === undefined) throw Error("No recorded ricochet");
+  expect(miss.skid?.kind).toBe("slide");
+  expect(event.result).toBe("single");
+  const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+  const contact = script.ball.find((s) => s.kind === "flight")!.t1;
+  const actor = script.actors.find((a) => a.playerId === miss.by)!;
+  const t = contact + miss.touchTick / TICKS;
+  const { pose, root, scale } = sampleActor(actor, t);
+  const joints = jointsOf(pose);
+  const pocket = toWorld(
+    root,
+    scale,
+    ballPoint({ ...pose, handL: joints.hand_l, handR: joints.hand_r }, "glove", actor.throws),
+  );
+  const gap = (time: number) =>
+    Math.hypot(...sampleBall(script, time)!.map((v, i) => v - pocket[i]));
+  expect(gap(t + 0.1)).toBeGreaterThan(0.5);
+  expect(gap(t)).toBeLessThan(0.01);
+  expect(gap(t - 0.1)).toBeGreaterThan(0.5);
+}, 45000);
+
+it("gets to one knee without standing or moving back to the dive takeoff", async () => {
+  const event = await pitchAt(15, 25);
+  const steps = event.recorded!.steps;
+  const grab = steps.find((s) => s.type === "fielded");
+  const pass = steps.find((s) => s.type === "threw");
+  if (grab?.touchTick === undefined || !pass?.fromKnees) throw Error("No kneeling throw");
+  expect(event.result).toBe("ground_out");
+  const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+  const contact = script.ball.find((s) => s.kind === "flight")!.t1;
+  const actor = script.actors.find((a) => a.playerId === pass.by)!;
+  const release = contact + pass.tick / TICKS;
+  const pelvis = (t: number) => {
+    const { pose, root, scale } = sampleActor(actor, t);
+    return toWorld(root, scale, pose.pelvis);
+  };
+  for (let t = contact + grab.touchTick / TICKS; t < release; t += 0.01) {
+    const [x, y, z] = pelvis(t);
+    const [a, , b] = pelvis(t + 0.01);
+    expect(y).toBeLessThan(0.57);
+    expect(Math.hypot(x - a, z - b)).toBeLessThan(0.13);
+  }
+  expect(sampleBall(script, release)).toEqual(handPoint(actor, release, "throwing"));
+}, 45000);
+
+it("shows the hand leaving and retouching second before the throw arrives on a steal", async () => {
+  const game = startEngineGame(38, {}, await loadGameEngine());
+  for (let i = 0; i < 25; i++) game.pitch();
+  const event = game.events().findLast((e) => e.kind === "steal");
+  if (event?.kind !== "steal" || !event.recorded?.track) throw Error("No recorded steal");
+  const slide = event.recorded.track.slides!.find((s) => s.bag === 2)!;
+  const taken = event.recorded.steps.find((s) => s.type === "fielded")!;
+  expect(slide.kind).toBe("head");
+  expect(slide.contact).toBeLessThan(slide.lost!);
+  expect(slide.lost).toBeLessThan(slide.retouch!);
+  expect(slide.retouch).toBeLessThan(taken.tick);
+  const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+  const runner = script.actors.find((a) => a.playerId === slide.runner)!;
+  const segment = runner.segments.find((s) => s.motion === "slide_head")!;
+  const zero = moment(segment, "touch") - slide.contact! / TICKS;
+  const got = script.ball.find((s) => s.kind === "held" && s.by !== "C" && s.t0 > zero)!;
+  expect(got.t0).toBeCloseTo(zero + taken.tick / TICKS, 5);
+  for (const [tick, x, z] of [...slide.points].reverse()) {
+    if (tick < slide.contact!) break;
+    const { pose, scale, root } = sampleActor(runner, zero + tick / TICKS);
+    const hand = toWorld(root, scale, pose[slidesWith("slide_head", segment.params.side)]);
+    expect(Math.hypot(hand[0] - x / 100, hand[2] - z / 100)).toBeLessThan(0.01);
+  }
+}, 45000);
 const pitchAt = async (seed: number, pitch: number) => {
   const game = startEngineGame(seed, {}, await loadGameEngine());
   for (let i = 0; i < pitch && game.session().running.game.now.pitchNo < pitch; i++) game.pitch();
