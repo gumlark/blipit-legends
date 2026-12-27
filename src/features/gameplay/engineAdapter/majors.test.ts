@@ -7,7 +7,9 @@ import type { TeamWithRoster } from "@storage/types";
 import { startEngineGame } from "@test/helpers/engine";
 import { customMatchup } from "@test/helpers/metricsTeams";
 
-/** `ENGINE_GAMES=1600` measures closely and prints the table. */
+import { loadGamePhysics } from "./physics";
+
+/** Use real Rapier physics with measured players. ENGINE_GAMES also prints the comparison. */
 const GAMES = Number(process.env.ENGINE_GAMES ?? 60);
 
 const leagueTeams = (league: number): TeamWithRoster[] => {
@@ -39,6 +41,7 @@ const leagueTeams = (league: number): TeamWithRoster[] => {
 it(
   "generated leagues play with the numbers of the majors",
   async () => {
+    const physics = await loadGamePhysics();
     const tally = new SeasonTally();
     let teams = leagueTeams(0);
     for (let g = 0; g < GAMES; g++) {
@@ -52,11 +55,11 @@ it(
       });
       const { setup, teams: sheets, pitcherRoles } = customMatchup(away, home);
       const game = startEngineGame(1 + g, { ...setup, teams: sheets, pitcherRoles }).session();
-      tally.play(game.running.game.setup);
+      tally.play(game.running.game.setup, physics);
       if (g % 10 === 0) await new Promise((done) => setTimeout(done));
     }
     const league = tally.sum();
-    if (GAMES >= 1000) process.stdout.write(`${seasonTable({ league })}\n`);
+    if (process.env.ENGINE_GAMES) process.stdout.write(`${seasonTable({ league })}\n`);
     expect(outOfRange(league, GAMES >= 1000 ? 1 : 3)).toEqual([]);
   },
   60_000 + GAMES * 3000,
