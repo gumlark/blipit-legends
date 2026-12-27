@@ -143,7 +143,12 @@ export const runAsRecorded = (
   /** Runs somebody to a bag. Returns when they got there, and how. */
   const run = (
     trip: Trip,
-    { to, arrive, finish: wanted }: { to: Bag; arrive: number; finish: Finish },
+    {
+      to,
+      arrive,
+      finish: wanted,
+      turnLimit,
+    }: { to: Bag; arrive: number; finish: Finish; turnLimit?: number },
   ): { at: number; finish: Finish; ballAt?: number } => {
     const { from } = trip.move;
     const start = startOf(trip, { to, arrive });
@@ -154,13 +159,13 @@ export const runAsRecorded = (
         : start + metresTo(from, to) / FASTEST + GETS_GOING;
     const there = Math.max(arrive, possible);
     const ballAt = ballBy(to, there);
-    const stops = wanted === "round" && turnFor({ arrive: there, ballAt }) === 0;
+    const stops = wanted === "round" && turnFor({ arrive: there, ballAt, turnLimit }) === 0;
     // Nobody pulls up on a bag with the ball right behind them. Otherwise they slow down into it.
     const hurried = stops && ballAt !== undefined && ballAt - there < CLOSE;
     const finish: Finish = hurried ? (to === 0 ? "through" : "slide") : wanted;
     const at = stops && !hurried ? Math.max(there, possible + SLOWS_DOWN) : there;
     runBases(draft, roleOf(trip.move), {
-      ...{ from, to, start, finish, arrive: at, ballAt },
+      ...{ from, to, start, finish, arrive: at, ballAt, turnLimit },
       slide: slideFor(live, trip.move, to),
       speed: from === "batter" ? OUT_OF_BOX : undefined,
     });
@@ -289,11 +294,21 @@ export const runAsRecorded = (
           : bag === 3
             ? "score"
             : "round";
+    // An unopposed throw to a cutoff says nothing about taking another base. Only
+    // round second or third as far as the track shows after the runner touched it.
+    const turnLimit =
+      (bag === 1 || bag === 2) && !close
+        ? trip.way.reduce((far, { at, t }) => {
+            const next = bagSpot((bag + 1) as Bag);
+            const ahead = distance(bagSpot(bag), next) - distance(at, next);
+            return t > trip.arrive ? Math.max(far, ahead) : far;
+          }, 0)
+        : undefined;
     const {
       at: arrive,
       finish,
       ballAt,
-    } = run(trip, { to: bag, arrive: trip.arrive, finish: wanted });
+    } = run(trip, { to: bag, arrive: trip.arrive, finish: wanted, turnLimit });
     if (trip.move === won?.move) wonAt = arrive;
     if (called.some((one) => one.move === move)) {
       const t = Math.max(arrive + 0.5, close ? contested + 0.5 : 0);
@@ -302,7 +317,7 @@ export const runAsRecorded = (
       settledAt = Math.max(settledAt, t);
     }
     settledAt = Math.max(settledAt, arrive + 0.15);
-    if (bag !== 3) backToBag(draft, role, { to: bag, arrive, finish, ballAt });
+    if (bag !== 3) backToBag(draft, role, { to: bag, arrive, finish, ballAt, turnLimit });
     else if (!draft.wonBy)
       headIn(draft, role, {
         ...{ t: arrive + (close ? 1.85 : SCORED), team, jog: true },

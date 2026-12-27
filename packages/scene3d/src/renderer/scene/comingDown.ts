@@ -1,4 +1,5 @@
 import type { Vec3 } from "../../field/geometry";
+import { flightSpanAt } from "../../timeline/flightSpan";
 import type { PlayScript } from "../../timeline/types";
 
 /** Balls that come to rest this high up are in the seats, the batter's eye or the screen. */
@@ -13,10 +14,9 @@ export const comingDown = (
   time: number,
 ): { at: Vec3; seconds: number } | null => {
   if (time < revealAt) return null;
-  const i = ball.findIndex(({ t0, t1 }) => t0 <= time && time < t1);
-  const now = ball[i];
-  if (now?.kind !== "flight" || ball[i + 1]?.kind !== "dead") return null;
-  return { at: now.to, seconds: now.t1 - time };
+  const arc = flightSpanAt(ball, time);
+  if (arc?.next?.kind !== "dead") return null;
+  return { at: arc.to, seconds: arc.t1 - time };
 };
 
 /** The ball has come down among people or behind something, so it should not hang in the air. */

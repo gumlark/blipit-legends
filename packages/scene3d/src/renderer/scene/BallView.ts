@@ -40,7 +40,14 @@ export const freedomOf = ({ ball }: Pick<BallMoment, "ball">, t: number, at: Vec
   let now = 0;
   while (now < ball.length - 1 && ball[now + 1].t0 <= t) now++;
   if (!ball[now] || ball[now].kind === "held") return 0;
-  const ends = [touchedAt(ball[now - 1], ball[now]), touchedAt(ball[now], ball[now + 1])];
+  // A recorded flight has many samples. Neither those nor a wall
+  // rebound are contacts with a person. Scale only at the actual ends.
+  const recordedJoin = (s?: BallSegment) => s?.kind === "flight" && s.continuation !== undefined;
+  let first = now,
+    last = now;
+  while (first > 0 && recordedJoin(ball[first])) first--;
+  while (recordedJoin(ball[last + 1])) last++;
+  const ends = [touchedAt(ball[first - 1], ball[first]), touchedAt(ball[last], ball[last + 1])];
   const metres = Math.min(...ends.map((end) => (end ? metresBetween(end, at) : Infinity)));
   const k = Math.min(1, Math.max(0, (metres - TRUE_SIZE) / (FULL_GROWTH - TRUE_SIZE)));
   return k * k * (3 - 2 * k);

@@ -1,4 +1,5 @@
 import type {
+  BallPath,
   BatterResult,
   Call,
   Effort,
@@ -90,7 +91,14 @@ export type EventBody =
   | { type: "contact"; batter: PlayerId; launch: Launch }
   | { type: "going"; runner: PlayerId; to: Bag }
   | { type: "infieldFly" }
-  | { type: "fielded"; by: PlayerId; inAir: boolean; effort: Effort; tick: number }
+  | {
+      type: "fielded";
+      by: PlayerId;
+      inAir: boolean;
+      effort: Effort;
+      tick: number;
+      touchTick?: number;
+    }
   | { type: "misplayed"; by: PlayerId; how: "drop" | "throw"; effort: Effort; tick: number }
   /** A dive or a leap that came up empty. Never an error. */
   | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number }
@@ -102,7 +110,7 @@ export type EventBody =
       why: Why;
       tick: number;
     }
-  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number }
+  | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: OutMade }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }

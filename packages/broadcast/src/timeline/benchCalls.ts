@@ -1,4 +1,5 @@
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { flightSpanAt } from "@blipit/scene3d/timeline/flightSpan";
 import type { BenchLine } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
@@ -26,7 +27,7 @@ const underAFly = ({ cues, ball }: PlayScript): Said => {
   const calls = cues.flatMap((cue) => (cue.kind === "player" ? [cue] : []));
   const [mine] = calls;
   if (mine?.call !== "mine" || calls.length > 1) return null;
-  const flight = ball.find(({ kind, t0, t1 }) => kind === "flight" && t0 < mine.t && t1 > mine.t);
+  const flight = flightSpanAt(ball, mine.t);
   const t = mine.t + HANDS.after;
   return flight && flight.t1 - t >= HANDS.takes ? { t, line: "hands" } : null;
 };

@@ -1,5 +1,6 @@
 import { distance } from "@blipit/scene3d/field/geometry";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { flightSpanAt } from "@blipit/scene3d/timeline/flightSpan";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { Cue } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
@@ -13,12 +14,7 @@ import type { PlayScript } from "./playScript";
 type Call = Extract<Cue, { kind: "player" }>;
 const callsIn = ({ cues }: PlayScript): Call[] =>
   cues.filter((cue): cue is Call => cue.kind === "player");
-const flightOf = (script: PlayScript) => {
-  const leg = script.ball.find(
-    ({ kind, t0 }) => kind === "flight" && t0 >= contactOf(script) - 0.01,
-  );
-  return leg?.kind === "flight" ? leg : null;
-};
+const flightOf = (script: PlayScript) => flightSpanAt(script.ball, contactOf(script));
 const inPlay = (script: PlayScript): boolean =>
   script.event.kind === "pitch" && script.event.outcome === "in_play";
 const popped = (event: PitchEvent): boolean => event.contact === "pop_up";

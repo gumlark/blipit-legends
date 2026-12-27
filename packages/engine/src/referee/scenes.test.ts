@@ -805,12 +805,15 @@ describe("close plays under physical rules", () => {
       return p;
     };
     const fly = shortHop(0.85);
-    tick(fly);
+    const catchEvent = tick(fly).find((e) => e.type === "fielded");
+    expect(catchEvent?.tick).toBe(10);
+    expect(catchEvent?.touchTick).toBeLessThan(9.8);
     expect(fly.caught).toBe(true);
     expect(fly.outs).toMatchObject([{ id: "b", how: "caught" }]);
     for (const x of [1.05, 1.1]) {
       const hop = shortHop(x);
-      tick(hop);
+      const pickup = tick(hop).find((e) => e.type === "fielded");
+      expect(pickup?.touchTick).toBeGreaterThanOrEqual(9.8 - 1e-10);
       expect(hop.ball.mode).toBe("held");
       expect(hop.caught).toBe(false);
       expect(hop.outs).toEqual([]);

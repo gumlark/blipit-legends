@@ -105,6 +105,9 @@ export type BallSegment =
       from: Vec3;
       to: Vec3;
       accel: Vec3;
+      /** True for another sample on this arc, false for a hop or wall deflection.
+       * Absent on an independent flight, such as a pitch, throw or hit. */
+      continuation?: boolean;
       /** Recorded angular velocity about world axes, rad/s. */ spin?: Vec3;
     }
   | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }

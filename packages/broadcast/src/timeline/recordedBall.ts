@@ -66,7 +66,13 @@ const measuredLegs = (keys: BallKey[]): Flight[] =>
     } else if (i && keys[i - 1].spin === here.spin) {
       leg.accel = smoothly([keys[i - 1], here, next]).accel;
     }
-    return { ...leg, spin: here.spin };
+    // Changes of spin mark an impulse or a rolling sample. Camera and
+    // fielding cues must follow the whole airborne arc between impacts.
+    return {
+      ...leg,
+      spin: here.spin,
+      continuation: i ? keys[i - 1].spin === here.spin : undefined,
+    };
   });
 
 /** The way through these points: one stretch from bounce to bounce, off a wall too, and one along the ground. */
@@ -98,11 +104,13 @@ export const partOf = (keys: BallKey[], from: number, until: number): BallKey[] 
   const at = (t: number): BallKey => {
     const after = keys.findIndex((key) => key.t >= t);
     if (after === 0) return { ...keys[0], t };
-    if (after < 0) return { t, at: keys[keys.length - 1].at };
+    if (after < 0) return { t, at: keys[keys.length - 1].at, spin: keys[keys.length - 1].spin };
     if (keys[after].t === t) return keys[after];
     return { ...between(keys[after - 1], keys[after], t), spin: keys[after - 1].spin };
   };
-  const inside = keys.filter(({ t }) => t > from + 1e-3 && t < until - 1e-3);
+  // Do not erase a short hop just before the glove closes.
+  const tolerance = keys[0]?.spin ? 1e-6 : 1e-3;
+  const inside = keys.filter(({ t }) => t > from + tolerance && t < until - tolerance);
   return [at(from), ...inside, at(until)];
 };
 
@@ -135,6 +143,49 @@ export const battedKeys = (
       ];
     }
     return key;
+  });
+};
+
+/** Play the measured throw at its recorded pace. The simulation works at
+ * player centres. Blend the endpoint offsets to meet the animated hand
+ * and glove, keeping lateral drift and the actual ground contact. */
+export const recordedThrow = (
+  path: BallPath,
+  seconds: number,
+  t0: number,
+  t1: number,
+  hand: Vec3,
+  glove: Vec3,
+): Flight[] => {
+  const keys = partOf(
+    path.points.map(([tick, x, y, z]) => ({ t: tick / TICKS, at: onField([x, y, z]) })),
+    0,
+    seconds,
+  );
+  const end = keys[keys.length - 1].at;
+  const ground = path.lands / TICKS;
+  const adjusted = keys.map(({ t, at }, i): BallKey => {
+    if (!i) return { t: t0, at: hand };
+    if (i === keys.length - 1) return { t: t1, at: glove };
+    const k = t / seconds;
+    const shift = (n: number) =>
+      at[n] + (1 - k) * (hand[n] - keys[0].at[n]) + k * (glove[n] - end[n]);
+    const height =
+      ground >= seconds
+        ? shift(1)
+        : t <= ground
+          ? at[1] + (1 - t / ground) * (hand[1] - keys[0].at[1])
+          : at[1] + ((t - ground) / (seconds - ground)) * (glove[1] - end[1]);
+    return { t: t0 + k * (t1 - t0), at: onField([shift(0), height, shift(2)]) };
+  });
+  return adjusted.slice(1).map((next, i) => {
+    const start = adjusted[i],
+      segment = smoothly([start, next]);
+    if (keys[i + 2] && keys[i + 2].t <= ground)
+      segment.accel = smoothly([start, next, adjusted[i + 2]]).accel;
+    else if (i && keys[i + 1].t <= ground)
+      segment.accel = smoothly([adjusted[i - 1], start, next]).accel;
+    return { ...segment, continuation: i ? keys[i].t !== ground : undefined };
   });
 };
 
