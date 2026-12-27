@@ -10,16 +10,14 @@
   // The studio's own address for PostHog, shared by all its sites.
   const SERVER = "https://e.gumlark.com";
   // Every event says which site it came from, so that only players' visits are counted.
-  const ENVIRONMENTS = { "blipit.net": "production", "staging.blipit.net": "staging" };
   const HOST = location.hostname;
-  const environment = ENVIRONMENTS[HOST] ?? "preview";
+  const environment =
+    HOST === "blipit.net" ? "production" : HOST === "staging.blipit.net" ? "staging" : "preview";
   const DAY_MS = 24 * 60 * 60 * 1000;
   const ANSWER_KEY = "blipit:recordingAnswer";
   // Then the question is asked again, whatever the answer was.
   const ANSWER_LASTS_MS = 180 * DAY_MS;
-  const TAGS = ["utm_source", "utm_medium", "utm_campaign"];
-  // A tag is kept only when it is a short plain word, so a link can't carry something personal.
-  const PLAIN_WORD = /^(?=.*[a-z])[\w.+-]{1,64}$/i;
+  const VISITOR = /^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 
   const COUNT_KEY = "blipit:count";
   const address = new URLSearchParams(location.search);
@@ -38,17 +36,62 @@
   const agent = navigator.userAgent;
   const isRobot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(agent);
   const isLeftOut = count === "off" || (!isTest && (isRobot || environment === "preview"));
-  // Vercel Analytics asks this before it sends anything, in the game and on the help pages. It
-  // can't mark a test, so tests stay out of it.
-  window.webAnalyticsBeforeSend = (event) => (isLeftOut || isTest ? null : event);
+  // Fail closed if this script stops before the privacy checks and URL filter are ready.
+  window.webAnalyticsBeforeSend = () => null;
   if (isLeftOut) return;
 
   // Google Analytics, used until December 2026, left cookies that would stay for two years.
   for (const name of ["_ga", "_ga_EBR970J2BS"])
     document.cookie = `${name}=; Max-Age=0; path=/; domain=${HOST}`;
 
-  const asksForPrivacy = navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
-  if (asksForPrivacy) return;
+  const asksForPrivacy = () =>
+    navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
+  if (asksForPrivacy()) return;
+  const canSend = () => navigator.onLine !== false && !asksForPrivacy();
+  const mayRemember = environment === "production" && !isTest;
+
+  // Astro supplies the topic at build time. Never derive a topic from the address bar.
+  const { page: kindOfPage, route, version, sha } = document.currentScript.dataset;
+  const helpRoute = kindOfPage === "help" ? route || "/help/" : undefined;
+
+  // Vercel sees navigation before the router settles. Match the same templates the game
+  // reports, replacing every dynamic segment and discarding any unrecognized page.
+  const routes = [
+    "/",
+    "/game",
+    "/game/league/:seasonGameId",
+    "/teams",
+    "/teams/new",
+    "/teams/:teamId/edit",
+    "/saves",
+    "/credits",
+    "/contact",
+    "/exhibition/new",
+    "/stats",
+    "/stats/:teamId",
+    "/stats/:teamId/players/:playerId",
+    "/stats/players/:playerId",
+    "/leagues",
+    "/leagues/new",
+    "/leagues/:seasonId",
+    "/leagues/:seasonId/schedule",
+    "/leagues/:seasonId/games/:seasonGameId",
+    "/leagues/:seasonId/teams/:seasonTeamId",
+    "/leagues/:seasonId/teams/:seasonTeamId/players/:playerId",
+  ].map((path) => ({ path, pattern: new RegExp("^" + path.replace(/:\w+/g, "[^/]+") + "/?$") }));
+  const pageOf = (pathname) =>
+    helpRoute || routes.find(({ pattern }) => pattern.test(pathname))?.path;
+  window.webAnalyticsBeforeSend = (event) => {
+    if (isTest || !canSend() || event.type !== "pageview") return null;
+    try {
+      const url = new URL(event.url, location.origin);
+      if (url.origin !== location.origin) return null;
+      const page = pageOf(url.pathname);
+      return page ? { type: "pageview", url: location.origin + page } : null;
+    } catch {
+      return null;
+    }
+  };
 
   // PostHog groups a visit's events by a UUID version 7: the time, then random digits.
   const newVisit = () => {
@@ -71,11 +114,27 @@
     }
   };
 
-  // Only the other site someone came from, never the page on it.
+  // A hostname can itself be personal. Count only known sources by name.
   const cameFrom = () => {
     try {
       const site = new URL(document.referrer).hostname;
-      return site && site !== HOST ? site : "$direct";
+      if (!site || site === HOST) return "$direct";
+      const known = [
+        "google.com",
+        "www.google.com",
+        "www.bing.com",
+        "duckduckgo.com",
+        "search.yahoo.com",
+        "chatgpt.com",
+        "claude.ai",
+        "gemini.google.com",
+        "www.perplexity.ai",
+        "gumlark.com",
+        "blipit.net",
+        "dynasty.blipit.net",
+        "legends.blipit.net",
+      ];
+      return known.includes(site) ? site : "other";
     } catch {
       return "$direct";
     }
@@ -124,17 +183,15 @@
     return system === "iOS" || system === "Android" ? "Mobile" : "Desktop";
   };
 
-  // The page's own script tag says which release it belongs to.
-  const { page: kindOfPage, version, sha } = document.currentScript.dataset;
-
   const about = {
+    app: "legends",
     environment,
     ...(isTest && { is_test: true }),
     version,
     sha,
     $process_person_profile: false,
     $geoip_disable: true,
-    $host: HOST,
+    $host: environment === "preview" ? "preview" : HOST,
     $referring_domain: cameFrom(),
     $device_type: device(),
     $browser: browser,
@@ -144,15 +201,17 @@
         ? "yes"
         : "no",
   };
-  for (const tag of TAGS) {
-    const value = address.get(tag);
-    if (value && PLAIN_WORD.test(value)) about[tag] = value;
-  }
 
   const keptAnswer = () => {
+    if (!mayRemember) return {};
     try {
       const kept = JSON.parse(localStorage.getItem(ANSWER_KEY));
-      if (kept && Date.now() - kept.at < ANSWER_LASTS_MS) return kept;
+      const age = Date.now() - kept?.at;
+      if (Number.isSafeInteger(kept?.at) && age >= 0 && age < ANSWER_LASTS_MS) {
+        if (kept.answer === "no") return { answer: "no" };
+        if (kept.answer === "yes" && typeof kept.visitor === "string" && VISITOR.test(kept.visitor))
+          return { answer: "yes", visitor: kept.visitor };
+      }
       localStorage.removeItem(ANSWER_KEY);
     } catch {
       // No answer, or a browser that keeps nothing.
@@ -163,13 +222,17 @@
   let began = Date.now();
   let nextFrom = arrivedFrom();
   let visit = visitAround() ?? newVisit();
-  const report = (event, details, page) => {
+  const report = (event, details, path) => {
+    // Events can wait in the game's idle queue. Check again at the point of delivery.
+    if (!canSend()) return;
+    const page = pageOf(path);
+    if (!page) return;
     const properties = {
       ...details,
       ...about,
       $session_id: report.visit,
       $pathname: page,
-      $current_url: `https://${HOST}${page}`,
+      $current_url: `https://${about.$host}${page}`,
     };
     if (event === "$pageview") {
       properties.came_from = nextFrom;
@@ -185,6 +248,8 @@
     navigator.sendBeacon(`${SERVER}/i/v0/e/`, body);
   };
   report.environment = environment;
+  report.isTest = isTest;
+  report.canSend = canSend;
   /** The recorder names its visits itself; events then belong to the one being recorded. */
   report.follow = (next) => {
     visit = next;
@@ -208,6 +273,7 @@
     report.visitor = kept.visitor;
   };
   report.setAnswer = (answer) => {
+    if (!mayRemember || (answer !== "yes" && answer !== "no")) return;
     report.answer = answer;
     report.visitor = answer === "yes" ? report.visit : undefined;
     if (answer === "no") report.follow(newVisit());
@@ -215,7 +281,14 @@
       const kept = { answer, at: Date.now(), visitor: report.visitor };
       localStorage.setItem(ANSWER_KEY, JSON.stringify(kept));
     } catch {
-      // The answer then holds until the page closes.
+      // If a full store cannot save a new no, still try to revoke the earlier yes.
+      if (answer === "no") {
+        try {
+          localStorage.removeItem(ANSWER_KEY);
+        } catch {
+          // Storage is inaccessible. The no holds for this page.
+        }
+      }
     }
   };
   report.project = { token: PROJECT, server: SERVER };
@@ -225,7 +298,7 @@
   // pages, without the ids in them; it also answers for help addresses that don't exist.
   if (kindOfPage === "help") {
     try {
-      report("$pageview", {}, location.pathname.replace(/\/?$/, "/"));
+      report("$pageview", {}, helpRoute);
     } catch {
       // Counting is never worth an error on the page.
     }

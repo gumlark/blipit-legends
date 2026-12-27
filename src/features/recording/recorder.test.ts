@@ -20,6 +20,7 @@ vi.mock("posthog-js/dist/module.slim.no-external", () => ({
 }));
 
 const reporter = {
+  answer: "yes",
   visit: "visit",
   visitor: "visitor",
   follow: vi.fn(),
@@ -59,6 +60,21 @@ it("sends only recordings, with the route instead of the address", () => {
   });
   const request = settings().session_recording!.maskCapturedNetworkRequestFn!;
   expect(request({ name: "https://blipit.net/teams/1" } as never)!.name).not.toContain("/1");
+});
+
+it("rechecks permission before sending a snapshot", () => {
+  const canSend = vi.fn(() => true);
+  const live = { ...reporter, canSend, answer: "yes" } as unknown as Reporter;
+  startRecorder(live);
+  const send = vi.mocked(posthog.init).mock.calls[0][1]!.before_send as (
+    event: object,
+  ) => object | null;
+  const shot = { event: "$snapshot", properties: {} };
+  canSend.mockReturnValue(false);
+  expect(send(shot)).toBeNull();
+  canSend.mockReturnValue(true);
+  live.answer = "no";
+  expect(send(shot)).toBeNull();
 });
 
 it("stops, and picks up again under the new ids after a no and another yes", () => {

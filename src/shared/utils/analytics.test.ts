@@ -98,3 +98,24 @@ it("keeps an analytics error away from the game", () => {
   analytics.sendEvent("one");
   expect(() => vi.runAllTimers()).not.toThrow();
 });
+
+it("validates shared events before queueing and sends a valid game start only once", () => {
+  const details = { manager: "off", engine: "new", view: "broadcast" };
+  analytics.sendEvent("game_started", details);
+  analytics.sendEvent("game_started", { ...details, seed: "test" });
+  analytics.sendEvent("team_saved", { how: "yankees" });
+  analytics.sendEvent("link_clicked", { link: "https://example.com" });
+  analytics.sendEvent("league_finished", { games: 162, teams: 0 });
+  vi.runAllTimers();
+  expect(report.mock.calls).toEqual([["game_started", details, "/"]]);
+});
+it("rechecks the current host policy before accepting an event", () => {
+  window.blipitReport!.canSend = () => false;
+  try {
+    analytics.sendEvent("team_saved", { how: "new" });
+    vi.runAllTimers();
+    expect(report).not.toHaveBeenCalled();
+  } finally {
+    delete window.blipitReport!.canSend;
+  }
+});

@@ -1,3 +1,5 @@
+import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blipit-core/analytics";
+
 /**
  * Sends events to PostHog through public/visits.js, which leaves out tests, previews and robots.
  * Then, and when it is blocked or the device is offline, this does nothing.
@@ -12,6 +14,10 @@ export type EventParams = Record<string, EventValue>;
 export interface Reporter {
   (name: string, params: object, page: string): void;
   environment: "production" | "staging" | "preview";
+  /** Test visits never load recording or Vercel Analytics. */
+  isTest?: boolean;
+  /** Recheck connectivity and browser privacy signals immediately before delivery. */
+  canSend?: () => boolean;
   /** Whether the player lets us remember the device and record. Undefined until they are asked. */
   answer?: "yes" | "no";
   setAnswer: (answer: "yes" | "no") => void;
@@ -27,8 +33,6 @@ export interface Reporter {
 declare global {
   interface Window {
     blipitReport?: Reporter;
-    /** From `public/visits.js`: keeps tests, previews and robots out of Vercel Analytics. */
-    webAnalyticsBeforeSend?: <Event>(event: Event) => Event | null;
   }
 }
 
@@ -85,8 +89,25 @@ const send = (name: string, params: EventParams): void => {
   if (waiting.length === 1 || document.hidden) schedule();
 };
 
-export const sendEvent = (name: string, params: EventParams = {}): void =>
+// A shared event enters the existing idle queue only after Core verifies its
+// fields. The provider rechecks privacy at flush time. No second sender.
+const track = createAnalytics({
+  app: "legends",
+  enabled: () => {
+    const report = window.blipitReport;
+    return typeof report === "function" && navigator.onLine && (report.canSend?.() ?? true);
+  },
+  send: ({ name, details }) => send(name, details),
+});
+
+export const sendEvent = (name: string, params: EventParams = {}): void => {
+  if (isSharedEvent(name)) {
+    // Existing sport adapters feed the dynamic boundary. Core validates at runtime.
+    track(name, params as SharedEvents[typeof name]);
+    return;
+  }
   send(name, Object.fromEntries(Object.entries(params).filter(allowed)));
+};
 
 export const openRoute = (): string => page;
 
