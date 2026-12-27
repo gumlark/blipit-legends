@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { BALL_RADIUS, distance, SECOND } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance, SECOND, THIRD } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
 import { ballPoint, solePoint } from "@blipit/scene3d/motion/reach";
 import {
@@ -165,6 +165,39 @@ it("keeps an unfielded steal throw loose without a glove sound or tag", async ()
   ).toBe(false);
   expect(script.ball.some((s) => s.kind === "held" && s.t1 > release + 1e-6)).toBe(false);
   expect(script.ball.some((s) => s.kind === "flight" && s.t0 >= release - 1e-6)).toBe(true);
+}, 45000);
+
+it("slides over the inside corner of third, loses the bag and gets a foot back", async () => {
+  const e = await pitchAt(15, 311);
+  const slide = e.recorded!.track!.slides!.find((s) => s.bag === 3)!;
+  expect(slide.kind).toBe("hook");
+  expect(slide.retouch!).toBeGreaterThan(slide.lost!);
+  const script = buildPlayScript(e, { stage: null, pacing: "realistic" });
+  const runner = script.actors.find((a) => a.playerId === slide.runner)!;
+  const first = runner.segments.find((s) => s.motion === "slide_hook")!;
+  const zero = moment(first, "touch") - slide.contact! / TICKS;
+  // The mesh sits entirely inside the foul line. Test the leading shoe
+  // against its rotated square, using the corner on the base path.
+  const gap = (tick: number) => {
+    const { root, pose, scale } = sampleActor(runner, zero + tick / TICKS);
+    const [x, , z] = toWorld(root, scale, pose[slidesWith("slide_hook", first.params.side)]);
+    const centerX = THIRD[0] + 0.2286 * Math.SQRT2;
+    return (Math.abs(x - centerX) + Math.abs(z - THIRD[1])) / Math.SQRT2 - 0.2286;
+  };
+  // The throw is late. The third baseman must leave the hook lane
+  // clear instead of running straight through the slide to meet it.
+  const covering = script.actors.find((a) => a.role === "3B")!;
+  const hips = (who: typeof runner, t: number) => {
+    const { pose, root, scale } = sampleActor(who, t);
+    const [x, , z] = toWorld(root, scale, pose.pelvis);
+    return [x, z] as const;
+  };
+  for (let t = zero + slide.contact! / TICKS; t < zero + slide.retouch! / TICKS; t += 0.01)
+    expect(distance(hips(covering, t), hips(runner, t))).toBeGreaterThan(0.85);
+  const reach = 0.055;
+  expect(gap(Math.floor((slide.lost! + slide.retouch!) / 2))).toBeGreaterThan(reach);
+  expect(gap(Math.ceil(slide.contact!))).toBeLessThan(reach + 0.008);
+  expect(gap(Math.ceil(slide.retouch!))).toBeLessThan(reach + 0.008);
 }, 45000);
 
 const pitchAt = async (seed: number, pitch: number) => {

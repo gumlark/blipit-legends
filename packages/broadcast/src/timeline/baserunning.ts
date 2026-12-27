@@ -1,6 +1,6 @@
 import type { SlideTrack } from "@blipit/engine";
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
-import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { bagInset, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, TAG_BAG } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
@@ -489,7 +489,8 @@ const slideInto = (
       const here = toWorld(root, scale, pose[limb]);
       const weight = Math.max(0, Math.min(1, 1 + (t - down) / 0.18));
       const at: GroundPoint = [
-        root.at[0] + (x / 100 - here[0]) * weight,
+        // The simulation uses a bag-local frame centred on the path vertex.
+        root.at[0] + (x / 100 + bagInset(track.bag) - here[0]) * weight,
         root.at[1] + (z / 100 - here[2]) * weight,
       ];
       return [{ t, at, yaw: root.yaw }];

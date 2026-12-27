@@ -1,6 +1,7 @@
 import type { BallPath, Track } from "@blipit/engine";
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
+  bagInset,
   BALL_RADIUS,
   DEFENSIVE_POSITIONS,
   distance,
@@ -535,12 +536,31 @@ export class Defense {
       secured &&
       !turns &&
       (physicalTag || tagged || (!throwsOn && this.lateSwipe(bag, next.tick)));
+    // A throw well behind a slide into third does not pull the receiver
+    // through the runner to the home-plate side. Pull up on the outfield side.
+    const clearThird =
+      covers &&
+      bag === 2 &&
+      secured &&
+      !swipe &&
+      !throwsOn &&
+      !later.some((s) => s.type === "out" && s.out.at === 3) &&
+      this.play.track.slides?.some(
+        (s) =>
+          s.bag === 3 &&
+          s.way === 1 &&
+          s.contact !== undefined &&
+          next.tick - (s.retouch ?? s.contact) > TICKS / 2,
+      );
+    const third = bagSpot(2);
     const thrownFrom = draft.get(from).where(release).at;
-    const spot = turns
-      ? pivotSpot(catcher, { bag: bag!, from: thrownFrom, onward: onward! })
-      : covers
-        ? inFrontOf(bag!)
-        : engineSpot;
+    const spot: GroundPoint = clearThird
+      ? [third[0] - 0.5, third[1] - 1.35]
+      : turns
+        ? pivotSpot(catcher, { bag: bag!, from: thrownFrom, onward: onward! })
+        : covers
+          ? inFrontOf(bag!)
+          : engineSpot;
     const near = distance(thrownFrom, spot) < TOSS;
     const shortHop = step.path && step.path.lands < next.tick - step.tick;
     const tip = next.type === "misplayed" ? next.deflection?.points[0] : undefined;
@@ -578,7 +598,8 @@ export class Defense {
           : tip
             ? catcher.spotFor(catchMotion, "catch", [tip[1], tip[2], tip[3]], yaw)
             : spot;
-      follow(catcher, way, { from: starts, until, spot: planted, yaw, then: "field_ready" });
+      const approach = clearThird ? way.filter((p) => distance(p.at, third) > 1.45) : way;
+      follow(catcher, approach, { from: starts, until, spot: planted, yaw, then: "field_ready" });
     }
     const pivoting = this.pivots?.role === from ? this.pivots : null;
     const leaves = pivoting
@@ -686,10 +707,14 @@ export class Defense {
     if (this.loosePath) this.fliesOut();
     for (const call of this.play.track.calls ?? []) {
       const defender = this.roles.get(call.by);
-      if (defender && call.tagPoint)
-        this.live.draft
-          .get(defender)
-          .reach("glove", this.clock(call.contactTick), call.tagPoint, 0.17);
+      if (defender && call.tagPoint) {
+        const [x, y, z] = call.tagPoint;
+        const slide = this.play.track.slides?.find(
+          (s) => s.runner === call.runner && s.bag === call.bag && s.start <= call.contactTick,
+        );
+        const point: Vec3 = slide ? [x + bagInset(slide.bag), y, z] : call.tagPoint;
+        this.live.draft.get(defender).reach("glove", this.clock(call.contactTick), point, 0.17);
+      }
     }
   }
 

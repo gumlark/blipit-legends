@@ -1,5 +1,6 @@
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
+  bagInset,
   batterSpot,
   DEFENSIVE_POSITIONS,
   distance,
@@ -109,11 +110,17 @@ export const playSteal = (
   const foot = shin.pose[slidesWith(slide, runner.side)];
   const c = Math.cos(shin.root.yaw);
   const s = Math.sin(shin.root.yaw);
-  const leg: Vec3 = call?.tagPoint ?? [
-    shin.root.at[0] + (foot[0] * c + foot[2] * s) * shin.scale,
-    Math.max(0.2, foot[1] + 0.12),
-    shin.root.at[1] + (foot[2] * c - foot[0] * s) * shin.scale,
-  ];
+  const leg: Vec3 = call?.tagPoint
+    ? [
+        call.tagPoint[0] + (measured ? bagInset(measured.bag) : 0),
+        call.tagPoint[1],
+        call.tagPoint[2],
+      ]
+    : [
+        shin.root.at[0] + (foot[0] * c + foot[2] * s) * shin.scale,
+        Math.max(0.2, foot[1] + 0.12),
+        shin.root.at[1] + (foot[2] * c - foot[0] * s) * shin.scale,
+      ];
   // Astride the bag, where the runner's foot comes in under the glove.
   const spot = swipe
     ? fielder.spotFor("field_tag", "touch", leg, yawToward(bagSpot(bag), HOME))
