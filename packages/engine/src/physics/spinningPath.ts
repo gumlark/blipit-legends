@@ -2,6 +2,7 @@ import type { BallPath, BallPoint, Launch, Weather } from "../contract";
 import { clamp, cos, hypot, keep, radians, sin } from "../math";
 import type { Vector } from "./batPhysics";
 import { environmentImpact } from "./environment";
+import { alongLine, isFair, LEG } from "./field";
 import { add, dot, RADIUS, scale } from "./impact";
 import { acceleration, airAt } from "./pitchFlight3d";
 
@@ -47,6 +48,7 @@ export const spinningPath = (
   };
   const recordRoll = (tick: number) =>
     recordSpin(tick, { x: velocity.z / RADIUS, y: 0, z: -velocity.x / RADIUS });
+  let fair = false;
   let lands: number | null = null;
   let leaves: BallPath["leaves"] = null;
   const mark = (tick: number) => {
@@ -59,6 +61,13 @@ export const spinningPath = (
     if (position.y <= 0 && velocity.y === 0) {
       const speed = hypot(velocity.x, velocity.z);
       if (speed <= ROLL * DT) {
+        if (
+          !leaves &&
+          !fair &&
+          alongLine(position.x, position.z) < LEG &&
+          !isFair([position.x, position.z])
+        )
+          leaves = { tick: startTick + Math.ceil(tick), how: "foul" };
         mark(tick);
         recordSpin(tick, { x: 0, y: 0, z: 0 });
         break;
@@ -84,8 +93,15 @@ export const spinningPath = (
         velocity,
         spin: air.spin,
         landed: lands !== null,
+        fair,
         park: weather?.park,
       });
+      const end = hit?.position ?? to;
+      if (
+        hit?.how === "rebound" ||
+        ((lands !== null || hit?.how === "hop") && alongLine(end.x, end.z) >= LEG)
+      )
+        fair = true;
       if (!hit) {
         position = to;
         break;
