@@ -1,6 +1,7 @@
 import type { State } from "@feat/gameplay/context/index";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
+import { TICKS } from "../../timeline/recordedBall";
 import type { ClipLibrary } from "../recorded/library";
 import type {
   Announcer,
@@ -90,7 +91,10 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
         presented,
         event.contact,
         request.ball,
-        event.recorded?.launch?.angle,
+        // A low liner can be caught. A short hop is down within the first words.
+        // The launch path is independent of the fielders and the ruling.
+        (event.recorded?.launch?.angle ?? -1) >= 0 &&
+          (event.recorded?.path?.lands ?? Infinity) > 0.45 * TICKS,
       );
     case "caught":
       return event.kind === "pitch"

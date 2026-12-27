@@ -166,6 +166,22 @@ describe("what a catch reveals", () => {
     }
   });
 
+  it("calls a short hop on a slightly rising grounder without reading the out", () => {
+    const delivered = {
+      ...oneOut,
+      contact: "weak_grounder" as const,
+      recorded: { launch: { angle: 1 }, path: { lands: 17.25 } } as PitchEvent["recorded"],
+    };
+    for (const seed of GAMES) {
+      const words = booth(seed, "radio", library)("contact", delivered);
+      expect(words).not.toBe("");
+      expect(words).not.toMatch(/in the air|caught|safe|out!/i);
+      expect(booth(seed, "radio", library)("contact", { ...delivered, result: "single" })).toBe(
+        words,
+      );
+    }
+  });
+
   it("doesn't predict the bounce of a rising low liner", () => {
     for (const contact of ["hard_grounder", "weak_grounder"] as const) {
       const delivered = {
