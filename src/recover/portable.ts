@@ -14,6 +14,7 @@ import {
   selectProfile,
   validatePreferences,
 } from "@storage/progressProfile";
+import { copiedThrough, SHORTCUT_COPY } from "@storage/progressReminder";
 
 type Key = keyof typeof COLLECTION_CONFIGS;
 type Row = { id: string };
@@ -261,5 +262,29 @@ export function removeOriginal(receipt: Receipt, verifyPeer: () => Promise<void>
     } finally {
       await db.close().catch(() => undefined);
     }
+  });
+}
+
+/** Run only on a launch via the old installed icon after the directory cutover.
+ * Nothing here transfers, removes or switches a profile. Read errors stay in recovery.
+ * An old hostname or the initial import fingerprint can both be out of date. */
+export async function canForwardShortcut(destination: string) {
+  return exclusive(async () => {
+    const before = directory();
+    if (before.previous.length) return false;
+    const data = await snapshot();
+    if (Object.keys(data.prefs.tab).length) return false;
+    if (
+      !keys.some((key) => data.tables[key].records.length) &&
+      !Object.keys(data.prefs.local).length
+    )
+      return true;
+    if (!copiedThrough(destination)) return false;
+    const { fingerprint } = await checkProgress({ data, created: "" });
+    return (
+      localStorage.getItem(SHORTCUT_COPY) === JSON.stringify([before.active.name, fingerprint]) &&
+      databaseName() === before.active.name &&
+      canonical(preferences()) === canonical(data.prefs)
+    );
   });
 }

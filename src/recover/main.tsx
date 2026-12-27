@@ -16,6 +16,7 @@ import { noteVerifiedCopy, resetVerifiedCopy } from "@storage/progressReminder";
 
 import {
   backupFile,
+  canForwardShortcut,
   prepareHandoff,
   type Receipt,
   restore,
@@ -30,10 +31,19 @@ const pair = transferPair(location.origin);
 const from = pair && location.origin === pair.from ? pair : null;
 const to = pair && location.origin === pair.to ? pair : null;
 const opener: Window | null = to && location.hash === "#receive" ? window.opener : null;
+// Only the separate future root launcher sets this fragment. Ordinary web
+// visits and direct recovery links always stay here, even after a transfer.
+const installed =
+  from &&
+  location.hash === "#installed" &&
+  (window.matchMedia?.("(display-mode: standalone)").matches ||
+    window.matchMedia?.("(display-mode: fullscreen)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true);
 const fallback = "Use a backup file if the other window cannot connect.";
 
 type Copy = Awaited<ReturnType<typeof review>>;
 function App() {
+  const [opening, setOpening] = React.useState(Boolean(installed));
   const [pending, setPending] = React.useState<Copy | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [status, setStatus] = React.useState(
@@ -109,9 +119,27 @@ function App() {
     [download],
   );
   React.useEffect(() => {
-    void exclusive(async () => setPrevious(directory().previous)).catch((error: Error) =>
-      setStatus(error.message),
-    );
+    let active = true;
+    const begin = async () => {
+      if (installed && from && navigator.onLine && (await canForwardShortcut(from.to))) {
+        if (active && navigator.onLine) {
+          location.replace(from.to + "/");
+          return;
+        }
+      }
+      if (installed)
+        setStatus(
+          "This is the original Legends shortcut. Check your progress here before using the new address.",
+        );
+      await exclusive(async () => setPrevious(directory().previous));
+    };
+    void begin()
+      .catch(() =>
+        setStatus("Could not check this device. Close other Legends windows or use a backup file."),
+      )
+      .finally(() => {
+        if (active) setOpening(false);
+      });
     let accepted = false;
 
     const message = (event: MessageEvent) => {
@@ -149,7 +177,7 @@ function App() {
           setStatus("Confirm the copy in the new window. " + fallback);
         });
       } else if (delivered.current && matchesTransfer(event, target, from.to, "confirmed")) {
-        noteVerifiedCopy(from.to, captured.current);
+        noteVerifiedCopy(from.to, captured.current, original.current ?? undefined);
         setSent(true);
         setStatus(
           "The new game verified your copy. Keep playing in that window. Your original progress is still here.",
@@ -165,6 +193,7 @@ function App() {
     window.addEventListener("message", message);
     if (to && opener) opener.postMessage(transferMessage("ready"), to.from);
     return () => {
+      active = false;
       window.removeEventListener("message", message);
       channel.current?.close();
     };
@@ -265,6 +294,13 @@ function App() {
     setStatus("Nothing changed.");
     window.requestAnimationFrame(() => file.current?.focus());
   }
+  if (opening)
+    return (
+      <main>
+        <h1>Opening Legends</h1>
+        <p role="status">Checking this device for progress…</p>
+      </main>
+    );
   return (
     <main>
       <img width={58} height={54} src="/images/logo-mark.svg" alt="" />
