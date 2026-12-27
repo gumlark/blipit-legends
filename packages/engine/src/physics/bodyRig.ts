@@ -34,4 +34,6 @@ export interface BodyRig {
   slide: BodyFrame[];
   field: BodyFrame[];
   throw: BodyFrame[];
+  /** The same upper body effort with one knee planted after a skid. */
+  knees?: BodyFrame[];
 }
