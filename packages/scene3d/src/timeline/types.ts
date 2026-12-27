@@ -72,6 +72,7 @@ export interface ReachConstraint {
 }
 
 export interface ActorTrack {
+  movement?: import("./stance").Movement;
   role: ActorRole;
   team: 0 | 1 | null;
   playerId: string | null;

@@ -1,3 +1,4 @@
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { appLog } from "@shared/utils/logger";
 
 import type { Clip } from "../director/Director";
@@ -25,7 +26,12 @@ interface ReelOptions {
 }
 
 const clipOf = (play: Highlight, options: ReelOptions): Clip => {
-  const script = buildPlayScript(play, { stage: null, pacing: "realistic", ...options });
+  const script = buildPlayScript(play, {
+    movement: currentMovement,
+    stage: null,
+    pacing: "realistic",
+    ...options,
+  });
   const [from, to] = script.highlight;
   // The camera that shows the pitch; opening a moment before it would flash another picture.
   const pitchShot = script.shots.findLast(({ t }) => t <= from)?.t ?? 0;

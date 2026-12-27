@@ -32,6 +32,8 @@ import {
 
 /** What anyone on the field can see. No dice, no throw that is about to go wrong. */
 export interface FieldView {
+  reference?: ThrowSupport;
+  support?: ReadonlyMap<PlayerId, ThrowSupport>;
   physical?: boolean;
   park?: Ballpark;
   tick: number;
@@ -53,9 +55,35 @@ export interface FieldView {
   forced: Readonly<Record<PlayerId, Bag>>;
   intents: Readonly<Record<PlayerId, FieldIntent | RunIntent>>;
 }
+interface ThrowSupport {
+  kneeRatio?: number;
+  windup: number;
+  kneeWindup: number;
+}
 type Ball = Extract<LivePlay["ball"], { path: unknown }>["path"];
 type Fielder = FieldView["fielders"][number];
 export type Runner = FieldView["runners"][number];
+
+/** Predict which leg can actually support the throw at release. A
+ * transfer can overlap a skid, but the drive starts on a planted knee or foot.
+ * Round up to the next live tick at the boundary between the two stances. */
+export function projectedThrow(
+  view: Pick<FieldView, "tick" | "reference" | "support">,
+  f: Fielder,
+  exchange: number,
+  metres: number,
+) {
+  const body = view.support?.get(f.id) ?? view.reference;
+  const support = Math.max(f.busyUntil, f.skid?.knees ?? 0);
+  const low = Math.max(exchange, (support - view.tick) / TICKS + (body?.kneeWindup ?? 0), 0);
+  if (kneeThrow(f, view.tick + Math.ceil(low * TICKS - 1e-9), metres))
+    return { ready: low, arm: f.arm * (body?.kneeRatio ?? KNEE_SPEED) };
+  const upright = Math.max(f.busyUntil, f.skid?.stand ?? 0);
+  return {
+    ready: Math.max(exchange, (upright - view.tick) / TICKS + (body?.windup ?? 0), 0),
+    arm: f.arm,
+  };
+}
 
 /** What everyone reads from the play: who gets the ball, who covers, and how long it takes. */
 export interface Reading {
@@ -384,11 +412,10 @@ export const readPlay = (view: FieldView): Reading => {
   const send = (f: Fielder, at: GroundSpot, ready: number, bag: Bag): number => {
     const far = distance(at, BAG_AT[bag]);
     const passes = isOutfield(f.spot) && far > relayFrom(bag);
-    const low = kneeThrow(f, view.tick + ready * TICKS, far);
+    const { ready: set, arm } = projectedThrow(view, f, ready, far);
     const flies = passes
       ? throwTime(42, f.arm) + releaseTime("SS", true) + throwTime(far - 42, 34)
-      : throwTime(far, f.arm * (low ? KNEE_SPEED : 1));
-    const set = f.skid && !low ? Math.max(ready, (f.skid.stand - view.tick) / TICKS) : ready;
+      : throwTime(far, arm);
     return Math.max(set + flies, coverIn(bag));
   };
   const from = (f: Fielder, at: GroundSpot, wait: number, bag: Bag, quick: boolean): number => {

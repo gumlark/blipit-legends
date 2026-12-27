@@ -1,3 +1,6 @@
+import type { BodyMeasurements } from "../contract";
+import type { BodyResponse } from "./bodyResponse";
+
 /** Metric, right handed. Positive x toward first, y up and z toward the catcher. */
 export interface Vector {
   x: number;
@@ -16,6 +19,8 @@ export interface BatTouch {
 
 /** A synchronous subset of the shared physics port. The game never holds a WASM object. */
 export interface BatPhysics {
+  body?: BodyResponse;
+  bodyFor?(measurements: BodyMeasurements): BodyResponse;
   /** Cumulative glove travel in metres from a driven shoulder and elbow.
    * Bare sweep fixtures can omit the arm. App games and benchmarks supply it. */
   tagArm?: {

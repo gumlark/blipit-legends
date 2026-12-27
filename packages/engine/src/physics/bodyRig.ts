@@ -28,8 +28,10 @@ export interface BodyFrame {
 /** Reusable movement responses, measured once by the physics adapter.
  * Plain numbers keep a physics world out of the game state and replays. */
 export interface BodyRig {
+  heightCm: number;
   stepSeconds: number;
   massKg: number;
+  grip: number;
   run: BodyFrame[];
   slide: BodyFrame[];
   field: BodyFrame[];

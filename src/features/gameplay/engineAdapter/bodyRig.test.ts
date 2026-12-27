@@ -27,9 +27,110 @@ describe("full body response", () => {
   });
 
   it("rejects invalid loads and actuator settings before starting a solve", () => {
-    for (const options of [{ friction: -1 }, { strength: Infinity }, { ballKg: NaN }]) {
+    const create = vi.spyOn(R.World.prototype, "createRigidBody");
+    for (const options of [
+      { friction: -1 },
+      { strength: Infinity },
+      { ballKg: NaN },
+      { heightCm: 159 },
+      { heightCm: 216 },
+      { heightCm: NaN },
+      { weightKg: 44 },
+      { weightKg: 181 },
+      { weightKg: Infinity },
+      { bulk: -1.01 },
+      { bulk: 1.01 },
+      { softness: -0.01 },
+      { softness: 0.81 },
+    ]) {
       expect(() => buildBodyRig(R, options)).toThrow("Invalid body parameters");
     }
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("uses the reference athlete when measurements are absent", () => {
+    expect(normal.heightCm).toBe(183);
+    expect(buildBodyRig(R, { heightCm: 183, weightKg: 84, bulk: 0, softness: 0 })).toStrictEqual(
+      normal,
+    );
+  });
+
+  it("scales the stance, contacts and reach across the player measurement limits", () => {
+    const distance = (a: BodyFrame["pelvis"], b: BodyFrame["pelvis"]) =>
+      Math.hypot(...a.map((u, i) => u - b[i]));
+    for (const heightCm of [160, 215]) {
+      const scale = heightCm / 183;
+      for (const weightKg of [45, 180])
+        for (const bulk of [-1, 1])
+          for (const softness of [0, 0.8]) {
+            const rig = buildBodyRig(R, { heightCm, weightKg, bulk, softness });
+            expect(rig.heightCm).toBe(heightCm);
+            expect(rig.massKg).toBeCloseTo(weightKg + 0.595, 4);
+            for (const motion of ["run", "field", "slide", "throw", "knees"] as const) {
+              const frames = rig[motion]!;
+              const start = frames[0];
+              const reference = normal[motion]![0];
+              expect(start.pelvis[1]).toBeCloseTo(reference.pelvis[1] * scale, 3);
+              expect(start.footL[0]).toBeCloseTo(reference.footL[0] * scale, 3);
+              expect(start.footL[1]).toBeCloseTo(reference.footL[1] * scale, 3);
+              expect(distance(start.chest, start.pelvis)).toBeCloseTo(0.469 * scale, 3);
+              expect(distance(start.kneeL, start.footL)).toBeCloseTo(0.4641 * scale, 3);
+              expect(distance(start.elbowR, start.handR)).toBeCloseTo((0.2806 + 0.135) * scale, 3);
+              expect(
+                Math.min(...frames.map((f) => Math.min(f.footL[1], f.footR[1]))),
+              ).toBeGreaterThan(0.08 * scale);
+            }
+            const peak = (frames: BodyFrame[]) =>
+              frames.reduce((a, b) => (a.handVelocity[0] > b.handVelocity[0] ? a : b));
+            const kneeling = rig.knees!;
+            const release = peak(kneeling);
+            expect(release.handR[1]).toBeLessThan(peak(rig.throw).handR[1] - 0.2);
+            expect(release.handVelocity[0]).toBeGreaterThan(0);
+            for (const f of kneeling.slice(0, kneeling.indexOf(release) + 1))
+              expect(f.kneeR[1]).toBeCloseTo(0.075 * scale, 2);
+          }
+    }
+  });
+
+  it("redistributes measured mass within the body while preserving ball and glove loads", () => {
+    const step = R.World.prototype.step;
+    const inspect = (softness: number) => {
+      let kilograms = 0;
+      const gear: [number, number][] = [];
+      let waist = 0;
+      vi.spyOn(R.World.prototype, "step").mockImplementationOnce(function (this: R.World) {
+        this.forEachRigidBody((body) => {
+          kilograms += body.mass();
+          const shape = body.collider(0);
+          if (
+            shape.shapeType() === R.ShapeType.Cuboid &&
+            Math.abs(shape.halfExtents()!.y - (0.11 * 202) / 183) < 1e-5
+          )
+            waist = body.mass();
+        });
+        this.forEachCollider((c) => {
+          if (
+            c.shapeType() === R.ShapeType.Ball &&
+            (Math.abs(c.radius() - 0.037) < 1e-5 || Math.abs(c.radius() - 0.1) < 1e-5)
+          )
+            gear.push([c.radius(), c.mass()]);
+        });
+        step.call(this);
+      });
+      const rig = buildBodyRig(R, { heightCm: 202, weightKg: 105, bulk: 1, softness });
+      expect(kilograms).toBeCloseTo(rig.massKg, 4);
+      expect(gear).toHaveLength(2);
+      expect(gear.find(([radius]) => radius < 0.05)?.[1]).toBeCloseTo(0.145, 4);
+      expect(gear.find(([radius]) => radius > 0.05)?.[1]).toBeCloseTo(0.45, 4);
+      return { waist, rig };
+    };
+    const muscular = inspect(0);
+    const soft = inspect(0.8);
+    expect(muscular.waist).toBeGreaterThan(0);
+    expect(soft.waist).toBeGreaterThan(muscular.waist);
+    expect(soft.rig.throw.at(-1)!.handVelocity).not.toEqual(
+      muscular.rig.throw.at(-1)!.handVelocity,
+    );
   });
 
   it("disposes of an interrupted solve", () => {

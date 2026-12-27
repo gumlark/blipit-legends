@@ -46,6 +46,7 @@ export const beginSlide = (
   defender: GroundSpot | undefined,
   weather: Weather | undefined,
   dice: Dice,
+  body?: BatPhysics["body"],
 ): Slide | undefined => {
   const speed = way * runner.pace;
   const gap = (bag * LEG - runner.along) * way;
@@ -74,7 +75,9 @@ export const beginSlide = (
   const aim = (kind === "hook" ? 0.145 : kind === "head" ? 0.072 : 0.038) * side;
   const error =
     (0.046 + late * 0.025 + (0.4 - friction) * 0.12) * dice.normal("slideAim", runner.id, bag);
-  const brace = clamp(18 + 3 * dice.normal("slideBrace", runner.id, bag) - 4 * late, 10, 25);
+  // Headfirst slides brace with the hands, outside the measured leg action.
+  const support = kind === "head" ? 18 : (body?.brace ?? 18);
+  const brace = clamp(support + 3 * dice.normal("slideBrace", runner.id, bag) - 4 * late, 10, 25);
   return {
     kind,
     way,

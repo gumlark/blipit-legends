@@ -1,6 +1,7 @@
 import type { Ballpark, FielderNow, GroundSpot, RunnerNow } from "../contract";
 import { clamp, hypot } from "../math";
 import { TICKS } from "./ball";
+import type { BodyResponse } from "./bodyResponse";
 import { isAtFence, LEG } from "./field";
 
 /** Metres a second gained every second. A fielder reads the ball while speeding up; a runner just goes. */
@@ -48,27 +49,43 @@ export const runnerTime = (distance: number, pace: number, top: number): number 
   timeFor(distance, pace, top, RUNNER_PICKUP);
 
 /** One tick toward a spot, or to a stop. */
-export const moveToward = (f: FielderNow, to: GroundSpot | null): void => {
+export const moveToward = (
+  f: FielderNow,
+  to: GroundSpot | null,
+  body?: BodyResponse,
+  wetness = 0,
+): void => {
   // Fifty times a second for everyone on the field, so without building any lists.
   const dx = to ? to[0] - f.x : 0;
   const dz = to ? to[1] - f.z : 0;
   const far = hypot(dx, dz);
-  // There already.
-  if (far < 0.05 && hypot(f.vx, f.vz) < 0.2) {
+  // A wet field cuts cleat traction. The wet penalty is a tuning factor,
+  // distinct from uniform-on-ground skid friction.
+  const grip = body && Number.isFinite(wetness) ? 1 - 0.25 * clamp(wetness, 0, 1) : 1;
+  const brake = body ? Math.min(FIELDER_BRAKE, body.stop * grip) : FIELDER_BRAKE;
+  const drive = body ? Math.min(FIELDER_PICKUP, body.drive) * grip : FIELDER_PICKUP;
+  if (far < 0.05 && hypot(f.vx, f.vz) < Math.min(0.2, brake / TICKS)) {
     f.vx = 0;
     f.vz = 0;
     return;
   }
   // Full speed until the last steps.
-  const want = Math.min(f.speed, far / 0.3);
+  const want = Math.min(f.speed, far / 0.3, body ? Math.sqrt(2 * brake * far) : f.speed);
   const ax = far > 0 ? (dx / far) * want - f.vx : -f.vx;
   const az = far > 0 ? (dz / far) * want - f.vz : -f.vz;
   const change = hypot(ax, az);
   const slows = ax * f.vx + az * f.vz < 0;
-  const most = (slows ? FIELDER_BRAKE : FIELDER_PICKUP) / TICKS;
+  const most = (slows ? brake : drive) / TICKS;
   const share = change > most ? most / change : 1;
-  f.vx += ax * share;
-  f.vz += az * share;
+  const vx = f.vx + ax * share;
+  const vz = f.vz + az * share;
+  // Braking across the old heading cannot provide extra acceleration in
+  // a new one. Project onto the reachable speed disk on a hard turn.
+  const cap = body && slows ? hypot(f.vx, f.vz) + drive / TICKS : Infinity;
+  const speed = body && slows ? hypot(vx, vz) : 0;
+  const keep = speed > cap ? cap / speed : 1;
+  f.vx = vx * keep;
+  f.vz = vz * keep;
   f.x += f.vx / TICKS;
   f.z += f.vz / TICKS;
   f.ran += hypot(f.vx, f.vz) / TICKS;

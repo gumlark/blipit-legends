@@ -104,6 +104,8 @@ export type PlayFact =
 export interface Hands {
   umpires?: Setup["umpires"];
   physics?: BatPhysics;
+  defenders?: Map<PlayerId, NonNullable<BatPhysics["body"]>>;
+  runners?: Map<PlayerId, NonNullable<BatPhysics["body"]>>;
   /** Fixed for the whole play. Supplied by the physical engine. */
   weather?: Weather;
   heights?: Record<PlayerId, number>;
@@ -112,6 +114,9 @@ export interface Hands {
   /** How often a hard chance gets away: 1 for an average fielder, never when absent. */
   hard: Record<PlayerId, number>;
 }
+
+const supportOf = (hands: Hands, f: FielderNow) =>
+  hands.defenders?.get(f.id) ?? hands.physics?.body;
 
 /** Longest a play may last. Nothing should ever get here; it keeps a game from hanging. */
 export const LONGEST = 30 * TICKS;
@@ -148,7 +153,7 @@ const lunge = (play: LivePlay, f: FielderNow, facts: PlayFact[], hands: Hands) =
   if (f.lunge) {
     if (play.tick < f.lunge.until) return;
     const { how } = f.lunge;
-    land(play, f, "missed", hands.weather);
+    land(play, f, "missed", hands.weather, supportOf(hands, f));
     facts.push({ type: "missed", by: f.id, how, tick: play.tick, ...(f.skid && { skid: f.skid }) });
   } else if (intent?.do === "dive" || intent?.do === "leap") {
     if (play.tick < f.busyUntil || play.ball.mode === "held" || f.skid) return;
@@ -167,10 +172,16 @@ const endLunge = (play: LivePlay, f: FielderNow) => {
 };
 
 /** Back to the ground, and up again. */
-const land = (play: LivePlay, f: FielderNow, how: "held" | "missed", weather?: Weather) => {
+const land = (
+  play: LivePlay,
+  f: FielderNow,
+  how: "held" | "missed",
+  weather?: Weather,
+  body?: BatPhysics["body"],
+) => {
   if (!f.lunge) return;
   if (f.lunge.kind) {
-    f.skid = groundFielder(f, play.tick, weather);
+    f.skid = groundFielder(f, play.tick, weather, body);
     f.busyUntil = how === "held" ? f.skid.knees : f.skid.stand;
   } else {
     f.busyUntil = play.tick + Math.round(GETS_UP[f.lunge.how][how] * TICKS);
@@ -187,14 +198,21 @@ const effortOf = (play: LivePlay, f: FielderNow, inAir: boolean): Effort => {
   return f.ran > (inAir ? 3 : 5.5) && f.ran > 0.9 * flatOut ? "running" : "routine";
 };
 
-const moveFielder = (play: LivePlay, f: FielderNow, weather?: Weather) => {
+const moveFielder = (
+  play: LivePlay,
+  f: FielderNow,
+  weather?: Weather,
+  body?: BatPhysics["body"],
+) => {
   const park = weather?.park;
   if (f.skid) {
     if (play.tick < f.skid.stand) return skidFielder(f, weather);
+    if (body && play.ball.mode === "held" && play.ball.by === f.id)
+      f.busyUntil = Math.max(f.busyUntil, f.skid.stand);
     delete f.skid;
   }
   if (play.tick < f.busyUntil && !f.lunge) {
-    if (f.vx !== 0 || f.vz !== 0) moveToward(f, null);
+    if (f.vx !== 0 || f.vz !== 0) moveToward(f, null, body, weather?.wetness);
     if (park?.fence) [f.x, f.z] = insidePark([f.x, f.z], park);
     return;
   }
@@ -208,7 +226,7 @@ const moveFielder = (play: LivePlay, f: FielderNow, weather?: Weather) => {
   if (!to && f.vx === 0 && f.vz === 0) return;
   // Off the ground, nobody stops or turns.
   if (f.lunge && (f.lunge.kind || intent?.do !== "dive")) drift(f);
-  else moveToward(f, to);
+  else moveToward(f, to, body, weather?.wetness);
   if (isSurelyIn(f.x, f.z, park)) return;
   [f.x, f.z] = insidePark([f.x, f.z], park);
 };
@@ -287,6 +305,7 @@ const moveRunner = (
           defender && [defender.x, defender.z],
           hands.weather,
           dice,
+          hands.runners?.get(r.id) ?? hands.physics.body,
         );
         if (slide) {
           r.slide = slide;
@@ -365,7 +384,7 @@ const throwBall = (
   const distanceToTarget = distance([f.x, f.z], at);
   const scale = clamp(distanceToTarget / 30, 0.15, 1.7);
   const fromKnees = kneeThrow(f, play.tick, distanceToTarget);
-  const arm = f.arm * (fromKnees ? KNEE_SPEED : 1);
+  const arm = f.arm * (fromKnees ? (supportOf(hands, f)?.kneeRatio ?? KNEE_SPEED) : 1);
   const spread = scale * (0.13 + 3 * (hands.wild[f.id] ?? 0)) * (fromKnees ? 1.3 : 1);
   const aim = (key: string) => spread * clamp(dice.normal(key, play.throws, f.spot), -3, 3);
   const low =
@@ -419,6 +438,7 @@ const mistake = (
 };
 
 const gather = (
+  hands: Hands,
   play: LivePlay,
   f: FielderNow,
   inAir: boolean,
@@ -433,7 +453,7 @@ const gather = (
     : play.ball.mode === "batted"
       ? effortOf(play, f, inAir)
       : (f.lunge?.how ?? "routine");
-  if (f.lunge) land(play, f, "held");
+  if (f.lunge) land(play, f, "held", hands.weather, supportOf(hands, f));
   else if (!thrown && !f.skid) {
     // Chasing a ball down means stopping and turning before a throw.
     const some = 1 + clamp(dice.normal("turn", f.spot), -1.8, 2) * 0.5;
@@ -601,7 +621,7 @@ const moveBall = (
       delete f.pocket;
       if (lost) return loseDive(play, f, true, foul, touchTick, lost, facts);
       if (clock) clock.possession = 1;
-      return gather(play, f, true, dice, facts, touchTick, tagged);
+      return gather(hands, play, f, true, dice, facts, touchTick, tagged);
     }
   }
   const at = ballAt(ball.path, tick);
@@ -677,7 +697,7 @@ const moveBall = (
     // Its first glove fixed fair/foul even if it has since crossed the line.
     if (tip && !inAir) {
       tipDown(play, ball.path, tip, facts);
-      if (!tip.foul) gather(play, near, false, dice, facts);
+      if (!tip.foul) gather(hands, play, near, false, dice, facts);
       return;
     }
     const foulTouch = tip?.foul ?? (physical && batted && !isFair([touch.x, touch.z]));
@@ -704,7 +724,7 @@ const moveBall = (
             hardness(near, leaving.how, least, at.height, inAir, hands.weather?.park);
       if (missed) {
         // No touch. A player committed to a dive still has to land.
-        land(play, near, "missed", hands.weather);
+        land(play, near, "missed", hands.weather, supportOf(hands, near));
         facts.push({
           type: "missed",
           by: near.id,
@@ -729,13 +749,13 @@ const moveBall = (
       return callFoul(play, facts);
     }
     if (dive && dive.kind !== "missed") {
-      land(play, near, "held", hands.weather);
+      land(play, near, "held", hands.weather, supportOf(hands, near));
       if (dive.kind === "deflected") {
         const path = freeFlight([touch.x, touch.z], touch.height, dive.exit, tick, hands.weather);
         const first = inAir ? (tip ?? { touchTick, foul: foulTouch, tagged: [] }) : undefined;
         return loseDive(play, near, inAir, foulTouch, touchTick, path, facts, first);
       }
-      if (!inAir) return gather(play, near, false, dice, facts, touchTick);
+      if (!inAir) return gather(hands, play, near, false, dice, facts, touchTick);
       play.ball = {
         mode: "batted",
         path: closingGlove(near, ball.path, tick, touchTick, foulTouch, dive, hands.weather),
@@ -810,6 +830,7 @@ const moveBall = (
         : (hands.drop[near.id] ?? 0) * (inAir ? 0.25 : 1);
     if (!batted || dice.chance("glove", near.spot, play.errors.length) >= slips)
       return gather(
+        hands,
         play,
         near,
         inAir,
@@ -856,7 +877,7 @@ export const tickPlay = (
     if (clock && (!held || held.by === f.id)) clock.previous.set(f, [f.x, f.z]);
     lunge(play, f, facts, hands);
     if (f.tag && held?.by !== f.id) delete f.tag;
-    moveFielder(play, f, hands.weather);
+    moveFielder(play, f, hands.weather, supportOf(hands, f));
     if (held?.by !== f.id || play.tick < f.busyUntil) continue;
     const intent = play.intents[f.id];
     if (intent?.do !== "throw") continue;
@@ -864,7 +885,14 @@ export const tickPlay = (
       continue;
     // No two throws leave the hand after quite the same time.
     const some = clamp(dice.normal("release", f.spot, play.throws), -2, 2);
-    const wait = releaseTime(f.spot, play.throws > 0) * (1 + some * 0.1) * TICKS;
+    // Transfer varies with the play. A rushed exchange cannot compress
+    // the entire drive from the planted foot to peak hand speed.
+    const body = supportOf(hands, f);
+    const windup = body ? (f.skid ? body.kneeWindup : body.windup) : 0;
+    // A transfer can overlap a skid, but a drive needs actual support.
+    if (play.tick - Math.max(f.busyUntil, f.skid?.knees ?? 0) < windup * TICKS) continue;
+    const transfer = Math.max(0, releaseTime(f.spot, play.throws > 0) - windup);
+    const wait = (windup + transfer * (1 + some * 0.1)) * TICKS;
     if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts, physical);
   }
   const runners = running(play);

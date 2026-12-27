@@ -29,9 +29,9 @@ const persisted = (running: Running): SavedGame => JSON.parse(JSON.stringify(sav
 // one tick at a time so the checkpoint is inside the stroke, before contact.
 async function findStroke(physics: BatPhysics) {
   const engine = await loadGameEngine();
-  for (const seed of [20, 9, 17]) {
+  for (const seed of [6, 23, 66, 49, 90, 37, 32]) {
     let running = startEngineGame(seed, {}, engine).session().running;
-    for (let i = 0; i < 100 && running.game.phase.at !== "final"; i++) {
+    for (let i = 0; i < 130 && running.game.phase.at !== "final"; i++) {
       const pitch = advance(running.game, { physics, until: "pitch" });
       let live = running;
       running = keepUp(running, pitch);

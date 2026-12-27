@@ -6,6 +6,7 @@ import type { HandKind } from "@blipit/scene3d/timeline/sampling";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
 import type {
   ActorRole,
+  ActorTrack,
   BallSegment,
   BattedDirection,
   Cue,
@@ -13,6 +14,7 @@ import type {
   SoundId,
 } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
+import type { PlayerCustomization } from "@feat/gameplay/context/playerTypes";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorOptions } from "./actorDraft";
@@ -75,6 +77,9 @@ const TRANSFER = 0.8;
 const LET_GO = 0.2;
 
 /** Everything one script needs while it is being written. */
+export type MovementSource =
+  | ActorTrack["movement"]
+  | ((measurements?: PlayerCustomization["physical"]) => ActorTrack["movement"]);
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
   private readonly gameBall = new BallDraft();
@@ -99,10 +104,16 @@ export class ScriptDraft {
   constructor(
     private readonly state: State,
     private readonly saved?: SavedPlayerLooks,
+    private readonly movement?: MovementSource,
   ) {}
 
   add(options: ActorOptions): ActorDraft {
     const actor = new ActorDraft(options, physiqueOf(this.state, options, this.saved));
+    if (this.movement && options.playerId && options.team !== null) {
+      const fit = this.state.playerOverrides?.[options.team]?.[options.playerId]?.physical;
+      actor.track.movement =
+        typeof this.movement === "function" ? this.movement(fit) : this.movement;
+    }
     this.actors.set(options.role, actor);
     return actor;
   }

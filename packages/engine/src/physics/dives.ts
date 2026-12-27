@@ -29,11 +29,19 @@ export const leaveFeet = (f: FielderNow, at: GroundSpot): FieldSkid["kind"] => {
 /** Estimate the normal landing impulse from the fall of the centre of mass.
  * The braking impulse cannot exceed friction times that impulse. Once down,
  * a player can brace with the free hand and cleats before getting up. */
-export function groundFielder(f: FielderNow, tick: number, weather?: Weather): FieldSkid {
+export function groundFielder(
+  f: FielderNow,
+  tick: number,
+  weather?: Weather,
+  body?: BatPhysics["body"],
+): FieldSkid {
   const kind = f.lunge?.kind ?? "dive";
   const mu = slideFriction(weather, [f.x, f.z]);
   const speed = hypot(f.vx, f.vz);
-  const fall = Math.sqrt(2 * G * (kind === "slide" ? 0.27 : 0.62));
+  // The slide profile includes a knee and hip landing. Diving chest first
+  // still needs its own entry velocity and cannot use that profile.
+  const fall =
+    kind === "slide" ? (body?.landing ?? Math.sqrt(2 * G * 0.27)) : Math.sqrt(2 * G * 0.62);
   const remaining = Math.max(0, speed - mu * fall);
   if (speed > 0) {
     f.vx = remaining ? (f.vx * remaining) / speed : 0;

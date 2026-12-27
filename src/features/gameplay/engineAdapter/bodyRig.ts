@@ -3,7 +3,15 @@ import type R from "@dimforge/rapier3d-compat";
 
 type Motion = "run" | "slide" | "field" | "throw" | "knees";
 type Point = BodyFrame["pelvis"];
-type Options = { strength?: number; ballKg?: number; friction?: number };
+type Options = {
+  strength?: number;
+  ballKg?: number;
+  friction?: number;
+  heightCm?: number;
+  weightKg?: number;
+  bulk?: number;
+  softness?: number;
+};
 
 const DT = 0.02;
 const SUBSTEPS = 2;
@@ -11,16 +19,7 @@ const RAD = Math.PI / 180;
 const G = 9.81;
 const KG = 84;
 const GLOVE = 0.45;
-const HIP = 0.114;
-const SHOULDER = 0.213;
-// Joint-to-joint lengths measured from scene3d/src/motion/skeletonRest.json.
-const THIGH = 0.4404;
-const SHANK = 0.4641;
 const ANKLE = 0.093;
-const UPPER = 0.2635;
-const FORE = 0.2806;
-const LUMBAR = 0.22;
-const THORAX = 0.249;
 
 const v = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const flex = v(0, 0, 1);
@@ -163,7 +162,28 @@ interface Motor {
 
 /** The only external forces are gravity and contacts with the playing
  * surface. Body colliders ignore one another but can all meet the dirt. */
-function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Required<Options>) {
+function bake(r: typeof R, motion: Motion, options: Required<Options>) {
+  const { strength, ballKg, friction, heightCm, weightKg, bulk, softness } = options;
+  // Scale the scene3d rest skeleton and the entire initial stance together.
+  // Girth assumes constant density within a bounded range of aspect ratios.
+  const size = heightCm / 183;
+  const width = Math.max(0.8 * size, Math.min(1.25 * size, Math.sqrt(weightKg / KG / size)));
+  // Build is a shape estimate. Shift up to 2% of measured mass between
+  // the waist and both pairs of proximal limbs, leaving total mass fixed.
+  const muscle = bulk - 2 * Math.max(0, bulk) * softness;
+  const shift = 0.02 * muscle;
+  const limb = 1 + shift / (2 * (0.1416 + 0.0271));
+  const waist = 0.1633 - shift;
+  const waistWidth = width * Math.sqrt(waist / 0.1633);
+  const frame = size * (1 + 0.07 * bulk);
+  const hipOffset = 0.114 * frame;
+  const shoulderOffset = 0.213 * frame;
+  const thigh = 0.4404 * size;
+  const shank = 0.4641 * size;
+  const upper = 0.2635 * size;
+  const fore = 0.2806 * size;
+  const lumbar = 0.22 * size;
+  const thorax = 0.249 * size;
   const profile = drives[motion];
   const throwing = motion === "throw" || motion === "knees";
   const world = new r.World(v(0, -G));
@@ -210,7 +230,9 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
         true,
       ) as R.RevoluteImpulseJoint;
       joint.setLimits(limits[0] * RAD, limits[1] * RAD);
-      joint.setMotorMaxForce(torque * strength);
+      // Match the change in gravitational moment (mass × lever arm).
+      // No second application of the player's speed or power ratings.
+      joint.setMotorMaxForce(torque * strength * (weightKg / KG) * size);
       motors.push({ joint, start: angle, end: goal, delay, seconds });
       return body;
     };
@@ -223,23 +245,33 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
       fraction: number,
       com: number,
       radii: Point,
+      distribution = 1,
     ) => {
-      const kg = KG * fraction;
+      const kg = weightKg * fraction * distribution;
       const inertia = (k: number) => kg * (k * length) ** 2;
+      // Axial inertia scales with girth squared. For a round section each
+      // transverse moment receives half the change in axial inertia.
+      const girth = width * Math.sqrt(distribution);
+      const along = inertia(radii[2]);
+      const adjusted = along * (girth / size) ** 2;
+      const extra = (adjusted - along) / 2;
       attach(
         body,
-        r.ColliderDesc.cuboid(radius, Math.abs(length) / 2, radius)
+        r.ColliderDesc.cuboid(radius * girth, Math.abs(length) / 2, radius * girth)
           .setTranslation(0, length / 2, 0)
           .setMassProperties(
             kg,
             v(0, length * (com - 0.5)),
-            v(inertia(radii[0]), inertia(radii[2]), inertia(radii[1])),
+            v(inertia(radii[0]) + extra, adjusted, inertia(radii[1]) + extra),
             identity,
           ),
       );
     };
-    const pelvis = make(v(0, profile.height), identity);
-    attach(pelvis, r.ColliderDesc.cuboid(0.12, 0.095, 0.16).setMass(KG * 0.1117));
+    const pelvis = make(v(0, profile.height * size), identity);
+    attach(
+      pelvis,
+      r.ColliderDesc.cuboid(0.12 * width, 0.095 * size, 0.16 * frame).setMass(weightKg * 0.1117),
+    );
     const trunk = link(
       pelvis,
       v(),
@@ -252,13 +284,13 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
     );
     attach(
       trunk,
-      r.ColliderDesc.cuboid(0.11, LUMBAR / 2, 0.14)
-        .setTranslation(0, LUMBAR / 2, 0)
-        .setMass(KG * 0.1633),
+      r.ColliderDesc.cuboid(0.11 * waistWidth, lumbar / 2, 0.14 * waistWidth)
+        .setTranslation(0, lumbar / 2, 0)
+        .setMass(weightKg * waist),
     );
     const chest = link(
       trunk,
-      v(0, LUMBAR),
+      v(0, lumbar),
       profile.twist[0],
       profile.twist[1],
       [-59, 59],
@@ -269,42 +301,55 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
     );
     attach(
       chest,
-      r.ColliderDesc.cuboid(0.12, THORAX / 2, 0.19)
-        .setTranslation(0, THORAX / 2, 0)
-        .setMass(KG * 0.1596),
+      r.ColliderDesc.cuboid(0.12 * width, thorax / 2, 0.19 * frame)
+        .setTranslation(0, thorax / 2, 0)
+        .setMass(weightKg * 0.1596),
     );
     // The head follows the upper spine. Its mass and off-axis inertia
     // contribute to both the twist and arrest of the torso.
     const head = attach(
       chest,
-      r.ColliderDesc.ball(0.102)
-        .setTranslation(0.047, THORAX + 0.21, 0)
-        .setMass(KG * 0.0694),
+      r.ColliderDesc.ball(0.102 * size)
+        .setTranslation(0.047 * size, thorax + 0.21 * size, 0)
+        .setMass(weightKg * 0.0694),
     );
 
     const leg = (left: boolean) => {
-      const [x, y] = left ? profile.left : profile.right;
+      const [forward, y] = left ? profile.left : profile.right;
+      const x = forward * size;
       const [hipTarget, kneeTarget, ankleTarget] = profile.legs[left ? 0 : 1];
-      const h = profile.height - y;
+      const h = (profile.height - y) * size;
       const d = Math.hypot(x, h);
-      const a = Math.atan2(x, h) + Math.acos((THIGH ** 2 + d ** 2 - SHANK ** 2) / (2 * THIGH * d));
-      const b = a - Math.acos((d ** 2 - THIGH ** 2 - SHANK ** 2) / (2 * THIGH * SHANK));
-      const hip = link(pelvis, v(0, 0, left ? -HIP : HIP), a / RAD, hipTarget, [-55, 129], 270);
-      segment(hip, -THIGH, 0.075, 0.1416, 0.4095, [0.329, 0.329, 0.149]);
-      const knee = link(hip, v(0, -THIGH), (b - a) / RAD, kneeTarget, [-145, -2], 235);
+      const a = Math.atan2(x, h) + Math.acos((thigh ** 2 + d ** 2 - shank ** 2) / (2 * thigh * d));
+      const b = a - Math.acos((d ** 2 - thigh ** 2 - shank ** 2) / (2 * thigh * shank));
+      const hip = link(
+        pelvis,
+        v(0, 0, left ? -hipOffset : hipOffset),
+        a / RAD,
+        hipTarget,
+        [-55, 129],
+        270,
+      );
+      segment(hip, -thigh, 0.075, 0.1416, 0.4095, [0.329, 0.329, 0.149], limb);
+      const knee = link(hip, v(0, -thigh), (b - a) / RAD, kneeTarget, [-145, -2], 235);
       // Bear the load at the distal thigh. Putting the kneecap on the
       // lighter shin instead lets the joint compress through the dirt.
       // The adjacent segments already account for the kneecap's mass.
       if (motion === "knees" && !left) {
-        attach(hip, r.ColliderDesc.ball(0.075).setTranslation(0, -THIGH, 0).setMass(0));
+        attach(
+          hip,
+          r.ColliderDesc.ball(0.075 * size)
+            .setTranslation(0, -thigh, 0)
+            .setMass(0),
+        );
       }
-      segment(knee, -SHANK, 0.055, 0.0433, 0.4459, [0.255, 0.249, 0.103]);
-      const ankle = link(knee, v(0, -SHANK), Math.min(49, -b / RAD), ankleTarget, [-53, 49], 145);
+      segment(knee, -shank, 0.055, 0.0433, 0.4459, [0.255, 0.249, 0.103]);
+      const ankle = link(knee, v(0, -shank), Math.min(49, -b / RAD), ankleTarget, [-53, 49], 145);
       attach(
         ankle,
-        r.ColliderDesc.cuboid(0.134, 0.047, 0.055)
-          .setTranslation(0.051, 0.047 - ANKLE, 0)
-          .setMass(0.0137 * KG),
+        r.ColliderDesc.cuboid(0.134 * size, 0.047 * size, 0.055 * size)
+          .setTranslation(0.051 * size, (0.047 - ANKLE) * size, 0)
+          .setMass(0.0137 * weightKg),
       );
       return { knee, ankle };
     };
@@ -316,7 +361,7 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
       const dir = windup ? 1 : -1;
       const shoulder = link(
         chest,
-        v(0, THORAX, left ? -SHOULDER : SHOULDER),
+        v(0, thorax, left ? -shoulderOffset : shoulderOffset),
         lift,
         shoulderGoal,
         [-123, 135],
@@ -324,10 +369,10 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
         windup ? 0.148 : 0.02,
         windup ? 0.112 : 0.15,
       );
-      segment(shoulder, dir * UPPER, 0.047, 0.0271, 0.5772, [0.285, 0.269, 0.158]);
+      segment(shoulder, dir * upper, 0.047, 0.0271, 0.5772, [0.285, 0.269, 0.158], limb);
       const elbow = link(
         shoulder,
-        v(0, dir * UPPER),
+        v(0, dir * upper),
         bend,
         elbowGoal,
         windup ? [-148, -3] : [3, 148],
@@ -335,17 +380,17 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
         windup ? 0.14 : 0.03,
         windup ? 0.075 : 0.13,
       );
-      segment(elbow, dir * FORE, 0.04, 0.0162, 0.4574, [0.276, 0.265, 0.121]);
+      segment(elbow, dir * fore, 0.04, 0.0162, 0.4574, [0.276, 0.265, 0.121]);
       attach(
         elbow,
-        r.ColliderDesc.ball(0.053)
-          .setTranslation(0, dir * (FORE + 0.068), 0)
-          .setMass(KG * 0.0061),
+        r.ColliderDesc.ball(0.053 * size)
+          .setTranslation(0, dir * (fore + 0.068 * size), 0)
+          .setMass(weightKg * 0.0061),
       );
       const hand = attach(
         elbow,
         r.ColliderDesc.ball(left ? 0.1 : 0.037)
-          .setTranslation(0, dir * (FORE + (left ? 0.102 : 0.135)), 0)
+          .setTranslation(0, dir * (fore + (left ? 0.102 : 0.135) * size), 0)
           .setMass(left ? GLOVE : ballKg),
       );
       return { elbow, hand };
@@ -379,7 +424,7 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
       const fingertip = ball.hand.translation();
       return {
         pelvis: tuple(pelvis.translation()),
-        chest: tuple(point(chest, v(0, THORAX))),
+        chest: tuple(point(chest, v(0, thorax))),
         head: tuple(head.translation()),
         kneeL: tuple(lead.knee.translation()),
         kneeR: tuple(rear.knee.translation()),
@@ -417,14 +462,33 @@ function bake(r: typeof R, motion: Motion, { strength, ballKg, friction }: Requi
  * serializable 50 Hz samples go to the engine and the motion sampler. */
 export function buildBodyRig(
   r: typeof R,
-  { strength = 1, ballKg = 0.145, friction = 0.95 }: Options = {},
+  {
+    strength = 1,
+    ballKg = 0.145,
+    friction = 0.95,
+    heightCm = 183,
+    weightKg = KG,
+    bulk = 0,
+    softness = 0,
+  }: Options = {},
 ): BodyRig {
-  if (![strength, ballKg, friction].every((x) => Number.isFinite(x) && x >= 0))
+  const between = (n: number, min: number, max: number) =>
+    Number.isFinite(n) && n >= min && n <= max;
+  if (
+    ![strength, ballKg, friction].every((x) => Number.isFinite(x) && x >= 0) ||
+    !between(heightCm, 160, 215) ||
+    !between(weightKg, 45, 180) ||
+    !between(bulk, -1, 1) ||
+    !between(softness, 0, 0.8)
+  )
     throw Error("Invalid body parameters");
-  const solve = (motion: Motion) => bake(r, motion, { strength, ballKg, friction });
+  const solve = (motion: Motion) =>
+    bake(r, motion, { strength, ballKg, friction, heightCm, weightKg, bulk, softness });
   return {
-    massKg: round(KG + GLOVE + ballKg),
+    heightCm,
+    massKg: round(weightKg + GLOVE + ballKg),
     stepSeconds: DT,
+    grip: friction,
     run: solve("run"),
     slide: solve("slide"),
     field: solve("field"),

@@ -40,6 +40,7 @@ import {
 } from "../motion/vec";
 import { flightPosition } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
+import { loadStance } from "./stance";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
@@ -846,7 +847,7 @@ const intoScoop = (track: ActorTrack, t: number, i: number, pose: BodyPose): Bod
 export const bodyAt = (track: ActorTrack, t: number): BodyPose => {
   const { segments } = track;
   const i = segmentIndex(segments, t);
-  const stepping = intoScoop(track, t, i, steppingAt(track, t));
+  const stepping = intoScoop(track, t, i, loadStance(track, segments[i], t, steppingAt(track, t)));
   const pose = holdsBat(track, t) ? closeOnBat(stepping, bottomHand(track)) : stepping;
   if (RUNS.has(segments[i].motion)) return easeLegs(pose);
   // The run is still in the body for as long as it blends into what comes next.
