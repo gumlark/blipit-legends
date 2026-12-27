@@ -28,7 +28,16 @@ import { solePoint } from "../motion/reach";
 import type { Side } from "../motion/skeleton";
 import type { BodyPose, MotionName } from "../motion/types";
 import type { Quat } from "../motion/types";
-import { axisAngle, clamp, cross, fromBasis, multiply, normalize, reject } from "../motion/vec";
+import {
+  axisAngle,
+  clamp,
+  cross,
+  fromBasis,
+  mix,
+  multiply,
+  normalize,
+  reject,
+} from "../motion/vec";
 import { flightPosition } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
@@ -1089,8 +1098,18 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       if (hand === "glove" && motion === "field_slide") {
         solved = seatedReach(base, target, weight, throws);
       } else if (hand === "glove" && (motion === "field_ground" || motion === "field_catch_high")) {
-        // Move the hips through the whole reach, before full extension.
-        solved = blendPoses(base, applyReach(base, hand, target, 1, throws), weight);
+        // Start leaning before full extension. Interpolate just the torso:
+        // rebuilding the elbow from a pose blend can rotate the wrist
+        // differently on either side of the exact ball contact frame.
+        const full = applyReach(base, hand, target, 1, throws);
+        solved =
+          weight === 1
+            ? full
+            : {
+                ...applyReach(base, hand, target, weight, throws),
+                pelvis: mix(base.pelvis, full.pelvis, weight),
+                chestRot: mix(base.chestRot, full.chestRot, weight),
+              };
         if (motion === "field_ground") solved = squat(solved);
       } else {
         solved = applyReach(base, hand, target, weight, throws);
