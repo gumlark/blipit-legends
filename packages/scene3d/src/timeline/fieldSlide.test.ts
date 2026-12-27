@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ballPoint, jointsOf, sampleMotion } from "../motion";
 import { BALL_HEIGHT } from "../motion/skeleton";
 import { distance } from "../motion/testProbe";
-import { sampleActor } from "./sampling";
+import { sampleActor, toWorld } from "./sampling";
 import type { ActorTrack } from "./types";
 
 const skid = (side: "L" | "R"): ActorTrack => ({
@@ -66,6 +66,36 @@ describe.each(["R", "L"] as const)("%s-handed sliding stop", (side) => {
     expect(glove(1.62)).toBeCloseTo(height, 2);
   });
 
+  it("shifts the hips into a loose-ball pickup throughout the reach", () => {
+    // The 37/4 bobble ends with a stationary turn to a ball just over a metre away.
+    const sign = side === "R" ? 1 : -1;
+    const at = [0, 40] as const;
+    const target = [sign * 0.81, 0.037, 39.17] as const;
+    const actor: ActorTrack = {
+      ...track,
+      physique: { ...track.physique, height: 1.046 },
+      path: [
+        { t: 0, at, yaw: 0 },
+        { t: 1.05, at, yaw: sign * 1.81 },
+      ],
+      segments: [{ t0: 0, t1: 1.05, motion: "field_ground", offset: 0, params: { side } }],
+      reaches: [{ hand: "glove", target, t: 0.5, ease: 0.25 }],
+    };
+    const hips = Array.from({ length: 55 }, (_, i) => {
+      const { root, pose, scale } = sampleActor(actor, 0.23 + i / 100);
+      return toWorld(root, scale, jointsOf(pose).pelvis);
+    });
+    const speeds = hips.slice(1).map((point, i) => distance(point, hips[i]) * 100);
+    expect(Math.max(...speeds)).toBeLessThan(4.6);
+    for (let i = 1; i < speeds.length; i++) {
+      expect(Math.abs(speeds[i] - speeds[i - 1])).toBeLessThan(1);
+    }
+    const { root, pose, scale } = sampleActor(actor, 0.5);
+    const joints = jointsOf(pose);
+    const glove = ballPoint({ ...pose, handL: joints.hand_l, handR: joints.hand_r }, "glove", side);
+    expect(distance(toWorld(root, scale, glove), target)).toBeLessThan(0.02);
+  });
+
   it("plants a cleat on the dirt before lifting the hips and through the rise", () => {
     for (let i = 0; i <= 120; i++) {
       const joints = jointsAt(track, 2.35 + i / 120);
@@ -95,6 +125,20 @@ describe.each(["R", "L"] as const)("%s-handed sliding stop", (side) => {
       ],
       kneeThrows: [release],
     };
+    // The rise goes directly from the dirt to one knee. Blending to standing
+    // and clipping it at knee height used to stop a 5 m/s rise in one frame.
+    const heights = Array.from(
+      { length: 121 },
+      (_, i) => jointsAt(throwing, cut + i / 100).pelvis[1],
+    );
+    expect(heights[60]).toBeCloseTo(0.5, 2);
+    expect(heights[120]).toBeGreaterThan(0.9);
+    const speeds = heights.slice(1).map((h, i) => (h - heights[i]) * 100);
+    expect(Math.max(...speeds)).toBeLessThan(2.8);
+    expect(Math.min(...speeds)).toBeGreaterThan(-0.1);
+    for (let i = 1; i < speeds.length; i++) {
+      expect(Math.abs(speeds[i] - speeds[i - 1])).toBeLessThan(0.6);
+    }
     for (let i = 0; i <= 96; i++) {
       const joints = jointsAt(throwing, cut + i / 120);
       expect(Math.min(joints.calf_l[1], joints.calf_r[1])).toBeGreaterThan(-0.03);
