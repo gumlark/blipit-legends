@@ -5619,6 +5619,7 @@ __metadata:
     "@blipit/league": "workspace:*"
     "@blipit/scene3d": "workspace:*"
     "@blipit/testing": "workspace:*"
+    "@dimforge/rapier3d-compat": "npm:0.21.0"
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"
