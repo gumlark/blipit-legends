@@ -198,6 +198,8 @@ export async function closeNewGameDialog(page: Page): Promise<void> {
 }
 
 export interface GameConfig {
+  /** Exercise the app's default instead of the Classic view used by scoreboard fixtures. */
+  freshView?: boolean;
   seed?: string;
   managedTeam?: "0" | "1";
   /** Teams to import and play with. The default pair has no bench and one pitcher each. */
