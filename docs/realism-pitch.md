@@ -1,6 +1,6 @@
 # Physical pitch flight
 
-The physical release path calls `pitchAtPlate(flight, by, dice?)` in [pitchFlight3d.ts](../packages/engine/src/physics/pitchFlight3d.ts). It accepts the thrower's hand, movement rating, optional pitcher and batter heights in centimetres, and optional weather. It returns a release point and velocity, angular velocity, arrival time, velocity and position at contact, the centre crossing over home plate, and a signed umpire margin. The plain path remains available for tests and comparisons.
+The physical release path calls `pitchAtPlate(flight, by, dice?)` in [pitchFlight3d.ts](../packages/engine/src/physics/pitchFlight3d.ts). It accepts the thrower's player ID, hand, movement rating, optional pitcher and batter heights in centimetres, and optional weather. It returns a release point and velocity, angular velocity, arrival time, velocity and position at contact, the centre crossing over home plate, and a signed umpire margin. The plain path remains available for tests and comparisons.
 
 ## What the measurements represent
 
@@ -18,7 +18,7 @@ To reproduce the [Statcast fields](https://baseballsavant.mlb.com/csv-docs), kee
 | [Changeup CH](https://www.mlb.com/glossary/pitch-types/changeup)            | 1,238 | 85.67 | 1,768 |    −2.079 |       5.708 |          6.408 |   −14.76 |      4.54 |
 | [Splitter FS](https://www.mlb.com/glossary/pitch-types/splitter)            |   401 | 86.53 | 1,359 |    −1.907 |       5.850 |          6.611 |   −10.70 |      2.78 |
 
-The 8,522 right-handed releases averaged −1.887 ft across and 5.757 ft high. The 3,103 left-handed releases averaged +2.166 ft across and 5.816 ft high before reflection. The model mirrors pooled profiles to give otherwise identical players equal movement and speed. In particular, only 49 left-handed splitters qualified. A four-seam fastball carries more backspin lift than a sinker, a slider puts much of its spin along the flight direction, and the split-finger grip has the least spin in this sample. Finger placement and individual seam orientation are outside the model.
+The 8,522 right-handed releases averaged −1.887 ft across and 5.757 ft high. The 3,103 left-handed releases averaged +2.166 ft across and 5.816 ft high before reflection. The model mirrors each profile, so a change of handedness alone preserves movement magnitude and speed. In particular, only 49 left-handed splitters qualified. A four-seam fastball carries more backspin lift than a sinker, a slider puts much of its spin along the flight direction, and the split-finger grip has the least spin in this sample. Finger placement and individual seam orientation are outside the model.
 
 ## From release to the bat
 
@@ -28,6 +28,28 @@ The 8,522 right-handed releases averaged −1.887 ft across and 5.757 ft high. T
 - Use gravity 9.81 m/s² downward and `K = ρ π r² / (2 m)`. Drag is `−K Cd |u| u` with pitch `Cd = 0.341`, the four-seam average on [MLB's drag dashboard](https://baseballsavant.mlb.com/drag-dashboard) in 2020 to three decimals. Using it for every grip simplifies variations with seam orientation and speed.
 - The [Magnus acceleration](https://baseball.physics.illinois.edu/trackman/SpinAxisAddendum.pdf) acts along `ω × u` with magnitude `K CL |u|²`. Use the [bilinear lift fit in equation 2](https://baseball.physics.illinois.edu/lift.pdf), `CL = min(1.5 S, 0.09 + 0.6 S)`, where `S = r |ω × u| / |u|²` capped at 0.6. This shares the lift curve and gravity with the batted ball. Spin is constant during the short flight.
 - Estimate an effective transverse spin by inverting the same curve at `CL ≈ 2 × induced displacement / (K × distance²)` using the reference launch speed and distance to the 2025 tracking plane at the **front** of the plate. Fit the transverse axis to the measured break and give the remaining spin a [hand-dependent gyro direction](https://drivelinebaseball.com/blogs/blog/mastering-the-axis-of-rotation-a-thorough-review-of-spin-axis-in-three-dimensions). The axis is an estimate. Seam-induced effects in the measured break cannot be separated by these averages. Apply the existing movement rating scale of 0.7% per point to angular velocity within −20 to +20.
+
+## Individual pitchers
+
+The engine still uses the existing repertoire, control, movement, velocity and stamina. [Pitch style](../packages/engine/src/physics/pitchStyle.ts) adds a stable arm slot and extension for each player ID. Each grip has its own speed adjustment, spin rate and effective spin axis. The axis comes from that grip’s horizontal and vertical movement after accounting for arm slot. The same player ID keeps the same style through a game, reload, trade or new season. Neither name nor game seed enters this profile. A copy that receives a **new player ID** can have a different delivery. A flight already in progress always uses the saved speed, release and spin.
+
+Start with the groups of at least ten pitches described below. For this between-pitcher fit only, exclude groups averaging below 60 mph to avoid one 14-pitch slider group averaging about 36 mph dominating the shape estimate. This leaves 8,890 pitches in 449 groups from 213 pitchers. Each pitcher gets one vote per grip. For each grip, subtract the mean of the groups’ sample covariances divided by their own pitch counts from the covariance of the group means. This removes the expected sampling variance of the means. Pool the seven adjusted matrices with weights equal to group count minus one.
+
+To separate overall velocity from grip-specific velocity, subtract each grip’s table mean and compare each pair of eligible grips from the same pitcher. For the 388 pairs, average half the squared difference after subtracting both group means’ sampling variances. This gives a grip-specific speed standard deviation of 1.738 mph. Use that offset before the existing ratings, freshness and per-throw speed draw. Apply the same pair calculation to cross-products of the three release coordinates, then subtract that matrix from pooled release covariance. The shared standard deviations are 0.682 ft across, 0.529 ft high and 0.408 ft in extension.
+
+| Grip | Groups | Spin SD (rpm) | Run SD (in) | Rise SD (in) |
+| ---- | -----: | ------------: | ----------: | -----------: |
+| FF   |    148 |           138 |        3.69 |         2.50 |
+| SI   |     80 |           133 |        2.99 |         5.45 |
+| FC   |     46 |           208 |        2.02 |         3.20 |
+| SL   |     70 |           186 |        2.59 |         3.35 |
+| CU   |     45 |           299 |        4.79 |         4.39 |
+| CH   |     44 |           312 |        2.66 |         4.66 |
+| FS   |     16 |           351 |        3.91 |         3.26 |
+
+For the shared release, use a Cholesky factor in side, height and extension order. For each grip, factor its adjusted movement covariance in standardised release height, run and rise order. Reuse the pitcher’s shared height factor in the first position. Spin rate and speed each have their own independent grip factor. Bound each stable offset to two fitted standard deviations before applying player height and ratings. The separation of common and grip effects assumes independent residuals. The sample lacks in-game ratings and does not isolate pitcher height or repertoire selection, so this is an approximate style distribution. It cannot recover a real athlete’s delivery.
+
+For 384 neutral, 183 cm pitchers (`starter-0` through `starter-383`), the nominal four-seam standard deviations were 20.67 cm across, 14.90 cm high, 11.76 cm in extension, 130.92 rpm and 1.66 mph in grip speed. For 384 throws by `starter-7` with seed 82, the corresponding release and spin deviations were 3.98 cm, 2.41 cm, 3.97 cm and 81.33 rpm. The stable speed adjustment stayed constant while the existing per-throw speed draw remained separate.
 
 ## Repeated deliveries
 

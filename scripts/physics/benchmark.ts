@@ -1,7 +1,9 @@
 /**
  * From the Legends root: yarn tsx scripts/physics/benchmark.ts 250 3001
  * Arguments are games per roster, first seed, and optional --historical for comparison.
- * One worker, no saved baselines. Counts of sweep results refer to bat sections, not swings.
+ * One worker, no saved baselines. Sweep counts refer to bat sections, not swings.
+ * Angle groups cover non-bunts with initial spray within 45 degrees and a completed
+ * batting result. Live base counts exclude automatic awards over the wall.
  */
 import { type BatPhysics, ENGINE_VERSION, type GameEvent } from "@blipit/engine";
 import {
@@ -15,6 +17,8 @@ import { loadPhysics } from "@gumlark/blipit-physics";
 
 const groups = () => ({
   balls: 0,
+  meanMph: 0,
+  doublePlays: 0,
   singles: 0,
   doubles: 0,
   triples: 0,
@@ -83,6 +87,8 @@ const inspect = (events: GameEvent[], totals: ReturnType<typeof detail>) => {
               ? totals.fly
               : totals.pop;
       row.balls++;
+      row.meanMph += (event.launch.speed / 0.44704 - row.meanMph) / row.balls;
+      if (event.ruling.outs.length === 2) row.doublePlays++;
       if (first?.inAir) row.caught++;
       if (first?.effort === "dive") row.dives++;
       const result = event.ruling.batter;
@@ -145,6 +151,8 @@ const main = async () => {
       for (const half of closed) inspect(half.events, totals);
     }
     columns[label] = tally.sum();
+    for (const row of [totals.ground, totals.line, totals.fly, totals.pop])
+      row.meanMph = Number(row.meanMph.toFixed(2));
     console.log(JSON.stringify({ label, sweeps, ...totals }));
   }
   console.log(seasonTable(columns));

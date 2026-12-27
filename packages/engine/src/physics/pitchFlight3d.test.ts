@@ -7,6 +7,7 @@ import type { Vector } from "./batPhysics";
 import { add, dot, measured, RADIUS } from "./impact";
 import { throwPitch } from "./pitch";
 import { acceleration, airAt, pitchAtPlate, plate, zoneOffset } from "./pitchFlight3d";
+import { pitchStyle } from "./pitchStyle";
 import { isStrike, umpireSeesStrike } from "./umpire";
 
 const right = { throws: "R", movement: 0 } as const;
@@ -46,6 +47,112 @@ const follow = (p: ReturnType<typeof pitchAtPlate>, spin: Vector, depth: number)
   }
   return { point, velocity, seconds };
 };
+
+describe("individual delivery", () => {
+  const base: Ratings = {
+    power: 0,
+    contact: 0,
+    stamina: 0,
+    velocity: 0,
+    control: 0,
+    movement: 0,
+    speed: 0,
+    fielding: 0,
+  };
+
+  it.each(samples)(
+    "%s keeps the pitcher's signature through changes of game and a save",
+    (kind) => {
+      const plan = { kind, target: { x: 0.2, y: 0.1 } };
+      const hand = { ...right, pitcherId: "starter-7" };
+      const rival = { ...right, pitcherId: "starter-8" };
+      const pitch = (seed: number, pitcherId?: string) =>
+        throwPitch(
+          plan,
+          { pitcherId, pitcher: base, batter: base, sameSide: false, fresh: 1 },
+          diceFor(seed, 4),
+        );
+      const first = pitch(51, hand.pitcherId);
+      const second = pitch(12, hand.pitcherId);
+      const other = pitch(51, rival.pitcherId);
+      expect(first.spot).toEqual(other.spot);
+      expect(first.speed).not.toEqual(other.speed);
+      expect(first.speed - pitch(51).speed).toBeCloseTo(second.speed - pitch(12).speed, 2);
+      const original = pitchAtPlate(first, hand, diceFor(51, 4));
+      const different = pitchAtPlate(other, rival, diceFor(51, 4));
+      expect(original.release).not.toEqual(different.release);
+      const axis = (v: Vector) =>
+        measured({ x: v.x / length(v), y: v.y / length(v), z: v.z / length(v) });
+      expect(axis(original.spin)).not.toEqual(axis(different.spin));
+      expect(length(original.spin)).not.toBeCloseTo(length(different.spin), 2);
+      const nominal = pitchAtPlate(first, hand);
+      const next = pitchAtPlate(second, hand);
+      expect(next.release).toEqual(nominal.release);
+      expect(length(next.spin)).toBeCloseTo(length(nominal.spin), 9);
+      const mirrored = pitchAtPlate(
+        { ...first, spot: { ...first.spot, x: -first.spot.x } },
+        { ...hand, throws: "L" },
+        diceFor(51, 4),
+      );
+      expect(mirrored.release).toEqual({ ...original.release, x: -original.release.x });
+      expect(mirrored.spin).toEqual({
+        x: original.spin.x,
+        y: -original.spin.y,
+        z: -original.spin.z,
+      });
+      expect(mirrored.arrives).toBe(original.arrives);
+      const saved: PitchFlight = JSON.parse(
+        JSON.stringify({
+          ...first,
+          release: measured(original.release),
+          spin: measured(original.spin),
+        }),
+      );
+      // Even a remapped id or a later edit must not retroactively change a throw.
+      expect(
+        pitchAtPlate(saved, { ...rival, heightCm: 202, movement: 18 }, diceFor(12, 4)),
+      ).toEqual(original);
+    },
+  );
+
+  it("shares an arm slot across grips but varies speed and spin by pitch type", () => {
+    const grips = samples.map(([kind]) => pitchStyle("starter-7", kind));
+    for (const key of ["x", "height", "extension"] as const)
+      expect(new Set(grips.map((g) => g[key])).size).toBe(1);
+    for (const key of ["mph", "rpm", "run", "rise"] as const)
+      expect(new Set(grips.map((g) => g[key])).size).toBe(samples.length);
+  });
+
+  it("has bounded between-pitcher spread distinct from the small scatter on each throw", () => {
+    const spread = (values: number[]) => {
+      const mean = values.reduce((s, n) => s + n, 0) / values.length;
+      return Math.sqrt(
+        values.reduce((s, n) => s + (n - mean) * (n - mean), 0) / (values.length - 1),
+      );
+    };
+    const throws = (same: boolean) =>
+      Array.from({ length: 384 }, (_, i) => {
+        const p = pitchAtPlate(
+          flight("fastball", 42.3),
+          { ...right, pitcherId: same ? "starter-7" : "starter-" + i },
+          same ? diceFor(82, i) : undefined,
+        );
+        return [p.release.x, p.release.y, p.release.z, (length(p.spin) * 30) / PI];
+      });
+    const one = throws(true);
+    const many = throws(false);
+    for (const [i, expected] of [0.682 * 0.3048, 0.529 * 0.3048, 0.408 * 0.3048, 138].entries()) {
+      const between = spread(many.map((p) => p[i]!));
+      expect(between / expected).toBeGreaterThan(0.8);
+      expect(between / expected).toBeLessThan(1.15);
+      expect(between).toBeGreaterThan(spread(one.map((p) => p[i]!)));
+    }
+    const speed = many.map((_, i) => pitchStyle("starter-" + i, "fastball").mph);
+    expect(Math.max(...speed.map(Math.abs))).toBeLessThanOrEqual(2 * 1.738);
+    expect(spread(speed)).toBeGreaterThan(1.48);
+    expect(spread(speed)).toBeLessThan(1.95);
+  });
+});
 
 describe("physical delivery", () => {
   it.each(samples)(
