@@ -11,15 +11,15 @@ const MONTH = 30 * 24 * 60 * 60 * 1000;
 export function noteVerifiedCopy(
   destination: string,
   capturedAt: number,
-  copy?: { name: string; fingerprint: string; canRemove: boolean },
+  copy?: { name: string; fingerprint: string },
 ) {
   try {
     localStorage.removeItem(SHORTCUT_COPY);
     localStorage.removeItem(CAPTURED_AT);
     localStorage.setItem(VERIFIED_DESTINATION, destination);
     localStorage.setItem(CAPTURED_AT, String(capturedAt));
-    if (copy?.canRemove)
-      localStorage.setItem(SHORTCUT_COPY, JSON.stringify([copy.name, copy.fingerprint]));
+    // A settings-only profile can be verified even though removal is unavailable.
+    if (copy) localStorage.setItem(SHORTCUT_COPY, JSON.stringify([copy.name, copy.fingerprint]));
   } catch {
     // A blocked reminder marker cannot undo a verified transfer.
   }

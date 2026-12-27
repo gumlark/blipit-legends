@@ -1,9 +1,11 @@
 import { decodeFile, encodeFile } from "@gumlark/blipit-saves";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test as base } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
 import { seedSaveFixture } from "../utils/helpers";
+
+const test = base.extend<{ seedGame: boolean }>({ seedGame: [true, { option: true }] });
 
 const from = "https://staging.blipit.net";
 const to = "https://staging.legends.blipit.net";
@@ -26,7 +28,7 @@ const speed = (page: Page) => page.evaluate(() => localStorage.getItem("speed"))
 
 // Only these two simulated origins can load, both exclusively from the local production build.
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
-test.beforeEach(async ({ page, context }) => {
+test.beforeEach(async ({ page, context, seedGame }) => {
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (![from, to].includes(url.origin)) return route.abort();
@@ -42,7 +44,7 @@ test.beforeEach(async ({ page, context }) => {
   // Initialize the source databases without starting the game or creating demonstration teams.
   await page.getByRole("button", { name: "Prepare backup" }).click();
   await expect(page.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
-  await seedSaveFixture(page, "pr-regression-inning8-save.json");
+  if (seedGame) await seedSaveFixture(page, "pr-regression-inning8-save.json");
   await page.reload();
 });
 
@@ -268,6 +270,30 @@ test.describe("Original installed icons after cutover", { tag: "@desktop-only" }
       route.fulfill({ contentType: "text/html", body: "<h1>Legends destination</h1>" }),
     );
   };
+  test.describe("Portable settings without games", () => {
+    test.use({ seedGame: false });
+    test("a verified shortcut can forward without enabling deletion", async ({ page }) => {
+      const receiver = await copy(page);
+      await expect(checked(receiver)).toBeHidden();
+      await expect(remove(page)).toBeHidden();
+      expect(await speed(receiver)).toBe("3");
+      await receiver.close();
+      await install(page, false);
+      await page.goto(launch);
+      await page.reload();
+      await expect(page).toHaveURL(to + "/", { timeout });
+      await page.goto(from + "/recover/");
+      await page.evaluate(() => localStorage.setItem("speed", "4"));
+      await page.goto(launch);
+      await page.reload();
+      await expect(page.getByRole("status")).toContainText("original Legends shortcut", {
+        timeout,
+      });
+      expect(await speed(page)).toBe("4");
+      await expect(remove(page)).toBeHidden();
+    });
+  });
+
   for (const ios of [true, false])
     test(
       (ios ? "iOS" : "display-mode") + " reopens a verified and unchanged copy only",
