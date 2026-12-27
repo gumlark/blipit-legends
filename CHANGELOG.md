@@ -2,6 +2,16 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 2.2.0
+
+- Back up your leagues, teams, games and settings together in a .blipit file from Settings, then restore them on another device without losing the progress already there.
+- Zoom in on a face, turn a player or reset the camera while editing a uniform or a player.
+- Choose teams and set up divisions in a shorter league setup. To repeat a season, open Advanced on the Teams step.
+- Set music and decision alerts separately. Each sound remembers its level when you mute it.
+- Both analytics services respect your browser's Do Not Track and Global Privacy Control settings. Usage reports leave out private details in links.
+- Low outfield catches keep their clearance above the grass, and a first baseman stretching for a throw keeps a foot on the bag.
+- Relievers get credit for preserving a lead even if a later pitcher loses it.
+
 ## 2.1.0
 
 - Start a league from the new home screen or resume a game right where you left off. Each paused league game has its own score and inning.
