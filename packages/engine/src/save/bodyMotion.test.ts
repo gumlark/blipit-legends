@@ -112,6 +112,9 @@ describe("mid-play saves with physical movement", () => {
     for (const patch of [
       { tag: { ...valid.tag, offset: [0, 1] } },
       { tag: { ...valid.tag, since: t + 1 } },
+      { tag: { ...valid.tag, began: t - 3 } },
+      { tag: { ...valid.tag, began: t + 1 } },
+      { tag: { ...valid.tag, began: t - 0.5 } },
       { skid: { ...valid.skid, kind: "hop" } },
       { skid: { ...valid.skid, knees: t + 30 } },
       { pocket: { ...valid.pocket, grip: NaN } },

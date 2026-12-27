@@ -16,6 +16,13 @@ export interface BatTouch {
 
 /** A synchronous subset of the shared physics port. The game never holds a WASM object. */
 export interface BatPhysics {
+  /** Cumulative glove travel in metres from a driven shoulder and elbow.
+   * Bare sweep fixtures can omit the arm. App games and benchmarks supply it. */
+  tagArm?: {
+    stepSeconds: number;
+    standing: readonly number[];
+    skid: readonly number[];
+  };
   sweepSphereCapsule(query: {
     duration: number;
     sphere: { position: Vector; velocity: Vector; radius: number };
