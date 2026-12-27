@@ -1,4 +1,4 @@
-import type { BallPath, Track } from "@blipit/engine";
+import type { BagCall, BallPath, Track } from "@blipit/engine";
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
   bagInset,
@@ -14,6 +14,7 @@ import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import { turnBy } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
 
@@ -21,7 +22,7 @@ import type { ActorDraft } from "./actorDraft";
 import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, pursue } from "./fielding";
-import { follow, spotOn, type Stop, wayOf } from "./followTrack";
+import { follow, slideApproach, spotOn, type Stop, wayOf } from "./followTrack";
 import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { REACT } from "./handling";
 import type { LiveBall, Shown } from "./inPlay";
@@ -119,6 +120,20 @@ const stretchAtFirst = (
   const back = (half + 0.04 * scale) / Math.SQRT2;
   const foot: GroundPoint = [FIRST[0] - half * Math.SQRT2 - back, FIRST[1] - back];
   return offsetBy(foot, yaw, -x * scale, -z * scale);
+};
+
+/** Plant for the sweep, keeping the receiver on the open side of the bag.
+ * Turn at most 60 degrees from the throw so the ball stays in front. */
+const stanceForTag = (
+  actor: ActorDraft,
+  { point, cover, from }: { point: Vec3; cover: GroundPoint; from: GroundPoint },
+) => {
+  const incoming = yawToward(cover, from);
+  const straight = actor.spotFor("field_tag", "touch", point, incoming);
+  const target: GroundPoint = [point[0], point[2]];
+  const open = turnBy(0, yawToward(cover, target) - yawToward(straight, target), 1);
+  const yaw = incoming + Math.sign(open) * Math.min(Math.abs(open), Math.PI / 3);
+  return { yaw, at: actor.spotFor("field_tag", "touch", point, yaw) };
 };
 
 /** The movement that takes a ball where it was taken. */
@@ -289,8 +304,20 @@ export class Defense {
           : recovering
             ? yaw
             : undefined,
-      target: step.skid?.kind === "dive" && !gloveSide ? [-1.48, 0.29, 0.23] : undefined,
+      // Place a backhand beyond the diving shoulder so the elbow can fold
+      // without pulling the pocket short of the recorded ball.
+      target: step.skid?.kind === "dive" && !gloveSide ? [-1.72, 0.29, 0.23] : undefined,
     });
+    if (recovering && motion === "field_ground") {
+      // On an immediate second chance, finish turning while still low.
+      // Spreading this turn over the whole clip turns the glove away at pickup.
+      const clips = actor.track.segments;
+      const pickup = clips.findIndex((s) => s.motion === motion && s.t0 <= t && t < s.t1);
+      const previous = clips[pickup - 1];
+      if (previous?.motion === "field_slide" && t - previous.t1 > 0.1) {
+        actor.face(previous.t1, [at[0], at[2]], t - previous.t1);
+      }
+    }
     if (step.skid) {
       this.skid(role, t, step.skid.stand);
     }
@@ -349,13 +376,26 @@ export class Defense {
     const end = this.clock(stand);
     const path = actor.track.path;
     const body = actor.setsOffFrom(at).at;
+    const finish = spotOn(way, end);
+    const sliding = actor.track.segments.some(
+      (s) => s.motion === "field_slide" && s.t0 < at && s.t1 >= at,
+    );
+    const travel = distance(start, finish);
+    // With enough room to stop, take up the reach over distance. A short
+    // skid or a dive may land behind the glove or double back.
+    const forward =
+      (body[0] - start[0]) * (finish[0] - start[0]) + (body[1] - start[1]) * (finish[1] - start[1]);
+    const gliding = sliding && travel > 2 * distance(body, start) && forward > 0;
     // The glove can lead the tracked centre by a full stride at impact.
     // Blend that offset away through the skid and count the clip's own
     // travel only once. Keep the paired path keys at its exit intact.
     const drift = (time: number) => {
       const now = spotOn(way, time);
       const here = actor.setsOffFrom(time).at;
-      const fade = 1 - Math.min(1, Math.max(0, (time - at - 0.2) / Math.max(0.2, end - at - 0.4)));
+      const fraction = gliding ? Math.min(1, distance(start, now) / travel) : 0;
+      const fade = gliding
+        ? 1 - (fraction * (1 + fraction)) / 2
+        : 1 - Math.min(1, Math.max(0, (time - at - 0.2) / Math.max(0.2, end - at - 0.4)));
       return [
         now[0] - here[0] + (body[0] - start[0]) * fade,
         now[1] - here[1] + (body[1] - start[1]) * fade,
@@ -375,8 +415,9 @@ export class Defense {
         return { ...k, at: [k.at[0] + x, k.at[1] + z] as GroundPoint };
       });
     const [dx, dz] = drift(end);
+    const approach = slideApproach(actor, way, this.free.get(role)!, at, gliding ? travel : 0);
     actor.track.path = [
-      ...path.filter((k) => k.t < at),
+      ...approach,
       ...keys,
       ...path
         .filter((k) => k.t > end)
@@ -489,6 +530,16 @@ export class Defense {
     });
   }
 
+  /** Translate a recorded tag the same way as the sliding hand or shoe. */
+  private slideTag(call: BagCall): Vec3 | undefined {
+    const slide = this.play.track.slides?.find(
+      (s) => s.runner === call.runner && s.bag === call.bag && s.start <= call.contactTick,
+    );
+    if (!slide || !call.tagPoint) return;
+    const [x, y, z] = call.tagPoint;
+    return [x + bagInset(slide.bag), y, z];
+  }
+
   private receive({
     from,
     to,
@@ -554,8 +605,10 @@ export class Defense {
       );
     const third = bagSpot(2);
     const thrownFrom = draft.get(from).where(release).at;
+    // The trailing hip travels outside the shoe's path on a hook. Leave
+    // a step of clearance for the runner to turn and reach back.
     const spot: GroundPoint = clearThird
-      ? [third[0] - 0.5, third[1] - 1.35]
+      ? [third[0] - 0.5, third[1] - 1.65]
       : turns
         ? pivotSpot(catcher, { bag: bag!, from: thrownFrom, onward: onward! })
         : covers
@@ -585,20 +638,31 @@ export class Defense {
     // Late back to the bag, such as a first baseman who threw to second himself.
     const onTheRun =
       covers && !turns && !tagged && metres > 2 && metres > (until - starts) * RUNS_ONTO;
+    const point = swipe && physicalTag && !onTheRun && this.slideTag(physicalTag);
+    const stance = point
+      ? stanceForTag(catcher, { point, cover: spot, from: thrownFrom })
+      : undefined;
     if (onTheRun) {
-      catcher.go({ t0: starts, t1: arrive, via: [spot], carry: true, gait: "run" });
+      // A covering pitcher tagging a runner up the line takes the throw
+      // short of the base. Running all the way to the bag before reaching
+      // back for the tag snaps the body a second time on release.
+      const receive = physicalTag?.tagPoint ? engineSpot : spot;
+      catcher.go({ t0: starts, t1: arrive, via: [receive], carry: true, gait: "run" });
       catcher.coast(arrive, SLOWS_DOWN);
       catcher.sync({ motion: "field_catch_run", marker: "catch", at: arrive, then: "jog" });
       catcher.loop("stand", arrive + SLOWS_DOWN);
     } else {
-      const yaw = yawToward(spot, thrownFrom);
+      const yaw = stance?.yaw ?? yawToward(spot, thrownFrom);
       const planted =
-        catchMotion === "field_stretch_first"
+        stance?.at ??
+        (catchMotion === "field_stretch_first"
           ? stretchAtFirst(catcher, { yaw, lead })
           : tip
             ? catcher.spotFor(catchMotion, "catch", [tip[1], tip[2], tip[3]], yaw)
-            : spot;
-      const approach = clearThird ? way.filter((p) => distance(p.at, third) > 1.45) : way;
+            : spot);
+      const approach = clearThird
+        ? way.filter((p) => distance(p.at, third) > distance(spot, third))
+        : way;
       follow(catcher, approach, { from: starts, until, spot: planted, yaw, then: "field_ready" });
     }
     const pivoting = this.pivots?.role === from ? this.pivots : null;
@@ -626,6 +690,7 @@ export class Defense {
           : undefined,
       throwMotion: pivoting ? null : near ? "field_toss" : this.throwsWith(from),
       catchMotion: onTheRun ? null : catchMotion,
+      catchYaw: stance?.yaw,
       onward: turns ? onward : undefined,
     });
     const { catch: takes = 0, release: lets = 0 } = getMotionInfo("field_pivot").markers;
@@ -708,12 +773,25 @@ export class Defense {
     for (const call of this.play.track.calls ?? []) {
       const defender = this.roles.get(call.by);
       if (defender && call.tagPoint) {
-        const [x, y, z] = call.tagPoint;
-        const slide = this.play.track.slides?.find(
-          (s) => s.runner === call.runner && s.bag === call.bag && s.start <= call.contactTick,
+        const actor = this.live.draft.get(defender);
+        const t = this.clock(call.contactTick);
+        const point = this.slideTag(call);
+        // If the runner arrived after the authored swipe, the clip is
+        // already standing back up. Release gradually from the recorded touch.
+        const late =
+          point &&
+          actor.track.segments.some(
+            (s) =>
+              s.motion === "field_tag" &&
+              t < s.t1 &&
+              t >= s.t0 - s.offset + getMotionInfo(s.motion).markers.touch!,
+          );
+        // A pitcher is still braking as he reaches across the line. Let
+        // the hips recover over the running catch instead of snapping back.
+        const running = actor.track.segments.some(
+          (s) => s.motion === "field_catch_run" && s.t0 <= t && t < s.t1,
         );
-        const point: Vec3 = slide ? [x + bagInset(slide.bag), y, z] : call.tagPoint;
-        this.live.draft.get(defender).reach("glove", this.clock(call.contactTick), point, 0.17);
+        actor.reach("glove", t, point ?? call.tagPoint, late ? 0.35 : running ? 0.3 : 0.17);
       }
     }
   }

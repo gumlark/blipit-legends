@@ -150,6 +150,12 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 To inspect a pitch during development, open an app page with `?pitchNotes=on`. The “Last pitch” card (`components/PitchNoteCard`) shows what the batter saw, how they swung and what came of it. Use `?pitchNotes=off` to hide the card.
 
+#### Profiling player decisions
+
+The game adapter runs the simulation on the calling thread. Between batches, the headless adapter yields through a MessageChannel. Before moving the player decisions into a worker, compare the same seeded games in a watched inning and a skipped league game. Measure time in decisions, Rapier, message copies, first load and frame stalls separately on a phone and desktop.
+
+First try a dedicated worker that owns a complete simulation between manager prompts. Compare threaded WebAssembly only if the decisions still dominate that profile. Check offline startup, browser isolation requirements, cancellation, replay order and save/resume equivalence before shipping either option. Keep a single owner of game state and the seeded decision order.
+
 ### `managerModeAllowed` semantics
 
 `GameInner` holds `leagueTeam` state: the side the season gives the player in a league game, `null` when that game is only watched, and `undefined` in every other game. `managerModeAllowed` (`leagueTeam !== null`) gates the manager-mode toggle in `GameControls`. The rule is:

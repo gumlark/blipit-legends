@@ -215,7 +215,7 @@ export interface FieldSkid {
 
 export interface FielderNow {
   /** Glove offset at the end of the last tag sweep. */
-  tag?: { since: number; runner: PlayerId; offset: Triple };
+  tag?: { since: number; began?: number; runner: PlayerId; offset: Triple };
   id: PlayerId;
   spot: FieldSpot;
   x: number;

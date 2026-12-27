@@ -10,7 +10,7 @@ import { AFTER_WALK, FRESH_HALF, NO_STEAL, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
-export const ENGINE_VERSION = "5";
+export const ENGINE_VERSION = "6";
 
 export const createGame = (setup: Setup): Game => {
   for (const sheet of setup.teams) {

@@ -154,13 +154,21 @@ export const runAsRecorded = (
     }: { to: Bag; arrive: number; finish: Finish; turnLimit?: number },
   ): { at: number; finish: Finish; ballAt?: number } => {
     const { from } = trip.move;
-    const start = startOf(trip, { to, arrive });
+    const slide = measured(trip.move, to);
+    let start = startOf(trip, { to, arrive });
+    // On a direct slide the runner's first step toward the bag is already
+    // recorded. Waiting for the full lead to clear compresses the sprint.
+    if (slide && from !== "batter" && to === from + 1 && caughtAt === null && trip.way.length) {
+      const bag = bagSpot(to);
+      const lead = distance(trip.way[0].at, bag);
+      const first = trip.way.findIndex(({ at }) => distance(at, bag) < lead - 0.05);
+      if (first > 0) start = Math.max(earliest, Math.min(start, trip.way[first - 1].t));
+    }
     // Out of the box a hitter is a few strides up the line already, and running.
     const possible =
       from === "batter"
         ? start + (distance(draft.get("batter").where(start).at, bagSpot(0)) + to * LEG) / FASTEST
         : start + metresTo(from, to) / FASTEST + GETS_GOING;
-    const slide = measured(trip.move, to);
     const tick = slide?.contact ?? slide?.points.at(-1)?.[0];
     const there = tick === undefined ? Math.max(arrive, possible) : clock(tick);
     const ballAt = ballBy(to, there);
@@ -187,9 +195,35 @@ export const runAsRecorded = (
     const role = roleOf(move);
     const bag = (track.bag - 1) as Bag;
     const arrive = clock(tick);
-    const start = Math.min(clock(track.start), arrive - 0.95);
-    if (start > contactAt + 0.2)
-      follow(draft.get(role), way, { from: contactAt + 0.2, until: start, pace: FASTEST });
+    // Split the path where the runner actually reversed. Following the whole
+    // route as one run puts a hairpin at full speed and a stop mid-return.
+    const base = bagSpot(bag);
+    const turn = way.findLast(
+      ({ at, t }, i) =>
+        i > 0 &&
+        i + 1 < way.length &&
+        t < clock(track.start) &&
+        distance(at, base) >= distance(way[i - 1].at, base) &&
+        distance(at, base) > distance(way[i + 1].at, base),
+    );
+    const start = Math.min(turn?.t ?? clock(track.start), arrive - 0.95);
+    if (start > contactAt + 0.2 && way.length) {
+      const runner = draft.get(role);
+      const lead = runner.where(contactAt).at;
+      const initial = way[0].at;
+      // The staged lead may be shorter than the simulated one. Blend it
+      // into the first few metres instead of doubling back to pick it up.
+      const blend = distance(lead, initial) + 1;
+      let weight = 1;
+      const route = way.map(({ t, at }): Stop => {
+        weight = Math.min(weight, Math.max(0, 1 - distance(at, initial) / blend));
+        return {
+          t,
+          at: [at[0] + (lead[0] - initial[0]) * weight, at[1] + (lead[1] - initial[1]) * weight],
+        };
+      });
+      follow(runner, route, { from: contactAt + 0.2, until: start, pace: FASTEST, spot: turn?.at });
+    }
     runBases(draft, role, {
       from: bag,
       to: bag,
@@ -255,10 +289,14 @@ export const runAsRecorded = (
       goes = Math.max(at + 0.6, start + 0.7);
       const origin = batter.where(start).at;
       const spot = spotOn(way, at);
-      const far = distance(origin, spot);
-      const k = Math.min(1, ((goes - start) * 5) / Math.max(0.1, far));
+      // On a lineout the recorded stop can be behind the last stride of
+      // the bat drop. Brake straight ahead before turning for the dugout.
+      const firstBase = bagSpot(0);
+      const far = distance(origin, firstBase);
+      const gone = far - distance(spot, firstBase);
+      const k = Math.min(Math.max(gone, OUT_OF_BOX * 0.35), (goes - start) * 5) / far;
       const via: GroundPoint[] = [
-        [origin[0] + (spot[0] - origin[0]) * k, origin[1] + (spot[1] - origin[1]) * k],
+        [origin[0] + (firstBase[0] - origin[0]) * k, origin[1] + (firstBase[1] - origin[1]) * k],
       ];
       batter.go({ t0: start, t1: goes, from: OUT_OF_BOX, via });
     }

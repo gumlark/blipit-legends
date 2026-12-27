@@ -48,8 +48,16 @@ export const playSteal = (
   const runner = draft.get(role);
 
   receivePitch(draft, delivery);
-  // The first step comes as the pitcher's front foot leaves the ground.
-  const breakAt = delivery.release - vary.range(0.78, 0.92);
+  // A measured runner may have a better jump than the staged delivery
+  // suggests. Allow the whole run from the lead, including the break clip.
+  const { track, steps } = event.recorded ?? {};
+  const measured = track?.slides?.find((s) => s.runner === move.playerId && s.bag === bag + 1);
+  const clock = (tick: number) => delivery.caught + tick / TICKS;
+  const touch = measured?.contact ?? measured?.points.at(-1)?.[0];
+  const jump = delivery.release - vary.range(0.78, 0.92);
+  const runningTime = STEAL_TIME * (bag === 2 ? 0.96 : 1);
+  const breakAt =
+    touch === undefined ? jump : Math.max(0, Math.min(jump, clock(touch) - runningTime));
   // The booth sees the runner go when everybody does.
   draft.cue({ t: breakAt + 0.1, kind: "booth", beat: "contact" });
   const off = runner.play("runner_break", breakAt, "run");
@@ -64,19 +72,15 @@ export const playSteal = (
     (getMotionInfo("catcher_throw").markers.release ?? 0.7) * 0.7;
   const metres = distance(draft.get("C").where(delivery.caught).at, bagSpot(bag));
   const ball = throwAt + throwTime(metres, 35);
-  const natural = breakAt + STEAL_TIME * (bag === 2 ? 0.96 : 1);
+  const natural = breakAt + runningTime;
   // Catch and tag are one movement, so the ball is always there first.
   const tag = getMotionInfo("field_tag").markers;
   const sweep = (tag.touch ?? 0.6) - (tag.catch ?? 0.35);
   const early = sweep + vary.range(0, 0.1);
   // Reconstruct an old steal only when the delivery has no measured slide.
-  const { track, steps } = event.recorded ?? {};
-  const measured = track?.slides?.find((s) => s.runner === move.playerId && s.bag === bag + 1);
   const pass = steps?.find((s) => s.type === "threw");
   const taken = steps?.find((s) => s.type === "fielded");
   const call = track?.calls?.find((c) => c.runner === move.playerId && c.kind === "tag");
-  const clock = (tick: number) => delivery.caught + tick / TICKS;
-  const touch = measured?.contact ?? measured?.points.at(-1)?.[0];
   const arrive =
     touch === undefined
       ? event.success

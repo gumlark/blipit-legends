@@ -52,13 +52,15 @@ const SLIDES = new Set<MotionName>([
   "field_layout",
 ]);
 
-it("keeps the bent-leg slide under the fielder while reaching with the glove", () => {
+it("keeps the bent-leg tuck but sets the leading heel on grass instead of a base", () => {
   for (const side of [LEFT, RIGHT]) {
-    for (let t = 0; t < 2.44; t += 1 / 60) {
+    const folded = side.side === "R" ? "footL" : "footR";
+    const lead = side.side === "R" ? "footR" : "footL";
+    for (let t = 0.27; t <= 1.3; t += 1 / 60) {
       const runner = sampleMotion("slide_feet", t, side);
       const fielder = sampleMotion("field_slide", t, side);
-      expect(fielder.footL).toEqual(runner.footL);
-      expect(fielder.footR).toEqual(runner.footR);
+      expect(fielder[folded]).toEqual(runner[folded]);
+      if (t > 0.34) expect(fielder[lead][1]).toBeLessThan(runner[lead][1]);
     }
   }
 });

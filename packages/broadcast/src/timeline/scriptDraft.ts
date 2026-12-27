@@ -47,6 +47,8 @@ interface Throw {
   throwMotion?: MotionName | null;
   /** Null when the receiver is already playing the motion that catches it. */
   catchMotion?: MotionName | null;
+  /** An open stance lets the receiver catch and tag without moving the feet. */
+  catchYaw?: number;
   /** The thrower steps clear of somebody standing on the throwing side. */
   clear?: boolean;
   /** There is time to stop and turn before the throw begins. */
@@ -169,6 +171,7 @@ export class ScriptDraft {
     arrive,
     throwMotion = "field_throw",
     catchMotion = "field_catch_high",
+    catchYaw,
     clear,
     onward,
     unhurried,
@@ -181,7 +184,16 @@ export class ScriptDraft {
   }: Throw): Vec3 {
     const thrower = this.get(from);
     const catcher = this.get(to);
-    const target = this.receive({ to, from, arrive, catchMotion, onward, then, stillComing });
+    const target = this.receive({
+      to,
+      from,
+      arrive,
+      catchMotion,
+      catchYaw,
+      onward,
+      then,
+      stillComing,
+    });
     if (throwMotion) {
       const start = Math.max(0, release - (unhurried ? 1.3 : 0.6));
       thrower.halt(start);
@@ -204,11 +216,12 @@ export class ScriptDraft {
     from,
     arrive,
     catchMotion,
+    catchYaw,
     onward,
     then,
     stillComing,
   }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then" | "stillComing">> &
-    Pick<Throw, "onward">): Vec3 {
+    Pick<Throw, "onward" | "catchYaw">): Vec3 {
     const catcher = this.get(to);
     const source = this.get(from).where(arrive).at;
     if (!catchMotion) {
@@ -218,7 +231,7 @@ export class ScriptDraft {
     const here = catcher.where(arrive);
     const { yaw, turn } = onward
       ? squaredBetween(yawToward(here.at, source), yawToward(here.at, onward))
-      : { yaw: yawToward(here.at, source), turn: 0 };
+      : { yaw: catchYaw ?? yawToward(here.at, source), turn: 0 };
     // Turning would stop someone who is still on the way to the bag.
     const there = stillComing ? Math.min(catcher.arrival, arrive - SQUARES.latest) : 0;
     catcher.face(Math.max(0, arrive - SQUARES.first, there), yaw, 0.25);

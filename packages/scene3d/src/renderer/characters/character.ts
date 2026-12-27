@@ -14,6 +14,7 @@ import {
 import { REST_HANDS } from "../../motion/skeleton";
 import skeletonRest from "../../motion/skeletonRest.json";
 import type { SolvedPose } from "../../motion/types";
+import { shadowPlayer } from "../scene/contactSources";
 import type { Character, CharacterSpec, QualityLevel } from "../types";
 import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
@@ -160,6 +161,11 @@ export const createCharacter = (
   setDistance(REACH[quality].near + 1);
 
   let bat: Mesh | null = null;
+  shadowPlayer(object, {
+    joint: (name, point) => point.setFromMatrixPosition(rig.bone(name).matrixWorld),
+    glove: spec.glove === "none" ? undefined : spec.throws === "R" ? "l" : "r",
+    bat: () => bat,
+  });
   let bottom: "l" | "r" = spec.throws === "L" ? "r" : "l";
   const hands = { l: rig.bone("hand_l"), r: rig.bone("hand_r") };
   const turn = new Quaternion();
@@ -268,7 +274,7 @@ export const createCharacter = (
         const { rest } = geometry.attributes;
         for (let i = 0; i < rest.count; i++) rest.setY(i, rest.getY(i) + OFF_THE_GROUND);
         bat = new Mesh(geometry, kit);
-        bat.castShadow = true;
+        bat.castShadow = bat.receiveShadow = true;
       }
       bat.visible = true;
       along.set(direction[0], direction[1], direction[2]).normalize();

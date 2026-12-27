@@ -13,6 +13,7 @@ import { REST_SKELETON } from "../../motion";
 import type { BoneName } from "../../motion/types";
 import { movesByItself } from "../finish/moving";
 import type { CharacterLibrary } from "../types";
+import { shadowPlayer } from "./contactSources";
 
 /** Limbs drawn between two joints, with a radius. */
 const LIMBS: readonly (readonly [BoneName, BoneName, number, "shirt" | "pants" | "skin"])[] = [
@@ -54,17 +55,23 @@ export const createSketchLibrary = (): CharacterLibrary => {
         const a = new Vector3(...REST_SKELETON.bones[from].position);
         const b = new Vector3(...REST_SKELETON.bones[to].position);
         const mesh = new Mesh(new CapsuleGeometry(radius, a.distanceTo(b), 4, 10), materials[kind]);
-        mesh.castShadow = true;
+        mesh.castShadow = mesh.receiveShadow = true;
         object.add(mesh);
         return { from, to, mesh };
       });
       const skull = new Mesh(head, shirt);
-      skull.castShadow = true;
+      skull.castShadow = skull.receiveShadow = true;
       const bat = new Mesh(new CapsuleGeometry(0.03, 0.82, 4, 8), wood);
+      bat.castShadow = bat.receiveShadow = true;
       object.add(skull, bat);
       const at = Object.fromEntries(
         Object.keys(REST_SKELETON.bones).map((name) => [name, new Vector3()]),
       ) as Record<BoneName, Vector3>;
+      shadowPlayer(object, {
+        joint: (name, point) => point.copy(at[name]).applyMatrix4(object.matrixWorld),
+        bat: () => bat,
+        sketch: true,
+      });
       const q = new Quaternion();
       const d = new Vector3();
       return {

@@ -480,18 +480,18 @@ const slideInto = (
   if (recordedSlide) {
     const { track, zero } = recordedSlide;
     const limb = slidesWith(slide, actor.side);
-    // The authored motion supplies the falling body, the replay supplies the
-    // lead limb. Solve the root from the unmodified pose at each sample.
+    // Match the recorded limb from contact on. Before then ease the
+    // placement correction into the authored fall. Pinning the hand or
+    // foot mid-stride makes the hips brake and spring forward again.
     const keys = track.points.flatMap(([tick, x, z]) => {
       const t = zero + tick / TICKS;
-      if (t <= t1 || t >= end - 0.08) return [];
+      if (t < down || t >= end - 0.08) return [];
       const { root, pose, scale } = actor.frame(t);
       const here = toWorld(root, scale, pose[limb]);
-      const weight = Math.max(0, Math.min(1, 1 + (t - down) / 0.18));
       const at: GroundPoint = [
         // The simulation uses a bag-local frame centred on the path vertex.
-        root.at[0] + (x / 100 + bagInset(track.bag) - here[0]) * weight,
-        root.at[1] + (z / 100 - here[2]) * weight,
+        root.at[0] + x / 100 + bagInset(track.bag) - here[0],
+        root.at[1] + z / 100 - here[2],
       ];
       return [{ t, at, yaw: root.yaw }];
     });
@@ -504,7 +504,9 @@ const slideInto = (
       const exit = actor.where(end - 1e-6);
       const path = actor.track.path;
       actor.track.path = [
-        ...path.filter((p) => p.t <= t1),
+        // The final travel key can differ from t1 by roundoff. Losing
+        // it holds the last stride still until the slide starts.
+        ...path.filter((p) => p.t <= t1 + 1e-6),
         ...keys,
         { t: end, ...exit },
         ...path.filter((p) => p.t >= end),

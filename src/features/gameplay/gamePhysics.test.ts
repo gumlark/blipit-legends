@@ -5,7 +5,16 @@ import { describe, expect, it } from "vitest";
 import { startEngineGame } from "@test/helpers/engine";
 
 import * as adapter from "./engineAdapter";
+import { loadGamePhysics } from "./engineAdapter/physics";
 describe("game physics", () => {
+  it("shares the initialized tag arm for concurrent and reopened games", async () => {
+    const [live, skipped] = await Promise.all([loadGamePhysics(), loadGamePhysics()]);
+    expect(live).toBe(skipped);
+    expect(await loadGamePhysics()).toBe(live);
+    expect(live.tagArm?.stepSeconds).toBe(0.02);
+    expect(live.tagArm?.standing.at(-1)).toBeGreaterThan(1);
+    expect(live.tagArm?.skid.at(-1)).toBeLessThan(0.8);
+  });
   it("uses the released physics package and reproduces a seeded game", async () => {
     const engine = await adapter.loadGameEngine();
     expect(engine.requiresPhysics).toBe(true);

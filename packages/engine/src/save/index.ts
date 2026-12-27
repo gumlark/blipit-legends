@@ -224,6 +224,7 @@ const validFieldMotion = ({ tag, skid, pocket, lunge }: FielderNow, tick: number
     !(
       tag &&
       isCount(tag.since, tick) &&
+      (tag.began === undefined || (isCount(tag.began, tick) && tag.began >= tag.since)) &&
       typeof tag.runner === "string" &&
       Array.isArray(tag.offset) &&
       tag.offset.length === 3 &&

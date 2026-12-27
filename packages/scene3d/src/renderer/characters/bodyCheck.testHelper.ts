@@ -140,18 +140,33 @@ export class BodyCheck {
     return new Vector3().setFromMatrixPosition(this.rig.bone(name).matrixWorld);
   }
 
-  /** Puts the bones where the pose has them, and gives the triangles of the trunk and the legs. */
-  private body(
-    pose: BodyPose,
-    physique: Physique,
-    { throws, onBall = 0 }: { throws: "L" | "R"; onBall?: number } = { throws: "R" },
-  ): Float64Array {
+  private position(pose: BodyPose, throws: "L" | "R", onBall: number): void {
     this.rig.apply(solvePose(pose, REST_SKELETON));
     this.rig.holdBall(throws === "R" ? "r" : "l", onBall);
     this.rig.root.updateMatrixWorld(true);
     RIG_BONES.forEach((name, i) =>
       this.moves[i].multiplyMatrices(this.rig.bone(name).matrixWorld, this.rest[i]),
     );
+  }
+
+  /** Height of the actual clothing and cleats above a level playing surface. */
+  ground(pose: BodyPose, physique: Physique) {
+    this.position(pose, "R", 0);
+    const lowest = (name: string, mirrored = false) =>
+      this.skin(this.shape(name, physique, mirrored)).reduce(
+        (low, p) => Math.min(low, p.y),
+        Infinity,
+      );
+    return { pants: lowest("pants"), left: lowest("shoe"), right: lowest("shoe", true) };
+  }
+
+  /** Puts the bones where the pose has them, and gives the triangles of the trunk and the legs. */
+  private body(
+    pose: BodyPose,
+    physique: Physique,
+    { throws, onBall = 0 }: { throws: "L" | "R"; onBall?: number } = { throws: "R" },
+  ): Float64Array {
+    this.position(pose, throws, onBall);
     const triangles: Vector3[][] = [];
     for (const name of ["jersey", "pants"]) {
       const shape = this.shape(name, physique);
