@@ -17,13 +17,12 @@ import {
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
-import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
+import { summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
 import { loadSeasonTeamRoster } from "@feat/leagues/utils/loadSeasonTeamRoster";
-import { inPhysicsTrial, prepareEngine } from "@feat/gameplay/physicsTrial";
 import { appLog } from "@shared/utils/logger";
 
 import type { BallgameDb } from "@storage/db";
@@ -77,23 +76,12 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-/** Where the new engine can't be loaded, or can't play a game, the old one does, as on screen. */
-const playToTheEnd = async (
-  options: HeadlessGameOptions,
-): Promise<HeadlessGame & { onNewEngine: boolean }> => {
-  try {
-    const adapter = await import("@feat/gameplay/engineAdapter");
-    const game = inPhysicsTrial
-      ? await adapter.runNewEngineGameSim(options, await prepareEngine(adapter))
-      : await adapter.runNewEngineGameSim(options);
-    if (!game && inPhysicsTrial) throw Error("The trial engine could not start this game.");
-    if (game) return { ...game, onNewEngine: true };
-  } catch (err) {
-    if (inPhysicsTrial) throw err;
-    // The seed would fail the same way every time, and the season could never go on.
-    appLog.error("[runHeadlessGame] the old engine plays, because the new one failed:", err);
-  }
-  return { ...runHeadlessGameSim(options), onNewEngine: false };
+/** A failed load releases the scheduled game for retry. Never score it with different physics. */
+const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessGame> => {
+  const { runNewEngineGameSim } = await import("@feat/gameplay/engineAdapter");
+  const game = await runNewEngineGameSim(options);
+  if (!game) throw new Error("The league game could not start with these rosters.");
+  return game;
 };
 
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
@@ -120,7 +108,7 @@ async function playAndRecord(
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
-  const { finalState, rngState, onNewEngine } = await playToTheEnd({
+  const { finalState, rngState } = await playToTheEnd({
     setup: { ...setup, seed: game.derivedSeed },
     pitcherRoles: [pitcherRolesOf(rosters[0]), pitcherRolesOf(rosters[1])],
   });
@@ -139,7 +127,7 @@ async function playAndRecord(
     homeScore,
     awayScore,
     innings,
-    ...(onNewEngine && { schemaVersion: NEW_ENGINE_HISTORY_VERSION }),
+    schemaVersion: NEW_ENGINE_HISTORY_VERSION,
   };
   for (let attempt = 1; attempt <= MAX_STATS_ATTEMPTS; attempt++) {
     try {

@@ -1,5 +1,5 @@
 import type { Ballpark, BallSurface, GroundSpot } from "../contract";
-import { clamp, hypot, radians } from "../math";
+import { hypot } from "../math";
 import type { Vector } from "./batPhysics";
 import {
   BAG_AT,
@@ -9,7 +9,7 @@ import {
   isSurelyIn,
   LEG,
   roomAt,
-  sprayOf,
+  validPark,
   wallHeight,
 } from "./field";
 import { add, cross, dot, RADIUS, scale } from "./impact";
@@ -47,60 +47,6 @@ const GRIP = 1 / (1 + 1 / INERTIA);
 const MIN_HOP = 0.7;
 const MIN_TEST_SPEED = 31;
 
-const material = (surface: BallSurface | undefined, fallback: BallSurface): BallSurface =>
-  surface &&
-  surface.restitution >= 0 &&
-  surface.restitution <= 1 &&
-  Number.isFinite(surface.friction) &&
-  surface.friction >= 0
-    ? surface
-    : fallback;
-
-interface Fence {
-  room: number;
-  height: number;
-  normal?: GroundSpot;
-}
-
-/** Use the existing field everywhere unless a test explicitly supplies a fair wall profile. */
-const boundary = (spot: GroundSpot, park?: Ballpark): Fence => {
-  const sections = park?.fence;
-  if (
-    sections &&
-    isFair(spot) &&
-    sections[0]?.[0] === -45 &&
-    sections[sections.length - 1]?.[0] === 45
-  ) {
-    const angle = clamp(sprayOf(spot), -45, 45);
-    for (let i = 1; i < sections.length; i++) {
-      const [left, near, low] = sections[i - 1]!;
-      const [right, far, high] = sections[i]!;
-      if (angle > right) continue;
-      if (
-        !(
-          right > left &&
-          Math.min(near, far, low, high) > 0 &&
-          Number.isFinite(near + far + low + high)
-        )
-      )
-        break;
-      const u = (angle - left) / (right - left);
-      const [x, z] = spot;
-      const r = hypot(x, z);
-      const slope = (far - near) / radians(right - left);
-      const nx = x + (z * slope) / (r || 1);
-      const nz = z - (x * slope) / (r || 1);
-      const length = hypot(nx, nz) || 1;
-      return {
-        room: near + u * (far - near) - r,
-        height: low + u * (high - low),
-        normal: [nx / length, nz / length],
-      };
-    }
-  }
-  return { room: roomAt(spot), height: wallHeight(spot) };
-};
-
 /** Approximate the skinned lanes and base cutouts from the engine diamond. */
 const groundAt = (spot: GroundSpot, park?: Ballpark): BallSurface => {
   const [x, z] = spot;
@@ -112,8 +58,8 @@ const groundAt = (spot: GroundSpot, park?: Ballpark): BallSurface => {
     distance(spot, BAG_AT[4]) <= 13 * FOOT ||
     distance(spot, BAG_AT[2]) <= 13 * FOOT ||
     distance(spot, BAG_AT[x < 0 ? 3 : 1]) <= 13 * FOOT ||
-    (park?.warningTrackWidth !== undefined && boundary(spot, park).room <= park.warningTrackWidth);
-  return dirt ? material(park?.dirt, DIRT) : material(park?.ground, GROUND);
+    (park?.warningTrackWidth !== undefined && roomAt(spot, park) <= park.warningTrackWidth);
+  return dirt ? (park?.dirt ?? DIRT) : (park?.ground ?? GROUND);
 };
 
 /**
@@ -166,20 +112,21 @@ const hop = (segment: Segment, surface: BallSurface) => {
 
 /** First ground or fence event along a single integration step. Engine height zero means down. */
 export const environmentImpact = (segment: Segment): Contact | null => {
-  const { from, to, velocity, spin, landed, park } = segment;
+  const { from, to, velocity, spin, landed } = segment;
+  const park = segment.park && validPark(segment.park) ? segment.park : undefined;
   const diff = add(to, from, -1);
   const at = (fraction: number) => add(from, diff, fraction);
   const ground =
     to.y <= 0 && diff.y < 0 && velocity.y < 0 ? Math.max(0, -from.y / diff.y) : Infinity;
   const end = ground <= 1 ? at(ground) : to;
-  const wall = park?.fence || !isSurelyIn(end.x, end.z) ? boundary([end.x, end.z], park) : null;
-  if (wall && wall.room <= RADIUS) {
+  const room = isSurelyIn(end.x, end.z, park) ? Infinity : roomAt([end.x, end.z], park);
+  if (room <= RADIUS) {
     const gap = (t: number) => {
       const { x, z } = at(t);
-      return boundary([x, z], park).room;
+      return roomAt([x, z], park);
     };
     const before = gap(0);
-    if (wall.room < before) {
+    if (room < before) {
       const crossing = (target: number) => {
         if (before <= target) return 0;
         let lo = 0,
@@ -192,15 +139,15 @@ export const environmentImpact = (segment: Segment): Contact | null => {
         return hi;
       };
       const face = crossing(RADIUS);
-      const plane = wall.room <= 0 ? crossing(0) : null;
+      const plane = room <= 0 ? crossing(0) : null;
       // Heights already describe clearance beneath the ball. Only the lateral face
       // check uses the radius. A descending fly can dip before crossing the plane.
       const contact = at(face);
-      if (contact.y > boundary([contact.x, contact.z], park).height) {
+      if (contact.y > wallHeight([contact.x, contact.z], park)) {
         if (plane === null) return null;
         const position = at(plane);
         const spot: GroundSpot = [position.x, position.z];
-        if (position.y > boundary(spot, park).height) {
+        if (position.y > wallHeight(spot, park)) {
           const how = landed ? "bounce" : isFair(spot) ? "fence" : "foul";
           return { how, position, fraction: plane, velocity, spin };
         }
@@ -208,9 +155,9 @@ export const environmentImpact = (segment: Segment): Contact | null => {
       const spot: GroundSpot = [contact.x, contact.z];
       if (!landed && !isFair(spot))
         return { how: "foul", position: contact, fraction: face, velocity, spin };
-      const [nx, nz] = boundary(spot, park).normal ?? intoWall(spot);
+      const [nx, nz] = intoWall(spot, park);
       const normal = { x: -nx, y: 0, z: -nz };
-      const result = deflect(segment, normal, material(park?.wall, WALL));
+      const result = deflect(segment, normal, park?.wall ?? WALL);
       if (contact.y <= 0 && result.velocity.y < MIN_HOP) result.velocity.y = 0;
       return { how: "rebound", fraction: face, position: contact, ...result };
     }

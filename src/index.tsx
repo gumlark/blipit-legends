@@ -1,4 +1,3 @@
-import "./features/gameplay/physicsTrial";
 import { installIdentity } from "./shared/utils/installation";
 import { PROFILE_LOCK, undoInterruptedSwitch } from "./storage/progressProfile";
 

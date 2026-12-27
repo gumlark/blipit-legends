@@ -6,7 +6,6 @@ import { GameProviderWrapper } from "@feat/gameplay/context/index";
 import type { NewEngine } from "@feat/gameplay/context/newEngine";
 import { cancelAnnouncements } from "@feat/gameplay/utils/announce";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { inPhysicsTrial, prepareEngine } from "@feat/gameplay/physicsTrial";
 import { appLog } from "@shared/utils/logger";
 import { RxDatabaseProvider } from "rxdb/plugins/react";
 
@@ -52,26 +51,21 @@ const Game: React.FunctionComponent<Props> = ({
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
-  // Undefined until the new engine is loaded, null when that failed.
-  const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(undefined);
+  // Do not dispatch a game action until collision detection is ready.
+  const [newEngine, setNewEngine] = React.useState<NewEngine | undefined>(undefined);
   const [unavailable, setUnavailable] = React.useState(false);
   const [retry, retryLoad] = React.useReducer((n: number) => n + 1, 0);
   React.useEffect(() => {
     let live = true;
     void import("@feat/gameplay/engineAdapter")
-      .then(prepareEngine)
+      .then((adapter) => adapter.loadGameEngine())
       .then((engine) => {
         if (live) setNewEngine(engine);
       })
       .catch((err: unknown) => {
         if (!live) return;
-        if (inPhysicsTrial) {
-          appLog.error("Game physics could not start", err);
-          setUnavailable(true);
-          return;
-        }
-        appLog.error("The new engine could not be loaded, so the old engine plays:", err);
-        setNewEngine(null);
+        appLog.error("Game physics could not start", err);
+        setUnavailable(true);
       });
     return () => {
       live = false;
@@ -106,7 +100,7 @@ const Game: React.FunctionComponent<Props> = ({
   if (unavailable)
     return (
       <LoadingScreen>
-        <p role="alert">The physics download couldn’t start. Your game is unchanged.</p>
+        <span role="alert">The game couldn’t start. Your progress is unchanged.</span>
         <button
           type="button"
           onClick={() => {

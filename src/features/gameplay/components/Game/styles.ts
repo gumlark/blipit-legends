@@ -153,7 +153,31 @@ export const FieldPanel = styled.div`
   }
 `;
 
-export const LoadingScreen = styled.p`
+export const LoadingScreen = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 1rem;
+  gap: 0.75rem;
+  span {
+    width: 100%;
+  }
+  button {
+    min-width: 44px;
+    min-height: 44px;
+    cursor: pointer;
+    padding: 0.5rem 1rem;
+    font: inherit;
+    background: none;
+    color: ${({ theme }) => theme.colors.textPrimary};
+    border: 1px solid currentColor;
+    border-radius: ${({ theme }) => theme.radii.sm};
+  }
+  button:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
   color: ${({ theme }) => theme.colors.textMuted};
   text-align: center;
   margin: ${({ theme }) => theme.spacing.s48} auto;

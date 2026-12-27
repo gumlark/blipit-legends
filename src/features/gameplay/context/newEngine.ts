@@ -115,7 +115,7 @@ export interface NewGameStep {
 }
 
 export interface NewEngine {
-  /** In the trial, an unavailable engine cannot silently change a result. */
+  /** An unavailable physics engine cannot silently change a result. */
   readonly requiresPhysics?: boolean;
   /** Starts a game from the state that `setTeams` made. Throws when the teams can't play. */
   start: (state: State, seed: number) => NewGame;

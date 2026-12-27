@@ -1,3 +1,3 @@
 export { carryOverAll } from "./carryOverSaves";
 export { runNewEngineGameSim } from "./headless";
-export { newEngine, engineFor } from "./session";
+export { newEngine, loadGameEngine } from "./session";

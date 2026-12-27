@@ -1,5 +1,6 @@
 import type {
   Bag,
+  Ballpark,
   FieldIntent,
   FieldSpot,
   GroundSpot,
@@ -28,6 +29,7 @@ import {
 
 /** What anyone on the field can see. No dice, no throw that is about to go wrong. */
 export interface FieldView {
+  park?: Ballpark;
   tick: number;
   outs: number;
   caught: boolean;
@@ -131,7 +133,7 @@ const spotsOf = (view: FieldView, path: Ball): Spot[] => {
     if (
       tick >= end ||
       (height < standing.top && !(gone && !landed)) ||
-      (leaps && !gone && isAtFence([x, z]))
+      (leaps && !gone && isAtFence([x, z], view.park))
     )
       spots.push({ at: [x, z], in: (tick - view.tick) / TICKS, landed, height });
     if (!(tick < end)) return spots;

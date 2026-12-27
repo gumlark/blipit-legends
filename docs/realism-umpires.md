@@ -1,8 +1,8 @@
-# Umpire evidence in the physical trial
+# Umpire evidence in the physical game
 
 ## Plate calls today
 
-On a taken pitch that misses the batter, [the pitch step](../packages/engine/src/steps/pitch.ts) compares two results. In the physical trial, the [signed distance](realism-pitch.md) at mid-plate defines truth. The ordinary path uses its existing normalised location. The human decision uses [the plate umpire's eye](../packages/engine/src/physics/umpire.ts). The event keeps the call and a correctness flag. The count follows the human call.
+On a taken pitch that misses the batter, [the pitch step](../packages/engine/src/steps/pitch.ts) compares two results. In the physical engine, the [signed distance](realism-pitch.md) at mid-plate defines truth. The plain comparison path uses its existing normalised location. The human decision uses [the plate umpire's eye](../packages/engine/src/physics/umpire.ts). The event keeps the call and a correctness flag. The count follows the human call.
 
 The default `missRate` targets 70 mistakes per thousand takes with an average zone. It scales both uncertainty and any tight or wide bias. A keyed normal draw is added to the signed margin before thresholding. Pitches near the boundary are most susceptible. There is no fixed probability of reversing every pitch. At zero error, contact with the boundary is a strike. Human error on taken pitches does not supply probabilities for swing, hit-by-pitch, tag or force decisions.
 
@@ -11,19 +11,19 @@ The [ordinary engine tests](../packages/engine/src/steps/pitching.test.ts) compa
 | Zone    | Configured misses per 1,000 | Ordinary misses | Physical misses | False strikes | False balls | Physical misses within 0.25 of edge |
 | ------- | --------------------------: | --------------: | --------------: | ------------: | ----------: | ----------------------------------: |
 | Average |                           0 |               0 |               0 |             0 |           0 |                                   0 |
-| Average |                          50 |              73 |              79 |            28 |          51 |                                  79 |
-| Average |                          70 |             106 |             105 |            39 |          66 |                                 103 |
+| Average |                          50 |              73 |              80 |            28 |          52 |                                  80 |
+| Average |                          70 |             106 |             105 |            38 |          67 |                                 103 |
 | Average |                          90 |             139 |             142 |            50 |          92 |                                 130 |
-| Tight   |                          70 |             117 |             130 |            15 |         115 |                                 122 |
-| Wide    |                          70 |              85 |              92 |            64 |          28 |                                  92 |
+| Tight   |                          70 |             117 |             129 |            15 |         114 |                                 121 |
+| Wide    |                          70 |              85 |              91 |            63 |          28 |                                  91 |
 
 All counts are per 1,400. False strikes and false balls refer to the physical path. The edge distance is an absolute margin in the eye's normalised units. The default physical umpire missed 7.50% here, compared with 7.57% in the ordinary path. This fixture deliberately removes pitch selection and swing decisions. Its miss rate depends on the locations presented and cannot establish an MLB error rate.
 
 ## Why a close play stays a physical decision for now
 
-[Base rulings](realism-bases.md) compare possession and contact against runner arrival. The trial resolves simultaneous events in favour of the runner because its out test requires the defense to be earlier. A real replay of a tie can leave either initial call in place. [MLB's account of the replay room](https://www.mlb.com/news/what-happens-during-mlb-replay-reviews) explains that many close plays go unchallenged and a ruling can stand with inconclusive video. An overturn fraction among reviewed plays cannot tell us the chance of a wrong initial call among all close plays.
+[Base rulings](realism-bases.md) compare possession and contact against runner arrival. The engine resolves simultaneous events in favour of the runner because its out test requires the defense to be earlier. A real replay of a tie can leave either initial call in place. [MLB's account of the replay room](https://www.mlb.com/news/what-happens-during-mlb-replay-reviews) explains that many close plays go unchallenged and a ruling can stand with inconclusive video. An overturn fraction among reviewed plays cannot tell us the chance of a wrong initial call among all close plays.
 
-The setup already names first-, second- and third-base umpires. The live [setup validation](../packages/engine/src/steps/advance.ts) and [save validation](../packages/engine/src/save/index.ts) currently check only the plate umpire. The eye parameters describe the strike zone. No validated base-specific error distribution or replay decision path is available in this trial. Preserve deterministic physical calls at every base, including force and tag plays at home.
+The setup already names first-, second- and third-base umpires. The live [setup validation](../packages/engine/src/steps/advance.ts) and [save validation](../packages/engine/src/save/index.ts) currently check only the plate umpire. The eye parameters describe the strike zone. No validated base-specific error distribution or replay decision path is available for this release. Preserve deterministic physical calls at every base, including force and tag plays at home.
 
 ## A possible later experiment
 

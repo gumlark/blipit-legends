@@ -1,5 +1,6 @@
 import type {
   Bag,
+  Ballpark,
   BallPath,
   Effort,
   FielderNow,
@@ -10,6 +11,7 @@ import type {
   RunIntent,
   RunnerNow,
   ThrowTo,
+  Weather,
   Why,
 } from "../contract";
 import { clamp, hypot } from "../math";
@@ -59,6 +61,8 @@ export type PlayFact =
 
 /** How sure each fielder's hands and throws are: chance of a mistake, by player. */
 export interface Hands {
+  /** Fixed for the whole play. Supplied by the physical engine. */
+  weather?: Weather;
   drop: Record<PlayerId, number>;
   wild: Record<PlayerId, number>;
   /** How often a hard chance gets away: 1 for an average fielder, never when absent. */
@@ -124,9 +128,10 @@ const effortOf = (play: LivePlay, f: FielderNow, inAir: boolean): Effort => {
   return f.ran > (inAir ? 3 : 5.5) && f.ran > 0.9 * flatOut ? "running" : "routine";
 };
 
-const moveFielder = (play: LivePlay, f: FielderNow) => {
+const moveFielder = (play: LivePlay, f: FielderNow, park?: Ballpark) => {
   if (play.tick < f.busyUntil && !f.lunge) {
     if (f.vx !== 0 || f.vz !== 0) moveToward(f, null);
+    if (park?.fence) [f.x, f.z] = insidePark([f.x, f.z], park);
     return;
   }
   const intent = play.intents[f.id];
@@ -140,8 +145,8 @@ const moveFielder = (play: LivePlay, f: FielderNow) => {
   // Off the ground, nobody stops or turns.
   if (f.lunge && intent?.do !== "dive") drift(f);
   else moveToward(f, to);
-  if (isSurelyIn(f.x, f.z)) return;
-  [f.x, f.z] = insidePark([f.x, f.z]);
+  if (isSurelyIn(f.x, f.z, park)) return;
+  [f.x, f.z] = insidePark([f.x, f.z], park);
 };
 
 const moveRunner = (
@@ -225,6 +230,7 @@ const throwBall = (
       f.arm * (1 + clamp(dice.normal("arm", play.throws), -2, 2) * 0.04),
       wild ? side * 3.2 : 0,
       play.tick,
+      hands.weather,
     ),
     to,
     wild,
@@ -284,11 +290,17 @@ const putOut = (
 };
 
 /** Will a fielder who has left the feet have a better chance at the ball a moment from now? */
-const getsEasier = (play: LivePlay, f: FielderNow, path: BallPath, far: number): boolean => {
+const getsEasier = (
+  play: LivePlay,
+  f: FielderNow,
+  path: BallPath,
+  far: number,
+  park?: Ballpark,
+): boolean => {
   if (!f.lunge || play.tick + 1 >= f.lunge.until) return false;
   if (path.leaves && play.tick + 1 >= path.leaves.tick) return false;
   const [now, next] = [ballAt(path, play.tick), ballAt(path, play.tick + 1)];
-  const { reach, top } = lungeReach(f.lunge.how, [f.x, f.z]);
+  const { reach, top } = lungeReach(f.lunge.how, [f.x, f.z], park);
   if (next.height > top || next.landed !== now.landed) return false;
   const then = distance([f.x + f.vx / TICKS, f.z + f.vz / TICKS], [next.x, next.z]);
   // At full stretch, the glove waits for the ball to come as near as it will; over the fence, as low.
@@ -298,9 +310,16 @@ const getsEasier = (play: LivePlay, f: FielderNow, path: BallPath, far: number):
 
 type Lunge = "dive" | "leap";
 /** Chance that an average fielder doesn't come up with a ball at the end of a dive or a leap. */
-const hardness = (f: FielderNow, how: Lunge, far: number, height: number, inAir: boolean) => {
+const hardness = (
+  f: FielderNow,
+  how: Lunge,
+  far: number,
+  height: number,
+  inAir: boolean,
+  park?: Ballpark,
+) => {
   const { standing, dive } = REACH;
-  const { top } = lungeReach(how, [f.x, f.z]);
+  const { top } = lungeReach(how, [f.x, f.z], park);
   if (how === "leap") {
     const up = clamp((height - standing.top) / (top - standing.top), 0, 1);
     // There is time to set the feet at the fence, and none under a line drive.
@@ -347,14 +366,14 @@ const moveBall = (
     for (const f of play.fielders) {
       const far = distance([f.x, f.z], [at.x, at.z]);
       const limits = f.lunge
-        ? lungeReach(f.lunge.how, [f.x, f.z])
+        ? lungeReach(f.lunge.how, [f.x, f.z], hands.weather?.park)
         : f.spot === "P" && batted
           ? REACH.pitcher
           : REACH.standing;
       const reach = Math.max(limits.reach, ball.mode === "thrown" ? 1.5 : 0);
       // Under a glove held out flat, or over one held up.
       if (tick < f.busyUntil || at.height > limits.top || far >= reach || far >= least) continue;
-      if (getsEasier(play, f, ball.path, far)) continue;
+      if (getsEasier(play, f, ball.path, far, hands.weather?.park)) continue;
       least = far;
       near = f;
       glove = reach;
@@ -382,7 +401,8 @@ const moveBall = (
       const gets = dice.chance("lunge", near.spot, leaving.until);
       if (
         gets <
-        (hands.hard[near.id] ?? 0) * hardness(near, leaving.how, least, at.height, inAir)
+        (hands.hard[near.id] ?? 0) *
+          hardness(near, leaving.how, least, at.height, inAir, hands.weather?.park)
       ) {
         // Off the end of the glove, and on its way.
         land(play, near, "missed");
@@ -400,7 +420,10 @@ const moveBall = (
     endLunge(play, near);
     near.busyUntil = tick + 40;
     const angle = dice.chance("bobble", play.errors.length) * 6.283;
-    release(play, loosePath(angle, 2 + 3 * dice.chance("kick"), tick, [at.x, at.z]));
+    release(
+      play,
+      loosePath(angle, 2 + 3 * dice.chance("kick"), tick, [at.x, at.z], hands.weather?.park),
+    );
     if (play.foul) {
       play.over = "foul";
       facts.push({ type: "ballOver", how: "foul", tick });
@@ -432,7 +455,7 @@ export const tickPlay = (
   for (const f of play.fielders) {
     clock?.previous.set(f, [f.x, f.z]);
     lunge(play, f, facts);
-    moveFielder(play, f);
+    moveFielder(play, f, hands.weather?.park);
     if (held?.by !== f.id || play.tick < f.busyUntil) continue;
     const intent = play.intents[f.id];
     if (intent?.do !== "throw") continue;

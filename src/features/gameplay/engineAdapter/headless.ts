@@ -1,16 +1,11 @@
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
-import {
-  type ManagerChoices,
-  type NewEngine,
-  type NewGame,
-  throwPitch,
-} from "@feat/gameplay/context/newEngine";
+import { type ManagerChoices, type NewGame, throwPitch } from "@feat/gameplay/context/newEngine";
 import type { HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { MAX_PITCHES, setUpGame, withOwnRandomness } from "@feat/gameplay/sim/headless";
 import { appLog } from "@shared/utils/logger";
 import { getSeed } from "@shared/utils/rng";
 
-import { newEngine } from "./session";
+import { loadGameEngine } from "./session";
 
 /** A game takes half a second or more, so the page gets a turn this often. */
 const TURN_MS = 30;
@@ -32,10 +27,10 @@ const letPageGoOn = (): Promise<void> =>
  * nothing.
  * @returns Null when the new engine can't play these teams.
  */
-export const runNewEngineGameSim = async (
-  { setup }: Pick<HeadlessGameOptions, "setup">,
-  engine: NewEngine = newEngine,
-): Promise<HeadlessGame | null> => {
+export const runNewEngineGameSim = async ({
+  setup,
+}: Pick<HeadlessGameOptions, "setup">): Promise<HeadlessGame | null> => {
+  const engine = await loadGameEngine();
   const choices: ManagerChoices = {
     managerMode: false,
     managedTeam: 0,
@@ -47,7 +42,6 @@ export const runNewEngineGameSim = async (
     try {
       return engine.start(setUpGame(setup), getSeed() ?? 0);
     } catch (error) {
-      if (engine.requiresPhysics) throw error;
       appLog.error("The new engine can't play these teams:", error);
       return null;
     }

@@ -357,7 +357,7 @@ const start = (teams: State, seed: number): Session => {
   return { running, view: show(state, running), closed: [], notes: [] };
 };
 
-export const engineFor = (physics?: BatPhysics): NewEngine => ({
+const engineFor = (physics?: BatPhysics): NewEngine => ({
   ...(physics && { requiresPhysics: true }),
   start,
   act: (game, action) => act(game as Session, action, physics),
@@ -365,4 +365,11 @@ export const engineFor = (physics?: BatPhysics): NewEngine => ({
   open: openStored,
   carryOver: carryOverGame,
 });
+/** CPU and live games require the same loaded port before the first play. */
+export const loadGameEngine = async (): Promise<NewEngine> => {
+  const { loadPhysics } = await import("@gumlark/blipit-physics");
+  return engineFor(await loadPhysics());
+};
+
+/** Dependency-free reference used by comparison fixtures. */
 export const newEngine = engineFor();

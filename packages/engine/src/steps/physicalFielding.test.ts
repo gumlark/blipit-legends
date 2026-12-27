@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { PI } from "../math";
 import { armSpeed, fieldSpeed, firstStep, onField, runSpeed } from "../people";
-import type { BatPhysics } from "../physics";
+import { ballAt, type BatPhysics, loosePath, thrownPath } from "../physics";
 import { diceFor } from "../random";
 import { testSetup } from "../testing";
 import { createGame } from "./advance";
@@ -17,8 +18,16 @@ const gameWith = (condition?: number) => {
   return game;
 };
 
-const field = (condition?: number, physical = true) => {
+const field = (condition?: number, physical = true, turns = 0, stamina = 0, pitches = 0) => {
   const game = gameWith(condition);
+  for (const side of [0, 1] as const) {
+    const team = game.now.teams[side];
+    team.pitches = pitches;
+    for (const player of Object.values(game.setup.teams[side].players)) {
+      player.ratings.stamina = stamina;
+      team.turns[player.id] = turns;
+    }
+  }
   const play = startPlay(
     game,
     diceFor(8, 0),
@@ -39,7 +48,61 @@ const field = (condition?: number, physical = true) => {
   return { play, hands, ss };
 };
 
-describe("the condition of the players in the physical trial", () => {
+describe("the air around a field throw", () => {
+  const throwAt = (along: number, across: number, celsius = 22.2) => {
+    const path = thrownPath([0, -67], [0, -7], 34, 0, 4, { wind: [across, along], celsius });
+    return { path, arrival: ballAt(path, 4 + path.lands) };
+  };
+  it("starts from the existing still-air time and moves arrival in the wind direction", () => {
+    const calm = throwAt(0, 0);
+    expect(calm.path).toEqual(thrownPath([0, -67], [0, -7], 34, 0, 4));
+    const head = throwAt(-8, 0),
+      tail = throwAt(8, 0);
+    expect(head.path.lands).toBeGreaterThan(calm.path.lands);
+    expect(tail.path.lands).toBeLessThan(calm.path.lands);
+    for (const throw_ of [head, tail]) {
+      expect(throw_.arrival.z).toBeCloseTo(-7, 3);
+      expect(throw_.arrival.height).toBe(0);
+      expect(Math.abs(throw_.path.lands / calm.path.lands - 1)).toBeLessThan(0.1);
+    }
+    expect(throwAt(0, 0, 35).path.lands).toBeLessThan(throwAt(0, 0, 5).path.lands);
+  });
+  it("drifts in a crosswind even when the thrower picked the same bag", () => {
+    const right = throwAt(0, 8),
+      left = throwAt(0, -8);
+    expect(right.arrival.x).toBeGreaterThan(0.05);
+    expect(left.arrival.x).toBe(-right.arrival.x);
+    expect(left.path.lands).toBe(right.path.lands);
+    expect(throwAt(0, 8)).toEqual(right);
+    expect(right.path.points.every((p, i) => !i || p[0] > right.path.points[i - 1]![0])).toBe(true);
+  });
+  it("stops a missed target and a loose ball at the configured wall", () => {
+    const park = {
+      fence: [
+        [-45, 70, 3],
+        [45, 70, 3],
+      ],
+    } as const;
+    const weather = { park, wind: [0, 0] as const, celsius: 22.2 };
+    const wall = thrownPath([0, -7], [0, -67], 34, 0, 4, weather);
+    const empty = thrownPath([0, -7], [0, -67], 34, 0, 4);
+    const roll = loosePath(PI, 9, 4, [0, -65], park);
+    for (const path of [wall, roll]) {
+      const z = path.points.at(-1)![3];
+      expect(z).toBeGreaterThan(-70);
+      expect(z).toBeLessThan(-69);
+    }
+    expect(empty.points.at(-1)![3]).toBeLessThan(-70);
+  });
+  it("uses weather from setup only for a physical throw", () => {
+    const game = gameWith(1);
+    game.setup.weather = { wind: [3, -2], celsius: 20 };
+    expect(handsOf(game, true).weather).toEqual(game.setup.weather);
+    expect(handsOf(game).weather).toBeUndefined();
+  });
+});
+
+describe("the condition of the players in the physical game", () => {
   it("leaves the ordinary game and a rested player's rates unchanged", () => {
     const usual = field(1, false);
     expect(field(0, false)).toEqual(usual);
@@ -62,6 +125,27 @@ describe("the condition of the players in the physical trial", () => {
     const slow = { ...ss, ratings: { ...ss.ratings, speed: -19, fielding: -20 } };
     expect(onField(slow, true).ratings).toMatchObject({ speed: -20, fielding: -20 });
   });
+  it("uses actual turns and stamina for rested position players, with a single cap", () => {
+    const early = field(undefined, true, 3),
+      late = field(undefined, true, 5),
+      deep = field(undefined, true, 15);
+    expect(early).toEqual(field(undefined));
+    expect(late.ss.arm).toBeLessThan(early.ss.arm);
+    expect(late.play.runners[0]!.speed).toBeLessThan(early.play.runners[0]!.speed);
+    expect(late.hands.wild[late.ss.id]!).toBeGreaterThan(early.hands.wild[early.ss.id]!);
+    expect(field(undefined, true, 5, 8)).toEqual(early);
+    expect(field(undefined, true, 3, -8).ss.arm).toBeLessThan(early.ss.arm);
+    expect(deep).toEqual(field(0, true, 15));
+    expect(field(0.5, true, 5)).toEqual(field(0.5, true, 0));
+    expect(field(0, false, 15)).toEqual(field(1, false, 0));
+  });
+  it("uses the active pitcher’s workload even with no batting turns", () => {
+    const fresh = field(1),
+      late = field(1, true, 0, 0, 115);
+    const arm = (p: typeof fresh) => p.play.fielders.find((f) => f.spot === "P")!.arm;
+    expect(arm(late)).toBeLessThan(arm(fresh));
+    expect(late.ss).toEqual(fresh.ss);
+  });
   it("feeds the existing runner, fielder and throwing curves once", () => {
     const well = field(1),
       some = field(0.5),
@@ -78,7 +162,7 @@ describe("the condition of the players in the physical trial", () => {
     expect(worn.hands.hard[id]!).toBeGreaterThan(well.hands.hard[id]!);
   });
   it("threads the physical option through delivery and a live steal after restoring a pitch", () => {
-    const trial: BatPhysics = {
+    const bat: BatPhysics = {
       sweepSphereCapsule: () => {
         throw new Error("taken pitch");
       },
@@ -88,7 +172,7 @@ describe("the condition of the players in the physical trial", () => {
       const going = work.game.setup.teams[0].lineup[1]!.id;
       work.game.now.going = going;
       work.game.now.bases[0] = { id: going, earned: true, pitcher: "P" };
-      const physics = physical ? trial : undefined;
+      const physics = physical ? bat : undefined;
       deliver(
         work,
         { at: "delivery", plan: { kind: "fastball", target: { x: 0, y: 0 } } },

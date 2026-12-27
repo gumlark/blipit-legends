@@ -97,12 +97,16 @@ export const someNewGame: NewGame = { view: createFreshGameState(["A", "B"]), no
 type EngineGame = Session["running"]["game"];
 
 /** A game on the new engine, behind the same reducer that the screens use. */
-export const startNewEngineGame = (seed = 1, payload: Record<string, unknown> = {}) => {
+export const startNewEngineGame = (
+  seed = 1,
+  payload: Record<string, unknown> = {},
+  engine: NewEngine = newEngine,
+) => {
   const log: string[] = [];
   const write = (action: LogAction) => {
     if (action.type === "log" && action.payload) log.push(action.payload);
   };
-  const reduce = withNewEngine(withPlayEvents(reducer(write)), { current: newEngine }, (line) =>
+  const reduce = withNewEngine(withPlayEvents(reducer(write)), { current: engine }, (line) =>
     log.push(line),
   );
   let sim: TwoEngineState = {

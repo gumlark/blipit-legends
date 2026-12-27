@@ -45,14 +45,15 @@ describe("what the new engine is told before the first pitch", () => {
     expect(bullpen).toEqual(expect.arrayContaining([third, fourth]));
   });
 
-  it("passes on how rested a pitcher is, and only a pitcher", () => {
+  it("passes on the starting condition of pitchers and position players", () => {
     const rested = structuredClone(state);
     const home = rested.playerOverrides[1];
     const arm = rested.rosterPitchers[1][1];
     const batter = rested.lineupOrder[1][0];
     home[arm] = { ...home[arm], condition: 0.4, startsSoon: true };
     home[batter] = { ...home[batter], condition: 0.4 };
-    expect(JSON.stringify(setupFrom(rested, 1)).match(/"condition":0.4/g)).toHaveLength(1);
+    expect(setupFrom(rested, 1).teams[1].players[batter].condition).toBe(0.4);
+    expect(setupFrom(rested, 1).teams[1].players[arm].condition).toBe(0.4);
     expect(setupFrom(rested, 1).teams[1].players[arm].startsSoon).toBe(true);
     expect(JSON.stringify(setupFrom(state, 1))).not.toContain("condition");
   });

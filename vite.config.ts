@@ -6,7 +6,11 @@ import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
-import { chunkFileName } from "./scripts/broadcast/chunkFileName";
+import {
+  chunkFileName,
+  MAX_RAPIER_BYTES,
+  precacheWithPhysics,
+} from "./scripts/broadcast/chunkFileName";
 import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
 import { LongestFirst } from "./scripts/longestFirst";
@@ -123,6 +127,11 @@ export default defineConfig(({ mode }) => ({
       manifest: false,
       injectManifest: {
         rollupFormat: "es",
+        maximumFileSizeToCacheInBytes: MAX_RAPIER_BYTES,
+        manifestTransforms: [
+          (entries) =>
+            precacheWithPhysics(entries, (url) => readFileSync(path.join(__dirname, "dist", url))),
+        ],
         globPatterns: [
           "**/*.{js,css,html,woff2}",
           "images/**",
@@ -133,7 +142,6 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
-          "assets/physics/**",
           // Only for players who say yes to being recorded, and useless offline.
           "assets/recording/**",
           "**/*.worker-*.js",

@@ -2,6 +2,7 @@ import type { FieldView } from "../brains";
 import { fielderBrain, readPlay, runnerBrain } from "../brains";
 import type {
   Bag,
+  Ballpark,
   FielderNow,
   FieldSpot,
   Game,
@@ -10,6 +11,7 @@ import type {
   OutMade,
   PlayerId,
   RunnerNow,
+  Side,
   Strategy,
 } from "../contract";
 import { clamp } from "../math";
@@ -32,7 +34,9 @@ import {
   ballAt,
   battedPath,
   distance,
+  freshness,
   HOME,
+  insidePark,
   jumpOff,
   landingOf,
   LEG,
@@ -97,14 +101,19 @@ const alignment = (game: Game, from: Pick<PlayStart, "start" | "bunt">): Alignme
 /** Where everyone in the field waits for the next pitch. They come in for a bunt only once they see it. */
 export const readySpots = (game: Game): Record<FieldSpot, readonly [number, number]> => {
   const by = alignment(game, { start: "contact", bunt: false });
-  return Object.fromEntries(FIELD_SPOTS.map((spot) => [spot, readySpot(spot, by)])) as Record<
-    FieldSpot,
-    readonly [number, number]
-  >;
+  return Object.fromEntries(
+    FIELD_SPOTS.map((spot) => [spot, spotAt(spot, by, null, game.setup.weather?.park)]),
+  ) as Record<FieldSpot, readonly [number, number]>;
 };
 
-const spotAt = (spot: FieldSpot, by: Alignment, going: Bag | null): readonly [number, number] => {
-  const [x, z] = readySpot(spot, by);
+const spotAt = (
+  spot: FieldSpot,
+  by: Alignment,
+  going: Bag | null,
+  park?: Ballpark,
+): readonly [number, number] => {
+  const ready = readySpot(spot, by);
+  const [x, z] = park?.fence ? insidePark(ready, park) : ready;
   if (going === 2 && spot === (by.bats === "R" ? "2B" : "SS")) {
     // On his way since the pitcher moved.
     const [bx, bz] = BAG_AT[2];
@@ -126,13 +135,21 @@ export interface PlayStart {
   outs: OutMade[];
 }
 
+const activePlayer = (game: Game, side: Side, id: PlayerId, physical: boolean) => {
+  const player = playerOf(game.setup, side, id);
+  if (!physical) return player;
+  const team = game.now.teams[side];
+  const ready = team.fielders.P === id ? freshness(team.pitches, player.ratings.stamina) : 1;
+  return onField(player, physical, team.turns[id], ready);
+};
+
 export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = false): LivePlay => {
   const { setup, now } = game;
   const [off, def] = [batting(game), fielding(game)];
   const style = runningOf(game);
   const runner = (id: PlayerId, base: 0 | 1 | 2 | 3): RunnerNow => {
     const speed =
-      runSpeed(onField(playerOf(setup, off, id), physical)) * (1 + dice.normal("legs", id) * 0.02);
+      runSpeed(activePlayer(game, off, id, physical)) * (1 + dice.normal("legs", id) * 0.02);
     const goes = id === from.going;
     let along = base === 0 ? 0 : base * LEG + (goes ? LEAD[base] + style.lead : SECOND_LEAD[base]);
     let pace = 0;
@@ -167,8 +184,13 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
   const by = alignment(game, from);
   const fielders = FIELD_SPOTS.map((spot): FielderNow => {
     const id = now.teams[def].fielders[spot];
-    const player = onField(playerOf(setup, def, id), physical);
-    const [x, z] = spotAt(spot, by, from.start === "steal" ? goingTo : null);
+    const player = activePlayer(game, def, id, physical);
+    const [x, z] = spotAt(
+      spot,
+      by,
+      from.start === "steal" ? goingTo : null,
+      physical ? setup.weather?.park : undefined,
+    );
     return {
       id,
       spot,
@@ -207,7 +229,13 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
         ? { mode: "held", by: catcher, since: 0 }
         : {
             mode: "loose",
-            path: loosePath(dice.normal("away") * 0.6, 4 + 7 * dice.chance("far"), 0),
+            path: loosePath(
+              dice.normal("away") * 0.6,
+              4 + 7 * dice.chance("far"),
+              0,
+              undefined,
+              physical ? setup.weather?.park : undefined,
+            ),
           },
     fielders,
     runners,
@@ -252,7 +280,7 @@ const nearest = (play: LivePlay): PlayerId => {
     .reduce((best, f) => (far(f) < far(best) ? f : best)).id;
 };
 
-const viewOf = (play: LivePlay): FieldView => {
+const viewOf = (play: LivePlay, park?: Ballpark): FieldView => {
   const runners = running(play);
   const forced: Record<PlayerId, Bag> = {};
   for (const r of runners) {
@@ -261,6 +289,7 @@ const viewOf = (play: LivePlay): FieldView => {
   }
   const { ball } = play;
   return {
+    park,
     tick: play.tick,
     outs: play.outsBefore + play.outs.length,
     caught: play.caught,
@@ -277,8 +306,13 @@ const viewOf = (play: LivePlay): FieldView => {
   };
 };
 
-const think = (play: LivePlay, held: (id: PlayerId) => boolean, facts: PlayFact[]): void => {
-  const view = viewOf(play);
+const think = (
+  play: LivePlay,
+  held: (id: PlayerId) => boolean,
+  facts: PlayFact[],
+  park?: Ballpark,
+): void => {
+  const view = viewOf(play, park);
   const read = readPlay(view);
   const intents: LivePlay["intents"] = {};
   for (const f of play.fielders)
@@ -331,11 +365,11 @@ export const stepPlay = (
   physical = false,
 ): boolean => {
   if (play.tick === 0) sample(play);
-  if (play.tick % THINK === 0) think(play, held, facts);
+  if (play.tick % THINK === 0) think(play, held, facts, hands.weather?.park);
   const news = tickPlay(play, hands, dice, facts, physical);
   const over = isPlayOver(play, facts);
   if (over) endPlay(play, facts);
-  else if (news) think(play, held, facts);
+  else if (news) think(play, held, facts, hands.weather?.park);
   sample(play);
   return over;
 };
@@ -344,8 +378,9 @@ export const stepPlay = (
 export const handsOf = (game: Game, physical = false): Hands => {
   const def = fielding(game);
   const hands: Hands = { drop: {}, wild: {}, hard: {} };
+  if (physical && game.setup.weather) hands.weather = game.setup.weather;
   for (const spot of FIELD_SPOTS) {
-    const player = onField(playerOf(game.setup, def, game.now.teams[def].fielders[spot]), physical);
+    const player = activePlayer(game, def, game.now.teams[def].fielders[spot], physical);
     const { drop, wild } = mistakes(player, spot);
     hands.drop[player.id] = drop;
     hands.wild[player.id] = wild;

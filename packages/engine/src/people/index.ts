@@ -31,12 +31,27 @@ export const batSide = (batter: Player, pitcher: Player): Hand =>
 /** From 0, fresh, to 1. */
 export const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
 
-/** Same bounded cost as the hitter's pregame condition. The trial reads this temporary view
+/** Same bounded cost as the hitter's pregame condition. The field reads this temporary view
  * from the original team sheet once per action, never from an already reduced rating. */
 const conditionLoss = (player: Player): number => 4 * tired(player);
 
-export const onField = (player: Player, physical: boolean): Player => {
-  const lost = physical ? conditionLoss(player) : 0;
+/** The daily condition, stamina-adjusted batting turns and a pitcher's workload are
+ * overlapping signs of fatigue. Use the largest loss once and cap it at four points. */
+export const onField = (
+  player: Player,
+  physical: boolean,
+  turns = 0,
+  pitcherReadiness = 1,
+): Player => {
+  if (!physical) return player;
+  const lost = Math.min(
+    4,
+    Math.max(
+      conditionLoss(player),
+      powerLoss(lateTurns(player, turns)),
+      4 * (1 - pitcherReadiness),
+    ),
+  );
   if (lost === 0) return player;
   const { ratings } = player;
   return {
@@ -52,20 +67,26 @@ export const onField = (player: Player, physical: boolean): Player => {
 /** Turns at bat that stamina adds or takes away, at the same points as in Manager Mode's prompt. */
 const staminaSteps = (size: number): number => (size < 1 ? 0 : size < 5 ? 1 : 2);
 
+const lateTurns = (player: Player, turns: number) => {
+  const { stamina } = player.ratings;
+  const fresh = 3 + Math.sign(stamina) * staminaSteps(Math.abs(stamina));
+  return Math.min(8, Math.max(0, turns - fresh));
+};
+const powerLoss = (late: number) => Math.round(late * 0.72);
+
 /**
  * Ratings at the plate. A hitter who starts the day worn out is about 5% worse. From the fourth
  * turn at bat or so on, each one costs a little more, by the numbers that Manager Mode shows.
  */
 export const battingRatings = (player: Player, turns = 0): Ratings => {
-  const { contact, power, stamina } = player.ratings;
-  const fresh = 3 + Math.sign(stamina) * staminaSteps(Math.abs(stamina));
-  const long = Math.min(8, Math.max(0, turns - fresh));
+  const { contact, power } = player.ratings;
+  const long = lateTurns(player, turns);
   const lost = conditionLoss(player);
   if (lost === 0 && long === 0) return player.ratings;
   return {
     ...player.ratings,
     contact: contact - lost - Math.round(long * 1.26),
-    power: power - lost - Math.round(long * 0.72),
+    power: power - lost - powerLoss(long),
   };
 };
 /** What a pitcher starts the day with, 1 when rested. At worst 12% is missing. */

@@ -450,7 +450,7 @@ describe("over many games", () => {
   });
 });
 
-describe("the physical trial's close plays", () => {
+describe("close plays under physical rules", () => {
   const race = (bag: 1 | 2 | 3 | 4, gap: number) => {
     const from = (bag - 1) as 0 | 1 | 2 | 3;
     const [x, z] = BAG_AT[bag];

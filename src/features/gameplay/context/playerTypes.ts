@@ -30,7 +30,7 @@ export type PlayerCustomization = {
   /** Glove rating, 0-100. Absent until someone sets it: the game then uses the player's estimate. */
   fielding?: number;
   /**
-   * How rested a pitcher is, from 1 (fresh, also when absent) down to 0. Set for league games.
+   * How rested a player is, from 1 (fresh, also when absent) down to 0. League games supply pitcher rest.
    * Only the new engine reads it.
    */
   condition?: number;

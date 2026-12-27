@@ -399,7 +399,7 @@ export const tickLive = (work: Work, phase: At<"live">, physical = false): void 
 const isRobbed = ({ caught, launch, landing }: At<"live">["play"], { weather }: Setup): boolean =>
   caught &&
   launch !== null &&
-  !isSurelyIn(...landing!) &&
+  !isSurelyIn(...landing!, weather?.park) &&
   battedPath(launch, 0, weather).leaves?.how === "fence";
 
 /** A pitch that got away counts only when someone moved up on it, a stolen base aside. */

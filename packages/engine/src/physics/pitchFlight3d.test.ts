@@ -248,11 +248,15 @@ describe("physical strike zone", () => {
           { pitcher: { ...base, control }, batter: base, sameSide: false, fresh: 1 },
           dice,
         );
-        const { outsideBy } = pitchAtPlate(raw, {
-          throws: i % 2 ? "R" : "L",
-          movement: 0,
-          batterHeightCm: i % 3 === 0 ? 165 : 200,
-        }, dice);
+        const { outsideBy } = pitchAtPlate(
+          raw,
+          {
+            throws: i % 2 ? "R" : "L",
+            movement: 0,
+            batterHeightCm: i % 3 === 0 ? 165 : 200,
+          },
+          dice,
+        );
         const truth = outsideBy <= 0;
         if (truth) strikes++;
         if (truth !== umpireSeesStrike(raw.spot, { missRate: 0, zone: "average" }, dice, outsideBy))

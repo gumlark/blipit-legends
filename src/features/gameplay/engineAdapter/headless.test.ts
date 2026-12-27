@@ -7,6 +7,7 @@ import type { ExhibitionGameSetup } from "@storage/types";
 import { makeNewEngineTeams, startNewEngineGame } from "@test/helpers/newEngine";
 
 import { runNewEngineGameSim } from "./headless";
+import { loadGameEngine } from "./session";
 
 const teams = makeNewEngineTeams();
 const setup: ExhibitionGameSetup & { seed: string } = {
@@ -35,7 +36,11 @@ const setup: ExhibitionGameSetup & { seed: string } = {
 describe("runNewEngineGameSim", () => {
   it("plays the game that somebody who watches it sees", async () => {
     reinitSeed(setup.seed);
-    const watched = startNewEngineGame(getSeed()!, buildSetTeamsPayload(setup));
+    const watched = startNewEngineGame(
+      getSeed()!,
+      buildSetTeamsPayload(setup),
+      await loadGameEngine(),
+    );
     watched.playOut();
 
     const { finalState, rngState } = (await runNewEngineGameSim({ setup }))!;

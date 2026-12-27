@@ -155,13 +155,14 @@ describe("batted paths through different parks", () => {
     expect(Math.abs(-wz * RADIUS - (x1 - x) / seconds)).toBeLessThan(0.3);
   });
 
-  it("keeps foul flies dead on both sides, and leaves legacy launches unchanged", () => {
+  it("keeps foul flies dead and honors only valid explicit fences for old launches", () => {
     for (const spray of [-56, 56]) {
       expect(battedPath({ ...launch, spray }, 100, weather).leaves?.how).toBe("foul");
     }
-    expect(battedPath(base, 100, { ...weather, park: testPark(2, 101) })).toEqual(
-      battedPath(base, 100, weather),
-    );
+    const original = battedPath(base, 100, weather);
+    expect(original.leaves).toBeNull();
+    expect(battedPath(base, 100, { ...weather, park: testPark(2, -1) })).toEqual(original);
+    expect(battedPath(base, 100, { ...weather, park: testPark(2, 101) }).leaves?.how).toBe("fence");
   });
 });
 

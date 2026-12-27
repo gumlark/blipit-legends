@@ -98,9 +98,10 @@ const between = (a: BallKey, b: BallKey, t: number): BallKey => {
 export const partOf = (keys: BallKey[], from: number, until: number): BallKey[] => {
   const at = (t: number): BallKey => {
     const after = keys.findIndex((key) => key.t >= t);
-    if (after === 0) return { t, at: keys[0].at };
+    if (after === 0) return { ...keys[0], t };
     if (after < 0) return { t, at: keys[keys.length - 1].at };
-    return between(keys[after - 1], keys[after], t);
+    if (keys[after].t === t) return keys[after];
+    return { ...between(keys[after - 1], keys[after], t), spin: keys[after - 1].spin };
   };
   const inside = keys.filter(({ t }) => t > from + 1e-3 && t < until - 1e-3);
   return [at(from), ...inside, at(until)];

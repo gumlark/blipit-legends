@@ -1,4 +1,4 @@
-import type { FielderNow, GroundSpot, RunnerNow } from "../contract";
+import type { Ballpark, FielderNow, GroundSpot, RunnerNow } from "../contract";
 import { clamp, hypot } from "../math";
 import { TICKS } from "./ball";
 import { isAtFence } from "./field";
@@ -111,7 +111,7 @@ export const REACH = {
   pitcher: { reach: 0.5, top: 2.4 },
 } as const;
 /** How far someone in a dive or a leap reaches from this spot. */
-export const lungeReach = (how: "dive" | "leap", spot: GroundSpot) =>
-  how === "leap" && isAtFence(spot) ? REACH.fence : REACH[how];
+export const lungeReach = (how: "dive" | "leap", spot: GroundSpot, park?: Ballpark) =>
+  how === "leap" && isAtFence(spot, park) ? REACH.fence : REACH[how];
 /** Seconds a dive and a leap last. */
 export const LUNGE_LASTS = { dive: 0.35, leap: 0.45 };

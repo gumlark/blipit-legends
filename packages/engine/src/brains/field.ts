@@ -149,7 +149,7 @@ const lungeFor = (view: FieldView, me: Me): FieldIntent | null => {
     const far = distance(then, [x, z]);
     if (height <= standing.top && far <= standing.reach) return null;
     const how = height > standing.top ? "leap" : "dive";
-    const { reach, top } = lungeReach(how, then);
+    const { reach, top } = lungeReach(how, then, view.park);
     if (height > top || far > reach || (how === "leap" && landed)) continue;
     if (!best || far < best.far) best = { far, at: [x, z], ahead, how };
   }
@@ -172,13 +172,13 @@ export const fielderBrain = (view: FieldView, read: Reading, id: PlayerId): Fiel
   if (reaches || read.chaser === id) {
     const now = view.intents[id];
     if (me.lunge && now && (now.do === "dive" || now.do === "leap")) return now;
-    return lungeFor(view, me) ?? { do: "go", to: insidePark(reaches ?? read.meetAt) };
+    return lungeFor(view, me) ?? { do: "go", to: insidePark(reaches ?? read.meetAt, view.park) };
   }
   if (read.relay?.id === id) return { do: "go", to: read.relay.at };
   for (const bag of [1, 2, 3, 4] as const) if (read.cover[bag] === id) return { do: "cover", bag };
   // On a ball to the right side the pitcher breaks for first, needed or not.
   if (me.spot === "P" && view.ball.mode === "batted" && !read.inAir && read.meetAt[0] > 4)
     return { do: "go", to: BREAK };
-  if (read.backup === id) return { do: "go", to: insidePark(read.backupAt) };
+  if (read.backup === id) return { do: "go", to: insidePark(read.backupAt, view.park) };
   return { do: "hold" };
 };
