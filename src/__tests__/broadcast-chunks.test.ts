@@ -5,6 +5,7 @@ import {
   chunkFileName,
   MAX_RAPIER_BYTES,
   precacheWithPhysics,
+  startupModules,
 } from "../../scripts/broadcast/chunkFileName";
 
 describe("broadcast chunk names", () => {
@@ -48,6 +49,35 @@ describe("broadcast chunk names", () => {
     );
     expect(name("/project/node_modules/@gumlark/blipit-physics/index.js")).toBe(
       "assets/[name]-[hash].js",
+    );
+  });
+
+  it("keeps static startup dependencies in Classic across chunk layouts", () => {
+    const entry = "C:\\project\\src\\startGame.tsx";
+    const router = "/project/src/router.tsx";
+    const voices = "/project/packages/broadcast/src/voices/studioVoices.ts";
+    const people = "/project/packages/scene3d/src/motion/recorded/people.ts";
+    const modules = new Map([
+      [entry, { importedIds: [router], dynamicallyImportedIds: [renderer] }],
+      [router, { importedIds: [voices], dynamicallyImportedIds: [] }],
+      [voices, { importedIds: [people], dynamicallyImportedIds: [] }],
+      [people, { importedIds: [router], dynamicallyImportedIds: [] }],
+      [renderer, { importedIds: [people], dynamicallyImportedIds: [] }],
+    ]);
+    const startup = startupModules(modules.keys(), (id) => modules.get(id) ?? null);
+    expect(startup).toEqual(new Set([entry, router, voices, people]));
+    const name = (ids: string[]) =>
+      chunkFileName({ moduleIds: ids, facadeModuleId: null }, startup);
+    expect(name([renderer, voices])).toBe("assets/[name]-[hash].js");
+    expect(name([people, renderer])).toBe("assets/[name]-[hash].js");
+    const optional = "assets/broadcast/[name]-[hash].js";
+    expect(name([renderer])).toBe(optional);
+    expect(name([people, "/project/node_modules/three/build/three.module.js"])).toBe(optional);
+    expect(
+      name([voices, "/project/packages/broadcast/src/components/BroadcastStage/index.tsx"]),
+    ).toBe(optional);
+    expect(name([voices, "/project/node_modules/@dimforge/rapier3d-compat/index.js"])).toBe(
+      "assets/physics/rapier-[hash].js",
     );
   });
 

@@ -372,7 +372,14 @@ export const loadGameEngine = async (initial?: {
   active: () => boolean;
 }): Promise<GameEngine> => {
   const physics = await loadGamePhysics();
-  if (initial) await prepareBodies(physics, initial.rosters, initial.active);
+  // The scoreboard and the first save need the engine, not 40 cold solves.
+  // A play can request a fit immediately. Both paths use the same synchronous
+  // cache, so a miss never changes the body or the outcome of a play.
+  if (initial) {
+    void prepareBodies(physics, initial.rosters, initial.active).catch((error: unknown) => {
+      appLog.warn("Could not prepare player movement in advance", error);
+    });
+  }
   return engineFor(physics);
 };
 

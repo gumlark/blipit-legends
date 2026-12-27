@@ -28,7 +28,7 @@ The baseline is staging revision `084dd98a5`. The comparison movies hold the ori
 
 From the appropriate workspace, run Vitest against `bodyRig.test.ts`, `bodyFit.test.ts`, `fieldersRig.test.ts`, `tagResume.test.ts`, `referee/support.test.ts`, `recordedLanding.test.ts`, `recordedDoubles.test.ts`, `followTrack.test.ts`, `runnerContinuity.test.ts` and `smoothness.test.ts`. Use the [baseball review skills](baseball-realism-review.md) for a separate real-speed review.
 
-A cold group of nine distinct rig solves in a local Chromium development build took 189 ms on desktop and 648 ms at 390 px with 4× CPU throttling. A hundred repeated group lookups took 0.5 and 2 ms respectively. These are individual observations on one PC, not hardware phone measurements. Opening a game now prepares measured players in batches with opportunities for the browser to process input between them. Each individual solve is synchronous.
+A cold group of nine distinct rig solves in a local Chromium development build took 189 ms on desktop and 648 ms at 390 px with 4× CPU throttling. A hundred repeated group lookups took 0.5 and 2 ms respectively. These are individual observations on one PC, not hardware phone measurements. Opening a game prepares measured players in the background with opportunities for the browser to process input between them. The scoreboard and initial save do not wait for the entire roster. A play uses the same cache and can request a player immediately. Each individual solve is synchronous.
 
 Run `yarn tsx scripts/physics/benchmark.ts 250 3001` to check two roster distributions and completed game invariants. These synthetic rosters test general game balance. The per-build comparisons and contact tests separately exercise measured players.
 

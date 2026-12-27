@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
+import * as physics from "./physics";
 import { currentMovement, loadGamePhysics, prepareBodies } from "./physics";
 
 it("yields between expensive players, skips absent measurements and stops after navigation", async () => {
@@ -27,6 +28,29 @@ it("yields between expensive players, skips absent measurements and stops after 
   );
   expect(calls).toEqual([172]);
   expect(yields).toBe(1);
+});
+
+it("lets the game start while other players are waiting for their first solve", async () => {
+  const { loadGameEngine } = await import("./session");
+  await loadGamePhysics();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const warm = vi.spyOn(physics, "prepareBodies").mockReturnValueOnce(pending);
+  try {
+    const ready = loadGameEngine({ rosters: [{}, {}], active: () => true });
+    // Bound the failure path too. A blocked start would wait for the next task.
+    const result = await Promise.race([
+      ready,
+      new Promise<null>((resolve) => setTimeout(resolve, 0, null)),
+    ]);
+    expect(warm).toHaveBeenCalledOnce();
+    expect(result?.requiresPhysics).toBe(true);
+  } finally {
+    release();
+    warm.mockRestore();
+  }
 });
 
 it("fits a player by body dimensions and shares the actual solver result with the camera", async () => {
