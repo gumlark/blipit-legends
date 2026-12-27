@@ -75,6 +75,9 @@ it("preserves the drift and timing of a deflected throw between the hand and glo
   const bounced = recordedThrow(thrown, 0.5, 1, 1.5, [0, 1.6, 0], [2, 1, 12]);
   expect(bounced.at(-1)!.from[1]).toBe(BALL_RADIUS);
   expect(bounced.at(-1)!.continuation).toBe(false);
+  const short = recordedThrow(thrown, 0.4005, 1, 1.4005, [0, 1.6, 0], [2, 0.1, 12]);
+  expect(short.at(-1)!.from[1]).toBe(BALL_RADIUS);
+  expect(short.at(-1)!.t0).toBeCloseTo(1.4, 6);
 });
 it("keeps the actual physical hops, spin and glove time when sampling live play and scrubbing backwards", async () => {
   const game = startNewEngineGame(1, {}, await loadGameEngine());

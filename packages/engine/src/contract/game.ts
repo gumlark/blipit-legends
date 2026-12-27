@@ -258,6 +258,8 @@ export interface BallPath {
   spins?: [tick: number, x: number, y: number, z: number][];
   /** Ticks from the release until it touches the ground or a wall: no catch is an out after that. */
   lands: number;
+  /** Relative target crossing on a throw, distinct from a short hop or a missed catch. */
+  arrives?: number;
   /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
   leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
 }
@@ -322,7 +324,17 @@ export interface LivePlay {
   /** Players who handled the ball since the last out. */
   handled: PlayerId[];
   /** Mistakes. The scorer decides afterwards which of them were errors. */
-  errors: { id: PlayerId; tick: number; how: "drop" | "throw"; inAir: boolean; effort: Effort }[];
+  errors: {
+    id: PlayerId;
+    tick: number;
+    how: "drop" | "throw";
+    inAir: boolean;
+    effort: Effort;
+    /** A failed reception of a throw rather than a batted ball. */
+    receivedThrow?: boolean;
+    /** Bag where securing the throw in time would have retired a forced runner. */
+    forceAt?: Bag;
+  }[];
   caught: boolean;
   infieldFly: boolean;
   over: "fence" | "bounce" | "foul" | null;

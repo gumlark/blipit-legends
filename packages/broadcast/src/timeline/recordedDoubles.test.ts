@@ -1,4 +1,4 @@
-import { distance, SECOND } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance, SECOND } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import {
@@ -36,6 +36,8 @@ const double = async (seed: number, pitch: number) => {
   const runner = script.actors.find((a) => a.role === "batter")!;
   const receiver = script.actors.find((a) => a.playerId === caught.by)!;
   return {
+    event,
+    caught,
     script,
     runner,
     receiver,
@@ -46,11 +48,104 @@ const double = async (seed: number, pitch: number) => {
   };
 };
 
+it("a loose relay skips away from second without a tag or possession until recovered", async () => {
+  // The same close race, but the shortstop fails to squeeze the throw.
+  const { event, caught, contact, heldAt } = await double(2, 129);
+  const recorded = event.recorded!;
+  const { by, tick, effort } = caught;
+  const [x, z] = SECOND;
+  const script = buildPlayScript(
+    {
+      ...event,
+      recorded: {
+        ...recorded,
+        steps: [
+          ...recorded.steps.filter((s) => s !== caught),
+          {
+            type: "misplayed",
+            by,
+            how: "drop",
+            tick,
+            effort,
+            deflection: {
+              startTick: tick,
+              lands: 18,
+              leaves: null,
+              points: [
+                [0, x, 1, z],
+                [18, x + 0.4, 0, z],
+                [24, x + 0.5, 0.18, z],
+                [32, x + 0.6, 0, z],
+                [60, x + 0.9, 0, z],
+              ],
+            },
+          },
+          { type: "fielded", by, tick: tick + 60, inAir: false, effort },
+        ],
+      },
+    },
+    { stage: null, pacing: "realistic" },
+  );
+  const recovery = contact + (tick + 60) / TICKS;
+  const receiver = script.actors.find((a) => a.playerId === by)!;
+  expect(
+    receiver.segments.some((s) => s.motion === "field_tag" || s.motion === "field_pivot"),
+  ).toBe(false);
+  expect(
+    script.ball.some((s) => s.kind === "held" && s.t1 > heldAt && s.t0 < recovery - 1e-6),
+  ).toBe(false);
+  expect(
+    script.ball.some(
+      (s) => s.kind === "held" && s.by === receiver.role && Math.abs(s.t0 - recovery) < 1e-6,
+    ),
+  ).toBe(true);
+  // Scrub in both directions. The sampled player track has no such rebound.
+  for (const tickAfter of [18, 24, 32, 24, 18]) {
+    const ball = sampleBall(script, heldAt + tickAfter / TICKS)!;
+    expect(ball[1]).toBeCloseTo(tickAfter === 24 ? 0.18 : BALL_RADIUS, 5);
+  }
+  expect(sampleBall(script, recovery + 0.01)).toEqual(
+    handPoint(receiver, recovery + 0.01, "glove"),
+  );
+}, 45000);
+
+it("a throw that goes through untouched never snaps to the glove or cues a tag", async () => {
+  const { event, caught, heldAt } = await double(2, 129);
+  const recorded = event.recorded!;
+  const { by, tick, effort } = caught;
+  const script = buildPlayScript(
+    {
+      ...event,
+      recorded: {
+        ...recorded,
+        steps: recorded.steps.map((step) =>
+          step === caught
+            ? { type: "misplayed", by, how: "drop", effort, tick, untouched: true }
+            : step,
+        ),
+      },
+    },
+    { stage: null, pacing: "realistic" },
+  );
+  const receiver = script.actors.find((a) => a.playerId === by)!;
+  expect(
+    receiver.segments.some((s) => s.motion === "field_tag" || s.motion === "field_pivot"),
+  ).toBe(false);
+  expect(
+    script.cues.some(
+      (cue) => cue.kind === "sound" && cue.sound === "glove_catch" && cue.t >= heldAt - 1e-6,
+    ),
+  ).toBe(false);
+  expect(script.ball.some((s) => s.kind === "held" && s.t1 > heldAt)).toBe(false);
+  for (const t of [heldAt + 0.01, heldAt - 0.01])
+    expect(script.ball.some((s) => s.kind === "flight" && s.t0 <= t && t < s.t1)).toBe(true);
+}, 45000);
+
 const moment = (segment: ActorSegment, marker: "catch" | "touch") =>
   segment.t0 - segment.offset + getMotionInfo(segment.motion).markers[marker]!;
 
 it("pulls up on second when the cutoff takes the ball far away", async () => {
-  const { script, runner, receiver, track, contact, safeAt, heldAt } = await double(1, 84);
+  const { script, runner, receiver, track, contact, safeAt, heldAt } = await double(1, 234);
   const path = wayOf(track, runner.playerId, contact).filter(({ t }) => t >= safeAt);
   expect(path.length).toBeGreaterThan(1);
   expect(path.every(({ at }) => distance(at, SECOND) < 0.02)).toBe(true);

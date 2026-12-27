@@ -61,6 +61,8 @@ interface Throw {
   ball?: BallDraft;
   /** The way from hand to glove, when it isn't straight through the air. */
   path?: (from: Vec3, to: Vec3) => BallSegment[];
+  /** A deflection touches the pocket without giving the receiver possession. */
+  secured?: boolean;
   /** How loud the catch is. */
   gain?: number;
 }
@@ -174,7 +176,8 @@ export class ScriptDraft {
     then = "stand",
     ball = this.gameBall,
     path = (hand, glove) => [flight(release, arrive, hand, glove)],
-    gain = 0.7,
+    secured = true,
+    gain = secured ? 0.7 : 0.35,
   }: Throw): Vec3 {
     const thrower = this.get(from);
     const catcher = this.get(to);
@@ -191,7 +194,7 @@ export class ScriptDraft {
     }
     this.passToHand(from, release, { ball });
     ball.fly(...path(thrower.hand("throwing", release), target));
-    ball.hold(arrive, to, "glove");
+    if (secured) ball.hold(arrive, to, "glove");
     this.sound(arrive, "glove_catch", target, gain);
     return target;
   }

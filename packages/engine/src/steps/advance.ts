@@ -216,7 +216,7 @@ const step = (work: Work, physics?: BatPhysics): void => {
     case "plate":
       return atThePlate(work, phase, physics);
     case "live":
-      return tickLive(work, phase, physics !== undefined);
+      return tickLive(work, phase, physics !== undefined, physics);
     case "dead":
       return finishPlay(work);
     case "final":

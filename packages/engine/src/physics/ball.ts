@@ -1,5 +1,6 @@
 import type { Bag, Ballpark, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { clamp, cos, hypot, keep, radians, sin } from "../math";
+import type { Vector } from "./batPhysics";
 import { intoWall, isFair, roomAt, validPark, wallHeight } from "./field";
 import { spinningPath } from "./spinningPath";
 import { adjustThrow } from "./throwFlight";
@@ -259,6 +260,80 @@ const roomAhead = (from: GroundSpot, dir: GroundSpot, most: number, park?: Ballp
   return most;
 };
 
+/** A thrown ball may cross its target in mid-air or after a short hop.
+ * Keep the target clock separate from the time of the first ground contact.
+ * The same free flight continues from a glancing glove impact. */
+export const freeFlight = (
+  from: GroundSpot,
+  height: number,
+  velocity: Vector,
+  startTick: number,
+  weather?: Weather,
+  targetSeconds?: number,
+): BallPath => {
+  const speed = hypot(velocity.x, velocity.z);
+  const dir: GroundSpot = speed > 0 ? [velocity.x / speed, velocity.z / speed] : [0, 0];
+  const points: BallPoint[] = [[0, from[0], height, from[1]]];
+  let t = 0,
+    travel = 0,
+    h = height,
+    up = velocity.y,
+    pace = speed;
+  let lands = Infinity;
+  // A fixed barrier stops the horizontal motion. Find the crossing within the segment.
+  let stopped = false;
+  const append = (seconds: number, metres: number, y: number) => {
+    const at = (d: number): GroundSpot => [from[0] + dir[0] * d, from[1] + dir[1] * d];
+    const last = points[points.length - 1]!;
+    if (seconds * TICKS <= last[0] + 1e-9) return;
+    if (!stopped && roomAt(at(metres), weather?.park) < 0) {
+      let lo = hypot(last[1] - from[0], last[3] - from[1]),
+        hi = metres;
+      for (let i = 0; i < 20; i++) {
+        const mid = (lo + hi) / 2;
+        if (roomAt(at(mid), weather?.park) < 0) hi = mid;
+        else lo = mid;
+      }
+      stopped = true;
+      travel = lo;
+      lands = Math.min(lands, seconds * TICKS);
+    }
+    const [x, z] = at(stopped ? travel : metres);
+    points.push([seconds * TICKS, keep(x, 3), keep(Math.max(y, 0), 3), keep(z, 3)]);
+  };
+  for (let hop = 0; hop < 3; hop++) {
+    const end = (up + Math.sqrt(up * up + 2 * GRAVITY * h)) / GRAVITY;
+    const sample = (s: number) =>
+      append(t + s, travel + s * pace, h + s * (up - (GRAVITY * s) / 2));
+    for (let s = 0.06; s < end; s += 0.06) sample(s);
+    sample(end);
+    if (!stopped) travel += pace * end;
+    t += end;
+    lands = Math.min(lands, t * TICKS);
+    h = 0;
+    if (stopped) break;
+    // Lose vertical speed on the bounce and horizontal speed on the dirt.
+    up = (GRAVITY * end - up) * HOP;
+    pace *= 0.68;
+    if (up < 0.6 || hop === 2) break;
+  }
+  if (!stopped) {
+    pace = Math.min(12, pace);
+    const stop = pace / FRICTION;
+    for (let s = 0.1; s < stop && !stopped; s += 0.1)
+      append(t + s, travel + s * (pace - (FRICTION * s) / 2), 0);
+    if (!stopped) append(t + stop, travel + (pace * stop) / 2, 0);
+  }
+  const path: BallPath = {
+    startTick,
+    points,
+    lands,
+    leaves: null,
+    ...(targetSeconds === undefined ? {} : { arrives: targetSeconds * TICKS }),
+  };
+  return weather && speed > 0 && lands > 0 ? adjustThrow(path, weather, dir, speed, TICKS) : path;
+};
+
 /** A throw at chest height. `offLine` is how far beside the target it goes, in metres. */
 export const thrownPath = (
   from: GroundSpot,
@@ -267,6 +342,7 @@ export const thrownPath = (
   offLine: number,
   startTick: number,
   weather?: Weather,
+  targetHeight?: number,
 ): BallPath => {
   const dx = to[0] - from[0];
   // Dropped where the thrower stands, it still has to go some way.
@@ -277,6 +353,17 @@ export const thrownPath = (
   const length = hypot(aimX, aimZ);
   const hang = throwTime(far, speed);
   const dir: GroundSpot = [aimX / length, aimZ / length];
+  if (targetHeight !== undefined) {
+    const y = (GRAVITY * hang) / 2 + (targetHeight - 1.2) / hang;
+    return freeFlight(
+      from,
+      1.2,
+      { x: (dir[0] * far) / hang, y, z: (dir[1] * far) / hang },
+      startTick,
+      weather,
+      hang,
+    );
+  }
   const path = trace(
     {
       from,

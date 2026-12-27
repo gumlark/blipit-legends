@@ -180,7 +180,8 @@ const findChaser = (view: FieldView) => {
   if (view.ball.mode === "held") return none;
   const { path, mode } = view.ball;
   // A throw is for whoever it is meant for, until it has gone by.
-  if (mode === "thrown" && view.tick <= path.startTick + path.lands + 2) return none;
+  if (mode === "thrown" && view.tick <= path.startTick + (path.arrives ?? path.lands) + 2)
+    return none;
   const batted = mode === "batted";
   const spots = spotsOf(view, path);
   const last = spots[spots.length - 1]!;
@@ -279,7 +280,7 @@ const findRelay = (
   const { ball } = view;
   if (ball.mode === "thrown" && typeof ball.to !== "number") {
     // He gives a target, and only sees where it is really going once it is near.
-    const down = ball.path.startTick + ball.path.lands;
+    const down = ball.path.startTick + (ball.path.arrives ?? ball.path.lands);
     const man = view.fielders.find((f) => f.id === ball.to)!;
     const { x, z } = down - view.tick < NEAR * TICKS ? ballAt(ball.path, down) : man;
     return { id: ball.to, at: [x, z] };
