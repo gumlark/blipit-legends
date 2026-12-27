@@ -17,6 +17,7 @@ import * as gamePhysics from "@feat/gameplay/engineAdapter/physics";
 import { expect, it, vi } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
+import { recordedGame } from "@test/helpers/recordedGame";
 
 import { isSlide, slidesWith, turnFor } from "./baserunning";
 import { buildPlayScript } from "./buildScript";
@@ -29,6 +30,33 @@ const playback = () => {
   if (!movement) throw Error("Load the game physics before replaying a live pitch");
   return { stage: null, pacing: "realistic" as const, movement };
 };
+
+// Exercise today's pitch tracking independently of the fixed motion fixtures.
+// Pick the first clean hops by their recorded facts, never by pitch number.
+it("shows the live engine's first bounce at its recorded time and position", async () => {
+  const game = startEngineGame(37, {}, await loadGameEngine());
+  let checked = 0;
+  for (let i = 0; i < 100 && checked < 3; i++) {
+    const previous = game.events().at(-1)?.seq ?? -1;
+    game.pitch();
+    const event = game.events().findLast((e) => e.seq > previous && e.kind === "pitch");
+    if (event?.kind !== "pitch" || !event.recorded?.path || !event.recorded.track) continue;
+    const { path, steps } = event.recorded;
+    const pickup = steps.find((step) => step.type === "fielded");
+    if (!pickup || pickup.inAir || pickup.tick <= path.lands + 2) continue;
+    const bounce = path.points.find(([tick]) => tick === path.lands);
+    if (!bounce || bounce[0] < 2) continue;
+    const script = buildPlayScript(event, playback());
+    const t = contactOf(script) + path.lands / TICKS;
+    const ball = sampleBall(script, t)!;
+    expect(ball[0]).toBeCloseTo(bounce[1], 4);
+    expect(ball[1]).toBeCloseTo(BALL_RADIUS, 4);
+    expect(ball[2]).toBeCloseTo(bounce[3], 4);
+    expect(sampleBall(script, t - 0.01)![1]).toBeGreaterThan(BALL_RADIUS);
+    checked++;
+  }
+  expect(checked).toBe(3);
+}, 30000);
 
 it("keeps the solved sliding glove on a deflection and shows it carom away", async () => {
   const event = await pitchAt(15, 14);
@@ -231,9 +259,7 @@ it.each([
 );
 
 const recordedSteal = async () => {
-  const game = startEngineGame(38, {}, await loadGameEngine());
-  for (let i = 0; i < 25; i++) game.pitch();
-  const event = game.events().findLast((e) => e.kind === "steal");
+  const event = recordedGame(38, 25, await loadGameEngine()).findLast((e) => e.kind === "steal");
   if (event?.kind !== "steal" || !event.recorded?.track) throw Error("No recorded steal");
   return { event, steps: event.recorded.steps, track: event.recorded.track };
 };
@@ -377,9 +403,7 @@ const preBodyEngine = async () => {
 
 const pitchAt = async (seed: number, pitch: number, source: "live" | "preBody" = "live") => {
   const engine = source === "preBody" ? await preBodyEngine() : await loadGameEngine();
-  const game = startEngineGame(seed, {}, engine);
-  for (let i = 0; i < pitch && game.session().running.game.now.pitchNo < pitch; i++) game.pitch();
-  const event = game.events().findLast((e) => e.kind === "pitch");
+  const event = recordedGame(seed, pitch, engine).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track)
     throw new Error(`Missing pitch ${pitch} for seed ${seed}`);
   return event;
