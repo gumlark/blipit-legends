@@ -55,8 +55,7 @@ const revive = (input, parsed, output, reviveValue) => {
 export const parseBlob = (text) => {
   const input = parseJson(text, Primitives).map(primitives);
   const value = input[0];
-  const revived =
-    typeof value === object && value ? revive(input, new Set(), value, noop) : value;
+  const revived = typeof value === object && value ? revive(input, new Set(), value, noop) : value;
   return noop.call({ "": revived }, "", revived);
 };
 
@@ -65,7 +64,8 @@ export const thresholdsFrom = (source) => {
   const found = source.match(
     /thresholds:\s*\{\s*lines:\s*(\d+),\s*functions:\s*(\d+),\s*branches:\s*(\d+),\s*statements:\s*(\d+),?\s*\}/,
   );
-  if (!found) throw new Error("Could not read coverage thresholds from the broadcast Vitest config.");
+  if (!found)
+    throw new Error("Could not read coverage thresholds from the broadcast Vitest config.");
   const [, lines, functions, branches, statements] = found;
   return {
     lines: Number(lines),
@@ -102,7 +102,7 @@ export const belowThreshold = (summary, thresholds) =>
       : [];
   });
 
-const coverageFrom = (file) => {
+export const coverageFrom = (file) => {
   const report = parseBlob(readFileSync(file, "utf8"));
   if (!report?.[4] || typeof report[4] !== "object")
     throw new Error(`${file} is not a Vitest blob report.`);

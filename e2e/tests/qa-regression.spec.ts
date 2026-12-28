@@ -12,7 +12,9 @@ import { expect, test } from "@playwright/test";
 
 import {
   expectNoRawIdsVisible,
+  gameScore,
   loadFixture,
+  openGameDetails,
   openSavesModal,
   resetAppState,
   saveCurrentGame,
@@ -124,9 +126,7 @@ test.describe("Home button interactivity — regression guard", () => {
     // Verify by clicking Load Saved Game (a different path) and checking it responds.
     await page.getByTestId("home-load-saves-button").click();
     // Saves page OR game UI must appear — proves the click was NOT intercepted by a lingering backdrop.
-    await expect(
-      page.getByTestId("saves-page").or(page.getByTestId("scoreboard")).first(),
-    ).toBeVisible({
+    await expect(page.getByTestId("saves-page").or(gameScore(page)).first()).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -268,7 +268,7 @@ test.describe("Save current game gating", () => {
 
     // Load the save.
     await page.getByTestId("saves-page").getByTestId("load-save-button").first().click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
 
     // Re-open saves — save button must be present since a save was loaded.
     await openSavesModal(page);
@@ -300,19 +300,20 @@ test.describe("New game after finished game — no end-of-game state replay", ()
     // Positive assertion: the game is in progress, not finished.
     // FINAL only renders when gameOver=true; its absence proves the finished-game
     // state was NOT restored on top of the new session.
-    const finalText = page.getByTestId("scoreboard").getByText("FINAL");
+    const finalText = page.getByTestId("bug-final");
     const isFinalVisible = await finalText.isVisible();
     expect(isFinalVisible, "FINAL banner must not be visible after starting a new game").toBe(
       false,
     );
 
     // Scoreboard must reflect a fresh start: both teams' run totals in the R column are 0.
-    const scoreboard = page.getByTestId("scoreboard");
-    const awayRow = scoreboard.getByRole("row").nth(1);
-    const homeRow = scoreboard.getByRole("row").nth(2);
-
-    const awayRunsText = (await awayRow.getByRole("cell").last().textContent())?.trim();
-    const homeRunsText = (await homeRow.getByRole("cell").last().textContent())?.trim();
+    await expect(page.getByTestId("bug-score-0")).toHaveText("0");
+    await expect(page.getByTestId("bug-score-1")).toHaveText("0");
+    await openGameDetails(page);
+    // The R column precedes hits and errors.
+    const rows = page.getByTestId("score-table").locator("tbody tr");
+    const awayRunsText = (await rows.nth(0).locator("td:nth-last-child(3)").textContent())?.trim();
+    const homeRunsText = (await rows.nth(1).locator("td:nth-last-child(3)").textContent())?.trim();
 
     expect(awayRunsText, "Away team run total should be 0 at the start of a brand-new game").toBe(
       "0",
@@ -327,7 +328,7 @@ test.describe("New game after finished game — no end-of-game state replay", ()
 
 test.describe("No raw custom: team IDs leak to the game UI", () => {
   test("scoreboard and play-by-play show display names, not raw IDs", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "no-raw-ids-guard" });
+    await startGameViaPlayBall(page, { seed: "no-raw-ids-guard", pacing: "fast" });
 
     // Wait for at least 5 log entries so there is meaningful content to inspect.
     await waitForLogLines(page, 5);

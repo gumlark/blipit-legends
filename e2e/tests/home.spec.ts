@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  gameScore,
   goAhead,
   openSavesModal,
   resetAppState,
@@ -35,7 +36,7 @@ test.describe("Home Screen", () => {
 
   test("New Exhibition Game path leads to a working game", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "home-test1" });
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
   });
 
   test("Load Saved Game button navigates to /saves page", async ({ page }) => {
@@ -79,7 +80,7 @@ test.describe("Home Screen", () => {
     // Load the save — should navigate to /game, NOT back to Home.
     await page.getByTestId("saves-page").getByTestId("load-save-button").first().click();
     await expect(page).toHaveURL(/\/game/);
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     // Critically: Home screen must NOT appear.
     await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
@@ -107,7 +108,7 @@ test.describe("Home Screen", () => {
     await startGameViaPlayBall(page, { seed: "home-btn2" });
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("scoreboard")).not.toBeVisible();
+    await expect(gameScore(page)).not.toBeVisible();
   });
 
   test("Back to Home button is visible before game starts (exhibition setup open)", async ({
@@ -156,7 +157,7 @@ test.describe("Home Screen", () => {
   }) => {
     // Start a real game so the active-game session is created.
     await startGameViaPlayBall(page, { seed: "home-new-game-active" });
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
 
     // Go back to Home — Resume Current Game button should appear.
     await page.getByTestId("back-to-home-button").click();
@@ -171,13 +172,13 @@ test.describe("Home Screen", () => {
 
   test("Resume Current Game returns to the in-progress game after going Home", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "home-resume-active" });
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
 
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 
     await page.getByTestId("home-resume-current-game-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
 
@@ -195,7 +196,7 @@ test.describe("Home Screen", () => {
     await page.reload();
     await expect(resume).toBeVisible({ timeout: 15_000 });
     await resume.click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
 
     await page.getByTestId("back-to-home-button").click();
     await expect(resume).toBeVisible({ timeout: 10_000 });

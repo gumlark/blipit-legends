@@ -17,7 +17,12 @@ import {
   secondsLeft,
   skipPlayButton,
 } from "../utils/broadcastManager";
-import { createAutogenSeason, SOFTWARE_3D, waitForPicture } from "../utils/helpers";
+import {
+  createAutogenSeason,
+  openClassicPanel,
+  SOFTWARE_3D,
+  waitForPicture,
+} from "../utils/helpers";
 
 /** Manager Mode's switches, substitutions and alerts in 3D, held against the Classic view. */
 test.use({ launchOptions: SOFTWARE_3D });
@@ -39,11 +44,22 @@ const QUIET = {
 };
 
 const switchTo = async (page: Page, view: "Classic" | "3D"): Promise<void> => {
-  await page.getByRole("radio", { name: new RegExp(view) }).check({ force: true });
+  const picker = page.getByTestId("view-switcher");
+  await picker
+    .locator(view === "3D" ? 'input[value="broadcast"]' : 'input[value="radio"]')
+    .click({ force: true });
+  if (view === "Classic") {
+    const show = picker.getByRole("checkbox", { name: "Show field" });
+    await expect(show).toBeVisible({ timeout: 60_000 });
+    if (!(await show.isChecked())) await show.click();
+    await expect(show).toBeChecked({ timeout: 60_000 });
+  }
+  if (view === "3D")
+    await expect(page.getByTestId("field-view")).toHaveCount(0, { timeout: 60_000 });
   await expect(
     view === "3D"
       ? page.locator('[data-testid="broadcast-stage"][data-ready="true"]')
-      : page.getByTestId("scoreboard"),
+      : page.getByTestId("field-view"),
   ).toBeVisible({ timeout: 60_000 });
 };
 const stored = (page: Page, key: string) =>
@@ -79,10 +95,12 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
       });
     await openIn(page, "classic");
     await loadScenario(page, BUNT);
+    await openClassicPanel(page);
     await page.getByRole("button", { name: "Substitution", exact: true }).click();
     await page.getByTestId("manager-decision-tuning-toggle").click();
     const classic = await controls();
     expect(classic.length).toBeGreaterThan(20);
+    await openClassicPanel(page, "More");
     await switchTo(page, "3D");
     const panel = await openManager(page);
     await panel.getByRole("button", { name: "Substitution", exact: true }).click();
@@ -107,6 +125,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
       buntEnabled: false,
     });
     await switchTo(page, "Classic");
+    await openClassicPanel(page);
     await expect(page.getByTestId("strategy-button")).toHaveText(/Power/);
     await expect(page.locator("select", { hasText: "VisitorsLocals" })).toHaveValue("1");
   });

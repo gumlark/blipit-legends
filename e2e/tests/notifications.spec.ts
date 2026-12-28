@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   importDecision,
+  openClassicPanel,
   resetAppState,
   startGameViaPlayBall,
   waitForNewGameDialog,
@@ -79,6 +80,7 @@ test.describe("Notifications smoke — permission badge", { tag: "@chromium-only
 
     // Enable manager mode via the UI toggle.  handleManagerModeChange fires
     // which explicitly calls setNotifPermission(Notification.permission).
+    await openClassicPanel(page);
     await page.getByTestId("manager-mode-toggle").check();
 
     // A notification state badge is rendered regardless of permission level:

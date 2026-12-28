@@ -3,7 +3,12 @@ import * as React from "react";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// No voice catalogue server runs in the component suite.
+vi.mock("@blipit/broadcast/components/VoicePackSection", () => ({
+  default: () => <div data-testid="broadcast-voices" />,
+}));
 
 vi.mock("@shared/utils/rng", () => ({
   getSeed: vi.fn(() => 0xdeadbeef),
@@ -38,7 +43,12 @@ vi.mock("react-router", async (importOriginal) => {
   };
 });
 
+import * as support from "@blipit/broadcast/support";
+import GameControls from "@feat/gameplay/components/GameControls";
+import { GameContext } from "@feat/gameplay/context/index";
 import * as rngModule from "@shared/utils/rng";
+
+import { makeContextValue } from "@test/testHelpers";
 
 import ExhibitionSetupPage from "./index";
 
@@ -53,6 +63,9 @@ function renderPage() {
 }
 
 describe("ExhibitionSetupPage", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   beforeEach(async () => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -67,6 +80,155 @@ describe("ExhibitionSetupPage", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
+  });
+
+  it("keeps the TV picture when commentary changes and restores Radio's field choice", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue(null);
+    const user = userEvent.setup();
+    renderPage();
+    const tv = screen.getByRole("radio", { name: "TV (3D)" });
+    const radio = screen.getByRole("radio", { name: "Radio" });
+    const voices = screen.getByRole("combobox", { name: "Announcers" });
+    expect(tv).toBeChecked();
+    for (const choice of ["radio", "off", "television"]) {
+      await user.selectOptions(voices, choice);
+      expect(tv).toBeChecked();
+      expect(voices).toHaveValue(choice);
+      expect(!!screen.queryByTestId("broadcast-voices")).toBe(choice !== "off");
+    }
+    await user.click(radio);
+    const field = screen.getByRole("checkbox", { name: "Show field" });
+    expect(field).toBeChecked();
+    expect(voices).toHaveValue("radio");
+    expect(localStorage.getItem("gameView")).toBe('"classic"');
+    await user.click(field);
+    expect(radio).toBeChecked();
+    expect(localStorage.getItem("gameView")).toBe('"broadcast"');
+    await user.click(tv);
+    expect(voices).toHaveValue("television");
+    await user.click(radio);
+    expect(screen.getByRole("checkbox", { name: "Show field" })).not.toBeChecked();
+    expect(mockOnStartGame).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [150, "fast"],
+    [0, "instant"],
+  ])("preserves legacy speed %i when Radio is chosen before the game", async (speed, pacing) => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue(null);
+    localStorage.setItem("speed", JSON.stringify(speed));
+    const user = userEvent.setup();
+    const page = renderPage();
+    await user.click(screen.getByRole("radio", { name: "Radio" }));
+    page.unmount();
+    const saved = JSON.parse(localStorage.getItem("broadcastSettings")!);
+    expect(saved.pacing).toBe(pacing);
+    render(
+      <GameContext.Provider value={makeContextValue()}>
+        <GameControls gameStarted />
+      </GameContext.Provider>,
+    );
+    expect(screen.getByRole("combobox", { name: "Game speed" })).toHaveValue(String(speed));
+    expect(localStorage.getItem("speed")).toBe(String(speed));
+  });
+
+  it("keeps an explicit pacing preference over the legacy speed during setup", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue(null);
+    localStorage.setItem("speed", "0");
+    localStorage.setItem("broadcastSettings", JSON.stringify({ pacing: "brisk" }));
+    renderPage();
+    await userEvent.click(screen.getByRole("radio", { name: "Radio" }));
+    expect(JSON.parse(localStorage.getItem("broadcastSettings")!).pacing).toBe("brisk");
+  });
+
+  it("preserves legacy speed when commentary changes with partial broadcast settings", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue(null);
+    localStorage.setItem("speed", "150");
+    localStorage.setItem("broadcastSettings", JSON.stringify({ captions: false }));
+    renderPage();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Announcers" }), "radio");
+    expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
+      pacing: "fast",
+      captions: false,
+    });
+  });
+
+  it("can set Radio commentary during a WebGL fallback without changing the stored TV view", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue("WebGL 2 is unavailable.");
+    localStorage.setItem(
+      "broadcastSettings",
+      JSON.stringify({ watching: "tv", commentary: "radio" }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.getByRole("radio", { name: "TV (3D)" })).toBeDisabled();
+    const voices = screen.getByRole("combobox", { name: "Announcers" });
+    await user.selectOptions(voices, "television");
+    expect(voices).toHaveValue("television");
+    expect(screen.getByRole("checkbox", { name: "Show field" })).toBeChecked();
+    expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
+      watching: "tv",
+      commentary: "radio",
+      announcers: { radio: "television" },
+    });
+  });
+
+  it.each(["seat", "eyes"])(
+    "keeps Radio Off after a reload and the %s view quiet after restoring Radio",
+    async (watching) => {
+      vi.spyOn(support, "broadcastSupport").mockReturnValue("WebGL 2 is unavailable.");
+      localStorage.setItem(
+        "broadcastSettings",
+        JSON.stringify({
+          watching,
+          quietView: watching,
+          muted: { booth: true },
+          announcers: { [watching]: "off", radio: "radio" },
+          volumes: { booth: 0.37 },
+        }),
+      );
+      const voices = () => screen.getByRole("combobox", { name: "Announcers" });
+      const user = userEvent.setup();
+      const first = renderPage();
+      expect(voices()).toHaveValue("radio");
+      await user.selectOptions(voices(), "off");
+      expect(voices()).toHaveValue("off");
+      first.unmount();
+      const second = renderPage();
+      expect(voices()).toHaveValue("off");
+      await user.selectOptions(voices(), "television");
+      expect(voices()).toHaveValue("television");
+      second.unmount();
+      vi.mocked(support.broadcastSupport).mockReturnValue(null);
+      renderPage();
+      expect(voices()).toHaveValue("off");
+      expect(screen.getByRole("radio", { name: "TV (3D)" })).toBeChecked();
+      expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
+        watching,
+        quietView: watching,
+        muted: { booth: true },
+        announcers: { [watching]: "off", radio: "television" },
+        volumes: { booth: 0.37 },
+      });
+    },
+  );
+
+  it("keeps the seed and Play Ball ahead of optional audio controls in the tab order", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue("WebGL 2 is unavailable.");
+    const user = userEvent.setup();
+    renderPage();
+    screen.getByRole("checkbox", { name: "Show field" }).focus();
+    await user.tab();
+    expect(screen.getByRole("textbox", { name: "Seed (optional)" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "New seed" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "save limit notice" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByTestId("play-ball-button")).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("combobox", { name: "Announcers" })).toHaveFocus();
+    expect(mockOnStartGame).not.toHaveBeenCalled();
   });
 
   it("renders the exhibition setup page", () => {

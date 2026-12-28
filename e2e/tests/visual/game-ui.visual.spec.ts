@@ -21,11 +21,11 @@ test.describe("Visual", () => {
   });
 
   test("in-game state screenshot after a few events", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "visual1" });
+    await startGameViaPlayBall(page, { seed: "visual1", pacing: "fast" });
     await waitForLogLines(page, 8);
     await pauseGame(page);
-    // Capture the full scoreboard + field area
-    await expect(page.getByTestId("scoreboard")).toHaveScreenshot("scoreboard-in-game.png", {
+    // Keep the full inning-by-inning score under visual coverage.
+    await expect(page.getByTestId("score-table")).toHaveScreenshot("scoreboard-in-game.png", {
       maxDiffPixelRatio: 0.05,
     });
   });
@@ -37,7 +37,7 @@ test.describe("Visual", () => {
    * (team names don't change), so no masking is needed.
    */
   test("team tab bar screenshot", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "visual-stats1" });
+    await startGameViaPlayBall(page, { seed: "visual-stats1", pacing: "fast" });
     await waitForLogLines(page, 8);
     await pauseGame(page);
     const tabBar = page.getByTestId("team-tab-bar");
@@ -55,7 +55,7 @@ test.describe("Visual", () => {
    * entire panel (including live stat values) is stable at screenshot time.
    */
   test("player stats panel with RBI column screenshot", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "visual-stats1" });
+    await startGameViaPlayBall(page, { seed: "visual-stats1", pacing: "fast" });
     await waitForLogLines(page, 8);
     await pauseGame(page);
     const statsPanel = page.getByTestId("player-stats-panel");
@@ -76,7 +76,7 @@ test.describe("Visual", () => {
    * across all viewports.
    */
   test("player stats panel selected batter screenshot", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "visual-stats1" });
+    await startGameViaPlayBall(page, { seed: "visual-stats1", pacing: "fast" });
     await waitForLogLines(page, 8);
     await pauseGame(page);
     const statsPanel = page.getByTestId("player-stats-panel");
@@ -101,7 +101,7 @@ test.describe("Visual", () => {
    * Masks the date/time stamp so the snapshot is stable across runs.
    */
   test("saves modal screenshot with one save present", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "visual2" });
+    await startGameViaPlayBall(page, { seed: "visual2", pacing: "fast" });
     await waitForLogLines(page, 5);
     await pauseGame(page);
     await saveCurrentGame(page);

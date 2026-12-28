@@ -11,24 +11,26 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { makeMatchupState } from "@test/helpers/broadcast";
 
 import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
-import { useBroadcastScene } from "../../hooks/useBroadcastScene";
+import { useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
+import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
+import { BROADCAST_SETTINGS_KEY, DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastStage, { type BroadcastStageProps } from ".";
 
 const heard = vi.hoisted(() => ({ line: undefined as 0 | 1 | 2 | null | undefined }));
 const setScoreboard = vi.hoisted(() => vi.fn((_: object) => false));
 
 vi.mock("../../hooks/useBroadcastSound", () => ({
-  useBroadcastSound: () => ({
+  useBroadcastSound: vi.fn(() => ({
     ...{ caption: null, voice: "silent", voiceReason: null },
     ...{ audio: () => null, commercialLine: () => heard.line },
     ...{ whenReady: () => Promise.resolve(), readsLineups: () => false },
     ...{ onScript: vi.fn(), onTalk: vi.fn(), onCue: vi.fn(), onRevised: vi.fn(), onFlush: vi.fn() },
-  }),
+  })),
 }));
 vi.mock("../../hooks/useBroadcastScene", () => ({
   autoQuality: () => "low",
-  useBroadcastLoop: () => {},
+  useBroadcastLoop: vi.fn(),
   useBroadcastScene: vi.fn(),
 }));
 vi.mock("../../analytics/useBroadcastAnalytics", () => ({ useBroadcastAnalytics: vi.fn() }));
@@ -55,10 +57,10 @@ const context: ContextValue = {
   dispatch: vi.fn(),
 };
 /** The same `game` twice means that nothing in it has changed. */
-const stage = (game = context) => (
+const stage = (game = context, overrides: Partial<BroadcastStageProps> = {}) => (
   <ThemeProvider theme={theme}>
     <GameContext.Provider value={game}>
-      <BroadcastStage {...props} />
+      <BroadcastStage {...props} {...overrides} />
     </GameContext.Provider>
   </ThemeProvider>
 );
@@ -76,6 +78,49 @@ beforeEach(() => {
 afterEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+});
+
+it("keeps one clock while switching from a muted field to sound and back", async () => {
+  const saved = JSON.stringify({ ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" });
+  localStorage.setItem(BROADCAST_SETTINGS_KEY, saved);
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "sound" });
+  const field = { showField: true, announcementMaster: 0, paused: true };
+  const { rerender } = await act(async () => render(stage(context, field)));
+  const loop = () => vi.mocked(useBroadcastLoop).mock.lastCall![0];
+  const { director } = loop();
+  expect(loop().onFieldFrame).toBeTypeOf("function");
+  for (const showField of [false, true]) {
+    await act(async () => rerender(stage(context, { ...field, showField })));
+    expect(loop().director).toBe(director);
+    expect(!!loop().onFieldFrame).toBe(showField);
+    expect(vi.mocked(useBroadcastSound).mock.lastCall![0].settings.muted).toMatchObject({
+      booth: true,
+      pa: true,
+    });
+  }
+  expect(localStorage.getItem(BROADCAST_SETTINGS_KEY)).toBe(saved);
+});
+
+it("carries the field mute into audio-only Radio without replacing saved faders", async () => {
+  const saved = JSON.stringify({ ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" });
+  localStorage.setItem(BROADCAST_SETTINGS_KEY, saved);
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "sound" });
+  const { rerender } = await act(async () => render(stage(context, { announcementMaster: 0 })));
+  const heardMix = () => vi.mocked(useBroadcastSound).mock.lastCall![0].settings;
+  expect(heardMix().muted).toMatchObject({ booth: true, pa: true, crowd: false });
+  expect(heardMix().volumes).toMatchObject({ booth: 0, pa: 0 });
+  await act(async () => rerender(stage(context, { announcementMaster: 0, musicMaster: 0 })));
+  expect(Object.values(heardMix().muted).every(Boolean)).toBe(true);
+  await act(async () => rerender(stage(context, { announcementMaster: 0.5 })));
+  expect(heardMix().volumes).toMatchObject({ booth: 0.5, pa: 0.3 });
+  expect(localStorage.getItem(BROADCAST_SETTINGS_KEY)).toBe(saved);
+});
+
+it("leaves the TV booth and PA at the saved levels with Radio muted", async () => {
+  await act(async () => render(stage(context, { announcementMaster: 0 })));
+  const { settings } = vi.mocked(useBroadcastSound).mock.lastCall![0];
+  expect(settings.volumes).toEqual(DEFAULT_BROADCAST_SETTINGS.volumes);
+  expect(settings.muted).toEqual(DEFAULT_BROADCAST_SETTINGS.muted);
 });
 
 it("tells the big screen how far the commercial has been read, line by line", async () => {

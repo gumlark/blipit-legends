@@ -166,7 +166,7 @@ test.describe("Resume Current Game — false-positive gating", () => {
 
     // Start a real game
     await startGameViaPlayBall(page, { seed: "2b-resume-gate" });
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
 
     // Go back to home
     await page.getByTestId("back-to-home-button").click();

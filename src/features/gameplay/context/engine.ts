@@ -113,7 +113,15 @@ export interface NewGameStep {
   events: UnnumberedPlayEvent[];
 }
 
+/** Top-down wall traced in game metres. An absent contour or track uses the standard ballpark. */
+export interface FieldPlan {
+  wall?: readonly (readonly [x: number, z: number])[];
+  warningTrackWidth?: number;
+}
+
 export interface GameEngine {
+  /** Display only. Keep sampled geometry out of saves and recorded plays. */
+  fieldPlan?: (game: NewGame) => FieldPlan | undefined;
   /** An unavailable physics engine cannot silently change a result. */
   readonly requiresPhysics?: boolean;
   /** Starts a game from the state that `setTeams` made. Throws when the teams can't play. */

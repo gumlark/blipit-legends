@@ -105,7 +105,7 @@ export const loadScenario = async (page: Page, scenario: Scenario = {}): Promise
   // In 3D nothing is asked before the picture is there.
   await expect(
     page
-      .getByTestId("scoreboard")
+      .locator('[data-testid="scoreboard"]:not([data-testid="broadcast-stage"] *)')
       .or(page.locator('[data-testid="broadcast-stage"][data-ready="true"]')),
   ).toBeVisible({ timeout: 120_000 });
 };

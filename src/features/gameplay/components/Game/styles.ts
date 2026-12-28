@@ -7,9 +7,9 @@ import styled, { css } from "styled-components";
  * Height of the fixed log panel on mobile.  Must stay in sync between
  * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
  * is never obscured by the log. Phones lower than about 760px give some of it to the field and
- * the pause button.
+ * the two rows of playback controls. Keep 120px for stats on a short portrait phone.
  */
-const MOBILE_LOG_HEIGHT = "clamp(25dvh, 66dvh - 250px, 33dvh)";
+const MOBILE_LOG_HEIGHT = "clamp(min(120px, 25dvh), 66dvh - 250px, 33dvh)";
 
 /** The notice of a new version covers the bottom, so everything in a game can move clear of it. */
 const NOTICE = "var(--update-notice-height, 0px)";
@@ -17,11 +17,26 @@ const NOTICE = "var(--update-notice-height, 0px)";
 /** On phones the log moves above the notice, and gives up most of the room for it. */
 const MOBILE_LOG_ROOM = `max(${MOBILE_LOG_HEIGHT} - ${NOTICE}, min(${MOBILE_LOG_HEIGHT}, 120px))`;
 
-/**
- * With the 3D picture, the page always scrolls below desktop size: browser bars can leave very
- * little height, and nothing may become unreachable. On phones the picture runs edge to edge.
- */
+/** TV and both radio displays share one stage and a stats fold in the page. */
 const broadcastFrame = css`
+  /* Allow for the switcher, page padding and a possible TV support message. */
+  --switch-room: 84px;
+  &:has([data-testid="broadcast-unavailable"]) {
+    --switch-room: calc(84px + 3lh);
+  }
+  padding-bottom: calc(
+    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomRoom}
+  );
+  scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
+
+  > ${Controls} {
+    flex: none;
+  }
+  [data-testid="log-panel"] {
+    border-left: 0;
+    padding-left: 0;
+  }
+
   ${mq.tablet} {
     height: auto;
     min-height: ${({ theme }) => theme.sizes.page};
@@ -35,11 +50,13 @@ const broadcastFrame = css`
     width: 100%;
     overflow-y: auto;
     border: 0;
-    padding: 0 0 calc(${NOTICE} + env(safe-area-inset-bottom));
-    scroll-padding-bottom: ${NOTICE};
+    padding: 0 0 ${({ theme }) => theme.sizes.bottomRoom};
 
-    > :first-child {
-      padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+    > ${Controls} {
+      padding: ${({ theme }) => theme.spacing.xs}
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right))
+        ${({ theme }) => theme.spacing.xs}
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
     }
     > :last-child {
       flex: none;
@@ -48,25 +65,29 @@ const broadcastFrame = css`
     [data-testid="log-panel"] {
       position: static;
       height: auto;
+      padding-inline: ${({ theme }) => theme.spacing.lg};
+      padding-bottom: 0;
       box-sizing: border-box;
       box-shadow: none;
     }
   }
-  /* The picture comes first and the page controls follow it, so that it gets all the height. */
+  /* AppShell uses display: contents on main here. Put safe insets on its children. */
   ${mq.phoneLandscape} {
-    width: 100%;
-    border: 0;
-    padding: 0 0 ${NOTICE};
-
-    > :first-child {
+    > ${Controls} {
       order: 1;
       padding: ${({ theme }) => theme.spacing.xs}
         max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right))
         ${({ theme }) => theme.spacing.xs}
         max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
     }
+    > [data-testid="broadcast-matchup"] {
+      padding-inline: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left))
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
+    }
     > :last-child {
       order: 2;
+      padding: 0 env(safe-area-inset-right) ${({ theme }) => theme.sizes.bottomRoom}
+        env(safe-area-inset-left);
     }
   }
 `;
@@ -75,10 +96,31 @@ const broadcastFrame = css`
 const classicFrame = css`
   ${mq.mobile} {
     /* A control that gets focus is scrolled clear of the stats over the bottom. */
-    scroll-padding-bottom: calc(${MOBILE_LOG_HEIGHT} + 16px);
+    scroll-padding-bottom: calc(${MOBILE_LOG_ROOM} + ${NOTICE} + 16px);
 
     > ${Controls}, > ${DecisionArea} {
       order: 1;
+    }
+    /* In a short window (including browser zoom) the fixed stats would
+       cover home plate. Let them scroll after the controls instead. */
+    @media (max-height: 560px) {
+      &:not([data-field-full]) {
+        padding-bottom: calc(${NOTICE} + env(safe-area-inset-bottom));
+        scroll-padding-bottom: ${NOTICE};
+        > :last-child {
+          display: contents;
+        }
+        > :last-child > :first-child {
+          flex: none;
+        }
+        [data-testid="log-panel"] {
+          order: 2;
+          position: static;
+          flex: none;
+          height: auto;
+          box-shadow: none;
+        }
+      }
     }
   }
 `;
@@ -111,6 +153,58 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   }
 
   ${({ $broadcast }) => ($broadcast ? broadcastFrame : classicFrame)}
+
+  /* A full-screen stage includes the interactive controls and decisions. The
+     shared fullscreen hook also fills the viewport on browsers without the API. */
+  &[data-field-full] {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    box-sizing: border-box;
+    z-index: 1000;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: ${({ theme }) => theme.colors.bgGame};
+    overflow: auto;
+    scroll-padding-block: 8px;
+    [data-testid="log-panel"] {
+      display: none;
+    }
+    > ${Controls}, > ${DecisionArea} {
+      order: 1;
+      flex: none;
+    }
+    > :last-child {
+      display: flex;
+      flex: 1 0 170px;
+      margin: 0;
+      min-height: 170px;
+    }
+    [data-testid="field-view"] {
+      height: 100%;
+      flex: 1;
+      min-height: 170px;
+    }
+    [data-testid="classic-caption"] {
+      inset: auto 0 ${({ theme }) => theme.spacing.s6} 96px;
+      max-width: min(60ch, 100% - 96px);
+    }
+  }
+
+  ${mq.mobile} {
+    /* Four lines at 1.25 plus the caption surface. Share this strip with
+       the weather, even on older saves without weather. Never cover the count. */
+    &[data-field-captions] {
+      --field-caption-room: calc(
+        5 * ${({ theme }) => theme.fontSizes.base} + ${({ theme }) => theme.spacing.sm}
+      );
+    }
+    &:has([data-field-choice]) [data-testid="scoreboard"],
+    &:has([data-testid="classic-caption"]) [data-testid="weather"] {
+      visibility: hidden;
+    }
+  }
 `;
 
 export const GameBody = styled.div<{ $single?: boolean }>`
@@ -122,7 +216,7 @@ export const GameBody = styled.div<{ $single?: boolean }>`
 
   ${mq.desktop} {
     display: grid;
-    grid-template-columns: ${({ $single }) => ($single ? "1fr" : "2.2fr 1fr")};
+    grid-template-columns: ${({ $single }) => ($single ? "minmax(0, 1fr)" : "2.2fr 1fr")};
     gap: ${({ theme }) => theme.spacing.xl};
     align-items: stretch;
   }
@@ -135,14 +229,25 @@ export const GameBody = styled.div<{ $single?: boolean }>`
 
   ${mq.mobile} {
     flex: 1 0 auto;
-    overflow: hidden;
+    overflow: ${({ $single }) => ($single ? "hidden" : "visible")};
     margin-top: ${({ theme }) => theme.spacing.sm};
+    [data-field-captions] & {
+      margin-top: 0;
+    }
     gap: 0;
   }
 `;
 
 export const FieldPanel = styled.div`
+  position: relative;
   min-width: 0;
+
+  [data-field-full] & {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 170px;
+  }
 
   ${mq.mobile} {
     flex: 1;
@@ -150,6 +255,26 @@ export const FieldPanel = styled.div`
     min-height: calc(${MOBILE_FIELD} * 1.08);
     display: flex;
     flex-direction: column;
+    /* Long names and larger text can extend the strip towards the field.
+       Short captions share a fixed area so the field stays still between calls. */
+    [data-field-captions] & {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(var(--field-caption-room), auto) minmax(
+          calc(${MOBILE_FIELD} * 1.08),
+          1fr
+        );
+      margin-top: calc(-1 * var(--field-caption-room));
+      [data-testid="field-view"] {
+        grid-row: 2;
+      }
+      [data-testid="classic-caption"] {
+        grid-row: 1;
+        align-self: center;
+        position: static;
+        padding-block: ${({ theme }) => theme.spacing.xxs};
+      }
+    }
   }
 `;
 
@@ -232,11 +357,13 @@ export const LogPanel = styled.div`
     /* Takes the room that is left, but always enough to read. */
     flex: 1 0 240px;
     overflow-y: auto;
+  }
 
-    /* On low windows all of it shows, and the page scrolls to it. */
-    ${mq.shortNotMobile} {
-      flex: none;
-    }
+  /* On low windows the outer game page owns scrolling, including the last row. */
+  ${mq.shortNotMobile} {
+    flex: none;
+    min-height: max-content;
+    overflow: visible;
   }
 
   ${mq.mobile} {

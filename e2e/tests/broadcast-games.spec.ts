@@ -61,19 +61,18 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
       /** Makes a change through the same controls a viewer has, while the decision waits. */
       const substitute = async (change: string) => {
         const opener = '[aria-label="Substitution"]';
-        const in3D = find("broadcast-stage") !== null;
-        if (in3D) click("button", "Manager");
+        click('button[aria-label="Manager"][aria-expanded="false"]');
         await until(() => document.querySelector(opener));
         click(opener);
         await until(() => find("substitution-panel"));
         click('[data-testid="substitution-panel"] button', change);
         await until(() => !find("substitution-panel"));
-        if (in3D) click("button", "Manager");
+        click('button[aria-label="Manager"][aria-expanded="true"]');
         watched.extras.push(change);
       };
       const CHANGES = ["Sub In", "Change Pitcher"];
       const answer = async (turn: number) => {
-        const away = turn === 4 && find("broadcast-stage") !== null;
+        const away = turn === 4 && !find("field-view");
         const turnTo = (view: string) =>
           document.querySelector<HTMLElement>(`[data-testid="view-switcher"] ${view}`)?.click();
         const change = CHANGES[watched.extras.length];
@@ -84,8 +83,8 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
           return;
         }
         if (away) {
-          turnTo("label:first-of-type input");
-          await until(() => find("scoreboard") && find("manager-decision-panel"));
+          turnTo('input[value="radio"]');
+          await until(() => find("field-view") && find("manager-decision-panel"));
         }
         const waiting = find("manager-decision-panel");
         const buttons = [...(waiting?.querySelectorAll("button") ?? [])];
@@ -100,8 +99,10 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
         if (performance.now() - answeredAt > 5_000) report("a decision ignored its button");
         if (away) {
           watched.extras.push("Answer in Classic");
-          turnTo("label:last-of-type input");
-          await until(() => find("broadcast-stage")?.dataset.ready === "true");
+          turnTo('input[value="broadcast"]');
+          await until(
+            () => !find("field-view") && find("broadcast-stage")?.dataset.ready === "true",
+          );
         }
       };
       let page = "";
@@ -110,13 +111,12 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
       setInterval(() => {
         // Everything that moves the story on shows in the scorebug or the play-by-play.
         const seen = `${find("broadcast-scorebug")?.textContent}${find("play-by-play-log")?.childElementCount}`;
-        if (seen !== page || find("game-over-banner")) {
+        if (seen !== page || find("bug-final")) {
           page = seen;
           changed = performance.now();
         }
         const ready = find("broadcast-stage")?.dataset.ready === "true";
-        const playing = ready || find("scoreboard");
-        if (playing && performance.now() - changed > quiet) report(stopped);
+        if (ready && performance.now() - changed > quiet) report(stopped);
         if (find("broadcast-unavailable")) report("3D gave up");
         if (ready) {
           const shown = [0, 1].map((team) => Number(find(`bug-score-${team}`)?.textContent || NaN));
@@ -153,14 +153,28 @@ const finishGame = async (page: Page, crashes: string[]) => {
   await showEveryPitch(page);
   const readWatched = () =>
     page.evaluate(() => (window as unknown as { watched: Watched }).watched);
-  const over = page.getByTestId("game-over-banner");
+  const over = page.getByTestId("bug-final");
   await expect(async () => {
     const failed = crashes.length > 0 || (await readWatched()).problems.length > 0;
     expect(failed || (await over.isVisible())).toBe(true);
   }).toPass({ timeout: 1_200_000, intervals: [1000] });
   const watched = await readWatched();
   expect([...crashes, ...watched.problems]).toEqual([]);
-  const score = await page.getByTestId("scoreboard").innerText();
+  await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 60_000 });
+  await showEveryPitch(page);
+  const table = page.getByTestId("score-table");
+  await expect(table).toBeVisible();
+  // Team cells have different visible abbreviations at different breakpoints.
+  const score = await table
+    .locator("tbody tr")
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        Array.from(row.querySelectorAll("td"), (cell, index) =>
+          index === 0 ? cell.title : cell.textContent,
+        ),
+      ),
+    );
+  expect(score).toHaveLength(2);
   return { ...watched, score, log: await readLog(page) };
 };
 
@@ -223,9 +237,9 @@ for (const { screen, pacing, seed, managedTeam, busy = false, watching = "tv" } 
       classic.on("pageerror", (error) => crashes.push(`Classic: ${error.message}`));
       await fastForward(classic);
       await classic.addInitScript(manager, Boolean(managedTeam));
-      await classic.addInitScript(() => localStorage.setItem("speed", "150"));
       await watchGame(classic, busy);
-      await startGameViaPlayBall(classic, setup);
+      await startGameViaPlayBall(classic, { ...setup, pacing: "fast" });
+      await expect(classic.getByTestId("field-view")).toBeVisible();
       const expected = await finishGame(classic, crashes);
       await context.close();
 

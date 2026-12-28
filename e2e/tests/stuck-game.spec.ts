@@ -2,18 +2,25 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   createMixedManagedSeason,
+  openGameDetails,
   pitchesKept,
   resetAppState,
+  setFixturePacing,
   skipDrawing,
   startGameViaPlayBall,
 } from "../utils/helpers";
 
 /** Full names. Phones show short ones, which change once the teams have been read. */
-const teamNames = (page: Page) =>
-  page
-    .getByTestId("scoreboard")
+const teamNames = async (page: Page) => {
+  await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+  await openGameDetails(page);
+  const rows = page.getByTestId("score-table").locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  return page
+    .getByTestId("score-table")
     .locator("tbody tr td:first-child")
     .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("title")));
+};
 
 /**
  * A game must never open as a dead "Unknown Team" screen: every way back into /game either
@@ -52,11 +59,8 @@ test.describe("Stuck games", () => {
 
       await page.reload();
 
-      const score =
-        view === "classic"
-          ? page.getByTestId("scoreboard")
-          : page.getByTestId("broadcast-scorebug");
-      await expect(score).toContainText(view === "classic" ? "Visitors" : "VIS", {
+      const score = page.getByTestId("broadcast-scorebug");
+      await expect(score.getByTitle("Visitors")).toContainText("VIS", {
         timeout: view === "classic" ? 30_000 : 90_000,
       });
       await expect(page.getByText("Unknown Team")).toHaveCount(0);
@@ -97,8 +101,9 @@ test.describe("Stuck games", () => {
     await createMixedManagedSeason(page);
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
     const teams = await teamNames(page);
+    expect(teams).toHaveLength(2);
     await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
 
     await page.reload();
@@ -112,17 +117,18 @@ test.describe("Stuck games", () => {
   test("a season game continues from the season page after the app is reopened", async ({
     page,
   }) => {
+    await setFixturePacing(page, "fast");
     await createMixedManagedSeason(page);
     const seasonUrl = page.url();
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+    await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(5);
 
     await page.goto(seasonUrl);
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
 
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
     expect(await pitchesKept(page)).toBeGreaterThan(5);
   });
 

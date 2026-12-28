@@ -30,7 +30,12 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { importTeamsFixture, resetAppState, waitForNewGameDialog } from "../utils/helpers";
+import {
+  importTeamsFixture,
+  openGameDetails,
+  resetAppState,
+  waitForNewGameDialog,
+} from "../utils/helpers";
 
 /**
  * Number of games per matchup block.
@@ -76,10 +81,10 @@ async function waitForFinal(
   let lastChangeTime = Date.now();
 
   await expect(async () => {
-    if (await page.getByTestId("game-over-banner").isVisible()) return;
+    if (await page.getByTestId("bug-final").isVisible()) return;
 
     const currentText = await page
-      .getByTestId("scoreboard")
+      .getByTestId("broadcast-scorebug")
       .textContent()
       .catch(() => "");
     if (currentText !== lastScoreboardText) {
@@ -124,7 +129,7 @@ async function extractGameStats(page: import("@playwright/test").Page): Promise<
   }
 
   // Helper: sum batting-stats table for the currently-visible team tab.
-  // Skips scoreboard rows by checking for a parent with data-testid="scoreboard".
+  // Ignore both the final card and the line score in Stats.
   async function readVisibleBattingTable(): Promise<{
     ab: number;
     bb: number;
@@ -136,8 +141,9 @@ async function extractGameStats(page: import("@playwright/test").Page): Promise<
         bb = 0,
         k = 0,
         h = 0;
-      for (const row of document.querySelectorAll("table tbody tr")) {
-        if (row.closest('[data-testid="scoreboard"]')) continue;
+      for (const row of document.querySelectorAll(
+        '[data-testid="player-stats-panel"] table tbody tr',
+      )) {
         const cells = Array.from(row.querySelectorAll("td"));
         if (cells.length < 6) continue;
         const n = (c: number): number => {
@@ -165,7 +171,7 @@ async function extractGameStats(page: import("@playwright/test").Page): Promise<
 
   // Locate the "R" column in the scoreboard header, then read that cell per team row.
   const scores = await page.evaluate((): [number, number] => {
-    const sb = document.querySelector('[data-testid="scoreboard"]');
+    const sb = document.querySelector('[data-testid="score-table"]');
     if (!sb) return [0, 0];
     const headerCells = Array.from(sb.querySelectorAll("thead tr th, thead tr td"));
     const rIdx = headerCells.findIndex((c) => c.textContent?.trim() === "R");
@@ -295,10 +301,11 @@ test.describe("Metrics baseline — 200 games via Instant mode (desktop only)", 
 
         // Start the game.
         await page.getByTestId("play-ball-button").click();
-        await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
 
         // Wait for FINAL.
         await waitForFinal(page, 90_000);
+        await openGameDetails(page);
 
         // Collect stats from batting-stats table and scoreboard.
         const stats = await extractGameStats(page);

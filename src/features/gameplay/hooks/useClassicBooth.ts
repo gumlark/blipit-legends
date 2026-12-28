@@ -3,7 +3,9 @@ import * as React from "react";
 import type { ClassicPace, OpenClassicBooth } from "@blipit/broadcast/booth/classic";
 import type { State } from "@feat/gameplay/context/index";
 import { usePlayEvents } from "@feat/gameplay/context/index";
+import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { setAnnouncementsSuppressed, setBoothTalking } from "@feat/gameplay/utils/announce";
+import { cancelAnnouncements, setClassicSpeech } from "@feat/gameplay/utils/tts";
 import { appLog } from "@shared/utils/logger";
 
 interface Options {
@@ -36,8 +38,9 @@ const loadBooth = async (): Promise<OpenClassicBooth | null> => {
 export const useClassicBooth = (options: Options): void => {
   const { active, state, volume, speed, quick, paused } = options;
   const events = usePlayEvents();
-  const latest = React.useRef({ ...options, events });
-  latest.current = { ...options, events };
+  const ready = usePresentationGate()?.ready ?? true;
+  const latest = React.useRef({ ...options, events, ready });
+  latest.current = { ...options, events, ready };
 
   const game = state.gameInstanceId ?? null;
   const [booth, setBooth] = React.useState<OpenClassicBooth | null>(null);
@@ -46,9 +49,25 @@ export const useClassicBooth = (options: Options): void => {
   /** The last event that the booth has dealt with. */
   const heardUpTo = React.useRef(-1);
 
+  // Stop the log's pending speech batch before its timer can give the play away.
+  React.useLayoutEffect(() => {
+    if (!active) return;
+    return () => {
+      cancelAnnouncements();
+      setClassicSpeech("ready");
+    };
+  }, [active, game]);
+  React.useLayoutEffect(() => {
+    if (active) setClassicSpeech(speed === 0 ? "silent" : paused || !ready ? "hold" : "ready");
+  }, [active, game, paused, ready, speed]);
+
   React.useEffect(() => {
     const known = caller.current?.game === game ? caller.current?.by : null;
     if (!active || known === "browser") return;
+    // Ignore history on entry, but keep a play that begins while the voice loads.
+    const initial = latest.current;
+    const seq = initial.events.at(-1)?.seq ?? -1;
+    heardUpTo.current = seq;
     let live = true;
     let mine: OpenClassicBooth | null = null;
     // Until it is known who calls the game, nobody does, and the first pitch waits.
@@ -75,15 +94,19 @@ export const useClassicBooth = (options: Options): void => {
         mine = opened;
         caller.current = { game, by: "recordings" };
         const now = latest.current;
-        const seq = now.events.at(-1)?.seq ?? -1;
-        heardUpTo.current = seq;
         setBoothTalking(false);
         opened.setVolume(now.volume);
         opened.setPaused(now.paused);
-        const { state: after } = now;
+        const { state: after } = initial;
         const { inning, atBat: battingTeam } = after;
         const start = { kind: "session", seq, inning, battingTeam, before: after, after } as const;
-        opened.open(start, paceOf(now));
+        // Quick resets the writer without speaking an introduction over a live play.
+        opened.open(
+          start,
+          now.ready && !now.paused && (now.events.at(-1)?.seq ?? -1) === seq
+            ? paceOf(now)
+            : "quick",
+        );
         setBooth(opened);
       });
     return () => {
@@ -104,7 +127,13 @@ export const useClassicBooth = (options: Options): void => {
   }, [booth, speed, quick]);
 
   React.useEffect(() => {
-    if (!booth) return;
+    if (!active) return;
+    if (!booth || caller.current?.game !== game) {
+      if (speed === 0) heardUpTo.current = events.at(-1)?.seq ?? -1;
+      return;
+    }
+    // Instant consumes events silently so changing speed cannot replay them.
+    if (speed !== 0 && (!ready || paused)) return;
     const fresh = events.filter(({ seq }) => seq > heardUpTo.current);
     if (fresh.length === 0) return;
     heardUpTo.current = fresh[fresh.length - 1].seq;
@@ -113,5 +142,5 @@ export const useClassicBooth = (options: Options): void => {
     const plays = fresh.filter(({ seq }) => !session || seq > session.seq);
     if (latest.current.speed === 0) booth.hush();
     else if (plays.length > 0) booth.call(plays, paceOf(latest.current));
-  }, [booth, events]);
+  }, [active, booth, events, game, paused, ready, speed]);
 };

@@ -10,6 +10,7 @@ import {
   preferClassic,
   resetAppState,
   seedSaveFixture,
+  setFixturePacing,
   SOFTWARE_3D,
   waitForLogLines,
   waitForPicture as picture,
@@ -36,8 +37,15 @@ test.describe.configure({ timeout: 180_000 });
 
 const SAVED = "3D is saved on this device and works offline.";
 
-/** Anything only 3D needs. */
+/** All broadcast assets, including the shared Radio sound library. */
 const FOR_3D = /^\/(assets\/)?broadcast\/|\.worker-/;
+// Radio uses stadium clips and looks up the two voice manifests. It must not
+// download TV code, graphics, optional voice packs or muted commentary clips.
+const sharedRadioSound = (path: string) =>
+  /^\/broadcast\/(?:audio\/[a-z0-9_]+\.mp3|(?:voices|booth)\/manifest\.json)$/.test(path);
+// The Radio background ticker worker is shared with Classic and is not 3D code.
+const sharedRadioAsset = (path: string) =>
+  sharedRadioSound(path) || /^\/assets\/ticker\.worker-[^.]+\.js(?:\.map)?$/.test(path);
 /** The list of what a download holds. */
 const LIST = "/broadcast/offline.json";
 
@@ -92,8 +100,16 @@ const startGame = async (page: Page): Promise<void> => {
 };
 
 /** A click, not a check: offline, the choice is back on Classic before a check could see it. */
-const choose3D = (page: Page): Promise<void> =>
-  page.getByRole("radio", { name: /3D/ }).click({ force: true });
+const choose3D = async (page: Page): Promise<void> => {
+  await page.getByRole("radio", { name: /3D/ }).click({ force: true });
+  if (await page.evaluate(() => navigator.onLine)) {
+    // The stage exists on Radio too. The actual picture must replace the field.
+    await expect(page.getByTestId("field-view")).toHaveCount(0, { timeout: 120_000 });
+    await expect(page.getByTestId("broadcast-stage").locator("canvas:not([hidden])")).toBeVisible({
+      timeout: 120_000,
+    });
+  }
+};
 
 const openSettings = async (page: Page): Promise<Locator> => {
   // The controls may fade out again before a slow machine gets to the click.
@@ -132,11 +148,11 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     const requests = watch3DRequests(context);
     await prepare(page);
     await startGame(page);
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(page.getByTestId("field-view")).toBeVisible();
     // The app looks for updates of a saved 3D fifteen seconds after it opens.
     await page.waitForTimeout(18_000);
     await waitForLogLines(page, 3);
-    expect(requests).toEqual([]);
+    expect(requests.filter((path) => !sharedRadioAsset(path))).toEqual([]);
     const stores = await page.evaluate(() => caches.keys());
     expect(stores.filter((name) => name.includes("broadcast"))).toEqual([]);
     const kept = await page.evaluate(async () => {
@@ -145,11 +161,11 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
       return files.flat().map(({ url }) => new URL(url).pathname);
     });
     expect(kept).toContain("/index.html");
-    expect(kept.filter((file) => FOR_3D.test(file))).toEqual([]);
+    expect(kept.filter((file) => FOR_3D.test(file) && !sharedRadioAsset(file))).toEqual([]);
     // The same watcher does see 3D once it is asked for.
     await choose3D(page);
     await picture(page);
-    expect(requests).not.toEqual([]);
+    expect(requests.filter((path) => !sharedRadioAsset(path))).not.toEqual([]);
   });
 
   test("after one visit, a game opens and plays in 3D offline", async ({
@@ -231,7 +247,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
         "3D Broadcast could not be downloaded",
         { timeout: 30_000 },
       );
-      await expect(page.getByTestId("scoreboard")).toBeVisible();
+      await expect(page.getByTestId("field-view")).toBeVisible();
       await waitForLogLines(page, 3);
       cut = false;
       await choose3D(page);
@@ -312,9 +328,10 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
 
   /** 3D was never opened on this device, so there is nothing to open it from. */
   const expectClassicWithMessage = async (page: Page): Promise<void> => {
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("field-view")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("broadcast-unavailable")).toContainText(
       "You're offline and 3D isn't saved",
+      { timeout: 120_000 },
     );
     // The player's choice is kept for when there is a connection again.
     expect(await page.evaluate(() => localStorage.getItem("gameView"))).toBe('"broadcast"');
@@ -342,7 +359,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
   }) => {
     await prepare(page);
     await startGame(page);
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(page.getByTestId("field-view")).toBeVisible();
     await waitForLogLines(page, 3);
     const log = page.getByTestId("play-by-play-log").locator("[data-log-index]");
     const firstLine = page.getByTestId("play-by-play-log").locator('[data-log-index="0"]');
@@ -362,18 +379,23 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
 test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
   test("a saved game opens where it was left, and plays on", async ({ page }) => {
     await installVoices(page);
-    // Leave time to pause the restored Classic game. Once in TV, use the actual
-    // broadcast pace so this test hears the next calls without a long pre-pitch wait.
+    // Set the legacy delay once. Both views then share a live, audible broadcast pace.
     await prepare(page, undefined, "1200");
-    await page.evaluate(() => {
-      const settings = JSON.parse(localStorage.getItem("broadcastSettings") ?? "{}");
-      localStorage.setItem("broadcastSettings", JSON.stringify({ ...settings, pacing: "fast" }));
-    });
+    await setFixturePacing(page, "fast");
     await loadFixture(page, "mid-game-with-rbi.json");
     await pauseGame(page);
-    // Classic says where it stopped: a pitch may be thrown before the pause.
-    const count = await page.getByRole("status", { name: /^Count:/ }).getAttribute("aria-label");
-    const [balls, strikes, outs] = count!.match(/\d/g)!;
+    // A switch during a play intentionally waits for its ruling, even while paused.
+    // Finish only that play before taking the exact count across to TV.
+    const finish = page.getByRole("button", { name: "Skip to the end of this play" });
+    if (await finish.isEnabled()) await finish.click();
+    await expect(finish).toBeDisabled();
+    const oldCount = page.getByRole("status", { name: /^Count:/ });
+    const [balls, strikes, outs] = (await oldCount.isVisible())
+      ? (await oldCount.getAttribute("aria-label"))!.match(/\d/g)!
+      : [
+          ...(await page.getByTestId("bug-count").innerText()).split("-"),
+          (await page.getByTestId("bug-outs").getAttribute("data-outs"))!,
+        ];
     const saidInClassic = (await spokenLines(page)).length;
     await choose3D(page);
     await picture(page);

@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import {
   dispatchClickUntil,
   importTeamsFixture,
+  openGameDetails,
   openPlayer,
   resetAppState,
   showEveryPitch,
@@ -20,10 +21,13 @@ test.describe("Hits and fielding", () => {
     page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.addInitScript((speed) => localStorage.setItem("speed", speed), SPEED_INSTANT);
     await startGameViaPlayBall(page, { seed: "fielding1" });
-    await expect(page.getByTestId("weather")).toContainText(/\d+ degrees/);
-    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 60_000 });
+    await openGameDetails(page);
+    await expect(page.getByTestId("score-table").getByTestId("weather")).toContainText(
+      /\d+ degrees/,
+    );
+    await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 60_000 });
 
-    const scoreboard = page.getByTestId("scoreboard");
+    const scoreboard = page.getByTestId("score-table");
     await expect(scoreboard.getByRole("columnheader", { name: "Errors" })).toBeVisible();
     const overflow = await scoreboard.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow, "a nine-inning scoreboard fits without scrolling").toBeLessThanOrEqual(1);

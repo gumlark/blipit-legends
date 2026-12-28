@@ -12,6 +12,18 @@ export const Wrapper = styled.div`
     background: ${({ theme }) => theme.colors.bgVoid};
     margin: 0 0 ${({ theme }) => theme.spacing.xs};
     padding-bottom: ${({ theme }) => theme.spacing.xs};
+    [data-field-captions] > & {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(var(--field-caption-room), auto);
+      margin: 0;
+      padding-bottom: 0;
+      th,
+      td,
+      [role="status"] {
+        padding-block: 1px;
+      }
+    }
   }
 `;
 
@@ -120,6 +132,10 @@ export const BsoRow = styled.div`
   ${mq.notMobile} {
     font-size: ${({ theme }) => theme.fontSizes.label};
   }
+  @media (max-width: 360px) {
+    column-gap: ${({ theme }) => theme.spacing.s6};
+    padding-inline: ${({ theme }) => theme.spacing.xs};
+  }
 `;
 
 /** Tonight's temperature and wind, in small type under the count. */
@@ -135,6 +151,9 @@ export const BsoGroup = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s5};
+  @media (max-width: 360px) {
+    gap: ${({ theme }) => theme.spacing.s3};
+  }
 `;
 
 const getBsoActiveColor = (
@@ -164,6 +183,9 @@ export const LastPitch = styled.span`
   min-width: 17ch;
   color: ${({ theme }) => theme.colors.accentPrimary};
   white-space: nowrap;
+  @media (max-width: 360px) {
+    min-width: 0;
+  }
 `;
 
 export const ExtraInningsBanner = styled.div`

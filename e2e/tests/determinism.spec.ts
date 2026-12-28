@@ -26,7 +26,6 @@ async function runGameInFreshContext(
   // Use fast autoplay speed and suppress inning pauses + announcements so the
   // 5 log lines we need appear in seconds rather than tens of seconds on CI.
   await context.addInitScript(() => {
-    localStorage.setItem("speed", "150"); // SPEED_FAST
     localStorage.setItem("_e2eNoInningPause", "1");
     localStorage.setItem("announcementVolume", "0");
   });
@@ -35,9 +34,7 @@ async function runGameInFreshContext(
     // startGameViaPlayBall handles: DB loading wait, fixture-team import,
     // exhibition setup navigation, team-select population guards, Play Ball
     // click, and scoreboard visibility — all anti-flake logic lives in one place.
-    await startGameViaPlayBall(page, { seed });
-    // Wait for 5 lines with a generous 30 s budget — at SPEED_FAST (150 ms/pitch)
-    // the first 5 log lines appear within a few seconds on CI runners.
+    await startGameViaPlayBall(page, { seed, pacing: "fast" });
     // We only need 5 lines because captureGameSignature reads
     // data-log-index 0–4 which are stable oldest entries.
     return await captureGameSignature(page, 5, 30_000);
