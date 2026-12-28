@@ -4,8 +4,8 @@ import {
   closeGameDetails,
   disableAnimations,
   loadFixture,
+  openGameDetails,
   pauseGame,
-  showEveryPitch,
 } from "../utils/helpers";
 
 /**
@@ -143,49 +143,37 @@ async function waitForStableSnapshot(page: Page): Promise<void> {
 }
 
 async function waitForExactStableGameState(page: Page, count: number): Promise<void> {
-  await showEveryPitch(page);
-  await expect
-    .poll(async () => page.getByTestId("play-by-play-log").locator("[data-log-index]").count(), {
-      timeout: 145_000,
-      intervals: [100, 200, 300],
-    })
-    .toBe(count);
+  await openGameDetails(page);
+  const playsOnly = page.getByRole("button", { name: "Show plays only" });
+  if (await playsOnly.isVisible()) await playsOnly.click();
+  await expect(page.getByTestId("play-lines").locator("> *")).toHaveCount(count);
 
   let signature = "";
   let streak = 0;
   for (let attempts = 0; attempts < 20 && streak < 4; attempts++) {
     const current = await page.evaluate(() => {
-      const log = document.querySelector('[data-testid="play-by-play-log"]');
+      const log = document.querySelector('[data-testid="play-lines"]');
       const score = document.querySelector('[data-testid="broadcast-scorebug"]');
       const inning = document.querySelector('[data-testid="bug-inning"]');
-      const first = log?.querySelector('[data-log-index="0"]')?.textContent?.trim() ?? "";
-      const lines = log?.querySelectorAll("[data-log-index]").length ?? 0;
+      const lines = Array.from(log?.children ?? [], (line) => line.textContent?.trim() ?? "");
       return JSON.stringify({
-        count: lines,
-        first,
+        lines,
         inning: inning?.textContent?.trim() ?? "",
         score: score?.textContent?.trim() ?? "",
       });
     });
-    streak = current === signature ? streak + 1 : 1;
+    const { lines } = JSON.parse(current) as { lines: string[] };
+    streak = lines.length === count ? (current === signature ? streak + 1 : 1) : 0;
     signature = current;
     await page.waitForTimeout(200);
   }
   if (streak < 4) {
-    throw new Error(`game state did not stabilise at exactly ${count} log entries`);
+    throw new Error(`game state did not stabilise at exactly ${count} saved play lines`);
   }
 }
 
 /**
- * Resize the page, start a game with a fixed seed, wait for the layout to
- * stabilize before taking screenshots.
- *
- * Order matters:
- * 1. setViewportSize — must happen before navigation (persists across it)
- * 2. startGameViaPlayBall — navigates to "/" and starts the game
- * 3. disableAnimations — must be called AFTER navigation (style tags are cleared on nav)
- * 4. waitForLogLines — wait for enough entries to fill the log panels
- * 5. waitForStableHeight — confirm the layout has stopped growing
+ * Load a fixed, paused game and wait for its saved plays and layout to settle.
  */
 async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
   await page.setViewportSize(viewport);
@@ -213,8 +201,7 @@ async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
 }
 
 test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
-  // Fast still shows each pitch, pickoff and change of sides. Leave time for
-  // 30 actual entries and a settled, folded field on a shared runner.
+  // Leave time for fixture loading and a settled, folded field on a shared runner.
   test.describe.configure({ timeout: 180_000 });
 
   test("game layout - mobile portrait (390×844)", async ({ page }) => {
