@@ -19,6 +19,7 @@ import { expect, it, vi } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
+import { Director } from "../director/Director";
 import { buildPlayScript } from "./buildScript";
 import { spotOn, wayOf } from "./followTrack";
 import { TICKS } from "./recordedBall";
@@ -28,6 +29,7 @@ const checkReturn = (
   script: ReturnType<typeof buildPlayScript>,
   fielder: string,
   label: string,
+  director?: Director,
 ) => {
   let withRunner = 0;
   const cast = script.shots.find((s) => s.includeRunners);
@@ -45,14 +47,27 @@ const checkReturn = (
   for (const aspect of [390 / 844, 16 / 9]) {
     const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
     const rig = new CameraRig(camera);
-    if (aspect < 1) {
+    if (director) director.seekReplay(0);
+    else if (aspect < 1) {
       camera.aspect = 16 / 9;
       rig.update({ script, time: cast!.t, replaying: false }, "auto", 1 / 30);
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
     }
-    for (let time = cast!.t; time < caught.t0 + 0.1; time += 1 / 30) {
-      rig.update({ script, time, replaying: false }, "auto", 1 / 30);
+    const end = caught.t0 + 0.1;
+    const replay = director?.replay();
+    if (replay) {
+      expect(replay.from).toBeLessThan(cast!.t);
+      expect(replay.to).toBeGreaterThan(end);
+    }
+    // Run from the start of the clip so the preceding camera handoff is exercised too.
+    const step = (replay?.rate ?? 1) / 30;
+    for (let t = replay?.from ?? cast!.t; t < end; t += step) {
+      const frame = director ? director.frame()! : { script, time: t, replaying: false };
+      const { time } = frame;
+      rig.update(frame, "auto", 1 / 30);
+      director?.advance(1 / 30);
+      if (time < cast!.t) continue;
       camera.updateMatrixWorld();
       const ball = sampleBall(script, time);
       const check = (p: Vector3, who: string) => {
@@ -74,6 +89,18 @@ const checkReturn = (
     }
   }
   return withRunner;
+};
+
+const checkManualReturn = (event: ReturnType<typeof buildPlayScript>["event"], label: string) => {
+  const director = new Director("realistic");
+  director.enqueue([event]);
+  for (let i = 0; i < 400 && !director.snapshot().canReplay; i++) director.advance(0.2);
+  director.startReplay();
+  expect(director.snapshot().clip?.kind).toBe("manual");
+  const replay = director.replay()!;
+  expect(replay.script.hit?.fielder).toBe("RF");
+  expect(replay.script.event).toBe(event);
+  expect(checkReturn(replay.script, "RF", label, director)).toBeGreaterThan(0);
 };
 
 it("shows the forced runner on either outcome and follows the return after a drop in right", async () => {
@@ -132,9 +159,37 @@ it("shows the forced runner on either outcome and follows the return after a dro
     expect(run.t).toBeLessThan(contactOf(script) + second.tick / TICKS);
     expect(after.t).toBeLessThan(contactOf(script) + drop.tick / TICKS);
     expect(checkReturn(script, "RF", "two-out error")).toBeGreaterThan(0);
+    checkManualReturn(event, "two-out error replay");
   } finally {
     mistake.mockRestore();
   }
+}, 60_000);
+
+it("keeps the scoring single to right in the manual replay", async () => {
+  const engine = await loadGameEngine();
+  const game = startEngineGame(37, {}, engine);
+  game.arrange((now) => {
+    now.pitchNo = 29;
+    now.inning = 7;
+    now.batting = 0;
+    now.outs = 2;
+    now.bases[1] = {
+      id: now.teams[0].batting[5]!,
+      pitcher: now.teams[1].fielders.P,
+      earned: true,
+    };
+  });
+  game.pitch();
+  const event = game.events().findLast((e) => e.kind === "pitch");
+  if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("No tracked pitch");
+  expect(event.result).toBe("single");
+  expect(event.runs).toBe(1);
+  expect(event.moves).toContainEqual({
+    playerId: event.before.baseRunnerIds[1],
+    from: 1,
+    to: "home",
+  });
+  checkManualReturn(event, "scoring single replay");
 }, 60_000);
 
 it.each(["RF", "CF"] as const)(

@@ -98,7 +98,15 @@ export class CameraRig {
     const own = mode === "auto" ? clipShot(view) : null;
     const live = onAir(script, time);
     const directed = own ?? live.shot;
-    const directing = own !== null || (mode === "auto" && !replaying);
+    // A manual replay normally follows just the ball. On a return from the
+    // outfield, keep the planned wide until the next cut so the runners stay in view.
+    const wideReturn =
+      replaying &&
+      live.shot.kind === "infield_action" &&
+      live.shot.includeRunners === true &&
+      "result" in script.event &&
+      (script.event.result === "single" || script.event.result === "reached_on_error");
+    const directing = own !== null || (mode === "auto" && (!replaying || wideReturn));
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
     else if (!directing) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
@@ -122,7 +130,7 @@ export class CameraRig {
     const { position, target } = framing;
     this.metres = Math.hypot(...target.map((v, axis) => v - position[axis]));
     // On a tall screen a relay can span both foul lines. Give only this wide view
-    // a little more horizontal room, without changing fixed or replay lenses.
+    // a little more horizontal room, without changing fixed lenses or dedicated clip angles.
     const widest = shot.includeRunners && upright ? 92 : undefined;
     const wanted = [...target, fovFor(framing, this.metres, this.camera.aspect, widest)];
 
