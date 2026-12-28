@@ -65,6 +65,15 @@ describe("the joke commercials", () => {
     expect(textsAt(sponsor, RECORDED[sponsor].punch + 1)).toContain(joke);
   });
 
+  it.each(["gumlark", "verticopolis"] as const)(
+    "leaves the %s domain up throughout the spot",
+    (sponsor) => {
+      for (const time of [0, RECORDED[sponsor].asks, RECORDED[sponsor].punch + 1]) {
+        expect(textsAt(sponsor, time)).toContain(sponsor + ".com");
+      }
+    },
+  );
+
   it("draws nothing on a screen without a size", () => {
     const { g, calls } = recorder();
     drawCommercial(g, "kestrel", { width: 0, height: 0, time: 1, beats: RECORDED.kestrel });

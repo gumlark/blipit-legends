@@ -129,6 +129,35 @@ describe("the studio's own signs", () => {
     expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(1);
   });
 
+  it.each([false, true])("keeps the domain inside each branded cell (large %s)", (large) => {
+    vi.stubGlobal("Path2D", class {});
+    const text = vi.fn();
+    const g = context({ fillText: text });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(g as never);
+    const sheet = createSignSheet(designFor("one", home), large);
+    const { width, height } = sheet.texture.image as HTMLCanvasElement;
+    for (const sign of HOUSE_SIGNS) {
+      const [u0, v0, u1, v1] = sheet.rect(sheet.house(sign));
+      const inside = text.mock.calls
+        .filter(
+          ([label, x, y]) =>
+            /^(gumlark|verticopolis)\.com$/.test(label) &&
+            x / width > u0 &&
+            x / width < u1 &&
+            1 - y / height > v0 &&
+            1 - y / height < v1,
+        )
+        .map(([label]) => label);
+      const expected = sign.startsWith("gumlark")
+        ? ["gumlark.com"]
+        : sign.startsWith("verticopolis")
+          ? ["verticopolis.com"]
+          : [];
+      expect(inside, sign).toEqual(expected);
+    }
+    sheet.texture.dispose();
+  });
+
   it("are drawn where their boards look for them", () => {
     vi.stubGlobal("Path2D", class {});
     const cells: number[][] = [];

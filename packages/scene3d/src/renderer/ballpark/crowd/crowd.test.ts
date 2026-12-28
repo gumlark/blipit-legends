@@ -1,17 +1,26 @@
 import "./inflate.testHelper";
 
 import { readFileSync } from "node:fs";
-import { type InstancedBufferGeometry, Mesh, PerspectiveCamera, Texture, Vector3 } from "three";
+import {
+  type InstancedBufferGeometry,
+  Mesh,
+  OrthographicCamera,
+  PerspectiveCamera,
+  Texture,
+  Vector3,
+} from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import type { QualityLevel, TeamLook } from "../../types";
 import { buildSeats, handsNear } from "../stands";
 import { seedOf } from "../variety";
+import { createView } from "../visibility";
 import { createCrowd } from ".";
 import { FLOATS } from "./batches";
 import { plainFaces } from "./faces";
 import { parseCrowd } from "./library";
 import { seatCrowd } from "./people";
+import { createWalkers, stepOf } from "./walkers";
 
 vi.mock("./letters", async () => {
   const three = await import("three");
@@ -43,6 +52,16 @@ const nearStands = cameraAt([3, 2.4, 14.5], [5.5, 3.1, 21.5], 22);
 const batchesOf = (crowd: ReturnType<typeof open>, set: 0 | 1 = 0) =>
   crowd.group.children[set]?.children ?? [];
 
+const drawnPeople = (crowd: ReturnType<typeof open>): Set<number> => {
+  const drawn = new Set<number>();
+  for (const child of batchesOf(crowd)) {
+    const g = (child as Mesh).geometry as InstancedBufferGeometry;
+    const pose = g.getAttribute("pose");
+    for (let i = 0; i < g.instanceCount; i++) drawn.add(pose.getX(i));
+  }
+  return drawn;
+};
+
 /** Everything sent to the GPU this frame. */
 const snapshot = (crowd: ReturnType<typeof open>): number[] =>
   batchesOf(crowd).flatMap((child) => {
@@ -70,6 +89,65 @@ const chasing = (crowd: ReturnType<typeof open>): number => {
 vi.setConfig({ testTimeout: 300_000 });
 
 describe("createCrowd", () => {
+  it("keeps visible fans and walkers on Low through changes of lens, aspect and direction", () => {
+    const seed = seedOf("crowd:x");
+    const people = seatCrowd(buildSeats(), seed, "low", teams);
+    const walkers = createWalkers(seed, 0.45);
+    const crowd = open("low");
+    const view = createView();
+    const time = 5;
+    // Environment lighting takes a picture of the entire park before the first TV shot.
+    const overhead = new OrthographicCamera(-250, 250, 250, -250, 1, 900);
+    overhead.position.set(0, 450, -40);
+    overhead.lookAt(0, 0, -40);
+    crowd.update(0, overhead);
+    expect(crowd.shown.reduce((a, b) => a + b)).toBe(people.length);
+
+    const check = (camera: PerspectiveCamera) => {
+      camera.updateProjectionMatrix();
+      crowd.update(time, camera);
+      const drawn = drawnPeople(crowd);
+      const p = new Vector3();
+      const inFrame = ({ x, y, z }: { x: number; y: number; z: number }) => {
+        p.set(x, y + 0.8, z).project(camera);
+        return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1;
+      };
+      const visible = people.flatMap(({ seat }, i) => (inFrame(seat) ? [i] : []));
+      const sections = new Set(
+        view
+          .sections(camera)
+          .filter((s) => s.pixels > 20)
+          .map((s) => s.id),
+      );
+      const walking = walkers.flatMap((w, i) =>
+        sections.has(w.section) && inFrame(stepOf(w, time)) ? [people.length + i] : [],
+      );
+      expect(visible.length).toBeGreaterThan(50);
+      expect([...visible, ...walking].filter((i) => !drawn.has(i))).toEqual([]);
+      return {
+        vendors: walking.filter((i) => walkers[i - people.length]!.vendor).length,
+        sent: [...drawn].filter((i) => i >= people.length).length,
+      };
+    };
+    // The old section-wide test submitted six walkers and 465,692 triangles in this shot.
+    const pitch = check(pitching);
+    expect(pitch.vendors).toBeGreaterThanOrEqual(2);
+    expect(pitch.sent).toBeLessThanOrEqual(4);
+    expect(triangles(crowd)).toBeLessThan(410_000);
+    const lens = followingToLeft.clone();
+    lens.aspect = 390 / 844;
+    check(lens);
+    lens.lookAt(-44, 3, -90);
+    check(lens);
+    lens.aspect = 16 / 9;
+    check(lens);
+    lens.fov = 18;
+    check(lens);
+    check(nearStands);
+    check(cameraAt([0, 6, 0], [0, 6, -90], 40));
+    crowd.dispose();
+  });
+
   it("fills the pitching camera's background with hundreds of people on every tier", () => {
     const load = (["low", "medium", "high", "ultra"] as const).map((quality) => {
       const crowd = open(quality);
@@ -96,12 +174,7 @@ describe("createCrowd", () => {
     const people = seatCrowd(buildSeats(), seedOf("crowd:x"), "high", teams);
     const crowd = open("high");
     crowd.update(5, followingToLeft);
-    const drawn = new Set<number>();
-    for (const child of batchesOf(crowd)) {
-      const g = (child as Mesh).geometry as InstancedBufferGeometry;
-      const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
-      for (let i = 0; i < g.instanceCount; i++) drawn.add(pose.data.array[i * pose.data.stride]!);
-    }
+    const drawn = drawnPeople(crowd);
     const visible = people.flatMap(({ seat }, i) => {
       const p = new Vector3(seat.x, seat.y + 0.8, seat.z).applyMatrix4(
         followingToLeft.matrixWorldInverse,

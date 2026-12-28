@@ -73,6 +73,8 @@ interface Throw {
 
 /** Seconds before release that the ball leaves the glove. */
 const TRANSFER = 0.8;
+/** Time to face the receiver, plant and make the delivery after gathering the ball. */
+export const THROW_SET = 0.6;
 /** By this long before the release the hands have long parted. */
 const LET_GO = 0.2;
 
@@ -211,7 +213,7 @@ export class ScriptDraft {
       stillComing,
     });
     if (throwMotion) {
-      const start = Math.max(0, release - (unhurried ? 1.3 : 0.6));
+      const start = Math.max(0, release - (unhurried ? 1.3 : THROW_SET));
       thrower.halt(start);
       thrower.face(
         start,

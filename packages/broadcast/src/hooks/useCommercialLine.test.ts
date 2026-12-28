@@ -6,6 +6,7 @@ import { makeState } from "@test/testHelpers";
 import type { BoothConductor } from "../booth/index";
 import type { BoothLine } from "../booth/types";
 import { commercialLines, sponsorOf } from "../booth/writer/commercials";
+import { ALTERNATES } from "../booth/writer/phrases/commercials";
 import { DEFAULT_BROADCAST_SETTINGS } from "../components/settings";
 import type { PlayScript } from "../timeline/playScript";
 import { commercialReader, useCommercialLine } from "./useCommercialLine";
@@ -23,6 +24,20 @@ const lines = commercialLines(sponsorOf(before)!) as BoothLine[];
 const booth = (planned: boolean) => ({ expects: () => planned }) as unknown as BoothConductor;
 
 describe("useCommercialLine", () => {
+  it("follows the planned alternate and ignores the unused read", () => {
+    const { result } = renderHook(useCommercialLine);
+    const alt = ALTERNATES[sponsorOf(before)!];
+    const planned = {
+      expects: (seq: number, text: string) => seq === script.event.seq && text === alt[0],
+    } as BoothConductor;
+    act(() => result.current.onBreak(script, "booth", planned));
+    act(() => result.current.onSaid(lines[0]));
+    expect(result.current.lineFor(before, "booth")).toBeNull();
+    alt.forEach((text, i) => {
+      act(() => result.current.onSaid({ ...lines[i], text }));
+      expect(result.current.lineFor(before, "booth")).toBe(i);
+    });
+  });
   it("follows the announcers from before the first line to the last", () => {
     const { result } = renderHook(useCommercialLine);
     const line = () => result.current.lineFor(before, "booth");

@@ -75,8 +75,18 @@ export class SeasonTally {
   private readonly sums = { pitches: 0, fourSeams: 0, hit: 0, exit: 0, grounders: 0 };
   private bunting = false;
 
-  play(setup: Setup, physics?: BatPhysics): ReturnType<typeof playGame> {
-    const result = playGame(setup, { physics });
+  /** Raw observations for combining independent batches with the original denominators. */
+  totals() {
+    const { line, more, runs, margins, counts, thrown, sums } = this;
+    return { line, more, runs, margins, counts, thrown, sums };
+  }
+
+  play(
+    setup: Setup,
+    physics?: BatPhysics,
+    observe?: (events: readonly GameEvent[]) => void,
+  ): ReturnType<typeof playGame> {
+    const result = playGame(setup, { physics, observe });
     const { game, book, closed } = result;
     const [away, home] = game.now.score;
     this.runs.push(away, home);

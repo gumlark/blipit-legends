@@ -2,6 +2,7 @@ import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { BoothLine } from "../types";
+import { credit } from "./commercials";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import type { Deck } from "./deck";
@@ -47,7 +48,8 @@ export const starters = (booth: Booth, state: State): BoothLine[] => {
   const text =
     (style === "radio" ? deck.draw(PRE.STARTERS_RADIO, tokens, fit) : null) ??
     deck.draw(PRE.STARTERS, tokens, fit);
-  return pbp(text, "engaged", PRIORITY.setup);
+  const names = pbp(text, "engaged", PRIORITY.setup);
+  return [...names, ...credit(booth, state, "pregame", names)];
 };
 
 const placeOf = (slot: number, size: number): keyof typeof PRE.PLACE =>

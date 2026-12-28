@@ -1,5 +1,7 @@
 export { isStrike } from "../physics/umpire";
 export * from "./atBats";
+export * from "./balance";
+export * from "./balanceChunks";
 export * from "./check";
 export * from "./launches";
 export * from "./majors";

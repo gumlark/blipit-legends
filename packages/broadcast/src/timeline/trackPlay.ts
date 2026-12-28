@@ -51,8 +51,9 @@ import {
   trackedKeys,
   untilPicked,
 } from "./recordedBall";
+import { roomAtBag } from "./roomAtBag";
 import { offsetBy } from "./route";
-import type { ScriptDraft } from "./scriptDraft";
+import { type ScriptDraft, THROW_SET } from "./scriptDraft";
 import { directionOf } from "./toward";
 import { type BallAtBag, type OutOnBases, runAsRecorded } from "./trackRunners";
 
@@ -504,8 +505,12 @@ export class Defense {
         if (!next) this.fliesOut();
         return;
       }
-      thrower.halt(release - 0.6);
-      thrower.face(release - 0.6, yawToward(thrower.where(release - 0.6).at, target), 0.3);
+      thrower.halt(release - THROW_SET);
+      thrower.face(
+        release - THROW_SET,
+        yawToward(thrower.where(release - THROW_SET).at, target),
+        0.3,
+      );
       thrower.sync({ motion: this.throwsWith(from), marker: "release", at: release });
       draft.passToHand(from, release);
       this.lastSeen = thrower.hand("throwing", release);
@@ -519,6 +524,40 @@ export class Defense {
   /** Out of the crouch, a catcher who has the pitch comes up throwing. */
   private throwsWith(role: DefensivePosition): MotionName {
     return role === "C" && !this.play.path && !this.first ? "catcher_throw" : "field_throw";
+  }
+
+  /** Take the last step of a charge through the pickup. Keep the glove where it met
+   * the ball and leave the final plant and delivery to the throwing motion. */
+  private gather(role: DefensivePosition, target: GroundPoint, release: number): void {
+    const first = this.first;
+    if (
+      !role.endsWith("F") ||
+      first?.role !== role ||
+      first.control !== first.t ||
+      (first.motion !== "field_ground" && first.motion !== "field_catch_high")
+    )
+      return;
+    // Let the glove close. Finish a tick before the thrower turns and sets.
+    const start = first.control + 0.08;
+    const set = release - THROW_SET;
+    const end = Math.min(set - 1 / TICKS, start + 0.44);
+    if (end - start < 0.28) return;
+    const way = this.wayFor(role);
+    const here = spotOn(way, first.control);
+    const after = spotOn(way, set);
+    const travel = distance(here, after);
+    if (travel < 0.18 || travel > 0.9 || travel > (end - start) * 2.4) return;
+    // A catch at rest, retreat or sideways chase does not carry into the throw.
+    const forward = yawToward(here, target);
+    const heading = yawToward(here, after);
+    if (Math.cos(heading - forward) < 0.7) return;
+    const actor = this.live.draft.get(role);
+    const { at } = actor.where(start);
+    const to = offsetBy(at, heading, 0, travel);
+    // A short move into the ready stance lets the footwork solver lift each
+    // cleat in turn. A jog this short would leave a foot in mid-stride.
+    actor.go({ t0: start, t1: end, via: [to], gait: "field_ready", then: "field_ready" });
+    actor.settleFacing(end, forward, end - start);
   }
 
   /** A non-force runner has only just beaten the throw. The sweep still follows the catch. */
@@ -610,6 +649,8 @@ export class Defense {
           next.tick - (s.retouch ?? s.contact) > TICKS / 2,
       );
     const third = bagSpot(2);
+    if (secured && !step.fromKnees && this.play.steps.find((s) => s.type === "threw") === step)
+      this.gather(from, engineSpot, release);
     const thrownFrom = draft.get(from).where(release).at;
     // The trailing hip travels outside the shoe's path on a hook. Leave
     // a step of clearance for the runner to turn and reach back.
@@ -829,6 +870,7 @@ export class Defense {
   goOn(): void {
     for (const role of DEFENSIVE_POSITIONS)
       follow(this.live.draft.get(role), this.wayFor(role), { from: this.free.get(role)! });
+    roomAtBag(this.live, this.free);
   }
 }
 

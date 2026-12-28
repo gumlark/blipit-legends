@@ -1,6 +1,7 @@
 import type { State } from "@feat/gameplay/context/index";
 
 import type { BoothLine } from "../types";
+import { credit } from "./commercials";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
@@ -94,11 +95,14 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
   ];
   const goodbye = deck.draw(BREAK.SIGN_OFF, tokens);
   const close = pbp(goodbye, "calm", PRIORITY.setup);
+  let farewell = close;
   // Jim joins this sign-off only if it costs neither a game fact nor Walt's last word.
   if (call && goodbye === BREAK.BACK_AT_THE_PARK) {
     const jim = deck.draw(BREAK.SIGN_OFF_COLOR, tokens, { by: "color" });
-    const both = [...lines, ...color(jim, "calm", PRIORITY.chatter), ...close];
-    if (secondsFor(both) <= booth.available) return both;
+    const both = [...color(jim, "calm", PRIORITY.chatter), ...close];
+    if (secondsFor([...lines, ...both]) <= booth.available) farewell = both;
   }
-  return [...lines, ...close];
+  const thanks =
+    call && goodbye && state.gameOver ? credit(booth, state, "postgame", lines, farewell) : [];
+  return [...lines, ...thanks, ...farewell];
 };
