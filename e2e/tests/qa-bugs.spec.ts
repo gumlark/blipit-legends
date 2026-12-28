@@ -9,7 +9,7 @@
  * 3. Player career page shows real name for bench players with no game stats (Bug 1)
  * 4. SPEED_FAST constant is ≤ 200 ms (Bug 5 — fast speed was 350 ms)
  * 5. Invalid import format version error is user-friendly (Bug 5 — cryptic message)
- * 6. Help page documents the Protect swing on 0-2 counts (Bug 6)
+ * 6. Help page documents the short swing on 0-2 counts (Bug 6)
  */
 import { expect, test } from "@playwright/test";
 
@@ -139,15 +139,15 @@ test.describe("Speed constants — Fast speed is ≤ 200 ms (Bug 5)", () => {
   );
 });
 
-// ─── 6. Help page documents Protect swing ────────────────────────────────────
+// ─── 6. Help page documents short swing ────────────────────────────────────
 
-test.describe("Help page — Protect swing documented (Bug 6)", () => {
+test.describe("Help page — short swing documented (Bug 6)", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
 
-  test("Manager Mode help mentions Protect swing on 0-2 count", async ({ page }) => {
+  test("Manager Mode help mentions short swing on 0-2 count", async ({ page }) => {
     await page.goto("/help/manager-mode/");
-    await expect(page.getByRole("heading", { name: /Count is 0-2\. Protect/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Two strikes \(0-2\)/ })).toBeVisible();
   });
 });

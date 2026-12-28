@@ -171,7 +171,7 @@ describe("DecisionButtons", () => {
   describe("count02", () => {
     const decision: DecisionType = { kind: "count02" };
 
-    it("renders Protect and Normal swing buttons", () => {
+    it("explains how a shorter swing helps with two strikes", () => {
       render(
         <DecisionButtons
           pendingDecision={decision}
@@ -180,8 +180,8 @@ describe("DecisionButtons", () => {
           onDispatch={noop}
         />,
       );
-      expect(screen.getByText(/count is 0-2/i)).toBeTruthy();
-      expect(screen.getByRole("button", { name: /protect/i })).toBeTruthy();
+      expect(screen.getByText(/two strikes .*0-2.*shorter swing for better contact/i)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Short swing" })).toBeTruthy();
       expect(screen.getByRole("button", { name: /normal swing/i })).toBeTruthy();
     });
 
@@ -195,7 +195,7 @@ describe("DecisionButtons", () => {
           onDispatch={onDispatch}
         />,
       );
-      await userEvent.click(screen.getByRole("button", { name: /protect/i }));
+      await userEvent.click(screen.getByRole("button", { name: "Short swing" }));
       expect(onDispatch).toHaveBeenCalledWith({
         type: "set_one_pitch_modifier",
         payload: "protect",
