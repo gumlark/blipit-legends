@@ -857,6 +857,62 @@ describe("highlights", () => {
   });
 });
 
+describe("returning to live TV", () => {
+  const startReplay = () => {
+    const replay = {
+      position: 0.4,
+      onSeek: vi.fn(),
+      rate: 1,
+      onRateChange: vi.fn(),
+      onExit: vi.fn(),
+    };
+    const { update, props } = setup({}, { replay });
+    const live = screen.getByRole("button", { name: "Live" });
+    live.focus();
+    return { live, replay, update, props };
+  };
+
+  it("hands keyboard focus back to Replay when the viewer chooses Live", () => {
+    const { live, replay, update } = startReplay();
+    fireEvent.click(live);
+    expect(replay.onExit).toHaveBeenCalledOnce();
+    update({}, { replay: null });
+    expect(screen.getByRole("button", { name: "Replay the last play" })).toHaveFocus();
+  });
+
+  it("leaves focus alone when the replay ends on its own", () => {
+    const { update } = startReplay();
+    update({}, { replay: null });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("uses More if Replay is no longer available", () => {
+    const { live, update, props } = startReplay();
+    fireEvent.click(live);
+    update({}, { replay: null, playback: { ...props.playback, onReplay: null } });
+    expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
+  });
+
+  it("cancels a pending return if focus moves to the scrubber", () => {
+    const { live, update } = startReplay();
+    fireEvent.click(live);
+    screen.getByLabelText("Replay position").focus();
+    update({}, { replay: null });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("respects focus moved elsewhere before the transport returns", () => {
+    const { live, update } = startReplay();
+    fireEvent.click(live);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    update({}, { replay: null });
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+});
+
 describe("a replay the broadcast shows by itself", () => {
   it("is labelled, and leaves the controls where they are", () => {
     const { update } = setup();

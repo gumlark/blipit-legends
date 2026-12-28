@@ -154,6 +154,31 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     if (openings > 0) closeRef.current?.focus({ preventScroll: true });
   }, [openings]);
   const transportRef = React.useRef<HTMLDivElement>(null);
+  // Only a focused Live button asks for the keyboard back. The director can also
+  // end a replay on its own, or the viewer may have moved on before the swap.
+  const returnToReplay = React.useRef(false);
+  const leaveReplay = () => {
+    const bar = transportRef.current;
+    const live = bar?.querySelector('[data-testid="replay-bar"] button');
+    returnToReplay.current = !!live && live === live.ownerDocument.activeElement;
+    replay?.onExit();
+  };
+  const manualReplay = replay !== null;
+  React.useLayoutEffect(() => {
+    if (manualReplay || !returnToReplay.current) return;
+    returnToReplay.current = false;
+    const bar = transportRef.current;
+    if (!bar || bar.ownerDocument.activeElement !== bar.ownerDocument.body) return;
+    const button = bar.querySelector<HTMLButtonElement>(
+      'button[aria-label="Replay the last play"]',
+    );
+    const back =
+      button && !button.disabled
+        ? button
+        : bar.querySelector<HTMLButtonElement>('[data-testid="more-button"]');
+    back?.focus({ preventScroll: true });
+  }, [manualReplay]);
+
   const afterSubstitution = () => {
     // Paused, several changes in a row are likely. Otherwise the game goes on, with the decision
     // that waits in front.
@@ -372,13 +397,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         )}
         <TransportSlot
           ref={transportRef}
+          onFocusCapture={() => {
+            returnToReplay.current = false;
+          }}
           $idle={controlsIdle}
           $deciding={deciding}
           $covered={inFront}
           data-idle={controlsIdle}
         >
           {replay ? (
-            <ReplayBar replay={replay} />
+            <ReplayBar replay={{ ...replay, onExit: leaveReplay }} />
           ) : highlights ? (
             <HighlightsBar highlights={highlights} />
           ) : (
