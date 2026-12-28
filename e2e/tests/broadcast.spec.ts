@@ -735,12 +735,13 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect(page.getByRole("radio", { name: /3D/ })).toBeChecked();
     await waitForPicture(page);
     await expect(page.getByTestId("scoreboard")).toHaveCount(0);
-    await page.getByRole("radio", { name: "Classic" }).check({ force: true });
+    await page.getByRole("radio", { name: "Radio", exact: true }).check({ force: true });
     await expect(page.getByTestId("scoreboard")).toBeVisible();
     await page.getByTestId("back-to-home-button").click();
     await page.getByTestId("home-new-game-button").click();
     const setup = page.getByTestId("exhibition-setup-page");
-    await expect(setup.getByRole("radio", { name: "Classic" })).toBeChecked();
+    await expect(setup.getByRole("radio", { name: "Radio", exact: true })).toBeChecked();
+    await expect(setup.getByRole("checkbox", { name: "Show field" })).toBeChecked();
     await setup.getByRole("radio", { name: /3D/ }).check({ force: true });
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("gameView")))
@@ -748,7 +749,9 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   });
 
   for (const during of ["the game", "loading"]) {
-    test(`losing the graphics during ${during} goes on in Classic`, async ({ page }) => {
+    test(`losing the graphics during ${during} goes on in Radio with the field`, async ({
+      page,
+    }) => {
       await page.addInitScript(() => {
         const get = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args) {

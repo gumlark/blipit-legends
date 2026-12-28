@@ -29,7 +29,10 @@ test.describe("3D Broadcast usage reports", { tag: "@desktop-only" }, () => {
     await startGameIn3D(page);
     await expect.poll(() => names(page)).toContain("broadcast_ready");
 
-    await page.getByTestId("view-switcher").getByLabel("Classic").check({ force: true });
+    await page
+      .getByTestId("view-switcher")
+      .getByRole("radio", { name: "Radio", exact: true })
+      .check({ force: true });
     await expect(stage(page)).toBeHidden();
     await expect.poll(() => names(page)).toContain("broadcast_closed");
 

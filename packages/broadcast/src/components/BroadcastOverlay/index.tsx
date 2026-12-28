@@ -239,13 +239,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   };
   const extras = [
     ...more,
-    watchRow({
-      settings,
-      onChange: onSettingsChange,
-      pictureProblem,
-      onSeated: () => goOnTo("seat"),
-      onEyes: () => goOnTo("eyes"),
-    }),
+    ...(!onRadio && pictureProblem === null
+      ? [
+          watchRow({
+            settings,
+            onChange: onSettingsChange,
+            onSeated: () => goOnTo("seat"),
+            onEyes: () => goOnTo("eyes"),
+          }),
+        ]
+      : []),
   ];
   const titles: Record<PanelName, string> = {
     settings: "Broadcast settings",

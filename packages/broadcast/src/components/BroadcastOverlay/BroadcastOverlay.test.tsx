@@ -655,11 +655,22 @@ describe("extras", () => {
 
   it("stays open while a choice is changed", () => {
     const onSettingsChange = vi.fn();
-    setup({}, { onSettingsChange });
+    setup({}, { onSettingsChange, settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "seat" } });
     press("More");
-    watchFrom("radio");
-    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ watching: "radio" }));
+    expect(screen.queryByRole("option", { name: "Radio" })).toBeNull();
+    watchFrom("tv");
+    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ watching: "tv" }));
     expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
+  });
+
+  it("leaves TV viewpoints out of the Radio menu", () => {
+    setup(
+      {},
+      { more: [action(vi.fn())], settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" } },
+    );
+    press("More");
+    expect(screen.queryByRole("combobox", { name: "Watch from" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Take a photo/ })).toBeInTheDocument();
   });
 
   it("goes on to the seats when a seat is chosen", () => {

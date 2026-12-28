@@ -50,20 +50,20 @@ test.describe("Radio", { tag: "@desktop-only" }, () => {
   test("keeps the game when the picture is turned on and off", async ({ page }) => {
     await enter3D(page, { watching: "radio" });
     await startGameIn3D(page);
-    await press(page, "More");
-    const from = page.getByRole("combobox", { name: "Watch from" });
+    const picker = page.getByTestId("view-switcher");
+    await expect(picker.getByRole("checkbox", { name: "Show field" })).not.toBeChecked();
     const picture: string[] = [];
     page.on(
       "request",
       (request) => FOR_THE_PICTURE.test(request.url()) && picture.push(request.url()),
     );
-    await from.selectOption("tv");
+    await picker.getByRole("radio", { name: "TV (3D)" }).check({ force: true });
     await expect(stage(page).locator("canvas:not([hidden])")).toBeVisible({ timeout: 120_000 });
     await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
     // Television does ask for what the test above looks for and must not find.
     expect(picture.length).toBeGreaterThan(3);
-    await press(page, "More");
-    await from.selectOption("radio");
+    await picker.getByRole("radio", { name: "Radio", exact: true }).check({ force: true });
+    await expect(picker.getByRole("checkbox", { name: "Show field" })).not.toBeChecked();
     await expect(page.getByTestId("radio-screen")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
   });

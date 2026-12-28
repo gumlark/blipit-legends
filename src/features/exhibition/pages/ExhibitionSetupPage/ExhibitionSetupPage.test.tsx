@@ -3,7 +3,12 @@ import * as React from "react";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// No voice catalogue server runs in the component suite.
+vi.mock("@blipit/broadcast/components/VoicePackSection", () => ({
+  default: () => <div data-testid="broadcast-voices" />,
+}));
 
 vi.mock("@shared/utils/rng", () => ({
   getSeed: vi.fn(() => 0xdeadbeef),
@@ -38,6 +43,7 @@ vi.mock("react-router", async (importOriginal) => {
   };
 });
 
+import * as support from "@blipit/broadcast/support";
 import * as rngModule from "@shared/utils/rng";
 
 import ExhibitionSetupPage from "./index";
@@ -53,6 +59,9 @@ function renderPage() {
 }
 
 describe("ExhibitionSetupPage", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   beforeEach(async () => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -68,6 +77,95 @@ describe("ExhibitionSetupPage", () => {
       refresh: vi.fn(),
     });
   });
+
+  it("keeps the TV picture when commentary changes and restores Radio's field choice", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue(null);
+    const user = userEvent.setup();
+    renderPage();
+    const tv = screen.getByRole("radio", { name: "TV (3D)" });
+    const radio = screen.getByRole("radio", { name: "Radio" });
+    const voices = screen.getByRole("combobox", { name: "Announcers" });
+    expect(tv).toBeChecked();
+    for (const choice of ["radio", "off", "television"]) {
+      await user.selectOptions(voices, choice);
+      expect(tv).toBeChecked();
+      expect(voices).toHaveValue(choice);
+      expect(!!screen.queryByTestId("broadcast-voices")).toBe(choice !== "off");
+    }
+    await user.click(radio);
+    const field = screen.getByRole("checkbox", { name: "Show field" });
+    expect(field).toBeChecked();
+    expect(voices).toHaveValue("radio");
+    expect(localStorage.getItem("gameView")).toBe('"classic"');
+    await user.click(field);
+    expect(radio).toBeChecked();
+    expect(localStorage.getItem("gameView")).toBe('"broadcast"');
+    await user.click(tv);
+    expect(voices).toHaveValue("television");
+    await user.click(radio);
+    expect(screen.getByRole("checkbox", { name: "Show field" })).not.toBeChecked();
+    expect(mockOnStartGame).not.toHaveBeenCalled();
+  });
+
+  it("can set Radio commentary during a WebGL fallback without changing the stored TV view", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue("WebGL 2 is unavailable.");
+    localStorage.setItem(
+      "broadcastSettings",
+      JSON.stringify({ watching: "tv", commentary: "radio" }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.getByRole("radio", { name: "TV (3D)" })).toBeDisabled();
+    const voices = screen.getByRole("combobox", { name: "Announcers" });
+    await user.selectOptions(voices, "television");
+    expect(voices).toHaveValue("television");
+    expect(screen.getByRole("checkbox", { name: "Show field" })).toBeChecked();
+    expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
+      watching: "tv",
+      commentary: "radio",
+      announcers: { radio: "television" },
+    });
+  });
+
+  it.each(["seat", "eyes"])(
+    "keeps Radio Off after a reload and the %s view quiet after restoring Radio",
+    async (watching) => {
+      vi.spyOn(support, "broadcastSupport").mockReturnValue("WebGL 2 is unavailable.");
+      localStorage.setItem(
+        "broadcastSettings",
+        JSON.stringify({
+          watching,
+          quietView: watching,
+          muted: { booth: true },
+          announcers: { [watching]: "off", radio: "radio" },
+          volumes: { booth: 0.37 },
+        }),
+      );
+      const voices = () => screen.getByRole("combobox", { name: "Announcers" });
+      const user = userEvent.setup();
+      const first = renderPage();
+      expect(voices()).toHaveValue("radio");
+      await user.selectOptions(voices(), "off");
+      expect(voices()).toHaveValue("off");
+      first.unmount();
+      const second = renderPage();
+      expect(voices()).toHaveValue("off");
+      await user.selectOptions(voices(), "television");
+      expect(voices()).toHaveValue("television");
+      second.unmount();
+      vi.mocked(support.broadcastSupport).mockReturnValue(null);
+      renderPage();
+      expect(voices()).toHaveValue("off");
+      expect(screen.getByRole("radio", { name: "TV (3D)" })).toBeChecked();
+      expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
+        watching,
+        quietView: watching,
+        muted: { booth: true },
+        announcers: { [watching]: "off", radio: "television" },
+        volumes: { booth: 0.37 },
+      });
+    },
+  );
 
   it("renders the exhibition setup page", () => {
     renderPage();
