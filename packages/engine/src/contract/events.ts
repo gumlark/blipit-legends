@@ -33,6 +33,7 @@ export type RefusalReason =
   | "alreadyUsed"
   /** A bench player can't take the mound from the field; that takes a reliever. */
   | "notAPitcher"
+  | "threeBatterMinimum"
   | "ballIsLive"
   | "ballIsDead"
   | "seatNotHeld"

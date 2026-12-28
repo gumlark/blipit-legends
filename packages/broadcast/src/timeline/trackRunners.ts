@@ -327,7 +327,8 @@ export const runAsRecorded = (
     }
     const { score } = event.after;
     const lost = event.endsGame && score[team] < score[1 - team];
-    if (lost && live.pacing !== "fast") goes = batter.play("dejected", goes, "stand", 2.6);
+    if (lost && live.pacing !== "fast")
+      goes = batter.play("dejected", goes, "stand", { longest: 2.6 });
     headIn(draft, role, { t: goes, team });
   };
 

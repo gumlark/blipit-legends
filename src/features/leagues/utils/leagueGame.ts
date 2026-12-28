@@ -11,6 +11,7 @@ import type { BallgameDb } from "@storage/db";
 import type { ExhibitionGameSetup, SeasonRecord } from "@storage/types";
 
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
+import { gameAttendance } from "./gameAttendance";
 import { loadSeasonTeamRoster } from "./loadSeasonTeamRoster";
 import { playoffGameName } from "./playoffNames";
 import { seasonTeamName } from "./seasonTeam";
@@ -43,7 +44,11 @@ export type LeagueGame =
   | (Matchup & { status: "season_over" })
   | (Matchup & { status: "not_yet" })
   /** `playersSide` is the side of the team the player manages this season, if it plays here. */
-  | (Matchup & { status: "open"; playersSide: 0 | 1 | null });
+  | (Matchup & {
+      status: "open";
+      playersSide: 0 | 1 | null;
+      attendance?: ReturnType<typeof gameAttendance>;
+    });
 
 interface Records {
   game: SeasonGameRecord;
@@ -73,13 +78,12 @@ const playersSideOf = ({ season, away, home }: Records): 0 | 1 | null => {
   return away.customTeamId === userCustomTeamId ? 0 : null;
 };
 
-const playoffPlaceOf = async (
-  db: BallgameDb,
+const playoffPlaceOf = (
   { game, season, away, home }: Records,
-): Promise<PlayoffPlace | null> => {
+  games: SeasonGameRecord[],
+): PlayoffPlace | null => {
   const playoffGame = playoffGameOf(game);
   if (!playoffGame) return null;
-  const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId: game.seasonId });
   const series = playoffSeriesOf(games, season).find(({ round }) => round === playoffGame.round);
   if (!series) return null;
   const story = seriesStanding(season, series, (id) =>
@@ -93,16 +97,23 @@ const playoffPlaceOf = async (
   };
 };
 
-export const loadLeagueGame = async (db: BallgameDb, seasonGameId: string): Promise<LeagueGame> => {
+export const loadLeagueGame = async (
+  db: BallgameDb,
+  seasonGameId: string,
+  { withCrowd = false }: { withCrowd?: boolean } = {},
+): Promise<LeagueGame> => {
   const records = await loadRecords(db, seasonGameId);
   if (!records) return { status: "unknown" };
   const { game, season, away, home } = records;
+  const seriesGames = playoffGameOf(game)
+    ? await readStored<SeasonGameRecord>(db.seasonGames, { seasonId: game.seasonId })
+    : null;
   const matchup = {
     seasonId: season.id,
     day: game.gameDay + 1,
     awayName: seasonTeamName(away),
     homeName: seasonTeamName(home),
-    playoff: await playoffPlaceOf(db, records),
+    playoff: seriesGames ? playoffPlaceOf(records, seriesGames) : null,
   };
 
   if (game.status === "completed") {
@@ -116,7 +127,22 @@ export const loadLeagueGame = async (db: BallgameDb, seasonGameId: string): Prom
   if (game.gameDay > season.currentGameDay) {
     return { ...matchup, status: "not_yet" };
   }
-  return { ...matchup, status: "open", playersSide: playersSideOf(records) };
+  const open = { ...matchup, status: "open" as const, playersSide: playersSideOf(records) };
+  if (!withCrowd) return open;
+  // Only the game page needs this. Share the playoff read, and for a regular game
+  // read just earlier results involving one of the two clubs.
+  const sides = { $in: [home.id, away.id] };
+  const prior =
+    seriesGames ??
+    (game.gameDay === 0
+      ? []
+      : await readStored<SeasonGameRecord>(db.seasonGames, {
+          seasonId: game.seasonId,
+          status: "completed",
+          gameDay: { $lt: game.gameDay },
+          $or: [{ homeSeasonTeamId: sides }, { awaySeasonTeamId: sides }],
+        }).catch(() => []));
+  return { ...open, attendance: gameAttendance(records, prior) };
 };
 
 /** The starters the player can choose from for this game. Empty when their team isn't in it. */

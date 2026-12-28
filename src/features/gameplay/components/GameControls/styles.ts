@@ -13,6 +13,15 @@ export const Controls = styled.div`
   ${mq.mobile} {
     gap: ${({ theme }) => theme.spacing.s6};
     padding: ${({ theme }) => theme.spacing.xs} 0;
+
+    /* Keep Pause aligned with the view options when the WebGL notice wraps below them. */
+    [data-testid="pause-play-button"]:has(+ [data-testid="view-switcher"]) {
+      align-self: flex-start;
+      margin-top: 3px;
+    }
+    [data-testid="pause-play-button"] + [data-testid="view-switcher"] {
+      flex: 1 1 min-content;
+    }
   }
 `;
 
@@ -68,7 +77,31 @@ export const Button = styled.button<{ $variant?: ButtonVariant }>`
   }
 `;
 
+// Broadcast sizes its own controls in ManagerScope. Keep Classic just as easy to tap.
+const classicTouchTargets = css`
+  ${mq.mobile}, (pointer: coarse) {
+    button,
+    select,
+    input[type="range"],
+    label:has(input[type="checkbox"]) {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+
+    button {
+      min-width: ${({ theme }) => theme.sizes.btnLg};
+      max-width: 100%;
+      white-space: normal;
+    }
+  }
+`;
+
 export const AutoPlayGroup = styled.div`
+  /* A long name in a substitution menu must not push the entire row past the field. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  ${classicTouchTargets}
+
   [data-volume-row] :is(button, input) {
     min-height: 44px;
     min-width: 44px;
@@ -92,6 +125,7 @@ export const AutoPlayGroup = styled.div`
 `;
 
 export const ToggleLabel = styled.label`
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s6};
@@ -156,6 +190,7 @@ export const HelpButton = styled.button`
 `;
 
 export const Select = styled.select`
+  min-width: 0;
   background: ${({ theme }) => theme.colors.bgInputSm};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textPrimary};
@@ -179,8 +214,8 @@ export const PausePlayButton = styled.button`
   color: ${({ theme }) => theme.colors.textPrimary};
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
-  width: ${({ theme }) => theme.sizes.icon};
-  height: ${({ theme }) => theme.sizes.icon};
+  width: ${({ theme }) => theme.sizes.btnLg};
+  height: ${({ theme }) => theme.sizes.btnLg};
   display: flex;
   align-items: center;
   justify-content: center;
@@ -554,6 +589,12 @@ const overStats = css`
 `;
 
 const scrollRoom = css`
+  /* The fixed question can be much taller than the stats. A focused control needs
+     one clear 44px row and room for its outline below the header. */
+  main:has(& [data-testid="manager-decision-panel"]) {
+    scroll-padding-bottom: calc(100% - 64px);
+  }
+
   position: relative;
   flex: none;
 
@@ -573,11 +614,19 @@ const scrollRoom = css`
 
 /** Lies over the stats at the bottom of a phone, so that every button is in reach at once. */
 export const DecisionSheet = styled.div`
+  ${classicTouchTargets}
+
   ${mq.mobile} {
     ${overStats}
   }
   ${mq.phoneLandscape} {
     ${overStats}
+
+    /* Leave a full control row above even the detailed pinch-hitter prompt. */
+    && > * {
+      padding-block: ${({ theme }) => theme.spacing.s6};
+      row-gap: ${({ theme }) => theme.spacing.xs};
+    }
   }
 `;
 

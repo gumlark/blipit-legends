@@ -274,14 +274,26 @@ it("sends the ball round the infield after a strikeout with nobody on", () => {
     return !isBreak(script) && early.filter((s) => s.kind === "flight").length >= 3;
   });
   expect(horns.length).toBeGreaterThan(5);
+  const corners = new Set<string>();
   for (const script of horns) {
+    const hands = script.ball.flatMap((s) =>
+      s.t0 < releaseOf(script) && s.kind === "held" ? [s.by] : [],
+    );
+    const first = hands.find((role) => role !== "C");
+    if (first) corners.add(first);
+    expect(hands[0]).toBe("C");
+    expect(hands.at(-1)).toBe("P");
+    expect(script.shots[0].kind).toBe("wide");
     const before = scripts[scripts.indexOf(script) - 1];
     const calls = before.cues.map((cue) => (cue.kind === "umpire" ? cue.call : null));
     expect(calls).toContain("strikeout");
+    expect(before.event.before.baseLayout.some(Boolean)).toBe(false);
+    expect("endsHalf" in before.event && before.event.endsHalf).toBe(false);
     const { event } = script;
     expect(event.before.outs).toBeGreaterThan(0);
     expect(event.before.baseLayout.some(Boolean)).toBe(false);
   }
+  expect([...corners].sort()).toEqual(["1B", "3B"]);
 });
 
 it("adds nothing to a game, and leaves the faster speeds alone", async () => {

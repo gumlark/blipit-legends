@@ -220,9 +220,14 @@ def tidy(y, sr):
 def encode(y, sr, folder):
     with tempfile.TemporaryDirectory() as t:
         sf.write(f"{t}/a.wav", y, sr)
-        subprocess.run(["ffmpeg", "-v", "error", "-i", f"{t}/a.wav", "-ac", "1", "-ar", str(RATE), "-b:a",
-                        "40k", "-map_metadata", "-1", "-fflags", "+bitexact", f"{t}/a.mp3"], check=True)
-        data = open(f"{t}/a.mp3", "rb").read()
+        # Short mono lines need only one decoder, filter and encoder thread alongside the recognizer.
+        subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1",
+            "-i", f"{t}/a.wav", "-threads", "1", "-ac", "1", "-ar", str(RATE), "-b:a", "40k",
+            "-map_metadata", "-1", "-fflags", "+bitexact", f"{t}/a.mp3",
+        ], check=True)
+        with open(f"{t}/a.mp3", "rb") as encoded:
+            data = encoded.read()
     name = hashlib.sha256(data).hexdigest()[:12]
     open(f"{folder}/{name}.mp3", "wb").write(data)
     return name, len(data)

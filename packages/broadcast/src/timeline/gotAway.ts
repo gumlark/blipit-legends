@@ -123,7 +123,7 @@ export const playGotAway = (
   if (!steals) callIt(draft, "ump_plate", { t: calledAt, call: struckOut ? "strikeout" : pitch });
   if (struckOut) {
     const t = Math.max(calledAt + TAKES_IT_IN, batter.idleFrom);
-    const end = batter.play("dejected", t, "stand", 2.4);
+    const end = batter.play("dejected", t, "stand", { longest: 2.4 });
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
   }
 

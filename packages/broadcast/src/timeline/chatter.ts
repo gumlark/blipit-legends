@@ -14,6 +14,8 @@ const LAUGHING = 0.3;
 const WORTH_SAYING = 4;
 /** Seconds kept free for a laugh before they have to look up at the play. */
 const LAUGH = 3.5;
+/** The teammate who reacts a beat later also settles a beat later. */
+const LAUGH_LAG = 0.35;
 
 /** Which side of `a` the other one is on, in the words of the recordings. */
 const wayTo = (a: ActorDraft, b: ActorDraft, t: number): Way => {
@@ -65,7 +67,11 @@ const converse = (
   if (!laughing || t === from) return false;
   const joke = Math.min(t, ends);
   pair.forEach((one, i) =>
-    one.act("sit_laugh", joke + i * 0.35, { style: vary.next(), until, then: rest }),
+    one.act("sit_laugh", joke + i * LAUGH_LAG, {
+      style: vary.next(),
+      until: until - (1 - i) * LAUGH_LAG,
+      then: rest,
+    }),
   );
   return true;
 };

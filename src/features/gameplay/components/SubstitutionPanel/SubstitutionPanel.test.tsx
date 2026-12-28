@@ -24,6 +24,29 @@ const defaultProps = {
 };
 
 describe("SubstitutionPanel", () => {
+  it("explains the pitcher minimum and leaves other substitutions available", async () => {
+    const onSubstitute = vi.fn();
+    const panel = (remaining: number) => (
+      <SubstitutionPanel
+        {...defaultProps}
+        onSubstitute={onSubstitute}
+        pitcherMinimumRemaining={remaining}
+      />
+    );
+    const { rerender } = render(panel(2));
+    const change = screen.getByRole("button", { name: "Change Pitcher" });
+    expect(change).toBeDisabled();
+    expect(change).toHaveAccessibleDescription(/2 more batters or finish the half-inning/);
+    expect(screen.getByRole("button", { name: "Sub In" })).toBeEnabled();
+    await userEvent.click(change);
+    expect(onSubstitute).not.toHaveBeenCalled();
+    rerender(panel(1));
+    expect(screen.getByRole("status")).toHaveTextContent("1 more batter or finish");
+    rerender(panel(0));
+    expect(change).toBeEnabled();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it.each([
     [{ condition: 1 }, "Reliever, fresh"],
     [{ condition: 1, startsSoon: true }, "Reliever, fresh, starts soon"],

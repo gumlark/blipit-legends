@@ -252,7 +252,13 @@ export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScr
   draft.hold(0, "P", "glove");
   draft.shots.length = 0;
   shotsOf(state, plan).forEach((shot) => draft.shot({ ...shot, t: shot.t - from }));
-  postCoaches(draft, event, { ...assembly, contactAt: null, over: seconds });
+  postCoaches(draft, event, {
+    ...assembly,
+    stage,
+    edits: pacing !== "realistic",
+    contactAt: null,
+    over: seconds,
+  });
   fillPens(draft, event, { stage, plans, seconds, fromStands });
   fillBench(draft, event, { stage, seconds });
   const field = draft.finish(event, seconds);

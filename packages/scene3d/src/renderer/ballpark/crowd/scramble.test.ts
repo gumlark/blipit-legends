@@ -91,6 +91,43 @@ describe("a ball into the seats", () => {
     }
   });
 
+  it("does not award a ball to someone too far away, above it or across an aisle", () => {
+    const seat = { ...people[0]!.seat, x: 0, y: 0, z: 0, yaw: 0 };
+    const catches = (x: number, y: number, z: number) => {
+      const attempt = planScramble([{ seat }], {
+        spot: [x, y, z],
+        lands: LANDS,
+        starts: LANDS - NOTICE,
+        seed: 77,
+      });
+      return [...attempt].some(
+        ([i, { reaction }]) => behave(mind, i, LANDS + 3.3, [reaction]).to === "ball_up",
+      );
+    };
+    expect(catches(2.4, 1.5, 0)).toBe(false);
+    expect(catches(0, 3, 0)).toBe(false);
+    expect(catches(0, 1.5, 1.5)).toBe(false);
+    expect(catches(1.2, 1.5, 0)).toBe(true);
+  });
+
+  it("can reach along a row past an empty seat when the nearest fan is in another row", () => {
+    const seat = { ...people[0]!.seat, x: 0, y: 0, z: 0, yaw: 0 };
+    const guests = [
+      { seat: { ...seat, z: 0.9, row: seat.row + 1 } },
+      { seat: { ...seat, x: 1.1 } },
+    ];
+    const attempt = planScramble(guests, {
+      spot: [0, 1.5, 0],
+      lands: LANDS,
+      starts: LANDS,
+      seed: 77,
+    });
+    const holding = [...attempt].filter(
+      ([i, { reaction }]) => behave(mind, i, LANDS + 3.3, [reaction]).to === "ball_up",
+    );
+    expect(holding.map(([i]) => i)).toEqual([1]);
+  });
+
   it("gives the ball to somebody even where few seats are taken", () => {
     const few = people.filter((_, i) => i % 9 === 0);
     const chasers = planScramble(few, { spot, lands: LANDS, starts: LANDS - NOTICE, seed: 5 });

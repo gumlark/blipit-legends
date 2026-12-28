@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 
 import { airGame, makeNamedMatchup } from "../testing/transcript";
-import { commercialLines } from "./commercials";
+import { commercialPool } from "./commercials";
 
-const SPOTS = SPONSORS.map((sponsor) => commercialLines(sponsor).map(({ text }) => text));
+const SPOTS = SPONSORS.flatMap((sponsor) => commercialPool(sponsor));
 const LINES = new Set(SPOTS.flat());
 
 /** What is heard of the commercials in a whole game with the timing of the 3D view. */
@@ -34,7 +34,8 @@ describe("commercials between innings", { timeout: 300_000 }, () => {
           event.before.inning,
           event.before.atBat as 0 | 1,
         );
-        expect(said).toEqual(SPOTS[SPONSORS.indexOf(sponsor!)]);
+        expect(sponsor).not.toBeNull();
+        expect(commercialPool(sponsor!)).toContainEqual(said);
       }
       expect(new Set(spots.map(({ said }) => said[0])).size).toBe(spots.length);
     }

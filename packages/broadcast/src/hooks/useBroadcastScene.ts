@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { TimeOfDay } from "@blipit/league";
 import type { QualityLevel, TeamLook } from "@blipit/scene3d/renderer/types";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
@@ -60,6 +61,7 @@ interface Options {
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
+  const { attendance } = useGamePlace();
   const state = React.useRef(options.state);
   state.current = options.state;
   const shirtNumbers = React.useRef(options.shirtNumbers);
@@ -114,6 +116,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         timeOfDay,
         looks,
         identity,
+        attendance,
         rosters: rostersOf(game, playerLooks.current),
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,
@@ -140,7 +143,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       scene?.dispose();
       restore();
     };
-  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, laundry]);
+  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry]);
 
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);

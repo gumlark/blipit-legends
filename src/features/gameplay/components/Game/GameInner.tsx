@@ -77,6 +77,7 @@ import { generateGameInstanceId, generateSaveId } from "@storage/generateId";
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
+import MissedPitch from "./MissedPitch";
 import { FieldPanel, GameBody, GameDiv, LogPanel, StealClampNotice } from "./styles";
 
 /**
@@ -880,6 +881,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   return (
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
+      {gameActive && inBroadcast && gameInstanceId && <MissedPitch key={gameInstanceId} />}
       {notOpened && (
         <GameNote
           variant="warn"

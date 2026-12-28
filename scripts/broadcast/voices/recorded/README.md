@@ -17,9 +17,42 @@ No recording, name or catchphrase of a real announcer was used. Microsoft descri
 1. `python perform.py takes.json model_dir` performs each take. Python needs `torch` and `transformers` 5.27 or later.
 2. `python cut.py takes.json clips_dir models_dir --report report.json` cuts the takes into lines and checks them. It needs `librosa`, `praat-parselmouth`, `sherpa-onnx`, `soundfile` and `ffmpeg`, and the recognizer's files in `models_dir/pk`.
 3. Perform the lines the report marks as bad again, with other seeds, until few are left.
-4. `python publish.py report.json clips_dir public/broadcast/booth television,radio` puts the best clip of each line in the game.
+4. Review and import the approved recordings as described below.
 
-`takes.json` holds every script and seed behind the files now in the game.
+## Adding takes without replacing the pack
+
+From the repository root, set `rec=scripts/broadcast/voices/recorded` and choose a fresh scratch
+directory outside the checkout. Use local model files and the two fictional speakers above.
+Keep the take sheet, seed, batch size and reports for review. Never commit the raw sessions.
+
+```sh
+python "$rec/plan.py" "$scratch" --seed 880030
+python "$rec/batch.py" "$scratch/takes.json" "$model" 8
+python "$rec/cut.py" "$scratch/takes.json" "$scratch/clips" "$models" --report "$scratch/report.json"
+```
+
+The batch renderer needs CUDA. It uses the first seed of each group and skips complete groups on
+restart. Keep the sheet and group size unchanged. Use `--sponsor-passes 3` with `plan.py` in a
+separate directory to read the alternate spots and credits from the writer with Node 24. The
+actors record their parts separately. Check each complete exchange in Walt, Jim, Walt order.
+
+The catalog sheet starts from normalized words. Review punctuation, names, pitch, pace, endings
+and calls with a deadline against the original. Listen to ambiguous transcripts. Leave out any
+missed or uncertain line. A good cut alone does not select it. Make a JSON review list, one array
+per line, in playback order. Each array contains the speaker, the exact words, the original
+12-character stem, then one or two approved new stems. Use `"rare"` instead of an original stem
+for a new occasional line such as a sponsor read or an exchange heard once. Use `"new"` only for
+a new starter line. The first stem of a new line becomes the original.
+
+```sh
+python "$rec/import_reviewed.py" "$scratch/review.json" "$scratch/clips" "$scratch/report.json"
+```
+
+Check the dry run, then repeat with `--apply`. More than one report can follow the clips directory.
+The importer checks the allowlist against the reports, excludes guards, verifies file hashes,
+preserves originals and enforces the download limits. Run `python "$rec/test_recorded.py"` and the
+broadcast package's recorded booth tests. The older `publish.py` rebuilds the entire folder and
+must stay out of an additive pass.
 
 ## What works
 

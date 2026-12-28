@@ -590,17 +590,22 @@ describe("substitutions", () => {
     expect(game.log).toHaveLength(lines);
   });
 
-  it("31, same: pitchers change at any time, and only relievers come in", () => {
-    const game = midGame();
+  it("31: only relievers come in, and each new pitcher has a three-batter minimum", () => {
+    const game = midGame((now) => {
+      now.teams[1].battersFaced = 3;
+    });
     const change = (pitcherIdx: number) =>
       game.send({
         type: "make_substitution",
         payload: { teamIdx: 1, kind: "pitcher", pitcherIdx },
       });
     const before = game.view();
+    expect(before.pitcherMinimumRemaining?.[1]).toBe(0);
     expect(change(4)).toBe(before);
     const after = change(2);
     expect(after.activePitcherIdx).toEqual([0, 2]);
+    expect(after.pitcherMinimumRemaining?.[1]).toBe(3);
+    expect(change(1)).toBe(after);
     expect(after).toMatchObject({ pitcherPitchCount: [0, 0], pitcherBattersFaced: [0, 0] });
     expect(after.substitutedOut[1]).toEqual(["H-arm1"]);
     expect(after.pitcherGameLog[1].map((line) => line.pitcherId)).toEqual(["H-arm1", "H-arm3"]);

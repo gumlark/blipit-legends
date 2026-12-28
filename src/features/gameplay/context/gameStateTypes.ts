@@ -107,6 +107,8 @@ export interface State {
    * [away, home]
    */
   pitcherBattersFaced: [number, number];
+  /** Batters still required before a change, zero during the between-innings exception. */
+  pitcherMinimumRemaining?: [number, number];
   /**
    * Number of pitch events thrown to batters by the current pitcher per team since their last entry.
    * Reset to 0 when a new pitcher comes in. Primary workload signal for fatigue.

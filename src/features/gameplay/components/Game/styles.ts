@@ -9,7 +9,7 @@ import styled, { css } from "styled-components";
  * is never obscured by the log. Phones lower than about 760px give some of it to the field and
  * the pause button.
  */
-const MOBILE_LOG_HEIGHT = "clamp(27dvh, 66dvh - 250px, 33dvh)";
+const MOBILE_LOG_HEIGHT = "clamp(25dvh, 66dvh - 250px, 33dvh)";
 
 /** The notice of a new version covers the bottom, so everything in a game can move clear of it. */
 const NOTICE = "var(--update-notice-height, 0px)";

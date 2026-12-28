@@ -7,8 +7,9 @@ import type { CommentaryStyle, CommentaryWriter, VoiceEngine } from "./types";
 import type { VoiceEngineOptions } from "./voice/index";
 import { createVoiceEngine as createEngine } from "./voice/index";
 import { createDeviceHistory } from "./writer/banter/history";
-import { commercialLines, sponsorOf } from "./writer/commercials";
+import { commercialPool, sponsorOf } from "./writer/commercials";
 import { createCommentaryWriter as createWriter } from "./writer/index";
+import { spotLines } from "./writer/spots";
 
 export { ANNOUNCERS } from "./announcers";
 export type { BoothConductor, BoothConductorOptions } from "./conductor";
@@ -36,8 +37,12 @@ export const commercialClips = async (state: State): Promise<string[] | null> =>
   if (!sponsor) return null;
   const clips = recordings();
   await clips.ready();
-  const lines = commercialLines(sponsor).map(({ speaker, text }) => clips.find(speaker, text));
-  return lines.every((line) => line !== null) ? lines.flat() : null;
+  for (const spot of commercialPool(sponsor, state)) {
+    const lines = spotLines(spot).map(({ speaker, text }) => clips.find(speaker, text));
+    // The screen advances once per clip. Each line needs its own complete recording.
+    if (lines.every((line) => line?.length === 1)) return lines.map((line) => line![0]);
+  }
+  return null;
 };
 
 export { canReadLineups } from "./writer/index";

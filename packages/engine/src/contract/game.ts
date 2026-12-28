@@ -95,6 +95,8 @@ export interface TeamNow {
   used: PlayerId[];
   pitches: number;
   battersFaced: number;
+  /** This pitcher retired the side and hasn't returned for another batter. Absent on old saves. */
+  finishedHalf?: boolean;
   /** Runs charged to the pitcher who is in now. */
   allowed: number;
   /** Times each batter has come up, which is what tires a hitter during a game. */

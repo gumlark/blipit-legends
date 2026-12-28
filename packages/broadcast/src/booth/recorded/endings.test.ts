@@ -2,6 +2,8 @@ import { repositoryPath } from "@blipit/testing/paths";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
+import type { RecordedManifest } from "./library";
+
 /**
  * "Price is aboa-": a recording cut inside its last word is still loud where it ends. The loudness
  * of an MP3 can be read from its frames without decoding them: each holds the volume to play it at.
@@ -46,12 +48,16 @@ const stopsShort = (file: string): boolean => {
   return Math.max(...heard.slice(0, -2)) - Math.max(...heard.slice(-4, -2)) < DIES_DOWN;
 };
 
-const { clips } = JSON.parse(readFileSync(`${FOLDER}manifest.json`, "utf8")) as {
-  clips: Record<string, Record<string, string>>;
-};
+const { clips, alternates } = JSON.parse(
+  readFileSync(FOLDER + "manifest.json", "utf8"),
+) as RecordedManifest;
+const recordings = (who: keyof typeof clips) =>
+  Object.entries(clips[who]).flatMap(([key, file]) =>
+    [file, ...(alternates?.[who]?.[key] ?? [])].map((stem) => [key, stem] as const),
+  );
 
 it("ends its recordings after the last word, not inside it", () => {
-  const lines = Object.values(clips).flatMap((said) => Object.entries(said));
+  const lines = [...recordings("play_by_play"), ...recordings("color")];
   const short = lines.filter(([, file]) => stopsShort(file)).map(([words]) => words);
   // The first one reported. A few good clips end on a loud consonant, so the rest is a share.
   expect(short).not.toContain("price is aboard");
@@ -61,7 +67,7 @@ it("ends its recordings after the last word, not inside it", () => {
 // "Lined... to... right... field": the first one reported.
 it("says where the ball went without stopping on the way", () => {
   const places = / (to (left|right|center) field|to (left|right) center|up the middle|side)$/;
-  const calls = Object.entries(clips.play_by_play).filter(([words]) => places.test(words));
+  const calls = recordings("play_by_play").filter(([words]) => places.test(words));
   expect(calls.length).toBeGreaterThan(50);
   const halting = calls.filter(([, file]) => longestStop(file) > 0.25).map(([words]) => words);
   expect(halting).toEqual([]);

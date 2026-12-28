@@ -218,8 +218,16 @@ const BAGS: readonly GroundPoint[] = [
   HOME,
 ];
 
-/** The bags a runner goes over, where a foot has to come down. */
+/** Where a runner or covering pitcher has to plant a foot. */
 const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[] => {
+  const force = track.firstBaseTouch;
+  if (force !== undefined && force >= seg.t0 && force <= until && RUNS.has(seg.motion)) {
+    // Aim the next step at the middle of first on this journey only.
+    const root = sampleRoot(track, force);
+    const scale = track.physique.height;
+    const [, , ahead] = toLocal(root, scale, [BAGS[0][0], 0, BAGS[0][1]]);
+    return [{ at: root.travelled / scale + ahead, rise: BAG_TOP / scale, left: 0 }];
+  }
   if (track.role !== "batter" && !track.role.startsWith("runner")) return [];
   const scale = track.physique.height;
   const table = travelTable(track);
@@ -350,10 +358,10 @@ const alongPath = (track: ActorTrack, distance: number): { at: GroundPoint; yaw:
   };
 };
 
-/** Metres before the end of a run over which the feet take up the facing it ends in. */
+/** Metres before the end of a path over which the feet take up the facing it ends in. */
 const ARRIVING = 0.3;
 
-/** The way ahead and behind as someone running sees it, so feet stay put while they turn. */
+/** The path in the actor's frame, so planted feet stay put while the body turns. */
 const wayOf = (
   track: ActorTrack,
   { seg, root, scale }: { seg: ActorSegment; root: Root; scale: number },
@@ -393,10 +401,8 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     speed: root.speed / scale,
     travelled: root.travelled / scale,
     footfalls: footfallsOf(track, seg, scale),
-    ...(RUNS.has(seg.motion) && {
-      turning: turningAt(track, { seg, t }),
-      way: wayOf(track, { seg, root, scale }),
-    }),
+    way: wayOf(track, { seg, root, scale }),
+    ...(RUNS.has(seg.motion) && { turning: turningAt(track, { seg, t }) }),
   });
 };
 

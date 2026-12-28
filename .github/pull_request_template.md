@@ -8,7 +8,10 @@
 
 ## Testing
 
-<!-- What verification was run? Include exact commands and results. -->
+<!-- Give the tested SHA, exact commands, results and CI links. Separate automated and manual checks.
+     For web changes, name the browsers, devices and assistive technology used. Report contrast,
+     reduced motion, console and network errors, performance, offline use and restore.
+     Explain skipped or inapplicable checks. Name the reviewer and draft or batch for pending tests. -->
 
 <!-- For UI changes, include accessibility evidence from docs/e2e-testing.md#accessibility-review.
      Report axe results, keyboard and focus checks, zoom, touch targets, and screenshots

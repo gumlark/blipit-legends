@@ -148,6 +148,12 @@ test.describe("Manager Substitution Panel", () => {
       }
       for (const control of await panel.or(decision).locator("select, button").all()) {
         const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
+        if (width <= 768) {
+          const target = await control.boundingBox();
+          expect(target?.width, `${name} width at ${width}x${height}`).toBeGreaterThanOrEqual(44);
+          expect(target?.height, `${name} height at ${width}x${height}`).toBeGreaterThanOrEqual(44);
+        }
+
         expect(await canReach(control), `${name} at ${width}x${height}`).toBe(true);
       }
     }

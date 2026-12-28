@@ -2,9 +2,9 @@ import { type Camera, Color, Group, Matrix4, Vector2, Vector3 } from "three";
 
 import type { Vec3 } from "../../../field/geometry";
 import type { CrowdReaction } from "../../../timeline/types";
-import type { CrowdMusic, DrawFieldLogo } from "../../types";
+import type { Attendance, CrowdMusic, DrawFieldLogo } from "../../types";
 import type { QualityLevel, TeamLook } from "../../types";
-import { buildSeats, type Seat, SECTIONS } from "../stands";
+import { buildSeats, SECTIONS } from "../stands";
 import { pick, seedOf } from "../variety";
 import { createView, sharpness, type VisibleSection } from "../visibility";
 import { type Batch, createBatches, FLOATS } from "./batches";
@@ -52,6 +52,7 @@ interface CrowdOptions {
   quality: QualityLevel;
   teams: readonly [TeamLook, TeamLook];
   identity: string;
+  attendance?: Attendance;
   /** Fetches more people, for the seats round a viewer in the stands. */
   neighbours?: () => Promise<CrowdLibrary>;
   /** Share of the park's light that reaches the stands; floodlights point at the field. */
@@ -77,6 +78,8 @@ const STALE = 0.3;
 const MOVED = 0.2;
 /** People are kept this far past the edge of the picture, as a share of it, so a pan finds them. */
 const MARGIN = 1.35;
+/** On Low keep 7.5% of a frame on each side. Refresh the list before a pan uses it up. */
+const LOW_MARGIN = 1.15;
 /** Room for a whole person, arms up, around their seat. */
 const BODY = 1.5;
 /** Share of the picture's height the camera may turn before the crowd is chosen again. */
@@ -118,12 +121,13 @@ export const createCrowd = ({
   quality,
   teams,
   identity,
+  attendance,
   neighbours,
   drawLogo,
   light = 1,
 }: CrowdOptions): Crowd => {
   const seed = seedOf(`crowd:${identity}`);
-  const people = seatCrowd(buildSeats(), seed, quality, teams);
+  const people = seatCrowd(buildSeats(), seed, quality, teams, attendance);
   const seeds = people.map((_, i) => Math.floor(pick(seed, i, 91) * 4294967296));
   const ranges = SECTIONS.map(() => ({ start: 0, count: 0 }));
   const bodies = library.bodies.map(() => 0);
@@ -191,6 +195,8 @@ export const createCrowd = ({
   let drawnAt = -1;
   let drawnFrom = "";
   let drawnFov = 0;
+  let drawnWidth = 0;
+  const low = quality === "low";
   const drawnEye = new Vector3();
   const drawnAhead = new Vector3();
   const clip = new Matrix4();
@@ -273,7 +279,7 @@ export const createCrowd = ({
     const h = y + 0.8;
     const w = e[3]! * x + e[7]! * h + e[11]! * z + e[15]!;
     if (w < -BODY) return false;
-    const reach = Math.max(0, w) * MARGIN;
+    const reach = Math.max(0, w) * (low ? LOW_MARGIN : MARGIN);
     return (
       Math.abs(e[0]! * x + e[4]! * h + e[8]! * z + e[12]!) < reach + BODY * scale.x &&
       Math.abs(e[1]! * x + e[5]! * h + e[9]! * z + e[13]!) < reach + BODY * scale.y
@@ -324,6 +330,8 @@ export const createCrowd = ({
       if (!seen.has(w.section) || elsewhere.has(k)) return;
       const batch = walking.get(w.body)!;
       const s = stepOf(w, still ? 0 : time);
+      // An aisle can be entirely outside the picture even when part of its section is visible.
+      if (low && !inPicture(s.x, s.y, s.z)) return;
       batch.data.set(
         [
           people.length + k,
@@ -451,8 +459,16 @@ export const createCrowd = ({
       const key = visible.map((v) => v.id).sort((a, b) => a - b).join(); // prettier-ignore
       const closest = visible[0]?.pixels ?? 0;
       const zoom = sharpness(camera);
-      const turned = ahead.distanceTo(drawnAhead) * scale.y > TURNED * 2;
-      if (key === drawnFrom && !turned) {
+      // A phone's narrow side can move past the padding first. Cuts, zooms and rotations
+      // must also work while paused, even when the same sections still touch the frame.
+      const turn = ahead.distanceTo(drawnAhead);
+      const moved = low
+        ? turn * Math.max(scale.x, scale.y) > (LOW_MARGIN - 1) / 2 ||
+          Math.abs(scale.x - drawnWidth) > drawnWidth * 0.03 ||
+          Math.abs(zoom - drawnFov) > drawnFov * 0.03 ||
+          eye.distanceTo(drawnEye) >= MOVED
+        : turn * scale.y > TURNED * 2;
+      if (key === drawnFrom && !moved) {
         if (time === drawnAt) {
           // Paused: redraw only for a new camera position, or a change of settings.
           if (!changed && zoom === drawnFov && eye.distanceTo(drawnEye) < MOVED) return;
@@ -466,6 +482,7 @@ export const createCrowd = ({
       drawnFrom = key;
       drawnAt = time;
       drawnFov = zoom;
+      drawnWidth = scale.x;
       drawnEye.copy(eye);
       drawnAhead.copy(ahead);
       fill(visible, time, zoom);
@@ -508,16 +525,23 @@ export const createCrowd = ({
       const known = chase !== null && spot.every((v, k) => v === chase!.spot[k]);
       const drift = known ? lands - chase!.lands : Infinity;
       if (Math.abs(drift) < NEARLY) return;
+      // Several slow-motion frames can report the same just-landed foul.
+      if (seconds === 0 && drift >= 0 && drift < ADJUSTED) return;
       // Changing speed moves the landing; those already up stay up. A second look starts over.
       const already = Math.abs(drift) < ADJUSTED && chase!.starts <= now;
       const starts = already ? chase!.starts : Math.max(now, lands - NOTICE);
-      const seat = viewer;
-      const mayJoin = seat ? (who: Seat): boolean => mayScramble(who, seat) : undefined;
+
       chase = {
         spot,
         lands,
         starts,
-        plan: planScramble(people, { spot, lands, starts, seed, mayJoin }),
+        plan: planScramble(people, {
+          spot,
+          lands,
+          starts,
+          seed,
+          mayJoin: viewer ? (_seat, i) => !away.has(i) && !quiet.has(i) : undefined,
+        }),
       };
     },
     keepClear: (seat) => {

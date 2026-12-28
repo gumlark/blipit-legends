@@ -71,6 +71,7 @@ describe("an open prompt", () => {
   it("is asked again after the other team changes pitchers", () => {
     const game = asked("steal");
     const side = game.now.batting === 0 ? 1 : 0;
+    game.now.teams[side].battersFaced = 3;
     const order: Order = {
       do: "changePitcher",
       side,
@@ -281,12 +282,13 @@ describe("the mound", () => {
     }
   });
 
-  it("names the first one who throws as the starter", () => {
+  it("keeps the named starter when a change is ordered before the first pitch", () => {
     const setup = testSetup(1);
     const on = setup.teams[1].bullpen[0]!;
     const { book } = playGame(setup, { first: [{ do: "changePitcher", side: 1, in: on }] });
-    expect(workloads(book).find((w) => w.side === 1 && w.started)?.pitcher).toBe(on);
-    expect(book.teams[1].mound).not.toContain(setup.teams[1].startingPitcher);
+    expect(workloads(book).find((w) => w.side === 1 && w.started)?.pitcher).toBe(
+      setup.teams[1].startingPitcher,
+    );
   });
 
   it("charges the runner of an extra inning to whoever throws its first pitch", () => {
@@ -314,7 +316,12 @@ describe("the mound", () => {
     const game = find(
       (g) => {
         const { P } = g.now.teams[g.now.batting].fielders;
-        return g.phase.at === "between" && !g.open && g.now.bases.some((r) => r?.id === P);
+        return (
+          g.now.inning > 1 &&
+          g.phase.at === "between" &&
+          !g.open &&
+          g.now.bases.some((r) => r?.id === P)
+        );
       },
       { setup: noDh, orders: seats },
     );
@@ -532,6 +539,7 @@ describe("a steal or a bunt that hasn't happened yet", () => {
   it("is asked again when the other side brings in a new pitcher", () => {
     const game = styled("steal", "go");
     const side = game.now.batting === 0 ? 1 : 0;
+    game.now.teams[side].battersFaced = 3;
     const on = game.now.teams[side].bullpen[0]!;
     const next = advance(game, {
       orders: [{ do: "changePitcher", side, in: on }],
@@ -655,7 +663,13 @@ describe("pitchers who bat", () => {
     const game = find(
       (g) => {
         const { batting, up, fielders, bench } = g.now.teams[g.now.batting];
-        return g.phase.at === "between" && !g.open && batting[up] === fielders.P && !!bench[0];
+        return (
+          g.now.inning > 1 &&
+          g.phase.at === "between" &&
+          !g.open &&
+          batting[up] === fielders.P &&
+          !!bench[0]
+        );
       },
       { setup: noDh, orders: seats },
     );

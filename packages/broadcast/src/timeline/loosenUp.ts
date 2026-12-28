@@ -339,7 +339,7 @@ export const buildLoosening = (
     else if (sight === "stretch") draft.shot({ t, kind: "player_close", subject, size: "full" });
     else draft.shot({ t, kind: sight === "run" ? "outfield_track" : "runner", subject });
   }
-  addUmpires(draft, null, seconds);
+  addUmpires(draft, null, { ready: seconds, edits: false });
   fillPens(draft, event, { stage: null, plans, seconds, fromStands });
   fillBench(draft, event, { stage: null, seconds });
   return draft.finish(event, seconds);

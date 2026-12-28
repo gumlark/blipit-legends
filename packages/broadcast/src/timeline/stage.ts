@@ -12,9 +12,16 @@ import {
   yawToward,
 } from "@blipit/scene3d/field/geometry";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole, ActorTrack } from "@blipit/scene3d/timeline/types";
+import type {
+  ActorRole,
+  ActorSegment,
+  ActorTrack,
+  PathKey,
+  ShotKind,
+} from "@blipit/scene3d/timeline/types";
 import { resolvePlayerHandedness } from "@feat/gameplay/context/handednessMatchup";
 import type { State } from "@feat/gameplay/context/index";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorOptions } from "./actorDraft";
@@ -31,6 +38,8 @@ export interface StagePlayer {
   throws: "L" | "R";
   hasBat: boolean;
   equipment: ActorTrack["equipment"];
+  /** A retiring hitter still in stride at the cut, in the next play's time. */
+  exitWalk?: { path: PathKey[]; step: ActorSegment; atDoor: number };
   /** Has a ball to warm up with. */
   hasBall?: boolean;
 }
@@ -39,10 +48,18 @@ export interface Stage {
   players: StagePlayer[];
   /** Umpires who have left their posts for a play. */
   umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
+  /** Whose coaches are in their boxes: nobody's between two halves, until the next one starts. */
+  coaches?: 0 | 1;
+  /** The last script showed a change the booth has news of, such as a new pitcher or a shift. */
+  announced?: boolean;
+  /** The last picture on the air. */
+  shot?: ShotKind;
   /** Who has the ball, if anyone does. */
   holder: ActorRole | null;
   /** The play ended with the umpire ringing someone up. */
   strikeout?: boolean;
+  /** Which box the retiring hitter is clearing, for the catcher's first toss. */
+  retiredSide?: "L" | "R";
 }
 
 /** In the dugout or the bullpen, and still there in the next play. */
@@ -51,7 +68,31 @@ const STAYS_PUT = /^(bench|pen)_/;
 /** Farther than this from the root, metres, a body is not just leaning. */
 const CARRIED = 0.8;
 
+/** The next side's coaches take the names of the posts, so whoever goes in has another. */
+const leavingCoach = ({ role }: ActorTrack): Pick<StagePlayer, "role" | "playerId"> | null => {
+  if (role !== "coach_first" && role !== "coach_third") return null;
+  return { role: role === "coach_first" ? "coach_off_first" : "coach_off_third", playerId: role };
+};
+
+/** Keep only a settled walk ending out of view. The planner needs the steps before the cut
+ * (negative times) to know which foot is already down and where it landed. */
+const exitWalk = (track: ActorTrack, t: number, team: 0 | 1): StagePlayer["exitWalk"] => {
+  const step = track.segments.find((s) => s.motion === "bat_walk" && s.t0 + 0.6 < t && t < s.t1);
+  if (!step || Math.abs(step.t1 - track.visible[1]) > 0.001) return;
+  const path = track.path
+    .filter((k) => k.t >= step.t0 && k.t <= step.t1)
+    .map((k) => ({ ...k, t: k.t - t }));
+  if (path.length < 2) return;
+  const { inside } = dugoutDoor(team, "plate");
+  const closest = path.reduce((best, k) =>
+    distance(k.at, inside) < distance(best.at, inside) ? k : best,
+  );
+  return { path, step: { ...step, t0: step.t0 - t, t1: step.t1 - t }, atDoor: closest.t };
+};
+
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
+  const { event } = script;
+  const halfOver = "endsHalf" in event && event.endsHalf;
   // Whoever has a ball at that moment, or is about to catch it.
   const holders = new Set(
     script.spareBalls.map((ball) => {
@@ -60,10 +101,12 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     }),
   );
   const players = script.actors.flatMap((track): StagePlayer[] => {
+    if (track.team === null || track.visible[1] <= t) return [];
+    const { role, playerId } = (halfOver && leavingCoach(track)) || track;
     // Coaches keep to their boxes, so nobody has to bring them back.
-    if (track.team === null || track.visible[1] <= t || track.role.startsWith("coach_")) return [];
-    const { role, team, playerId, throws, equipment } = track;
-    const hasBall = holders.has(role);
+    if (role === "coach_first" || role === "coach_third") return [];
+    const { team, throws, equipment } = track;
+    const hasBall = holders.has(track.role);
     // Nobody in the dugout or the bullpen slides or swings, so their spot is enough.
     if (STAYS_PUT.test(role)) {
       const { at, yaw } = sampleRoot(track, t);
@@ -74,7 +117,17 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     // A slide carries the body away from its root, and a quick script can end in the middle of one.
     const [x, , z] = toWorld(root, scale, pose.pelvis);
     const at: GroundPoint = distance([x, z], root.at) > CARRIED ? [x, z] : root.at;
-    return [{ role, team, playerId, throws, equipment, at, yaw, hasBat }];
+    const player: StagePlayer = { role, team, playerId, throws, equipment, at, yaw, hasBat };
+    if (
+      role === "batter" &&
+      hasBat &&
+      !halfOver &&
+      event.kind === "pitch" &&
+      event.result === "strikeout"
+    ) {
+      player.exitWalk = exitWalk(track, t, team);
+    }
+    return [player];
   });
   const umpires = script.actors
     .filter(({ role }) => role.startsWith("ump_"))
@@ -83,8 +136,25 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
       return { role: track.role, at, yaw };
     });
   const last = script.ball[script.ball.length - 1];
-  const strikeout = script.cues.some((cue) => cue.kind === "umpire" && cue.call === "strikeout");
-  return { players, umpires, holder: last?.kind === "held" ? last.by : null, strikeout };
+  const strikeout =
+    event.kind === "pitch" &&
+    event.result === "strikeout" &&
+    !halfOver &&
+    !event.endsGame &&
+    !event.before.baseLayout.some(Boolean) &&
+    script.cues.some((cue) => cue.kind === "umpire" && cue.call === "strikeout");
+  const retiredSide = strikeout ? battingSide(event.before, event.batterId) : undefined;
+  const posted = halfOver ? undefined : script.actors.find(({ role }) => role === "coach_first");
+  return {
+    players,
+    umpires,
+    coaches: posted?.team ?? undefined,
+    announced: isSubstitution(event) || event.kind === "defensive_shift",
+    shot: script.shots.filter((shot) => shot.t <= t).pop()?.kind,
+    holder: last?.kind === "held" ? last.by : null,
+    strikeout,
+    retiredSide,
+  };
 };
 
 const LEAD: readonly number[] = [3.4, 4.2, 3];
@@ -241,7 +311,8 @@ export const matchStage = (
   for (const member of cast) {
     if (origins.has(member.role) || !member.role.startsWith("runner")) continue;
     const near = [...free]
-      .filter((p) => p.team === member.team && distance(p.at, member.at) < 9)
+      .filter((p) => p.team === member.team && !(p.playerId && member.playerId))
+      .filter((p) => distance(p.at, member.at) < 9)
       .sort((a, b) => distance(a.at, member.at) - distance(b.at, member.at));
     take(member.role, near[0]);
   }

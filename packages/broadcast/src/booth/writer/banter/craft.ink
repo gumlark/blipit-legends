@@ -1,6 +1,19 @@
 // Two people who know the game, talking about what is in front of them.
 // How to add to it: README.md. To play it in Inky, open banter.ink.
 
+=== catcher_target ===
+# topic:catching # slot:pitch # when:any
+WALT: Jim, how do you settle a nervous pitcher?
+JIM: Give a big target. Hold it still.
+-> DONE
+
+=== catcher_knuckleball ===
+# topic:catching # slot:pitch # when:any
+JIM: I caught a knuckleball once.
+WALT: Just once?
+JIM: The rest I chased.
+-> DONE
+
 === runner_heels ===
 # topic:leads # slot:pitch # when:runner_first
 WALT: What's a runner on first staring at?

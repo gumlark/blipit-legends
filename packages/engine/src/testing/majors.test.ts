@@ -69,6 +69,11 @@ describe("a season of games", () => {
     const wild = { ...real, walks: { value: 0.12, luck: 0.001 } };
     expect(outOfRange(wild)).toEqual(["walks .120, not .082 to .095"]);
     expect(outOfRange({ ...wild, walks: { value: 0.12, luck: 0.02 } })).toEqual([]);
-    expect(seasonTable({ wild })).toContain("| walks | .089 | .082 to .095 | .120 (out) |");
+    const report = seasonTable({ wild });
+    expect(report).toContain("| walks | .089 | .084 | .082 to .095 | .120 (out) |");
+    expect(report).toContain("| triples | .140 | .138 |");
+    expect(report).toContain("| runs | 4.48 | 4.44 |");
+    expect(report).toContain("| oneRunGames | .275 | .283 |");
+    expect(report).toContain("| fourSeamSpeed | 94.70 | — |");
   });
 });

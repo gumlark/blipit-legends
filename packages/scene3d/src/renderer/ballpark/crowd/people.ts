@@ -2,7 +2,7 @@ import { HOME_WHITE, ROAD_GRAY } from "@blipit/league";
 import { Color } from "three";
 
 import { inkOn } from "../../ink";
-import type { QualityLevel, TeamLook } from "../../types";
+import type { Attendance, QualityLevel, TeamLook } from "../../types";
 import { type Seat, SECTIONS } from "../stands";
 import { between, choose, chooseWeighted, pick } from "../variety";
 import { type Build, buildOf } from "./builds";
@@ -204,12 +204,18 @@ const unlike = (body: number, seat: Seat, people: readonly Person[]): number => 
 
 export const seatCrowd = (
   seats: readonly Seat[],
-  seed: number,
+  parkSeed: number,
   quality: QualityLevel,
   teams: readonly [TeamLook, TeamLook],
+  attendance?: Attendance,
 ): Person[] => {
   const people: Person[] = [];
-  const fill = fillFor(seats, ATTENDANCE[quality] / seats.length);
+  // An exhibition keeps its usual audience. A league matchup changes only the
+  // seating draw, leaving the park, signs and simulation random stream alone.
+  const seed = attendance ? parkSeed ^ attendance.seed : parkSeed;
+  const capacity = ATTENDANCE[quality];
+  const target = capacity * (attendance?.share ?? 1);
+  const fill = fillFor(seats, target / seats.length);
   let party = 0;
   let i = 0;
   while (i < seats.length) {
@@ -221,6 +227,8 @@ export const seatCrowd = (
       i += Math.max(1, Math.round(members.length * between(0.5, 1.4, pick(seed, party, 32))));
       continue;
     }
+    // A packed final cannot exceed the graphics budget, even by one party.
+    if (attendance && people.length + members.length > capacity) break;
     const supports = allegiance(seed, party, first);
     const start = people.length;
     for (const member of members) {

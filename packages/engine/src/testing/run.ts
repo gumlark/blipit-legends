@@ -1,4 +1,4 @@
-import type { Answer, Game, Order, Question, Setup, StopAt } from "../contract";
+import type { Answer, Game, GameEvent, Order, Question, Setup, StopAt } from "../contract";
 import type { BatPhysics } from "../physics";
 import type { Running } from "../save";
 import { keepUp, openSaved, saveGame, startRunning } from "../save";
@@ -13,6 +13,8 @@ export interface Script {
   answer?: (question: Question, game: Game) => Answer;
   until?: StopAt;
   physics?: BatPhysics;
+  /** Read tracks before the scorekeeper drops them from closed innings. */
+  observe?: (events: readonly GameEvent[]) => void;
   /** Save, turn into text, read back and reopen after every move. */
   reopen?: boolean;
 }
@@ -34,10 +36,14 @@ export const playGame = (setup: Setup, script: Script = {}): Running => {
     if (open && !answer) throw new Error(`Nobody answers ${open.kind}`);
     const reply = open && answer ? answer(open, running.game) : undefined;
     const more = orders ? [...give, ...orders(running.game)] : give;
-    running = keepUp(
-      running,
-      advance(running.game, { answer: reply, orders: more, until, physics: script.physics }),
-    );
+    const result = advance(running.game, {
+      answer: reply,
+      orders: more,
+      until,
+      physics: script.physics,
+    });
+    script.observe?.(result.events);
+    running = keepUp(running, result);
     give = [];
     if (reopen && running.game.phase.at !== "final") running = reopened(running);
   }

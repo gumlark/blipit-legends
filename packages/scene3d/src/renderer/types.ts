@@ -277,6 +277,12 @@ export interface Ballpark {
   dispose(): void;
 }
 
+/** Pre-game league crowd. The share scales the current graphics budget. */
+export interface Attendance {
+  readonly seed: number;
+  readonly share: number;
+}
+
 export type CreateBallpark = (options: {
   scene: Scene;
   renderer: WebGLRenderer;
@@ -286,6 +292,7 @@ export type CreateBallpark = (options: {
   teams: readonly [TeamLook, TeamLook];
   /** Stable text; seeds signage and crowd variety without the game PRNG. */
   identity: string;
+  attendance?: Attendance;
   baseUrl: string;
   /** Without it the home team's letters are painted on the grass in place of its logo. */
   drawFieldLogo?: DrawFieldLogo;

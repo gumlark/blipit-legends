@@ -1,13 +1,22 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
-import { onDeckSpot } from "@blipit/scene3d/field/geometry";
+import { distance, onDeckSpot, RUBBER, yawToward } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { solePoint } from "@blipit/scene3d/motion/reach";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { sampleActor, sampleRoot, toWorld, turnBy } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { recordedGame } from "@test/helpers/recordedGame";
 
 import { assemble, jogIn } from "./assemble";
+import { buildPlayScript } from "./buildScript";
 import { deliver } from "./pitchSequence";
 import { ScriptDraft } from "./scriptDraft";
+import { stageAfter } from "./stage";
 
 /** How close a way made of straight lines comes to the middle of the plate. */
 const nearestToPlate = (way: GroundPoint[]): number =>
@@ -49,4 +58,82 @@ it("a catcher still walking back from a throw is home before he crouches", () =>
   deliver(draft, event, { assembly, vary: cosmeticFor("catcher") });
   const crouch = catcher.track.segments.find(({ motion }) => motion === "catcher_crouch");
   expect(crouch!.t0).toBeGreaterThanOrEqual(back - 0.01);
+});
+
+/** Drift from each flat plant until lift-off, measured on the mound's actual slope. */
+const plantedDrift = (pitcher: ActorTrack, until: number): number => {
+  let worst = 0;
+  for (const side of ["l", "r"] as const) {
+    let plant: GroundPoint | undefined;
+    for (let frame = 0; frame / 60 < until; frame++) {
+      const { root, scale, pose } = sampleActor(pitcher, frame / 60);
+      const [x, y, z] = toWorld(root, scale, solePoint(pose, side));
+      const heel = side === "l" ? pose.footRotL[1] : pose.footRotR[1];
+      if (y - groundHeight(x, z) < 0.004 && Math.abs(heel) < 0.21) {
+        plant ??= [x, z];
+        worst = Math.max(worst, distance(plant, [x, z]));
+      } else plant = undefined;
+    }
+  }
+  return worst;
+};
+
+it("turns before walking back up the mound and plants both feet before taking the sign", async () => {
+  const [first, next] = recordedGame(42, 2, await loadGameEngine()).filter(
+    (e) => e.kind === "pitch",
+  );
+  const options = { pacing: "realistic" as const, movement: currentMovement };
+  const stage = stageAfter(buildPlayScript(first, { ...options, stage: null }));
+  const script = buildPlayScript(next, { ...options, stage });
+  const pitcher = script.actors.find((a) => a.role === "P")!;
+  const walk = pitcher.segments.find((s) => s.motion === "walk")!;
+  const sign = pitcher.segments.find((s) => s.motion.startsWith("pitch_sign"))!;
+  const origin = stage.players.find((p) => p.role === "P")!;
+  expect(pitcher.movement).toBe(currentMovement());
+  expect(distance(sampleRoot(pitcher, 0).at, origin.at)).toBeLessThan(0.001);
+  expect(distance(origin.at, RUBBER)).toBeGreaterThan(1);
+  const heading = yawToward(origin.at, RUBBER);
+  expect(Math.abs(turnBy(0, sampleRoot(pitcher, walk.t0).yaw - heading, 1))).toBeLessThan(0.02);
+  expect(distance(sampleRoot(pitcher, walk.t1).at, RUBBER)).toBeLessThan(0.001);
+  expect(Math.abs(sampleRoot(pitcher, sign.t0).yaw)).toBeLessThan(0.02);
+  expect(plantedDrift(pitcher, sign.t0)).toBeLessThan(0.02);
+  // From a seat the same recovery has to fit without a camera cut.
+  for (const pacing of ["brisk", "fast"] as const) {
+    const shortened = buildPlayScript(next, { ...options, stage, pacing, fromStands: true });
+    const arm = shortened.actors.find((a) => a.role === "P")!;
+    const set = arm.segments.find((s) => s.motion === "pitch_set")!;
+    expect(shortened.skips).toBeFalsy();
+    expect(distance(sampleRoot(arm, 0).at, origin.at)).toBeLessThan(0.001);
+    const root = sampleRoot(arm, set.t0);
+    // The planted shuffle uses the nearest 5 cm in each axis.
+    expect(distance(root.at, RUBBER)).toBeLessThan(0.04);
+    expect(plantedDrift(arm, set.t0), pacing).toBeLessThan(0.02);
+    expect(Math.abs(root.yaw)).toBeLessThan(0.02);
+  }
+  const fast = buildPlayScript(next, { ...options, stage, pacing: "fast" });
+  const atCut = sampleRoot(fast.actors.find((a) => a.role === "P")!, 0);
+  expect(distance(atCut.at, RUBBER)).toBeLessThan(0.001);
+  expect(Math.abs(atCut.yaw)).toBeLessThan(0.02);
+});
+
+it("finishes the closing step before changing the pitcher's stance at brisk speed", () => {
+  // Seed 42, play 6 used to blend the shuffle straight into the set with both cleats down.
+  let stage: ReturnType<typeof stageAfter> | null = null;
+  let checked = 0;
+  for (const event of playGame(42).events.slice(0, 7)) {
+    const script = buildPlayScript(event, { stage, pacing: "brisk" });
+    stage = stageAfter(script);
+    const pitcher = script.actors.find((actor) => actor.role === "P")!;
+    const step = pitcher.segments.find((seg) => seg.motion === "field_shuffle");
+    if (!step) continue;
+    const next = pitcher.segments.find(
+      (seg) => seg.t0 >= step.t1 && seg.motion.startsWith("pitch_"),
+    );
+    if (!next) continue;
+    // The sampler merges idle poses shorter than 0.2s with the following motion.
+    expect(next.t0 - step.t1, "play " + event.seq).toBeGreaterThanOrEqual(0.2);
+    expect(Math.abs(sampleRoot(pitcher, next.t0).yaw)).toBeLessThan(0.001);
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(0);
 });
