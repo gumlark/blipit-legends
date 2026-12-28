@@ -15,6 +15,11 @@ const pictures = (state: State, seconds: number) =>
 const fresh = makeMatchupState();
 const tired: State = { ...fresh, pitcherPitchCount: [130, 130], pitcherBattersFaced: [36, 36] };
 
+it("holds one subject until there is room for two four-second looks between pitches", () => {
+  expect(pictures(fresh, 7.99).every((looks) => looks.length === 1)).toBe(true);
+  expect(pictures(fresh, 8).some((looks) => looks.length === 2)).toBe(true);
+});
+
 it.each([5, 9])("a tired pitcher is in every wait of %i seconds", (seconds) => {
   expect(weariness(tired)).toBeGreaterThan(0.3);
   expect(weariness(fresh)).toBe(0);

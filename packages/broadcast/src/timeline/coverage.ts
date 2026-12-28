@@ -65,8 +65,8 @@ const lookAway = (state: State, vary: Cosmetic): Look => {
   ])();
 };
 
-/** Seconds it takes to see two people properly. */
-const TWO_LOOKS = 6.2;
+/** Seconds to stay on one subject between pitches before considering another. */
+export const MIN_LOOK = 4;
 /** How worn out a pitcher is when the cameras start to stay with him. */
 const TIRED = 0.3;
 
@@ -150,7 +150,7 @@ export const coverWait = (
   // A manager has to see that his pitcher is tired, so a single picture is of him.
   const either = vary.pick([pitcher, batter]);
   const one = weariness(state) >= TIRED ? pitcher : either;
-  if (seconds < TWO_LOOKS) return [one];
+  if (seconds < 2 * MIN_LOOK) return [one];
   if (vary.chance(crew.wander)) return [lookAway(state, vary), one];
   // One picture held all the way says more than two when nothing much has happened.
   if (vary.chance(0.35)) return [{ ...one, opens: true }];

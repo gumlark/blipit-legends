@@ -10,7 +10,7 @@ import type { Assembly } from "./assemble";
 import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
 import type { Occasion } from "./coverage";
-import { coverContact, coverTrot, coverWait, crowdLook } from "./coverage";
+import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK } from "./coverage";
 import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
@@ -52,7 +52,9 @@ export const directBuildUp = (
   const looks = coverWait(before, { occasion, seconds: live, vary: cuts, away: edited });
   // From one picture to the same one, a jump would show.
   if (edited && looks[0].kind === after) looks[0] = crowdLook(cuts);
-  // Nobody cuts to a metronome.
+  // Between pitches give each subject time to register, then vary only the spare time.
+  const hold = occasion === "between_pitches" ? Math.min(live / looks.length, MIN_LOOK) : 0;
+  const spare = live - hold * looks.length;
   const shares = looks.map(() => cuts.range(0.75, 1.25));
   const whole = shares.reduce((sum, share) => sum + share, 0);
   // Stay wide for an actual throw around the horn. A batter close-up hides the exchange.
@@ -63,7 +65,7 @@ export const directBuildUp = (
   let t = 0;
   looks.forEach((look, i) => {
     if (!horn || t > assembly.armed + 0.2) draft.shot({ t, ...look });
-    t += (live * shares[i]) / whole;
+    t += hold + (spare * shares[i]) / whole;
   });
   playIn(draft, before, { kind, live, vary });
   // A hitter's first pitch with somebody on second starts wide enough to remind us of the runner.
@@ -163,9 +165,8 @@ const leadDoing = (draft: ScriptDraft, doing: MotionName): ActorRole | null =>
   (["runner_3", "runner_2", "runner_1"] as const).find((role) =>
     draft.actors.get(role)?.track.segments.some(({ motion }) => motion === doing),
   ) ?? null;
-/** Pick from what was known at contact. With two outs the runner at first is off either way. */
-const runnerToWatch = (draft: ScriptDraft, contactAt: number, before: State): ActorRole | null => {
-  if (before.outs === 2 && before.baseLayout[0] && draft.actors.has("runner_1")) return "runner_1";
+/** A tag-up that would be visible however the play turns out. */
+const waitingOnBag = (draft: ScriptDraft, contactAt: number): ActorRole | null => {
   const who = leadDoing(draft, "runner_tag");
   const hit = flightSpanAt(draft.ball, contactAt);
   if (!who || !hit) return null;
@@ -185,17 +186,32 @@ export const directContact = (
   draft.cue({ t: contactAt, kind: "booth", beat: "contact" });
   const deep = draft.hit?.fielder?.endsWith("F") === true || event.result === "homerun";
   const cover = coverContact(deep);
-  draft.shot({ t: contactAt + 0.32, kind: cover, subject: "ball" });
   // Late in a fly ball the story is whoever is running under it.
   const under = draft.hit?.fielder;
   const { down, lands, gathered } = flightOf(draft, contactAt);
+  // With two outs the runner is off either way. Only cut to a measured run.
+  // Classic and partial recordings keep the runners and flight together from high home.
+  const running =
+    deep && event.before.outs === 2 && event.before.baseLayout[0] && draft.actors.has("runner_1");
+  const track = event.recorded?.track;
+  const first = event.before.baseRunnerIds[0];
+  const measured = running && first && track?.from === 0 && track.who.includes(first);
+  const wide = running && !measured && down >= contactAt + CHASE.after + CHASE.atLeast;
+  draft.shot({
+    t: contactAt + 0.32,
+    kind: cover,
+    subject: "ball",
+    ...(wide && { includeRunners: true }),
+  });
   const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
   if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
     // A look at the runner must leave time to see the catch or miss.
     const runner =
       lands > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast
-        ? runnerToWatch(draft, contactAt, event.before)
+        ? measured
+          ? "runner_1"
+          : waitingOnBag(draft, contactAt)
         : null;
     if (runner) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: runner });
     const back = runner ? contactAt + LOOKS.at + LOOKS.lasts : chase;
