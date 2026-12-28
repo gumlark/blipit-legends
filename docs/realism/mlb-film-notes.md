@@ -86,18 +86,22 @@ MLB records the pitcher catching the liner and doubling the runner off second vi
 
 Compare this moving cross-step with the settled catch in Chicago. Neither view at first establishes a head-first or standing retouch. Do not derive running speed from the pan or a hold duration from the set pose.
 
-### First-base pickoffs queued for visual review
+### First-base pickoffs
 
-The MLB logs above list six attempts. **Zero have been visually verified in this batch.** Locate them by hitter and preceding pitch. Log the initial lead, first movement, throw, touch and tag only when visible. Feed times cannot substitute for playback times or hold durations.
+The [Chicago](https://statsapi.mlb.com/api/v1/game/824637/playByPlay), [Atlanta](https://statsapi.mlb.com/api/v1/game/824879/playByPlay) and [Philadelphia](https://statsapi.mlb.com/api/v1/game/823447/playByPlay) logs identify six attempts. The three UTC times in each row mark the MLB event starts for the preceding pitch, pickoff and next pitch, respectively. They are navigation cues within a game. They do not measure the set, release, flight, tag or timer reset. Upload clocks below are a different time base.
 
-| Game   | Half     |  PA | Batter        | Event | After pitch | Count |
-| ------ | -------- | --: | ------------- | ----: | ----------: | ----- |
-| 824879 | Bottom 6 |  42 | Matt Olson    |     5 |           4 | 2–2   |
-| 824879 | Top 9    |  60 | Miguel Rojas  |     3 |           3 | 1–2   |
-| 824637 | Bottom 3 |  29 | Tyrone Taylor |     3 |           3 | 1–2   |
-| 824637 | Top 4    |  35 | Matt McLain   |     3 |           3 | 0–2   |
-| 824637 | Bottom 4 |  38 | Seiya Suzuki  |     4 |           2 | 0–2   |
-| 823447 | Bottom 2 |  14 | J.T. Realmuto |     3 |           3 | 1–2   |
+| Game   | Half     |  PA | Pitcher    | Batter        | Event | After pitch | Count | MLB starts (UTC)               |
+| ------ | -------- | --: | ---------- | ------------- | ----: | ----------: | ----- | ------------------------------ |
+| 824879 | Bottom 6 |  42 | Yamamoto R | Matt Olson    |     5 |           4 | 2–2   | 00:42:53 / 00:43:26 / 00:43:48 |
+| 824879 | Top 9    |  60 | Sale L     | Miguel Rojas  |     3 |           3 | 1–2   | 01:26:45 / 01:27:19 / 01:27:40 |
+| 824637 | Bottom 3 |  29 | Abbott L   | Tyrone Taylor |     3 |           3 | 1–2   | 19:11:55 / 19:12:15 / 19:12:32 |
+| 824637 | Top 4    |  35 | Gausman R  | Matt McLain   |     3 |           3 | 0–2   | 19:25:57 / 19:26:19 / 19:26:41 |
+| 824637 | Bottom 4 |  38 | Garcia R   | Seiya Suzuki  |     4 |           2 | 0–2   | 19:34:41 / 19:34:58 / 19:35:17 |
+| 823447 | Bottom 2 |  14 | Peralta R  | J.T. Realmuto |     3 |           3 | 1–2   | 23:52:40 / 23:53:01 / 23:53:22 |
+
+**Chicago PA 29 · standing return.** At [44:32](https://www.youtube.com/watch?v=xTgjSC5N5GQ&t=2672s) Chicago leads 6–4 with two outs. The timer reads 3. The left-hander has his right knee raised, hands together near his chest and head turned toward first. At 44:33 the side angle shows the ball in flight, the first baseman set wide several steps in front of the bag and the returning runner partly hidden behind him. The runner takes a long step past the fielder with the leading shoe extended and heel low. At [44:34](https://www.youtube.com/watch?v=xTgjSC5N5GQ&t=2674s) the shoe overlaps the near edge of the bag and the knee flexes under an upright torso. The fielder has drawn his glove back in. At 44:37 the pitch total is 51 with the same count and first occupied.
+
+This supports a standing return with a long final stride and bent-knee stop. Keep the hand free and allow the receiver to move away from the bag. Do not force a dive on every throw. The initial lead, first step, exact tag and first instant of shoe contact are unresolved.
 
 ## Individual variation from the 2026 tracking snapshot
 
