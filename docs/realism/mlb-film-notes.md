@@ -1,6 +1,6 @@
 # MLB film source and motion notes
 
-Checked 2026-12-27. [32 regular-season candidates](mlb-youtube-candidates.csv) include zero fully reviewed games. The [prospective broadcast slots](mlb-broadcast-sample.csv) have **no game ID overlap** with these candidates. Do not silently replace randomly inaccessible games with spectacular finishes. The table links verified MLB channel listings, not permission to copy or upload recordings.
+Checked 2026-12-27. [32 regular-season candidates](mlb-youtube-candidates.csv) include five visually sampled games, 27 listings only and zero fully reviewed games. The [prospective broadcast slots](mlb-broadcast-sample.csv) have **no game ID overlap** with these candidates. Do not silently replace randomly inaccessible games with spectacular finishes. The table links verified MLB channel listings, not permission to copy or upload recordings.
 
 ## Playlist coverage
 
@@ -34,7 +34,7 @@ Desktop inspection is useful for selected poses but requires foreground access. 
 
 ## Two first-inning comparisons
 
-Two broadcasts sampled, zero complete reviews. Both games are outside the prospective sample. These are four pitches from two plate appearances. The observations come from ordinary Chrome playback, seeks and paused frame steps. Times below are points or short windows on the upload clock. Neither continuous inning coverage nor a measured frame rate is available. Captions do not establish speaker changes, cadence or banter. No audio was assessed in this pass.
+The first batch sampled two broadcasts with zero complete reviews. Both games are outside the prospective sample. These are four pitches from two plate appearances. The observations come from ordinary Chrome playback, seeks and paused frame steps. Times below are points or short windows on the upload clock. Neither continuous inning coverage nor a measured frame rate is available. Captions do not establish speaker changes, cadence or banter. No audio was assessed in this pass.
 
 ### Cleveland at Detroit · 777780 · May 25, 2025
 
@@ -55,6 +55,49 @@ The [MLB broadcast](https://www.youtube.com/watch?v=bXO0-MgIJMM&t=305s) runs 2:2
 At [5:17–5:18](https://www.youtube.com/watch?v=bXO0-MgIJMM&t=317s) the hitter lifts his front knee and draws his hands back as the throwing arm comes up. His lead shoe is still visibly above the dirt with the ball in flight. At the swing the front foot is down, rear heel up, and the pitcher's trailing leg swings across behind him. A close-up by 5:22 shows 2–2. Exact contact time and the first frame of foot plant are unresolved.
 
 Test a fictional high-lift hitter beside one with a quieter load. Let stride timing vary relative to release. Check that the front foot can land after release and stay anchored as the hips turn, with the hands still driving the bat to the simulated ball. Different cameras, counts and opponents confound the comparison. Repeat with matched pitches before assigning a stable style or a two-strike adjustment.
+
+## Five defensive plays from three 2026 broadcasts
+
+These are visual spot checks at normal playback speed in Chrome, with seeks and repeated views of parts of the live action. Each range brackets sampled pictures on the upload clock, rounded to whole seconds. The three uploads total 6:07:03 in listed duration. None was watched end to end. The video tool could not inspect these player links directly and intermittent loss of desktop access prevented continuous observation. Captions helped locate plays. No audio, speaker changes or booth timing were assessed. No frame rate was measured. A cut leaves the intervening action unknown.
+
+The linked MLB logs identify the results independently of the pictures. PA and event below mean the zero-based MLB `atBatIndex` and `playEvents[].index`. All five plays are outside the prospective discovery and holdout slots.
+
+### Los Angeles at Atlanta · [824879](https://statsapi.mlb.com/api/v1/game/824879/playByPlay) · August 27 · 1:45:48
+
+**Top 7, PA 44, single to right.** Atlanta leads 1–0 with one out and nobody on. At [1:07:55](https://www.youtube.com/watch?v=g_dGgY3NPxc&t=4075s) the pitcher's glove rises overhead. At [1:08:01–02](https://www.youtube.com/watch?v=g_dGgY3NPxc&t=4081s) the right-handed hitter bends his knees, raises his front heel and puts it down through rotation. The catcher stays low on one knee. The graphic reads 88 mph changeup.
+
+At [1:08:05–06](https://www.youtube.com/watch?v=g_dGgY3NPxc&t=4085s) the right fielder runs in with the ball bouncing ahead of him to screen left. The ball is then visible by his waist in his bare left hand, glove on the right, legs still in stride. The shot changes within that displayed second to the batter-runner leaning into the turn near first. Glove contact, transfer duration and throw release are unresolved. Exclude the replay at 1:08:16. Check that a left-handed defender can carry the ball in the correct hand while running before deciding whether to plant and throw.
+
+**Bottom 7, PA 50, line-drive double play.** One out, runners at first and second, 2–1 count. At [1:21:03–04](https://www.youtube.com/watch?v=g_dGgY3NPxc&t=4863s) the timer shows 3. The left-handed pitcher brings a knee high, separates his hands low and extends his glove arm. The left-handed hitter lifts his heel and then his front foot slightly as the throwing arm comes forward. The catcher's glove drops. The graphic reads 94 mph four-seam.
+
+At [1:21:05](https://www.youtube.com/watch?v=g_dGgY3NPxc&t=4865s) the pitcher is already turning toward second with his feet spreading and hands together near his chest. The hitter moves out of the box still holding the bat. The catcher rises on one knee. After the camera change at 1:21:06 the ball is approaching the shortstop, knees bent, left foot over the bag and free leg wide. By 1:21:07 the shortstop is crossing off the base while the runner is upright and still well short. The [1:21:12](https://www.youtube.com/watch?v=g_dGgY3NPxc&t=4872s) graphic ends the seventh.
+
+MLB records the pitcher catching the liner and doubling the runner off second via the shortstop. Keep this separate from pickoffs and ground-ball forces. The pictures establish a turn and a return throw, but cannot time the catch, release, precise shoe contact or any completed retouch. Check possession and base contact separately and preserve the runner's obligation to return after a catch.
+
+### Cincinnati at Chicago · [824637](https://statsapi.mlb.com/api/v1/game/824637/playByPlay) · August 29 · 2:13:13
+
+**Top 5, PA 43, infield single.** At [1:14:05](https://www.youtube.com/watch?v=xTgjSC5N5GQ&t=4445s) Chicago leads 7–4, bases empty and no outs. At [1:14:18](https://www.youtube.com/watch?v=xTgjSC5N5GQ&t=4458s) the hitter swings with the ball near the plate. At [1:14:20–24](https://www.youtube.com/watch?v=xTgjSC5N5GQ&t=4460s) the second baseman slides and reaches on the dirt near the grass as another infielder closes behind him. His torso rises and he throws from his knees. With the ball in flight the first baseman has moved away from first, leaving visible space to the bag. The runner continues upright into foul ground and the umpire signals safe. At [1:14:32](https://www.youtube.com/watch?v=xTgjSC5N5GQ&t=4472s) first is occupied with no outs. The scorer credited a single. Exact reception and footfall order are unresolved. Test a throw before standing and allow a receiver to leave the bag to reach it.
+
+**Bottom 8, PA 77, fly out to center.** Chicago leads 14–5 with a runner on first and nobody out. At [2:03:04–06](https://www.youtube.com/watch?v=xTgjSC5N5GQ&t=7384s) the center fielder is settled, then widens his stance and raises his glove overhead as the ball arrives. A close view shows an upright runner with arms bent but no bag. At 2:03:08 the camera is on the retired hitter and the graphic shows one out with first occupied. Exclude this from counts of standing returns.
+
+### New York at Philadelphia · [823447](https://statsapi.mlb.com/api/v1/game/823447/playByPlay) · June 20 · 2:08:02
+
+**Top 5, PA 44, line out to center.** The score is 11–1 with one out and a runner on first. At [1:19:42](https://www.youtube.com/watch?v=-9chd3O7p3M&t=4782s) the pitcher has hands at belt height and head turned sideways. The right-handed hitter has high hands and a raised heel. The catcher presents the glove from one knee. At [1:19:48–49](https://www.youtube.com/watch?v=-9chd3O7p3M&t=4788s) the center fielder moves across right-center, one leg crossing in front of the other. The graphic reads 86 mph changeup. At [1:19:51–52](https://www.youtube.com/watch?v=-9chd3O7p3M&t=4791s) his shoulder turns and glove arm points infield. The picture cuts to an upright runner near first. The defender and player controls obscure the feet. Two outs, first still occupied. The graphic at 1:20:00 changes to the Cy Young race. No audible transition was verified.
+
+Compare this moving cross-step with the settled catch in Chicago. Neither view at first establishes a head-first or standing retouch. Do not derive running speed from the pan or a hold duration from the set pose.
+
+### First-base pickoffs queued for visual review
+
+The MLB logs above list six attempts. **Zero have been visually verified in this batch.** Locate them by hitter and preceding pitch. Log the initial lead, first movement, throw, touch and tag only when visible. Feed times cannot substitute for playback times or hold durations.
+
+| Game   | Half     |  PA | Batter        | Event | After pitch | Count |
+| ------ | -------- | --: | ------------- | ----: | ----------: | ----- |
+| 824879 | Bottom 6 |  42 | Matt Olson    |     5 |           4 | 2–2   |
+| 824879 | Top 9    |  60 | Miguel Rojas  |     3 |           3 | 1–2   |
+| 824637 | Bottom 3 |  29 | Tyrone Taylor |     3 |           3 | 1–2   |
+| 824637 | Top 4    |  35 | Matt McLain   |     3 |           3 | 0–2   |
+| 824637 | Bottom 4 |  38 | Seiya Suzuki  |     4 |           2 | 0–2   |
+| 823447 | Bottom 2 |  14 | J.T. Realmuto |     3 |           3 | 1–2   |
 
 ## Individual variation from the 2026 tracking snapshot
 
