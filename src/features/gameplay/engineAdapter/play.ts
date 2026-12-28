@@ -3,10 +3,10 @@ import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { BattedBallType } from "@feat/gameplay/context/pitchSimulation";
 import type { BaseIndex, MoveOrigin, RecordedStep } from "@feat/gameplay/context/playEvents";
 
-/** Everything the engine reported about one pitch, or about an intentional walk. */
+/** Everything the engine reported about a completed play. */
 export interface Play {
   over: EventOf<"playOver">;
-  /** Null for an intentional walk, which needs no pitch. */
+  /** Null for an intentional walk or a throw to a base before delivery. */
   pitch: EventOf<"pitch"> | null;
   call: Call | null;
   deflection?: EventOf<"call">["deflection"];
@@ -56,8 +56,8 @@ export const positionOf = (before: State, { over }: Play, id: string): string =>
 };
 
 /** What a fielder who is charged with an error did wrong. */
-export const mistakeOf = ({ misplayed }: Play, id: string): "drop" | "throw" =>
-  misplayed.find(({ by }) => by === id)?.how ?? "drop";
+export const mistakeOf = ({ misplayed, over }: Play, id: string): "drop" | "throw" =>
+  over.pickoff?.miss ?? misplayed.find(({ by }) => by === id)?.how ?? "drop";
 
 const IN_THE_AIR = ["pop_up", "line_drive", "medium_fly", "deep_fly"];
 
