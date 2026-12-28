@@ -2,6 +2,8 @@
 
 The 3.0 sample produces too few triples and too many double plays. It also compresses the score margins. Treat the three observations as hypotheses to investigate together. Runs alone cannot distinguish conservative baserunning, defensive range, lineup strength and run clustering.
 
+For the separate [matched pickoff comparison](pickoff-comparison.md), run the same generated teams with the rule disabled and enabled.
+
 ## Reference
 
 [Retrosheet regular-season logs](https://www.retrosheet.org/gamelogs/index.html) provide 12,148 games, 24,296 team lines and 915,380 plate appearances. The information used here was obtained free of charge from and is copyrighted by Retrosheet, www.retrosheet.org.
