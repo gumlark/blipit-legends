@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { setFull, useDeviceThatCanFill } from "../utils/deviceSpace";
 import {
@@ -48,7 +48,8 @@ test("a game on a full device says it isn't saved, until it is again", async ({ 
   ]);
 });
 
-test("a game started on a full device is saved once there is room", async ({ page }) => {
+// Wait for the first attempted write before either recovery path leaves the warning.
+const startOnFullDevice = async (page: Page) => {
   await useDeviceThatCanFill(page);
   await resetAppState(page);
   await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
@@ -59,6 +60,11 @@ test("a game started on a full device is saved once there is room", async ({ pag
   await expect(page.locator('[data-engine="new"]')).toHaveCount(1);
   const note = page.getByRole("alert").filter({ hasText: "This game isn't being saved" });
   await expect(note).toBeVisible({ timeout: 30_000 });
+  return note;
+};
+
+test("a game started on a full device is saved once there is room", async ({ page }) => {
+  const note = await startOnFullDevice(page);
   await setFull(page, false);
   await expect(note).toBeHidden({ timeout: 30_000 });
   await page.goto("/saves");
@@ -68,14 +74,7 @@ test("a game started on a full device is saved once there is room", async ({ pag
 test("a game left while the device is full is saved if there is room soon after", async ({
   page,
 }) => {
-  await useDeviceThatCanFill(page);
-  await resetAppState(page);
-  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
-  await page.goto("/exhibition/new");
-  await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
-  await setFull(page, true);
-  await page.getByTestId("play-ball-button").click();
-  await expect(page.getByRole("alert").filter({ hasText: "isn't being saved" })).toBeVisible();
+  await startOnFullDevice(page);
   await page.getByTestId("back-to-home-button").click();
   await expect(page.getByTestId("space-notice")).toContainText("wasn’t saved");
   await setFull(page, false);
