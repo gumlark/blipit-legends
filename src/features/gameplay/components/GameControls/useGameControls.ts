@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
+import { useClassicControls } from "@feat/gameplay/components/Ball/Playback";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import { useIsEngineGame } from "@feat/gameplay/context/engine";
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
@@ -78,6 +79,7 @@ export const useGameControls = ({
   const pickedTeam: 0 | 1 = managedTeam === 0 || managedTeam === 1 ? managedTeam : 0;
   const safeManagedTeam = leagueTeam ?? pickedTeam;
   const safeSpeed = VALID_SPEEDS.includes(speed) ? speed : SPEED_NORMAL;
+  useClassicControls(paused, safeSpeed);
   const safeManagerMode = managerModeAllowed && managerMode === true;
   const decisionValues: ManagerDecisionValues = sanitizeManagerDecisionValues(
     rawDecisionValues ?? {},

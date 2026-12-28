@@ -1,29 +1,42 @@
 import * as React from "react";
 
 import Ball from "@feat/gameplay/components/Ball";
+import { ClassicPlay, useClassicPlay } from "@feat/gameplay/components/Ball/useClassicPlay";
+import { EngineContext, EngineGameContext } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
 
-import { BaseDiv, DiamondDiv, FieldWrapper, Mound, OutfieldDiv } from "./styles";
+import { Park } from "./Park";
+import { parkLayout } from "./parkLayout";
+import { describeField, Players } from "./Players";
+import { FieldWrapper } from "./styles";
 
-const Diamond: React.FunctionComponent = () => {
-  const { baseLayout } = useGameContext();
-  const [first, second, third] = baseLayout;
-
+const Diagram = () => {
+  const { event } = useClassicPlay();
+  const current = useGameContext();
+  const label = React.useMemo(
+    () => describeField(event?.before ?? current, !!event),
+    [event, current],
+  );
+  const engine = React.useContext(EngineContext);
+  const game = React.useContext(EngineGameContext);
+  const plan = React.useMemo(() => (game ? engine?.fieldPlan?.(game) : undefined), [engine, game]);
+  const layout = React.useMemo(() => parkLayout(plan), [plan]);
   return (
-    <FieldWrapper data-testid="field-view">
-      <OutfieldDiv>
-        <DiamondDiv>
-          <Mound />
-          <BaseDiv $base={0} $isHome />
-          <BaseDiv $base={1} $playerOnBase={Boolean(first)} />
-          <BaseDiv $base={2} $playerOnBase={Boolean(second)} />
-          <BaseDiv $base={3} $playerOnBase={Boolean(third)} />
+    <svg role="img" focusable="false" aria-label={label} viewBox={layout.viewBox.join(" ")}>
+      <Park layout={layout} />
 
-          <Ball />
-        </DiamondDiv>
-      </OutfieldDiv>
-    </FieldWrapper>
+      <Players />
+      <Ball />
+    </svg>
   );
 };
+
+const Diamond = () => (
+  <FieldWrapper data-testid="field-view">
+    <ClassicPlay>
+      <Diagram />
+    </ClassicPlay>
+  </FieldWrapper>
+);
 
 export default Diamond;

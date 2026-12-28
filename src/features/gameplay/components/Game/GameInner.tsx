@@ -9,6 +9,7 @@ import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
 import { type NotOpened, useNewGameKeeper } from "@feat/engineGames/hooks/useNewGameKeeper";
 import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analytics/useGameReports";
+import { ClassicPlayback } from "@feat/gameplay/components/Ball/Playback";
 import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
 import GameNote from "@feat/gameplay/components/GameNote";
@@ -1015,4 +1016,10 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
 };
 
-export default GameInner;
+const GameWithPlayback: React.FunctionComponent<Props> = (props) => (
+  <ClassicPlayback>
+    <GameInner {...props} />
+  </ClassicPlayback>
+);
+
+export default GameWithPlayback;

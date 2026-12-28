@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { Situation } from "@blipit/engine";
+import { ClassicPlayback, useClassicControls } from "@feat/gameplay/components/Ball/Playback";
 import DecisionPanel from "@feat/gameplay/components/DecisionPanel";
 import * as notifications from "@feat/gameplay/components/DecisionPanel/notificationHelpers";
 import Diamond from "@feat/gameplay/components/Diamond";
@@ -81,6 +82,8 @@ const startScreens = (
     managedTeam = 0,
     decisionValues = EVERY_PROMPT,
   }) => {
+    // This assertion suite inspects the settled view immediately after each pitch.
+    useClassicControls(false, 0);
     game = useGameContext();
     isNew = useIsEngineGame();
     throwNext = usePitchDispatch({
@@ -103,7 +106,9 @@ const startScreens = (
   };
   const page = (now: Partial<Settings>) => (
     <GameProviderWrapper gameEngine={engine}>
-      <Screens {...now} />
+      <ClassicPlayback>
+        <Screens {...now} />
+      </ClassicPlayback>
     </GameProviderWrapper>
   );
   const { rerender } = render(page(settings));
@@ -316,10 +321,9 @@ describe("Manager Mode screens", () => {
   it("320#9: an occupied base is colored and an empty one is not", () => {
     const screens = startScreens(3, { managerMode: false });
     const colors = () => {
-      const [mound] =
-        screen.getByTestId("field-view").firstElementChild!.firstElementChild!.children;
-      const bases = [...mound.parentElement!.children].slice(2, 5);
-      return bases.map((base) => getComputedStyle(base).backgroundColor);
+      return [...screen.getByTestId("field-view").querySelectorAll("[data-base]")].map((base) =>
+        base.getAttribute("fill"),
+      );
     };
     const empty = colors()[0];
     let seen = 0;

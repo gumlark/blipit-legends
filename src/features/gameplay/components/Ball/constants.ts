@@ -1,9 +1,2 @@
-import { Hit } from "@shared/constants/hitTypes";
-
-export const hitDistances: Record<Hit, number> = {
-  [Hit.Single]: 120,
-  [Hit.Double]: 200,
-  [Hit.Triple]: 280,
-  [Hit.Homerun]: 400,
-  [Hit.Walk]: 0,
-};
+/** Engine recordings are in ticks of 1/50 second. Classic scales the whole play to one turn. */
+export const TICKS_PER_SECOND = 50;
