@@ -70,10 +70,10 @@ const watchMissing = (page: Page): string[] => {
 const WELCOME =
   /welcome to the ballpark|it is time for baseball|glad you could join us|Walt Brannigan/i;
 
-const prepare = async (page: Page, view?: "broadcast"): Promise<void> => {
+const prepare = async (page: Page, view?: "broadcast", speed = "150"): Promise<void> => {
   await skipDrawing(page);
   if (view) await enter3D(page, { pacing: "fast" });
-  await page.addInitScript(() => localStorage.setItem("speed", "150"));
+  await page.addInitScript((value) => localStorage.setItem("speed", value), speed);
   await resetAppState(page);
   if (!view) await preferClassic(page);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
@@ -362,11 +362,10 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
 test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
   test("a saved game opens where it was left, and plays on", async ({ page }) => {
     await installVoices(page);
-    await prepare(page);
     // Leave time to pause the restored Classic game. Once in TV, use the actual
     // broadcast pace so this test hears the next calls without a long pre-pitch wait.
-    await page.addInitScript(() => {
-      localStorage.setItem("speed", "1200");
+    await prepare(page, undefined, "1200");
+    await page.evaluate(() => {
       const settings = JSON.parse(localStorage.getItem("broadcastSettings") ?? "{}");
       localStorage.setItem("broadcastSettings", JSON.stringify({ ...settings, pacing: "fast" }));
     });
