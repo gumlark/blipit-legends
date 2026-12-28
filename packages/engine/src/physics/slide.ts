@@ -13,6 +13,12 @@ type Slide = NonNullable<RunnerNow["slide"]>;
 const size = (bag: Bag) => (bag === 4 ? 17 : 18) * 0.0254;
 const radius = (kind: Slide["kind"]) => (kind === "head" ? 0.043 : 0.055);
 const front = (bag: Bag, kind: Slide["kind"]) => size(bag) / 2 + radius(kind);
+// BAG_AT is the bag centre in the local play clock. A running shoe
+// reaches its near edge at the same separation as a feet-first slide.
+export const FIRST_TOUCH = LEG - front(1, "feet");
+/** The shoe is on first but the stride has not yet reached the turn. */
+export const crossingFirst = (r: Readonly<RunnerNow>, along = r.along) =>
+  r.from === 0 && r.touched === 1 && along >= FIRST_TOUCH && along < LEG;
 const dt = 1 / TICKS;
 
 /** Preserve the base path's scalar coordinate for forces and running order.

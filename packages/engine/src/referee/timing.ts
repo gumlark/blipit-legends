@@ -13,7 +13,9 @@ import {
   BAG_AT,
   ballAt,
   type BatPhysics,
+  crossingFirst,
   distance,
+  FIRST_TOUCH,
   isOnBag,
   LEG,
   onPath,
@@ -70,6 +72,7 @@ export const fieldClock = (play: LivePlay): FieldClock | undefined => {
         (r) =>
           r.done === null &&
           (r.slide ||
+            (r.from === 0 && r.touched === 0 && r.along + r.speed / TICKS >= FIRST_TOUCH) ||
             Math.abs(r.along - Math.round(r.along / LEG) * LEG) <=
               Math.max(Math.abs(r.pace), r.speed) / TICKS),
       )
@@ -185,7 +188,7 @@ const aimGlove = (
   for (const [runner, from] of clock.starts) {
     if (runner.done !== null || from < 0.5) continue;
     const slide = clock.slides?.get(runner);
-    if (!slide && isOnBag(from)) continue;
+    if (!slide && (isOnBag(from) || crossingFirst(runner, from))) continue;
     const point = slide ? slidePoint(slide) : onPath(from);
     const far = distance(previous, point);
     if (far < nearest) {
@@ -229,7 +232,8 @@ export const contacts = (
       ? aimGlove(holder, previous, since, clock, play.tick, hands.physics)
       : undefined;
   for (const [runner, from] of clock.starts) {
-    if (runner.done !== null) continue;
+    // A shoe crossing the bag is protected even on the last stride to its centre.
+    if (runner.done !== null || crossingFirst(runner, from)) continue;
     const arrival = clock.arrivals.find((a) => a.runner === runner);
     const until = arrival?.when ?? 1;
     if (until <= 0) continue;

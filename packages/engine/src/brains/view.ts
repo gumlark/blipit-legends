@@ -15,6 +15,7 @@ import {
   ballAt,
   distance,
   fielderTime,
+  FIRST_TOUCH,
   forecastBall,
   isAtFence,
   KNEE_SPEED,
@@ -145,7 +146,11 @@ const travel = (view: FieldView, f: Fielder, to: GroundSpot, reach: number): num
 /** Seconds a runner needs to reach a bag ahead. */
 export const runnerTo = (view: FieldView, r: Runner, bag: Bag): number =>
   Math.max(0, r.starts - view.tick) / TICKS +
-  runnerTime(bag * LEG - r.along, r.pace, r.speed) +
+  runnerTime(
+    (view.physical && r.from === 0 && bag === 1 ? FIRST_TOUCH : bag * LEG) - r.along,
+    r.pace,
+    r.speed,
+  ) +
   Math.max(0, bag - r.touched - 1) * TURN.costs;
 
 interface Spot {
