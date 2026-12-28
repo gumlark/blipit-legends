@@ -1,6 +1,7 @@
-import { distance, type GroundPoint } from "@blipit/scene3d/field/geometry";
+import { batterSpot, distance, type GroundPoint } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { jointsOf } from "@blipit/scene3d/motion";
+import { REFERENCE_HEIGHT } from "@blipit/scene3d/motion/physique";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
@@ -98,3 +99,59 @@ it("keeps the strikeout walk through the cut while the new hitter turns into the
   expect(hurried.visible[1]).toBeLessThanOrEqual(gone + 1e-6);
   expect(hurried.segments[0].t0).toBe(0);
 }, 30000);
+
+it.each(["L", "R"] as const)(
+  "steps into the %s box at every height",
+  async (side) => {
+    const pitches = recordedGame(42, 12, await loadGameEngine()).filter((e) => e.kind === "pitch");
+    const index = pitches.findIndex((p) => p.result === "strikeout" && !p.endsHalf);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const next = pitches[index + 1];
+    expect(next.battingTeam).toBe(0);
+    const id = next.batterId;
+    let timing: number[] | undefined;
+    for (const heightCm of [REFERENCE_HEIGHT, 170, 201]) {
+      const show = (pitch: typeof next, stage: ReturnType<typeof stageAfter> | null) =>
+        buildPlayScript(
+          {
+            ...pitch,
+            before: {
+              ...pitch.before,
+              handednessByTeam: [{ [id]: side }, {}],
+              playerOverrides: [{ [id]: { physical: { heightCm, bulk: 0, softness: 0.3 } } }, {}],
+            },
+          },
+          { stage, pacing: "realistic", movement: currentMovement },
+        );
+      const struck = show(pitches[index], null);
+      const script = show(next, stageAfter(struck));
+      const batter = script.actors.find((a) => a.role === "batter")!;
+      expect(batter.physique.height * REFERENCE_HEIGHT).toBeCloseTo(heightCm);
+      const walk = batter.segments.find((s) => s.motion === "bat_walk")!;
+      const step = batter.segments.find((s) => s.motion === "bat_step_in")!;
+      const times = [walk.t0, walk.t1, step.t0, step.t1];
+      timing ??= times;
+      expect(times).toEqual(timing);
+      expect(batter.segments.find((s) => s.t0 === step.t1)?.motion).toBe("bat_stance");
+      checkWalk(batter, walk.t0, walk.t1);
+      const target = batterSpot(side);
+      expect(distance(sampleRoot(batter, step.t1).at, target), String(heightCm)).toBeLessThan(
+        0.001,
+      );
+      expect(distance(sampleRoot(batter, step.t1 + 0.2).at, target)).toBeLessThan(0.001);
+      // A correction must not jump the planted feet into place as the stance begins.
+      const soles = (t: number) => {
+        const { pose, root, scale } = sampleActor(batter, t);
+        const joints = jointsOf(pose);
+        const feet = { ...pose, footL: joints.foot_l, footR: joints.foot_r };
+        return (["l", "r"] as const).map((foot) => toWorld(root, scale, solePoint(feet, foot)));
+      };
+      const before = soles(step.t1 - 0.001);
+      const after = soles(step.t1 + 0.001);
+      before.forEach((p, i) =>
+        expect(Math.hypot(...p.map((v, j) => v - after[i][j]))).toBeLessThan(0.01),
+      );
+    }
+  },
+  30000,
+);
