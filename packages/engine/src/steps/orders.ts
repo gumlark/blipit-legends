@@ -8,6 +8,7 @@ import {
   NO_STEAL,
   ONCE_A_BATTER,
   playerSeat,
+  RETURNING_PITCHER,
   seatKey,
   unmark,
   withdraw,
@@ -39,7 +40,9 @@ export const pitcherMinimumRemaining = (game: Game, side: Side): number => {
     team.finishedHalf ??
     ((team.pitches > 0 || team.battersFaced > 0) &&
       (batting(game) === side || game.now.asked.includes(FRESH_HALF)));
-  return finished ? 0 : Math.max(0, 3 - team.battersFaced);
+  if (finished) return 0;
+  if (side === fielding(game) && game.now.asked.includes(RETURNING_PITCHER)) return 1;
+  return Math.max(0, 3 - team.battersFaced);
 };
 
 const newArm = (team: Game["now"]["teams"][number]): void => {

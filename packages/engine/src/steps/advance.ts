@@ -7,7 +7,7 @@ import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
 import { tryPickoff } from "./pickoff";
 import { atThePlate, choosePitch, chooseSwing, deliver, tickLive } from "./pitch";
-import { AFTER_WALK, FRESH_HALF, NO_STEAL, unmark } from "./seats";
+import { AFTER_WALK, FRESH_HALF, NO_STEAL, RETURNING_PITCHER, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
@@ -228,7 +228,12 @@ const between = (work: Work): void => {
   fillMound(work);
   newBatter(work);
   if (askManagers(work)) return;
-  game.now.teams[fielding(game)].finishedHalf = false;
+  // OBR 5.10(g)(2). The first pitch or pickoff commits the returning arm to
+  // the leadoff batter. Before this, the manager can still choose a new arm.
+  const mound = game.now.teams[fielding(game)];
+  if (game.now.asked.includes(FRESH_HALF) && mound.battersFaced >= 3)
+    game.now.asked.push(RETURNING_PITCHER);
+  mound.finishedHalf = false;
   unmark(game, FRESH_HALF);
   if (game.setup.rules.pickoffs && tryPickoff(work)) return;
   game.now.pitchNo++;

@@ -18,6 +18,8 @@ export const AFTER_WALK = "afterWalk";
 export const NO_STEAL = "noSteal";
 /** No pitch yet in this half inning. */
 export const FRESH_HALF = "half:fresh";
+/** Cleared on a completed plate appearance or a change of sides, even after a pickoff. */
+export const RETURNING_PITCHER = "returningPitcher";
 export const markOf = (kind: AskKind): string => (kind === "shift" ? "half:shift" : kind);
 
 export const unmark = (game: Game, ...marks: string[]): void => {
