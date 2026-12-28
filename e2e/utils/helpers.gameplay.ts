@@ -5,6 +5,22 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export const canReach = (control: Locator): Promise<boolean> =>
   control.evaluate((el) => {
     for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+      if (parent === document.scrollingElement) {
+        // The root can scroll with overflow: visible. Its bounding rect moves
+        // with the document, so use the viewport rather than that rect.
+        const rootOverflow = getComputedStyle(parent).overflowY;
+        const bodyOverflow = document.body && getComputedStyle(document.body).overflowY;
+        if (
+          /^(hidden|clip)$/.test(rootOverflow) ||
+          (rootOverflow === "visible" && bodyOverflow && /^(hidden|clip)$/.test(bodyOverflow))
+        )
+          continue;
+        if (parent.scrollHeight > parent.clientHeight) {
+          const box = el.getBoundingClientRect();
+          parent.scrollTop += box.top + box.height / 2 - window.innerHeight / 2;
+        }
+        continue;
+      }
       if (
         !/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY) ||
         parent.scrollHeight <= parent.clientHeight
