@@ -3,6 +3,7 @@ import { jointsOf } from "@blipit/scene3d/motion";
 import { palmPoint, solePoint } from "@blipit/scene3d/motion/reach";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { Line3, PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
@@ -285,4 +286,65 @@ it("replays the right throw at the same count and clears a skipped one", () => {
   skipped.enqueue([second]);
   expect(skipped.snapshot().canReplay).toBe(false);
   expect(skipped.snapshot().revealedSeq).toBe(second.seq);
+});
+
+const hipsAt = (actor: ActorTrack, time: number) => {
+  const { root, scale, pose } = sampleActor(actor, time);
+  return new Vector3(...toWorld(root, scale, pose.pelvis));
+};
+
+// Both players can fit in the frame while one completely masks the other.
+it.each([390 / 844, 16 / 9])("shows the standing tag at third side-on at aspect %f", (aspect) => {
+  const event = attempt(449);
+  const { script, zero, when } = measure(event);
+  const tag = when(event.pickoff.tagTick!);
+  const cam = new PerspectiveCamera(30, aspect, 0.3, 900);
+  const rig = new CameraRig(cam);
+  const runner = script.actors.find((a) => a.role === "runner_3")!;
+  const fielder = script.actors.find((a) => a.playerId === event.pickoff.receiver)!;
+  // Warm up the live camera. Sample from one frame before the sweep through the next 100 ms.
+  for (let frame = -Math.ceil((tag - zero + 0.4) * 30); frame <= 3; frame++) {
+    const time = tag + frame / 30;
+    rig.update({ script, time, replaying: false }, "auto", 1 / 30);
+    cam.updateMatrixWorld();
+    if (frame < -1) continue;
+    // Space for both torsos in camera space, independent of zoom.
+    const x = (actor: ActorTrack) => hipsAt(actor, time).applyMatrix4(cam.matrixWorldInverse).x;
+    expect(Math.abs(x(fielder) - x(runner))).toBeGreaterThan(0.65);
+    const { root, scale, pose } = sampleActor(fielder, time);
+    const head = new Vector3(...toWorld(root, scale, jointsOf(pose).head)).applyMatrix4(
+      cam.matrixWorldInverse,
+    );
+    const glove = new Vector3(...handPoint(fielder, time, "glove")).applyMatrix4(
+      cam.matrixWorldInverse,
+    );
+    if (frame === 0) {
+      // In this angle the runner's near thigh used to hide the entire glove.
+      const r = sampleActor(runner, time);
+      const j = jointsOf(r.pose);
+      const near = [j.thigh_l, j.thigh_r].map(
+        (point) =>
+          new Vector3(...toWorld(r.root, r.scale, point)).applyMatrix4(cam.matrixWorldInverse).z,
+      );
+      expect(glove.z).toBeGreaterThan(Math.max(...near));
+    }
+    // A crouching fielder's head can cover the sweep even when the hips are clear.
+    expect(Math.abs(head.x - glove.x)).toBeGreaterThan(0.18);
+  }
+});
+
+it.each([13, 29, 2077])("gives the diving runner room to stand after the tag, seed %i", (seed) => {
+  const event = attempt(seed);
+  const { script, when } = measure(event);
+  const runner = script.actors.find((a) => a.role === "runner_" + event.pickoff.base)!;
+  const fielder = script.actors.find((a) => a.playerId === event.pickoff.receiver)!;
+  const tag = when(event.pickoff.tagTick!);
+  const sweep = fielder.segments.find((s) => s.motion === "field_tag")!;
+  const step = fielder.segments.find((s) => s.motion === "field_shuffle" && s.t0 >= tag)!;
+  expect(step.t0).toBeGreaterThanOrEqual(sweep.t1);
+  const up = runner.segments.find((s) => s.returnDive)!.t1;
+  for (let time = up - 0.38; time <= up + 0.12; time += 1 / 30) {
+    const gap = hipsAt(fielder, time).sub(hipsAt(runner, time));
+    expect(Math.hypot(gap.x, gap.z)).toBeGreaterThan(0.95);
+  }
 });

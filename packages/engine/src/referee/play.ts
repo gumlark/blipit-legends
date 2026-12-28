@@ -26,9 +26,11 @@ import {
   type BatPhysics,
   beginSlide,
   closingGlove,
+  crossingFirst,
   distance,
   diveContact,
   drift,
+  FIRST_TOUCH,
   freeFlight,
   fromRest,
   gloveMargin,
@@ -123,11 +125,22 @@ export const LONGEST = 30 * TICKS;
 
 const outsIn = (play: LivePlay) => play.outsBefore + play.outs.length;
 
+// Finish the stride after first contact without granting a jump to the
+// centre or turning toward second before the runner gets there.
+const crossFirst = (r: RunnerNow, fraction: number) => {
+  r.along = Math.min(LEG, r.along + (fraction * r.pace) / TICKS);
+  if (r.along === LEG) r.pace = roundBag(r.pace);
+};
+
 const touch = (play: LivePlay, runner: RunnerNow, bag: Bag, facts: PlayFact[], when?: number) => {
   runner.touched = bag;
-  runner.along = bag * LEG;
-  if (when === undefined) runner.pace *= TURN.keeps;
-  else {
+  if (when !== undefined && crossingFirst(runner)) {
+    crossFirst(runner, 1 - when);
+  } else if (when === undefined) {
+    runner.along = bag * LEG;
+    runner.pace *= TURN.keeps;
+  } else {
+    runner.along = bag * LEG;
     runner.pace = runner.sliding || bag === 4 ? 0 : roundBag(runner.pace);
     delete runner.sliding;
   }
@@ -273,6 +286,18 @@ const moveRunner = (
 ) => {
   clock?.starts.set(r, r.along);
   if (play.tick < r.starts) return;
+  if (crossingFirst(r)) {
+    r.pace = nextPace(r, 1);
+    return crossFirst(r, 1);
+  }
+  // A saved stride can already be on the lip. Its touch precedes this
+  // tick's motion even if the runner stopped exactly at the edge.
+  const toFirst = physical && hands.physics && r.from === 0 && r.touched === 0;
+  if (toFirst && clock && r.along >= FIRST_TOUCH) {
+    r.pace = Math.max(0, r.pace);
+    clock.arrivals.push({ runner: r, bag: 1, when: 0, returning: false });
+    return;
+  }
   if (r.slide && hands.physics) return skid(play, r, r.slide, hands.physics, clock);
   // After a catch there is only one way to go.
   const intent = r.mustReturn
@@ -321,7 +346,8 @@ const moveRunner = (
     // Nobody may pass the runner in front.
     if (ahead) to = Math.max(r.along, Math.min(to, ahead.along - 0.5));
     const next = (r.touched + 1) as Bag;
-    if (to < next * LEG) {
+    const contact = toFirst ? FIRST_TOUCH : next * LEG;
+    if (to < contact) {
       // Held up behind someone, there is no running start to keep.
       r.pace = Math.min(r.pace, (to - r.along) * TICKS);
       r.along = to;
@@ -329,10 +355,10 @@ const moveRunner = (
     // Someone who has to go back can't get anywhere by coming to a stop.
     else if (r.mustReturn) r.pace = 0;
     else if (clock) {
-      const when = ((next * LEG - r.along) * TICKS) / r.pace;
+      const when = ((contact - r.along) * TICKS) / r.pace;
       clock.arrivals.push({ runner: r, bag: next, when, returning: false });
       // Block the following runner while the play at this base is being resolved.
-      r.along = next * LEG;
+      r.along = contact;
     } else touch(play, r, next, facts);
     return;
   }
@@ -896,6 +922,7 @@ export const tickPlay = (
     if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts, physical);
   }
   const runners = running(play);
+  const crossing = runners.find((r) => crossingFirst(r));
   runners.forEach((r, i) =>
     moveRunner(play, r, runners[i - 1], runners[i + 1], facts, hands, dice, physical, clock),
   );
@@ -965,7 +992,7 @@ export const tickPlay = (
         play.intents[r.id]?.do !== "advance",
     );
   play.quiet = settled ? play.quiet + 1 : 0;
-  return facts.length > before;
+  return facts.length > before || crossing?.along === LEG;
 };
 
 /** Whoever is still in the air when a play ends came up empty too. */

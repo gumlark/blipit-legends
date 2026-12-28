@@ -723,7 +723,7 @@ it.each([
   { seed: 20, pitch: 55, bag: 4, out: true, kind: "feet", way: 1 },
   { seed: 23, pitch: 60, bag: 2, out: true, kind: "feet", way: 1 },
   { seed: 6, pitch: 67, bag: 3, out: true, kind: "hook", way: 1 },
-  { seed: 66, pitch: 111, bag: 3, out: true, kind: "hook", way: 1 },
+  { seed: 67, pitch: 40, bag: 3, out: true, kind: "hook", way: 1 },
   { seed: 49, pitch: 49, bag: 2, out: true, kind: "head", way: -1 },
 ])(
   "plants for the recorded sweep without snapping back to a second tag ($seed, pitch $pitch)",

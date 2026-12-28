@@ -41,6 +41,69 @@ export function twoOutEvidence(
   return { n: 1, ambiguousMisplay: 1 };
 }
 
+/** Keep the historical two-out sample separate from evidence for MLB Rule 9.11.
+ * Older chunks can lack evidence for some or all plays. Neither an uncharged
+ * misplay nor a missing observation establishes scorer credit. */
+export function doublePlayBounds(raw: number, teamGames: number, evidence?: Counts) {
+  const {
+    n = 0,
+    supported = 0,
+    interveningError = 0,
+    ambiguousMisplay = 0,
+    incomplete = 0,
+  } = evidence ?? {};
+  if (
+    [raw, teamGames, n, supported, interveningError, ambiguousMisplay, incomplete].some(
+      (v) => !Number.isSafeInteger(v) || v < 0,
+    ) ||
+    n !== supported + interveningError + ambiguousMisplay + incomplete ||
+    n > raw
+  )
+    throw new Error("Inconsistent double-play evidence");
+  const unmeasured = raw - n;
+  const unresolved = ambiguousMisplay + incomplete + unmeasured;
+  return {
+    raw,
+    supported,
+    interveningError,
+    ambiguousMisplay,
+    incomplete,
+    unmeasured,
+    unresolved,
+    teamGames,
+    lowerPerTeamGame: teamGames ? supported / teamGames : null,
+    upperPerTeamGame: teamGames ? (supported + unresolved) / teamGames : null,
+  };
+}
+
+/** Keep just the ordered events that can change double-play credit. */
+export class DoublePlayEvidence {
+  private readonly steps: GameEvent[] = [];
+  private readonly counts: Counts = {};
+
+  observe(event: GameEvent) {
+    if (event.type === "halfStart" || event.type === "pitch") this.steps.length = 0;
+    if (event.type === "out" || event.type === "misplayed") this.steps.push(event);
+    if (event.type !== "playOver") return;
+    const row =
+      event.ruling.outs.length === 2
+        ? twoOutEvidence(this.steps, event.ruling.outs, event.errors)
+        : undefined;
+    this.steps.length = 0;
+    if (row) this.add(row);
+    return row;
+  }
+
+  add(row: Counts) {
+    for (const [key, value] of Object.entries(row))
+      this.counts[key] = (this.counts[key] ?? 0) + value;
+  }
+
+  summary(raw: number, teamGames: number) {
+    return doublePlayBounds(raw, teamGames, this.counts);
+  }
+}
+
 // Subset of the historical force-at-second opportunities. Follow the
 // actual putout fielder's next release, not a later throw in a rundown.
 export function pivotEvidence(

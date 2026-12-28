@@ -1,4 +1,5 @@
 import type { LineupSpot, Player, Setup, TeamSheet, Weather } from "@blipit/engine";
+import { isPlayoffGame } from "@blipit/league";
 import { DAYLIGHT } from "@blipit/scene3d/field/daylight";
 import type { Weather as GameWeather } from "@feat/gameplay/context/ballInPlay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
@@ -145,7 +146,12 @@ export const setupFrom = (state: State, seed: number): Setup => ({
   gameId: state.gameInstanceId ?? "",
   seed,
   teams: [sheetFrom(state, 0), sheetFrom(state, 1)],
-  rules: { innings: 9, extraInningRunner: true, pickoffs: true },
+  // Watched and simulated league games both use the scheduled game's id.
+  rules: {
+    innings: 9,
+    extraInningRunner: !isPlayoffGame({ id: state.gameInstanceId ?? "" }),
+    pickoffs: true,
+  },
   umpires: state.umpires,
   ...(state.weather && { weather: weatherFrom(state.weather, state.timeOfDay) }),
   // For the 3D picture. Saves leave them out.

@@ -1,6 +1,6 @@
 import type { Bag, PlayerId, RunIntent } from "../contract";
 import { clamp, hypot } from "../math";
-import { ballAt, isOnBag, LEG, TICKS } from "../physics";
+import { ballAt, crossingFirst, isOnBag, LEG, TICKS } from "../physics";
 import type { FieldView, Reading, Runner } from "./view";
 import { runnerTo } from "./view";
 
@@ -41,7 +41,7 @@ export const runnerBrain = (
   careful = false,
 ): RunIntent => {
   const me = view.runners.find((r) => r.id === id)!;
-  if (me.from === 0 && me.touched === 0) return GO;
+  if ((me.from === 0 && me.touched === 0) || crossingFirst(me)) return GO;
   if (me.mustReturn) return BACK;
   const next = (me.touched + 1) as Bag;
   const home = isOnBag(me.along);

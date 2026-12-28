@@ -1,6 +1,7 @@
 import type { BatterLine, GameEvent, PitchKind, Setup } from "../contract";
 import type { BatPhysics } from "../physics";
 import { playGame } from "./run";
+import { DoublePlayEvidence } from "./turnEvidence";
 
 /**
  * The 2026 regular season, all 2,429 games, for each team in a game unless a share or an average.
@@ -74,6 +75,12 @@ export class SeasonTally {
   private readonly thrown: Partial<Record<PitchKind, number>> = {};
   private readonly sums = { pitches: 0, fourSeams: 0, hit: 0, exit: 0, grounders: 0 };
   private bunting = false;
+  readonly twoOuts = new DoublePlayEvidence();
+
+  /** Separate from sum() and the historical two-out acceptance bands. */
+  rule911() {
+    return this.twoOuts.summary(this.counts.doublePlays, this.runs.length);
+  }
 
   /** Raw observations for combining independent batches with the original denominators. */
   totals() {
@@ -120,6 +127,7 @@ export class SeasonTally {
       sums.exit += event.launch.speed * MPH;
       if (event.launch.angle < 10) sums.grounders++;
     }
+    this.twoOuts.observe(event);
     if (event.type !== "playOver") return;
     this.counts.errors += event.errors.length;
     if (event.ruling.outs.length === 2) this.counts.doublePlays++;

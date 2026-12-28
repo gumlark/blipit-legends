@@ -28,3 +28,18 @@ The test skips when `PICKOFF_PAIRS` is unset. A run accepts 1–40 pairs. The ze
 ## Smoke check
 
 On engine 9 at game revision `3d199f2a4`, seed 1 finished 4–5 with 300 pitches in both games. Each side of the comparison had two team-games. The disabled game had 133 opportunities. The enabled game had 137, including four throws and four safe returns. This one pair checks bookkeeping only. The original balance limits and earlier results remain unchanged.
+
+## Rule 9.11 scoring evidence
+
+Set `RULE_911=1` for [benchmark](../scripts/physics/benchmark.ts), [mergeBalance](../scripts/physics/mergeBalance.ts) or [mergePickoffStudy](../scripts/physics/mergePickoffStudy.ts) to include `rule911`. The historical `doublePlays` total still counts plays with two outs. The separate evidence uses the same sample as each total. Benchmark angle groups include only completed non-bunt contact within 45° of center. The season includes all plays.
+
+[MLB Rule 9.11 and comment](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=139), checked 2026-12-28, excludes a play when an error or misplay intervenes between putouts. The [diagnostic](../packages/engine/src/testing/turnEvidence.ts) uses event order even on a shared tick. A charged error localized between outs is excluded. An uncharged glove incident can be a difficult chance. Ambiguous incidents, incomplete records and plays missing evidence in older balance chunks remain unresolved. The lower rate counts supported pairs and the upper adds unresolved pairs. Both divide by team-games. These bounds describe recorded evidence and cannot adjudicate appeals across separate plays.
+
+| [Study at d5684acac](pickoff-balance-619.md) |   Raw | Supported | Intervening error | Unresolved | Rate per team-game |
+| -------------------------------------------- | ----: | --------: | ----------------: | ---------: | -----------------: |
+| Matched, off                                 | 1,835 |     1,834 |                 0 |          1 |      0.9170–0.9175 |
+| Matched, on                                  | 1,820 |     1,819 |                 0 |          1 |      0.9095–0.9100 |
+| Holdout, off                                 | 1,804 |     1,801 |                 1 |          2 |      0.9005–0.9015 |
+| Holdout, on                                  | 1,792 |     1,789 |                 1 |          2 |      0.8945–0.8955 |
+
+Each row has 2,000 team-games. All unresolved pairs here were ambiguous. Each holdout arm had one confirmed exclusion in seeds 28,681–28,720. Even the lower rates exceed 0.85. The original limits and historical verdicts stand.

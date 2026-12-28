@@ -1,3 +1,5 @@
+import { advance, createGame } from "@blipit/engine";
+import { setUpGame } from "@feat/gameplay/sim/headless";
 import { summarizeGame } from "@feat/gameplay/sim/summarizeGame";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { getRngState, getSeed, reinitSeed, restoreRng } from "@shared/utils/rng";
@@ -8,6 +10,7 @@ import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 
 import { runEngineGameSim } from "./headless";
 import { loadGameEngine } from "./session";
+import { setupFrom } from "./teams";
 
 const teams = makeEngineTeams();
 const setup: ExhibitionGameSetup & { seed: string } = {
@@ -34,6 +37,34 @@ const setup: ExhibitionGameSetup & { seed: string } = {
 };
 
 describe("runEngineGameSim", () => {
+  it.each([
+    ["season-7:semi1:1", false],
+    ["season-7:east-final:4", false],
+    ["season-7:final:7", false],
+    ["sg_1", true],
+    [undefined, true],
+  ] as const)("starts extra innings with the right bases for %s", (seasonGameId, placed) => {
+    const fixture = { ...setup, seasonGameId };
+    const watched = startEngineGame(1, buildSetTeamsPayload(fixture)).session().running.game.setup;
+    const skipped = setupFrom(setUpGame(fixture), 1);
+    for (const sheet of [watched, skipped]) {
+      expect(sheet.rules.extraInningRunner).toBe(placed);
+      // Run the actual half-start step on either side of a tied game.
+      for (const batting of [0, 1] as const) {
+        const before = createGame(sheet);
+        before.now.inning = batting === 0 ? 9 : 10;
+        before.now.batting = batting === 0 ? 1 : 0;
+        const { now } = advance(before, { until: "phase" }).game;
+        expect([now.inning, now.batting]).toEqual([10, batting]);
+        expect(now.bases).toEqual([
+          null,
+          placed ? expect.objectContaining({ earned: false }) : null,
+          null,
+        ]);
+      }
+    }
+  });
+
   it("plays the game that somebody who watches it sees", async () => {
     reinitSeed(setup.seed);
     const watched = startEngineGame(

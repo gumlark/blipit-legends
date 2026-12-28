@@ -164,13 +164,24 @@ for (const [screen, use] of Object.entries(SCREENS)) {
     test("a pitching change shows the new pitcher", async ({ page }) => {
       await openIn(page, "broadcast");
       await loadScenario(page, { ...QUIET, managedTeam: 1 });
-      await expect.poll(() => pitchCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
+      // Closer returned for the third. Let him finish Park's plate appearance
+      // before opening substitutions, which holds the game between pitches.
+      await expect(scorebug(page)).toContainText("D. Rivera batting. M. Closer pitching", {
+        timeout: 60_000,
+      });
       const panel = await openSubstitutions(page);
       await expect(waitNote(page)).toHaveCount(0, { timeout: 60_000 });
+      const change = panel.getByRole("button", { name: "Change Pitcher" });
+      await expect(change).toBeEnabled();
       await panel.getByLabel("Replacement pitcher").selectOption({ label: "S. Setup (RP)" });
-      await press(page, panel.getByRole("button", { name: "Change Pitcher" }));
-      await expect(scorebug(page)).toContainText("S. Setup pitching", { timeout: 30_000 });
-      expect((await playByPlay(page)).join()).toContain("S. Setup now pitching");
+      await press(page, change);
+      await expect(panel).toHaveCount(0);
+      await expect(scorebug(page)).toContainText(/S\. Setup pitching, [1-9]\d* pitch/, {
+        timeout: 30_000,
+      });
+      expect(
+        (await playByPlay(page)).filter((line) => line.includes("S. Setup now pitching")),
+      ).toHaveLength(1);
     });
   });
 }

@@ -103,7 +103,7 @@ export const pickoffResult = (booth: Microphone, event: PickoffRuling): BoothLin
   const { deck } = booth;
   const { result, miss, dive, attempt } = event.pickoff;
   if (result === "return") {
-    const back = requiredCall(deck, PICKOFF.back, "engaged");
+    const back = requiredCall(deck, PICKOFF.back, "engaged", "Safe!");
     if (miss) {
       // A bobble can end with everybody back where they started. No award, no error.
       const loose = requiredCall(deck, PICKOFF[miss], "excited");

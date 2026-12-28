@@ -25,7 +25,18 @@ const group = (offset: number) => {
   };
   const strict = outOfRange(season, 0);
   const check = outOfRange(season, expected >= 1000 ? 1 : 3);
-  return { exposure, season, strict, check, games, turns, pitching, advances, touched };
+  return {
+    exposure,
+    season,
+    strict,
+    check,
+    games,
+    turns,
+    pitching,
+    advances,
+    touched,
+    ...(process.env.RULE_911 === "1" && { rule911: tally.rule911() }),
+  };
 };
 const matched = group(0);
 const holdout = group(28000);
@@ -37,6 +48,7 @@ if (option === "--json") {
   process.stdout.write(seasonTable({ matched: matched.season, holdout: holdout.season }) + "\n");
   for (const [name, g] of Object.entries({ matched, holdout })) {
     process.stdout.write(`${name} check ${g.check.length ? "failed" : "passed"}\n`);
+    if (g.rule911) process.stdout.write("  Rule 9.11 " + JSON.stringify(g.rule911) + "\n");
     for (const row of g.check) process.stdout.write(`  ${row}\n`);
   }
 }

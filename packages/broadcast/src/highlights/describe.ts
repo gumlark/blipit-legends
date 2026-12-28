@@ -18,15 +18,26 @@ const nameOf = (play: Highlight, team: 0 | 1, id: string | null): string =>
 
 const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
+const playTitle = (play: Highlight): string => {
+  if (play.kind === "pickoff") {
+    const { base, miss, result } = play.pickoff;
+    const bag = ["first", "second", "third"][base - 1];
+    if (result === "out") return `Picked off at ${bag}`;
+    if (result === "excessDisengagement") return "Disengagement violation";
+    if (result === "return") return `Back safely at ${bag}`;
+    return miss === "drop" ? "Dropped pickoff throw" : "Wild pickoff throw";
+  }
+  return play.kind === "steal"
+    ? play.success
+      ? "Stolen base"
+      : "Caught stealing"
+    : play.result === "homerun"
+      ? homeRunTitle(play.runs)
+      : resultText(play);
+};
+
 const titleOf = (play: Highlight): string => {
-  const title =
-    play.kind === "steal"
-      ? play.success
-        ? "Stolen base"
-        : "Caught stealing"
-      : play.result === "homerun"
-        ? homeRunTitle(play.runs)
-        : resultText(play);
+  const title = playTitle(play);
   if (!play.endsGame) return title;
   const [away, home] = play.after.score;
   const walkOff = play.battingTeam === 1 && home > away && play.runs > 0;
@@ -35,6 +46,11 @@ const titleOf = (play: Highlight): string => {
 
 const detailOf = (play: Highlight): string => {
   const team = play.battingTeam;
+  if (play.kind === "pickoff") {
+    const scorer = play.moves.find((move) => move.to === "home");
+    if (scorer) return `${nameOf(play, team, scorer.playerId)} scores`;
+    return nameOf(play, team, play.pickoff.runner);
+  }
   if (play.kind === "steal")
     return nameOf(play, team, play.moves.find((m) => m.to !== m.from)?.playerId ?? null);
   const batter = nameOf(play, team, play.batterId);

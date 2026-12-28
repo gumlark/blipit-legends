@@ -613,6 +613,26 @@ describe("substitutions", () => {
     expect(change(0)).toBe(after);
   });
 
+  it("keeps a returning pitcher in the lineup for the first batter even after three batters faced", () => {
+    const fixture = startEngineGame(3);
+    playWhile(fixture, WATCHING, (view) => view.inning === 1);
+    const before = fixture.view();
+    expect(before.pitcherBattersFaced?.[1]).toBeGreaterThanOrEqual(3);
+    expect(before.pitcherMinimumRemaining?.[1]).toBe(0);
+    const after = fixture.pitch(HOSTS);
+    expect(after.balls + after.strikes).toBe(1);
+    expect(after.pitcherMinimumRemaining?.[1]).toBe(1);
+    const change = () =>
+      fixture.send({
+        type: "make_substitution",
+        payload: { teamIdx: 1, kind: "pitcher", pitcherIdx: 1 },
+      });
+    expect(change()).toBe(after);
+    playWhile(fixture, HOSTS, (view) => view.pitcherMinimumRemaining?.[1] === 1);
+    expect(fixture.view().pitcherMinimumRemaining?.[1]).toBe(0);
+    expect(change().activePitcherIdx[1]).toBe(1);
+  });
+
   it("32, same: a change elsewhere leaves the open prompt, and its countdown, alone", () => {
     const game = midGame(stealSpot, true);
     const { pendingDecision } = game.pitch(VISITORS);
