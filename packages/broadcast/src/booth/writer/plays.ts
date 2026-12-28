@@ -79,7 +79,7 @@ export const contact = (
   presented: State,
   kind: Contact,
   ball?: BattedBall,
-  angle?: number,
+  rising = false,
 ): BoothLine[] => {
   const view = buildView(presented);
   const tokens = {
@@ -97,7 +97,7 @@ export const contact = (
   // The engine groups low liners with grounders. An upward launch can still be
   // snared before its first bounce. Keep the same words whether or not it is.
   const bank =
-    grounder && angle !== undefined && angle >= 0
+    grounder && rising
       ? kind === "hard_grounder"
         ? ["Hit sharply.", "That one's ripped {toward}!"]
         : ["In the air.", "Hit in the air."]
