@@ -33,7 +33,7 @@ test.describe("Manager Substitution Panel", () => {
   test("substitution button is visible when manager mode is active during a game", async ({
     page,
   }) => {
-    await startGameViaPlayBall(page, { seed: "sub1", managedTeam: "0" });
+    await startGameViaPlayBall(page, { seed: "sub1", managedTeam: "0", pacing: "fast" });
     await waitForLogLines(page, 2);
     await openClassicPanel(page);
     await expect(page.getByRole("button", { name: /substitution/i })).toBeVisible({
@@ -42,7 +42,7 @@ test.describe("Manager Substitution Panel", () => {
   });
 
   test("clicking substitution button opens the substitution panel", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "sub2", managedTeam: "0" });
+    await startGameViaPlayBall(page, { seed: "sub2", managedTeam: "0", pacing: "fast" });
     await waitForLogLines(page, 2);
     await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
@@ -54,7 +54,7 @@ test.describe("Manager Substitution Panel", () => {
   test("substitution panel shows Batter Substitution and Pitching Change sections", async ({
     page,
   }) => {
-    await startGameViaPlayBall(page, { seed: "sub3", managedTeam: "0" });
+    await startGameViaPlayBall(page, { seed: "sub3", managedTeam: "0", pacing: "fast" });
     await waitForLogLines(page, 2);
     await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
@@ -67,7 +67,7 @@ test.describe("Manager Substitution Panel", () => {
   });
 
   test("substitution panel can be closed with the close button", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "sub4", managedTeam: "0" });
+    await startGameViaPlayBall(page, { seed: "sub4", managedTeam: "0", pacing: "fast" });
     await waitForLogLines(page, 2);
     await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
@@ -163,18 +163,22 @@ test.describe("Manager Substitution Panel", () => {
           await page.getByRole("button", { name: /^substitution$/i }).click();
         }
         await expect(sheet).toBeVisible();
-        const controls = await sheet.locator("select, button").all();
-        expect(controls.length).toBeGreaterThan(0);
-        for (const control of controls) {
-          const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
+        // Measure the paused sheet in one browser round trip at each size.
+        const controls = sheet.locator("select, button");
+        const targets = await controls.evaluateAll((elements) =>
+          elements.map((el) => {
+            const { width, height } = el.getBoundingClientRect();
+            return { name: el.getAttribute("aria-label") ?? el.textContent, width, height };
+          }),
+        );
+        expect(targets.length).toBeGreaterThan(0);
+        for (const [index, target] of targets.entries()) {
+          const label = `${target.name} at ${width}x${height}`;
           if (width <= 768) {
-            const target = await control.boundingBox();
-            expect(target?.width, `${name} width at ${width}x${height}`).toBeGreaterThanOrEqual(44);
-            expect(target?.height, `${name} height at ${width}x${height}`).toBeGreaterThanOrEqual(
-              44,
-            );
+            expect(target.width, `width of ${label}`).toBeGreaterThanOrEqual(44);
+            expect(target.height, `height of ${label}`).toBeGreaterThanOrEqual(44);
           }
-          expect(await canReach(control), `${name} at ${width}x${height}`).toBe(true);
+          expect(await canReach(controls.nth(index)), label).toBe(true);
         }
       }
       await page.getByLabel("Close manager").click();
@@ -194,7 +198,11 @@ test.describe("Manager Substitution Panel", () => {
       const hidden = await stats.evaluate((el) => el.scrollHeight - el.clientHeight);
       expect(hidden, `stats at ${width}x${height}`).toBeLessThanOrEqual(1);
       const last = stats.getByRole("button", { name: "Show every pitch" });
-      expect(await canReach(last), `play-by-play at ${width}x${height}`).toBe(true);
+      // WebKit can finish resizing the page after the first scroll and hit test.
+      await expect
+        .poll(() => canReach(last), { message: `play-by-play at ${width}x${height}` })
+        .toBe(true);
+      await last.click({ trial: true, timeout: 3_000 });
     }
   });
 });
