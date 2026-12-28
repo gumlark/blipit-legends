@@ -359,8 +359,10 @@ describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) 
       expect(writer.write(calls[0]).map((l) => l.text)).toEqual(["Throw to first!"]);
     }
     expect(calls.at(-1)?.presented).toBe(event.after);
-    const { written } = await call(event);
-    expect(written).toMatch(/back/i);
+    const { written, recorded } = await call(event);
+    const result = /(?:^| )(Safe!|Back in time\.|He's back\.)$/;
+    expect(recorded).toMatch(result);
+    expect(written.match(result)?.[1]).toBe(recorded.match(result)?.[1]);
     expect(written).not.toMatch(/strike|pitch|stolen|steal/i);
   });
 
