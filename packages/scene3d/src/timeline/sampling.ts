@@ -1167,6 +1167,37 @@ const squat = (pose: BodyPose): BodyPose => {
   return { ...pose, kneeL: open(pose.kneeL, 1), kneeR: open(pose.kneeR, -1) };
 };
 
+// The gait planner needs two more steps after a raised footfall. At a
+// standing finish the landing is the last one. Use the approaching cleat
+// from the unmodified stride and leave it planted as the hips settle.
+const landings = new WeakMap<ActorTrack, { side: Side; leaves: number }>();
+const stepOntoSecond = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
+  const touch = track.secondBasePlant;
+  const swing = 0.17;
+  if (touch === undefined || t <= touch - swing) return pose;
+  const [x, z] = BAGS[1];
+  const scale = track.physique.height;
+  let landing = landings.get(track);
+  if (!landing) {
+    const stride = bodyAt(track, touch);
+    const side = solePoint(stride, "l")[2] > solePoint(stride, "r")[2] ? "l" : "r";
+    const departure = track.segments.find((seg) => seg.t0 > touch && isLocomotion(seg.motion));
+    landing = { side, leaves: departure?.t0 ?? Infinity };
+    landings.set(track, landing);
+  }
+  const { side, leaves } = landing;
+  if (t >= leaves) return pose;
+  // Approach from first. Plant on the near half, in the same lane as the hip.
+  const left = side === "l";
+  const target = toLocal(root, scale, [x + (left ? 0 : 0.16), BAG_TOP, z + (left ? 0.16 : 0)]);
+  const k = clamp01(Math.min(1 + (t - touch) / swing, (leaves - t) / swing));
+  const ankle = left ? "footL" : "footR";
+  const sole = solePoint(pose, side);
+  const point = mix(sole, target, smooth(k));
+  const lift = 0.055 * Math.sin(Math.PI * k);
+  return { ...pose, [ankle]: add(pose[ankle], sub([point[0], point[1] + lift, point[2]], sole)) };
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
@@ -1231,6 +1262,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
+  if (track.secondBasePlant !== undefined) pose = stepOntoSecond(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   const onBall = graspAt(track, t);
   return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };

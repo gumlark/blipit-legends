@@ -187,6 +187,16 @@ export const runAsRecorded = (
       ...{ from, to, start, finish, arrive: at, ballAt, turnLimit },
       slide: slideFor(live, trip.move, to),
       recordedSlide: slide && { track: slide, zero: contactAt },
+      // Keep the settlement and score cues. The shoe gets there before the hips stop.
+      secondBasePlant:
+        stops &&
+        finish === "round" &&
+        to === 1 &&
+        trip.move.to === to &&
+        arrive > start &&
+        trip.touched.some((touch) => touch.bag === to && touch.t === arrive)
+          ? arrive
+          : undefined,
       speed: from === "batter" ? OUT_OF_BOX : undefined,
     });
     return { at, finish, ballAt };

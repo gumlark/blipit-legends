@@ -18,7 +18,7 @@ The four columns measure how long the ball centre left the picture in each inter
 | Pitch 39, Alex Patel double, cut to CF at +3.734 through pickup +5.520              |       0 |        0 |  383 ms |      0 |
 | Patel, throw +6.440 through reception +7.720 after cutting to the runner at +7.450  |  267 ms |   267 ms |  267 ms | 267 ms |
 
-Patel touches second at +7.680. The lead runner scores at +9.500 and the result appears at +9.650. A close-up after the exchange can leave the held ball out of shot. The first 320 ms after contact stay with the pitching camera for the follow-through. For Patel the ball exits that view about 50 ms before the embedded phone cut and 100 ms before the desktop cut.
+The engine records Patel touching second at +7.680 (tick 384). The lead runner scores at +9.500 and the result appears at +9.650. A close-up after the exchange can leave the held ball out of shot. The first 320 ms after contact stay with the pitching camera for the follow-through. For Patel the ball exits that view about 50 ms before the embedded phone cut and 100 ms before the desktop cut.
 
 Separate projections kept all three scheduled relays in the [first-base review](https://github.com/gumlark/blipit-legends/blob/feaaef15c/docs/qa-621.md#race-to-first-on-a-relay) visible from pickup through receipt. The stock pickoff attempts at 27, 43, 46 and both at 87 stayed framed through the result. The arranged pickoff tests include seed 178 (wild throw) and 1461 (drop). Their recovery times from release were +4.404 and +1.656.
 
@@ -31,3 +31,13 @@ At the four aspect ratios above, every sampled ball centre was in frame from the
 - Pitch 7 stays on the bouncing ball until +2.960, then cuts to the center fielder for the pickup at +3.360.
 - Pitch 25 keeps the sliding runner and batter with the feed through the catch at +3.200. The bag camera takes over at +3.740 for the umpire's signal at +3.940. An intermediate attempt that cut at +3.600 kept the ball but cropped the sliding runner on phones.
 - Patel's double cuts to the center fielder at +4.484, shows the throw and both runners from +6.500 through +8.020, then returns to Patel. The relay arrives at +7.720. A separate phone rendering at 390×488 with the saved looks confirmed that the wide view makes the players smaller but shows both advances. These times concern the live script. No scoring, physics, replay selection or game clocks changed.
+
+## Standing arrival at second
+
+The synchronized 15 fps review starts at +5.900. Both views use the same play and saved player looks. The left uses the previous shot cues and the right uses the revised cues. At clip time 1.800 (frame 27, counting from zero) the shoe is visibly short. Frame 30 is still short and frame 31 at 2.067 first shows overlap.
+
+Sampling the solved forefeet with `solePoint` at 1 ms intervals puts the nearer point 0.919 m short of the rotated bag edge at the recorded touch. The first horizontal overlap is at +7.945, 265 ms late, and the sole is already below the bag top.
+
+The separate motion comparison keeps the original close-up on both halves. At tick 384 the corrected right forefoot is on the 64 mm top of second. Frame 26 at 1.733 shows the cleat above the bag and frame 27 at 1.800 shows the plant. The hips continue braking and the trailing shoe steps down on the dirt. The contact target applies only to recorded standing stops at second. Turns, slides, first-base races and pickoffs keep their own paths. `timeline/secondBasePlant.test.ts` samples solved positions on three doubles and a runner advancing from first, including both batting sides at the height limits.
+
+For future phone coverage, evaluate a tighter oblique view of second, the runner and the cutoff man. The current wide shot covers both runners but the ball is hard to distinguish near the glove.
