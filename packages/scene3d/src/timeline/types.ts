@@ -55,6 +55,8 @@ export interface ActorSegment {
   t0: number;
   t1: number;
   motion: MotionName;
+  /** A head-first return to a base may need a shorter fall or a quicker recovery. */
+  returnDive?: { fall: number; rise: number };
   /** Motion-local time at `t0`. */
   offset: number;
   params: MotionParams;
@@ -284,7 +286,7 @@ export interface BattedDirection {
 
 /** What drawing a play has to know about it. The game's own events say more. */
 export type PlayFacts = { seq: number; battingTeam: 0 | 1 } & (
-  | { kind: "pitch" | "steal" | "defensive_shift" | "session" }
+  | { kind: "pitch" | "steal" | "pickoff" | "defensive_shift" | "session" }
   | { kind: "pitching_change" | "pinch_hitter" | "pinch_runner"; outId: string }
 );
 
