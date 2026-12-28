@@ -22,12 +22,14 @@ import {
 import { PINCH_RUNNER, PINCH_RUNNER_COLOR } from "../writer/phrases/breaks";
 import { CLOSE_PITCH_SENTENCES } from "../writer/phrases/closePitches";
 import { LAST_OUT, RESULT } from "../writer/phrases/results";
-import type { ClipLibrary } from "./library";
+import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary } from "./library";
 
 /** The recordings that ship, over whole games with the timing of the 3D view. */
 const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
-const MOST_BYTES = 5_000_000;
+const STARTER_BYTES = 5_000_000;
+const ORIGINAL_BYTES = 18_000_000;
+const EXTRA_BYTES = 2 * ORIGINAL_BYTES;
 /** Share of the calls that may be lost for want of a recording. */
 const SILENT = 0.03;
 
@@ -50,9 +52,29 @@ it("ships every file on the list, and nothing else, within the size agreed for i
   expect(files.filter((name) => name.endsWith(".mp3") && !listed.includes(name))).toEqual([]);
   const bytes = (names: string[]) =>
     names.reduce((sum, name) => sum + statSync(FOLDER + name).size, 0);
-  // What every device saves, and everything a game can ask for.
-  expect(bytes(listed.filter((name) => !library.isName(`/${name}`)))).toBeLessThan(MOST_BYTES);
-  expect(bytes(files)).toBeLessThan(MOST_BYTES * 3.6);
+  const manifest = JSON.parse(readFileSync(FOLDER + "manifest.json", "utf8")) as RecordedManifest;
+  const optional = new Set<string>();
+  for (const who of ["play_by_play", "color"] as const) {
+    for (const [key, stems] of Object.entries(manifest.alternates?.[who] ?? {})) {
+      const original = manifest.clips[who][key];
+      expect(original, key).toBeTruthy();
+      expect(stems.length, key).toBeLessThanOrEqual(2);
+      expect(library.alternates?.("/" + original + ".mp3"), key).toEqual(
+        stems.map((stem) => "/" + stem + ".mp3"),
+      );
+      for (const stem of stems) optional.add(stem + ".mp3");
+    }
+  }
+  expect([...optional].every((name) => library.isName("/" + name))).toBe(true);
+  // Include the whole, uncompressed manifest even when the optional audio stays online.
+  const metadata = statSync(FOLDER + "manifest.json").size;
+  const common = bytes(listed.filter((name) => !library.isName("/" + name)));
+  expect(common + metadata, "common MP3s and manifest").toBeLessThan(STARTER_BYTES);
+  expect(
+    bytes(files.filter((name) => !optional.has(name))),
+    "original pack and manifest",
+  ).toBeLessThan(ORIGINAL_BYTES);
+  expect(bytes([...optional]), "alternate MP3s only").toBeLessThan(EXTRA_BYTES);
 });
 
 it("knows the teams and cities that the game makes up, and tells who leads and who won", () => {

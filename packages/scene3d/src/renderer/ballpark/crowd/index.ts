@@ -2,7 +2,7 @@ import { type Camera, Color, Group, Matrix4, Vector2, Vector3 } from "three";
 
 import type { Vec3 } from "../../../field/geometry";
 import type { CrowdReaction } from "../../../timeline/types";
-import type { CrowdMusic, DrawFieldLogo } from "../../types";
+import type { Attendance, CrowdMusic, DrawFieldLogo } from "../../types";
 import type { QualityLevel, TeamLook } from "../../types";
 import { buildSeats, SECTIONS } from "../stands";
 import { pick, seedOf } from "../variety";
@@ -52,6 +52,7 @@ interface CrowdOptions {
   quality: QualityLevel;
   teams: readonly [TeamLook, TeamLook];
   identity: string;
+  attendance?: Attendance;
   /** Fetches more people, for the seats round a viewer in the stands. */
   neighbours?: () => Promise<CrowdLibrary>;
   /** Share of the park's light that reaches the stands; floodlights point at the field. */
@@ -118,12 +119,13 @@ export const createCrowd = ({
   quality,
   teams,
   identity,
+  attendance,
   neighbours,
   drawLogo,
   light = 1,
 }: CrowdOptions): Crowd => {
   const seed = seedOf(`crowd:${identity}`);
-  const people = seatCrowd(buildSeats(), seed, quality, teams);
+  const people = seatCrowd(buildSeats(), seed, quality, teams, attendance);
   const seeds = people.map((_, i) => Math.floor(pick(seed, i, 91) * 4294967296));
   const ranges = SECTIONS.map(() => ({ start: 0, count: 0 }));
   const bodies = library.bodies.map(() => 0);

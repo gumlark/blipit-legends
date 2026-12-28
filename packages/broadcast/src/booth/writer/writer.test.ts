@@ -12,6 +12,7 @@ import type { BoothRequest } from "../types";
 import { hasAdvance } from "./advances";
 import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";
+import { BACK_AT_THE_PARK, SIGN_OFF_COLOR } from "./phrases/breaks";
 import { CONTACT } from "./phrases/contact";
 import { GREAT_PLAY } from "./phrases/greatPlays";
 import { RADIO_SHOWS, TV_SHOWS } from "./phrases/promos";
@@ -274,6 +275,45 @@ describe("a loaded game", () => {
 });
 
 describe("when time is short", () => {
+  it.each(["television", "radio"] as const)(
+    "keeps the final score and Walt's farewell ahead of Jim's goodbye on %s",
+    (style) => {
+      const { game, initial } = aired[0];
+      const [jim] = SIGN_OFF_COLOR;
+      const say = (available: number, jimRecorded = true) => {
+        const writer = createCommentaryWriter(undefined, {
+          covers: () => true,
+          find: (by, text) => {
+            const recorded =
+              by === "color"
+                ? jimRecorded && text === jim
+                : text.startsWith("Your final score:") || text === BACK_AT_THE_PARK;
+            return recorded ? ["clip"] : null;
+          },
+        } as ClipLibrary);
+        writer.reset(initial);
+        return writer.write({
+          beat: "final",
+          event: game.events.at(-1)!,
+          presented: game.final,
+          available,
+          style,
+          significance: 1,
+        });
+      };
+      const [score, partner, close] = say(25);
+      expect(score.text).toMatch(/^Your final score:/);
+      expect(partner).toMatchObject({ speaker: "color", text: jim });
+      expect(close).toMatchObject({ speaker: "play_by_play", text: BACK_AT_THE_PARK });
+      expect(say(estimateSeconds(score.text) + estimateSeconds(close.text) + 0.1)).toEqual([
+        score,
+        close,
+      ]);
+      expect(say(25, false)).toEqual([score, close]);
+      expect(say(0)).toEqual([score]);
+    },
+  );
+
   it("always opens with the welcome itself, never with the answer to it", () => {
     const { game, initial } = aired[0];
     for (let available = 0; available <= 14; available += 0.5) {

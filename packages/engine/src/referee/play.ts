@@ -18,7 +18,7 @@ import type {
   Why,
 } from "../contract";
 import { clamp, hypot } from "../math";
-import { releaseTime, turnTime } from "../people";
+import { isOutfield, releaseTime, turnTime } from "../people";
 import {
   alongLine,
   BAG_AT,
@@ -974,9 +974,26 @@ export const endPlay = (play: LivePlay, facts: PlayFact[]): void => {
     if (f.lunge) facts.push({ type: "missed", by: f.id, how: f.lunge.how, tick: play.tick });
 };
 
+/** A runner can stop on a bag before the outfielder finishes turning. Let that first
+ * throw leave normally, without asking for another one after a relay or a recovery. */
+const sendingItIn = (play: LivePlay): boolean => {
+  const { ball, fielders, intents } = play;
+  if (ball.mode !== "held" || play.throws || play.start !== "contact") return false;
+  const intent = intents[ball.by];
+  if (intent?.do !== "throw" || !play.runners.some((r) => r.done === null)) return false;
+  const holder = fielders.find((f) => f.id === ball.by);
+  if (!holder || !isOutfield(holder.spot)) return false;
+  return fielders.some((f) => {
+    if (isOutfield(f.spot)) return false;
+    if (typeof intent.to === "string") return f.id === intent.to;
+    const covering = intents[f.id];
+    return covering?.do === "cover" && covering.bag === intent.to;
+  });
+};
+
 /** True once nothing more can happen. A play that ran far too long sends runners to their bags. */
 export const isPlayOver = (play: LivePlay, facts: PlayFact[]): boolean => {
-  if (play.over || outsIn(play) >= 3 || play.quiet >= 10) return true;
+  if (play.over || outsIn(play) >= 3 || (play.quiet >= 10 && !sendingItIn(play))) return true;
   if (play.tick < LONGEST) return false;
   // From the back, so that everyone gets a bag of their own.
   let last = 0;

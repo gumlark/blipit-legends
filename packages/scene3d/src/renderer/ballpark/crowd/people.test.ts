@@ -21,6 +21,17 @@ describe("seatCrowd", () => {
     expect(crowd.length).toBeLessThan(ATTENDANCE[q] * 1.25);
   });
 
+  it("changes the league audience with demand and keeps a packed final within Low's budget", () => {
+    const rows = (share: number, seed = 9) =>
+      seatCrowd(seats, 7, "low", teams, { share, seed }).map((p) => p.seat.x);
+    const quiet = rows(0.55);
+    const full = rows(1);
+    expect(full.length).toBeGreaterThan(quiet.length * 1.4);
+    expect(full.length).toBeLessThanOrEqual(ATTENDANCE.low);
+    expect(rows(0.55)).toEqual(quiet);
+    expect(rows(0.55, 10)).not.toEqual(quiet);
+  });
+
   it("offers both rosters in all six colors alongside street clothes and club gear", () => {
     const withPlayers = (team: TeamLook): TeamLook => ({
       ...team,

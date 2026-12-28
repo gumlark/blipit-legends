@@ -38,10 +38,14 @@ vi.mock("@feat/gameplay/components/Game", () => ({
     onBackToHome: () => void;
     onNewGame: () => void;
   }) {
-    const { openSave } = useGamePlace();
+    const { openSave, attendance } = useGamePlace();
     const [firstSetup] = React.useState(props.pendingGameSetup);
     return (
-      <div data-testid="game" data-seed={firstSetup?.seed ?? "continued"}>
+      <div
+        data-testid="game"
+        data-attendance={attendance?.share}
+        data-seed={firstSetup?.seed ?? "continued"}
+      >
         <button onClick={props.onConsumeGameSetup}>started</button>
         <button onClick={props.onBackToHome}>back</button>
         <button onClick={props.onNewGame}>after the game</button>
@@ -52,6 +56,7 @@ vi.mock("@feat/gameplay/components/Game", () => ({
 }));
 
 const openGame = {
+  attendance: { seed: 78, share: 0.76 },
   day: 3,
   seasonId: "s_1",
   awayName: "Owls",
@@ -96,6 +101,7 @@ describe("LeagueGamePage", () => {
   ])("starts the game when the player chose to %s", async (choice, managedTeam) => {
     const router = openPage({ choice });
     expect(await screen.findByTestId("game")).toHaveAttribute("data-seed", "seed of sg_1");
+    expect(screen.getByTestId("game")).toHaveAttribute("data-attendance", "0.76");
     expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
       managedTeam,
       starterId: null,
@@ -108,12 +114,14 @@ describe("LeagueGamePage", () => {
     vi.mocked(continueLeagueGame).mockReturnValue(true);
     openPage({ choice }, "sg_1", key);
     expect(await screen.findByTestId("game")).toHaveAttribute("data-seed", "continued");
+    expect(screen.getByTestId("game")).toHaveAttribute("data-attendance", "0.76");
     expect(setUpLeagueGame).toHaveBeenCalledTimes(1);
   });
 
   it("takes no time of day from its address or from the page before", async () => {
     openPage({ choice: "watch", timeOfDay: "day" }, "sg_1", "key", "?timeOfDay=day&time=day");
     await screen.findByTestId("game");
+    expect(screen.getByTestId("game")).toHaveAttribute("data-attendance", "0.76");
     expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
       managedTeam: null,
       starterId: null,
@@ -145,6 +153,7 @@ describe("LeagueGamePage", () => {
     expect(screen.queryByTestId("game")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Manager Mode/ }));
     await screen.findByTestId("game");
+    expect(screen.getByTestId("game")).toHaveAttribute("data-attendance", "0.76");
     expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
       managedTeam: 1,
       starterId: null,
@@ -279,6 +288,7 @@ describe("LeagueGamePage", () => {
       fireEvent.click(screen.getByRole("radio", { name: /Pitcher c/ }));
       fireEvent.click(screen.getByRole("button", { name: /Manager Mode/ }));
       await screen.findByTestId("game");
+      expect(screen.getByTestId("game")).toHaveAttribute("data-attendance", "0.76");
       expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", {
         managedTeam: 1,
         starterId: "c",

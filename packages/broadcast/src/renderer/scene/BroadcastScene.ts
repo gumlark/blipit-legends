@@ -18,6 +18,7 @@ import { Blink } from "@blipit/scene3d/renderer/seat/blink";
 import { LiveFeed } from "@blipit/scene3d/renderer/seat/LiveFeed";
 import { SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
 import type {
+  Attendance,
   Ballpark,
   CharacterLibrary,
   CreateBallpark,
@@ -67,6 +68,7 @@ export interface SceneOptions {
   timeOfDay: TimeOfDay;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
+  attendance?: Attendance;
   /** Who may appear for each side. */
   rosters?: readonly TeamRoster[];
   baseUrl: string;
@@ -234,6 +236,7 @@ export class BroadcastScene {
           timeOfDay,
           teams,
           identity,
+          attendance: options.attendance,
           baseUrl,
           drawFieldLogo,
         }),
