@@ -91,6 +91,8 @@ export interface ActorTrack {
   kneeThrows?: number[];
   /** Seconds at which a pitcher runs through first with the ball. */
   firstBaseTouch?: number;
+  /** Time of the final standing step onto second, in script seconds. */
+  secondBasePlant?: number;
   /** Observed positions after the glove loses a sliding catch. */
   spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */
