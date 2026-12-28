@@ -115,6 +115,20 @@ it("pools individual scores and batting opportunities only for a complete set of
     expect(sum[key].luck).toBeCloseTo(expected[key].luck, 8);
   }
   expect(merged.games.all?.n).toBe(2);
+  expect(merged.tally.rule911()).toEqual(plain.rule911());
+  expect(merged.tally.rule911().unmeasured).toBe(0);
+  expect(merged.tally.rule911().raw).toBe(sum.doublePlays.value * 4);
+  const older = structuredClone(a);
+  delete older.turns.twoOutEvidence;
+  // Force a non-empty historical block even if this seed has no pairs.
+  older.totals.counts.doublePlays = 3;
+  const mixed = mergeBalance([older, b], 0, 2).tally;
+  expect(mixed.rule911()).toMatchObject({
+    unmeasured: 3,
+    teamGames: 4,
+    raw: 3 + b.totals.counts.doublePlays,
+  });
+  expect(mixed.sum().doublePlays.value).toBe((3 + b.totals.counts.doublePlays) / 4);
   expect(merged.touched.second).toBe(a.touched.second + b.touched.second);
   expect(() => mergeBalance([a, b], 28000, 2)).toThrow("Expected");
   expect(() => mergeBalance([a], 0, 2)).toThrow("Expected");

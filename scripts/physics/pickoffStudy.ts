@@ -106,6 +106,7 @@ export function study(blocks: Block[], expected = 1000) {
       const { line, more, counts } = tally.totals();
       return {
         pickoffs: summarize(rows.map((r) => r[arm])),
+        ...(process.env.RULE_911 === "1" && { rule911: tally.rule911() }),
         season,
         outside: outOfRange(season, 0),
         strict: outOfRange(season, 1),

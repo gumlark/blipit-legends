@@ -1,6 +1,7 @@
 import { BalanceReport } from "./balance";
 import { add, type Counts } from "./gameGroups";
 import type { SeasonTally } from "./majors";
+import { doublePlayBounds } from "./turnEvidence";
 
 export type BalanceChunk = Pick<
   BalanceReport,
@@ -52,6 +53,11 @@ export const mergeBalance = (
     totals.margins.push(...lines.margins);
     for (const key of ["line", "more", "counts", "thrown", "sums"] as const)
       accumulate(totals[key], lines[key]);
+    const evidence = c.turns.twoOutEvidence;
+    if (evidence) {
+      doublePlayBounds(lines.counts.doublePlays, 2 * c.count, evidence);
+      report.tally.twoOuts.add(evidence);
+    }
     accumulate(report.touched, c.touched);
     for (const key of ["games", "pitching", "turns", "advances"] as const)
       for (const [label, values] of Object.entries(c[key])) add(report[key], label, values);
