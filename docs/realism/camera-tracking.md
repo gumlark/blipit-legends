@@ -23,3 +23,11 @@ Patel touches second at +7.680. The lead runner scores at +9.500 and the result 
 Separate projections kept all three scheduled relays in the [first-base review](../qa-621.md#race-to-first-on-a-relay) visible from pickup through receipt. The stock pickoff attempts at 27, 43, 46 and both at 87 stayed framed through the result. The arranged pickoff tests include seed 178 (wild throw) and 1461 (drop). Their recovery times from release were +4.404 and +1.656.
 
 These are geometric checks of live pictures. They exclude replay angles, pauses, graphics coverage, obstruction by bodies, user camera overrides and hardware frame pacing. A 60 Hz sample cannot settle a 1.4 ms race. The recorded call remains authoritative.
+
+## Camera correction
+
+At the four aspect ratios above, every sampled ball centre was in frame from the contact cut (+0.320) through +6.050 on pitch 7, +3.920 on pitch 10, +4.500 on pitch 25 and +7.800 on Patel's double. The test checks the existing pan and lens speed limits within each shot. It projects active runners at ground level and two metres up whenever the wide camera includes them.
+
+- Pitch 7 stays on the bouncing ball until +2.960, then cuts to the center fielder for the pickup at +3.360.
+- Pitch 25 keeps the sliding runner and batter with the feed through the catch at +3.200. The bag camera takes over at +3.740 for the umpire's signal at +3.940. An intermediate attempt that cut at +3.600 kept the ball but cropped the sliding runner on phones.
+- Patel's double cuts to the center fielder at +4.484, shows the throw and both runners from +6.500 through +8.020, then returns to Patel. The relay arrives at +7.720. A separate phone rendering at 390×488 with the saved looks confirmed that the wide view makes the players smaller but shows both advances. These times concern the live script. No scoring, physics, replay selection or game clocks changed.
