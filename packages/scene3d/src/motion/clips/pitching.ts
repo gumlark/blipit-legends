@@ -67,8 +67,6 @@ export const pitchSet: ClipBuilder = ({ style }) => ({
 });
 
 interface Tempo {
-  /** Which recorded pitcher. */
-  take: "pitchA" | "pitchB";
   /** Front foot starts up, knee at the top, front foot lands, ball leaves the hand, back foot lands. */
   lift: number;
   top: number;
@@ -138,7 +136,11 @@ const LOW_STEP = 0.4;
 
 /** A recorded pitcher from the set position to the fielding position in front of the mound. */
 const delivery = (tempo: Tempo): AuthoredClip => {
-  const { take, lift, top, plant, release: r, land, end, kick, rocker, style } = tempo;
+  const { lift, plant, release: r, land, end, kick, rocker, style } = tempo;
+  // The same pitcher throws from both starts. Vary the time spent gathering
+  // over the rubber, leaving the plant, release and follow-through on their marks.
+  const take = style < 0.5 ? "pitchA" : "pitchB";
+  const top = tempo.top + styled(style, -0.06, 0.06);
   const events = recordedEvents(take);
   const pace: Keys = [
     [0, events.lift - (rocker ? lift * 0.62 : lift)],
@@ -282,7 +284,6 @@ const rockerStep = (recorded: Keys, lift: number): Keys => {
 
 export const pitchWindup: ClipBuilder = ({ style }) =>
   delivery({
-    take: style < 0.5 ? "pitchA" : "pitchB",
     lift: 0.6,
     top: 1.12,
     plant: 1.66,
@@ -297,7 +298,6 @@ export const pitchWindup: ClipBuilder = ({ style }) =>
 /** With runners on: straight from the set, a quicker and lower leg lift. */
 export const pitchStretch: ClipBuilder = ({ style }) =>
   delivery({
-    take: style < 0.5 ? "pitchB" : "pitchA",
     lift: 0.08,
     top: 0.42,
     plant: 0.88,
