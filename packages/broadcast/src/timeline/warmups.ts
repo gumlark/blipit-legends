@@ -606,6 +606,11 @@ export const warmUp = (
 
 /* ---------------------------------------------------------------- after a strikeout */
 
+const HORN_FROM_FIRST: readonly (readonly DefensivePosition[])[] = [
+  ["1B", "2B", "SS", "3B"],
+  ["1B", "2B", "SS"],
+  ["1B", "2B"],
+];
 const HORN: readonly (readonly DefensivePosition[])[] = [
   ["3B", "SS", "2B"],
   ["3B", "2B", "SS"],
@@ -621,7 +626,12 @@ const HORN_SPEED = 27;
  */
 export const roundTheHorn = (
   draft: ScriptDraft,
-  { ready, posts, vary }: Omit<WarmupOptions, "occupied" | "crossing">,
+  {
+    ready,
+    posts,
+    vary,
+    retiredSide,
+  }: Omit<WarmupOptions, "occupied" | "crossing"> & { retiredSide?: "L" | "R" },
 ): number | null => {
   const first = Math.max(1.1, draft.get("C").idleFrom + 0.8);
   const timed = (way: readonly DefensivePosition[]) => {
@@ -636,8 +646,14 @@ export const roundTheHorn = (
       return { from, to, release, arrive };
     });
   };
-  const start = vary.chance(0.5) ? 0 : 1;
-  const legs = [HORN[start], ...HORN.slice(2)]
+  // Favor third. A right-handed hitter leaves on that side, making first an easier lane.
+  // Keep the same single cosmetic draw even when a short exchange is all that fits.
+  const roll = vary.next();
+  const routes =
+    roll < (retiredSide === "R" ? 0.42 : 0.12)
+      ? HORN_FROM_FIRST
+      : [HORN[roll < 0.7 ? 0 : 1], ...HORN.slice(2)];
+  const legs = routes
     .map(timed)
     .find((way) => way[way.length - 1].arrive < ready - armedBefore() - TURN_HOME);
   if (!legs) return null;

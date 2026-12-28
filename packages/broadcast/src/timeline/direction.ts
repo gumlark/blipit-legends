@@ -55,9 +55,14 @@ export const directBuildUp = (
   // Nobody cuts to a metronome.
   const shares = looks.map(() => cuts.range(0.75, 1.25));
   const whole = shares.reduce((sum, share) => sum + share, 0);
+  // Stay wide for an actual throw around the horn. A batter close-up hides the exchange.
+  const horn =
+    kind === "new_batter" &&
+    draft.ball.filter((part) => part.kind === "flight" && part.t0 < assembly.armed).length >= 3;
+  if (horn) draft.shot({ t: 0, kind: "wide", subject: null });
   let t = 0;
   looks.forEach((look, i) => {
-    draft.shot({ t, ...look });
+    if (!horn || t > assembly.armed + 0.2) draft.shot({ t, ...look });
     t += (live * shares[i]) / whole;
   });
   playIn(draft, before, { kind, live, vary });
@@ -158,8 +163,9 @@ const leadDoing = (draft: ScriptDraft, doing: MotionName): ActorRole | null =>
   (["runner_3", "runner_2", "runner_1"] as const).find((role) =>
     draft.actors.get(role)?.track.segments.some(({ motion }) => motion === doing),
   ) ?? null;
-/** Whoever is back on a bag, unless only somebody who knows how the play ends would be. */
-const onBag = (draft: ScriptDraft, contactAt: number): ActorRole | null => {
+/** Pick from what was known at contact. With two outs the runner at first is off either way. */
+const runnerToWatch = (draft: ScriptDraft, contactAt: number, before: State): ActorRole | null => {
+  if (before.outs === 2 && before.baseLayout[0] && draft.actors.has("runner_1")) return "runner_1";
   const who = leadDoing(draft, "runner_tag");
   const hit = flightSpanAt(draft.ball, contactAt);
   if (!who || !hit) return null;
@@ -186,12 +192,13 @@ export const directContact = (
   const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
   if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
-    // On the high ones there is time to see who waits on a bag. It comes whether or not the ball is
-    // caught or gone, and before anybody could tell.
-    const waiting =
-      lands > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast ? onBag(draft, contactAt) : null;
-    if (waiting) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: waiting });
-    const back = waiting ? contactAt + LOOKS.at + LOOKS.lasts : chase;
+    // A look at the runner must leave time to see the catch or miss.
+    const runner =
+      lands > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast
+        ? runnerToWatch(draft, contactAt, event.before)
+        : null;
+    if (runner) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: runner });
+    const back = runner ? contactAt + LOOKS.at + LOOKS.lasts : chase;
     draft.shot({ t: back, kind: "outfield_high", subject: under });
     // Over the wall it goes: where does it land?
     if (event.result === "homerun")
@@ -220,16 +227,9 @@ export const directContact = (
     const picked = Math.min(draft.revealAt - 1.6, (gathered ?? race) + 0.5);
     draft.shot({ t: Math.max(down + 0.3, race, picked), kind: "runner", subject: "batter" });
   }
-  // The same on a ball that an outfielder drops, once somebody has picked it up.
-  if (event.result === "reached_on_error" && deep && gathered !== null)
-    draft.shot({
-      t: Math.max(down + 0.3, Math.min(draft.revealAt - 1.6, gathered + 0.5)),
-      kind: "runner",
-      subject: "batter",
-    });
   // Keep the pickup and arm motion, then follow the throw back to the diamond.
   // Waiting for the scorebook reveal can miss both the relay and the touch at first.
-  if (event.result === "single" && deep && under) {
+  if ((event.result === "single" || event.result === "reached_on_error") && deep && under) {
     const exchange = draft.ball.find(
       (part, index) =>
         part.kind === "held" &&
@@ -243,6 +243,12 @@ export const directContact = (
         kind: "infield_action",
         subject: "ball",
         includeRunners: true,
+      });
+    } else if (event.result === "reached_on_error" && gathered !== null) {
+      draft.shot({
+        t: Math.max(down + 0.3, Math.min(draft.revealAt - 1.6, gathered + 0.5)),
+        kind: "runner",
+        subject: "batter",
       });
     } else {
       // The fielder can keep it. Give the pickup time to register, then show the run.

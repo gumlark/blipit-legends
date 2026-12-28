@@ -12,7 +12,13 @@ import {
   yawToward,
 } from "@blipit/scene3d/field/geometry";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole, ActorTrack, ShotKind } from "@blipit/scene3d/timeline/types";
+import type {
+  ActorRole,
+  ActorSegment,
+  ActorTrack,
+  PathKey,
+  ShotKind,
+} from "@blipit/scene3d/timeline/types";
 import { resolvePlayerHandedness } from "@feat/gameplay/context/handednessMatchup";
 import type { State } from "@feat/gameplay/context/index";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
@@ -32,6 +38,8 @@ export interface StagePlayer {
   throws: "L" | "R";
   hasBat: boolean;
   equipment: ActorTrack["equipment"];
+  /** A retiring hitter still in stride at the cut, in the next play's time. */
+  exitWalk?: { path: PathKey[]; step: ActorSegment; atDoor: number };
   /** Has a ball to warm up with. */
   hasBall?: boolean;
 }
@@ -50,6 +58,8 @@ export interface Stage {
   holder: ActorRole | null;
   /** The play ended with the umpire ringing someone up. */
   strikeout?: boolean;
+  /** Which box the retiring hitter is clearing, for the catcher's first toss. */
+  retiredSide?: "L" | "R";
 }
 
 /** In the dugout or the bullpen, and still there in the next play. */
@@ -62,6 +72,22 @@ const CARRIED = 0.8;
 const leavingCoach = ({ role }: ActorTrack): Pick<StagePlayer, "role" | "playerId"> | null => {
   if (role !== "coach_first" && role !== "coach_third") return null;
   return { role: role === "coach_first" ? "coach_off_first" : "coach_off_third", playerId: role };
+};
+
+/** Keep only a settled walk ending out of view. The planner needs the steps before the cut
+ * (negative times) to know which foot is already down and where it landed. */
+const exitWalk = (track: ActorTrack, t: number, team: 0 | 1): StagePlayer["exitWalk"] => {
+  const step = track.segments.find((s) => s.motion === "bat_walk" && s.t0 + 0.6 < t && t < s.t1);
+  if (!step || Math.abs(step.t1 - track.visible[1]) > 0.001) return;
+  const path = track.path
+    .filter((k) => k.t >= step.t0 && k.t <= step.t1)
+    .map((k) => ({ ...k, t: k.t - t }));
+  if (path.length < 2) return;
+  const { inside } = dugoutDoor(team, "plate");
+  const closest = path.reduce((best, k) =>
+    distance(k.at, inside) < distance(best.at, inside) ? k : best,
+  );
+  return { path, step: { ...step, t0: step.t0 - t, t1: step.t1 - t }, atDoor: closest.t };
 };
 
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
@@ -91,7 +117,17 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     // A slide carries the body away from its root, and a quick script can end in the middle of one.
     const [x, , z] = toWorld(root, scale, pose.pelvis);
     const at: GroundPoint = distance([x, z], root.at) > CARRIED ? [x, z] : root.at;
-    return [{ role, team, playerId, throws, equipment, at, yaw, hasBat }];
+    const player: StagePlayer = { role, team, playerId, throws, equipment, at, yaw, hasBat };
+    if (
+      role === "batter" &&
+      hasBat &&
+      !halfOver &&
+      event.kind === "pitch" &&
+      event.result === "strikeout"
+    ) {
+      player.exitWalk = exitWalk(track, t, team);
+    }
+    return [player];
   });
   const umpires = script.actors
     .filter(({ role }) => role.startsWith("ump_"))
@@ -100,7 +136,14 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
       return { role: track.role, at, yaw };
     });
   const last = script.ball[script.ball.length - 1];
-  const strikeout = script.cues.some((cue) => cue.kind === "umpire" && cue.call === "strikeout");
+  const strikeout =
+    event.kind === "pitch" &&
+    event.result === "strikeout" &&
+    !halfOver &&
+    !event.endsGame &&
+    !event.before.baseLayout.some(Boolean) &&
+    script.cues.some((cue) => cue.kind === "umpire" && cue.call === "strikeout");
+  const retiredSide = strikeout ? battingSide(event.before, event.batterId) : undefined;
   const posted = halfOver ? undefined : script.actors.find(({ role }) => role === "coach_first");
   return {
     players,
@@ -110,6 +153,7 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     shot: script.shots.filter((shot) => shot.t <= t).pop()?.kind,
     holder: last?.kind === "held" ? last.by : null,
     strikeout,
+    retiredSide,
   };
 };
 

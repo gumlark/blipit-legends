@@ -7,9 +7,10 @@ import {
   UMPIRE_SPOTS,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
-import { getMotionExit, getMotionInfo } from "@blipit/scene3d/motion";
+import { getMotionExit, getMotionInfo, slideSeconds, turnSeconds } from "@blipit/scene3d/motion";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { turnBy } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, Pacing, ShotKind } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 
@@ -99,8 +100,48 @@ const kindOf = (state: State, stage: Stage | null, batterId: string | null): Pre
 const strollSeconds = (metres: number): number =>
   metres < 0.3 ? 0 : metres / (metres < 9 ? WALK : metres > 60 ? 5.4 : JOG) + 0.6;
 
-/** With a bat on the shoulder, and time to ease off over the last steps. */
+/** An easy walk with time to slow down over the last steps. */
 const walkSeconds = (metres: number): number => (metres < 0.3 ? 0 : metres / WALK + 0.6);
+
+/** A follow-through leaves the pitcher facing home a few steps down the slope.
+ * Plant and turn before setting off, then turn back on the rubber. A shortened
+ * broadcast can pick up after the return if even those steps won't fit. */
+const backToRubber = (
+  draft: ScriptDraft,
+  member: CastMember,
+  origin: StagePlayer,
+  { start, deadline, edits }: { start: number; deadline: number; edits: boolean },
+): boolean => {
+  const heading = yawToward(origin.at, member.at);
+  const metres = distance(origin.at, member.at);
+  const walk = walkSeconds(metres);
+  const out = turnSeconds(turnBy(0, heading - origin.yaw, 1));
+  const home = turnSeconds(turnBy(0, member.yaw - heading, 1));
+  if (edits && start + out + walk + home > deadline) {
+    // Back up the slope still facing home. From a seat, leave time for the
+    // steps so that the viewer doesn't have to blink between every pitch.
+    const quickest = start + slideSeconds(metres);
+    const until = draft.fromStands ? start + walk : deadline;
+    if (Math.abs(turnBy(0, member.yaw - origin.yaw, 1)) < 0.4 && until >= quickest) {
+      const pitcher = draft.add({ ...member, at: origin.at, yaw: origin.yaw, idle: "field_ready" });
+      pitcher.shuffle({
+        t0: start,
+        t1: Math.min(start + walk, until),
+        to: member.at,
+        yaw: member.yaw,
+      });
+      return false;
+    }
+    draft.add({ ...member, idle: "stand" });
+    return true;
+  }
+  const pitcher = draft.add({ ...member, at: origin.at, yaw: origin.yaw, idle: "stand" });
+  const t0 = pitcher.face(start, heading);
+  pitcher.go({ t0, t1: t0 + walk, via: [member.at], yaw: member.yaw });
+  // Neither a return throw nor an idle gesture should interrupt the final turn.
+  pitcher.loop("stand", pitcher.arrival);
+  return false;
+};
 
 /** Room people leave each other when they pass, metres. */
 const BERTH = 1.6;
@@ -288,7 +329,21 @@ export const sendOff = (
   );
   // The picture has cut away from whoever has no time left: they are inside by now.
   if (later === undefined && cut) return true;
-  const atDoor = later ?? Math.max(t0, Math.min(latest, wanted));
+  // Prefer finishing the hitter's actual stride when the doorway and deadline allow.
+  const walk = player.exitWalk;
+  const continued =
+    walk &&
+    !edits &&
+    !near &&
+    !others.length &&
+    index === 0 &&
+    walk.atDoor > 0 &&
+    walk.step.t1 <= gone &&
+    taken.every((t) => Math.abs(t - walk.atDoor) >= IN_TURN) &&
+    ended.every((t) => Math.abs(t - walk.step.t1) >= IN_TURN)
+      ? walk
+      : undefined;
+  const atDoor = continued?.atDoor ?? later ?? Math.max(t0, Math.min(latest, wanted));
   arrivals.set(door, [...taken, atDoor]);
   const actor = draft.add({
     role: roleOff(player, index),
@@ -303,9 +358,15 @@ export const sendOff = (
   });
   // Whoever is inside already waits for their turn before they go.
   const start = near ? Math.max(t0, Math.min(atDoor, gone - metres / HUSTLE)) : t0;
-  const t1 = near ? Math.min(gone, start + metres / 2.4) : t0 + (atDoor - t0) * share;
+  const t1 =
+    continued?.step.t1 ??
+    (near ? Math.min(gone, start + metres / 2.4) : t0 + (atDoor - t0) * share);
   arrivals.set(out, [...ended, t1]);
-  actor.go({ t0: start, t1, via });
+  if (continued) {
+    actor.track.path = continued.path;
+    actor.track.segments = [continued.step];
+    actor.loop("stand", t1);
+  } else actor.go({ t0: start, t1, via });
   actor.hide(t1);
   return cut;
 };
@@ -658,6 +719,7 @@ export const assemble = (
           runsOut ? battery() + WARM_UP : 0,
         );
   let edited = false;
+  let setAfterReturn = 0;
   for (const member of cast) {
     const origin = origins.get(member.role);
     const eager = runsOut && member.team !== state.atBat;
@@ -672,6 +734,18 @@ export const assemble = (
     );
     const seated = origin && isInDugout(origin);
     const { source, lane } = wayFrom(member);
+    if (member.role === "P" && origin && !BREAKS.has(kind) && !inPlace && !seated) {
+      const steps = distance(source, member.at);
+      if (steps >= 0.3 && steps < BERTH * 2) {
+        const cut = backToRubber(draft, member, origin, { start, deadline, edits });
+        edited ||= cut;
+        const pitcher = draft.get("P");
+        // The set can begin 0.4 s before ready. Leave room for the nod at real speed.
+        const nod = !edits && stage?.holder === "P" ? pitcher.lasts("pitch_sign_nod") : 0;
+        setAfterReturn = pitcher.arrival + nod + 0.4;
+        continue;
+      }
+    }
     // During a pitching change the hitter may have wandered off, and walks up again.
     const staying =
       member.role === "batter" && kind === "same_batter" && distance(source, member.at) < 3;
@@ -789,13 +863,19 @@ export const assemble = (
   if (!inPlace)
     keepApart(draft.actors.values(), {
       until: ready,
-      // Hitters keep to their walk up to the box; everybody else steps round them.
-      movable: (role, motion) => role !== "batter" || motion !== "bat_walk",
+      // Replanning a continuing stride disturbs the foot already planted at the cut.
+      movable: (role, motion) => motion !== "bat_walk" || (role !== "batter" && role !== "exit_0"),
     });
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
   const seen = { edited, after: stage?.shot, announced: stage?.announced };
   if (!BREAKS.has(kind))
-    return { kind, ready: Math.max(ready, armed + 0.9), armed, moments: [], ...seen };
+    return {
+      kind,
+      ready: Math.max(ready, armed + 0.9, setAfterReturn),
+      armed,
+      moments: [],
+      ...seen,
+    };
   const posts = new Map(cast.map((member) => [member.role, member]));
   const occupied = state.baseLayout.some(Boolean);
   const crossing = coachCrosses(state.atBat, { ready, edits });
@@ -855,10 +935,13 @@ const returnBall = (
     return 0;
   }
   const celebrates =
-    stage?.strikeout && holder === "C" && state.outs > 0 && !state.baseLayout.some(Boolean);
+    stage?.strikeout &&
+    holder === "C" &&
+    (state.outs === 1 || state.outs === 2) &&
+    !state.baseLayout.some(Boolean);
   if (celebrates && kind === "new_batter" && pacing === "realistic") {
     const posts = new Map(cast.map((member) => [member.role, member]));
-    const back = roundTheHorn(draft, { ready, posts, vary });
+    const back = roundTheHorn(draft, { ready, posts, vary, retiredSide: stage.retiredSide });
     if (back !== null) return back;
   }
   const metres = distance(draft.get(holder).where(1).at, FIELDER_SPOTS.P);
