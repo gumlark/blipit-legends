@@ -15,6 +15,7 @@ interface EndOptions {
 
 /** Seconds between two people going through the door. */
 const IN_TURN = 0.5;
+const REACTION_SECONDS = 2;
 
 /** Third out: the defense starts in. The next script carries on from wherever they get to. */
 export const retireSide = (
@@ -44,6 +45,27 @@ export const retireSide = (
     if (position !== holder) actor.hide(t1);
   }
   keepApart(draft.actors.values(), { since: over, until: over + seconds });
-  draft.shot({ t: over, kind: "wide", subject: null });
+  // Use the first two seconds of the existing exit for a reaction. Keep the whole
+  // field in view when a runner or a call at a base still needs the picture.
+  let wideAt = over;
+  if (
+    pacing === "realistic" &&
+    !draft.fromStands &&
+    event.kind === "pitch" &&
+    !event.before.baseLayout.some(Boolean) &&
+    event.runs === 0 &&
+    (draft.call?.until ?? 0) <= over
+  ) {
+    const subject = event.result === "strikeout" ? "P" : holder;
+    if (
+      subject &&
+      DEFENSIVE_POSITIONS.some((role) => role === subject) &&
+      draft.get(subject).track.visible[1] >= over + REACTION_SECONDS
+    ) {
+      draft.shot({ t: over, kind: "player_close", subject });
+      wideAt += REACTION_SECONDS;
+    }
+  }
+  draft.shot({ t: wideAt, kind: "wide", subject: null });
   return over + seconds;
 };
