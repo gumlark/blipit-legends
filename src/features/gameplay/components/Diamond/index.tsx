@@ -5,10 +5,10 @@ import { ClassicPlay, useClassicPlay } from "@feat/gameplay/components/Ball/useC
 import { EngineContext, EngineGameContext } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
 
+import { FieldGuide } from "./FieldGuide";
 import { Park } from "./Park";
 import { parkLayout } from "./parkLayout";
 import { describeField, Players } from "./Players";
-import { FieldWrapper } from "./styles";
 
 const Diagram = () => {
   const { event } = useClassicPlay();
@@ -22,21 +22,24 @@ const Diagram = () => {
   const plan = React.useMemo(() => (game ? engine?.fieldPlan?.(game) : undefined), [engine, game]);
   const layout = React.useMemo(() => parkLayout(plan), [plan]);
   return (
-    <svg role="img" focusable="false" aria-label={label} viewBox={layout.viewBox.join(" ")}>
-      <Park layout={layout} />
-
-      <Players />
-      <Ball />
-    </svg>
+    <FieldGuide
+      state={event?.before ?? current}
+      playing={!!event}
+      deciding={!!current.pendingDecision}
+    >
+      <svg role="img" focusable="false" aria-label={label} viewBox={layout.viewBox.join(" ")}>
+        <Park layout={layout} />
+        <Players />
+        <Ball />
+      </svg>
+    </FieldGuide>
   );
 };
 
 const Diamond = () => (
-  <FieldWrapper data-testid="field-view">
-    <ClassicPlay>
-      <Diagram />
-    </ClassicPlay>
-  </FieldWrapper>
+  <ClassicPlay>
+    <Diagram />
+  </ClassicPlay>
 );
 
 export default Diamond;

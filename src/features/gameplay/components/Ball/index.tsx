@@ -10,7 +10,12 @@ const Ball: React.FunctionComponent = () => {
   const [x, height, z] = ball;
   const lift = Math.min(5, Math.sqrt(Math.max(0, height)) * 1.5);
   return (
-    <Flight data-marker="ball" transform={`translate(${x} ${z})`} aria-hidden="true">
+    <Flight
+      data-marker="ball"
+      data-detail="ball"
+      transform={`translate(${x} ${z})`}
+      aria-hidden="true"
+    >
       <ellipse rx={2.3} ry={1.3} fill="currentColor" opacity={0.55} />
       <circle
         cy={-lift}
