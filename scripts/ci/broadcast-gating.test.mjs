@@ -6,9 +6,99 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { vitestArguments } from "../broadcast-tests.mjs";
+import { split } from "../unit-tests.mjs";
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const workflows = join(root, ".github/workflows");
 const workflow = readFileSync(join(workflows, "ci.yml"), "utf8");
+
+test("CLI shards select current listed files once and counted excludes those same files", () => {
+  const listed = Object.keys(
+    JSON.parse(readFileSync(join(root, "scripts/long-unit-tests.json"), "utf8")),
+  )
+    .filter((file) => file.startsWith("packages/broadcast/"))
+    .map((file) => file.slice("packages/broadcast/".length))
+    .sort();
+  const count = Number(workflow.match(/\blong 1\/(\d+)/)?.[1]);
+  assert.ok(count > 0);
+  const selected = Array.from(
+    { length: count },
+    (_, i) => vitestArguments(["long", `${i + 1}/${count}`, "--coverage"])?.slice(1, -1) ?? [],
+  ).flat();
+  assert.deepEqual(selected.sort(), listed);
+  const excluded = vitestArguments(["counted", "--coverage"])
+    .filter((arg) => arg.startsWith("--exclude="))
+    .map((arg) => arg.slice("--exclude=".length));
+  assert.deepEqual(excluded.sort(), listed);
+});
+
+test("historical rounded averages improve held-out balance without changing historical test work", () => {
+  // Fixture only: future retuning or additions to the live timing list must remain possible.
+  // Tuple: previous estimate, training run 1, training run 2, held-out run (seconds).
+  const { seconds } = JSON.parse(
+    readFileSync(join(root, "scripts/ci/fixtures/broadcast-timings.json"), "utf8"),
+  );
+  const proposed = Object.fromEntries(
+    Object.entries(seconds).map(([file, [, first, second]]) => [
+      file,
+      Math.round((first + second) / 2),
+    ]),
+  );
+  const original = Object.fromEntries(Object.entries(seconds).map(([file, [old]]) => [file, old]));
+  const previous = split(original, 12);
+  const current = Array.from({ length: 12 }, (_, i) =>
+    vitestArguments(["long", `${i + 1}/12`, "--coverage"], proposed).slice(1, -1),
+  );
+  assert.deepEqual(current.flat().sort(), Object.keys(original).sort());
+  for (const sample of [1, 2, 3]) {
+    const totals = (parts) =>
+      parts.map((files) => files.reduce((total, file) => total + seconds[file][sample], 0));
+    const before = totals(previous);
+    const after = totals(current);
+    assert.ok(Math.max(...after) < Math.max(...before), `sample ${sample} regressed`);
+    assert.ok(Math.abs(after.reduce((a, b) => a + b) - before.reduce((a, b) => a + b)) < 1e-6);
+  }
+});
+
+test("heavy jobs share non-replacing repository slots without serializing one PR", () => {
+  const broadcast = workflow.split("\n  broadcast:\n")[1].split("\n  broadcast-coverage:\n")[0];
+  const browser = readFileSync(join(workflows, "playwright-e2e.yml"), "utf8")
+    .split("\n  e2e:\n")[1]
+    .split("\n  merge-reports:\n")[0];
+  const parts = [...broadcast.matchAll(/\b(counted|long \d+\/\d+)\s*,/g)].map((part) => part[1]);
+  const browsers = [...browser.matchAll(/- browser: (\w+)\n\s+shardIndex: (\d+)/g)].map(
+    ([, name, index]) => ({ browser: name, shardIndex: index }),
+  );
+  const allGroups = [];
+  for (const [job, rows] of [
+    [broadcast, parts.map((part) => ({ part }))],
+    [browser, browsers],
+  ]) {
+    const concurrency = job.match(/    concurrency:\n((?:      .*\n)+)/)?.[1];
+    assert.ok(concurrency, "missing job-level slots");
+    assert.match(concurrency, /^      queue: max$/m);
+    assert.doesNotMatch(concurrency, /cancel-in-progress:/);
+    const template = concurrency.match(/^      group: (.+)$/m)?.[1];
+    assert.ok(template);
+    const groups = rows.map((row) =>
+      template.replace(/\$\{\{ matrix\.(\w+) \}\}/g, (_, field) => {
+        assert.ok(Object.hasOwn(row, field), `unknown slot field ${field}`);
+        return row[field];
+      }),
+    );
+    // No ref, run ID, event or draft suffix: another PR, draft, push or rerun uses the same slots.
+    assert.ok(groups.every((group) => !group.includes("${{")));
+    assert.equal(new Set(groups).size, rows.length, "one PR must have distinct slots");
+    assert.equal(Number(job.match(/max-parallel: (\d+)/)?.[1]), rows.length);
+    allGroups.push(...groups);
+  }
+  assert.equal(
+    new Set(allGroups).size,
+    allGroups.length,
+    "broadcast and E2E slots must not collide",
+  );
+});
 
 const scriptAfter = (name) => {
   const section = workflow.split(`      - name: ${name}\n`)[1];
@@ -26,6 +116,37 @@ const run = (script, env) => {
   assert.ifError(result.error);
   return result;
 };
+
+test("required build condition models workflow cancellation, not dependency cancellation", () => {
+  const build = workflow.split("\n  build:\n")[1];
+  const condition = build.match(/^    if: \$\{\{ (.+) \}\}$/m)?.[1];
+  assert.ok(condition);
+  // GitHub docs: an explicit status function overrides the implicit success() gate.
+  // cancelled() means the workflow was cancelled. This model is not a live scheduler test.
+  assert.match(condition, /\b(cancelled|always|success|failure)\(/);
+  const evaluate = new Function("cancelled", "success", "needs", `return ${condition}`);
+  for (const result of ["success", "failure", "cancelled", "skipped"]) {
+    const needs = { broadcast: { result } };
+    assert.equal(
+      evaluate(
+        () => false,
+        () => result === "success",
+        needs,
+      ),
+      true,
+      `an active workflow must evaluate its gate after dependency ${result}`,
+    );
+    assert.equal(
+      evaluate(
+        () => true,
+        () => result === "success",
+        needs,
+      ),
+      false,
+      "a superseded workflow must not retain the gate",
+    );
+  }
+});
 
 test("broadcast selection runs for missing or matching package filters", () => {
   const script = scriptAfter("Select broadcast tests");
@@ -61,6 +182,8 @@ test("required build accepts only expected broadcast skips", () => {
     [{ BROADCAST_NEEDED: "false", BROADCAST: "skipped", BROADCAST_COVERAGE: "skipped" }, true],
     [{ BROADCAST_NEEDED: "true", BROADCAST: "skipped", BROADCAST_COVERAGE: "skipped" }, false],
     [{ BROADCAST_NEEDED: "true", BROADCAST: "success", BROADCAST_COVERAGE: "failure" }, false],
+    [{ BROADCAST_NEEDED: "true", BROADCAST: "cancelled", BROADCAST_COVERAGE: "skipped" }, false],
+    [{ BROADCAST_NEEDED: "true", BROADCAST: "success", BROADCAST_COVERAGE: "cancelled" }, false],
     [{ BROADCAST_NEEDED: "false", BROADCAST: "failure", BROADCAST_COVERAGE: "skipped" }, false],
     [{ BROADCAST_NEEDED: "", BROADCAST: "skipped", BROADCAST_COVERAGE: "skipped" }, false],
     [

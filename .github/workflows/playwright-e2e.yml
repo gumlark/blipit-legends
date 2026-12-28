@@ -30,6 +30,12 @@ jobs:
     name: E2E (${{ matrix.browser }}-shard-${{ matrix.shardIndex }})
     if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
     runs-on: ubuntu-latest
+    # Share each browser/shard slot across repository runs without replacing another PR.
+    # Workflow-level per-PR cancellation still removes obsolete commits. Each slot allows
+    # 100 pending jobs; overflow is cancelled and cannot satisfy its required E2E check.
+    concurrency:
+      group: ready-ci-e2e-${{ matrix.browser }}-${{ matrix.shardIndex }}
+      queue: max
     permissions:
       contents: read
     # The official Playwright container image ships all required OS/system
@@ -41,6 +47,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     strategy:
       fail-fast: false
+      # All seven existing shards can start together when their shared slots are free.
+      max-parallel: 7
       # A pull request leaves out the Pixel 5 and the iPhone 15 Pro Max, whose screens are nearly the
       # same size as those of the Pixel 7 and the iPhone 15. They run after the merge, on master.
       matrix:
