@@ -1,6 +1,6 @@
 # Matched pickoff comparison
 
-[Balance follow-up](mlb-balance-followup.md) · [Original comparison and open questions](https://github.com/gumlark/blipit-legends/pull/613)
+[Full 4,000-game comparison](pickoff-balance-619.md) · [Balance follow-up](mlb-balance-followup.md) · [Original comparison and open questions](https://github.com/gumlark/blipit-legends/pull/613)
 
 Use the same generated matchup twice to isolate the pickoff setting. [The driver](../src/test/calibration/pickoffComparison.test.ts) clones one `majorsSchedule` fixture before either simulation. Both games use the same seed, rosters, rotation, weather and loaded game physics. Only `rules.pickoffs` differs. Later pitches and outcomes can diverge once a runner moves or is put out.
 
