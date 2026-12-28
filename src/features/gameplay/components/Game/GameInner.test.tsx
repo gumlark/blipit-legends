@@ -22,6 +22,7 @@ import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRecord } from "@storage/types";
@@ -456,6 +457,47 @@ describe("GameInner — auto-save resume", () => {
       progressModule.clearSeasonGameProgress("sg_1");
       progressModule.markOtherGameStarted();
     });
+
+    it.each([true, false])(
+      "protects the active save when the dialog reopens mid-conversion (succeeded: %s)",
+      async (succeeded) => {
+        const user = userEvent.setup();
+        const conversion = Promise.withResolvers<SaveRecord | null>();
+        const flush = vi.fn<(id: string) => Promise<boolean>>().mockResolvedValue(true);
+        const open: GameEngine["open"] = async ({ id }) => {
+          const opened = gameAt(id, id === onNew.id ? 33 : 12);
+          if (opened.ok) opened.keeper.flush = () => flush(id);
+          return opened;
+        };
+        await resume([onNew, slot], open, { carryOver: () => conversion.promise });
+        expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+
+        const dialog = await screen.findByTestId<HTMLDialogElement>("saves-modal");
+        dialog.showModal = () => dialog.setAttribute("open", "");
+        dialog.close = () => dialog.removeAttribute("open");
+        const saves = screen.getByTestId("saves-button");
+        fireEvent.click(saves);
+        fireEvent.click(screen.getAllByTestId("load-save-button")[1]);
+        expect(dialog.open).toBe(false);
+        fireEvent.click(saves);
+        const save = screen.getByTestId("save-game-button");
+        save.focus();
+        await user.keyboard("{Enter} ");
+        fireEvent.click(save);
+        expect(flush).not.toHaveBeenCalled();
+        expect(save).toHaveAttribute("aria-disabled", "true");
+        expect(save).toHaveAccessibleDescription("Opening saved game…");
+
+        // Converting a snapshot can give its engine session a different ID.
+        const converted = { ...slot, id: "converted", onEngine: true };
+        await act(async () => conversion.resolve(succeeded ? converted : null));
+        expect(screen.getByText(succeeded ? "pitch 12" : "pitch 33")).toBeInTheDocument();
+        expect(save).not.toHaveAttribute("aria-disabled", "true");
+        expect(save).toHaveFocus();
+        await user.keyboard("{Enter}");
+        expect(flush).toHaveBeenCalledExactlyOnceWith(succeeded ? converted.id : onNew.id);
+      },
+    );
 
     it("names a save that can't be opened while another game is played", async () => {
       HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {

@@ -139,14 +139,16 @@ test.describe("Modals", () => {
       page,
     }) => {
       await importTeamsFixture(page, "fixture-teams.json");
-      await seedSaveFixture(page, "sample-save.json", ({ header }) => {
+      const saveName = await seedSaveFixture(page, "sample-save.json", ({ header }) => {
         header["name"] = "E2E modal fixture";
       });
       // Start a fresh game, then load a different save via the in-game modal.
       await startGameViaPlayBall(page, { seed: "regr-dataclone", pacing: "fast" });
       await waitForLogLines(page, 5);
       await openSavesModal(page);
-      await loadSaveByName(page, "E2E modal fixture");
+      await loadSaveByName(page, saveName);
+      // Closing the dialog starts the conversion. Wait for this game to replace the old one.
+      await expect(page.getByTestId("play-by-play-log")).toContainText(`Loaded: ${saveName}`);
 
       // Open the saves modal and trigger a save of the restored game.
       // If dispatch leaked into the stored snapshot this would throw DataCloneError
