@@ -479,7 +479,8 @@ export class Director {
   private settleOne(event: PlayEvent): void {
     this.stage = null;
     // A replay shows the last play, and that is now one nobody has seen.
-    if (event.kind === "pitch" || event.kind === "steal") this.lastPlay = null;
+    if (event.kind === "pitch" || event.kind === "steal" || event.kind === "pickoff")
+      this.lastPlay = null;
     this.makePublic(event);
   }
 
@@ -638,7 +639,8 @@ export class Director {
     if (this.shownReveal) return;
     this.shownReveal = true;
     const { event } = script;
-    if (event.kind === "pitch" || event.kind === "steal") this.lastPlay = script;
+    if (event.kind === "pitch" || event.kind === "steal" || event.kind === "pickoff")
+      this.lastPlay = script;
     this.makePublic(event);
   }
 

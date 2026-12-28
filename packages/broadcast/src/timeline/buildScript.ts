@@ -88,7 +88,8 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
     });
     standDown(draft, deadAt);
     let over = deadAt + TAIL[pacing];
-    if (event.endsHalf && !event.endsGame) over = retireSide(draft, event, { over, pacing });
+    if (event.endsGame) over = celebrateWin(draft, event, { over, pacing, stage });
+    else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
     fillPens(draft, event, pens(over));
     fillBench(draft, event, bench(over));
     draft.quiet.push([deadAt, over]);

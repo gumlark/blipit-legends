@@ -8,6 +8,7 @@ import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
+import { Director } from "../director/Director";
 import { buildPlayScript } from "./buildScript";
 import { TICKS } from "./recordedBall";
 
@@ -240,4 +241,48 @@ it("keeps the same return clock in every TV pace and from a fixed seat", () => {
     expect(view.revealAt - at).toBeCloseTo(script.revealAt - release, 7);
     expect(view.ball.filter((s) => s.kind === "flight")[0].t0).toBeCloseTo(at, 7);
   }
+});
+
+it("follows the scoring runner when an awarded base ends the game", () => {
+  const award = attempt(3716);
+  expect(award.moves).toContainEqual({ playerId: "A9", from: 2, to: "home" });
+  const { script } = measure({ ...award, endsGame: true });
+  expect(
+    script.shots.some(
+      (s) => s.kind === "gathering" && s.subject === "runner_3" && s.t > script.revealAt,
+    ),
+  ).toBe(true);
+  expect(script.shots.some((s) => s.kind === "gathering" && s.subject === "batter")).toBe(false);
+});
+
+it("replays the right throw at the same count and clears a skipped one", () => {
+  const game = startEngineGame(3);
+  for (let i = 0; i < 160 && game.session().running.game.now.pitchNo < 132; i++) game.pitch();
+  const next = () => {
+    game.pitch();
+    const event = game.events().at(-1)!;
+    if (event.kind !== "pickoff") throw Error("Expected consecutive pickoffs");
+    return event;
+  };
+  const first = next(),
+    second = next();
+  expect(second.before.pitchKey).toBe(first.before.pitchKey);
+  expect(second.seq).toBe(first.seq + 1);
+  const director = new Director("realistic");
+  for (const event of [first, second]) {
+    director.enqueue([event]);
+    director.skip();
+    expect(director.snapshot().canReplay).toBe(true);
+    director.startReplay();
+    expect(director.frame()?.script.event).toBe(event);
+    director.endReplay();
+  }
+  const skipped = new Director("realistic");
+  skipped.enqueue([first]);
+  skipped.skip();
+  expect(skipped.snapshot().canReplay).toBe(true);
+  skipped.setPacing("instant");
+  skipped.enqueue([second]);
+  expect(skipped.snapshot().canReplay).toBe(false);
+  expect(skipped.snapshot().revealedSeq).toBe(second.seq);
 });
