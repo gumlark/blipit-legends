@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { decisionPanel, loadScenario, openIn, type View } from "../utils/broadcastManager";
 import {
   createMixedManagedSeason,
+  dismissUnseenPitch,
   gameScore,
   openClassicPanel,
   resetAppState,
@@ -123,7 +124,10 @@ test.describe("Reloading a game", () => {
 
     await page.goto("/game?_sw_update=1");
     await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
+    await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
     const opened = await half();
+    // A saved pitch ahead of the picture holds play until the viewer returns.
+    await dismissUnseenPitch(page);
     await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 60_000 });
     expect(await half()).not.toBe(opened);
     await expect(page.getByTestId("update-banner")).toContainText("goes on from the same pitch");
@@ -139,6 +143,7 @@ test.describe("Reloading a game", () => {
     await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
     await page.evaluate(() => history.replaceState(history.state, "", "/game?_sw_update=1"));
     await expectSameGameAfterReload(page);
+    await dismissUnseenPitch(page);
     await page.getByTestId("update-button").click();
     await expectSameGameAfterReload(page, () =>
       page.getByRole("button", { name: "Update now" }).click(),
