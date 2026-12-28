@@ -6,9 +6,9 @@ import { demoTeamInput } from "@feat/customTeams/generation/demoRoster";
 import { DEMO_TEAMS } from "@feat/customTeams/generation/demoTeams";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
-import { reinitSeed } from "@shared/utils/rng";
+import * as rng from "@shared/utils/rng";
 import { PerspectiveCamera, Vector3 } from "three";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 import { playGame } from "@test/helpers/broadcast";
@@ -18,6 +18,7 @@ import { playThroughPitch } from "@test/helpers/recordedGame";
 
 import { Director } from "../director/Director";
 import type { PlayScript } from "../timeline/playScript";
+import { TICKS } from "../timeline/recordedBall";
 
 const stock = async () => {
   const club = (id: string) => {
@@ -28,7 +29,7 @@ const stock = async () => {
     home = club("ct_demo_riv");
   const { setup } = customMatchup(away, home);
   return startEngineGame(
-    reinitSeed("37"),
+    rng.reinitSeed("37"),
     {
       ...setup,
       handednessByTeam: [away, home].map(customTeamToHandednessMap),
@@ -42,7 +43,13 @@ const stock = async () => {
 const screens = [390 / 488, 1168 / 624, 390 / 844, 16 / 9];
 const fps = 60;
 
-function follow(script: PlayScript, from: number, through: number, director?: Director) {
+function follow(
+  script: PlayScript,
+  from: number,
+  through: number,
+  director?: Director,
+  loose?: { miss: number; pickup: number },
+) {
   const contact = contactOf(script);
   expect(Number.isFinite(contact)).toBe(true);
   for (const aspect of screens) {
@@ -92,9 +99,11 @@ function follow(script: PlayScript, from: number, through: number, director?: Di
           label + " umpire",
         ).toBeLessThan(1);
       }
-      if (shot.includeRunners) {
+      const afterMiss = loose && time >= contact + loose.miss;
+      if (shot.includeRunners || afterMiss) {
         for (const actor of script.actors) {
-          if (actor.role !== "batter" && !actor.role.startsWith("runner_")) continue;
+          const chasing = afterMiss && time <= contact + loose.pickup && actor.role === "1B";
+          if (!chasing && actor.role !== "batter" && !actor.role.startsWith("runner_")) continue;
           if (time < actor.visible[0] || time > actor.visible[1]) continue;
           const [x, z] = sampleRoot(actor, time).at;
           for (const height of [0, 2]) {
@@ -165,6 +174,82 @@ it("frames the pickups, catches and pickoff in the stock exhibition from qa-621"
     pickoff: { base: 2 },
     before: { balls: 2, strikes: 2 },
   });
+}, 60000);
+
+it("keeps the recovery and both advances in the picture after a throw gets past first", async () => {
+  // The exhibition sets a weather seed. Recreate this game's neutral weather
+  // during team setup only, leaving every pitch and fielding decision to the engine.
+  const engine = await loadGameEngine();
+  const weatherSeed = vi.spyOn(rng, "peekSeed").mockReturnValue(null);
+  let game: ReturnType<typeof startEngineGame>;
+  try {
+    game = startEngineGame(5, {}, engine);
+  } finally {
+    weatherSeed.mockRestore();
+  }
+  const event = playThroughPitch(game, 184).findLast((e) => e.kind === "pitch");
+  if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing tracked pitch");
+  expect(event).toMatchObject({ seq: 194, result: "reached_on_error", runs: 0, outs: 0 });
+  expect(event.after.baseRunnerIds).toEqual([null, event.batterId, event.before.baseRunnerIds[1]]);
+  const steps = event.recorded.steps;
+  const pass = steps.find((s) => s.type === "threw" && s.to === 1);
+  const miss = steps.find((s) => s.type === "misplayed" && s.how === "throw");
+  const pickup = steps.findLast((s) => s.type === "fielded");
+  if (pass?.type !== "threw" || miss?.type !== "misplayed" || !pickup)
+    throw Error("Missing overthrow or recovery");
+  expect(pass.path?.leaves).toBeNull();
+  expect(miss.by).toBe(pass.by);
+  expect([pass.tick, miss.tick, pickup.tick]).toEqual([109, 154, 329]);
+
+  const director = new Director("realistic");
+  director.enqueue([event]);
+  const script = director.frame()!.script;
+  const contact = contactOf(script);
+  const loose = { miss: miss.tick / TICKS, pickup: pickup.tick / TICKS };
+  const through = script.revealAt - contact;
+  expect(through).toBeGreaterThan(372 / TICKS);
+  for (const role of ["batter", "runner_2", "1B"]) {
+    const actor = script.actors.find((a) => a.role === role)!;
+    expect(actor.visible[0]).toBeLessThanOrEqual(contact + loose.miss);
+    expect(actor.visible[1]).toBeGreaterThanOrEqual(script.revealAt);
+  }
+  expect(onAir(script, contact + loose.miss - 0.001).shot.includeRunners).toBeFalsy();
+  expect(onAir(script, contact + loose.miss).shot.includeRunners).toBe(true);
+  follow(script, pass.tick / TICKS, through, undefined, loose);
+  for (let i = 0; i < 400 && !director.snapshot().canReplay; i++) director.advance(0.2);
+  director.startReplay();
+  expect(director.snapshot().clip?.kind).toBe("manual");
+  follow(director.replay()!.script, pass.tick / TICKS, through, director, loose);
+  // Suppress only the recorded miss, retaining the exact same ball and actors.
+  const ordinary = {
+    ...script,
+    event: { ...event, recorded: { ...event.recorded, steps: steps.filter((s) => s !== miss) } },
+  };
+  const lens = (
+    play: PlayScript,
+    time: number,
+    mode: "auto" | "infield_high" = "auto",
+    replaying = false,
+    explicit = false,
+  ) => {
+    const camera = new PerspectiveCamera(30, 390 / 488, 0.3, 900);
+    const rig = new CameraRig(camera);
+    const shot = explicit ? { kind: "behind_plate" as const, subject: "ball" as const } : undefined;
+    rig.update({ script: play, time, replaying, shot }, mode, 1 / fps);
+    return [camera.fov, ...camera.position.toArray(), ...camera.quaternion.toArray()];
+  };
+  for (const tick of [pass.tick, miss.tick - 1]) {
+    const time = contact + tick / TICKS;
+    for (const replaying of [false, true])
+      expect(lens(script, time, "auto", replaying)).toEqual(
+        lens(ordinary, time, "auto", replaying),
+      );
+  }
+  const recovery = contact + loose.pickup;
+  expect(lens(script, recovery, "infield_high")).toEqual(lens(ordinary, recovery, "infield_high"));
+  expect(lens(script, recovery, "auto", true, true)).toEqual(
+    lens(ordinary, recovery, "auto", true, true),
+  );
 }, 60000);
 
 it("keeps the bouncing double and the batter in shot before the center fielder picks it up", () => {
