@@ -25,7 +25,7 @@ export const nextProgram = (program: Program, revealed: PlayEvent | null): Progr
 });
 
 const boardsAround = (play: PlayEvent | null, state: State): BroadcastGraphic[] => {
-  const ended = play && (play.kind === "pitch" || play.kind === "steal") && play.endsHalf;
+  const ended = play && "endsHalf" in play && play.endsHalf;
   return ended ? [inningGraphic(play), dueUpGraphic(state, play.seq)] : [];
 };
 
