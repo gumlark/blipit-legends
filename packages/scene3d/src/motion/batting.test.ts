@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Vec3 } from "../field/geometry";
-import { letsGo } from "./clips/batting";
-import { getMotionInfo } from "./sample";
+import { CONTACT_POINT, letsGo } from "./clips/batting";
+import { solePoint } from "./reach";
+import { batSweetSpot, getMotionInfo, sampleMotion } from "./sample";
 import { BAT, GRIP, handPoint } from "./skeleton";
 import { angleBetween, distance, type Moment, momentOf, play } from "./testProbe";
-import { addScaled, cross, dot, normalize, rotate, sub } from "./vec";
+import { addScaled, clamp, cross, dot, normalize, rotate, sub } from "./vec";
 
 /**
  * Twelve adult hitters filmed swinging, mean and spread in degrees: Escamilla and others, "A
@@ -163,15 +164,77 @@ describe("a swing against people who were measured", () => {
     }
     expect(still).toEqual([]);
   });
+});
 
-  it("strides at a pitch the same way whether or not the swing comes", () => {
-    for (const style of STYLES) {
-      for (let t = 0; t <= 0.4; t += 0.05) {
-        const [swung, taken] = [swinging(style, t), momentOf("bat_take", t, { side: "R", style })];
-        for (const joint of ["pelvis", "foot_l", "hand_l", "hand_r"] as const)
+describe.each(["R", "L"] as const)("a pitch to a %s hitter", (side) => {
+  const front = side === "R" ? "l" : "r";
+  const sign = side === "R" ? 1 : -1;
+  const [x, y, z] = CONTACT_POINT;
+
+  it("loads and strides on the same pitch clock whether or not the swing comes", () => {
+    for (const style of [...STYLES, 1]) {
+      const params = { side, style };
+      const take = getMotionInfo("bat_take", params).markers;
+      const swing = getMotionInfo("bat_swing", params).markers;
+      expect(take.contact).toBe(0.62);
+      expect(take.contact).toBe(swing.contact);
+      expect(take.plant).toBe(swing.plant);
+      expect(take.contact! - take.plant!).toBeCloseTo(0.21, 9);
+      // A timeline starts each clip relative to the crossing marker, not its local zero.
+      for (let ms = -620; ms <= -220; ms += 50) {
+        const swung = momentOf("bat_swing", swing.contact! + ms / 1000, params);
+        const taken = momentOf("bat_take", take.contact! + ms / 1000, params);
+        for (const joint of ["pelvis", "foot_l", "foot_r", "hand_l", "hand_r"] as const)
           expect(distance(swung.joints[joint], taken.joints[joint])).toBeLessThan(0.02);
       }
+      for (const name of ["bat_take", "bat_swing"] as const) {
+        const planted = sampleMotion(name, take.plant!, params);
+        expect(Math.abs(solePoint(planted, front)[1])).toBeLessThan(0.001);
+      }
     }
+  });
+
+  it("keeps the whole bat clear on a take while a swing meets the same pitch", () => {
+    for (const style of [...STYLES, 1]) {
+      const target: Vec3 = [sign * x, y, z];
+      const params = { side, style, target };
+      const hit = sampleMotion("bat_swing", contact, params);
+      expect(distance(batSweetSpot(hit, side)!, target)).toBeLessThan(0.01);
+      const crossing = getMotionInfo("bat_take", params).markers.contact!;
+      // A 40 m/s pitch from a metre in front of the contact point to two metres behind.
+      for (let ms = -25; ms <= 50; ms += 5) {
+        const ball: Vec3 = [sign * (x - 0.04 * ms), y, z];
+        const pose = sampleMotion("bat_take", crossing + ms / 1000, params);
+        const axis = normalize(pose.batDir!);
+        const grip = addScaled(batSweetSpot(pose, side)!, axis, -BAT.sweetSpot);
+        const along = clamp(dot(sub(ball, grip), axis), BAT.knob, BAT.barrelEnd);
+        // Clear the combined radii of ball and barrel, even at the thickest part.
+        expect(distance(ball, addScaled(grip, axis, along))).toBeGreaterThan(0.071);
+      }
+    }
+  });
+
+  it("varies the timing of the knee lift by hitter and repeats it on a take", () => {
+    // Both styles lift the front foot to the same height, at different times.
+    const peak = (motion: "bat_swing" | "bat_take", style: number) => {
+      let highest = -Infinity;
+      let at = 0;
+      for (let ms = 160; ms <= 260; ms += 5) {
+        const pose = sampleMotion(motion, ms / 1000, { side, style });
+        const height = solePoint(pose, front)[1];
+        if (height > highest) {
+          highest = height;
+          at = ms;
+        }
+      }
+      return at;
+    };
+    const early = peak("bat_swing", 0);
+    const late = peak("bat_swing", 1);
+    expect(late - early).toBeGreaterThanOrEqual(40);
+    expect(late - early).toBeLessThanOrEqual(60);
+    expect(peak("bat_take", 0)).toBe(early);
+    expect(peak("bat_take", 1)).toBe(late);
   });
 });
 

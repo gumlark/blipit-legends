@@ -127,6 +127,7 @@ const RECORDED_LAUNCH = 0.2;
 interface SwingPlan {
   c: number;
   launch: number;
+  loadShift?: number;
   end: number;
   aim?: SwingAim;
   finish?: typeof FINISH;
@@ -135,7 +136,7 @@ interface SwingPlan {
 /** Load, stride, and swing with contact at `c`; `launch` seconds before it the hands go. */
 export const swing = (
   style: number,
-  { c, launch, end, aim, finish = FINISH }: SwingPlan,
+  { c, launch, loadShift = 0, end, aim, finish = FINISH }: SwingPlan,
 ): AuthoredClip => {
   const s = stance(style);
   const { pull = 0, loft = 0 } = aim ?? {};
@@ -185,7 +186,7 @@ export const swing = (
     reach: { marker: "contact", with: "bat", before: launch * 0.75, after: 0.12 * k },
     pelvis: [
       key(0, s.pelvis),
-      [go * 0.45, -0.11, s.pelvis[1] + 0.02, -0.17],
+      [go * 0.45 + loadShift, -0.11, s.pelvis[1] + 0.02, -0.17],
       [plant, 0.0, 0.83, -0.16],
       [go, 0.045, 0.812, -0.16],
       [before(0.06), 0.035, 0.83, -0.13],
@@ -232,7 +233,7 @@ export const swing = (
     footL: [
       key(0, s.footL),
       [plant * 0.1, ...s.footL],
-      [plant * 0.52, 0.32, kick, 0.08, 2, 16],
+      [plant * 0.52 + loadShift, 0.32, kick, 0.08, 2, 16],
       [plant * 0.86, 0.51, 0.04, 0.1, 18, 8],
       [plant, 0.55, 0, 0.09, 26, 0],
       [before(0.04), 0.55, 0, 0.09, 30, 0],
@@ -288,17 +289,26 @@ export const swing = (
   };
 };
 
+/** Each hitter gathers the weight and lifts the knee a little earlier or later. The front
+ * foot still lands at the same time relative to the pitch, even when the bat stays back. */
+const facingPitch = (style: number) => ({
+  c: 0.62,
+  launch: 0.14,
+  loadShift: styled(style, -0.025, 0.025),
+});
+
 export const batSwing: ClipBuilder = ({ style, aim }) =>
-  swing(style, { c: 0.62, launch: 0.14, end: 1.15, aim, finish: finishOf(style) });
+  swing(style, { ...facingPitch(style), end: 1.15, aim, finish: finishOf(style) });
+
 /** Load and stride, recognize the pitch, hold up and watch it into the mitt. */
 export const batTake: ClipBuilder = ({ style }) => {
   const s = stance(style);
-  const clip = swing(style, { c: 0.62, launch: 0.14, end: 1.6 });
+  const clip = swing(style, { ...facingPitch(style), end: 1.6 });
   const until = <T extends readonly unknown[]>(keys: readonly T[]): T[] =>
     keys.filter((k) => (k[0] as number) <= 0.46);
   return {
     ...clip,
-    markers: { plant: 0.41 },
+    // Keep the contact marker for the plate-crossing clock. Only a swing reaches for the ball.
     reach: undefined,
     pelvis: [...until(clip.pelvis), [0.7, 0.0, 0.85, -0.12], key(1.35, s.pelvis)],
     hips: [...until(clip.hips), [0.7, 0, 22, 2], key(1.35, s.hips)],
