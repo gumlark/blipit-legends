@@ -41,6 +41,24 @@ describe.each(["R", "L"] as const)("%s-handed delivery", (side) => {
     }
   });
 
+  it("keeps the hands together during the gather for every delivery style", () => {
+    for (const name of [windup, stretch]) {
+      for (let i = 0; i <= 16; i++) {
+        const style = i / 16;
+        const params = { side, style };
+        const { plant } = getMotionInfo(name, params).markers;
+        const gap = (time: number) => {
+          const { hand_l, hand_r } = momentOf(name, time, params).joints;
+          return distance(hand_l, hand_r);
+        };
+        // Check both the individual leg peak and the common stride checkpoint.
+        expect(gap(lift(name, side, style).time)).toBeLessThanOrEqual(0.3);
+        expect(gap(plant! - 0.5)).toBeLessThanOrEqual(0.3);
+        expect(gap(plant!)).toBeGreaterThan(1);
+      }
+    }
+  });
+
   it("keeps individual lift timing within each recording and shortens the stretch", () => {
     for (const [early, late] of [
       [0, 0.4375],
