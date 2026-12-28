@@ -258,12 +258,19 @@ jobs:
     needs: [select-broadcast]
     if: needs.select-broadcast.outputs.needed == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # One slot per part across this repository's runs, not per PR. Keep workflow-level
+    # stale-commit cancellation separate; queue: max must not cancel another PR's job.
+    # Up to 100 pending jobs per slot; overflow is cancelled, never treated as success.
+    concurrency:
+      group: ready-ci-broadcast-${{ matrix.part }}
+      queue: max
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      # No max-parallel. The parts take the same time, so holding one back holds the pull request.
-      # One pull request's required jobs fit in the shared machines. The 3D tests are capped instead.
+      # Preserve single-PR parallelism; the shared slots above provide cross-PR protection.
+      max-parallel: 13
       matrix:
         part:
           [
@@ -313,7 +320,7 @@ jobs:
           path: packages/broadcast/.vitest-reports/coverage-${{ strategy.job-index }}.json
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
 
   broadcast-coverage:
     name: broadcast coverage
@@ -342,9 +349,10 @@ jobs:
   # The required check. It needs no files, so it takes seconds once the others are done.
   build:
     needs: [unit, packages, select-broadcast, broadcast, broadcast-coverage, engine-coverage-merge]
-    # Also runs when a test fails, because GitHub counts a skipped required check as passed. Not after
-    # a cancellation: with always(), a replaced run held up its replacement until this job got a
-    # machine. GitHub then marks it cancelled, which doesn't count as passed.
+    # cancelled() refers to the workflow, not needs.*.result. An isolated dependency
+    # cancellation (including slot overflow) still runs this gate and fails its shell checks.
+    # This explicit status function overrides the implicit success() guard and keeps full-run
+    # supersession cancellable rather than holding up its replacement.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: {}

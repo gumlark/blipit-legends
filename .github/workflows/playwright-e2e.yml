@@ -26,10 +26,36 @@ env:
   YARN_ENABLE_HARDENED_MODE: "0"
 
 jobs:
-  e2e:
-    name: E2E (${{ matrix.browser }}-shard-${{ matrix.shardIndex }})
+  select-browser:
+    name: select browser tests
     if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      browser: ${{ steps.changes.outputs.browser }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: See what the pull request needs
+        id: changes
+        run: node scripts/what-to-check.mjs
+
+  e2e:
+    name: E2E (${{ matrix.browser }}-shard-${{ matrix.shardIndex }})
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed')) }}
+    needs: [select-browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Share each browser/shard slot across repository runs without replacing another PR.
+    # Workflow-level per-PR cancellation still removes obsolete commits. Each slot allows
+    # 100 pending jobs; overflow is cancelled and cannot satisfy its required E2E check.
+    concurrency:
+      group: ${{ needs.select-browser.result == 'success' && needs.select-browser.outputs.browser == 'true' && format('ready-ci-e2e-{0}-{1}', matrix.browser, matrix.shardIndex) || format('ready-ci-e2e-noop-{0}-{1}-{2}', github.run_id, matrix.browser, matrix.shardIndex) }}
+      queue: max
     permissions:
       contents: read
     # The official Playwright container image ships all required OS/system
@@ -41,6 +67,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     strategy:
       fail-fast: false
+      # All seven existing shards can start together when their shared slots are free.
+      max-parallel: 7
       # A pull request leaves out the Pixel 5 and the iPhone 15 Pro Max, whose screens are nearly the
       # same size as those of the Pixel 7 and the iPhone 15. They run after the merge, on master.
       matrix:
@@ -110,10 +138,15 @@ jobs:
             grep: --grep "@league"
 
     outputs:
-      browser: ${{ steps.changes.outputs.browser }}
+      browser: ${{ needs.select-browser.outputs.browser }}
 
     steps:
+      - name: Require successful browser selection
+        if: ${{ always() && needs.select-browser.result != 'success' }}
+        run: exit 1
+
       - name: Checkout
+        if: needs.select-browser.outputs.browser == 'true'
         uses: actions/checkout@v4
         with:
           # The merge commit and what it was merged into.
@@ -124,35 +157,31 @@ jobs:
       # it here (with the real container HOME) makes git commands work correctly
       # (e.g. Husky hooks during yarn install).
       - name: Mark workspace as safe git directory
+        if: needs.select-browser.outputs.browser == 'true'
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # The job still runs and passes, because a required check that never reports blocks the merge.
-      - name: See what the pull request needs
-        id: changes
-        run: node scripts/what-to-check.mjs
-
       - name: Use Node.js
-        if: steps.changes.outputs.browser != 'false'
+        if: needs.select-browser.outputs.browser == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
-        if: steps.changes.outputs.browser != 'false'
+        if: needs.select-browser.outputs.browser == 'true'
         run: corepack enable
 
       - name: Install dependencies
-        if: steps.changes.outputs.browser != 'false'
+        if: needs.select-browser.outputs.browser == 'true'
         uses: ./.github/actions/yarn-install
         with:
           runtime: mcr.microsoft.com/playwright:v1.58.2-noble
 
       - name: Build app
-        if: steps.changes.outputs.browser != 'false'
+        if: needs.select-browser.outputs.browser == 'true'
         run: yarn build
 
       - name: Run Playwright E2E tests
-        if: steps.changes.outputs.browser != 'false'
+        if: needs.select-browser.outputs.browser == 'true'
         run: node scripts/browser-tests.mjs ${{ matrix.shardIndex }}/${{ matrix.shardTotal }} ${{ matrix.projects }} ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }}
         env:
           CI: true
@@ -161,7 +190,7 @@ jobs:
 
       # Post a one-line summary to the GitHub Actions job summary for quick visibility.
       - name: Post job summary
-        if: always() && steps.changes.outputs.browser != 'false'
+        if: always() && needs.select-browser.result == 'success' && needs.select-browser.outputs.browser == 'true'
         run: |
           echo "## E2E Results" >> $GITHUB_STEP_SUMMARY
           echo "Shard: ${{ matrix.browser }}-${{ matrix.shardIndex }}/${{ matrix.shardTotal }} | Retries enabled: 2" >> $GITHUB_STEP_SUMMARY
@@ -169,17 +198,18 @@ jobs:
       # Always upload the blob report so the merge-reports job can combine
       # results from all shards into a single HTML report.
       - name: Upload blob report
-        if: always() && steps.changes.outputs.browser != 'false'
+        if: always() && needs.select-browser.result == 'success' && needs.select-browser.outputs.browser == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: blob-report-${{ matrix.browser }}-${{ matrix.shardIndex }}
           path: blob-report/
-          retention-days: 1
+          if-no-files-found: error
+          retention-days: 30
 
       # Keep raw test-results (traces, screenshots, videos) for debugging
       # failures without having to re-run.
       - name: Upload test artifacts on failure
-        if: failure() && steps.changes.outputs.browser != 'false'
+        if: failure() && needs.select-browser.result == 'success' && needs.select-browser.outputs.browser == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: test-results-${{ matrix.browser }}-${{ matrix.shardIndex }}
@@ -226,6 +256,9 @@ jobs:
           path: all-blob-reports
           pattern: blob-report-*
           merge-multiple: true
+
+      - name: Verify all shard reports are present
+        run: node scripts/ci/validate-playwright-reports.mjs all-blob-reports
 
       - name: Merge into HTML report
         run: npx playwright merge-reports --reporter html ./all-blob-reports
