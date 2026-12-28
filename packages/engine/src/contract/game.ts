@@ -18,6 +18,8 @@ export interface Rules {
   innings: number;
   /** Start extra half-innings with a runner on second. */
   extraInningRunner: boolean;
+  /** Enabled for new games. Missing in earlier saves, which retain their original play. */
+  pickoffs?: boolean;
 }
 
 export interface Umpire {
@@ -118,6 +120,8 @@ export interface Situation {
   teams: [TeamNow, TeamNow];
   /** Counts up with every pitch; part of the key for every random draw. */
   pitchNo: number;
+  /** Disengagements in this plate appearance since the last advance. */
+  disengagements?: number;
   /**
    * The pitches this batter has seen from this pitcher, first one first. A new batter or a new
    * pitcher in the middle of a count starts over, so it can be shorter than the count.
@@ -306,6 +310,33 @@ export interface BallPath {
   arrives?: number;
   /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
   leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
+}
+
+/** Field ticks from the pitcher's first move. The throw path starts at release. */
+export interface PickoffRace {
+  releaseTick: number;
+  /** When the throw reaches the covering fielder, even on a miss. */
+  catchTick: number;
+  returnTick: number;
+  tagTick: number | null;
+  dive: boolean;
+  miss: "throw" | "drop" | null;
+  path: BallPath;
+  tagPoint: Triple | null;
+  loose?: BallPath;
+  recoveryTick?: number;
+}
+
+export interface Pickoff extends PickoffRace {
+  pitcher: PlayerId;
+  receiver: PlayerId;
+  runner: PlayerId;
+  base: 1 | 2 | 3;
+  /** Metres off the base before the throw. */
+  lead: number;
+  /** One-based, including this attempt. */
+  attempt: number;
+  result: "return" | "out" | "advance" | "excessDisengagement";
 }
 
 /** The first glove fixes fair or foul and starts the tag-up window. */
@@ -502,7 +533,13 @@ export type Phase =
       pitch: CalledPitch;
     }
   /** Ruled, but not yet written on the scoreboard: the moment a call could be reviewed. */
-  | { at: "dead"; ruling: Ruling; play: PlaySummary | null; pitch: CalledPitch | null }
+  | {
+      at: "dead";
+      pickoff?: Pickoff;
+      ruling: Ruling;
+      play: PlaySummary | null;
+      pitch: CalledPitch | null;
+    }
   | { at: "final" };
 
 export interface Game {

@@ -173,7 +173,14 @@ const writePlay = (book: Book, e: EventOf<"playOver">): void => {
     if (before === -1) book.now.toWin = book.now.toLose = null;
   }
 
-  if (result !== null || e.steal || e.away || ruling.runs.length > 0 || ruling.outs.length > 0)
+  if (
+    result !== null ||
+    e.pickoff ||
+    e.steal ||
+    e.away ||
+    ruling.runs.length > 0 ||
+    ruling.outs.length > 0
+  )
     book.plays.push({
       n: e.n,
       inning: book.now.inning,
@@ -181,6 +188,9 @@ const writePlay = (book: Book, e: EventOf<"playOver">): void => {
       batter: e.batter,
       pitcher: e.pitcher,
       result,
+      ...(e.pickoff && {
+        pickoff: { runner: e.pickoff.runner, base: e.pickoff.base, result: e.pickoff.result },
+      }),
       fieldedBy: e.fieldedBy,
       outs: ruling.outs.length,
       runs: ruling.runs.length,
