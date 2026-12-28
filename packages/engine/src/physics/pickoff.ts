@@ -24,33 +24,40 @@ const BACKUP: Record<Base, FieldSpot[]> = { 1: ["RF", "C"], 2: ["CF"], 3: ["LF",
 
 /** A missed throw stays live. Chase from the bag or intercept from the
  * defensive alignment. Backups start reading the throw at release. */
-const recovery = (input: PickoffInput, race: PickoffRace): number => {
+const recovery = (input: PickoffInput, race: PickoffRace) => {
   const { base, receiver } = input;
   const path = race.loose ?? race.path;
-  const chase = (at: GroundSpot, speed: number, start: number) => ({
+  const chase = (spot: FieldSpot, at: GroundSpot, speed: number, start: number) => ({
+    spot,
     mover: { x: at[0], z: at[1], vx: 0, vz: 0, speed },
     start,
   });
   const fielders = [
     chase(
+      COVER[base],
       BAG_AT[base],
       fieldSpeed(receiver),
       race.catchTick + TICKS * firstStep(receiver, COVER[base]),
     ),
     ...BACKUP[base].map((spot) =>
-      chase(READY[spot], spot === "C" ? 7.8 : 8.23, race.releaseTick + 0.45 * TICKS),
+      chase(spot, READY[spot], spot === "C" ? 7.8 : 8.23, race.releaseTick + 0.45 * TICKS),
     ),
   ];
   const end = path.startTick + path.points[path.points.length - 1]![0];
   for (let tick = race.catchTick; ; tick++) {
     const { x, z, height } = ballAt(path, tick);
     if (height > REACH.standing.top) continue;
-    const earliest = Math.min(
-      ...fielders.map(
-        ({ mover, start }) => start + TICKS * fielderTime(mover, [x, z], REACH.standing.reach),
-      ),
-    );
-    if (tick >= earliest || tick >= end) return Math.max(tick, earliest);
+    let earliest = Infinity;
+    let recoveredBy = COVER[base];
+    for (const { spot, mover, start } of fielders) {
+      const arrival = start + TICKS * fielderTime(mover, [x, z], REACH.standing.reach);
+      if (arrival < earliest) {
+        earliest = arrival;
+        recoveredBy = spot;
+      }
+    }
+    if (tick >= earliest || tick >= end)
+      return { recoveryTick: Math.max(tick, earliest), recoveredBy };
   }
 };
 
@@ -93,6 +100,7 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
     TICKS * (read + (runnerTime(lead - reach - metres, 0, 8.23) * 8.23) / pace);
   const returnTick = lead > 0 ? back(0) : 0;
   const race: PickoffRace = {
+    readTick: read * TICKS,
     releaseTick,
     catchTick,
     returnTick,
@@ -134,8 +142,7 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
     }
   }
   if (race.miss) {
-    race.recoveryTick = recovery(input, race);
-    return race;
+    return { ...race, ...recovery(input, race) };
   }
 
   // Sweep to the returning wrist or thigh. If the glove gets there

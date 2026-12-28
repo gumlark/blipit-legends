@@ -128,6 +128,7 @@ it("distinguishes the short drop from a throw that gets away", () => {
   expect(drop.book.teams[1].errors).toBe(0);
   const wild = checkMove(153);
   expect(wild.move).toMatchObject({ result: "advance", miss: "throw" });
+  expect(wild.move.advanceTick!).toBeGreaterThan(wild.move.returnTick);
   expect(wild.game.now.bases[1]?.id).toBe(wild.move.runner);
   expect(wild.game.now.disengagements).toBeUndefined();
   expect(wild.book.teams[1].fielders[wild.move.pitcher]!.errors).toBe(1);
@@ -156,4 +157,44 @@ it("replays the same natural attempt when stepping or skipping the half", () => 
   }
   expect(events).toEqual(all.events);
   expect(game).toEqual(all.game);
+});
+
+it("settles three straight moves in one count across saves with distinct event numbers", () => {
+  let running = runningAt(818);
+  running.game.now.teams[0].strategy = "aggressive";
+  const pitch = running.game.now.pitchNo;
+  const ids = new Set<number>();
+  for (const attempt of [1, 2, 3]) {
+    const next = advance(running.game, { until: "pitch" });
+    const move = next.events.find((event) => event.type === "pickoff");
+    if (!move) throw Error("Expected a pickoff");
+    ids.add(move.n);
+    expect(move.pitchNo).toBe(pitch);
+    expect(move.pickoff).toMatchObject({
+      attempt,
+      result: attempt < 3 ? "return" : "excessDisengagement",
+    });
+    expect(next.events.some((event) => event.type === "pitch" || event.type === "asked")).toBe(
+      false,
+    );
+    const opened = openSaved(JSON.parse(JSON.stringify(saveGame(keepUp(running, next)))));
+    if (!opened.ok) throw Error(opened.why);
+    running = opened.running;
+    expect(running.game.now.disengagements).toBe(attempt < 3 ? attempt : undefined);
+    expect(running.game.now).toMatchObject({ balls: 2, strikes: 1, pitchNo: pitch });
+  }
+  expect(ids.size).toBe(3);
+  expect(running.game.now.bases[1]?.id).toBe(running.game.now.teams[0].batting[8]);
+});
+
+it("allows a third throw that retires the runner", () => {
+  const { game } = runningAt(99, 2);
+  game.now.teams[0].strategy = "aggressive";
+  const next = advance(game, { until: "pitch" });
+  expect(next.events.find((event) => event.type === "pickoff")?.pickoff).toMatchObject({
+    attempt: 3,
+    result: "out",
+  });
+  expect(next.game.now.outs).toBe(1);
+  expect(next.game.now.bases).toEqual([null, null, null]);
 });
