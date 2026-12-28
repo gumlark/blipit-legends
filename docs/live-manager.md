@@ -2,6 +2,16 @@
 
 **Proposal for review.** Keep automatic questions on by default. Let managers call a play between pitches without waiting for a question.
 
+## Paused draft checkpoint
+
+This work is parked for the realism review. The protected [layout preview](../public/broadcast/manager-preview.html) at 2d0da7227 has queued signs and independent cancellation. The game does **not** mount the new panel or the Other calls entry yet. Do not mark the PR ready or merge it. Keep the prototype on this draft until review, then remove it before merge.
+
+- Engine calls and the session adapter are present. Nine engine cases passed. The app run passed 64 of 67 focused cases, including the adapter, timer, panel and tuning. The three synthetic keyboard failures were addressed in the test environment. All 34 cases in the focused rerun passed, including keyboard and the 1.4 season fixture read with its original Git line endings. Verify keyboard, focus and coverage in a real browser before shipping shortcuts.
+- Connect ManagerGame to Classic and BroadcastOverlay. Route Hold to the scheduler without touching the user pause. Keep DecisionPanel mounted while covered and restore the original question, exact clock and opener. Surface Other calls directly on the question at 390 px. Keep the same controls in embedded and fullscreen TV and Radio. Prevent stale input during play and replay.
+- Verify the intended Alt+Shift+M and Alt+Shift+H commands, nested Escape, setup restrictions, no defensive shift in controls, existing save continuity and first-base coach follow-up. Check cancellation and pitcher rules before expanding the call set. Update the older shared manager scenarios and help pages.
+- Reproduce the steal prompt in a fresh exhibition with the stock Lakewood and Riverside teams, managing Away, Day, Balanced, 72% threshold, seed `h` (17). Expect a single then a 74% steal offer. The stock prompt has been independently reproduced. The new integrated route and its E2E scenarios remain unverified.
+- Rerun lint, types, unit and production builds, then the repository browser suites for controls, saves, touch, keyboard, axe, contrast, zoom, screen readers, reduced motion, offline use, errors and performance. Limit evidence to one normal-speed clip and a few phone and desktop frames. Prototype verification covered taps at 320 and 390 and keyboard at 1360. It did not exercise the live app.
+
 ## Try the layout
 
 Open [the interactive preview](../public/broadcast/manager-preview.html) from a local checkout. The picture comes from the game. Try Hold and Resume to compare a live translucent panel with an explicit hold. Timed questions and confirmation steps keep their own holds. This standalone file is for the protected preview and comes out before merge. The controls use disposable example data and a frozen clock.

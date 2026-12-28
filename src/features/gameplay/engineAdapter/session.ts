@@ -2,6 +2,7 @@ import {
   type Advance,
   advance,
   type Answer,
+  applyManagerCall,
   type BatPhysics,
   battedPath,
   type ClosedHalf,
@@ -10,6 +11,9 @@ import {
   type Game,
   type GameEvent,
   keepUp,
+  type ManagerCall,
+  managerCalls,
+  managerPitcherMinimum,
   type Order,
   type Running,
   type Situation,
@@ -157,6 +161,16 @@ class Teller {
     if (this.game.open || this.game.phase.at === "final") return;
     this.swing = nextSwing(this.game, this.physics);
     this.tell(advance(this.game, { physics: this.physics, until: "pitch" }));
+  }
+
+  /** Accept a voluntary sign without making the next pitch. Store before continuing. */
+  sign(call: ManagerCall): NewGameStep {
+    const result = applyManagerCall(this.game, call);
+    if (result.events.some((e) => e.type === "refused")) return this.finish();
+    this.tell(result);
+    if (this.game.phase.at !== "final") this.answered = "wait";
+    const step = this.finish();
+    return { ...step, game: { ...step.game, acceptedCall: call } };
   }
 
   answer(answer: Answer): void {
@@ -336,6 +350,11 @@ const act = (session: Session, action: GameAction, physics?: BatPhysics): NewGam
   const teller = new Teller(session, physics);
   const { open, phase } = teller.game;
   if (phase.at === "final") return teller.finish();
+  if (action.type === "engine_sign") {
+    const request = action.payload as { source: Session; call: ManagerCall } | undefined;
+    if (!request || request.source !== session || session.answered || open) return teller.finish();
+    return teller.sign(request.call);
+  }
   if (action.type === "engine_pitch" || action.type === "engine_choices") {
     teller.order(ordersFor(teller.game, action.payload as ManagerChoices));
     // An answer has to be stored before anything that follows from it shows.
@@ -361,7 +380,17 @@ const start = (teams: State, seed: number): Session => {
 const engineFor = (physics?: BatPhysics): GameEngine => ({
   ...(physics && { requiresPhysics: true }),
   start,
-  act: (game, action) => act(game as Session, action, physics),
+  availableCalls: (session, side) => {
+    const { game } = (session as Session).running;
+    return { calls: managerCalls(game, side), minimum: managerPitcherMinimum(game, side) };
+  },
+  act: (game, action) => {
+    const step = act(game as Session, action, physics);
+    // A completed write releases the hold, not the record of which call was accepted.
+    if (action.type === "engine_go_on" && game.acceptedCall && step.game !== game)
+      return { ...step, game: { ...step.game, acceptedCall: game.acceptedCall } };
+    return step;
+  },
   begin: beginKeeping,
   open: openStored,
   carryOver: carryOverGame,

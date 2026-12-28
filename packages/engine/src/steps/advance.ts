@@ -101,7 +101,7 @@ const fillMound = (work: Work): void => {
 };
 
 /** Writes the ruling on the scoreboard and works out what comes next. */
-const finishPlay = (work: Work): void => {
+export const finishPlay = (work: Work): void => {
   const { game } = work;
   const { now, phase, setup } = game;
   if (phase.at !== "dead") return;

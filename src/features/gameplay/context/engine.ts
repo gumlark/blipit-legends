@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { ManagerCall } from "@blipit/engine";
 import type { LeftGame, ResumableGame } from "@feat/saves/storage/leftGame";
 import { appLog } from "@shared/utils/logger";
 
@@ -49,6 +50,8 @@ export interface PitchNote {
 
 /** The session data visible to the app. The adapter owns the rest. */
 export interface NewGame {
+  /** Transient acknowledgement, separate from the stored baseball state. */
+  readonly acceptedCall?: ManagerCall;
   /** The state shown on screen. */
   readonly view: State;
   /** The latest pitches, oldest first. */
@@ -114,6 +117,8 @@ export interface NewGameStep {
 }
 
 export interface GameEngine {
+  /** Only the adapter can inspect a game position for manual signs. */
+  availableCalls?: (game: NewGame, side: 0 | 1) => { calls: ManagerCall[]; minimum: number };
   /** An unavailable physics engine cannot silently change a result. */
   readonly requiresPhysics?: boolean;
   /** Starts a game from the state that `setTeams` made. Throws when the teams can't play. */
@@ -153,7 +158,12 @@ export const showNewGame = (payload: NewGame): GameAction => ({
   type: "engine_restore",
   payload,
 });
-const OWN_ACTIONS = ["engine_pitch", "engine_choices", "engine_go_on"];
+/** Capture the session the person actually saw, including a newly opened game with the same seed. */
+export const giveSign = (source: NewGame, call: ManagerCall): GameAction => ({
+  type: "engine_sign",
+  payload: { source, call },
+});
+const OWN_ACTIONS = ["engine_sign", "engine_pitch", "engine_choices", "engine_go_on"];
 const SESSION_ACTIONS = ["reset", "setTeams", "restore_game"];
 
 export interface EngineState extends SimulationState {

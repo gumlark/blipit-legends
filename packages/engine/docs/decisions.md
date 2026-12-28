@@ -49,6 +49,33 @@ The exact conditions are the `wants…Asked` functions in `src/brains/manager.ts
 
 An answer to a question that is no longer open is refused with a `refused` event. A `decided` event records each answer to a question, who gave it, and the chance that was shown. For the computer's manager it comes only when that manager does something other than `ifSilent`.
 
+## Voluntary manager calls
+
+Use `managerCalls(game, side)` on the game shown to the manager. It returns available
+`ManagerCall` choices between pitches (`between` or `set`), including the batter and pitcher,
+without changing the game or drawing randomness. The game must have started and the person
+must hold that team's manager seat. An open question keeps priority. Answer it through
+`advance` as usual. A player's committed pitch also closes this window.
+
+Pass the selected choice unchanged to `applyManagerCall(game, call)` on the current game.
+It checks the game, event, pitch, team, players and offered action again. An expired choice
+returns a `refused` event without queuing a later action. Feed an accepted result to `keepUp`
+just like the result of `advance`. The existing decision log, orders and save format apply.
+
+- `bunt` starts below two strikes and `swingAway` cancels it. A runner cannot go on a bunt.
+- `steal` identifies the runner, open base (second or third) and estimated chance, even below
+  the automatic prompt threshold. `hold` cancels it. A foul sends the runner back to try again.
+- `intentionalWalk` previews `scores` and `walkOff`. Confirmation awards first and completes
+  the play immediately. Read `playOver` and any `gameEnd` from the result. No pitch is thrown.
+- `substitute` uses the bench for a pinch hitter, pinch runner or non-pitching fielder.
+  A two-way starter still on the mound must be relieved before replacing that DH.
+- `changePitcher` uses the bullpen. `managerPitcherMinimum(game, side)` gives the number
+  of batters still owed for a voluntary change. A returning pitcher may leave at the change
+  of halves. A pitcher change cancels a steal so the manager can reconsider against the new arm.
+
+These restrictions govern voluntary choices. They leave computer play and the lower-level
+order interface unchanged.
+
 ## Orders
 
 Orders need no question. When they work depends on the order:

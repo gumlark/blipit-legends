@@ -237,7 +237,7 @@ const ORDER: ManagerKind[] = [
   "count02",
 ];
 
-const settle = <K extends ManagerKind>(
+export const settle = <K extends ManagerKind>(
   work: Work,
   kind: K,
   side: Side,
