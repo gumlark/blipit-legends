@@ -1,3 +1,5 @@
+import * as React from "react";
+
 import type { TimeOfDay } from "@blipit/league";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
@@ -12,7 +14,7 @@ import type { SceneStatus } from "../hooks/useBroadcastScene";
 import { downloadStep, playName } from "./events";
 import { useBroadcastAnalytics } from "./useBroadcastAnalytics";
 import { useStuckReport } from "./useStuckReport";
-import { openVisit, visitFailed } from "./visit";
+import { openVisit, visitFailed, visitFinished, visitReady } from "./visit";
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
@@ -85,6 +87,58 @@ const play = (frame: () => void, seconds: number) => {
 };
 
 describe("a visit to 3D", () => {
+  it("does not report a TV visit, failure, or finish while Radio is active", () => {
+    const view = visit({ status: { phase: "sound" } });
+    vi.advanceTimersByTime(60_000);
+    visitFailed("download");
+    visitFinished({ pace: "realistic", manager: "off" });
+    expect(visitReady()).toBe(0);
+    view.rerender({ status: { phase: "sound" }, gameOver: true, finalPlay: 90 });
+    view.unmount();
+    expect(reports("broadcast_opened")).toEqual([]);
+    expect(reports("broadcast_failed")).toEqual([]);
+    expect(reports("broadcast_game_finished")).toEqual([]);
+    expect(reports("broadcast_closed")).toEqual([]);
+  });
+
+  it("measures TV loading from the switch rather than the preceding Radio visit", () => {
+    const view = renderHook(
+      ({ picture, status }: { picture: boolean; status: SceneStatus }) => {
+        React.useLayoutEffect(() => (picture ? openVisit() : undefined), [picture]);
+        useBroadcastAnalytics({
+          settings: DEFAULT_BROADCAST_SETTINGS,
+          timeOfDay: "day",
+          status,
+          fullScreen: false,
+          popOut: false,
+          paused: false,
+          managing: false,
+          gameOver: false,
+          finalPlay: null,
+        });
+      },
+      { initialProps: { picture: false, status: { phase: "sound" } as SceneStatus } },
+    );
+    vi.advanceTimersByTime(60_000);
+    view.rerender({ picture: true, status: LOADING });
+    vi.advanceTimersByTime(2000);
+    view.rerender({ picture: true, status: ready() });
+    expect(reports("broadcast_opened")).toHaveLength(1);
+    expect(reports("broadcast_ready")).toMatchObject([{ load: "first", load_seconds: 2 }]);
+    view.rerender({ picture: false, status: { phase: "sound" } });
+    expect(reports("broadcast_closed")).toEqual([{ visit_seconds: 2, finished: "no" }]);
+    vi.advanceTimersByTime(30_000);
+    view.rerender({ picture: true, status: LOADING });
+    vi.advanceTimersByTime(1000);
+    view.rerender({ picture: true, status: ready() });
+    expect(reports("broadcast_opened")).toHaveLength(2);
+    expect(reports("broadcast_ready")).toMatchObject([
+      { load: "first", load_seconds: 2 },
+      { load: "first", load_seconds: 1 },
+    ]);
+    view.unmount();
+  });
+
   it("reports the loading time from the moment 3D was asked for, with the choices", () => {
     leave = openVisit();
     vi.advanceTimersByTime(1000);

@@ -4,7 +4,7 @@ import { track } from "./events";
 /** Starting a game builds the page twice in a row; the first one is not a visit. */
 const COUNTS_AFTER_MS = 1000;
 
-let openedAt = 0;
+let openedAt: number | null = null;
 let timer: number | undefined;
 let counted = false;
 let finished = false;
@@ -18,10 +18,12 @@ const count = (): void => {
 
 const close = (): void => {
   window.clearTimeout(timer);
-  if (!counted) return;
+  const start = openedAt;
+  openedAt = null;
+  if (!counted || start === null) return;
   counted = false;
   track("broadcast_closed", {
-    visit_seconds: Math.round((performance.now() - openedAt) / 1000),
+    visit_seconds: Math.round((performance.now() - start) / 1000),
     finished: finished ? "yes" : "no",
   });
 };
@@ -38,17 +40,20 @@ export const openVisit = (): (() => void) => {
 
 /** The picture appeared. Returns the seconds since 3D was asked for. */
 export const visitReady = (): number => {
+  if (openedAt === null) return 0;
   count();
   return (performance.now() - openedAt) / 1000;
 };
 
 export const visitFailed = (reason: FailureReason): void => {
+  if (openedAt === null) return;
   count();
   track("broadcast_failed", { reason });
 };
 
 /** The game was watched to its end. */
 export const visitFinished = (how: BroadcastEvents["broadcast_game_finished"]): void => {
+  if (openedAt === null) return;
   count();
   finished = true;
   track("broadcast_game_finished", how);

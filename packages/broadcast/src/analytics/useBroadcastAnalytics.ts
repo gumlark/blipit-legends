@@ -79,6 +79,7 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
   const { phase } = status;
   const [progress] = React.useState({ loaded: false });
   React.useEffect(() => {
+    if (phase === "sound") progress.loaded = false;
     if (phase !== "loading") return;
     const started = performance.now();
     return () => {
