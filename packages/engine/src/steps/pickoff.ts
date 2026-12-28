@@ -54,7 +54,8 @@ const rule = ({ now }: Game, move: Pickoff): Ruling => {
     const on = now.bases[base - 1]!;
     if (base === 3)
       ruling.runs.push({ id: runner, pitcher: on.pitcher, earned: false, battedIn: false });
-    else ruling.bases[base] = { ...on, earned: false };
+    // OBR 9.16(d). A later hit may have scored this runner without the extra base.
+    else ruling.bases[base] = on;
   }
   return ruling;
 };
