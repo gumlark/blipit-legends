@@ -133,12 +133,23 @@ test.describe("Classic Manager Mode", () => {
     await showEveryPitch(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     const button = page.getByRole("button", { name: /^substitution$/i });
+    const change = page.getByRole("button", { name: /^change pitcher$/i });
 
     await button.click();
-    await page.getByRole("button", { name: /^change pitcher$/i }).click();
+    await expect(change).toBeEnabled();
+    await change.click();
     await expect(logOf(page)).toContainText(/now pitching/);
+    await expect(panelOf(page)).toContainText("Issue an intentional walk?");
+
+    // The new reliever owes three batters, but a hitter can still come off the bench.
     await button.click();
-    await page.getByRole("button", { name: /^sub in$/i }).click();
+    await expect(change).toBeDisabled();
+    await expect(change).toHaveAccessibleDescription(
+      "The pitcher must face 3 more batters or finish the half-inning.",
+    );
+    const subIn = page.getByRole("button", { name: /^sub in$/i });
+    await expect(subIn).toBeEnabled();
+    await subIn.click();
     await expect(logOf(page)).toContainText(/ in for /);
     await expect(panelOf(page)).toContainText("Issue an intentional walk?");
 

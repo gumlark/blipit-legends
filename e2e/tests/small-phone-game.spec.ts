@@ -17,6 +17,8 @@ test.describe("Classic game on a small phone", { tag: "@desktop-only" }, () => {
     expect(field.height).toBeGreaterThan(130);
     expect(field.y + field.height).toBeLessThanOrEqual(stats.y);
     const pause = (await page.getByRole("button", { name: /^pause/i }).boundingBox())!;
+    expect(pause.width).toBeGreaterThanOrEqual(44);
+    expect(pause.height).toBeGreaterThanOrEqual(44);
     expect(pause.y).toBeGreaterThan(field.y + field.height);
     expect(pause.y + pause.height).toBeLessThanOrEqual(stats.y);
 
