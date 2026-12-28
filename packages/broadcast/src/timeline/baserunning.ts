@@ -249,7 +249,23 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
     const heading = yawToward(bagSpot(0), bagSpot(to));
     const place = offsetBy(bagSpot(to), heading, 0, -BAG_HALF - 0.21 * actor.scale);
     const via = [...bags.slice(0, -1).map(bagSpot), place];
-    actor.go({ t0: start, t1: run.secondBasePlant + 0.18, via, from: speed });
+    // Settlement can be much later. Brake on the approach so the shoe
+    // can plant while the hips are still moving through the last step.
+    const t1 = run.secondBasePlant + 0.18;
+    // Each linear ramp costs half its duration at cruising speed. For
+    // a direct advance, budget for 11 m/s. If even the usual 0.9 + 0.6 s
+    // ramps need more, keep the original gait. Do not invent an earlier
+    // jump or accelerate harder to make room for the stop.
+    const cruise = distance(actor.where(start).at, place) / 11;
+    const budget = 2 * (t1 - start - cruise);
+    const ramp = 0.7;
+    const approach =
+      from === "batter"
+        ? { brake: 1.04 }
+        : budget >= 1.5
+          ? { ramp, brake: Math.min(1.04, budget - ramp) }
+          : {};
+    actor.go({ t0: start, t1, via, from: speed, ...approach });
     actor.track.secondBasePlant = run.secondBasePlant;
     return;
   }

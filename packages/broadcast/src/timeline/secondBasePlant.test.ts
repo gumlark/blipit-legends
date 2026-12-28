@@ -6,7 +6,7 @@ import { REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
 import { solveTorso } from "@blipit/scene3d/motion/solver";
 import { addScaled } from "@blipit/scene3d/motion/vec";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
-import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { expect, it } from "vitest";
@@ -95,6 +95,8 @@ it.each([
   [140, 6, "batter", "double"],
   [140, 67, "batter", "double"],
   [1, 59, "runner_1", "ground_out"],
+  [10, 152, "runner_1", "single"],
+  [10, 177, "runner_1", "ground_out"],
 ] as const)(
   "plants the standing runner on second in game %i, pitch %i",
   async (seed, pitch, role, result) => {
@@ -134,6 +136,15 @@ it.each([
       ).toBeFalsy();
       const at = contactOf(script) + touch.tick / TICKS;
       checkStop(runner, at);
+      // Measure every direct stop even when nobody covers second. A fixed
+      // landing alone can conceal a full sprint into an abrupt stop.
+      let hardest = 0;
+      for (let tick = -TICKS; tick <= 0; tick++) {
+        const t = at + tick / TICKS;
+        const lost = sampleRoot(runner, t).speed - sampleRoot(runner, t + 0.2).speed;
+        hardest = Math.max(hardest, lost / 0.2);
+      }
+      expect(hardest).toBeLessThanOrEqual(11);
       checkRoom(runner, at, script.actors);
     }
   },
