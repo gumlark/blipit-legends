@@ -1188,11 +1188,12 @@ const squat = (pose: BodyPose): BodyPose => {
 // standing finish the landing is the last one. Use the approaching cleat
 // from the unmodified stride and leave it planted as the hips settle.
 const landings = new WeakMap<ActorTrack, { side: Side; leaves: number }>();
-const stepOntoSecond = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
-  const touch = track.secondBasePlant;
+const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
+  const plant = track.standingPlant;
   const swing = 0.17;
-  if (touch === undefined || t <= touch - swing) return pose;
-  const [x, z] = BAGS[1];
+  if (!plant || t <= plant.at - swing) return pose;
+  const { bag, at: touch } = plant;
+  const [x, z] = BAGS[bag];
   const scale = track.physique.height;
   let landing = landings.get(track);
   if (!landing) {
@@ -1204,9 +1205,14 @@ const stepOntoSecond = (track: ActorTrack, root: Root, pose: BodyPose, t: number
   }
   const { side, leaves } = landing;
   if (t >= leaves) return pose;
-  // Approach from first. Plant on the near half, in the same lane as the hip.
+  // Rotate the near half of the bag and the foot lanes a quarter turn at third.
   const left = side === "l";
-  const target = toLocal(root, scale, [x + (left ? 0 : 0.16), BAG_TOP, z + (left ? 0.16 : 0)]);
+  const [dx, dz] = left ? [0, 0.16] : [0.16, 0];
+  const target = toLocal(root, scale, [
+    x + (bag === 1 ? dx : dz),
+    BAG_TOP,
+    z + (bag === 1 ? dz : -dx),
+  ]);
   const k = clamp01(Math.min(1 + (t - touch) / swing, (leaves - t) / swing));
   const ankle = left ? "footL" : "footR";
   const sole = solePoint(pose, side);
@@ -1286,7 +1292,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
-  if (track.secondBasePlant !== undefined) pose = stepOntoSecond(track, root, pose, t);
+  if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   const onBall = graspAt(track, t);
   return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };
