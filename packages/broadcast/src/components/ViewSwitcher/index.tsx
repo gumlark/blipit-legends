@@ -74,7 +74,7 @@ export function useViewSwitcher(
   const choose = (target: Presentation) => {
     // Keep the current play visible through the ruling instead of swapping
     // the interactive field underneath a paused or moving selection.
-    if (playback?.playing && (target === "field" || current === "field")) {
+    if (playback?.playing && target !== current) {
       setRequest({ target, from: current, game: playback.game });
       return;
     }
@@ -136,30 +136,32 @@ export function useViewSwitcher(
           Show field
         </FieldToggle>
       )}
-      {queued && (
-        <>
-          <Reason role="status">
+      <Reason role="status">
+        {queued && (
+          <>
             {names[queued]} after this play.{playback?.paused && " Resume to finish the play."}
-          </Reason>
-          <Cancel
-            type="button"
-            onClick={() => {
-              setRequest(null);
-              picker.current
-                ?.querySelector<HTMLInputElement>('input[type="radio"]:checked')
-                ?.focus();
-            }}
-          >
-            Cancel switch
-          </Cancel>
-        </>
+          </>
+        )}
+      </Reason>
+      {queued && (
+        <Cancel
+          type="button"
+          onClick={() => {
+            setRequest(null);
+            picker.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
+          }}
+        >
+          Cancel switch
+        </Cancel>
       )}
-      {note && (
-        <Reason id={reasonId} role="status" data-testid="broadcast-unavailable">
-          {unavailableReason !== null ? "TV is unavailable. " : ""}
-          {note}
-        </Reason>
-      )}
+      <Reason id={reasonId} role="status" data-testid={note ? "broadcast-unavailable" : undefined}>
+        {note && (
+          <>
+            {unavailableReason !== null ? "TV is unavailable. " : ""}
+            {note}
+          </>
+        )}
+      </Reason>
     </Picker>
   );
 }

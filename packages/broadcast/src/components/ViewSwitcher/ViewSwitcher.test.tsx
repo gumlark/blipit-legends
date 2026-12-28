@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "styled-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type GameView, ViewSwitcher } from ".";
+import { type GameView, useViewSwitcher, ViewSwitcher } from ".";
 
 const tv = () => screen.getByRole("radio", { name: "TV (3D)" });
 const radio = () => screen.getByRole("radio", { name: "Radio" });
@@ -140,5 +140,92 @@ describe("ViewSwitcher", () => {
     );
     await user.click(tv());
     expect(changed).toHaveBeenCalledWith("broadcast");
+  });
+
+  it.each([false, true])(
+    "queues TV to remembered audio during playback (paused: %s), with cancellation",
+    async (paused) => {
+      localStorage.setItem(
+        "broadcastSettings",
+        JSON.stringify({ watching: "tv", radioDisplay: "audio" }),
+      );
+      const changed = vi.fn();
+      function Toolbar({ playing }: { playing: boolean }) {
+        const [view, setView] = React.useState<GameView>("broadcast");
+        return (
+          <ThemeProvider theme={theme}>
+            {useViewSwitcher(
+              {
+                view,
+                onViewChange: (next) => {
+                  changed(next);
+                  setView(next);
+                },
+              },
+              { playing, paused, game: "game" },
+            )}
+          </ThemeProvider>
+        );
+      }
+      const user = userEvent.setup();
+      const ui = render(<Toolbar playing />);
+      const [queueStatus, availabilityStatus] = screen.getAllByRole("status");
+      expect(queueStatus).toBeEmptyDOMElement();
+      expect(availabilityStatus).toBeEmptyDOMElement();
+      const before = localStorage.getItem("broadcastSettings");
+
+      await user.click(radio());
+      expect(screen.getAllByRole("status")[0]).toBe(queueStatus);
+      expect(queueStatus).toHaveTextContent(
+        paused
+          ? "Audio only after this play. Resume to finish the play."
+          : "Audio only after this play.",
+      );
+      expect(tv()).toBeChecked();
+      expect(localStorage.getItem("broadcastSettings")).toBe(before);
+      expect(changed).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Cancel switch" }));
+      expect(queueStatus).toBeEmptyDOMElement();
+      expect(tv()).toHaveFocus();
+      ui.rerender(<Toolbar playing={false} />);
+      expect(changed).not.toHaveBeenCalled();
+
+      ui.rerender(<Toolbar playing />);
+      await user.click(radio());
+      ui.rerender(<Toolbar playing={false} />);
+      expect(changed).toHaveBeenCalledOnce();
+      expect(changed).toHaveBeenCalledWith("broadcast");
+      expect(radio()).toBeChecked();
+      expect(field()).not.toBeChecked();
+      expect(queueStatus).toBeEmptyDOMElement();
+    },
+  );
+
+  it("keeps the availability status mounted as messages appear, change and clear", () => {
+    const renderPicker = (unavailableReason: string | null, lastFailure: string | null = null) => (
+      <ThemeProvider theme={theme}>
+        <ViewSwitcher
+          view="broadcast"
+          onViewChange={vi.fn()}
+          unavailableReason={unavailableReason}
+          lastFailure={lastFailure}
+        />
+      </ThemeProvider>
+    );
+    const ui = render(renderPicker(null));
+    const status = screen.getAllByRole("status")[1];
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.queryByTestId("broadcast-unavailable")).toBeNull();
+    ui.rerender(renderPicker("No WebGL 2."));
+    expect(screen.getByTestId("broadcast-unavailable")).toBe(status);
+    expect(status).toHaveTextContent("TV is unavailable. No WebGL 2.");
+    ui.rerender(renderPicker(null, "Lost connection."));
+    expect(screen.getByTestId("broadcast-unavailable")).toBe(status);
+    expect(status).toHaveTextContent("Lost connection.");
+    ui.rerender(renderPicker(null));
+    expect(screen.getAllByRole("status")[1]).toBe(status);
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.queryByTestId("broadcast-unavailable")).toBeNull();
   });
 });
