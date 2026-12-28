@@ -18,6 +18,10 @@ export interface Chaser {
 const REACH = 3.4;
 const GRABS = 1.9;
 const HANDS = 1.5;
+/** Fans can shuffle along their row, then lean an arm's length in any direction. */
+const SHUFFLE = 1.3;
+const ARM = 0.65;
+const approach = (seconds: number): number => ease((seconds - 0.7) / 0.9);
 /** How many get down on the floor for a loose ball; the rest have no room to. */
 const DIVERS = 4;
 /** Seconds before it lands that the quickest are out of their seats. */
@@ -60,7 +64,7 @@ interface Landing {
   starts: number;
   seed: number;
   /** Leaves out some people altogether. */
-  mayJoin?: (seat: Seat) => boolean;
+  mayJoin?: (seat: Seat, i: number) => boolean;
 }
 
 /** What each person near a landing ball does, by their number. */
@@ -73,30 +77,43 @@ export const planScramble = (
   people.forEach(({ seat }, i) => {
     const dx = x - seat.x;
     const dz = z - seat.z;
+    if (Math.abs(dx) > REACH || Math.abs(dz) > REACH) return;
     const metres = Math.hypot(dx, dz);
     if (metres > REACH || Math.abs(seat.y + HANDS - y) > 2) return;
-    if (mayJoin && !mayJoin(seat)) return;
+    if (mayJoin && !mayJoin(seat, i)) return;
     fans.push({ i, seat, metres, aside: dx * Math.cos(seat.yaw) - dz * Math.sin(seat.yaw) });
   });
   fans.sort((a, b) => a.metres - b.metres);
 
   const land = lands - at;
   const p = (channel: number): number => pick(seed, Math.round(x * 100), channel);
-  const clean = p(1) < 0.45;
+  // Never give a souvenir to a bystander across a row, on another tier or too
+  // far down the line. Empty seats can leave the ball without a winner.
+  const reaches = ({ metres, aside, seat }: Fan, progress: number): boolean => {
+    if (metres > GRABS) return false;
+    const across = metres * metres - aside * aside;
+    const along = Math.abs(aside) - Math.min(SHUFFLE, Math.abs(aside)) * progress;
+    const height = seat.y + HANDS - y;
+    return across + along * along + height * height <= ARM * ARM;
+  };
+  const recipient = fans.find((fan) => reaches(fan, 1));
+  const clean =
+    recipient !== undefined && land >= 0.7 && reaches(recipient, approach(land)) && p(1) < 0.45;
   const loose = clean ? 0.15 : 1.5 + p(2) * 1.2;
   const back = lands + loose + 1.7;
   const crowded = new Map<string, number>();
   const plan = new Map<number, Chaser>();
-  fans.forEach(({ i, seat, metres, aside }, rank) => {
+  fans.forEach((fan, rank) => {
+    const { i, seat, metres, aside } = fan;
     const own = (channel: number): number => pick(seed, i, channel);
     // The farther away, the fewer bother to get up.
-    const winner = rank === 0;
+    const winner = recipient?.i === i;
     if (!winner && metres > GRABS && own(10) > 0.75 * (1 - (metres - GRABS) / (REACH - GRABS)))
       return;
-    const grabs = winner || metres < GRABS;
+    const grabs = reaches(fan, 1);
     const up = grabs ? "clap_high_open" : "stand";
     const keys: Key[] = [[0, up]];
-    if (!clean && rank < DIVERS) {
+    if (!clean && grabs && rank < DIVERS) {
       const dive = land + 0.3 + own(3) * 0.3;
       for (let k = 0; dive + k * 0.55 < land + loose; k++)
         keys.push([dive + k * 0.55, (k + rank) % 2 ? "stoop_right" : "stoop_left"]);
@@ -118,8 +135,8 @@ export const planScramble = (
     const line = `${seat.section}:${seat.row}:${side}`;
     const before = crowded.get(line) ?? 0;
     crowded.set(line, before + 1);
-    const stops = winner ? 0 : ELBOWS * (before + 0.8);
-    const by = grabs ? side * Math.min(1.3, Math.max(0, Math.abs(aside) - stops)) : 0;
+    const stops = winner && before === 0 ? 0 : ELBOWS * (before + 0.8);
+    const by = grabs ? side * Math.min(SHUFFLE, Math.max(0, Math.abs(aside) - stops)) : 0;
     plan.set(i, {
       reaction: {
         kind: "scramble",
@@ -134,7 +151,7 @@ export const planScramble = (
         },
       },
       // Everyone squeezes up and spreads out together, so nobody passes through a neighbour.
-      shift: (time) => by * ease((time - at - 0.7) / 0.9) * (1 - ease(time - back)),
+      shift: (time) => by * approach(time - at) * (1 - ease(time - back)),
     });
   });
   return plan;

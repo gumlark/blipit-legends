@@ -55,6 +55,7 @@ const SubstitutionButton: React.FunctionComponent<{
     playerOverrides,
     substitutedOut,
     pitcherBattersFaced,
+    pitcherMinimumRemaining,
     atBat,
     baseLayout,
     baseRunnerIds,
@@ -99,6 +100,7 @@ const SubstitutionButton: React.FunctionComponent<{
           substitutedOut={substitutedOut[managedTeam]}
           pitcherRoles={pitcherRoles}
           pitcherBattersFaced={pitcherBattersFaced[managedTeam]}
+          pitcherMinimumRemaining={pitcherMinimumRemaining?.[managedTeam]}
           runnerIds={
             atBat === managedTeam
               ? (baseRunnerIds ?? []).map((id, base) => (baseLayout[base] ? id : null))

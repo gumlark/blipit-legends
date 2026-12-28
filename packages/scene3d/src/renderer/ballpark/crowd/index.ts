@@ -4,7 +4,7 @@ import type { Vec3 } from "../../../field/geometry";
 import type { CrowdReaction } from "../../../timeline/types";
 import type { CrowdMusic, DrawFieldLogo } from "../../types";
 import type { QualityLevel, TeamLook } from "../../types";
-import { buildSeats, type Seat, SECTIONS } from "../stands";
+import { buildSeats, SECTIONS } from "../stands";
 import { pick, seedOf } from "../variety";
 import { createView, sharpness, type VisibleSection } from "../visibility";
 import { type Batch, createBatches, FLOATS } from "./batches";
@@ -508,16 +508,23 @@ export const createCrowd = ({
       const known = chase !== null && spot.every((v, k) => v === chase!.spot[k]);
       const drift = known ? lands - chase!.lands : Infinity;
       if (Math.abs(drift) < NEARLY) return;
+      // Several slow-motion frames can report the same just-landed foul.
+      if (seconds === 0 && drift >= 0 && drift < ADJUSTED) return;
       // Changing speed moves the landing; those already up stay up. A second look starts over.
       const already = Math.abs(drift) < ADJUSTED && chase!.starts <= now;
       const starts = already ? chase!.starts : Math.max(now, lands - NOTICE);
-      const seat = viewer;
-      const mayJoin = seat ? (who: Seat): boolean => mayScramble(who, seat) : undefined;
+
       chase = {
         spot,
         lands,
         starts,
-        plan: planScramble(people, { spot, lands, starts, seed, mayJoin }),
+        plan: planScramble(people, {
+          spot,
+          lands,
+          starts,
+          seed,
+          mayJoin: viewer ? (_seat, i) => !away.has(i) && !quiet.has(i) : undefined,
+        }),
       };
     },
     keepClear: (seat) => {

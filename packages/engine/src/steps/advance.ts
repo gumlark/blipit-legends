@@ -10,7 +10,7 @@ import { AFTER_WALK, FRESH_HALF, NO_STEAL, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
-export const ENGINE_VERSION = "8";
+export const ENGINE_VERSION = "9";
 
 export const createGame = (setup: Setup): Game => {
   for (const sheet of setup.teams) {
@@ -174,6 +174,9 @@ const finishPlay = (work: Work): void => {
     if (ruling.batter === "intentionalWalk") now.asked.push(AFTER_WALK);
   }
   const next = afterPlay(now, setup.rules);
+  // A no-pitch intentional walk also commits a returning pitcher to this half.
+  mound.finishedHalf = next === "halfOver";
+  unmark(game, FRESH_HALF);
   if (next === "goOn") return go(work, { at: "between" });
   mound.shift = false;
   if (next !== "halfOver") refuseWaiting(work);
@@ -197,6 +200,7 @@ const between = (work: Work): void => {
   fillMound(work);
   newBatter(work);
   if (askManagers(work)) return;
+  game.now.teams[fielding(game)].finishedHalf = false;
   unmark(game, FRESH_HALF);
   game.now.pitchNo++;
   go(work, { at: "set" });

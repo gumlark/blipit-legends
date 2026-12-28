@@ -1,4 +1,6 @@
+import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { flight as fly } from "@blipit/scene3d/timeline/ballistics";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
@@ -20,6 +22,54 @@ describe("a ball coming down out of play", () => {
       ball: [flight, { t0: 4, t1: 9, kind: "held", by: "LF", hand: "glove" }],
     };
     expect(comingDown(caught, 2)).toBeNull();
+  });
+
+  it("can react at an exact seat landing revealed only when a recorded foul is dead", () => {
+    const at = handsNear(44, -14)!;
+    const foul: Ball = {
+      revealAt: 4,
+      ball: [
+        fly(1, 3, [0, 1, 0], [30, 8, -9]),
+        { ...fly(3, 4, [30, 8, -9], at), continuation: true },
+        { ...dead, at },
+      ],
+    };
+    expect(comingDown(foul, 3.999)).toBeNull();
+    expect(comingDown(foul, 4)).toEqual({ at, seconds: 0 });
+    expect(comingDown(foul, 4.08)).toEqual({ at, seconds: 0 });
+    expect(comingDown(foul, 5)).toBeNull();
+    expect(comingDown({ ...foul, revealAt: 5 }, 5)).toBeNull();
+    expect(
+      comingDown(
+        { ball: [fly(1, 4, [0, 1, 0], [0, 4, 10]), { ...dead, at: [0, 4, 10] }], revealAt: 4 },
+        4,
+      ),
+    ).toBeNull();
+  });
+
+  it("counts down to the seats before a cosmetic drop, never to the underground endpoint", () => {
+    const at = handsNear(44, -14)!;
+    const drop = fly(4, 4.55, at, [46, -1.5, -16]);
+    const homer: Ball = {
+      revealAt: 2,
+      ball: [fly(1, 4, [0, 1, 0], at), drop, { t0: 4.55, t1: 5, kind: "dead", at: drop.to }],
+    };
+    expect(comingDown(homer, 1.99)).toBeNull();
+    expect(comingDown(homer, 3)).toEqual({ at, seconds: 1 });
+    expect(comingDown(homer, 4.2)).toBeNull();
+    expect(
+      comingDown(
+        {
+          ...homer,
+          ball: [
+            fly(1, 4, [0, 1, 0], [0, 4, -130]),
+            { ...drop, from: [0, 4, -130] },
+            homer.ball[2]!,
+          ],
+        },
+        3,
+      ),
+    ).toBeNull();
   });
 
   it("is gone from view once it is among the fans, but not on the grass", () => {

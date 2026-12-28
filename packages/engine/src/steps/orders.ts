@@ -29,9 +29,23 @@ const takeOverRunner = (game: Game, out: PlayerId, on: PlayerId): boolean => {
   return true;
 };
 
+/** A pitcher who finishes the half can leave until they return. A new arm has no such window. */
+export const pitcherMinimumRemaining = (game: Game, side: Side): number => {
+  const team = game.now.teams[side];
+  // A saved pinch hitter can be awaiting a pitcher when this team takes the field.
+  if (team.bullpen.length && !isPitcher(game, side, team.fielders.P)) return 0;
+  // Earlier saves have no flag. Require evidence this arm actually pitched before the break.
+  const finished =
+    team.finishedHalf ??
+    ((team.pitches > 0 || team.battersFaced > 0) &&
+      (batting(game) === side || game.now.asked.includes(FRESH_HALF)));
+  return finished ? 0 : Math.max(0, 3 - team.battersFaced);
+};
+
 const newArm = (team: Game["now"]["teams"][number]): void => {
   team.pitches = 0;
   team.battersFaced = 0;
+  team.finishedHalf = false;
   team.allowed = 0;
 };
 
@@ -63,10 +77,13 @@ export const bringIn = (
   const atBat = batting(game) === side;
   // A pinch hitter may bat for the pitcher. In the field the mound belongs to relievers.
   if (spot === "P" && (!atBat || slot < 0) && team.bullpen.length > 0) return "notAPitcher";
+  if (spot === "P" && pitcherMinimumRemaining(game, side)) return "threeBatterMinimum";
   if (slot >= 0) team.batting[slot] = on;
   if (spot !== undefined) team.fielders[spot as keyof typeof team.fielders] = on;
   if (spot === "P") {
     newArm(team);
+    // A pinch hitter or runner is only holding the spot until the manager names the next arm.
+    if (atBat) team.finishedHalf = true;
     if (!atBat) freshLook(game, on);
   }
   team.bench = team.bench.filter((id) => id !== on);
@@ -107,6 +124,7 @@ export const changePitcher = (
   const team = game.now.teams[side];
   if (has(team.used, on)) return "alreadyUsed";
   if (!has(team.bullpen, on)) return "notInGame";
+  if (pitcherMinimumRemaining(game, side)) return "threeBatterMinimum";
   const out = team.fielders.P;
   const slot = team.batting.indexOf(out);
   // A pitcher who is also the designated hitter goes on batting.

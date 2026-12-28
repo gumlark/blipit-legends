@@ -39,6 +39,8 @@ type Props = {
   pitcherRoles?: Record<string, PitchingRole>;
   /** Batters faced by the current pitcher (for fatigue display). */
   pitcherBattersFaced?: number;
+  /** Computed by the engine, including the exception for retiring the side. */
+  pitcherMinimumRemaining?: number;
   /** Player on each base, 1st to 3rd, while this team bats. Null where nobody known stands. */
   runnerIds?: (string | null)[];
   /** Why nobody can be substituted yet; null when they can. */
@@ -88,6 +90,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   substitutedOut = [],
   pitcherRoles = {},
   pitcherBattersFaced = 0,
+  pitcherMinimumRemaining = 0,
   runnerIds = [],
   waitReason = null,
   onSubstitute,
@@ -153,6 +156,10 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   const pinchRunnerId = chosenPinchRunnerId === "" ? (runnerBench[0] ?? "") : chosenPinchRunnerId;
   const benchRunnerReady = eligibleBench.includes(pinchRunnerId);
   const currentPitcherId = rosterPitchers[activePitcherIdx] ?? "";
+  const minimumId = React.useId();
+  const minimumApplies = pitcherMinimumRemaining > 0;
+  const blockedBatter = minimumApplies && lineupOrder[selectedLineupIdx] === currentPitcherId;
+  const blockedRunner = minimumApplies && selectedRunner?.id === currentPitcherId;
   // Only show reliever-eligible pitchers that haven't been substituted out.
   const availablePitcherOptions = rosterPitchers
     .map((id, i) => ({ id, idx: i }))
@@ -173,13 +180,13 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
         : "low";
 
   const handleBatterSub = () => {
-    if (waitReason) return;
+    if (waitReason || blockedBatter) return;
     if (!hasBench || !selectedBenchId) return;
     onSubstitute({ kind: "batter", lineupIdx: selectedLineupIdx, benchPlayerId: selectedBenchId });
   };
 
   const handleRunnerSub = () => {
-    if (waitReason || !selectedRunner || !benchRunnerReady) return;
+    if (waitReason || blockedRunner || !selectedRunner || !benchRunnerReady) return;
     onSubstitute({
       kind: "batter",
       lineupIdx: selectedRunner.lineupIdx,
@@ -189,7 +196,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   };
 
   const handlePitcherChange = () => {
-    if (waitReason) return;
+    if (waitReason || minimumApplies) return;
     if (!hasPitcherReplacement) return;
     onSubstitute({ kind: "pitcher", pitcherIdx: selectedPitcherIdx });
   };
@@ -244,7 +251,8 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
             <ActionButton
               type="button"
               onClick={handleBatterSub}
-              disabled={!selectedBenchId || waitReason !== null}
+              aria-describedby={blockedBatter ? minimumId : undefined}
+              disabled={!selectedBenchId || waitReason !== null || blockedBatter}
             >
               Sub In
             </ActionButton>
@@ -289,7 +297,8 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
             <ActionButton
               type="button"
               onClick={handleRunnerSub}
-              disabled={!!waitReason || !selectedRunner || !benchRunnerReady}
+              aria-describedby={blockedRunner ? minimumId : undefined}
+              disabled={!!waitReason || !selectedRunner || !benchRunnerReady || blockedRunner}
             >
               Send In to Run
             </ActionButton>
@@ -299,6 +308,12 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
 
       <Section>
         <SectionTitle>Pitching Change</SectionTitle>
+        {minimumApplies && (
+          <EmptyNote role="status" id={minimumId}>
+            The pitcher must face {pitcherMinimumRemaining} more{" "}
+            {pitcherMinimumRemaining === 1 ? "batter" : "batters"} or finish the half-inning.
+          </EmptyNote>
+        )}
         {rosterPitchers.length > 0 ? (
           <>
             <Row>
@@ -326,6 +341,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                     setSelectedPitcherIdx(Number(e.target.value))
                   }
                   aria-label="Replacement pitcher"
+                  aria-describedby={minimumApplies ? minimumId : undefined}
                 >
                   {availablePitcherOptions.map(({ id, idx }) => (
                     <option key={id} value={idx}>
@@ -338,7 +354,8 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                 <ActionButton
                   type="button"
                   onClick={handlePitcherChange}
-                  disabled={waitReason !== null}
+                  aria-describedby={minimumApplies ? minimumId : undefined}
+                  disabled={waitReason !== null || minimumApplies}
                 >
                   Change Pitcher
                 </ActionButton>

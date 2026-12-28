@@ -286,6 +286,30 @@ describe("createCrowd", () => {
     expect(skipped[Math.floor(3.2 * 30)]).toBe(0);
   });
 
+  it("reacts once to a just-landed foul on Low and stays still with reduced motion", () => {
+    const at = handsNear(44, -14)!;
+    const watching = cameraAt([0, 6, 0], [...at], 12);
+    const film = (repeat: boolean, reduced: boolean) => {
+      const crowd = open("low");
+      crowd.setReducedMotion(reduced);
+      crowd.update(20, watching);
+      const before = snapshot(crowd);
+      for (let frame = 0; frame < 8; frame++) {
+        crowd.expect(repeat || !frame ? { at, seconds: 0 } : null);
+        crowd.update(20 + (frame + 1) / 10, watching);
+      }
+      const after = snapshot(crowd);
+      const attempts = chasing(crowd);
+      crowd.dispose();
+      return { before, after, attempts };
+    };
+    const normal = film(false, false);
+    expect(normal.attempts).toBeGreaterThan(0);
+    expect(film(true, false).after).toEqual(normal.after);
+    const quiet = film(true, true);
+    expect(quiet.after).toEqual(quiet.before);
+  });
+
   it("looks where it is told to", () => {
     const crowd = open("low");
     crowd.update(20, nearStands);
