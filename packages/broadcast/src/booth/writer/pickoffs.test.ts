@@ -102,7 +102,7 @@ describe("the pickoff call", () => {
       }),
       available: 12,
     };
-    expect(throwOver(saved, 2)).toEqual([]);
+    expect(throwOver(saved, 2)).toMatchObject([{ text: "Throw to second!", unrecorded: true }]);
     const tagged = pickoffResult(saved, { ...base, pickoff: { ...back, result: "out" } });
     expect(tagged.map((line) => line.text)).toEqual(["Out at the bag!"]);
     const advanced = pickoffResult(saved, {
@@ -110,7 +110,11 @@ describe("the pickoff call", () => {
       pickoff: { ...back, result: "advance", miss: "throw", attempt: 2 },
       moves: [move],
     });
-    expect(advanced.map((line) => line.text)).toEqual(["And the runner moves up to second."]);
+    expect(advanced).toMatchObject([
+      { text: "The throw gets away!", unrecorded: true },
+      { text: "And the runner moves up to second." },
+    ]);
+    expect(advanced[1].unrecorded).toBeUndefined();
   });
 
   it("names only the penalty that was awarded", () => {
