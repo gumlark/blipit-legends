@@ -1,8 +1,83 @@
 {
+"alternates": {
+"color": {
+"another one in the book walt": [
+"314bc771d8f2"
+],
+"give a big target hold it still": [
+"0416e8def97d"
+],
+"i caught a knuckleball once": [
+"567116287f20"
+],
+"thanks walt i still duck when a foul ball comes straight back": [
+"2935a76bd02b"
+],
+"the rest i chased": [
+"6fcc311f975f"
+]
+},
+"play_by_play": {
+"ball one": [
+"1d66ce939a74",
+"f0c28795130c"
+],
+"ball three": [
+"6c3277d631b6",
+"43ae60dc2ed2"
+],
+"ball two": [
+"44967cf5e0c1",
+"6fbf157b0a83"
+],
+"base hit": [
+"aa455b2f21df",
+"c8b49d2205f0"
+],
+"for jim calder i'm walt brannigan we'll see you back at the park": [
+"497b3f6a7643",
+"3e3abd27be3d"
+],
+"foul ball": [
+"d5c2780f62b7",
+"36a5506f83f9"
+],
+"hit by the pitch": [
+"60738f71e87a",
+"4d1bf76f10b2"
+],
+"in the air": [
+"3c2f500005f5",
+"37fddbc350ac"
+],
+"jim how do you settle a nervous pitcher": [
+"4bc147cec81c"
+],
+"just once": [
+"c22adfba9f44"
+],
+"out at home": [
+"3fc4d27b1fd0",
+"e726a531319d"
+],
+"strike three": [
+"6a629fba9501",
+"43fa42bb49b1"
+],
+"swing and a miss": [
+"c32b63bc6dc6",
+"a5fa7014106a"
+],
+"welcome to the ballpark i'm walt brannigan with former catcher jim calder": [
+"e8d3300ef1ed"
+]
+}
+},
 "clips": {
 "color": {
 "a few i'd get there eventually people sat down": "442c24ef39cc",
 "am i i'll pay for that": "20ba295882c2",
+"another one in the book walt": "441c9af3f08e",
 "anything left in the thermos": "a8465c9e2aaa",
 "are you mad": "5f9d538d5eb3",
 "ask me an easier one": "e705c6212c58",
@@ -17,6 +92,7 @@
 "everybody heard that": "ec38e92d0d0b",
 "for two": "5c61f7fe393a",
 "full count i'd set up late hitters listen for you": "edaf0cbc0607",
+"give a big target hold it still": "5839126b7690",
 "good jump good route great catch": "e833c740e651",
 "good read no hesitation at all": "03a774eef53d",
 "good thing nobody asked me": "3ae53c4472b8",
@@ -29,6 +105,7 @@
 "hit by the pitch no argument he takes his base": "28fe160ee6d1",
 "how did he get to that one": "92c690f0ea05",
 "i begged skip once to leave a pitcher in he said wet dog knows the porch": "6ecd7b2b016e",
+"i caught a knuckleball once": "8c8069591e94",
 "i caught those nicely too": "97bded660289",
 "i had it in there": "fc5d99d2501a",
 "i had it missing": "f3ad511e06b6",
@@ -86,6 +163,7 @@
 "so much for my eyes": "21df5cc87286",
 "soft hands by june lots of omelets": "706c857464f4",
 "thanks walt fresh chalk clean uniforms that won't last": "04850f8acfb2",
+"thanks walt i still duck when a foul ball comes straight back": "0856725074a1",
 "that call got away": "dbd0c7cee906",
 "that is a bold send and the throw won it": "d5ac81812884",
 "that looked good to me": "55e0d2360069",
@@ -109,6 +187,7 @@
 "that's what i had": "621e4e1b11d1",
 "that's why i sit up here": "1365dc90f7ab",
 "the pitcher owes him a steak dinner": "a142acc16ae5",
+"the rest i chased": "6f2655c47557",
 "the umpire beat us both": "891f7246af84",
 "they'd like that one back": "f7be0301803f",
 "those cost a pitcher dinner gus owes me nine": "4660327fc69c",
@@ -576,6 +655,7 @@
 "fooled on the four seamer": "435591b16fdd",
 "fooled on the heater": "d32d21d4db22",
 "fooled on the slider": "2c1bde1b195b",
+"for jim calder i'm walt brannigan we'll see you back at the park": "11a88bc21c0d",
 "for jim calder this is walt brannigan": "2cf3c051fe40",
 "ford is aboard": "5441b505912e",
 "ford is retired": "1ec64301f7ea",
@@ -1042,6 +1122,7 @@
 "jensen is aboard": "4b985a17e708",
 "jensen is retired": "df50cfd21f5d",
 "jensen strikes out": "a03e8a09cef0",
+"jim how do you settle a nervous pitcher": "492f94499544",
 "johnson is aboard": "363f419eea93",
 "johnson is next": "12f88c668b28",
 "johnson is on with a base hit": "43e67de9e5e6",
@@ -1054,6 +1135,7 @@
 "just a little low": "2b4385aec284",
 "just misses": "6f3652e61d48",
 "just off the plate": "0e68da5ac805",
+"just once": "a636741e6e49",
 "just stayed alive on the breaking ball": "63a9f2e988cb",
 "just stayed alive on the curve": "2f34f4c0706b",
 "just stayed alive on the heater": "adc33a0a991c",
@@ -2026,6 +2108,7 @@
 "we've got a pinch hitter": "629f9a2c8f24",
 "we've got a pinch hitter coming up": "6930ef10447d",
 "we've got a pinch runner": "5c8c2e82cabd",
+"welcome to the ballpark i'm walt brannigan with former catcher jim calder": "a05fde681259",
 "well i had to tell somebody": "9a8c3024f889",
 "west is aboard": "40fd1567b2ba",
 "west is next": "e2a8360821b3",
@@ -2139,6 +2222,7 @@
 "07cd6774634c",
 "07e6f1ca18c4",
 "084647667cc6",
+"0856725074a1",
 "085b05300125",
 "08665f0399b0",
 "088444141510",
@@ -2191,6 +2275,7 @@
 "114793420ee2",
 "115e6cef33ac",
 "116a44cc6f9e",
+"11a88bc21c0d",
 "11e23cf00f37",
 "11f33b0333d1",
 "1210eaca9b17",
@@ -2489,6 +2574,7 @@
 "43e67de9e5e6",
 "440df27e079e",
 "4416042121b7",
+"441c9af3f08e",
 "443f32d80de2",
 "447a88c19e40",
 "44a92aa82d76",
@@ -2512,6 +2598,7 @@
 "48e793ed224f",
 "48f63c3c4c49",
 "4920da83c408",
+"492f94499544",
 "494f15a5c2d3",
 "495af32f6124",
 "49722bcbcee1",
@@ -2598,6 +2685,7 @@
 "57a4689b6a9a",
 "57ee44ff4b97",
 "58378a6f819c",
+"5839126b7690",
 "58755f6d3986",
 "58e9b184c795",
 "5903374e8cd8",
@@ -2734,6 +2822,7 @@
 "6e88ede546e8",
 "6ee9398dddec",
 "6eed07a4725c",
+"6f2655c47557",
 "6fa1ed8714eb",
 "6fa9d0a891e8",
 "6fc71d6ee5de",
@@ -2912,6 +3001,7 @@
 "8c5065e72525",
 "8c65ff4df3b0",
 "8c7da7133afe",
+"8c8069591e94",
 "8c9b678305fc",
 "8ccecae97b8b",
 "8d6bc0101de1",
@@ -3064,6 +3154,7 @@
 "a03bf2c43e59",
 "a03e8a09cef0",
 "a04c0e990583",
+"a05fde681259",
 "a08e49bc3ea5",
 "a105ef22df28",
 "a1248e82bf51",
@@ -3096,6 +3187,7 @@
 "a5962a9d3478",
 "a5bcb8775ff8",
 "a5e08c3cd00e",
+"a636741e6e49",
 "a662e30bd22f",
 "a686435e6475",
 "a6e6082213e6",
