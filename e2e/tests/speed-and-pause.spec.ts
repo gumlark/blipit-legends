@@ -1,49 +1,104 @@
 import { expect, test } from "@playwright/test";
 
-import { pauseGame, resumeGame, startGameViaPlayBall, waitForLogLines } from "../utils/helpers";
+import {
+  openBroadcastSpeed,
+  openClassicPanel,
+  pauseGame,
+  playbackButton,
+  resetAppState,
+  resumeGame,
+  startGameViaPlayBall,
+  waitForLogLines,
+} from "../utils/helpers";
+import { installVoices, spokenLines } from "../utils/helpers.voices";
 
-test.describe("Speed slider", { tag: "@desktop-only" }, () => {
-  test("speed slider is visible during an active game", async ({ page }) => {
+test.describe("Radio field playback", { tag: "@desktop-only" }, () => {
+  test("offers the same speeds as TV and Radio", async ({ page }) => {
     await startGameViaPlayBall(page);
-    const slider = page.getByTestId("speed-slider");
-    await expect(slider).toBeVisible({ timeout: 10_000 });
-    await expect(slider).toHaveAttribute("min", "0");
-    await expect(slider).toHaveAttribute("max", "3");
-    await expect(slider).toHaveAttribute("step", "1");
+    const speed = await openBroadcastSpeed(page);
+    await expect(speed).toBeVisible();
+    await expect(speed.locator("option:checked")).toHaveText("Realistic");
+    await expect(speed.locator("option")).toHaveText(["Realistic", "Brisk", "Fast", "Instant"]);
+    await expect(page.getByRole("combobox", { name: "Camera" })).toHaveCount(0);
   });
 
-  test("changing speed slider persists to localStorage", async ({ page }) => {
-    await startGameViaPlayBall(page);
-    const slider = page.getByTestId("speed-slider");
-    await expect(slider).toBeVisible({ timeout: 10_000 });
-
-    // Slide to position 2 (Fast = 150 ms).
-    await slider.fill("2");
-
-    const storedSpeed = await page.evaluate(() => Number(localStorage.getItem("speed")));
-    expect(storedSpeed).toBe(150);
+  test("a saved broadcast pace wins over the old delay and keeps the audio settings", async ({
+    page,
+  }) => {
+    await resetAppState(page);
+    await page.evaluate(() => {
+      localStorage.setItem("speed", "0");
+      localStorage.setItem("broadcastSettings", JSON.stringify({ muted: { booth: true } }));
+    });
+    await startGameViaPlayBall(page, { pacing: "brisk" });
+    await expect(await openBroadcastSpeed(page)).toHaveValue("brisk");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("speed"))).toBe("700");
+    const settings = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("broadcastSettings")!),
+    );
+    expect(settings).toMatchObject({ pacing: "brisk", muted: { booth: true } });
   });
 
-  test("speed slider position 3 sets Instant speed (0 ms)", async ({ page }) => {
-    await startGameViaPlayBall(page);
-    const slider = page.getByTestId("speed-slider");
-    await expect(slider).toBeVisible({ timeout: 10_000 });
+  for (const [label, delay] of [
+    ["Fast", "150"],
+    ["Instant", "0"],
+  ]) {
+    test(`selecting ${label} persists the existing delay`, async ({ page }) => {
+      await startGameViaPlayBall(page);
+      const speed = await openBroadcastSpeed(page);
+      await speed.selectOption({ label });
+      await expect(speed).toHaveValue(label.toLowerCase());
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("speed"))).toBe(delay);
+    });
+  }
 
-    await slider.fill("3");
-
-    const storedSpeed = await page.evaluate(() => Number(localStorage.getItem("speed")));
-    expect(storedSpeed).toBe(0);
-  });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ]) {
+    test(`Pause and speed stay above stats at ${width}px without WebGL`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "WebGL2RenderingContext", { value: undefined });
+      });
+      await startGameViaPlayBall(page);
+      await expect(page.getByTestId("broadcast-unavailable")).toBeVisible();
+      const stats = (await page.getByTestId("game-details").locator("> summary").boundingBox())!;
+      const settings = page.getByRole("button", { name: "Broadcast settings", exact: true });
+      const controls = page.getByTestId("broadcast-transport");
+      await expect(controls).toBeInViewport({ ratio: 1 });
+      const bar = (await controls.boundingBox())!;
+      for (const control of [playbackButton(page), settings]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+        const box = (await control.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y).toBeGreaterThanOrEqual(bar.y);
+        expect(box.y + box.height).toBeLessThanOrEqual(stats.y);
+      }
+      await settings.press("Enter");
+      const speed = page
+        .getByTestId("broadcast-settings")
+        .getByRole("combobox", { name: "Speed", exact: true });
+      await speed.focus();
+      await expect(speed).toBeInViewport({ ratio: 1 });
+      const box = (await speed.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      await speed.press("Home");
+      await expect(speed.locator("option:checked")).toHaveText("Realistic");
+    });
+  }
 });
 
 test.describe("Pause / play button", { tag: "@desktop-only" }, () => {
   test("pause button appears once game starts and is not shown before", async ({ page }) => {
     await startGameViaPlayBall(page);
-    await expect(page.getByTestId("pause-play-button")).toBeVisible({ timeout: 10_000 });
+    await expect(playbackButton(page)).toBeVisible({ timeout: 10_000 });
   });
 
   test("clicking pause stops new log entries from appearing", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "pause-test1" });
+    await startGameViaPlayBall(page, { seed: "pause-test1", pacing: "fast" });
     await waitForLogLines(page, 5);
 
     await pauseGame(page);
@@ -66,7 +121,7 @@ test.describe("Pause / play button", { tag: "@desktop-only" }, () => {
   });
 
   test("resuming after pause allows new log entries", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "pause-test2" });
+    await startGameViaPlayBall(page, { seed: "pause-test2", pacing: "fast" });
     await waitForLogLines(page, 5);
     await pauseGame(page);
 
@@ -85,23 +140,31 @@ test.describe("Pause / play button", { tag: "@desktop-only" }, () => {
   });
 
   test("pause state is reflected in the button aria-label", async ({ page }) => {
-    await startGameViaPlayBall(page);
+    await startGameViaPlayBall(page, { pacing: "fast" });
     await waitForLogLines(page, 3);
 
-    const btn = page.getByTestId("pause-play-button");
-    await expect(btn).toHaveAttribute("aria-label", "Pause game");
+    const btn = playbackButton(page);
+    await expect(btn).toHaveAttribute("aria-label", "Pause");
 
     await pauseGame(page);
-    await expect(btn).toHaveAttribute("aria-label", "Resume game");
+    await expect(btn).toHaveAttribute("aria-label", "Resume");
 
     await resumeGame(page);
-    await expect(btn).toHaveAttribute("aria-label", "Pause game");
+    await expect(btn).toHaveAttribute("aria-label", "Pause");
   });
 });
 
 test.describe("Leaving the page", { tag: "@desktop-only" }, () => {
-  test("the game waits while its tab is hidden, and goes on afterwards", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "hidden-tab" });
+  test("device speech waits while its tab is hidden, and goes on afterwards", async ({ page }) => {
+    // Radio with recorded sound can keep playing in the background. Device speech cannot.
+    await installVoices(page);
+    await startGameViaPlayBall(page, { seed: "hidden-tab", pacing: "fast" });
+    await openClassicPanel(page, "Broadcast settings");
+    await page.getByRole("button", { name: "Unmute announcements and PA" }).click();
+    await page.getByRole("button", { name: "Close broadcast settings" }).click();
+    await expect
+      .poll(async () => (await spokenLines(page)).map(({ by }) => by), { timeout: 30_000 })
+      .toContain("device");
     await waitForLogLines(page, 5);
     const setHidden = (hidden: boolean) =>
       page.evaluate((value) => {

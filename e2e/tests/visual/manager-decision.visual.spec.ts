@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { disableAnimations, importDecision, loadFixture, resetAppState } from "../../utils/helpers";
+import {
+  disableAnimations,
+  importDecision,
+  loadFixture,
+  openClassicPanel,
+  resetAppState,
+} from "../../utils/helpers";
 
 /**
  * Visual regression snapshots for the Manager Decision Panel.
@@ -85,8 +91,7 @@ test.describe(
 // Captures the expanded "Decision Tuning" panel inside the Manager Mode
 // Controls sidebar.  The panel is collapsed by default; this test clicks the
 // toggle to expand it and screenshots the resulting panel.
-// Uses a managed 3–0 count,
-// so the toggle is visible without any extra interaction.
+// Opens Manager at a managed 3–0 count.
 // Restricted to desktop only.
 test.describe(
   "Visual — Decision Tuning panel in Manager Mode Controls",
@@ -105,8 +110,7 @@ test.describe(
     test("decision tuning panel expands and shows controls", async ({ page }) => {
       await importDecision(page, "3-0 count");
 
-      // The fixture has managerMode=true, so the Decision Tuning toggle is
-      // present inside the Manager Mode Controls area immediately after load.
+      await openClassicPanel(page);
       const tuningToggle = page.getByTestId("manager-decision-tuning-toggle");
       await expect(tuningToggle).toBeVisible({ timeout: 10_000 });
 

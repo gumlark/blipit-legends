@@ -4,7 +4,9 @@ import {
   advanceWizardStep,
   createAutogenSeason,
   createMixedManagedSeason,
+  gameScore,
   importTeamsFixture,
+  openClassicPanel,
   resetAppState,
 } from "../utils/helpers";
 
@@ -28,8 +30,9 @@ test.describe("League QA — watch-mode spectator gating", () => {
       await expect(watchButton).toBeVisible({ timeout: 15_000 });
       await watchButton.click();
 
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+      await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
       // Spectator sessions must never show the manager-mode toggle.
+      await openClassicPanel(page, "Simulation");
       await expect(page.getByTestId("manager-mode-toggle")).not.toBeVisible();
     },
   );
@@ -87,7 +90,7 @@ test.describe("League QA — managing a generated team", () => {
     await expect(page.getByTestId("managed-team")).toContainText("Your team:");
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("play-next-game-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 30_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 30_000 });
   });
 
   test("is not played for you by another tab", { tag: "@league" }, async ({ page }) => {
@@ -257,7 +260,7 @@ test.describe("League QA — abandon season", () => {
       await page.getByRole("link", { name: "Continue Coast League" }).click();
       await page.getByTestId("simulate-day-button").click();
       await page.getByTestId("play-next-game-button").click();
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 20_000 });
+      await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
       await page.goto("/");
       await expect(page.getByTestId("home-league-row").first()).toContainText("Coast League");
     },

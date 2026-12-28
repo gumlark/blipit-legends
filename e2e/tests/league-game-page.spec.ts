@@ -2,9 +2,13 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   createMixedManagedSeason,
+  gameScore,
+  openClassicPanel,
+  openGameDetails,
   pitchesKept,
   resetAppState,
   seedSaveData,
+  setFixturePacing,
 } from "../utils/helpers";
 
 const dropKeptGames = (page: Page) =>
@@ -17,7 +21,7 @@ const dropKeptGames = (page: Page) =>
 const openNextGame = async (page: Page, button: "play" | "watch") => {
   await page.getByTestId("simulate-day-button").click();
   await page.getByTestId(`${button}-next-game-button`).click();
-  await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+  await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveURL(/\/game\/league\/[^/]+$/);
 };
 
@@ -25,6 +29,7 @@ const openNextGame = async (page: Page, button: "play" | "watch") => {
 test.describe("League game page", { tag: "@league" }, () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
+    await setFixturePacing(page, "fast");
     await createMixedManagedSeason(page, { name: "Harbor Summer" });
   });
 
@@ -32,13 +37,15 @@ test.describe("League game page", { tag: "@league" }, () => {
     await openNextGame(page, "play");
     const address = page.url();
     const managerMode = page.getByTestId("manager-mode-toggle");
+    await openClassicPanel(page);
     await expect(managerMode).toBeChecked();
     await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
 
     await page.reload();
 
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(address);
+    await openClassicPanel(page);
     await expect(managerMode).toBeChecked();
     // Continued, not started again: a fresh start is kept at pitch 0.
     expect(await pitchesKept(page)).toBeGreaterThan(0);
@@ -49,6 +56,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     await openNextGame(page, "play");
     const team = page.getByTestId("managed-team-name");
     const expectOwnTeam = async () => {
+      await openClassicPanel(page);
       await expect(team).toHaveText(own);
       await expect(page.getByRole("combobox", { name: "Team" })).toHaveCount(0);
       await page.getByRole("button", { name: "Substitution", exact: true }).click();
@@ -73,31 +81,33 @@ test.describe("League game page", { tag: "@league" }, () => {
       localStorage.setItem("managedTeam", String(kept.setup.managedTeam));
     });
     await page.goto(address);
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     await expectOwnTeam();
   });
 
   test("leaving leads to the schedule, and the game continues from there", async ({ page }) => {
     await openNextGame(page, "watch");
     const address = page.url();
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+    await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(5);
     await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("season-schedule")).toBeVisible();
 
     await page.getByTestId(`watch-game-${address.split("/").pop()}`).click();
     await expect(page).toHaveURL(address);
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(gameScore(page)).toBeVisible();
     expect(await pitchesKept(page)).toBeGreaterThan(5);
 
     // The plain game address brings the last game back too, at its own address.
     await page.goto("/game");
     await expect(page).toHaveURL(address);
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(gameScore(page)).toBeVisible();
   });
 
   test("two games that were left both go on where they were", async ({ page }) => {
     await page.goto(`${page.url()}/schedule`);
+    // Two independent six-pitch checkpoints, including a possible manager decision.
+    test.setTimeout(165_000);
     const playButton = page.locator('[data-testid^="play-game-"]');
     await expect(playButton).toHaveCount(1);
     const managed = (await playButton.getAttribute("data-testid"))!.slice("play-game-".length);
@@ -112,7 +122,7 @@ test.describe("League game page", { tag: "@league" }, () => {
       );
     const playUntilLeft = async (button: string, id: string, leave: () => Promise<unknown>) => {
       await page.getByTestId(`${button}-game-${id}`).click();
-      await expect.poll(() => pitchesKept(page, id), { timeout: 30_000 }).toBeGreaterThan(5);
+      await expect.poll(() => pitchesKept(page, id), { timeout: 60_000 }).toBeGreaterThan(5);
       await leave();
       await expect(page.getByTestId(`${button}-game-${id}`)).toContainText("Continue");
       return pitchesKept(page, id);
@@ -128,14 +138,15 @@ test.describe("League game page", { tag: "@league" }, () => {
     expect(await pitchesKept(page, watched)).toBe(watchedAt);
 
     await page.getByTestId(`play-game-${managed}`).click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(gameScore(page)).toBeVisible();
+    await openClassicPanel(page);
     await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
     expect(await pitchesKept(page, managed)).toBeGreaterThanOrEqual(managedAt);
   });
 
   test("the season page continues a left game, and asks before simulating it", async ({ page }) => {
     await openNextGame(page, "play");
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+    await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(5);
     const left = await pitchesKept(page);
     await page.getByTestId("back-to-home-button").click();
     await page.getByRole("button", { name: "Back to season" }).click();
@@ -152,7 +163,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     // Looking for games that were left takes a moment.
     await expect.poll(() => asked).toEqual([expect.stringContaining("from the start")]);
     await page.getByTestId("play-next-game-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left);
   });
 
@@ -165,7 +176,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     await page.goto(address);
     const notice = page.getByTestId("league-game-notice");
     await expect(notice).toContainText("This game hasn't been played yet.");
-    await expect(page.getByTestId("scoreboard")).toHaveCount(0);
+    await expect(gameScore(page)).toHaveCount(0);
 
     await notice.getByRole("button", { name: "← Schedule" }).click();
     await page.getByRole("button", { name: /back/i }).first().click();
@@ -175,7 +186,7 @@ test.describe("League game page", { tag: "@league" }, () => {
 
     await page.goto(address);
     await expect(notice).toContainText("Final score.");
-    await expect(page.getByTestId("scoreboard")).toHaveCount(0);
+    await expect(gameScore(page)).toHaveCount(0);
     await notice.getByRole("button", { name: "Go to the schedule" }).click();
     await expect(page.getByTestId("season-schedule")).toBeVisible();
     // The season has advanced to day two. The button should still reveal day one's result.
@@ -184,14 +195,13 @@ test.describe("League game page", { tag: "@league" }, () => {
   });
 
   test("a finished game stays finished when the page is reloaded at once", async ({ page }) => {
-    await page.evaluate(() => {
-      localStorage.setItem("speed", "0");
-      localStorage.setItem("_e2eNoInningPause", "1");
-    });
+    await setFixturePacing(page, "instant");
+    await page.evaluate(() => localStorage.setItem("_e2eNoInningPause", "1"));
     await openNextGame(page, "watch");
-    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 90_000 });
+    await openGameDetails(page);
     // Runs, hits and errors end each team's line.
-    const runs = (await page.getByTestId("scoreboard").getByRole("row").allInnerTexts())
+    const runs = (await page.getByTestId("score-table").getByRole("row").allInnerTexts())
       .map((row) => row.trim().split(/\s+/).slice(-3))
       .filter((cells) => cells.every((cell) => /^\d+$/.test(cell)))
       .map(([run]) => run);
@@ -200,7 +210,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     await page.reload();
 
     await expect(page.getByText("Final score.")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("scoreboard")).toHaveCount(0);
+    await expect(gameScore(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Go to the schedule" }).click();
     const results = page.getByRole("link", { name: /Open the box score/ });
     await expect(results.filter({ hasText: runs.join("–") })).not.toHaveCount(0);
@@ -215,7 +225,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     await openNextGame(page, "play");
     // A browser tells the worker the address a tab was loaded at, not the one it moved on to.
     await page.reload();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     const otherTab = await context.newPage();
     await otherTab.goto("/leagues");
     await otherTab.evaluate(() => navigator.serviceWorker.ready);
@@ -263,7 +273,7 @@ test.describe("League game page", { tag: "@league" }, () => {
 /** Preserve the actual teams, game id, manager choice and lineup from the live schedule.
  * Earlier versions wrote this snapshot as a user-visible save, without an engine checkpoint. */
 const seedLeagueSave = async (page: Page) => {
-  await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+  await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(5);
   const address = page.url();
   const id = address.split("/").pop()!;
   await page.goto("/leagues");
@@ -309,6 +319,7 @@ test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
   test.use({ serviceWorkers: "block" });
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
+    await setFixturePacing(page, "fast");
     await createMixedManagedSeason(page, { name: "Harbor Summer" });
   });
 
@@ -326,9 +337,9 @@ test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
 
     const note = page.getByText("Copy of a league game");
     await expect(note).toBeVisible();
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(gameScore(page)).toBeVisible();
     await page.reload();
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(gameScore(page)).toBeVisible();
     await expect(note).toBeVisible();
   });
 
@@ -345,7 +356,8 @@ test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
       .click();
 
     await expect(page).toHaveURL(address);
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
+    await openClassicPanel(page);
     await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
     await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
     expect(await pitchesKept(page)).toBeGreaterThan(5);
