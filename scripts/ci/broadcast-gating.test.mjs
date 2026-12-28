@@ -48,17 +48,81 @@ test("broadcast selection runs for missing or matching package filters", () => {
   }
 });
 
-test("required build accepts only expected broadcast skips", () => {
+test("engine coverage sharding follows package selection", () => {
+  const script = scriptAfter("Select engine coverage shards");
+  const dir = mkdtempSync(join(tmpdir(), "engine-coverage-selection-"));
+  try {
+    for (const [packages, expected] of [
+      ["", "true"],
+      ["none", "false"],
+      ["--filter=@blipit/league", "false"],
+      ["--filter=@blipit/engine", "true"],
+      ["--filter=@blipit/engine --filter=@blipit/broadcast", "true"],
+      ["--filter=@blipit/engine-extra", "false"],
+    ]) {
+      const output = join(dir, `${expected}-${packages.length}`);
+      const result = run(script, { PACKAGES: packages, GITHUB_OUTPUT: output });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(readFileSync(output, "utf8").trim(), `needed=${expected}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("remaining package coverage excludes engine and broadcast only", () => {
+  const script = scriptAfter("Test remaining package coverage");
+  const capture = `yarn() { printf '<%s>\\n' "$@"; }\n${script}`;
+  for (const [packages, expected] of [
+    [
+      "",
+      [
+        "<packages:test:coverage>",
+        "<--filter=!@blipit/broadcast>",
+        "<--filter=!@blipit/engine>",
+      ].join("\n"),
+    ],
+    ["--filter=@blipit/engine", ""],
+    [
+      "--filter=@blipit/engine --filter=@blipit/league",
+      ["<packages:test:coverage>", "<--filter=@blipit/league>"].join("\n"),
+    ],
+    [
+      "--filter=@blipit/broadcast --filter=@blipit/league",
+      ["<packages:test:coverage>", "<--filter=@blipit/league>"].join("\n"),
+    ],
+  ]) {
+    const result = run(capture, { PACKAGES: packages });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), expected);
+  }
+});
+
+test("required build accepts only expected coverage skips", () => {
   assert.match(
     workflow,
     /needs: \[select-broadcast\]\s+if: needs\.select-broadcast\.outputs\.needed == 'true'/,
   );
   assert.match(workflow, /needs: \[select-broadcast, broadcast\]/);
+  assert.match(workflow, /engine-coverage-merge/);
   const script = scriptAfter("The tests and the build have passed");
-  const good = { UNIT: "success", PACKAGES: "success", SELECTION: "success" };
+  const good = {
+    UNIT: "success",
+    PACKAGES: "success",
+    SELECTION: "success",
+    BROADCAST_NEEDED: "false",
+    BROADCAST: "skipped",
+    BROADCAST_COVERAGE: "skipped",
+    ENGINE_COVERAGE_NEEDED: "false",
+    ENGINE_COVERAGE: "skipped",
+  };
   for (const [overrides, success] of [
     [{ BROADCAST_NEEDED: "true", BROADCAST: "success", BROADCAST_COVERAGE: "success" }, true],
     [{ BROADCAST_NEEDED: "false", BROADCAST: "skipped", BROADCAST_COVERAGE: "skipped" }, true],
+    [{ ENGINE_COVERAGE_NEEDED: "true", ENGINE_COVERAGE: "success" }, true],
+    [{ ENGINE_COVERAGE_NEEDED: "true", ENGINE_COVERAGE: "skipped" }, false],
+    [{ ENGINE_COVERAGE_NEEDED: "false", ENGINE_COVERAGE: "success" }, false],
+    [{ ENGINE_COVERAGE_NEEDED: "", ENGINE_COVERAGE: "skipped" }, false],
     [{ BROADCAST_NEEDED: "true", BROADCAST: "skipped", BROADCAST_COVERAGE: "skipped" }, false],
     [{ BROADCAST_NEEDED: "true", BROADCAST: "success", BROADCAST_COVERAGE: "failure" }, false],
     [{ BROADCAST_NEEDED: "false", BROADCAST: "failure", BROADCAST_COVERAGE: "skipped" }, false],
