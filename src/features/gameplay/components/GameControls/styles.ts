@@ -13,6 +13,15 @@ export const Controls = styled.div`
   ${mq.mobile} {
     gap: ${({ theme }) => theme.spacing.s6};
     padding: ${({ theme }) => theme.spacing.xs} 0;
+
+    /* Keep Pause aligned with the view options when the WebGL notice wraps below them. */
+    [data-testid="pause-play-button"]:has(+ [data-testid="view-switcher"]) {
+      align-self: flex-start;
+      margin-top: 3px;
+    }
+    [data-testid="pause-play-button"] + [data-testid="view-switcher"] {
+      flex: 1 1 min-content;
+    }
   }
 `;
 
@@ -205,8 +214,8 @@ export const PausePlayButton = styled.button`
   color: ${({ theme }) => theme.colors.textPrimary};
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
-  width: ${({ theme }) => theme.sizes.icon};
-  height: ${({ theme }) => theme.sizes.icon};
+  width: ${({ theme }) => theme.sizes.btnLg};
+  height: ${({ theme }) => theme.sizes.btnLg};
   display: flex;
   align-items: center;
   justify-content: center;

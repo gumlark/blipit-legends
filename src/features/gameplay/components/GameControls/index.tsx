@@ -272,6 +272,17 @@ const GameControls: React.FunctionComponent<Props> = ({
           />
         </React.Suspense>
         <UpdateButton />
+        {/* Pause stays beside the view switch, ahead of any wrapped 3D notice. */}
+        {!inBroadcast && gameStarted && !gameOver && (
+          <PausePlayButton
+            onClick={handlePauseClick}
+            aria-label={paused ? "Resume game" : "Pause game"}
+            data-testid="pause-play-button"
+            title={paused ? "Resume" : "Pause"}
+          >
+            <Icon name={paused ? "play" : "pause"} />
+          </PausePlayButton>
+        )}
         {onViewChange && (
           <ViewSwitcher
             compact
@@ -284,16 +295,6 @@ const GameControls: React.FunctionComponent<Props> = ({
         {!inBroadcast && (
           <AutoPlayGroup>
             <SpeedRow>
-              {gameStarted && !gameOver && (
-                <PausePlayButton
-                  onClick={handlePauseClick}
-                  aria-label={paused ? "Resume game" : "Pause game"}
-                  data-testid="pause-play-button"
-                  title={paused ? "Resume" : "Pause"}
-                >
-                  <Icon name={paused ? "play" : "pause"} />
-                </PausePlayButton>
-              )}
               <ToggleLabel {...SHOWN_IN_RECORDINGS}>
                 Speed
                 <SpeedSlider

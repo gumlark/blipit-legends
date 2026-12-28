@@ -58,6 +58,8 @@ export const openIn = async (
 const BASE: Record<string, unknown> = {
   teams: ["ct_vis_visitors", "ct_vis_locals"],
   teamLabels: ["Visitors", "Locals"],
+  // The saved closer had just entered. Here both managers may go to the bullpen.
+  pitcherBattersFaced: [18, 3],
   rosterBench: [
     ["vis_ph1", "vis_ph2"],
     ["loc_ph1", "loc_ph2"],
