@@ -33,6 +33,7 @@ import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
 import type { WarmupMoment } from "./warmups";
 import { CLOSE_ENOUGH, roundTheHorn, warmUp } from "./warmups";
+import { weariness } from "./weariness";
 
 type CastMember = ReturnType<typeof castFor>[number];
 type PreKind = "same_batter" | "new_batter" | "new_half" | "stretch" | "opening" | "first_pitch";
@@ -743,6 +744,14 @@ export const assemble = (
         const cut = backToRubber(draft, member, origin, { start, deadline, edits });
         edited ||= cut;
         const pitcher = draft.get("P");
+        // A full walk and turn leave no time for the ordinary idle planner.
+        // With the ball back, a tired pitcher sometimes stops for breath
+        // before reading the sign. Only the pre-pitch state can affect this.
+        if (!edits && kind === "same_batter" && stage?.holder === "P") {
+          const worn = weariness(state);
+          const rest = cosmeticFor(`breath:${member.playerId}:${state.pitchKey}`);
+          if (rest.chance(Math.min(worn, 0.5))) pitcher.play("pitch_spent", pitcher.arrival);
+        }
         // The set can begin 0.4 s before ready. Leave room for the nod at real speed.
         const nod = !edits && stage?.holder === "P" ? pitcher.lasts("pitch_sign_nod") : 0;
         setAfterReturn = pitcher.arrival + nod + 0.4;
