@@ -363,7 +363,13 @@ test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
   test("a saved game opens where it was left, and plays on", async ({ page }) => {
     await installVoices(page);
     await prepare(page);
-    await page.addInitScript(() => localStorage.setItem("speed", "1200"));
+    // Leave time to pause the restored Classic game. Once in TV, use the actual
+    // broadcast pace so this test hears the next calls without a long pre-pitch wait.
+    await page.addInitScript(() => {
+      localStorage.setItem("speed", "1200");
+      const settings = JSON.parse(localStorage.getItem("broadcastSettings") ?? "{}");
+      localStorage.setItem("broadcastSettings", JSON.stringify({ ...settings, pacing: "fast" }));
+    });
     await loadFixture(page, "mid-game-with-rbi.json");
     await pauseGame(page);
     // Classic says where it stopped: a pitch may be thrown before the pause.
