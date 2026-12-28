@@ -65,8 +65,8 @@ const showsIn = (action: GameAction, before: State, after: State, lines: string[
   }
 };
 
-/** Swaps somebody for somebody else and tells whether that shows. Null with nobody to bring in. */
-const substitute = (
+/** Checks a substitution against the new view. Null when the requested move isn't available. */
+export const trySubstitution = (
   game: EngineGameFixture,
   side: 0 | 1,
   roll: (sides: number) => number,
@@ -80,6 +80,8 @@ const substitute = (
   );
   if (roll(2) === 0 && arms.length > 0) {
     const pitcherIdx = rosterPitchers[side].indexOf(pick(roll, arms));
+    // Draw first to preserve the seeded sequence. The lineup panel blocks this change too.
+    if ((game.view().pitcherMinimumRemaining?.[side] ?? 0) > 0) return null;
     const after = game.send({
       type: "make_substitution",
       payload: { teamIdx: side, kind: "pitcher", pitcherIdx },
@@ -135,7 +137,7 @@ export const playRestlessly = (seed: number, lost: string[]): number => {
   for (let i = 0; i < 4000 && !game.view().gameOver; i++) {
     const before = game.view();
     if (roll(40) === 0) {
-      const shown = substitute(game, choices.managedTeam, roll);
+      const shown = trySubstitution(game, choices.managedTeam, roll);
       if (shown !== null) check("substitution", shown);
     }
     if (roll(60) === 0) {
