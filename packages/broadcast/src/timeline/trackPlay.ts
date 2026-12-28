@@ -101,6 +101,8 @@ const LETS_IT_COME = 0.14;
 const RUNS_ONTO = 5;
 /** Seconds in which someone who caught a throw on the run comes to a stop. */
 const SLOWS_DOWN = 0.7;
+/** A later putout needs a separate carry after the catch (see retire). */
+const ONE_STRIDE = 0.3;
 
 const HANDLED = new Set<RecordedStep["type"]>(["fielded", "misplayed", "ballOver"]);
 
@@ -689,15 +691,35 @@ export class Defense {
     const stance = point
       ? stanceForTag(catcher, { point, cover: spot, from: thrownFrom })
       : undefined;
+    let runUntil = arrive;
     if (onTheRun) {
-      // A covering pitcher tagging a runner up the line takes the throw
-      // short of the base. Running all the way to the bag before reaching
-      // back for the tag snaps the body a second time on release.
-      const receive = physicalTag?.tagPoint ? engineSpot : spot;
-      catcher.go({ t0: starts, t1: arrive, via: [receive], carry: true, gait: "run" });
-      catcher.coast(arrive, SLOWS_DOWN);
+      // A pitcher can catch the toss a stride before the force. Put the hips over
+      // the infield corner at the recorded plant, leaving the outside for the runner.
+      const force =
+        to === "P" &&
+        secured &&
+        bag === 0 &&
+        !swipe &&
+        !throwsOn &&
+        this.play.track.calls?.find(
+          (call) =>
+            call.by === next.by &&
+            call.kind === "force" &&
+            call.bag === 1 &&
+            call.contactTick >= next.tick &&
+            call.contactTick < next.tick + TICKS * ONE_STRIDE,
+        );
+      // A tag up the line still takes the throw short of the bag.
+      let receive = physicalTag?.tagPoint ? engineSpot : spot;
+      if (force) {
+        runUntil = this.clock(force.contactTick);
+        catcher.track.firstBaseTouch = runUntil;
+        receive = [FIRST[0] + 2 * bagInset(1), FIRST[1]];
+      }
+      catcher.go({ t0: starts, t1: runUntil, via: [receive], carry: true, gait: "run" });
+      catcher.coast(runUntil, SLOWS_DOWN);
       catcher.sync({ motion: "field_catch_run", marker: "catch", at: arrive, then: "jog" });
-      catcher.loop("stand", arrive + SLOWS_DOWN);
+      catcher.loop("stand", runUntil + SLOWS_DOWN);
     } else {
       const yaw = stance?.yaw ?? yawToward(spot, thrownFrom);
       const planted =
@@ -745,7 +767,7 @@ export class Defense {
     this.free.set(from, leaves + FREE.throw);
     const busy = turns ? lets - takes + FREE.throw : onTheRun ? SLOWS_DOWN : FREE.catch;
     // The fielder can react to a bobble without finishing a clean catch.
-    this.free.set(to, arrive + (secured ? busy : FREE.deflection));
+    this.free.set(to, runUntil + (secured ? busy : FREE.deflection));
     if (swipe && !onTheRun) {
       const { touch = 0.68, catch: gets = 0.36 } = getMotionInfo("field_tag").markers;
       const [x, z] = edgeOf(bag!);
@@ -774,7 +796,7 @@ export class Defense {
     const t = this.clock(out.call?.contactTick ?? out.tick);
     this.outs.push({ id: out.id, t, how: out.how, bag: out.at && ((out.at - 1) as Bag) });
     const { holder } = this;
-    if (!holder || t - holder.since < 0.3) return;
+    if (!holder || t - holder.since < ONE_STRIDE) return;
     const { draft } = this.live;
     const actor = draft.get(holder.role);
     const spot = out.at ? edgeOf((out.at - 1) as Bag) : spotOn(this.wayFor(holder.role), t);

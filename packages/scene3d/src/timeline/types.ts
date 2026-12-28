@@ -87,6 +87,8 @@ export interface ActorTrack {
   reaches: ReachConstraint[];
   /** Times of low releases before the fielder regained their feet. */
   kneeThrows?: number[];
+  /** Seconds at which a pitcher runs through first with the ball. */
+  firstBaseTouch?: number;
   /** Observed positions after the glove loses a sliding catch. */
   spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */

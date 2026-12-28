@@ -218,8 +218,16 @@ const BAGS: readonly GroundPoint[] = [
   HOME,
 ];
 
-/** The bags a runner goes over, where a foot has to come down. */
+/** Where a runner or covering pitcher has to plant a foot. */
 const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[] => {
+  const force = track.firstBaseTouch;
+  if (force !== undefined && force >= seg.t0 && force <= until && RUNS.has(seg.motion)) {
+    // Aim the next step at the middle of first on this journey only.
+    const root = sampleRoot(track, force);
+    const scale = track.physique.height;
+    const [, , ahead] = toLocal(root, scale, [BAGS[0][0], 0, BAGS[0][1]]);
+    return [{ at: root.travelled / scale + ahead, rise: BAG_TOP / scale, left: 0 }];
+  }
   if (track.role !== "batter" && !track.role.startsWith("runner")) return [];
   const scale = track.physique.height;
   const table = travelTable(track);
