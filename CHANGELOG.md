@@ -2,6 +2,11 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.0.2
+
+- On a single to the outfield, the TV camera follows the throw back in and shows runners advancing. Batters who stay at first run straight through the bag instead of appearing to try for second.
+- Announcers recognize soft grounders that bounce almost immediately, even when the ball leaves the bat slightly upward.
+
 ## 3.0.1
 
 - Manager Mode no longer asks about defensive shifts. If you saved while that question was open, play resumes with the normal alignment at the same count.
