@@ -165,6 +165,28 @@ describe("pickoffs on air", () => {
     expect(memory.story()).toBeNull();
   });
 
+  it("keeps repeated return calls in the starter recordings on the fast clock", async () => {
+    const manifest = repositoryPath("public/broadcast/booth/manifest.json");
+    vi.stubGlobal("fetch", async () => new Response(readFileSync(manifest)));
+    const library = createClipLibrary("/");
+    await library.ready();
+    for (const style of ["television", "radio"] as const) {
+      const writer = createCommentaryWriter(undefined, library);
+      for (const base of [1, 2, 3] as const) {
+        const event = play(base, { pickoff: { ...back, base } });
+        const calls = writer.write({ ...request(event, "result", 1.66), style });
+        expect(calls).toHaveLength(1);
+        const [call] = calls;
+        expect(call.speaker).toBe("play_by_play");
+        expect(call.text).toMatch(/^(Safe!|Back in time\.|He's back\.)$/);
+        expect(call.unrecorded).toBeUndefined();
+        expect(call.clips).toHaveLength(1);
+        expect(call.clips).toEqual(library.find(call.speaker, call.text));
+        expect(library.isName(call.clips![0])).toBe(false);
+      }
+    }
+  });
+
   it("uses a recorded tag call where available in the installed pack", async () => {
     const manifest = repositoryPath("public/broadcast/booth/manifest.json");
     vi.stubGlobal("fetch", async () => new Response(readFileSync(manifest)));
