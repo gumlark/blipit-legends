@@ -127,7 +127,11 @@ export function observeMoves(events: readonly GameEvent[]) {
 }
 
 export function measureGame(setup: Setup, physics?: BatPhysics) {
-  const { game, book, closed } = playGame(setup, { physics });
+  return measureResult(setup, playGame(setup, { physics }));
+}
+
+export function measureResult(setup: Setup, result: ReturnType<typeof playGame>) {
+  const { game, book, closed } = result;
   const issues = problemsIn(game, book);
   if (issues.length) throw new Error("Seed " + setup.seed + ": " + issues.join(", "));
   const counts = observeMoves(closed.flatMap((half) => half.events));
