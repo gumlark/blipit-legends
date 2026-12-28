@@ -158,10 +158,11 @@ export const runAsRecorded = (
     const { from } = trip.move;
     const slide = measured(trip.move, to);
     let start = startOf(trip, { to, arrive });
+    let measuredStart = start;
     // A runner racing home can cross standing up. Use the same recorded
     // first step as on a direct slide so the lead does not compress the sprint.
     if (
-      (slide || to === 3) &&
+      (slide || to === 3 || to === 1) &&
       from !== "batter" &&
       to === from + 1 &&
       caughtAt === null &&
@@ -170,7 +171,8 @@ export const runAsRecorded = (
       const bag = bagSpot(to);
       const lead = distance(trip.way[0].at, bag);
       const first = trip.way.findIndex(({ at }) => distance(at, bag) < lead - 0.05);
-      if (first > 0) start = Math.max(earliest, Math.min(start, trip.way[first - 1].t));
+      if (first > 0) measuredStart = Math.max(earliest, Math.min(start, trip.way[first - 1].t));
+      if (slide || to === 3) start = measuredStart;
     }
     // Out of the box a hitter is a few strides up the line already, and running.
     const possible =
@@ -202,10 +204,22 @@ export const runAsRecorded = (
       const speed = Math.max(OUT_OF_BOX, metres / (at - start));
       crossing += (BAG_HALF + RUN_STRIKE * batter.scale) / speed;
     }
+    // Use a recorded first step on direct standing runs, too. Only move the
+    // visual start so neither settlement nor the call changes.
+    const plant =
+      stops &&
+      finish === "round" &&
+      to === 1 &&
+      trip.move.to === to &&
+      arrive > start &&
+      trip.touched.some((touch) => touch.bag === to && touch.t === arrive);
+    if (plant) start = measuredStart;
     runBases(draft, roleOf(trip.move), {
       ...{ from, to, start, finish, arrive: crossing, ballAt, turnLimit },
       slide: slideFor(live, trip.move, to),
       recordedSlide: slide && { track: slide, zero: contactAt },
+      // Keep the settlement and score cues. The shoe gets there before the hips stop.
+      secondBasePlant: plant ? arrive : undefined,
       speed: from === "batter" ? OUT_OF_BOX : undefined,
     });
     return { at, finish, ballAt };

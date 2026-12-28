@@ -1,6 +1,6 @@
 import type { SlideTrack } from "@blipit/engine";
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
-import { bagInset, distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { BAG_HALF, bagInset, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, TAG_BAG } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
@@ -94,6 +94,8 @@ export interface Run {
   around?: (t: number) => GroundPoint;
   /** The lead limb in centimetres on the same clock as the ball. */
   recordedSlide?: { track: SlideTrack; zero: number };
+  /** Recorded standing touch before the runner finishes braking. */
+  secondBasePlant?: number;
   /** What a slide is up against, and where its variety comes from. */
   slide?: { against: SlideAgainst; vary: Cosmetic };
   /** When a fielder has the ball at the last bag: whoever goes past it is back on it by then. */
@@ -241,6 +243,32 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
   const actor = draft.get(role);
   const bags = run.recordedSlide?.track.way === -1 ? [to] : bagsBetween(from, to);
   if (!bags.length) return;
+  if (run.secondBasePlant !== undefined) {
+    // Leave one shoe length behind the near edge for the trailing foot.
+    // Carry the hips through the last step and brake over the whole route.
+    const heading = yawToward(bagSpot(0), bagSpot(to));
+    const place = offsetBy(bagSpot(to), heading, 0, -BAG_HALF - 0.21 * actor.scale);
+    const via = [...bags.slice(0, -1).map(bagSpot), place];
+    // Settlement can be much later. Brake on the approach so the shoe
+    // can plant while the hips are still moving through the last step.
+    const t1 = run.secondBasePlant + 0.18;
+    // Each linear ramp costs half its duration at cruising speed. For
+    // a direct advance, budget for 11 m/s. If even the usual 0.9 + 0.6 s
+    // ramps need more, keep the original gait. Do not invent an earlier
+    // jump or accelerate harder to make room for the stop.
+    const cruise = distance(actor.where(start).at, place) / 11;
+    const budget = 2 * (t1 - start - cruise);
+    const ramp = 0.7;
+    const approach =
+      from === "batter"
+        ? { brake: 1.04 }
+        : budget >= 1.5
+          ? { ramp, brake: Math.min(1.04, budget - ramp) }
+          : {};
+    actor.go({ t0: start, t1, via, from: speed, ...approach });
+    actor.track.secondBasePlant = run.secondBasePlant;
+    return;
+  }
   const way = [
     ...bags.slice(0, -1).map(bagSpot),
     finish === "slide" ? slideEdge(to) : outerEdge(to),

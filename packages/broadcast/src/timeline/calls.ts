@@ -185,6 +185,20 @@ export const showCall = (draft: ScriptDraft): void => {
     holding?.kind === "held" && distance(draft.get(holding.by).where(slides).at, base) < NEAR_BAG;
   const stays = (bag === 0 || near) && landed <= t - LANDED && follows;
   let on = stays ? landed + LANDED : Math.min(t - CUT.call, slides);
+  // On a short feed the bag camera can miss the entire transfer and release.
+  // Hold both runners and the feed until the catch, then go tight for the signal.
+  if (
+    bag === 1 &&
+    !stays &&
+    follows &&
+    holding?.kind === "held" &&
+    landed > on &&
+    landed <= t - LANDED &&
+    landed - on <= CUT.call
+  ) {
+    now.includeRunners = true;
+    on = t - 0.2;
+  }
   const last = showing(on);
   if (!stays && last && last.t > on - SETTLED) {
     // Two cuts in a row are one too many. One that was about to show the runner becomes this one.

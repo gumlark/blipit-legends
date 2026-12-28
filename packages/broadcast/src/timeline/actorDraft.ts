@@ -77,6 +77,8 @@ interface Move {
   carry?: boolean;
   /** Seconds to full speed; without it a short way is started faster than a long one. */
   ramp?: number;
+  /** Minimum seconds to ease into a planted stop, when the run allows it. */
+  brake?: number;
   /** Where the way came from and where it goes on to, so two moves in a row make one curve. */
   behind?: GroundPoint;
   onward?: GroundPoint;
@@ -465,6 +467,7 @@ export class ActorDraft {
     from,
     carry,
     ramp,
+    brake,
     behind,
     onward,
     gait,
@@ -473,7 +476,7 @@ export class ActorDraft {
     watch,
   }: Move): void {
     const here = this.cut(t0);
-    const moved = travel([here.at, ...via], { t0, t1, from, carry, ramp, behind, onward });
+    const moved = travel([here.at, ...via], { t0, t1, from, carry, ramp, brake, behind, onward });
     if (!moved) {
       if (yaw !== undefined) this.face(t0, yaw);
       this.loop(then, t0);
@@ -487,7 +490,7 @@ export class ActorDraft {
     if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
       const set = this.face(t0, heading);
       this.loop("stand", t0);
-      this.go({ t0: set, t1, via, yaw, then, carry, ramp, behind, onward, gait });
+      this.go({ t0: set, t1, via, yaw, then, carry, ramp, brake, behind, onward, gait });
       return;
     }
     // Turn into the run over the first steps instead of snapping.
