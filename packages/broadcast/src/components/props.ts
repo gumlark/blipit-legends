@@ -102,6 +102,7 @@ export interface VoiceControls {
 }
 
 export interface ManagerControls {
+  holdNextPitch?: (held: boolean) => void;
   /** Null in spectator games, where nobody can manage but the AI can still be tuned. */
   controls: React.ComponentProps<typeof ManagerModeControls> | null;
   tuning: React.ComponentProps<typeof ManagerDecisionValuesPanel>;

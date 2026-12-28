@@ -97,6 +97,17 @@ describe("ManagerDecisionValuesPanel", () => {
     expect(lastCall.stealEnabled).toBe(false);
   });
 
+  it("keeps a saved shift setting when editing tactics without offering it as a choice", async () => {
+    const values = { ...DEFAULT_MANAGER_DECISION_VALUES, defensiveShiftEnabled: true };
+    const onChange = vi.fn();
+    render(<ManagerDecisionValuesPanel {...defaultProps} values={values} onChange={onChange} />);
+    await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
+    expect(screen.queryByTestId("defensive-shift-enabled-toggle")).toBeNull();
+    expect(screen.queryByText(/defensive shift/i)).toBeNull();
+    await userEvent.click(screen.getByTestId("bunt-enabled-toggle"));
+    expect(onChange).toHaveBeenCalledWith({ ...values, buntEnabled: !values.buntEnabled });
+  });
+
   it("AI pitching aggressiveness label uses ±4 deadband around default 50 ('Modern')", async () => {
     const renderWithAggressiveness = (val: number) =>
       render(
@@ -138,8 +149,7 @@ describe("ManagerDecisionValuesPanel", () => {
     render(<ManagerDecisionValuesPanel {...defaultProps} />);
     await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
     const triggers = screen.getAllByRole("button").filter((b) => b.textContent?.includes("ⓘ"));
-    // 8 tooltip rows in normal mode.
-    expect(triggers.length).toBe(8);
+    expect(triggers).toHaveLength(7);
     const first = triggers[0]!;
     expect(first.getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(first);
@@ -165,7 +175,7 @@ describe("ManagerDecisionValuesPanel", () => {
       );
     });
 
-    it("hides player-facing controls (steal master switch, offer threshold, bunt, IBB, pinch hitter, defensive shift)", async () => {
+    it("hides player-facing controls and the legacy shift setting", async () => {
       render(<ManagerDecisionValuesPanel {...defaultProps} spectatorMode />);
       await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
       expect(screen.queryByTestId("steal-enabled-toggle")).toBeNull();
@@ -174,6 +184,7 @@ describe("ManagerDecisionValuesPanel", () => {
       expect(screen.queryByTestId("ibb-enabled-toggle")).toBeNull();
       expect(screen.queryByTestId("pinch-hitter-enabled-toggle")).toBeNull();
       expect(screen.queryByTestId("defensive-shift-enabled-toggle")).toBeNull();
+      expect(screen.queryByText(/defensive shift/i)).toBeNull();
     });
 
     it("shows AI steal threshold slider (not disabled)", async () => {

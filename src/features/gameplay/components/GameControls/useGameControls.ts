@@ -69,6 +69,7 @@ export const useGameControls = ({
   // Kept apart, so that coming back never undoes a pause the user chose.
   const away = useAway() && !playsUnseen;
   const browsing = React.useContext(HeaderPanelOpen);
+  const [managerHeld, holdNextPitch] = React.useState(false);
   const paused = pausedByUser || away || browsing;
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
 
@@ -185,7 +186,7 @@ export const useGameControls = ({
     gameOver,
     muted: !broadcasting && volume.announcementVolume === 0,
     speed: presentation ? (presentation.instant ? 0 : BROADCAST_PITCH_DELAY) : safeSpeed,
-    paused: paused || presentation?.ready === false || presentation?.held === true,
+    paused: paused || managerHeld || presentation?.ready === false || presentation?.held === true,
     handlePitch,
     inning,
     atBat,
@@ -229,6 +230,7 @@ export const useGameControls = ({
     setSpeed,
     paused,
     pausedByUser,
+    holdNextPitch,
     setPaused,
     ...volume,
     managerMode: safeManagerMode,

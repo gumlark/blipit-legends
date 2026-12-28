@@ -10,6 +10,8 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
 
+[Live manager draft](../../docs/live-manager.md) records the paused integration. The decision dock accepts a covered state and an optional Other calls handler. The game does not yet enable this entry.
+
 ## What is in it
 
 | Folder            | Purpose                                           |

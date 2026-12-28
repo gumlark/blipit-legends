@@ -11,6 +11,7 @@ import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
+import { Button as CallsButton } from "../LiveManager/styles";
 import { DECISION_TIMEOUT_SEC } from "./constants";
 import DecisionButtons from "./DecisionButtons";
 import { describeDueUpSides } from "./dueUpSides";
@@ -24,20 +25,58 @@ import { CountdownFill, CountdownLabel, CountdownRow, CountdownTrack, Panel } fr
 const TIMED_OUT = { timedOut: true };
 
 type Props = {
+  onOtherCalls?: (opener: HTMLButtonElement, seconds: number) => void;
   strategy: Strategy;
   /** Freezes the auto-skip timer while the decision cannot be seen or play is paused. */
   countdownPaused?: boolean;
 };
 
-const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
+const DecisionPanel: React.FunctionComponent<Props> = ({
+  strategy,
+  countdownPaused = false,
+  onOtherCalls,
+}) => {
   const game = useGameContext();
   const { dispatch, gameInstanceId, pendingDecision, pitchKey } = game;
   const isEngineGame = useIsEngineGame();
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
 
-  // Read by the interval so that pausing does not restart the decision effect (and its chime).
-  const countdownPausedRef = React.useRef(countdownPaused);
-  countdownPausedRef.current = countdownPaused;
+  const time = React.useRef({ remaining: DECISION_TIMEOUT_SEC * 1000 });
+  // Preserve fractional seconds while another surface covers this question.
+  React.useLayoutEffect(() => {
+    time.current = { remaining: DECISION_TIMEOUT_SEC * 1000 };
+  }, [pendingDecision, gameInstanceId, pitchKey]);
+  React.useLayoutEffect(() => {
+    if (!pendingDecision || countdownPaused) return;
+    const clock = time.current;
+    let timer: number | undefined;
+    let since: number | undefined;
+    const stop = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (since !== undefined)
+        clock.remaining = Math.max(0, clock.remaining - Math.max(0, Date.now() - since));
+      since = undefined;
+    };
+    const schedule = () => {
+      stop();
+      if (document.hidden) return;
+      const seconds = Math.ceil(clock.remaining / 1000);
+      if (seconds <= 0) {
+        decisionEnded("timed_out");
+        dispatch({ type: "skip_decision", ...(isEngineGame && { payload: TIMED_OUT }) });
+        return;
+      }
+      setSecondsLeft(seconds);
+      since = Date.now();
+      timer = window.setTimeout(schedule, clock.remaining - (seconds - 1) * 1000);
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [pendingDecision, countdownPaused, gameInstanceId, pitchKey, isEngineGame, dispatch]);
 
   // Keep refs current so the SW message handler (registered once) always reads
   // the latest values without being torn down and re-added every pitch.
@@ -179,19 +218,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
-    let left = DECISION_TIMEOUT_SEC;
-    const id = setInterval(() => {
-      if (countdownPausedRef.current) return;
-      left = left <= 1 ? DECISION_TIMEOUT_SEC : left - 1;
-      setSecondsLeft(left);
-      // The engine's log tells an answer that never came from a skip.
-      if (left === DECISION_TIMEOUT_SEC) {
-        decisionEnded("timed_out");
-        dispatch({ type: "skip_decision", ...(isEngineGame && { payload: TIMED_OUT }) });
-      }
-    }, 1000);
     return () => {
-      clearInterval(id);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [pendingDecision, dispatch, gameInstanceId, pitchKey, isEngineGame]);
@@ -226,6 +253,11 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
           {countdownPaused ? "timer paused" : `auto-skip ${secondsLeft}s`}
         </CountdownLabel>
       </CountdownRow>
+      {onOtherCalls && (
+        <CallsButton type="button" onClick={(e) => onOtherCalls(e.currentTarget, secondsLeft)}>
+          Other calls
+        </CallsButton>
+      )}
     </Panel>
   );
 };

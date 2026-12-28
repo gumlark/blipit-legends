@@ -21,6 +21,7 @@ type Props = {
   teams: string[];
   notifPermission: NotificationPermission | "unavailable";
   gameStarted?: boolean;
+  hasLineup?: boolean;
   gameOver?: boolean;
   onManagerModeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onStrategyChange: (strategy: Strategy) => void;
@@ -147,6 +148,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
   onRequestNotifPermission,
   onSubstituted,
   teamLocked = false,
+  hasLineup = false,
 }) => (
   <>
     <ToggleLabel>
@@ -175,7 +177,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
           </ToggleLabel>
         )}
         <GameStrategyPicker strategy={strategy} onChange={onStrategyChange} />
-        {gameStarted && !gameOver && (
+        {gameStarted && !gameOver && !hasLineup && (
           <SubstitutionButton
             managedTeam={managedTeam}
             teams={teams}

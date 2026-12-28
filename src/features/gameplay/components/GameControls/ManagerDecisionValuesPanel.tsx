@@ -39,7 +39,7 @@ interface Props {
   onOpenChange?: (open: boolean) => void;
   /**
    * When true, hides all player-facing controls (steal master switch, offer
-   * threshold, bunt, IBB, pinch hitter, defensive shift) and shows only the
+   * threshold, bunt, IBB, pinch hitter) and shows only the
    * AI-affecting settings (AI steal threshold, AI pitching aggressiveness).
    * Used in spectator/watch mode where the human has no agency.
    */
@@ -329,20 +329,6 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                       checked={values.pinchHitterEnabled}
                       onChange={(e) => set("pinchHitterEnabled", e.target.checked)}
                       data-testid="pinch-hitter-enabled-toggle"
-                    />
-                  </DecisionToggleRow>
-
-                  <DecisionToggleRow>
-                    <label htmlFor="defensive-shift-enabled">
-                      Defensive shift
-                      <TouchTooltip label="Offer / apply defensive shift (pre-2023 rules). Off = 2023 MLB shift ban." />
-                    </label>
-                    <input
-                      id="defensive-shift-enabled"
-                      type="checkbox"
-                      checked={values.defensiveShiftEnabled}
-                      onChange={(e) => set("defensiveShiftEnabled", e.target.checked)}
-                      data-testid="defensive-shift-enabled-toggle"
                     />
                   </DecisionToggleRow>
                 </DecisionPanelSection>

@@ -7,9 +7,19 @@ import { DecisionArea, DecisionSheet } from "./styles";
 
 const DecisionPanel = React.lazy(() => import("@feat/gameplay/components/DecisionPanel"));
 
-type Props = { strategy: Strategy; paused: boolean };
+type Props = {
+  strategy: Strategy;
+  paused: boolean;
+  covered?: boolean;
+  onOtherCalls?: (opener: HTMLButtonElement, seconds: number) => void;
+};
 
-const DecisionInView: React.FunctionComponent<Props> = ({ strategy, paused }) => {
+const DecisionInView: React.FunctionComponent<Props> = ({
+  strategy,
+  paused,
+  covered,
+  onOtherCalls,
+}) => {
   const { pendingDecision } = useGameContext();
   const sheetRef = React.useRef<HTMLDivElement>(null);
   // Nobody should lose a decision they could not see, for example behind Help or Decision Tuning.
@@ -21,9 +31,13 @@ const DecisionInView: React.FunctionComponent<Props> = ({ strategy, paused }) =>
   }, [pendingDecision]);
 
   return (
-    <DecisionArea>
+    <DecisionArea style={covered ? { display: "none" } : undefined}>
       <DecisionSheet ref={sheetRef}>
-        <DecisionPanel strategy={strategy} countdownPaused={paused || outOfSight} />
+        <DecisionPanel
+          strategy={strategy}
+          countdownPaused={paused || covered || outOfSight}
+          onOtherCalls={onOtherCalls}
+        />
       </DecisionSheet>
     </DecisionArea>
   );

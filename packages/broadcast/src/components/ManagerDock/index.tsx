@@ -24,6 +24,8 @@ export const ManagerPanel: React.FunctionComponent<{
 );
 
 type DecisionDockProps = {
+  onOtherCalls?: (opener: HTMLButtonElement, seconds: number) => void;
+  covered?: boolean;
   controls: NonNullable<ManagerControls["controls"]>;
   countdownPaused: boolean;
   /** Small stages have room for one: the open panel takes the decision's place. */
@@ -39,6 +41,8 @@ type DecisionDockProps = {
 export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
   controls,
   countdownPaused,
+  covered,
+  onOtherCalls,
   yields,
   overlayRef,
 }) => {
@@ -53,7 +57,7 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
   // panel takes it too.
   React.useEffect(() => {
     const region = regionRef.current;
-    if (!waiting || !region) return;
+    if (!waiting || !region || covered) return;
     const previous = document.activeElement;
     const free = !previous || previous === document.body;
     if (!free && !overlayRef.current?.contains(previous)) return;
@@ -65,12 +69,13 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
         previous.focus({ preventScroll: true });
       }
     };
-  }, [waiting, yields, overlayRef]);
+  }, [waiting, yields, overlayRef, covered]);
 
   return (
     <DecisionRegion
       ref={regionRef}
       $yields={yields}
+      style={covered ? { display: "none" } : undefined}
       role="group"
       aria-label="Manager decision"
       tabIndex={waiting ? -1 : undefined}
@@ -79,7 +84,8 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
       <ManagerScope>
         <DecisionPanel
           strategy={controls.strategy}
-          countdownPaused={countdownPaused || outOfSight}
+          countdownPaused={countdownPaused || covered || outOfSight}
+          onOtherCalls={onOtherCalls}
         />
       </ManagerScope>
     </DecisionRegion>
