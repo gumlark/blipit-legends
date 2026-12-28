@@ -196,18 +196,22 @@ export const directContact = (
   const track = event.recorded?.track;
   const first = event.before.baseRunnerIds[0];
   const measured = running && first && track?.from === 0 && track.who.includes(first);
-  const wide = running && !measured && down >= contactAt + CHASE.after + CHASE.atLeast;
+  // Reconstructed hits may keep bouncing for several seconds in open grass.
+  // Frame the runner with the ball until there is a pickup to show.
+  let chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
+  const longHop =
+    !track && chase !== null && chase > down && gathered !== null && gathered - down > CHASE.after;
+  const wide = longHop || (running && !measured && down >= contactAt + CHASE.after + CHASE.atLeast);
   draft.shot({
     t: contactAt + 0.32,
     kind: cover,
     subject: "ball",
     ...(wide && { includeRunners: true }),
   });
-  let chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
   // A long bounce can still be several metres outside the outfielder's close-up.
   // Hold the tracking shot a little longer, leaving the pickup on the next camera.
   if (chase !== null && gathered !== null && down < gathered && chase > down) {
-    chase = Math.max(chase, Math.min(chase + 0.75, gathered - 0.4));
+    chase = longHop ? gathered - 0.6 : Math.max(chase, Math.min(chase + 0.75, gathered - 0.4));
   }
   if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
