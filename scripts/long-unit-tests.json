@@ -91,10 +91,10 @@
   "src/features/gameplay/context/ballInPlay/ballInPlay.test.ts": 14,
   "src/features/gameplay/engineAdapter/carryOver.test.ts": 13,
   "src/features/gameplay/engineAdapter/majors.test.ts": 30,
-  "src/features/league/storage/seasonOverlap.realGames.test.ts": 86,
+  "src/features/league/storage/seasonOverlap.realGames.test.ts": 375,
   "src/features/league/storage/seasonOverlap.test.ts": 23,
   "src/test/safetyNet/oldDatabase.2026-12-22-before-numbers.test.ts": 32,
-  "src/test/safetyNet/oldDatabase.2026-12-22c.test.ts": 173,
+  "src/test/safetyNet/oldDatabase.2026-12-22c.test.ts": 66,
   "src/test/safetyNet/oldDatabase.2026-12-24-release.test.ts": 25,
-  "src/test/seasons/managedSeason.test.ts": 159
+  "src/test/seasons/managedSeason.test.ts": 68
 }
