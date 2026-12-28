@@ -388,6 +388,18 @@ const wayOf = (
 };
 
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
+  if (seg.motion === "slide_head" && seg.returnDive) {
+    // Remap only this return. The TV playback clock already accounts for speed.
+    const { fall, rise } = seg.returnDive;
+    const elapsed = seg.offset + (t - seg.t0);
+    const { duration, markers } = getMotionInfo("slide_head");
+    const touch = markers.touch!;
+    const local =
+      elapsed < fall
+        ? (elapsed * touch) / fall
+        : touch + ((elapsed - fall) * (duration - touch)) / rise;
+    return sampleMotion(seg.motion, local, seg.params);
+  }
   if (!isLocomotion(seg.motion))
     return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
       ...seg.params,
