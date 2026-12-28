@@ -95,7 +95,7 @@ export interface Run {
   /** The lead limb in centimetres on the same clock as the ball. */
   recordedSlide?: { track: SlideTrack; zero: number };
   /** Recorded standing touch before the runner finishes braking. */
-  secondBasePlant?: number;
+  standingPlant?: number;
   /** What a slide is up against, and where its variety comes from. */
   slide?: { against: SlideAgainst; vary: Cosmetic };
   /** When a fielder has the ball at the last bag: whoever goes past it is back on it by then. */
@@ -243,15 +243,17 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
   const actor = draft.get(role);
   const bags = run.recordedSlide?.track.way === -1 ? [to] : bagsBetween(from, to);
   if (!bags.length) return;
-  if (run.secondBasePlant !== undefined) {
+  if (run.standingPlant !== undefined && (to === 1 || to === 2)) {
     // Leave one shoe length behind the near edge for the trailing foot.
     // Carry the hips through the last step and brake over the whole route.
-    const heading = yawToward(bagSpot(0), bagSpot(to));
-    const place = offsetBy(bagSpot(to), heading, 0, -BAG_HALF - 0.21 * actor.scale);
+    const [x, z] = bagSpot(to);
+    const center: GroundPoint = [x + bagInset(to + 1), z];
+    const heading = yawToward(bagSpot(to === 1 ? 0 : 1), bagSpot(to));
+    const place = offsetBy(center, heading, 0, -BAG_HALF - 0.21 * actor.scale);
     const via = [...bags.slice(0, -1).map(bagSpot), place];
     // Settlement can be much later. Brake on the approach so the shoe
     // can plant while the hips are still moving through the last step.
-    const t1 = run.secondBasePlant + 0.18;
+    const t1 = run.standingPlant + 0.18;
     // Each linear ramp costs half its duration at cruising speed. For
     // a direct advance, budget for 11 m/s. If even the usual 0.9 + 0.6 s
     // ramps need more, keep the original gait. Do not invent an earlier
@@ -266,7 +268,7 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
           ? { ramp, brake: Math.min(1.04, budget - ramp) }
           : {};
     actor.go({ t0: start, t1, via, from: speed, ...approach });
-    actor.track.secondBasePlant = run.secondBasePlant;
+    actor.track.standingPlant = { bag: to, at: run.standingPlant };
     return;
   }
   const way = [
