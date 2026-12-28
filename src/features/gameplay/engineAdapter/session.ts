@@ -11,6 +11,7 @@ import {
   type GameEvent,
   keepUp,
   type Order,
+  runnerBreakFor,
   type Running,
   type Situation,
   startRunning,
@@ -194,6 +195,7 @@ class Teller {
   private tell(result: Advance): void {
     this.told = true;
     const shown = this.view.pendingDecision;
+    const delivery = this.game;
     const play: Omit<Play, "over" | "bunt" | "path"> = {
       pitch: null,
       call: null,
@@ -241,7 +243,28 @@ class Teller {
     const note = pitchNote(whole, before, this.swing);
     if (note) this.notes = [...this.notes, note].slice(-NOTES_KEPT);
     this.swing = null;
-    this.happened(...pitchEvents(whole, before, this.view));
+    const events = pitchEvents(whole, before, this.view);
+    // A split pitch leaves the runner path to the following steal alone.
+    const owner = events.at(-1);
+    if (
+      delivery.now.going &&
+      (owner?.kind === "pitch" || owner?.kind === "steal") &&
+      owner.recorded
+    ) {
+      const going = result.events.find((e) => e.type === "going");
+      if (going && going.pitchNo === play.pitch?.pitchNo) {
+        const { flight, launch } = owner.recorded;
+        const measured = runnerBreakFor(
+          delivery,
+          going,
+          flight.arrives + (launch?.after ?? 0),
+          this.physics !== undefined,
+          over,
+        );
+        if (measured) owner.recorded.runnerBreak = measured;
+      }
+    }
+    this.happened(...events);
   }
 
   /** Tells the picture what led to the present view, and writes it into the play-by-play. */

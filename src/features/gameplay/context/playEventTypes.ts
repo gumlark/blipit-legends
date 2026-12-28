@@ -4,6 +4,7 @@ import type {
   EventOf,
   Launch,
   PitchFlight,
+  RunnerBreak,
   SwingAnswer,
   Track,
 } from "@blipit/engine";
@@ -68,6 +69,8 @@ export type RecordedStep = EventOf<
 
 /** What the engine worked out about one pitch, for a picture that shows it as it was. */
 export interface RecordedPitch {
+  /** Only the event that owns this delivery’s runner path carries the break. */
+  runnerBreak?: RunnerBreak;
   flight: PitchFlight;
   call: Call;
   /** Where the bat went and when, or that it was a bunt or a pitch taken. */

@@ -147,20 +147,27 @@ const activePlayer = (game: Game, side: Side, id: PlayerId, physical: boolean) =
   return onField(player, physical, team.turns[id], ready);
 };
 
+export const legSpeed = (game: Game, id: PlayerId, physical: boolean, dice: Dice) =>
+  runSpeed(activePlayer(game, batting(game), id, physical)) * (1 + dice.normal("legs", id) * 0.02);
+
+export const runningTime = (flight: number, id: PlayerId, dice: Dice) =>
+  WINDUP + flight - (JUMP + clamp(dice.normal("jump", id), -2.5, 2.5) * JUMP_LUCK);
+
+export const primaryLead = (base: 1 | 2 | 3, extra: number) => base * LEG + (LEAD[base] + extra);
+
 export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = false): LivePlay => {
   const { setup, now } = game;
-  const [off, def] = [batting(game), fielding(game)];
+  const def = fielding(game);
   const style = runningOf(game);
   const runner = (id: PlayerId, base: 0 | 1 | 2 | 3): RunnerNow => {
-    const speed =
-      runSpeed(activePlayer(game, off, id, physical)) * (1 + dice.normal("legs", id) * 0.02);
+    const speed = legSpeed(game, id, physical, dice);
     const goes = id === from.going;
-    let along = base === 0 ? 0 : base * LEG + (goes ? LEAD[base] + style.lead : SECOND_LEAD[base]);
+    let along =
+      base === 0 ? 0 : goes ? primaryLead(base, style.lead) : base * LEG + SECOND_LEAD[base];
     let pace = 0;
     if (goes) {
       // Left on the pitcher's first move, after a jump.
-      const jump = JUMP + clamp(dice.normal("jump", id), -2.5, 2.5) * JUMP_LUCK;
-      const start = jumpOff(WINDUP + from.flight - jump, speed);
+      const start = jumpOff(runningTime(from.flight, id, dice), speed);
       along += start.ran;
       pace = start.pace;
     }
