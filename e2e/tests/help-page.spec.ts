@@ -238,11 +238,20 @@ test.describe("Help during a game", () => {
 
 test("Resume Current Game is still there after reading the help", async ({ page }) => {
   await startGameViaPlayBall(page, { seed: "helpresume" });
+  const stage = page.getByTestId("broadcast-stage");
+  const score = stage.getByTestId("broadcast-scorebug");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+  await expect(score).toBeVisible();
   await page.getByTestId("back-to-home-button").click();
   await page.getByTestId("home-help-button").click();
   await page.getByRole("link", { name: "← Home" }).click();
   await page.getByTestId("home-resume-current-game-button").click();
-  await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+  // Returning from the separate help document boots the broadcast afresh.
+  await expect(page).toHaveURL(/\/game$/);
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+  await expect(score).toBeVisible();
+  await expect(score.getByTitle("Visitors")).toBeVisible();
+  await expect(score.getByTitle("Locals")).toBeVisible();
 });
 
 test("a waiting decision holds its countdown and opens its own explanation", async ({ page }) => {
