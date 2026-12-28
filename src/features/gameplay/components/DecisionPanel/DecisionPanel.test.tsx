@@ -125,7 +125,7 @@ describe("DecisionPanel", () => {
       makeContextValue({ pendingDecision: { kind: "count02" } }),
     );
     expect(screen.getByText(/0-2/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /protect/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Short swing" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /normal swing/i })).toBeInTheDocument();
   });
 
@@ -205,13 +205,13 @@ describe("DecisionPanel", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "set_one_pitch_modifier", payload: "swing" });
   });
 
-  it("dispatches set_one_pitch_modifier: protect on count02 Protect click", () => {
+  it("dispatches set_one_pitch_modifier: protect on count02 Short swing click", () => {
     const dispatch = vi.fn();
     renderWithContext(
       <DecisionPanel strategy="balanced" />,
       makeContextValue({ pendingDecision: { kind: "count02" }, dispatch }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /protect/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Short swing" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "set_one_pitch_modifier", payload: "protect" });
   });
 

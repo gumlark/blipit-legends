@@ -23,7 +23,7 @@ export const getNotificationBody = (d: DecisionType): string => {
     case "count30":
       return "Count is 3-0. Take or swing?";
     case "count02":
-      return "Count is 0-2. Protect or swing?";
+      return "Two strikes (0-2). Try a shorter swing for better contact?";
     case "ibb":
       return "Intentional walk opportunity";
     case "ibb_or_steal":
@@ -61,8 +61,8 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
       ];
     case "count02":
       return [
-        { action: "protect", title: "Protect" },
-        { action: "normal", title: "Normal" },
+        { action: "protect", title: "Short swing" },
+        { action: "normal", title: "Normal swing" },
       ];
     case "ibb":
       return [

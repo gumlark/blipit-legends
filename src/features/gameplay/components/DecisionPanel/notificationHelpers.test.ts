@@ -34,7 +34,9 @@ describe("getNotificationBody", () => {
   });
 
   it("returns count02 message", () => {
-    expect(getNotificationBody({ kind: "count02" })).toBe("Count is 0-2. Protect or swing?");
+    expect(getNotificationBody({ kind: "count02" })).toBe(
+      "Two strikes (0-2). Try a shorter swing for better contact?",
+    );
   });
 
   it("returns ibb message", () => {
@@ -70,8 +72,8 @@ describe("getNotificationActions", () => {
   it("returns count02 actions", () => {
     const actions = getNotificationActions({ kind: "count02" });
     expect(actions).toEqual([
-      { action: "protect", title: "Protect" },
-      { action: "normal", title: "Normal" },
+      { action: "protect", title: "Short swing" },
+      { action: "normal", title: "Normal swing" },
     ]);
   });
 

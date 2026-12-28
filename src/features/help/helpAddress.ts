@@ -11,7 +11,7 @@ const DECISION_HEADINGS: Record<DecisionType["kind"], string> = {
   steal: "steal-attempt",
   bunt: "sacrifice-bunt",
   count30: "count-is-3-0-take-or-swing",
-  count02: "count-is-0-2-protect-or-normal-swing",
+  count02: "two-strikes-0-2",
   pinch_hitter: "pinch-hitter",
   ibb: "issue-an-intentional-walk",
   ibb_or_steal: "issue-an-intentional-walk",
