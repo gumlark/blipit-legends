@@ -1,34 +1,35 @@
-import styled, { css, keyframes } from "styled-components";
+import { BoothCaption } from "@blipit/broadcast/components/shared.styles";
+import { theme } from "@shared/theme";
+import { mq } from "@shared/utils/mediaQueries";
+import styled from "styled-components";
 
-// Pitch animation: ball travels from the pitcher's mound toward home plate, then fades.
-export const pitchAnim = keyframes`
-  0%   { transform: translate(-55px, -55px) scale(0.55); opacity: 0.7; }
-  70%  { transform: translate(0, 0) scale(1);            opacity: 1;   }
-  100% { transform: translate(0, 0) scale(1);            opacity: 0;   }
+export const Flight = styled.g`
+  color: ${theme.colors.bgVoid};
+  pointer-events: visiblePainted;
 `;
 
-// Hit animation: ball flies away from home plate toward the outfield.
-export const makeHitAnim = (dist: number) => keyframes`
-  0%   { transform: translate(0, 0) scale(1);                      opacity: 1; }
-  80%  { transform: translate(-${dist}px, -${dist}px) scale(0.4);  opacity: 1; }
-  100% { transform: translate(-${dist}px, -${dist}px) scale(0.2);  opacity: 0; }
+export const Baseball = styled.circle`
+  fill: ${theme.colors.baseAway};
+  stroke: ${theme.colors.baseAway};
 `;
 
-export const Baseball = styled.div<{ $isHit: boolean; $dist: number }>`
-  display: block;
+// Screen-space text must never rescale the SVG, intercept taps or cover the plate.
+export const FieldCaption = styled(BoothCaption)`
   position: absolute;
-  background: ${({ theme }) => theme.colors.textPrimary};
-  border-radius: 100%;
-  width: 10px;
-  height: 10px;
-  bottom: 0;
-  right: 0;
-  ${({ $isHit, $dist }) =>
-    $isHit
-      ? css`
-          animation: ${makeHitAnim($dist)} 1.4s ease-out forwards;
-        `
-      : css`
-          animation: ${pitchAnim} 0.9s ease-in forwards;
-        `}
+  inset: 0 0 auto;
+  pointer-events: none;
+  z-index: 1;
+  margin-inline: auto;
+  width: fit-content;
+  box-sizing: border-box;
+  max-width: min(60ch, 100%);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  ${mq.mobile} {
+    /* Sit over the weather strip at the top edge of the picture. */
+    inset: auto 0 calc(100% - ${theme.spacing.xs});
+    font-size: ${theme.fontSizes.base};
+    padding: ${theme.spacing.xs} ${theme.spacing.sm};
+    line-height: 1.25;
+  }
 `;

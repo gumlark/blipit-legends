@@ -1,7 +1,21 @@
 import styled from "styled-components";
 
 import { cq } from "../containerQueries";
-import { panelSurface } from "../shared.styles";
+import { focusRing, panelSurface } from "../shared.styles";
+
+export const AudioBarLayout = styled.div`
+  min-width: 0;
+  max-width: 100%;
+`;
+
+export const ReplayHint = styled.p`
+  ${panelSurface}
+  margin: 0;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  font-size: ${({ theme }) => theme.fontSizes.md};
+  ${focusRing}
+`;
 
 export const Bar = styled.div`
   ${panelSurface}
@@ -18,7 +32,7 @@ export const Bar = styled.div`
   }
 `;
 
-/** Pace and camera also live in settings, where narrow stages reach them. */
+/** Pace also lives in Settings, where narrow stages reach it. */
 export const QuickSelects = styled.div`
   display: none;
   gap: ${({ theme }) => theme.spacing.sm};

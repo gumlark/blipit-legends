@@ -1,48 +1,109 @@
 import * as React from "react";
 
-import type { ContextValue } from "@feat/gameplay/context/index";
-import { GameContext } from "@feat/gameplay/context/index";
-import { Hit } from "@shared/constants/hitTypes";
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-
-import { makeContextValue } from "@test/testHelpers";
+import { theme } from "@shared/theme";
+import { act, render } from "@testing-library/react";
+import { ThemeProvider } from "styled-components";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Ball from ".";
+import { ClassicPlayback, useClassicControls } from "./Playback";
+import { ClassicPlay } from "./useClassicPlay";
 
-const renderWithContext = (ui: React.ReactElement, ctx: ContextValue = makeContextValue()) =>
-  render(<GameContext.Provider value={ctx}>{ui}</GameContext.Provider>);
+const tape = vi.hoisted(() => ({ seq: 0, reduced: false, hidden: false }));
+vi.mock("@feat/gameplay/context/index", () => ({
+  usePlayEvents: () => [
+    {
+      kind: "pitch",
+      seq: tape.seq,
+      recorded: { flight: { arrives: 0.4, release: [-1, 2, -17], crossing: [1, 1, 0] }, steps: [] },
+    },
+  ],
+}));
+vi.mock("@shared/hooks/useMediaQuery", () => ({ useMediaQuery: () => tape.reduced }));
+vi.mock("@feat/gameplay/hooks/useAway", () => ({ useOutOfView: () => tape.hidden }));
 
-describe("Ball", () => {
-  it("renders without crashing (no hit)", () => {
-    const { container } = renderWithContext(
-      <Ball />,
-      makeContextValue({ hitType: undefined, pitchKey: 0 }),
-    );
-    expect(container.firstChild).not.toBeNull();
+const Controls = ({ paused, speed }: { paused: boolean; speed: number }) => {
+  useClassicControls(paused, speed);
+  return null;
+};
+
+const field = (paused = false, speed = 700) => (
+  <ThemeProvider theme={theme}>
+    <ClassicPlayback>
+      <Controls paused={paused} speed={speed} />
+      <svg>
+        <ClassicPlay>
+          <Ball />
+        </ClassicPlay>
+      </svg>
+    </ClassicPlayback>
+  </ThemeProvider>
+);
+
+describe("Classic field clock", () => {
+  let pending: FrameRequestCallback | undefined;
+  let now: number;
+  beforeEach(() => {
+    tape.seq = 0;
+    tape.hidden = tape.reduced = false;
+    now = 0;
+    pending = undefined;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
+      pending = fn;
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => {
+      pending = undefined;
+    });
   });
-
-  it("renders with a single hit type", () => {
-    const { container } = renderWithContext(
-      <Ball />,
-      makeContextValue({ hitType: Hit.Single, pitchKey: 1 }),
-    );
-    expect(container.firstChild).not.toBeNull();
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
-
-  it("renders with a homerun hit type", () => {
-    const { container } = renderWithContext(
-      <Ball />,
-      makeContextValue({ hitType: Hit.Homerun, pitchKey: 2 }),
-    );
-    expect(container.firstChild).not.toBeNull();
+  const advance = (ms: number) => {
+    now += ms;
+    const next = pending;
+    pending = undefined;
+    act(() => next?.(now));
+  };
+  it("only plays new events and freezes in place while paused or hidden", () => {
+    const { container, rerender } = render(field());
+    const marker = () => container.querySelector("g");
+    expect(marker()).toBeNull();
+    tape.seq++;
+    rerender(field());
+    expect(marker()?.getAttribute("aria-hidden")).toBe("true");
+    advance(200);
+    expect(marker()?.getAttribute("transform")).toBe("translate(0 -8.5)");
+    rerender(field(true));
+    expect(pending).toBeUndefined();
+    advance(9000);
+    tape.hidden = true;
+    rerender(field());
+    expect(pending).toBeUndefined();
+    tape.hidden = false;
+    rerender(field(false, 150));
+    advance(75);
+    expect(marker()).not.toBeNull();
+    advance(125);
+    expect(marker()).toBeNull();
+    expect(pending).toBeUndefined();
   });
-
-  it("renders with a walk (isHit should be false for Walk)", () => {
-    const { container } = renderWithContext(
-      <Ball />,
-      makeContextValue({ hitType: Hit.Walk, pitchKey: 3 }),
-    );
-    expect(container.firstChild).not.toBeNull();
+  it("settles immediately without replaying on exit from instant or reduced motion", () => {
+    const { container, rerender } = render(field(false, 0));
+    tape.seq++;
+    rerender(field(false, 0));
+    rerender(field());
+    expect(container.querySelector("g")).toBeNull();
+    tape.seq++;
+    rerender(field());
+    expect(pending).toBeDefined();
+    tape.reduced = true;
+    rerender(field());
+    expect(pending).toBeUndefined();
+    tape.reduced = false;
+    rerender(field());
+    expect(container.querySelector("g")).toBeNull();
   });
 });

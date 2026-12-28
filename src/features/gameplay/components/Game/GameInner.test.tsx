@@ -38,6 +38,13 @@ HTMLDialogElement.prototype.close = vi.fn();
 // A started game is kept there until it is saved.
 beforeEach(() => sessionStorage.clear());
 
+// The app harness stubs only chimes. Exercise the full field with captions
+// on a device without Web Audio instead of passing a partial mixer to it.
+beforeEach(() => {
+  vi.stubGlobal("AudioContext", undefined);
+});
+afterEach(() => vi.unstubAllGlobals());
+
 vi.mock("@feat/leagues/hooks/useSeasonGameSync", () => ({ useSeasonGameSync: vi.fn() }));
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
@@ -569,7 +576,7 @@ describe("GameInner — auto-save resume", () => {
 });
 
 describe("Game", () => {
-  it("shows the scoreboard once the game engine opens a save", async () => {
+  it("opens an engine save with one compact score and an expandable full score", async () => {
     const adapter = await import("@feat/gameplay/engineAdapter");
     const slot = { ...makeAutoSaveSlot(), onEngine: true } as SaveRecord;
     const engine = makeIdleEngine({
@@ -584,7 +591,15 @@ describe("Game", () => {
     });
     const load = vi.spyOn(adapter, "loadGameEngine").mockResolvedValueOnce(engine);
     const { container } = render(<Game pendingLoadSave={slot} />);
-    expect(await screen.findByTestId("scoreboard")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId("broadcast-scorebug", {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("scoreboard")).toBeNull();
+    const details = screen.getByTestId("game-details");
+    expect(details).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Stats and play-by-play"));
+    expect(details).toHaveAttribute("open");
+    expect(screen.getByTestId("score-table")).toBeVisible();
     expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "new");
     load.mockRestore();
   });
@@ -1654,6 +1669,7 @@ describe("GameInner — continuing a season game", () => {
   it("keeps the player's own team, whatever is stored while it is played", async () => {
     progressModule.writeSeasonGameProgress(kept);
     await renderGame({ pendingGameSetup: { ...seasonSetup, managedTeam: 1 } });
+    fireEvent.click(screen.getByRole("button", { name: "Manager" }));
     expect(screen.getByTestId("managed-team-name")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
 
@@ -1713,6 +1729,7 @@ describe("GameInner — continuing a season game", () => {
         </GameProviderWrapper>,
       );
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Manager" }));
     expect(await screen.findByTestId("managed-team-name")).toBeInTheDocument();
     window.dispatchEvent(new Event("pagehide"));
     expect(position).toHaveBeenLastCalledWith(
@@ -1723,6 +1740,7 @@ describe("GameInner — continuing a season game", () => {
 
   it("gives nobody a team in a watched game, also when Manager Mode is on in another tab", async () => {
     await renderGame({ pendingGameSetup: seasonSetup });
+    fireEvent.click(screen.getByRole("button", { name: "Simulation" }));
     localStorage.setItem("managerMode", "true");
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managerMode" })));
     expect(screen.queryByTestId("manager-mode-toggle")).not.toBeInTheDocument();

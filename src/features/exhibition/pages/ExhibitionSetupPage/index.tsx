@@ -3,7 +3,13 @@ import * as React from "react";
 import { track } from "@blipit/broadcast/analytics/events";
 import AnnouncerField from "@blipit/broadcast/components/AnnouncerField";
 import OfflineSection from "@blipit/broadcast/components/OfflineSection";
-import { announcerChoice, useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import {
+  announcerChoice,
+  type BroadcastSettings,
+  presentationFor,
+  settingsForPresentation,
+  useBroadcastSettings,
+} from "@blipit/broadcast/components/settings";
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
 import VoicePackSection from "@blipit/broadcast/components/VoicePackSection";
@@ -32,6 +38,7 @@ import {
 import {
   Actions,
   BackBtn,
+  CompactGroup,
   PageContainer,
   PageHeader,
   PageTitle,
@@ -89,9 +96,28 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     track("game_view_chosen", { view: chosen, place: "setup" });
   };
 
-  const [broadcastSettings, setBroadcastSettings] = useBroadcastSettings();
-  const onRadio = broadcastSettings.watching === "radio";
-  const inBroadcast = view === "broadcast" && (onRadio || !broadcastProblem);
+  const [storedSettings, setBroadcastSettings] = useBroadcastSettings();
+  const presentation = presentationFor(view, storedSettings, broadcastProblem);
+  const broadcastSettings = settingsForPresentation(storedSettings, presentation);
+  const updateAnnouncers = (patch: Partial<BroadcastSettings>) => {
+    // A legacy field session or a WebGL fallback may still store a TV viewpoint.
+    // Edit the Radio preference without replacing that TV commentary or changing views.
+    if (storedSettings.watching === broadcastSettings.watching) {
+      setBroadcastSettings(patch);
+      return;
+    }
+    const { watching, announcers, commentary, muted } = storedSettings;
+    // A field preference can coexist with an automatically quiet seat. Turning
+    // Radio on in that case must leave the seat quiet on the next TV visit.
+    const keepQuiet = patch.commentary && announcers[watching] === "off" && muted.booth;
+    setBroadcastSettings({
+      ...patch,
+      commentary,
+      announcers: { ...announcers, radio: patch.commentary ?? "off" },
+      quietView: keepQuiet ? watching : undefined,
+      muted: keepQuiet ? muted : patch.muted,
+    });
+  };
 
   // Derive starting-pitcher selector values once (avoids IIFE in JSX).
   const isAwayManaged = managed === "0";
@@ -143,7 +169,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
         )}
 
         <Settings>
-          <FieldGroup role="radiogroup" aria-labelledby="manager-label">
+          <CompactGroup role="radiogroup" aria-labelledby="manager-label">
             <SectionLabel id="manager-label">Manage a team?</SectionLabel>
             <RadioRow>
               {(["none", "0", "1"] as const).map((v) => (
@@ -169,9 +195,9 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
                 </RadioOption>
               ))}
             </RadioRow>
-          </FieldGroup>
+          </CompactGroup>
 
-          <FieldGroup role="radiogroup" aria-labelledby="time-of-day-label">
+          <CompactGroup role="radiogroup" aria-labelledby="time-of-day-label">
             <SectionLabel id="time-of-day-label">Time of day</SectionLabel>
             <RadioRow>
               {TIMES_OF_DAY.map((time) => (
@@ -187,7 +213,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
                 </RadioOption>
               ))}
             </RadioRow>
-          </FieldGroup>
+          </CompactGroup>
 
           {managed !== "none" && managedSpPitchers.length > 0 && (
             <StarterPitcherSelector
@@ -199,27 +225,20 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           )}
 
           <FieldGroup>
-            <SectionLabel>How do you want to watch?</SectionLabel>
+            <SectionLabel>Game view</SectionLabel>
             <ViewSwitcher
               view={view}
               onViewChange={handleViewChange}
-              unavailableReason={broadcastProblem}
+              unavailableReason={broadcastProblem ? "WebGL 2 required." : null}
             />
-            <SeedHint>You can switch at any time during the game.</SeedHint>
-            {inBroadcast && (
-              <>
-                <AnnouncerField settings={broadcastSettings} onChange={setBroadcastSettings} />
-                {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
-              </>
-            )}
-            {inBroadcast && !onRadio && <OfflineSection />}
           </FieldGroup>
 
-          <FieldGroup>
+          <CompactGroup>
             <FieldLabel htmlFor="esp-seed">Seed (optional)</FieldLabel>
             <SeedRow>
               <Input
                 id="esp-seed"
+                aria-describedby="esp-seed-tip"
                 type="text"
                 data-testid="seed-input"
                 value={seedInput}
@@ -237,8 +256,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
                 <Icon name="random" size={21} />
               </Utility>
             </SeedRow>
-            <SeedHint>Replay a game with the same teams and seed.</SeedHint>
-          </FieldGroup>
+          </CompactGroup>
         </Settings>
         <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />
         <Actions>
@@ -261,6 +279,23 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             <Icon name="play" size={16} /> Play Ball!
           </PlayBallButton>
         </Actions>
+
+        <Settings>
+          <FieldGroup>
+            <SectionLabel>Game options</SectionLabel>
+            <SeedHint id="esp-seed-tip">Replay a game with the same teams and seed.</SeedHint>
+            <SeedHint>
+              TV shows the 3D ballpark. Radio lets you follow the field in 2D or listen without a
+              picture. Switch at any time.
+            </SeedHint>
+            {broadcastProblem && <SeedHint>{broadcastProblem}</SeedHint>}
+          </FieldGroup>
+          <FieldGroup>
+            <AnnouncerField settings={broadcastSettings} onChange={updateAnnouncers} />
+            {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
+            {presentation === "tv" && <OfflineSection />}
+          </FieldGroup>
+        </Settings>
       </SetupForm>
     </PageContainer>
   );

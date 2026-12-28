@@ -93,6 +93,12 @@ export interface AlertControls {
   onToggleMute: () => void;
 }
 
+/** Restore a muted game master without changing any of the saved channel faders. */
+export interface RadioMutes {
+  announcements?: () => void;
+  music?: () => void;
+}
+
 export interface VoiceControls {
   kind: VoiceEngineKind;
   /** Why the booth is not using the studio voices, when it gave them up by itself. */
@@ -133,6 +139,10 @@ export interface MoreChoice extends MoreRow {
 export type MoreItem = MoreAction | MoreChoice;
 
 export interface BroadcastOverlayProps {
+  /** Interactive field between the score and transport, in place of the radio title. */
+  field?: React.ReactNode;
+  /** In full screen the page's single view switcher moves into More. */
+  viewDock?: React.Ref<HTMLDivElement>;
   /** [away, home]. */
   teams: TeamPair;
   /** Latest play whose outcome is public; null before the first. */
@@ -163,6 +173,7 @@ export interface BroadcastOverlayProps {
   /** Why TV and the views from inside the park cannot be chosen on this device. Null when they can. */
   pictureProblem?: string | null;
   alerts: AlertControls;
+  radioMutes?: RadioMutes;
   voice: VoiceControls;
   manager: ManagerControls;
   /** Extras behind the "More" button, in order. How to watch always comes last. */

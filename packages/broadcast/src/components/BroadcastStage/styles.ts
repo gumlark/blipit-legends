@@ -1,35 +1,35 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const StageFrame = styled.section<{ $fills: boolean; $radio: boolean }>`
+export const StageFrame = styled.section<{ $fills: boolean; $radio?: boolean }>`
+  /* Page already excludes the measured header. Keep the transport above any update UI. */
+  --stage-room: calc(${({ theme }) => theme.sizes.page} - ${({ theme }) => theme.sizes.bottomRoom});
   position: relative;
   flex-shrink: 0;
   width: 100%;
   aspect-ratio: 16 / 9;
-  /* Reserve the view switcher and page padding below the measured header.
-   * On a very short desktop the page can scroll, but the TV still needs its controls. */
-  max-height: min(78dvh, max(300px, calc(${({ theme }) => theme.sizes.page} - 84px)));
+  max-height: min(78dvh, var(--stage-room) - var(--switch-room, 84px));
   overflow: hidden;
   background: ${({ theme }) => theme.colors.bgVoid};
   border-radius: ${({ theme }) => theme.radii.md};
 
   ${mq.portraitNotMobile} {
     aspect-ratio: 1;
-    max-height: 62dvh;
+    max-height: min(62dvh, var(--stage-room) - var(--switch-room, 84px));
   }
 
   ${mq.mobile} {
-    aspect-ratio: ${({ $radio }) => ($radio ? "1" : "4 / 5")};
-    min-height: min(400px, calc(100dvh - 24px));
-    max-height: 60dvh;
+    /* A wrapped TV support message in the switcher can take several lines on a phone. */
+    order: -1;
+    aspect-ratio: 4 / 5;
+    max-height: min(max(400px, 60dvh), var(--stage-room));
     border-radius: 0;
   }
 
-  /* All the height there is, less a strip of page to show that it scrolls and to scroll it by. */
+  /* AppShell puts the header below the stage in landscape. Leave a strip to scroll by. */
   ${mq.phoneLandscape} {
     aspect-ratio: auto;
-    height: calc(100dvh - 24px);
-    min-height: 0;
+    height: calc(100dvh - max(24px, ${({ theme }) => theme.sizes.bottomRoom}));
     max-height: none;
     border-radius: 0;
   }

@@ -1,102 +1,144 @@
 import * as React from "react";
 
 import { theme } from "@shared/theme";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "styled-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ViewSwitcher } from ".";
+import { type GameView, ViewSwitcher } from ".";
 
-const watching = () => JSON.parse(localStorage.getItem("broadcastSettings")!).watching;
+const tv = () => screen.getByRole("radio", { name: "TV (3D)" });
+const radio = () => screen.getByRole("radio", { name: "Radio" });
+const field = () => screen.getByRole("checkbox", { name: "Show field" });
+const saved = () => JSON.parse(localStorage.getItem("broadcastSettings")!);
+const setup = (
+  initial: GameView = "broadcast",
+  problem: string | null = null,
+  failure: string | null = null,
+) => {
+  const changed = vi.fn();
+  function Picker() {
+    const [view, setView] = React.useState(initial);
+    return (
+      <ThemeProvider theme={theme}>
+        <ViewSwitcher
+          compact
+          view={view}
+          onViewChange={(v) => {
+            setView(v);
+            changed(v);
+          }}
+          unavailableReason={problem}
+          lastFailure={failure}
+        />
+      </ThemeProvider>
+    );
+  }
+  const ui = render(<Picker />);
+  return { ...ui, changed, user: userEvent.setup() };
+};
 
 describe("ViewSwitcher", () => {
   beforeEach(() => localStorage.clear());
 
-  it("offers radio, which works where 3D does not, and comes back to the picture", () => {
-    const onViewChange = vi.fn();
-    const ui = (view: "classic" | "broadcast", reason: string | null) => (
-      <ThemeProvider theme={theme}>
-        <ViewSwitcher view={view} onViewChange={onViewChange} unavailableReason={reason} />
-      </ThemeProvider>
+  it("offers two modes and one optional field without resetting the booth or pace", async () => {
+    localStorage.setItem(
+      "broadcastSettings",
+      JSON.stringify({
+        watching: "eyes",
+        commentary: "radio",
+        volumes: { booth: 0.37 },
+        pacing: "fast",
+      }),
     );
-    const { rerender } = render(ui("classic", "No WebGL 2."));
-    fireEvent.click(screen.getByRole("radio", { name: "Radio" }));
-    expect(onViewChange).toHaveBeenLastCalledWith("broadcast");
-    expect(watching()).toBe("radio");
-    rerender(ui("broadcast", "No WebGL 2."));
-    expect(screen.getByRole("radio", { name: "Radio" })).toBeChecked();
-    rerender(ui("broadcast", null));
-    fireEvent.click(screen.getByRole("radio", { name: "3D Broadcast" }));
-    expect(watching()).toBe("tv");
+    const { user, changed } = setup();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(tv()).toBeChecked();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await user.click(radio());
+    expect(field()).toBeChecked();
+    const mix = saved();
+    expect(mix).toMatchObject({
+      watching: "radio",
+      lastTV: "eyes",
+      radioDisplay: "field",
+      volumes: { booth: 0.37 },
+      pacing: "fast",
+    });
+    await user.click(field());
+    expect(saved()).toEqual({ ...mix, radioDisplay: "audio" });
+    expect(radio()).toBeChecked();
+    await user.click(tv());
+    expect(saved()).toMatchObject({
+      watching: "eyes",
+      commentary: "radio",
+      volumes: { booth: 0.37 },
+      pacing: "fast",
+    });
+    await user.click(radio());
+    expect(field()).not.toBeChecked();
+    expect(changed.mock.calls.flat()).toEqual(["classic", "broadcast", "broadcast", "broadcast"]);
   });
 
-  it("keeps to two choices in a game's top row, unless 3D cannot be used", () => {
-    const names = () => screen.getAllByRole<HTMLInputElement>("radio").map(({ value }) => value);
-    const ui = (reason: string | null) => (
-      <ThemeProvider theme={theme}>
-        <ViewSwitcher compact view="classic" onViewChange={vi.fn()} unavailableReason={reason} />
-      </ThemeProvider>
-    );
-    const { rerender, unmount } = render(ui(null));
-    expect(names()).toEqual(["classic", "broadcast"]);
-    rerender(ui("No WebGL 2."));
-    expect(names()).toEqual(["classic", "broadcast", "radio"]);
-    rerender(
-      <ThemeProvider theme={theme}>
-        <ViewSwitcher
-          compact
-          view="classic"
-          onViewChange={vi.fn()}
-          lastFailure="Lost connection."
-        />
-      </ThemeProvider>,
-    );
-    expect(names()).toContain("radio");
-    unmount();
-    localStorage.setItem("broadcastSettings", JSON.stringify({ watching: "radio" }));
-    render(ui(null));
-    expect(names()).toEqual(["classic", "radio"]);
+  it("keeps an old audio-only session off the field across a keyboard round trip", async () => {
+    const record = JSON.stringify({ watching: "radio", muted: { booth: true }, captions: false });
+    localStorage.setItem("broadcastSettings", record);
+    const { user } = setup();
+    expect(localStorage.getItem("broadcastSettings")).toBe(record);
+    expect(field()).not.toBeChecked();
+    await user.tab();
+    expect(radio()).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(tv()).toHaveFocus();
+    expect(tv()).toBeChecked();
+    expect(saved()).toMatchObject({ watching: "tv", muted: { booth: true }, captions: false });
+    await user.keyboard("{ArrowRight}");
+    expect(radio()).toHaveFocus();
+    expect(field()).not.toBeChecked();
+    await user.tab();
+    await user.keyboard(" ");
+    expect(field()).toHaveFocus();
+    expect(field()).toBeChecked();
+    expect(saved().muted.booth).toBe(true);
   });
 
-  it("switches view", () => {
-    const onViewChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <ViewSwitcher view="classic" onViewChange={onViewChange} />
-      </ThemeProvider>,
+  it("starts legacy Classic on the field even with old radio preferences", async () => {
+    localStorage.setItem(
+      "broadcastSettings",
+      JSON.stringify({ watching: "radio", volumes: { booth: 0 } }),
     );
-    expect(screen.getByRole("radio", { name: "Classic" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "3D Broadcast" }));
-    expect(onViewChange).toHaveBeenCalledWith("broadcast");
+    const { user } = setup("classic");
+    expect(radio()).toBeChecked();
+    expect(field()).toBeChecked();
+    await user.click(tv());
+    await user.click(radio());
+    expect(field()).toBeChecked();
+    expect(saved().volumes.booth).toBe(0);
   });
 
-  it("lets 3D be tried again after a failed start", () => {
-    const onViewChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <ViewSwitcher view="classic" onViewChange={onViewChange} lastFailure="Lost connection." />
-      </ThemeProvider>,
+  it("offers a field fallback without overwriting TV settings when WebGL is unavailable", async () => {
+    const { user, changed } = setup("broadcast", "No WebGL 2.");
+    expect(tv()).toBeDisabled();
+    expect(screen.getByRole("group", { name: "Game view" })).toHaveAccessibleDescription(
+      "TV is unavailable. No WebGL 2.",
     );
+    expect(radio()).toBeChecked();
+    expect(field()).toBeChecked();
+    expect(localStorage.getItem("broadcastSettings")).toBeNull();
+    expect(changed).not.toHaveBeenCalled();
+    await user.click(field());
+    expect(field()).not.toBeChecked();
+    expect(saved().watching).toBe("radio");
+    expect(changed).toHaveBeenCalledWith("broadcast");
+  });
+
+  it("allows TV to be retried after a temporary failure", async () => {
+    const { user, changed } = setup("classic", null, "Lost connection.");
     expect(screen.getByRole("group", { name: "Game view" })).toHaveAccessibleDescription(
       "Lost connection.",
     );
-    fireEvent.click(screen.getByRole("radio", { name: "3D Broadcast" }));
-    expect(onViewChange).toHaveBeenCalledWith("broadcast");
-  });
-
-  it("explains why 3D is unavailable", () => {
-    render(
-      <ThemeProvider theme={theme}>
-        <ViewSwitcher
-          view="classic"
-          onViewChange={vi.fn()}
-          unavailableReason="This browser does not support WebGL 2."
-        />
-      </ThemeProvider>,
-    );
-    expect(screen.getByRole("radio", { name: "3D Broadcast" })).toBeDisabled();
-    expect(screen.getByRole("group", { name: "Game view" })).toHaveAccessibleDescription(
-      "This browser does not support WebGL 2.",
-    );
+    await user.click(tv());
+    expect(changed).toHaveBeenCalledWith("broadcast");
   });
 });

@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { announcerChoice, useBroadcastSettings } from "./settings";
 import { watchRow } from "./watchRow";
 
-const setUp = (pictureProblem: string | null = null) => {
+const setUp = () => {
   const onSeated = vi.fn();
   const onEyes = vi.fn();
   const { result } = renderHook(() => useBroadcastSettings());
   const row = () => {
     const [settings, onChange] = result.current;
-    return watchRow({ settings, onChange, pictureProblem, onSeated, onEyes });
+    return watchRow({ settings, onChange, onSeated, onEyes });
   };
   const saved = () => {
     const [settings] = result.current;
@@ -19,35 +19,34 @@ const setUp = (pictureProblem: string | null = null) => {
   return { row, saved, onSeated, onEyes, choose: (way: string) => act(() => row().onChange(way)) };
 };
 
-describe("where to watch from", () => {
+describe("TV viewpoints", () => {
   beforeEach(() => localStorage.clear());
 
-  it("starts on television and brings the sound that belongs to each way", () => {
+  it("offers only picture choices and ignores stale radio actions", () => {
     const { row, saved, choose } = setUp();
     expect(row().value).toBe("tv");
+    expect(row().options.map((o) => o.value)).toEqual(["tv", "seat", "eyes"]);
     choose("radio");
-    expect(saved()).toEqual(["radio", "radio"]);
-    choose("seat");
-    expect(saved()).toEqual(["seat", "off"]);
-    choose("tv");
     expect(saved()).toEqual(["tv", "television"]);
   });
 
-  it("remembers the announcers that each way was left with", () => {
+  it("keeps a viewer's own mute through seats and back to TV", () => {
     localStorage.setItem("broadcastSettings", JSON.stringify({ muted: { booth: true } }));
     const { saved, choose } = setUp();
-    choose("radio");
-    expect(saved()).toEqual(["radio", "radio"]);
+    choose("seat");
+    expect(saved()).toEqual(["seat", "off"]);
     choose("tv");
     expect(saved()).toEqual(["tv", "off"]);
   });
 
-  it("goes on to picking a seat, only for a seat", () => {
-    const { choose, onSeated } = setUp();
-    choose("radio");
-    expect(onSeated).not.toHaveBeenCalled();
+  it("opens the seat picker and returns to the original TV sound", () => {
+    const { choose, onSeated, onEyes, saved } = setUp();
     choose("seat");
     expect(onSeated).toHaveBeenCalledOnce();
+    expect(saved()).toEqual(["seat", "off"]);
+    choose("tv");
+    expect(onEyes).not.toHaveBeenCalled();
+    expect(saved()).toEqual(["tv", "television"]);
   });
 
   it("goes on to picking a person, with the sounds of the park alone", () => {
@@ -56,11 +55,5 @@ describe("where to watch from", () => {
     expect(onEyes).toHaveBeenCalledOnce();
     expect(onSeated).not.toHaveBeenCalled();
     expect(saved()).toEqual(["eyes", "off"]);
-  });
-
-  it("offers only radio where 3D cannot run, and says why", () => {
-    const { row } = setUp("No WebGL 2 here.");
-    expect(row().options.map(({ value }) => value)).toEqual(["radio"]);
-    expect(row().note).toBe("No WebGL 2 here.");
   });
 });

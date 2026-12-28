@@ -161,6 +161,8 @@ interface LoopOptions {
   floating?: boolean;
   /** The game goes on for listeners while the page is hidden; nothing needs drawing then. */
   playsUnseen?: boolean;
+  /** Sample the overhead field after the Radio clock advances. */
+  onFieldFrame?: () => void;
   onFrame?: (scene: BroadcastScene) => void;
 }
 
@@ -170,28 +172,30 @@ const HIDDEN_TICK_MS = 500;
 const FRAME_OVERDUE_MS = 250;
 /** Breathing room between background frames, so a slow device never builds up a backlog. */
 const BACKGROUND_GAP_MS = 15;
-/** How often the clock moves on in radio, where there are no frames to draw. */
+/** Both Radio displays use the same timer, including the optional overhead field. */
 const SOUND_TICK_MS = 50;
 /** The game never waits longer than this for people to be built, whatever goes wrong. */
 const LONGEST_WAIT = 6;
 
 export const useBroadcastLoop = (options: LoopOptions): void => {
   const { director, status, camera, floating = false, playsUnseen = false, onFrame } = options;
-  const latest = React.useRef({ camera, onFrame, floating });
-  latest.current = { camera, onFrame, floating };
+  const latest = React.useRef({ camera, onFrame, onFieldFrame: options.onFieldFrame, floating });
+  latest.current = { camera, onFrame, onFieldFrame: options.onFieldFrame, floating };
   const overdue = React.useRef<() => void>(() => {});
 
   // Timers instead of animation frames, which stop as soon as a phone looks at something else.
   React.useEffect(() => {
     if (status.phase !== "sound") return;
     let last = performance.now();
-    const tick = () => {
+    const tick = (draw: boolean) => {
       const now = performance.now();
       director.advance((now - last) / 1000);
       last = now;
+      if (draw && !document.hidden) latest.current.onFieldFrame?.();
     };
-    overdue.current = tick;
-    const ticker = window.setInterval(tick, SOUND_TICK_MS);
+    // The worker keeps audio current in the background. Only the page timer paints.
+    overdue.current = () => tick(false);
+    const ticker = window.setInterval(() => tick(true), SOUND_TICK_MS);
     // A game that waited while the page was away must not make up for it on return.
     const onVisibility = () => {
       if (!document.hidden) last = performance.now();

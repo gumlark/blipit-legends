@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 
 import { cq, STAGE_CONTAINER } from "../containerQueries";
-import { focusRing, panelSurface } from "../shared.styles";
+import { BoothCaption, focusRing, panelSurface } from "../shared.styles";
 
 /** Covers the stage without taking its pointer events, so the camera stays draggable. */
 export const Stage = styled.div`
@@ -71,6 +71,38 @@ export const Frame = styled.div<{ $busy: boolean }>`
       max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right))
       max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-bottom))
       max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
+  }
+`;
+
+export const FieldSlot = styled.div<{ $covered: boolean }>`
+  grid-area: lower;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  pointer-events: auto;
+  /* A wide field can start beside the score instead of below it. Reserve
+     the bug's actual width and center the park when both margins fit.
+     Squat stages already have a separate column for the score. */
+  @container ${STAGE_CONTAINER} (min-width: 540px) and (min-height: 281px) and (min-aspect-ratio: 4/3) {
+    ${({ $covered }) =>
+      !$covered &&
+      css`
+        --score-room: calc(312px + ${({ theme }) => theme.spacing.sm});
+        grid-row: bug-start / lower-end;
+        grid-column: 1 / -1;
+        margin-inline-start: var(--score-room);
+        margin-inline-end: clamp(0px, 100cqw - var(--score-room) - 100cqh, var(--score-room));
+        ${cq.phone} {
+          --score-room: calc(172px + ${({ theme }) => theme.spacing.sm});
+        }
+      `}
+  }
+  ${cq.squat} {
+    ${({ $covered }) => !$covered && "grid-column-end: -1;"}
+  }
+  ${cq.narrow} {
+    visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
   }
 `;
 
@@ -163,7 +195,7 @@ export const FinalSlot = styled.div`
   }
 `;
 
-export const SideSlot = styled.div<{ $tall: boolean }>`
+export const SideSlot = styled.div`
   grid-area: side;
   display: flex;
   flex-direction: column;
@@ -179,9 +211,8 @@ export const SideSlot = styled.div<{ $tall: boolean }>`
   ${cq.short} {
     max-width: 44cqw;
   }
-  /* An open panel takes the controls' place too: a phone has little enough room for it. */
   ${cq.narrow} {
-    grid-area: ${({ $tall }) => ($tall ? "lower / 1 / transport / 1" : "lower")};
+    grid-area: lower;
     width: 100%;
     max-width: none;
   }
@@ -210,9 +241,6 @@ export const Panel = styled.section<{ $yields: boolean; $low: boolean }>`
 `;
 
 export const PanelHeader = styled.header`
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -227,31 +255,14 @@ export const PanelHeader = styled.header`
   }
 `;
 
-export const Caption = styled.p<{ $covered?: boolean }>`
-  ${panelSurface}
+export const Caption = styled(BoothCaption)`
   grid-area: caption;
   justify-self: center;
-  max-width: 60ch;
-  margin: 0;
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
-  border-radius: ${({ theme }) => theme.radii.md};
-  font-size: ${({ theme }) => theme.fontSizes.display};
-  line-height: 1.35;
-
-  strong {
-    margin-right: ${({ theme }) => theme.spacing.s6};
-    color: ${({ theme }) => theme.colors.textScoreHeader};
-  }
-  /* The open panel lies over this row. */
-  ${cq.narrow} {
-    visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
-  }
 `;
 
 /** Steps aside when nobody is using it, but stays reachable by touch, pointer and keyboard. */
 export const TransportSlot = styled.div<{
   $idle: boolean;
-  $deciding: boolean;
   $covered: boolean;
 }>`
   grid-area: transport;
@@ -270,9 +281,6 @@ export const TransportSlot = styled.div<{
   }
   ${cq.narrow} {
     flex-wrap: wrap;
-    visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
-  }
-  ${cq.tiny} {
-    display: ${({ $deciding }) => ($deciding ? "none" : "flex")};
+    display: ${({ $covered }) => ($covered ? "none" : "flex")};
   }
 `;
