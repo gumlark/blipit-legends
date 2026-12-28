@@ -1,6 +1,10 @@
 import { BAG_HALF, distance, SECOND } from "@blipit/scene3d/field/geometry";
 import { jointsOf } from "@blipit/scene3d/motion";
+import { placeBody } from "@blipit/scene3d/motion/bodyShape";
 import { solePoint } from "@blipit/scene3d/motion/reach";
+import { REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
+import { solveTorso } from "@blipit/scene3d/motion/solver";
+import { addScaled } from "@blipit/scene3d/motion/vec";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
@@ -23,6 +27,40 @@ const frame = (actor: ActorTrack, t: number) => {
     ([sx, , sz]) => Math.abs(sx - SECOND[0]) + Math.abs(sz - SECOND[1]) < Math.SQRT2 * BAG_HALF,
   );
   return { hips: [x, z] as const, onBag, soles };
+};
+
+// A clean standing arrival leaves room for both uniforms. Project the
+// measured hip outlines onto the field, including any lean in the pose.
+const hipsOf = (track: ActorTrack, t: number) => {
+  const { root, pose, scale } = sampleActor(track, t);
+  const [hips] = placeBody(pose, solveTorso(pose, REST_SKELETON), track.physique, false);
+  const [dx, , dz] = hips.axis;
+  const [x, , z] = toWorld(root, scale, addScaled(hips.start, hips.axis, 0.5));
+  return {
+    x,
+    z,
+    radius: (hips.widest + Math.hypot(dx, dz) / 2) * scale,
+  };
+};
+
+const checkRoom = (actor: ActorTrack, at: number, actors: readonly ActorTrack[]) => {
+  const infield = actors.filter((a) => a.role === "2B" || a.role === "SS");
+  expect(infield).toHaveLength(2);
+  let gap = Infinity;
+  for (let tick = -TICKS; tick <= TICKS; tick++) {
+    const t = at + tick / TICKS;
+    const runner = hipsOf(actor, t);
+    for (const defender of infield) {
+      if (t < defender.visible[0] || t > defender.visible[1]) continue;
+      const fielder = hipsOf(defender, t);
+      gap = Math.min(
+        gap,
+        Math.hypot(fielder.x - runner.x, fielder.z - runner.z) - runner.radius - fielder.radius,
+      );
+    }
+  }
+  expect(Number.isFinite(gap)).toBe(true);
+  expect(gap).toBeGreaterThan(0);
 };
 
 const checkStop = (actor: ActorTrack, at: number) => {
@@ -94,7 +132,9 @@ it.each([
       expect(
         event.recorded.track.slides?.some((s) => s.runner === runner.playerId && s.bag === 2),
       ).toBeFalsy();
-      checkStop(runner, contactOf(script) + touch.tick / TICKS);
+      const at = contactOf(script) + touch.tick / TICKS;
+      checkStop(runner, at);
+      checkRoom(runner, at, script.actors);
     }
   },
   45000,
