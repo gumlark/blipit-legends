@@ -1,5 +1,17 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/** Use stage coordinates so keyboard scrolling doesn't look like field movement. */
+export const parkGeometry = (field: Locator) =>
+  field.evaluate((el) => {
+    const stage = el.closest('[data-testid="broadcast-stage"]')!.getBoundingClientRect();
+    return [el, ...el.querySelectorAll(':scope > svg, [data-base], [data-detail="home"]')].map(
+      (node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x - stage.x, y - stage.y, width, height];
+      },
+    );
+  });
+
 /** Only scroll areas a finger can move, then check the control is on top.
  * In short landscape windows main uses display: contents. */
 export const canReach = (control: Locator): Promise<boolean> =>

@@ -144,6 +144,43 @@ it("has no way to change the time of day during a game", () => {
 });
 
 describe("scorebug", () => {
+  it("keeps the field and caption space mounted across booth changes, silence and captions off", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
+    const { update } = setup({}, { settings, picture: null, field: <button>Field key</button> });
+    const space = screen.getByTestId("field-caption-space");
+    const key = screen.getByText("Field key");
+    const caption = {
+      speaker: "color",
+      text: "Two away.",
+      energy: "engaged",
+      priority: 8,
+    } as const;
+    for (const speaker of ["color", "play_by_play"] as const) {
+      update({}, { caption: { ...caption, speaker } });
+      expect(within(space).getByTestId("classic-caption")).toHaveTextContent("Two away.");
+      expect(screen.getByText("Field key")).toBe(key);
+    }
+    update({}, { caption: null });
+    expect(space).toBeEmptyDOMElement();
+    update({}, { caption, settings: { ...settings, captions: false } });
+    expect(screen.getByTestId("field-caption-space")).toBe(space);
+    expect(space).toBeEmptyDOMElement();
+    update({}, { field: null });
+    expect(screen.queryByTestId("field-caption-space")).toBeNull();
+  });
+
+  it("lets Escape close the field's runner list and return to the bases", () => {
+    setup({ baseLayout: [1, 1, 1] }, { field: <button>Field key</button> });
+    const button = screen.getByRole("button", { name: "Show runner names" });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const names = screen.getByTestId("bug-runners");
+    expect(within(names).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.keyDown(names, { key: "Escape" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+  });
+
   it("shares the bug, captions and transport with the field and offers replay only with a picture", () => {
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
     const { props, update } = setup(

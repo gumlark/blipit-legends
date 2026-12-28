@@ -1,15 +1,15 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 import { cq } from "../containerQueries";
 import { focusRing, panelSurface } from "../shared.styles";
 
-export const Bug = styled.section`
+export const Bug = styled.section<{ $field?: boolean }>`
   ${panelSurface}
   position: relative;
   pointer-events: auto;
   width: 312px;
   max-width: 100%;
-  overflow: hidden;
+  overflow: ${({ $field }) => ($field ? "visible" : "hidden")};
   border-radius: ${({ theme }) => theme.radii.lg};
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -43,9 +43,15 @@ export const Situation = styled.div`
   }
 `;
 
-export const Teams = styled.div`
+export const Teams = styled.div<{ $field?: boolean }>`
   display: grid;
   grid-auto-rows: 1fr;
+  ${({ $field }) =>
+    $field &&
+    css`
+      border-start-start-radius: ${({ theme }) => theme.radii.lg};
+      overflow: hidden;
+    `}
 `;
 
 export const TeamRow = styled.div<{ $color: string; $ink: string }>`
@@ -250,7 +256,7 @@ export const PitchLine = styled.p`
   }
 `;
 
-export const Runners = styled.ul<{ $open: boolean }>`
+export const Runners = styled.ul<{ $open: boolean; $field?: boolean }>`
   display: ${({ $open }) => ($open ? "grid" : "none")};
   margin: 0;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
@@ -259,8 +265,42 @@ export const Runners = styled.ul<{ $open: boolean }>`
   font-size: ${({ theme }) => theme.fontSizes.base};
 
   ${cq.roomy} {
-    display: grid;
+    ${({ $field }) => !$field && "display: grid;"}
   }
+  /* In Radio keep the count's footprint fixed. On phones use the gap
+     between the count and the fullscreen button, on wide stages the
+     space below the count in its own column. */
+  ${({ $field }) =>
+    $field &&
+    css`
+      ${panelSurface}
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: calc(100% + 5px);
+      width: min(100%, 100cqw - 100% - 70px);
+      box-sizing: border-box;
+      max-height: 100%;
+      overflow: auto;
+      border-radius: ${({ theme }) => theme.radii.md};
+      padding: 1px ${({ theme }) => theme.spacing.xs};
+      align-content: start;
+      ${focusRing}
+      > li {
+        gap: ${({ theme }) => theme.spacing.xs};
+        ${Name} {
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+        > :first-child {
+          flex-basis: auto;
+        }
+      }
+      ${cq.besideScore} {
+        inset: calc(100% + 5px) auto auto 0;
+        width: 100%;
+        max-height: min(100%, 22cqh);
+      }
+    `}
 `;
 
 export const Runner = styled.li`

@@ -39,12 +39,14 @@ import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
 import { useHasKeyboard } from "../useHasKeyboard";
 import { useIdleControls } from "../useIdleControls";
+import { useReadingArea } from "../useReadingArea";
 import { useShortcuts } from "../useShortcuts";
 import ViewActions from "../ViewActions";
 import { watchRow } from "../watchRow";
 import {
   BugSlot,
   Caption,
+  CaptionLane,
   FieldSlot,
   FinalSlot,
   Frame,
@@ -288,6 +290,17 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   };
   const panelTitle = panel ? titles[panel] : "";
 
+  const speaking = settings.captions && caption && !floating?.failed;
+  const callRef = useReadingArea<HTMLParagraphElement>(
+    field && speaking ? caption.speaker + caption.text : null,
+  );
+  const call = speaking && (
+    <Caption ref={callRef} data-testid={field ? "classic-caption" : "broadcast-caption"}>
+      <strong>{ANNOUNCERS[caption.speaker].first}</strong>
+      {caption.text}
+    </Caption>
+  );
+
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
       <PlayAnnouncer />
@@ -295,6 +308,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug
+            field={!!field}
             view={view}
             teams={teams}
             teamNames={state.teamLabels}
@@ -408,11 +422,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             </Panel>
           )}
         </SideSlot>
-        {settings.captions && (!onRadio || !!field) && caption && !floating?.failed && (
-          <Caption data-testid={field ? "classic-caption" : "broadcast-caption"}>
-            <strong>{ANNOUNCERS[caption.speaker].first}</strong>
-            {caption.text}
-          </Caption>
+        {field ? (
+          <CaptionLane data-testid="field-caption-space" $busy={deciding || inFront}>
+            {call}
+          </CaptionLane>
+        ) : (
+          !onRadio && call
         )}
         {floating?.failed && (
           <Caption role="alert">This browser could not open the floating window.</Caption>
