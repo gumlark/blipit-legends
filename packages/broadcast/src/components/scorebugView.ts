@@ -68,7 +68,7 @@ export const scorebugView = (state: State): ScorebugView => {
  * still on air, keep its inning and matchup and show three outs, as a telecast would.
  */
 export const thirdOutView = (event: PlayEvent): ScorebugView | null => {
-  if (event.kind !== "pitch" && event.kind !== "steal") return null;
+  if (!("endsHalf" in event)) return null;
   if (!event.endsHalf || event.before.outs + event.outs < 3) return null;
   const team = fieldingTeam(event.before);
   return {
