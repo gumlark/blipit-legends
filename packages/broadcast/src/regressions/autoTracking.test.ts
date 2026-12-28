@@ -11,6 +11,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
+import { playGame } from "@test/helpers/broadcast";
 import { startEngineGame } from "@test/helpers/engine";
 import { customMatchup } from "@test/helpers/metricsTeams";
 import { playThroughPitch } from "@test/helpers/recordedGame";
@@ -141,4 +142,20 @@ it("frames the pickups, catches and pickoff in the stock exhibition from qa-621"
     pickoff: { base: 2 },
     before: { balls: 2, strikes: 2 },
   });
+}, 60000);
+
+it("keeps the bouncing double and the batter in shot before the center fielder picks it up", () => {
+  const event = playGame(11).events.find((e) => e.seq === 218);
+  if (event?.kind !== "pitch" || event.result !== "double")
+    throw Error("Expected the reported double");
+  expect(event.recorded?.track).toBeUndefined();
+  const director = new Director("realistic");
+  director.enqueue([event]);
+  const script = director.frame()!.script;
+  const contact = contactOf(script);
+  const pickup = script.ball.find((part) => part.t0 > contact && part.kind === "held");
+  if (!pickup) throw Error("Missing pickup");
+  expect(onAir(script, contact + 3.1).shot.includeRunners).toBe(true);
+  expect(onAir(script, pickup.t0).shot.subject).toBe("CF");
+  follow(script, 0.32, pickup.t0 - contact);
 }, 60000);
