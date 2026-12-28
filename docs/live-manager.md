@@ -4,7 +4,7 @@
 
 ## Try the layout
 
-Open [the interactive preview](./manager-preview.html) from a local checkout. The picture comes from the game. The controls use disposable example data and a frozen clock.
+Open [the interactive preview](../public/broadcast/manager-preview.html) from a local checkout. The picture comes from the game. Try Hold and Resume to compare a live translucent panel with an explicit hold. Timed questions and confirmation steps keep their own holds. This standalone file is for the protected preview and comes out before merge. The controls use disposable example data and a frozen clock.
 
 - Try Batting with Lee on first. Send him, then hold him and check when a bunt is available.
 - Switch to Fielding with the bases loaded. Check the remaining pitcher obligation and cancel the walk that would end the game.

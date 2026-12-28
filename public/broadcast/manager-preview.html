@@ -87,7 +87,7 @@
       isolation: isolate;
       background:
         linear-gradient(180deg, #001b18a6, transparent 29%, transparent 57%, #001310b0 100%),
-        url("../public/images/at-bat.webp") 60% 40% / cover;
+        url("../images/at-bat.webp") 60% 40% / cover;
       position: relative;
       margin: auto;
       max-width: 1680px;
@@ -382,6 +382,32 @@
         background-position: 86% 24%;
       }
     }
+    .live aside {
+      background: rgb(5 31 28/0.83);
+      backdrop-filter: blur(5px);
+    }
+    .live #held {
+      color: var(--mint);
+      font-weight: 700;
+    }
+    .live .top button {
+      background: #09272280;
+    }
+    #held {
+      max-width: 16em;
+      overflow-wrap: anywhere;
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      .live aside {
+        background: #051f1c;
+      }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      footer span {
+        display: block;
+        font-size: 0.85rem;
+      }
+    }
   </style>
   <header>
     <strong>Legends · Preview</strong
@@ -396,7 +422,10 @@
     >
   </header>
   <main>
-    <section class="score" aria-label="Game score"></section>
+    <section class="score" aria-label="Game score">
+      <span class="at">GEG</span><span class="at">2</span><span>TAV</span><span>2</span>
+      <div class="box"><b>▲ 7</b><small>1 out · 1–1</small></div>
+    </section>
     <aside aria-labelledby="title">
       <div class="line top">
         <h1 id="title" tabindex="-1">Manager</h1>
@@ -405,11 +434,19 @@
       <nav aria-label="Manager sections">
         <button>Live calls</button><button>Lineup</button><button>Settings</button>
       </nav>
-      <div id="panel"></div>
+      <div id="panel">
+        <h2>Park at bat</h2>
+        <p>Lee on first · Second base open</p>
+        <noscript
+          ><p>
+            This viewer blocks the interactive controls. Open the protected preview in Chrome or
+            Safari.
+          </p></noscript
+        >
+      </div>
     </aside>
     <footer>
-      <span id="held">Next pitch held</span
-      ><button id="manager" aria-expanded="true">Manager</button
+      <span id="held">Live</span><button id="manager" aria-expanded="true">Manager</button
       ><button class="gold" id="advance">Resume</button>
     </footer>
   </main>
@@ -420,7 +457,9 @@
       control = q("#manager"),
       scenario = q("#scenario");
     const tabs = [...document.querySelectorAll("nav button")];
-    let side = 0,
+    let held = false,
+      sub = false,
+      side = 0,
       page = 0,
       pending = false,
       play = false,
@@ -431,17 +470,26 @@
     function show(open, focus = true) {
       sheet.hidden = !open;
       control.setAttribute("aria-expanded", String(open));
-      q("#held").textContent = pending
-        ? "Question held"
-        : play
-          ? "Ball in play"
-          : open
-            ? "Next pitch held"
-            : call || "No sign given";
-      q("#advance").textContent = play ? "Finish play" : pending ? "Question" : "Resume";
+      q("#held").textContent = play
+        ? "Ball in play"
+        : pending
+          ? "Question held"
+          : page === 3
+            ? "Confirm walk"
+            : call || (held ? "Next pitch held" : "● Live");
+      document.body.classList.toggle("live", !held && !pending && page !== 3);
+      q("#advance").textContent = play
+        ? "Finish play"
+        : pending
+          ? "Question"
+          : held
+            ? "Resume"
+            : "Hold";
       if (focus) (open ? q("#title") : control).focus();
     }
     function paint(focus = false) {
+      document.body.classList.toggle("live", !held && !pending && page !== 3);
+      if (page === 3) q("#held").textContent = "Confirm walk";
       q(".score").innerHTML =
         '<span class="' +
         (side ? "" : "at") +
@@ -516,12 +564,16 @@
             : "A short swing gives Park a better chance to make contact.") +
           "</p>";
       if (pending && !prompt) body += button("question", "Back to question · 6.2 s");
+      if (sub) body = body.replaceAll("Park", "Chen").replace("Chen on deck", "Kim on deck");
       panel.innerHTML = body + '<div role="status" id="message"></div>';
       q("#message").textContent = call;
       panel.scrollTop = 0;
       if (focus) (page === 3 ? q('[data-action="back"]') : q("#title")).focus();
     }
     function reset(focus = false) {
+      held = false;
+      sub = false;
+      q("#advance").disabled = false;
       side = Number(scenario.selectedIndex === 1);
       page = 0;
       pending = prompt = scenario.selectedIndex === 2;
@@ -533,6 +585,8 @@
     function back() {
       if (page === 3) {
         page = 0;
+        q("#advance").disabled = false;
+        show(true, false);
         paint();
         q('[data-action="walk"]').focus();
       } else if (pending && !prompt) {
@@ -544,6 +598,10 @@
     q("#close").onclick = back;
     control.onclick = () => (sheet.hidden ? show(true) : back());
     q("#advance").onclick = () => {
+      if (call.startsWith("Final")) {
+        reset();
+        return;
+      }
       if (play) {
         play = false;
         paint();
@@ -552,7 +610,10 @@
         prompt = true;
         paint();
         show(true);
-      } else show(false);
+      } else {
+        held = !held;
+        show(!sheet.hidden, false);
+      }
     };
     tabs.forEach(
       (tab, i) =>
@@ -566,7 +627,6 @@
       const a = e.target.dataset.action;
       if (!a) return;
       if (a === "cancel") {
-        play = false;
         show(false);
         return;
       }
@@ -583,18 +643,40 @@
       if (a === "walk") {
         page = 3;
         paint(true);
+        q("#advance").disabled = true;
         return;
       }
       if (a === "auto") auto = !auto;
       else if (a === "timer") timed = !timed;
       else if (a === "replace") {
-        q("#message").textContent = "Preview only · Check the batting order before replacing Park.";
+        panel.innerHTML =
+          '<h2>Send Chen in for Park?</h2><p>Chen inherits the count. Park cannot return.</p><div class="choices">' +
+          button("lineup", "Cancel") +
+          button("send", "Send Chen in", "gold") +
+          "</div>";
+        q('[data-action="lineup"]').focus();
+        q("#held").textContent = "Confirm change";
+        return;
+      } else if (a === "lineup") {
+        show(true, false);
+        paint();
+        q('[data-action="replace"]').focus();
+        return;
+      } else if (a === "send") {
+        call = "Chen batting for Park";
+        sub = true;
+        pending = prompt = false;
+        page = 0;
+        paint();
+        show(true);
         return;
       } else if (a === "confirm") {
         call = "Final · TAV 3, GEG 2";
+        q("#advance").disabled = false;
         q(".score").innerHTML =
           "<span>GEG</span><span>2</span><span class=at>TAV</span><span class=at>3</span>";
         show(false);
+        q("#advance").textContent = "Restart";
         return;
       } else {
         call =
