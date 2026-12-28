@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
 
-import { onlyCount } from "../referee";
+import { onlyCount, ruleOnPlay } from "../referee";
 import { keepUp, openSaved, saveGame, startRunning } from "../save";
 import { testSetup } from "../testing";
 import { advance, createGame } from "./advance";
+import { startPlay } from "./play";
+import { batterId, dice } from "./work";
 
 const runningAt = (seed: number, used = 0) => {
   const setup = testSetup(1);
@@ -197,4 +199,55 @@ it("allows a third throw that retires the runner", () => {
   });
   expect(next.game.now.outs).toBe(1);
   expect(next.game.now.bases).toEqual([null, null, null]);
+});
+
+it.each([true, false])(
+  "keeps eligibility (%s) when a later homer would have scored the runner anyway",
+  (earned) => {
+    const { game } = runningAt(153);
+    const on = game.now.bases[0]!;
+    on.earned = earned;
+    const after = advance(game, { until: "pitch" }).game;
+    expect(after.now.bases[1]).toEqual(on);
+    const batter = batterId(after);
+    const homer = startPlay(after, dice(after), {
+      start: "contact",
+      launch: null,
+      flight: 0,
+      going: null,
+      batterRuns: true,
+      bunt: false,
+      away: null,
+      outs: [],
+    });
+    homer.over = "fence";
+    for (const runner of homer.runners) runner.done = "scored";
+    homer.scored = [
+      { id: on.id, tick: 300 },
+      { id: batter, tick: 500 },
+    ];
+    const ruling = ruleOnPlay(homer, after.now, after.setup.rules, batter, null, null, on.pitcher);
+    expect(ruling.batter).toBe("homeRun");
+    expect(ruling.runs).toEqual([
+      { ...on, battedIn: true },
+      { id: batter, pitcher: on.pitcher, earned: true, battedIn: true },
+    ]);
+  },
+);
+
+it.each([
+  { seed: 15642, used: 0, result: "advance", earned: false, errors: 1 },
+  { seed: 1257, used: 2, result: "excessDisengagement", earned: true, errors: 0 },
+])("charges a run from third correctly on $result", ({ seed, used, result, earned, errors }) => {
+  const running = runningAt(seed, used);
+  const { game } = running;
+  const on = game.now.bases[0]!;
+  game.now.bases = [null, null, on];
+  const next = advance(game, { until: "pitch" });
+  const play = next.events.find((event) => event.type === "playOver");
+  expect(play?.pickoff?.result).toBe(result);
+  expect(play?.ruling.runs).toEqual([{ ...on, earned, battedIn: false }]);
+  const team = keepUp(running, next).book.teams[1];
+  expect(team.errors).toBe(errors);
+  expect(team.pitchers[on.pitcher]).toMatchObject({ r: 1, er: Number(earned) });
 });
