@@ -1,4 +1,5 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import { announce, setAnnouncementsSuppressed } from "@feat/gameplay/utils/tts";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,8 +11,10 @@ const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   suppress: vi.fn(),
   talking: vi.fn(),
+  ready: true,
   events: [] as PlayEvent[],
 }));
+vi.mock("@feat/gameplay/context/presentation", () => ({ usePresentationGate: () => mocks }));
 vi.mock("@blipit/broadcast/booth/classic", () => ({ openClassicBooth: mocks.open }));
 vi.mock("@feat/gameplay/utils/announce", () => ({
   setAnnouncementsSuppressed: mocks.suppress,
@@ -47,6 +50,8 @@ let booth: ReturnType<typeof makeBooth>;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  mocks.ready = true;
+  mocks.suppress.mockImplementation(setAnnouncementsSuppressed);
   mocks.events = [event(3)];
   booth = makeBooth();
   mocks.open.mockResolvedValue(booth);
@@ -82,6 +87,92 @@ describe("useClassicBooth", () => {
     unmount();
     expect(booth.dispose).toHaveBeenCalled();
     expect(mocks.talking).toHaveBeenLastCalledWith(false);
+  });
+
+  it("calls the whole play once after reveal and resume, even if the voice was still loading", async () => {
+    const { change } = setUp();
+    mocks.ready = false;
+    mocks.events = [event(3), event(4), event(5)];
+    change({});
+    await settle();
+    expect(booth.call).not.toHaveBeenCalled();
+    mocks.ready = true;
+    change({ paused: true });
+    expect(booth.call).not.toHaveBeenCalled();
+    change({});
+    change({ paused: true });
+    change({});
+    expect(booth.call).toHaveBeenCalledTimes(1);
+    expect(booth.call).toHaveBeenCalledWith([event(4), event(5)], "full");
+  });
+
+  it("skips Instant plays even when the voice loads after changing speed", async () => {
+    const { change } = setUp({ speed: 0 });
+    mocks.events = [event(4)];
+    change({ speed: 0 });
+    change({});
+    await settle();
+    expect(booth.call).not.toHaveBeenCalled();
+  });
+
+  it("drops a hidden play on Instant or leaving Classic, including on return", async () => {
+    const { change } = setUp();
+    await settle();
+    mocks.ready = false;
+    mocks.events = [event(4)];
+    change({});
+    change({ speed: 0 });
+    mocks.ready = true;
+    change({});
+    mocks.ready = false;
+    mocks.events = [event(5)];
+    change({});
+    mocks.ready = true;
+    change({ active: false });
+    change({});
+    await settle();
+    expect(booth.call).not.toHaveBeenCalled();
+    mocks.events = [event(6)];
+    change({});
+    expect(booth.call).toHaveBeenCalledExactlyOnceWith([event(6)], "full");
+  });
+
+  it("holds the browser's queued log and its later lines until reveal, then speaks once", async () => {
+    mocks.open.mockResolvedValue(null);
+    const { change } = setUp();
+    await settle();
+    announce("Ball one");
+    mocks.ready = false;
+    change({});
+    announce("Runner safe");
+    await settle();
+    mocks.ready = true;
+    change({ paused: true });
+    await settle();
+    expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
+    change({});
+    await settle();
+    expect(window.speechSynthesis.speak).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: "Ball one. Runner safe" }),
+    );
+  });
+
+  it("discards queued browser calls on Instant and view changes", async () => {
+    mocks.open.mockResolvedValue(null);
+    const { change } = setUp();
+    await settle();
+    mocks.ready = false;
+    change({});
+    announce("First play");
+    change({ speed: 0 });
+    announce("Instant play");
+    change({});
+    announce("Leaving Classic");
+    change({ active: false });
+    mocks.ready = true;
+    change({});
+    await settle();
+    expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
   });
 
   it("fetches nothing while the announcer is turned off", async () => {

@@ -4,6 +4,8 @@ export const WELCOME = [
   "Hello, everybody, and welcome to the ballpark. {awayFull} against {homeFull}. I'm Walt Brannigan, alongside Jim Calder.",
   "It is time for baseball. {awayFull} visiting {homeFull}. Walt Brannigan here with you, and Jim Calder is right beside me.",
   "Glad you could join us. We've got {awayFull} and {homeFull}, nine innings, and a good seat. I'm Walt Brannigan, with Jim Calder.",
+  "Welcome to the ballpark. {awayFull} at {homeFull}. I'm Walt Brannigan, with former catcher Jim Calder.",
+  "{ifRecorded}Welcome to the ballpark. I'm Walt Brannigan, with former catcher Jim Calder.",
   "{ifRecorded}Hello, everybody, and welcome to the ballpark. It's baseball in {homeCity}. I'm Walt Brannigan, alongside Jim Calder, and it is a beautiful day for baseball.",
   "{ifRecorded}Hello, everybody, and welcome to the ballpark. I'm Walt Brannigan, alongside Jim Calder, and it is a beautiful day for baseball.",
 ];
@@ -11,6 +13,7 @@ export const WELCOME_REPLY = [
   "Good to be here, Walt. I've got my scorecard, I've got my peanuts, I'm ready.",
   "Best seat in the house, Walt. Let's see some baseball.",
   "Thanks, Walt. Fresh chalk, clean uniforms. That won't last.",
+  "Thanks, Walt. I still duck when a foul ball comes straight back.",
 ];
 export const STARTER = [
   "{pitcherFull} gets the ball for {field}.",

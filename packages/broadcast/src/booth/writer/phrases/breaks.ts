@@ -168,7 +168,11 @@ export const STAR_PITCHER = [
 export const COMEBACK_FINAL = [
   "And {winner} trailed by {deficit} in this one. You just never know.",
 ];
+export const SIGN_OFF_COLOR = ["Another one in the book, Walt."];
+export const BACK_AT_THE_PARK =
+  "For Jim Calder, I'm Walt Brannigan. We'll see you back at the park.";
 export const SIGN_OFF = [
   "For Jim Calder, I'm Walt Brannigan. So long, everybody.",
   "That's all from the ballpark. For Jim Calder, this is Walt Brannigan. Thanks for spending it with us.",
+  BACK_AT_THE_PARK,
 ];

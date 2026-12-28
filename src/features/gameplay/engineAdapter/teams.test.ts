@@ -17,6 +17,10 @@ import { restoreThrows, show } from "./view";
 const state = startEngineGame().view();
 
 describe("what the engine is told before the first pitch", () => {
+  it("enables pickoffs for new games", () => {
+    expect(setupFrom(state, 1).rules.pickoffs).toBe(true);
+  });
+
   it.each([
     ["out to center", 0, [0, -4.4704]],
     ["to the first-base side", 90, [4.4704, 0]],

@@ -4,7 +4,7 @@ One baseball game, pitch by pitch. Every player decides and moves, and the resul
 
 > The app uses this engine for watched and skipped games. See [how the app connects it](../../docs/architecture.md#the-engine-plugged-in) and the [original requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
 
-- [How a pitch works](docs/pitch.md)
+- [How a pitch works](docs/pitch.md) and [pickoffs before delivery](docs/pitch.md#pickoffs)
 - [How a play works](docs/play.md)
 - [Who decides](docs/decisions.md): managers, players, questions, and orders
 
@@ -71,6 +71,8 @@ The app loads the shared Rapier solver and passes its synchronous `sweepSphereCa
 Use `loadGamePhysics()` from the app adapter for the same joint motion as live games. The testing helpers accept this option too. Use `playGame(setup, { physics })` for a whole game or `tally.play(setup, physics)` for each seed in a `SeasonTally`.
 
 For 3.0, [engine revision 8](../../docs/realism-game-balance.md) adjusts the aim of computer batters before contact. The simulation keeps the same random draws for that read. Compare team-game rates and plate-appearance rates separately when tuning.
+
+Revision 10 records the batter’s first shoe contact with the near edge of first base. This can turn a close double play into a fielder’s choice. Games started or last played on revision 9 keep their recorded plays. The first resume adds revision 10 to the engine history. The save format is unchanged.
 
 ### Saving
 

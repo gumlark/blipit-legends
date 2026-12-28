@@ -13,12 +13,18 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { assertReportSet } from "./ci/validate-report-set.mjs";
+
 const require = createRequire(import.meta.url);
 const { createCoverageMap } = require("./vendor/istanbul-lib-coverage");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONFIG = path.join(ROOT, "packages/broadcast/vitest.config.ts");
 const KINDS = ["lines", "statements", "functions", "branches"];
+export const expectedCoverageReports = Array.from(
+  { length: 13 },
+  (_, index) => `coverage-${index}.json`,
+);
 
 // Vitest writes blob reports with flatted (ISC, (c) 2020-present Andrea Giammarchi).
 const { parse: parseJson } = JSON;
@@ -49,8 +55,7 @@ const revive = (input, parsed, output, reviveValue) => {
 export const parseBlob = (text) => {
   const input = parseJson(text, Primitives).map(primitives);
   const value = input[0];
-  const revived =
-    typeof value === object && value ? revive(input, new Set(), value, noop) : value;
+  const revived = typeof value === object && value ? revive(input, new Set(), value, noop) : value;
   return noop.call({ "": revived }, "", revived);
 };
 
@@ -59,7 +64,8 @@ export const thresholdsFrom = (source) => {
   const found = source.match(
     /thresholds:\s*\{\s*lines:\s*(\d+),\s*functions:\s*(\d+),\s*branches:\s*(\d+),\s*statements:\s*(\d+),?\s*\}/,
   );
-  if (!found) throw new Error("Could not read coverage thresholds from the broadcast Vitest config.");
+  if (!found)
+    throw new Error("Could not read coverage thresholds from the broadcast Vitest config.");
   const [, lines, functions, branches, statements] = found;
   return {
     lines: Number(lines),
@@ -96,7 +102,7 @@ export const belowThreshold = (summary, thresholds) =>
       : [];
   });
 
-const coverageFrom = (file) => {
+export const coverageFrom = (file) => {
   const report = parseBlob(readFileSync(file, "utf8"));
   if (!report?.[4] || typeof report[4] !== "object")
     throw new Error(`${file} is not a Vitest blob report.`);
@@ -104,10 +110,9 @@ const coverageFrom = (file) => {
 };
 
 const main = (directory) => {
-  const files = readdirSync(directory)
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => path.join(directory, name));
-  if (files.length === 0) throw new Error(`No blob reports in ${directory}.`);
+  const reports = readdirSync(directory).filter((name) => name.endsWith(".json"));
+  assertReportSet(reports, expectedCoverageReports, "broadcast coverage reports");
+  const files = reports.map((name) => path.join(directory, name));
   const summary = summarize(files.map(coverageFrom));
   const thresholds = thresholdsFrom(readFileSync(CONFIG, "utf8"));
   for (const name of KINDS) {

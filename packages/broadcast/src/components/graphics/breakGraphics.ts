@@ -1,5 +1,5 @@
 import type { State } from "@feat/gameplay/context/index";
-import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import type { PickoffEvent, PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 import { Hit } from "@shared/constants/hitTypes";
 
@@ -34,7 +34,7 @@ export const lineupNames = (state: State, team: 0 | 1): string[] => {
 };
 
 /** Runs by inning and totals, going to a break between halves. */
-export const inningGraphic = (event: PitchEvent | StealEvent): BroadcastGraphic => {
+export const inningGraphic = (event: PitchEvent | StealEvent | PickoffEvent): BroadcastGraphic => {
   const { after, battingTeam: team, inning } = event;
   const hitsBy = (side: 0 | 1, during?: number) =>
     after.playLog.filter(

@@ -3,7 +3,7 @@ import { generateRoster } from "@shared/utils/roster";
 
 import type { PlayLine, PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
-import type { PitchEvent, PlayEvent, StealEvent } from "./playEventTypes";
+import type { PickoffEvent, PitchEvent, PlayEvent, StealEvent } from "./playEventTypes";
 
 export type { PlayLine } from "./gameLogTypes";
 
@@ -94,12 +94,41 @@ const describeSteal = ({
   return ["CS", `${name} is caught stealing ${BASES[at]}`];
 };
 
+const describePickoff = ({
+  pickoff,
+  moves,
+  before,
+  after,
+  battingTeam,
+}: EventBody<PickoffEvent>): [tag: string, text: string] => {
+  const at = BASES[pickoff.base - 1];
+  const runner = nameOf(before, battingTeam, pickoff.runner);
+  if (pickoff.result === "out") return ["PO", `${runner} is picked off at ${at}`];
+  if (pickoff.result === "return")
+    return ["Safe", `Throw to ${at}. ${runner} ${pickoff.dive ? "dives" : "gets"} back safely`];
+
+  const advances = moves.flatMap(({ from, to, playerId }) => {
+    if (from === to || to === "out") return [];
+    const who = nameOf(before, battingTeam, playerId);
+    return [to === "home" ? `${who} scores` : `${who} advances to ${BASES[to]}`];
+  });
+  const moved = listed(advances);
+  if (pickoff.result === "excessDisengagement")
+    return ["BK", `Disengagement violation on a throw to ${at}. ${moved}`];
+  const error = after.errorLog[before.errorLog.length];
+  if (!error) return ["Adv", `Pickoff attempt at ${at}. ${moved}`];
+  const how = error.kind === "throw" ? "Throwing error" : "Dropped throw";
+  return ["E", `${how} on a pickoff attempt at ${at}. ${moved}`];
+};
+
 const describe = (event: EventBody<PlayEvent>): [tag: string, text: string] | null => {
   switch (event.kind) {
     case "pitch":
       return describePitch(event);
     case "steal":
       return describeSteal(event);
+    case "pickoff":
+      return describePickoff(event);
     case "pitching_change":
     case "pinch_hitter":
     case "pinch_runner": {

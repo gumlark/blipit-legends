@@ -1,7 +1,19 @@
 import * as pitching from "@blipit/engine/physics/pitch";
 import { vi } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
+import { type EngineGameFixture, startEngineGame } from "@test/helpers/engine";
+
+/** A throw over takes a turn without advancing the pitch number. Keep the live rules
+ * and fail explicitly if the game ends before the requested delivery. */
+export const playThroughPitch = (game: EngineGameFixture, pitch: number) => {
+  for (let i = 0; i < 2000 && !game.view().gameOver; i++) {
+    if (game.session().running.game.now.pitchNo >= pitch) break;
+    game.pitch();
+  }
+  const reached = game.session().running.game.now.pitchNo;
+  if (reached !== pitch) throw Error(`Expected pitch ${pitch}, reached ${reached}`);
+  return game.events();
+};
 
 // Recreate the exact plays filmed for the movement review. A changed batting
 // read can turn the requested slide into a foul ball many pitches earlier.
@@ -18,8 +30,7 @@ export const recordedGame = (
     .spyOn(pitching, "throwPitch")
     .mockImplementation((plan, by, dice) => deliver(plan, { ...by, tracking: 0.56 }, dice));
   try {
-    for (let i = 0; i < pitch && game.session().running.game.now.pitchNo < pitch; i++) game.pitch();
-    return game.events();
+    return playThroughPitch(game, pitch);
   } finally {
     read.mockRestore();
   }

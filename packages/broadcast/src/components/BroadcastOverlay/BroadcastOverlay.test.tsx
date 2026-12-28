@@ -144,6 +144,35 @@ it("has no way to change the time of day during a game", () => {
 });
 
 describe("scorebug", () => {
+  it("shares the bug, captions and transport with the field and offers replay only with a picture", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
+    const { props, update } = setup(
+      {},
+      {
+        field: <button>Field key</button>,
+        settings,
+        picture: null,
+        caption: { speaker: "color", text: "Two away.", energy: "engaged", priority: 8 },
+      },
+    );
+    const bug = screen.getByTestId("broadcast-scorebug");
+    expect(screen.getByTestId("classic-caption")).toHaveTextContent("Two away.");
+    press("Replay the last play");
+    expect(props.playback.onReplay).toHaveBeenCalledOnce();
+    press("Broadcast settings");
+    expect(screen.getByText("Field key").closest("[inert]")).not.toBeNull();
+    press("Close broadcast settings");
+    update({}, { field: null });
+    expect(screen.getByTestId("broadcast-scorebug")).toBe(bug);
+    expect(screen.queryByTestId("classic-caption")).toBeNull();
+    const audioReplay = screen.getByRole("button", { name: "Replay the last play" });
+    expect(audioReplay).toBeDisabled();
+    expect(audioReplay).toHaveAccessibleDescription(/Show field or choose TV/);
+    fireEvent.click(audioReplay);
+    fireEvent.keyDown(document.body, { key: "r" });
+    expect(props.playback.onReplay).toHaveBeenCalledOnce();
+  });
+
   it("shows a pitch's speed before its outcome, and nothing where none was measured", () => {
     const pitch = playGame(3).events.find((e) => e.kind === "pitch" && e.outcome === "in_play")!;
     const measured = {
@@ -490,6 +519,25 @@ describe("manager decisions", () => {
     });
   });
 
+  it("lets the manager heading scroll away instead of covering controls", () => {
+    setup();
+    press("Manager");
+    const header = screen.getByRole("heading", { name: "Manager" }).closest("header")!;
+    const panel = screen.getByRole("region", { name: "Manager" });
+    expect(getComputedStyle(panel).overflowY).toBe("auto");
+    expect(getComputedStyle(header).position).not.toBe("sticky");
+  });
+
+  it("leaves room for an open manager panel beside a waiting decision", () => {
+    setup({ pendingDecision: { kind: "bunt" } });
+    const decision = screen.getByRole("group", { name: "Manager decision" });
+    expect(getComputedStyle(decision).maxHeight).toBe("100%");
+    press("Manager");
+    expect(getComputedStyle(decision).maxHeight).toBe("50%");
+    press("Close manager");
+    expect(getComputedStyle(decision).maxHeight).toBe("100%");
+  });
+
   it.each([
     ["returns to a waiting decision after a change", false],
     ["leaves the panel open for more changes while paused", true],
@@ -504,6 +552,20 @@ describe("manager decisions", () => {
     if (paused) expect(decision).not.toHaveFocus();
     else expect(decision).toHaveFocus();
   });
+
+  it.each([false, true])(
+    "keeps the manager panel open after a substitution on a covered transport only when paused: %s",
+    (paused) => {
+      const { props, update } = setup();
+      update({}, { playback: { ...props.playback, paused } });
+      press("Manager");
+      press("Substitution");
+      const transport = screen.getByTestId("broadcast-transport").parentElement!;
+      transport.style.display = "none";
+      press("Change Pitcher");
+      expect(screen.queryByRole("region", { name: "Manager" }) !== null).toBe(paused);
+    },
+  );
 
   it("offers only AI tuning in spectator games", () => {
     const { controls: _none, tuning } = manager();
@@ -537,10 +599,44 @@ describe("controls", () => {
   it("ignores keys with modifiers, in form fields and when turned off", () => {
     const { props, update } = setup();
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    fireEvent.keyDown(screen.getByLabelText("Broadcast speed"), { key: "k" });
+    press("Broadcast settings");
     fireEvent.keyDown(screen.getByLabelText("Camera"), { key: "k" });
+    press("Close broadcast settings");
     update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, shortcuts: false } });
     fireEvent.keyDown(document.body, { key: "k" });
     expect(props.playback.onPausedChange).not.toHaveBeenCalled();
+  });
+
+  it("restores muted Radio masters explicitly without changing individual channels", () => {
+    const announcements = vi.fn();
+    const music = vi.fn();
+    const { props, update } = setup(
+      {},
+      {
+        picture: null,
+        settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" },
+        radioMutes: { announcements, music },
+      },
+    );
+    press("Broadcast settings");
+    const panel = within(screen.getByTestId("broadcast-settings"));
+    for (const label of ["Commentary", "PA announcer", "Stadium music", "Crowd", "Field sounds"]) {
+      const slider = panel.getByLabelText(`${label} volume`);
+      expect(slider).toBeDisabled();
+      expect(slider).toHaveValue("0");
+    }
+    expect(panel.getByLabelText("Manager alerts volume")).toBeEnabled();
+    press("Unmute announcements and PA");
+    expect(announcements).toHaveBeenCalledOnce();
+    expect(music).not.toHaveBeenCalled();
+    update({}, { radioMutes: { music } });
+    expect(panel.getByLabelText("Commentary volume")).toHaveValue("100");
+    expect(panel.getByLabelText("PA announcer volume")).toHaveValue("60");
+    expect(panel.getByLabelText("Crowd volume")).toBeEnabled();
+    press("Unmute music");
+    expect(music).toHaveBeenCalledOnce();
+    expect(props.onSettingsChange).not.toHaveBeenCalled();
   });
 
   it("changes sound, picture and commentary, and closes with Escape", () => {
@@ -616,6 +712,17 @@ describe("controls", () => {
 });
 
 describe("extras", () => {
+  it("hosts the page view picker inside More only while full screen", () => {
+    const viewDock = React.createRef<HTMLDivElement>();
+    const { update } = setup({}, { viewDock });
+    press("More");
+    expect(viewDock.current).toBeNull();
+    update({}, { fullscreen: { active: true, onToggle: vi.fn() } });
+    expect(viewDock.current).toBeInTheDocument();
+    press("Close more");
+    expect(viewDock.current).toBeNull();
+  });
+
   const action = (onPress: (() => void) | null): MoreItem => ({
     kind: "action",
     id: "photo",
@@ -655,11 +762,22 @@ describe("extras", () => {
 
   it("stays open while a choice is changed", () => {
     const onSettingsChange = vi.fn();
-    setup({}, { onSettingsChange });
+    setup({}, { onSettingsChange, settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "seat" } });
     press("More");
-    watchFrom("radio");
-    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ watching: "radio" }));
+    expect(screen.queryByRole("option", { name: "Radio" })).toBeNull();
+    watchFrom("tv");
+    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ watching: "tv" }));
     expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
+  });
+
+  it("leaves TV viewpoints out of the Radio menu", () => {
+    setup(
+      {},
+      { more: [action(vi.fn())], settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" } },
+    );
+    press("More");
+    expect(screen.queryByRole("combobox", { name: "Watch from" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Take a photo/ })).toBeInTheDocument();
   });
 
   it("goes on to the seats when a seat is chosen", () => {
@@ -854,6 +972,62 @@ describe("highlights", () => {
     expect(highlights.onNext).toHaveBeenCalledTimes(2);
     expect(highlights.onPrevious).toHaveBeenCalledOnce();
     expect(highlights.onExit).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("returning to live TV", () => {
+  const startReplay = () => {
+    const replay = {
+      position: 0.4,
+      onSeek: vi.fn(),
+      rate: 1,
+      onRateChange: vi.fn(),
+      onExit: vi.fn(),
+    };
+    const { update, props } = setup({}, { replay });
+    const live = screen.getByRole("button", { name: "Live" });
+    live.focus();
+    return { live, replay, update, props };
+  };
+
+  it("hands keyboard focus back to Replay when the viewer chooses Live", () => {
+    const { live, replay, update } = startReplay();
+    fireEvent.click(live);
+    expect(replay.onExit).toHaveBeenCalledOnce();
+    update({}, { replay: null });
+    expect(screen.getByRole("button", { name: "Replay the last play" })).toHaveFocus();
+  });
+
+  it("leaves focus alone when the replay ends on its own", () => {
+    const { update } = startReplay();
+    update({}, { replay: null });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("uses More if Replay is no longer available", () => {
+    const { live, update, props } = startReplay();
+    fireEvent.click(live);
+    update({}, { replay: null, playback: { ...props.playback, onReplay: null } });
+    expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
+  });
+
+  it("cancels a pending return if focus moves to the scrubber", () => {
+    const { live, update } = startReplay();
+    fireEvent.click(live);
+    screen.getByLabelText("Replay position").focus();
+    update({}, { replay: null });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("respects focus moved elsewhere before the transport returns", () => {
+    const { live, update } = startReplay();
+    fireEvent.click(live);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    update({}, { replay: null });
+    expect(outside).toHaveFocus();
+    outside.remove();
   });
 });
 

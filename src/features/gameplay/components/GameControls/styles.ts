@@ -1,4 +1,4 @@
-import { RangeInput } from "@gumlark/blipit-components/game/Volume/styles";
+import { panelSurface } from "@blipit/broadcast/components/shared.styles";
 export { RangeInput, VolumeIcon, VolumeRow } from "@gumlark/blipit-components/game/Volume/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
@@ -68,7 +68,31 @@ export const Button = styled.button<{ $variant?: ButtonVariant }>`
   }
 `;
 
+// Broadcast sizes its own controls in ManagerScope. Keep Classic just as easy to tap.
+const classicTouchTargets = css`
+  ${mq.mobile}, (pointer: coarse) {
+    button,
+    select,
+    input[type="range"],
+    label:has(input[type="checkbox"]) {
+      min-height: ${({ theme }) => theme.sizes.btnLg};
+    }
+
+    button {
+      min-width: ${({ theme }) => theme.sizes.btnLg};
+      max-width: 100%;
+      white-space: normal;
+    }
+  }
+`;
+
 export const AutoPlayGroup = styled.div`
+  /* A long name in a substitution menu must not push the entire row past the field. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  ${classicTouchTargets}
+
   [data-volume-row] :is(button, input) {
     min-height: 44px;
     min-width: 44px;
@@ -92,6 +116,7 @@ export const AutoPlayGroup = styled.div`
 `;
 
 export const ToggleLabel = styled.label`
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s6};
@@ -156,6 +181,7 @@ export const HelpButton = styled.button`
 `;
 
 export const Select = styled.select`
+  min-width: 0;
   background: ${({ theme }) => theme.colors.bgInputSm};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textPrimary};
@@ -166,56 +192,88 @@ export const Select = styled.select`
   font-family: inherit;
 `;
 
-export const SpeedRow = styled.div`
+export const ClassicStrip = styled.div`
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.s6};
+
+  ${mq.mobile} {
+    order: -1;
+    width: 100%;
+  }
+
+  [data-testid="view-switcher"] {
+    min-width: 0;
+    fieldset {
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+  }
+`;
+
+export const ClassicBar = styled.div`
+  ${panelSurface}
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: ${({ theme }) => theme.radii.lg};
+
+  .blipit-quick {
+    min-width: 0;
+  }
+
+  ${mq.mobile} {
+    width: 100%;
+    justify-content: space-between;
+    .blipit-quick {
+      flex: 1 1 148px;
+    }
+  }
+
+  @media (max-width: 450px) {
+    /* Keep the speed on the first row, above any wrapped 3D notice. */
+    .blipit-quick {
+      flex-basis: calc(100% - 3 * ${({ theme }) => theme.sizes.btnLg});
+    }
+    button[aria-expanded] {
+      flex: 1;
+    }
+  }
+`;
+
+export const ManagerLabel = styled.span`
+  padding: 0 ${({ theme }) => theme.spacing.xs};
+  font-size: ${({ theme }) => theme.fontSizes.md};
+  font-weight: 700;
+  white-space: nowrap;
+`;
+
+export const CaptionSwitch = styled.label`
   display: inline-flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s6};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  cursor: pointer;
+  input {
+    accent-color: ${({ theme }) => theme.colors.accentBright};
+  }
 `;
 
-export const PausePlayButton = styled.button`
-  background: ${({ theme }) => theme.colors.bgInputSm};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.md};
-  color: ${({ theme }) => theme.colors.textPrimary};
-  font-size: ${({ theme }) => theme.fontSizes.md};
-  cursor: pointer;
-  width: ${({ theme }) => theme.sizes.icon};
-  height: ${({ theme }) => theme.sizes.icon};
+export const SpeedRow = styled.label`
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  flex-shrink: 0;
+  gap: ${({ theme }) => theme.spacing.xs};
+  padding-inline: ${({ theme }) => theme.spacing.xs};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: ${({ theme }) => theme.colors.bgDropdown};
-    border-color: ${({ theme }) => theme.colors.accentPrimary};
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-`;
-
-// ── VolumeControls ───────────────────────────────────────────────────────────
-
-export const SpeedSlider = styled(RangeInput)`
-  width: 80px;
-
-  ${mq.mobile} {
-    width: 64px;
-  }
-`;
-
-export const SpeedLabel = styled.span`
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  color: ${({ theme }) => theme.colors.textBodyAlt};
-  min-width: 44px;
-  user-select: none;
-
-  ${mq.mobile} {
-    display: none;
+  select {
+    padding-inline: ${({ theme }) => theme.spacing.xs};
   }
 `;
 
@@ -554,6 +612,12 @@ const overStats = css`
 `;
 
 const scrollRoom = css`
+  /* The fixed question can be much taller than the stats. A focused control needs
+     one clear 44px row and room for its outline below the header. */
+  main:has(& [data-testid="manager-decision-panel"]) {
+    scroll-padding-bottom: calc(100% - 64px);
+  }
+
   position: relative;
   flex: none;
 
@@ -573,11 +637,19 @@ const scrollRoom = css`
 
 /** Lies over the stats at the bottom of a phone, so that every button is in reach at once. */
 export const DecisionSheet = styled.div`
+  ${classicTouchTargets}
+
   ${mq.mobile} {
     ${overStats}
   }
   ${mq.phoneLandscape} {
     ${overStats}
+
+    /* Leave a full control row above even the detailed pinch-hitter prompt. */
+    && > * {
+      padding-block: ${({ theme }) => theme.spacing.s6};
+      row-gap: ${({ theme }) => theme.spacing.xs};
+    }
   }
 `;
 

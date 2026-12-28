@@ -1,10 +1,28 @@
 import styled, { css } from "styled-components";
 
+export { type PanelName, TransportBar } from "@gumlark/blipit-tv";
+
 /** Translucent card used by every broadcast graphic. */
 export const panelSurface = css`
   background: ${({ theme }) => theme.colors.bgDecisionOverlay};
   border: 1px solid ${({ theme }) => theme.colors.borderPanel};
   color: ${({ theme }) => theme.colors.textPrimary};
+`;
+
+/** The booth has the same type and contrast over either picture. */
+export const BoothCaption = styled.p`
+  ${panelSurface}
+  max-width: 60ch;
+  margin: 0;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font-size: ${({ theme }) => theme.fontSizes.display};
+  line-height: 1.35;
+
+  strong {
+    margin-right: ${({ theme }) => theme.spacing.s6};
+    color: ${({ theme }) => theme.colors.textScoreHeader};
+  }
 `;
 
 export const focusRing = css`

@@ -4,6 +4,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import { describe, expect, it } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
+import { startEngineGame } from "@test/helpers/engine";
 
 import { currentBatterId, playerName, shortName } from "../gameFacts";
 import { EMPTY_HISTORY, extendHistory, lastResult } from "./atBatHistory";
@@ -49,9 +50,7 @@ describe("buildGraphics", () => {
     expect(graphic.people[0].line).toMatch(/[1-9]\d* K/);
   });
 
-  const enders = all.filter(
-    (e) => (e.kind === "pitch" || e.kind === "steal") && e.endsHalf && !e.after.gameOver,
-  ) as PitchEvent[];
+  const enders = all.filter((e) => "endsHalf" in e && e.endsHalf && !e.after.gameOver);
 
   it("shows the line score of the finished half, and nothing not yet played", () => {
     expect(enders.length).toBeGreaterThan(40);
@@ -285,5 +284,69 @@ describe("at-bat history", () => {
     const early = extendHistory(EMPTY_HISTORY, events.slice(0, 40));
     const late = extendHistory(early, events.slice(100, 101));
     expect(late.atBats.every((atBat) => atBat.seq >= events[100].seq)).toBe(true);
+  });
+});
+
+describe("pickoff graphics", () => {
+  const throwToBase = (seed: number, outs = 0) => {
+    const game = startEngineGame(seed);
+    game.pitch();
+    game.arrange((now) => {
+      const runner = (id: string) => ({ id, pitcher: "H-arm1", earned: true });
+      Object.assign(now, { balls: 2, strikes: 1, outs, asked: ["met"] });
+      now.bases = [runner("A9"), null, null];
+      if (seed === 449 || seed === 77168) now.bases = [null, null, runner("A9")];
+      if (seed === 3716) {
+        now.disengagements = 2;
+        now.bases = [runner("A8"), null, runner("A9")];
+      }
+    });
+    game.pitch();
+    const event = game.events().at(-1)!;
+    if (event.kind !== "pickoff") throw Error("Expected a throw before delivery");
+    return event;
+  };
+  it.each([
+    [449, "Back safely at third", "A DH"],
+    [1461, "Back safely at first", "A DH"],
+    [2077, "Picked off at first", "A DH"],
+    [178, "Wild throw", "A DH takes second"],
+    [3716, "Disengagement violation", "Each runner advances · 1 run scores"],
+    [77168, "Wild throw", "A DH scores"],
+  ] as const)("reports the actual ruling for seed %i", (seed, title, detail) => {
+    const event = throwToBase(seed);
+    expect(build(event)).toMatchObject([
+      { id: `${event.seq}-pickoff`, kind: "play", team: seed === 2077 ? 1 : 0, title, detail },
+    ]);
+  });
+  it("finishes the play before the break, except after the game ends", () => {
+    const event = throwToBase(2077, 2);
+
+    expect(build(event).map((g) => g.kind)).toEqual(["play", "inning", "due"]);
+    const state = event.after;
+    const program = nextProgram(
+      { play: event, revealed: event },
+      {
+        kind: "defensive_shift",
+        seq: event.seq + 1,
+        inning: state.inning,
+        battingTeam: state.atBat,
+        team: state.atBat === 1 ? 0 : 1,
+        before: state,
+        after: state,
+        on: false,
+      },
+    );
+    const cards = programGraphics(program, {
+      state,
+      history: EMPTY_HISTORY,
+      careers: { batters: {}, pitchers: {} },
+    });
+    expect(cards.map((g) => g.kind)).toEqual(["roster", "inning", "due"]);
+    expect(
+      build({ ...event, endsGame: true, after: { ...event.after, gameOver: true } }).map(
+        (g) => g.kind,
+      ),
+    ).toEqual(["play"]);
   });
 });

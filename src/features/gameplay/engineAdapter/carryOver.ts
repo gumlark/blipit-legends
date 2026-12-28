@@ -385,6 +385,9 @@ export const carryOver = (old: State, id: string, seed: number): CarriedGame | n
   const { substitutedOut } = state;
   // The sheet says who is there. Those who left still need their names and ratings.
   const setup = setupFrom(withStarters(state), seed);
+  // Snapshot games started with the placed runner in every competition.
+  setup.rules.extraInningRunner = true;
+  delete setup.rules.pickoffs;
   const everyone = setupFrom({ ...state, rosterBench: substitutedOut }, seed);
   const game = createGame({
     ...setup,

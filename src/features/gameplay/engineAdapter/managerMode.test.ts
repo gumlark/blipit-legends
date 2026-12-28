@@ -590,22 +590,47 @@ describe("substitutions", () => {
     expect(game.log).toHaveLength(lines);
   });
 
-  it("31, same: pitchers change at any time, and only relievers come in", () => {
-    const game = midGame();
+  it("31: only relievers come in, and each new pitcher has a three-batter minimum", () => {
+    const game = midGame((now) => {
+      now.teams[1].battersFaced = 3;
+    });
     const change = (pitcherIdx: number) =>
       game.send({
         type: "make_substitution",
         payload: { teamIdx: 1, kind: "pitcher", pitcherIdx },
       });
     const before = game.view();
+    expect(before.pitcherMinimumRemaining?.[1]).toBe(0);
     expect(change(4)).toBe(before);
     const after = change(2);
     expect(after.activePitcherIdx).toEqual([0, 2]);
+    expect(after.pitcherMinimumRemaining?.[1]).toBe(3);
+    expect(change(1)).toBe(after);
     expect(after).toMatchObject({ pitcherPitchCount: [0, 0], pitcherBattersFaced: [0, 0] });
     expect(after.substitutedOut[1]).toEqual(["H-arm1"]);
     expect(after.pitcherGameLog[1].map((line) => line.pitcherId)).toEqual(["H-arm1", "H-arm3"]);
     expect(game.log.at(-1)).toBe("Hosts manager: H Arm 3 now pitching.");
     expect(change(0)).toBe(after);
+  });
+
+  it("keeps a returning pitcher in the lineup for the first batter even after three batters faced", () => {
+    const fixture = startEngineGame(3);
+    playWhile(fixture, WATCHING, (view) => view.inning === 1);
+    const before = fixture.view();
+    expect(before.pitcherBattersFaced?.[1]).toBeGreaterThanOrEqual(3);
+    expect(before.pitcherMinimumRemaining?.[1]).toBe(0);
+    const after = fixture.pitch(HOSTS);
+    expect(after.balls + after.strikes).toBe(1);
+    expect(after.pitcherMinimumRemaining?.[1]).toBe(1);
+    const change = () =>
+      fixture.send({
+        type: "make_substitution",
+        payload: { teamIdx: 1, kind: "pitcher", pitcherIdx: 1 },
+      });
+    expect(change()).toBe(after);
+    playWhile(fixture, HOSTS, (view) => view.pitcherMinimumRemaining?.[1] === 1);
+    expect(fixture.view().pitcherMinimumRemaining?.[1]).toBe(0);
+    expect(change().activePitcherIdx[1]).toBe(1);
   });
 
   it("32, same: a change elsewhere leaves the open prompt, and its countdown, alone", () => {

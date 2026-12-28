@@ -3,6 +3,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { BoothLine } from "../types";
 import { pitchMoments } from "./banter/moments";
 import type { Moment } from "./banter/parse";
+import { credit } from "./commercials";
 import type { Booth } from "./context";
 import { color, mood, pbp, PRIORITY, reply } from "./context";
 import { pinchHitter } from "./dugout";
@@ -37,16 +38,21 @@ export const welcome = (booth: Booth, state: State): BoothLine[] => {
   // A loaded game carries on as if nobody had left: no greeting, just the next batter or pitch.
   if (underway) return state.balls + state.strikes === 0 ? matchup(booth, state) : [];
   // A broadcast has to say hello, so the greeting outranks the clock.
-  return [
-    ...pbp(booth.deck.draw(OPEN.WELCOME, tokens, fit), "engaged", PRIORITY.call),
-    ...reply(
-      color(
-        booth.deck.draw(OPEN.WELCOME_REPLY, tokens, { by: "color" }),
-        "engaged",
-        PRIORITY.insight,
-      ),
+  const hello = pbp(booth.deck.draw(OPEN.WELCOME, tokens, fit), "engaged", PRIORITY.call);
+  const chat = reply(
+    color(
+      booth.deck.draw(OPEN.WELCOME_REPLY, tokens, { by: "color" }),
+      "engaged",
+      PRIORITY.insight,
     ),
-  ];
+  );
+  // Leave the whole introduction intact. When only one extra line fits,
+  // Walt can read the credit in the slot for Jim's optional opening joke.
+  const both = [...hello, ...chat];
+  const after = credit(booth, state, "pregame", both);
+  if (after.length) return [...both, ...after];
+  const spot = credit(booth, state, "pregame", hello);
+  return spot.length ? [...hello, ...spot] : both;
 };
 
 /** Other remarks that must come between two of the same kind, unless the moment demands it. */

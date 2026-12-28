@@ -3,6 +3,7 @@ import type { BoothBeat } from "@blipit/scene3d/timeline/types";
 import type { Announcer, BoothLine, BoothRequest, CommentaryWriter, VoiceEngine } from "./types";
 import { createPausableTimers } from "./voice/pausable";
 import { PRIORITY } from "./writer/context";
+import { secondsFor } from "./writer/words";
 
 export interface BoothConductorOptions {
   writer: CommentaryWriter;
@@ -46,11 +47,29 @@ interface Planned {
   lines: BoothLine[];
   cancel: AbortController;
   prepared: Promise<unknown>[];
+  relaxed: boolean;
 }
 
 /** How long the first words of a broadcast wait for a voice that is still starting. */
 const OPENING_PATIENCE_MS = 8000;
 const TURN_MS = 260;
+const CHAT_MS = 450;
+
+/** Slow only the handoff inside an untimed conversation. Keep the whole exchange or its usual pace. */
+const chatting = (previous: BoothLine | undefined, line: BoothLine) =>
+  previous &&
+  line.reply &&
+  line.speaker !== previous.speaker &&
+  line.priority <= PRIORITY.insight &&
+  previous.priority <= PRIORITY.insight &&
+  line.within === undefined &&
+  previous.within === undefined;
+
+const roomToChat = (lines: BoothLine[], available: number) => {
+  const turns = lines.filter((line, i) => chatting(lines[i - 1], line)).length;
+  return turns > 0 && secondsFor(lines) + (turns * (CHAT_MS - TURN_MS)) / 1000 <= available;
+};
+
 const SAME_SPEAKER_MS = 140;
 /** How long an important line may finish before the next call cuts in. */
 export const finishMs = (priority: number): number =>
@@ -106,17 +125,27 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       if (!turn.signal.aborted) opened = true;
     }
     let heard = false;
+    let previous: BoothLine | undefined;
     for (const line of beat.lines) {
       // Nobody answers a remark the audience never heard.
       if (line.reply && !heard) continue;
-      const gap = line.speaker === lastSpeaker ? SAME_SPEAKER_MS : TURN_MS;
+      const gap =
+        line.speaker === lastSpeaker
+          ? SAME_SPEAKER_MS
+          : beat.relaxed && chatting(previous, line)
+            ? CHAT_MS
+            : TURN_MS;
       if (lastSpeaker) await timers.wait(gap, turn.signal);
       if (turn.signal.aborted) break;
-      if (isLate(line)) continue;
+      if (isLate(line)) {
+        heard = false;
+        continue;
+      }
       const voice = new AbortController();
       const me = { turn, voice, priority: line.priority };
       onAir = me;
       lastSpeaker = line.speaker;
+      previous = line;
       onLine?.(line);
       heard = await engine.speak(inTime(line), voice.signal);
       if (onAir === me) onAir = null;
@@ -145,15 +174,17 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
 
   return {
     plan(requests) {
-      const batch = requests.map(
-        (request): Planned => ({
+      const batch = requests.map((request): Planned => {
+        const lines = writer.write(request);
+        return {
           seq: request.event.seq,
           beat: request.beat,
-          lines: writer.write(request),
+          lines,
+          relaxed: roomToChat(lines, request.available),
           cancel: new AbortController(),
           prepared: [],
-        }),
-      );
+        };
+      });
       // Planned again after a change: the new words take the place of the old ones.
       const isStale = (old: Planned) =>
         batch.some(({ seq, beat }) => seq === old.seq && beat === old.beat);

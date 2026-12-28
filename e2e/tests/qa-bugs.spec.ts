@@ -9,11 +9,16 @@
  * 3. Player career page shows real name for bench players with no game stats (Bug 1)
  * 4. SPEED_FAST constant is ≤ 200 ms (Bug 5 — fast speed was 350 ms)
  * 5. Invalid import format version error is user-friendly (Bug 5 — cryptic message)
- * 6. Help page documents the Protect swing on 0-2 counts (Bug 6)
+ * 6. Help page documents the short swing on 0-2 counts (Bug 6)
  */
 import { expect, test } from "@playwright/test";
 
-import { importTeamsFixture, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  importTeamsFixture,
+  openBroadcastSpeed,
+  resetAppState,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 // ─── 1. /career-stats redirects to /stats ────────────────────────────────────
 
@@ -114,40 +119,27 @@ test.describe("Speed constants — Fast speed is ≤ 200 ms (Bug 5)", () => {
     "SPEED_FAST is reflected as ≤ 200 in the speed selector during an active game",
     { tag: "@desktop-only" },
     async ({ page }) => {
-      // Start a game so the speed slider is rendered inside GameControls.
       await startGameViaPlayBall(page);
-
-      // The speed slider must be present. Slide to position 2 (Fast = index 2 in SPEED_STEPS)
-      // and verify that the corresponding speed value is ≤ 200 ms.
-      const slider = page.getByTestId("speed-slider");
-      await expect(slider).toBeVisible({ timeout: 10_000 });
-
-      // Read the max value and verify it matches 3 (4 positions: Slow/Normal/Fast/Instant).
-      const max = await slider.getAttribute("max");
-      expect(Number(max)).toBe(3);
-
-      // Slide to position 2 (Fast).
-      await slider.fill("2");
-
-      // Read SPEED_FAST from the SPEED_STEPS mapping: position 2 → 150 ms.
-      // We verify via evaluate since the value stored in localStorage is the ms value.
-      const fastSpeedMs = await page.evaluate(() => {
-        return Number(localStorage.getItem("speed"));
-      });
+      const speed = await openBroadcastSpeed(page);
+      await speed.selectOption({ label: "Fast" });
+      await expect(speed).toHaveValue("fast");
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("speed"))).toBe("150");
+      const fastSpeedMs = Number(await page.evaluate(() => localStorage.getItem("speed")));
+      expect(fastSpeedMs).toBeGreaterThan(0);
       expect(fastSpeedMs).toBeLessThanOrEqual(200);
     },
   );
 });
 
-// ─── 6. Help page documents Protect swing ────────────────────────────────────
+// ─── 6. Help page documents short swing ────────────────────────────────────
 
-test.describe("Help page — Protect swing documented (Bug 6)", () => {
+test.describe("Help page — short swing documented (Bug 6)", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
 
-  test("Manager Mode help mentions Protect swing on 0-2 count", async ({ page }) => {
+  test("Manager Mode help mentions short swing on 0-2 count", async ({ page }) => {
     await page.goto("/help/manager-mode/");
-    await expect(page.getByRole("heading", { name: /Count is 0-2\. Protect/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Two strikes \(0-2\)/ })).toBeVisible();
   });
 });

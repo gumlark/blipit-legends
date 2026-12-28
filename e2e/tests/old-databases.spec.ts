@@ -8,6 +8,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { readFileSync } from "fs";
 import path from "path";
 
+import { gameScore } from "../utils/helpers";
+
 const RECORDINGS = path.resolve(__dirname, "../../src/test/safetyNet/databases");
 
 interface Shown {
@@ -86,7 +88,7 @@ for (const { name, title } of [
     // Slow, so that the first look at the game comes before many more pitches.
     await page.evaluate(() => localStorage.setItem("speed", "1200"));
     await listed.filter({ hasText: unfinished.name }).getByTestId("load-save-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 30_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 30_000 });
     await expect
       .poll(async () => (await gameNow(page)).pitch, { timeout: 30_000 })
       .toBeGreaterThan(0);

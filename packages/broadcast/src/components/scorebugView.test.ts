@@ -40,9 +40,31 @@ describe("scorebugView", () => {
 
 describe("thirdOutView", () => {
   const { events } = playGame(7);
-  const halfEnders = events.filter(
-    (e) => (e.kind === "pitch" || e.kind === "steal") && e.endsHalf && e.outs > 0,
-  );
+  const halfEnders = events.filter((e) => "endsHalf" in e && e.endsHalf && e.outs > 0);
+
+  it("holds the original matchup and pitch count on a pickoff that ends the half", () => {
+    const game = startEngineGame(2077);
+    game.pitch();
+    game.arrange((now) => {
+      Object.assign(now, { balls: 2, strikes: 1, outs: 2, asked: ["met"] });
+      now.bases = [{ id: "A9", pitcher: "H-arm1", earned: true }, null, null];
+    });
+    game.pitch();
+    const event = game.events().at(-1)!;
+    expect(event.kind).toBe("pickoff");
+    const before = scorebugView(event.before);
+    expect(thirdOutView(event)).toMatchObject({
+      half: before.half,
+      inning: before.inning,
+      outs: 3,
+      balls: 0,
+      strikes: 0,
+      batter: before.batter,
+      pitcher: before.pitcher,
+      pitchCount: before.pitchCount,
+      bases: Array(3).fill({ occupied: false, runner: null }),
+    });
+  });
 
   it("holds the finished half with three outs", () => {
     expect(halfEnders.length).toBeGreaterThan(15);

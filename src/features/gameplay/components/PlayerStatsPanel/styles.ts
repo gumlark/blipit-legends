@@ -115,6 +115,11 @@ export const ModeToggle = styled.button<{ $active?: boolean }>`
   }
 `;
 
+/** Enlarged text can make the seven columns wider than the phone. Keep names legible. */
+export const StatsScroll = styled.div`
+  overflow-x: auto;
+`;
+
 export const StatsTable = styled.table`
   width: 100%;
   border-collapse: collapse;
@@ -129,7 +134,7 @@ export const StatsTableTh = styled.th`
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderDarkest};
   &:first-child {
     text-align: left;
-    width: auto;
+    min-width: 8em;
   }
 `;
 
@@ -142,10 +147,22 @@ export const StatsTableTd = styled.td<{ $highlight?: boolean }>`
     text-align: left;
     color: ${({ theme }) => theme.colors.textNav};
     font-weight: 700;
+    overflow-wrap: anywhere;
   }
 `;
 
-export const StatsTableTr = styled.tr<{ $selected?: boolean }>`
+export const AtBat = styled.span`
+  display: inline-block;
+  white-space: nowrap;
+  margin-inline-start: ${({ theme }) => theme.spacing.xs};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+`;
+
+export const StatsTableTr = styled.tr<{ $selected?: boolean; $batting?: boolean }>`
+  > td:first-child {
+    box-shadow: ${({ $batting, theme }) =>
+      $batting ? `inset 3px 0 0 ${theme.colors.accentPrimary}` : "none"};
+  }
   cursor: pointer;
   background: ${({ $selected, theme }) =>
     $selected ? theme.colors.bgPlayerSelected : "transparent"};

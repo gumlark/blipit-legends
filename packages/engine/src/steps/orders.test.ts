@@ -60,7 +60,8 @@ describe("substitutions", () => {
 
   it("wait for the ball to be dead", () => {
     let { game } = advance(createGame(setup), { until: "phase" });
-    while (game.phase.at !== "live") game = advance(game, { until: "phase" }).game;
+    while (game.phase.at !== "live" || game.now.batting !== 0 || game.now.teams[1].battersFaced < 3)
+      game = advance(game, { until: "phase" }).game;
     const on = game.now.teams[1].bullpen[0]!;
     const asked = advance(game, {
       until: "tick",

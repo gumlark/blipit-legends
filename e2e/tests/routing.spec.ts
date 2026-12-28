@@ -15,6 +15,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  gameScore,
   pressSave,
   resetAppState,
   saveCurrentGame,
@@ -107,7 +108,7 @@ test.describe("Routing — game view navigation", () => {
     // Load the save — should navigate to /game.
     await page.getByTestId("saves-page").getByTestId("load-save-button").first().click();
     await expect(page).toHaveURL(/\/game/);
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
   });
 
   test("Back to Home from game navigates to /", async ({ page }) => {
@@ -123,13 +124,13 @@ test.describe("Routing — game view navigation", () => {
     { tag: "@desktop-only" },
     async ({ page }) => {
       await startGameViaPlayBall(page, { seed: "routing-unmount1" });
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
 
       await page.getByTestId("back-to-home-button").click();
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 5_000 });
 
       // The scoreboard should not exist in the DOM once the /game route is unmounted.
-      await expect(page.getByTestId("scoreboard")).not.toBeVisible({ timeout: 3_000 });
+      await expect(gameScore(page)).not.toBeVisible({ timeout: 3_000 });
       await expect(page.getByTestId("field-view")).not.toBeVisible({ timeout: 3_000 });
     },
   );
@@ -141,7 +142,7 @@ test.describe("Routing — game view navigation", () => {
 
     await page.getByTestId("home-resume-current-game-button").click();
     await expect(page).toHaveURL(/\/game/);
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
   });
 
   test("Home → Manage Teams navigates to /teams", async ({ page }) => {
@@ -321,7 +322,7 @@ test.describe("Routing — direct-navigation smoke tests", { tag: "@desktop-only
     await expect(page.getByRole("status").filter({ hasText: "No game in progress" })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByTestId("scoreboard")).toHaveCount(0);
+    await expect(gameScore(page)).toHaveCount(0);
     await page.getByRole("button", { name: "New game", exact: true }).click();
     await expect(page).toHaveURL("/exhibition/new");
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible();
@@ -331,7 +332,7 @@ test.describe("Routing — direct-navigation smoke tests", { tag: "@desktop-only
     await startGameViaPlayBall(page, { seed: "routing-direct-save" });
     await saveCurrentGame(page);
     await page.goto("/game");
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
   });
 });
 
@@ -342,11 +343,7 @@ test.describe("Routing — autoplay pauses off /game", () => {
     async ({ page }) => {
       test.setTimeout(60_000);
 
-      await page.addInitScript(() => {
-        localStorage.setItem("speed", "150"); // SPEED_FAST
-      });
-
-      await startGameViaPlayBall(page, { seed: "routing-pause1" });
+      await startGameViaPlayBall(page, { seed: "routing-pause1", pacing: "fast" });
       // Wait for a few autoplay entries to confirm the scheduler is running.
       await waitForLogLines(page, 5, 30_000);
 
@@ -365,7 +362,7 @@ test.describe("Routing — autoplay pauses off /game", () => {
 
       // Navigate back to /game.
       await page.getByTestId("home-resume-current-game-button").click();
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
 
       // Expand the log to check.
       await showEveryPitch(page);

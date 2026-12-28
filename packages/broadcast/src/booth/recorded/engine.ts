@@ -2,7 +2,7 @@ import type { BoothLine } from "../types";
 import { createClipPlayer } from "../voice/playback";
 import { PRIORITY } from "../writer/context";
 import type { ClipLibrary } from "./library";
-import { isAudio, saveClips } from "./saved";
+import { canDownload, isAudio, saveClips, saveHeard, savingData } from "./saved";
 
 export interface RecordedVoice {
   /** This line is spoken from recordings. */
@@ -40,6 +40,11 @@ const inTime = <T>(work: Promise<T>, ms: number, signal: AbortSignal): Promise<T
     work.then(settle, giveUp);
   });
 
+type Requests = Map<string, Promise<ArrayBuffer | null>>;
+// Per-game wrappers share the library's ready function. Changing views while a call
+// loads should reuse its request, while each voice keeps its own volume and rotation.
+const pending = new WeakMap<ClipLibrary["ready"], Requests>();
+
 export const createRecordedVoice = (
   library: ClipLibrary,
   output: () => AudioNode | null,
@@ -47,21 +52,24 @@ export const createRecordedVoice = (
   { keep = true }: { keep?: boolean } = {},
 ): RecordedVoice => {
   const player = createClipPlayer();
-  const files = new Map<string, Promise<ArrayBuffer | null>>();
-  /** Names said in this game, to be there for the next one between these teams. */
+  const files: Requests = new Map();
+  const loading: Requests = pending.get(library.ready) ?? new Map();
+  pending.set(library.ready, loading);
+  /** Only a take heard on air moves the rotation. Writing and preparing can happen many times. */
+  const last = new Map<string, string>();
+  /** Names heard in this game, to be there for the next one. */
   const names = new Set<string>();
   let heard = 0;
   let gone = false;
   let talking = false;
+  let paused = false;
   let saving = false;
   let saved = false;
   let volume = 1;
 
-  const load = (url: string): Promise<ArrayBuffer | null> => {
-    const known = files.get(url);
-    if (known) return known;
+  const request = (url: string): Promise<ArrayBuffer | null> => {
     let answered = false;
-    const file = fetch(url)
+    return fetch(url, { signal: AbortSignal.timeout(15_000) })
       .then((response) => {
         // A server that is busy or in trouble may have it the next time.
         answered = response.ok || response.status === 404 || response.status === 410;
@@ -72,11 +80,19 @@ export const createRecordedVoice = (
         });
       })
       .catch(() => {
-        files.delete(url);
         // The line is skipped, and the writer picks others from here on.
         void library.lost(url, answered);
         return null;
       });
+  };
+  const load = (url: string): Promise<ArrayBuffer | null> => {
+    const known = files.get(url);
+    if (known) return known;
+    const file = loading.get(url) ?? request(url).finally(() => loading.delete(url));
+    loading.set(url, file);
+    void file.then((bytes) => {
+      if (!bytes) files.delete(url);
+    });
     files.set(url, file);
     for (const old of files.keys()) {
       if (files.size <= KEEP) break;
@@ -90,61 +106,92 @@ export const createRecordedVoice = (
   /** Waits for a moment when nobody is talking. Turning the announcers off ends the saving. */
   const quiet = async () => {
     do await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
-    while (talking && !silenced());
+    while ((talking || paused) && !silenced() && canDownload());
     return !silenced();
   };
 
   const keepTheRest = async () => {
-    if (saved || saving || ++heard < LINES_BEFORE_SAVING) return;
+    if (saved || saving || ++heard < LINES_BEFORE_SAVING || !canDownload()) return;
     saving = true;
-    const wanted = names.size;
     const known = library.all();
-    const urls = known.filter((url) => !library.isName(url) || names.has(url));
-    const done = await saveClips({ urls, list: library.list, known }, quiet).catch(() => false);
-    // A name said in the meantime is for the next round.
-    saved = done && names.size === wanted;
+    const starter = known.filter((url) => !library.isName(url));
+    saved = await saveClips({ starter, list: library.list, known, names }, quiet).catch(
+      () => false,
+    );
     saving = false;
   };
 
-  /** Every part of the line, or null: half a sentence is worse than none. */
-  const parts = async (line: BoothLine, node: AudioNode): Promise<AudioBuffer[] | null> => {
-    const found = await Promise.all((line.clips ?? []).map(load));
-    if (!found.length || found.includes(null)) return null;
-    // Decoding empties the buffer it is given, and a call may be wanted again.
-    return Promise.all(found.map((part) => node.context.decodeAudioData(part!.slice(0))));
+  const decode = async (url: string, node: AudioNode) => {
+    const bytes = await load(url);
+    // Decoding empties the buffer it is given. A call may be wanted again.
+    return bytes ? { bytes, audio: await node.context.decodeAudioData(bytes.slice(0)) } : null;
+  };
+
+  /** Prepare every sentence before the first word goes on air. Always reserve time
+   * for the original, which prepare() has already requested. */
+  const parts = async (line: BoothLine, node: AudioNode, patience: number, signal: AbortSignal) => {
+    const planned = new Map<string, string>();
+    const clips = await Promise.all(
+      (line.clips ?? []).map(async (original) => {
+        const previous = planned.get(original) ?? last.get(original);
+        const choices = library.alternates?.(original);
+        const next = previous && choices?.[choices.indexOf(previous) + 1];
+        planned.set(original, next || original);
+        if (next) {
+          const clip = await inTime(
+            decode(next, node).catch(() => {
+              void library.lost(next, true);
+              return null;
+            }),
+            Math.min(250, patience / 2),
+            signal,
+          );
+          if (clip) return { original, url: next, ...clip };
+          if (signal.aborted || silenced()) return null;
+        }
+        const clip = await decode(original, node);
+        return clip ? { original, url: original, ...clip } : null;
+      }),
+    );
+    return clips.length && clips.every((clip) => clip !== null) ? clips : null;
   };
 
   return {
     has: (line) => Boolean(line.clips?.length),
     async prepare(line) {
-      await Promise.all((line.clips ?? []).map(load));
+      if (!silenced() && !savingData()) await Promise.all((line.clips ?? []).map(load));
     },
     async speak(line, signal) {
       const node = output();
-      if (!node || silenced()) return false;
+      if (!node || silenced() || signal.aborted) return false;
       const patience =
         line.within ?? (line.priority >= PRIORITY.call ? GRACE_MS.call : GRACE_MS.talk);
-      const clips = await inTime(parts(line, node), patience, signal);
+      const clips = await inTime(parts(line, node, patience, signal), patience, signal);
       if (!clips) return false;
       talking = true;
       try {
-        for (const clip of clips) {
+        for (const { original, url, audio, bytes } of clips) {
           if (signal.aborted || silenced()) return false;
-          await player.play(clip, node, signal);
+          await player.play(audio, node, signal);
+          if (signal.aborted || silenced()) return false;
+          last.set(original, url);
+          if (url !== original) void saveHeard(url, bytes).catch(() => undefined);
         }
       } finally {
         talking = false;
       }
       if (signal.aborted) return false;
-      for (const url of line.clips ?? []) {
-        if (!library.isName(url) || names.has(url)) continue;
+      for (const { original, url } of clips) {
+        if (url !== original || !library.isName(url) || names.has(url)) continue;
         names.add(url);
-        saved = false;
       }
       if (keep) void keepTheRest();
       return true;
     },
-    setPaused: (paused) => player.setPaused(paused),
+    setPaused(next) {
+      paused = next;
+      player.setPaused(next);
+    },
     setVolume(next) {
       volume = Math.sign(next);
       player.setVolume(volume);

@@ -15,6 +15,11 @@ const pictures = (state: State, seconds: number) =>
 const fresh = makeMatchupState();
 const tired: State = { ...fresh, pitcherPitchCount: [130, 130], pitcherBattersFaced: [36, 36] };
 
+it("holds one subject until there is room for two four-second looks between pitches", () => {
+  expect(pictures(fresh, 7.99).every((looks) => looks.length === 1)).toBe(true);
+  expect(pictures(fresh, 8).some((looks) => looks.length === 2)).toBe(true);
+});
+
 it.each([5, 9])("a tired pitcher is in every wait of %i seconds", (seconds) => {
   expect(weariness(tired)).toBeGreaterThan(0.3);
   expect(weariness(fresh)).toBe(0);
@@ -34,3 +39,14 @@ it.each([12, 18, 25, 32, 45])(
     }
   },
 );
+
+it("an away stretch with room for one look keeps only the opening skyline", () => {
+  const looks = coverWait(fresh, {
+    occasion: "stretch",
+    seconds: 1,
+    vary: cosmeticFor("stretch away one"),
+    away: true,
+  });
+  expect(looks).toHaveLength(1);
+  expect(looks[0].kind).toBe("skyline");
+});

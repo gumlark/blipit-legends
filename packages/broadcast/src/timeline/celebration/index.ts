@@ -19,7 +19,7 @@ import { winningLine } from "./win";
  * leaves sooner; a fast one shows only how a game is won.
  */
 
-type FieldEvent = Extract<PlayEvent, { kind: "pitch" | "steal" }>;
+export type FieldEvent = Extract<PlayEvent, { kind: "pitch" | "steal" | "pickoff" }>;
 
 /** Nothing left for the plate umpire to crouch for. */
 const standUp = (draft: ScriptDraft): void => {

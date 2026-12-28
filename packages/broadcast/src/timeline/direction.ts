@@ -10,7 +10,7 @@ import type { Assembly } from "./assemble";
 import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
 import type { Occasion } from "./coverage";
-import { coverContact, coverTrot, coverWait } from "./coverage";
+import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK } from "./coverage";
 import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
@@ -48,14 +48,24 @@ export const directBuildUp = (
         : "break";
   // The crew's own choices, so that cutting differently never changes what the players do.
   const cuts = cosmeticFor(`cuts:${vary.next()}`);
-  const looks = coverWait(before, { occasion, seconds: live, vary: cuts });
-  // Nobody cuts to a metronome.
+  const { edited, after } = assembly;
+  const looks = coverWait(before, { occasion, seconds: live, vary: cuts, away: edited });
+  // From one picture to the same one, a jump would show.
+  if (edited && looks[0].kind === after) looks[0] = crowdLook(cuts);
+  // Between pitches give each subject time to register, then vary only the spare time.
+  const hold = occasion === "between_pitches" ? Math.min(live / looks.length, MIN_LOOK) : 0;
+  const spare = live - hold * looks.length;
   const shares = looks.map(() => cuts.range(0.75, 1.25));
   const whole = shares.reduce((sum, share) => sum + share, 0);
+  // Stay wide for an actual throw around the horn. A batter close-up hides the exchange.
+  const horn =
+    kind === "new_batter" &&
+    draft.ball.filter((part) => part.kind === "flight" && part.t0 < assembly.armed).length >= 3;
+  if (horn) draft.shot({ t: 0, kind: "wide", subject: null });
   let t = 0;
   looks.forEach((look, i) => {
-    draft.shot({ t, ...look });
-    t += (live * shares[i]) / whole;
+    if (!horn || t > assembly.armed + 0.2) draft.shot({ t, ...look });
+    t += hold + (spare * shares[i]) / whole;
   });
   playIn(draft, before, { kind, live, vary });
   // A hitter's first pitch with somebody on second starts wide enough to remind us of the runner.
@@ -63,9 +73,11 @@ export const directBuildUp = (
   // The same picture before a steal as before any pitch, or it would give the runner away.
   draft.shot({ t: live, kind: "center_field", subject: null, opens });
 
+  const tells = assembly.announced && occasion === "break";
   const wait = live > 16 ? (BOOTH_WAITS[kind] ?? 0) : 0;
   draft.cue({
-    t: wait || Math.min(0.4, ready / 4),
+    // The news of a change is told before the talk about the half inning.
+    t: wait || (tells ? Math.min(1.6, ready / 2) : Math.min(0.4, ready / 4)),
     kind: "booth",
     // Straight from the introductions to the first hitter.
     beat: kind === "same_batter" && isUntouched(before) ? "matchup" : boothOpening(kind),
@@ -153,8 +165,8 @@ const leadDoing = (draft: ScriptDraft, doing: MotionName): ActorRole | null =>
   (["runner_3", "runner_2", "runner_1"] as const).find((role) =>
     draft.actors.get(role)?.track.segments.some(({ motion }) => motion === doing),
   ) ?? null;
-/** Whoever is back on a bag, unless only somebody who knows how the play ends would be. */
-const onBag = (draft: ScriptDraft, contactAt: number): ActorRole | null => {
+/** A tag-up that would be visible however the play turns out. */
+const waitingOnBag = (draft: ScriptDraft, contactAt: number): ActorRole | null => {
   const who = leadDoing(draft, "runner_tag");
   const hit = flightSpanAt(draft.ball, contactAt);
   if (!who || !hit) return null;
@@ -174,19 +186,44 @@ export const directContact = (
   draft.cue({ t: contactAt, kind: "booth", beat: "contact" });
   const deep = draft.hit?.fielder?.endsWith("F") === true || event.result === "homerun";
   const cover = coverContact(deep);
-  draft.shot({ t: contactAt + 0.32, kind: cover, subject: "ball" });
   // Late in a fly ball the story is whoever is running under it.
   const under = draft.hit?.fielder;
   const { down, lands, gathered } = flightOf(draft, contactAt);
-  const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
+  // With two outs the runner is off either way. Only cut to a measured run.
+  // Classic and partial recordings keep the runners and flight together from high home.
+  const running =
+    deep && event.before.outs === 2 && event.before.baseLayout[0] && draft.actors.has("runner_1");
+  const track = event.recorded?.track;
+  const first = event.before.baseRunnerIds[0];
+  const measured = running && first && track?.from === 0 && track.who.includes(first);
+  // Reconstructed hits may keep bouncing for several seconds in open grass.
+  // Frame the runner with the ball until there is a pickup to show.
+  let chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
+  const longHop =
+    !track && chase !== null && chase > down && gathered !== null && gathered - down > CHASE.after;
+  const wide = longHop || (running && !measured && down >= contactAt + CHASE.after + CHASE.atLeast);
+  draft.shot({
+    t: contactAt + 0.32,
+    kind: cover,
+    subject: "ball",
+    ...(wide && { includeRunners: true }),
+  });
+  // A long bounce can still be several metres outside the outfielder's close-up.
+  // Hold the tracking shot a little longer, leaving the pickup on the next camera.
+  if (chase !== null && gathered !== null && down < gathered && chase > down) {
+    chase = longHop ? gathered - 0.6 : Math.max(chase, Math.min(chase + 0.75, gathered - 0.4));
+  }
   if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
-    // On the high ones there is time to see who waits on a bag. It comes whether or not the ball is
-    // caught or gone, and before anybody could tell.
-    const waiting =
-      lands > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast ? onBag(draft, contactAt) : null;
-    if (waiting) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: waiting });
-    const back = waiting ? contactAt + LOOKS.at + LOOKS.lasts : chase;
+    // A look at the runner must leave time to see the catch or miss.
+    const runner =
+      lands > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast
+        ? measured
+          ? "runner_1"
+          : waitingOnBag(draft, contactAt)
+        : null;
+    if (runner) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: runner });
+    const back = runner ? contactAt + LOOKS.at + LOOKS.lasts : chase;
     draft.shot({ t: back, kind: "outfield_high", subject: under });
     // Over the wall it goes: where does it land?
     if (event.result === "homerun")
@@ -207,37 +244,56 @@ export const directContact = (
       favors: event.battingTeam,
     });
   }
-  // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing. A triple
-  // is about whether he keeps going, so it stays with him from second base on.
-  if (event.result === "double" || event.result === "triple") {
-    const race = draft.revealAt - (event.result === "triple" ? 5 : 2.2);
-    // Not before the ball is picked up, if that leaves time for the race to the bag.
-    const picked = Math.min(draft.revealAt - 1.6, (gathered ?? race) + 0.5);
-    draft.shot({ t: Math.max(down + 0.3, race, picked), kind: "runner", subject: "batter" });
-  }
-  // The same on a ball that an outfielder drops, once somebody has picked it up.
-  if (event.result === "reached_on_error" && deep && gathered !== null)
-    draft.shot({
-      t: Math.max(down + 0.3, Math.min(draft.revealAt - 1.6, gathered + 0.5)),
-      kind: "runner",
-      subject: "batter",
-    });
-  // Keep the pickup and arm motion, then follow the throw back to the diamond.
-  // Waiting for the scorebook reveal can miss both the relay and the touch at first.
-  if (event.result === "single" && deep && under) {
-    const exchange = draft.ball.find(
+  const exchange =
+    deep &&
+    under &&
+    draft.ball.find(
       (part, index) =>
         part.kind === "held" &&
         part.by === under &&
         part.t0 >= contactAt &&
         draft.ball[index + 1]?.kind === "flight",
     );
+  // Extra-base hits end on the runner reaching the bag. A triple
+  // is about whether he keeps going, so it stays with him from second base on.
+  if (event.result === "double" || event.result === "triple") {
+    const race = draft.revealAt - (event.result === "triple" ? 5 : 2.2);
+    // Not before the ball is picked up, if that leaves time for the race to the bag.
+    const picked = Math.min(draft.revealAt - 1.6, (gathered ?? race) + 0.5);
+    let close = Math.max(down + 0.3, race, picked);
+    // When a relay overlaps the turn into second, keep both runners and the
+    // throw together, then go tight once the cutoff man has the ball.
+    if (event.result === "double" && exchange) {
+      const wide = exchange.t1 + 0.06;
+      const caught = draft.ball.find((part) => part.kind === "held" && part.t0 >= wide);
+      if (
+        caught &&
+        wide <= close &&
+        caught.t0 > close &&
+        caught.t0 - wide >= SHORTEST &&
+        caught.t0 + CATCH_SEEN <= draft.revealAt - SHORTEST
+      ) {
+        draft.shot({ t: wide, kind: "infield_action", subject: "ball", includeRunners: true });
+        close = caught.t0 + CATCH_SEEN;
+      }
+    }
+    draft.shot({ t: close, kind: "runner", subject: "batter" });
+  }
+  // Keep the pickup and arm motion, then follow the throw back to the diamond.
+  // Waiting for the scorebook reveal can miss both the relay and the touch at first.
+  if ((event.result === "single" || event.result === "reached_on_error") && deep && under) {
     if (exchange) {
       draft.shot({
         t: exchange.t1 + 0.06,
         kind: "infield_action",
         subject: "ball",
         includeRunners: true,
+      });
+    } else if (event.result === "reached_on_error" && gathered !== null) {
+      draft.shot({
+        t: Math.max(down + 0.3, Math.min(draft.revealAt - 1.6, gathered + 0.5)),
+        kind: "runner",
+        subject: "batter",
       });
     } else {
       // The fielder can keep it. Give the pickup time to register, then show the run.

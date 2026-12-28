@@ -136,6 +136,43 @@ afterEach(async () => {
   await db.close();
 });
 
+it.each(["exhibition", "league"])(
+  "restores the three-batter minimum in a new %s save",
+  async (kind) => {
+    const id = kind === "league" ? "sg_1" : "exhibition";
+    if (kind === "league") await addLeagueGame(id);
+    const fixture = startEngineGame(3, { gameInstanceId: id });
+    for (let i = 0; i < 100 && fixture.view().atBat === 0; i++) fixture.pitch();
+    expect(fixture.view().atBat).toBe(1);
+    expect(fixture.view().pitcherMinimumRemaining?.[1]).toBe(0);
+    const swap = (pitcherIdx: number) =>
+      ({
+        type: "make_substitution",
+        payload: { teamIdx: 1, kind: "pitcher", pitcherIdx },
+      }) as const;
+    expect(fixture.send(swap(1)).activePitcherIdx[1]).toBe(1);
+    const labels = {
+      name: kind,
+      seed: "3",
+      createdAt: 10,
+      setup: kind === "league" ? { ...setup, seasonGameId: id } : setup,
+    };
+    const keeper = gameEngine.begin(fixture.session(), labels, vi.fn())!;
+    await keeper.stop();
+    if (kind === "league") expect(await gameOf(id)).toMatchObject({ seasonGameId: id });
+    const opened = await gameEngine.open({ id }, vi.fn());
+    if (!opened.ok) throw new Error(opened.why);
+    try {
+      expect(opened.game.view.pitcherMinimumRemaining?.[1]).toBe(3);
+      expect(gameEngine.act(opened.game, swap(2)).game.view.activePitcherIdx[1]).toBe(1);
+      const next = gameEngine.act(opened.game, throwPitch(WATCHING));
+      expect(next.game.view.pitchKey).toBe(fixture.view().pitchKey + 1);
+    } finally {
+      await opened.keeper.stop();
+    }
+  },
+);
+
 it("retires an open engine shift once before showing the restored game", async () => {
   const start = startEngineGame(3).session();
   const asked = advance(start.running.game, {
@@ -231,6 +268,8 @@ describe("snapshot conversion after an app update", () => {
     expect((await SaveStore.listSaves())[0].name).toBe("Visitors vs Hosts · Final");
     const opened = await gameEngine.open({ id: "game_run" }, () => {});
     expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
+    if (!opened.ok) throw new Error("Expected a settled save");
+    expect(gameEngine.fieldPlan!(opened.game)).toBeUndefined();
   });
 
   const installTeams = async (count = 2) => {

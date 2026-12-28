@@ -23,8 +23,9 @@ import {
   shiftArms,
   UNMOVED,
 } from "../motion";
-import { ankleOver } from "../motion/frame";
-import { solePoint } from "../motion/reach";
+import { placedFoot } from "../motion/footwork";
+import { ankleOver, hipDrop } from "../motion/frame";
+import { palmPoint, solePoint } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
@@ -218,8 +219,16 @@ const BAGS: readonly GroundPoint[] = [
   HOME,
 ];
 
-/** The bags a runner goes over, where a foot has to come down. */
+/** Where a runner or covering pitcher has to plant a foot. */
 const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[] => {
+  const force = track.firstBaseTouch;
+  if (force !== undefined && force >= seg.t0 && force <= until && RUNS.has(seg.motion)) {
+    // Aim the next step at the middle of first on this journey only.
+    const root = sampleRoot(track, force);
+    const scale = track.physique.height;
+    const [, , ahead] = toLocal(root, scale, [BAGS[0][0], 0, BAGS[0][1]]);
+    return [{ at: root.travelled / scale + ahead, rise: BAG_TOP / scale, left: 0 }];
+  }
   if (track.role !== "batter" && !track.role.startsWith("runner")) return [];
   const scale = track.physique.height;
   const table = travelTable(track);
@@ -350,10 +359,10 @@ const alongPath = (track: ActorTrack, distance: number): { at: GroundPoint; yaw:
   };
 };
 
-/** Metres before the end of a run over which the feet take up the facing it ends in. */
+/** Metres before the end of a path over which the feet take up the facing it ends in. */
 const ARRIVING = 0.3;
 
-/** The way ahead and behind as someone running sees it, so feet stay put while they turn. */
+/** The path in the actor's frame, so planted feet stay put while the body turns. */
 const wayOf = (
   track: ActorTrack,
   { seg, root, scale }: { seg: ActorSegment; root: Root; scale: number },
@@ -380,6 +389,28 @@ const wayOf = (
 };
 
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
+  if (seg.motion === "slide_head" && seg.returnDive) {
+    // Remap only this return. The TV playback clock already accounts for speed.
+    const { fall, rise } = seg.returnDive;
+    const elapsed = seg.offset + (t - seg.t0);
+    const { duration, markers } = getMotionInfo("slide_head");
+    const touch = markers.touch!;
+    const local =
+      elapsed < fall
+        ? (elapsed * touch) / fall
+        : touch + ((elapsed - fall) * (duration - touch)) / rise;
+    const pose = sampleMotion(seg.motion, local, seg.params);
+    // Lay the underside of the lead hand on the bag. The authored slide is
+    // at reference height, but the base stays the same height for every runner.
+    const weight =
+      smooth(clamp01((local - touch + 0.1) / 0.1)) * smooth(clamp01((touch + 1.05 - local) / 0.3));
+    if (!weight) return pose;
+    const side = seg.params.side === "L" ? "r" : "l";
+    const wrist = side === "l" ? "handL" : "handR";
+    const rest = (BAG_TOP + 0.018) / track.physique.height;
+    const dy = (rest - palmPoint(pose, side)[1]) * weight;
+    return { ...pose, [wrist]: add(pose[wrist], [0, dy, 0]) };
+  }
   if (!isLocomotion(seg.motion))
     return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
       ...seg.params,
@@ -393,10 +424,8 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     speed: root.speed / scale,
     travelled: root.travelled / scale,
     footfalls: footfallsOf(track, seg, scale),
-    ...(RUNS.has(seg.motion) && {
-      turning: turningAt(track, { seg, t }),
-      way: wayOf(track, { seg, root, scale }),
-    }),
+    way: wayOf(track, { seg, root, scale }),
+    ...(RUNS.has(seg.motion) && { turning: turningAt(track, { seg, t }) }),
   });
 };
 
@@ -915,7 +944,7 @@ export const clearanceAt = (track: ActorTrack, t: number): ArmShift => {
  * Motions are made for level ground. On the mound each foot comes down on the dirt below it, and
  * the body goes down the slope with the hips instead of hanging at the height of the rubber.
  */
-const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
+const onSlope = (pose: BodyPose, root: Root, scale: number, plant: number): BodyPose => {
   const from = groundHeight(...root.at);
   const drop = (p: Vec3): number => {
     const [x, , z] = toWorld(root, scale, p);
@@ -924,15 +953,31 @@ const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
   const [under, left, right] = [pose.pelvis, pose.footL, pose.footR].map(drop);
   // Hips sink a little more for a foot that comes down lower, or its leg would be too short.
   const hips = Math.min(under, (under + Math.min(left, right)) / 2);
-  if (!hips && !left && !right) return pose;
+  if (!hips && !left && !right && !plant) return pose;
   const lower = ([x, y, z]: Vec3, by: number): Vec3 => [x, y + by, z];
+  const body = { pelvis: lower(pose.pelvis, hips), pelvisRot: pose.pelvisRot };
+  // In the turn back up the mound the ball of the foot can be several
+  // centimetres uphill or downhill from the ankle. Keep the step's lift
+  // over the dirt there, yielding at the hips to reach a downhill plant.
+  let sink = 0;
+  const place = (side: Side, ankle: Vec3, by: number): Vec3 => {
+    if (!plant) return lower(ankle, by);
+    const foot = placedFoot(pose, side);
+    const height = by + (drop(foot.ball) - by) * plant;
+    const goal = { ...foot, ball: lower(foot.ball, height) };
+    const support = 1 - smooth(clamp01(foot.ball[1] / 0.04));
+    sink = Math.max(sink, hipDrop(body, goal, { side, early: 0.01 }) * support * plant);
+    return lower(ankle, height);
+  };
+  const footL = place("l", pose.footL, left);
+  const footR = place("r", pose.footR, right);
   return {
     ...pose,
-    pelvis: lower(pose.pelvis, hips),
+    pelvis: lower(body.pelvis, -sink),
     handL: lower(pose.handL, hips),
     handR: lower(pose.handR, hips),
-    footL: lower(pose.footL, left),
-    footR: lower(pose.footR, right),
+    footL,
+    footR,
   };
 };
 
@@ -1139,12 +1184,56 @@ const squat = (pose: BodyPose): BodyPose => {
   return { ...pose, kneeL: open(pose.kneeL, 1), kneeR: open(pose.kneeR, -1) };
 };
 
+// The gait planner needs two more steps after a raised footfall. At a
+// standing finish the landing is the last one. Use the approaching cleat
+// from the unmodified stride and leave it planted as the hips settle.
+const landings = new WeakMap<ActorTrack, { side: Side; leaves: number }>();
+const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
+  const plant = track.standingPlant;
+  const swing = 0.17;
+  if (!plant || t <= plant.at - swing) return pose;
+  const { bag, at: touch } = plant;
+  const [x, z] = BAGS[bag];
+  const scale = track.physique.height;
+  let landing = landings.get(track);
+  if (!landing) {
+    const stride = bodyAt(track, touch);
+    const side = solePoint(stride, "l")[2] > solePoint(stride, "r")[2] ? "l" : "r";
+    const departure = track.segments.find((seg) => seg.t0 > touch && isLocomotion(seg.motion));
+    landing = { side, leaves: departure?.t0 ?? Infinity };
+    landings.set(track, landing);
+  }
+  const { side, leaves } = landing;
+  if (t >= leaves) return pose;
+  // Rotate the near half of the bag and the foot lanes a quarter turn at third.
+  const left = side === "l";
+  const [dx, dz] = left ? [0, 0.16] : [0.16, 0];
+  const target = toLocal(root, scale, [
+    x + (bag === 1 ? dx : dz),
+    BAG_TOP,
+    z + (bag === 1 ? dz : -dx),
+  ]);
+  const k = clamp01(Math.min(1 + (t - touch) / swing, (leaves - t) / swing));
+  const ankle = left ? "footL" : "footR";
+  const sole = solePoint(pose, side);
+  const point = mix(sole, target, smooth(k));
+  const lift = 0.055 * Math.sin(Math.PI * k);
+  return { ...pose, [ankle]: add(pose[ankle], sub([point[0], point[1] + lift, point[2]], sole)) };
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
   const { throws } = track;
+  // Ease in from the last frame of the catch and out on the rubber.
+  // A backward shuffle has its own foot placements.
+  const [catching, walk] = track.segments;
+  const plant =
+    track.role === "P" && catching.motion === "field_catch_chest" && walk?.motion === "walk"
+      ? smooth(clamp01(Math.min(t, walk.t1 - t) / BLEND_SECONDS))
+      : 0;
   let pose = kneeling(
-    onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, scale),
+    onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, scale, plant),
     track,
     t,
   );
@@ -1203,6 +1292,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
+  if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   const onBall = graspAt(track, t);
   return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };

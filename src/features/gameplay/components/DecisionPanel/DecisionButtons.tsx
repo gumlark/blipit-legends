@@ -65,11 +65,11 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
     case "count02":
       return (
         <>
-          <Prompt>Count is 0-2. Protect or normal swing?</Prompt>
+          <Prompt>Two strikes (0-2). Try a shorter swing for better contact?</Prompt>
           <ActionButton
             onClick={() => onDispatch({ type: "set_one_pitch_modifier", payload: "protect" })}
           >
-            Protect (contact ↑)
+            Short swing
           </ActionButton>
           <ActionButton
             onClick={() => onDispatch({ type: "set_one_pitch_modifier", payload: "normal" })}

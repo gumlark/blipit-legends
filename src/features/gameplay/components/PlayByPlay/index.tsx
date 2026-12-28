@@ -90,6 +90,9 @@ const PlayByPlay: React.FunctionComponent = () => {
         <Area
           key="pitches"
           ref={areaRef}
+          role="region"
+          aria-label="Every pitch"
+          tabIndex={0}
           aria-live="polite"
           aria-atomic="false"
           data-testid="play-by-play-log"
@@ -98,7 +101,14 @@ const PlayByPlay: React.FunctionComponent = () => {
         </Area>
       ) : (
         // Not live: PlayAnnouncer reads each play out, also while this list is folded away.
-        <Area key="plays" ref={areaRef} data-testid="play-lines">
+        <Area
+          key="plays"
+          ref={areaRef}
+          role="region"
+          aria-label="Plays"
+          tabIndex={0}
+          data-testid="play-lines"
+        >
           {lines.length === 0 ? (
             <EmptyState>No plays yet.</EmptyState>
           ) : (

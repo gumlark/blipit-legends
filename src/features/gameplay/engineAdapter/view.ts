@@ -1,4 +1,4 @@
-import { readySpots, type Running, type Situation } from "@blipit/engine";
+import { pitcherMinimumRemaining, readySpots, type Running, type Situation } from "@blipit/engine";
 import type { OnePitchModifier } from "@feat/gameplay/context/decisionTypes";
 import type { OfficialScore, State } from "@feat/gameplay/context/gameStateTypes";
 
@@ -121,6 +121,7 @@ export const show = (view: State, running: Running): State => {
     }),
     pitcherPitchCount: both((side) => now.teams[side].pitches),
     pitcherBattersFaced: both((side) => now.teams[side].battersFaced),
+    pitcherMinimumRemaining: both((side) => pitcherMinimumRemaining(game, side)),
     batterPlateAppearances: both((side) => now.teams[side].turns),
     onePitchModifier: signOf(now.order),
     pinchHitterStrategy: now.style,

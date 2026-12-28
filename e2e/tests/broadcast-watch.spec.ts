@@ -19,6 +19,58 @@ const press = (page: Page, name: string) =>
   // Drawing in software keeps the page too busy for a real pointer to wake hidden controls.
   page.getByRole("button", { name, exact: true }).dispatchEvent("click");
 
+/** On a phone the picture changes, but the live controls and folded stats stay put. */
+async function expectLiveShell(page: Page, display: "audio" | "field" | "tv") {
+  const bug = page.getByTestId("broadcast-scorebug");
+  const bar = page.getByTestId("broadcast-transport");
+  const matchup = page.getByTestId("broadcast-matchup");
+  const fold = page.getByTestId("game-details");
+  await page.keyboard.press("Shift");
+  for (const part of [bug, bar, matchup, fold.locator("> summary")]) {
+    await expect(part).toHaveCount(1);
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
+  await expect(bug.getByTestId("bug-count")).toBeVisible();
+  await expect(matchup).toContainText("At bat");
+  await expect(matchup).toContainText("Pitching");
+  await expect(fold.locator("> summary")).toContainText("Stats and play-by-play");
+  await expect(fold).not.toHaveAttribute("open");
+  await expect(page.getByTestId("score-table")).toBeHidden();
+
+  for (const name of [
+    /^(Pause|Resume)$/,
+    /^Skip (intro and start play|to the end of this play)$/,
+    /^Manager$/,
+    /^Broadcast settings$/,
+    /^More$/,
+  ]) {
+    await expect(bar.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  }
+  const replay = bar.getByRole("button", { name: "Replay the last play" });
+  await expect(replay).toBeInViewport({ ratio: 1 });
+  await expect(bar.getByRole("button")).toHaveCount(6);
+  if (display === "audio") {
+    await expect(replay).toBeDisabled();
+    await expect(replay).toHaveAccessibleDescription(
+      "Replay is unavailable in audio-only mode. Turn on Show field or choose TV.",
+    );
+  }
+  const targets = await bar.getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { top, height, width } = button.getBoundingClientRect();
+      return { middle: top + height / 2, height, width };
+    }),
+  );
+  for (const target of targets) {
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(target.middle - targets[0].middle)).toBeLessThanOrEqual(1);
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+}
+
 /** Everything that only a picture needs. */
 const FOR_THE_PICTURE = /assets\/broadcast\/stadium|broadcast\/(ballpark|characters)\//;
 
@@ -48,24 +100,39 @@ test.describe("Radio", { tag: "@desktop-only" }, () => {
   });
 
   test("keeps the game when the picture is turned on and off", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page, { watching: "radio" });
     await startGameIn3D(page);
-    await press(page, "More");
-    const from = page.getByRole("combobox", { name: "Watch from" });
+    const picker = page.getByTestId("view-switcher");
+    await expect(picker.getByRole("checkbox", { name: "Show field" })).not.toBeChecked();
     const picture: string[] = [];
     page.on(
       "request",
       (request) => FOR_THE_PICTURE.test(request.url()) && picture.push(request.url()),
     );
-    await from.selectOption("tv");
+    await expect(page.getByTestId("radio-screen")).toBeVisible();
+    await expectLiveShell(page, "audio");
+    // A switch may wait for the running play to finish. Press once and wait for the display.
+    const show = picker.getByRole("checkbox", { name: "Show field" });
+    await show.press("Space");
+    await expect(page.getByTestId("field-view")).toBeVisible({ timeout: 60_000 });
+    await expect(show).toBeChecked();
+    await expect(page.getByTestId("radio-screen")).toBeHidden();
+    await expectLiveShell(page, "field");
+    expect(picture).toEqual([]);
+    await show.press("Space");
+    await expect(page.getByTestId("radio-screen")).toBeVisible({ timeout: 60_000 });
+    await expect(show).not.toBeChecked();
+    await picker.getByRole("radio", { name: "TV (3D)" }).check({ force: true });
     await expect(stage(page).locator("canvas:not([hidden])")).toBeVisible({ timeout: 120_000 });
     await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
+    await expectLiveShell(page, "tv");
     // Television does ask for what the test above looks for and must not find.
     expect(picture.length).toBeGreaterThan(3);
-    await press(page, "More");
-    await from.selectOption("radio");
+    await picker.getByRole("radio", { name: "Radio", exact: true }).check({ force: true });
+    await expect(picker.getByRole("checkbox", { name: "Show field" })).not.toBeChecked();
     await expect(page.getByTestId("radio-screen")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+    await expectLiveShell(page, "audio");
   });
 });
 

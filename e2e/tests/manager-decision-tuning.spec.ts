@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { loadFixture, resetAppState } from "../utils/helpers";
+import { loadFixture, openClassicPanel, resetAppState } from "../utils/helpers";
 
 /**
  * E2E coverage for the Manager Mode → Decision Tuning panel:
@@ -16,8 +16,7 @@ import { loadFixture, resetAppState } from "../utils/helpers";
  * to copy edits.
  *
  * Uses the `pending-decision.json` fixture which has `managerMode=true`.
- * Note: the Decision Tuning toggle is always visible regardless of Manager Mode
- * (it controls AI behavior too), so no autoplay is required.
+ * Open Manager before using the tuning controls.
  */
 test.describe("Manager Mode — Decision Tuning panel", () => {
   test.beforeEach(async ({ page }) => {
@@ -25,6 +24,7 @@ test.describe("Manager Mode — Decision Tuning panel", () => {
     await loadFixture(page, "pending-decision.json");
 
     // Expand the Decision Tuning panel.
+    await openClassicPanel(page);
     const tuningToggle = page.getByTestId("manager-decision-tuning-toggle");
     await expect(tuningToggle).toBeVisible({ timeout: 10_000 });
     await tuningToggle.click();

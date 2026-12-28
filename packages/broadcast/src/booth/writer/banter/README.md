@@ -44,3 +44,7 @@ say it differently another day, write a second exchange. The game does the choos
 listener has not heard, then what was heard longest ago, then what suits the moment. A hash of the game decides between
 equals, so the same game with the same history sounds the same. `history.ts` keeps what was heard on the device.
 When nothing suits, they stay quiet.
+
+Allow 450 ms for a speaker change within a low-priority exchange. The conductor gives them the extra
+190 ms only if the whole exchange fits. Live calls, timed lines and sponsor spots keep the
+usual 260 ms changeover. The same speaker continues after 140 ms.

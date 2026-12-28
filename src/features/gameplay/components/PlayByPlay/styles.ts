@@ -48,6 +48,10 @@ export const Area = styled.div`
   padding-right: ${({ theme }) => theme.spacing.sm};
   max-height: 300px;
   min-height: 60px;
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentBright};
+    outline-offset: -2px;
+  }
   ${mq.mobile} {
     min-height: auto;
   }

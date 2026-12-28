@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { TimeOfDay } from "@blipit/league";
 import type { QualityLevel, TeamLook } from "@blipit/scene3d/renderer/types";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
@@ -15,6 +16,7 @@ import type { Laundry } from "../renderer/scene/dirt";
 import { rostersOf } from "../renderer/scene/rosters";
 import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
+import { FrameBudget } from "./frameBudget";
 
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
@@ -60,6 +62,7 @@ interface Options {
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
+  const { attendance } = useGamePlace();
   const state = React.useRef(options.state);
   state.current = options.state;
   const shirtNumbers = React.useRef(options.shirtNumbers);
@@ -114,6 +117,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         timeOfDay,
         looks,
         identity,
+        attendance,
         rosters: rostersOf(game, playerLooks.current),
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,
@@ -140,7 +144,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       scene?.dispose();
       restore();
     };
-  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, laundry]);
+  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry]);
 
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);
@@ -157,6 +161,8 @@ interface LoopOptions {
   floating?: boolean;
   /** The game goes on for listeners while the page is hidden; nothing needs drawing then. */
   playsUnseen?: boolean;
+  /** Sample the overhead field after the Radio clock advances. */
+  onFieldFrame?: () => void;
   onFrame?: (scene: BroadcastScene) => void;
 }
 
@@ -166,28 +172,30 @@ const HIDDEN_TICK_MS = 500;
 const FRAME_OVERDUE_MS = 250;
 /** Breathing room between background frames, so a slow device never builds up a backlog. */
 const BACKGROUND_GAP_MS = 15;
-/** How often the clock moves on in radio, where there are no frames to draw. */
+/** Both Radio displays use the same timer, including the optional overhead field. */
 const SOUND_TICK_MS = 50;
 /** The game never waits longer than this for people to be built, whatever goes wrong. */
 const LONGEST_WAIT = 6;
 
 export const useBroadcastLoop = (options: LoopOptions): void => {
   const { director, status, camera, floating = false, playsUnseen = false, onFrame } = options;
-  const latest = React.useRef({ camera, onFrame, floating });
-  latest.current = { camera, onFrame, floating };
+  const latest = React.useRef({ camera, onFrame, onFieldFrame: options.onFieldFrame, floating });
+  latest.current = { camera, onFrame, onFieldFrame: options.onFieldFrame, floating };
   const overdue = React.useRef<() => void>(() => {});
 
   // Timers instead of animation frames, which stop as soon as a phone looks at something else.
   React.useEffect(() => {
     if (status.phase !== "sound") return;
     let last = performance.now();
-    const tick = () => {
+    const tick = (draw: boolean) => {
       const now = performance.now();
       director.advance((now - last) / 1000);
       last = now;
+      if (draw && !document.hidden) latest.current.onFieldFrame?.();
     };
-    overdue.current = tick;
-    const ticker = window.setInterval(tick, SOUND_TICK_MS);
+    // The worker keeps audio current in the background. Only the page timer paints.
+    overdue.current = () => tick(false);
+    const ticker = window.setInterval(() => tick(true), SOUND_TICK_MS);
     // A game that waited while the page was away must not make up for it on return.
     const onVisibility = () => {
       if (!document.hidden) last = performance.now();
@@ -204,7 +212,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     if (status.phase !== "ready") return;
     const { scene } = status;
     let last = performance.now();
-    let drawn = last;
+    let visited = last;
+    const budget = new FrameBudget();
+    let elapsed = 0;
     let frame = 0;
     const advance = (): number => {
       const now = performance.now();
@@ -218,7 +228,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let unseen = 0;
     let waited = 0;
     let broken = false;
-    const show = () => {
+    const show = (timestamp: number) => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.elapsed ?? 0) < scene.settingUp;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
@@ -227,35 +237,49 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (early) last = now;
       const shown = director.frame();
       const { clip, paused } = director.snapshot();
+      const still = paused && !clip;
+      const { camera, floating } = latest.current;
+      if (!still) elapsed += seconds;
+      if (
+        !budget.shouldDraw({
+          now: timestamp,
+          scene,
+          camera,
+          frame: shown,
+          still,
+          building,
+          continuous: !!clip || floating,
+        })
+      )
+        return;
       building = !!shown && !shown.replaying && scene.prepare(shown.script);
       // A highlight opens in the middle of a play, so its people must all be there first. The
       // last picture stays up behind the cover meanwhile.
-      if (clip && building && waited < LONGEST_WAIT) return;
-      const still = paused && !clip;
-      // Background frames are slow by design and say nothing about the device.
-      if (!document.hidden) scene.measure(seconds);
-      scene.render(
-        shown,
-        latest.current.camera,
-        still ? 0 : Math.min(seconds, 0.1),
-        still ? 0 : seconds + unseen,
-      );
-      unseen = 0;
+      if (clip && building && waited < LONGEST_WAIT) {
+        elapsed = 0;
+        return;
+      }
+      // Deliberate pauses, caps and background frames say nothing about the device.
+      if (!document.hidden && !still && !scene.manualLow) scene.measure(seconds);
+      scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
+      elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
-      drawn = performance.now();
     };
-    const draw = () => {
+    const draw = (timestamp = performance.now()) => {
       try {
-        show();
+        show(timestamp);
+        // A skipped picture is still a clock tick. Don't let the worker tick it again.
+        visited = performance.now();
       } catch (error) {
+        budget.reset();
         if (!broken) visitFailed(failureReason(error));
         broken = true;
         throw error;
       }
     };
-    const loop = () => {
+    const loop = (timestamp: number) => {
       frame = requestAnimationFrame(loop);
-      draw();
+      if (!document.hidden || latest.current.floating) draw(timestamp);
     };
     frame = requestAnimationFrame(loop);
     overdue.current = () => {
@@ -264,7 +288,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         return;
       }
       const wait = document.hidden ? BACKGROUND_GAP_MS : FRAME_OVERDUE_MS;
-      if (performance.now() - drawn >= wait) draw();
+      if (performance.now() - visited >= wait) draw();
     };
     const hidden = window.setInterval(() => {
       if (!document.hidden) return;
@@ -274,7 +298,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     // Even that timer slows down or stops in the background. The game waited meanwhile, so the
     // time away must not be made up for on return.
     const onVisibility = () => {
-      if (!document.hidden) last = performance.now();
+      budget.reset();
+      if (!document.hidden) last = visited = performance.now();
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {

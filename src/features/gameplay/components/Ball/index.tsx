@@ -1,19 +1,34 @@
 import * as React from "react";
 
-import { useGameContext } from "@feat/gameplay/context/index";
-import { Hit } from "@shared/constants/hitTypes";
+import { Ring } from "../Diamond/Selection";
+import { Baseball, Flight } from "./styles";
+import { useClassicPlay } from "./useClassicPlay";
 
-import { hitDistances } from "./constants";
-import { Baseball } from "./styles";
-
+/** The ground marker follows x/z in metres. A capped lift keeps high flies over the park. */
 const Ball: React.FunctionComponent = () => {
-  const { hitType, pitchKey } = useGameContext();
-
-  const isHit = hitType !== undefined && hitType !== Hit.Walk;
-  const dist = isHit ? hitDistances[hitType!] : 0;
-
-  // key={pitchKey} forces a remount on every pitch, restarting the animation cleanly.
-  return <Baseball key={pitchKey ?? 0} $isHit={isHit} $dist={dist} />;
+  const { ball } = useClassicPlay();
+  if (!ball) return null;
+  const [x, height, z] = ball;
+  const lift = Math.min(5, Math.sqrt(Math.max(0, height)) * 1.5);
+  return (
+    <Flight
+      data-marker="ball"
+      data-detail="ball"
+      transform={`translate(${x} ${z})`}
+      aria-hidden="true"
+    >
+      <ellipse rx={2.3} ry={1.3} fill="currentColor" opacity={0.55} />
+      <Ring target="ball" x={0} z={-lift} />
+      <circle
+        cy={-lift}
+        r={1.8}
+        stroke="currentColor"
+        strokeWidth={5}
+        vectorEffect="non-scaling-stroke"
+      />
+      <Baseball cy={-lift} r={1.8} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+    </Flight>
+  );
 };
 
 export default Ball;

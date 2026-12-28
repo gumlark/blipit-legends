@@ -67,8 +67,6 @@ export const pitchSet: ClipBuilder = ({ style }) => ({
 });
 
 interface Tempo {
-  /** Which recorded pitcher. */
-  take: "pitchA" | "pitchB";
   /** Front foot starts up, knee at the top, front foot lands, ball leaves the hand, back foot lands. */
   lift: number;
   top: number;
@@ -138,7 +136,14 @@ const LOW_STEP = 0.4;
 
 /** A recorded pitcher from the set position to the fielding position in front of the mound. */
 const delivery = (tempo: Tempo): AuthoredClip => {
-  const { take, lift, top, plant, release: r, land, end, kick, rocker, style } = tempo;
+  const { lift, plant, release: r, land, end, kick, rocker, style } = tempo;
+  // The same pitcher throws from both starts. Vary the time spent gathering
+  // over the rubber, leaving the plant, release and follow-through on their marks.
+  const take = style < 0.5 ? "pitchA" : "pitchB";
+  const top = tempo.top + styled(style, -0.06, 0.06);
+  // Keep both hands together through the start of the stride. An early knee peak
+  // gives the pitcher longer to gather before the glove and throwing arm part.
+  const handBreak = lerp(top, plant, 0.1);
   const events = recordedEvents(take);
   const pace: Keys = [
     [0, events.lift - (rocker ? lift * 0.62 : lift)],
@@ -178,7 +183,7 @@ const delivery = (tempo: Tempo): AuthoredClip => {
       ),
       footL: strided(recorded.footL),
       footR: strided(recorded.footR),
-      armL: gloveArm(recorded.armL, t, { opens: top + 0.04, plant, release: r }),
+      armL: gloveArm(recorded.armL, t, { opens: handBreak, plant, release: r }),
       armR: throwingWrist(recorded.armR, t - r),
     };
     // Over the front leg as the arm comes round.
@@ -198,7 +203,7 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     const out = [outX, Math.max(low, Math.min(high, 0.05)), far - back, ...turnedOut];
     moment = { ...moment, footL: out };
     // The ball stays in the glove until the knee comes down.
-    const together = rise(t, lift * 0.4, lift + 0.1) * (1 - rise(t, top + 0.02, top + 0.24));
+    const together = rise(t, lift * 0.4, lift + 0.1) * (1 - rise(t, handBreak, handBreak + 0.22));
     moment = mixMoment(
       moment,
       { ...moment, ...gathered(style) },
@@ -282,7 +287,6 @@ const rockerStep = (recorded: Keys, lift: number): Keys => {
 
 export const pitchWindup: ClipBuilder = ({ style }) =>
   delivery({
-    take: style < 0.5 ? "pitchA" : "pitchB",
     lift: 0.6,
     top: 1.12,
     plant: 1.66,
@@ -297,7 +301,6 @@ export const pitchWindup: ClipBuilder = ({ style }) =>
 /** With runners on: straight from the set, a quicker and lower leg lift. */
 export const pitchStretch: ClipBuilder = ({ style }) =>
   delivery({
-    take: style < 0.5 ? "pitchB" : "pitchA",
     lift: 0.08,
     top: 0.42,
     plant: 0.88,

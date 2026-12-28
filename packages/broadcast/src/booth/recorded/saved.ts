@@ -1,4 +1,4 @@
-import { keepInCache } from "@storage/deviceSpace";
+import { isDeviceFull, keepInCache } from "@storage/deviceSpace";
 
 import { BOOTH_CACHE } from "../../offline/cacheNames";
 import { isPage } from "../../offline/isPage";
@@ -20,36 +20,94 @@ export const savedClips = async (urls: readonly string[]): Promise<Set<string>> 
 export const isAudio = (response: Response): boolean =>
   response.ok && (response.headers.get("content-type")?.startsWith("audio/") ?? false);
 
-const onMeteredPlan = (): boolean =>
+/** Keep a take as soon as it plays. Before the first worker controls the
+ * page we already have the bytes. On later visits CacheFirst may have stored it. */
+export const saveHeard = async (url: string, bytes: ArrayBuffer): Promise<void> => {
+  if (isDeviceFull()) return;
+  const cache = await open();
+  if (!cache) return;
+  const key = absolute(url);
+  const existing = await cache.match(key, { ignoreVary: true });
+  if (existing && isAudio(existing)) return;
+  if (!(await hasRoom())) return;
+  const response = new Response(bytes, { headers: { "content-type": "audio/mpeg" } });
+  await keepInCache(cache, key, response, "announcers");
+};
+
+export const savingData = (): boolean =>
   (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
-/**
- * Saves these recordings, one small file at a time so the game never notices, and drops recordings
- * that have since been replaced. The list is saved too: the service worker does not see the first
- * visit. False if it stopped early, to be carried on another time.
- */
+export const canDownload = (): boolean => navigator.onLine && !isDeviceFull() && !savingData();
+
+// Leave space for games and saves. Check periodically, even on a long broadcast.
+const RESERVE = 8_000_000;
+const hasRoom = async (): Promise<boolean> => {
+  if (!navigator.storage?.estimate) return true;
+  const { quota, usage } = await navigator.storage.estimate();
+  return quota === undefined || usage === undefined || quota - usage > RESERVE;
+};
+
+interface Queue {
+  list: string;
+  starter: readonly string[];
+  known: readonly string[];
+  /** The active roster and other occasional lines. New ones can join while the game goes on. */
+  names: Set<string>;
+}
+
+// Classic and the 3D booth can overlap when changing views. Only one may fill this cache.
+const filling = new Set<string>();
+
+/** Save common calls and the list first so offline games can start. Finish the
+ * rest between calls, skipping files already kept by a previous game or the worker. */
 export const saveClips = async (
-  /** `known` is everything on the list, wanted on this device or not. */
-  { urls, list, known }: { urls: readonly string[]; list: string; known: readonly string[] },
-  /** Waits for a good moment. False to stop. */
+  { starter, list, known, names }: Queue,
   quiet: () => Promise<boolean>,
 ): Promise<boolean> => {
-  const cache = await open();
-  if (!cache || urls.length === 0 || onMeteredPlan()) return false;
-  const have = await savedClips(urls);
-  for (const url of urls) {
-    if (have.has(url)) continue;
-    if (!(await quiet())) return false;
-    const response = await fetch(url).catch(() => null);
-    if (!response) return false;
-    // One recording that is not there is no reason to go without the others.
-    if (isAudio(response)) await keepInCache(cache, absolute(url), response, "announcers");
+  if (filling.has(list) || !canDownload() || !known.length) return false;
+  filling.add(list);
+  try {
+    const cache = await open();
+    if (!cache || !(await hasRoom())) return false;
+    const have = await savedClips(known);
+    let writes = 0;
+    const ready = async () =>
+      (await quiet()) && canDownload() && (writes % 32 !== 0 || (await hasRoom()));
+    const save = async (url: string): Promise<boolean> => {
+      if (have.has(url)) return true;
+      if (!(await ready())) return false;
+      have.add(url);
+      const key = absolute(url);
+      // A line may have been heard since the first look at the cache.
+      if (await cache.match(key, { ignoreVary: true })) return true;
+      const response = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+      if (!response || !canDownload()) return false;
+      // A missing recording must not hold up the others.
+      if (isAudio(response)) {
+        await keepInCache(cache, key, response, "announcers");
+        writes++;
+      }
+      return true;
+    };
+    for (const url of starter) if (!(await save(url))) return false;
+    if (!(await ready())) return false;
+    const manifest = await fetch(list, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!manifest?.ok || isPage(manifest) || !canDownload()) return false;
+    await keepInCache(cache, absolute(list), manifest, "announcers");
+    const wanted = new Set(known.map(absolute));
+    const old = (await cache.keys()).filter(({ url }) => url.endsWith(".mp3") && !wanted.has(url));
+    await Promise.all(old.map((request) => cache.delete(request)));
+
+    for (const url of known) {
+      if (have.has(url)) continue;
+      for (const priority of names) {
+        if (!(await save(priority))) return false;
+        names.delete(priority);
+      }
+      if (!(await save(url))) return false;
+    }
+    return true;
+  } finally {
+    filling.delete(list);
   }
-  const names = await fetch(list).catch(() => null);
-  if (!names?.ok || isPage(names)) return false;
-  await keepInCache(cache, absolute(list), names, "announcers");
-  const wanted = new Set(known.map(absolute));
-  const old = (await cache.keys()).filter(({ url }) => url.endsWith(".mp3") && !wanted.has(url));
-  await Promise.all(old.map((request) => cache.delete(request)));
-  return true;
 };

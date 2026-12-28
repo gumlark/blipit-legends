@@ -4,7 +4,7 @@ export type Point = readonly [x: number, y: number, z: number];
 type UV = readonly [number, number];
 
 /**
- * Collects flat-shaded quads into one geometry, so a whole kind of structure is one draw call.
+ * Collects quads into one geometry, so a whole kind of structure is one draw call.
  * Without explicit texture coordinates, a quad is mapped in metres.
  */
 export class MeshBuilder {
@@ -15,7 +15,7 @@ export class MeshBuilder {
   private readonly index: number[] = [];
   private readonly color = new Color();
 
-  /** Counter-clockwise seen from the visible side. */
+  /** Counter-clockwise from the visible side. Optional corner normals smooth curved surfaces. */
   quad(
     a: Point,
     b: Point,
@@ -23,6 +23,7 @@ export class MeshBuilder {
     d: Point,
     color: string,
     uv?: readonly [UV, UV, UV, UV],
+    normals?: readonly [Point, Point, Point, Point],
   ): this {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
     const v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]] as const;
@@ -43,7 +44,9 @@ export class MeshBuilder {
     this.color.set(color);
     [a, b, c, d].forEach((p, i) => {
       this.positions.push(...p);
-      this.normals.push(n[0] / size, n[1] / size, n[2] / size);
+      const direction = normals?.[i] ?? n;
+      const length = direction === n ? size : Math.hypot(...direction);
+      this.normals.push(direction[0] / length, direction[1] / length, direction[2] / length);
       this.colors.push(this.color.r, this.color.g, this.color.b);
       this.uvs.push(...(map[i] as UV));
     });

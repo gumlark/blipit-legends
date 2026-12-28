@@ -2,14 +2,13 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   clickWithRetry,
-  EFFECTIVELY_PAUSED_SPEED,
   importHistoryFixture,
   importTeamsFixture,
   loadFixture,
+  pauseGame,
   playerRow,
   playerRowButton,
   resetAppState,
-  startGameViaPlayBall,
 } from "../utils/helpers";
 
 /**
@@ -63,6 +62,7 @@ test.describe("Career Stats smoke", () => {
   test("Career Stats page has Batting and Pitching tab buttons", async ({ page }) => {
     // Seed one completed-history team so the stats tabs are rendered.
     await loadFixture(page, "sample-save.json");
+    await pauseGame(page);
     await importHistoryFixture(page, "career-stats-history.json");
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
@@ -73,6 +73,7 @@ test.describe("Career Stats smoke", () => {
 
   test("Career Stats page — clicking Pitching tab does not crash", async ({ page }) => {
     await loadFixture(page, "sample-save.json");
+    await pauseGame(page);
     await importHistoryFixture(page, "career-stats-history.json");
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
@@ -122,19 +123,13 @@ test.describe("Career Stats with seeded history", () => {
    * the seeded team from the dropdown.
    */
   async function seedAndOpen(page: Page) {
-    // Pre-seed an effectively-paused autoplay speed (9999999 ms/pitch) so the
-    // game never auto-advances during the importHistoryFixture flow. Without
-    // this, rapid re-renders on mobile WebKit detach the saves-button from the
-    // DOM while importHistoryFixture tries to click it.
-    await page.addInitScript((speed: string) => {
-      localStorage.setItem("speed", speed);
-    }, EFFECTIVELY_PAUSED_SPEED);
     // Use loadFixture (loads a pre-built save snapshot) instead of
     // startGameViaPlayBall to avoid the Play Ball → /game navigation
     // timing-out on slow CI tablet/mobile WebKit runners.
     // loadFixture still enters a game session (saves-button visible) so
     // importHistoryFixture can open the SavesModal as needed.
     await loadFixture(page, "sample-save.json");
+    await pauseGame(page);
     await importHistoryFixture(page, "career-stats-history.json");
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
@@ -165,6 +160,7 @@ test.describe("Career Stats with seeded history", () => {
     page,
   }) => {
     await loadFixture(page, "sample-save.json");
+    await pauseGame(page);
     await importHistoryFixture(page, "career-stats-history.json");
     await page.goto("/");
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });

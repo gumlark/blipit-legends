@@ -5,6 +5,7 @@ import {
   pressSave,
   resetAppState,
   saveCurrentGame,
+  setFixturePacing,
   waitForLogLines,
 } from "../../utils/helpers";
 
@@ -409,9 +410,10 @@ test.describe("Visual — Stage 2B: saves modal with custom-team game rows", () 
 
       // Fill seed for determinism.
       await page.getByTestId("seed-input").fill("saves-visual1");
+      await setFixturePacing(page, "fast");
 
       await page.getByTestId("play-ball-button").click();
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
 
       // Wait for a few log lines so the game is progressing.
       await waitForLogLines(page, 5);

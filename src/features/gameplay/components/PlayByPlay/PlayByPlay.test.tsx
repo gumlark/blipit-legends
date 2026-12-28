@@ -57,8 +57,10 @@ describe("PlayByPlay", () => {
 
   it("shows every pitch when asked, and goes back", () => {
     show({ log: ["Strike one.", "Ball one."] });
+    expect(screen.getByRole("region", { name: "Plays" })).toHaveAttribute("tabindex", "0");
     expect(screen.queryByText("Strike one.")).not.toBeInTheDocument();
     everyPitch();
+    expect(screen.getByRole("region", { name: "Every pitch" })).toHaveAttribute("tabindex", "0");
     expect(screen.getByText("Strike one.")).toHaveAttribute("data-log-index", "1");
     expect(screen.getByText("Ball one.")).toHaveAttribute("data-log-index", "0");
     fireEvent.click(screen.getByRole("button", { name: "Show plays only" }));

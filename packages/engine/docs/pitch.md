@@ -1,5 +1,15 @@
 # How a pitch works
 
+## Pickoffs
+
+New app games enable `rules.pickoffs`. Existing games without the flag continue under their original rules. Before a delivery the pitcher can react to the lead runner. Each move emits `pickoff` followed by an optional out and `playOver`. Use the event number to distinguish attempts with the same pitch number. The race starts with the first move and runs at 50 ticks per second. A miss has a recovery time. Only an advance on the misplay draws an error.
+
+A direct return tagged before reaching the bag is a pickoff. A steal sign alone does not count as a move toward the next base under [Rule 9.07(h)](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=134). This race models direct returns, including a possible advance after recovering from a dive on a missed throw.
+
+The [disengagement limit](https://www.mlb.com/glossary/rules/pitch-timer) follows the plate appearance across saves and pitching changes. A runner advance resets it. After two moves, a further attempt on which everyone returns safely awards each runner one base. The engine has no pre-delivery timing or illegal-motion observations for independent timer or traditional balk calls.
+
+## Delivery
+
 > Part of [`@blipit/engine`](../README.md). What happens after contact is in [How a play works](play.md).
 
 A pitch moves through phases (`Phase` in `src/contract/game.ts`). A game can be saved and stopped at each of them.

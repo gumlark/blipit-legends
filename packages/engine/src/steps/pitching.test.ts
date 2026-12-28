@@ -528,6 +528,7 @@ describe("the pitches a batter has seen", () => {
     const { batting, teams, thrown } = game.now;
     const off = teams[batting];
     const side = batting === 0 ? 1 : 0;
+    teams[side].battersFaced = 3;
     const orders: Order[] = [
       { do: "substitute", side: batting, out: off.batting[off.up]!, in: off.bench[0]! },
       { do: "changePitcher", side, in: teams[side].bullpen[0]! },

@@ -58,6 +58,8 @@ export const openIn = async (
 const BASE: Record<string, unknown> = {
   teams: ["ct_vis_visitors", "ct_vis_locals"],
   teamLabels: ["Visitors", "Locals"],
+  // The saved closer had just entered. Here both managers may go to the bullpen.
+  pitcherBattersFaced: [18, 3],
   rosterBench: [
     ["vis_ph1", "vis_ph2"],
     ["loc_ph1", "loc_ph2"],
@@ -103,7 +105,7 @@ export const loadScenario = async (page: Page, scenario: Scenario = {}): Promise
   // In 3D nothing is asked before the picture is there.
   await expect(
     page
-      .getByTestId("scoreboard")
+      .locator('[data-testid="scoreboard"]:not([data-testid="broadcast-stage"] *)')
       .or(page.locator('[data-testid="broadcast-stage"][data-ready="true"]')),
   ).toBeVisible({ timeout: 120_000 });
 };

@@ -8,6 +8,8 @@ import { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import { teamLooks } from "../renderer/scene/teamLooks";
 import { useBroadcastScene } from "./useBroadcastScene";
 
+vi.mock("@feat/gameplay/context/gamePlace", () => ({ useGamePlace: () => ({ attendance }) }));
+const attendance = { seed: 4, share: 0.75 };
 vi.mock("../offline/fetchCode", () => ({ fetchCode: async () => {} }));
 
 it("builds the park for the time of day the game is played at, not the one in the settings", async () => {
@@ -32,6 +34,7 @@ it("builds the park for the time of day the game is played at, not the one in th
   // All of the 3D code is imported for real, which a busy machine takes a while over.
   await waitFor(() => expect(result.current.phase).toBe("ready"), { timeout: 20_000 });
   expect(built()).toEqual(["night"]);
+  expect(create.mock.calls[0][0].attendance).toEqual(attendance);
   // The next game in the same park is played at another time.
   rerender(at("sunset"));
   await waitFor(() => expect(built()).toEqual(["night", "sunset"]), { timeout: 20_000 });
