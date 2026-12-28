@@ -324,13 +324,22 @@ export class Director {
     return this.pacing === "fast" && sameTurn(thrown, script.event) ? thrown : null;
   }
 
+  /** The next half must not start behind the outgoing side's automatic replay. */
+  private get replayingThirdOut(): boolean {
+    const clip = this.coming?.clips[0] ?? (this.clipKind === "auto" ? this.replayState : null);
+    const event = clip?.script.event;
+    return !!event && "endsHalf" in event && event.endsHalf && !event.endsGame;
+  }
+
   private publish(patch: Partial<DirectorSnapshot> = {}): void {
     const next: DirectorSnapshot = {
       ...this.current,
       ...patch,
-      settled: this.waiting().every(
-        (event) => this.paused && event.seq <= (patch.revealedSeq ?? this.current.revealedSeq),
-      ),
+      settled:
+        !this.replayingThirdOut &&
+        this.waiting().every(
+          (event) => this.paused && event.seq <= (patch.revealedSeq ?? this.current.revealedSeq),
+        ),
       unfolding: this.playing && this.shownReveal && !this.introducing,
       pregame: this.moment(),
       paused: this.paused,
@@ -359,7 +368,8 @@ export class Director {
     if (this.pacing === "instant") this.settleAll();
     while (this.queue.length > MAX_QUEUE) this.settleOne(this.queue.shift()!);
     // With a replay on its way the last picture stays up, or the next would flash past.
-    while (!this.playing && !this.coming && this.queue.length > 0) this.startNext();
+    while (!this.playing && !this.coming && !this.replayingThirdOut && this.queue.length > 0)
+      this.startNext();
     this.revealManagerMoves();
     this.publish();
   }
