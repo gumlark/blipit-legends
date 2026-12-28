@@ -50,6 +50,12 @@ const SIDES = 16;
 
 export function battingHelmet(mesh: MeshBuilder, base: Point, yaw: number, shell: string) {
   const at = local(base, yaw);
+  // Smooth only the shell, leaving the liner and bill with distinct edges.
+  const rotate = local([0, 0, 0], yaw);
+  const normal = (i: number, radius: number, rise: number) => {
+    const a = (i * 2 * Math.PI) / SIDES;
+    return rotate((radius * Math.sin(a)) / 0.111, rise / 0.095, (radius * Math.cos(a)) / 0.126);
+  };
   // Cut away the face beneath the bill, leaving a low flap over each ear.
   const rim = (i: number) => {
     const a = (i * 2 * Math.PI) / SIDES;
@@ -65,7 +71,9 @@ export function battingHelmet(mesh: MeshBuilder, base: Point, yaw: number, shell
       b = rim(i + 1);
     let c = ring(i, 1, 0.127),
       d = ring(i + 1, 1, 0.127);
-    mesh.quad(a, b, d, c, shell);
+    let left = normal(i, 1, 0),
+      right = normal(i + 1, 1, 0);
+    mesh.quad(a, b, d, c, shell, undefined, [left, right, right, left]);
     mesh.quad(b, a, c, d, LINER);
     for (const [r, y] of [
       [0.93, 0.16],
@@ -75,7 +83,12 @@ export function battingHelmet(mesh: MeshBuilder, base: Point, yaw: number, shell
     ] as const) {
       const e = ring(i, r, y),
         f = ring(i + 1, r, y);
-      mesh.quad(c, d, f, e, shell);
+      const rise = (y - 0.127) / 0.095;
+      const nextLeft = normal(i, r, rise),
+        nextRight = normal(i + 1, r, rise);
+      mesh.quad(c, d, f, e, shell, undefined, [left, right, nextRight, nextLeft]);
+      left = nextLeft;
+      right = nextRight;
       c = e;
       d = f;
     }
@@ -132,33 +145,76 @@ export function mitt(mesh: MeshBuilder, base: Point, yaw: number) {
     ],
     lace,
   );
+  // Curved leather rolls. Use the same six faces around each finger as the old tips.
+  const rotate = local([0, 0, 0], yaw);
+  const finger = (base: Point, tip: Point, radius: number) => {
+    const dx = tip[0] - base[0],
+      dy = tip[1] - base[1],
+      dz = tip[2] - base[2];
+    const side = Math.hypot(dx, dy),
+      length = Math.hypot(side, dz);
+    const axis: Point = [dx / length, dy / length, dz / length];
+    const point = (i: number, t: number, r: number, cap: number) => {
+      const a = (i * Math.PI) / 3;
+      const right = Math.sin(a),
+        front = Math.cos(a);
+      const x = (right * dy - front * dx * axis[2]) / side;
+      const y = (-right * dx - front * dy * axis[2]) / side;
+      const z = (front * side) / length;
+      const size = radius * r;
+      return {
+        pos: at(
+          base[0] + dx * t + x * size,
+          base[1] + dy * t + y * size,
+          base[2] + dz * t + z * size,
+        ),
+        normal: rotate(x * r + cap * axis[0], y * r + cap * axis[1], z * r + cap * axis[2]),
+      };
+    };
+    for (let i = 0; i < 6; i++) {
+      let a = point(i, 0, 0.9, 0),
+        b = point(i + 1, 0, 0.9, 0);
+      for (const [t, r, cap] of [
+        [0.75, 1, 0],
+        [0.94, 0.76, 0.55],
+        [1, 0, 1],
+      ] as const) {
+        const c = point(i + 1, t, r, cap),
+          d = point(i, t, r, cap);
+        mesh.quad(a.pos, b.pos, c.pos, d.pos, leather, undefined, [
+          a.normal,
+          b.normal,
+          c.normal,
+          d.normal,
+        ]);
+        a = d;
+        b = c;
+      }
+    }
+  };
   // Splayed fingers, web and a folded thumb around the pocket.
   for (let i = 0; i < 4; i++) {
     const x = 0.035 * i - 0.076;
     const height = 0.183 - 0.011 * (i - 2) ** 2;
-    const tip = at(x * 1.32, height - 0.02, -0.042);
-    mesh.beam(at(x, 0.039, 0.055), tip, 0.034, leather);
-    mesh.turned(
-      at(x * 1.32, height - 0.027, -0.042),
-      [
-        [0.019, 0],
-        [0.017, 0.017],
-        [0.01, 0.024],
-        [0, 0.026],
-      ],
-      leather,
-      6,
+    finger([x, 0.04, 0.06], [x * 1.32, height, -0.03], 0.021);
+    const seam = x * 1.25;
+    mesh.quad(
+      at(seam - 0.014, height - 0.044, 0.027),
+      at(seam + 0.013, height - 0.029, 0.027),
+      at(seam + 0.012, height - 0.022, 0.027),
+      at(seam - 0.015, height - 0.037, 0.027),
+      lace,
     );
     if (i < 3)
       mesh.beam(
-        at(x * 1.3, height - 0.034, -0.011),
-        at((x + 0.035) * 1.3, 0.149 - 0.011 * (i - 1) ** 2, -0.011),
+        at(x * 1.3, height - 0.034, 0.02),
+        at((x + 0.035) * 1.3, 0.149 - 0.011 * (i - 1) ** 2, 0.02),
         0.01,
         lace,
       );
   }
   mesh.beam(at(0.03, 0.126, -0.03), at(0.105, 0.097, 0.033), 0.046, lace);
-  mesh.beam(at(0.097, 0.12, 0.019), at(0.056, 0.036, 0.083), 0.055, leather);
+  finger([0.056, 0.036, 0.083], [0.106, 0.142, 0.018], 0.031);
   mesh.beam(at(-0.064, 0.036, 0.08), at(0.044, 0.04, 0.094), 0.042, leather);
   mesh.beam(at(-0.03, 0.04, 0.107), at(0.008, 0.04, 0.111), 0.021, "#d6a35f");
 }
@@ -169,13 +225,24 @@ export function towel(mesh: MeshBuilder, base: Point, yaw: number, stripe: strin
   const p = (i: number, z: number, r = 0.064) =>
     at(Math.cos((i * Math.PI) / 6) * r, 0.064 + Math.sin((i * Math.PI) / 6) * r, z);
   const cloth = "#edeae1";
+  const rotate = local([0, 0, 0], yaw);
+  const normal = (i: number) => rotate(Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6), 0);
+  // The cut edge curls from the core towards the seam.
+  const edge = (i: number, offset: number) => p(i, 0.1205, 0.01 + 0.002 * i + offset);
+  for (let i = 0; i < 24; i++)
+    mesh.quad(edge(i, 0), edge(i, 0.004), edge(i + 1, 0.004), edge(i + 1, 0), "#a29d91");
   for (let i = 0; i < 12; i++) {
     for (const [front, back, color] of [
       [0.12, 0.09, cloth],
       [0.09, 0.071, stripe],
       [0.071, -0.11, cloth],
     ] as const)
-      mesh.quad(p(i, front), p(i, back), p(i + 1, back), p(i + 1, front), color);
+      mesh.quad(p(i, front), p(i, back), p(i + 1, back), p(i + 1, front), color, undefined, [
+        normal(i),
+        normal(i),
+        normal(i + 1),
+        normal(i + 1),
+      ]);
     mesh.quad(p(i, 0.12), p(i + 1, 0.12), p(i + 1, 0.12, 0.009), p(i, 0.12, 0.009), "#ccc9c1");
     mesh.quad(
       p(i, 0.12, 0.009),

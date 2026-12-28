@@ -43,6 +43,26 @@ describe("gear behind the batter", () => {
     expect(Math.max(...low)).toBeLessThan(0.06);
     geometry.dispose();
   });
+  it("blends the shell around the crown while keeping the bill and liner separate", () => {
+    const mesh = new MeshBuilder();
+    battingHelmet(mesh, [1, 2, 3], 0.67, "#dc550c");
+    const geometry = mesh.build();
+    const p = geometry.getAttribute("position");
+    const n = geometry.getAttribute("normal");
+    const ring = new Map<string, number[]>();
+    for (let i = 0; i < p.count; i++) {
+      const normal = [n.getX(i), n.getY(i), n.getZ(i)];
+      expect(Math.hypot(...normal)).toBeCloseTo(1);
+      if (Math.abs(p.getY(i) - 2.16) > 1e-5) continue;
+      const key = [p.getX(i), p.getZ(i)].map((x) => x.toFixed(5)).join("/");
+      const previous = ring.get(key);
+      if (previous) normal.forEach((v, j) => expect(v).toBeCloseTo(previous[j]!, 5));
+      ring.set(key, normal);
+      expect((p.getX(i) - 1) * normal[0]! + (p.getZ(i) - 3) * normal[2]!).toBeGreaterThan(0);
+    }
+    expect(ring.size).toBeGreaterThan(8);
+    geometry.dispose();
+  });
   it("fits the shelf, leaving room for the next item in the same painted batch", () => {
     const mesh = new MeshBuilder();
     mitt(mesh, [0, 0, 0], 0.45);
