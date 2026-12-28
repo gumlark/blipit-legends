@@ -251,6 +251,192 @@ describe("picture and booth preferences", () => {
     });
   });
 
+  it.each(["seat", "eyes"] as const)(
+    "keeps explicit field Radio mute and unmute separate from automatic %s silence",
+    (watching) => {
+      const parked = sanitizeBroadcastSettings({ ...start, ...chooseWatching(start, watching) });
+      expect(parked.quietView).toBe(watching);
+      let stored = parked;
+      const edit = (patch: Partial<BroadcastSettings>) => {
+        stored = sanitizeBroadcastSettings({
+          ...stored,
+          ...settingsPatchForPresentation(stored, "field", patch),
+        });
+      };
+
+      let field = settingsForPresentation(stored, "field");
+      expect(announcerChoice(field)).toBe("radio");
+      edit(chooseAnnouncers(field, "off"));
+      field = settingsForPresentation(stored, "field");
+      expect(announcerChoice(field)).toBe("off");
+      expect(stored).toMatchObject({
+        watching,
+        quietView: watching,
+        radioMute: true,
+        muted: { booth: true },
+        announcers: { [watching]: "off" },
+      });
+      expect(announcerChoice(change(stored, "audio"))).toBe("off");
+      expect(announcerChoice(change(stored, "tv"))).toBe("off");
+      expect(announcerChoice({ ...stored, ...chooseWatching(stored, "tv") })).toBe("radio");
+
+      edit({ muted: { ...field.muted, booth: false } });
+      field = settingsForPresentation(stored, "field");
+      expect(announcerChoice(field)).toBe("radio");
+      expect(stored).toMatchObject({
+        quietView: watching,
+        radioMute: false,
+        muted: { booth: true },
+        announcers: { [watching]: "off" },
+      });
+      expect(announcerChoice(change(stored, "audio"))).toBe("radio");
+      expect(announcerChoice(change(stored, "tv"))).toBe("off");
+      expect(announcerChoice({ ...stored, ...chooseWatching(stored, "tv") })).toBe("radio");
+    },
+  );
+
+  it("keeps a field Radio unmute when the saved view was explicitly muted", () => {
+    const stored = sanitizeBroadcastSettings({
+      ...start,
+      watching: "eyes",
+      announcers: { eyes: "television", radio: "television" },
+      muted: { ...start.muted, booth: true },
+    });
+    const field = settingsForPresentation(stored, "field");
+    const updated = sanitizeBroadcastSettings({
+      ...stored,
+      ...settingsPatchForPresentation(stored, "field", chooseAnnouncers(field, "television")),
+    });
+    expect(updated).toMatchObject({
+      watching: "eyes",
+      radioMute: false,
+      muted: { booth: true },
+      announcers: { eyes: "television", radio: "television" },
+    });
+    expect(announcerChoice(settingsForPresentation(updated, "field"))).toBe("television");
+    expect(announcerChoice(change(updated, "audio"))).toBe("television");
+    expect(announcerChoice(change(updated, "tv"))).toBe("off");
+  });
+
+  it("persists the selected Radio voice through field mute and reload without changing the park", () => {
+    const stored = sanitizeBroadcastSettings({ ...start, ...chooseWatching(start, "seat") });
+    const hook = renderHook(() => useBroadcastSettings());
+    act(() => hook.result.current[1](stored));
+    const edit = (patch: Partial<BroadcastSettings>) =>
+      act(() =>
+        hook.result.current[1](
+          settingsPatchForPresentation(hook.result.current[0], "field", patch),
+        ),
+      );
+    let field = settingsForPresentation(hook.result.current[0], "field");
+    edit(chooseAnnouncers(field, "television"));
+    field = settingsForPresentation(hook.result.current[0], "field");
+    edit(chooseAnnouncers(field, "off"));
+    hook.unmount();
+
+    const reloaded = renderHook(() => useBroadcastSettings());
+    field = settingsForPresentation(reloaded.result.current[0], "field");
+    expect(announcerChoice(field)).toBe("off");
+    expect(reloaded.result.current[0]).toMatchObject({
+      quietView: "seat",
+      radioMute: true,
+      announcers: { seat: "off", radio: "television" },
+    });
+    act(() =>
+      reloaded.result.current[1](
+        settingsPatchForPresentation(reloaded.result.current[0], "field", {
+          muted: { ...field.muted, booth: false, crowd: true },
+        }),
+      ),
+    );
+    expect(announcerChoice(settingsForPresentation(reloaded.result.current[0], "field"))).toBe(
+      "television",
+    );
+    expect(reloaded.result.current[0]).toMatchObject({
+      quietView: "seat",
+      radioMute: false,
+      muted: { booth: true, crowd: true },
+      announcers: { seat: "off", radio: "television" },
+    });
+  });
+
+  it("loads old and invalid Radio mute preferences without changing other settings", () => {
+    const legacy = sanitizeBroadcastSettings({
+      ...start,
+      watching: "seat",
+      announcers: { seat: "off", radio: "television" },
+      muted: { ...start.muted, booth: true },
+      quietView: "seat",
+    });
+    expect(legacy.radioMute).toBeUndefined();
+    expect(announcerChoice(settingsForPresentation(legacy, "field"))).toBe("television");
+    for (const radioMute of [null, "true", 1]) {
+      expect(sanitizeBroadcastSettings({ ...legacy, radioMute })).toEqual(legacy);
+    }
+    const saved = sanitizeBroadcastSettings(
+      JSON.parse(JSON.stringify({ ...legacy, radioMute: true })),
+    );
+    expect(announcerChoice(settingsForPresentation(saved, "field"))).toBe("off");
+    expect(saved).toMatchObject({
+      seat: start.seat,
+      camera: "wide",
+      pacing: "fast",
+      volumes: start.volumes,
+      announcers: legacy.announcers,
+    });
+    const radio = sanitizeBroadcastSettings({ ...saved, ...chooseWatching(saved, "radio") });
+    expect(radio.radioMute).toBeUndefined();
+    const unmuted = { ...radio, ...chooseAnnouncers(radio, "television") };
+    expect(announcerChoice(unmuted)).toBe("television");
+  });
+
+  it("unmutes a legacy Radio Off preference in the field across reload, then mutes again", () => {
+    const legacy = sanitizeBroadcastSettings({
+      ...start,
+      ...chooseWatching(start, "seat"),
+      announcers: { seat: "off", tv: "radio", radio: "off" },
+    });
+    localStorage.setItem("broadcastSettings", JSON.stringify(legacy));
+    const hook = renderHook(() => useBroadcastSettings());
+    const field = settingsForPresentation(hook.result.current[0], "field");
+    expect(announcerChoice(field)).toBe("off");
+    act(() =>
+      hook.result.current[1](
+        settingsPatchForPresentation(hook.result.current[0], "field", {
+          muted: { ...field.muted, booth: false },
+        }),
+      ),
+    );
+    const audible = settingsForPresentation(hook.result.current[0], "field");
+    expect(announcerChoice(audible)).toBe("radio");
+    expect(effectiveVolume(audible, "booth")).toBe(0.37);
+    hook.unmount();
+
+    const reloaded = renderHook(() => useBroadcastSettings());
+    const restored = settingsForPresentation(reloaded.result.current[0], "field");
+    expect(announcerChoice(restored)).toBe("radio");
+    expect(effectiveVolume(restored, "booth")).toBe(0.37);
+    expect(reloaded.result.current[0]).toMatchObject({
+      watching: "seat",
+      quietView: "seat",
+      radioMute: false,
+      announcers: legacy.announcers,
+      muted: legacy.muted,
+    });
+    act(() =>
+      reloaded.result.current[1](
+        settingsPatchForPresentation(reloaded.result.current[0], "field", {
+          muted: { ...restored.muted, booth: true },
+        }),
+      ),
+    );
+    const muted = settingsForPresentation(reloaded.result.current[0], "field");
+    expect(announcerChoice(muted)).toBe("off");
+    expect(effectiveVolume(muted, "booth")).toBe(0);
+    expect(reloaded.result.current[0].announcers).toEqual(legacy.announcers);
+    expect(reloaded.result.current[0].quietView).toBe("seat");
+  });
+
   it("leaves already-stored Radio patches alone", () => {
     const radio = { ...start, watching: "radio" as const };
     const patch = { commentary: "television" as const, muted: radio.muted };
