@@ -8,3 +8,4 @@ export * from "./majors";
 export * from "./run";
 export * from "./steals";
 export * from "./teams";
+export { DoublePlayEvidence } from "./turnEvidence";

@@ -141,6 +141,13 @@ const backToRubber = (
   }
   const pitcher = draft.add({ ...member, at: origin.at, yaw: origin.yaw, idle: "stand" });
   const t0 = pitcher.face(start, heading);
+  // Finish gathering the return and keep the hands together through the
+  // pivot. The glove still eases away from the catch point after the cut.
+  const caught = origin.returnCatch;
+  if (caught && caught.segment.t1 <= t0 && origin.throws === member.side) {
+    pitcher.track.segments[0] = { ...caught.segment, t1: t0 };
+    pitcher.track.reaches.push(caught.reach);
+  }
   pitcher.go({ t0, t1: t0 + walk, via: [member.at], yaw: member.yaw });
   // Neither a return throw nor an idle gesture should interrupt the final turn.
   pitcher.loop("stand", pitcher.arrival);
@@ -399,17 +406,19 @@ const APPROACH = 2;
 /** From farther away than this, hitters jog in and only walk the last part. */
 const FAR = 25;
 
+/** Start the step far enough from the plate for this hitter's stride to end in the box. */
+const besideBox = ({ at, yaw, side }: CastMember, scale: number): GroundPoint => {
+  const { x, z } = getMotionExit("bat_step_in", { side });
+  return offsetBy(at, yaw, -x * scale, -z * scale);
+};
+
 /**
  * A hitter's way to the plate: behind the umpire if the box is on the far side, then round to come
  * in from behind the box, so the last steps already face the plate. Ends in the box, or beside it.
  */
-const wayToBox = (
-  from: GroundPoint,
-  { at, yaw, side }: { at: GroundPoint; yaw: number; side: "L" | "R" },
-  stops: boolean,
-): GroundPoint[] => {
-  const { x, z } = getMotionExit("bat_step_in", { side });
-  const beside = offsetBy(at, yaw, -x, -z);
+const wayToBox = (from: GroundPoint, post: CastMember, stops: boolean): GroundPoint[] => {
+  const { at, yaw } = post;
+  const beside = besideBox(post, 1);
   const out = Math.sign(at[0]);
   const behind: GroundPoint[] =
     from[0] * out < 0
@@ -548,7 +557,7 @@ const resetInBox = (
 /** The next hitter strolls up with the bat, gets ready beside the box and digs in. */
 const comeToBat = (
   batter: ActorDraft,
-  post: { yaw: number },
+  post: CastMember,
   {
     plan,
     start,
@@ -568,7 +577,17 @@ const comeToBat = (
   // Corners are rounded wide, which adds a little to the way.
   if (waits) t0 = Math.max(t0, latest - walkSeconds(routeLength(route) * 1.03) - PRACTICE - 0.5);
   const t1 = Math.min(latest, t0 + walkSeconds(routeLength(route)));
-  batter.go({ t0, t1, via: route.slice(1), yaw: post.yaw, gait: "bat_walk" });
+  const via = route.slice(1);
+  if (stops) {
+    // Timing uses the reference stride. Once cast, shift the turn, straight approach and
+    // stop together so the scaled step lands in the box without tightening the turn.
+    const [x, z] = besideBox(post, batter.scale);
+    const [oldX, oldZ] = via[via.length - 1];
+    for (let i = Math.max(0, via.length - 3); i < via.length; i++) {
+      via[i] = [via[i][0] + (x - oldX), via[i][1] + (z - oldZ)];
+    }
+  }
+  batter.go({ t0, t1, via, yaw: post.yaw, gait: "bat_walk" });
   if (latest - t1 >= PRACTICE) batter.play("bat_loosen", t1 + 0.05, "bat_rest");
   if (stops) batter.play("bat_step_in", deadline - batter.lasts("bat_step_in"), "bat_stance");
 };

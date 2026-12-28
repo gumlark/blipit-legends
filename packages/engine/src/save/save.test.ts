@@ -72,6 +72,25 @@ describe("a saved game", () => {
     },
   );
 
+  it.each([
+    { engine: "9", continuedBy: [] },
+    { engine: "8", continuedBy: ["9"] },
+  ])("records the first-base rule once after revision 9 (started on $engine)", (history) => {
+    const running = startRunning(createGame(testSetup(37)));
+    const saved = saveGame(keepUp(running, advance(running.game, { until: "pitch" })));
+    const old = { ...saved, engine: history.engine, snapshot: { ...saved.snapshot!, ...history } };
+    const opened = openSaved(old);
+    if (!opened.ok) throw new Error(opened.why);
+    const resumed = saveGame(opened.running);
+    expect(resumed).toEqual({
+      ...old,
+      snapshot: { ...old.snapshot, continuedBy: [...history.continuedBy, ENGINE_VERSION] },
+    });
+    const reopened = openSaved(resumed);
+    if (!reopened.ok) throw new Error(reopened.why);
+    expect(saveGame(reopened.running)).toEqual(resumed);
+  });
+
   it("remembers the version that began it, and those that played it on", () => {
     const good = saveGame(startRunning(createGame(testSetup(1))));
     const old = { ...good, snapshot: { ...good.snapshot!, engine: "0" } };

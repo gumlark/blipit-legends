@@ -23,7 +23,8 @@ import {
   shiftArms,
   UNMOVED,
 } from "../motion";
-import { ankleOver } from "../motion/frame";
+import { placedFoot } from "../motion/footwork";
+import { ankleOver, hipDrop } from "../motion/frame";
 import { palmPoint, solePoint } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
@@ -943,7 +944,7 @@ export const clearanceAt = (track: ActorTrack, t: number): ArmShift => {
  * Motions are made for level ground. On the mound each foot comes down on the dirt below it, and
  * the body goes down the slope with the hips instead of hanging at the height of the rubber.
  */
-const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
+const onSlope = (pose: BodyPose, root: Root, scale: number, plant: number): BodyPose => {
   const from = groundHeight(...root.at);
   const drop = (p: Vec3): number => {
     const [x, , z] = toWorld(root, scale, p);
@@ -952,15 +953,31 @@ const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
   const [under, left, right] = [pose.pelvis, pose.footL, pose.footR].map(drop);
   // Hips sink a little more for a foot that comes down lower, or its leg would be too short.
   const hips = Math.min(under, (under + Math.min(left, right)) / 2);
-  if (!hips && !left && !right) return pose;
+  if (!hips && !left && !right && !plant) return pose;
   const lower = ([x, y, z]: Vec3, by: number): Vec3 => [x, y + by, z];
+  const body = { pelvis: lower(pose.pelvis, hips), pelvisRot: pose.pelvisRot };
+  // In the turn back up the mound the ball of the foot can be several
+  // centimetres uphill or downhill from the ankle. Keep the step's lift
+  // over the dirt there, yielding at the hips to reach a downhill plant.
+  let sink = 0;
+  const place = (side: Side, ankle: Vec3, by: number): Vec3 => {
+    if (!plant) return lower(ankle, by);
+    const foot = placedFoot(pose, side);
+    const height = by + (drop(foot.ball) - by) * plant;
+    const goal = { ...foot, ball: lower(foot.ball, height) };
+    const support = 1 - smooth(clamp01(foot.ball[1] / 0.04));
+    sink = Math.max(sink, hipDrop(body, goal, { side, early: 0.01 }) * support * plant);
+    return lower(ankle, height);
+  };
+  const footL = place("l", pose.footL, left);
+  const footR = place("r", pose.footR, right);
   return {
     ...pose,
-    pelvis: lower(pose.pelvis, hips),
+    pelvis: lower(body.pelvis, -sink),
     handL: lower(pose.handL, hips),
     handR: lower(pose.handR, hips),
-    footL: lower(pose.footL, left),
-    footR: lower(pose.footR, right),
+    footL,
+    footR,
   };
 };
 
@@ -1202,8 +1219,15 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
   const { throws } = track;
+  // Ease in from the last frame of the catch and out on the rubber.
+  // A backward shuffle has its own foot placements.
+  const [catching, walk] = track.segments;
+  const plant =
+    track.role === "P" && catching.motion === "field_catch_chest" && walk?.motion === "walk"
+      ? smooth(clamp01(Math.min(t, walk.t1 - t) / BLEND_SECONDS))
+      : 0;
   let pose = kneeling(
-    onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, scale),
+    onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, scale, plant),
     track,
     t,
   );

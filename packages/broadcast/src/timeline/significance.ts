@@ -17,11 +17,16 @@ const BY_RESULT: Record<string, number> = {
 
 /** How big a moment this is: 0 routine … 1 unforgettable. */
 export const significanceOf = (event: PlayEvent): number => {
-  if (event.kind !== "pitch" && event.kind !== "steal") return isSubstitution(event) ? 0.2 : 0;
+  if (event.kind !== "pitch" && event.kind !== "steal" && event.kind !== "pickoff")
+    return isSubstitution(event) ? 0.2 : 0;
   if (event.endsGame) return 1;
   const { before, after, battingTeam: team } = event;
   const margin = Math.abs(before.score[0] - before.score[1]);
   const late = before.inning >= 7 && margin <= 3 ? 0.18 : 0;
+  if (event.kind === "pickoff") {
+    if (event.runs > 0) return 0.65 + late;
+    return event.outs > 0 ? 0.45 + late : 0;
+  }
   if (event.kind === "steal") return Math.min(1, 0.45 + late);
   if (!event.result) return before.strikes === 2 && before.balls === 3 ? 0.12 : 0;
   const lead = (score: readonly number[]): number => score[team] - score[1 - team];

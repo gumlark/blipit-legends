@@ -7,6 +7,7 @@
  */
 import { type BatPhysics, ENGINE_VERSION, type GameEvent } from "@blipit/engine";
 import {
+  DoublePlayEvidence,
   problemsIn,
   seasonTable,
   SeasonTally,
@@ -44,8 +45,20 @@ const detail = () => ({
   foul: 0,
 });
 
+const angleEvidence = () => ({
+  ground: new DoublePlayEvidence(),
+  line: new DoublePlayEvidence(),
+  fly: new DoublePlayEvidence(),
+  pop: new DoublePlayEvidence(),
+});
+
 // Inspect only the first pickup, so a relay catch never counts as a caught fly.
-const inspect = (events: GameEvent[], totals: ReturnType<typeof detail>) => {
+const inspect = (
+  events: GameEvent[],
+  totals: ReturnType<typeof detail>,
+  angles?: ReturnType<typeof angleEvidence>,
+) => {
+  const plays = angles && new DoublePlayEvidence();
   let first: Extract<GameEvent, { type: "fielded" }> | undefined;
   let receiving = false;
   let second = false,
@@ -54,6 +67,8 @@ const inspect = (events: GameEvent[], totals: ReturnType<typeof detail>) => {
   let batter: string | undefined;
   let bunt = false;
   for (const event of events) {
+    // Always close the preceding play, even if omitted by the filters below.
+    const evidence = plays?.observe(event);
     if (event.type === "stopped") throw new Error(`Play stopped at pitch ${event.pitchNo}`);
     if (event.type === "threw") {
       totals.throws++;
@@ -94,14 +109,9 @@ const inspect = (events: GameEvent[], totals: ReturnType<typeof detail>) => {
       Math.abs(event.launch.spray) <= 45
     ) {
       const { angle } = event.launch;
-      const row =
-        angle < 10
-          ? totals.ground
-          : angle < 25
-            ? totals.line
-            : angle <= 50
-              ? totals.fly
-              : totals.pop;
+      const group = angle < 10 ? "ground" : angle < 25 ? "line" : angle <= 50 ? "fly" : "pop";
+      const row = totals[group];
+      if (evidence) angles?.[group].add(evidence);
       row.balls++;
       row.meanMph += (event.launch.speed / 0.44704 - row.meanMph) / row.balls;
       if (event.ruling.outs.length === 2) row.doublePlays++;
@@ -164,16 +174,26 @@ const main = async () => {
       : undefined;
     const tally = new SeasonTally(),
       totals = detail();
+    const angles = process.env.RULE_911 === "1" ? angleEvidence() : undefined;
     for (let i = first; i < first + games; i++) {
       const { game, book, closed } = tally.play(testSetup(i, { spread }), physics);
       const issues = problemsIn(game, book);
       if (issues.length) throw new Error(`${label}, seed ${i}: ${issues.join(", ")}`);
-      for (const half of closed) inspect(half.events, totals);
+      for (const half of closed) inspect(half.events, totals, angles);
     }
     columns[label] = tally.sum();
     for (const row of [totals.ground, totals.line, totals.fly, totals.pop])
       row.meanMph = Number(row.meanMph.toFixed(2));
-    log(JSON.stringify({ label, sweeps, gloves, ...totals }));
+    const rule911 = angles && {
+      all: tally.rule911(),
+      ...Object.fromEntries(
+        (Object.keys(angles) as (keyof typeof angles)[]).map((key) => [
+          key,
+          angles[key].summary(totals[key].doublePlays, 2 * games),
+        ]),
+      ),
+    };
+    log(JSON.stringify({ label, sweeps, gloves, ...totals, rule911 }));
   }
   log(seasonTable(columns));
 };

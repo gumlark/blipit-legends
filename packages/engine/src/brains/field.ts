@@ -4,6 +4,7 @@ import { isOutfield, releaseTime } from "../people";
 import {
   BAG_AT,
   ballAt,
+  crossingFirst,
   distance,
   fielderTime,
   insidePark,
@@ -25,7 +26,7 @@ const catchAt = (view: FieldView, r: Runner): Bag | null => {
   const forced = view.forced[r.id];
   if (forced) return forced;
   if (r.mustReturn && r.from !== 0) return r.from;
-  if (isOnBag(r.along) || r.along < 0.5) return null;
+  if (crossingFirst(r) || isOnBag(r.along) || r.along < 0.5) return null;
   const back = view.intents[r.id]?.do === "retreat";
   const bag = back ? r.touched : r.touched + 1;
   return bag >= 1 && bag <= 4 ? (bag as Bag) : null;

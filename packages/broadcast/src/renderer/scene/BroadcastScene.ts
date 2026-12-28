@@ -141,6 +141,24 @@ export class BroadcastScene {
   private clock = 0;
   private size: readonly [number, number] | null = null;
   private resized = false;
+  private dirty = true;
+
+  get manualLow(): boolean {
+    return this.options.quality === "low" && !this.options.adaptive;
+  }
+
+  /** Viewers in the park can still turn their heads while the action is paused. */
+  get interactive(): boolean {
+    return this.seat.taken || this.eyes.taken;
+  }
+
+  get needsFrame(): boolean {
+    return this.resized || this.dirty;
+  }
+
+  private invalidate = (): void => {
+    this.dirty = true;
+  };
 
   private constructor(
     private readonly renderer: WebGLRenderer,
@@ -169,11 +187,13 @@ export class BroadcastScene {
     );
     this.seat = new SeatView(this.camera, options.canvas, (seat) => this.takeSeat(seat));
     this.eyes = new EyesView(this.camera, options.canvas, () => this.takeEyes());
-    this.portraits = new PortraitCamera(options.canvas, (id, picture) =>
-      park.setPortrait(id, picture),
-    );
+    this.portraits = new PortraitCamera(options.canvas, (id, picture) => {
+      park.setPortrait(id, picture);
+      this.invalidate();
+    });
     this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
+    options.canvas.addEventListener("webglcontextrestored", this.invalidate);
     // Something worth looking at until the first play is ready.
     this.camera.position.set(0, 36, 34);
     this.camera.lookAt(0, 0, -42);
@@ -315,19 +335,23 @@ export class BroadcastScene {
   }
 
   react(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void {
+    this.invalidate();
     this.park.react(reaction, intensity, favors);
   }
 
   keepTime(music: CrowdMusic | null): void {
+    this.invalidate();
     this.park.keepTime(music);
   }
 
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean {
+    this.invalidate();
     return this.park.setScoreboard(feed);
   }
 
   setReducedMotion(reduced: boolean): void {
+    this.invalidate();
     this.seat.setStill(reduced);
     this.eyes.setStill(reduced);
     this.calm = reduced;
@@ -377,6 +401,7 @@ export class BroadcastScene {
    * included: the crowd and the screen go by that, or they would fall behind the music.
    */
   render(frame: SceneFrame | null, mode: CameraMode, dt: number, passed = dt): void {
+    this.dirty = false;
     this.applySize();
     this.clock += passed;
     // Whatever is shown again is for the television cameras, wherever the viewer is.
@@ -393,6 +418,10 @@ export class BroadcastScene {
     if (frame) {
       const { inning, atBat } = frame.script.event.before;
       this.park.turnSign((inning - 1) * 2 + atBat);
+      // A lens easing back to its subject can still be moving when pause is pressed.
+      const before =
+        dt === 0 && !this.interactive && !this.free ? this.camera.matrixWorld.clone() : null;
+      const fov = this.camera.fov;
       if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors
@@ -402,6 +431,8 @@ export class BroadcastScene {
       const free = this.free !== null;
       this.setNear(nearPlaneOf({ inside, seated, free, metres: this.rig.metres }));
       this.camera.updateMatrixWorld();
+      if (before && (!before.equals(this.camera.matrixWorld) || fov !== this.camera.fov))
+        this.invalidate();
       if (seated && this.feed)
         filmed = this.feed.update({
           frame,
@@ -481,6 +512,7 @@ export class BroadcastScene {
 
   dispose(): void {
     this.options.canvas.removeEventListener("webglcontextlost", this.handleLost);
+    this.options.canvas.removeEventListener("webglcontextrestored", this.invalidate);
     this.free?.dispose();
     this.seat.dispose();
     this.eyes.dispose();

@@ -122,6 +122,12 @@ it("scores a tag on a direct return as an assist and putout without a caught ste
   expect(after.now.batting).toBe(1);
   expect(after.now.teams[0].up).toBe(third.now.teams[0].up);
   expect(after.now.disengagements).toBeUndefined();
+  const nextArm = after.now.teams[1].bullpen[0]!;
+  const changed = advance(after, {
+    until: "now",
+    orders: [{ do: "changePitcher", side: 1, in: nextArm }],
+  });
+  expect(changed.game.now.teams[1].fielders.P).toBe(nextArm);
 });
 
 it("distinguishes the short drop from a throw that gets away", () => {

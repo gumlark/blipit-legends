@@ -1,7 +1,12 @@
 import { expect, it } from "vitest";
 
 import type { EventOf, GameEvent, OutMade } from "../contract";
-import { pivotEvidence, twoOutEvidence } from "./turnEvidence";
+import {
+  doublePlayBounds,
+  DoublePlayEvidence,
+  pivotEvidence,
+  twoOutEvidence,
+} from "./turnEvidence";
 
 const first: OutMade = { id: "r", at: 2, how: "force", tick: 30, credit: ["SS", "2B"] };
 const second: OutMade = { id: "b", at: 1, how: "force", tick: 90, credit: ["2B", "1B"] };
@@ -25,6 +30,71 @@ const reception: EventOf<"fielded"> = {
   by: "2B",
 };
 const release: EventOf<"threw"> = { ...stamp, type: "threw", tick: 40, by: "2B", to: 1 };
+
+it("keeps the raw pair but excludes a charged error between putouts", () => {
+  const over: EventOf<"playOver"> = {
+    ...stamp,
+    type: "playOver",
+    batting: 0,
+    batter: "b",
+    pitcher: "P",
+    errors: ["2B"],
+    fieldedBy: "SS",
+    steal: null,
+    away: null,
+    launch: null,
+    landing: null,
+    track: null,
+    ruling: {
+      batter: "out",
+      count: { balls: 0, strikes: 0 },
+      runs: [],
+      bases: [null, null, null],
+      outs: [first, second],
+    },
+    after: { score: [0, 0], outs: 2, balls: 0, strikes: 0, bases: [null, null, null] },
+  };
+  const stats = new DoublePlayEvidence();
+  for (const event of [force, miss, finish, over]) stats.observe(event);
+  expect(stats.summary(1, 2)).toMatchObject({
+    raw: 1,
+    supported: 0,
+    interveningError: 1,
+    unresolved: 0,
+    upperPerTeamGame: 0,
+  });
+  // An excluded one-out play must not leak into the next interval.
+  stats.observe(force);
+  stats.observe({ ...over, ruling: { ...over.ruling, outs: [first] } });
+  for (const event of [miss, force, finish, over]) stats.observe(event);
+  for (const event of [force, miss, finish, { ...over, errors: [] }]) stats.observe(event);
+  stats.observe(over);
+  expect(stats.summary(4, 2)).toEqual({
+    raw: 4,
+    supported: 1,
+    interveningError: 1,
+    ambiguousMisplay: 1,
+    incomplete: 1,
+    unmeasured: 0,
+    unresolved: 2,
+    teamGames: 2,
+    lowerPerTeamGame: 0.5,
+    upperPerTeamGame: 1.5,
+  });
+});
+
+it("keeps unmeasured plays open and rejects overlapping classifications", () => {
+  expect(doublePlayBounds(3, 4)).toMatchObject({
+    unmeasured: 3,
+    lowerPerTeamGame: 0,
+    upperPerTeamGame: 0.75,
+  });
+  expect(doublePlayBounds(0, 0)).toMatchObject({ lowerPerTeamGame: null, upperPerTeamGame: null });
+  expect(() => doublePlayBounds(2, 2, { n: 1, supported: 1, incomplete: 1 })).toThrow(
+    "Inconsistent",
+  );
+  expect(() => doublePlayBounds(0, 2, { n: 1, supported: 1 })).toThrow("Inconsistent");
+});
 
 it("locates errors between putouts by event order, even on the same tick", () => {
   const classify = (steps: GameEvent[], errors: string[] = []) =>

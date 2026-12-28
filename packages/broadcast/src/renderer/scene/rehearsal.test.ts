@@ -1,10 +1,15 @@
 import { SHARP } from "@blipit/scene3d/renderer/finish/optics";
-import type { Ballpark, Character, CharacterLibrary } from "@blipit/scene3d/renderer/types";
+import type {
+  Ballpark,
+  Character,
+  CharacterLibrary,
+  ScoreboardFeed,
+} from "@blipit/scene3d/renderer/types";
 import { Group, Scene, WebGLRenderTarget } from "three";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { ActorPool } from "./ActorPool";
-import { BroadcastScene } from "./BroadcastScene";
+import { BroadcastScene, type SceneFrame } from "./BroadcastScene";
 
 /** What happened while the scene was opening, in order. */
 const log: string[] = [];
@@ -53,20 +58,31 @@ vi.mock("@blipit/scene3d/renderer/finish/PictureFinish", () => ({
 const park = {
   update: () => {},
   setReducedMotion: () => {},
+  setScoreboard: () => false,
+  turnSign: () => {},
+  openGate: () => {},
+  watchBall: () => {},
   dispose: () => log.push("free park"),
 } as unknown as Ballpark;
 const look = { primary: "#123456", secondary: "#ffffff", home: true, abbreviation: "HOM" };
 
-const open = (
+interface Rehearsal {
+  signal?: AbortSignal;
+  canvas?: HTMLCanvasElement;
+  manualLow?: boolean;
+}
+
+const open = ({
   signal = new AbortController().signal,
   canvas = document.createElement("canvas"),
-): Promise<BroadcastScene> => {
+  manualLow = false,
+}: Rehearsal = {}): Promise<BroadcastScene> => {
   Object.defineProperties(canvas, { clientWidth: { value: 800 }, clientHeight: { value: 450 } });
   return BroadcastScene.create(
     {
       canvas,
-      quality: "high",
-      adaptive: true,
+      quality: manualLow ? "low" : "high",
+      adaptive: !manualLow,
       shirtNumbers: {},
       timeOfDay: "day",
       looks: [look, look],
@@ -106,7 +122,7 @@ it("frees everything when the rehearsal fails", async () => {
     throw new Error("out of memory");
   };
   const canvas = document.createElement("canvas");
-  await expect(open(undefined, canvas)).rejects.toThrow("out of memory");
+  await expect(open({ canvas })).rejects.toThrow("out of memory");
   expect(log.filter((entry) => entry.startsWith("free")).sort()).toEqual([
     "free finish",
     "free park",
@@ -119,7 +135,7 @@ it("frees everything when the rehearsal fails", async () => {
 it("does not draw for a viewer who left while shaders were being built", async () => {
   const abort = new AbortController();
   building = () => abort.abort();
-  await expect(open(abort.signal)).rejects.toThrow();
+  await expect(open({ signal: abort.signal })).rejects.toThrow();
   expect(log).toContain("build offscreen");
   expect(log).toContain("free finish");
   expect(log.some((entry) => entry.startsWith("draw"))).toBe(false);
@@ -146,4 +162,50 @@ it("keeps the stand-ins, whose shaders the players share, until the scene closes
   expect(freed).toEqual([]);
   pool.dispose();
   expect(freed).toHaveLength(3);
+});
+
+it("invalidates a paused Low picture on resize, park changes, reduced motion and restoration", async () => {
+  const canvas = document.createElement("canvas");
+  const scene = await open({ canvas, manualLow: true });
+  expect(scene.manualLow).toBe(true);
+  const refresh = () => {
+    expect(scene.needsFrame).toBe(true);
+    scene.render(null, "auto", 0);
+    expect(scene.needsFrame).toBe(false);
+  };
+  scene.resize(400, 200);
+  refresh();
+  scene.setScoreboard({} as ScoreboardFeed);
+  refresh();
+  scene.setReducedMotion(true);
+  refresh();
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  refresh();
+  scene.dispose();
+});
+
+it("holds the paused shot only after the actual TV lens settles", async () => {
+  const scene = await open();
+  expect(scene.manualLow).toBe(false);
+  const picture = {
+    time: 1,
+    replaying: false,
+    script: {
+      event: { kind: "session", seq: 1, before: { inning: 1, atBat: 0 } },
+      actors: [],
+      ball: [],
+      spareBalls: [],
+      cues: [],
+      shots: [],
+      duration: 5,
+      revealAt: 3,
+    },
+  } as unknown as SceneFrame;
+  for (const camera of ["center_field", "behind_plate"] as const) {
+    scene.render(picture, camera, 0);
+    expect(scene.needsFrame).toBe(true);
+    scene.render(picture, camera, 0);
+    expect(scene.needsFrame).toBe(false);
+  }
+  scene.dispose();
 });

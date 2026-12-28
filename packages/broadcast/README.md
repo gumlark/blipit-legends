@@ -63,6 +63,14 @@ A slide in the engine track specifies the motion and positions of the leading ha
 
 On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
 
+## TV drawing rate
+
+The director keeps its normal clock. With Low selected manually, fixed and directed TV cameras aim for 30 pictures per second. Between pictures, the loop collects elapsed time for camera motion and the stadium clock. The first picture of a play, cast loading, setting changes and resize events can draw earlier. Auto keeps its existing adaptive resolution and live drawing rate.
+
+A paused TV picture can stay on screen once the cast and lens have settled. A new camera, a changed play or time, changes in the park, a restored context, returning to the page or resuming play refresh it. Free camera, seats, player viewpoints, clips and Picture-in-Picture keep their own continuous updates.
+
+`src/hooks/useBroadcastLoop.test.ts` drives ten simulated seconds at 60, 90 and 120 Hz. An uninterrupted manual Low shot submits the opening picture and 300 more at each refresh rate. These tests count render calls. Battery use, heat, frame delivery and ball visibility need checks on physical devices.
+
 ## Validation
 
 ```bash
