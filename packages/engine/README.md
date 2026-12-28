@@ -72,6 +72,8 @@ Use `loadGamePhysics()` from the app adapter for the same joint motion as live g
 
 For 3.0, [engine revision 8](../../docs/realism-game-balance.md) adjusts the aim of computer batters before contact. The simulation keeps the same random draws for that read. Compare team-game rates and plate-appearance rates separately when tuning.
 
+Revision 10 records the batter’s first shoe contact with the near edge of first base. This can turn a close double play into a fielder’s choice. Games started or last played on revision 9 keep their recorded plays. The first resume adds revision 10 to the engine history. The save format is unchanged.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
