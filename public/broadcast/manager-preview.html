@@ -223,6 +223,24 @@
     .wide {
       grid-column: 1/-1;
     }
+    #panel button[aria-pressed="true"] {
+      background: var(--gold);
+      border: 2px solid var(--ink);
+      color: #10251f;
+      box-shadow: inset 0 0 0 1px #402d06;
+    }
+    .queued {
+      display: block;
+      font-weight: 800;
+      font-size: 0.85em;
+    }
+    #message {
+      margin: 0.5em 1em 0;
+      overflow-wrap: anywhere;
+    }
+    #message:empty {
+      margin: 0;
+    }
     #message {
       font-weight: 650;
       color: var(--mint);
@@ -434,6 +452,7 @@
       <nav aria-label="Manager sections">
         <button>Live calls</button><button>Lineup</button><button>Settings</button>
       </nav>
+      <div role="status" aria-atomic="true" id="message"></div>
       <div id="panel">
         <h2>Park at bat</h2>
         <p>Lee on first · Second base open</p>
@@ -464,9 +483,19 @@
       pending = false,
       play = false,
       call = "",
+      hitter = "",
+      running = false,
       timed = true,
       auto = true,
       prompt = false;
+    const signs = {
+      steal: "Steal second with Lee",
+      take: "Take the pitch",
+      swing: "Swing at a good pitch",
+      bunt: "Bunt",
+      short: "Short swing",
+    };
+    const queue = () => [running ? signs.steal : "", signs[hitter]].filter(Boolean);
     function show(open, focus = true) {
       sheet.hidden = !open;
       control.setAttribute("aria-expanded", String(open));
@@ -476,8 +505,16 @@
           ? "Question held"
           : page === 3
             ? "Confirm walk"
-            : call || (held ? "Next pitch held" : "● Live");
-      document.body.classList.toggle("live", !held && !pending && page !== 3);
+            : page === 4
+              ? "Confirm change"
+              : call.startsWith("Final")
+                ? call
+                : held
+                  ? "Next pitch held"
+                  : queue().length
+                    ? "Live · " + queue().length + " queued"
+                    : "● Live";
+      document.body.classList.toggle("live", !held && !pending && page < 3);
       q("#advance").textContent = play
         ? "Finish play"
         : pending
@@ -488,7 +525,7 @@
       if (focus) (open ? q("#title") : control).focus();
     }
     function paint(focus = false) {
-      document.body.classList.toggle("live", !held && !pending && page !== 3);
+      document.body.classList.toggle("live", !held && !pending && page < 3);
       if (page === 3) q("#held").textContent = "Confirm walk";
       q(".score").innerHTML =
         '<span class="' +
@@ -508,9 +545,25 @@
         tab.removeAttribute("aria-current");
         if (i === page && !prompt) tab.setAttribute("aria-current", "page");
       });
-      q("nav").hidden = play || prompt || page === 3;
+      q("nav").hidden = play || prompt || page >= 3;
       const button = (cmd, text, cls = "") =>
         '<button type="button" data-action="' + cmd + '" class="' + cls + '">' + text + "</button>";
+      const sign = (id, label = signs[id]) => {
+        const picked = id === "steal" ? running : id === hitter;
+        const blocked = (id === "bunt" && running) || (id === "steal" && hitter === "bunt");
+        return (
+          '<button data-action="' +
+          id +
+          '" aria-pressed="' +
+          picked +
+          '" ' +
+          (blocked ? "disabled" : "") +
+          ">" +
+          label +
+          (picked ? '<span class="queued">✓ Queued</span>' : "") +
+          "</button>"
+        );
+      };
       let body = '<p class="tiny">' + (side ? "Georgia fielding" : "Georgia batting") + "</p>";
       if (play)
         body =
@@ -528,12 +581,20 @@
           button("back", "Cancel") +
           button("confirm", "Walk Park and end game", "gold") +
           "</div>";
+      else if (page === 4)
+        body +=
+          '<h2>Send Chen in for Park?</h2><p>Chen inherits the count. Park cannot return.</p><div class="choices">' +
+          button("lineup", "Cancel") +
+          button("send", "Send Chen in", "gold") +
+          "</div>";
       else if (page === 1)
-        body += side
-          ? "<h2>Pitching</h2><p>Evans has faced one batter.</p><button disabled>Change pitcher</button><p>Face two more batters or finish the inning.</p>"
-          : "<h2>Park at bat</h2><p>Lee on first · Chen on deck</p>" +
-            button("replace", "Pinch hit for Park") +
-            '<p class="sub">A pinch hitter takes the current count. Park cannot return.</p>';
+        body += sub
+          ? "<h2>Chen at bat</h2><p>Park has left the game.</p>"
+          : side
+            ? "<h2>Pitching</h2><p>Evans has faced one batter.</p><button disabled>Change pitcher</button><p>Face two more batters or finish the inning.</p>"
+            : "<h2>Park at bat</h2><p>Lee on first · Chen on deck</p>" +
+              button("replace", "Pinch hit for Park") +
+              '<p class="sub">A pinch hitter takes the current count. Park cannot return.</p>';
       else if (page === 2)
         body +=
           '<h2>Automatic questions</h2><p class="sub">You can always open Manager between pitches.</p><div class="choices">' +
@@ -548,25 +609,36 @@
       else
         body +=
           '<h2>Park at bat</h2><p class="sub">Lee on first · Second base open</p>' +
-          button(
-            "steal",
-            call === "Lee is running" ? "Hold Lee at first" : "Steal second with Lee · 62%",
-            "gold",
-          ) +
+          sign("steal", "Steal second with Lee · 62%") +
           '<div class="choices">' +
-          button("take", "Take the pitch") +
-          button("swing", "Swing at a good pitch") +
-          (call === "Lee is running" ? "<button disabled>Bunt</button>" : button("bunt", "Bunt")) +
-          button("short", "Short swing") +
-          '</div><p class="sub">' +
-          (call === "Lee is running"
-            ? "A bunt is unavailable while Lee is running."
-            : "A short swing gives Park a better chance to make contact.") +
-          "</p>";
-      if (pending && !prompt) body += button("question", "Back to question · 6.2 s");
-      if (sub) body = body.replaceAll("Park", "Chen").replace("Chen on deck", "Kim on deck");
-      panel.innerHTML = body + '<div role="status" id="message"></div>';
-      q("#message").textContent = call;
+          sign("take") +
+          sign("swing") +
+          sign("bunt") +
+          sign("short") +
+          "</div>" +
+          '<p class="sub">' +
+          (running
+            ? "Cancel the steal to bunt. Other hitting signs can go with the steal."
+            : hitter === "bunt"
+              ? "Cancel the bunt to send Lee."
+              : "Choose one hitting sign. A steal can go with any sign except a bunt.") +
+          "</p>" +
+          (queue().length
+            ? '<div class="choices">' +
+              (running ? button("cancelSteal", "Cancel steal") : "") +
+              (hitter ? button("cancelHit", "Cancel hitting sign") : "") +
+              "</div>"
+            : "");
+      if (pending && !prompt && page < 3) body += button("question", "Back to question · 6.2 s");
+      if (sub && page !== 1) body = body.replaceAll("Park", "Chen");
+      panel.innerHTML = body;
+      const message = queue().length
+        ? (call.startsWith("Applied") ? call + " • " : "") +
+          "Queued for next pitch · " +
+          queue().join(" + ")
+        : call ||
+          (side || play || prompt || page >= 3 ? "" : "No signs · Lee stays at first by default");
+      if (q("#message").textContent !== message) q("#message").textContent = message;
       panel.scrollTop = 0;
       if (focus) (page === 3 ? q('[data-action="back"]') : q("#title")).focus();
     }
@@ -578,17 +650,19 @@
       page = 0;
       pending = prompt = scenario.selectedIndex === 2;
       play = scenario.selectedIndex === 3;
-      call = "";
+      call = hitter = "";
+      running = false;
       show(true, focus);
       paint();
     }
     function back() {
-      if (page === 3) {
-        page = 0;
+      if (page >= 3) {
+        const walk = page === 3;
+        page = walk ? 0 : 1;
         q("#advance").disabled = false;
         show(true, false);
         paint();
-        q('[data-action="walk"]').focus();
+        q(walk ? '[data-action="walk"]' : '[data-action="replace"]').focus();
       } else if (pending && !prompt) {
         prompt = true;
         paint();
@@ -624,7 +698,7 @@
     );
     scenario.onchange = () => reset();
     panel.onclick = (e) => {
-      const a = e.target.dataset.action;
+      const a = e.target.closest("button")?.dataset.action;
       if (!a) return;
       if (a === "cancel") {
         show(false);
@@ -649,21 +723,20 @@
       if (a === "auto") auto = !auto;
       else if (a === "timer") timed = !timed;
       else if (a === "replace") {
-        panel.innerHTML =
-          '<h2>Send Chen in for Park?</h2><p>Chen inherits the count. Park cannot return.</p><div class="choices">' +
-          button("lineup", "Cancel") +
-          button("send", "Send Chen in", "gold") +
-          "</div>";
+        page = 4;
+        paint();
+        show(true, false);
+        q("#advance").disabled = true;
         q('[data-action="lineup"]').focus();
-        q("#held").textContent = "Confirm change";
         return;
       } else if (a === "lineup") {
-        show(true, false);
-        paint();
-        q('[data-action="replace"]').focus();
+        back();
         return;
       } else if (a === "send") {
-        call = "Chen batting for Park";
+        call = "Applied · Chen bats for Park" + (hitter ? " · Park’s sign expired" : "");
+        hitter = "";
+        page = 0;
+        q("#advance").disabled = false;
         sub = true;
         pending = prompt = false;
         page = 0;
@@ -679,22 +752,15 @@
         q("#advance").textContent = "Restart";
         return;
       } else {
-        call =
-          a === "steal"
-            ? call === "Lee is running"
-              ? "Lee stays at first"
-              : "Lee is running"
-            : {
-                swing: "Swing at a good pitch",
-                take: "Take the next pitch",
-                bunt: "Bunt on the next pitch",
-                short: "Short swing",
-              }[a];
+        if (a === "steal" || a === "cancelSteal") running = a === "steal" && !running;
+        else hitter = a === "cancelHit" || a === hitter ? "" : a;
+        call = queue().length ? "" : "Cancelled · No signs queued";
         pending = prompt = false;
       }
       paint();
       show(true, false);
-      (q('[data-action="' + a + '"]') || q("#title")).focus();
+      const target = a === "cancelSteal" ? "steal" : a === "cancelHit" ? "take" : a;
+      (q('[data-action="' + target + '"]') || q("#title")).focus();
     };
     document.onkeydown = (e) => {
       if (e.key === "Escape" && !sheet.hidden) back();

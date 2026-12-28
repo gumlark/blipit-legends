@@ -24,13 +24,15 @@ Manager                      Close
 Live calls    Lineup    Settings
 Visitors batting     Top 7    2–2
 1 out    1–1    Lee on first
-Next pitch held
+Live    [Hold]
 [Steal second with Lee · 72%]
 [Bunt]            [Take]
 [Swing at a good pitch]     [Short swing]
 ```
 
 The engine supplies available calls and reasons from the current position. Prompt thresholds govern automatic suggestions. Show a legal steal even below the prompt threshold. Respect disabled tactics and explain how to enable them in Settings. Avoid empty lists with a short reason such as “No runners on base.”
+
+Mark each chosen sign with a check, a contrasting border and fill, pressed state and a persistent text summary. Cancel the runner or hitting sign independently. Keep selections when switching sections. Bunt and steal cannot be queued together. Clear expired signs and distinguish queued calls from completed changes.
 
 ## What a call does
 
@@ -52,7 +54,7 @@ Do not offer defensive shifts. Apply a reversible sign with one deliberate press
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Exhibition or managed league game         | Allow team choice in exhibitions. Lock league managers to their club. Changing sides clears unconfirmed choices and checks the new role.                                                                                                                                               |
 | Manager Mode off or spectator             | The AI manages until an eligible player opts in through Settings. League spectators get Simulation and AI settings only. No takeover, manual commands or decision alerts.                                                                                                              |
-| Live between pitches                      | Opening Manager holds the next pitch without a timer. Keep the hold across panel tabs. Release it once on close or completion, unless a question still waits.                                                                                                                          |
+| Live between pitches                      | Opening Manager keeps play live. Hold stops the next pitch until Resume or close. A confirmation or question keeps its own hold. Neither changes a pause chosen by the user.                                                                                                           |
 | Play underway                             | Let this play finish. Show “After this play” with Cancel and, when available, Skip play. If paused mid-play, offer to finish just this play. Recompute calls after the result. Never reveal or change an unseen outcome.                                                               |
 | Already paused                            | Keep the user's pause after applying or cancelling. A temporary hold must never resume a paused game.                                                                                                                                                                                  |
 | Automatic question                        | Default to 10 seconds. Offer untimed questions in Settings. Pause and **Other calls** freeze the clock. **Back to question** restores the exact remaining time. Skip or timeout adds no new sign.                                                                                      |
@@ -71,6 +73,6 @@ Do not offer defensive shifts. Apply a reversible sign with one deliberate press
 
 ## Before shipping
 
-1. Test every row with seeded games. Compare Classic and broadcast outcomes. Opening and cancelling must consume no pitch or random draw. Race a notification, timeout and double tap. Verify one result across save, reload, offline recovery and competing tabs.
+1. Test every row with seeded games. Compare Classic and broadcast outcomes. Opening, holding and cancelling must never dispatch a pitch or consume a random draw. Live play advances independently unless held. Race a notification, timeout and double tap. Verify one result across save, reload, offline recovery and competing tabs.
 2. Check embedded and fullscreen views at 320 with double text, 390, 768, 1024, 1440 and short landscape, including a 280-pixel-high stage. Test touch, keyboard, screen reader and captions. Run axe. Confirm no hidden timeout, trapped focus, sideways scrolling or lost camera position.
 3. Extend the [manager scenarios](../e2e/tests/broadcast-manager.spec.ts) and [decision comparisons](../e2e/tests/broadcast-manager-decisions.spec.ts). Record seeds, viewport, actions and results before enabling the feature.
