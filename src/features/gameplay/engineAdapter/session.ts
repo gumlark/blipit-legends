@@ -148,7 +148,7 @@ class Teller {
     return { game, lines: this.lines, events: this.events };
   }
 
-  /** Until the next pitch is over or a manager has to decide something. */
+  /** Until the next play is over or a manager has to decide something. */
   playOn(): void {
     this.answered = undefined;
     if (this.game.open) return;
@@ -194,10 +194,14 @@ class Teller {
   private tell(result: Advance): void {
     this.told = true;
     const shown = this.view.pendingDecision;
-    const signs = this.signs();
     const play: Omit<Play, "over" | "bunt" | "path"> = {
-      ...{ pitch: null, call: null, swing: null, misplayed: [], steps: [] },
-      ...signs,
+      pitch: null,
+      call: null,
+      swing: null,
+      misplayed: [],
+      steps: [],
+      squared: false,
+      goingFrom: null,
     };
     let over: Play["over"] | null = null;
     const ending: string[] = [];
@@ -205,8 +209,10 @@ class Teller {
       if (isStep(e)) play.steps.push(e);
       if (e.type === "decided") this.decided(e, result.game.now);
       else if (e.type === "changed") this.changed(e, result.game.now);
-      else if (e.type === "pitch") play.pitch = e;
-      else if (e.type === "swing") play.swing = e;
+      else if (e.type === "pitch") {
+        play.pitch = e;
+        Object.assign(play, this.signs());
+      } else if (e.type === "swing") play.swing = e;
       else if (e.type === "call") {
         play.call = e.call;
         if (e.deflection) play.deflection = e.deflection;
@@ -218,6 +224,8 @@ class Teller {
     const before = this.view;
     this.running = keepUp(this.running, result);
     this.closed = [...this.closed, ...this.running.closed];
+    // A pickoff can arrive on the first phase advance. Only playOver carries the
+    // final ruling, including the throw if it happened in a previous advance.
     if (!over) {
       this.view = withDecision(show(before, this.running), this.game, shown);
       return;
@@ -227,7 +235,8 @@ class Teller {
     const path = launch && battedPath(launch, 0, this.game.setup.weather);
     const whole: Play = { ...play, bunt: play.squared && !pulledBack, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
-    this.lines.push(...playLines(whole, before), ...this.reasons, ...ending);
+    // A steal or bunt sign can remain on for the next pitch. Nobody has tried it yet.
+    this.lines.push(...playLines(whole, before), ...(over.pickoff ? [] : this.reasons), ...ending);
     this.reasons = [];
     const note = pitchNote(whole, before, this.swing);
     if (note) this.notes = [...this.notes, note].slice(-NOTES_KEPT);
