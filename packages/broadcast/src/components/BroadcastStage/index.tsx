@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
+import { useFieldScreen } from "@feat/gameplay/components/Ball/LiveField";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -23,6 +24,7 @@ import { useFloatingWindow } from "../../floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "../../highlights/bestPlays";
 import { buildReel } from "../../highlights/buildReel";
 import { scorebugThen } from "../../highlights/describe";
+import { radioMix } from "../../hooks/radioMix";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
 import { autoQuality, useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
@@ -43,7 +45,14 @@ import type { AlertControls, HighlightControls, ManagerControls, ReplayControls 
 import RadioScreen from "../RadioScreen/index";
 import ReplayWipe from "../ReplayWipe/index";
 import { scorebugView } from "../scorebugView";
-import { isInPark, playsAsRadio, timeOfDayOf, useBroadcastSettings } from "../settings";
+import {
+  isInPark,
+  playsAsRadio,
+  settingsForPresentation,
+  settingsPatchForPresentation,
+  timeOfDayOf,
+  useBroadcastSettings,
+} from "../settings";
 import { useDocumentHidden } from "../useDocumentHidden";
 import { useFullscreen } from "../useFullscreen";
 import { usePlaysUnseen } from "../usePlaysUnseen";
@@ -52,9 +61,16 @@ import { excitementOf } from "./excitement";
 import { Loading, StageFrame } from "./styles";
 
 export interface BroadcastStageProps {
+  /** Overhead projection of this stage's timeline, including manual replays. */
+  showField?: boolean;
+  viewDock?: React.Ref<HTMLDivElement>;
   savedLooks: SavedLooks;
   manager: ManagerControls;
   alerts: AlertControls;
+  /** The announcement master follows Radio with or without the field. */
+  announcementMaster?: number;
+  onToggleAnnouncementMute?: () => void;
+  onToggleMusicMute?: () => void;
   /** Scale the stadium music mix without overwriting its channel fader or mute. */
   musicMaster?: number;
   paused: boolean;
@@ -78,9 +94,14 @@ const saverMode = (): boolean =>
   (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
+  showField = false,
+  viewDock,
   savedLooks,
   manager,
   alerts,
+  announcementMaster = 1,
+  onToggleAnnouncementMute,
+  onToggleMusicMute,
   musicMaster = 1,
   paused,
   onPausedChange,
@@ -95,7 +116,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const shown = useGameContext();
   const events = usePlayEvents();
   const gate = usePresentationGate();
-  const [settings, setSettings] = useBroadcastSettings();
+  const [saved, setSettings] = useBroadcastSettings();
+  const settings = React.useMemo(
+    () => (showField ? settingsForPresentation(saved, "field") : saved),
+    [saved, showField],
+  );
+  const onSettingsChange = React.useCallback(
+    (patch: Partial<typeof saved>) =>
+      setSettings(showField ? settingsPatchForPresentation(saved, "field", patch) : patch),
+    [saved, setSettings, showField],
+  );
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const stageRef = React.useRef<HTMLElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
@@ -106,10 +136,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const currentState = React.useCallback(() => liveRef.current, []);
   const identity = live.teams[1];
   const sceneRef = React.useRef<BroadcastScene | null>(null);
+  const mix = React.useMemo(
+    () => radioMix(settings, announcementMaster, musicMaster),
+    [settings, announcementMaster, musicMaster],
+  );
   const sound = useBroadcastSound({
     identity,
     game: live.teams.join(" at "),
-    settings,
+    settings: mix,
     musicMaster,
     paused,
     state: currentState,
@@ -187,6 +221,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   // The simulator may only continue once there is a picture to show it in, or the radio is on.
   const onRadio = status.phase === "sound";
+  const audioOnly = onRadio && !showField;
+  const { field, onFieldFrame } = useFieldScreen(
+    director,
+    showField,
+    reducedMotion,
+    settings.pacing,
+  );
   const ready = status.phase === "ready" || onRadio;
   const park = JSON.stringify([identity, looks]);
   const introduce = React.useCallback(() => {
@@ -255,7 +296,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const past = reel ? scorebugThen(reel.script.event as Highlight, reel.revealed) : null;
   /** The game as the picture has it: during highlights, as it stood at the time. */
   const onScreen = reel ? reel.script.event[reel.revealed ? "after" : "before"] : shown;
-  const asRadio = playsAsRadio(settings, sound.voice);
+  const asRadio = playsAsRadio(mix, sound.voice);
   const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
   const playsUnseen = usePlaysUnseen(asRadio, silentAfterGame);
   React.useEffect(() => {
@@ -285,14 +326,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     text: lockScreenText(view, shown.teamLabels ?? shown.teams, looks, decision),
   });
 
-  // Radio has nothing to replay or float, and no camera to hear the field from.
+  // Both Radio displays lack a 3D camera. The overhead field can still replay.
   const { active: isFloating, toggle: toggleFloating } = floating;
   const { audio } = sound;
   React.useEffect(() => {
     if (!onRadio) return;
-    director.endReplay();
+    if (audioOnly) director.endReplay();
     audio()?.setListener(null);
-  }, [onRadio, director, audio]);
+  }, [onRadio, audioOnly, director, audio]);
   React.useEffect(() => {
     if (onRadio && isFloating) toggleFloating();
   }, [onRadio, isFloating, toggleFloating]);
@@ -378,12 +419,26 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);
+  const syncReplay = () => {
+    const replay = director.snapshot().clip?.kind === "manual" ? director.replay() : null;
+    const now = performance.now();
+    if (!replay || now - refreshed.current < REPLAY_REFRESH_MS) return;
+    refreshed.current = now;
+    const position = (replay.time - replay.from) / (replay.to - replay.from);
+    setClip({ position, rate: replay.rate });
+  };
   useBroadcastLoop({
     director,
     status,
     camera: settings.camera,
     floating: floating.active,
     playsUnseen,
+    onFieldFrame: showField
+      ? () => {
+          onFieldFrame?.();
+          syncReplay();
+        }
+      : undefined,
     onFrame: (scene) => {
       countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);
@@ -393,12 +448,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         position: [position.x, position.y, position.z],
         forward: [forward.x, forward.y, forward.z],
       });
-      const replay = director.snapshot().clip?.kind === "manual" ? director.replay() : null;
-      const now = performance.now();
-      if (!replay || now - refreshed.current < REPLAY_REFRESH_MS) return;
-      refreshed.current = now;
-      const position01 = (replay.time - replay.from) / (replay.to - replay.from);
-      setClip({ position: position01, rate: replay.rate });
+      syncReplay();
     },
   });
 
@@ -451,7 +501,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             <progress max={1} value={status.progress || undefined} />
           </Loading>
         )}
-        {onRadio && (
+        {audioOnly && (
           <RadioScreen
             caption={sound.caption}
             state={shown.gameOver ? "over" : paused ? "paused" : "live"}
@@ -465,17 +515,27 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         {status.phase === "ready" && seated && <Binoculars view={status.scene.seat} />}
         {ready && (
           <BroadcastOverlay
+            viewDock={viewDock}
+            field={field}
             teams={looks}
             revealed={show.revealed}
             thrown={show.thrown}
             settings={settings}
-            onSettingsChange={setSettings}
+            onSettingsChange={onSettingsChange}
+            radioMutes={
+              watching === "radio"
+                ? {
+                    announcements: announcementMaster === 0 ? onToggleAnnouncementMute : undefined,
+                    music: musicMaster === 0 ? onToggleMusicMute : undefined,
+                  }
+                : undefined
+            }
             playback={{
               paused,
               onPausedChange,
               onSkip: show.canSkip || autoReplay ? skip : null,
               onReplay:
-                show.canReplay && !onRadio
+                show.canReplay && !audioOnly
                   ? () => {
                       director.startReplay();
                       reportMoment("replay");

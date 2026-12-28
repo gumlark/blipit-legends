@@ -68,6 +68,7 @@ beforeEach(() => {
   vi.stubGlobal("Worker", Ticker);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   Reflect.deleteProperty(document, "hidden");
@@ -115,6 +116,41 @@ it("keeps the radio screen going while hidden, and makes up for nothing on retur
   expect(advance).toHaveBeenLastCalledWith(0.04);
   unmount();
   expect(Ticker.running[0].terminate).toHaveBeenCalled();
+});
+
+it("samples the visible field after the Radio tick without adding a drawing loop", () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const draw = vi.fn(() => advance.mock.calls.length);
+  const { rerender, unmount } = renderHook(
+    (field: boolean) =>
+      useBroadcastLoop({
+        director: director as unknown as Director,
+        status: { phase: "sound" },
+        camera: "auto",
+        playsUnseen: true,
+        onFieldFrame: field ? draw : undefined,
+      }),
+    { initialProps: true },
+  );
+  const tick = () => {
+    now += 50;
+    vi.advanceTimersByTime(50);
+  };
+  tick();
+  expect(draw).toHaveLastReturnedWith(1);
+  Ticker.running[0].onmessage!();
+  setHidden(true);
+  tick();
+  setHidden(false);
+  rerender(false);
+  tick();
+  expect(draw).toHaveBeenCalledOnce();
+  rerender(true);
+  tick();
+  expect(draw).toHaveLastReturnedWith(5);
+  expect(Ticker.running).toHaveLength(1);
+  expect(frames).toHaveLength(0);
+  unmount();
 });
 
 it("keeps drawing for the floating window while hidden", () => {

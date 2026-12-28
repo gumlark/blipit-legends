@@ -1,7 +1,8 @@
 import * as React from "react";
 
 import { track } from "@blipit/broadcast/analytics/events";
-import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import { FieldScreen, useFullscreen } from "@blipit/broadcast/components/FieldDisplay";
+import { presentationFor, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@blipit/broadcast/components/VoiceQuestion";
 import { broadcastSupport } from "@blipit/broadcast/support";
@@ -9,6 +10,7 @@ import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
 import { type NotOpened, useNewGameKeeper } from "@feat/engineGames/hooks/useNewGameKeeper";
 import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analytics/useGameReports";
+import { ClassicPlayback } from "@feat/gameplay/components/Ball/Playback";
 import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
 import GameNote from "@feat/gameplay/components/GameNote";
@@ -249,11 +251,9 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
   // A failed start may be a lost connection, so choosing 3D again tries again.
   const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
-  const canBroadcast = broadcastProblem === null || broadcastSettings.watching === "radio";
+  const picture = presentationFor(storedView, broadcastSettings, broadcastProblem);
   const gameView: GameView =
-    storedView === "broadcast" && canBroadcast && broadcastFailure === null
-      ? "broadcast"
-      : "classic";
+    picture !== "field" && broadcastFailure === null ? "broadcast" : "classic";
   const handleViewChange = React.useCallback(
     (view: GameView) => {
       setBroadcastFailure(null);
@@ -262,7 +262,18 @@ const GameInner: React.FunctionComponent<Props> = ({
     },
     [setGameView],
   );
-  const inBroadcast = gameView === "broadcast";
+  // Every live engine game has the same stage. Only old recordings without
+  // a Director still need the standalone diagram and controls.
+  const isEngineGame = useIsEngineGame();
+  const inBroadcast = gameView === "broadcast" || isEngineGame;
+  const fieldRef = React.useRef<HTMLElement>(null);
+  const screen = useFullscreen(fieldRef);
+  const { active: expanded, toggle: toggleScreen } = screen;
+  const fieldFull = expanded && !inBroadcast;
+  React.useEffect(() => {
+    // TV and audio-only have their own full-screen element.
+    if (inBroadcast && expanded) toggleScreen();
+  }, [inBroadcast, expanded, toggleScreen]);
 
   // Custom team docs for resolving display names when restoring legacy saves.
   // Used directly in restore callbacks and effects; no ref needed since
@@ -345,7 +356,6 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(seasonGameIdRef, management, gameKey);
-  const isEngineGame = useIsEngineGame();
   const [continued, setContinued] = React.useState(false);
   useGameFinishedReport({
     gameActive,
@@ -879,7 +889,11 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
 
   return (
-    <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
+    <PresentationProvider
+      active={inBroadcast}
+      classic={gameView === "classic"}
+      instant={broadcastSettings.pacing === "instant"}
+    >
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
       {gameActive && inBroadcast && gameInstanceId && <MissedPitch key={gameInstanceId} />}
       {notOpened && (
@@ -964,55 +978,71 @@ const GameInner: React.FunctionComponent<Props> = ({
         </StealClampNotice>
       )}
       {(gameActive || (!gameEngine?.requiresPhysics && !notOpened)) && (
-        <GameDiv $broadcast={inBroadcast} data-engine={isEngineGame ? "new" : "classic"}>
-          {!inBroadcast && <LineScore />}
-          {/* 3D has its own, because in full screen only the picture is there. */}
-          {!inBroadcast && <PlayAnnouncer />}
-          <SaveNewGameContext.Provider value={newGameKeeper.saveNow}>
-            <GameControls
-              key={gameKey}
-              onNewGame={handleNewGame}
-              gameStarted={gameActive}
-              onLoadSave={handleModalLoad}
-              onBackToHome={onBackToHome}
-              isCommitting={isCommitting}
-              managerModeAllowed={leagueTeam !== null}
-              leagueTeam={leagueTeam ?? undefined}
-              view={gameView}
-              onViewChange={handleViewChange}
-              broadcastProblem={broadcastProblem}
-              broadcastFailure={broadcastFailure}
-              onBroadcastUnavailable={setBroadcastFailure}
-            />
-          </SaveNewGameContext.Provider>
-          <GameBody $single={inBroadcast}>
-            {!inBroadcast && (
-              <FieldPanel>
-                <Diamond />
-              </FieldPanel>
-            )}
-            <LogPanel data-testid="log-panel">
-              {inBroadcast && <VoiceQuestion />}
-              <PitchNoteCard />
-              {inBroadcast ? (
-                <Fold
-                  label="Stats and play-by-play"
-                  open={detailsOpen}
-                  onOpenChange={setDetailsOpen}
-                  data-testid="game-details"
-                >
-                  <LineScore tableOnly />
-                  {details}
-                </Fold>
-              ) : (
-                details
+        <GameDiv
+          ref={fieldRef}
+          $broadcast={inBroadcast}
+          data-field-full={fieldFull || undefined}
+          data-field-captions={
+            (!inBroadcast && !fieldFull && gameActive && broadcastSettings.captions) || undefined
+          }
+          data-engine={isEngineGame ? "new" : "classic"}
+        >
+          <FieldScreen.Provider value={!inBroadcast && gameActive ? screen : null}>
+            {!inBroadcast && !fieldFull && <LineScore />}
+            {/* 3D has its own, because in full screen only the picture is there. */}
+            {!inBroadcast && <PlayAnnouncer />}
+            <SaveNewGameContext.Provider value={newGameKeeper.saveNow}>
+              <GameControls
+                key={gameKey}
+                onNewGame={handleNewGame}
+                gameStarted={gameActive}
+                onLoadSave={handleModalLoad}
+                onBackToHome={onBackToHome}
+                isCommitting={isCommitting}
+                managerModeAllowed={leagueTeam !== null}
+                leagueTeam={leagueTeam ?? undefined}
+                view={gameView}
+                onViewChange={handleViewChange}
+                broadcastProblem={broadcastProblem}
+                broadcastFailure={broadcastFailure}
+                onBroadcastUnavailable={setBroadcastFailure}
+              />
+            </SaveNewGameContext.Provider>
+            <GameBody $single={inBroadcast}>
+              {!inBroadcast && (
+                <FieldPanel>
+                  <Diamond />
+                </FieldPanel>
               )}
-            </LogPanel>
-          </GameBody>
+              <LogPanel data-testid="log-panel">
+                {inBroadcast && <VoiceQuestion />}
+                <PitchNoteCard />
+                {inBroadcast ? (
+                  <Fold
+                    label="Stats and play-by-play"
+                    open={detailsOpen}
+                    onOpenChange={setDetailsOpen}
+                    data-testid="game-details"
+                  >
+                    <LineScore tableOnly />
+                    {details}
+                  </Fold>
+                ) : (
+                  details
+                )}
+              </LogPanel>
+            </GameBody>
+          </FieldScreen.Provider>
         </GameDiv>
       )}
     </PresentationProvider>
   );
 };
 
-export default GameInner;
+const GameWithPlayback: React.FunctionComponent<Props> = (props) => (
+  <ClassicPlayback>
+    <GameInner {...props} />
+  </ClassicPlayback>
+);
+
+export default GameWithPlayback;

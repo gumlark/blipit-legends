@@ -6,6 +6,10 @@ The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CR
 
 App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
 
+If the shared game display cannot load, the game waits and offers a retry. If the browser remembers
+the failed download, reconnect and reload the page. A saved legacy speed is carried into broadcast
+settings before changes made on the setup screen are saved.
+
 Fielders use their recorded throwing hand for their glove and movements, independently of their batting side. Without one, they throw from their batting side; switch hitters default to right.
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.

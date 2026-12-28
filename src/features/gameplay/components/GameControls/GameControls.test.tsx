@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { ClassicPlayback, useTransportActions } from "@feat/gameplay/components/Ball/Playback";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
@@ -82,6 +83,9 @@ vi.mock("@feat/customTeams/storage/customTeamStore", () => ({
 const renderWithContext = (ui: React.ReactElement, ctx: ContextValue = makeContextValue()) =>
   render(<GameContext.Provider value={ctx}>{ui}</GameContext.Provider>);
 
+const openManager = () =>
+  fireEvent.click(screen.getByRole("button", { name: /^(Manager|Simulation)$/ }));
+
 describe("GameControls", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -132,6 +136,7 @@ describe("GameControls", () => {
 
   it("shows Manager Mode checkbox when gameStarted=true", () => {
     renderWithContext(<GameControls gameStarted />, makeContextValue());
+    openManager();
     expect(screen.getByRole("checkbox", { name: /manager mode/i })).toBeInTheDocument();
   });
 
@@ -142,6 +147,7 @@ describe("GameControls", () => {
 
   it("does NOT show Manager Mode checkbox when managerModeAllowed=false", () => {
     renderWithContext(<GameControls gameStarted managerModeAllowed={false} />);
+    openManager();
     expect(screen.queryByRole("checkbox", { name: /manager mode/i })).not.toBeInTheDocument();
   });
 
@@ -158,6 +164,7 @@ describe("GameControls", () => {
 
   it("shows Decision Tuning toggle in spectator mode (managerModeAllowed=false, gameStarted=true)", () => {
     renderWithContext(<GameControls gameStarted managerModeAllowed={false} />);
+    openManager();
     expect(screen.getByTestId("manager-decision-tuning-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("manager-decision-tuning-toggle").textContent).toMatch(
       /Simulation Style/,
@@ -166,6 +173,7 @@ describe("GameControls", () => {
 
   it("shows Decision Tuning toggle in manager mode (managerModeAllowed=true, gameStarted=true)", () => {
     renderWithContext(<GameControls gameStarted managerModeAllowed={true} />);
+    openManager();
     expect(screen.getByTestId("manager-decision-tuning-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("manager-decision-tuning-toggle").textContent).toMatch(
       /Decision Tuning/,
@@ -183,9 +191,17 @@ describe("GameControls", () => {
     expect(screen.getByRole("slider", { name: /music volume/i })).toBeInTheDocument();
   });
 
-  it("shows speed slider", () => {
-    renderWithContext(<GameControls />);
-    expect(screen.getByRole("slider", { name: /game speed/i })).toBeInTheDocument();
+  it("shows the current speed ahead of a wrapped 3D notice without a camera menu", () => {
+    renderWithContext(
+      <GameControls gameStarted onViewChange={vi.fn()} broadcastProblem="WebGL unavailable" />,
+    );
+    const speed = screen.getByRole("combobox", { name: "Game speed" });
+    expect(speed).toBeVisible();
+    expect(screen.queryByRole("combobox", { name: "Camera" })).not.toBeInTheDocument();
+    expect(
+      speed.compareDocumentPosition(screen.getByText("TV is unavailable. WebGL unavailable")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("enabling Manager Mode requests notification permission", async () => {
@@ -194,16 +210,23 @@ describe("GameControls", () => {
     (Notification as any).requestPermission = requestPermission;
     const user = userEvent.setup();
     renderWithContext(<GameControls gameStarted />, makeContextValue());
+    openManager();
     await user.click(screen.getByRole("checkbox", { name: /manager mode/i }));
     expect(requestPermission).toHaveBeenCalled();
     (Notification as any).permission = "granted";
   });
 
-  it("changing speed slider updates the value", () => {
-    renderWithContext(<GameControls />);
-    const slider = screen.getByRole("slider", { name: /game speed/i });
-    fireEvent.change(slider, { target: { value: "2" } });
-    expect((slider as HTMLInputElement).value).toBe("2");
+  it.each([
+    ["Realistic", "1200"],
+    ["Brisk", "700"],
+    ["Fast", "150"],
+    ["Instant", "0"],
+  ])("maps %s to the existing delay", async (label, delay) => {
+    renderWithContext(<GameControls gameStarted />);
+    const speed = screen.getByRole("combobox", { name: "Game speed" });
+    await userEvent.selectOptions(speed, label);
+    expect(speed).toHaveDisplayValue(label);
+    expect(speed).toHaveValue(delay);
   });
 
   it("changing announcement volume slider fires handler", () => {
@@ -260,24 +283,54 @@ describe("GameControls", () => {
       <GameControls gameStarted />,
       makeContextValue({ teams: ["ct_yankees", "ct_redsox"] }),
     );
-    const selects = screen.getAllByRole("combobox");
-    expect(selects.length).toBeGreaterThanOrEqual(1);
+    openManager();
+    expect(screen.getByRole("combobox", { name: "Team" })).toBeInTheDocument();
     expect(screen.getByText("Yankees")).toBeInTheDocument();
   });
 
-  it("speed slider has correct range", () => {
-    renderWithContext(<GameControls />);
-    const slider = screen.getByTestId("speed-slider");
-    expect(slider).toHaveAttribute("min", "0");
-    expect(slider).toHaveAttribute("max", "3");
-    expect(slider).toHaveAttribute("step", "1");
+  it("closes the active panel on Escape and restores focus to its opener", async () => {
+    const user = userEvent.setup();
+    renderWithContext(<GameControls gameStarted />);
+    const button = screen.getByRole("button", { name: "Classic settings" });
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /mute announcements/i })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
   });
 
-  it("can set Instant speed via slider", () => {
-    renderWithContext(<GameControls />);
-    const slider = screen.getByRole("slider", { name: /game speed/i });
-    fireEvent.change(slider, { target: { value: "3" } });
-    expect((slider as HTMLInputElement).value).toBe("3");
+  it("uses the field's skip and replay actions and leaves arrow keys inside the speed menu", async () => {
+    const user = userEvent.setup();
+    const actions = {
+      canSkip: true,
+      canReplay: true,
+      replaying: false,
+      skip: vi.fn(),
+      replay: vi.fn(),
+    };
+    function Field() {
+      useTransportActions(actions);
+      return <GameControls gameStarted />;
+    }
+    renderWithContext(
+      <ClassicPlayback>
+        <Field />
+      </ClassicPlayback>,
+    );
+    screen.getByRole("button", { name: "Pause game" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Skip to the end of this play" })).toHaveFocus();
+    await user.keyboard("{Enter}{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Replay the last play" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(actions.skip).toHaveBeenCalledOnce();
+    expect(actions.replay).toHaveBeenCalledOnce();
+    await user.tab();
+    const speed = screen.getByRole("combobox", { name: "Game speed" });
+    expect(speed).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(speed).toHaveFocus();
   });
 
   describe("isCommitting prop", () => {
@@ -336,6 +389,7 @@ describe("GameControls", () => {
         </GamePlaceProvider>,
         makeContextValue({ teams: ["ct_yankees", "ct_redsox"] }),
       );
+      openManager();
     };
 
     it("manages the player's own team, whatever the stored setting names", async () => {
@@ -359,6 +413,7 @@ describe("GameControls", () => {
           teamLabels: ["Yankees", "Red Sox"],
         }),
       );
+      openManager();
       expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
     });
 
@@ -492,6 +547,7 @@ describe("GameControls", () => {
   it("cuts a tune short when the sound is turned off, and when the game is left", () => {
     const { unmount } = renderWithContext(<GameControls gameStarted />);
     vi.mocked(stopTune).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Classic settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Mute music" }));
     expect(stopTune).toHaveBeenCalledOnce();
     unmount();

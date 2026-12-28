@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
 import { playLinesOf } from "@feat/gameplay/context/playLines";
+import { usePresentationGate } from "@feat/gameplay/context/presentation";
 
 import { SrOnly } from "../LineScore/styles";
 
@@ -11,25 +12,25 @@ const MOST_AT_ONCE = 5;
 /** Reads each play out to screen readers once it has been shown, with the score when it changed. */
 const PlayAnnouncer: React.FunctionComponent = () => {
   const { plays, playLog, gameInstanceId, teamLabels, score } = useGameContext();
+  const ready = usePresentationGate()?.ready ?? true;
   const lines = playLinesOf({ plays, playLog });
   const count = lines.length;
-  // The lines from `from` up to `to` are the news. What was there at the start is none.
-  const [news, setNews] = React.useState({ game: gameInstanceId, from: count, to: count });
+  // Keep the previous words and score intact until the whole play has been shown.
+  const [news, setNews] = React.useState({ game: gameInstanceId, to: count, words: "" });
   const isOpened =
-    news.game !== gameInstanceId || count < news.to || count > news.to + MOST_AT_ONCE;
-  if (isOpened) setNews({ game: gameInstanceId, from: count, to: count });
-  else if (count > news.to) setNews({ ...news, from: news.to, to: count });
-
-  const told = lines.slice(news.from, news.to);
-  const standing = teamLabels.map((name, team) => `${name} ${score[team]}`).join(", ");
-  const words = [
-    ...told.map((line) => line.text),
-    ...(told.some((line) => line.runs > 0) ? [standing] : []),
-  ].map((sentence) => `${sentence}.`);
+    news.game !== gameInstanceId || (ready && (count < news.to || count > news.to + MOST_AT_ONCE));
+  if (isOpened) setNews({ game: gameInstanceId, to: count, words: "" });
+  else if (ready && count > news.to) {
+    const told = lines.slice(news.to);
+    const words = told.map((line) => line.text);
+    if (told.some((line) => line.runs > 0))
+      words.push(teamLabels.map((name, team) => `${name} ${score[team]}`).join(", "));
+    setNews({ ...news, to: count, words: words.map((sentence) => `${sentence}.`).join(" ") });
+  }
   return (
     <SrOnly role="status" data-testid="play-announcer">
       {/* A new element each time, so that the same words twice in a row are read twice. */}
-      {words.length > 0 && <span key={news.to}>{words.join(" ")}</span>}
+      {news.words && <span key={news.to}>{news.words}</span>}
     </SrOnly>
   );
 };
