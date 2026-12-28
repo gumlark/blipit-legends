@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Manager preview · BlipIt Baseball Legends</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #fff1d5;
+      --gold: #ffb236;
+      --mint: #82dbc4;
+      --muted: #c0d1c8;
+      --rule: #34534b;
+      --green: #0b2824;
+      font:
+        100%/1.35 system-ui,
+        sans-serif;
+      color: var(--ink);
+      background: #031310;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    button,
+    select {
+      font: inherit;
+      font-weight: 650;
+      color: inherit;
+      min-height: 44px;
+      min-width: 44px;
+      border: 1px solid var(--rule);
+      border-radius: 9px;
+      background: #153731;
+      padding: 0.6em 0.8em;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--gold);
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 2px;
+    }
+    button:disabled {
+      opacity: 0.72;
+      cursor: initial;
+    }
+    button[aria-pressed="true"],
+    .gold {
+      background: var(--gold);
+      color: #182119;
+      border-color: var(--gold);
+    }
+    header,
+    .line,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5em;
+    }
+    header {
+      padding: 0.5rem clamp(0.6rem, 3vw, 3rem);
+      border-bottom: 1px solid var(--rule);
+      font-size: 0.88rem;
+      flex-wrap: wrap;
+    }
+    header label {
+      display: flex;
+      align-items: center;
+      gap: 0.6em;
+    }
+    header strong {
+      color: var(--mint);
+      text-transform: uppercase;
+      font-size: 0.76rem;
+      letter-spacing: 0.11em;
+    }
+    main {
+      isolation: isolate;
+      background:
+        linear-gradient(180deg, #001b18a6, transparent 29%, transparent 57%, #001310b0 100%),
+        url("../images/at-bat.webp") 60% 40% / cover;
+      position: relative;
+      margin: auto;
+      max-width: 1680px;
+      display: grid;
+      grid-template-columns: 1fr min(29rem, 43%);
+      grid-template-rows: 1fr auto;
+      gap: 1rem;
+      padding: max(env(safe-area-inset-top), 1rem) max(env(safe-area-inset-right), 1rem)
+        max(env(safe-area-inset-bottom), 1rem) max(env(safe-area-inset-left), 1rem);
+      height: calc(100svh - 64px);
+      min-height: 320px;
+    }
+    .score {
+      align-self: start;
+      justify-self: start;
+      display: grid;
+      grid-template-columns: auto auto auto;
+      background: #041c1af5;
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 1.1rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      box-shadow: 0 3px 16px #0005;
+    }
+    .score span {
+      padding: 0.34em 0.68em;
+    }
+    .at {
+      color: #191805;
+      background: #ffa329;
+    }
+    .box {
+      border-left: 1px solid var(--rule);
+      grid-row: 1/3;
+      grid-column: 3;
+      padding: 0.35em 0.8em;
+      display: grid;
+      align-content: space-around;
+      font-size: 0.87em;
+    }
+    .box b {
+      color: var(--gold);
+    }
+    .box small {
+      color: var(--muted);
+    }
+    aside,
+    footer {
+      background: #051f1cfa;
+      border: 1px solid #396057;
+      box-shadow: 0 10px 30px #00110e40;
+      border-radius: 16px;
+    }
+    aside {
+      grid-column: 2;
+      grid-row: 1/3;
+      align-self: center;
+      max-height: 100%;
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .top {
+      padding: 0.63em 1em 0;
+    }
+    .top button,
+    nav button {
+      border-color: transparent;
+      background: none;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 1.36rem;
+    }
+    h2 {
+      font-size: 1.1rem;
+      margin-bottom: 0.35em;
+    }
+    .sub {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .tiny {
+      font-size: 0.8rem;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+      color: var(--mint);
+      font-weight: 750;
+    }
+    nav {
+      border-bottom: 1px solid var(--rule);
+      margin: 0 0.8em;
+      gap: 0.1em;
+    }
+    nav button {
+      border-radius: 0;
+      padding: 0.6em 0.35em;
+      font-size: 0.95em;
+      color: var(--muted);
+      flex: auto;
+    }
+    nav button[aria-current] {
+      color: var(--gold);
+      border-bottom: 3px solid var(--gold);
+    }
+    #panel {
+      min-height: 0;
+      overflow: auto;
+      padding: 1em;
+      overscroll-behavior: contain;
+    }
+    #panel p {
+      margin: 0.28em 0 0.85em;
+    }
+    #panel p:last-child {
+      margin-bottom: 0;
+    }
+    #panel button {
+      width: 100%;
+    }
+    .choices {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.54em;
+      margin: 0.6em 0 1em;
+    }
+    .wide {
+      grid-column: 1/-1;
+    }
+    #panel button[aria-pressed="true"] {
+      background: var(--gold);
+      border: 2px solid var(--ink);
+      color: #10251f;
+      box-shadow: inset 0 0 0 1px #402d06;
+    }
+    .queued {
+      display: block;
+      font-weight: 800;
+      font-size: 0.85em;
+    }
+    #message {
+      margin: 0.5em 1em 0;
+      overflow-wrap: anywhere;
+    }
+    #message:empty {
+      margin: 0;
+    }
+    #message {
+      font-weight: 650;
+      color: var(--mint);
+      font-size: 0.9rem;
+    }
+    footer {
+      grid-column: 1;
+      grid-row: 2;
+      justify-self: center;
+      padding: 0.4em;
+      gap: 0.35em;
+      flex-wrap: wrap;
+    }
+    footer span {
+      padding: 0.4em 0.7em;
+    }
+    footer button {
+      padding: 0.6em 0.85em;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .score > span:nth-child(even) {
+      text-align: right;
+    }
+    @media (max-width: 680px) and (orientation: portrait) {
+      main {
+        height: auto;
+        min-height: calc(100svh - 60px);
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+        gap: 0.55rem;
+        padding: 0.7em 0.56em max(env(safe-area-inset-bottom), 0.6em);
+        background-position: 68% 0;
+        background-size: auto 50svh;
+        background-repeat: no-repeat;
+      }
+      header {
+        font-size: 0.8em;
+      }
+      header label span {
+        display: none;
+      }
+      header strong {
+        font-size: 0.69rem;
+      }
+      aside {
+        grid-column: 1;
+        grid-row: 2;
+        align-self: end;
+        margin-top: clamp(1.5rem, 13svh, 6.5rem);
+        max-height: none;
+      }
+      footer {
+        grid-column: 1;
+        grid-row: 3;
+        width: 100%;
+        justify-content: space-around;
+      }
+      footer span {
+        font-size: 0.88rem;
+        padding: 0.3rem;
+      }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      header {
+        font-size: 0.78rem;
+        padding: 0 0.7rem;
+      }
+      main {
+        height: calc(100svh - 47px);
+        padding: 0.55rem;
+        gap: 0.5rem;
+        grid-template-columns: 1fr 46%;
+        font-size: 0.9em;
+        min-height: 260px;
+      }
+      .top {
+        padding: 0.2em 0.8em 0;
+      }
+      #panel {
+        padding: 0.7em;
+      }
+      aside {
+        align-self: stretch;
+      }
+      footer span {
+        display: none;
+      }
+    }
+    @media (max-width: 19em) {
+      .choices {
+        grid-template-columns: 1fr;
+      }
+      header strong {
+        font-size: 0.67em;
+      }
+      #panel {
+        padding: 0.8em;
+      }
+      nav {
+        flex-wrap: wrap;
+      }
+      .top {
+        flex-wrap: wrap;
+      }
+    }
+    @media (min-width: 681px) {
+      main:has(aside[hidden]) {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (min-width: 681px) {
+      main {
+        background-position: 100% 40%;
+      }
+      aside {
+        align-self: end;
+      }
+    }
+    @media (max-width: 360px) and (orientation: portrait) {
+      main {
+        font-size: 0.88rem;
+        min-height: calc(100svh - 60px);
+        padding: 0.45em;
+        gap: 0.45em;
+      }
+      aside {
+        margin-top: 1rem;
+      }
+      #panel {
+        padding: 0.7em;
+      }
+      .top {
+        padding: 0.16em 0.7em 0;
+      }
+      footer button {
+        font-size: 0.93em;
+        padding: 0.5em;
+      }
+      footer span {
+        font-size: 0.8rem;
+        padding: 0.2rem;
+      }
+      nav button {
+        font-size: 0.98em;
+      }
+      .choices {
+        margin-bottom: 0.55em;
+      }
+      #panel p {
+        margin-bottom: 0.5em;
+      }
+    }
+    @media (orientation: portrait) and (min-width: 681px) {
+      main {
+        background-position: 86% 24%;
+      }
+    }
+    .live aside {
+      background: rgb(5 31 28/0.83);
+      backdrop-filter: blur(5px);
+    }
+    .live #held {
+      color: var(--mint);
+      font-weight: 700;
+    }
+    .live .top button {
+      background: #09272280;
+    }
+    #held {
+      max-width: 16em;
+      overflow-wrap: anywhere;
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      .live aside {
+        background: #051f1c;
+      }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      footer span {
+        display: block;
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+  <header>
+    <strong>Legends · Preview</strong
+    ><label
+      ><span>Scenario</span
+      ><select id="scenario" aria-label="Preview scenario">
+        <option>Batting</option>
+        <option>Fielding</option>
+        <option>Question waiting</option>
+        <option>Play in progress</option>
+      </select></label
+    >
+  </header>
+  <main>
+    <section class="score" aria-label="Game score">
+      <span class="at">GEG</span><span class="at">2</span><span>TAV</span><span>2</span>
+      <div class="box"><b>▲ 7</b><small>1 out · 1–1</small></div>
+    </section>
+    <aside aria-labelledby="title">
+      <div class="line top">
+        <h1 id="title" tabindex="-1">Manager</h1>
+        <button id="close" aria-label="Close manager">✕</button>
+      </div>
+      <nav aria-label="Manager sections">
+        <button>Live calls</button><button>Lineup</button><button>Settings</button>
+      </nav>
+      <div role="status" aria-atomic="true" id="message"></div>
+      <div id="panel">
+        <h2>Park at bat</h2>
+        <p>Lee on first · Second base open</p>
+        <noscript
+          ><p>
+            This viewer blocks the interactive controls. Open the protected preview in Chrome or
+            Safari.
+          </p></noscript
+        >
+      </div>
+    </aside>
+    <footer>
+      <span id="held">Live</span><button id="manager" aria-expanded="true">Manager</button
+      ><button class="gold" id="advance">Resume</button>
+    </footer>
+  </main>
+  <script>
+    const q = (s) => document.querySelector(s),
+      sheet = q("aside"),
+      panel = q("#panel"),
+      control = q("#manager"),
+      scenario = q("#scenario");
+    const tabs = [...document.querySelectorAll("nav button")];
+    let held = false,
+      sub = false,
+      side = 0,
+      page = 0,
+      pending = false,
+      play = false,
+      call = "",
+      hitter = "",
+      running = false,
+      timed = true,
+      auto = true,
+      prompt = false;
+    const signs = {
+      steal: "Steal second with Lee",
+      take: "Take the pitch",
+      swing: "Swing at a good pitch",
+      bunt: "Bunt",
+      short: "Short swing",
+    };
+    const queue = () => [running ? signs.steal : "", signs[hitter]].filter(Boolean);
+    function show(open, focus = true) {
+      sheet.hidden = !open;
+      control.setAttribute("aria-expanded", String(open));
+      q("#held").textContent = play
+        ? "Ball in play"
+        : pending
+          ? "Question held"
+          : page === 3
+            ? "Confirm walk"
+            : page === 4
+              ? "Confirm change"
+              : call.startsWith("Final")
+                ? call
+                : held
+                  ? "Next pitch held"
+                  : queue().length
+                    ? "Live · " + queue().length + " queued"
+                    : "● Live";
+      document.body.classList.toggle("live", !held && !pending && page < 3);
+      q("#advance").textContent = play
+        ? "Finish play"
+        : pending
+          ? "Question"
+          : held
+            ? "Resume"
+            : "Hold";
+      if (focus) (open ? q("#title") : control).focus();
+    }
+    function paint(focus = false) {
+      document.body.classList.toggle("live", !held && !pending && page < 3);
+      if (page === 3) q("#held").textContent = "Confirm walk";
+      q(".score").innerHTML =
+        '<span class="' +
+        (side ? "" : "at") +
+        '">GEG</span><span class="' +
+        (side ? "" : "at") +
+        '">2</span><span class="' +
+        (side ? "at" : "") +
+        '">TAV</span><span class="' +
+        (side ? "at" : "") +
+        '">2</span><div class="box"><b>' +
+        (side ? "▼ 9" : "▲ 7") +
+        "</b><small>1 out &nbsp; " +
+        (pending ? "3–0" : "1–1") +
+        "</small></div>";
+      tabs.forEach((tab, i) => {
+        tab.removeAttribute("aria-current");
+        if (i === page && !prompt) tab.setAttribute("aria-current", "page");
+      });
+      q("nav").hidden = play || prompt || page >= 3;
+      const button = (cmd, text, cls = "") =>
+        '<button type="button" data-action="' + cmd + '" class="' + cls + '">' + text + "</button>";
+      const sign = (id, label = signs[id]) => {
+        const picked = id === "steal" ? running : id === hitter;
+        const blocked = (id === "bunt" && running) || (id === "steal" && hitter === "bunt");
+        return (
+          '<button data-action="' +
+          id +
+          '" aria-pressed="' +
+          picked +
+          '" ' +
+          (blocked ? "disabled" : "") +
+          ">" +
+          label +
+          (picked ? '<span class="queued">✓ Queued</span>' : "") +
+          "</button>"
+        );
+      };
+      let body = '<p class="tiny">' + (side ? "Georgia fielding" : "Georgia batting") + "</p>";
+      if (play)
+        body =
+          "<h2>After this play</h2><p>The next pitch will wait.</p>" + button("cancel", "Cancel");
+      else if (prompt)
+        body +=
+          '<h2>Let Park swing on 3–0?</h2><p class="sub">6.2 seconds left · Preview paused</p><div class="choices">' +
+          button("swing", "Swing at a good pitch", "gold") +
+          button("take", "Take the pitch") +
+          button("other", "Other calls", "wide") +
+          "</div>";
+      else if (page === 3)
+        body +=
+          '<h2>Walk Park intentionally?</h2><p>Lee scores from third. The home team wins.</p><div class="choices">' +
+          button("back", "Cancel") +
+          button("confirm", "Walk Park and end game", "gold") +
+          "</div>";
+      else if (page === 4)
+        body +=
+          '<h2>Send Chen in for Park?</h2><p>Chen inherits the count. Park cannot return.</p><div class="choices">' +
+          button("lineup", "Cancel") +
+          button("send", "Send Chen in", "gold") +
+          "</div>";
+      else if (page === 1)
+        body += sub
+          ? "<h2>Chen at bat</h2><p>Park has left the game.</p>"
+          : side
+            ? "<h2>Pitching</h2><p>Evans has faced one batter.</p><button disabled>Change pitcher</button><p>Face two more batters or finish the inning.</p>"
+            : "<h2>Park at bat</h2><p>Lee on first · Chen on deck</p>" +
+              button("replace", "Pinch hit for Park") +
+              '<p class="sub">A pinch hitter takes the current count. Park cannot return.</p>';
+      else if (page === 2)
+        body +=
+          '<h2>Automatic questions</h2><p class="sub">You can always open Manager between pitches.</p><div class="choices">' +
+          button("auto", auto ? "Questions on" : "Questions off") +
+          button("timer", timed ? "10 seconds" : "No timer") +
+          "</div>";
+      else if (side)
+        body +=
+          '<h2>Bases loaded</h2><p>Park batting · Lee on third</p><div class="choices"><button disabled>Change pitcher</button>' +
+          button("walk", "Walk Park intentionally") +
+          '</div><p class="sub">The pitcher must face two more batters or finish the half-inning.</p>';
+      else
+        body +=
+          '<h2>Park at bat</h2><p class="sub">Lee on first · Second base open</p>' +
+          sign("steal", "Steal second with Lee · 62%") +
+          '<div class="choices">' +
+          sign("take") +
+          sign("swing") +
+          sign("bunt") +
+          sign("short") +
+          "</div>" +
+          '<p class="sub">' +
+          (running
+            ? "Cancel the steal to bunt. Other hitting signs can go with the steal."
+            : hitter === "bunt"
+              ? "Cancel the bunt to send Lee."
+              : "Choose one hitting sign. A steal can go with any sign except a bunt.") +
+          "</p>" +
+          (queue().length
+            ? '<div class="choices">' +
+              (running ? button("cancelSteal", "Cancel steal") : "") +
+              (hitter ? button("cancelHit", "Cancel hitting sign") : "") +
+              "</div>"
+            : "");
+      if (pending && !prompt && page < 3) body += button("question", "Back to question · 6.2 s");
+      if (sub && page !== 1) body = body.replaceAll("Park", "Chen");
+      panel.innerHTML = body;
+      const message = queue().length
+        ? (call.startsWith("Applied") ? call + " • " : "") +
+          "Queued for next pitch · " +
+          queue().join(" + ")
+        : call ||
+          (side || play || prompt || page >= 3 ? "" : "No signs · Lee stays at first by default");
+      if (q("#message").textContent !== message) q("#message").textContent = message;
+      panel.scrollTop = 0;
+      if (focus) (page === 3 ? q('[data-action="back"]') : q("#title")).focus();
+    }
+    function reset(focus = false) {
+      held = false;
+      sub = false;
+      q("#advance").disabled = false;
+      side = Number(scenario.selectedIndex === 1);
+      page = 0;
+      pending = prompt = scenario.selectedIndex === 2;
+      play = scenario.selectedIndex === 3;
+      call = hitter = "";
+      running = false;
+      show(true, focus);
+      paint();
+    }
+    function back() {
+      if (page >= 3) {
+        const walk = page === 3;
+        page = walk ? 0 : 1;
+        q("#advance").disabled = false;
+        show(true, false);
+        paint();
+        q(walk ? '[data-action="walk"]' : '[data-action="replace"]').focus();
+      } else if (pending && !prompt) {
+        prompt = true;
+        paint();
+        q('[data-action="other"]').focus();
+      } else show(false);
+    }
+    q("#close").onclick = back;
+    control.onclick = () => (sheet.hidden ? show(true) : back());
+    q("#advance").onclick = () => {
+      if (call.startsWith("Final")) {
+        reset();
+        return;
+      }
+      if (play) {
+        play = false;
+        paint();
+        show(true);
+      } else if (pending) {
+        prompt = true;
+        paint();
+        show(true);
+      } else {
+        held = !held;
+        show(!sheet.hidden, false);
+      }
+    };
+    tabs.forEach(
+      (tab, i) =>
+        (tab.onclick = () => {
+          page = i;
+          paint();
+        }),
+    );
+    scenario.onchange = () => reset();
+    panel.onclick = (e) => {
+      const a = e.target.closest("button")?.dataset.action;
+      if (!a) return;
+      if (a === "cancel") {
+        show(false);
+        return;
+      }
+      if (a === "other") {
+        prompt = false;
+        page = 0;
+        paint(true);
+        return;
+      }
+      if (a === "question" || a === "back") {
+        back();
+        return;
+      }
+      if (a === "walk") {
+        page = 3;
+        paint(true);
+        q("#advance").disabled = true;
+        return;
+      }
+      if (a === "auto") auto = !auto;
+      else if (a === "timer") timed = !timed;
+      else if (a === "replace") {
+        page = 4;
+        paint();
+        show(true, false);
+        q("#advance").disabled = true;
+        q('[data-action="lineup"]').focus();
+        return;
+      } else if (a === "lineup") {
+        back();
+        return;
+      } else if (a === "send") {
+        call = "Applied · Chen bats for Park" + (hitter ? " · Park’s sign expired" : "");
+        hitter = "";
+        page = 0;
+        q("#advance").disabled = false;
+        sub = true;
+        pending = prompt = false;
+        page = 0;
+        paint();
+        show(true);
+        return;
+      } else if (a === "confirm") {
+        call = "Final · TAV 3, GEG 2";
+        q("#advance").disabled = false;
+        q(".score").innerHTML =
+          "<span>GEG</span><span>2</span><span class=at>TAV</span><span class=at>3</span>";
+        show(false);
+        q("#advance").textContent = "Restart";
+        return;
+      } else {
+        if (a === "steal" || a === "cancelSteal") running = a === "steal" && !running;
+        else hitter = a === "cancelHit" || a === hitter ? "" : a;
+        call = queue().length ? "" : "Cancelled · No signs queued";
+        pending = prompt = false;
+      }
+      paint();
+      show(true, false);
+      const target = a === "cancelSteal" ? "steal" : a === "cancelHit" ? "take" : a;
+      (q('[data-action="' + target + '"]') || q("#title")).focus();
+    };
+    document.onkeydown = (e) => {
+      if (e.key === "Escape" && !sheet.hidden) back();
+    };
+    reset();
+  </script>
+</html>
