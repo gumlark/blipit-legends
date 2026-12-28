@@ -1,6 +1,6 @@
 import type { Bag, Game, Pickoff, PickoffRace, Ruling } from "../contract";
 import { clamp } from "../math";
-import { playerOf, releaseTime, runSpeed } from "../people";
+import { armSpeed, playerOf, releaseTime, runSpeed } from "../people";
 import {
   BAG_AT,
   ballAt,
@@ -20,13 +20,17 @@ const PRIMARY = { 1: 3, 2: 3.65, 3: 2.4 } as const;
 
 // After a miss the returning runner must get up and cover a full base.
 // Take the open bag only with room to beat recovery and a relay.
-const canAdvance = (race: PickoffRace, next: Bag, speed: number) => {
-  if (race.recoveryTick === undefined) return false;
+const advanceOnMiss = (game: Game, race: PickoffRace, next: Bag, speed: number) => {
+  if (race.recoveryTick === undefined || !race.recoveredBy) return undefined;
+  const side = fielding(game);
+  const fielder = playerOf(game.setup, side, game.now.teams[side].fielders[race.recoveredBy]);
   const ball = ballAt(race.loose ?? race.path, race.recoveryTick);
-  const relay = releaseTime("1B") + throwTime(distance([ball.x, ball.z], BAG_AT[next]), 32.9);
+  const relay =
+    releaseTime(race.recoveredBy) +
+    throwTime(distance([ball.x, ball.z], BAG_AT[next]), armSpeed(fielder, race.recoveredBy));
   const start = Math.max(race.catchTick, race.returnTick);
   const arrival = start + TICKS * ((race.dive ? 0.85 : 0.35) + runnerTime(LEG, 0, speed));
-  return arrival + 0.15 * TICKS < race.recoveryTick + TICKS * relay;
+  return arrival + 0.15 * TICKS < race.recoveryTick + TICKS * relay ? arrival : undefined;
 };
 
 const rule = ({ now }: Game, move: Pickoff): Ruling => {
@@ -95,15 +99,17 @@ export const tryPickoff = (work: Work): boolean => {
       chance: (...draw) => roll.chance(...draw, ...key),
     },
   });
+  const advanceTick = advanceOnMiss(game, race, (base + 1) as Bag, speed);
   const result =
     race.tagTick !== null && race.tagTick < race.returnTick
       ? "out"
-      : canAdvance(race, (base + 1) as Bag, speed)
+      : advanceTick !== undefined
         ? "advance"
         : "return";
   const penalty = disengagement(used, result);
   const pickoff: Pickoff = {
     ...race,
+    ...(advanceTick !== undefined && { advanceTick }),
     base,
     lead,
     pitcher: pitcher.id,

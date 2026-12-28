@@ -43,6 +43,8 @@ it.each([1, 2, 3] as const)("delivers a reachable throw to base %i before a swee
   const race = pickoffRace({ ...input, base });
   const catchAt = ballAt(race.path, race.catchTick);
   expect(race.path.startTick).toBe(race.releaseTick);
+  expect(race.readTick!).toBeGreaterThan(0);
+  expect(race.readTick!).toBeLessThan(race.returnTick);
   expect(race.releaseTick).toBeGreaterThan(0);
   expect(race.catchTick).toBeGreaterThan(race.releaseTick);
   expect(distance([catchAt.x, catchAt.z], BAG_AT[base])).toBeLessThan(0.002);
@@ -70,6 +72,8 @@ it("a missed throw rolls beyond the bag but a glancing drop can be recovered nea
   expect(wild.miss).toBe("throw");
   expect(wild.loose).toBeUndefined();
   expect(drop.miss).toBe("drop");
+  expect(drop.recoveredBy).toBe("1B");
+  expect(wild.recoveredBy).toBeDefined();
   expect(drop.loose?.startTick).toBe(drop.catchTick);
   for (const race of [wild, drop]) {
     expect(race.tagTick).toBeNull();

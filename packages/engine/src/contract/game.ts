@@ -314,6 +314,9 @@ export interface BallPath {
 
 /** Field ticks from the pitcher's first move. The throw path starts at release. */
 export interface PickoffRace {
+  /** Runner's first reaction, in ticks from the pitcher's move. */
+  readTick?: number;
+  recoveredBy?: FieldSpot;
   releaseTick: number;
   /** When the throw reaches the covering fielder, even on a miss. */
   catchTick: number;
@@ -328,6 +331,8 @@ export interface PickoffRace {
 }
 
 export interface Pickoff extends PickoffRace {
+  /** Arrival at the next base on a live misplay, from the pitcher's move. */
+  advanceTick?: number;
   pitcher: PlayerId;
   receiver: PlayerId;
   runner: PlayerId;
