@@ -8,6 +8,7 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
 import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
+import { playThroughPitch } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
@@ -81,8 +82,7 @@ it.each(["L", "R"] as const)(
 
 it("keeps the covering pitcher in possession through the recorded force at first", async () => {
   const game = startEngineGame(37, {}, await loadGameEngine());
-  for (let i = 0; i < 254 && game.session().running.game.now.pitchNo < 254; i++) game.pitch();
-  const event = game.events().findLast((e) => e.kind === "pitch");
+  const event = playThroughPitch(game, 254).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing pitch 254");
   const { steps } = event.recorded;
   const out = steps.find((step) => step.type === "out")?.out;

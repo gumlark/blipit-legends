@@ -18,6 +18,7 @@ import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
 import type { SavedPlayerLooks } from "./physique";
+import { pickoffSetup, playPickoff } from "./pickoff";
 import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAsRecorded, swingAt } from "./pitchSequence";
 import type { PlayScript } from "./playScript";
@@ -72,6 +73,28 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const draft = new ScriptDraft(event.before, options.saved, options.movement);
   draft.significance = significanceOf(event);
   draft.fromStands = fromStands;
+
+  // A throw before delivery has no plate crossing, catcher receipt or batter result.
+  if (event.kind === "pickoff") {
+    const assembly = assemble(draft, pickoffSetup(event), { stage, pacing });
+    const deadAt = playPickoff(draft, event, assembly.ready);
+    directResult(draft, event, pacing);
+    postCoaches(draft, event, {
+      ...assembly,
+      stage,
+      edits: pacing !== "realistic",
+      contactAt: null,
+      over: deadAt,
+    });
+    standDown(draft, deadAt);
+    let over = deadAt + TAIL[pacing];
+    if (event.endsGame) over = celebrateWin(draft, event, { over, pacing, stage });
+    else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
+    fillPens(draft, event, pens(over));
+    fillBench(draft, event, bench(over));
+    draft.quiet.push([deadAt, over]);
+    return draft.finish(event, over);
+  }
 
   if (event.kind !== "pitch" && event.kind !== "steal") {
     holdStage(draft, event, stage);

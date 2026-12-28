@@ -19,6 +19,9 @@ export interface PresentationSource {
     settled: boolean;
     /** Set while the teams are introduced: nothing is on its way that a change could miss. */
     pregame?: unknown;
+    replaying?: boolean;
+    unfolding?: boolean;
+    revealed?: { before: Pick<ContextValue, "atBat" | "batterIndex"> } | null;
   };
 }
 
@@ -29,6 +32,8 @@ export interface PresentationGate {
   open: boolean;
   /** Outcomes are settled without being acted out. */
   instant: boolean;
+  /** No live batter during introductions, a replay or a play that is still clearing the bases. */
+  hideLiveBatter?: boolean;
   /** Someone needs the game to stand still between pitches. */
   held: boolean;
   /** Keeps the next pitch from being thrown until the returned function is called. */
@@ -91,9 +96,21 @@ export const PresentationProvider: React.FunctionComponent<{
     };
   else if (active && !ready) value = { ...live, pendingDecision: null };
 
+  // A result may already be public while runners are still moving. Wait to name the
+  // next hitter, but keep the same batter marked between pitches and during a pause.
+  const before = shown?.unfolding ? shown.revealed?.before : undefined;
+  const hideLiveBatter =
+    !shown ||
+    Boolean(
+      shown.pregame ||
+      shown.replaying ||
+      (before &&
+        (before.atBat !== value.atBat ||
+          before.batterIndex[before.atBat] !== value.batterIndex[value.atBat])),
+    );
   const gate = React.useMemo(
-    () => (active ? { ready, open, instant, held, hold, attach } : null),
-    [active, ready, open, instant, held, hold],
+    () => (active ? { ready, open, instant, held, hold, attach, hideLiveBatter } : null),
+    [active, ready, open, instant, held, hold, hideLiveBatter],
   );
 
   return (

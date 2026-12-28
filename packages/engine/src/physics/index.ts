@@ -5,6 +5,7 @@ export * from "./field";
 export { receiveThrow } from "./glove";
 export { measured } from "./impact";
 export * from "./move";
+export { pickoffRace } from "./pickoff";
 export * from "./pitch";
 export { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 export { planted, plantTime } from "./slide";

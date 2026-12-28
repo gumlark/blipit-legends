@@ -11,21 +11,24 @@ import { battedKeys, TICKS } from "./recordedBall";
 // A low running catch must never turn into a short hop in the picture.
 // The last two end the half. These are full games, with real fielding decisions.
 it.each([
-  [10, 69],
-  [40, 63],
-  [73, 166],
+  { seed: 10, pitch: 63, batter: "H9", fielder: "A6" },
+  { seed: 40, pitch: 62, batter: "H8", fielder: "A6" },
+  { seed: 73, pitch: 157, batter: "H8", fielder: "A7" },
 ])(
-  "keeps the ball above grass through the catch in game %i, event %i",
-  (seed, seq) => {
+  "keeps the ball above grass through the catch in game $seed, pitch $pitch",
+  ({ seed, pitch, batter, fielder }) => {
     const game = startEngineGame(seed);
     let checked = false;
     game.playOut(() => {
-      if (checked) return;
-      const event = game.events().find((e) => e.seq === seq);
+      // Pickoffs and changes can move the event number without changing the delivery.
+      if (checked || game.session().running.game.now.pitchNo !== pitch) return;
+      const event = game.events().findLast((e) => e.kind === "pitch");
       if (event?.kind !== "pitch" || !event.recorded?.path) return;
       const { path, steps } = event.recorded;
       const step = steps.find((s) => s.type === "fielded");
       if (step?.type !== "fielded") throw Error("missing catch");
+      expect(event.batterId).toBe(batter);
+      expect(step.by).toBe(fielder);
       expect(step.inAir).toBe(true);
       expect(step.tick).toBeLessThan(path.lands);
       const script = buildPlayScript(event, { stage: null, pacing: "realistic" });

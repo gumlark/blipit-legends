@@ -1,11 +1,15 @@
 import { repositoryPath } from "@blipit/testing/paths";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import type { PickoffEvent } from "@feat/gameplay/context/playEvents";
+import { derivePlayEvent } from "@feat/gameplay/context/playEvents";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { startEngineGame } from "@test/helpers/engine";
 
 import type { RecordedVoice } from "../recorded/engine";
+import { createRecordedVoice } from "../recorded/engine";
 import type { ClipLibrary } from "../recorded/library";
 import { createClipLibrary, sentencesOf } from "../recorded/library";
 import { forOneGame } from "../recorded/oneVoice";
@@ -15,7 +19,7 @@ import { createHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
 import { estimateSeconds } from "../writer/words";
 import { createClassicBooth } from "./classicBooth";
-import type { ClassicPace } from "./requests";
+import { type ClassicPace, classicRequests } from "./requests";
 
 const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 let library: ClipLibrary;
@@ -38,8 +42,7 @@ const session = (state: State): PlayEvent => ({
   after: state,
 });
 
-const setUp = (seed: number) => {
-  const initial = makeNamedMatchup(seed);
+const setUpBooth = () => {
   const clips = forOneGame(library);
   const heard: BoothLine[] = [];
   const cutOff: string[] = [];
@@ -70,15 +73,18 @@ const setUp = (seed: number) => {
     onTalking: (now) => (talking = now),
   });
   return {
-    initial,
     booth,
     heard,
     cutOff,
     isTalking: () => talking,
     setTalking: (now: boolean) => (talking = now),
     setAudible: (now: boolean) => (audible = now),
-    events: playGame(seed, initial).events,
   };
+};
+
+const setUp = (seed: number) => {
+  const initial = makeNamedMatchup(seed);
+  return { ...setUpBooth(), initial, events: playGame(seed, initial).events };
 };
 
 /** Everything said about each event of a game, when the next one always waits for the last word. */
@@ -96,7 +102,9 @@ const callGame = async (seed: number, pace: ClassicPace) => {
   return { opening, calls };
 };
 const isPlay = (event: PlayEvent) =>
-  event.kind === "steal" || (event.kind === "pitch" && event.result !== null);
+  event.kind === "pickoff" ||
+  event.kind === "steal" ||
+  (event.kind === "pitch" && event.result !== null);
 const text = (lines: BoothLine[]) => lines.map((line) => line.text).join(" ");
 const seconds = (lines: BoothLine[]) => lines.reduce((s, l) => s + estimateSeconds(l.text), 0);
 
@@ -260,4 +268,145 @@ describe("the recorded announcers in Classic", () => {
     expect(heard).toEqual([]);
     expect(isTalking()).toBe(true);
   });
+});
+
+/** Actual throws, including a last out with the home side ahead and an errant throw in a tie. */
+const seeds = {
+  back: 13,
+  tag: 2077,
+  third: 2077,
+  last: 2077,
+  wild: 178,
+  run: 77168,
+  balk: 3716,
+  walkoff: 4765,
+};
+const pickoff = (situation: keyof typeof seeds) => {
+  const game = startEngineGame(seeds[situation]);
+  game.pitch();
+  game.arrange((now) => {
+    const walkoff = situation === "walkoff";
+    const runner = (id: string) => ({ id, pitcher: walkoff ? "A-arm1" : "H-arm1", earned: true });
+    Object.assign(now, { balls: 2, strikes: 1, outs: 0, asked: ["met"] });
+    now.bases = [runner("A9"), null, null];
+    if (situation === "third" || situation === "last") now.outs = 2;
+    if (situation === "last" || walkoff) now.inning = 9;
+    if (situation === "last") now.score = [0, 1];
+    if (walkoff) now.batting = 1;
+    if (situation === "run" || walkoff) now.bases = [null, null, runner(walkoff ? "H9" : "A9")];
+    if (situation === "balk") {
+      now.disengagements = 2;
+      now.bases = [runner("A8"), null, runner("A9")];
+    }
+  });
+  game.pitch();
+  const event = game.events().at(-1)!;
+  if (event.kind !== "pickoff") throw Error(`Expected pickoff for ${situation}, got ${event.kind}`);
+  expect(event.after.pitchKey).toBe(event.before.pitchKey);
+  return event;
+};
+
+describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) => {
+  const quick = pace === "quick";
+  const call = async (event: PickoffEvent) => {
+    const muted = setUpBooth();
+    muted.setAudible(false);
+    muted.booth.call([event], pace);
+    expect(muted.isTalking()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(muted.heard).toEqual([]);
+    muted.booth.dispose();
+
+    const { booth, heard, isTalking } = setUpBooth();
+    booth.call([event], pace);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(isTalking()).toBe(false);
+    booth.dispose();
+    // The fake voice accepts every line. Count only actual clips from the installed pack.
+    const pack = createRecordedVoice(library, () => null);
+    const recorded = heard.filter(pack.has);
+    pack.dispose();
+    for (const line of recorded) expect(line.clips).toEqual(library.find(line.speaker, line.text));
+    const words = recorded.flatMap(({ text }) => sentencesOf(text));
+    expect(new Set(words).size).toBe(words.length);
+    return { recorded: text(recorded), written: text(heard) };
+  };
+
+  it("keeps the pitch and steal calls distinct from throws back to the bag", () => {
+    const { before, after } = pickoff("wild");
+    const ball = derivePlayEvent(before, { type: "wait" }, { ...before, balls: 3 }, 1)!;
+    const steal = derivePlayEvent(
+      before,
+      { type: "steal_attempt", payload: { base: 0, successPct: 100 } },
+      after,
+      2,
+    )!;
+    expect(classicRequests(ball, pace).map((r) => r.beat)).toEqual(
+      quick ? [] : ["result", "between_pitches"],
+    );
+    expect(classicRequests(steal, pace).map((r) => r.beat)).toEqual(
+      quick ? ["result"] : ["contact", "result", "aftermath"],
+    );
+  });
+
+  it("names only the target before a safe return and never introduces a new batter", async () => {
+    const event = pickoff("back");
+    const calls = classicRequests(event, pace);
+    expect(calls.map((r) => r.beat)).toEqual(quick ? ["result"] : ["contact", "result"]);
+    if (!quick) {
+      expect(calls[0].presented).toBe(event.before);
+      const writer = createCommentaryWriter();
+      expect(writer.write(calls[0]).map((l) => l.text)).toEqual(["Throw to first!"]);
+    }
+    expect(calls.at(-1)?.presented).toBe(event.after);
+    const { written } = await call(event);
+    expect(written).toMatch(/back/i);
+    expect(written).not.toMatch(/strike|pitch|stolen|steal/i);
+  });
+
+  it("plays one tag call and gives the third out a normal inning break", async () => {
+    for (const situation of ["tag", "third"] as const) {
+      const event = pickoff(situation);
+      const { recorded } = await call(event);
+      expect(recorded.match(/out at the bag/gi) ?? []).toHaveLength(1);
+      const beats = classicRequests(event, pace).map((r) => r.beat);
+      expect(beats).toEqual(
+        quick
+          ? ["result"]
+          : situation === "third"
+            ? ["contact", "result", "half_break"]
+            : ["contact", "result"],
+      );
+      if (!quick && situation === "third") expect(recorded).toMatch(/middle of the first/i);
+    }
+  });
+
+  it("keeps the awarded base and runs audible even when the explanation has no recording", async () => {
+    expect((await call(pickoff("wild"))).recorded).toMatch(/moves up to second/i);
+    for (const situation of ["run", "balk"] as const) {
+      const event = pickoff(situation);
+      expect(event.runs).toBe(1);
+      const { recorded } = await call(event);
+      expect(recorded.match(/a run scores/gi)).toHaveLength(1);
+      if (!quick && situation === "balk")
+        expect(recorded).toMatch(/other runner moves up to second/i);
+      expect(recorded).not.toMatch(/stolen|steal|final/i);
+    }
+  });
+
+  it.each(["walkoff", "last"] as const)(
+    "gives the %s its outcome and one final score",
+    async (situation) => {
+      const walkoff = situation === "walkoff";
+      const event = pickoff(situation);
+      expect(event.endsGame).toBe(true);
+      const { recorded } = await call(event);
+      expect(recorded).toMatch(walkoff ? /winning run is home/i : /out at the bag/i);
+      expect(recorded.match(/final/gi) ?? []).toHaveLength(1);
+      expect(recorded.match(/one to nothing/gi) ?? []).toHaveLength(1);
+      expect(classicRequests(event, pace).map((r) => r.beat)).toEqual(
+        quick ? ["result", "final"] : ["contact", "result", "final"],
+      );
+    },
+  );
 });

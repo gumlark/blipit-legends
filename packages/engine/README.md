@@ -4,7 +4,7 @@ One baseball game, pitch by pitch. Every player decides and moves, and the resul
 
 > The app uses this engine for watched and skipped games. See [how the app connects it](../../docs/architecture.md#the-engine-plugged-in) and the [original requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
 
-- [How a pitch works](docs/pitch.md)
+- [How a pitch works](docs/pitch.md) and [pickoffs before delivery](docs/pitch.md#pickoffs)
 - [How a play works](docs/play.md)
 - [Who decides](docs/decisions.md): managers, players, questions, and orders
 

@@ -1,12 +1,12 @@
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { DEFENSIVE_POSITIONS, distance, yawToward } from "@blipit/scene3d/field/geometry";
-import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";
 import { offsetBy } from "../route";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import { handOn } from "./greeting";
+import type { FieldEvent } from "./index";
 import { doneWithBall, sulk } from "./losers";
 import { callOut, goIn, quirks, runOut, sideOf } from "./teammates";
 
@@ -103,7 +103,7 @@ const march = (
  */
 export const winningLine = (
   draft: ScriptDraft,
-  event: PitchEvent | StealEvent,
+  event: FieldEvent,
   stage: Stage | null,
 ): { shaken: number; meet: number; through: number } => {
   const team = (1 - event.battingTeam) as 0 | 1;

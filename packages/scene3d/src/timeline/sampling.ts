@@ -24,7 +24,7 @@ import {
   UNMOVED,
 } from "../motion";
 import { ankleOver } from "../motion/frame";
-import { solePoint } from "../motion/reach";
+import { palmPoint, solePoint } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
@@ -388,6 +388,28 @@ const wayOf = (
 };
 
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
+  if (seg.motion === "slide_head" && seg.returnDive) {
+    // Remap only this return. The TV playback clock already accounts for speed.
+    const { fall, rise } = seg.returnDive;
+    const elapsed = seg.offset + (t - seg.t0);
+    const { duration, markers } = getMotionInfo("slide_head");
+    const touch = markers.touch!;
+    const local =
+      elapsed < fall
+        ? (elapsed * touch) / fall
+        : touch + ((elapsed - fall) * (duration - touch)) / rise;
+    const pose = sampleMotion(seg.motion, local, seg.params);
+    // Lay the underside of the lead hand on the bag. The authored slide is
+    // at reference height, but the base stays the same height for every runner.
+    const weight =
+      smooth(clamp01((local - touch + 0.1) / 0.1)) * smooth(clamp01((touch + 1.05 - local) / 0.3));
+    if (!weight) return pose;
+    const side = seg.params.side === "L" ? "r" : "l";
+    const wrist = side === "l" ? "handL" : "handR";
+    const rest = (BAG_TOP + 0.018) / track.physique.height;
+    const dy = (rest - palmPoint(pose, side)[1]) * weight;
+    return { ...pose, [wrist]: add(pose[wrist], [0, dy, 0]) };
+  }
   if (!isLocomotion(seg.motion))
     return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
       ...seg.params,

@@ -1,5 +1,10 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
-import type { PitchEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
+import type {
+  PickoffEvent,
+  PitchEvent,
+  StealEvent,
+  SubstitutionEvent,
+} from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
 import {
@@ -97,6 +102,38 @@ const stealGraphic = (event: StealEvent): BroadcastGraphic => {
   };
 };
 
+const pickoffGraphic = (event: PickoffEvent): BroadcastGraphic => {
+  const { pickoff, battingTeam, before, runs } = event;
+  const bag = BASE_NAMES[pickoff.base - 1];
+  const runner = playerName(before, battingTeam, pickoff.runner);
+  const out = pickoff.result === "out";
+  const award = pickoff.result === "excessDisengagement";
+  const advance = pickoff.result === "advance";
+  const title = {
+    out: `Picked off at ${bag}`,
+    excessDisengagement: "Disengagement violation",
+    advance: pickoff.miss === "drop" ? "Dropped throw" : "Wild throw",
+    return: `Back safely at ${bag}`,
+  }[pickoff.result];
+  const move = event.moves.find((m) => m.playerId === pickoff.runner);
+  let detail = runner;
+  if (award)
+    detail = runs ? `Each runner advances · ${runsText(runs)}` : "Each runner advances one base";
+  else if (advance && move?.to === "home") detail = `${runner} scores`;
+  else if (advance && typeof move?.to === "number")
+    detail = `${runner} takes ${BASE_NAMES[move.to]}`;
+  return {
+    id: `${event.seq}-pickoff`,
+    kind: "play",
+    team: out ? other(battingTeam) : battingTeam,
+    title,
+    detail,
+    people: [],
+    hold: runs ? 7 : out || award || advance ? 4.5 : 2.5,
+    weight: runs || event.endsHalf ? 2 : pickoff.result === "return" ? 0 : 1,
+  };
+};
+
 const ROSTER_TITLE: Record<SubstitutionEvent["kind"], string> = {
   pitching_change: "Pitching change",
   pinch_hitter: "Substitution",
@@ -182,11 +219,12 @@ export const buildGraphics = (
   careers: CareerBook = NO_CAREERS,
 ): BroadcastGraphic[] => {
   const graphics: BroadcastGraphic[] = [];
-  const ended = (event.kind === "pitch" || event.kind === "steal") && event.endsHalf;
+  const ended = "endsHalf" in event && event.endsHalf;
 
   if (event.kind === "pitch")
     graphics.push(event.result ? playGraphic(event) : pitchGraphic(event));
   if (event.kind === "steal") graphics.push(stealGraphic(event));
+  if (event.kind === "pickoff") graphics.push(pickoffGraphic(event));
   if (isSubstitution(event)) graphics.push(rosterGraphic(event, careers));
   if (event.kind === "defensive_shift") {
     graphics.push({

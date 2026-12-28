@@ -18,7 +18,8 @@ export const nextSwing = (game: Game, physics?: BatPhysics): NextSwing | null =>
   let copy = game;
   for (let step = 0; step < MOST_STEPS; step++) {
     if (copy.phase.at === "plate") return copy.phase.swing;
-    if (copy.open || copy.phase.at === "final") return null;
+    // A throw to a base or a walk can end this play before any delivery.
+    if (copy.open || copy.phase.at === "final" || copy.phase.at === "dead") return null;
     copy = advance(copy, { physics, until: "phase" }).game;
   }
   return null;
@@ -30,7 +31,7 @@ const swingOf = (swing: NextSwing | null, arrives: number): PitchNote["swing"] =
   return { bunt: false, lateMs: Math.round((swing.at - arrives) * 1000), aim: swing.aim };
 };
 
-/** Null for an intentional walk, which has no pitch. */
+/** Only a delivery produces a note. */
 export const pitchNote = (
   { pitch, call, over }: Play,
   before: State,
