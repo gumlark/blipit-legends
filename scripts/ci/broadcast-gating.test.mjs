@@ -8,10 +8,26 @@ import { fileURLToPath } from "node:url";
 
 import { vitestArguments } from "../broadcast-tests.mjs";
 import { split } from "../unit-tests.mjs";
+import { expectedCoverageReports } from "../merge-broadcast-coverage.mjs";
+import { expectedPlaywrightReports } from "./validate-playwright-reports.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const workflows = join(root, ".github/workflows");
 const workflow = readFileSync(join(workflows, "ci.yml"), "utf8");
+const broadcastJob = workflow.split("\n  broadcast:\n")[1].split("\n  broadcast-coverage:\n")[0];
+const browserWorkflow = readFileSync(join(workflows, "playwright-e2e.yml"), "utf8");
+const browserJob = browserWorkflow.split("\n  e2e:\n")[1].split("\n  merge-reports:\n")[0];
+
+const broadcastParts = (job = broadcastJob) => {
+  const matrix = job.match(/^      matrix:\n([\s\S]*?)^    steps:/m)?.[1];
+  assert.ok(matrix, "broadcast matrix is missing");
+  const entries = matrix.match(/^[ \t]+part:[ \t]*\n[ \t]+\[[ \t]*\n([\s\S]*?)^[ \t]+\]/m)?.[1];
+  assert.ok(entries, "broadcast matrix.part must be a YAML flow list");
+  return entries
+    .split("\n")
+    .map((part) => part.trim().replace(/,$/, ""))
+    .filter(Boolean);
+};
 
 test("CLI shards select current listed files once and counted excludes those same files", () => {
   const listed = Object.keys(
@@ -20,13 +36,28 @@ test("CLI shards select current listed files once and counted excludes those sam
     .filter((file) => file.startsWith("packages/broadcast/"))
     .map((file) => file.slice("packages/broadcast/".length))
     .sort();
-  const broadcast = workflow.split("\n  broadcast:\n")[1].split("\n  broadcast-coverage:\n")[0];
-  const count = Number(broadcast.match(/\blong 1\/(\d+)/)?.[1]);
+  const parts = broadcastParts();
+  assert.equal(parts.filter((part) => part === "counted").length, 1);
+  const shards = parts.filter((part) => part.startsWith("long "));
+  const parsed = shards.map((part) => {
+    const match = part.match(/^long (\d+)\/(\d+)$/);
+    assert.ok(match, `invalid broadcast matrix part: ${part}`);
+    return { part, index: Number(match[1]), count: Number(match[2]) };
+  });
+  const count = parsed[0]?.count;
   assert.ok(count > 0);
-  const selected = Array.from(
-    { length: count },
-    (_, i) => vitestArguments(["long", `${i + 1}/${count}`, "--coverage"])?.slice(1, -1) ?? [],
-  ).flat();
+  assert.ok(parsed.every(({ count: shardCount }) => shardCount === count));
+  assert.deepEqual(
+    parsed.map(({ index }) => index).sort((a, b) => a - b),
+    Array.from({ length: count }, (_, index) => index + 1),
+  );
+  assert.equal(expectedCoverageReports.length, parts.length);
+  const selected = parsed.flatMap(({ part, index, count: shardCount }) => {
+    const files =
+      vitestArguments(["long", `${index}/${shardCount}`, "--coverage"])?.slice(1, -1) ?? [];
+    assert.ok(files.length > 0, `${part} selects no files`);
+    return files;
+  });
   assert.deepEqual(selected.sort(), listed);
   const excluded = vitestArguments(["counted", "--coverage"])
     .filter((arg) => arg.startsWith("--exclude="))
@@ -63,18 +94,14 @@ test("historical rounded averages improve held-out balance without changing hist
 });
 
 test("heavy jobs share non-replacing repository slots without serializing one PR", () => {
-  const broadcast = workflow.split("\n  broadcast:\n")[1].split("\n  broadcast-coverage:\n")[0];
-  const browser = readFileSync(join(workflows, "playwright-e2e.yml"), "utf8")
-    .split("\n  e2e:\n")[1]
-    .split("\n  merge-reports:\n")[0];
-  const parts = [...broadcast.matchAll(/\b(counted|long \d+\/\d+)\s*,/g)].map((part) => part[1]);
-  const browsers = [...browser.matchAll(/- browser: (\w+)\n\s+shardIndex: (\d+)/g)].map(
+  const parts = broadcastParts();
+  const browsers = [...browserJob.matchAll(/- browser: (\w+)\n\s+shardIndex: (\d+)/g)].map(
     ([, name, index]) => ({ browser: name, shardIndex: index }),
   );
   const allGroups = [];
   for (const [job, rows] of [
-    [broadcast, parts.map((part) => ({ part }))],
-    [browser, browsers],
+    [broadcastJob, parts.map((part) => ({ part }))],
+    [browserJob, browsers],
   ]) {
     const concurrency = job.match(/    concurrency:\n((?:      .*\n)+)/)?.[1];
     assert.ok(concurrency, "missing job-level slots");
@@ -82,14 +109,55 @@ test("heavy jobs share non-replacing repository slots without serializing one PR
     assert.doesNotMatch(concurrency, /cancel-in-progress:/);
     const template = concurrency.match(/^      group: (.+)$/m)?.[1];
     assert.ok(template);
-    const groups = rows.map((row) =>
-      template.replace(/\$\{\{ matrix\.(\w+) \}\}/g, (_, field) => {
-        assert.ok(Object.hasOwn(row, field), `unknown slot field ${field}`);
-        return row[field];
-      }),
-    );
+    let groups;
+    if (job === browserJob) {
+      assert.match(job, /^    needs: \[select-browser\]$/m);
+      assert.match(job, /^    if: \$\{\{ !cancelled\(\) && /m);
+      assert.match(
+        job,
+        /^    name: E2E \(\$\{\{ matrix\.browser \}\}-shard-\$\{\{ matrix\.shardIndex \}\}\)$/m,
+      );
+      assert.match(
+        job,
+        /PLAYWRIGHT_BLOB_OUTPUT_NAME: report-\$\{\{ matrix\.browser \}\}-\$\{\{ matrix\.shardIndex \}\}\.zip/,
+      );
+      assert.match(
+        template,
+        /needs\.select-browser\.result == 'success' && needs\.select-browser\.outputs\.browser == 'true'/,
+      );
+      assert.match(job, /name: Require successful browser selection[\s\S]*?run: exit 1/);
+      const sharedTemplate = template.match(
+        /format\('([^']+)', matrix\.browser, matrix\.shardIndex\)/,
+      )?.[1];
+      const noOpTemplate = template.match(
+        /format\('([^']+)', github\.run_id, matrix\.browser, matrix\.shardIndex\)/,
+      )?.[1];
+      assert.ok(sharedTemplate);
+      assert.ok(noOpTemplate);
+      const format = (pattern, ...values) =>
+        pattern.replace(/\{(\d+)\}/g, (_, index) => values[Number(index)]);
+      const sharedGroups = rows.map((row) => format(sharedTemplate, row.browser, row.shardIndex));
+      const noOpGroups = rows.map((row) =>
+        format(noOpTemplate, "run-id", row.browser, row.shardIndex),
+      );
+      assert.equal(new Set(sharedGroups).size, rows.length, "browser shards need distinct slots");
+      assert.equal(new Set(noOpGroups).size, rows.length, "no-op shards need unique slots");
+      assert.ok(noOpGroups.every((group) => group.includes("run-id")));
+      assert.deepEqual(
+        expectedPlaywrightReports.slice().sort(),
+        rows.map((row) => `report-${row.browser}-${row.shardIndex}.zip`).sort(),
+      );
+      groups = sharedGroups;
+    } else {
+      groups = rows.map((row) =>
+        template.replace(/\$\{\{ matrix\.(\w+) \}\}/g, (_, field) => {
+          assert.ok(Object.hasOwn(row, field), `unknown slot field ${field}`);
+          return row[field];
+        }),
+      );
+    }
     // No ref, run ID, event or draft suffix: another PR, draft, push or rerun uses the same slots.
-    assert.ok(groups.every((group) => !group.includes("${{")));
+    if (job !== browserJob) assert.ok(groups.every((group) => !group.includes("${{")));
     assert.equal(new Set(groups).size, rows.length, "one PR must have distinct slots");
     assert.equal(Number(job.match(/max-parallel: (\d+)/)?.[1]), rows.length);
     allGroups.push(...groups);
@@ -98,6 +166,22 @@ test("heavy jobs share non-replacing repository slots without serializing one PR
     new Set(allGroups).size,
     allGroups.length,
     "broadcast and E2E slots must not collide",
+  );
+});
+
+test("shared slot holders are bounded and merge inputs outlive the queue", () => {
+  for (const job of [broadcastJob, browserJob]) {
+    assert.match(job, /^    timeout-minutes: 45$/m);
+    assert.match(job, /retention-days: 30/);
+  }
+  assert.match(browserWorkflow, /select-browser:\n[\s\S]*?run: node scripts\/what-to-check\.mjs/);
+  assert.match(
+    browserWorkflow,
+    /node scripts\/ci\/validate-playwright-reports\.mjs all-blob-reports/,
+  );
+  assert.ok(
+    browserWorkflow.indexOf("Verify all shard reports are present") <
+      browserWorkflow.indexOf("Merge into HTML report"),
   );
 });
 

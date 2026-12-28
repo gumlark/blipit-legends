@@ -13,12 +13,18 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { assertReportSet } from "./ci/validate-report-set.mjs";
+
 const require = createRequire(import.meta.url);
 const { createCoverageMap } = require("./vendor/istanbul-lib-coverage");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONFIG = path.join(ROOT, "packages/broadcast/vitest.config.ts");
 const KINDS = ["lines", "statements", "functions", "branches"];
+export const expectedCoverageReports = Array.from(
+  { length: 13 },
+  (_, index) => `coverage-${index}.json`,
+);
 
 // Vitest writes blob reports with flatted (ISC, (c) 2020-present Andrea Giammarchi).
 const { parse: parseJson } = JSON;
@@ -104,10 +110,9 @@ const coverageFrom = (file) => {
 };
 
 const main = (directory) => {
-  const files = readdirSync(directory)
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => path.join(directory, name));
-  if (files.length === 0) throw new Error(`No blob reports in ${directory}.`);
+  const reports = readdirSync(directory).filter((name) => name.endsWith(".json"));
+  assertReportSet(reports, expectedCoverageReports, "broadcast coverage reports");
+  const files = reports.map((name) => path.join(directory, name));
   const summary = summarize(files.map(coverageFrom));
   const thresholds = thresholdsFrom(readFileSync(CONFIG, "utf8"));
   for (const name of KINDS) {
