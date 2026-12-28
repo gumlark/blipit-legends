@@ -7,6 +7,7 @@ import type {
   Game,
   Launch,
   OutMade,
+  Pickoff,
   PitchFlight,
   Ruling,
   Situation,
@@ -77,6 +78,7 @@ export type EventBody =
   /** The computer changed its team's strategy. A person's change is an `ordered` event. */
   | { type: "strategy"; side: Side; value: Strategy }
   | { type: "seat"; seat: Seat; holder: "person" | "computer" }
+  | { type: "pickoff"; pickoff: Pickoff }
   | { type: "pitch"; pitcher: PlayerId; batter: PlayerId; flight: PitchFlight }
   /** What the batter did with the pitch, just before the `call` or the `contact`. */
   | { type: "swing"; batter: PlayerId; answer: SwingAnswer }
@@ -131,6 +133,7 @@ export type EventBody =
   | { type: "stopped"; tick: number }
   | {
       type: "playOver";
+      pickoff?: Pickoff;
       batting: Side;
       batter: PlayerId;
       pitcher: PlayerId;

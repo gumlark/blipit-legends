@@ -5,6 +5,7 @@ import { type BatPhysics, isUmpire } from "../physics";
 import { afterPlay } from "../referee";
 import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
+import { tryPickoff } from "./pickoff";
 import { atThePlate, choosePitch, chooseSwing, deliver, tickLive } from "./pitch";
 import { AFTER_WALK, FRESH_HALF, NO_STEAL, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
@@ -70,6 +71,7 @@ const startHalf = (work: Work): void => {
     order: null,
     going: null,
   });
+  delete now.disengagements;
   now.bases = [null, null, null];
   let runner: PlayerId | null = null;
   if (setup.rules.extraInningRunner && now.inning > setup.rules.innings) {
@@ -116,6 +118,20 @@ const finishPlay = (work: Work): void => {
   now.score[now.batting] += ruling.runs.length;
   // Whoever moved up is a new question.
   if (now.bases.some((runner, bag) => runner?.id !== ruling.bases[bag]?.id)) unmark(game, NO_STEAL);
+  const { pickoff } = phase;
+  if (pickoff) now.disengagements = pickoff.attempt;
+  if (now.disengagements !== undefined) {
+    // A new batter or an actual advance resets the limit. Losing a runner
+    // or bringing in a reliever during the same PA does not.
+    if (
+      ruling.batter !== null ||
+      ruling.runs.length ||
+      now.bases.some(
+        (runner, bag) => runner && ruling.bases.some((to, i) => i > bag && to?.id === runner.id),
+      )
+    )
+      delete now.disengagements;
+  }
   now.bases = ruling.bases;
   now.balls = ruling.count.balls;
   now.strikes = ruling.count.strikes;
@@ -138,9 +154,17 @@ const finishPlay = (work: Work): void => {
     const { flight, call } = phase.pitch;
     now.thrown.push({ kind: flight.kind, spot: flight.spot, call });
   }
-  if (!(again && now.order === "bunt" && now.strikes < 2)) now.order = null;
-  if (!(again && phase.pitch?.call === "foul")) now.going = null;
-  now.asked = now.asked.filter((mark) => mark !== AFTER_WALK);
+  if (pickoff) {
+    if (
+      pickoff.result !== "return" &&
+      (pickoff.runner === now.going || pickoff.result === "excessDisengagement")
+    )
+      now.going = null;
+  } else {
+    if (!(again && now.order === "bunt" && now.strikes < 2)) now.order = null;
+    if (!(again && phase.pitch?.call === "foul")) now.going = null;
+    now.asked = now.asked.filter((mark) => mark !== AFTER_WALK);
+  }
   emit(work, {
     type: "playOver",
     batting: now.batting,
@@ -149,7 +173,11 @@ const finishPlay = (work: Work): void => {
     ruling,
     steal: play?.steal ?? null,
     away: play?.away ?? null,
-    errors: play?.errors ?? [],
+    ...(pickoff && { pickoff }),
+    errors:
+      pickoff?.result === "advance"
+        ? [pickoff.miss === "throw" ? pitcher : pickoff.receiver]
+        : (play?.errors ?? []),
     launch: play?.launch ?? null,
     landing: play?.landing ?? null,
     ...(play?.robbed && { robbed: play.robbed }),
@@ -202,6 +230,7 @@ const between = (work: Work): void => {
   if (askManagers(work)) return;
   game.now.teams[fielding(game)].finishedHalf = false;
   unmark(game, FRESH_HALF);
+  if (game.setup.rules.pickoffs && tryPickoff(work)) return;
   game.now.pitchNo++;
   go(work, { at: "set" });
 };
