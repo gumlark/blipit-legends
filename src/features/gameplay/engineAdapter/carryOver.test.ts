@@ -57,6 +57,12 @@ const GAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed, states: statesOf(s
 const EVERY = 23;
 
 describe("resuming from a snapshot save", () => {
+  it("preserves the original extra-inning rule for an existing playoff snapshot", () => {
+    const old = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
+    const session = reopen(carryOver(old, "season-7:final:7", SEED)!);
+    expect(session.running.game.setup.rules.extraInningRunner).toBe(true);
+  });
+
   it("retires a waiting shift without advancing the snapshot or changing its history", () => {
     const original = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
     const old: State = { ...original, pendingDecision: { kind: "defensive_shift" } };
