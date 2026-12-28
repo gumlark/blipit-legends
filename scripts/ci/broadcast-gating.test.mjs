@@ -20,7 +20,8 @@ test("CLI shards select current listed files once and counted excludes those sam
     .filter((file) => file.startsWith("packages/broadcast/"))
     .map((file) => file.slice("packages/broadcast/".length))
     .sort();
-  const count = Number(workflow.match(/\blong 1\/(\d+)/)?.[1]);
+  const broadcast = workflow.split("\n  broadcast:\n")[1].split("\n  broadcast-coverage:\n")[0];
+  const count = Number(broadcast.match(/\blong 1\/(\d+)/)?.[1]);
   assert.ok(count > 0);
   const selected = Array.from(
     { length: count },
