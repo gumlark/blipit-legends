@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getMotionInfo } from "../motion";
+import { palmPoint } from "../motion/reach";
 import { bodyAt } from "./sampling";
 import type { ActorSegment, ActorTrack } from "./types";
 
@@ -37,7 +38,13 @@ describe.each(["L", "R"] as const)("head-first return, throwing %s", (side) => {
         const expected = bodyAt(original, 1 + source);
         for (const frame of [bodyAt(back, 1 + at), bodyAt(resumed, 1 + at - 0.1)]) {
           for (const part of ["pelvis", "handL", "handR"] as const) {
-            frame[part].forEach((v, i) => expect(v).toBeCloseTo(expected[part][i], 6));
+            const lead = side === "R" ? "handL" : "handR";
+            frame[part].forEach((v, i) => {
+              if (part !== lead || i !== 1) expect(v).toBeCloseTo(expected[part][i], 6);
+              else if (source >= touch && source <= touch + 0.75)
+                expect(palmPoint(frame, side === "R" ? "l" : "r")[1]).toBeCloseTo(0.082, 6);
+              else expect(Math.abs(v - expected[part][i])).toBeLessThan(0.05);
+            });
           }
         }
       }
