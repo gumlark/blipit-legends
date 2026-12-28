@@ -9,11 +9,18 @@
  * 5. A pinch runner takes over the base, the lineup slot and nothing else
  * 6. On every screen size all controls can be reached while a decision waits, and then the stats
  */
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import {
+  canReach,
   loadFixture,
+  openClassicPanel,
+  openGameDetails,
+  pauseGame,
+  playbackButton,
   resetAppState,
+  resumeGame,
+  setFixturePacing,
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
@@ -28,6 +35,7 @@ test.describe("Manager Substitution Panel", () => {
   }) => {
     await startGameViaPlayBall(page, { seed: "sub1", managedTeam: "0" });
     await waitForLogLines(page, 2);
+    await openClassicPanel(page);
     await expect(page.getByRole("button", { name: /substitution/i })).toBeVisible({
       timeout: 10_000,
     });
@@ -36,6 +44,7 @@ test.describe("Manager Substitution Panel", () => {
   test("clicking substitution button opens the substitution panel", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "sub2", managedTeam: "0" });
     await waitForLogLines(page, 2);
+    await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
     await expect(subBtn).toBeVisible({ timeout: 10_000 });
     await subBtn.click();
@@ -47,6 +56,7 @@ test.describe("Manager Substitution Panel", () => {
   }) => {
     await startGameViaPlayBall(page, { seed: "sub3", managedTeam: "0" });
     await waitForLogLines(page, 2);
+    await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
     await expect(subBtn).toBeVisible({ timeout: 10_000 });
     await subBtn.click();
@@ -59,6 +69,7 @@ test.describe("Manager Substitution Panel", () => {
   test("substitution panel can be closed with the close button", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "sub4", managedTeam: "0" });
     await waitForLogLines(page, 2);
+    await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
     await expect(subBtn).toBeVisible({ timeout: 10_000 });
     await subBtn.click();
@@ -70,12 +81,18 @@ test.describe("Manager Substitution Panel", () => {
 
   test("a pinch runner takes over the base and the lineup slot", async ({ page }) => {
     // The save waits on a pinch-hitter decision with A. Torres on second.
+    await setFixturePacing(page, "fast");
     await loadFixture(
       page,
       "pending-decision-pinch-hitter.json",
       "pending-decision-pinch-hitter-teams.json",
     );
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 15_000 });
+    const question = page.getByTestId("manager-decision-panel");
+    await expect(question).toBeVisible({ timeout: 15_000 });
+    // Keep the original choice pending while a slow runner navigates the roster.
+    await pauseGame(page);
+    await expect(question).toContainText("timer paused");
+    await openClassicPanel(page);
     const button = page.getByRole("button", { name: /^substitution$/i });
     await button.click();
     const runner = page.getByLabel("Runner to replace");
@@ -83,9 +100,15 @@ test.describe("Manager Substitution Panel", () => {
     await page.getByLabel("Bench player to run").selectOption({ label: "K. Patel (DH), speed 0" });
     await page.getByRole("button", { name: "Send In to Run" }).click();
 
-    // The hitter's decision is still open, without the player who was just used.
+    // Let the change play out before checking the still-pending hitter decision.
+    await expect(page.getByTestId("substitution-panel")).toBeHidden();
+    if (await page.getByLabel("Close manager").isVisible())
+      await page.getByLabel("Close manager").click();
+    await resumeGame(page);
     const candidates = page.getByLabel("Select pinch hitter").locator("option");
-    await expect(candidates).toHaveText([/J\. Lee/]);
+    await expect(candidates).toHaveText([/J\. Lee/], { timeout: 30_000 });
+    await pauseGame(page);
+    await openClassicPanel(page);
     await button.click();
     await expect(runner.locator("option")).toHaveText([/2nd: K\. Patel/]);
     await expect(
@@ -94,6 +117,7 @@ test.describe("Manager Substitution Panel", () => {
   });
 
   test("controls and stats can be reached on phones, tablets and low windows", async ({ page }) => {
+    test.setTimeout(150_000);
     await page.setViewportSize({ width: 390, height: 664 });
     await loadFixture(
       page,
@@ -103,26 +127,12 @@ test.describe("Manager Substitution Panel", () => {
     const decision = page.getByTestId("manager-decision-panel");
     await expect(decision).toBeVisible({ timeout: 15_000 });
     // Or its ten seconds run out before a slow machine has tried every size.
-    await page.getByTestId("pause-play-button").click();
-    await page.getByRole("button", { name: /^substitution$/i }).click();
+    await playbackButton(page).click();
+    await expect(decision).toContainText("timer paused");
+    await openGameDetails(page);
     const panel = page.getByTestId("substitution-panel");
     const stats = page.getByTestId("log-panel");
-    const scoreboard = page.getByTestId("scoreboard");
-
-    // Playwright's own scrolling also moves containers that a finger can't, so scroll only the
-    // page, and check that nothing covers the control then.
-    const canReach = (control: Locator) =>
-      control.evaluate((el) => {
-        const main = document.querySelector("main")!;
-        if (getComputedStyle(main).overflowY === "auto") {
-          main.scrollTop = 0;
-          // Scroll to the top of the playing area, below the persistent header.
-          main.scrollTop += el.getBoundingClientRect().top - main.getBoundingClientRect().top - 8;
-        }
-        const { x, y, width, height } = el.getBoundingClientRect();
-        const top = document.elementFromPoint(x + width / 2, y + height / 2);
-        return el === top || el.contains(top);
-      });
+    const scoreboard = page.getByTestId("broadcast-scorebug");
 
     for (const [width, height] of [
       [390, 664],
@@ -146,16 +156,29 @@ test.describe("Manager Substitution Panel", () => {
         const shown = await stats.evaluate((el) => el.clientHeight);
         expect(shown, `height of the stats at ${width}x${height}`).toBeGreaterThan(200);
       }
-      for (const control of await panel.or(decision).locator("select, button").all()) {
-        const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
-        if (width <= 768) {
-          const target = await control.boundingBox();
-          expect(target?.width, `${name} width at ${width}x${height}`).toBeGreaterThanOrEqual(44);
-          expect(target?.height, `${name} height at ${width}x${height}`).toBeGreaterThanOrEqual(44);
+      // A phone shows the two sheets in turn. Exercise each one when it is on top.
+      for (const sheet of [decision, panel]) {
+        if (sheet === panel) {
+          await openClassicPanel(page);
+          await page.getByRole("button", { name: /^substitution$/i }).click();
         }
-
-        expect(await canReach(control), `${name} at ${width}x${height}`).toBe(true);
+        await expect(sheet).toBeVisible();
+        const controls = await sheet.locator("select, button").all();
+        expect(controls.length).toBeGreaterThan(0);
+        for (const control of controls) {
+          const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
+          if (width <= 768) {
+            const target = await control.boundingBox();
+            expect(target?.width, `${name} width at ${width}x${height}`).toBeGreaterThanOrEqual(44);
+            expect(target?.height, `${name} height at ${width}x${height}`).toBeGreaterThanOrEqual(
+              44,
+            );
+          }
+          expect(await canReach(control), `${name} at ${width}x${height}`).toBe(true);
+        }
       }
+      await page.getByLabel("Close manager").click();
+      await expect(panel).toBeHidden();
     }
 
     // On low windows nothing of the stats is cut off: the page scrolls to them instead.

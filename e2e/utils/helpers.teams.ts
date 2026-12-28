@@ -122,7 +122,7 @@ export const openPlayer = async (
     }
     const row = sectionRoot.getByTestId("custom-team-open-player").nth(at);
     await expect(row).toBeVisible({ timeout: 15_000 });
-    await row.scrollIntoViewIfNeeded();
+    // click() scrolls and retries the locator if the roster remounts on WebKit.
     const playerId = (await row.getAttribute("id"))?.replace("open-player-", "");
     await row.click();
     try {

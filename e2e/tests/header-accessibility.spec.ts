@@ -6,6 +6,7 @@ import {
   createMixedManagedSeason,
   disableAnimations,
   loadFixture,
+  playbackButton,
   resetAppState,
   waitForNewGameDialog,
 } from "../utils/helpers";
@@ -103,7 +104,7 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
     test(`Classic at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await loadFixture(page, "sample-save.json");
-      await page.getByTestId("pause-play-button").click();
+      await playbackButton(page).click();
       await audit(page, "Classic");
     });
     test(`returning player at ${width}px`, async ({ page }) => {

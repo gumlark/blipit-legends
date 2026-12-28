@@ -2,9 +2,10 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   disableAnimations,
-  EFFECTIVELY_PAUSED_SPEED,
+  gameScore,
   importHistoryFixture,
   loadFixture,
+  pauseGame,
   playerRow,
   playerRowButton,
   resetAppState,
@@ -68,16 +69,10 @@ test.describe("Visual — seeded history data", () => {
    * the e2e_home_team in the dropdown.
    */
   async function seedAndOpen(page: Page) {
-    // Pre-seed an effectively-paused autoplay speed (9999999 ms/pitch) so the
-    // game never auto-advances during the importHistoryFixture flow. Without
-    // this, rapid re-renders on mobile WebKit detach the saves-button and the
-    // saves-modal-close-button from the DOM, causing flaky 90-second timeouts.
-    await page.addInitScript(() => {
-      localStorage.setItem("speed", EFFECTIVELY_PAUSED_SPEED);
-    });
     // Use loadFixture (loads a pre-built save snapshot) instead of startGameViaPlayBall
     // to avoid the Play Ball → /game navigation timing-out on slow mobile webkit in CI.
     await loadFixture(page, "sample-save.json");
+    await pauseGame(page);
     await disableAnimations(page);
     await importHistoryFixture(page, "career-stats-history.json");
     // On WebKit/mobile the RxDB observable pipeline and IndexedDB transaction
@@ -114,7 +109,7 @@ test.describe("Visual — seeded history data", () => {
       // Re-seed fallback for slower CI/mobile WebKit runners where imported
       // history can still be in-flight when /stats first queries RxDB.
       await page.goto("/game");
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
       await importHistoryFixture(page, "career-stats-history.json");
       if (browserName === "webkit") {
         await page.waitForTimeout(2_000);
@@ -177,10 +172,8 @@ test.describe("Visual — seeded history data", () => {
 
 test.describe("Visual — Team Summary and Leaders", () => {
   async function seedSummaryAndOpen(page: Page) {
-    await page.addInitScript(() => {
-      localStorage.setItem("speed", EFFECTIVELY_PAUSED_SPEED);
-    });
     await loadFixture(page, "sample-save.json");
+    await pauseGame(page);
     await importHistoryFixture(page, "team-summary-history.json");
     const browserName = page.context().browser()?.browserType().name();
     if (browserName === "webkit") {
@@ -205,7 +198,7 @@ test.describe("Visual — Team Summary and Leaders", () => {
       .catch(() => false);
     if (!loaded) {
       await page.goto("/game");
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
       await importHistoryFixture(page, "team-summary-history.json");
       if (browserName === "webkit") {
         await page.waitForTimeout(2_000);
@@ -245,10 +238,8 @@ test.describe("Visual — Team Summary and Leaders", () => {
 
 test.describe("Visual — Role-aware Player Career tabs", () => {
   async function seedForRoleAware(page: Page) {
-    await page.addInitScript(() => {
-      localStorage.setItem("speed", EFFECTIVELY_PAUSED_SPEED);
-    });
     await loadFixture(page, "sample-save.json");
+    await pauseGame(page);
     await disableAnimations(page);
     await importHistoryFixture(page, "team-summary-history.json");
   }

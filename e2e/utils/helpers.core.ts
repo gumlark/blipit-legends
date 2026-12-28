@@ -1,11 +1,15 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/**
- * Speed value that effectively pauses autoplay (9 999 999 ms/pitch).
- * Set via `page.addInitScript` before loading a fixture to prevent rapid
- * game re-renders from detaching UI elements during E2E test setup flows.
- */
-export const EFFECTIVELY_PAUSED_SPEED = "9999999";
+type GamePacing = "realistic" | "brisk" | "fast" | "instant";
+
+/** Set only the pace before the next game mounts. Keep camera, sound and accessibility choices. */
+export async function setFixturePacing(page: Page, pacing: GamePacing): Promise<void> {
+  await page.evaluate((pace) => {
+    const settings = JSON.parse(localStorage.getItem("broadcastSettings") ?? "{}");
+    localStorage.setItem("broadcastSettings", JSON.stringify({ ...settings, pacing: pace }));
+  }, pacing);
+}
+
 /** Default seed used by helper-driven game starts when a test does not provide one. */
 export const DEFAULT_E2E_SEED = "e2e-fixed-seed";
 
@@ -200,6 +204,8 @@ export async function closeNewGameDialog(page: Page): Promise<void> {
 export interface GameConfig {
   /** Exercise the app's default instead of the Classic view used by scoreboard fixtures. */
   freshView?: boolean;
+  /** Omit this to exercise defaults or the migration from a saved delay. */
+  pacing?: GamePacing;
   seed?: string;
   managedTeam?: "0" | "1";
   /** Teams to import and play with. The default pair has no bench and one pitcher each. */

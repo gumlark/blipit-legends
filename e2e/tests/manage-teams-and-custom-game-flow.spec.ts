@@ -8,6 +8,7 @@ import {
   pressSave,
   resetAppState,
   saveCurrentGame,
+  setFixturePacing,
   startGameViaPlayBall,
   waitForLogLines,
   waitForNewGameDialog,
@@ -193,13 +194,13 @@ test.describe("Resume Current Game — gating and navigation", () => {
     page,
   }) => {
     await startGameViaPlayBall(page, { seed: "2b-resume-2" });
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
 
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 
     await page.getByTestId("home-resume-current-game-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
     // Home screen should no longer be visible
     await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
@@ -223,7 +224,7 @@ test.describe("Resume Current Game — gating and navigation", () => {
 
     // Resume game
     await page.getByTestId("home-resume-current-game-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
   });
 });
 
@@ -299,7 +300,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await page.getByTestId("play-ball-button").click();
 
     await expect(page.getByTestId("exhibition-setup-page")).not.toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
   });
 
   test("play-by-play log shows custom team display names, not raw custom IDs", async ({ page }) => {
@@ -329,8 +330,9 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await expect(page.getByTestId("new-game-custom-away-team-select")).toBeVisible({
       timeout: 15_000,
     });
+    await setFixturePacing(page, "fast");
     await page.getByTestId("play-ball-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
 
     // Wait for several play-by-play entries.
     await waitForLogLines(page, 5, 30_000);
@@ -403,8 +405,9 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
       await expect(page.getByTestId("new-game-custom-away-team-select")).toBeVisible({
         timeout: 15_000,
       });
+      await setFixturePacing(page, "fast");
       await page.getByTestId("play-ball-button").click();
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
 
       // Wait for several play-by-play entries so the log is populated.
       await waitForLogLines(page, 5, 30_000);
@@ -466,8 +469,9 @@ test.describe("Custom Teams — start game → local save → load flow", () => 
       await page.getByTestId("home-new-game-button").click();
       await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
       await page.getByTestId("seed-input").fill("local-team-save-flow");
+      await setFixturePacing(page, "fast");
       await page.getByTestId("play-ball-button").click();
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
       await waitForLogLines(page, 3, 30_000);
 
       // Save the game and leave the in-game route.
@@ -485,7 +489,7 @@ test.describe("Custom Teams — start game → local save → load flow", () => 
       await loadBtn.click();
 
       // Game should be restored and playable.
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
       await expectNoRawIdsVisible(page);
     },
   );

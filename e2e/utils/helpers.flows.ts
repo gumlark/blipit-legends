@@ -23,8 +23,9 @@ import {
   ensureMutedAnnouncementsInit,
   type GameConfig,
   resetAppState,
+  setFixturePacing,
 } from "./helpers.core";
-import { expectNoRawIdsVisible } from "./helpers.gameplay";
+import { expectNoRawIdsVisible, gameScore } from "./helpers.gameplay";
 
 /**
  * Ensures at least two deterministic custom teams exist for tests that need to
@@ -48,6 +49,7 @@ export const preferClassic = (page: Page): Promise<void> =>
 export async function startGameViaPlayBall(page: Page, options: GameConfig = {}): Promise<void> {
   await resetAppState(page);
   if (!options.freshView) await preferClassic(page);
+  if (options.pacing) await setFixturePacing(page, options.pacing);
   await importTeamsFixture(page, options.teamsFixture ?? "fixture-teams.json", { minTeams: 2 });
   await page.getByTestId("home-new-game-button").click();
   await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
@@ -85,10 +87,8 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
   );
 
   await expect(setupSurface).not.toBeVisible({ timeout: 25_000 });
-  // Classic shows the scoreboard; 3D Broadcast replaces it with its own stage.
-  await expect(page.getByTestId("scoreboard").or(page.getByTestId("broadcast-stage"))).toBeVisible({
-    timeout: 15_000,
-  });
+  // Wait for the stage before reading the score. TV can take longer to draw.
+  await expect(gameSurface(page)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-engine="new"]'), "the engine plays every new game").toHaveCount(
     1,
   );
@@ -111,7 +111,12 @@ export async function loadFixture(
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
   const saveName = await seedSaveFixture(page, fixtureName);
   await loadLocalSaveByName(page, saveName);
-  await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+  await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
+  if (fixtureName === "finished-game.json") {
+    await expect(page.getByTestId("bug-final")).toHaveText("FINAL", { timeout: 30_000 });
+    await expect(page.getByTestId("bug-score-0")).toHaveText("3");
+    await expect(page.getByTestId("bug-score-1")).toHaveText("5");
+  }
   await expectNoRawIdsVisible(page);
 }
 
@@ -159,6 +164,12 @@ export async function seedSaveData(
   return name;
 }
 
+/** A shared stage may still be loading its picture. Old recordings only have a scoreboard. */
+const gameSurface = (page: Page) =>
+  page.locator(
+    '[data-testid="broadcast-stage"], [data-testid="scoreboard"]:not([data-testid="broadcast-stage"] *)',
+  );
+
 /** Opens a locally persisted save through the normal Saves page and Load button. */
 export async function loadLocalSaveByName(page: Page, saveName: string): Promise<void> {
   await page.goto("/");
@@ -174,9 +185,11 @@ export async function loadLocalSaveByName(page: Page, saveName: string): Promise
   const saveRow = page.getByTestId("saves-list-item").filter({ hasText: saveName });
   await expect(saveRow).toBeVisible({ timeout: 15_000 });
   await saveRow.getByTestId("load-save-button").click();
-  await expect(page.getByTestId("scoreboard").or(page.getByTestId("broadcast-stage"))).toBeVisible({
-    timeout: 15_000,
-  });
+  const failure = page.getByText(
+    /^(?:This (?:older save|game|save) (?:can't|couldn't|is open|was saved|isn't)|".+" wasn't opened)/,
+  );
+  await expect(gameSurface(page).or(failure)).toBeVisible({ timeout: 15_000 });
+  await expect(failure, "a stored game must open without a recovery warning").toHaveCount(0);
 }
 
 const collectionVersions = {

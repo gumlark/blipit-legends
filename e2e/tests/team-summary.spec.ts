@@ -16,9 +16,9 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   clickWithRetry,
-  EFFECTIVELY_PAUSED_SPEED,
   importHistoryFixture,
   loadFixture,
+  pauseGame,
   startGameViaPlayBall,
 } from "../utils/helpers";
 
@@ -32,10 +32,8 @@ test.describe("Team Summary and Leaders", () => {
    * Pitching: A.Starter (36 outs, qualifies), R.Reliever (3 outs, does not qualify).
    */
   async function seedSummaryAndOpen(page: Page) {
-    await page.addInitScript((speed: string) => {
-      localStorage.setItem("speed", speed);
-    }, EFFECTIVELY_PAUSED_SPEED);
     await loadFixture(page, "sample-save.json");
+    await pauseGame(page);
     await importHistoryFixture(page, "team-summary-history.json");
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
@@ -136,10 +134,8 @@ test.describe("Team Summary and Leaders", () => {
 
 test.describe("Role-aware Player Career tabs", () => {
   async function seedForRoleAware(page: Page) {
-    await page.addInitScript((speed: string) => {
-      localStorage.setItem("speed", speed);
-    }, EFFECTIVELY_PAUSED_SPEED);
     await startGameViaPlayBall(page);
+    await pauseGame(page);
     await importHistoryFixture(page, "team-summary-history.json");
   }
 

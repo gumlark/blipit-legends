@@ -17,7 +17,12 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { openHeaderSettings, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  openClassicPanel,
+  openHeaderSettings,
+  resetAppState,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 test.describe("Sound settings", () => {
   test("settings on home control all channels and survive a reload", async ({ page }) => {
@@ -55,14 +60,39 @@ test.describe("Sound settings", () => {
     page,
   }) => {
     await startGameViaPlayBall(page, { seed: "audiohome1" });
-    await expect(page.getByLabel("Music volume")).toHaveCount(1);
-    await page.getByLabel("Music volume").fill("0.35");
     const inGame = await openHeaderSettings(page);
-    await expect(inGame.getByLabel("Music volume")).toHaveValue("0.35");
-    await expect(page.getByLabel("Music volume")).toHaveCount(1);
-    await inGame.getByLabel("Music volume").fill("0.6");
+    const master = inGame.getByLabel("Music volume", { exact: true });
+    await expect(page.getByLabel("Music volume", { exact: true })).toHaveCount(1);
+    await master.fill("0.35");
     await page.getByTestId("header-close").click();
-    await expect(page.getByLabel("Music volume")).toHaveValue("0.6");
+
+    // The broadcast has a separate stadium mix. Neither its mute nor manager alerts
+    // should change the saved master level.
+    await openClassicPanel(page, "Broadcast settings");
+    const mixer = page.getByTestId("broadcast-settings");
+    const stadium = mixer.getByLabel("Stadium music volume");
+    const alerts = mixer.getByLabel("Manager alerts volume");
+    await stadium.fill("60");
+    await alerts.fill("0.35");
+    const mute = mixer.getByRole("button", { name: "Mute stadium music" });
+    const alertsMute = mixer.getByRole("button", { name: "Mute manager alerts" });
+    await mute.press("Enter");
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    await expect(stadium).toHaveValue("0");
+    await expect(alerts).toHaveValue("0.35");
+    await alertsMute.click();
+    await expect(alerts).toHaveValue("0");
+    await mute.press("Space");
+    await expect(stadium).toHaveValue("60");
+    await expect(alertsMute).toHaveAttribute("aria-pressed", "true");
+    await alertsMute.click();
+    await expect(alerts).toHaveValue("0.35");
+    await page.getByRole("button", { name: "Close broadcast settings" }).click();
+
+    await openHeaderSettings(page);
+    await expect(master).toHaveValue("0.35");
+    await master.fill("0.6");
+    await page.getByTestId("header-close").click();
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
     const panel = await openHeaderSettings(page);
