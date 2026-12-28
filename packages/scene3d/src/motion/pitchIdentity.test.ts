@@ -42,7 +42,7 @@ describe.each(["R", "L"] as const)("%s-handed delivery", (side) => {
   });
 
   it("keeps the hands together during the gather for every delivery style", () => {
-    for (const name of [windup, stretch]) {
+    for (const name of [windup, stretch] as const) {
       for (let i = 0; i <= 16; i++) {
         const style = i / 16;
         const params = { side, style };
