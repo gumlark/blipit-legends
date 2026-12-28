@@ -17,6 +17,7 @@ import type {
   ActorSegment,
   ActorTrack,
   PathKey,
+  ReachConstraint,
   ShotKind,
 } from "@blipit/scene3d/timeline/types";
 import { resolvePlayerHandedness } from "@feat/gameplay/context/handednessMatchup";
@@ -38,6 +39,8 @@ export interface StagePlayer {
   throws: "L" | "R";
   hasBat: boolean;
   equipment: ActorTrack["equipment"];
+  /** End of the catcher's return, relative to the cut between pitches. */
+  returnCatch?: { segment: ActorSegment; reach: ReachConstraint };
   /** A retiring hitter still in stride at the cut, in the next play's time. */
   exitWalk?: { path: PathKey[]; step: ActorSegment; atDoor: number };
   /** Has a ball to warm up with. */
@@ -92,6 +95,7 @@ const exitWalk = (track: ActorTrack, t: number, team: 0 | 1): StagePlayer["exitW
 
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   const { event } = script;
+  const last = script.ball[script.ball.length - 1];
   const halfOver = "endsHalf" in event && event.endsHalf;
   // Whoever has a ball at that moment, or is about to catch it.
   const holders = new Set(
@@ -119,6 +123,26 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     const at: GroundPoint = distance([x, z], root.at) > CARRIED ? [x, z] : root.at;
     const player: StagePlayer = { role, team, playerId, throws, equipment, at, yaw, hasBat };
     if (
+      role === "P" &&
+      event.kind === "pitch" &&
+      !event.result &&
+      last?.kind === "held" &&
+      last.by === role &&
+      last.hand === "glove" &&
+      last.t0 <= t
+    ) {
+      const caught = track.segments.find(
+        (s) => s.motion === "field_catch_chest" && s.t0 <= last.t0 && s.t1 > t,
+      );
+      const reach = track.reaches.find((r) => r.hand === "glove" && r.t === last.t0);
+      if (caught && reach) {
+        player.returnCatch = {
+          segment: { ...caught, t0: 0, t1: caught.t1 - t, offset: caught.offset + (t - caught.t0) },
+          reach: { ...reach, t: reach.t - t },
+        };
+      }
+    }
+    if (
       role === "batter" &&
       hasBat &&
       !halfOver &&
@@ -135,7 +159,6 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
       const { at, yaw } = sampleRoot(track, t);
       return { role: track.role, at, yaw };
     });
-  const last = script.ball[script.ball.length - 1];
   const strikeout =
     event.kind === "pitch" &&
     event.result === "strikeout" &&

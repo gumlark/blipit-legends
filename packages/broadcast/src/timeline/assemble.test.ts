@@ -1,9 +1,17 @@
-import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { distance, onDeckSpot, RUBBER, yawToward } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
+import { jointsOf } from "@blipit/scene3d/motion";
+import { REFERENCE_HEIGHT } from "@blipit/scene3d/motion/physique";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
-import { sampleActor, sampleRoot, toWorld, turnBy } from "@blipit/scene3d/timeline/sampling";
+import {
+  sampleActor,
+  sampleBall,
+  sampleRoot,
+  toWorld,
+  turnBy,
+} from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
@@ -115,6 +123,65 @@ it("turns before walking back up the mound and plants both feet before taking th
   expect(distance(atCut.at, RUBBER)).toBeLessThan(0.001);
   expect(Math.abs(atCut.yaw)).toBeLessThan(0.02);
 });
+
+it.each([
+  ["L", 160],
+  ["R", 215],
+] as const)(
+  "keeps the return catch through the turn to walk back (%s, %i cm)",
+  async (side, heightCm) => {
+    const [first, next] = recordedGame(42, 2, await loadGameEngine()).filter(
+      (e) => e.kind === "pitch",
+    );
+    const id = first.pitcherId!;
+    const show = (pitch: typeof first, stage: ReturnType<typeof stageAfter> | null) =>
+      buildPlayScript(
+        {
+          ...pitch,
+          before: {
+            ...pitch.before,
+            handednessByTeam: [{}, { [id]: side }],
+            playerOverrides: [{}, { [id]: { physical: { heightCm, bulk: 0, softness: 0.3 } } }],
+          },
+        },
+        { stage, pacing: "realistic", fromStands: true, movement: currentMovement },
+      );
+    const caught = show(first, null);
+    const reset = show(next, stageAfter(caught));
+    const pitcher = reset.actors.find((a) => a.role === "P")!;
+    const walk = pitcher.segments.find((s) => s.motion === "walk")!;
+    expect(pitcher.throws).toBe(side);
+    expect(pitcher.physique.height * REFERENCE_HEIGHT).toBeCloseTo(heightCm);
+    expect(reset.skips).toBeFalsy();
+    const points = (script: typeof caught, t: number) => {
+      const arm = script.actors.find((a) => a.role === "P")!;
+      const { pose, root, scale } = sampleActor(arm, t);
+      const joints = jointsOf(pose);
+      return [
+        toWorld(root, scale, joints.hand_l),
+        toWorld(root, scale, joints.hand_r),
+        toWorld(root, scale, joints.foot_l),
+        toWorld(root, scale, joints.foot_r),
+        sampleBall(script, t)!,
+      ];
+    };
+    const gap = (before: Vec3[], after: Vec3[]) =>
+      Math.max(...before.map((p, i) => Math.hypot(...p.map((v, j) => v - after[i][j]))));
+    // From a seat there is no camera cut to hide a snap back to standing.
+    const start = points(reset, 0);
+    expect(gap(points(caught, caught.duration), start)).toBeLessThan(0.001);
+    let last = start;
+    let largest = 0;
+    for (let i = 1; i / 120 < walk.t1 + 0.3; i++) {
+      const now = points(reset, i / 120);
+      largest = Math.max(largest, gap(last, now));
+      last = now;
+    }
+    expect(largest).toBeLessThan(0.05);
+    expect(points(reset, 0)).toEqual(start);
+    expect(plantedDrift(pitcher, walk.t1)).toBeLessThan(0.02);
+  },
+);
 
 it("finishes the closing step before changing the pitcher's stance at brisk speed", () => {
   // Seed 42, play 6 used to blend the shuffle straight into the set with both cleats down.

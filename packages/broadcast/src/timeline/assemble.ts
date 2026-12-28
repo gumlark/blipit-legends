@@ -141,6 +141,13 @@ const backToRubber = (
   }
   const pitcher = draft.add({ ...member, at: origin.at, yaw: origin.yaw, idle: "stand" });
   const t0 = pitcher.face(start, heading);
+  // Finish gathering the return and keep the hands together through the
+  // pivot. The glove still eases away from the catch point after the cut.
+  const caught = origin.returnCatch;
+  if (caught && caught.segment.t1 <= t0 && origin.throws === member.side) {
+    pitcher.track.segments[0] = { ...caught.segment, t1: t0 };
+    pitcher.track.reaches.push(caught.reach);
+  }
   pitcher.go({ t0, t1: t0 + walk, via: [member.at], yaw: member.yaw });
   // Neither a return throw nor an idle gesture should interrupt the final turn.
   pitcher.loop("stand", pitcher.arrival);
