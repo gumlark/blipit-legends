@@ -4,8 +4,10 @@ import * as React from "react";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import ShirtNumber from "@shared/components/ShirtNumber";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
+import { getGameMoment, subscribeToGameMoment } from "@shared/utils/gameMoment";
 import { appLog } from "@shared/utils/logger";
 import {
   computeBattingStatsFromLogs,
@@ -17,10 +19,12 @@ import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbe
 import { SrOnly } from "../LineScore/styles";
 import PlayerDetails, { type BatterStat } from "./PlayerDetails";
 import {
+  AtBat,
   ErrorsNote,
   ModeToggle,
   PanelHeadingRow,
   PanelToggle,
+  StatsScroll,
   StatsTable,
   StatsTableTd,
   StatsTableTh,
@@ -75,6 +79,10 @@ const StatCells: React.FunctionComponent<{ stats: BatterStat }> = ({ stats }) =>
 
 const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ activeTeam = 0 }) => {
   const {
+    atBat,
+    batterIndex,
+    gameOver,
+    outs,
     playLog,
     strikeoutLog,
     outLog,
@@ -87,6 +95,18 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     slotHistory,
     errorLog,
   } = useGameContext();
+  const gate = usePresentationGate();
+  const moment = React.useSyncExternalStore(subscribeToGameMoment, getGameMoment);
+  // Use the displayed lineup only. A roster fallback on an old save doesn't tell us who is up.
+  const liveSlot =
+    !gameOver &&
+    outs < 3 &&
+    activeTeam === atBat &&
+    !gate?.hideLiveBatter &&
+    (moment === null || moment === "play" || moment === "decision")
+      ? batterIndex[activeTeam]
+      : null;
+
   const teamDoc = useTeamWithRoster(teams[activeTeam]);
   const [collapsed, setCollapsed] = React.useState(false);
   const [selectedSlot, setSelectedSlot] = React.useState<number | null>(null);
@@ -280,56 +300,61 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
       </PanelHeadingRow>
       {!collapsed && (
         <>
-          <StatsTable data-testid="batting-stats-table">
-            <thead>
-              <tr>
-                <StatsTableTh>#</StatsTableTh>
-                <StatsTableTh>Pos</StatsTableTh>
-                <StatsTableTh>AB</StatsTableTh>
-                <StatsTableTh>H</StatsTableTh>
-                <StatsTableTh>BB</StatsTableTh>
-                <StatsTableTh>K</StatsTableTh>
-                <StatsTableTh>RBI</StatsTableTh>
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: 9 }, (_, i) => i + 1).map((num) => {
-                const s = getSlotStats(num);
-                return (
-                  <React.Fragment key={num}>
-                    <StatsTableTr
-                      $selected={selectedSlot === num}
-                      onClick={() => handleRowSelect(num)}
-                      onKeyDown={(e: React.KeyboardEvent<HTMLTableRowElement>) =>
-                        handleRowKeyDown(e, num)
-                      }
-                      tabIndex={0}
-                      role="row"
-                      aria-selected={selectedSlot === num}
-                      data-testid={`batter-row-${num}`}
-                    >
-                      <StatsTableTd>
-                        <ShirtNumber value={numbers.get(lineupIds[num - 1])} />
-                        {slotNames[num - 1] ?? num}
-                      </StatsTableTd>
-                      <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
-                      <StatCells stats={s} />
-                    </StatsTableTr>
-                    {formerHitters(num).map((id) => (
-                      <StatsTableTr key={id} data-testid={`former-batter-row-${num}`}>
+          <StatsScroll role="region" aria-label="Batting statistics">
+            <StatsTable data-testid="batting-stats-table">
+              <thead>
+                <tr>
+                  <StatsTableTh>#</StatsTableTh>
+                  <StatsTableTh>Pos</StatsTableTh>
+                  <StatsTableTh>AB</StatsTableTh>
+                  <StatsTableTh>H</StatsTableTh>
+                  <StatsTableTh>BB</StatsTableTh>
+                  <StatsTableTh>K</StatsTableTh>
+                  <StatsTableTh>RBI</StatsTableTh>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 9 }, (_, i) => i + 1).map((num) => {
+                  const s = getSlotStats(num);
+                  const batting = liveSlot === num - 1 && Boolean(lineupOrder[activeTeam][num - 1]);
+                  return (
+                    <React.Fragment key={num}>
+                      <StatsTableTr
+                        $selected={selectedSlot === num}
+                        $batting={batting}
+                        onClick={() => handleRowSelect(num)}
+                        onKeyDown={(e: React.KeyboardEvent<HTMLTableRowElement>) =>
+                          handleRowKeyDown(e, num)
+                        }
+                        tabIndex={0}
+                        role="row"
+                        aria-selected={selectedSlot === num}
+                        data-testid={`batter-row-${num}`}
+                      >
                         <StatsTableTd>
-                          <ShirtNumber value={numbers.get(id)} />
-                          {playerOverrides[activeTeam][id]?.nickname?.trim() || `Batter ${num}`}
+                          <ShirtNumber value={numbers.get(lineupIds[num - 1])} />
+                          {slotNames[num - 1] ?? num}
+                          {batting && <AtBat>At bat</AtBat>}
                         </StatsTableTd>
                         <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
-                        <StatCells stats={gameStats[id] ?? emptyBatterStat()} />
+                        <StatCells stats={s} />
                       </StatsTableTr>
-                    ))}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </StatsTable>
+                      {formerHitters(num).map((id) => (
+                        <StatsTableTr key={id} data-testid={`former-batter-row-${num}`}>
+                          <StatsTableTd>
+                            <ShirtNumber value={numbers.get(id)} />
+                            {playerOverrides[activeTeam][id]?.nickname?.trim() || `Batter ${num}`}
+                          </StatsTableTd>
+                          <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
+                          <StatCells stats={gameStats[id] ?? emptyBatterStat()} />
+                        </StatsTableTr>
+                      ))}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </StatsTable>
+          </StatsScroll>
           {statsMode === "game" && errors && (
             <ErrorsNote data-testid="errors-note">
               <strong aria-hidden="true">E:</strong>
