@@ -2,6 +2,17 @@
 
 **Proposal for review.** Keep automatic questions on by default. Let managers call a play between pitches without waiting for a question.
 
+## Try the layout
+
+Open [the interactive preview](./manager-preview.html) from a local checkout. The picture comes from the game. The controls use disposable example data and a frozen clock.
+
+- Try Batting with Lee on first. Send him, then hold him and check when a bunt is available.
+- Switch to Fielding with the bases loaded. Check the remaining pitcher obligation and cancel the walk that would end the game.
+- Choose Question waiting, open Other calls, then press Escape. The question keeps its 6.2 seconds and focus returns to the same control.
+- Choose Play in progress. The controls should wait for the current play to finish.
+
+The example omits simulation, persistence and notifications. A live panel must read the presented game, recheck every choice at dispatch and release its hold without changing the manager's own pause.
+
 ## Opening Manager
 
 Use the existing **Manager** button in the broadcast controls, including fullscreen, radio, seats and player views. In Classic, put it beside Pause, before speed and sound. Keep it available when paused. Changing cameras never changes who manages. Tapping the picture reveals hidden controls without making a choice.
@@ -16,7 +27,7 @@ Visitors batting     Top 7    2–2
 Next pitch held
 [Steal second with Lee · 72%]
 [Bunt]            [Take]
-[Green light]     [Protect]
+[Swing at a good pitch]     [Short swing]
 ```
 
 The engine supplies available calls and reasons from the current position. Prompt thresholds govern automatic suggestions. Show a legal steal even below the prompt threshold. Respect disabled tactics and explain how to enable them in Settings. Avoid empty lists with a short reason such as “No runners on base.”
