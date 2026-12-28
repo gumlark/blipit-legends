@@ -145,7 +145,7 @@ export const setupFrom = (state: State, seed: number): Setup => ({
   gameId: state.gameInstanceId ?? "",
   seed,
   teams: [sheetFrom(state, 0), sheetFrom(state, 1)],
-  rules: { innings: 9, extraInningRunner: true },
+  rules: { innings: 9, extraInningRunner: true, pickoffs: true },
   umpires: state.umpires,
   ...(state.weather && { weather: weatherFrom(state.weather, state.timeOfDay) }),
   // For the 3D picture. Saves leave them out.
