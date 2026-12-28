@@ -203,7 +203,12 @@ export const directContact = (
     subject: "ball",
     ...(wide && { includeRunners: true }),
   });
-  const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
+  let chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
+  // A long bounce can still be several metres outside the outfielder's close-up.
+  // Hold the tracking shot a little longer, leaving the pickup on the next camera.
+  if (chase !== null && gathered !== null && down < gathered && chase > down) {
+    chase = Math.max(chase, Math.min(chase + 0.75, gathered - 0.4));
+  }
   if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
     // A look at the runner must leave time to see the catch or miss.
@@ -235,24 +240,44 @@ export const directContact = (
       favors: event.battingTeam,
     });
   }
-  // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing. A triple
-  // is about whether he keeps going, so it stays with him from second base on.
-  if (event.result === "double" || event.result === "triple") {
-    const race = draft.revealAt - (event.result === "triple" ? 5 : 2.2);
-    // Not before the ball is picked up, if that leaves time for the race to the bag.
-    const picked = Math.min(draft.revealAt - 1.6, (gathered ?? race) + 0.5);
-    draft.shot({ t: Math.max(down + 0.3, race, picked), kind: "runner", subject: "batter" });
-  }
-  // Keep the pickup and arm motion, then follow the throw back to the diamond.
-  // Waiting for the scorebook reveal can miss both the relay and the touch at first.
-  if ((event.result === "single" || event.result === "reached_on_error") && deep && under) {
-    const exchange = draft.ball.find(
+  const exchange =
+    deep &&
+    under &&
+    draft.ball.find(
       (part, index) =>
         part.kind === "held" &&
         part.by === under &&
         part.t0 >= contactAt &&
         draft.ball[index + 1]?.kind === "flight",
     );
+  // Extra-base hits end on the runner reaching the bag. A triple
+  // is about whether he keeps going, so it stays with him from second base on.
+  if (event.result === "double" || event.result === "triple") {
+    const race = draft.revealAt - (event.result === "triple" ? 5 : 2.2);
+    // Not before the ball is picked up, if that leaves time for the race to the bag.
+    const picked = Math.min(draft.revealAt - 1.6, (gathered ?? race) + 0.5);
+    let close = Math.max(down + 0.3, race, picked);
+    // When a relay overlaps the turn into second, keep both runners and the
+    // throw together, then go tight once the cutoff man has the ball.
+    if (event.result === "double" && exchange) {
+      const wide = exchange.t1 + 0.06;
+      const caught = draft.ball.find((part) => part.kind === "held" && part.t0 >= wide);
+      if (
+        caught &&
+        wide <= close &&
+        caught.t0 > close &&
+        caught.t0 - wide >= SHORTEST &&
+        caught.t0 + CATCH_SEEN <= draft.revealAt - SHORTEST
+      ) {
+        draft.shot({ t: wide, kind: "infield_action", subject: "ball", includeRunners: true });
+        close = caught.t0 + CATCH_SEEN;
+      }
+    }
+    draft.shot({ t: close, kind: "runner", subject: "batter" });
+  }
+  // Keep the pickup and arm motion, then follow the throw back to the diamond.
+  // Waiting for the scorebook reveal can miss both the relay and the touch at first.
+  if ((event.result === "single" || event.result === "reached_on_error") && deep && under) {
     if (exchange) {
       draft.shot({
         t: exchange.t1 + 0.06,

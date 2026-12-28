@@ -1,6 +1,6 @@
 import { CameraRig, onAir } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
-import { sampleBall } from "@blipit/scene3d/timeline/sampling";
+import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { customTeamToHandednessMap } from "@feat/customTeams/adapters/customTeamAdapter";
 import { demoTeamInput } from "@feat/customTeams/generation/demoRoster";
 import { DEMO_TEAMS } from "@feat/customTeams/generation/demoTeams";
@@ -43,10 +43,14 @@ const fps = 60;
 
 function follow(script: PlayScript, from: number, through: number) {
   const contact = contactOf(script);
+  expect(Number.isFinite(contact)).toBe(true);
   for (const aspect of screens) {
     const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
     const rig = new CameraRig(camera);
     let frames = 0;
+    let previous:
+      | { shot: ReturnType<typeof onAir>["shot"]; facing: Vector3; fov: number }
+      | undefined;
     // Start at script zero so the operator has the same lens history through every cut.
     for (let frame = 0; frame / fps <= contact + through; frame++) {
       const time = frame / fps;
@@ -60,6 +64,37 @@ function follow(script: PlayScript, from: number, through: number) {
       if (!ball) throw Error("Missing ball at " + label);
       const p = new Vector3(...ball).project(camera);
       expect(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)), label).toBeLessThan(1);
+      // Use the same pan and zoom limits as cameras.test.ts. A cut is a new shot.
+      const facing = camera.getWorldDirection(new Vector3());
+      if (previous?.shot === shot) {
+        const sweep = (facing.angleTo(previous.facing) * 180) / Math.PI;
+        expect((sweep * fps) / camera.fov, label).toBeLessThan(2.6);
+        expect(Math.abs(Math.log2(camera.fov / previous.fov)) * fps, label).toBeLessThan(5.5);
+      }
+      previous = { shot, facing, fov: camera.fov };
+      if (shot.kind === "infield_high" && shot.subject === "2B") {
+        const umpire = script.actors.find((a) => a.role === "ump_second")!;
+        const [x, z] = sampleRoot(umpire, time).at;
+        const v = new Vector3(x, 0.8, z).project(camera);
+        expect(
+          Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)),
+          label + " umpire",
+        ).toBeLessThan(1);
+      }
+      if (shot.includeRunners) {
+        for (const actor of script.actors) {
+          if (actor.role !== "batter" && !actor.role.startsWith("runner_")) continue;
+          if (time < actor.visible[0] || time > actor.visible[1]) continue;
+          const [x, z] = sampleRoot(actor, time).at;
+          for (const height of [0, 2]) {
+            const v = new Vector3(x, height, z).project(camera);
+            expect(
+              Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)),
+              label + " " + actor.role,
+            ).toBeLessThan(1);
+          }
+        }
+      }
     }
     expect(frames).toBeGreaterThan(0);
   }
@@ -77,11 +112,14 @@ it("frames the pickups, catches and pickoff in the stock exhibition from qa-621"
     return director.frame()!.script;
   };
   const single = play(7, 1, "single");
-  follow(single, 3.1, 6.05);
+  follow(single, 0.32, 6.05);
   const first = play(10, 2, "ground_out");
   follow(first, 0.32, 3.92);
   const force = play(25, 2, "fielders_choice");
-  follow(force, 3.16, 3.35);
+  follow(force, 0.32, 4.5);
+  expect(onAir(force, contactOf(force) + 3.2).shot.includeRunners).toBe(true);
+  expect(onAir(force, contactOf(force) + 3.7).shot.includeRunners).toBe(true);
+  expect(onAir(force, contactOf(force) + 3.93).shot.subject).toBe("2B");
   playThroughPitch(game, 27);
   game.pitch();
   expect(game.events().at(-1)).toMatchObject({ kind: "pickoff", pickoff: { base: 1 } });
@@ -92,7 +130,10 @@ it("frames the pickups, catches and pickoff in the stock exhibition from qa-621"
     before: { outs: 1 },
     after: { score: [1, 0] },
   });
-  follow(patel, 4.4, 6.55);
+  follow(patel, 0.32, 7.8);
+  const hit = contactOf(patel);
+  expect(onAir(patel, hit + 7.68).shot.includeRunners).toBe(true);
+  expect(onAir(patel, hit + 8.4).shot).toMatchObject({ kind: "runner", subject: "batter" });
   playThroughPitch(game, 43);
   game.pitch();
   expect(game.events().at(-1)).toMatchObject({
