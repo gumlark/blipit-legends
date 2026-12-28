@@ -64,6 +64,16 @@ it("attributes each completed game and double play once without affecting the se
   expect(report.pitching.starter!.runs! + report.pitching.relief!.runs!).toBe(games.all?.runs);
   const dp = (key: string) => report.turns[key]?.dp ?? 0;
   expect(dp("force") + dp("otherGround") + dp("otherPlay")).toBe(season.doublePlays.value * 8);
+  const evidence = report.turns.twoOutEvidence;
+  const pivots = report.turns.pivotEvidence;
+  expect(evidence?.n ?? 0).toBe(season.doublePlays.value * 8);
+  expect(pivots?.n ?? 0).toBe(report.turns.force?.pivot ?? 0);
+  for (const [row, keys] of [
+    [evidence, ["supported", "interveningError", "ambiguousMisplay", "incomplete"]],
+    [pivots, ["attempts", "elsewhere", "noRelease", "incomplete", "uncertain"]],
+  ] as const) {
+    expect(keys.reduce((total, key) => total + (row?.[key] ?? 0), 0)).toBe(row?.n ?? 0);
+  }
   expect(report.advances.batterTo3?.n).toBeGreaterThan(0);
   expect(report.touched.second).toBeGreaterThan(0);
   expect(report.touched.third).toBeLessThanOrEqual(report.touched.second);

@@ -4,6 +4,7 @@ import { gapMetres, rounded } from "./balanceTracks";
 import { problemsIn } from "./check";
 import { add, type Counts, GameGroups } from "./gameGroups";
 import { SeasonTally } from "./majors";
+import { pivotEvidence, twoOutEvidence } from "./turnEvidence";
 
 type End = EventOf<"playOver">;
 type Fielded = EventOf<"fielded">;
@@ -159,6 +160,7 @@ export class BalanceReport extends GameGroups {
     speed: number,
   ): void {
     const two = e.ruling.outs.length === 2;
+    if (two) add(this.turns, "twoOutEvidence", twoOutEvidence(steps, e.ruling.outs, e.errors));
     const ground =
       e.launch &&
       e.launch.angle < 10 &&
@@ -179,6 +181,8 @@ export class BalanceReport extends GameGroups {
     );
     const pivot =
       first?.at === 2 && first.how === "force" && (!atFirst || atFirst.tick > first.tick);
+    if (pivot)
+      add(this.turns, "pivotEvidence", pivotEvidence(steps, first, e.batter, e.ruling.outs[1]));
     const attempt = pivot ? throws.find((s) => s.to === 1 && s.tick >= first.tick) : undefined;
     const row = {
       n: 1,
