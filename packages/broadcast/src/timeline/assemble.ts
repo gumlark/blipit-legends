@@ -130,6 +130,9 @@ const backToRubber = (
         to: member.at,
         yaw: member.yaw,
       });
+      // The shuffle rounds its exit angle. Square up on the rubber and let
+      // the closing step settle before the sign or set changes the stance.
+      pitcher.face(pitcher.arrival, member.yaw);
       return false;
     }
     draft.add({ ...member, idle: "stand" });

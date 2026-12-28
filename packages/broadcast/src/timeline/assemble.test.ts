@@ -115,3 +115,25 @@ it("turns before walking back up the mound and plants both feet before taking th
   expect(distance(atCut.at, RUBBER)).toBeLessThan(0.001);
   expect(Math.abs(atCut.yaw)).toBeLessThan(0.02);
 });
+
+it("finishes the closing step before changing the pitcher's stance at brisk speed", () => {
+  // Seed 42, play 6 used to blend the shuffle straight into the set with both cleats down.
+  let stage: ReturnType<typeof stageAfter> | null = null;
+  let checked = 0;
+  for (const event of playGame(42).events.slice(0, 7)) {
+    const script = buildPlayScript(event, { stage, pacing: "brisk" });
+    stage = stageAfter(script);
+    const pitcher = script.actors.find((actor) => actor.role === "P")!;
+    const step = pitcher.segments.find((seg) => seg.motion === "field_shuffle");
+    if (!step) continue;
+    const next = pitcher.segments.find(
+      (seg) => seg.t0 >= step.t1 && seg.motion.startsWith("pitch_"),
+    );
+    if (!next) continue;
+    // The sampler merges idle poses shorter than 0.2s with the following motion.
+    expect(next.t0 - step.t1, "play " + event.seq).toBeGreaterThanOrEqual(0.2);
+    expect(Math.abs(sampleRoot(pitcher, next.t0).yaw)).toBeLessThan(0.001);
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(0);
+});
