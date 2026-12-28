@@ -2,9 +2,13 @@
 
 Start from the [3.0 player guide](whats-new-3.0.md) and [release plan](whats-next.md). GitHub release v3.0.0 and the public version files pointed to `dd6d68e` on December 27, 2026. The linked pull requests track subsequent work. Check the latest head and review threads before picking up a branch.
 
-## Next release
+## Released fixes
 
-Include #608 and #610 after their checks and reviews. Confirm both change notes on the release branch. Keep experiments separate.
+The shift changes in #608 shipped in 3.0.1. The return throw, run through first and early bounce calls from #610 shipped in 3.0.2. Verified version 3.0.2 at `f9d285c` on both public Legends hosts and protected staging. The TV and radio reviewer update in #612 also landed.
+
+## Full QA review
+
+Give everyone a copy of the [category scorecard](qa-scorecard.md). Keep the actual and simulated reviews separate. Use [#611](https://github.com/gumlark/blipit-legends/pull/611) for the active coverage checklist, including update recovery, player clipping, field crew, attendance, half-inning pacing and pitcher eligibility.
 
 ## Performance and camera review
 
