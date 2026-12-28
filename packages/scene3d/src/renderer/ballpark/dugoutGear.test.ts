@@ -1,3 +1,4 @@
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { battingHelmet, benchTowel, mitt, towel } from "./dugoutGear";
@@ -63,6 +64,60 @@ describe("gear behind the batter", () => {
     expect(ring.size).toBeGreaterThan(8);
     geometry.dispose();
   });
+  it("leaves the shelf visible below the helmet lining and recesses the back", () => {
+    const mesh = new MeshBuilder();
+    battingHelmet(mesh, [0, 0, 0], 0, "#182232");
+    const geometry = mesh.build();
+    const helmet = new Mesh(geometry, new MeshBasicMaterial());
+    const into = (y: number) =>
+      new Raycaster(new Vector3(0, y, 1), new Vector3(0, 0, -1)).intersectObject(helmet);
+    expect(into(0.02)).toHaveLength(0);
+    expect(into(0.08)[0]!.point.z).toBeLessThan(-0.09);
+    expect(geometry.index!.count / 3).toBeLessThanOrEqual(258);
+    geometry.dispose();
+    helmet.material.dispose();
+  });
+
+  it("curves the heel of the glove around both sides of the wrist", () => {
+    const mesh = new MeshBuilder();
+    mitt(mesh, [0, 0, 0], 0);
+    const geometry = mesh.build();
+    const glove = new Mesh(geometry, new MeshBasicMaterial());
+    const heel = (x: number) =>
+      new Raycaster(new Vector3(x, 0.032, 1), new Vector3(0, 0, -1)).intersectObject(glove)[0]!;
+    const centre = heel(0).point.z;
+    for (const side of [-1, 1]) {
+      const edge = heel(side * 0.06);
+      expect(centre - edge.point.z).toBeGreaterThan(0.015);
+      expect(side * edge.normal!.x).toBeGreaterThan(0.45);
+    }
+    expect(geometry.index!.count / 3).toBeLessThanOrEqual(296);
+    geometry.dispose();
+    glove.material.dispose();
+  });
+
+  it("rounds the towel lip and keeps the coil visible above the recessed cloth", () => {
+    const mesh = new MeshBuilder();
+    towel(mesh, [0, 0, 0], 0, "#305655");
+    const geometry = mesh.build();
+    const p = geometry.getAttribute("position");
+    const lip = new Set<string>();
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(p.getZ(i) - 0.12) < 1e-6 && Math.hypot(p.getX(i), p.getY(i) - 0.064) > 0.06)
+        lip.add([p.getX(i), p.getY(i)].map((x) => Math.round(x * 10000)).join("/"));
+    }
+    expect(lip.size).toBeGreaterThanOrEqual(16);
+    // Look along the roll. A ray through the seam should hit it in front of the cloth.
+    const roll = new Mesh(geometry, new MeshBasicMaterial());
+    const hits = new Raycaster(new Vector3(0.041, 0.064, 1), new Vector3(0, 0, -1)).intersectObject(
+      roll,
+    );
+    expect(hits[0]!.point.z - hits.at(-1)!.point.z).toBeGreaterThan(0.001);
+    roll.material.dispose();
+    expect(geometry.index!.count / 3).toBeLessThanOrEqual(168);
+    geometry.dispose();
+  });
+
   it("fits the shelf, leaving room for the next item in the same painted batch", () => {
     const mesh = new MeshBuilder();
     mitt(mesh, [0, 0, 0], 0.45);
