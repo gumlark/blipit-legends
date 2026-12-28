@@ -16,6 +16,7 @@ import type { Laundry } from "../renderer/scene/dirt";
 import { rostersOf } from "../renderer/scene/rosters";
 import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
+import { FrameBudget } from "./frameBudget";
 
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
@@ -207,7 +208,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     if (status.phase !== "ready") return;
     const { scene } = status;
     let last = performance.now();
-    let drawn = last;
+    let visited = last;
+    const budget = new FrameBudget();
+    let elapsed = 0;
     let frame = 0;
     const advance = (): number => {
       const now = performance.now();
@@ -221,7 +224,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let unseen = 0;
     let waited = 0;
     let broken = false;
-    const show = () => {
+    const show = (timestamp: number) => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.elapsed ?? 0) < scene.settingUp;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
@@ -230,35 +233,49 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (early) last = now;
       const shown = director.frame();
       const { clip, paused } = director.snapshot();
+      const still = paused && !clip;
+      const { camera, floating } = latest.current;
+      if (!still) elapsed += seconds;
+      if (
+        !budget.shouldDraw({
+          now: timestamp,
+          scene,
+          camera,
+          frame: shown,
+          still,
+          building,
+          continuous: !!clip || floating,
+        })
+      )
+        return;
       building = !!shown && !shown.replaying && scene.prepare(shown.script);
       // A highlight opens in the middle of a play, so its people must all be there first. The
       // last picture stays up behind the cover meanwhile.
-      if (clip && building && waited < LONGEST_WAIT) return;
-      const still = paused && !clip;
-      // Background frames are slow by design and say nothing about the device.
-      if (!document.hidden) scene.measure(seconds);
-      scene.render(
-        shown,
-        latest.current.camera,
-        still ? 0 : Math.min(seconds, 0.1),
-        still ? 0 : seconds + unseen,
-      );
-      unseen = 0;
+      if (clip && building && waited < LONGEST_WAIT) {
+        elapsed = 0;
+        return;
+      }
+      // Deliberate pauses, caps and background frames say nothing about the device.
+      if (!document.hidden && !still && !scene.manualLow) scene.measure(seconds);
+      scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
+      elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
-      drawn = performance.now();
     };
-    const draw = () => {
+    const draw = (timestamp = performance.now()) => {
       try {
-        show();
+        show(timestamp);
+        // A skipped picture is still a clock tick. Don't let the worker tick it again.
+        visited = performance.now();
       } catch (error) {
+        budget.reset();
         if (!broken) visitFailed(failureReason(error));
         broken = true;
         throw error;
       }
     };
-    const loop = () => {
+    const loop = (timestamp: number) => {
       frame = requestAnimationFrame(loop);
-      draw();
+      if (!document.hidden || latest.current.floating) draw(timestamp);
     };
     frame = requestAnimationFrame(loop);
     overdue.current = () => {
@@ -267,7 +284,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         return;
       }
       const wait = document.hidden ? BACKGROUND_GAP_MS : FRAME_OVERDUE_MS;
-      if (performance.now() - drawn >= wait) draw();
+      if (performance.now() - visited >= wait) draw();
     };
     const hidden = window.setInterval(() => {
       if (!document.hidden) return;
@@ -277,7 +294,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     // Even that timer slows down or stops in the background. The game waited meanwhile, so the
     // time away must not be made up for on return.
     const onVisibility = () => {
-      if (!document.hidden) last = performance.now();
+      budget.reset();
+      if (!document.hidden) last = visited = performance.now();
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
