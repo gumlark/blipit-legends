@@ -14,11 +14,11 @@ import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { ActorRole, Pacing } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 
-import type { ActorDraft } from "./actorDraft";
+import { type ActorDraft, runKeepsFacing } from "./actorDraft";
 import { coachCrosses } from "./coachWalk";
 import { behindRail, doorFor, lastPart, wayFromSeat, wayIn, wayOut } from "./dugoutWay";
 import { keepApart, spotAt } from "./keepApart";
-import { offsetBy, routeLength } from "./route";
+import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
@@ -558,14 +558,26 @@ export const assemble = (
     // Picked up along the way, someone is already facing where they go.
     const cutTo = distance(source, at) > 0.3;
     const next = plan && !plan.jogTo ? plan.route[1] : (still[0] ?? member.at);
-    // A runner keeps the helmet from their turn at bat, whoever pitches by now.
+    const going = inPlace ? member.yaw : yawToward(at, next);
+    // Still facing the wrong way, with no time to turn before they have to run.
+    // The feet cannot cross a turn that sharp, so the cut finds them already round.
+    const carried = cutTo ? undefined : origin?.yaw;
+    const leg = routeLength([at, ...still]);
+    const seconds = Math.max(0.05, Math.min(deadline, start + strollSeconds(leg)) - start);
+    const moved =
+      runner && carried !== undefined ? travel([at, ...still], { t0: 0, t1: seconds }) : null;
+    const keep =
+      carried !== undefined &&
+      (!runner ||
+        !moved ||
+        runKeepsFacing(carried, moved.keys[0].yaw ?? going, seconds, moved.topSpeed));
     const worn = runner ? origin?.equipment.earFlap : undefined;
     const enter = (): ActorDraft =>
       draft.add({
         ...member,
         equipment: worn ? { ...member.equipment, earFlap: worn } : member.equipment,
         at,
-        yaw: (cutTo ? null : origin?.yaw) ?? (inPlace ? member.yaw : yawToward(at, next)),
+        yaw: (keep ? carried : undefined) ?? moved?.keys[0].yaw ?? going,
         idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
       });
     const actor = enter();

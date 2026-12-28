@@ -104,6 +104,23 @@ const WALKING = 2.3;
 const gaitFor = (speed: number): MotionName =>
   speed < WALKING ? "walk" : speed < 5 ? "jog" : "run";
 
+/**
+ * Whether a run lasting `seconds` can set off still facing `carried`. A turn past `TURN_FIRST`
+ * has to happen on the spot first, and that needs a moment to spare. Without it the feet cross
+ * the way the body is still facing, further than an ankle turns.
+ */
+export const runKeepsFacing = (
+  carried: number,
+  heading: number,
+  seconds: number,
+  topSpeed: number,
+): boolean => {
+  const round = Math.abs(turnBy(0, heading - carried, 1));
+  if (round <= TURN_FIRST || topSpeed <= WALKING) return true;
+  const left = seconds - turnSeconds(round);
+  return left > LEISURE && (topSpeed * seconds) / left < HURRY;
+};
+
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
   readonly track: ActorTrack;
