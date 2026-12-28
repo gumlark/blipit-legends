@@ -120,6 +120,19 @@ export interface StealEvent extends PlayEventBase {
   endsGame: boolean;
 }
 
+/** A throw before delivery. The race uses engine bags (1–3), while moves use base indices (0–2). */
+export interface PickoffEvent extends PlayEventBase {
+  kind: "pickoff";
+  batterId: string;
+  pitcherId: string;
+  pickoff: EventOf<"pickoff">["pickoff"];
+  moves: RunnerMove[];
+  outs: number;
+  runs: number;
+  endsHalf: boolean;
+  endsGame: boolean;
+}
+
 interface Replacement extends PlayEventBase {
   team: 0 | 1;
   inId: string;
@@ -147,4 +160,10 @@ export interface SessionEvent extends PlayEventBase {
   kind: "session";
 }
 
-export type PlayEvent = PitchEvent | StealEvent | SubstitutionEvent | ShiftEvent | SessionEvent;
+export type PlayEvent =
+  | PitchEvent
+  | StealEvent
+  | PickoffEvent
+  | SubstitutionEvent
+  | ShiftEvent
+  | SessionEvent;

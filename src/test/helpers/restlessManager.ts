@@ -42,13 +42,48 @@ export const answersTo = (decision: Pending): GameAction[] => {
   }
 };
 
+/** A fresh throw must agree with the scorer. An earlier throw at this pitch number is not progress. */
+const newPickoff = (game: EngineGameFixture, lastSeq: number) => {
+  const event = game.events().at(-1);
+  if (event?.kind !== "pickoff" || event.seq <= lastSeq) return null;
+  const scored = game.session().running.book.plays.at(-1)?.pickoff;
+  const { runner, base, result } = event.pickoff;
+  return scored?.runner === runner && scored.base === base && scored.result === result
+    ? event
+    : null;
+};
+
 /** What has to be true of the game right after an answer. */
-const showsIn = (action: GameAction, before: State, after: State, lines: string[]): boolean => {
+const showsIn = (
+  action: GameAction,
+  before: State,
+  game: EngineGameFixture,
+  lines: string[],
+  lastSeq: number,
+): boolean => {
   const { payload } = action as { payload?: unknown };
+  const after = game.view();
+  const throwOver = newPickoff(game, lastSeq);
   switch (action.type) {
-    case "steal_attempt":
-      return lines.some((line) => line.startsWith("Steal attempt from"));
+    case "steal_attempt": {
+      if (!throwOver) return lines.some((line) => line.startsWith("Steal attempt from"));
+      const asked = before.pendingDecision;
+      if (asked?.kind !== "steal") return false;
+      const runner = before.baseRunnerIds[asked.base];
+      // The sign is still on unless that runner moved or was put out before delivery.
+      return (
+        !!runner &&
+        (game.session().running.game.now.going === runner ||
+          throwOver.moves.some((move) => move.playerId === runner && move.from !== move.to))
+      );
+    }
     case "bunt_attempt":
+      if (throwOver)
+        return (
+          throwOver.endsHalf ||
+          throwOver.endsGame ||
+          game.session().running.game.now.order === "bunt"
+        );
       return lines.includes("Batter squares to bunt...");
     case "intentional_walk":
       return lines.some((line) => line.endsWith("manager issues an intentional walk."));
@@ -80,6 +115,8 @@ const substitute = (
   );
   if (roll(2) === 0 && arms.length > 0) {
     const pitcherIdx = rosterPitchers[side].indexOf(pick(roll, arms));
+    // Only issue a change that the manager can legally make.
+    if (game.view().pitcherMinimumRemaining?.[side]) return null;
     const after = game.send({
       type: "make_substitution",
       payload: { teamIdx: side, kind: "pitcher", pitcherIdx },
@@ -166,10 +203,12 @@ export const playRestlessly = (seed: number, lost: string[]): number => {
       continue;
     }
     const { pendingDecision, decisionLog } = game.view();
+    const lastSeq = game.events().at(-1)?.seq ?? 0;
     if (!pendingDecision) {
       const { pitchKey } = game.pitch(choices);
       const { pendingDecision: asked } = game.view();
-      if (pitchKey === before.pitchKey && !asked) lost.push(`seed ${seed}: the game stood still`);
+      if (pitchKey === before.pitchKey && !asked && !newPickoff(game, lastSeq))
+        lost.push(`seed ${seed}: the game stood still`);
       continue;
     }
     const action = pick(roll, [...answersTo(pendingDecision), { type: "skip_decision" }]);
@@ -177,7 +216,7 @@ export const playRestlessly = (seed: number, lost: string[]): number => {
     const asked = game.view();
     const after = game.send(action);
     const logged = after.decisionLog.length > decisionLog.length;
-    const shown = showsIn(action, asked, after, game.log.slice(said));
+    const shown = showsIn(action, asked, game, game.log.slice(said), lastSeq);
     check(
       `${pendingDecision.kind} answered with ${action.type} ${JSON.stringify(action.payload)}`,
       logged && shown && after.pendingDecision !== pendingDecision,

@@ -33,8 +33,10 @@ const OUTCOMES: Record<NonNullable<Play["call"]>, RecordedPitchOutcome> = {
   foul: "foul",
   inPlay: "in_play",
 };
-export const outcomeOf = ({ call }: Play): RecordedPitchOutcome =>
-  call ? OUTCOMES[call] : "intentional_walk";
+export const outcomeOf = ({ call, pitch, over }: Play): RecordedPitchOutcome | null => {
+  if (over.ruling.batter === "intentionalWalk") return "intentional_walk";
+  return pitch && call ? OUTCOMES[call] : null;
+};
 
 const withSide = <T>(pair: [T, T], side: Side, value: T): [T, T] =>
   side === 0 ? [value, pair[1]] : [pair[0], value];
@@ -43,7 +45,9 @@ const withSide = <T>(pair: [T, T], side: Side, value: T): [T, T] =>
 const WALKED_AT = { x: 3, y: 0.5 };
 const toHundredths = (n: number): number => Math.round(n * 100) / 100;
 
-export const pitchRecord = (view: State, play: Play): PitchRecord => {
+const pitchRecord = (view: State, play: Play): PitchRecord | null => {
+  const outcome = outcomeOf(play);
+  if (!outcome) return null;
   const { over, pitch, bunt } = play;
   const pitching = (1 - over.batting) as Side;
   const pitcherHand = resolvePitcherHandedness(
@@ -64,7 +68,7 @@ export const pitchRecord = (view: State, play: Play): PitchRecord => {
     batterSide,
     pitcherHand,
     pitchType: pitch && !bunt ? pitch.flight.kind : null,
-    outcome: outcomeOf(play),
+    outcome,
     bunt,
     balls: view.balls,
     strikes: view.strikes,
@@ -78,7 +82,7 @@ export const pitchRecord = (view: State, play: Play): PitchRecord => {
 /** The errors of one play, as the scoreboard counts them. */
 const errorsIn = (view: State, play: Play): ErrorEntry[] =>
   play.over.errors.map((id) => {
-    const dropped = wasInAir(play) ? "drop" : "bobble";
+    const dropped = play.over.pickoff || wasInAir(play) ? "drop" : "bobble";
     return {
       inning: view.inning,
       team: (1 - play.over.batting) as Side,
@@ -98,7 +102,7 @@ export const recordPlay = (view: State, play: Play): State => {
   const rbi = battedIn(play);
   const entry: StrikeoutEntry = { team: batting, batterNum, playerId: batter };
 
-  const next: State = { ...view, hitType: hit };
+  const next: State = { ...view, hitType: play.over.pickoff ? view.hitType : hit };
   if (hit !== undefined) {
     const reached: PlayLogEntry = {
       ...entry,
@@ -124,7 +128,8 @@ export const recordPlay = (view: State, play: Play): State => {
 
   next.errorLog = [...view.errorLog, ...errorsIn(view, play)];
 
-  const isCaught = view.score[batting] + ruling.runs.length >= view.score[pitching];
+  const isCaught =
+    ruling.runs.length > 0 && view.score[batting] + ruling.runs.length >= view.score[pitching];
   const pitchers = view.pitcherGameLog[pitching].map((line) => {
     // A run counts against whoever let the runner on, even after leaving.
     const runs = ruling.runs.filter((run) => run.pitcher === line.pitcherId);
@@ -151,8 +156,11 @@ export const recordPlay = (view: State, play: Play): State => {
   });
   next.pitcherGameLog = withSide(view.pitcherGameLog, pitching, pitchers);
 
+  // A play on a runner can change the score and the outs without adding to the pitch chart.
+  const record = pitchRecord(view, play);
+  if (!record) return next;
   const startsAtBat = view.balls === 0 && view.strikes === 0;
-  next.atBatPitches = [...(startsAtBat ? [] : (view.atBatPitches ?? [])), pitchRecord(view, play)];
+  next.atBatPitches = [...(startsAtBat ? [] : (view.atBatPitches ?? [])), record];
   next.pitchKey = view.pitchKey + 1;
   return next;
 };

@@ -359,14 +359,30 @@ const baseLines = (play: Play, before: State): string[] => {
   return [...lines, ...runnersOut(others, play)];
 };
 
-/** Everything said about one pitch, or an intentional walk, up to the number of outs. */
+/** Everything said about one play, up to the number of outs. */
 export const playLines = (play: Play, before: State): string[] => {
-  const { ruling, batting } = play.over;
+  const { ruling, batting, pickoff } = play.over;
   const lines: string[] = [];
-  if (!play.pitch) {
+  if (pickoff) {
+    const runner = nameOf(before, batting, pickoff.runner);
+    const bag = BAGS[pickoff.base - 1];
+    lines.push(`${capital(fielderName(play, before, pickoff.pitcher))} throws to ${bag}.`);
+    if (pickoff.result === "out") lines.push(`${runner} is picked off at ${bag}!`);
+    else if (pickoff.result === "return") lines.push(`${runner} is back safely.`);
+    else {
+      if (pickoff.result === "excessDisengagement")
+        lines.push("Disengagement violation. Each runner advances one base.");
+      lines.push(...errorLines(play, before));
+      if (pickoff.result === "advance") {
+        const to = ruling.bases.findIndex((on) => on?.id === pickoff.runner);
+        if (to >= 0) lines.push(`${runner} advances to ${BAGS[to]}.`);
+      }
+      lines.push(...runsLine(ruling.runs.length));
+    }
+  } else if (ruling.batter === "intentionalWalk") {
     const team = before.teamLabels[batting === 0 ? 1 : 0];
     lines.push(`${team} manager issues an intentional walk.`, ...runsLine(ruling.runs.length));
-  } else {
+  } else if (play.pitch) {
     if (play.goingFrom !== null) lines.push(`Steal attempt from ${BASES[play.goingFrom]}...`);
     if (play.squared) lines.push("Batter squares to bunt...");
     const count = countLine(play, before);
