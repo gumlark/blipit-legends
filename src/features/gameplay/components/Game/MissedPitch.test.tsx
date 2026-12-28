@@ -76,6 +76,23 @@ afterEach(() => {
 });
 
 describe("reloading during a broadcast", () => {
+  it("reopens the stretch before the first delivery with an empty count and no recap", () => {
+    const tv = mount(opening());
+    const saved = tv.leave();
+    const restored = mount(saved);
+    expect(restored.shown()).toMatchObject({
+      inning: 7,
+      atBat: 1,
+      pitchKey: 184,
+      balls: 0,
+      strikes: 0,
+    });
+    expect(restored.held()).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(restored.onDispatch).not.toHaveBeenCalled();
+  });
+
   it("explains the first strike after the stretch once without throwing another pitch", () => {
     const tv = mount(opening());
     tv.strike();
