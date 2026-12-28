@@ -1,14 +1,17 @@
 """Offline production checks. Run with Python's unittest from this directory."""
 import hashlib
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
 from batch import conversation, groups
 from import_reviewed import add_reviewed
-from plan import sheet
+from plan import BOOTH, LEADS, TAIL, sheet
 
 
 class RecordingTests(unittest.TestCase):
@@ -105,6 +108,82 @@ class RecordingTests(unittest.TestCase):
                          [(1.4, 2), (1.4, 1), (1.3, 1), (1.4, 1)])
         with self.assertRaises(ValueError):
             list(groups([take], 0))
+
+    def test_remaining_takes_keeps_roles_separate_and_original_words(self):
+        manifest = dict(names=[], clips={
+            "play_by_play": {"Just once?": "w", "Home run!": "h", "Finished.": "f"},
+            "color": {"Just once?": "j"},
+        }, alternates={"play_by_play": {"Just once?": ["w2"], "Finished.": ["f2", "f3"]}})
+        out = Path("scratch")
+        takes = sheet(manifest, out, 13, remaining_takes=True)
+        calls = []
+        for take in takes:
+            role, = take["voices"]
+            rows = take["lines"]
+            self.assertEqual(rows[0], [role, LEADS[role]])
+            self.assertEqual(rows[-1], [role, TAIL])
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(rows[1][0], role)
+            voice = "jim" if role == "1" else "walt-tv-big" if rows[1][1] == "Home run!" else "walt-tv"
+            self.assertEqual(Path(take["voices"][role]).stem, voice)
+            calls.append(rows[1])
+        self.assertCountEqual(calls, [["0", "Just once?"], ["0", "Home run!"], ["0", "Home run!"],
+                                      ["1", "Just once?"], ["1", "Just once?"]])
+        self.assertEqual([t["seed"] for t in takes], list(range(13, 18)))
+        self.assertEqual(len({t["out"] for t in takes}), 5)
+        self.assertEqual(sheet(self.manifest, out, 13, remaining_takes=True)[0]["lines"][1],
+                         ["1", "just once"])
+
+    def test_remaining_order_and_scene_boundaries(self):
+        calls = {f"line {i}": str(i) for i in range(7)}
+        def plan(bank):
+            return sheet(dict(names=[], clips={"color": bank}), Path("scratch"), 17,
+                         lines=3, remaining_takes=True)
+        takes = plan(calls)
+        self.assertEqual(takes, plan(dict(reversed(list(calls.items())))))
+        self.assertEqual(len(takes), 6)
+        for start in (0, 3):
+            words = [t for row in takes[start:start + 3] for _, t in row["lines"][1:-1]]
+            self.assertCountEqual(words, calls.keys())
+
+    def test_remaining_rejects_reused_takes_and_reserved_lines(self):
+        for extras in ([self.original], ["other", "other"], ["one", "two", "three"]):
+            manifest = dict(self.manifest, alternates={"color": {"just once": extras}})
+            with self.assertRaises(ValueError):
+                sheet(manifest, self.source, 1, remaining_takes=True)
+        with self.assertRaises(ValueError):
+            sheet(dict(self.manifest, alternates={"color": {"unknown": ["new"]}}),
+                  self.source, 1, remaining_takes=True)
+        for text in [TAIL, *LEADS.values(), "Just once!"]:
+            bank = {"just once": "first", text: "second"}
+            with self.assertRaises(ValueError):
+                sheet(dict(names=[], clips={"color": bank}), self.source, 1, remaining_takes=True)
+
+    def test_remaining_cli_requires_a_new_output_and_a_single_mode(self):
+        out = self.source / "session"
+        cmd = [sys.executable, str(Path(__file__).with_name("plan.py")), str(out),
+               "--seed", "11", "--remaining-takes"]
+        conflict = subprocess.run(cmd + ["--sponsor-passes", "1"], capture_output=True)
+        self.assertEqual(conflict.returncode, 2)
+        self.assertFalse(out.exists())
+        subprocess.run(cmd, check=True, capture_output=True)
+        target = out / "takes.json"
+        before = target.read_bytes()
+        manifest = json.loads((BOOTH / "manifest.json").read_bytes())
+        self.assertEqual(json.loads(before), sheet(manifest, out, 11, remaining_takes=True))
+        self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+        self.assertEqual(target.read_bytes(), before)
+
+    def test_remaining_installed_catalogue(self):
+        manifest = json.loads((BOOTH / "manifest.json").read_bytes())
+        planned = sheet(manifest, self.source, 11, remaining_takes=True)
+        actual = Counter((role, text) for row in planned for role, text in row["lines"][1:-1])
+        expected = Counter()
+        for who, role in [("play_by_play", "0"), ("color", "1")]:
+            extras = manifest.get("alternates", {}).get(who, {})
+            for text in manifest["clips"][who]:
+                expected[role, text] = 2 - len(extras.get(text, []))
+        self.assertEqual(actual, expected)
 
     def test_plans_one_guarded_scene(self):
         takes = sheet(self.manifest, Path("scratch"), 13)
