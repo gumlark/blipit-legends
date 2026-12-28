@@ -1,0 +1,103 @@
+import { CameraRig, onAir } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { sampleBall } from "@blipit/scene3d/timeline/sampling";
+import { customTeamToHandednessMap } from "@feat/customTeams/adapters/customTeamAdapter";
+import { demoTeamInput } from "@feat/customTeams/generation/demoRoster";
+import { DEMO_TEAMS } from "@feat/customTeams/generation/demoTeams";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
+import { reinitSeed } from "@shared/utils/rng";
+import { PerspectiveCamera, Vector3 } from "three";
+import { expect, it } from "vitest";
+
+import type { TeamWithRoster } from "@storage/types";
+import { startEngineGame } from "@test/helpers/engine";
+import { customMatchup } from "@test/helpers/metricsTeams";
+import { playThroughPitch } from "@test/helpers/recordedGame";
+
+import { Director } from "../director/Director";
+import type { PlayScript } from "../timeline/playScript";
+
+const stock = async () => {
+  const club = (id: string) => {
+    const def = DEMO_TEAMS.find((d) => d.demoId === id)!;
+    return { ...demoTeamInput(def), id } as TeamWithRoster;
+  };
+  const away = club("ct_demo_lak"),
+    home = club("ct_demo_riv");
+  const { setup } = customMatchup(away, home);
+  return startEngineGame(
+    reinitSeed("37"),
+    {
+      ...setup,
+      handednessByTeam: [away, home].map(customTeamToHandednessMap),
+      umpires: umpiresForSeed("37"),
+      timeOfDay: "day",
+    },
+    await loadGameEngine(),
+  );
+};
+// First two are the measured Low canvases inside 390×844 and 1280×800 pages.
+const screens = [390 / 488, 1168 / 624, 390 / 844, 16 / 9];
+const fps = 60;
+
+function follow(script: PlayScript, from: number, through: number) {
+  const contact = contactOf(script);
+  for (const aspect of screens) {
+    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+    const rig = new CameraRig(camera);
+    let frames = 0;
+    // Start at script zero so the operator has the same lens history through every cut.
+    for (let frame = 0; frame / fps <= contact + through; frame++) {
+      const time = frame / fps;
+      rig.update({ script, time, replaying: false }, "auto", 1 / fps);
+      camera.updateMatrixWorld();
+      if (time < contact + from) continue;
+      frames++;
+      const { shot } = onAir(script, time);
+      const label = [script.event.seq, aspect, shot.kind, (time - contact).toFixed(3)].join(" / ");
+      const ball = sampleBall(script, time);
+      if (!ball) throw Error("Missing ball at " + label);
+      const p = new Vector3(...ball).project(camera);
+      expect(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)), label).toBeLessThan(1);
+    }
+    expect(frames).toBeGreaterThan(0);
+  }
+}
+
+it("frames the pickups, catches and pickoff in the stock exhibition from qa-621", async () => {
+  const game = await stock();
+  const play = (pitch: number, batter: number, result: string) => {
+    const event = playThroughPitch(game, pitch).findLast((e) => e.kind === "pitch");
+    if (!event || event.kind !== "pitch") throw Error("Missing pitch");
+    expect(event.batterId.endsWith("_lineup" + batter)).toBe(true);
+    expect(event.result).toBe(result);
+    const director = new Director("realistic");
+    director.enqueue([event]);
+    return director.frame()!.script;
+  };
+  const single = play(7, 1, "single");
+  follow(single, 3.1, 6.05);
+  const first = play(10, 2, "ground_out");
+  follow(first, 0.32, 3.92);
+  const force = play(25, 2, "fielders_choice");
+  follow(force, 3.16, 3.35);
+  playThroughPitch(game, 27);
+  game.pitch();
+  expect(game.events().at(-1)).toMatchObject({ kind: "pickoff", pickoff: { base: 1 } });
+  const patel = play(39, 6, "double");
+  expect(patel.event).toMatchObject({
+    inning: 2,
+    battingTeam: 0,
+    before: { outs: 1 },
+    after: { score: [1, 0] },
+  });
+  follow(patel, 4.4, 6.55);
+  playThroughPitch(game, 43);
+  game.pitch();
+  expect(game.events().at(-1)).toMatchObject({
+    kind: "pickoff",
+    pickoff: { base: 2 },
+    before: { balls: 2, strikes: 2 },
+  });
+}, 60000);
