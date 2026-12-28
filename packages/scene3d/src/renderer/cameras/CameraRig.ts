@@ -105,7 +105,9 @@ export class CameraRig {
       live.shot.kind === "infield_action" &&
       live.shot.includeRunners === true &&
       "result" in script.event &&
-      (script.event.result === "single" || script.event.result === "reached_on_error");
+      (script.event.result === "single" ||
+        script.event.result === "double" ||
+        script.event.result === "reached_on_error");
     const directing = own !== null || (mode === "auto" && (!replaying || wideReturn));
     let { kind } = directed;
     if (mode !== "auto") kind = mode;

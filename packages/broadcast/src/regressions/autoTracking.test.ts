@@ -42,7 +42,7 @@ const stock = async () => {
 const screens = [390 / 488, 1168 / 624, 390 / 844, 16 / 9];
 const fps = 60;
 
-function follow(script: PlayScript, from: number, through: number) {
+function follow(script: PlayScript, from: number, through: number, director?: Director) {
   const contact = contactOf(script);
   expect(Number.isFinite(contact)).toBe(true);
   for (const aspect of screens) {
@@ -52,10 +52,20 @@ function follow(script: PlayScript, from: number, through: number) {
     let previous:
       | { shot: ReturnType<typeof onAir>["shot"]; facing: Vector3; fov: number }
       | undefined;
-    // Start at script zero so the operator has the same lens history through every cut.
-    for (let frame = 0; frame / fps <= contact + through; frame++) {
-      const time = frame / fps;
-      rig.update({ script, time, replaying: false }, "auto", 1 / fps);
+    // Follow the same lens history through every cut, starting at script or clip start.
+    if (director) director.seekReplay(0);
+    const clip = director?.replay();
+    if (clip) {
+      expect(clip.from).toBeLessThan(contact + from);
+      expect(clip.to).toBeGreaterThanOrEqual(contact + through);
+    }
+    const start = clip?.from ?? 0;
+    const step = (clip?.rate ?? 1) / fps;
+    for (let frame = 0; start + frame * step <= contact + through; frame++) {
+      const view = director ? director.frame()! : { script, time: frame / fps, replaying: false };
+      const { time } = view;
+      rig.update(view, "auto", 1 / fps);
+      director?.advance(1 / fps);
       camera.updateMatrixWorld();
       if (time < contact + from) continue;
       frames++;
@@ -131,10 +141,23 @@ it("frames the pickups, catches and pickoff in the stock exhibition from qa-621"
     before: { outs: 1 },
     after: { score: [1, 0] },
   });
-  follow(patel, 0.32, 7.8);
+  follow(patel, 0.32, 8.02);
   const hit = contactOf(patel);
   expect(onAir(patel, hit + 7.68).shot.includeRunners).toBe(true);
   expect(onAir(patel, hit + 8.4).shot).toMatchObject({ kind: "runner", subject: "batter" });
+  const replay = new Director("realistic");
+  replay.enqueue([patel.event]);
+  for (let i = 0; i < 400 && !replay.snapshot().canReplay; i++) replay.advance(0.2);
+  replay.startReplay();
+  expect(replay.snapshot().clip?.kind).toBe("manual");
+  const clip = replay.replay()!;
+  const contact = contactOf(clip.script);
+  const relay = onAir(clip.script, contact + 7.68);
+  expect(relay.shot.includeRunners).toBe(true);
+  expect(clip.script.hit?.fielder).toBe("CF");
+  expect(relay.shot.t - contact).toBeCloseTo(6.5);
+  expect(onAir(clip.script, relay.until).shot).toMatchObject({ kind: "runner", subject: "batter" });
+  follow(clip.script, 6.5, relay.until - contact, replay);
   playThroughPitch(game, 43);
   game.pitch();
   expect(game.events().at(-1)).toMatchObject({
