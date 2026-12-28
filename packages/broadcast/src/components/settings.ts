@@ -10,6 +10,7 @@ import { useLocalStorage } from "usehooks-ts";
 
 import type { AudioChannel } from "../audio/types";
 import type { CommentaryStyle, VoiceEngineKind } from "../booth/types";
+import { SPEED_SLOW, SPEED_STEPS } from "./pacing";
 
 export type CameraChoice = "auto" | "free" | ShotKind;
 export type QualityChoice = "auto" | QualityLevel;
@@ -19,9 +20,18 @@ export type AnnouncerChoice = CommentaryStyle | "off";
 /** How to follow the game: television, sound alone, a seat in the stands, or somebody's own eyes. */
 export type Watching = "tv" | "radio" | "seat" | "eyes";
 
-/** Viewer preferences for 3D Broadcast. Independent of Classic's speed and volumes. */
+export type Presentation = "tv" | "field" | "audio";
+export type GameView = "classic" | "broadcast";
+type TVView = Exclude<Watching, "radio">;
+
+/** TV and Radio share one pace and mixer. The saved view vocabulary stays compatible. */
 export interface BroadcastSettings {
   watching: Watching;
+  /** Remember a deliberate change of picture separately from the active gameView. */
+  radioDisplay?: "field" | "audio";
+  lastTV?: TVView;
+  /** Only a mute applied automatically on entry may be lifted on leaving this view. */
+  quietView?: Watching;
   /** The announcers last used with each way of watching, once it has been left. */
   announcers: Partial<Record<Watching, AnnouncerChoice>>;
   /** Where the viewer sits. Null until they have chosen. */
@@ -178,6 +188,16 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     const known = ANNOUNCER_OPTIONS.find(({ value }) => value === announcers[way]);
     if (known) result.announcers[way] = known.value;
   }
+  if (source.radioDisplay === "audio" || source.radioDisplay === "field")
+    result.radioDisplay = source.radioDisplay;
+  if (source.lastTV === "tv" || source.lastTV === "seat" || source.lastTV === "eyes")
+    result.lastTV = source.lastTV;
+  if (
+    source.quietView === result.watching &&
+    result.muted.booth &&
+    result.announcers[result.watching] === "off"
+  )
+    result.quietView = result.watching;
   return result;
 };
 
@@ -212,33 +232,145 @@ export const playsAsRadio = (settings: BroadcastSettings, voice: VoiceEngineKind
   return voice !== "device" && voice !== "silent";
 };
 
+/** The user explicitly chose an announcer. Only this action may restore a zero level. */
 export const chooseAnnouncers = (
   settings: BroadcastSettings,
   choice: AnnouncerChoice,
 ): Partial<BroadcastSettings> => {
   const muted = { ...settings.muted, booth: choice === "off" };
-  if (choice === "off") return { muted };
+  // Off mutes the live booth without replacing its last voice. Only clear a
+  // view's automatic mute marker when one exists.
+  if (choice === "off") return settings.quietView ? { muted, quietView: undefined } : { muted };
+  const announcers = { ...settings.announcers, [settings.watching]: choice };
+  const selected = { muted, announcers, quietView: undefined };
   const { volumes } = settings;
   const booth = volumes.booth || DEFAULT_BROADCAST_SETTINGS.volumes.booth;
-  return { commentary: choice, muted, volumes: { ...volumes, booth } };
+  return { ...selected, commentary: choice, volumes: { ...volumes, booth } };
 };
 
-/**
- * Another way to follow the game, with the sound that belongs to it. The announcers are only the
- * starting point: somebody may well bring a radio to the ballpark, and finds it again next time.
- */
+/** A seat can start quiet without mistaking a viewer's own mute for that default. */
 export const chooseWatching = (
   settings: BroadcastSettings,
   watching: Watching,
 ): Partial<BroadcastSettings> => {
   if (watching === settings.watching) return {};
   const usual = { tv: "television", radio: "radio", seat: "off", eyes: "off" } as const;
-  const announcers = { ...settings.announcers, [settings.watching]: announcerChoice(settings) };
+  const { muted, announcers, watching: previous } = settings;
+  const choice = announcers[watching] ?? usual[watching];
+  const keepMute = muted.booth && settings.quietView !== previous;
+  const leaving = muted.booth ? (announcers[previous] ?? settings.commentary) : settings.commentary;
   return {
     watching,
-    announcers,
-    ...chooseAnnouncers(settings, announcers[watching] ?? usual[watching]),
+    announcers: { ...announcers, [previous]: leaving, [watching]: choice },
+    commentary: choice === "off" ? (watching === "radio" ? "radio" : "television") : choice,
+    muted: { ...muted, booth: keepMute || choice === "off" },
+    quietView: !keepMute && choice === "off" ? watching : undefined,
   };
+};
+
+/** Resolve stored preferences without rewriting a saved choice on a device with no WebGL. */
+export const presentationFor = (
+  view: GameView,
+  settings: Pick<BroadcastSettings, "watching">,
+  unavailableReason: string | null = null,
+): Presentation => {
+  if (view === "classic") return "field";
+  if (settings.watching === "radio") return "audio";
+  return unavailableReason === null ? "tv" : "field";
+};
+
+/** Called for a deliberate picture change. Radio with or without the field shares one mix. */
+export const choosePresentation = (
+  settings: BroadcastSettings,
+  target: Presentation,
+): { view: GameView; patch: Partial<BroadcastSettings> } => {
+  if (target === "tv") {
+    const patch: Partial<BroadcastSettings> =
+      settings.watching === "radio"
+        ? {
+            ...chooseWatching(settings, settings.lastTV ?? "tv"),
+            radioDisplay: settings.radioDisplay ?? "audio",
+          }
+        : {};
+    return { view: "broadcast", patch };
+  }
+  return {
+    view: target === "field" ? "classic" : "broadcast",
+    patch: {
+      ...chooseWatching(settings, "radio"),
+      ...(settings.watching !== "radio" && { lastTV: settings.watching }),
+      radioDisplay: target,
+    },
+  };
+};
+
+/** Legacy Classic and automatic fallbacks get the Radio mix without a storage write. */
+export const settingsForPresentation = (
+  settings: BroadcastSettings,
+  target: Presentation,
+): BroadcastSettings => {
+  const onRadio = settings.watching === "radio";
+  if (target === "tv" ? !onRadio : onRadio) return settings;
+  return { ...settings, ...choosePresentation(settings, target).patch };
+};
+
+/** Keeps edits to a derived Radio view from replacing the saved TV or park preferences. */
+export const settingsPatchForPresentation = (
+  stored: BroadcastSettings,
+  target: Presentation,
+  patch: Partial<BroadcastSettings>,
+): Partial<BroadcastSettings> => {
+  const presented = settingsForPresentation(stored, target);
+  if (presented === stored) return patch;
+
+  const result = { ...patch };
+  delete result.watching;
+  delete result.lastTV;
+  delete result.radioDisplay;
+  delete result.quietView;
+
+  if (patch.announcers) {
+    const changed: Partial<BroadcastSettings["announcers"]> = {};
+    for (const { value: way } of WATCH_OPTIONS) {
+      if (way in patch.announcers && patch.announcers[way] !== presented.announcers[way])
+        changed[way] = patch.announcers[way];
+    }
+    if (Object.keys(changed).length > 0) result.announcers = { ...stored.announcers, ...changed };
+    else delete result.announcers;
+  }
+
+  if (patch.commentary !== undefined) {
+    if (patch.commentary !== presented.commentary) {
+      result.announcers = {
+        ...stored.announcers,
+        ...result.announcers,
+        radio: patch.commentary,
+      };
+    }
+    delete result.commentary;
+  }
+
+  if (patch.muted) {
+    const changed: Partial<BroadcastSettings["muted"]> = {};
+    for (const { value: channel } of CHANNELS) {
+      if (patch.muted[channel] !== presented.muted[channel])
+        changed[channel] = patch.muted[channel];
+    }
+    if (Object.keys(changed).length > 0) result.muted = { ...stored.muted, ...changed };
+    else delete result.muted;
+  }
+
+  if (patch.volumes) {
+    const changed: Partial<BroadcastSettings["volumes"]> = {};
+    for (const { value: channel } of CHANNELS) {
+      if (patch.volumes[channel] !== presented.volumes[channel])
+        changed[channel] = patch.volumes[channel];
+    }
+    if (Object.keys(changed).length > 0) result.volumes = { ...stored.volumes, ...changed };
+    else delete result.volumes;
+  }
+
+  return result;
 };
 
 export const nextCamera = (camera: CameraChoice): CameraChoice => {
@@ -248,20 +380,33 @@ export const nextCamera = (camera: CameraChoice): CameraChoice => {
 
 export const BROADCAST_SETTINGS_KEY = "broadcastSettings";
 
+const settingsWithLegacySpeed = (raw: Partial<BroadcastSettings> | null, speed: number) => {
+  const settings = sanitizeBroadcastSettings(raw);
+  if (!raw?.pacing) {
+    const index = SPEED_STEPS.findIndex((value) => value === speed);
+    if (index >= 0) settings.pacing = PACING_OPTIONS[index].value;
+  }
+  return settings;
+};
+
 /** Persisted preferences plus a patch-style setter. */
 export const useBroadcastSettings = (): [
   BroadcastSettings,
   (patch: Partial<BroadcastSettings>) => void,
 ] => {
-  const [stored, setStored] = useLocalStorage<BroadcastSettings>(
+  const [stored, setStored] = useLocalStorage<Partial<BroadcastSettings> | null>(
     BROADCAST_SETTINGS_KEY,
-    DEFAULT_BROADCAST_SETTINGS,
+    null,
   );
-  const settings = React.useMemo(() => sanitizeBroadcastSettings(stored), [stored]);
+  const [legacySpeed] = useLocalStorage<number>("speed", SPEED_SLOW);
+  const settings = React.useMemo(
+    () => settingsWithLegacySpeed(stored, legacySpeed),
+    [stored, legacySpeed],
+  );
   const update = React.useCallback(
     (patch: Partial<BroadcastSettings>) =>
-      setStored((previous) => ({ ...sanitizeBroadcastSettings(previous), ...patch })),
-    [setStored],
+      setStored((previous) => ({ ...settingsWithLegacySpeed(previous, legacySpeed), ...patch })),
+    [legacySpeed, setStored],
   );
   return [settings, update];
 };
