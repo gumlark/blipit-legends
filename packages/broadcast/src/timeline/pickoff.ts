@@ -224,7 +224,13 @@ const chase = (
 
 /** The engine records a tag along the running line. Match that point to the
  * nearest forearm or thigh on the actual athlete at the recorded instant. */
-const sweepPoint = (runner: ActorDraft, t: number, dive: boolean, aim: Vec3): Vec3 => {
+const sweepPoint = (
+  runner: ActorDraft,
+  t: number,
+  dive: boolean,
+  aim: Vec3,
+  approach?: number,
+): Vec3 => {
   const { root, pose, scale } = runner.frame(t);
   const joints = jointsOf(pose);
   const limbs = dive
@@ -236,14 +242,32 @@ const sweepPoint = (runner: ActorDraft, t: number, dive: boolean, aim: Vec3): Ve
         [joints.thigh_l, joints.calf_l],
         [joints.thigh_r, joints.calf_r],
       ];
+  // A fielder on the foul side tags the first thigh in the sweep.
+  // Keep the recorded height and approach from outside the runner.
+  const facing: Vec3 | undefined =
+    approach === undefined ? undefined : [Math.sin(approach), 0, Math.cos(approach)];
   let shortest = Infinity;
   let near = aim;
   for (const [start, end] of limbs) {
     const a = toWorld(root, scale, start);
     const b = toWorld(root, scale, end);
     const along = sub(b, a);
-    const k = clamp(dot(sub(aim, a), along) / Math.max(1e-8, dot(along, along)), 0, 1);
+    const k = clamp(
+      facing && Math.abs(along[1]) > 1e-4
+        ? (aim[1] - a[1]) / along[1]
+        : dot(sub(aim, a), along) / Math.max(1e-8, dot(along, along)),
+      0,
+      1,
+    );
     const point = addScaled(a, along, k);
+    if (facing) {
+      const depth = dot(sub(point, aim), facing);
+      if (depth < shortest) {
+        shortest = depth;
+        near = addScaled(point, facing, -0.065);
+      }
+      continue;
+    }
     const delta = sub(aim, point);
     const gap = Math.hypot(...delta);
     if (gap < shortest) {
@@ -267,7 +291,10 @@ const takeThrow = (
   const release = zero + releaseTick / TICKS;
   const actor = draft.get(cover);
   const bag = middle(base);
-  const yaw = yawToward(bag, RUBBER);
+  // Approach a standing runner at third from the foul side of the line.
+  // Leave a forearm's reach for the sweep instead of leaning over the runner.
+  const sideOn = base === 3 && !move.dive && tagPoint !== null;
+  const yaw = sideOn ? yawToward(bag, bagSpot(1)) : yawToward(bag, RUBBER);
   const aim = partOf(
     path.points.map(([t, x, y, z]) => ({ t, at: [x, y, z] as Vec3 })),
     0,
@@ -276,11 +303,13 @@ const takeThrow = (
   const target: Vec3 = [aim[0] + bagInset(base), aim[1], aim[2]];
   const sweep =
     tagPoint && tagTick !== null
-      ? sweepPoint(draft.get(RUNNERS[base - 1]), zero + tagTick / TICKS, move.dive, [
-          tagPoint[0] + bagInset(base),
-          tagPoint[1],
-          tagPoint[2],
-        ])
+      ? sweepPoint(
+          draft.get(RUNNERS[base - 1]),
+          zero + tagTick / TICKS,
+          move.dive,
+          [tagPoint[0] + bagInset(base), tagPoint[1], tagPoint[2]],
+          sideOn ? yaw : undefined,
+        )
       : null;
   const motion = sweep
     ? "field_tag"
@@ -289,18 +318,19 @@ const takeThrow = (
       : target[1] > 1.55
         ? "field_catch_high"
         : "field_catch_chest";
-  const stand = sweep
+  const spot = sweep
     ? actor.spotFor("field_tag", "touch", sweep, yaw)
     : miss === "throw"
       ? bag
       : actor.spotFor(motion, "catch", target, yaw);
+  const stand = sideOn ? offsetBy(spot, yaw, 0, -0.32 * actor.scale) : spot;
   const arrive = receive - actor.markerOf(motion, "catch");
   actor.go({ t0: zero + 0.1, t1: arrive, via: [stand], yaw, square: true, then: "field_ready" });
   if (miss === "throw") {
     actor.loop("field_watch", arrive, [aim[0], aim[2]]);
     return chase(draft, move, zero, cover, hand);
   }
-  actor.sync({ motion, marker: "catch", at: receive, then: "stand" });
+  const settled = actor.sync({ motion, marker: "catch", at: receive, then: "stand" });
   const tag = tagTick === null ? null : zero + tagTick / TICKS;
   const ease = tag === null ? 0.25 : Math.min(0.2, tag - receive);
   actor.reach("glove", receive, target, ease);
@@ -310,6 +340,12 @@ const takeThrow = (
     // sweep so that the arm doesn't wind up for a second swipe.
     const through = arrive + actor.markerOf(motion, "touch");
     if (through > tag + 0.01) actor.reach("glove", through, sweep, 0.32);
+    // After the sweep, shuffle back facing the play so the runner can rise.
+    if (move.dive) {
+      const t0 = Math.max(settled, tag + 0.35);
+      const from = actor.where(t0).at;
+      actor.shuffle({ t0, t1: t0 + 0.68, to: offsetBy(from, yaw, 0, -0.85), yaw });
+    }
   }
   const glove = actor.hand("glove", receive);
   draft.fly(...recordedThrow(path, receive - release, release, receive, hand, glove));
