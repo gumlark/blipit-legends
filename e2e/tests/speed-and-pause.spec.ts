@@ -2,38 +2,54 @@ import { expect, test } from "@playwright/test";
 
 import { pauseGame, resumeGame, startGameViaPlayBall, waitForLogLines } from "../utils/helpers";
 
-test.describe("Speed slider", { tag: "@desktop-only" }, () => {
-  test("speed slider is visible during an active game", async ({ page }) => {
+test.describe("Classic playback", { tag: "@desktop-only" }, () => {
+  test("offers the same speeds as TV and Radio", async ({ page }) => {
     await startGameViaPlayBall(page);
-    const slider = page.getByTestId("speed-slider");
-    await expect(slider).toBeVisible({ timeout: 10_000 });
-    await expect(slider).toHaveAttribute("min", "0");
-    await expect(slider).toHaveAttribute("max", "3");
-    await expect(slider).toHaveAttribute("step", "1");
+    const speed = page.getByRole("combobox", { name: "Game speed" });
+    await expect(speed).toBeVisible();
+    await expect(speed.locator("option")).toHaveText(["Realistic", "Brisk", "Fast", "Instant"]);
+    await expect(page.getByRole("combobox", { name: "Camera" })).toHaveCount(0);
   });
 
-  test("changing speed slider persists to localStorage", async ({ page }) => {
-    await startGameViaPlayBall(page);
-    const slider = page.getByTestId("speed-slider");
-    await expect(slider).toBeVisible({ timeout: 10_000 });
+  for (const [label, delay] of [
+    ["Fast", "150"],
+    ["Instant", "0"],
+  ]) {
+    test(`selecting ${label} persists the existing delay`, async ({ page }) => {
+      await startGameViaPlayBall(page);
+      const speed = page.getByRole("combobox", { name: "Game speed" });
+      await speed.selectOption({ label });
+      await expect(speed).toHaveValue(delay);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("speed"))).toBe(delay);
+    });
+  }
 
-    // Slide to position 2 (Fast = 150 ms).
-    await slider.fill("2");
-
-    const storedSpeed = await page.evaluate(() => Number(localStorage.getItem("speed")));
-    expect(storedSpeed).toBe(150);
-  });
-
-  test("speed slider position 3 sets Instant speed (0 ms)", async ({ page }) => {
-    await startGameViaPlayBall(page);
-    const slider = page.getByTestId("speed-slider");
-    await expect(slider).toBeVisible({ timeout: 10_000 });
-
-    await slider.fill("3");
-
-    const storedSpeed = await page.evaluate(() => Number(localStorage.getItem("speed")));
-    expect(storedSpeed).toBe(0);
-  });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ]) {
+    test(`Pause and speed stay above stats at ${width}px without WebGL`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "WebGL2RenderingContext", { value: undefined });
+      });
+      await startGameViaPlayBall(page);
+      await expect(page.getByTestId("broadcast-unavailable")).toBeVisible();
+      const field = (await page.getByTestId("field-view").boundingBox())!;
+      const stats = (await page.getByTestId("log-panel").boundingBox())!;
+      const speed = page.getByRole("combobox", { name: "Game speed" });
+      for (const control of [page.getByTestId("pause-play-button"), speed]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+        const box = (await control.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y).toBeGreaterThanOrEqual(field.y + field.height);
+        expect(box.y + box.height).toBeLessThanOrEqual(stats.y);
+      }
+      await speed.press("Home");
+      await expect(speed.locator("option:checked")).toHaveText("Realistic");
+    });
+  }
 });
 
 test.describe("Pause / play button", { tag: "@desktop-only" }, () => {

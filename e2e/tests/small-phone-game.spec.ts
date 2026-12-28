@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import { openClassicPanel, resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
 /** New users with small phones saw a game without its field: the controls had taken all the room. */
 test.describe("Classic game on a small phone", { tag: "@desktop-only" }, () => {
@@ -9,7 +9,6 @@ test.describe("Classic game on a small phone", { tag: "@desktop-only" }, () => {
   test("Manager Mode leaves the field and the pause button in view", async ({ page }) => {
     await resetAppState(page);
     await startGameViaPlayBall(page, { seed: "smallphone1", managedTeam: "0" });
-    await expect(page.getByTestId("strategy-button")).toBeAttached();
 
     const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
     const stats = await box("log-panel");
@@ -23,6 +22,8 @@ test.describe("Classic game on a small phone", { tag: "@desktop-only" }, () => {
     expect(pause.y + pause.height).toBeLessThanOrEqual(stats.y);
 
     // Everything below can still be scrolled to.
+    await openClassicPanel(page);
+    await expect(page.getByTestId("strategy-button")).toBeAttached();
     const tuning = page.getByTestId("manager-decision-tuning-toggle");
     await tuning.scrollIntoViewIfNeeded();
     await tuning.click();

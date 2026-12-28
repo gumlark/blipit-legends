@@ -1654,6 +1654,7 @@ describe("GameInner — continuing a season game", () => {
   it("keeps the player's own team, whatever is stored while it is played", async () => {
     progressModule.writeSeasonGameProgress(kept);
     await renderGame({ pendingGameSetup: { ...seasonSetup, managedTeam: 1 } });
+    fireEvent.click(screen.getByRole("button", { name: "Manager" }));
     expect(screen.getByTestId("managed-team-name")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
 
@@ -1713,6 +1714,7 @@ describe("GameInner — continuing a season game", () => {
         </GameProviderWrapper>,
       );
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Manager" }));
     expect(await screen.findByTestId("managed-team-name")).toBeInTheDocument();
     window.dispatchEvent(new Event("pagehide"));
     expect(position).toHaveBeenLastCalledWith(
@@ -1723,6 +1725,7 @@ describe("GameInner — continuing a season game", () => {
 
   it("gives nobody a team in a watched game, also when Manager Mode is on in another tab", async () => {
     await renderGame({ pendingGameSetup: seasonSetup });
+    fireEvent.click(screen.getByRole("button", { name: "Simulation" }));
     localStorage.setItem("managerMode", "true");
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managerMode" })));
     expect(screen.queryByTestId("manager-mode-toggle")).not.toBeInTheDocument();

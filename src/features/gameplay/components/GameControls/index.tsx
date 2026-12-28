@@ -17,20 +17,10 @@ import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import type { SaveRecord } from "@storage/types";
 
 import ClassicDecision from "./ClassicDecision";
-import { SPEED_STEP_LABELS, SPEED_STEPS } from "./constants";
+import ClassicTransport from "./ClassicTransport";
 import ManagerDecisionValuesPanel from "./ManagerDecisionValuesPanel";
 import ManagerModeControls from "./ManagerModeControls";
-import {
-  AutoPlayGroup,
-  Button,
-  Controls,
-  HelpButton,
-  PausePlayButton,
-  SpeedLabel,
-  SpeedRow,
-  SpeedSlider,
-  ToggleLabel,
-} from "./styles";
+import { Button, Controls, HelpButton } from "./styles";
 import { useGameControls } from "./useGameControls";
 import VolumeControls from "./VolumeControls";
 
@@ -129,7 +119,6 @@ const GameControls: React.FunctionComponent<Props> = ({
       ? resolveTeamLabel(teams[side], customTeamDocs)
       : teamLabels[side];
   const resolvedTeamLabels: [string, string] = [nameOf(0), nameOf(1)];
-  const speedIndex = Math.max(0, (SPEED_STEPS as readonly number[]).indexOf(speed));
 
   // Auto-pause the simulation while the Decision Tuning bottom-sheet is open
   // on mobile (where it covers the field and the pause button), then restore
@@ -207,6 +196,16 @@ const GameControls: React.FunctionComponent<Props> = ({
     (!header || leadsTo !== "home") &&
     !(leadsTo !== "home" && gameOver && onNewGame);
 
+  const views = onViewChange && (
+    <ViewSwitcher
+      compact
+      view={view}
+      onViewChange={onViewChange}
+      unavailableReason={broadcastProblem}
+      lastFailure={broadcastFailure}
+    />
+  );
+
   return (
     <>
       <Controls>
@@ -272,66 +271,40 @@ const GameControls: React.FunctionComponent<Props> = ({
           />
         </React.Suspense>
         <UpdateButton />
-        {/* Pause stays beside the view switch, ahead of any wrapped 3D notice. */}
-        {!inBroadcast && gameStarted && !gameOver && (
-          <PausePlayButton
-            onClick={handlePauseClick}
-            aria-label={paused ? "Resume game" : "Pause game"}
-            data-testid="pause-play-button"
-            title={paused ? "Resume" : "Pause"}
-          >
-            <Icon name={paused ? "play" : "pause"} />
-          </PausePlayButton>
-        )}
-        {onViewChange && (
-          <ViewSwitcher
-            compact
-            view={view}
-            onViewChange={onViewChange}
-            unavailableReason={broadcastProblem}
-            lastFailure={broadcastFailure}
-          />
-        )}
-        {!inBroadcast && (
-          <AutoPlayGroup>
-            <SpeedRow>
-              <ToggleLabel {...SHOWN_IN_RECORDINGS}>
-                Speed
-                <SpeedSlider
-                  type="range"
-                  min={0}
-                  max={SPEED_STEPS.length - 1}
-                  step={1}
-                  value={speedIndex}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                    const idx = Math.min(
-                      SPEED_STEPS.length - 1,
-                      Math.max(0, parseInt(e.target.value, 10)),
-                    );
-                    setSpeed(SPEED_STEPS[idx]);
-                  }}
-                  aria-label="Game speed"
-                  data-testid="speed-slider"
+        {inBroadcast ? (
+          views
+        ) : (
+          <ClassicTransport
+            paused={paused}
+            onPause={handlePauseClick}
+            speed={speed}
+            setSpeed={setSpeed}
+            gameOver={gameOver}
+            gameStarted={gameStarted}
+            canManage={managerModeAllowed}
+            views={views}
+            settings={
+              !browsing && (
+                <VolumeControls
+                  announcementVolume={announcementVolume}
+                  alertVolume={alertVolume}
+                  musicVolume={musicVolume}
+                  onAnnouncementVolumeChange={handleAnnouncementVolumeChange}
+                  onAlertVolumeChange={handleAlertVolumeChange}
+                  onMusicVolumeChange={handleMusicVolumeChange}
+                  onToggleAnnouncementMute={handleToggleAnnouncementMute}
+                  onToggleAlertMute={handleToggleAlertMute}
+                  onToggleMusicMute={handleToggleMusicMute}
                 />
-                <SpeedLabel>{SPEED_STEP_LABELS[speedIndex]}</SpeedLabel>
-              </ToggleLabel>
-            </SpeedRow>
-            {!browsing && (
-              <VolumeControls
-                announcementVolume={announcementVolume}
-                alertVolume={alertVolume}
-                musicVolume={musicVolume}
-                onAnnouncementVolumeChange={handleAnnouncementVolumeChange}
-                onAlertVolumeChange={handleAlertVolumeChange}
-                onMusicVolumeChange={handleMusicVolumeChange}
-                onToggleAnnouncementMute={handleToggleAnnouncementMute}
-                onToggleAlertMute={handleToggleAlertMute}
-                onToggleMusicMute={handleToggleMusicMute}
-              />
-            )}
-            {gameStarted && managerModeAllowed && <ManagerModeControls {...managerControls} />}
-            {gameStarted && <ManagerDecisionValuesPanel {...tuning} />}
-          </AutoPlayGroup>
+              )
+            }
+            manager={
+              <>
+                {managerModeAllowed && <ManagerModeControls {...managerControls} />}
+                <ManagerDecisionValuesPanel {...tuning} />
+              </>
+            }
+          />
         )}
       </Controls>
       {inBroadcast && (

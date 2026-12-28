@@ -1,7 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { decisionPanel, loadScenario, openIn, type View } from "../utils/broadcastManager";
-import { createMixedManagedSeason, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  createMixedManagedSeason,
+  openClassicPanel,
+  resetAppState,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 /** Where the page keeps the game when it goes away: a league game in one place, others in another. */
 const KEPT = `(() => {
@@ -61,6 +66,7 @@ test.describe("Reloading a game", () => {
     await standStillAfterReload(page);
     await resetAppState(page);
     await startGameViaPlayBall(page, { seed: "reload1", managedTeam: "0" });
+    await openClassicPanel(page);
     await page.getByTestId("manager-mode-toggle").uncheck();
     await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
 

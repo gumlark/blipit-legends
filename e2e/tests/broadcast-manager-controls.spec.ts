@@ -17,7 +17,12 @@ import {
   secondsLeft,
   skipPlayButton,
 } from "../utils/broadcastManager";
-import { createAutogenSeason, SOFTWARE_3D, waitForPicture } from "../utils/helpers";
+import {
+  createAutogenSeason,
+  openClassicPanel,
+  SOFTWARE_3D,
+  waitForPicture,
+} from "../utils/helpers";
 
 /** Manager Mode's switches, substitutions and alerts in 3D, held against the Classic view. */
 test.use({ launchOptions: SOFTWARE_3D });
@@ -79,10 +84,12 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
       });
     await openIn(page, "classic");
     await loadScenario(page, BUNT);
+    await openClassicPanel(page);
     await page.getByRole("button", { name: "Substitution", exact: true }).click();
     await page.getByTestId("manager-decision-tuning-toggle").click();
     const classic = await controls();
     expect(classic.length).toBeGreaterThan(20);
+    await openClassicPanel(page, "More");
     await switchTo(page, "3D");
     const panel = await openManager(page);
     await panel.getByRole("button", { name: "Substitution", exact: true }).click();
@@ -107,6 +114,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
       buntEnabled: false,
     });
     await switchTo(page, "Classic");
+    await openClassicPanel(page);
     await expect(page.getByTestId("strategy-button")).toHaveText(/Power/);
     await expect(page.locator("select", { hasText: "VisitorsLocals" })).toHaveValue("1");
   });

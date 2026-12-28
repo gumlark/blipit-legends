@@ -7,9 +7,9 @@ import styled, { css } from "styled-components";
  * Height of the fixed log panel on mobile.  Must stay in sync between
  * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
  * is never obscured by the log. Phones lower than about 760px give some of it to the field and
- * the pause button.
+ * the two rows of playback controls. Keep 120px for stats on a short portrait phone.
  */
-const MOBILE_LOG_HEIGHT = "clamp(25dvh, 66dvh - 250px, 33dvh)";
+const MOBILE_LOG_HEIGHT = "clamp(min(120px, 25dvh), 66dvh - 250px, 33dvh)";
 
 /** The notice of a new version covers the bottom, so everything in a game can move clear of it. */
 const NOTICE = "var(--update-notice-height, 0px)";
@@ -75,7 +75,7 @@ const broadcastFrame = css`
 const classicFrame = css`
   ${mq.mobile} {
     /* A control that gets focus is scrolled clear of the stats over the bottom. */
-    scroll-padding-bottom: calc(${MOBILE_LOG_HEIGHT} + 16px);
+    scroll-padding-bottom: calc(${MOBILE_LOG_ROOM} + ${NOTICE} + 16px);
 
     > ${Controls}, > ${DecisionArea} {
       order: 1;
@@ -144,12 +144,30 @@ export const GameBody = styled.div<{ $single?: boolean }>`
 export const FieldPanel = styled.div`
   min-width: 0;
 
+  [data-testid="classic-caption"] {
+    font-size: ${({ theme }) => theme.fontSizes.base};
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
   ${mq.mobile} {
     flex: 1;
     /* From the outfield down to home plate. */
     min-height: calc(${MOBILE_FIELD} * 1.08);
     display: flex;
     flex-direction: column;
+
+    /* A long booth line must not shrink the park or push Pause below the log. */
+    [data-testid="field-view"] {
+      min-height: 100px;
+    }
+    [data-testid="classic-caption"] {
+      max-height: 2.5em;
+      overflow-y: auto;
+      @media (min-height: 700px) {
+        max-height: 5em;
+      }
+    }
   }
 `;
 

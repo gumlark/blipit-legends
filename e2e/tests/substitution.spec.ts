@@ -13,6 +13,7 @@ import { expect, type Locator, test } from "@playwright/test";
 
 import {
   loadFixture,
+  openClassicPanel,
   resetAppState,
   startGameViaPlayBall,
   waitForLogLines,
@@ -28,6 +29,7 @@ test.describe("Manager Substitution Panel", () => {
   }) => {
     await startGameViaPlayBall(page, { seed: "sub1", managedTeam: "0" });
     await waitForLogLines(page, 2);
+    await openClassicPanel(page);
     await expect(page.getByRole("button", { name: /substitution/i })).toBeVisible({
       timeout: 10_000,
     });
@@ -36,6 +38,7 @@ test.describe("Manager Substitution Panel", () => {
   test("clicking substitution button opens the substitution panel", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "sub2", managedTeam: "0" });
     await waitForLogLines(page, 2);
+    await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
     await expect(subBtn).toBeVisible({ timeout: 10_000 });
     await subBtn.click();
@@ -47,6 +50,7 @@ test.describe("Manager Substitution Panel", () => {
   }) => {
     await startGameViaPlayBall(page, { seed: "sub3", managedTeam: "0" });
     await waitForLogLines(page, 2);
+    await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
     await expect(subBtn).toBeVisible({ timeout: 10_000 });
     await subBtn.click();
@@ -59,6 +63,7 @@ test.describe("Manager Substitution Panel", () => {
   test("substitution panel can be closed with the close button", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "sub4", managedTeam: "0" });
     await waitForLogLines(page, 2);
+    await openClassicPanel(page);
     const subBtn = page.getByRole("button", { name: /substitution/i });
     await expect(subBtn).toBeVisible({ timeout: 10_000 });
     await subBtn.click();
@@ -76,6 +81,7 @@ test.describe("Manager Substitution Panel", () => {
       "pending-decision-pinch-hitter-teams.json",
     );
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 15_000 });
+    await openClassicPanel(page);
     const button = page.getByRole("button", { name: /^substitution$/i });
     await button.click();
     const runner = page.getByLabel("Runner to replace");
@@ -104,6 +110,7 @@ test.describe("Manager Substitution Panel", () => {
     await expect(decision).toBeVisible({ timeout: 15_000 });
     // Or its ten seconds run out before a slow machine has tried every size.
     await page.getByTestId("pause-play-button").click();
+    await openClassicPanel(page);
     await page.getByRole("button", { name: /^substitution$/i }).click();
     const panel = page.getByTestId("substitution-panel");
     const stats = page.getByTestId("log-panel");

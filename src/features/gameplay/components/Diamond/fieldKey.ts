@@ -3,6 +3,9 @@ import { DEFENSIVE_POSITIONS, type DefensivePosition } from "@blipit/scene3d/fie
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
+import type { Projected } from "../Ball/project";
+import type { Role } from "./markers";
+
 const positions: Record<DefensivePosition, string> = {
   P: "Pitcher",
   C: "Catcher",
@@ -31,6 +34,36 @@ export const landmarks = {
   dugout: "Dugout",
 };
 export const baseKeys = ["first", "second", "third"] as const;
+
+export type MarkerRole = Role | "fielder";
+
+/** A player walking off no longer has a fielding role in the script. Only use
+ * a position actually assigned to that player, never the next side's lineup. */
+export function projectedRole(state: State, actor: Projected): MarkerRole {
+  const { team, playerId, role, offense } = actor;
+  if (role === "batter" || role === "on_deck") return "batter";
+  if (role === "relief") return "P";
+  if (isPosition(role)) return role;
+  if (offense) return "runner";
+  if (team !== null && playerId) {
+    if (state.rosterPitchers?.[team]?.includes(playerId)) return "P";
+    const slot = state.lineupOrder?.[team]?.indexOf(playerId) ?? -1;
+    const position =
+      state.lineupPositions?.[team]?.[slot] || state.playerOverrides?.[team]?.[playerId]?.position;
+    if (position && isPosition(position)) return position;
+  }
+  return "fielder";
+}
+
+function isPosition(role: string): role is DefensivePosition {
+  return Object.hasOwn(positions, role);
+}
+
+/** Encode only the identity and role. Resolve names on hover or contact. */
+export function projectedDetail(actor: Projected, role: MarkerRole) {
+  const tag = actor.role === "on_deck" || actor.role.startsWith("runner_") ? actor.role : role;
+  return `actor:${actor.team}:${tag}:${actor.playerId ?? ""}`;
+}
 
 export function fieldKey(state: State) {
   const offense = state.atBat;
@@ -75,5 +108,23 @@ export function fieldKey(state: State) {
     ball: "Baseball",
     hitterRunning,
   };
-  return { labels, batters, fielders };
+  const describe = (key: string) => {
+    if (!key.startsWith("actor:")) return labels[key];
+    const [, side, role, id] = /^actor:([^:]+):([^:]+):(.*)$/.exec(key) ?? [];
+    if (!role) return "";
+    const base = baseKeys[Number(role.slice("runner_".length)) - 1];
+    const title = isPosition(role)
+      ? positions[role]
+      : role === "on_deck"
+        ? "On deck"
+        : role === "batter"
+          ? "Batter"
+          : role === "fielder"
+            ? "Fielder"
+            : base
+              ? "Runner from " + base
+              : "Runner";
+    return side === "0" || side === "1" ? name(side === "0" ? 0 : 1, id, title) : title;
+  };
+  return { labels, batters, fielders, describe };
 }

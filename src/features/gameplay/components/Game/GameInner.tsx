@@ -880,7 +880,11 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
 
   return (
-    <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
+    <PresentationProvider
+      active={inBroadcast || isEngineGame}
+      classic={!inBroadcast}
+      instant={broadcastSettings.pacing === "instant"}
+    >
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
       {gameActive && inBroadcast && gameInstanceId && <MissedPitch key={gameInstanceId} />}
       {notOpened && (

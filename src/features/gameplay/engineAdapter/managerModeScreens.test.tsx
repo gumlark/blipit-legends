@@ -318,7 +318,7 @@ describe("Manager Mode screens", () => {
     expect(["steal", "bunt"]).not.toContain(screens.game().pendingDecision?.kind);
   });
 
-  it("320#9: an occupied base is colored and an empty one is not", () => {
+  it("320#9: each occupied bag has one runner and the three bags stay white", () => {
     const screens = startScreens(3, { managerMode: false });
     const colors = () => {
       return [...screen.getByTestId("field-view").querySelectorAll("[data-base]")].map((base) =>
@@ -330,7 +330,11 @@ describe("Manager Mode screens", () => {
     for (let i = 0; i < 1500 && !screens.game().gameOver; i++) {
       screens.pitch();
       const { baseLayout, baseRunnerIds } = screens.game();
-      expect(colors().map((color) => color !== empty)).toEqual(baseLayout.map(Boolean));
+      expect(colors()).toEqual([empty, empty, empty]);
+      const runners = screen.getByTestId("field-view").querySelectorAll('[data-marker="runner"]');
+      expect(Array.from(runners, (marker) => marker.getAttribute("data-player-id"))).toEqual(
+        baseRunnerIds.filter(Boolean),
+      );
       expect(baseLayout.map(Boolean)).toEqual(baseRunnerIds?.map(Boolean));
       if (baseLayout.some(Boolean)) seen++;
     }

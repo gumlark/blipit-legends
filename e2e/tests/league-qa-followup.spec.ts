@@ -5,6 +5,7 @@ import {
   createAutogenSeason,
   createMixedManagedSeason,
   importTeamsFixture,
+  openClassicPanel,
   resetAppState,
 } from "../utils/helpers";
 
@@ -30,6 +31,7 @@ test.describe("League QA — watch-mode spectator gating", () => {
 
       await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
       // Spectator sessions must never show the manager-mode toggle.
+      await openClassicPanel(page, "Simulation");
       await expect(page.getByTestId("manager-mode-toggle")).not.toBeVisible();
     },
   );

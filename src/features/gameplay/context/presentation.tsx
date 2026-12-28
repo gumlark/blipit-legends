@@ -5,7 +5,7 @@ import { GameContext, useAuthoritativeGameContext, usePlayEvents } from "./index
 import { playLinesOf } from "./playLines";
 
 /**
- * Lets a view that takes real time to show a play (3D Broadcast) hold back what everything
+ * Lets a view that takes real time to show a play hold back what everything
  * else on the page displays, without touching the simulation. Saving, history and season sync
  * keep reading the authoritative state; only what the viewer sees waits.
  */
@@ -23,6 +23,8 @@ export interface PresentationSource {
 }
 
 export interface PresentationGate {
+  /** The overhead field owns this presentation, including the radio calls. */
+  classic?: boolean;
   /** Everything simulated so far has been shown, so the next pitch may be thrown. */
   ready: boolean;
   /** The manager's changes count at once: no pitch is on the screen or on its way there. */
@@ -39,7 +41,7 @@ export interface PresentationGate {
 
 const GateContext = React.createContext<PresentationGate | null>(null);
 
-/** Null in Classic, where outcomes are public as soon as they are simulated. */
+/** Null when playing without a presentation clock. */
 export const usePresentationGate = (): PresentationGate | null => React.useContext(GateContext);
 
 const noSubscription = (): (() => void) => () => {};
@@ -47,9 +49,10 @@ const NOTHING_SHOWN = null;
 
 export const PresentationProvider: React.FunctionComponent<{
   active: boolean;
+  classic?: boolean;
   instant: boolean;
   children: React.ReactNode;
-}> = ({ active, instant, children }) => {
+}> = ({ active, classic = false, instant, children }) => {
   const live = useAuthoritativeGameContext();
   const events = usePlayEvents();
   const [source, attach] = React.useState<PresentationSource | null>(null);
@@ -92,8 +95,8 @@ export const PresentationProvider: React.FunctionComponent<{
   else if (active && !ready) value = { ...live, pendingDecision: null };
 
   const gate = React.useMemo(
-    () => (active ? { ready, open, instant, held, hold, attach } : null),
-    [active, ready, open, instant, held, hold],
+    () => (active ? { classic, ready, open, instant, held, hold, attach } : null),
+    [active, classic, ready, open, instant, held, hold],
   );
 
   return (

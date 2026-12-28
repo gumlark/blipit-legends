@@ -104,7 +104,7 @@ export function FieldGuide({ state, playing, deciding, children }: Props) {
 
   const inspect = (e: React.PointerEvent<HTMLDivElement>, touch: boolean) =>
     identify(e.currentTarget, e.target, e.clientX, e.clientY, touch)
-      .map((key) => guide.labels[key])
+      .map(guide.describe)
       .filter(Boolean);
   const moved = (e: React.PointerEvent, p: Press) =>
     Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8;
@@ -211,7 +211,10 @@ export function FieldGuide({ state, playing, deciding, children }: Props) {
                 The small white ball follows recorded play. Short lines connect symbols to their
                 positions.
               </p>
-              <p>Diamonds mark first, second and third. Home plate is at the bottom.</p>
+              <p>
+                White diamonds mark first, second and third. A triangle on the bag marks a runner
+                there. Home plate is at the bottom.
+              </p>
               <p>{Object.values(landmarks).slice(4).join(" · ")}</p>
             </>
           ) : (

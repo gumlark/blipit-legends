@@ -29,22 +29,16 @@ export type Role = DefensivePosition | "batter" | "runner";
 
 const bases = [HOME, ...bags];
 
-// Markers are wider than a shoe. Keep an actual contact point on the bag,
-// then bias each nearby symbol toward its own side. Ease back to the true
-// position over the approach, so a runner never snaps to a fixed slot.
+// The triangle is the runner's actual position, including a lead or a return.
+// Give the plate batter and nearby defenders room, with a line to their feet.
 export const markerSpot = (at: GroundPoint, role: Role, homeSide: number): GroundPoint => {
+  if (role === "runner") return at;
   const [x, z] = at;
   for (const [bx, bz] of bases) {
     const weight = 1 - Math.hypot(x - bx, z - bz) / 10;
     if (weight <= 0) continue;
     const offset = (dx: number, dz: number): GroundPoint => [x + dx * weight, z + dz * weight];
-    if (role === "batter") return offset(8 * homeSide, 0);
-    if (role === "runner") {
-      // Both the approach and the lead are on the infield side. An outward
-      // offset would put the runner behind the bag halfway through the lead.
-      if (bz === 0) return offset(2 * homeSide, -8.5);
-      return bx === 0 ? offset(0, 9) : offset(-8.5 * Math.sign(bx), 0);
-    }
+    if (role === "batter") return bz === 0 ? offset(8 * homeSide, 0) : at;
     if (role === "C") return offset(0, 8);
     if (role === "P" && bx) return offset(bx > 0 ? 8 : -8, -1);
     if (role === "SS" || role === "2B") return offset(role === "SS" ? -8 : 8, -3);

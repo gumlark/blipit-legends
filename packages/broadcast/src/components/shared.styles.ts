@@ -1,5 +1,7 @@
 import styled, { css } from "styled-components";
 
+export { type PanelName, TransportBar } from "@gumlark/blipit-tv";
+
 /** Translucent card used by every broadcast graphic. */
 export const panelSurface = css`
   background: ${({ theme }) => theme.colors.bgDecisionOverlay};

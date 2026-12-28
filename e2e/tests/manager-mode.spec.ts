@@ -5,6 +5,7 @@ import {
   importDecision,
   type LoadDecisionOptions,
   loadFixture,
+  openClassicPanel,
   resetAppState,
   showEveryPitch,
   startGameViaPlayBall,
@@ -17,12 +18,14 @@ test.describe("Manager Mode", () => {
 
   test("Manager Mode toggle is visible after game starts", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "manager1" });
+    await openClassicPanel(page);
     const toggle = page.getByTestId("manager-mode-toggle");
     await expect(toggle).toBeVisible({ timeout: 10_000 });
   });
 
   test("enabling Manager Mode shows strategy selector", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "manager2" });
+    await openClassicPanel(page);
     const toggle = page.getByTestId("manager-mode-toggle");
     await expect(toggle).toBeVisible({ timeout: 10_000 });
 
@@ -42,6 +45,7 @@ test.describe("Manager Mode", () => {
 
   test("an old shift prompt resumes in normal alignment without a decision", async ({ page }) => {
     await loadFixture(page, "pending-decision.json");
+    await openClassicPanel(page);
     await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
     await showEveryPitch(page);
     await expect(page.getByText("Shift the infield?")).toHaveCount(0);
@@ -100,6 +104,7 @@ test.describe("Manager Mode", () => {
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
+      if (name === "Decision Tuning") await openClassicPanel(page);
       await page.getByRole("button", { name: opener }).first().click();
       await expect(panel).toContainText("timer paused");
       const left = await secondsLeft(panel);
@@ -120,6 +125,7 @@ test.describe("Manager Mode", () => {
     await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
     // Sideways the decision stays in front of the open panel, and can be answered.
+    await openClassicPanel(page);
     await page.getByRole("button", { name: /Decision Tuning/ }).click();
     const skip = panel.getByRole("button", { name: "Skip" });
     await expect(skip).toBeInViewport({ ratio: 0.99 });
@@ -141,6 +147,7 @@ test.describe("Manager Mode", () => {
       await importDecision(page, "3-0 count");
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toBeVisible({ timeout: 10_000 });
+      await openClassicPanel(page);
       await page.getByRole("button", { name: /Decision Tuning/ }).click();
       await page.getByRole("button", { name: /Substitution/ }).click();
       await panel.getByRole("button", { name: "Skip" }).click();
@@ -158,6 +165,7 @@ test.describe("Manager Mode", () => {
   test("closing Decision Tuning after turning the phone resumes the game", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await startGameViaPlayBall(page, { seed: "turned" });
+    await openClassicPanel(page);
     await page.getByRole("button", { name: /Decision Tuning/ }).click();
     const pause = page.getByTestId("pause-play-button");
     await expect(pause).toHaveAttribute("aria-label", "Resume game");
@@ -238,6 +246,7 @@ test.describe("Manager Mode", () => {
       // The clock runs on until it is told to stop, which takes a slow machine a while.
       await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
+      await openClassicPanel(page);
       for (const [width, height] of PHONES) {
         await test.step(`${width}x${height}`, async () => {
           await page.setViewportSize({ width, height });
@@ -266,6 +275,7 @@ test.describe("Manager Mode", () => {
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
     // The clock runs on until it is told to stop, which takes a slow machine a while.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await openClassicPanel(page);
     await page.getByRole("button", { name: /Substitution/ }).click();
     const controls = page.getByTestId("substitution-panel").locator("button, select");
     await expect(controls.first()).toBeVisible();

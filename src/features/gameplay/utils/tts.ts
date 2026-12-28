@@ -24,6 +24,7 @@ pickVoice();
 synth?.addEventListener?.("voiceschanged", pickVoice);
 
 let _suppressed = false;
+let timing: "ready" | "hold" | "silent" = "ready";
 
 const BATCH_DELAY = 50;
 let _pendingMessages: string[] = [];
@@ -74,9 +75,10 @@ export const announce = (
   message: string,
   opts?: { preprocessor?: (text: string) => string },
 ): void => {
-  if (_speechVolume === 0 || _suppressed) return;
+  if (_speechVolume === 0 || _suppressed || timing === "silent") return;
   const processed = opts?.preprocessor ? opts.preprocessor(message) : message;
   _pendingMessages.push(processed);
+  if (timing === "hold") return;
   if (_batchTimer !== null) clearTimeout(_batchTimer);
   _batchTimer = setTimeout(flushBatch, BATCH_DELAY);
 };
@@ -88,6 +90,16 @@ export const cancelAnnouncements = (): void => {
   }
   _pendingMessages = [];
   synth?.cancel?.();
+};
+
+/** The log queues speech during simulation, before Classic can show the result. */
+export const setClassicSpeech = (next: typeof timing): void => {
+  if (timing === next) return;
+  timing = next;
+  if (next === "silent") return cancelAnnouncements();
+  if (_batchTimer !== null) clearTimeout(_batchTimer);
+  _batchTimer =
+    next === "ready" && _pendingMessages.length ? setTimeout(flushBatch, BATCH_DELAY) : null;
 };
 
 /** Silences the Classic announcer while a broadcast booth is calling the game. */

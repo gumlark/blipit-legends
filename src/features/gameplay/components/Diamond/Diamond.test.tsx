@@ -37,7 +37,7 @@ describe("Diamond", () => {
     );
   });
 
-  it("lights up a base only while a runner is on it", () => {
+  it("keeps all bags white and outlined, with the triangle alone marking a runner", () => {
     const { container } = render(
       <ThemeProvider theme={theme}>
         <GameContext.Provider value={makeContextValue({ baseLayout: [1, 0, 0] })}>
@@ -48,11 +48,14 @@ describe("Diamond", () => {
     const fills = [...container.querySelectorAll("[data-base]")].map((base) =>
       base.getAttribute("fill"),
     );
-    expect(fills).toEqual([
-      theme.colors.baseOccupied,
-      theme.colors.baseAway,
-      theme.colors.baseAway,
-    ]);
+    expect(fills).toEqual(Array(3).fill(theme.colors.baseAway));
+    expect(container.querySelector("[data-base]")?.parentElement?.getAttribute("stroke")).toBe(
+      theme.colors.bgInputSm,
+    );
+    expect(container.querySelectorAll('[data-marker="runner"] path')).toHaveLength(1);
+    expect(container.querySelector('[role="img"]')?.getAttribute("aria-label")).toContain(
+      "Runner on first",
+    );
   });
 
   it("renders with no runners on bases", () => {
@@ -99,10 +102,21 @@ describe("Diamond", () => {
     expect(at(6)).not.toBe(at(5));
   });
 
-  it("keeps runners visible on the approach and on the secondary lead", () => {
+  it("centres the triangle on a bag before the pitch, then shows the true lead and return", () => {
+    const { container } = renderWithContext(
+      <Diamond />,
+      makeContextValue({ baseLayout: [1, 1, 1] }),
+    );
+    for (const [i, [x, z]] of bags.entries()) {
+      const bag = container.querySelector(`[data-base="${i + 1}"]`)!;
+      const marker = container.querySelector(`[data-detail="runner${i}"]`)!;
+      expect(marker.querySelector("line")).toBeNull();
+      expect(marker.getAttribute("data-x")).toBe(String(x));
+      expect(marker.getAttribute("data-z")).toBe(String(z));
+      expect(bag.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     // Seed 37, pitch 15. A3 has a lead off first as A4 hits a double.
-    const [x, z] = markerSpot([15.72, -23.07], "runner", 1);
-    expect(Math.hypot(x - bags[0][0], z - bags[0][1])).toBeGreaterThan(7);
+    expect(markerSpot([15.72, -23.07], "runner", 1)).toEqual([15.72, -23.07]);
     for (const [bx, bz] of [[0, 0], ...bags]) {
       for (const side of [-1, 1]) {
         for (let step = 0; step <= 10; step++) {
@@ -110,8 +124,7 @@ describe("Diamond", () => {
           const incoming = bx
             ? ([bx - Math.sign(bx) * d, bz + side * d] as const)
             : ([side * d, bz + (bz === 0 ? -d : d)] as const);
-          const [cx, cz] = markerSpot(incoming, "runner", side);
-          expect(Math.hypot(cx - bx, cz - bz)).toBeGreaterThan(7);
+          expect(markerSpot(incoming, "runner", side)).toEqual(incoming);
         }
       }
     }

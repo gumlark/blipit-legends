@@ -1,4 +1,4 @@
-import { RangeInput } from "@gumlark/blipit-components/game/Volume/styles";
+import { panelSurface } from "@blipit/broadcast/components/shared.styles";
 export { RangeInput, VolumeIcon, VolumeRow } from "@gumlark/blipit-components/game/Volume/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
@@ -13,15 +13,6 @@ export const Controls = styled.div`
   ${mq.mobile} {
     gap: ${({ theme }) => theme.spacing.s6};
     padding: ${({ theme }) => theme.spacing.xs} 0;
-
-    /* Keep Pause aligned with the view options when the WebGL notice wraps below them. */
-    [data-testid="pause-play-button"]:has(+ [data-testid="view-switcher"]) {
-      align-self: flex-start;
-      margin-top: 3px;
-    }
-    [data-testid="pause-play-button"] + [data-testid="view-switcher"] {
-      flex: 1 1 min-content;
-    }
   }
 `;
 
@@ -201,56 +192,77 @@ export const Select = styled.select`
   font-family: inherit;
 `;
 
-export const SpeedRow = styled.div`
-  display: inline-flex;
+export const ClassicStrip = styled.div`
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s6};
+
+  ${mq.mobile} {
+    order: -1;
+    width: 100%;
+  }
+
+  [data-testid="view-switcher"] {
+    min-width: 0;
+    fieldset {
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+  }
 `;
 
-export const PausePlayButton = styled.button`
-  background: ${({ theme }) => theme.colors.bgInputSm};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.md};
-  color: ${({ theme }) => theme.colors.textPrimary};
+export const ClassicBar = styled.div`
+  ${panelSurface}
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: ${({ theme }) => theme.radii.lg};
+
+  .blipit-quick {
+    min-width: 0;
+  }
+
+  ${mq.mobile} {
+    width: 100%;
+    justify-content: space-between;
+    .blipit-quick {
+      flex: 1 1 148px;
+    }
+  }
+
+  @media (max-width: 450px) {
+    /* Keep the speed on the first row, above any wrapped 3D notice. */
+    .blipit-quick {
+      flex-basis: calc(100% - 3 * ${({ theme }) => theme.sizes.btnLg});
+    }
+    button[aria-expanded] {
+      flex: 1;
+    }
+  }
+`;
+
+export const ManagerLabel = styled.span`
+  padding: 0 ${({ theme }) => theme.spacing.xs};
   font-size: ${({ theme }) => theme.fontSizes.md};
-  cursor: pointer;
-  width: ${({ theme }) => theme.sizes.btnLg};
-  height: ${({ theme }) => theme.sizes.btnLg};
+  font-weight: 700;
+  white-space: nowrap;
+`;
+
+export const SpeedRow = styled.label`
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  flex-shrink: 0;
+  gap: ${({ theme }) => theme.spacing.xs};
+  padding-inline: ${({ theme }) => theme.spacing.xs};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: ${({ theme }) => theme.colors.bgDropdown};
-    border-color: ${({ theme }) => theme.colors.accentPrimary};
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-`;
-
-// ── VolumeControls ───────────────────────────────────────────────────────────
-
-export const SpeedSlider = styled(RangeInput)`
-  width: 80px;
-
-  ${mq.mobile} {
-    width: 64px;
-  }
-`;
-
-export const SpeedLabel = styled.span`
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  color: ${({ theme }) => theme.colors.textBodyAlt};
-  min-width: 44px;
-  user-select: none;
-
-  ${mq.mobile} {
-    display: none;
+  select {
+    padding-inline: ${({ theme }) => theme.spacing.xs};
   }
 `;
 

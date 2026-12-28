@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   createMixedManagedSeason,
+  openClassicPanel,
   pitchesKept,
   resetAppState,
   seedSaveData,
@@ -32,6 +33,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     await openNextGame(page, "play");
     const address = page.url();
     const managerMode = page.getByTestId("manager-mode-toggle");
+    await openClassicPanel(page);
     await expect(managerMode).toBeChecked();
     await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
 
@@ -39,6 +41,7 @@ test.describe("League game page", { tag: "@league" }, () => {
 
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(address);
+    await openClassicPanel(page);
     await expect(managerMode).toBeChecked();
     // Continued, not started again: a fresh start is kept at pitch 0.
     expect(await pitchesKept(page)).toBeGreaterThan(0);
@@ -49,6 +52,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     await openNextGame(page, "play");
     const team = page.getByTestId("managed-team-name");
     const expectOwnTeam = async () => {
+      await openClassicPanel(page);
       await expect(team).toHaveText(own);
       await expect(page.getByRole("combobox", { name: "Team" })).toHaveCount(0);
       await page.getByRole("button", { name: "Substitution", exact: true }).click();
@@ -129,6 +133,7 @@ test.describe("League game page", { tag: "@league" }, () => {
 
     await page.getByTestId(`play-game-${managed}`).click();
     await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await openClassicPanel(page);
     await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
     expect(await pitchesKept(page, managed)).toBeGreaterThanOrEqual(managedAt);
   });
@@ -346,6 +351,7 @@ test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
 
     await expect(page).toHaveURL(address);
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await openClassicPanel(page);
     await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
     await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
     expect(await pitchesKept(page)).toBeGreaterThan(5);

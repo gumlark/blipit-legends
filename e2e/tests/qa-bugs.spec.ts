@@ -114,26 +114,11 @@ test.describe("Speed constants — Fast speed is ≤ 200 ms (Bug 5)", () => {
     "SPEED_FAST is reflected as ≤ 200 in the speed selector during an active game",
     { tag: "@desktop-only" },
     async ({ page }) => {
-      // Start a game so the speed slider is rendered inside GameControls.
       await startGameViaPlayBall(page);
-
-      // The speed slider must be present. Slide to position 2 (Fast = index 2 in SPEED_STEPS)
-      // and verify that the corresponding speed value is ≤ 200 ms.
-      const slider = page.getByTestId("speed-slider");
-      await expect(slider).toBeVisible({ timeout: 10_000 });
-
-      // Read the max value and verify it matches 3 (4 positions: Slow/Normal/Fast/Instant).
-      const max = await slider.getAttribute("max");
-      expect(Number(max)).toBe(3);
-
-      // Slide to position 2 (Fast).
-      await slider.fill("2");
-
-      // Read SPEED_FAST from the SPEED_STEPS mapping: position 2 → 150 ms.
-      // We verify via evaluate since the value stored in localStorage is the ms value.
-      const fastSpeedMs = await page.evaluate(() => {
-        return Number(localStorage.getItem("speed"));
-      });
+      const speed = page.getByRole("combobox", { name: "Game speed" });
+      await speed.selectOption({ label: "Fast" });
+      const fastSpeedMs = Number(await speed.inputValue());
+      expect(fastSpeedMs).toBeGreaterThan(0);
       expect(fastSpeedMs).toBeLessThanOrEqual(200);
     },
   );

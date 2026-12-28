@@ -11,6 +11,7 @@ import {
   goAhead,
   importTeamsFixture,
   loadLocalSaveByName,
+  openClassicPanel,
   openSavesModal,
   pitchesKept,
   resetAppState,
@@ -45,6 +46,7 @@ test.describe("Classic Manager Mode", () => {
       managedTeam: "1",
       teamsFixture: "full-squad-teams.json",
     });
+    await openClassicPanel(page);
     await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
     await showEveryPitch(page);
     await expect(logOf(page)).toContainText(/\d+ degrees, .*wind/);
@@ -90,6 +92,7 @@ test.describe("Classic Manager Mode", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.clock.install();
     await startWithQuestion(page);
+    await openClassicPanel(page);
     await page.getByRole("button", { name: /Decision Tuning/ }).click();
     await expect(panelOf(page)).toContainText("timer paused");
     const left = await secondsLeft(page);
@@ -111,6 +114,7 @@ test.describe("Classic Manager Mode", () => {
         variant,
       );
       await startGameViaPlayBall(page, { seed: "tuned", managedTeam: "0" });
+      await openClassicPanel(page);
       await page.getByTestId("manager-decision-tuning-toggle").click();
       const slider = page.getByTestId("manager-steal-min-pct-slider");
       const steal = page.getByTestId("steal-enabled-toggle");
@@ -132,6 +136,7 @@ test.describe("Classic Manager Mode", () => {
     await startWithQuestion(page);
     await showEveryPitch(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await openClassicPanel(page);
     const button = page.getByRole("button", { name: /^substitution$/i });
     const change = page.getByRole("button", { name: /^change pitcher$/i });
 

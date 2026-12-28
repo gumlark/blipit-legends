@@ -85,6 +85,8 @@ describe("Classic field clock", () => {
     tape.hidden = false;
     rerender(field(false, 150));
     advance(75);
+    expect(marker()).not.toBeNull();
+    advance(125);
     expect(marker()).toBeNull();
     expect(pending).toBeUndefined();
   });

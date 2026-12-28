@@ -61,14 +61,13 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
       /** Makes a change through the same controls a viewer has, while the decision waits. */
       const substitute = async (change: string) => {
         const opener = '[aria-label="Substitution"]';
-        const in3D = find("broadcast-stage") !== null;
-        if (in3D) click("button", "Manager");
+        click('button[aria-label="Manager"][aria-expanded="false"]');
         await until(() => document.querySelector(opener));
         click(opener);
         await until(() => find("substitution-panel"));
         click('[data-testid="substitution-panel"] button', change);
         await until(() => !find("substitution-panel"));
-        if (in3D) click("button", "Manager");
+        click('button[aria-label="Manager"][aria-expanded="true"]');
         watched.extras.push(change);
       };
       const CHANGES = ["Sub In", "Change Pitcher"];

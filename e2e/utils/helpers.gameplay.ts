@@ -1,5 +1,16 @@
 import { expect, type Page } from "@playwright/test";
 
+/** Open a Classic transport panel by its accessible name, also after a view change or reload. */
+export async function openClassicPanel(
+  page: Page,
+  name: "Manager" | "Simulation" | "Classic settings" | "More" = "Manager",
+): Promise<void> {
+  const button = page.getByRole("button", { name, exact: true });
+  await expect(button).toBeVisible({ timeout: 10_000 });
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+}
+
 /** Opens what 3D folds away under the picture. Classic has no fold. */
 export async function openGameDetails(page: Page): Promise<void> {
   const details = page.getByTestId("game-details");

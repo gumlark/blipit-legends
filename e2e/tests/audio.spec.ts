@@ -17,7 +17,12 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { openHeaderSettings, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  openClassicPanel,
+  openHeaderSettings,
+  resetAppState,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 test.describe("Sound settings", () => {
   test("settings on home control all channels and survive a reload", async ({ page }) => {
@@ -55,6 +60,7 @@ test.describe("Sound settings", () => {
     page,
   }) => {
     await startGameViaPlayBall(page, { seed: "audiohome1" });
+    await openClassicPanel(page, "Classic settings");
     await expect(page.getByLabel("Music volume")).toHaveCount(1);
     await page.getByLabel("Music volume").fill("0.35");
     const inGame = await openHeaderSettings(page);
