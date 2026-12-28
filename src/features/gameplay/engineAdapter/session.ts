@@ -29,6 +29,7 @@ import { appLog } from "@shared/utils/logger";
 
 import { carryOverGame } from "./carryOverSaves";
 import { ordersFor } from "./choices";
+import { fieldPlan } from "./fieldPlan";
 import { recordChange, recordPlay } from "./history";
 import { beginKeeping, openStored } from "./keeper";
 import {
@@ -371,6 +372,8 @@ const engineFor = (physics?: BatPhysics): GameEngine => ({
   ...(physics && { requiresPhysics: true }),
   start,
   act: (game, action) => act(game as Session, action, physics),
+  // Settled saves contain just the public view and no running session.
+  fieldPlan: (game) => fieldPlan((game as Session).running?.game.setup.weather?.park),
   begin: beginKeeping,
   open: openStored,
   carryOver: carryOverGame,
