@@ -3,7 +3,7 @@ import * as React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { visitFailed } from "../../analytics/visit";
+import { openVisit, visitFailed } from "../../analytics/visit";
 import { fetchCode } from "../../offline/fetchCode";
 import { BROADCAST_SETTINGS_KEY, DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastGate from ".";
@@ -22,8 +22,28 @@ beforeEach(() => {
 });
 afterEach(() => {
   localStorage.removeItem(BROADCAST_SETTINGS_KEY);
+  vi.mocked(openVisit).mockReset();
   vi.mocked(visitFailed).mockClear();
   vi.restoreAllMocks();
+});
+
+it("starts and ends TV visits without counting time spent on the Radio field", () => {
+  const close = vi.fn();
+  vi.mocked(openVisit).mockReturnValue(close);
+  const props = {
+    onUnavailable: vi.fn(),
+    teams: ["away", "home"],
+  } as unknown as React.ComponentProps<typeof BroadcastGate>;
+  const { rerender, unmount } = render(<BroadcastGate {...props} showField />);
+  expect(openVisit).not.toHaveBeenCalled();
+  rerender(<BroadcastGate {...props} showField={false} />);
+  expect(openVisit).toHaveBeenCalledTimes(1);
+  rerender(<BroadcastGate {...props} showField />);
+  expect(close).toHaveBeenCalledTimes(1);
+  rerender(<BroadcastGate {...props} showField={false} />);
+  expect(openVisit).toHaveBeenCalledTimes(2);
+  unmount();
+  expect(close).toHaveBeenCalledTimes(2);
 });
 
 it.each([true, false])(

@@ -32,6 +32,8 @@ export interface BroadcastSettings {
   lastTV?: TVView;
   /** Only a mute applied automatically on entry may be lifted on leaving this view. */
   quietView?: Watching;
+  /** A Radio mute chosen while a different saved view is being shown as a field. */
+  radioMute?: boolean;
   /** The announcers last used with each way of watching, once it has been left. */
   announcers: Partial<Record<Watching, AnnouncerChoice>>;
   /** Where the viewer sits. Null until they have chosen. */
@@ -198,6 +200,8 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     result.announcers[result.watching] === "off"
   )
     result.quietView = result.watching;
+  if (result.watching !== "radio" && typeof source.radioMute === "boolean")
+    result.radioMute = source.radioMute;
   return result;
 };
 
@@ -259,12 +263,16 @@ export const chooseWatching = (
   const choice = announcers[watching] ?? usual[watching];
   const keepMute = muted.booth && settings.quietView !== previous;
   const leaving = muted.booth ? (announcers[previous] ?? settings.commentary) : settings.commentary;
+  const radioMute = watching === "radio" ? settings.radioMute : undefined;
+  const booth = radioMute ?? (keepMute || choice === "off");
   return {
     watching,
     announcers: { ...announcers, [previous]: leaving, [watching]: choice },
     commentary: choice === "off" ? (watching === "radio" ? "radio" : "television") : choice,
-    muted: { ...muted, booth: keepMute || choice === "off" },
-    quietView: !keepMute && choice === "off" ? watching : undefined,
+    muted: { ...muted, booth },
+    quietView:
+      booth && !keepMute && choice === "off" && radioMute === undefined ? watching : undefined,
+    ...(watching === "radio" && { radioMute: undefined }),
   };
 };
 
@@ -328,6 +336,7 @@ export const settingsPatchForPresentation = (
   delete result.lastTV;
   delete result.radioDisplay;
   delete result.quietView;
+  delete result.radioMute;
 
   if (patch.announcers) {
     const changed: Partial<BroadcastSettings["announcers"]> = {};
@@ -353,7 +362,9 @@ export const settingsPatchForPresentation = (
   if (patch.muted) {
     const changed: Partial<BroadcastSettings["muted"]> = {};
     for (const { value: channel } of CHANNELS) {
-      if (patch.muted[channel] !== presented.muted[channel])
+      if (channel === "booth" && patch.muted.booth !== presented.muted.booth)
+        result.radioMute = patch.muted.booth;
+      else if (channel !== "booth" && patch.muted[channel] !== presented.muted[channel])
         changed[channel] = patch.muted[channel];
     }
     if (Object.keys(changed).length > 0) result.muted = { ...stored.muted, ...changed };

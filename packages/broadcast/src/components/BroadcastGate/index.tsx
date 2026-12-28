@@ -49,7 +49,7 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
   // Retry with the field if the first visit could not fetch the TV picture.
   const picture = !props.showField && watching !== "radio";
   const report = React.useRef(props.onUnavailable);
-  React.useEffect(() => openVisit(), []);
+  React.useLayoutEffect(() => (picture ? openVisit() : undefined), [picture]);
   React.useEffect(() => {
     report.current = props.onUnavailable;
   });

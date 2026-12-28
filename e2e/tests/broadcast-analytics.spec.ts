@@ -33,14 +33,18 @@ test.describe("3D Broadcast usage reports", { tag: "@desktop-only" }, () => {
       .getByTestId("view-switcher")
       .getByRole("radio", { name: "Radio", exact: true })
       .click({ force: true });
-    // Radio changes only the picture. The one visit lasts until the player leaves.
+    // Switching to Radio closes the TV visit; leaving Radio must not close it again.
     await expect(stage(page).getByTestId("field-view")).toBeVisible({ timeout: 60_000 });
     await expect(stage(page).locator("canvas")).toHaveCount(1);
     await expect(stage(page).locator("canvas")).toBeHidden();
-    expect(await names(page)).not.toContain("broadcast_closed");
+    await expect
+      .poll(async () => (await names(page)).filter((name) => name === "broadcast_closed").length)
+      .toBe(1);
     await page.getByTestId("back-to-home-button").click();
     await expect(stage(page)).toBeHidden();
-    await expect.poll(() => names(page)).toContain("broadcast_closed");
+    // Analytics flushes on idle, with a 2-second deadline.
+    await page.waitForTimeout(2500);
+    expect((await names(page)).filter((name) => name === "broadcast_closed")).toHaveLength(1);
 
     const events = await sentEvents(page);
     const visit = events.map(([name]) => name);

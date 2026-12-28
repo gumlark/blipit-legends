@@ -105,6 +105,10 @@ export const Reason = styled.p`
   margin: ${({ theme }) => theme.spacing.xs} 0 0;
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.base};
+  &:empty {
+    position: absolute;
+    margin: 0;
+  }
 `;
 
 export const Cancel = styled.button`

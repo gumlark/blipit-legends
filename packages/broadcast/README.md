@@ -10,6 +10,10 @@ If the shared game display cannot load, the game waits and offers a retry. If th
 the failed download, reconnect and reload the page. A saved legacy speed is carried into broadcast
 settings before changes made on the setup screen are saved.
 
+When the field temporarily presents Radio over a saved seat or player view, a Radio booth mute or
+unmute is remembered separately from that view's automatic silence. Returning to the saved view
+preserves its sound and announcer choices. Older settings need no reset.
+
 Fielders use their recorded throwing hand for their glove and movements, independently of their batting side. Without one, they throw from their batting side; switch hitters default to right.
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.

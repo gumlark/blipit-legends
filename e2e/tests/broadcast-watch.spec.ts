@@ -52,7 +52,7 @@ async function expectLiveShell(page: Page, display: "audio" | "field" | "tv") {
   if (display === "audio") {
     await expect(replay).toBeDisabled();
     await expect(replay).toHaveAccessibleDescription(
-      "Turn on Show field or choose TV to replay a play.",
+      "Replay is unavailable in audio-only mode. Turn on Show field or choose TV.",
     );
   }
   const targets = await bar.getByRole("button").evaluateAll((buttons) =>
