@@ -29,6 +29,8 @@ import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
 import type { TeamWithRoster } from "@storage/types";
 
+import { playInWorker } from "./skippedGameWorker";
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -76,10 +78,15 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
+const playOnPage = async (options: HeadlessGameOptions): Promise<HeadlessGame | null> => {
+  const { runEngineGameSim } = await import("@feat/gameplay/engineAdapter");
+  return runEngineGameSim(options);
+};
+
 /** A failed load releases the scheduled game for retry. Never score it with different physics. */
 const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessGame> => {
-  const { runEngineGameSim } = await import("@feat/gameplay/engineAdapter");
-  const game = await runEngineGameSim(options);
+  const away = await playInWorker(options.setup);
+  const game = away ? away.game : await playOnPage(options);
   if (!game) throw new Error("The league game could not start with these rosters.");
   return game;
 };

@@ -18,12 +18,12 @@
 
 | Package                         | For                                                                |
 | ------------------------------- | ------------------------------------------------------------------ |
-| `rapier3d-compat`               | What the game uses. WebAssembly is inside the script               |
+| `rapier3d-compat`               | The normal build. The game uses `vendor/rapier` under this name    |
 | `rapier3d-deterministic-compat` | The same results everywhere. Not slower in our tests               |
 | `rapier3d-simd-compat`          | 10 to 30% faster in our tests. Not every browser has what it needs |
 
 - Call `await RAPIER.init()` once for each page and each worker.
-- Ship one build. Two are several megabytes, and their objects can't be mixed. `@gumlark/blipit-physics` imports the normal one by itself.
+- Ship one build. Two are several megabytes, and their objects can't be mixed. `@gumlark/blipit-physics` imports `@dimforge/rapier3d-compat` by itself, and `resolutions` in the root `package.json` points that name to `vendor/rapier`.
 - Each worker has its own WebAssembly memory. Worlds can't be shared between page and worker.
 
 ## Crashes

@@ -192,6 +192,13 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         licenseUrl: THIRD_PARTY,
       },
       {
+        what: "Physics",
+        by: "Rapier. Copyright © 2020 Dimforge EURL. One switch added, so that a ball can keep its full spin.",
+        license: "Apache License 2.0",
+        source: "https://github.com/dimforge/rapier",
+        licenseUrl: "/licenses/rapier.txt",
+      },
+      {
         what: "App framework",
         by: "React. Copyright © Meta Platforms, Inc. and affiliates.",
         ...mit("https://github.com/facebook/react"),

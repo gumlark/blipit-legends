@@ -1749,7 +1749,9 @@ __metadata:
   resolution: "@blipit/scene3d@workspace:packages/scene3d"
   dependencies:
     "@blipit/league": "workspace:*"
+    "@dimforge/rapier3d-compat": "npm:0.21.0"
     "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-components-0.8.0.tgz"
+    "@gumlark/blipit-physics": "https://github.com/gumlark/blipit-core/releases/download/v0.9.0/gumlark-blipit-physics-0.9.0.tgz"
     "@types/three": "npm:0.188.0"
     three: "npm:0.188.0"
   languageName: unknown
@@ -2010,10 +2012,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@dimforge/rapier3d-compat@npm:0.21.0, @dimforge/rapier3d-compat@npm:~0.21.0":
+"@dimforge/rapier3d-compat@file:./vendor/rapier::locator=blipit-legends%40workspace%3A.":
   version: 0.21.0
-  resolution: "@dimforge/rapier3d-compat@npm:0.21.0"
-  checksum: 10c0/9699df8f9d0b31acd4694a786c396fb44402b7bfa977cab99cbb1e17dc7af2cd034ef9c7f413c29408adee7dfd82ec6e4375d66820b72e0cc089ee01280693c4
+  resolution: "@dimforge/rapier3d-compat@file:./vendor/rapier#./vendor/rapier::hash=3e4dff&locator=blipit-legends%40workspace%3A."
+  checksum: 10c0/a54e41b8eafd54ceb6878541a975914e8ddec8c5aa2b4dc6f2a96c1a556076b7db199105ef10343657f5a8d5bd725badf842a0f2becb25ad848ae801b522ccdf
+  languageName: node
+  linkType: hard
+
+"@dimforge/rapier3d-deterministic-compat@npm:0.21.0":
+  version: 0.21.0
+  resolution: "@dimforge/rapier3d-deterministic-compat@npm:0.21.0"
+  checksum: 10c0/309864c4286e8e50d126e299b5d126a8b8a1a8833d09f5534b91fa8b1749d8dd8850c3855e0e96d3973879657c99b30c29be5f352d46098ef5930df2da2ce638
   languageName: node
   linkType: hard
 
@@ -5685,6 +5694,7 @@ __metadata:
     "@blipit/scene3d": "workspace:*"
     "@blipit/testing": "workspace:*"
     "@dimforge/rapier3d-compat": "npm:0.21.0"
+    "@dimforge/rapier3d-deterministic-compat": "npm:0.21.0"
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"

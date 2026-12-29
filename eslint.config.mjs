@@ -1,9 +1,9 @@
-import globals from "globals";
-import tseslint from "typescript-eslint";
+import prettierRecommended from "eslint-plugin-prettier/recommended";
 import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
-import prettierRecommended from "eslint-plugin-prettier/recommended";
+import globals from "globals";
+import tseslint from "typescript-eslint";
 
 const noLongDashes = [
   "Literal[value=/[^—]—|—[^—]/]",
@@ -345,9 +345,9 @@ export default tseslint.config(
           patterns: [
             {
               regex:
-                "^(?!\\.|three($|/)|@blipit/league$|@gumlark/blipit-components/boards$)|\\.\\./src/",
+                "^(?!\\.|three($|/)|@blipit/league$|@gumlark/blipit-components/boards$|@dimforge/rapier3d-compat$|@gumlark/blipit-physics$)|\\.\\./src/",
               message:
-                "The 3D package imports only local code, three, @blipit/league and the offline board renderer.",
+                "The 3D package imports only local code, three, Rapier, @blipit/league and the offline board renderer.",
             },
           ],
         },

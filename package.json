@@ -11,6 +11,9 @@
   "workspaces": [
     "packages/*"
   ],
+  "resolutions": {
+    "@dimforge/rapier3d-compat": "file:./vendor/rapier"
+  },
   "scripts": {
     "build": "yarn build:help && vite build",
     "build:help": "astro build --root help-site --silent && node scripts/check-help-links.mjs",
@@ -90,6 +93,7 @@
     "@astrojs/markdown-satteri": "^0.5.1",
     "@astrojs/starlight": "^0.43.4",
     "@blipit/testing": "workspace:*",
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
     "@playwright/test": "1.58.2",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "6.6.3",

@@ -42,12 +42,13 @@ Every shipped asset must be listed here before it is merged. Only licenses compa
 
 Full texts are served at `/broadcast/third-party-licenses.txt` and linked from the credits page.
 
-| Software                                                                      | Version            | License                                   | Shipped as                                                                 |
-| ----------------------------------------------------------------------------- | ------------------ | ----------------------------------------- | -------------------------------------------------------------------------- |
-| three.js                                                                      | see `package.json` | MIT                                       | 3D code, loaded when 3D is first opened                                    |
-| Kokoro-82M model and voices, by hexgrad (npm `kokoro-q8-shards`, `kokoro-js`) | 1.0.0, 1.2.1       | Apache-2.0                                | Optional studio voices, built by `scripts/broadcast/voices/build-pack.mjs` |
-| ONNX Runtime Web, Microsoft                                                   | 1.31.1             | MIT                                       | Optional studio voices                                                     |
-| phonemizer.js, which contains eSpeak NG                                       | 1.2.1              | Apache-2.0; eSpeak NG is GPL-3.0-or-later | Optional studio voices                                                     |
+| Software                                                                      | Version                     | License                                                                         | Shipped as                                                                 |
+| ----------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| three.js                                                                      | see `package.json`          | MIT                                                                             | 3D code, loaded when 3D is first opened                                    |
+| Rapier, our own build                                                         | 0.21.0, see `vendor/rapier` | Apache-2.0; the Rust packages inside are listed in `public/licenses/rapier.txt` | Physics of every game                                                      |
+| Kokoro-82M model and voices, by hexgrad (npm `kokoro-q8-shards`, `kokoro-js`) | 1.0.0, 1.2.1                | Apache-2.0                                                                      | Optional studio voices, built by `scripts/broadcast/voices/build-pack.mjs` |
+| ONNX Runtime Web, Microsoft                                                   | 1.31.1                      | MIT                                                                             | Optional studio voices                                                     |
+| phonemizer.js, which contains eSpeak NG                                       | 1.2.1                       | Apache-2.0; eSpeak NG is GPL-3.0-or-later                                       | Optional studio voices                                                     |
 
 <!-- The in-app credits page (src/features/help/pages/CreditsPage/credits.ts) must name every outside source listed here. -->
 

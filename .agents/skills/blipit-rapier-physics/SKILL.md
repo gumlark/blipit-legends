@@ -5,7 +5,7 @@ description: "How the Rapier physics engine (JavaScript package, version 0.21.0)
 
 # Rapier in BlipIt Baseball Legends
 
-Rapier steps rigid and soft bodies, finds contacts and answers questions about shapes. This skill is for **`@dimforge/rapier3d-compat` 0.21.0**, the version in this repository, which wraps the Rust engine 0.36. Check `package.json` first. If the version differs, read the [changelog](https://github.com/dimforge/rapier/blob/master/bindings/typescript/CHANGELOG.md) and run the affected facts again.
+Rapier steps rigid and soft bodies, finds contacts and answers questions about shapes. This skill is for **0.21.0**, the version in this repository, which wraps the Rust engine 0.36. The name `@dimforge/rapier3d-compat` stands for our own deterministic build in `vendor/rapier`, which adds `RigidBody.setAllowFastRotation`. Check that folder first. If the version differs, read the [changelog](https://github.com/dimforge/rapier/blob/master/bindings/typescript/CHANGELOG.md) and run the affected facts again.
 
 ## Read what you need
 

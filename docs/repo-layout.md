@@ -24,6 +24,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 ├── yarn.lock
 ├── scripts/                        # Build and check scripts; broadcast/ makes the sounds and voices of 3D and films it
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
+├── vendor/rapier/                  # Our own build of Rapier, see its README
 ├── packages/                       # Parts that run without the app, checked by `yarn packages:typecheck`, `yarn packages:test`, `yarn packages:check` (`yarn packages:test:coverage` when needed)
 │   ├── broadcast/                  # @blipit/broadcast: broadcast timeline, director, announcers, stadium audio and overlays
 │   ├── engine/                     # @blipit/engine: one game, pitch by pitch
@@ -299,6 +300,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   ├── carryOver.ts        # Convert the previous save format
     │       │   ├── carryOverSaves.ts   # Coordinate conversion across tabs
     │       │   ├── headless.ts         # Simulate skipped league games
+    │       │   ├── simulation.ts       # Plays a session on, without the page or the database
     │       │   ├── keeper.ts           # Store and reopen game state
     │       │   ├── prompts.ts          # Translate manager questions and answers
     │       │   └── view.ts             # Build screen state from the game

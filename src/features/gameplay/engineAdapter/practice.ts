@@ -14,7 +14,7 @@ import {
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
-import { start, tellPlay } from "./session";
+import { start, tellPlay } from "./simulation";
 
 /** A pitch on its way, with a person at bat. */
 export interface PracticePitch {

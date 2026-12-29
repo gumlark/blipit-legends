@@ -142,7 +142,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The engine plugged in
 
-`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics. A startup failure there leaves the scheduled game open for retry.
+`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics, in a worker (`features/league/sim/skippedGameWorker.ts`). If the worker fails, the page plays the game itself from the same seed. A startup failure there leaves the scheduled game open for retry.
 
 - `src/features/gameplay/context/engine.ts` defines the interface between the screens and the adapter. Keep the implementation behind the dynamic import.
 - `engineAdapter/` is imported dynamically as `@feat/gameplay/engineAdapter` by `Game/index.tsx`. It translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
@@ -164,9 +164,9 @@ The app version and `ENGINE_VERSION` are separate. Revision 7 introduced the con
 
 #### Profiling player decisions
 
-The game adapter runs the simulation on the calling thread. Between batches, the headless adapter yields through a MessageChannel. Before moving the player decisions into a worker, compare the same seeded games in a watched inning and a skipped league game. Measure time in decisions, Rapier, message copies, first load and frame stalls separately on a phone and desktop.
+A watched game runs its simulation on the page. Skipped league games run in one worker, which gets a game's setup and the manager settings and sends back its final state. The page claims, stores and counts each game. The worker closes ten seconds after a batch. Where the page has to play a skipped game itself, the headless adapter yields through a MessageChannel. `simulation.ts`, `sim/setUpGame.ts` and what they import must stay free of React, the database and other parts of the page. The build gives the worker and the page the same Rapier file, and fails when there are two. Before moving a watched game's decisions into a worker, compare the same seeded games in a watched inning and a skipped league game. Measure time in decisions, Rapier, message copies, first load and frame stalls separately on a phone and desktop.
 
-The [3.x proposal](wasm-threading.md) starts with one worker for complete skipped games and keeps writes on the page. Live player decisions and shared-memory WebAssembly need separate measurements. All three are deferred.
+The [3.x proposal](wasm-threading.md) started with that one worker. Live player decisions and shared-memory WebAssembly need separate measurements. Both are deferred.
 
 ### `managerModeAllowed` semantics
 
@@ -207,7 +207,7 @@ In a league game, `leagueTeam` wins over the `managedTeam` in `localStorage` (`u
 
 `src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), serves those files from the cache, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
 
-The build follows the static imports needed by the game and Rapier for offline play. Code shared with Classic, including people and studio voice helpers, must remain in the first install. **Optional 3D Broadcast** files stay outside this list. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
+Rapier is our own build in [`vendor/rapier`](../vendor/rapier/README.md). `resolutions` in `package.json` puts it in place of `@dimforge/rapier3d-compat` for every package. The build follows the static imports needed by the game and Rapier for offline play. Code shared with Classic, including people and studio voice helpers, must remain in the first install. **Optional 3D Broadcast** files stay outside this list. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 

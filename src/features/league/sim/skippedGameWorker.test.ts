@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { PlayedGame, PlayGame } from "./skippedGames.messages";
+
+type Setup = PlayGame["setup"];
+const setupOf = (seed: string) => ({ seed }) as Setup;
+const gameOf = (seed: string) => ({ game: { finalState: seed, rngState: null } }) as never;
+
+/** Stands in for the browser's worker. Each test says how it answers. */
+class FakeWorker {
+  static made: FakeWorker[] = [];
+  static answer: (worker: FakeWorker, message: PlayGame) => void = () => {};
+  onmessage: ((event: { data: PlayedGame }) => void) | null = null;
+  onerror: ((event: { message: string }) => void) | null = null;
+  onmessageerror: (() => void) | null = null;
+  terminate = vi.fn();
+  constructor() {
+    FakeWorker.made.push(this);
+  }
+  postMessage(message: PlayGame) {
+    structuredClone(message);
+    FakeWorker.answer(this, message);
+  }
+}
+
+const load = async () => (await import("./skippedGameWorker")).playInWorker;
+const answers = (worker: FakeWorker, { setup }: PlayGame) =>
+  worker.onmessage?.({ data: gameOf(setup.seed) });
+
+describe("playInWorker", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    FakeWorker.made = [];
+    FakeWorker.answer = answers;
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("plays a batch in one worker, and closes it when the batch is over", async () => {
+    const play = await load();
+    expect(await play(setupOf("a"))).toEqual(gameOf("a"));
+    expect(await play(setupOf("b"))).toEqual(gameOf("b"));
+    expect(FakeWorker.made).toHaveLength(1);
+    expect(FakeWorker.made[0].terminate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10_000);
+    expect(FakeWorker.made[0].terminate).toHaveBeenCalledOnce();
+    // The next batch gets a new one.
+    expect(await play(setupOf("c"))).toEqual(gameOf("c"));
+    expect(FakeWorker.made).toHaveLength(2);
+  });
+
+  it("plays one game at a time, so that no answer goes to the wrong one", async () => {
+    const waiting: (() => void)[] = [];
+    FakeWorker.answer = (worker, message) => waiting.push(() => answers(worker, message));
+    const play = await load();
+    const both = [play(setupOf("a")), play(setupOf("b"))];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(waiting).toHaveLength(1);
+    waiting[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    waiting[1]();
+    expect(await Promise.all(both)).toEqual([gameOf("a"), gameOf("b")]);
+  });
+
+  it("sends the manager settings, which a worker can't read", async () => {
+    const sent: PlayGame[] = [];
+    FakeWorker.answer = (worker, message) => {
+      sent.push(message);
+      answers(worker, message);
+    };
+    await (
+      await load()
+    )(setupOf("a"));
+    expect(sent[0].decisionValues).toMatchObject({ stealMinOfferPct: expect.any(Number) });
+  });
+
+  it("passes on that the teams can't play", async () => {
+    FakeWorker.answer = (worker) => worker.onmessage?.({ data: { game: null } });
+    expect(await (await load())(setupOf("a"))).toEqual({ game: null });
+  });
+
+  it.each([
+    ["its file is gone", (worker: FakeWorker) => worker.onerror?.({ message: "" })],
+    ["the game breaks", (worker: FakeWorker) => worker.onmessage?.({ data: { failed: "why" } })],
+    ["its answer can't be read", (worker: FakeWorker) => worker.onmessageerror?.()],
+    ["it never answers", () => {}],
+  ])("leaves this game and the next ones to the page when %s", async (_, answer) => {
+    FakeWorker.answer = answer;
+    const play = await load();
+    const [first, second] = [play(setupOf("a")), play(setupOf("b"))];
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await first).toBeNull();
+    expect(await second).toBeNull();
+    expect(FakeWorker.made).toHaveLength(1);
+    expect(FakeWorker.made[0].terminate).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the game to the page where there are no workers", async () => {
+    vi.stubGlobal("Worker", undefined);
+    expect(await (await load())(setupOf("a"))).toBeNull();
+  });
+});

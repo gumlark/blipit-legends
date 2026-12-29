@@ -6,6 +6,7 @@ import {
   type PlayerFeatures,
   USUAL_HAIR_LENGTH,
 } from "@blipit/league";
+import RAPIER from "@dimforge/rapier3d-compat";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -22,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { sampleMotion, solvePose } from "../../../motion";
 import { REST_SKELETON } from "../../../motion/skeleton";
+import { PicturePhysics } from "../../../physics/picturePhysics";
 import type { QualityLevel } from "../../types";
 import { loadCharacterLibrary } from "..";
 import { assemble, liningOf, SHEETS } from "../assemble";
@@ -40,7 +42,7 @@ import { needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./face
 import { atOnce } from "./growing";
 import { growHair, type HairJob, type HairPiece } from "./hair";
 import { PULLS } from "./hairdresser";
-import { FALLS } from "./hairFall";
+import { FALLS, keepOut } from "./hairFall";
 import { HAIR_BONES, HairSwing } from "./hairSwing";
 import { LENDERS } from "./lentHead";
 import { PaintedFaces } from "./paintedFaces";
@@ -282,6 +284,137 @@ describe("hair", () => {
       }
     },
   );
+
+  it.each(["bat_stance", "catcher_crouch", "slide_head"] as const)(
+    "stays out of the shirt by physics in %s, far from the middle of the park",
+    async (motion) => {
+      await RAPIER.init();
+      const physics = new PicturePhysics(Infinity);
+      physics.use(RAPIER);
+      const rig = new CharacterRig();
+      const person = new Group().add(rig.root);
+      const back = new Shirt(shirtOf({}), rig.skeleton);
+      person.position.set(28, 0, -90);
+      for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
+        const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+        const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
+        for (let time = 0; time < 1.5; time += 1 / 60) {
+          person.position.z += Math.max(0, 0.6 - time) / 6;
+          rig.apply(solvePose(sampleMotion(motion, time, { side: "R", style: 0.5 }), REST_SKELETON)); // prettier-ignore
+          swing.update({ time, pace: 0 });
+          physics.move(time);
+        }
+        expect(physics.ready).toBe(true);
+        for (const link of swing.skeleton.bones.slice(HAIR_BONES.length)) {
+          link.updateWorldMatrix(true, false);
+          const at = new Vector3().setFromMatrixPosition(link.matrixWorld);
+          const off = at.clone();
+          back.push(off, 0, new Vector3());
+          // Not deeper than hair is thick.
+          expect(off.distanceTo(at)).toBeLessThan(0.01);
+        }
+        swing.dispose();
+      }
+      physics.dispose();
+    },
+  );
+
+  it("comes back from around the neck after a turn there and back", async () => {
+    await RAPIER.init();
+    for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
+      const physics = new PicturePhysics(Infinity);
+      physics.use(RAPIER);
+      const rig = new CharacterRig();
+      const person = new Group().add(rig.root);
+      const back = new Shirt(shirtOf({}), rig.skeleton);
+      const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+      const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
+      rig.apply(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON));
+      const ends = () => {
+        person.updateMatrixWorld(true);
+        return swing.skeleton.bones
+          .slice(HAIR_BONES.length)
+          .map((bone) => new Vector3().setFromMatrixPosition(bone.matrixWorld));
+      };
+      let before: Vector3[] = [];
+      for (let i = 0; i < 360; i++) {
+        // The first pictures are for settling.
+        const turned =
+          Math.min(1, Math.max(0, i - 10) / 24) - Math.min(1, Math.max(0, i - 82) / 21);
+        person.rotation.y = Math.PI * turned;
+        swing.update({ time: i / 60, pace: 0 });
+        physics.move(i / 60);
+        if (i === 9) before = ends();
+      }
+      ends().forEach((at, k) => expect(at.distanceTo(before[k])).toBeLessThan(0.02));
+      physics.dispose();
+    }
+  });
+
+  it("flies out in a twirl, stays out of head and shirt, and settles after the stop", async () => {
+    await RAPIER.init();
+    for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
+      const physics = new PicturePhysics(Infinity);
+      physics.use(RAPIER);
+      const rig = new CharacterRig();
+      const person = new Group().add(rig.root);
+      const back = new Shirt(shirtOf({}), rig.skeleton);
+      const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+      const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
+      rig.apply(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON));
+      const bones = swing.skeleton.bones.slice(HAIR_BONES.length);
+      const head = rig.skeleton.getBoneByName("head")!;
+      const inverse = rig.skeleton.boneInverses[rig.skeleton.bones.indexOf(head)];
+      const tip = () => new Vector3().setFromMatrixPosition(bones.at(-1)!.matrixWorld);
+      let [hung, highest, furthest] = [tip(), -Infinity, 0];
+      for (let i = 0; i < 420; i++) {
+        // Three turns in 1.8 seconds, and then a stop from one picture to the next.
+        person.rotation.y = Math.min(1, Math.max(0, i - 30) / 108) * 6 * Math.PI;
+        person.updateMatrixWorld(true);
+        swing.update({ time: i / 60, pace: 0 });
+        physics.move(i / 60);
+        person.updateMatrixWorld(true);
+        if (i === 29) hung = tip();
+        if (i < 30) continue;
+        highest = Math.max(highest, tip().y);
+        furthest = Math.max(furthest, Math.hypot(tip().x, tip().z));
+        const toRest = head.matrixWorld.clone().multiply(inverse).invert();
+        for (const bone of bones) {
+          const at = new Vector3().setFromMatrixPosition(bone.matrixWorld);
+          const off = at.clone();
+          back.push(off, 0, new Vector3());
+          // It may sink in for a moment as it whips round, but not lie there.
+          expect(off.distanceTo(at)).toBeLessThan(i < 300 ? 0.03 : 0.01);
+          const { x, y, z } = at.applyMatrix4(toRest);
+          const out: [number, number, number] = [x, y, z];
+          keepOut(out);
+          // Below the chin there is room all around the neck.
+          if (y > 1.64) expect(Math.hypot(out[0] - x, out[2] - z)).toBeLessThan(0.01);
+        }
+      }
+      expect(highest).toBeGreaterThan(hung.y + 0.05);
+      expect(furthest).toBeGreaterThan(Math.hypot(hung.x, hung.z) + 0.03);
+      expect(tip().distanceTo(hung)).toBeLessThan(0.03);
+      physics.dispose();
+    }
+  });
+
+  it("is felt in one place, wherever its wearer stands", () => {
+    const rig = new CharacterRig();
+    const person = new Group().add(rig.root);
+    const back = new Shirt(shirtOf({}), rig.skeleton);
+    const which = back.within(0.4, [new Vector3(0, 1.6, -0.1)], 0.05);
+    const [near, far] = [0, 100].map((x) => {
+      person.position.x = x;
+      person.updateMatrixWorld(true);
+      back.pose();
+      const places = new Float64Array(which.length * 6);
+      back.placesOf(which, places);
+      return places;
+    });
+    expect(which.length).toBeGreaterThan(10);
+    near.forEach((value, i) => expect(far[i]).toBeCloseTo(value + (i % 6 ? 0 : 100), 3));
+  });
 
   it("comes out from under a helmet, not through it", () => {
     const parts = assets.levels.get("near")!;
