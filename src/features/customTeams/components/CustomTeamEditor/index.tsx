@@ -156,7 +156,8 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   const focusNext = React.useRef<string | undefined>(undefined);
   const lastOpen = React.useRef(openId);
   const lastPlace = React.useRef(`${part} ${openId}`);
-  React.useEffect(() => {
+  // In the same step as the drawing: later, it would take the focus from a field just tapped.
+  React.useLayoutEffect(() => {
     const now = `${part} ${openId}`;
     if (now === lastPlace.current) return;
     lastPlace.current = now;
@@ -171,7 +172,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   }, [part, openId]);
 
   // The page before is gone, and focus with it.
-  React.useEffect(() => document.getElementById(TITLE_ID)?.focus(), []);
+  React.useLayoutEffect(() => document.getElementById(TITLE_ID)?.focus(), []);
 
   const isLost = place.playerId !== undefined && !open;
   React.useEffect(() => {

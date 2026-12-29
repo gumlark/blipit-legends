@@ -7,6 +7,7 @@ import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { fillTeam } from "@feat/customTeams/storage/fillTeam";
 import { problemText } from "@feat/space/problemText";
+import BackupLink from "@shared/components/BackupLink";
 import Welcome from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -257,8 +258,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       </ScreenTitle>
 
       <InfoBanner data-testid="team-portability-notice">
-        Your custom teams remain saved on this device. Importing and exporting teams are currently
-        unavailable.
+        Your teams stay in this browser. You can’t move one team by itself, but a backup holds all
+        of your progress: teams, games, leagues, stats and settings. Restoring one replaces what you
+        have here, and you can switch back. <BackupLink />
       </InfoBanner>
 
       <div role="status">

@@ -203,7 +203,11 @@ describe("ManageTeamsScreen — local team management", () => {
     });
     renderAt("/teams");
     expect(screen.getByTestId("team-portability-notice")).toHaveTextContent(
-      "Your custom teams remain saved on this device. Importing and exporting teams are currently unavailable.",
+      "You can’t move one team by itself, but a backup holds all of your progress",
+    );
+    expect(screen.getByRole("link", { name: "Back up or restore progress" })).toHaveAttribute(
+      "href",
+      "/recover/",
     );
     expect(screen.getByTestId("custom-team-edit-button")).toBeInTheDocument();
     expect(screen.getByTestId("custom-team-delete-button")).toBeInTheDocument();

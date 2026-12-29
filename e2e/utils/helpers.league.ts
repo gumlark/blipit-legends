@@ -14,14 +14,20 @@ export async function advanceWizardStep(page: Page): Promise<void> {
   await expect(current).not.toHaveText(previous, { timeout: 10_000, useInnerText: true });
 }
 
+/** The buttons of the window about short rosters that start the season. */
+type ShortRostersAnswer = "Play as is" | "Fill every roster";
+
 /** Answers a short-roster question, then waits until the season page is up. */
-const finishCreatingSeason = async (page: Page): Promise<void> => {
+const finishCreatingSeason = async (
+  page: Page,
+  answer: ShortRostersAnswer = "Play as is",
+): Promise<void> => {
   const short = page.getByTestId("short-rosters");
   const home = page.getByTestId("season-home");
   await expect(short.or(home).first()).toBeVisible({ timeout: 20_000 });
   if (await short.isVisible()) {
     // The first tap is ignored, the same as every other question window.
-    const play = short.getByRole("button", { name: "Play as is" });
+    const play = short.getByRole("button", { name: answer });
     await expect(play).toBeVisible();
     await expect(async () => {
       if (await play.isVisible()) await play.click({ timeout: 1_000 });
@@ -64,10 +70,11 @@ export async function createAutogenSeason(
 }
 
 /**
- * Imports fixture teams, then creates a mixed-mode managed season via the
- * wizard, landing on the season home page with a user-managed team set.
+ * Imports fixture teams, sets up a mixed-mode league with one of them, managed by the player, and
+ * presses the button that creates it. That team has ten players, so the window about short rosters
+ * comes next.
  */
-export async function createMixedManagedSeason(
+export async function startMixedLeague(
   page: Page,
   { name }: { name?: string } = {},
 ): Promise<void> {
@@ -103,7 +110,15 @@ export async function createMixedManagedSeason(
 
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });
   await page.getByTestId("create-season-button").click();
-  await finishCreatingSeason(page);
+}
+
+/** The same, and answers that window. Lands on the season home page with a managed team. */
+export async function createMixedManagedSeason(
+  page: Page,
+  { name, rosters }: { name?: string; rosters?: ShortRostersAnswer } = {},
+): Promise<void> {
+  await startMixedLeague(page, { name });
+  await finishCreatingSeason(page, rosters);
 }
 
 /**
