@@ -705,7 +705,7 @@ export class BroadcastScene {
   private draw(focus: Focus, dt: number): void {
     const { scene, camera } = this;
     this.renderer.info.reset();
-    if (this.finish) this.finish.render({ scene, camera, focus, dt });
+    if (this.finish) this.finish.render({ scene, camera, focus, dt, night: this.park.night });
     else this.renderer.render(scene, camera);
   }
 
