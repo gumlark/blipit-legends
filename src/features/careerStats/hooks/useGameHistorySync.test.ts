@@ -127,6 +127,30 @@ describe("useGameHistorySync", () => {
       });
     });
 
+    it("counts nothing of a league game that another tab took, and doesn't try again", async () => {
+      vi.spyOn(appLog, "error").mockImplementation(() => {});
+      vi.mocked(GameHistoryStore.commitCompletedGame).mockClear();
+      vi.mocked(commitSeasonGameStats).mockClear();
+      vi.mocked(useGameContext).mockReturnValue(
+        makeContextValue({ gameOver: true, gameInstanceId: "sg_1" }),
+      );
+      const flush = vi.fn(async () => false);
+      const settle = vi.fn(async () => {});
+      const keeper = { ...makeIdleKeeper("sg_1"), flush, settle, isTaken: () => true };
+      const league = makeRef<string | undefined>("sg_1");
+      const saveId = makeRef<string | null>(null);
+      const { result } = renderHook(() => useGameHistorySync(saveId, false, league, () => keeper), {
+        wrapper: ({ children }: { children: React.ReactNode }) =>
+          React.createElement(EngineGameContext.Provider, { value: someNewGame }, children),
+      });
+      await waitFor(() => expect(result.current.isCommitting).toBe(false));
+      expect(flush).toHaveBeenCalledOnce();
+      expect(settle).not.toHaveBeenCalled();
+      expect(commitSeasonGameStats).not.toHaveBeenCalled();
+      expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
+      expect(appLog.error).not.toHaveBeenCalled();
+    });
+
     it("settles a second game that goes on from a save of the same one", async () => {
       vi.mocked(useGameContext).mockReturnValue(
         makeContextValue({ gameOver: true, gameInstanceId: "save_1", countsAs: "game_1" }),

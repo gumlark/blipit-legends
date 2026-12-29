@@ -382,3 +382,13 @@ export const LogPanel = styled.div`
     z-index: 10;
   }
 `;
+
+/** Two buttons beside a note: next to each other, or below each other on a phone. */
+export const NoteActions = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.sm};
+
+  ${mq.mobile} {
+    flex-direction: column;
+  }
+`;

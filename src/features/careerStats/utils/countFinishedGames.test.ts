@@ -34,7 +34,10 @@ const keepGame = async (
 ) => {
   const game = startEngineGame(1, { gameInstanceId: id });
   const labels = { name: id, seed: "a1", createdAt: 5, setup };
-  const keeper = gameEngine.begin(game.session(), labels, () => {})!;
+  const keeper = gameEngine.begin(game.session(), labels, {
+    onSaving: () => {},
+    onTaken: () => {},
+  })!;
   if (pitches === Infinity) game.playOut();
   else for (let i = 0; i < pitches; i++) game.pitch();
   keeper.keep(game.session(), labels);

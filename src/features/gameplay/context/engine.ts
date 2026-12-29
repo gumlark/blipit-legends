@@ -89,6 +89,8 @@ export interface GameKeeper {
   flush: (maxWait?: number) => Promise<boolean>;
   /** Whether the game was deleted while it was played, as far as writing to it has shown. */
   isGone: () => boolean;
+  /** Whether another tab got the game before its end was stored here. */
+  isTaken: () => boolean;
   /** Whether the game is in the database now. */
   exists: () => Promise<boolean>;
   /** What to keep for a page that goes away. Null when the game is over or was deleted. */
@@ -110,10 +112,16 @@ export type OpenedGame =
       /** Its result has been counted, or there is none yet. */
       settled: boolean;
     }
-  | { ok: false; why: "elsewhere" | "missing" | "newer" | "damaged" };
+  | { ok: false; why: "elsewhere" | "unsaved elsewhere" | "missing" | "newer" | "damaged" };
 
 /** Told whether the game can be stored: false when it stops working, true when it works again. */
 export type OnSaving = (works: boolean) => void;
+
+export interface KeepingOptions {
+  onSaving: OnSaving;
+  /** Another tab goes on with the game. Nothing that happens to it here is stored any more. */
+  onTaken: () => void;
+}
 
 type Unnumbered<T> = T extends unknown ? Omit<T, "seq"> : never;
 export type UnnumberedPlayEvent = Unnumbered<PlayEvent>;
@@ -151,16 +159,21 @@ export interface GameEngine {
    * Start keeping a session in storage. Return null if it was already complete when opened
    * and only its final view remains.
    */
-  begin: (game: NewGame, labels: GameLabels, onSaving: OnSaving) => GameKeeper | null;
+  begin: (game: NewGame, labels: GameLabels, options: KeepingOptions) => GameKeeper | null;
   /**
    * Convert a snapshot save in place, preserving the position. A save without enough roster
    * information returns null. The original stays intact if conversion fails.
    */
   carryOver: (game: ResumableGame) => Promise<ResumableGame | null>;
-  /** Opens a stored game, or where this tab left it if that is further. Never rejects. */
+  /**
+   * Opens a stored game, or where this tab left it if that is further. Another tab that has it is
+   * asked to let go. Never rejects.
+   *
+   * @param options.insist Takes it also from a tab that doesn't answer, after a "elsewhere".
+   */
   open: (
     save: Pick<SaveRecord, "id"> & Partial<LeftGame>,
-    onSaving: OnSaving,
+    options: KeepingOptions & { insist?: boolean },
   ) => Promise<OpenedGame>;
 }
 

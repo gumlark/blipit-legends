@@ -11,7 +11,7 @@ import {
 } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
-import { keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
+import { forgetLeftGame, keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
 import { keepGameWhenAsked } from "@shared/utils/keepGame";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
@@ -32,10 +32,12 @@ export interface NewGameKeeper {
    * stays when it fails. Returns null when another game was picked meanwhile.
    *
    * @param onLeaving Called while the game before is still on screen, just before it goes.
+   * @param insist Takes it also from a tab that doesn't answer and may be of an older version.
    */
   open: (
     save: Pick<SaveRecord, "id"> & Partial<LeftGame>,
     onLeaving?: () => void,
+    insist?: boolean,
   ) => Promise<Extract<OpenedGame, { ok: true }> | { ok: false; why: NotOpened } | null>;
   /** Stores what is left of the game on screen and lets go of it. */
   leave: () => void;
@@ -48,7 +50,11 @@ export interface NewGameKeeper {
   current: () => GameKeeper | null;
   /** Why the game on screen isn't stored at the moment, or null while it is. */
   notSaved: NotSaved | null;
+  /** The game that was on screen, once another tab has it. */
+  taken: TakenGame | null;
 }
+
+export type TakenGame = Pick<GameLabels, "name" | "seed" | "setup"> & { id: string };
 
 /**
  * Keeps an engine session stored while it is on screen: after every pitch, with every
@@ -61,7 +67,10 @@ export const useNewGameKeeper = (
   const game = React.useContext(EngineGameContext);
   const { dispatch } = useGameContext();
   const [notSaved, setNotSaved] = React.useState<NotSaved | null>(null);
+  const [taken, setTaken] = React.useState<TakenGame | null>(null);
   const keeperRef = React.useRef<GameKeeper | null>(null);
+  const takenRef = React.useRef<string | null>(null);
+  takenRef.current = taken?.id ?? null;
   const nameRef = React.useRef<GameName>({ name: "", seed: "0", createdAt: 0 });
   const opening = React.useRef(0);
 
@@ -135,6 +144,8 @@ export const useNewGameKeeper = (
       const now = gameRef.current;
       if (!now || now.view.gameOver) return;
       const keeper = keeperOf(now);
+      // Another tab keeps it.
+      if (takenRef.current === now.view.gameInstanceId) return;
       // Its save was deleted, or never came about.
       if (!keeper || keeper.isGone()) return false;
       const isNoted = notePosition(now);
@@ -160,23 +171,35 @@ export const useNewGameKeeper = (
     };
   }, [keeperOf, notePosition]);
 
-  const actions = React.useMemo<Omit<NewGameKeeper, "notSaved">>(() => {
+  const actions = React.useMemo<Omit<NewGameKeeper, "notSaved" | "taken">>(() => {
     /** The last write of a game that was left must not say anything about the next one. */
     const tellFor = (id?: string) => (works: boolean) => {
       const keeper = keeperRef.current;
       if (keeper && keeper.id !== id) return;
       setNotSaved(works ? null : keeper?.isGone() ? "deleted" : "failed");
     };
+    const giveUpFor = (id?: string) => () => {
+      const now = gameRef.current;
+      if (!id || keeperRef.current?.id !== id || !now) return;
+      const { name, seed, setup } = labelsOf(now);
+      keeperRef.current = null;
+      setNotSaved(null);
+      setTaken({ id, name, seed, setup });
+      // A reload here is no wish to have it back at this position.
+      forgetLeftGame();
+    };
+    const optionsFor = (id?: string) => ({ onSaving: tellFor(id), onTaken: giveUpFor(id) });
     const leave = () => {
       opening.current++;
       void keeperRef.current?.stop();
       keeperRef.current = null;
       setNotSaved(null);
+      setTaken(null);
     };
     const start = (now: NewGame) => {
       setNotSaved(null);
       keeperRef.current =
-        engine?.begin(now, labelsOf(now), tellFor(now.view.gameInstanceId)) ?? null;
+        engine?.begin(now, labelsOf(now), optionsFor(now.view.gameInstanceId)) ?? null;
       if (nameRef.current.seasonGameId) notePosition(now);
     };
     return {
@@ -187,7 +210,7 @@ export const useNewGameKeeper = (
         nameRef.current = name;
         start(now);
       },
-      open: async (save, onLeaving) => {
+      open: async (save, onLeaving, insist) => {
         if (!engine) return { ok: false, why: "no engine" };
         const turn = ++opening.current;
         // The same game again, as it was last stored or as a file has just put it there.
@@ -196,7 +219,7 @@ export const useNewGameKeeper = (
           await same.drop();
           if (keeperRef.current === same) keeperRef.current = null;
         }
-        const opened = await engine.open(save, tellFor(save.id));
+        const opened = await engine.open(save, { ...optionsFor(save.id), insist });
         if (turn !== opening.current) {
           if (opened.ok) void opened.keeper.drop();
           return null;
@@ -235,5 +258,5 @@ export const useNewGameKeeper = (
     };
   }, [engine, dispatch, keeperOf, labelsOf, notePosition]);
 
-  return { ...actions, notSaved };
+  return { ...actions, notSaved, taken };
 };

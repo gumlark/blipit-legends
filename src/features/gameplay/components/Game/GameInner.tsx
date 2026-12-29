@@ -80,8 +80,9 @@ import { generateGameInstanceId, generateSaveId } from "@storage/generateId";
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
+import GameElsewhere from "./GameElsewhere";
 import MissedPitch from "./MissedPitch";
-import { FieldPanel, GameBody, GameDiv, LogPanel, StealClampNotice } from "./styles";
+import { FieldPanel, GameBody, GameDiv, LogPanel, NoteActions, StealClampNotice } from "./styles";
 
 /**
  * Module-level flag: set to `true` the first time the steal-clamp toast fires
@@ -145,7 +146,14 @@ const keepAsLeagueCopy = (save: ResumableGame) => {
   });
 };
 
-type OpenFailure = NotOpened | "unreadable" | "other";
+type OpenFailure = NotOpened | "taken" | "unreadable" | "other";
+
+/** The game is safe in another tab, and this one can ask for it. */
+const CAN_ASK: Partial<Record<OpenFailure, string>> = {
+  elsewhere: "Play here",
+  "unsaved elsewhere": "Try again",
+  taken: "Bring it back here",
+};
 
 const NOT_OPENED: Record<OpenFailure, { title: string; text: string }> = {
   unreadable: {
@@ -158,7 +166,15 @@ const NOT_OPENED: Record<OpenFailure, { title: string; text: string }> = {
   },
   elsewhere: {
     title: "This game is open in another tab",
-    text: "Play on there, or close it there and open the game here again.",
+    text: "That tab doesn't answer. If you play here, it can't go on with this game.",
+  },
+  "unsaved elsewhere": {
+    title: "This game is open in another tab",
+    text: "It couldn't be saved there, so it stays there for now. Check the space on this device and try again.",
+  },
+  taken: {
+    title: "This game moved to another tab",
+    text: "It was saved here and goes on there.",
   },
   newer: {
     title: "This game was saved by a newer version of the app",
@@ -418,6 +434,8 @@ const GameInner: React.FunctionComponent<Props> = ({
     why: OpenFailure;
     name?: string;
     isLeagueGame: boolean;
+    /** What to open when the player wants it here after all. */
+    game?: ResumableGame;
   } | null>(null);
 
   // After a reload the last game continues. If that was a season game, no save replaces it.
@@ -487,7 +505,7 @@ const GameInner: React.FunctionComponent<Props> = ({
    * @returns Whether it is on screen.
    */
   const showSave = React.useCallback(
-    (save: ResumableGame): boolean | Promise<boolean> => {
+    (save: ResumableGame, insist = false): boolean | Promise<boolean> => {
       const turn = ++shownRef.current;
       const show = (game: ResumableGame, setup: GameSaveSetup, gameOver: boolean) => {
         setStrategy(setup.strategy);
@@ -512,7 +530,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         onGameSessionStarted?.();
       };
 
-      const showNotOpened = (game: ResumableGame, why: OpenFailure): false => {
+      const showNotOpened = (game: ResumableGame, why: Exclude<OpenFailure, "taken">): false => {
         if (why === "missing" && game === leftGame) {
           // This tab's last game was deleted since, so the next best save goes on.
           forgetLeftGame();
@@ -521,14 +539,17 @@ const GameInner: React.FunctionComponent<Props> = ({
           return false;
         }
         // A game that is open in another tab is safe there.
-        if (why !== "elsewhere") reportSaveFailed("open", why === "no engine" ? "no_engine" : why);
-        setNotOpened({ why, name: game.name, isLeagueGame: Boolean(game.setup?.seasonGameId) });
+        if (why !== "elsewhere" && why !== "unsaved elsewhere") {
+          reportSaveFailed("open", why === "no engine" ? "no_engine" : why);
+        }
+        const isLeagueGame = Boolean(game.setup?.seasonGameId);
+        setNotOpened({ why, name: game.name, isLeagueGame, game });
         setNothingToContinue(true);
         return false;
       };
 
       const openWithEngine = (game: ResumableGame): Promise<boolean> =>
-        openNewGame(game, setAsideGameBeingSaved).then((opened) => {
+        openNewGame(game, setAsideGameBeingSaved, insist).then((opened) => {
           if (!opened) return false;
           if (!opened.ok) return showNotOpened(game, opened.why);
           // What is left there belongs to the game before.
@@ -599,6 +620,22 @@ const GameInner: React.FunctionComponent<Props> = ({
       onGameSessionStarted,
     ],
   );
+
+  const [isAsking, setIsAsking] = React.useState(false);
+  const bringHere = async (game: ResumableGame) => {
+    setIsAsking(true);
+    await showSave(game, notOpened?.why === "elsewhere");
+    setIsAsking(false);
+  };
+  const { taken } = newGameKeeper;
+  React.useEffect(() => {
+    if (!taken) return;
+    const { setup, name } = taken;
+    const game: ResumableGame = { ...taken, stateSnapshot: undefined, onEngine: true };
+    setGameActive(false);
+    setNothingToContinue(true);
+    setNotOpened({ why: "taken", name, isLeagueGame: Boolean(setup.seasonGameId), game });
+  }, [taken]);
 
   // Restore state from the RxDB save as soon as it is loaded and auto-activate the session.
   // Guard against double-dispatch if customTeams updates after the initial restore.
@@ -881,6 +918,8 @@ const GameInner: React.FunctionComponent<Props> = ({
     onConsumePendingLoad?.();
   }, [pendingLoadSave, customTeamsLoading, handleModalLoad, onConsumePendingLoad]);
 
+  const gameElsewhere = notOpened && CAN_ASK[notOpened.why] ? notOpened.game : undefined;
+  const leaveLabel = leadsTo === "home" ? "Back to Home" : LEAVING[leadsTo].afterGame;
   const noGame = nothingToContinue && !gameActive && !notOpened;
   const alsoUnsaved = unsaved.filter((kind) => kind !== "game" && kind !== "open");
 
@@ -901,28 +940,55 @@ const GameInner: React.FunctionComponent<Props> = ({
     >
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
       {gameActive && inBroadcast && gameInstanceId && <MissedPitch key={gameInstanceId} />}
-      {notOpened && (
+      {notOpened && gameElsewhere && !gameActive && (
+        <GameElsewhere
+          key={notOpened.why}
+          title={NOT_OPENED[notOpened.why].title}
+          leaveLabel={leaveLabel}
+          onLeave={onBackToHome}
+          askLabel={CAN_ASK[notOpened.why]!}
+          isAsking={isAsking}
+          onAsk={() => void bringHere(gameElsewhere)}
+        >
+          {notOpened.name && `${notOpened.name}. `}
+          {NOT_OPENED[notOpened.why].text}
+        </GameElsewhere>
+      )}
+      {notOpened && (gameActive || !gameElsewhere) && (
         <GameNote
           variant="warn"
           // With another game on screen, "this game" would be that one.
           title={gameActive ? `"${notOpened.name}" wasn't opened` : NOT_OPENED[notOpened.why].title}
           action={
-            gameActive ? (
-              <ActionBtn type="button" onClick={() => setNotOpened(null)}>
-                OK
-              </ActionBtn>
-            ) : (
-              onBackToHome && (
-                <ActionBtn type="button" onClick={onBackToHome}>
-                  {leadsTo === "home" ? "Back to Home" : LEAVING[leadsTo].afterGame}
+            <NoteActions>
+              {gameActive ? (
+                <ActionBtn type="button" onClick={() => setNotOpened(null)}>
+                  OK
                 </ActionBtn>
-              )
-            )
+              ) : (
+                onBackToHome && (
+                  <ActionBtn type="button" onClick={onBackToHome}>
+                    {leaveLabel}
+                  </ActionBtn>
+                )
+              )}
+              {gameElsewhere && (
+                <ActionBtn
+                  type="button"
+                  disabled={isAsking}
+                  onClick={() => void bringHere(gameElsewhere)}
+                >
+                  {isAsking ? "Opening\u2026" : CAN_ASK[notOpened.why]}
+                </ActionBtn>
+              )}
+            </NoteActions>
           }
         >
           {gameActive && `${NOT_OPENED[notOpened.why].title}. `}
           {NOT_OPENED[notOpened.why].text}
-          {notOpened.isLeagueGame && " No result was recorded. The game remains on the schedule."}
+          {notOpened.isLeagueGame &&
+            !gameElsewhere &&
+            " No result was recorded. The game remains on the schedule."}
         </GameNote>
       )}
       {unsaved.length > 0 && (

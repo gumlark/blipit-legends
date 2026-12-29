@@ -16,14 +16,16 @@ import { getRngState, getSeed } from "@shared/utils/rng";
 /** Maximum number of automatic retry attempts after a transient commit failure. */
 const MAX_COMMIT_RETRIES = 3;
 
-type ResultKeeper = Pick<GameKeeper, "id" | "flush" | "isGone" | "settle">;
+type ResultKeeper = Pick<GameKeeper, "id" | "flush" | "isGone" | "isTaken" | "settle">;
 
 /**
  * Store the result before counting it and mark it settled afterward. If
- * the app closes in between, it is counted when the game is opened again.
+ * the app closes in between, it is counted when the game is opened again. A game that another tab
+ * has taken is counted there, at the end that it gets there.
  */
 const countAndSettle = async (keeper: ResultKeeper, count: () => Promise<void>): Promise<void> => {
   const isStored = await keeper.flush();
+  if (keeper.isTaken()) return;
   if (!isStored && !keeper.isGone()) throw new Error("The result could not be stored");
   await count();
   await keeper.settle();
