@@ -6,6 +6,7 @@ import type { Booth } from "./context";
 import { color, pbp, PRIORITY } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
+import { finalThought } from "./thoughts";
 import type { Tokens } from "./tokens";
 import { teamTokens } from "./tokens";
 import { battingLines, largestDeficit } from "./view";
@@ -123,7 +124,10 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
         ? [...BREAK.SIGN_OFF_COLOR, ...BREAK.FAREWELLS]
         : BREAK.FAREWELLS;
     const thought = deck.draw(thoughts, {}, fit);
-    if (thought) lines.push(...color(thought, "calm", PRIORITY.insight));
+    const jim = thought
+      ? color(thought, "calm", PRIORITY.insight)
+      : finalThought(booth, state, fit.maxSeconds);
+    if (jim.length) lines.push(...jim);
     else farewell = [...color(deck.draw(goodbyeBank, {}, fit), "calm", PRIORITY.chatter), ...close];
   }
   return [...lines, ...thanks, ...farewell];
