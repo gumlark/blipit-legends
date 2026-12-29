@@ -1,6 +1,8 @@
 import { hand } from "../arms";
 import { pin, styled } from "../clip";
+import type { PitchingForm } from "../types";
 import { COME_SET, CROUCHED, gesture, repeat, STANDING } from "./neutral";
+import { PLAIN, waiting } from "./pitching";
 import type { ClipBuilder } from "./shared";
 import { gatherL, gatherR, STAND, standArmR } from "./shared";
 
@@ -132,7 +134,11 @@ export const pitchRosin: ClipBuilder = () => {
 export const SHAKES_EVERY = 1.05;
 
 /** Bent at the waist for the sign: glove with the ball on the knee, bare hand behind the back. */
-const signs = (shakes: number, side: number, longer = 0): ReturnType<ClipBuilder> => {
+const signs = (
+  shakes: number,
+  side: number,
+  { longer = 0, form = PLAIN }: { longer?: number; form?: PitchingForm },
+): ReturnType<ClipBuilder> => {
   const read = 1.0 + longer;
   const shake = 0.24;
   const agreed = read + shakes * SHAKES_EVERY + 0.35;
@@ -142,7 +148,7 @@ const signs = (shakes: number, side: number, longer = 0): ReturnType<ClipBuilder
   const hidden = hand("r", [-0.08, -0.46, -0.14], { elbow: [1, -0.5, 0.3], turn: 100 });
   return gesture({
     from: STANDING,
-    to: COME_SET,
+    to: { ...COME_SET, ...waiting(form) },
     duration: go + 1.45,
     markers: { call: agreed },
     pelvis: [
@@ -199,9 +205,9 @@ const signs = (shakes: number, side: number, longer = 0): ReturnType<ClipBuilder
     ],
   });
 };
-export const pitchSignNod: ClipBuilder = ({ reads }) => signs(0, 1, reads);
-export const pitchSignShake: ClipBuilder = ({ style }) =>
-  signs(style > 0.6 ? 2 : 1, style > 0.3 ? 1 : -1);
+export const pitchSignNod: ClipBuilder = ({ reads, form }) => signs(0, 1, { longer: reads, form });
+export const pitchSignShake: ClipBuilder = ({ style, form }) =>
+  signs(style > 0.6 ? 2 : 1, style > 0.3 ? 1 : -1, { form });
 
 /** Seconds from the start of the catcher's signs until the hand is where the first can be given. */
 export const SIGNS_FROM = 0.65;

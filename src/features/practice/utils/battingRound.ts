@@ -2,14 +2,13 @@ import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import type { PitchCall, PracticeGame, PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 
+import { followOn } from "./followOn";
 import type { Stop } from "./intoTheNet";
 import { type Forgiving, ON_TIME } from "./ladder";
 import { type Landing, landingOf } from "./landing";
 import { type LivePitch, showPitch, showSwing } from "./livePitch";
 import { type Height, RAISED, touchedIt } from "./words";
 
-/** Seconds of the pitcher's movement that are shown before the ball comes. */
-const WINDUP = 2;
 /** The picture slows down just before the ball leaves the hand. */
 const EASES = 0.05;
 /** Seconds, for whoever watches, from a tap until the bat gets there. Nobody swings in no time. */
@@ -22,7 +21,7 @@ const LAG = { touch: 0.05, other: 0.035 } as const;
 /** How long after the ball has passed a swing still counts as a late one. */
 const TOO_LATE = 0.13;
 /** Seconds that the picture stays on, counted from the plate, the bat or where the ball came down. */
-const LINGERS = { missed: 0.9, foul: 1.6, landed: 1.8 } as const;
+const LINGERS = { missed: 0.5, foul: 1.6, landed: 1.8 } as const;
 /** Seconds after the bat got there from which another tap asks for the next pitch. */
 const ENOUGH_SEEN = 0.6;
 /** Seconds, for whoever watches, that a finger has to say up or down. The bat waits at the ball. */
@@ -54,6 +53,8 @@ interface Options {
   slower: () => number;
   /** How much the bat makes up for. */
   forgiving?: () => Forgiving;
+  /** Seconds that the pitcher has to wait for a ball to throw. */
+  waits?: () => number;
   /** The bat has met the ball or missed it, or the ball has gone by. */
   onSettled: (outcome: Outcome) => void;
   /**
@@ -90,6 +91,8 @@ interface Swung {
 export class BattingRound {
   time = 0;
   number = 0;
+  /** When the pitcher has the ball in his hand. */
+  takes = 0;
   /** The pitcher on the mound. */
   game!: PracticeGame;
   private pitch!: PracticePitch;
@@ -166,19 +169,22 @@ export class BattingRound {
   }
 
   next(): void {
-    const { game, choose, saved, slower } = this.options;
+    const { game, choose, saved, slower, waits } = this.options;
+    const left = this.number > 0 ? { script: this.live.script, time: this.time } : null;
     this.number += 1;
     this.game = game(this.number);
     this.pitch = this.game.pitch(this.number, choose(this.number, this.game.kinds));
     this.watched = this.pitch.answer({ swing: false });
-    this.live = showPitch(this.watched, saved);
+    const { pitch, begins, takes } = followOn(showPitch(this.watched, saved), left, waits?.());
+    this.live = pitch;
+    this.takes = takes;
     this.slow = slower();
     this.forgiving = this.options.forgiving?.() ?? { timing: 1, read: 1 };
     this.swung = null;
     this.landing = null;
     this.settled = this.isShown = false;
     this.leavesAt = null;
-    this.time = Math.max(0, this.live.release - WINDUP);
+    this.time = begins;
   }
 
   advance(seconds: number): void {
@@ -239,6 +245,11 @@ export class BattingRound {
     if (this.swung || this.time < release || this.time > plate + TOO_LATE) return null;
     const isNow = Math.abs(this.time - plate) <= ON_TIME / this.forgiving.timing;
     return { ahead: Math.max(0, (plate - this.time) / (plate - release)), isNow };
+  }
+
+  /** The bat is on its way to the ball. */
+  get isSwinging(): boolean {
+    return this.swung !== null && this.time < this.swung.meets;
   }
 
   /** The finger went up or down, or came off again. When it touched stays what counts. */

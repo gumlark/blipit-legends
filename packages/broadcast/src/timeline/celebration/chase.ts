@@ -2,12 +2,13 @@ import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { distance, FIRST, yawToward } from "@blipit/scene3d/field/geometry";
 
 import type { ActorDraft } from "../actorDraft";
+import { routeLength } from "../route";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import { touches } from "./crossPlate";
 import type { FieldEvent } from "./index";
 import { sulk } from "./losers";
-import { jump, takePlaces } from "./mob";
+import { jump, roundCrowd, takePlaces } from "./mob";
 import { breakUp, CUT, FLOOD, PILE, recut, roar, TEAM_SIZE } from "./pile";
 import { callOut, quirks, runOut, sideOf } from "./teammates";
 
@@ -35,14 +36,14 @@ const meetingPlace = (
 };
 
 /** The way to a place for somebody who may be running: round in a curve, not on his heel. */
-const roundTo = (actor: ActorDraft, t: number, to: GroundPoint) => {
+const roundTo = (actor: ActorDraft, t: number, to: GroundPoint, past: GroundPoint[] = []) => {
   const { at, yaw } = actor.where(t);
   const speed = actor.speedAt(t - 0.02);
   const ahead: GroundPoint = [
     at[0] + Math.sin(yaw) * speed * 0.3,
     at[1] + Math.cos(yaw) * speed * 0.3,
   ];
-  return { via: speed > 2 ? [ahead, to] : [to], from: speed };
+  return { via: [...(speed > 2 ? [ahead] : []), ...past, to], from: speed };
 };
 
 /** Any other hit or walk that wins it: they run him down wherever he is. */
@@ -87,13 +88,20 @@ export const chaseHero = (draft: ScriptDraft, event: FieldEvent, stage: Stage | 
   const places = takePlaces(
     people.map((actor) => ({ actor, t: leaving.get(actor)! })),
     middle,
+    [...draft.actors.values()]
+      .filter(({ track }) => /^(coach|ump)_/.test(track.role))
+      .map((actor) => actor.where(caught).at),
   );
+  const gaps: number[] = [];
   const arrivals = people.map((actor) => {
     const [t, to] = [leaving.get(actor)!, places.get(actor)!];
     const yaw = yawToward(to, middle);
-    if (mates.includes(actor)) return runOut(actor, { t, to, yaw, pace: FLOOD });
-    const t1 = t + distance(actor.where(t).at, to) / 5 + 0.6;
-    actor.go({ t0: t, t1, ...roundTo(actor, t, to), yaw });
+    if (mates.includes(actor))
+      return runOut(actor, { t, to, yaw, pace: FLOOD, crowd: middle, gaps });
+    const here = actor.where(t).at;
+    const past = roundCrowd(here, to, middle);
+    const t1 = t + routeLength([here, ...past, to]) / 5 + 0.6;
+    actor.go({ t0: t, t1, ...roundTo(actor, t, to, past), yaw });
     return t1;
   });
   const inOrder = [...arrivals].sort((a, b) => a - b);

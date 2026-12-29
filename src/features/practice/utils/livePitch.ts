@@ -86,7 +86,8 @@ const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: St
   ...(stop ? [netSound(stop)] : []),
 ];
 
-const armOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "P")?.throws ?? "R";
+export const armOf = ({ actors }: PlayScript) =>
+  actors.find(({ role }) => role === "P")?.throws ?? "R";
 
 /** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
 export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): LivePitch => {
@@ -110,7 +111,7 @@ const swingFrom = (
   { now, watched }: { now: number; watched: ActorTrack },
 ): ActorTrack => {
   const swing = track.segments.find(({ motion }) => motion === "bat_swing");
-  const load = watched.segments.find(({ motion }) => motion === "bat_take");
+  const load = watched.segments.findLast(({ motion }) => motion === "bat_take");
   if (!swing || !load) return track;
   const contact = getMotionInfo(swing.motion, swing.params).markers.contact!;
   const meets = swing.t0 - swing.offset + contact;

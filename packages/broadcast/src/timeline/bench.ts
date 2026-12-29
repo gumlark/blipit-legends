@@ -19,18 +19,25 @@ import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
 
 type Posture = "sit_bench" | "stand" | "rail_lean";
-/** Along the dugout in metres. Never evenly spaced: some sit together, some keep to themselves. */
+/**
+ * Along the dugout in metres. Never evenly spaced: some sit together, some keep to themselves. Closer
+ * than 0.8 the arms of two neighbours are in each other.
+ */
 const PLACES: readonly { along: number; rest: Posture }[] = [
-  { along: -2.35, rest: "sit_bench" },
-  { along: -1.6, rest: "sit_bench" },
+  { along: -2.5, rest: "sit_bench" },
+  { along: -1.55, rest: "sit_bench" },
   { along: -0.1, rest: "sit_bench" },
-  { along: 0.7, rest: "sit_bench" },
+  { along: 0.85, rest: "sit_bench" },
   { along: 2.25, rest: "sit_bench" },
   { along: -3.3, rest: "stand" },
-  { along: 1.35, rest: "rail_lean" },
+  { along: 1.25, rest: "rail_lean" },
   { along: 2.15, rest: "rail_lean" },
 ];
 const SEATS = PLACES.length;
+/** Places by the rail, where the way through the dugout passes people. */
+export const ON_THEIR_FEET = PLACES.flatMap(({ rest }, seat) =>
+  rest === "sit_bench" ? [] : [seat],
+);
 /** Places people take first, so that a short bench still has someone at the rail. */
 const FAVOURITES = [0, 6, 3, 5, 1, 7, 4, 2] as const;
 /** At most this many places go to people without a name. */
@@ -40,7 +47,7 @@ export const FULL_SQUAD = 20;
 /** Metres behind the rail at which `benchSpot` puts someone standing. */
 const FROM_RAIL = 0.33;
 /** Metres anyone may be away from the exact place. */
-const LOOSE = 0.09;
+const LOOSE = 0.02;
 /** Seconds after the news before anyone in the dugout chats again. */
 const SUNK_IN = 5;
 

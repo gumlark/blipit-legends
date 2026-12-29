@@ -1,5 +1,6 @@
-import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial } from "three"; // prettier-ignore
+import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three"; // prettier-ignore
 
+import { BASKET, basketSpot, type LooseBall } from "../../field/ballBasket";
 import type { Vec3 } from "../../field/geometry";
 import { CAGE, NET, type NetHit, openSide, pushedBy, SCREEN } from "../../field/practiceNets";
 import { meshTexture, sheer } from "./fences";
@@ -13,6 +14,8 @@ export interface PracticeGear {
   mark(at: Vec3, isLongest: boolean): void;
   /** Pushes the net out where a ball flew into it, `since` seconds ago. */
   push(hit: Pick<NetHit, "at" | "way"> | null, since: number): void;
+  /** The balls for the pitcher, in the basket or on their way there. */
+  fill(balls: readonly LooseBall[]): void;
   /** Shows the strike zone and when to swing, or neither. */
   help(help: ZoneHelp | null): void;
   dispose(): void;
@@ -75,6 +78,58 @@ const addScreen = (steel: MeshBuilder, net: MeshBuilder, arm: "L" | "R"): void =
   for (const x of [-half, half]) steel.beam([x, 0.04, z - 0.6], [x, 0.04, z + 0.6], TUBE, STEEL);
   hang(net, [at(-half, 0), at(half, 0)], [at(-half, low), at(half, low)]);
   hang(net, [at(-half, low), at(0, low)], [at(-half, height), at(0, height)]);
+};
+
+const WIRES = 4;
+/** On four legs, open at the top, with sides that the balls can be seen through. */
+const addBasket = (steel: MeshBuilder, arm: "L" | "R"): void => {
+  const [x, ground, z] = basketSpot(arm);
+  const { half, floor, rim } = BASKET;
+  const at = (dx: number, y: number, dz: number): Point => [
+    x + dx * half,
+    ground + y,
+    z + dz * half,
+  ];
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const; // prettier-ignore
+  corners.forEach(([a, b], i) => {
+    const [c, d] = corners[(i + 1) % 4]!;
+    steel.beam(at(a * 1.15, 0, b * 1.15), at(a, rim, b), 0.025, STEEL);
+    steel.beam(at(a, rim, b), at(c, rim, d), 0.025, STEEL);
+    steel.beam(at(a, floor, b), at(c, floor, d), 0.015, STEEL);
+    for (let n = 1; n < WIRES; n++) {
+      const [k, m] = [a + ((c - a) * n) / WIRES, b + ((d - b) * n) / WIRES];
+      steel.beam(at(k, floor, m), at(k, rim, m), 0.006, STEEL);
+      if (i < 2) steel.beam(at(k, floor, m), at(i ? -k : k, floor, i ? m : -m), 0.006, STEEL);
+    }
+  });
+};
+
+const BALL = 0.0368;
+const createBalls = () => {
+  const geometry = new IcosahedronGeometry(BALL, 2);
+  const paint = new MeshStandardMaterial({ color: "#efeae0", roughness: 0.6 });
+  const balls = new InstancedMesh(geometry, paint, BASKET.holds);
+  balls.count = 0;
+  balls.castShadow = true;
+  // Some are thrown in from afar, and the box that decides whether to draw them is made once.
+  balls.frustumCulled = false;
+  const [matrix, place, turned, size] = [new Matrix4(), new Vector3(), new Quaternion(), new Vector3(1, 1, 1)]; // prettier-ignore
+  return {
+    balls,
+    fill: (loose: readonly LooseBall[]) => {
+      balls.count = Math.min(loose.length, BASKET.holds);
+      for (let i = 0; i < balls.count; i++) {
+        const { at, turn } = loose[i]!;
+        balls.setMatrixAt(i, matrix.compose(place.set(...at), turned.set(...turn), size));
+      }
+      balls.instanceMatrix.needsUpdate = true;
+    },
+    dispose: () => {
+      balls.dispose();
+      geometry.dispose();
+      paint.dispose();
+    },
+  };
 };
 
 /** Metres around a ball in which the net goes with it. */
@@ -151,6 +206,7 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   const net = new MeshBuilder();
   addCage(steel, net);
   addScreen(steel, net, arm);
+  addBasket(steel, arm);
   const texture = meshTexture();
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
   const netting = sheer(texture, "#0c1011", 0.6);
@@ -160,15 +216,18 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   sheet.renderOrder = 5;
   const group = new Group();
   const { cones, mark, dispose } = createCones();
+  const pile = createBalls();
   const timing = createTimingFrame();
-  group.add(frame, sheet, cones, timing.group);
+  group.add(frame, sheet, cones, timing.group, pile.balls);
   return {
     group,
     mark,
+    fill: pile.fill,
     help: timing.help,
     push: createBulge(sheet.geometry),
     dispose: () => {
       dispose();
+      pile.dispose();
       timing.dispose();
       group.removeFromParent();
       frame.geometry.dispose();

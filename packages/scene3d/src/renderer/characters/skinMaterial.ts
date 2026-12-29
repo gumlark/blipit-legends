@@ -20,8 +20,29 @@ varying vec3 vSide;
 varying vec3 vUp;
 float shine = 0.0;
 float thin = 0.0;
+/** How open the skin is to the light around it: below 1 in creases, above on ridges. */
+float open = 1.0;
 /** Set for the eyeball, whose wet surface mirrors the world. */
 float eyeball = 0.0;
+`;
+
+/**
+ * Creases and ridges, read off how the bumps lean toward or away from each other, `width` 512ths
+ * of the map apart. From afar, where a pixel holds more than that, it looks wider and says less,
+ * so nothing glitters.
+ */
+const RELIEF = /* glsl */ `
+float bend( sampler2D bumps, vec2 at, vec2 pixel, float width ) {
+  vec2 size = vec2( textureSize( bumps, 0 ) );
+  vec2 unit = vec2( 1.0, size.x / size.y ) / 512.0;
+  float wide = max( width, max( pixel.x / unit.x, pixel.y / unit.y ) );
+  vec2 across = wide * unit;
+  float level = log2( max( 1.0, across.x * size.x ) );
+  return width / wide * (
+    textureLod( bumps, at + vec2( across.x, 0.0 ), level ).r - textureLod( bumps, at - vec2( across.x, 0.0 ), level ).r
+    + textureLod( bumps, at + vec2( 0.0, across.y ), level ).g - textureLod( bumps, at - vec2( 0.0, across.y ), level ).g
+  );
+}
 `;
 
 /** The bones turn a head; light has to be turned back to meet the hat where it was modelled. */
@@ -49,6 +70,7 @@ const MOUTH = { right: 0.195, top: 0.38 };
 const JAW = { left: 0.25, bottom: 0.34, width: 0.5, height: 0.3 };
 /** Sheets: 0 photo face, 1 arms and hands. */
 const SKIN_COLOR = /* glsl */ `
+vec2 pixel = fwidth( vNormalMapUv );
 vec3 plain = texture2D( faceMap, vNormalMapUv ).rgb;
 vec3 photo = plain * tint;
 // The arm map is centered on one half, so it can take any skin tone.
@@ -105,6 +127,7 @@ if ( vSheet < 0.5 ) {
     rough = 0.08;
     shine = 0.0;
   }
+  open = 1.0 + ( 2.2 * bend( normalMap, vNormalMapUv, pixel, 2.0 ) + 0.35 * bend( normalMap, vNormalMapUv, pixel, 7.0 ) ) * ( 1.0 - eyeball );
   float inside = step( vNormalMapUv.x, ${MOUTH.right} ) * step( vNormalMapUv.y, ${MOUTH.top} );
   diffuseColor.rgb *= 1.0 - 0.45 * inside;
   gloss = 1.0 - inside;
@@ -113,6 +136,7 @@ if ( vSheet < 0.5 ) {
   diffuseColor.rgb = vColor.rgb * mix( flesh, vec3( mix( 1.0, weight, 0.5 ) ), vTrim.a );
   diffuseColor.rgb *= 1.0 - 0.2 * ( 1.0 - vTrim.a ) * smoothstep( 0.28, 0.62, dot( diffuseColor.rgb, vec3( 0.333 ) ) );
   rough = mix( rough, 0.72, vTrim.a );
+  open = 1.0 + ( 1.1 * bend( armNormal, vNormalMapUv, pixel, 2.0 ) + 0.7 * bend( armNormal, vNormalMapUv, pixel, 7.0 ) ) * ( 1.0 - vTrim.a );
 }
 `;
 
@@ -172,6 +196,25 @@ material.specularColorBlended *= gloss;
 material.specularF90 *= gloss;
 `;
 
+/**
+ * Light from all around reaches into a crease less than onto a cheek, and hardly anything of the
+ * sky comes past a hat's brim. Without this a face in the shade looks like a flat photo.
+ */
+const SKIN_AROUND = /* glsl */ `
+float around = clamp( open, 0.7, 1.2 );
+if ( brim.w > 0.0 && vSheet < 0.5 ) {
+  float drop = max( 0.0, brim.x - vRest.y );
+  float ahead = max( 0.0, brim.w - vRest.z );
+  float shaded = ahead / ( ahead + drop + 0.02 );
+  shaded *= 1.0 - smoothstep( 0.7, 1.6, abs( vRest.x ) / brimSide.x );
+  shaded *= smoothstep( 0.0, 0.08, vRest.z );
+  around *= 1.16 - 0.62 * shaded * ( 0.6 + 0.4 * dot( normal, normalize( vUp ) ) );
+}
+reflectedLight.indirectDiffuse *= around;
+reflectedLight.indirectSpecular *= around * around;
+reflectedLight.directDiffuse *= mix( 1.0, clamp( open, 0.7, 1.1 ), 0.5 );
+`;
+
 /** Every sheet is read, whichever is used, so that neighbouring pixels agree on the mip level. */
 const SKIN_BUMPS = `vec3 mapN = mix( texture2D( normalMap, vNormalMapUv ), texture2D( armNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0;
   mapN = eyeball > 0.5 ? vec3( 0.0, 0.0, 1.0 ) : mapN;
@@ -216,7 +259,11 @@ export const createSkinMaterial = ({
     rough: "rough",
     metal: "0.0",
     bumps: SKIN_BUMPS,
-    also: [["#include <lights_physical_fragment>", SKIN_GLOSS]],
+    also: [
+      ["#include <lights_physical_fragment>", SKIN_GLOSS],
+      ["#include <aomap_fragment>", SKIN_AROUND],
+      ["#include <normalmap_pars_fragment>", `#include <normalmap_pars_fragment>\n${RELIEF}`],
+    ],
     uniforms: {
       faceMap: { value: face.color },
       armMap: { value: textures.arm },

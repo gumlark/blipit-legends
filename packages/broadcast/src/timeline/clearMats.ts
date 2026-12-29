@@ -233,7 +233,9 @@ const goRound = (
   });
   const beside = (i: number, metres: number): GroundPoint => {
     const [at, [x, z]] = [spots[i], across[i]];
-    return stepAside(at, [at[0] + x * metres, at[1] + z * metres], at[0] > 0 ? 1 : 0);
+    return stepAside(at, [at[0] + x * metres, at[1] + z * metres], at[0] > 0 ? 1 : 0, {
+      mindsRail: false,
+    });
   };
   const reached = spots.reduce<number[]>((metres, at, i) => {
     metres.push(i ? metres[i - 1] + distance(at, spots[i - 1]) : 0);
@@ -328,7 +330,9 @@ const goRound = (
     const [a, b] = [across[Math.floor(i)], across[Math.floor(i) + 1]];
     const k = i - Math.floor(i);
     const [x, z] = [a[0] * (1 - k) + b[0] * k, a[1] * (1 - k) + b[1] * k];
-    return stepAside(at, [at[0] + x * metres, at[1] + z * metres], at[0] > 0 ? 1 : 0);
+    return stepAside(at, [at[0] + x * metres, at[1] + z * metres], at[0] > 0 ? 1 : 0, {
+      mindsRail: false,
+    });
   });
   track.path = usual.map((key, i) => {
     if (i === 0 || i === usual.length - 1 || key.yaw === undefined) return { ...key, at: moved[i] };
