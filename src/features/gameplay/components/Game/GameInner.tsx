@@ -1135,6 +1135,7 @@ const GameInner: React.FunctionComponent<Props> = ({
                 managerModeAllowed={leagueTeam !== null}
                 leagueTeam={leagueTeam ?? undefined}
                 view={gameView}
+                audioOnly={gameView === "broadcast" && picture === "audio"}
                 onViewChange={handleViewChange}
                 broadcastProblem={broadcastProblem}
                 broadcastFailure={broadcastFailure}

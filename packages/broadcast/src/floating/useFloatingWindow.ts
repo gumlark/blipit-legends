@@ -16,8 +16,11 @@ export const canFloat = (): boolean =>
   typeof HTMLCanvasElement.prototype.captureStream === "function" &&
   !("webkitSetPresentationMode" in HTMLVideoElement.prototype);
 
-/** Chrome on Android stretches the video over the whole window. Others keep its shape. */
-const stretchesVideo = (): boolean =>
+/**
+ * Chrome on Android stretches the video over the whole window, where others keep its shape. It
+ * also does not open the window by itself, unless somebody has changed a hidden setting.
+ */
+const onAndroid = (): boolean =>
   /Android/.test(navigator.userAgent) ||
   // "Desktop site", the default on some tablets, claims to be plain Linux.
   (/Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);
@@ -43,10 +46,14 @@ const SLACK_MS = 4;
 
 export interface FloatingWindow {
   supported: boolean;
+  /** The browser may open the window when the viewer leaves the page. */
+  canOpenItself: boolean;
   active: boolean;
   /** Set when the browser refused to open the window. */
   failed: boolean;
   toggle: () => void;
+  /** Whether the window can take another frame yet. */
+  due: () => boolean;
   /** Copies a frame. Call it in the same task that drew `source`, before WebGL clears it. */
   paint: (source: HTMLCanvasElement) => void;
   /** Size of the floating picture while it is open. A new function whenever that changes. */
@@ -64,6 +71,7 @@ interface Options {
 /** Shows the live game in the browser's Picture-in-Picture window. */
 export const useFloatingWindow = ({ host, info, opensItself }: Options): FloatingWindow => {
   const [supported] = React.useState(canFloat);
+  const [canOpenItself] = React.useState(() => supported && !onAndroid());
   const [active, setActive] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [layout, setLayout] = React.useState<Size | null>(null);
@@ -105,7 +113,7 @@ export const useFloatingWindow = ({ host, info, opensItself }: Options): Floatin
     video.addEventListener("leavepictureinpicture", close, { once: true });
     await video.play();
     const opened = await video.requestPictureInPicture();
-    if (stretchesVideo()) current.stretchedTo = opened;
+    if (onAndroid()) current.stretchedTo = opened;
     const follow = () => session.current === current && setLayout(layoutOf(current));
     opened.addEventListener("resize", follow);
     follow();
@@ -153,20 +161,29 @@ export const useFloatingWindow = ({ host, info, opensItself }: Options): Floatin
     return () => answer(null);
   }, [supported, opensItself, open, close]);
 
-  const paint = React.useCallback((source: HTMLCanvasElement) => {
-    const current = session.current;
-    const now = performance.now();
-    if (!current || !source.width || now - current.painted < FRAME_MS - SLACK_MS) return;
-    current.painted = now;
-    const { canvas, context } = current;
-    // Squeezed by exactly as much as the window will stretch it.
-    const layout = layoutOf(current);
-    context.setTransform(canvas.width / layout.width, 0, 0, canvas.height / layout.height, 0, 0);
-    context.drawImage(source, ...coverCrop(source, layout), 0, 0, layout.width, layout.height);
-    drawFloatingGraphics(context, layout, latest.current.info);
-  }, []);
+  const due = React.useCallback(
+    () =>
+      session.current !== null &&
+      performance.now() - session.current.painted >= FRAME_MS - SLACK_MS,
+    [],
+  );
+
+  const paint = React.useCallback(
+    (source: HTMLCanvasElement) => {
+      const current = session.current;
+      if (!current || !source.width || !due()) return;
+      current.painted = performance.now();
+      const { canvas, context } = current;
+      // Squeezed by exactly as much as the window will stretch it.
+      const layout = layoutOf(current);
+      context.setTransform(canvas.width / layout.width, 0, 0, canvas.height / layout.height, 0, 0);
+      context.drawImage(source, ...coverCrop(source, layout), 0, 0, layout.width, layout.height);
+      drawFloatingGraphics(context, layout, latest.current.info);
+    },
+    [due],
+  );
 
   const size = React.useCallback(() => layout, [layout]);
 
-  return { supported, active, failed, toggle, paint, size };
+  return { supported, canOpenItself, active, failed, toggle, due, paint, size };
 };
