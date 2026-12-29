@@ -883,6 +883,7 @@ describe("stopping at now", () => {
   it.each([
     ["pitch", "set", { kind: "curveball", target: { x: 0.4, y: -0.9 } }],
     ["swing", "flight", { swing: true, at: 0.42, aim: { x: 0, y: 0 } }],
+    ["swing", "flight", { swing: "check", at: 0.42, aim: { x: 0, y: 0 } }],
   ])("keeps the %s a person chose, in a save too", (kind, phase, value) => {
     const { teams } = testSetup(1);
     const people = teams.flatMap(({ players }, side) =>
