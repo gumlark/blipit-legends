@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { BALL_RADIUS } from "../../field/geometry";
 import { seamPoint, STITCHES } from "../../field/seam";
+import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
 import { BallView } from "./BallView";
 import { baseballMaterial, baseballShape } from "./baseball";
@@ -30,7 +31,7 @@ describe("the seam of a baseball", () => {
 });
 
 describe("a ball the camera follows", () => {
-  it("stays easier to see far away than any other", () => {
+  it("is hardly larger than any other", () => {
     const scene = new Scene();
     const view = new BallView(scene);
     const camera = new PerspectiveCamera(30, 1, 0.1, 500);
@@ -43,8 +44,27 @@ describe("a ball the camera follows", () => {
       return scene.children[0]!.scale.x;
     };
     const usual = sizeOf(false);
-    expect(sizeOf(true)).toBeGreaterThan(usual * 1.5);
+    expect(sizeOf(true)).toBeGreaterThanOrEqual(usual);
+    expect(sizeOf(true)).toBeLessThan(usual * 1.4);
     expect(sizeOf(false)).toBe(usual);
+  });
+});
+
+describe("the turn of a ball", () => {
+  const turnedAt = (metres: number) => {
+    const scene = new Scene();
+    const view = new BallView(scene);
+    const camera = new PerspectiveCamera(42, 1, 0.1, 500);
+    const turn = { turn: [0, 1, 0, 0] as const, spin: 100, axis: [1, 0, 0] as const };
+    const turned = () => turn as unknown as BallTurn;
+    view.update([0, 1, -metres], { ball: DEAD, time: 1, turned }, camera);
+    return { by: scene.children[0]!.quaternion.y, size: scene.children[0]!.scale.x };
+  };
+  it("shows also when the ball is drawn larger than life", () => {
+    expect(turnedAt(5)).toEqual({ by: 1, size: 1 });
+    const far = turnedAt(40);
+    expect(far.size).toBeGreaterThan(1.5);
+    expect(far.by).toBe(1);
   });
 });
 

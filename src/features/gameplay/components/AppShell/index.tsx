@@ -6,8 +6,9 @@ import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
 import Icon from "@shared/components/Icon";
 import UpdateButton from "@shared/components/UpdateButton";
-import { isGamePath, isPlayPath } from "@shared/utils/gamePath";
+import { isGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
+import { isMenuMusicHeld, subscribeToMenuMusic } from "@shared/utils/menuMusic";
 import { Outlet, useLocation, useNavigate } from "react-router";
 
 import { getDb } from "@storage/db";
@@ -67,7 +68,8 @@ const AppShell: React.FunctionComponent = () => {
   const [openSaves, saves] = React.useState<(() => void) | null>(null);
   const [openHelp, help] = React.useState<(() => void) | null>(null);
   const dialogs = React.useMemo(() => ({ saves, help }), []);
-  useHomeScreenMusic(isPlayPath(location.pathname) ? 0 : volume.musicVolume);
+  const isPracticing = React.useSyncExternalStore(subscribeToMenuMusic, isMenuMusicHeld);
+  useHomeScreenMusic(isGameRoute || isPracticing ? 0 : volume.musicVolume);
 
   // A reload forgets the game that was left, so until one is played the saved games tell.
   const hasPlayedRef = React.useRef(false);

@@ -15,6 +15,9 @@ import { shadowBall } from "./contactSources";
 const MIN_SCREEN = 0.0052;
 const MAX_GROWTH = 7;
 
+/** Drawn this many times larger than life, a ball is too far away for its seams to be seen. */
+const SPECK = 4;
+
 /** Metres from a hand, a glove or the bat within which the ball has its true size, and full growth. */
 const TRUE_SIZE = 0.4;
 const FULL_GROWTH = 4;
@@ -61,8 +64,8 @@ const SHUTTER = 1 / 2000;
 
 /** How much larger a ball is drawn from afar for somebody who has to hit it. */
 const STANDS_OUT = 1.9;
-/** The same while the camera flies after a ball that was hit, with nothing but sky around it. */
-const FOLLOWED = { least: 4.5, growth: 2.5 };
+/** Hardly larger than life while the camera flies after a ball that was hit: it is close by. */
+const FOLLOWED = 1.3;
 
 interface BallMoment {
   ball: readonly BallSegment[];
@@ -109,19 +112,20 @@ export class BallView {
     this.mesh.position.set(x, y, z);
     const metres = camera.position.distanceTo(this.mesh.position);
     const pictureHeight = 2 * metres * Math.tan((camera.fov * Math.PI) / 360);
-    const least = MIN_SCREEN * (this.isFollowed ? FOLLOWED.least : this.standsOut ? STANDS_OUT : 1);
+    const least = MIN_SCREEN * (this.isFollowed ? FOLLOWED : this.standsOut ? STANDS_OUT : 1);
     const wanted = (least * pictureHeight) / (2 * BALL_RADIUS);
-    const grown =
-      Math.min(MAX_GROWTH * (this.isFollowed ? FOLLOWED.growth : 1), Math.max(1, wanted)) - 1;
-    const size = 1 + grown * freedomOf({ ball }, time, at);
+    const grown = Math.min(MAX_GROWTH, Math.max(1, wanted)) - 1;
+    const freedom = freedomOf({ ball }, time, at);
+    const size = 1 + grown * freedom;
     this.mesh.scale.setScalar(size);
     // However large it is drawn, it lies on the ground and not in it.
     this.mesh.position.y = Math.max(BALL_RADIUS * size + groundHeight(x, z), y);
     const { material } = this.mesh;
     const far = Math.min(1, Math.max(0, wanted / 2));
     material.emissiveIntensity = GLOW.near + (GLOW.far - GLOW.near) * far;
-    // From so far away that it is drawn larger than it is, its seams are a hint of pink.
-    const seen = wanted < 1 ? turned?.() : undefined;
+    // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
+    // hand that far away nobody sees how it is turned.
+    const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;
     if (seen) this.mesh.quaternion.set(...seen.turn);
     const smear = (material.userData.smear as Smear).value;
     smear.set(...(seen?.axis ?? [0, 0, 0])).multiplyScalar((seen?.spin ?? 0) * rate * SHUTTER);

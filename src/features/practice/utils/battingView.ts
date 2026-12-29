@@ -28,8 +28,8 @@ const mix = (a: Vec3, b: Vec3, k: number): Vec3 => [
 /** A ball nearer than this would swing the camera round. */
 const NEAREST = 9;
 /** Metres that the camera flies behind the ball and above it. */
-const BEHIND = 16;
-const ABOVE = 4;
+const BEHIND = 11;
+const ABOVE = 3;
 /** How fast it gets there and how fast it turns, in shares of what is left in a second. */
 const FLIES = 3.5;
 const TURNS = 9;

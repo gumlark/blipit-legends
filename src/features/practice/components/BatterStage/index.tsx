@@ -58,7 +58,6 @@ const BatterStage: React.FunctionComponent<Props> = ({ team, batters, batter, on
             label={`${batter.name} with a bat, in the home uniform`}
             shot="whole"
             site="home"
-            viewKey={batter.id}
           >
             {still}
           </UniformModel>

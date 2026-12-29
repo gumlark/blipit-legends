@@ -14,6 +14,21 @@ export const ModelFrame = styled.div`
     background: ${({ theme }) => theme.colors.bgSurface};
     padding-top: ${({ theme }) => theme.spacing.xs};
   }
+
+  /* The shared buttons draw "Reset view" just like "Turn left". Here it is a frame round a dot. */
+  [data-testid="look-reset"] {
+    svg {
+      display: none;
+    }
+    &::before {
+      content: "";
+      width: 24px;
+      height: 24px;
+      background: currentColor;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5'/%3E%3Ccircle cx='12' cy='12' r='2.5' fill='%23000'/%3E%3C/svg%3E")
+        center / contain no-repeat;
+    }
+  }
 `;
 
 export const ModelPicture = styled.div`

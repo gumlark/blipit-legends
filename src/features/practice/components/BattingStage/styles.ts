@@ -196,9 +196,10 @@ export const SwingButton = styled.button<{ $isOff: boolean }>`
 `;
 
 /** Sideways it moves to the side that the hitter leaves free, off the pitcher and the ball. */
-export const Feedback = styled.div<{ $side: "left" | "right" }>`
+export const Feedback = styled.div<{ $side: "left" | "right"; $isLow: boolean }>`
   position: absolute;
-  top: 17%;
+  /* While a hit flies, the ball is in the middle and the scoreboard above it. */
+  ${({ $isLow }) => ($isLow ? "bottom: 8%" : "top: 17%")};
   left: 50%;
   width: min(320px, 62vw);
   transform: translateX(-50%);

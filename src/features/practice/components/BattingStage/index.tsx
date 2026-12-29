@@ -244,6 +244,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
     const isLost = document.activeElement === document.body || !document.activeElement;
     if (isPlaying && isLost) stage.current?.focus({ preventScroll: true });
   }, [isPlaying]);
+  /** Somebody goes through the buttons with Tab, so Space presses them. */
+  const usesTab = React.useRef(false);
   const keys = React.useRef({ swing, paused, setPaused });
   keys.current = { swing, paused, setPaused };
   React.useEffect(() => {
@@ -254,6 +256,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
         if (/^Arrow(Up|Down)$/.test(code)) held.current = null;
         return;
       }
+      if (code === "Tab" || code === "Enter") usesTab.current = true;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       // The header and the footer are used as anywhere else.
       const isElsewhere = target instanceof Element && target.closest("header, footer") !== null;
@@ -267,7 +270,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       } else if (repeat) return;
       else if (code === "Space" && !keys.current.paused) {
         // Reached with Tab, a button is pressed with Space as anywhere.
-        const isOnButton = target instanceof HTMLButtonElement && target.matches(":focus-visible");
+        const isOnButton = target instanceof HTMLButtonElement && usesTab.current;
         if (isOnButton) return;
         // Also after a click on a choice, which Enter still presses.
         event.preventDefault();
@@ -276,6 +279,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
     };
     const onVisibility = () => document.hidden && keys.current.setPaused(true);
     const onBlur = () => (held.current = null);
+    const onPress = () => (usesTab.current = false);
+    window.addEventListener("pointerdown", onPress, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     window.addEventListener("blur", onBlur);
@@ -284,6 +289,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pointerdown", onPress, true);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
@@ -402,7 +408,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
           </Tool>
         </Tools>
       </TopBar>
-      <Feedback hidden={paused} $side={standsOf(round.picture.script) < 0 ? "right" : "left"}>
+      <Feedback
+        hidden={paused}
+        $isLow={isAway}
+        $side={standsOf(round.picture.script) < 0 ? "right" : "left"}
+      >
         <Said role="status" data-testid="practice-result">
           {outcome && off === null && resultWords(outcome.event)}
           {outcome && off !== null && (

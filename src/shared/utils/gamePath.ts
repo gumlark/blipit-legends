@@ -4,10 +4,6 @@ const GAME_PATH = "/game";
 export const isGamePath = (pathname: string): boolean =>
   pathname === GAME_PATH || pathname.startsWith(`${GAME_PATH}/`);
 
-/** Pages where somebody plays, and the menu's music would cover what they listen for. */
-export const isPlayPath = (pathname: string): boolean =>
-  isGamePath(pathname) || pathname.startsWith("/practice/");
-
 /** The page of one league game. It only exists on the device that has the season. */
 export const leagueGamePath = (seasonGameId: string): string =>
   `${GAME_PATH}/league/${encodeURIComponent(seasonGameId)}`;

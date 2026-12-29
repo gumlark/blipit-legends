@@ -19,6 +19,7 @@ type Loaded = { phase: "loading" } | { phase: "failed" } | { phase: "ready"; gam
 export const usePractice = ({
   team,
   batterId,
+  throws,
 }: Hitter): { loaded: Loaded; looks: SavedLooks | null } => {
   const [loaded, setLoaded] = React.useState<Loaded>({ phase: "loading" });
   React.useEffect(() => {
@@ -26,7 +27,7 @@ export const usePractice = ({
     setLoaded({ phase: "loading" });
     loadGamePhysics()
       .then((physics) => {
-        const pitchers = pitchersInTurn(team);
+        const pitchers = pitchersInTurn(team, throws);
         const seed = generateFreshSeed();
         const known = new Map<number, PracticeGame>();
         const games = (turn: number): PracticeGame => {
@@ -51,7 +52,7 @@ export const usePractice = ({
     return () => {
       wanted = false;
     };
-  }, [team, batterId]);
+  }, [team, batterId, throws]);
   const saved = useSavedLooks([team.id, team.id]);
   const looks = React.useMemo(() => saved && looksOfBoth(saved, team), [saved, team]);
   return { loaded, looks };

@@ -12,6 +12,7 @@ import Icon from "@shared/components/Icon";
 import PageContainer from "@shared/components/PageLayout/PageContainer";
 import PageFooter from "@shared/components/SiteFooter";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { holdMenuMusic } from "@shared/utils/menuMusic";
 import { useNavigate } from "react-router";
 
 import BatterList from "../../components/BatterList";
@@ -19,6 +20,7 @@ import BatterStage from "../../components/BatterStage";
 import BattingStage from "../../components/BattingStage";
 import ComingSoon from "../../components/ComingSoon";
 import LevelPicker from "../../components/LevelPicker";
+import PitcherPicker from "../../components/PitcherPicker";
 import TeamPicker from "../../components/TeamPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
@@ -78,6 +80,14 @@ const BattingPracticePage: React.FunctionComponent = () => {
 
   const choose = (batterId: string) => update({ picked: { teamId: team?.id, batterId } });
 
+  // The menu's music plays while choosing, and stops for the bat and the ball.
+  const isPlaying = playing !== null;
+  React.useEffect(() => {
+    if (!isPlaying) return;
+    holdMenuMusic(true);
+    return () => holdMenuMusic(false);
+  }, [isPlaying]);
+
   if (playing)
     return (
       <PlayPage data-practice-page>
@@ -119,6 +129,11 @@ const BattingPracticePage: React.FunctionComponent = () => {
             <BatterList batters={batters} chosen={batter.id} onChoose={choose} />
             <Levels>
               <LevelPicker settings={settings} update={update} />
+              <PitcherPicker
+                team={hitter.team}
+                value={settings.throws}
+                onChange={(throws) => update({ throws })}
+              />
             </Levels>
             <p>Your team&apos;s own pitchers throw. Nothing here counts in anybody&apos;s stats.</p>
           </Setup>
@@ -131,7 +146,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
             <PlayBallButton
               type="button"
               disabled={problem !== null}
-              onClick={() => setPlaying(hitter)}
+              onClick={() => setPlaying({ ...hitter, throws: settings.throws })}
               data-testid="start-practice"
             >
               Start batting

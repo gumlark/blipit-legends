@@ -5,6 +5,7 @@ import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { theme } from "@shared/theme";
 import { getGameMoment } from "@shared/utils/gameMoment";
+import { isMenuMusicHeld } from "@shared/utils/menuMusic";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { ThemeProvider } from "styled-components";
@@ -121,10 +122,11 @@ describe("choosing the players", () => {
     expect(about).toHaveTextContent(`Contact ${batting!.contact}Power ${batting!.power}`);
     fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "3" } });
     fireEvent.change(screen.getByTestId("practice-climbs"), { target: { value: "stay" } });
+    fireEvent.change(screen.getByTestId("practice-throws"), { target: { value: "L" } });
     const saved = JSON.parse(localStorage.getItem("battingPractice")!);
     expect(saved).toMatchObject({
       picked: { teamId: "ct_a", batterId: fourth.value },
-      ...{ level: 3, climbs: false },
+      ...{ level: 3, climbs: false, throws: "L" },
     });
     fireEvent.change(screen.getByTestId("practice-team"), { target: { value: "ct_b" } });
     const first = within(screen.getByTestId("practice-batter")).getAllByRole("radio")[0];
@@ -224,6 +226,33 @@ describe("batting", () => {
     expect(localStorage.getItem("practiceButton")).toBe('"left"');
     const controls = screen.getByTestId("swing-button").parentElement!;
     expect(getComputedStyle(controls).flexDirection).toBe("row-reverse");
+  });
+
+  it("swings with Space after a pitch type was picked with the mouse", async () => {
+    await start();
+    play(0.5);
+    const pick = screen.getByRole("button", { name: "Pitches: mix" });
+    fireEvent.pointerDown(pick);
+    fireEvent.click(pick);
+    const fast = screen.getByRole("button", { name: "Fastballs" });
+    fireEvent.pointerDown(fast);
+    fireEvent.click(fast);
+    const button = screen.getByRole("button", { name: "Pitches: fastballs" });
+    expect(button).toHaveFocus();
+    // It would press the button if nobody prevented it.
+    expect(fireEvent.keyDown(button, { code: "Space" })).toBe(false);
+    fireEvent.keyDown(button, { code: "Tab" });
+    expect(fireEvent.keyDown(button, { code: "Space" })).toBe(true);
+  });
+
+  it("holds the menu's music while somebody bats, not while they choose", async () => {
+    open();
+    expect(isMenuMusicHeld()).toBe(false);
+    fireEvent.click(screen.getByTestId("start-practice"));
+    expect(isMenuMusicHeld()).toBe(true);
+    await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    await waitFor(() => expect(isMenuMusicHeld()).toBe(false));
   });
 
   it("holds the notice of a new version until the player pauses or leaves", async () => {
