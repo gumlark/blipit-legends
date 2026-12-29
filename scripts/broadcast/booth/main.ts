@@ -166,6 +166,11 @@ const PICTURES: Record<string, Picture> = {
     ball: true,
     fov: 24,
   },
+  shelf: {
+    title: "Gloves on the home dugout shelf",
+    camera: { from: [23.17, 1.86, 2.85], to: [24.78, 1.61, 4.41] },
+    fov: 20,
+  },
   park: {
     title: "Ballpark from the main TV camera",
     camera: { from: [0, 21.5, 44], to: [0, 0, -52] },
@@ -335,6 +340,8 @@ const booth = {
       }),
       loadCharacterLibrary({ quality: "high", baseUrl: "/" }),
     ]);
+    // Older versions built the shelf props with the rest of the ballpark.
+    park.stockDugouts?.(library);
     finish = PictureFinish.create(renderer, "high");
     park.setReducedMotion(true);
     park.setScoreboard({

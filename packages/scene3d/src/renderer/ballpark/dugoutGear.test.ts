@@ -1,10 +1,26 @@
-import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { Color, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { battingHelmet, benchTowel, mitt, towel } from "./dugoutGear";
+import { battingHelmet, benchTowel, gloveContact, towel } from "./dugoutGear";
 import { MeshBuilder } from "./meshBuilder";
 
 describe("gear behind the batter", () => {
+  it("fades the contact shadow into the board without a raised rim", () => {
+    const mesh = new MeshBuilder();
+    gloveContact(mesh, [0, 1.49, 0], Math.PI / 4);
+    const geometry = mesh.build();
+    const { position, color, normal } = geometry.attributes;
+    expect(geometry.index!.count / 3).toBe(12);
+    for (let i = 0; i < position.count; i++) {
+      expect(position.getY(i)).toBeCloseTo(1.491, 5);
+      expect(normal.getY(i)).toBeCloseTo(1);
+      const distance = Math.hypot(position.getX(i), position.getZ(i));
+      const paint = new Color().fromBufferAttribute(color, i);
+      if (distance === 0) expect(paint.r).toBeLessThan(0.1);
+      else expect(paint.getHex()).toBe(0xd8d5cc);
+    }
+    geometry.dispose();
+  });
   it("faces the cloth up over the bench and out toward the field below the fold", () => {
     const mesh = new MeshBuilder();
     benchTowel(mesh, [0, 0, 0], 0, "#387489");
@@ -78,24 +94,6 @@ describe("gear behind the batter", () => {
     helmet.material.dispose();
   });
 
-  it("curves the heel of the glove around both sides of the wrist", () => {
-    const mesh = new MeshBuilder();
-    mitt(mesh, [0, 0, 0], 0);
-    const geometry = mesh.build();
-    const glove = new Mesh(geometry, new MeshBasicMaterial());
-    const heel = (x: number) =>
-      new Raycaster(new Vector3(x, 0.032, 1), new Vector3(0, 0, -1)).intersectObject(glove)[0]!;
-    const centre = heel(0).point.z;
-    for (const side of [-1, 1]) {
-      const edge = heel(side * 0.06);
-      expect(centre - edge.point.z).toBeGreaterThan(0.015);
-      expect(side * edge.normal!.x).toBeGreaterThan(0.45);
-    }
-    expect(geometry.index!.count / 3).toBeLessThanOrEqual(296);
-    geometry.dispose();
-    glove.material.dispose();
-  });
-
   it("rounds the towel lip and keeps the coil visible above the recessed cloth", () => {
     const mesh = new MeshBuilder();
     towel(mesh, [0, 0, 0], 0, "#305655");
@@ -120,7 +118,6 @@ describe("gear behind the batter", () => {
 
   it("fits the shelf, leaving room for the next item in the same painted batch", () => {
     const mesh = new MeshBuilder();
-    mitt(mesh, [0, 0, 0], 0.45);
     towel(mesh, [0, 0, 0], 0, "#305655");
     battingHelmet(mesh, [0, 0, 0], -0.35, "#e76216");
     const geometry = mesh.build();
