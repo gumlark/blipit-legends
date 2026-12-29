@@ -21,7 +21,7 @@ The first versions of the stories (13.51, 18.36, 18.37, 18.38 and 26.1) are in t
 - **The direction to prove or disprove: one Rapier world decides everything it can,** with as few equations of our own as possible. It finds every touch (walls, bases, bat, gloves, tags, bodies) and also moves the ball. Drag, wind and lift from spin go in as a force. If the trial in step 4 fails, Rapier still finds every touch and our formulas keep moving the ball.
 - **A second, picture-only world** moves hair, nets, flags and cloth together. It never changes a play and doesn't run in skipped games.
 - **Skipped games play in one web worker.** The page keeps the schedule and does all the saving. Watched games and hand-played swings stay on the page.
-- **Eight small releases,** each with a way back.
+- **Eight steps in small releases,** each with a way back. Steps 5 and 7 are several releases, and the ball gets one of its own if the trial succeeds.
 
 | Step                                              | What a player notices                                       | Way back                                                       |
 | ------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
@@ -29,6 +29,7 @@ The first versions of the stories (13.51, 18.36, 18.37, 18.38 and 26.1) are in t
 | 2. Skipped games in a worker                      | The page stays smooth while a season plays                  | Play on the page, as today                                     |
 | 3. Same game on every device                      | Nothing                                                     | A new release with the old math                                |
 | 4. Bounce trial                                   | Nothing                                                     | Nothing is swapped                                             |
+| The swap, only if step 4 succeeds                 | Hops and rolls look a little different                      | A new release with today's path                                |
 | 5. Bat on ball, then the new plays, one at a time | A ball off a base, off the pitcher, or a throw off a runner | The old check stays for one release; each play can be left out |
 | 6. Walls and fences                               | Truer bounces off corners and padding                       | The old check stays for one release                            |
 | 7. Mitts, tags, slides, bodies, one at a time     | Picture and call match more closely                         | The old check stays for one release                            |
@@ -47,16 +48,17 @@ Rapier's `World` holds gravity. Bodies have damping and take forces, and collide
 | The bounce itself                                 | Goes. Bounciness and friction become settings of the grass, the dirt and the wall | Not measured apart from the next row                                              |
 | Speed that turf takes from a hop                  | Open. Rapier has no setting for it                                                | Without it balls stop 6 to 40 m farther                                           |
 | Rolling to a stop                                 | Open. Damping while the ball is on the ground could replace it                    | Without it balls roll 17 to 152 m farther, and were still moving after 20 seconds |
+| The fielders' own forecast of the ball            | Follows Rapier's ball, or fielders misjudge it                                    | Not measured                                                                      |
 | Drag, wind and lift from spin                     | Stays, as one force                                                               | Takes about 1% of the time                                                        |
 
 With both ground formulas gone and a damping of 0.6 instead, grounders stopped where ours do (71 m against 70 m), but choppers, liners and flies went 13 to 39 m too far. So one damping number isn't enough yet. Step 4 tries more settings for each surface.
 
-**Why it looked slow.** The first test took 800 steps a second, 3,400 to 7,750 for one hit, at about 10 to 15 millionths of a second each. That many looked necessary because Rapier limits spin to an eighth of a turn per step. Below about 350 steps a second a ball spinning at 260 radians a second loses spin, and with it its carry. Rapier's Rust source has a switch that lifts the limit, `allow_fast_rotation`, but we found no way to it in the JavaScript package 0.21.0. If we remember the spin ourselves while the ball is in the air, 100 steps a second are enough there. One hit then takes 4 to 15 ms instead of 40 to 78. For about 65 hits that adds roughly 0.4 to 0.7 s to a skipped game that takes 0.4 to 0.6 s today, instead of 4 to 6 s. Pitches and throws come on top.
+**Why it looked slow.** The first test took 800 steps a second, 3,400 to 7,750 for one hit, at about 10 to 15 millionths of a second each. That many looked necessary because Rapier limits spin to an eighth of a turn per step. Below about 350 steps a second a ball spinning at 260 radians a second loses spin, and with it its carry. Rapier's Rust source has a switch that lifts the limit, `allow_fast_rotation`, but we found no way to it in the JavaScript package 0.21.0. If we remember the spin ourselves while the ball is in the air, 100 steps a second are enough there. One hit then takes 4 to 15 ms instead of 40 to 74. For about 65 hits that adds roughly 0.3 to 1.0 s to a skipped game that takes 0.4 to 0.6 s today, instead of 3 to 5 s. Pitches and throws come on top.
 
 **What is still in the way**
 
 - **Fast grounders.** A rolling ball spins at up to 1,000 radians a second. At 100 steps a second the limit bites and a hard grounder stops about 20 m short, so the ground needs finer steps, a build with that switch, or another way to roll.
-- **A small world.** With 182 body shapes in it, a step costs about five times as much. Only what the ball can reach may be in it.
+- **A small world.** With 182 body shapes in it, a step costs about eight to ten times as much as with the ground alone. Only what the ball can reach may be in it.
 - **Looking ahead.** Fielders need the path before the ball has flown it. The world can run ahead for the ball alone, and again after each new touch. Nobody has tried it.
 - **The truth.** Being close to our formulas isn't the same as being close to real balls. Step 4 needs measured hops and rolls.
 
@@ -65,7 +67,7 @@ With both ground formulas gone and a damping of 0.6 instead, grounders stopped w
 1. **Can Rapier move the ball too?** That is the direction to prove. Decided after step 4, by speed, by distance from real balls and by side-by-side clips.
 2. **Which real phones are the test devices?** No iPhone is available yet. Work starts with Safari's engine (WebKit) on a computer, which isn't the same as a real iPhone, and the question comes back before step 3 ships. Nothing has been measured on a phone yet.
 3. **How far does a ball really roll on grass?** Our 4.2 m/s² has no source. Without measured rolls, step 4 can't say which code is closer.
-4. **Can a crash in the picture's world break the deciding one?** Both would share one WASM instance.
+4. **Can a crash in the picture's world break the deciding one?** Both would share one WASM instance. In a first test, using a removed body broke only the world it came from. Other kinds of crash are untested.
 5. **Can the build ship Rapier once** for the page and the worker? It should, but nobody has tried it.
 
 ## Not doing
