@@ -40,7 +40,17 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 
 **Being built now:** batting practice (27.14), then pitching practice (27.15), thread "Plan live pitching and swinging", on `claude/project-thread-lcmqxf`. The owner asked for both on 2026-12-29 and wants to try batting practice on a preview as soon as it plays. Both are released together, with a small "Coming soon: bat and pitch in real games" note, and only then follow the real games (27.1, 27.2, 27.4 to 27.7). Each is a page of its own, so no real game changes, and neither waits for 18.7. The owner chose the controls: tap as the ball arrives to bat ("Time it"), draw the pitch's line to throw ("Draw it").
 
-**Right after PR 677 is in master:** a trial of Rapier for the ball's bounces and roll, next to today's code (18.36, Switch to the new engine). The owner asked for it on 2026-12-29 and sees the comparison before anything is swapped. If it goes well, one Rapier world for ball, bat, players, walls and ground follows (18.37), then soft bodies for hair, nets and cloth in the picture (13.51). Next to it, and without waiting for those: skipped games play in a web worker, so that the page stays smooth (18.38).
+**One Rapier world** ([plan](../_bmad-output/planning-artifacts/one-physics-world/brief.md), PR 685, merged). The owner's direction of 2026-12-29: Rapier decides everything it can. Work may start now on branches stacked on PR 677, and reaches master after PRs 684 and 677 and the follow-ups to batting practice. The owner is Switch to the new engine where nothing else is said. In this order:
+
+1. Hair that follows movement and wind (13.51, Let players customize faces and beards), and next to it skipped games in a worker (18.38).
+2. One definition for each thing (18.39), our own small build of Rapier (18.40), and the same game on every device (26.1).
+3. The trial of Rapier moving the ball (18.36). The owner sees it side by side before anything is swapped. If yes, the swap is a release of its own (18.41).
+4. Bat on ball in the shared world (18.37), then one new play per release: a ball off a base (18.42), a comebacker off the pitcher (18.43), a throw that hits a runner (18.44).
+5. Later: walls (18.45), mitts, tags and bodies (18.46), players as Rapier characters (18.47), nets and flags (13.52).
+
+For later or as research: jointed players (18.48), dirt that reacts (13.53), the fans' own world (13.54), a funky home run derby (27.18). The Rapier skill and its reviewer are in PR 686 (22.29).
+
+**Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17), fewer Home buttons (24.10).
 
 **Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7. And batting and pitching yourself in the big moments, first against the computer (Epic 27, which replaces 23.1); 27.2, measuring real thumbs on real phones, can start any time.
 

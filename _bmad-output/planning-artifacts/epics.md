@@ -678,13 +678,34 @@ The owner on 2026-12-29, about the weather picture (13.26): "make sure players i
 - **Depends on:** 13.26
 - **Agree on files with:** Make the 3D picture look real (the crowd) and Let players customize faces and beards (hair and gear). **Owner:** Make the 3D sky match the weather.
 
-### Story 13.51: Hair, nets and cloth as soft bodies
+### Story 13.51: Hair that follows movement, gravity and wind
 
-The third step after 18.36 and 18.37, in the direction the owner named on 2026-12-29: Rapier's hard and soft bodies. The version that the game already has (0.21.0) can make ropes and cloth, and doesn't need WebGPU for it.
+Step 1 of the [one-world plan](one-physics-world/architecture.md#steps), and the follow-up to the hair of 13.38. The owner wants hair to follow the same world as everything else (2026-12-29). Today hair can fold up in a run.
 
-- **Done when:** Near the camera, long hair, the nets, the flags and loose cloth move as soft bodies. A ball in the net pushes it out, and hair and cloth don't go through a body. It is for the picture only: the engine never reads it, and no result depends on it. A replay looks right from any moment, also after a jump. Phones and far players keep today's simpler movement. Memory, download size and frame rate are measured against the hair of 13.38 and the flags of 13.26, and each part changes only where it looks better.
-- **Shares its ground with:** 13.30 (folds in uniforms), 13.45 (cloth on the graphics card) and 13.49 (single hairs). Settle first which one does what.
-- **Order:** After 18.37. **Owner:** Make the 3D picture look real, with Let players customize faces and beards for hair.
+- **Done when:** Hair and long beards hang, trail and settle with movement, gravity and the game's wind. They are links with springs in one picture world for everybody, so hair can touch a shoulder or a wall. Two or three heads near the camera get full detail, the others one chain. Nothing folds, stretches or goes through the head, neck, shirt or cap, also in a slide, in the catcher's crouch, in a helmet, under a dome, right after a cut, in a replay, while paused and in the team editor. No result of a game depends on it. It takes no more than 3 ms a picture on a real phone in 95 of 100 pictures. Today's hair stays for one release as the way back.
+- **Order:** Can be built now, on top of PR 677. It waits for no other step of the plan. 13.49 (single hairs) comes on top of it later. **Owner:** Let players customize faces and beards, with Switch to the new engine for the world and Make the 3D sky match the weather for the wind
+
+### Story 13.52: Nets, flags and loose cloth as soft bodies
+
+Step 8 of the [one-world plan](one-physics-world/architecture.md#steps), in the same picture world as the hair.
+
+- **Done when:** A ball in the net pushes it out, and the net swings back. Flags and loose cloth follow the game's wind and don't go through a body or a pole. Each is awake only when it is hit or near the camera. A game has the same events with soft bodies on and off. A replay looks right from any moment, also after a jump. Phones and far things keep today's simpler movement. Each part changes only where it looks better, measured against the flags of 13.26.
+- **Shares its ground with:** 13.30 (folds in uniforms) and 13.45 (cloth on the graphics card). Settle first which one does what.
+- **Depends on:** 13.51. **Owner:** Make the 3D picture look real
+
+### Story 13.53: Dirt that reacts to slides and hops
+
+The owner's wish of 2026-12-29, for later. It builds on the dust of 13.31.
+
+- **Done when:** Where and how hard a slide, a dive, a foot or a hop meets the dirt decides how much dust rises and which mark stays. Marks last until the grounds crew drags the infield (13.24). Wet dirt marks more and dusts less. A hop off the grass leaves none. No grains are simulated, no result depends on it, and it costs no visible pictures on a phone.
+- **Depends on:** 13.31, 13.24. Better after 18.46, which gives truer contacts. **Owner:** Make the 3D picture look real
+
+### Story 13.54: The fans get a physics world of their own
+
+The owner's idea of 2026-12-29, for later. For the picture only, and apart from the world that decides plays.
+
+- **Done when:** A foul ball or a home run that lands in the seats is handed from the deciding world to the fans' world. There it bounces between seats and hands, and people near it duck, reach or go after it. Nothing goes back: the ruling and the score are the same with the fans' world on and off. Only people near the ball are in it, and it sleeps the rest of the time. Phones may keep today's reaction.
+- **Depends on:** 13.51 for the picture world, 18.45 for the shapes of the stands. **Owner:** Make the 3D picture look real
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -1460,33 +1481,108 @@ Approved by the owner on 2026-12-29 as the second step, soon after 18.34. Withou
 - **Done when:** Each pitcher has one best pitch, which is a little better than his others. The announcers and the play-by-play can name it when it gets an out. Until the team is saved, you can pick the set and the best pitch by hand, or roll them. Tests over thousands of games find no set that always wins, and a bigger set isn't simply better. Runs, strikeouts and walks per game stay within the current targets. Existing pitchers get a best pitch by a fixed rule only in new games and leagues, so nothing that is under way changes. Earlier saves still open.
 - **Order:** After 18.34. Hand-picking waits until the balance is proven. **Owner:** Switch to the new engine, with Let players customize faces and beards for the editor.
 
-### Story 18.36: Try Rapier for the ball's bounces and roll
+### Story 18.36: Try Rapier for moving the ball
 
-The owner asked on 2026-12-29 to try this once batting practice (27.14, PR 677) is in master. Rapier already works out contact with the bat, bodies, gloves and tags. The ball's flight, bounces and roll are our own code (`ball.ts`, `spinningPath.ts` and `environment.ts` in `packages/engine/src/physics`).
+Step 4 of the [one-world plan](one-physics-world/brief.md). The owner's direction of 2026-12-29: Rapier decides everything it can, with as few formulas of our own as possible. Today Rapier finds contact with the bat, bodies, gloves and tags, and our own code moves the ball (`ball.ts`, `spinningPath.ts` and `environment.ts` in `packages/engine/src/physics`). This is a trial. It swaps nothing.
 
-This is the first of three steps. The same day the owner named the direction: Rapier's hard and soft bodies, in one world. 18.37 and 13.51 follow.
+- **What is compared:** 1,000 launches from real games, three ways: Rapier moves the ball, with air as one force; Rapier only finds the contact and our formulas answer; today's code. The ground is tried three ways: our two formulas, bounce, friction and damping for each surface, and a small soft patch under the ball.
+- **Also tried:** Running ahead for the fielders, whose forecast (`physics/track.ts`) has a roll of its own today. A kickball and a bowling ball, with only their definitions changed (18.39).
+- **Done when:** A report gives, for each way: time for a hit and for a skipped game with the pitches and throws counted, whether half the step gives the same answer, the distance from measured real balls, or "unknown" where no measurement exists, and whether the same seed gives the same result in Chromium, Firefox and Safari's engine. The limits are in the [test plan](one-physics-world/test-plan.md). The owner sees the ways side by side in 3D and decides.
+- **Depends on:** 18.39 and 18.40. **Owner:** Switch to the new engine
 
-- **Done when:** The same hits, from the same seeds, run through today's code and through Rapier: grounders, line drives, fly balls and balls off the wall, on grass, dirt and artificial turf, dry and wet. The owner sees them side by side in 3D. A short report says how they look, how far and how fast the ball goes, against today's distances, how many results change (hits, outs, extra bases), whether the same seed gives the same result on every device (computer, Android and iPhone, in Chromium, Firefox and Safari), and how much longer a skipped league game takes. It ends with a recommendation.
-- **Not part of it:** Swapping anything. The trial stays out of the released game until the owner has seen it and decides. A swap would be a story of its own, with the balance measured again and earlier saves still opening. Three.js keeps drawing the picture.
-- **Look at first:** `@dimforge/rapier3d-deterministic-compat`, the library's build for equal results on every device, next to the build that the game has now.
-- **Order:** Right after PR 677 is in master. **Owner:** Switch to the new engine.
+### Story 18.37: Bat meets ball in the shared Rapier world
 
-### Story 18.37: Ball, bat, players, walls and ground in one Rapier world
+Step 5 of the [one-world plan](one-physics-world/architecture.md#steps). Today the engine builds small worlds for single moments, such as a tag or a slide, and throws them away.
 
-The second step after 18.36, in the direction the owner named on 2026-12-29. Today the engine builds small worlds for single moments, such as a tag or a slide, and throws them away.
-
-- **Done when:** The ball, bat, players, walls and ground of a play share one world, and every contact comes from it. Air drag and spin are worked out by our own code and go in as forces, because Rapier has no air. The engine still decides what players try to do. The same seed gives the same game on every device. Runs, hits, home runs and extra bases stay within the current targets over 10,000 games, and a skipped league game stays about as fast as the owner accepted after 18.36. The picture shows exactly what the engine recorded. Earlier saves still open and replay as they were played.
-- **Order:** Only if 18.36 goes well and the owner says yes to it. Split it before building. **Owner:** Switch to the new engine, with Make 3D players move naturally.
+- **Done when:** A game has one Rapier world, made when it opens and freed when it closes, that is built again from the engine's numbers and never saved. Bat on ball is found there. Two games at once, such as one that is watched and one that is skipped, don't disturb each other. A turning bat meets the ball at every starting moment, at half the step as well. Over 10,000 games, runs, hits, home runs and extra bases move by no more than was expected. Running games and leagues go on. The picture shows the ball where the engine recorded it, within 2 cm. The old check stays for one release as the way back.
+- **Works either way:** Whether Rapier or our formulas move the ball is decided by 18.36 and built in 18.41. This story doesn't wait for a yes there, only for the result.
+- **Depends on:** 18.36, 26.1. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ### Story 18.38: Play skipped games in a web worker
 
 The owner asked on 2026-12-29 whether Rapier's work can move to a worker. Today it can't: the engine and Rapier run on the page itself, and only the made-up voices and a small ticker have workers (checked on PR 677 at `e2f20a766`). A skipped game stops every 30 ms so that the page can go on (`engineAdapter/headless.ts`). The plan is in [docs/wasm-threading.md](../../docs/wasm-threading.md).
 
-- **First:** Skipped and simulated games run whole in one worker, with the engine and Rapier in it. The page keeps the schedule and does all the saving, in today's order.
+- **First:** Two pull requests. One only cuts the engine's ties to React, the database and `localStorage`, with no change in behavior. The other adds the worker with its way back. Skipped and simulated games run whole in one worker, with the engine and Rapier in it. The page keeps the schedule and does all the saving, in today's order.
 - **Then:** Several workers share the games of one day, if it is measured to be faster on real phones too. The next day waits, because rest and standings come from the day before.
 - **Done when:** The page answers taps and scrolls smoothly while a week or a whole season is played. The same seed gives the same game, stats, standings and champion as without a worker, however many workers there are. A game is saved once, also after a cancel, a crash or a second tab. If a worker can't start, the game is played on the page as today. It works offline and right after an update. Time, memory and slow moments are measured before and after, on a computer, an Android phone and an iPhone.
 - **Not part of it:** Games you watch or play. A swing needs its answer at once, so live 3D comes only afterwards, as its own story, and only if measuring shows that it helps.
-- **Order:** After PR 677 is in master. It doesn't wait for 18.36 or 18.37. If 18.36 comes first, its extra time for skipped games is measured in the worker too. **Owner:** Switch to the new engine, with Improve leagues, stats and saves for the saving.
+- **Details:** Step 2 of the [one-world plan](one-physics-world/architecture.md#steps).
+- **Order:** Can be built now, on top of PR 677, and reaches master after it. It waits for no other step of the plan. **Owner:** Switch to the new engine, with Improve leagues, stats and saves for the saving.
+
+### Story 18.39: One definition for every ball, bat and surface
+
+The owner asked for it on 2026-12-29: another ball should be simple. Today sizes, weights, bounce and friction sit in the code that uses them.
+
+- **Done when:** A ball, a bat, a base, a wall, grass and dirt are each defined once, with their physical values, and any number of them can be made from that, in one world or in several. Bounce and friction of ball and surface are multiplied, and a test fails if a new surface forgets to ask Rapier for that, because Rapier averages them by default. The definitions know nothing about baseball's rules. With the baseball's definition, games come out as before. A kickball or a bowling ball needs only another definition and a 3D model, and no change to the code for bat, walls or ground.
+- **To settle in 18.36:** A bounce that gets weaker with speed, which one number can't describe.
+- **Depends on:** Nothing unfinished. **Owner:** Switch to the new engine
+
+### Story 18.40: Our own small build of Rapier
+
+Decided by the owner on 2026-12-29. Rapier cuts a ball's spin to an eighth of a turn per step. The Rust engine has a switch for that, and the JavaScript package 0.21.0 doesn't pass it on.
+
+- **Done when:** A script that anybody can repeat builds release 0.21.0 with the switch, with the same deterministic setting as the published package. With the switch off, both give the same bytes. The switch is on for the ball only, because fast turning breaks Rapier's own check for fast contacts for things that aren't round. The app, the worker and the picture use this one build, `@gumlark/blipit-physics` included, and none is shipped twice. The license stays with it, and changed files are marked, as Apache 2.0 asks. Download size and time are written down.
+- **Dropped again:** Once the JavaScript package has the switch.
+- **Depends on:** Nothing unfinished. **Owner:** Switch to the new engine
+
+### Story 18.41: Rapier moves the ball in games
+
+The step that swaps, if the trial (18.36) goes well and the owner says yes to what they saw.
+
+- **Done when:** Rapier moves pitches, hits and throws, and the formulas it replaces are gone. Fielders and runners judge the ball by the same path, and a new touch changes it for all of them. 10,000 games against the old code show no shift that wasn't expected, before leagues in progress move over. `ENGINE_VERSION` goes up. A skipped game takes no longer than the owner accepted. It is a release of its own, and the old code stays for one release as the way back.
+- **If the answer is no:** Rapier still finds every touch, and this story is closed.
+- **Depends on:** 18.36 and the owner's yes, 26.1, 18.37. **Owner:** Switch to the new engine
+
+### Story 18.42: A ball that hits a base
+
+One of three new plays that the owner chose on 2026-12-29. A grounder or a throw meets the bag and changes direction. A batted ball that hits a base is fair.
+
+- **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
+- **Depends on:** 18.37. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
+
+### Story 18.43: A comebacker off the pitcher
+
+One of three new plays that the owner chose on 2026-12-29. A hard hit through the middle strikes the pitcher and bounces to somebody else, or stays there. Nobody gets hurt in the first version.
+
+- **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
+- **Depends on:** 18.37, and after 18.42. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
+
+### Story 18.44: A throw that hits a runner
+
+One of three new plays that the owner chose on 2026-12-29. A throw strikes a runner and rolls away. The umpires decide whether the runner got in its way on purpose.
+
+- **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
+- **Depends on:** 18.37, and after 18.43. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
+
+### Story 18.45: Walls and fences in the shared world
+
+Step 6 of the [one-world plan](one-physics-world/architecture.md#steps).
+
+- **Done when:** The wall that is drawn, the wall that the ball meets and the wall that a fielder plans for have one shape. Padding, corners, rails and poles each have their own bounce. A ball off the foul pole stays a home run. No ball goes through at any speed that a game can reach. Extra bases stay in balance over 10,000 games. The old check stays for one release.
+- **Depends on:** 18.37, 18.39. **Owner:** Switch to the new engine, with Make the 3D picture look real
+
+### Story 18.46: Mitts, tags, slides and bodies in the shared world
+
+Step 7 of the [one-world plan](one-physics-world/architecture.md#steps), one kind of contact in each release.
+
+- **Done when:** Catches, tags, slides and bodies are found in the same world as the ball, and the small worlds for single moments are gone. What is recorded and what is seen agree within 2 cm over three whole games. Catches, tags, errors and stolen bases stay in balance over 10,000 games. Each old check stays for one release.
+- **Depends on:** 18.45. **Owner:** Switch to the new engine, with Make 3D players move naturally
+
+### Story 18.47: Players, umpires and coaches as Rapier characters
+
+The owner's wish of 2026-12-29. Rapier's character controller moves one body at a time, stops it at things and lets it slide along them. It moves no arms or legs.
+
+- **First a trial:** Everybody on the field in a skipped game, and what that costs. Whether it can replace today's rule that keeps players from going through each other. Two people who run at each other still overlapped in a first test, unless the world was stepped between the two moves.
+- **To work out with it:** Who gives way, a collision on purpose, a slide into a base and a climb at the wall. Those stay decisions of the game.
+- **Done when:** The trial's numbers are written down and the owner has said yes or no. If yes, nobody goes through a person, a wall, a rail or a mat in whole games, and the time of a skipped game stays within the limit of 18.36.
+- **Depends on:** 18.46. **Owner:** Switch to the new engine, with Make 3D players move naturally
+
+### Story 18.48: Research: jointed players that follow our movements
+
+A question, not a promise. The owner asked for it on 2026-12-29: bodies made of joints with limits and motors, which follow today's movements.
+
+- **Done when:** One batter's swing is shown next to today's. A short report says whether it looks at least as natural, what it costs with everybody on the field, whether it is stable at 50 steps a second, whether skipped games need it, and whether it is equal on every device. An earlier measurement: 13 such bodies took about 0.3 s for a play of 6 seconds, far too much for skipped games.
+- **Depends on:** 18.36. **Owner:** Make 3D players move naturally, with Switch to the new engine
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2235,6 +2331,14 @@ The game works without a connection, but what happens then is never counted.
 - **Depends on:** 22.27
 - **Owner:** Run releases, analytics and search
 
+### Story 22.29: A Rapier skill and a physics engineer among the reviewers
+
+Asked for by the owner on 2026-12-29: read all of Rapier's documentation, and make a skill and a persona that uses it.
+
+- **Done when:** `.agents/skills/blipit-rapier-physics` says how Rapier 0.21.0 works, where it surprises and what we measured, each fact marked as documented or measured. Joss, the physics engineer, is one of the reviewers and uses it. An independent review has checked the facts against Rapier's own source.
+- **Pull request:** [#686](https://github.com/gumlark/blipit-legends/pull/686)
+- **Owner:** Switch to the new engine
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
@@ -2427,6 +2531,13 @@ The owner on 2026-12-29: opening a game that is already open in another tab give
 
 - **Done when:** Backing up or restoring asks the other tabs to save and stop by itself. Only a tab that doesn't answer has to be closed by hand, and the page says so. Nothing is written by another tab while a restore runs, and the other tabs say what happened.
 - **Depends on:** 24.8
+
+### Story 24.10: Fewer Home buttons
+
+The owner on 2026-12-29, as a follow-up to PR 677: the Home button on many pages is redundant, because the logo in the header leads home.
+
+- **Done when:** Pages with the header have no separate Home link. Links that lead somewhere else, such as from a player's page or a league's pages, stay, and so does a way home where there is no header. The logo is plainly a link home by touch, by keyboard and for a screen reader. Browser tests and help texts no longer speak of the Home link.
+- **Depends on:** PR 677 in master. **Owner:** Improve screens for new users
 
 ## Shipped without a story
 
@@ -2753,8 +2864,9 @@ The owner on 2026-12-29 asked for "nfc or Bluetooth games against another person
 ### Story 26.1: Prove that two phones can play the same game
 
 - **Done when:** 100 whole games with physics and with decisions from both managers give the same record in Chrome, Firefox and Safari, and some of them on a real iPhone and a real Android phone. On December 22 that held for 100 games, but before the engine got its physics. `tagArm.ts` and `bodyRig.ts` in the app's `engineAdapter` use `Math.sin` and the like, which can differ between browsers. Two real phones connect over the same Wi-Fi and over the hotspot of each, with one scan and with two. The delay, a locked screen and the way back are measured and written down.
+- **Also part of it (step 3 of the [one-world plan](one-physics-world/architecture.md#steps)):** Rapier's deterministic build, or our own with the same setting (18.40), everywhere in the app, and the engine's own math instead of `Math.sin` and the like in `bodyRig.ts`, `tagArm.ts` and `@gumlark/blipit-physics`. A hash of every event of these games is kept in the repository and changes only together with `ENGINE_VERSION`. From then on, a difference between browsers blocks a release.
 - **If it fails:** Fix the numbers that differ. If that can't be done, one phone runs the game and the other shows it, and this epic is planned again.
-- **Depends on:** 18.7
+- **Depends on:** 18.7. No iPhone is at hand yet, so Safari's engine on a computer comes first, and the question comes back before release.
 
 ### Story 26.2: Two people's seats and one list of decisions
 
@@ -2952,3 +3064,18 @@ Asked for by the owner on 2026-12-29, for later.
 - **Rounds (agreed by the owner on 2026-12-29):** 10 swings for batting, 10 pitches for pitching. A pitch the batter lets go does not use up a swing, but a batting round ends after 20 pitches in all. A round ends with a short summary and Play again. Practice without an end stays the default, and only rounds count for the lists of rounds. Each difficulty has its own lists.
 - **Depends on:** 27.14, 27.15
 - **Owner:** Play it yourself
+
+### Story 27.17: One player picker for practice and the team editor
+
+Agreed with the owner on 2026-12-29, as a follow-up to PR 677.
+
+- **Done when:** Editing a team's players uses the same picker as batting practice: the player in 3D, arrows to the one before and the next, and the name as a menu. On a computer the player is on the left and the roster on the right. Changes that aren't saved stay when you switch players. The component knows nothing about baseball, so that other games can use it, and there is one copy of it. The owner sees pictures before it is built.
+- **Depends on:** 27.14 in master (PR 677). **Owner:** Improve screens for new users, with Let players customize faces and beards for the Hair and Face tabs
+
+### Story 27.18: A funky home run derby
+
+The owner's idea of 2026-12-29, for later: a home run derby with other things to hit, such as kickballs and bowling balls.
+
+- **What it does:** A round in the batting practice park, where each pitch can be another ball. A kickball floats, a bowling ball hardly moves.
+- **Done when:** Each ball is only a definition and a 3D model (18.39). It flies, bounces and rolls by the same physics as the baseball, and looks and sounds like what it is. Distance and home runs count for the round and for the lists of 27.16, and never in stats, saves or leagues.
+- **Depends on:** 18.39, 18.41, 27.14, 27.16. **Owner:** Play it yourself, with Switch to the new engine for the balls

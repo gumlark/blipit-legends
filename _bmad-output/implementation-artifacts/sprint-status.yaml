@@ -528,10 +528,25 @@ development_status:
     priority: P2
     description: "Story 13.50: Asked for by the owner on 2026-12-29. After 13.26, in its own pull request, same thread"
 
-  13-51-hair-nets-and-cloth-as-soft-bodies:
+  13-51-hair-that-follows-movement-gravity-and-wind:
+    status: backlog
+    priority: P2
+    description: "Story 13.51: Step 1 of the one-world plan. Can be built now, reaches master after PR 677"
+
+  13-52-nets-flags-and-loose-cloth-as-soft-bodies:
     status: backlog
     priority: P3
-    description: "Story 13.51: LATER. The direction the owner named on 2026-12-29. For the picture only, after 18.37"
+    description: "Story 13.52: LATER. Step 8 of the one-world plan, for the picture only. After 13.51"
+
+  13-53-dirt-that-reacts-to-slides-and-hops:
+    status: backlog
+    priority: P3
+    description: "Story 13.53: LATER. The owner's wish of 2026-12-29, for the picture only. After 13.31 and 13.24"
+
+  13-54-the-fans-get-a-physics-world-of-their-own:
+    status: backlog
+    priority: P3
+    description: "Story 13.54: LATER. The owner's idea of 2026-12-29, for the picture only"
 
   epic-13-retrospective:
     status: optional
@@ -1016,20 +1031,70 @@ development_status:
     priority: P2
     description: "Story 18.35: Approved by the owner on 2026-12-29. Soon after 18.34"
 
-  18-36-try-rapier-for-the-balls-bounces-and-roll:
+  18-36-try-rapier-for-moving-the-ball:
     status: backlog
     priority: P2
-    description: "Story 18.36: Asked for by the owner on 2026-12-29. A trial only, right after PR 677 is in master"
+    description: "Story 18.36: A trial only, step 4 of the one-world plan. After 18.39 and 18.40. The owner sees it side by side"
 
-  18-37-ball-bat-players-walls-and-ground-in-one-rapier-world:
+  18-37-bat-meets-ball-in-the-shared-rapier-world:
     status: backlog
-    priority: P3
-    description: "Story 18.37: LATER. The direction the owner named on 2026-12-29. After 18.36, if that goes well"
+    priority: P2
+    description: "Story 18.37: Step 5 of the one-world plan. After 18.36 and 26.1. The new plays (18.42 to 18.44) build on it"
 
   18-38-play-skipped-games-in-a-web-worker:
     status: backlog
     priority: P2
-    description: "Story 18.38: The owner's idea of 2026-12-29. After PR 677 is in master, next to 18.36. Live games come later, if at all"
+    description: "Story 18.38: The owner's idea of 2026-12-29. Can be built now, reaches master after PR 677. Watched games stay on the page"
+
+  18-39-one-definition-for-every-ball-bat-and-surface:
+    status: backlog
+    priority: P2
+    description: "Story 18.39: Asked for by the owner on 2026-12-29. Before 18.36, and the ground for 27.18"
+
+  18-40-our-own-small-build-of-rapier:
+    status: backlog
+    priority: P2
+    description: "Story 18.40: Decided by the owner on 2026-12-29. Before 18.36"
+
+  18-41-rapier-moves-the-ball-in-games:
+    status: backlog
+    priority: P2
+    description: "Story 18.41: LATER. Only after 18.36 and the owner's yes. A release of its own"
+
+  18-42-a-ball-that-hits-a-base:
+    status: backlog
+    priority: P2
+    description: "Story 18.42: Chosen by the owner on 2026-12-29. After 18.37, the first of the three new plays"
+
+  18-43-a-comebacker-off-the-pitcher:
+    status: backlog
+    priority: P2
+    description: "Story 18.43: Chosen by the owner on 2026-12-29. After 18.42"
+
+  18-44-a-throw-that-hits-a-runner:
+    status: backlog
+    priority: P2
+    description: "Story 18.44: Chosen by the owner on 2026-12-29. After 18.43"
+
+  18-45-walls-and-fences-in-the-shared-world:
+    status: backlog
+    priority: P3
+    description: "Story 18.45: LATER. Step 6 of the one-world plan, after the new plays"
+
+  18-46-mitts-tags-slides-and-bodies-in-the-shared-world:
+    status: backlog
+    priority: P3
+    description: "Story 18.46: LATER. Step 7 of the one-world plan, one kind of contact per release"
+
+  18-47-players-umpires-and-coaches-as-rapier-characters:
+    status: backlog
+    priority: P3
+    description: "Story 18.47: LATER. The owner's wish of 2026-12-29. A trial first, after 18.46"
+
+  18-48-research-jointed-players-that-follow-our-movements:
+    status: backlog
+    priority: P3
+    description: "Story 18.48: LATER. Research, asked for by the owner on 2026-12-29. One swing first, after 18.36"
 
   epic-18-retrospective:
     status: optional
@@ -1499,6 +1564,11 @@ development_status:
     priority: P2
     description: "Story 22.28: After the next release and 22.27"
 
+  22-29-a-rapier-skill-and-a-physics-engineer-among-the-reviewers:
+    status: in-progress
+    priority: P2
+    description: "Story 22.29: Asked for by the owner on 2026-12-29. PR 686, reviewed at 5004c2e7e: four corrections first"
+
   epic-22-retrospective:
     status: optional
     description: "Epic 22 retrospective"
@@ -1624,6 +1694,11 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 24.9: After 24.8"
+
+  24-10-fewer-home-buttons:
+    status: backlog
+    priority: P2
+    description: "Story 24.10: Asked for by the owner on 2026-12-29. A follow-up to PR 677"
 
   epic-24-retrospective:
     status: optional
@@ -1828,7 +1903,7 @@ development_status:
   26-1-prove-that-two-phones-can-play-the-same-game:
     status: backlog
     priority: P2
-    description: "Right after 18.7. Chrome, Firefox and Safari with physics, then a real iPhone and Android phone. Story 26.1"
+    description: "Story 26.1: Right after 18.7. Also step 3 of the one-world plan. Chrome, Firefox and Safari's engine first, then real phones"
 
   26-2-two-people-s-seats-and-one-list-of-decisions:
     status: backlog
@@ -1967,6 +2042,16 @@ development_status:
     status: backlog
     priority: P3
     description: "LATER. Asked for by the owner on 2026-12-29. After 27.14 and 27.15. Rounds are agreed: 10 swings, 10 pitches. Story 27.16"
+
+  27-17-one-player-picker-for-practice-and-the-team-editor:
+    status: backlog
+    priority: P2
+    description: "Story 27.17: Agreed with the owner on 2026-12-29. A follow-up to PR 677"
+
+  27-18-a-funky-home-run-derby:
+    status: backlog
+    priority: P3
+    description: "Story 27.18: LATER. The owner's idea of 2026-12-29. After 18.39 and batting practice"
 
   epic-27-retrospective:
     status: optional
