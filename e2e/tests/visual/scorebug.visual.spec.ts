@@ -5,8 +5,10 @@ import { disableAnimations, loadFixture, parkGeometry, pauseGame } from "../../u
 test("Radio scorebug keeps the park fixed with Turner on first and Jones on second", async ({
   page,
 }) => {
-  // Use the same saved half-inning as the layout suite. Loading it through
-  // the app exercises the real engine's conversion of the older save.
+  // A paused pitch can already show both runners taking their leads.
+  // Use the settled Radio diagram for exact bag positions. Disabling
+  // CSS animations alone does not stop the Director's player tracks.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await loadFixture(page, "pr-regression-inning8-save.json", "pr-regression-teams.json");
   await disableAnimations(page);
   await pauseGame(page);
@@ -27,8 +29,14 @@ test("Radio scorebug keeps the park fixed with Turner on first and Jones on seco
   await expect(bug.getByTestId("bug-base-3")).toHaveAttribute("data-occupied", "false");
   await expect(field.locator('[data-marker="runner"]')).toHaveCount(2);
   await expect(field.getByRole("img", { name: runners })).toBeVisible();
-  for (const base of ["first", "second"]) {
-    await expect(field.locator(`[data-marker="runner"][data-on-base="${base}"]`)).toBeVisible();
+  // The two saved lineup IDs must also be on the right bags after conversion.
+  for (const [base, id] of [
+    ["first", "p_-1354600173_L5"], // Turner
+    ["second", "p_-1354600173_L4"], // Jones
+  ]) {
+    const runner = field.locator(`[data-marker="runner"][data-on-base="${base}"]`);
+    await expect(runner).toBeVisible();
+    await expect(runner).toHaveAttribute("data-player-id", id);
   }
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page
