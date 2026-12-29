@@ -21,3 +21,12 @@ export const settleHead = (position: Float32Array): Float32Array => {
   }
   return out;
 };
+
+/** Where a place on a head was before it settled. Only for places above the neck. */
+export const unsettleHead = (position: Float32Array): Float32Array =>
+  position.map((value, i) => {
+    const k = i % 3;
+    return (value + (k === 1 ? LOWER : 0) + THROAT[k] * LARGER) / (1 + LARGER);
+  });
+/** The lowest that `unsettleHead` works, after settling. */
+export const ABOVE_NECK = NECK[1];

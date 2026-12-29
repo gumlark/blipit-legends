@@ -10,6 +10,7 @@ import {
   seedSaveData,
   setFixturePacing,
 } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 
 const dropKeptGames = (page: Page) =>
   page.evaluate(() => {
@@ -49,6 +50,20 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(managerMode).toBeChecked();
     // Continued, not started again: a fresh start is kept at pitch 0.
     expect(await pitchesKept(page)).toBeGreaterThan(0);
+  });
+
+  test("Leagues stays in the header, also on the narrowest phone", async ({ page }) => {
+    await openNextGame(page, "watch");
+    const leagues = page.getByTestId("header-leagues");
+    await expect(leagues).toBeInViewport({ ratio: 1 });
+    const { height } = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height });
+    await expect(leagues).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("header-more")).toBeInViewport({ ratio: 1 });
+
+    await leagues.click();
+    await expect(page).toHaveURL(/\/leagues$/);
+    await expect(page.getByTestId("leagues-hub")).toContainText("Harbor Summer");
   });
 
   test("only the player's own team can be managed", async ({ page }) => {
@@ -150,18 +165,36 @@ test.describe("League game page", { tag: "@league" }, () => {
     const left = await pitchesKept(page);
     await page.getByTestId("back-to-home-button").click();
     await page.getByRole("button", { name: "Back to season" }).click();
-    await page.getByTestId("simulate-day-button").click();
+    // Without pressing anything first.
     await expect(page.getByTestId("next-game-ready-msg")).toContainText("waits in inning");
     await expect(page.getByTestId("play-next-game-button")).toContainText("Continue");
 
-    const asked: string[] = [];
-    page.once("dialog", (dialog) => {
-      asked.push(dialog.message());
-      return dialog.dismiss();
-    });
-    await page.getByTestId("auto-sim-next-game-button").click();
-    // Looking for games that were left takes a moment.
-    await expect.poll(() => asked).toEqual([expect.stringContaining("from the start")]);
+    const checkpoint = await pitchesKept(page);
+    expect(checkpoint).toBeGreaterThanOrEqual(left);
+    const simulate = page.getByTestId("auto-sim-next-game-button");
+    const restart = page.getByRole("alertdialog", { name: "Restart unfinished game?" });
+    const cancel = restart.getByRole("button", { name: "Cancel", exact: true });
+    await expect(simulate).toBeEnabled();
+    await simulate.press("Enter");
+    await expect(restart).toHaveAccessibleDescription(/from the start/i);
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(restart.getByRole("button", { name: "Restart and simulate" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(simulate).toBeFocused();
+    expect(await pitchesKept(page)).toBe(checkpoint);
+
+    // Accepting the week does not also consent to losing a game already in progress.
+    const week = page.getByTestId("play-week-button");
+    await week.press("Enter");
+    await answerQuestion(page, "Play a week?", "Play a week");
+    await expect(restart).toHaveAccessibleDescription(/from the start/i);
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(week).toBeFocused();
+    await expect(page.getByTestId("skip-ahead-progress")).toBeHidden();
+    await expect(page.getByTestId("play-next-game-button")).toContainText("Continue");
+    expect(await pitchesKept(page)).toBe(checkpoint);
     await page.getByTestId("play-next-game-button").click();
     await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left);
@@ -272,11 +305,11 @@ test.describe("League game page", { tag: "@league" }, () => {
 
 /** Preserve the actual teams, game id, manager choice and lineup from the live schedule.
  * Earlier versions wrote this snapshot as a user-visible save, without an engine checkpoint. */
-const seedLeagueSave = async (page: Page) => {
+const seedLeagueSave = async (page: Page, extraPitches = 0) => {
   await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(5);
   const address = page.url();
   const id = address.split("/").pop()!;
-  await page.goto("/leagues");
+  if (!extraPitches) await page.goto("/leagues");
   const header = await page.evaluate((gameId) => {
     const raw = localStorage.getItem("seasonGameInProgress:" + gameId);
     if (!raw) throw new Error("The league game has no progress to save");
@@ -311,8 +344,15 @@ const seedLeagueSave = async (page: Page) => {
       scoreSnapshot: { away: state.score[0], home: state.score[1] },
     };
   }, id);
+  const savedAt = Number(header.progressIdx);
+  if (extraPitches) {
+    await expect
+      .poll(() => pitchesKept(page, id), { timeout: 45_000 })
+      .toBeGreaterThanOrEqual(savedAt + extraPitches);
+    await page.goto("/leagues");
+  }
   const name = await seedSaveData(page, { header, events: [] });
-  return { address, name };
+  return { address, id, name, savedAt };
 };
 
 test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
@@ -341,6 +381,39 @@ test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
     await page.reload();
     await expect(gameScore(page)).toBeVisible();
     await expect(note).toBeVisible();
+  });
+
+  test("an earlier save replaces a later checkpoint only on request", async ({ page }) => {
+    await openNextGame(page, "watch");
+    const { address, id, name, savedAt } = await seedLeagueSave(page, 4);
+    await setFixturePacing(page, "realistic");
+    await page.goto("/saves");
+    const load = page
+      .getByTestId("saves-list-item")
+      .filter({ hasText: name })
+      .getByTestId("load-save-button");
+    await expect(load).toBeVisible();
+    const later = await pitchesKept(page, id);
+    expect(later).toBeGreaterThan(savedAt);
+
+    await load.click();
+    const question = page.getByRole("alertdialog", { name: "Load an earlier save?" });
+    await expect(question).toHaveAccessibleDescription(
+      new RegExp(`after ${later} pitches.*after ${savedAt} pitches`),
+    );
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/saves$/);
+    await expect(load).toBeVisible();
+    expect(await pitchesKept(page, id)).toBe(later);
+
+    await load.click();
+    await answerQuestion(page, "Load an earlier save?", "Load earlier save");
+    await expect(page).toHaveURL(address);
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
+    const resumed = await pitchesKept(page, id);
+    expect(resumed).toBeGreaterThanOrEqual(savedAt);
+    expect(resumed).toBeLessThan(later);
   });
 
   test("a league game loaded from Saves goes on as the league game", async ({ page }) => {

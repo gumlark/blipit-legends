@@ -6,7 +6,7 @@ import type {
   NewGame,
 } from "@feat/gameplay/context/engine";
 import { goOn, throwPitch, withEngine } from "@feat/gameplay/context/engine";
-import type { GameAction, State } from "@feat/gameplay/context/index";
+import type { GameAction, PlayEvent, State } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { LogAction } from "@feat/gameplay/context/logReducer";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
@@ -84,6 +84,7 @@ export const makeIdleKeeper = (id = "game"): GameKeeper => ({
   keep: () => {},
   flush: async () => true,
   isGone: () => false,
+  isTaken: () => false,
   exists: async () => true,
   position: () => null,
   stop: async () => {},
@@ -95,6 +96,7 @@ export const makeIdleKeeper = (id = "game"): GameKeeper => ({
 export const someNewGame: NewGame = { view: createFreshGameState(["A", "B"]), notes: [] };
 
 type EngineGame = Session["running"]["game"];
+type PickoffEvent = Extract<PlayEvent, { kind: "pickoff" }>;
 
 /** Start a session using the same reducer as the game screens. */
 export const startEngineGame = (
@@ -155,4 +157,37 @@ export const startEngineGame = (
     },
   };
 };
+
+/**
+ * A game played on until the next throws are to a base and suit the test, as a change to the
+ * engine moves them to other seeds. The throws themselves are still to come.
+ */
+export const gameBeforePickoffs = (
+  suits: (throws: PickoffEvent[]) => boolean,
+  { throws = 1, engine = gameEngine }: { throws?: number; engine?: GameEngine } = {},
+) => {
+  /** What comes next, found on a copy, since a session is never changed in place. */
+  const lookAhead = (session: Session): PickoffEvent[] => {
+    const found: PickoffEvent[] = [];
+    for (let next: NewGame = session; found.length < throws; ) {
+      const step = engine.act(next, throwPitch(WATCHING));
+      const [event] = step.events;
+      if (event?.kind !== "pickoff") break;
+      found.push({ ...event, seq: 0 });
+      next = step.game;
+    }
+    return found;
+  };
+  for (let seed = 1; seed <= 60; seed++) {
+    const game = startEngineGame(seed, {}, engine);
+    while (!game.view().gameOver) {
+      const isOn = game.view().baseLayout.some(Boolean);
+      const next = isOn ? lookAhead(game.session()) : [];
+      if (next.length === throws && suits(next)) return game;
+      game.pitch();
+    }
+  }
+  throw new Error("No game had such throws");
+};
+
 export type EngineGameFixture = ReturnType<typeof startEngineGame>;

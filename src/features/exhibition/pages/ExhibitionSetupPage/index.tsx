@@ -13,7 +13,10 @@ import {
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
 import VoicePackSection from "@blipit/broadcast/components/VoicePackSection";
+import { allowPicture, comeBack, KEEPS_STOPPING } from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
+import CountTip from "@feat/exhibition/components/CountTip";
+import GameSpeedField from "@feat/exhibition/components/GameSpeedField";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
 import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
 import { RadioOption, RadioRow } from "@shared/components/Choices/styles";
@@ -68,6 +71,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     teamValidationError,
     isSameTeam,
     customTeams,
+    couldNotReadTeams,
     customAwayId,
     setCustomAwayId,
     customHomeId,
@@ -83,16 +87,22 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     handleSubmit,
   } = useExhibitionSetup(onStartGame);
 
+  const playRef = React.useRef<HTMLButtonElement>(null);
   const errorRef = React.useRef<HTMLParagraphElement>(null);
   React.useEffect(() => {
     if (teamValidationError) errorRef.current?.focus();
   }, [teamValidationError]);
 
-  const [view, setView] = useLocalStorage<GameView>("gameView", "broadcast");
+  // Then the game would open without 3D, so TV must be there to choose.
+  const [without, setWithout] = React.useState(() => comeBack() === "without");
+  const [storedView, setView] = useLocalStorage<GameView>("gameView", "broadcast");
+  const view = without ? "classic" : storedView;
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
 
   const handleViewChange = (chosen: GameView) => {
     setView(chosen);
+    allowPicture();
+    setWithout(false);
     track("game_view_chosen", { view: chosen, place: "setup" });
   };
 
@@ -128,7 +138,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   const managedTeamLabel = isAwayManaged ? awayLabel : homeLabel;
 
   return (
-    <PageContainer data-testid="exhibition-setup-page">
+    <PageContainer id="blipit-exhibition" data-testid="exhibition-setup-page">
       <PageHeader>
         <BackBtn
           type="button"
@@ -148,6 +158,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
       <SetupForm onSubmit={handleSubmit}>
         <CustomTeamMatchup
           teams={customTeams}
+          failed={couldNotReadTeams}
           awayTeamId={customAwayId}
           homeTeamId={customHomeId}
           onAwayChange={setCustomAwayId}
@@ -195,25 +206,14 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
                 </RadioOption>
               ))}
             </RadioRow>
+            <SeedHint aria-live="polite" data-testid="role-hint">
+              {managed === "none"
+                ? "The computer manages both teams. You watch."
+                : `The game asks you to decide for ${managedTeamLabel}.`}
+            </SeedHint>
           </CompactGroup>
 
-          <CompactGroup role="radiogroup" aria-labelledby="time-of-day-label">
-            <SectionLabel id="time-of-day-label">Time of day</SectionLabel>
-            <RadioRow>
-              {TIMES_OF_DAY.map((time) => (
-                <RadioOption key={time}>
-                  <input
-                    type="radio"
-                    name="time-of-day"
-                    value={time}
-                    checked={timeOfDay === time}
-                    onChange={() => setTimeOfDay(time)}
-                  />
-                  {TIME_OF_DAY_LABELS[time]}
-                </RadioOption>
-              ))}
-            </RadioRow>
-          </CompactGroup>
+          <GameSpeedField />
 
           {managed !== "none" && managedSpPitchers.length > 0 && (
             <StarterPitcherSelector
@@ -224,14 +224,15 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             />
           )}
 
-          <FieldGroup>
+          <CompactGroup>
             <SectionLabel>Game view</SectionLabel>
             <ViewSwitcher
               view={view}
+              lastFailure={without ? KEEPS_STOPPING : null}
               onViewChange={handleViewChange}
               unavailableReason={broadcastProblem ? "WebGL 2 required." : null}
             />
-          </FieldGroup>
+          </CompactGroup>
 
           <CompactGroup>
             <FieldLabel htmlFor="esp-seed">Seed (optional)</FieldLabel>
@@ -275,10 +276,18 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
               <Icon name="random" size={18} /> Random matchup
             </Utility>
           )}
-          <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
+          <PlayBallButton
+            ref={playRef}
+            id="blipit-play"
+            type="submit"
+            disabled={isSameTeam}
+            data-testid="play-ball-button"
+          >
             <Icon name="play" size={16} /> Play Ball!
           </PlayBallButton>
         </Actions>
+        {/* Play Ball can't take focus while the same team is on both sides; the message then can. */}
+        <CountTip onDismiss={() => (isSameTeam ? errorRef : playRef).current?.focus()} />
 
         <Settings>
           <FieldGroup>
@@ -289,8 +298,34 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
               picture. Switch at any time.
             </SeedHint>
             {broadcastProblem && <SeedHint>{broadcastProblem}</SeedHint>}
+            <SeedHint>
+              Speed, view, time of day and announcers stay as you leave them. Teams, side and seed
+              start fresh each time.
+            </SeedHint>
+            <SeedHint>
+              Before a game, Settings at the top of the page (under More on a small screen) has the
+              volume and your backup. During a game, the gear opens Broadcast settings, with speed
+              and sound, and picture quality on TV.
+            </SeedHint>
           </FieldGroup>
           <FieldGroup>
+            <CompactGroup role="radiogroup" aria-labelledby="time-of-day-label">
+              <SectionLabel id="time-of-day-label">Time of day</SectionLabel>
+              <RadioRow>
+                {TIMES_OF_DAY.map((time) => (
+                  <RadioOption key={time}>
+                    <input
+                      type="radio"
+                      name="time-of-day"
+                      value={time}
+                      checked={timeOfDay === time}
+                      onChange={() => setTimeOfDay(time)}
+                    />
+                    {TIME_OF_DAY_LABELS[time]}
+                  </RadioOption>
+                ))}
+              </RadioRow>
+            </CompactGroup>
             <AnnouncerField settings={broadcastSettings} onChange={updateAnnouncers} />
             {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
             {presentation === "tv" && <OfflineSection />}

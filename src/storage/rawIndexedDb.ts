@@ -9,7 +9,8 @@ import { databaseName } from "./progressProfile";
  * old and the new version exist.
  */
 
-const NAME_PREFIX = `rxdb-dexie-${databaseName()}--`;
+const prefixOf = (database: string) => `rxdb-dexie-${database}--`;
+const NAME_PREFIX = prefixOf(databaseName());
 
 const toPromise = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -20,12 +21,16 @@ const toPromise = <T>(request: IDBRequest<T>): Promise<T> =>
 const finished = (tx: IDBTransaction): Promise<void> =>
   new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    // An error always ends in an abort, and only then does the transaction know its error.
     tx.onabort = () => reject(tx.error);
   });
 
-export const getRawDatabaseName = (collection: string, version: number): string =>
-  `${NAME_PREFIX}${version}--${collection}`;
+/** `database` is the RxDB database's own name, for one that may not be the player's current one. */
+export const getRawDatabaseName = (
+  collection: string,
+  version: number,
+  database?: string,
+): string => `${database ? prefixOf(database) : NAME_PREFIX}${version}--${collection}`;
 
 const INTERNAL_DATABASE = getRawDatabaseName("_rxdb_internal", 0);
 
@@ -82,6 +87,27 @@ export const readRawRecordIds = async (name: string): Promise<Set<string>> => {
     toPromise(tx.objectStore("docs").getAllKeys()),
   );
   return new Set((ids ?? []).map(String));
+};
+
+/**
+ * Replaces every record of a collection by what `change` makes of it: all of them, or none if
+ * anything goes wrong. It may not change the primary key.
+ */
+export const changeRawRecords = async (
+  name: string,
+  change: (record: Record<string, unknown>) => Record<string, unknown>,
+): Promise<void> => {
+  await withDatabase(name, "readwrite", async (tx) => {
+    const done = finished(tx);
+    const request = tx.objectStore("docs").openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      cursor.update(change(cursor.value));
+      cursor.continue();
+    };
+    await done;
+  });
 };
 
 /** Empties a database but leaves it in place, because RxDB may have it open. */

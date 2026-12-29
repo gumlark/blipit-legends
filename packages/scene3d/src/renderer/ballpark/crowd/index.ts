@@ -11,6 +11,8 @@ import { type Batch, createBatches, FLOATS } from "./batches";
 import { behave, LONGEST_REACTION, type Music, type Reaction } from "./behavior";
 import { blocks, brushesPast, leftAlone, mayScramble } from "./clearance";
 import { PROP_PART, TRAY_PART } from "./clips";
+import { createFlats, type Flats } from "./flats";
+import { flatPoseOf } from "./flatSheet";
 import { createLetters } from "./letters";
 import type { CrowdLibrary } from "./library";
 import { createNeighbours, recast } from "./neighbours";
@@ -41,7 +43,9 @@ export interface Crowd {
   /** Leaves out whoever sits at this spot and just in front of it. Null brings them back. */
   keepClear(seat: readonly [number, number, number] | null): void;
   setReducedMotion(reduced: boolean): void;
-  /** People on screen at each level of detail, nearest first. */
+  /** Share of the park's light that reaches the stands, which changes as evening falls. */
+  setLight(share: number): void;
+  /** People on screen at each level of detail, nearest first, and then those who are only a picture. */
   readonly shown: readonly number[];
   dispose(): void;
 }
@@ -69,6 +73,21 @@ const STEPS: Record<QualityLevel, readonly [number, number, number]> = {
   ultra: [85, 28, 10],
 };
 const LEVELS = 4;
+/** Beyond the last level: a picture. */
+const FLAT = LEVELS;
+/** Not drawn at all. */
+const GONE = LEVELS + 1;
+/**
+ * Pixels per metre from which someone who is a picture gets a body, and a good one at once: the
+ * simplest bodies fall apart when seen from near.
+ */
+const EMBODIED: Record<QualityLevel, number> = { low: 84, medium: 51, high: 50, ultra: 28 };
+/** A picture takes its pose from someone with a body, up to this many places before it. */
+const COPIES = 24;
+/** Seconds that a copied pose may lag behind. */
+const COPY_AGE = 0.3;
+/** Seconds between changes to the pictures, while the camera stays. */
+const PICTURE_PACE = 0.1;
 const INFIELD = new Vector3(0, 1.2, -9);
 const MAX_REACTIONS = 6;
 /** Updates per second for each person, by level of detail; people far away change less often. */
@@ -124,10 +143,11 @@ export const createCrowd = ({
   attendance,
   neighbours,
   drawLogo,
-  light = 1,
+  light: atFirst = 1,
 }: CrowdOptions): Crowd => {
+  let light = atFirst;
   const seed = seedOf(`crowd:${identity}`);
-  const people = seatCrowd(buildSeats(), seed, quality, teams, attendance);
+  const people = seatCrowd(buildSeats(), seed, quality, teams, attendance, library.flat !== null);
   const seeds = people.map((_, i) => Math.floor(pick(seed, i, 91) * 4294967296));
   const ranges = SECTIONS.map(() => ({ start: 0, count: 0 }));
   const bodies = library.bodies.map(() => 0);
@@ -154,6 +174,25 @@ export const createCrowd = ({
       return batches.add({ ...base, body, level, capacity, rich: rich && level < 3 });
     }),
   );
+  const poseOf = library.header.poses.map(flatPoseOf);
+  // On Low the last level is a picture for everybody, which makes up for the fuller stands.
+  const low = quality === "low";
+  const picturable = low ? people.length : people.filter((p) => p.extra).length;
+  const picturing = (into: Group): Flats | null => {
+    if (!library.flat || !picturable) return null;
+    const flats = createFlats({
+      sheet: library.flat,
+      people: texture,
+      bodies: library.bodies.length,
+      capacity: picturable,
+      rich,
+      light,
+    });
+    into.add(flats.mesh);
+    return flats;
+  };
+  const flats = picturing(batches.group);
+  const copied = whomToCopy(people, seed);
   const walking = new Map<number, Batch>();
   for (const { body } of walkers) {
     if (walking.has(body)) continue;
@@ -166,6 +205,7 @@ export const createCrowd = ({
   // Made when somebody first films, which only happens from a seat.
   let extras: ReturnType<typeof createBatches> | null = null;
   let filmed: (Batch | null)[][] = [];
+  let filmedFlats: Flats | null = null;
   const triangles = library.bodies.map((b) => b.levels.map((g) => g.index!.count / 3));
   const group = new Group();
   group.add(batches.group);
@@ -177,7 +217,7 @@ export const createCrowd = ({
   /** Where eyes are going; they take a moment to get there. */
   const goal = INFIELD.clone();
   let chase: { spot: Vec3; lands: number; starts: number; plan: Map<number, Chaser> } | null = null;
-  const shown = [0, 0, 0, 0];
+  const shown = [0, 0, 0, 0, 0];
   let reactions: Reaction[] = [];
   let music: Music | null = null;
   let now = 0;
@@ -193,10 +233,12 @@ export const createCrowd = ({
   let fetched: Promise<CrowdLibrary> | null = null;
   let disposed = false;
   let drawnAt = -1;
+  let picturedAt = -Infinity;
+  /** Everybody who is only a picture right now. */
+  const farOff: number[] = [];
   let drawnFrom = "";
   let drawnFov = 0;
   let drawnWidth = 0;
-  const low = quality === "low";
   const drawnEye = new Vector3();
   const drawnAhead = new Vector3();
   const clip = new Matrix4();
@@ -208,7 +250,7 @@ export const createCrowd = ({
   const doing = new Float32Array(people.length * FLOATS);
   const doneAt = new Float64Array(people.length).fill(-Infinity);
   /** The level of detail each person was last drawn at. */
-  const levelOf = new Uint8Array(people.length).fill(LEVELS);
+  const levelOf = new Uint8Array(people.length).fill(GONE);
 
   const place = (batch: Batch, i: number, person: Person, time: number, level: number): void => {
     const from = i * FLOATS;
@@ -225,6 +267,20 @@ export const createCrowd = ({
     }
     const o = batch.count++ * FLOATS;
     for (let k = 0; k < FLOATS; k++) batch.data[o + k] = doing[from + k]!;
+  };
+
+  /** Someone far off, doing what a neighbor with a body does. */
+  const picture = (into: Flats, i: number, person: Person, time: number): void => {
+    const model = copied[i]!;
+    if (changed || Math.abs(time - doneAt[model]!) > COPY_AGE) {
+      think(model, people[model]!, time);
+      doneAt[model] = time;
+    }
+    const o = model * FLOATS;
+    const lift = doing[o + 7]!;
+    const pose = poseOf[doing[o + (doing[o + 3]! < 0.5 ? 1 : 2)]!]!;
+    // The whole part is a step along the row, which a picture has no part in.
+    into.add(i, person.body, pose, lift - Math.floor(lift + 0.25));
   };
 
   const think = (i: number, person: Person, time: number): void => {
@@ -286,7 +342,16 @@ export const createCrowd = ({
     );
   };
 
-  const fill = (visible: readonly VisibleSection[], time: number, zoom: number): void => {
+  const fill = (
+    visible: readonly VisibleSection[],
+    time: number,
+    zoom: number,
+    stayed: boolean,
+  ) => {
+    // Pictures are left as they are for a few frames, which a phone notices and a viewer doesn't,
+    // unless somebody became one or stopped being one: they would be missing, or there twice.
+    let repicture = changed || !stayed || Math.abs(time - picturedAt) >= PICTURE_PACE;
+    farOff.length = 0;
     const [near, middle, far] = STEPS[quality];
     const limit = closeUpRange(visible, zoom / near);
     shown.fill(0);
@@ -299,27 +364,42 @@ export const createCrowd = ({
         const person = people[i]!;
         const { x, y, z } = person.seat;
         if (!inPicture(x, y, z) || away.has(i)) {
-          levelOf[i] = LEVELS;
+          if (levelOf[i] === FLAT) repicture = true;
+          levelOf[i] = GONE;
           continue;
         }
-        let level = 3;
+        const { extra } = person;
+        const farthest = flats && (extra || low) ? FLAT : 3;
+        let level = farthest;
         if (!distant) {
           const metres = Math.max(0.5, Math.hypot(x - eye.x, y + 0.8 - eye.y, z - eye.z));
           const last = levelOf[i]!;
           const within = (k: number, edge: number): boolean =>
             metres < edge * (last <= k ? 1 + KEEP : 1);
-          level = within(0, limit) ? 0 : within(1, zoom / middle) ? 1 : within(2, zoom / far) ? 2 : 3; // prettier-ignore
+          if (extra && flats) {
+            // Going for a ball takes a body: there is no picture of somebody on the floor.
+            const going = chase?.plan.has(i) ? 2 : FLAT;
+            level = within(0, limit) ? 0 : within(1, zoom / EMBODIED[quality]) ? 1 : going;
+          } else level = within(0, limit) ? 0 : within(1, zoom / middle) ? 1 : within(2, zoom / far) ? 2 : farthest; // prettier-ignore
         }
         if (guests?.cast.has(i)) level = 0;
         const levels = seated[person.body]!;
         if (level === 0 && !guests?.cast.has(i) && levels[0]!.count >= levels[0]!.capacity)
           level = 1;
+        if (levelOf[i] !== level && (level === FLAT || levelOf[i] === FLAT)) repicture = true;
         levelOf[i] = level;
         shown[level]!++;
-        place(levels[level]!, i, person, time, level);
+        if (level === FLAT) farOff.push(i);
+        else place(levels[level]!, i, person, time, level);
       }
     }
     for (const levels of seated) for (const batch of levels) batch?.flush();
+    if (flats && repicture) {
+      picturedAt = time;
+      flats.begin();
+      for (const i of farOff) picture(flats, i, people[i]!, time);
+      flats.flush();
+    }
     guests?.flush();
   };
 
@@ -361,16 +441,18 @@ export const createCrowd = ({
       filmed = bodies.map((count, body) =>
         Array.from({ length: LEVELS }, (_, level) =>
           count && level > 0
-            ? made.add({ ...base, body, level, capacity: count, rich: rich && level < 3 })
+            ? made.add({ ...base, light, body, level, capacity: count, rich: rich && level < 3 })
             : null,
         ),
       );
+      filmedFlats = picturing(made.group);
     }
     const visible = view.sections(camera);
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     scale.set(camera.projectionMatrix.elements[0]!, camera.projectionMatrix.elements[5]!);
     const [, middle, far] = STEPS[quality];
     const seen: { i: number; level: number }[] = [];
+    filmedFlats?.begin();
     // What everyone would cost with at best a middling body, and with at best a simple one.
     const cost = [0, 0, 0];
     for (const { id, pixels } of visible) {
@@ -378,8 +460,13 @@ export const createCrowd = ({
       const level = size > middle ? 1 : size > far / 2 ? 2 : 3;
       const { start, count } = ranges[id]!;
       for (let i = start; i < start + count; i++) {
-        const { seat, body } = people[i]!;
+        const person = people[i]!;
+        const { seat, body } = person;
         if (!inPicture(seat.x, seat.y, seat.z)) continue;
+        if (person.extra && filmedFlats) {
+          picture(filmedFlats, i, person, time);
+          continue;
+        }
         seen.push({ i, level });
         for (const best of [1, 2]) cost[best]! += triangles[body]![Math.max(best, level)]!;
       }
@@ -399,6 +486,7 @@ export const createCrowd = ({
       for (let n = 0; n < FLOATS; n++) batch.data[o + n] = doing[i * FLOATS + n]!;
     }
     for (const levels of filmed) for (const batch of levels) batch?.flush();
+    filmedFlats?.flush();
     const { group: theirs } = extras;
     batches.group.visible = false;
     guests?.show(false);
@@ -468,7 +556,8 @@ export const createCrowd = ({
           Math.abs(zoom - drawnFov) > drawnFov * 0.03 ||
           eye.distanceTo(drawnEye) >= MOVED
         : turn * scale.y > TURNED * 2;
-      if (key === drawnFrom && !moved) {
+      const stayed = key === drawnFrom && !moved;
+      if (stayed) {
         if (time === drawnAt) {
           // Paused: redraw only for a new camera position, or a change of settings.
           if (!changed && zoom === drawnFov && eye.distanceTo(drawnEye) < MOVED) return;
@@ -485,7 +574,7 @@ export const createCrowd = ({
       drawnWidth = scale.x;
       drawnEye.copy(eye);
       drawnAhead.copy(ahead);
-      fill(visible, time, zoom);
+      fill(visible, time, zoom, stayed);
       walk(visible, time);
       changed = false;
     },
@@ -556,6 +645,10 @@ export const createCrowd = ({
       guests = null;
       if (seat) void invite(seat);
     },
+    setLight: (share) => {
+      light = share;
+      for (const part of [batches, extras, guests, flats, filmedFlats]) part?.setLight(share);
+    },
     setReducedMotion: (reduced) => {
       still = reduced;
       changed = true;
@@ -568,11 +661,25 @@ export const createCrowd = ({
         () => {},
       );
       batches.dispose();
+      flats?.dispose();
       extras?.dispose();
+      filmedFlats?.dispose();
       texture.dispose();
       letters.dispose();
     },
   };
+};
+
+/** For each picture, someone with a body whose moves it shares: close by, but not the same for all. */
+const whomToCopy = (people: readonly Person[], seed: number): Uint32Array => {
+  const models = new Uint32Array(people.length);
+  const bodied: number[] = [];
+  people.forEach((person, i) => {
+    if (!person.extra) bodied.push(i);
+    const back = Math.floor(pick(seed, i, 92) * Math.min(COPIES, bodied.length));
+    models[i] = person.extra ? (bodied[bodied.length - 1 - back] ?? i) : i;
+  });
+  return models;
 };
 
 const dressWalker = (

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { MAX_WAIT_FOR_PRESS_MS } from "@feat/engineGames/storage/gameSaver";
 import type { GameKeeper, GameLabels, OpenedGame } from "@feat/gameplay/context/engine";
 import {
   EngineContext,
@@ -10,7 +11,7 @@ import {
 } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
-import { keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
+import { forgetLeftGame, keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
 import { keepGameWhenAsked } from "@shared/utils/keepGame";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
@@ -18,7 +19,7 @@ import type { GameSaveSetup, SaveRecord } from "@storage/types";
 /** What stays the same for as long as a game lasts. */
 export type GameName = Omit<GameLabels, "setup"> & Pick<GameSaveSetup, "seasonGameId">;
 
-export type NotOpened = Extract<OpenedGame, { ok: false }>["why"] | "no engine";
+export type NotOpened = Extract<OpenedGame, { ok: false }>["why"] | "no engine" | "taken";
 
 /** Its save was deleted here or in another tab, or writing it failed. */
 export type NotSaved = "deleted" | "failed";
@@ -31,10 +32,12 @@ export interface NewGameKeeper {
    * stays when it fails. Returns null when another game was picked meanwhile.
    *
    * @param onLeaving Called while the game before is still on screen, just before it goes.
+   * @param insist Takes it also from a tab that doesn't answer and may be of an older version.
    */
   open: (
     save: Pick<SaveRecord, "id"> & Partial<LeftGame>,
     onLeaving?: () => void,
+    insist?: boolean,
   ) => Promise<Extract<OpenedGame, { ok: true }> | { ok: false; why: NotOpened } | null>;
   /** Stores what is left of the game on screen and lets go of it. */
   leave: () => void;
@@ -47,7 +50,13 @@ export interface NewGameKeeper {
   current: () => GameKeeper | null;
   /** Why the game on screen isn't stored at the moment, or null while it is. */
   notSaved: NotSaved | null;
+  /** The game that was on screen, once another tab has it. */
+  taken: TakenGame | null;
+  /** Its id, also before that shows. */
+  takenId: () => string | null;
 }
+
+export type TakenGame = Pick<GameLabels, "name" | "seed" | "setup"> & { id: string };
 
 /**
  * Keeps an engine session stored while it is on screen: after every pitch, with every
@@ -60,9 +69,13 @@ export const useNewGameKeeper = (
   const game = React.useContext(EngineGameContext);
   const { dispatch } = useGameContext();
   const [notSaved, setNotSaved] = React.useState<NotSaved | null>(null);
+  const [taken, setTaken] = React.useState<TakenGame | null>(null);
   const keeperRef = React.useRef<GameKeeper | null>(null);
+  const takenRef = React.useRef<string | null>(null);
   const nameRef = React.useRef<GameName>({ name: "", seed: "0", createdAt: 0 });
+  const openedRef = React.useRef<GameLabels | null>(null);
   const opening = React.useRef(0);
+  const waitingRef = React.useRef<AbortController | null>(null);
 
   const gameRef = React.useRef(game);
   gameRef.current = game;
@@ -115,7 +128,8 @@ export const useNewGameKeeper = (
     // Stored before its result shows, so that closing the app is no way to try again.
     let isOver = false;
     void Promise.resolve(keeper?.flush()).then(() => {
-      if (!isOver) dispatch(goOn());
+      const isTaken = takenRef.current === game.view.gameInstanceId;
+      if (!isOver && !isTaken) dispatch(goOn());
     });
     return () => {
       isOver = true;
@@ -134,6 +148,8 @@ export const useNewGameKeeper = (
       const now = gameRef.current;
       if (!now || now.view.gameOver) return;
       const keeper = keeperOf(now);
+      // Another tab keeps it.
+      if (takenRef.current === now.view.gameInstanceId) return;
       // Its save was deleted, or never came about.
       if (!keeper || keeper.isGone()) return false;
       const isNoted = notePosition(now);
@@ -154,28 +170,47 @@ export const useNewGameKeeper = (
       document.removeEventListener("visibilitychange", keepIfHidden);
       keepPosition();
       latestOpening.current++;
+      waitingRef.current?.abort();
       void keeperRef.current?.stop();
       keeperRef.current = null;
     };
   }, [keeperOf, notePosition]);
 
-  const actions = React.useMemo<Omit<NewGameKeeper, "notSaved">>(() => {
+  const actions = React.useMemo<Omit<NewGameKeeper, "notSaved" | "taken">>(() => {
     /** The last write of a game that was left must not say anything about the next one. */
     const tellFor = (id?: string) => (works: boolean) => {
       const keeper = keeperRef.current;
       if (keeper && keeper.id !== id) return;
       setNotSaved(works ? null : keeper?.isGone() ? "deleted" : "failed");
     };
-    const leave = () => {
-      opening.current++;
-      void keeperRef.current?.stop();
+    const giveUpFor = (id?: string) => () => {
+      const now = gameRef.current;
+      if (!id || keeperRef.current?.id !== id) return;
+      // One that was opened a moment ago isn't on screen yet.
+      const labels = now?.view.gameInstanceId === id ? labelsOf(now) : openedRef.current;
+      if (!labels) return;
+      const { name, seed, setup } = labels;
+      takenRef.current = id;
       keeperRef.current = null;
       setNotSaved(null);
+      setTaken({ id, name, seed, setup });
+      // A reload here is no wish to have it back at this position.
+      forgetLeftGame();
+    };
+    const optionsFor = (id?: string) => ({ onSaving: tellFor(id), onTaken: giveUpFor(id) });
+    const leave = () => {
+      opening.current++;
+      waitingRef.current?.abort();
+      void keeperRef.current?.stop();
+      keeperRef.current = null;
+      takenRef.current = null;
+      setNotSaved(null);
+      setTaken(null);
     };
     const start = (now: NewGame) => {
       setNotSaved(null);
       keeperRef.current =
-        engine?.begin(now, labelsOf(now), tellFor(now.view.gameInstanceId)) ?? null;
+        engine?.begin(now, labelsOf(now), optionsFor(now.view.gameInstanceId)) ?? null;
       if (nameRef.current.seasonGameId) notePosition(now);
     };
     return {
@@ -186,7 +221,7 @@ export const useNewGameKeeper = (
         nameRef.current = name;
         start(now);
       },
-      open: async (save, onLeaving) => {
+      open: async (save, onLeaving, insist) => {
         if (!engine) return { ok: false, why: "no engine" };
         const turn = ++opening.current;
         // The same game again, as it was last stored or as a file has just put it there.
@@ -195,19 +230,36 @@ export const useNewGameKeeper = (
           await same.drop();
           if (keeperRef.current === same) keeperRef.current = null;
         }
-        const opened = await engine.open(save, tellFor(save.id));
+        waitingRef.current?.abort();
+        const waiting = new AbortController();
+        waitingRef.current = waiting;
+        const { signal } = waiting;
+        const opened = await engine.open(save, { ...optionsFor(save.id), insist, signal });
         if (turn !== opening.current) {
           if (opened.ok) void opened.keeper.drop();
           return null;
         }
         if (!opened.ok) {
           // The game on screen was this one, and nothing stores it any more.
-          if (gameRef.current && !keeperRef.current) setNotSaved("failed");
+          const onScreen = gameRef.current?.view.gameInstanceId;
+          // Unless another tab has it, which is what the page says then.
+          if (onScreen && !keeperRef.current && takenRef.current !== onScreen)
+            setNotSaved("failed");
           return opened;
+        }
+        // Yet another tab asked for it while it was opening, and has it by now.
+        if (opened.keeper.isTaken()) {
+          if (same) {
+            const { name, seed, setup } = opened.labels;
+            takenRef.current = save.id;
+            setTaken({ id: save.id, name, seed, setup });
+          }
+          return { ok: false, why: "taken" };
         }
         onLeaving?.();
         leave();
         keeperRef.current = opened.keeper;
+        openedRef.current = opened.labels;
         const { setup, ...name } = opened.labels;
         nameRef.current = { ...name, seasonGameId: setup.seasonGameId };
         dispatch(showNewGame(opened.game));
@@ -219,18 +271,21 @@ export const useNewGameKeeper = (
         const keeper = now && keeperOf(now);
         if (!keeper) return null;
         keeper.keep(now, labelsOf(now));
-        const isStored = await keeper.flush();
+        const isStored = await keeper.flush(MAX_WAIT_FOR_PRESS_MS);
+        // A database that didn't take the game in time may never answer a question either.
+        if (!isStored && !keeper.isGone()) return null;
         // Nothing may have been left to write, which doesn't show that the save was deleted.
         if (await keeper.exists().catch(() => true)) return isStored ? keeper.id : null;
         await keeper.drop();
         const latest = gameRef.current;
         if (keeperRef.current !== keeper || !latest) return null;
         start(latest);
-        return (await keeperRef.current?.flush()) ? keeper.id : null;
+        return (await keeperRef.current?.flush(MAX_WAIT_FOR_PRESS_MS)) ? keeper.id : null;
       },
       current: () => keeperRef.current,
+      takenId: () => takenRef.current,
     };
   }, [engine, dispatch, keeperOf, labelsOf, notePosition]);
 
-  return { ...actions, notSaved };
+  return { ...actions, notSaved, taken };
 };

@@ -74,6 +74,10 @@ For 3.0, [engine revision 8](../../docs/realism-game-balance.md) adjusts the aim
 
 Revision 10 records the batter’s first shoe contact with the near edge of first base. This can turn a close double play into a fielder’s choice. Games started or last played on revision 9 keep their recorded plays. The first resume adds revision 10 to the engine history. The save format is unchanged.
 
+Revision 12 narrows how much an outfielder’s turn before a throw differs from play to play (`turnSpread`). Before, one throw in ten after a run left the hand two seconds or more after the catch. Outfielders also start about 11 feet deeper, at the 305 feet the majors average, runners count the thrower's windup after his turn, and batters go for three with less time to spare. An outfielder also takes an angle that leaves him a moment to spare on a ball that has come down: he used to run for the first spot he could only just reach, and it rolled by him.
+
+Revision 13 adds checked swings and foul tips. A batter who has started may see late that the pitch is off the plate and answer `{ swing: "check" }`. How far the bat came around, `check.reach`, is luck, with less of it for a better contact hitter, and the umpire rules whether he went (`ruleOnCheck`). The plate umpire decides the plain ones and the umpire at first or third the close ones. If he held up, the pitch is called like any other. A ball that only brushes the bat and goes straight back is a foul tip: the `call` event says `swingingStrike` with `tip: true` when the catcher holds it, and the ball is live. If he drops it, it is a foul. Every foul now has a launch, in `playOver` or in `deflection`. Batters swing a little more to make up for those they hold back, and fielders make about 6% fewer mistakes, because runners on more bases had raised the number of errors over the majors.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.

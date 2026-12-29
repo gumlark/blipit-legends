@@ -30,6 +30,7 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
     loading: false,
+    failed: false,
     createTeam: vi.fn().mockResolvedValue("ct_new"),
     updateTeam: vi.fn().mockResolvedValue(undefined),
     deleteTeam: vi.fn(),
@@ -250,6 +251,9 @@ describe("CustomTeamEditor — edit mode", () => {
     expect(teamName.value).toBe("Existing Eagles");
     const abbrevInput = screen.getByTestId("custom-team-abbreviation-input") as HTMLInputElement;
     expect(abbrevInput.value).toBe("EXE");
+    expect(
+      screen.getByText(/Names can change any time except during a season they play in/),
+    ).toBeInTheDocument();
   });
 
   it("calls updateTeam and onSave on successful save in edit mode", async () => {
@@ -258,6 +262,7 @@ describe("CustomTeamEditor — edit mode", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [],
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: mockUpdate,
       deleteTeam: vi.fn(),
@@ -330,6 +335,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [],
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam,
       deleteTeam: vi.fn(),

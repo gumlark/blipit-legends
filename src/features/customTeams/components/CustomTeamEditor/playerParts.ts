@@ -1,28 +1,18 @@
 import type { PlayerLook } from "@storage/types";
 
-/** The parts of a look that are picked, rolled or copied together. */
-export const LOOK_PARTS = {
-  face: ["face", "tint"],
-  body: ["height", "bulk", "softness"],
-  gear: [
-    "highSocks",
-    "longSleeves",
-    "battingGloves",
-    "battingGloveShade",
-    "shoeShade",
-    "gloveColor",
-    "batColor",
-  ],
-} as const satisfies Record<string, readonly (keyof PlayerLook)[]>;
+/** The parts of a look that are picked and rolled together. */
+export const LOOK_PARTS = ["face", "hair", "body", "gear"] as const;
 
-export type LookPart = keyof typeof LOOK_PARTS;
+export type LookPart = (typeof LOOK_PARTS)[number];
 
-export const isLookPart = (value: string): value is LookPart => value in LOOK_PARTS;
+export const isLookPart = (value: string): value is LookPart =>
+  LOOK_PARTS.some((part) => part === value);
 
 /** The pages of one player, in order. Another one only needs a line here and a panel. */
 export const PLAYER_TABS = [
   { id: "info", label: "Info" },
   { id: "face", label: "Face" },
+  { id: "hair", label: "Hair" },
   { id: "body", label: "Body" },
   { id: "gear", label: "Gear" },
   { id: "ratings", label: "Ratings" },
@@ -30,8 +20,14 @@ export const PLAYER_TABS = [
 
 export type PlayerTab = (typeof PLAYER_TABS)[number]["id"];
 
-/** `from` with one part taken from `source`. */
-export const withPart = (from: PlayerLook, source: PlayerLook, part: LookPart): PlayerLook => {
-  const picked = LOOK_PARTS[part].map((field) => [field, source[field]]);
-  return { ...from, ...(Object.fromEntries(picked) as Partial<PlayerLook>) };
-};
+/** `look` with what `source` wears and holds. */
+export const withGear = (look: PlayerLook, source: PlayerLook): PlayerLook => ({
+  ...look,
+  highSocks: source.highSocks,
+  longSleeves: source.longSleeves,
+  battingGloves: source.battingGloves,
+  battingGloveShade: source.battingGloveShade,
+  shoeShade: source.shoeShade,
+  gloveColor: source.gloveColor,
+  batColor: source.batColor,
+});

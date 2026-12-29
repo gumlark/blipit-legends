@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
 import { useFieldScreen } from "@feat/gameplay/components/Ball/LiveField";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -17,37 +18,47 @@ import { playName, track } from "../../analytics/events";
 import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
 import { useStuckReport } from "../../analytics/useStuckReport";
 import { breakdownAt } from "../../closePitch/breakdown";
+import { attempt } from "../../director/attempt";
+import type { Clip } from "../../director/Director";
 import { Director } from "../../director/Director";
 import { rememberIntroduced, wasIntroduced } from "../../director/introduced";
-import { breakdownFor, breakdownNow, replaysFor } from "../../director/replays";
+import { breakdownFor, breakdownNow, hasTimeForReplays, replaysFor } from "../../director/replays";
 import { useFloatingWindow } from "../../floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "../../highlights/bestPlays";
-import { buildReel } from "../../highlights/buildReel";
+import { playOfTheGame as biggestOf } from "../../highlights/bestPlays";
+import { buildPlayOfTheGame, buildReel } from "../../highlights/buildReel";
 import { scorebugThen } from "../../highlights/describe";
+import { autoQuality } from "../../hooks/pictureLevel";
 import { radioMix } from "../../hooks/radioMix";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
-import { autoQuality, useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
+import { useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
+import { useFreshPlays } from "../../hooks/useFreshPlays";
 import { useHeldBack } from "../../hooks/useHeldBack";
 import { usePitchingPlans } from "../../hooks/usePitchingPlans";
 import { useStandIn } from "../../hooks/useStandIn";
+import { LOADED, loadingWords } from "../../loading";
 import { lockScreenText } from "../../lockScreen/lockScreenText";
 import { useLockScreen } from "../../lockScreen/useLockScreen";
 import { saveOffline } from "../../offline/offlineCopy";
 import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
 import { Laundry } from "../../renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "../../renderer/scene/teamLooks";
+import { isUntouched } from "../../timeline/pregame";
 import Binoculars from "../Binoculars/index";
 import BroadcastOverlay from "../BroadcastOverlay/index";
 import { highlightsRow } from "../highlightsRow";
+import LoadingPicture from "../LoadingPicture/index";
 import { Strip } from "../MatchupStrip/styles";
 import type { AlertControls, HighlightControls, ManagerControls, ReplayControls } from "../props";
 import RadioScreen from "../RadioScreen/index";
 import ReplayWipe from "../ReplayWipe/index";
 import { scorebugView } from "../scorebugView";
 import {
+  goesOnUnseen,
+  hearsShows,
   isInPark,
-  playsAsRadio,
+  needsNoPicture,
   settingsForPresentation,
   settingsPatchForPresentation,
   timeOfDayOf,
@@ -57,8 +68,9 @@ import { useDocumentHidden } from "../useDocumentHidden";
 import { useFullscreen } from "../useFullscreen";
 import { usePlaysUnseen } from "../usePlaysUnseen";
 import { scoreboardFeed } from "./boardStats";
+import { answerNoise, answerScreen } from "./crowdAnswers";
 import { excitementOf } from "./excitement";
-import { Loading, StageFrame } from "./styles";
+import { StageFrame } from "./styles";
 
 export interface BroadcastStageProps {
   /** Overhead projection of this stage's timeline, including manual replays. */
@@ -82,7 +94,8 @@ export interface BroadcastStageProps {
   /** Best plays so far, including any not shown yet; only for use once the game is over. */
   bestPlays: BestPlays;
   /** 3D cannot run here; the host goes back to Classic and says why. */
-  onUnavailable: (reason: string) => void;
+  /** `needsUpdate`: only a new version of the app can bring 3D back. */
+  onUnavailable: (reason: string, needsUpdate?: boolean) => void;
   /** Why only radio works on this device, in words for the viewer. Null when 3D does too. */
   pictureProblem?: string | null;
 }
@@ -148,6 +161,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     settings: mix,
     musicMaster,
     paused,
+    reducedMotion,
     state: currentState,
     onMusic: (music) => sceneRef.current?.keepTime(music),
   });
@@ -163,17 +177,20 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const playerLooks = Object.fromEntries(
     Object.entries(savedLooks).map(([id, { players }]) => [id, players]),
   );
+  const biggestPlay = React.useRef<(last: PlayEvent) => Clip[]>(() => []);
+  biggestPlay.current = (last) => buildPlayOfTheGame(bestPlays, last, { saved: playerLooks });
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
       settings.pacing,
       {
         onScript: (script) => {
-          laundry.watch(script);
+          // One of them failing is no reason for the others to miss it.
+          attempt("the uniforms", () => laundry.watch(script));
           soundRef.current.onScript(script, breakdownFor(script, replayOptions.current));
         },
         onCue: (cue, script, late) => {
-          soundRef.current.onCue(cue, script, late);
+          attempt("the sound", () => soundRef.current.onCue(cue, script, late));
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
@@ -184,7 +201,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         onRevised: (script, time) => soundRef.current.onRevised(script, time),
         mayIntroduce: (state) => startedRef.current && !wasIntroduced(state),
         readsLineups: (state) => soundRef.current.readsLineups(state),
-        onOver: (script) => replaysFor(script, replayOptions.current),
+        onOver: (script) =>
+          replaysFor(script, replayOptions.current, (last) => biggestPlay.current(last)),
         onFlush: () => soundRef.current.onFlush(),
       },
       seq,
@@ -220,6 +238,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     playerLooks,
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
+  // A new scene's canvas is black until the game has been drawn on it.
+  // Not the scene itself, which would keep all of it in memory after a switch to Radio.
+  const [pictured, setPictured] = React.useState(false);
+  if (pictured && status.phase !== "ready") setPictured(false);
+  const loaded = status.phase === "loading" ? status.progress : LOADED.drawn;
+  const covered = status.phase === "loading" || (status.phase === "ready" && !pictured);
+  // Close to 3 MB of voices and shouts would share the connection with the picture.
+  const picturing = status.phase === "loading" && status.progress < LOADED.files;
+  React.useEffect(() => sound.audio()?.holdClips(picturing), [sound, picturing]);
 
   // The simulator may only continue once there is a picture to show it in, or the radio is on.
   const onRadio = status.phase === "sound";
@@ -276,13 +303,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       status.scene.eyes.choose(watching === "eyes" ? JSON.parse(eyes) : null);
   }, [status, watching, eyes]);
 
-  const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
-  React.useEffect(() => {
-    const fresh = events.filter((event) => event.seq > seen.current);
-    if (!fresh.length) return;
-    seen.current = fresh[fresh.length - 1].seq;
-    director.enqueue(fresh);
-  }, [director, events]);
+  useFreshPlays(events, (fresh) => director.enqueue(fresh));
 
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setFromStands(isInPark(watching)), [director, watching]);
@@ -291,16 +312,18 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => director.setPlans(plans), [director, plans]);
 
   React.useEffect(() => {
-    if (status.phase === "failed") onUnavailable(status.reason);
+    if (status.phase === "failed") onUnavailable(status.reason, status.needsUpdate);
   }, [status, onUnavailable]);
 
   const reel = show.clip?.kind === "highlights" ? show.clip : null;
-  const past = reel ? scorebugThen(reel.script.event as Highlight, reel.revealed) : null;
-  /** The game as the picture has it: during highlights, as it stood at the time. */
-  const onScreen = reel ? reel.script.event[reel.revealed ? "after" : "before"] : shown;
-  const asRadio = playsAsRadio(mix, sound.voice);
+  const playOfTheGame = show.clip?.playOfTheGame ? show.clip : null;
+  /** A play from earlier in the game, shown with the score as it stood at the time. */
+  const earlier = reel ?? playOfTheGame;
+  const past = earlier && scorebugThen(earlier.script.event as Highlight, earlier.revealed);
+  const onScreen = earlier ? earlier.script.event[earlier.revealed ? "after" : "before"] : shown;
+  const byEar = goesOnUnseen(mix, sound.voice);
   const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
-  const playsUnseen = usePlaysUnseen(asRadio, silentAfterGame);
+  const playsUnseen = usePlaysUnseen(byEar, silentAfterGame);
   React.useEffect(() => {
     onPlaysUnseenChange(playsUnseen);
     return () => onPlaysUnseenChange(false);
@@ -318,7 +341,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       paused,
       replaying: show.replaying,
     },
-    opensItself: !asRadio && !onRadio && !shown.gameOver,
+    opensItself: !(byEar && needsNoPicture(mix)) && !onRadio && !shown.gameOver,
   });
   useLockScreen({
     playsUnseen,
@@ -377,6 +400,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     enabled: watching === "tv" && settings.replays && settings.camera === "auto" && !unseen,
     deciding,
   };
+  /** The winners are still celebrating, and the play of the game comes next. */
+  const expectsPlayOfTheGame =
+    shown.gameOver &&
+    show.unfolding &&
+    replayOptions.current.enabled &&
+    hasTimeForReplays(settings.pacing) &&
+    biggestOf(bestPlays, last) !== null;
   const { autoReplay, skip } = useAutoReplay({
     director,
     show,
@@ -404,20 +434,42 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [status, onlyFloating, floatingSize]);
 
   const commercialLine = sound.commercialLine(onScreen);
+  const showsHeard = hearsShows(mix);
   React.useEffect(() => {
     sound.audio()?.setExcitement(excitementOf(onScreen));
     if (status.phase !== "ready") return;
     const { scene } = status;
     // Each highlight is a moment of its own, not the next thing that happened.
-    const moment = reel?.script.event.seq;
-    const about = { game: currentSeedStr(), pacing: settings.pacing, moment, commercialLine };
+    const moment = earlier?.script.event.seq;
+    const about = {
+      game: currentSeedStr(),
+      pacing: settings.pacing,
+      moment,
+      commercialLine,
+      // From the first sight of the park, before anybody speaks, until the introductions are over.
+      opening: moment === undefined && isUntouched(onScreen) && !wasIntroduced(onScreen),
+    };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
-    if (!wantsNoise || onScreen !== shown) return;
-    scene.react("applause", 0.9, 1);
-    sound.audio()?.playCrowd("applause", 0.9, 1);
+    if (wantsNoise && onScreen === shown)
+      answerNoise(scene, sound.audio(), {
+        // A new hitter walks up to a song, which would cut a fanfare short.
+        rally: onScreen.atBat === 1 && onScreen.balls + onScreen.strikes > 0,
+        unhurried: settings.pacing === "realistic",
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, shown, onScreen, commercialLine, settings.pacing]);
+  }, [status, shown, onScreen, commercialLine, settings.pacing, introducing]);
+
+  React.useEffect(() => {
+    if (status.phase !== "ready") return;
+    const { scene } = status;
+    scene.hearScreen((call, seconds) => {
+      // Slow motion of the last play is no place for a roar.
+      if (director.snapshot().clip) return;
+      answerScreen(scene, showsHeard ? audio() : null, { call, seconds });
+    });
+    return () => scene.hearScreen(null);
+  }, [status, director, showsHeard, audio]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);
@@ -441,6 +493,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           syncReplay();
         }
       : undefined,
+    onFirstPicture: () => setPictured(true),
     onFrame: (scene) => {
       countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);
@@ -495,13 +548,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         aria-label={onRadio ? "Radio broadcast" : "3D broadcast"}
         data-testid="broadcast-stage"
         data-ready={ready}
+        data-picture={status.phase === "ready" && !covered ? "live" : undefined}
       >
         <canvas ref={canvasRef} hidden />
-        {status.phase === "loading" && (
-          <Loading role="status">
-            <p>Opening the ballpark…</p>
-            <progress max={1} value={status.progress || undefined} />
-          </Loading>
+        {covered && (
+          <LoadingPicture
+            words={loadingWords(loaded)}
+            progress={loaded}
+            reducedMotion={reducedMotion}
+          />
         )}
         {audioOnly && (
           <RadioScreen
@@ -560,6 +615,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               }),
             ]}
             autoReplay={autoReplay}
+            playOfTheGame={playOfTheGame}
+            expectsPlayOfTheGame={expectsPlayOfTheGame}
             replayComing={show.replayComing}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={
@@ -570,7 +627,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             picture={
               status.phase === "ready"
                 ? {
-                    autoLevel: autoQuality(),
+                    // What was learned during this game counts for the next picture.
+                    autoLevel:
+                      settings.quality === "auto" ? status.scene.stats().quality : autoQuality(),
                     size: () => status.scene.drawingSize(),
                     onResetView: () => status.scene.resetFreeView(),
                   }

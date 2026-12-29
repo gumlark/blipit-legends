@@ -1,7 +1,7 @@
-import type { PitchFlight, SwingAnswer } from "../contract";
-import { clamp, cos, keep, radians, sin } from "../math";
+import type { Launch, PitchFlight, SwingAnswer } from "../contract";
+import { atan2, clamp, cos, hypot, keep, PI, radians, sin } from "../math";
 import type { Dice } from "../random";
-import type { BatPhysics, BatTouch } from "./batPhysics";
+import type { BatPhysics, BatTouch, Vector } from "./batPhysics";
 import { add, BAT, cross, dot, measured, RADIUS, rebound, scale, SWEET } from "./impact";
 import { pitchAtPlate, type Pitcher3D, plate } from "./pitchFlight3d";
 import type { SwingBy, SwingResult } from "./swing";
@@ -13,6 +13,10 @@ const WOOD = [
   [0.38, 0.56, 0.024],
   [0.215, 0.38, 0.015],
 ] as const;
+/** Metres past the wood within which a ball still brushes it: seams stand up, and leather gives. */
+const BRUSH = 0.005;
+/** Degrees a ball may be turned by the bat and still go into the catcher's glove. */
+const TIPS = 12;
 const DRIVE = { balanced: 0, patient: 0, power: 1.3, contact: -0.5, aggressive: 0.2 };
 const MPH = 0.44704;
 type Cut = Extract<SwingAnswer, { swing: true }>;
@@ -55,6 +59,23 @@ export const planBat = (
   return { pivot, angularVelocity, direction, rate };
 };
 
+/** A ball that only brushed the bat goes on the way it came, a little slower. */
+const brushed = ({ x, y, z }: Vector): Launch => {
+  const flat = hypot(x, z);
+  return {
+    speed: keep(hypot(flat, y) * 0.9, 2),
+    angle: keep((atan2(y, flat) * 180) / PI, 2),
+    spray: keep((atan2(x, -z) * 180) / PI, 2),
+  };
+};
+
+/** Did the bat hardly turn it, so that it still goes into the catcher's glove? */
+const goesOn = ({ x, y, z }: Vector, { angle, spray }: Launch): boolean => {
+  const [up, side] = [radians(angle), radians(spray)];
+  const same = x * cos(up) * sin(side) + y * sin(up) - z * cos(up) * cos(side);
+  return same > cos(radians(TIPS)) * hypot(hypot(x, y), z);
+};
+
 export const sweptSwingAt = (
   flight: PitchFlight,
   swing: Cut,
@@ -83,19 +104,25 @@ export const sweptSwingAt = (
   const along = (x: number) => add(pivot, axis, x - BAT.pivot);
   let touch: BatTouch | undefined;
   let radius = BARREL;
-  for (const [lo, hi, r] of WOOD) {
-    const contact = physics.sweepSphereCapsule({
+  const sweep = ([lo, hi, r]: (typeof WOOD)[number], extra = 0) =>
+    physics.sweepSphereCapsule({
       duration: last - first,
-      sphere: { position, velocity, radius: RADIUS },
+      sphere: { position, velocity, radius: RADIUS + extra },
       capsule: { start: along(lo), end: along(hi), radius: r, pivot, angularVelocity },
     });
+  for (const wood of WOOD) {
+    const r = wood[2];
+    const contact = sweep(wood);
     if (contact.status === "hit" && (!touch || contact.time < touch.time)) {
       touch = contact;
       radius = r;
     }
   }
   // An unresolved tangent is not evidence that the ball changed course.
-  if (!touch) return { hit: "miss" };
+  if (!touch)
+    return WOOD.some((wood) => sweep(wood, BRUSH).status === "hit")
+      ? { hit: "tip", deflection: brushed(velocity) }
+      : { hit: "miss" };
   const atContact = direction(first - late + touch.time);
   const spot = BAT.pivot + dot(add(touch.point, pivot, -1), atContact);
   const launch = rebound(incoming, touch, spot, radius);
@@ -113,6 +140,7 @@ export const sweptSwingAt = (
     normal: measured(touch.normal),
   };
   const { angle, spray } = launch;
+  if (goesOn(velocity, launch)) return { hit: "tip", deflection: launch };
   if (Math.abs(spray) > 45 && (angle < 25 || Math.abs(spray) > 100))
     return { hit: "foul", deflection: launch };
   return { hit: "ball", launch };

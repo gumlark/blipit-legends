@@ -41,7 +41,7 @@ interface Rundown {
   home: number | null;
   /** The announcers read the batting orders. */
   read: boolean;
-  /** The last graphic is gone. */
+  /** The introductions are over. Only the plate umpire's name comes after them. */
   clear: number;
   /** Everybody is set for the first pitch. */
   ready: number;
@@ -71,7 +71,7 @@ export const RUNDOWN: Record<RundownName, Rundown> = {
     home: 27,
     read: false,
     clear: 35,
-    ready: 37,
+    ready: 38,
   },
   // At the realistic pace too, nobody waits through a reading that is not there to be heard.
   unread: {
@@ -157,11 +157,14 @@ const boardsOf = (state: State, plan: Rundown): PregameMoment[] => {
       board: { kind: "lineup", team, page },
     }));
   };
+  // Only where there are graphics to look at, and time to read this one.
+  const umpire = plan.home !== null && state.umpires !== undefined;
   return [
     { t: plan.title, board: { kind: "title" } },
     ...lineup(0, plan.away, plan.home),
     ...lineup(1, plan.home, plan.clear),
-    { t: plan.clear, board: null },
+    ...(umpire ? ([{ t: plan.clear, board: { kind: "umpire" } }] as const) : []),
+    { t: umpire ? plan.ready - 0.2 : plan.clear, board: null },
   ];
 };
 

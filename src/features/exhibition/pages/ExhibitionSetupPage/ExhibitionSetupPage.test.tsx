@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +25,7 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
     loading: false,
+    failed: false,
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
     deleteTeam: vi.fn(),
@@ -75,11 +76,27 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
+  });
+
+  it("offers TV again when 3D keeps stopping on this device", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue(null);
+    const later = Date.now() + 60_000;
+    localStorage.setItem("broadcastPageDeaths", JSON.stringify({ deaths: 2, without: later }));
+    const user = userEvent.setup();
+    renderPage();
+    const tv = screen.getByRole("radio", { name: "TV (3D)" });
+    expect(tv).not.toBeChecked();
+    expect(screen.getByText(/3D keeps stopping/)).toBeVisible();
+    await user.click(tv);
+    expect(tv).toBeChecked();
+    expect(screen.queryByText(/3D keeps stopping/)).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("broadcastPageDeaths")!).without).toBeUndefined();
   });
 
   it("keeps the TV picture when commentary changes and restores Radio's field choice", async () => {
@@ -226,9 +243,67 @@ describe("ExhibitionSetupPage", () => {
     expect(screen.getByRole("button", { name: "save limit notice" })).toHaveFocus();
     await user.tab();
     expect(screen.getByTestId("play-ball-button")).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("combobox", { name: "Announcers" })).toHaveFocus();
+    for (const [role, name] of [
+      ["link", "Baseball in five minutes"],
+      ["button", "Dismiss tip"],
+      ["radio", "Day"],
+      ["combobox", "Announcers"],
+    ]) {
+      await user.tab();
+      expect(screen.getByRole(role, { name })).toHaveFocus();
+    }
     expect(mockOnStartGame).not.toHaveBeenCalled();
+  });
+
+  it("starts at Realistic, explains each speed and keeps the choice for the game and next time", async () => {
+    const user = userEvent.setup();
+    const page = renderPage();
+    const speeds = screen.getByRole("radiogroup", { name: "Speed" });
+    const hint = screen.getByTestId("speed-hint");
+    expect(within(speeds).getByRole("radio", { name: "Realistic" })).toBeChecked();
+    const shown = new Set([hint.textContent]);
+    for (const name of ["Brisk", "Fast", "Instant"]) {
+      await user.click(within(speeds).getByRole("radio", { name }));
+      expect(JSON.parse(localStorage.getItem("broadcastSettings")!).pacing).toBe(
+        name.toLowerCase(),
+      );
+      shown.add(hint.textContent);
+    }
+    expect(shown.size).toBe(4);
+    page.unmount();
+    renderPage();
+    expect(screen.getByRole("radio", { name: "Instant" })).toBeChecked();
+  });
+
+  it("shows the speed an older version stored", () => {
+    localStorage.setItem("speed", "150");
+    renderPage();
+    expect(screen.getByRole("radio", { name: "Fast" })).toBeChecked();
+  });
+
+  it("says who makes the decisions, and starts with Watch on every visit", async () => {
+    const user = userEvent.setup();
+    const page = renderPage();
+    const hint = () => screen.getByTestId("role-hint");
+    expect(screen.getByRole("radio", { name: "Watch only" })).toBeChecked();
+    expect(hint()).toHaveTextContent("The computer manages both teams.");
+    await user.click(screen.getByRole("radio", { name: "Away (Away)" }));
+    expect(hint()).toHaveTextContent("The game asks you to decide for Away.");
+    await user.click(screen.getByRole("radio", { name: "Home (Home)" }));
+    expect(hint()).toHaveTextContent("The game asks you to decide for Home.");
+    page.unmount();
+    renderPage();
+    expect(screen.getByRole("radio", { name: "Watch only" })).toBeChecked();
+  });
+
+  it("dismisses the tip about the count for good, and moves on to Play Ball", async () => {
+    const page = renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+    expect(screen.queryByTestId("count-tip")).toBeNull();
+    expect(screen.getByTestId("play-ball-button")).toHaveFocus();
+    page.unmount();
+    renderPage();
+    expect(screen.queryByTestId("count-tip")).toBeNull();
   });
 
   it("renders the exhibition setup page", () => {
@@ -303,6 +378,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [mockTeam("ct_away", "Away Team"), mockTeam("ct_home", "Home Team")] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -379,6 +455,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [makeTeam("ct_away", "Away"), makeTeam("ct_home", "Home")] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -406,6 +483,7 @@ describe("ExhibitionSetupPage", () => {
         },
       ] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -504,6 +582,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [makeValidTeam("ct_away", "Away Team"), makeValidTeam("ct_home", "Home Team")] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -555,6 +634,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [makeValidTeam("ct_away", "Away Team"), makeValidTeam("ct_home", "Home Team")] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -612,6 +692,7 @@ describe("ExhibitionSetupPage", () => {
         makeTeamRpOnly("ct_home", "Home Team"),
       ] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -649,5 +730,24 @@ describe("ExhibitionSetupPage", () => {
     // getSeed is no longer called on mount (replaced by generateFreshSeed)
     const { getSeed } = rngModule as any;
     expect(getSeed).not.toHaveBeenCalled();
+  });
+
+  it("says that the teams could not be read, instead of asking for new ones", async () => {
+    const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
+    vi.mocked(useCustomTeams).mockReturnValue({
+      teams: [],
+      loading: false,
+      failed: true,
+      createTeam: vi.fn(),
+      updateTeam: vi.fn(),
+      deleteTeam: vi.fn(),
+      refresh: vi.fn(),
+    });
+    renderPage();
+    expect(screen.getByTestId("could-not-read")).toHaveTextContent("Your teams could not be read");
+    expect(screen.queryByText(/No custom teams yet/)).toBeNull();
+    await userEvent.click(screen.getByTestId("play-ball-button"));
+    expect(screen.getByText("Your teams could not be read. Try again first.")).toBeVisible();
+    expect(mockOnStartGame).not.toHaveBeenCalled();
   });
 });

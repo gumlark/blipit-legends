@@ -61,6 +61,7 @@ describe("the logo in the team editor", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [],
       loading: false,
+      failed: false,
       createTeam,
       updateTeam,
       deleteTeam: vi.fn(),

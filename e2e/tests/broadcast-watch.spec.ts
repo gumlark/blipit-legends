@@ -8,6 +8,7 @@ import {
   SOFTWARE_3D,
   stage,
   startGameIn3D,
+  startGameViaPlayBall,
 } from "../utils/helpers";
 import { installVoices } from "../utils/helpers.voices";
 
@@ -136,12 +137,14 @@ test.describe("Radio", { tag: "@desktop-only" }, () => {
   });
 });
 
-for (const { watching, goesOn } of [
-  { watching: "radio", goesOn: true },
-  { watching: "seat", goesOn: false },
+for (const { watching, announcers, goesOn } of [
+  { watching: "radio", announcers: false, goesOn: true },
+  { watching: "tv", announcers: true, goesOn: true },
+  { watching: "tv", announcers: false, goesOn: false },
+  { watching: "seat", announcers: true, goesOn: false },
 ])
   test(
-    `${goesOn ? "goes on" : "waits"} while another app is in front (${watching})`,
+    `${goesOn ? "goes on" : "waits"} while another app is in front (${watching}, ${announcers ? "with announcers" : "the park alone"})`,
     { tag: "@desktop-only" },
     async ({ page }) => {
       await page.addInitScript(() => {
@@ -153,8 +156,9 @@ for (const { watching, goesOn } of [
           }
         };
       });
-      // The park alone, because this machine has only the device's voices, which may not go on.
-      await enter3D(page, { watching, pacing: "fast", muted: { booth: true } });
+      // Only recorded announcers may go on; the device's own voice may not.
+      if (announcers) await installVoices(page, undefined, { recordings: true });
+      await enter3D(page, { watching, pacing: "fast", muted: { booth: !announcers } });
       await startGameIn3D(page);
       const situation = () => page.getByTestId("broadcast-scorebug").textContent();
       await page.evaluate(() => {
@@ -228,28 +232,32 @@ test(
   },
 );
 
-test(
-  "a continued game goes on behind another app before anybody has spoken (radio)",
-  { tag: "@desktop-only" },
-  async ({ page }) => {
-    await installVoices(page, undefined, { recordings: true });
-    await enter3D(page, { watching: "radio", commentary: "radio", pacing: "realistic" });
-    // With a decision waiting nobody says a word, and the player has to be there all the same.
-    await loadDecision(page);
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    // Longer than the page waits before it calls the viewer gone.
-    await page.waitForTimeout(3000);
-    const player = () =>
-      page.evaluate(() => [
-        navigator.mediaSession.playbackState,
-        navigator.mediaSession.metadata?.artist,
-      ]);
-    await expect.poll(player).toEqual(["playing", expect.stringContaining("Your call")]);
-  },
-);
+for (const { watching, commentary } of [
+  { watching: "radio", commentary: "radio" },
+  { watching: "tv", commentary: "television" },
+])
+  test(
+    `a continued game goes on behind another app before anybody has spoken (${watching})`,
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await installVoices(page, undefined, { recordings: true });
+      await enter3D(page, { watching, commentary, pacing: "realistic" });
+      // With a decision waiting nobody says a word, and the player has to be there all the same.
+      await loadDecision(page);
+      await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      // Longer than the page waits before it calls the viewer gone.
+      await page.waitForTimeout(3000);
+      const player = () =>
+        page.evaluate(() => [
+          navigator.mediaSession.playbackState,
+          navigator.mediaSession.metadata?.artist,
+        ]);
+      await expect.poll(player).toEqual(["playing", expect.stringContaining("Your call")]);
+    },
+  );
 
 /** Names of the buttons over the picture that are cut off or too small to touch. */
 const badButtons = (page: Page) =>
@@ -268,6 +276,112 @@ const badButtons = (page: Page) =>
       })
       .map((button) => button.ariaLabel ?? button.textContent);
   });
+
+interface Opening {
+  /** While true, the graphics card never finishes what it is given. */
+  busy: boolean;
+  words: string[];
+  /** Moments with neither a picture nor word of one, and places where the page moved. */
+  gaps: number;
+  sizes: string[];
+}
+
+/** Watches the place of the picture from the inside, many times a second. */
+const watchOpening = (page: Page) =>
+  page.addInitScript(() => {
+    const seen: Opening = { busy: true, words: [], gaps: 0, sizes: [] };
+    Object.assign(window, { opening: seen });
+    const { clientWaitSync } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.clientWaitSync = function (...args) {
+      return seen.busy ? this.TIMEOUT_EXPIRED : clientWaitSync.apply(this, args);
+    };
+    let started = false;
+    window.setInterval(() => {
+      const loading = document.querySelector('[data-testid="broadcast-loading"]');
+      if (loading) {
+        started = true;
+        const words = loading.querySelector('[role="status"]')!.textContent!;
+        if (seen.words.at(-1) !== words) seen.words.push(words);
+        const { x, y, width, height } = loading.getBoundingClientRect();
+        const size = [x, y, width, height].map(Math.round).join();
+        if (seen.sizes.at(-1) !== size) seen.sizes.push(size);
+      } else if (started && document.querySelector('[data-picture="live"]')) started = false;
+      else if (started) seen.gaps++;
+    }, 20);
+  });
+const opening = (page: Page) =>
+  page.evaluate(() => (window as unknown as { opening: Opening }).opening);
+const setBusy = (page: Page, busy: boolean) =>
+  page.evaluate((value) => {
+    (window as unknown as { opening: Opening }).opening.busy = value;
+  }, busy);
+
+test(
+  "says that the picture is on its way until there is one, also on the way back from Radio",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await enter3D(page, { watching: "tv" });
+    await watchOpening(page);
+    // Slow code and slow files, one after the other.
+    for (const slow of ["**/assets/broadcast/**", "**/broadcast/characters/**"])
+      await page.route(slow, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
+    // That waits for the score, which comes with the picture.
+    const started = startGameViaPlayBall(page);
+    const loading = page.getByTestId("broadcast-loading");
+    await expect(loading).toContainText("Getting the broadcast ready…", { timeout: 60_000 });
+    await expect(loading).toContainText("Setting up the cameras…", { timeout: 60_000 });
+    // The graphics are not done, so there is nothing to see yet.
+    await page.waitForTimeout(1500);
+    await expect(loading).toBeVisible();
+    await expect(stage(page)).toHaveAttribute("data-ready", "false");
+    await setBusy(page, false);
+    await started;
+    await expect(stage(page)).toHaveAttribute("data-picture", "live", { timeout: 60_000 });
+    await expect(loading).toHaveCount(0);
+    const words = [
+      "Getting the broadcast ready…",
+      "Opening the ballpark…",
+      "Setting up the cameras…",
+    ];
+    const first = await opening(page);
+    expect(first).toMatchObject({ gaps: 0, words });
+    expect(first.sizes).toHaveLength(1);
+
+    const picker = page.getByTestId("view-switcher");
+    await picker.getByRole("radio", { name: "Radio", exact: true }).check({ force: true });
+    await expect(page.getByTestId("field-view")).toBeVisible({ timeout: 60_000 });
+    await expect(loading).toHaveCount(0);
+    await picker.getByRole("radio", { name: "TV (3D)" }).check({ force: true });
+    await expect(loading).toBeVisible({ timeout: 60_000 });
+    await expect(stage(page)).toHaveAttribute("data-picture", "live", { timeout: 60_000 });
+    expect(await opening(page)).toMatchObject({ gaps: 0, words: [...words, ...words.slice(1)] });
+  },
+);
+
+test(
+  "the loading picture stands where the game will be on a sideways phone",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await enter3D(page, { watching: "tv" });
+    await watchOpening(page);
+    await page.route("**/assets/broadcast/**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    const started = startGameViaPlayBall(page);
+    await expect(page.getByTestId("broadcast-loading")).toBeVisible({ timeout: 60_000 });
+    await setBusy(page, false);
+    await started;
+    await expect(stage(page)).toHaveAttribute("data-picture", "live", { timeout: 60_000 });
+    const { gaps, sizes } = await opening(page);
+    expect(gaps).toBe(0);
+    expect(sizes).toHaveLength(1);
+  },
+);
 
 const SMALL = [[320, 568], [360, 640], [390, 844], [568, 320], [740, 360]] as const; // prettier-ignore
 for (const watching of ["seat", "eyes", "radio"] as const)

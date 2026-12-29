@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KeepResult } from "./engineGameStore";
 import {
   createGameSaver,
+  MAX_WAIT_FOR_PRESS_MS,
   MAX_WAIT_MS,
   RETRY_MS,
   SAVE_EVERY_MS,
@@ -222,6 +223,21 @@ describe("createGameSaver", () => {
     saver.keep(two);
     expect(await saver.flush()).toBe(false);
     expect(onProblem).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits longer when asked, also for a write that the game has given up on", async () => {
+    let answer = () => {};
+    create.mockReturnValue(new Promise((resolve) => (answer = () => resolve(true))));
+    const saver = createGameSaver({ store, onProblem, begin: {} as never });
+    saver.keep(one);
+    void saver.flush();
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS);
+    saver.keep(two);
+    const pressed = saver.flush(MAX_WAIT_FOR_PRESS_MS);
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 2);
+    answer();
+    expect(await pressed).toBe(true);
+    expect(stored().at(-1)).toEqual([two.book.next, 1]);
   });
 
   it("goes on as before once the database answers after all", async () => {

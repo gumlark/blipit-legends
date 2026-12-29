@@ -147,3 +147,50 @@ it("cheers for the home team by its name on the ribbon boards", () => {
 it("cheers with the letters of a team that isn't saved any more", () => {
   expect(written(HAWKS)).toContain("LET'S GO HAW");
 });
+
+it("asks the crowd for noise as the needle climbs, but nobody who wants less movement", () => {
+  const next = feed({ half: 1, show: "meter" });
+  const heard = (still: boolean) => {
+    const { board, drawnAt, tellThenDraw } = watch(still);
+    const calls: [string, number][] = [];
+    board.hear((call, seconds) => calls.push([call, Math.round(seconds)]));
+    tellThenDraw(next, 10);
+    for (let t = 10; t < 40; t += 0.25) drawnAt(t);
+    board.dispose();
+    return calls;
+  };
+  const calls = heard(false);
+  expect(calls.map(([call]) => call)).toEqual(["warm", "loud", "loudest"]);
+  expect(calls[0]![1]).toBeGreaterThan(calls[1]![1]);
+  expect(calls[2]![1]).toBeGreaterThan(0);
+  expect(heard(true)).toEqual([]);
+});
+
+it("claps on the screen with the organ, and not to a tune that is over", () => {
+  const next = feed({ half: 1, show: "clap" });
+  const picture = (keep: (board: ReturnType<typeof watch>["board"]) => void) => {
+    const { board, drawnAt, tellThenDraw } = watch(false);
+    tellThenDraw(next, 10);
+    drawnAt(17);
+    keep(board);
+    const drawn = drawnAt(20).join();
+    board.dispose();
+    return drawn;
+  };
+  const alone = picture(() => {});
+  const tune = { startsIn: 1, claps: [0, 2], seconds: 4, sung: false };
+  expect(picture((board) => board.keepTime(tune))).not.toBe(alone);
+  expect(picture((board) => board.keepTime({ ...tune, startsIn: -15 }))).toBe(alone);
+  // The next number has nothing to clap to, so the hands do not make up a beat of their own.
+  const quiet = { startsIn: 0, claps: [], seconds: 9, sung: false };
+  const after = picture((board) => {
+    board.keepTime(tune);
+    board.keepTime(quiet);
+  });
+  const cut = picture((board) => {
+    board.keepTime(tune);
+    board.keepTime(null);
+  });
+  expect(cut).toContain("THANK YOU!");
+  expect(after).toBe(picture((board) => board.keepTime(tune)));
+});

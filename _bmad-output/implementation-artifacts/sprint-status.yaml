@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T03:20:26.000Z"
+last_updated: "2026-12-29T03:44:38.521Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -849,9 +849,9 @@ development_status:
     description: "Story 19.12: Being started. Merges after 18.15 and 18.7"
 
   19-13-backup-and-restore:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 19.13: After 19.12"
+    description: "Story 19.13: Prove that a restored season ends the same, and offer a file before a restore."
 
   19-14-share-one-team-game-or-season:
     status: backlog
@@ -935,8 +935,7 @@ development_status:
     description: "Story 19.40: PR 522"
 
   19-41-each-game-has-its-own-time-of-day:
-    status: review
-    priority: P1
+    status: done
     description: "Story 19.41: The league's schedule or the setup page sets day, sunset or night. The owner said yes to the pictures on 2026-12-23"
 
   19-30-longer-seasons-for-eight-teams:
@@ -1176,7 +1175,7 @@ development_status:
     description: "Story 22.23: After release 1.1.0"
 
   22-24-send-legends-events-through-posthog-sdk:
-    status: backlog
+    status: in-progress
     priority: P1
     description: "Story 22.24: Move all Legends PostHog events to the official SDK. Verify proxy routing, consent, session IDs and returning visits on the new domains."
 
@@ -1310,7 +1309,7 @@ development_status:
     description: "Story 25.1: Explain role, pace, tips and the two settings menus before play."
 
   25-2-explain-advance-season:
-    status: backlog
+    status: review
     priority: P1
     description: "Story 25.2: Explain the next fixture and protect a game already in progress."
 
@@ -1360,7 +1359,7 @@ development_status:
     description: "Story 25.11: Add repeatable exhibition, stats, recovery and highlight checks."
 
   25-12-regress-one-complete-season:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 25.12: Verify league continuity, recovery and season totals from setup through the final."
 
@@ -1370,12 +1369,12 @@ development_status:
     description: "Story 25.13: Collect human audio, accessibility, mobile and lower-end device evidence."
 
   25-14-protect-final-after-speed-change:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 25.14: Prevent a speed change from replaying the ninth inning after FINAL."
 
   25-15-tell-the-truth-about-the-champion:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 25.15: Remove the unsupported claim of managing every game."
 

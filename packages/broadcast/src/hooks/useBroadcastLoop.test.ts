@@ -20,9 +20,10 @@ let now = 0;
 let frames: FrameRequestCallback[] = [];
 const advance = vi.fn();
 const onFrame = vi.fn();
+const onFirstPicture = vi.fn();
 let paused = false;
 let clip: object | null = null;
-let shown: { script: object; time: number } | null = null;
+let shown: { script: object; time: number; elapsed?: number } | null = null;
 const director = { advance, frame: () => shown, snapshot: () => ({ paused, clip }) };
 const scene = {
   measure: vi.fn(),
@@ -31,6 +32,7 @@ const scene = {
   manualLow: false,
   needsFrame: false,
   interactive: false,
+  settingUp: 0.25,
 };
 const status = { phase: "ready", scene, canvas: {} };
 
@@ -49,6 +51,7 @@ const start = ({ playsUnseen = false, floating = false }) =>
         playsUnseen,
         floating,
         onFrame,
+        onFirstPicture,
       }),
     { initialProps: "auto" as CameraChoice },
   );
@@ -204,10 +207,27 @@ it("keeps Auto at display rate and avoids a burst after a late Low frame", () =>
   unmount();
 });
 
+it("judges the device only by frames drawn in time for the screen", () => {
+  const { unmount } = start({ playsUnseen: true });
+  now = 16;
+  drawFrame();
+  expect(scene.measure).toHaveBeenLastCalledWith(0.016, true);
+  // Visible by its own account, but the browser sends no frames.
+  now = 300;
+  Ticker.running[0].onmessage!();
+  expect(scene.measure).toHaveBeenLastCalledWith(0.284, false);
+  unmount();
+  const floating = start({ floating: true });
+  now = 316;
+  drawFrame();
+  expect(scene.measure).toHaveBeenLastCalledWith(0.016, false);
+  floating.unmount();
+});
+
 it("finishes the cast, holds a settled pause, then redraws only on changes and resume", () => {
   paused = true;
   const script = {};
-  shown = { script, time: 2 };
+  shown = { script, time: 2, elapsed: 2 };
   scene.prepare.mockReturnValueOnce(true);
   const { rerender, unmount } = start({ playsUnseen: true });
   const tick = () => {
@@ -233,9 +253,9 @@ it("finishes the cast, holds a settled pause, then redraws only on changes and r
   expect(scene.render).toHaveBeenLastCalledWith(shown, "auto", 0, 0);
   expect(advance).toHaveBeenCalledTimes(304);
   expect(scene.measure).not.toHaveBeenCalled();
-  shown = { script, time: 3 };
+  shown = { script, time: 3, elapsed: 3 };
   tick();
-  shown = { script: {}, time: 3 };
+  shown = { script: {}, time: 3, elapsed: 3 };
   tick();
   rerender("center_field");
   tick();
@@ -332,5 +352,47 @@ it("uses the floating worker only when frames stop arriving", () => {
   Ticker.running[0].onmessage!();
   expect(advance).toHaveBeenLastCalledWith(0.26);
   expect(scene.render).toHaveBeenCalledTimes(2);
+  unmount();
+});
+
+it("says once that the game can be seen, when the people in it have been built", () => {
+  shown = { script: {}, time: 0 };
+  scene.prepare.mockReturnValueOnce(true).mockReturnValueOnce(true);
+  const { unmount } = start({});
+  drawFrame();
+  now += 16;
+  drawFrame();
+  expect(scene.render).toHaveBeenCalledTimes(2);
+  expect(onFirstPicture).not.toHaveBeenCalled();
+  for (let i = 0; i < 3; i++) {
+    now += 16;
+    drawFrame();
+  }
+  expect(onFirstPicture).toHaveBeenCalledTimes(1);
+  unmount();
+});
+
+it("shows what there is when building the people takes too long", () => {
+  shown = { script: {}, time: 0 };
+  scene.prepare.mockReturnValue(true);
+  const { unmount } = start({});
+  now += 5_900;
+  drawFrame();
+  expect(onFirstPicture).not.toHaveBeenCalled();
+  now += 200;
+  drawFrame();
+  expect(onFirstPicture).toHaveBeenCalledTimes(1);
+  unmount();
+  scene.prepare.mockReturnValue(false);
+});
+
+it("does not hide a play that runs on while its people are built", () => {
+  // As after a change of quality in the middle of a play.
+  shown = { script: {}, time: 3, elapsed: 3 };
+  scene.prepare.mockReturnValueOnce(true).mockReturnValueOnce(true);
+  const { unmount } = start({});
+  now += 60;
+  drawFrame();
+  expect(onFirstPicture).toHaveBeenCalledTimes(1);
   unmount();
 });

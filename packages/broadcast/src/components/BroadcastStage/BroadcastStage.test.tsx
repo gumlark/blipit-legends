@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { ContextValue } from "@feat/gameplay/context/index";
+import type { ContextValue, PlayEvent } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { theme } from "@shared/theme";
@@ -8,33 +8,50 @@ import { act, render } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { makeMatchupState } from "@test/helpers/broadcast";
+import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
 import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
+import { playOfTheGame, rememberPlays } from "../../highlights/bestPlays";
 import { useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
+import BroadcastOverlay from "../BroadcastOverlay/index";
 import { BROADCAST_SETTINGS_KEY, DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastStage, { type BroadcastStageProps } from ".";
 
 const heard = vi.hoisted(() => ({ line: undefined as 0 | 1 | 2 | null | undefined }));
+const hearScreen = vi.hoisted(() => vi.fn());
+const { holdClips, speakers } = vi.hoisted(() => {
+  const holdClips = vi.fn();
+  const speakers = {
+    ...{ playCrowd: vi.fn(), playOrgan: vi.fn(), playClapAlong: vi.fn() },
+    ...{ setExcitement: vi.fn(), setListener: vi.fn(), holdClips },
+  };
+  return { holdClips, speakers };
+});
+const played = vi.hoisted(() => ({ events: [] as PlayEvent[] }));
 const setScoreboard = vi.hoisted(() => vi.fn((_: object) => false));
 
+vi.mock("@feat/gameplay/context/index", async (load) => ({
+  ...(await load<object>()),
+  usePlayEvents: () => played.events,
+}));
 vi.mock("../../hooks/useBroadcastSound", () => ({
   useBroadcastSound: vi.fn(() => ({
     ...{ caption: null, voice: "silent", voiceReason: null },
-    ...{ audio: () => null, commercialLine: () => heard.line },
+    ...{ audio: () => speakers, commercialLine: () => heard.line },
     ...{ whenReady: () => Promise.resolve(), readsLineups: () => false },
     ...{ onScript: vi.fn(), onTalk: vi.fn(), onCue: vi.fn(), onRevised: vi.fn(), onFlush: vi.fn() },
   })),
 }));
+vi.mock("../../hooks/autoQuality", () => ({ autoQuality: () => "low" }));
 vi.mock("../../hooks/useBroadcastScene", () => ({
-  autoQuality: () => "low",
   useBroadcastLoop: vi.fn(),
   useBroadcastScene: vi.fn(),
 }));
 vi.mock("../../analytics/useBroadcastAnalytics", () => ({ useBroadcastAnalytics: vi.fn() }));
-vi.mock("../BroadcastOverlay/index", () => ({ default: () => null }));
+vi.mock("../BroadcastOverlay/index", () => ({ default: vi.fn(() => null) }));
+vi.mock("../Binoculars/index", () => ({ default: () => null }));
 
 const props: BroadcastStageProps = {
   savedLooks: {},
@@ -67,11 +84,14 @@ const stage = (game = context, overrides: Partial<BroadcastStageProps> = {}) => 
 
 beforeEach(() => {
   heard.line = undefined;
+  played.events = [];
   const scene = {
     ...{
       setScoreboard,
+      hearScreen,
       resize: vi.fn(),
       drawingSize: () => null,
+      stats: () => ({ quality: "low" }),
       react: vi.fn(),
       keepTime: vi.fn(),
     },
@@ -167,6 +187,17 @@ it("tells the big screen how far the commercial has been read, line by line", as
   }
 });
 
+it.each([
+  ["from the first sight of the park", { introduced: false }, true],
+  ["no longer once the teams were introduced", { introduced: true }, false],
+  ["not in a game that is under way", { introduced: false, inning: 2 }, false],
+])("welcomes people on the big screen %s", async (_, { introduced, ...change }, opening) => {
+  const game = { ...context, gameInstanceId: "game-1", ...change };
+  localStorage.setItem("broadcastIntroduced", JSON.stringify(introduced ? ["game-1"] : []));
+  await act(async () => render(stage(game)));
+  expect(setScoreboard.mock.lastCall![0]).toMatchObject({ opening });
+});
+
 it.each(["day", "sunset", "night"] as const)(
   "shows and reports a game played at %s, whatever the settings say",
   async (timeOfDay) => {
@@ -175,3 +206,112 @@ it.each(["day", "sunset", "night"] as const)(
     expect(vi.mocked(useBroadcastAnalytics).mock.lastCall![0].timeOfDay).toBe(timeOfDay);
   },
 );
+
+it("keeps the loading picture up until the game has been drawn", async () => {
+  const ready = vi.mocked(useBroadcastScene).getMockImplementation()!;
+  const opened = ready({} as never);
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "loading", progress: 0.3 });
+  const { rerender, ...screen } = render(stage());
+  expect(screen.getByRole("status")).toHaveTextContent("Opening the ballpark…");
+  expect(screen.getByRole("progressbar")).toHaveAttribute("value", "0.3");
+  expect(holdClips).toHaveBeenLastCalledWith(true);
+
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "loading", progress: 0.65 });
+  await act(async () => rerender(stage()));
+  // One element, so each change of words is read out once.
+  expect(screen.getByRole("status")).toHaveTextContent("Setting up the cameras…");
+  expect(holdClips).toHaveBeenLastCalledWith(false);
+
+  vi.mocked(useBroadcastScene).mockReturnValue(opened);
+  await act(async () => rerender(stage()));
+  const picture = screen.getByTestId("broadcast-stage");
+  expect(picture).toHaveAttribute("data-ready", "true");
+  expect(picture).not.toHaveAttribute("data-picture");
+  expect(screen.getByRole("progressbar")).toBeVisible();
+
+  const { onFirstPicture } = vi.mocked(useBroadcastLoop).mock.lastCall![0];
+  act(() => onFirstPicture!());
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  expect(picture).toHaveAttribute("data-picture", "live");
+
+  // A new picture, after a change of quality or a visit to Radio, starts out black again.
+  for (const between of [{ phase: "loading", progress: 0 }, { phase: "sound" }] as const) {
+    vi.mocked(useBroadcastScene).mockReturnValue(between);
+    await act(async () => rerender(stage()));
+    vi.mocked(useBroadcastScene).mockReturnValue(opened);
+    await act(async () => rerender(stage()));
+    expect(screen.getByRole("progressbar")).toBeVisible();
+    act(() => vi.mocked(useBroadcastLoop).mock.lastCall![0].onFirstPicture!());
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  }
+});
+
+it("lets the sounds load when there will be no picture", async () => {
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "sound" });
+  let queryByTestId!: ReturnType<typeof render>["queryByTestId"];
+  await act(async () => void ({ queryByTestId } = render(stage())));
+  expect(holdClips).toHaveBeenCalled();
+  expect(holdClips).not.toHaveBeenCalledWith(true);
+  expect(queryByTestId("broadcast-loading")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["seat", "off", 1],
+  ["seat", "on", 0],
+  ["tv", "off", 0],
+] as const)(
+  "from the %s with announcers %s, hears a show %i times",
+  async (watching, booth, times) => {
+    const muted = { booth: booth === "off" };
+    localStorage.setItem(BROADCAST_SETTINGS_KEY, JSON.stringify({ watching, muted }));
+    await act(async () => render(stage()));
+    const ask = hearScreen.mock.lastCall![0];
+    act(() => ask("clap", 10));
+    act(() => ask("loud", 5));
+    expect(speakers.playClapAlong).toHaveBeenCalledTimes(times);
+    expect(speakers.playCrowd).toHaveBeenCalledTimes(times);
+  },
+);
+
+it.each([
+  ["home", 1, 1, 1],
+  ["home, with a new hitter,", 1, 0, 0],
+  ["visitors", 0, 1, 0],
+] as const)(
+  "has a fanfare when the %s bat and the screen wants noise",
+  async (_, atBat, strikes, times) => {
+    setScoreboard.mockReturnValueOnce(true);
+    await act(async () => render(stage({ ...context, atBat, strikes })));
+    expect(speakers.playCrowd).toHaveBeenCalledWith("applause", 0.9, 1);
+    expect(speakers.playOrgan).toHaveBeenCalledTimes(times);
+  },
+);
+
+it("follows the last out with the play of the game, and shows the score as it stood", async () => {
+  const { events, final } = playGame(42);
+  const last = events[events.length - 1];
+  const bestPlays = { plays: rememberPlays([], events), partial: false };
+  const biggest = playOfTheGame(bestPlays, last)!;
+  const during: ContextValue = { ...context, ...last.before };
+  const over: ContextValue = { ...context, ...final };
+  const overlay = () => vi.mocked(BroadcastOverlay).mock.lastCall![0];
+  const { rerender } = await act(async () => render(stage(during)));
+  played.events = [last];
+  await act(async () => rerender(stage(over, { bestPlays })));
+  const { director } = vi.mocked(useBroadcastLoop).mock.lastCall![0];
+  const goOn = async (until: () => boolean | undefined) => {
+    for (let i = 0; i < 2000 && !until(); i++) await act(async () => director.advance(0.1));
+    expect(until()).toBe(true);
+  };
+  await goOn(() => director.snapshot().unfolding);
+  expect(overlay()).toMatchObject({ expectsPlayOfTheGame: true, playOfTheGame: null });
+  await goOn(() => overlay().replayComing);
+  expect(overlay().expectsPlayOfTheGame).toBe(false);
+  await goOn(() => !!overlay().playOfTheGame);
+  expect(overlay().playOfTheGame!.script.event).toBe(biggest);
+  const boardScore = () => (setScoreboard.mock.lastCall![0] as { score: readonly number[] }).score;
+  expect(boardScore()).toEqual(biggest.before.score);
+  await goOn(() => overlay().playOfTheGame === null);
+  expect(boardScore()).toEqual(final.score);
+  expect(overlay()).toMatchObject({ autoReplay: false, expectsPlayOfTheGame: false });
+});

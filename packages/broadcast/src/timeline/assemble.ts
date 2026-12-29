@@ -3,6 +3,7 @@ import {
   distance,
   dugoutDoor,
   FIELDER_SPOTS,
+  FIRST,
   onDeckSpot,
   UMPIRE_SPOTS,
   yawToward,
@@ -190,8 +191,12 @@ interface Errand {
   lane?: readonly GroundPoint[];
 }
 
-/** Nobody marks a fielder's spot in the grass, but the pitcher and the catcher have theirs. */
-const roams = (role: ActorRole): boolean => /^(1B|2B|3B|SS|LF|CF|RF)$/.test(role);
+/**
+ * Nobody marks a fielder's spot in the grass, but the pitcher and the catcher have theirs, and
+ * a first baseman who holds a runner has the bag.
+ */
+const roams = ({ role, at }: CastMember): boolean =>
+  /^(1B|2B|3B|SS|LF|CF|RF)$/.test(role) && !(role === "1B" && distance(at, FIRST) < 1);
 
 /** Brings someone to a spot by a deadline at a believable speed, without ever jumping. */
 const bring = (
@@ -237,13 +242,14 @@ export const addUmpires = (
   { ready, edits }: { ready: number; edits: boolean },
 ): void => {
   const posts = [
-    ["ump_plate", UMPIRE_SPOTS.plate],
-    ["ump_first", UMPIRE_SPOTS.first],
-    ["ump_second", UMPIRE_SPOTS.second],
-    ["ump_third", UMPIRE_SPOTS.third],
+    ["ump_plate", "plate"],
+    ["ump_first", "first"],
+    ["ump_second", "second"],
+    ["ump_third", "third"],
   ] as const;
-  for (const [role, at] of posts) {
-    const plate = role === "ump_plate";
+  for (const [role, post] of posts) {
+    const at = UMPIRE_SPOTS[post];
+    const plate = post === "plate";
     const yaw = plate ? Math.PI : yawToward(at, [0, -14]);
     const was = stage?.umpires?.find((umpire) => umpire.role === role);
     const start = 0.3;
@@ -253,7 +259,8 @@ export const addUmpires = (
     const actor = draft.add({
       role,
       team: null,
-      playerId: role,
+      // Saves from before games had umpires don't say who they are.
+      playerId: draft.state.umpires?.[post].id ?? role,
       at: was ? (edits ? backToPost(was.at, at, deadline - start) : was.at) : at,
       yaw: was?.yaw ?? yaw,
       side: "R",
@@ -521,7 +528,7 @@ const secondsNeeded = (
   const arriving = cast.map((member) => {
     const { source, lane } = wayFrom(member);
     const metres = routeLength([source, ...lane, member.at]);
-    const stays = roams(member.role) && metres < CLOSE_ENOUGH;
+    const stays = roams(member) && metres < CLOSE_ENOUGH;
     const travel =
       member.role === "batter" && metres > 1
         ? walkUpSeconds(source, member, { lane: lane.length ? [source, ...lane] : [], swings })
@@ -834,7 +841,7 @@ export const assemble = (
       const errand = {
         deadline,
         others: runner ? [] : others,
-        near: roams(member.role) ? CLOSE_ENOUGH : undefined,
+        near: roams(member) ? CLOSE_ENOUGH : undefined,
         lane: still.slice(0, -1),
       };
       bring(actor, member, { ...errand, start });
@@ -942,6 +949,9 @@ const clearRelease = (
   return LATER.map((wait) => from + wait).find(isClear) ?? home;
 };
 
+/** Metres a second of a throw back to the mound: a toss from close by, on a line from the outfield. */
+const easyPace = (metres: number): number => Math.min(27, Math.max(21, 21 + (metres - 20) * 0.2));
+
 /** Gets the ball back to the pitcher from whoever ended the last play with it. Says when. */
 const returnBall = (
   draft: ScriptDraft,
@@ -978,7 +988,7 @@ const returnBall = (
   const metres = distance(draft.get(holder).where(1).at, FIELDER_SPOTS.P);
   // Wait for the pitcher to finish walking back to the mound.
   const settled = draft.get("P").idleFrom;
-  const flying = Math.max(0.6, metres / 21);
+  const flying = Math.max(0.6, metres / easyPace(metres));
   const release = clearRelease(draft, { holder, flying, from: Math.max(1.5, settled + 0.8) });
   const arrive = release + flying;
   if (arrive > ready - 0.8 && pacing !== "realistic") {

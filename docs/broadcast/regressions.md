@@ -43,6 +43,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Hand closed on a ball that is not in it                 | `regressions/grip`                                               |
 | The ball is a plain white circle                        | `regressions/ballSpin`, `renderer/scene/baseball`                |
 | Ball goes through the glove                             | `regressions/glove`                                              |
+| Ball goes into the top of the glove on a dive           | `regressions/divingCatch`                                        |
 | Ball clips in the glove, off the bat and on the ground  | `regressions/clipping`                                           |
 | Pitch thrown while the last runner is leaving           | `timeline/fieldReady`                                            |
 | Batter's bat disappears and comes back                  | `timeline/equipment`                                             |
@@ -67,7 +68,11 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Feet skid as the first steps become a run               | `regressions/running`                                            |
 | Knee flies out to the side at the bag                   | `regressions/running`                                            |
 | Runner sets off faster when a liner will be caught      | `timeline/catches`                                               |
+| No reaction to a ball that falls between two fielders   | `timeline/mixUp`                                                 |
 | Two infielders on one spot behind second                | `timeline/catches`                                               |
+| Runner stands inside the fielder at a bag               | `regressions/elbowRoom`                                          |
+| Catcher and others throw without standing up            | `regressions/onTheirFeet`                                        |
+| First baseman crosses his legs or spins at the bag      | `regressions/onTheirFeet`                                        |
 | A second elbow as the batter drops the bat              | `regressions/arms`                                               |
 | Arms flung straight at full speed                       | `regressions/arms`                                               |
 | Elbows of a runner swing up level with the shoulders    | `regressions/arms`                                               |
@@ -96,6 +101,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                                     |
 | Radio stops with the phone locked or in another app     | `lockScreen/useLockScreen`                                       |
 | The same in a continued game, before anybody has spoken | `recorded/recorded`, `e2e/tests/broadcast-watch`                 |
+| Leaving stops the TV announcers but not radio's         | `components/settings`, `e2e/tests/broadcast-watch`               |
 | Second score cut off in the phone's player              | `lockScreen/lockScreenText`                                      |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                              |
 | Nobody in the bullpen; new pitcher out of nowhere       | `regressions/bullpen`                                            |

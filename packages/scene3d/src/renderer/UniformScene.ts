@@ -15,8 +15,9 @@ import {
   WebGLRenderer,
 } from "three";
 
-import { REST_SKELETON, sampleMotion, solvePose } from "../motion";
-import { shapeOf } from "../motion/physique";
+import { armShift, REST_SKELETON, sampleMotion, shiftArms, solvePose } from "../motion";
+import { REFERENCE_HEIGHT, shapeOf } from "../motion/physique";
+import type { BodyPose } from "../motion/types";
 import { loadCharacterLibrary } from "./characters";
 import { Casting } from "./characters/casting";
 import type { Character, CharacterLibrary, DrawLogos, TeamLook } from "./types";
@@ -59,15 +60,17 @@ const PLACES = {
   ],
 } as const;
 /** What one player's picture is about, like their face while a face is picked. */
-export type UniformShot = "whole" | "waist" | "face" | "legs" | "hands";
+export type UniformShot = "whole" | "waist" | "face" | "hair" | "legs" | "hands";
 
 /** How high to look and how much height to show, in metres, for somebody of average height. */
-const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number }> = {
-  whole: { at: 0.98, tall: 2.2, wide: 0.9 },
-  waist: { at: 1.42, tall: 1.15, wide: 0.9 },
+const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number; yaw?: number }> = {
+  whole: { at: 0.98, tall: 2.2, wide: 1.2 },
+  waist: { at: 1.42, tall: 1.15, wide: 1 },
   face: { at: 1.695, tall: 0.44, wide: 0.34 },
+  // From the side, for what grows below the cap behind him, with room for a long beard.
+  hair: { at: 1.62, tall: 0.6, wide: 0.5, yaw: 0.75 },
   legs: { at: 0.42, tall: 1.05, wide: 0.7 },
-  hands: { at: 1.05, tall: 1.25, wide: 0.9 },
+  hands: { at: 1.05, tall: 1.25, wide: 1 },
 };
 const FIELD_OF_VIEW = 20;
 /** Metres of height in the picture for every metre of distance. */
@@ -79,6 +82,21 @@ const facesOf = (players: readonly UniformPlayer[]): string[] => {
   const casting = new Casting();
   for (const { id, look } of players) if (look) casting.remember(id, look);
   return players.map(({ id }) => casting.lookOf({ id, kind: "player" }).face);
+};
+
+/** How much farther out the gloved hand hangs than in a game, metres. A mitt is thicker. */
+const GLOVE_ASIDE = { none: 0, field: 0.01, mitt: 0.05 };
+
+/**
+ * At rest a glove leans on the thigh, and its edge sinks into loose pants. Nobody sees that in a
+ * game, but here somebody stands alone and turns. Only just enough: farther out looks like a pose.
+ */
+const gloveAside = (pose: BodyPose, wears: keyof typeof GLOVE_ASIDE, throws: "L" | "R") => {
+  const [x, y, z] = throws === "R" ? pose.handL : pose.handR;
+  const aside = GLOVE_ASIDE[wears];
+  return throws === "R"
+    ? { ...pose, handL: [x + aside, y, z] as const }
+    : { ...pose, handR: [x - aside, y, z] as const };
 };
 
 /** One player at home, or two in a team's home and road uniforms. Draws only when something changed, to spare the battery. */
@@ -154,20 +172,30 @@ export class UniformScene {
     this.places = players.length === 1 ? PLACES.alone : PLACES.pair;
     this.cast = players.map(({ id, lastName, number, look, holds, side }, i) => {
       const bats = holds === "bat";
+      const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
+      const glove = bats ? "none" : holds === "mitt" ? "mitt" : "field";
       const character = this.library.create({
         id,
         kind: "player",
-        ...(look && { physique: shapeOf(look) }),
+        physique,
         look: { ...colors, home: site !== "road" && i === 0, abbreviation, logo },
         jerseyName: lastName,
         jerseyNumber: number,
         head: bats ? "helmet" : "cap",
         earFlap: side === "L" ? "r" : "l",
-        glove: bats ? "none" : holds === "mitt" ? "mitt" : "field",
+        glove,
         throws: side,
         catcherGear: holds === "mitt",
       });
-      const pose = sampleMotion(bats ? "bat_rest" : "stand", 0, { side, style: 0.5 });
+      const rest = sampleMotion(bats ? "bat_rest" : "stand", 0, { side, style: 0.5 });
+      // The editor samples a recording directly, outside the live actor's clearance pass.
+      const pose = bats
+        ? rest
+        : gloveAside(
+            shiftArms(rest, armShift(rest, { build: physique, glove, throws: side })),
+            glove,
+            side,
+          );
       character.setDistance(4);
       character.applyPose(solvePose(pose, REST_SKELETON));
       character.setBat(pose.batDir);
@@ -216,8 +244,10 @@ export class UniformScene {
     const { aspect } = camera;
     if (this.shot && this.places.length === 1) {
       const { at, tall, wide } = SHOTS[this.shot];
-      // The whole body stays in one frame, so that somebody taller looks taller.
-      const scale = this.shot === "whole" ? 1 : (this.cast[0]?.scale ?? 1);
+      // Keep a common reference for shorter builds. Above it, back up and raise
+      // the frame together so the cap and cleats still fit as the player turns.
+      const size = this.cast[0]?.scale ?? 1;
+      const scale = this.shot === "whole" ? Math.max(1, size) : size;
       const height = at * scale;
       camera.position.set(0, height, (Math.max(tall, wide / aspect) * scale) / VIEW);
       camera.lookAt(0, height, 0);
@@ -239,7 +269,8 @@ export class UniformScene {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      this.places.forEach(({ yaw }, i) => (this.stands[i].rotation.y = yaw + this.turned));
+      const aside = this.places.length === 1 && this.shot ? (SHOTS[this.shot].yaw ?? 0) : 0;
+      this.places.forEach(({ yaw }, i) => (this.stands[i].rotation.y = yaw + aside + this.turned));
       this.renderer.render(this.scene, this.camera);
     });
   }

@@ -50,7 +50,14 @@ interface Offer {
 export const createBanterDirector = (
   deck: Deck,
   history: BanterHistory,
-  sayable: (line: BoothLine) => boolean = () => true,
+  {
+    sayable = () => true,
+    occasion = [],
+  }: {
+    sayable?: (line: BoothLine) => boolean;
+    /** What is special about the whole game. Exchanges for it are heard in no other game. */
+    occasion?: readonly Moment[];
+  } = {},
 ): BanterDirector => {
   /** Exchange id to the pitch it aired on. */
   const aired = new Map<string, number>();
@@ -105,7 +112,7 @@ export const createBanterDirector = (
       const options = BANTER.filter(
         (e) =>
           e.slot === slot &&
-          moments.includes(e.when) &&
+          (moments.includes(e.when) || (moments.includes("any") && occasion.includes(e.when))) &&
           !aired.has(e.id) &&
           !(isStory(e) && !e.after && (busy || tooLate)) &&
           ready(e) &&
@@ -129,6 +136,9 @@ export const createBanterDirector = (
 
       const best = Math.min(...options.map((o) => rank(o.exchange)));
       const fresh = options.filter((o) => rank(o.exchange) === best);
+      const grand = options.filter((o) => occasion.includes(o.exchange.when));
+      const unheard = grand.filter((o) => rank(o.exchange) === best);
+      if (unheard.length && deck.roll("occasion") < 0.5) return offer(unheard);
       // Every game should have a story in it, so an unopened one gets a head start.
       const tales = fresh.filter((o) => isStory(o.exchange) && !o.exchange.after);
       if (tales.length && deck.roll("story") < 0.3) return offer(tales);

@@ -37,6 +37,8 @@ vi.mock("@shared/hooks/useServiceWorkerUpdate", () => ({
 
 const resetStaleInProgressGames = vi.hoisted(() => vi.fn());
 vi.mock("@feat/league/sim/resetStaleGames", () => ({ resetStaleInProgressGames }));
+const checkOpenedSeason = vi.hoisted(() => vi.fn());
+vi.mock("@feat/league/utils/checkSeason", () => ({ checkOpenedSeason }));
 vi.mock("@feat/leagues/pages/SeasonHomePage", () => ({ default: () => <p>Season home</p> }));
 vi.mock("@feat/leagues/pages/SeasonSchedulePage", () => ({ default: () => <p>Schedule</p> }));
 
@@ -135,6 +137,8 @@ describe("router", () => {
     ["/leagues/s_1/schedule", "Schedule"],
   ])("frees games stuck in progress when %s is opened directly", async (address, page) => {
     resetStaleInProgressGames.mockClear();
+    checkOpenedSeason.mockClear();
+    checkOpenedSeason.mockRejectedValueOnce(new Error("db down"));
     resetStaleInProgressGames.mockRejectedValueOnce(new Error("db down"));
     const memoryRouter = createMemoryRouter(router.routes, { initialEntries: [address] });
 
@@ -142,5 +146,8 @@ describe("router", () => {
 
     expect(await screen.findByText(page)).toBeInTheDocument();
     expect(resetStaleInProgressGames).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(checkOpenedSeason).toHaveBeenCalledExactlyOnceWith(expect.anything(), "s_1", false),
+    );
   });
 });

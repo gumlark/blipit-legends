@@ -82,6 +82,13 @@ it.each([
   [new TypeError("Cannot use 'in' operator to search for 'a' in Babe"), "(message left out)"],
   [new TypeError("can't access property \"Babe O'Neil\", t is undefined"), "can't access property"],
   [Object.assign(new Error("COL20 {name: 'Babe'}"), { code: "COL20" }), "COL20"],
+  [
+    Object.assign(new Error("x"), { code: "DB6", parameters: { collection: "batterGameStats" } }),
+    "DB6 batterGameStats",
+  ],
+  [Object.assign(new Error("x"), { code: "DB6", parameters: { collection: "Babe" } }), "DB6"],
+  [Object.assign(new Error("Babe"), { code: "NEWER_DATA" }), "NEWER_DATA"],
+  [Object.assign(new Error("Babe"), { code: "UPGRADE_STOPPED" }), "UPGRADE_STOPPED"],
 ])("keeps names out of the message: %s", async (error, expected) => {
   reportError(thrown(error));
   const list = await sent();

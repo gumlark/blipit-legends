@@ -2,6 +2,7 @@ import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { flightSpanAt } from "@blipit/scene3d/timeline/flightSpan";
+import type { Shot } from "@blipit/scene3d/timeline/types";
 import type { ActorRole, CrowdReaction, OrganPiece, Pacing } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
@@ -10,12 +11,14 @@ import type { Assembly } from "./assemble";
 import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
 import type { Occasion } from "./coverage";
-import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK } from "./coverage";
+import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK, TIRED } from "./coverage";
+import { crowdWaits, looksDeep, tension } from "./crowdBefore";
 import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
 import type { ScriptDraft } from "./scriptDraft";
 import { isTagUp, leadOnCatch } from "./tagUps";
+import { weariness } from "./weariness";
 
 /** How long the booth leaves to the stadium announcer, or to the music that opens a break. */
 const BOOTH_WAITS: Partial<Record<Assembly["kind"], number>> = {
@@ -38,7 +41,6 @@ export const directBuildUp = (
   draft.shots.length = 0;
   const { release } = delivery;
   const live = Math.max(0.4, release - (release > 8 ? BACK_BEFORE.usual : BACK_BEFORE.hurried));
-  const pressure = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
 
   const occasion: Occasion =
     kind === "stretch" || kind === "new_batter"
@@ -67,6 +69,9 @@ export const directBuildUp = (
     if (!horn || t > assembly.armed + 0.2) draft.shot({ t, ...look });
     t += hold + (spare * shares[i]) / whole;
   });
+  // There is seldom time for the longer signs that a runner on second needs, so take them.
+  if (!horn && cuts.chance(before.baseLayout[1] ? 1 : 0.3))
+    showSigns(draft, { live, tired: weariness(before) >= TIRED });
   playIn(draft, before, { kind, live, vary });
   // A hitter's first pitch with somebody on second starts wide enough to remind us of the runner.
   const opens = kind === "new_batter" && Boolean(before.baseLayout[1]);
@@ -83,14 +88,32 @@ export const directBuildUp = (
     beat: kind === "same_batter" && isUntouched(before) ? "matchup" : boothOpening(kind),
   });
   draft.cue({ t: delivery.release - 1.2, kind: "booth", beat: "windup" });
-  if (pressure)
-    draft.cue({
-      t: Math.max(0, ready - 1),
-      kind: "crowd",
-      reaction: before.strikes === 2 && before.outs === 2 ? "cheer" : "anticipate",
-      intensity: 0.55,
-      favors: null,
-    });
+  crowdWaits(draft, before, ready);
+};
+
+/** Seconds of the signs' picture before the first finger, at the least. */
+const BEFORE_SIGNS = 0.45;
+/** Seconds a catcher takes to get down: before that his head is out of the picture. */
+const GETS_DOWN = 0.55;
+
+/** Goes to the catcher's signs for the end of the wait, if that costs no picture that matters. */
+const showSigns = (draft: ScriptDraft, { live, tired }: { live: number; tired: boolean }): void => {
+  const { segments } = draft.get("C").track;
+  const signing = segments.findIndex(({ motion }) => motion === "catcher_signs");
+  const signs = segments[signing];
+  const crouch = segments[signing - 1];
+  const [first] = signs?.params?.signs ?? [];
+  if (!first || crouch?.motion !== "catcher_crouch") return;
+  const from = Math.max(MIN_LOOK, live - MIN_LOOK, crouch.t0 + GETS_DOWN);
+  if (from > signs.t0 + first.at - BEFORE_SIGNS) return;
+  // Whatever would only be a glimpse before it gives way, but not a hitter's first picture, nor
+  // that of a tired pitcher, which a manager has to see.
+  const glimpse = ({ t }: Shot, i: number) => i > 0 && t > from - MIN_LOOK;
+  const lost = draft.shots.filter(glimpse);
+  if (lost.some(({ subject, opens }) => opens || (tired && subject === "P"))) return;
+  const kept = draft.shots.filter((shot, i) => !glimpse(shot, i));
+  draft.shots.splice(0, draft.shots.length, ...kept);
+  draft.shot({ t: from, kind: "signs", subject: "C" });
 };
 
 /** What the organist and umpire do with the wait. */
@@ -113,7 +136,7 @@ const playIn = (
   } else if (kind === "new_batter" && homeBats && live > 5) {
     organ(0.6, "at_bat", live - 2.5);
   } else if (kind === "same_batter" && live > 5 && vary.chance(0.34)) {
-    const tense = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
+    const tense = tension(before) > 0;
     const pieces: OrganPiece[] = tense ? ["tension", "clap"] : ["clap", "clap", "at_bat"];
     organ(0.8, homeBats && tense ? vary.pick(["charge", "clap"]) : vary.pick(pieces), live - 2);
   }
@@ -304,7 +327,7 @@ export const directContact = (
       });
     }
   }
-  if (event.contact === "deep_fly" || event.contact === "medium_fly" || event.result === "homerun")
+  if (looksDeep(event))
     draft.cue({
       t: contactAt + 0.5,
       kind: "crowd",

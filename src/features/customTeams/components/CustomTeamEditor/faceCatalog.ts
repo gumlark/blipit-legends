@@ -1,4 +1,5 @@
 import { PLAYER_FACES } from "@blipit/league";
+import { ownHair } from "@blipit/scene3d/renderer/characters/ownHair";
 import people from "@blipit/scene3d/renderer/characters/people.json";
 
 /** What each face looks like, for people who can't see it. */
@@ -69,3 +70,8 @@ export const skinColor = (face: string, tint: number): string => {
   const { tone } = people.find((one) => one.face === face) ?? people[0];
   return `rgb(${tone.map((light) => onScreen(light * tint)).join(", ")})`;
 };
+
+const hex = (light: number): string => onScreen(light).toString(16).padStart(2, "0");
+
+/** The color of the hair in the picture of a face. */
+export const ownHairColor = (face: string): string => `#${ownHair(face).map(hex).join("")}`;

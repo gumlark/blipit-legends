@@ -126,6 +126,7 @@ export type MotionName =
   | "pitch_sign_shake"
   | "catcher_signs"
   | "catcher_rise"
+  | "catcher_rise_ball"
   | "catcher_squat"
   | "catcher_point"
   | "mound_talk"
@@ -151,6 +152,9 @@ export type MotionName =
   | "field_creep"
   | "field_punch"
   | "field_outs"
+  // After a ball that dropped between two of them: "I thought you had it", and "my fault"
+  | "field_shrug"
+  | "field_my_bad"
   | "field_catch_chest"
   | "idle_cap"
   | "idle_hips"
@@ -246,6 +250,8 @@ export interface MotionParams {
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
   clear?: boolean;
+  /** `field_ground` and `field_backhand`: comes up facing the way he bent down, as somebody does who won't throw. */
+  keeps?: boolean;
   /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */
   turn?: number;
   /** `field_shuffle`: metres to cover, radians to turn on the way, and how long it may take. */

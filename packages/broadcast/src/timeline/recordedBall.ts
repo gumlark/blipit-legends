@@ -4,6 +4,8 @@ import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 
+import { backspin, throwCarry } from "./throwCarry";
+
 /** Simulation ticks per second. */
 export const TICKS = 50;
 
@@ -150,9 +152,15 @@ export const battedKeys = (
   });
 };
 
+/** Metres above the ground up to which a ball can be taken right as it bounces. */
+const LOW_CATCH = 0.25;
+/** Metres a second at which a thrown ball can come up off the ground. */
+const QUICKEST_HOP = 12;
+
 /** Play the measured throw at its recorded pace. The simulation works at
  * player centres. Blend the endpoint offsets to meet the animated hand
- * and glove, keeping lateral drift and the actual ground contact. */
+ * and glove, keeping lateral drift and the actual ground contact.
+ * In the air it carries with backspin and slows down like a real throw. */
 export const recordedThrow = (
   path: BallPath,
   seconds: number,
@@ -168,7 +176,11 @@ export const recordedThrow = (
     1e-6,
   );
   const end = keys[keys.length - 1].at;
-  const ground = path.lands / TICKS;
+  const touches = path.lands / TICKS;
+  // Only an animated glove far above the recorded one makes a ball jump like that: no hop, then.
+  const rise = glove ? glove[1] - BALL_RADIUS : 0;
+  const jumps = rise > LOW_CATCH && touches < seconds && rise / (seconds - touches) > QUICKEST_HOP;
+  const ground = jumps ? seconds : touches;
   const adjusted = keys.map(({ t, at }, i): BallKey => {
     if (!i) return { t: t0, at: hand };
     const k = t / seconds;
@@ -190,13 +202,25 @@ export const recordedThrow = (
           : at[1] + ((t - ground) / (seconds - ground)) * (glove[1] - end[1]);
     return { t: t0 + k * (t1 - t0), at: onField([shift(0), height, shift(2)]) };
   });
-  return adjusted.slice(1).map((next, i) => {
-    const start = adjusted[i],
+  // The recorded arc is that of a ball without spin at an even pace. The ends stay.
+  const lands = t0 + (Math.min(ground, seconds) / seconds) * (t1 - t0);
+  const landing = adjusted.findLast(({ t }) => t <= lands + 1e-6)!;
+  const carry = throwCarry(hand, landing.at, lands - t0);
+  const spin = backspin(hand, landing.at, lands - t0);
+  const carried = adjusted.map(({ t, at }): BallKey => {
+    const bend = t < lands ? ((t - t0) * (lands - t)) / 2 : 0;
+    return bend
+      ? { t, at: onField([0, 1, 2].map((n) => at[n] - carry[n] * bend) as unknown as Vec3) }
+      : { t, at };
+  });
+  return carried.slice(1).map((next, i) => {
+    const start = carried[i],
       segment = smoothly([start, next]);
     if (keys[i + 2] && keys[i + 2].t <= ground)
-      segment.accel = smoothly([start, next, adjusted[i + 2]]).accel;
+      segment.accel = smoothly([start, next, carried[i + 2]]).accel;
     else if (i && keys[i + 1].t <= ground)
-      segment.accel = smoothly([adjusted[i - 1], start, next]).accel;
+      segment.accel = smoothly([carried[i - 1], start, next]).accel;
+    if (next.t <= lands + 1e-6) segment.spin = spin;
     return { ...segment, continuation: i ? keys[i].t !== ground : undefined };
   });
 };

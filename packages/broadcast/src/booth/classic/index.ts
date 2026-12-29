@@ -1,3 +1,5 @@
+import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
+
 import { recordings } from "../recorded";
 import { createRecordedVoice } from "../recorded/engine";
 import { forOneGame } from "../recorded/oneVoice";
@@ -30,6 +32,7 @@ const openContext = (): AudioContext | null => {
  */
 export const openClassicBooth = async (
   onTalking: (talking: boolean) => void,
+  series?: () => SeriesPlace | undefined,
 ): Promise<OpenClassicBooth | null> => {
   await recordings().ready();
   if (!recordings().covers("radio")) return null;
@@ -41,7 +44,7 @@ export const openClassicBooth = async (
   const clips = forOneGame(recordings());
   const voice = createRecordedVoice(clips, () => output);
   const booth = createClassicBooth({
-    writer: createCommentaryWriter(createDeviceHistory(), clips),
+    writer: createCommentaryWriter(createDeviceHistory(), clips, series),
     voice,
     audible: () => context.state === "running",
     onTalking,

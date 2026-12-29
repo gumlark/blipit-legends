@@ -5,10 +5,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  handOn,
   KEEP,
   keepOldCode,
   type OldRelease,
   type Read,
+  readFolder,
   readFrom,
   siteFor,
 } from "../../scripts/broadcast/keepOldCode";
@@ -87,6 +89,26 @@ describe("keeping the 3D code of earlier releases", () => {
     );
     expect(has(last, "assets/broadcast/stadium-r2.js")).toBe(true);
     expect(has(last, "assets/broadcast/stadium-r1.js")).toBe(false);
+  });
+
+  it("goes from build to build in a folder where the site can't be read, as for staging", async () => {
+    const between = path.join(folder, "between");
+    const next = async (name: string) => {
+      const out = write(name, build(name));
+      const said = await keepOldCode(out, readFolder(between)).catch((error: Error) => error);
+      handOn(out, between);
+      return { out, said };
+    };
+    // There is nothing for the first one, which must not stop the second from getting its code.
+    expect((await next("a")).said).toBeInstanceOf(Error);
+    await next("b");
+    const { out } = await next("c");
+    expect(pages(out)).toEqual(["assets/index-b.js", "assets/index-a.js"]);
+    expect(readFileSync(path.join(out, "assets/broadcast/stadium-a.js"), "utf8")).toBe(
+      "stadium of a",
+    );
+    // Models keep their names and are large, so they aren't handed on.
+    expect(has(between, "broadcast/characters/people.glb")).toBe(false);
   });
 
   it("does not list a build as older than itself when it is built again", async () => {
@@ -194,8 +216,10 @@ describe("the site a build replaces", () => {
     [vercel, "Live: 2d9b96f", "https://blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "master" }, "A change", "https://staging.blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "preview/pr-1" }, "Live: 2d9b96f", null],
-    [vercel, "A change", null],
+    [vercel, "Merge pull request #1", "https://staging.blipit.net/"],
+    [{ ...vercel, VERCEL_GIT_COMMIT_REF: "preview/pr-1" }, "A change", null],
     [{ ...vercel, VERCEL_GIT_REPO_OWNER: "someone" }, "Live: 2d9b96f", null],
     [{}, "Live: 2d9b96f", null],
+    [{}, "Merge pull request #1", null],
   ])("%j, %s", (env, subject, site) => expect(siteFor(env, subject)).toBe(site));
 });

@@ -338,7 +338,7 @@ const isValid = (question: Question, value: unknown): boolean => {
     if (value.swing === "bunt") return true;
     return (
       value.swing === false ||
-      (value.swing === true &&
+      ((value.swing === true || value.swing === "check") &&
         "at" in value &&
         isNumber(value.at) &&
         "aim" in value &&

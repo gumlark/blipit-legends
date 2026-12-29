@@ -28,6 +28,8 @@ export default function Navigation({
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
   const inGame = !!(openHelp || openSaves);
+  // A league game keeps itself, and has no saves to choose from.
+  const inLeagueGame = pathname.startsWith("/game/league/");
   const section = pathname.split("/")[1];
   const items: HeaderItem[] = [
     {
@@ -36,8 +38,9 @@ export default function Navigation({
       icon: <Icon name="trophy" size={19} />,
       href: "/leagues",
       onSelect: () => navigate("/leagues"),
-      current: section === "leagues" || pathname.startsWith("/game/league/"),
-      essential: !inGame,
+      current: section === "leagues" || inLeagueGame,
+      // On a phone it takes the place that Saves has in other games.
+      essential: !inGame || inLeagueGame,
     },
     {
       id: "teams",
@@ -98,7 +101,7 @@ export default function Navigation({
           <NameStamp />
         </BrandLockup>
       }
-      items={items}
+      items={inLeagueGame ? items.filter(({ id }) => id !== "saves") : items}
       settings={settings}
       onPanelChange={onPanelChange}
     />

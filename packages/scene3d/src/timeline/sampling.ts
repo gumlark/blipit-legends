@@ -25,7 +25,7 @@ import {
 } from "../motion";
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
-import { palmPoint, solePoint } from "../motion/reach";
+import { openBy, palmPoint, solePoint } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
@@ -50,7 +50,14 @@ import {
 import { flightPosition } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
 import { loadStance } from "./stance";
-import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
+import type {
+  ActorSegment,
+  ActorTrack,
+  BallSegment,
+  PitchGrip,
+  PlayScript,
+  ReachConstraint,
+} from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
@@ -470,6 +477,8 @@ export interface ActorFrame {
   hasBat: boolean;
   /** How far the throwing hand is closed on a ball: 0 without one, 1 with one in it. */
   onBall: number;
+  /** Which pitch that hand is about to throw, or has just thrown. */
+  grip?: PitchGrip;
 }
 
 /**
@@ -986,7 +995,7 @@ const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
   t: number,
-): { target: Vec3; share: number; motion: MotionName }[] =>
+): { target: Vec3; share: number; motion: MotionName; opens?: number }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
@@ -994,7 +1003,7 @@ const pullsOn = (
     // A quick throw can start before the glove has released a pickup.
     // Keep the motion that owns the reach until its influence fades.
     const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
-    return [{ target: reach.target, share: smooth(1 - off / ease), motion }];
+    return [{ target: reach.target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
   });
 
 /** How far the fingers close on a ball; most clips describe an empty hand. */
@@ -1009,6 +1018,12 @@ const graspAt = ({ ballInHand = [] }: ActorTrack, t: number): number =>
       smooth(clamp01(Math.min(1 - (from - t) / CLOSING, 1 - (t - to) / OPENING))),
     ),
   );
+/** The grip of the ball that the hand has taken last. Spare balls come after the game's in the list. */
+const gripAt = ({ ballInHand = [] }: ActorTrack, t: number): PitchGrip | undefined =>
+  ballInHand.reduce<readonly [from: number, grip?: PitchGrip]>(
+    (last, [from, , grip]) => (from - CLOSING <= t && from >= last[0] ? [from, grip] : last),
+    [-Infinity],
+  )[1];
 const graspBall = (pose: BodyPose, track: ActorTrack, share: number): BodyPose => {
   if (share <= 0) return pose;
   const grip = track.throws === "R" ? "gripR" : "gripL";
@@ -1252,7 +1267,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     // crossfade their stances instead of changing at a clip boundary.
     const base = pose;
     let total = 0;
-    for (const { motion, share } of pulls) {
+    for (const { motion, share, opens } of pulls) {
       if (share <= 0) continue;
       let solved: BodyPose;
       if (hand === "glove" && motion === "field_slide") {
@@ -1273,6 +1288,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
         if (motion === "field_ground") solved = squat(solved);
       } else {
         solved = applyReach(base, hand, target, weight, throws);
+        if (opens) solved = openBy(solved, opens, weight, throws);
       }
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
       total += share;
@@ -1295,7 +1311,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   const onBall = graspAt(track, t);
-  return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };
+  const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
+  return { root, scale, pose: graspBall(pose, track, onBall), ...holding };
 };
 
 /** Follow the observed carom after a reaction delay, never the future pickup. */

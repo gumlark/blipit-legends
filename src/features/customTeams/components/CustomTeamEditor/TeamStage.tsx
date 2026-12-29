@@ -94,9 +94,14 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     };
   };
   const pair = pairFrom(state.lineup);
-  const showsBat = withBat || player?.position === "DH";
+  // A helmet and a catcher's mask cover what grows, so hair is always picked under a cap.
+  const inCap = shot === "hair";
   const players = player
-    ? [uniformed(player, showsBat)]
+    ? [
+        inCap
+          ? { ...uniformed(player), holds: "glove" as const, side: armOf(player) }
+          : uniformed(player, withBat),
+      ]
     : pair && [uniformed(pair[0]), uniformed(pair[1], true)];
   const uniform = site === "both" ? "home and road uniforms" : site + " uniform";
   const label = player

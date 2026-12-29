@@ -101,7 +101,7 @@ All stable test selectors added to the app:
 
 **Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
-**Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
+**Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`, `role-hint`, `speed-hint`, `count-tip`
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `delete-save-button`
 
@@ -115,7 +115,7 @@ All stable test selectors added to the app:
 
 **Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 
-**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button`, `custom-team-fill-button` (only beside a team with fewer than 26 players), `team-filled-message`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`
+**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button` (a team that never played), `custom-team-hide-button` (one that has), `custom-team-locked`, `hidden-teams`, `hidden-team-list-item`, `bring-team-back-button`, `custom-team-fill-button` (only beside a team with fewer than 26 players), `team-filled-message`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`
 
 **Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-kept-draft`, `custom-team-start-over-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-place-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-undo-generate-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
 
@@ -123,7 +123,7 @@ All stable test selectors added to the app:
 
 **In-game controls (GameControls / SavesModal):** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `back-to-home-button`, `new-game-button` (visible only after FINAL), `game-seed`
 
-**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `score-table`, `errors-note`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
+**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `score-table`, `errors-note`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `decision-help` (what a steal or an intentional walk risks), `manager-call-result` (how the last of those two turned out), `data-upgrade-failed`
 
 ### Accessibility review
 
@@ -442,7 +442,7 @@ This is the **fastest way for an agent to collect 200+ browser game metrics**. I
    localStorage.setItem("_e2eNoInningPause", "1"); // skip half-inning pause
    localStorage.setItem("managerMode", "false"); // fully unmanaged
    ```
-   > **Speed note:** There is no speed selector on the `/exhibition/new` form. Speed is read from `localStorage.speed` by the game when it starts. The `"speed": "0"` set here (SPEED_INSTANT) is shared across all same-origin tabs in Chromium — you only need to set it once. Do **not** try to inject a speed `<select>` on the new-game form; no such element exists. If you are unsure whether Instant mode is active, confirm via the game controls dropdown on any running game tab — it will show "Instant" selected.
+   > **Speed note:** The Speed choice on `/exhibition/new` writes `broadcastSettings.pacing`. Without it, the game falls back to `localStorage.speed`. The `"speed": "0"` set here (SPEED_INSTANT) is shared across all same-origin tabs in Chromium, so you only need to set it once, and the form then shows Instant selected. If you are unsure whether Instant mode is active, confirm via the game controls dropdown on any running game tab.
 4. Seed `e2e/fixtures/metrics-teams.json` using the Playwright `importTeamsFixture` helper before collecting metrics. The app has no player-facing file import. Teams persist in RxDB for the entire browser session.
 5. Clear any previous results and console error log:
    ```js

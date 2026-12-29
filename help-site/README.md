@@ -4,7 +4,7 @@ The app opens this site from Help or More. During a game it opens inside a dialo
 
 How to Play, at `/help/`: plain pages written in Markdown, with a side menu and a search. It is a [Starlight](https://starlight.astro.build) site, separate from the app, and is not a workspace package: its libraries are in the root `package.json`.
 
-The saves and teams pages describe local storage; the app currently has no file or text import/export for player data.
+The saves and teams pages describe local storage; a backup holds all progress in one `.blipit` file ([docs/portable-progress.md](../docs/portable-progress.md)). Single teams, players and games have no import or export.
 
 ## Writing
 

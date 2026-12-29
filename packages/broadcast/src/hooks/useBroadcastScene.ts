@@ -1,15 +1,17 @@
 import * as React from "react";
 
 import type { TimeOfDay } from "@blipit/league";
-import type { QualityLevel, TeamLook } from "@blipit/scene3d/renderer/types";
+import type { TeamLook } from "@blipit/scene3d/renderer/types";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
-import { visitFailed } from "../analytics/visit";
+import { visitDraws, visitFailed } from "../analytics/visit";
 import type { BroadcastSettings } from "../components/settings";
 import type { Director } from "../director/Director";
-import { failureReason, GraphicsLost, whyFailed } from "../downloadProblem";
+import { failureReason, GraphicsLost, NeverCame, whyFailed } from "../downloadProblem";
+import { isTouch } from "../isTouch";
+import { LOADED } from "../loading";
 import { fetchCode } from "../offline/fetchCode";
 import type { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import type { Laundry } from "../renderer/scene/dirt";
@@ -17,21 +19,15 @@ import { rostersOf } from "../renderer/scene/rosters";
 import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
+import { lighterThan, type OpenPicture, pictureOpens } from "./pageDeaths";
+import { PictureTrial } from "./pictureLevel";
 
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
-  | { phase: "failed"; reason: string };
-
-/** Conservative on phones: heat and battery matter more than the last bit of detail. */
-export const autoQuality = (): QualityLevel => {
-  const cores = navigator.hardwareConcurrency || 4;
-  const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-  if (touch) return cores >= 6 ? "medium" : "low";
-  return cores >= 8 ? "high" : "medium";
-};
+  | { phase: "failed"; reason: string; needsUpdate?: boolean };
 
 /** The picture's code is on the page, so nothing needs to be fetched for it any more. */
 let arrived = false;
@@ -59,6 +55,14 @@ interface Options {
   playerLooks: SavedPlayerLooks;
 }
 
+/**
+ * How long a phone may go without getting any further once nothing is left to download. An iPhone
+ * was seen waiting for Ultra without end.
+ */
+const STUCK_MS = 60_000;
+/** While downloading: one big file on a poor connection takes its time. */
+const STALLED_MS = 5 * 60_000;
+
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
@@ -77,18 +81,26 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );
   const looksKey = JSON.stringify(looks);
+  const gaveUp = React.useRef(false);
+  const picture = React.useRef<OpenPicture | null>(null);
   const reduced = React.useRef(reducedMotion);
   reduced.current = reducedMotion;
 
   React.useEffect(() => {
     if (!pictured) {
+      gaveUp.current = false;
       setStatus({ phase: "sound" });
       return;
     }
     const host = canvas.current;
-    if (!host) return;
+    // The lighter settings for next time must not load a picture on the way out of this one.
+    if (!host || gaveUp.current) return;
     const abort = new AbortController();
     let scene: BroadcastScene | null = null;
+    const trial = new PictureTrial(quality);
+    const open3D = pictureOpens(trial.level, scale.current);
+    picture.current = open3D;
+    visitDraws(open3D.drawn);
     // A canvas keeps its first context for life, so every scene gets a fresh one.
     const surface = document.createElement("canvas");
     surface.setAttribute("aria-hidden", "true");
@@ -97,13 +109,35 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
-    const fail = (error: unknown) => {
+    let stuck: number | undefined;
+    const stopWaiting = () => {
+      window.clearTimeout(stuck);
+      document.removeEventListener("visibilitychange", wait);
+    };
+    /** Starts over with every step the loading takes, and when the viewer comes back to it. */
+    const wait = () => {
+      window.clearTimeout(stuck);
+      // Nothing loads on a page nobody sees.
+      if (!isTouch() || document.hidden) return;
+      const downloading = open3D.drawn.loaded < LOADED.files * 100;
+      const giveUp = () => fail(new NeverCame("3D picture never came"), !downloading);
+      stuck = window.setTimeout(giveUp, downloading ? STALLED_MS : STUCK_MS);
+    };
+    const fail = (error: unknown, tooHeavy = false) => {
       // Losing the graphics while loading also ends the loading.
       if (abort.signal.aborted || failed) return;
-      failed = true;
+      failed = gaveUp.current = true;
+      stopWaiting();
+      open3D.end();
       appLog.error("[broadcast] 3D view unavailable:", error);
-      visitFailed(failureReason(error));
-      setStatus({ phase: "failed", reason: whyFailed(error) });
+      trial.end();
+      const code = failureReason(error);
+      visitFailed(code);
+      setStatus({
+        phase: "failed",
+        reason: whyFailed(error, tooHeavy && lighterThan(open3D.drawn)),
+        needsUpdate: code === "old_version",
+      });
     };
     const open = async () => {
       const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
@@ -114,8 +148,9 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       for (const side of [0, 1] as const) looks[side].fanShirts = shirts.fanShirts(game, side);
       const options = {
         canvas: surface,
-        quality: quality === "auto" ? autoQuality() : quality,
+        quality: trial.level,
         adaptive: quality === "auto",
+        trial,
         renderScale: scale.current,
         timeOfDay,
         looks,
@@ -128,22 +163,39 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         shirtNumbers: shirtNumbers.current,
         playerLooks: playerLooks.current,
         signal: abort.signal,
-        onProgress: (progress: number) =>
-          !abort.signal.aborted && setStatus({ phase: "loading", progress }),
-        onContextLost: () => fail(new GraphicsLost("WebGL context lost")),
+        onProgress: (progress: number) => {
+          if (abort.signal.aborted || failed) return;
+          open3D.update({ loaded: Math.round(progress * 100) });
+          wait();
+          setStatus({ phase: "loading", progress });
+        },
+        onContextLost: () => {
+          const tooHeavy = !abort.signal.aborted && trial.lost();
+          fail(new GraphicsLost("WebGL context lost"), tooHeavy);
+        },
       };
       return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
     };
-    open().then((created) => {
-      if (abort.signal.aborted) {
-        created.dispose();
-        return;
-      }
-      scene = created;
-      setStatus({ phase: "ready", scene: created, canvas: surface });
-    }, fail);
+    document.addEventListener("visibilitychange", wait);
+    wait();
+    open().then(
+      (created) => {
+        stopWaiting();
+        if (abort.signal.aborted || failed) {
+          created.dispose();
+          return;
+        }
+        scene = created;
+        open3D.update({ stage: "playing", loaded: 100 });
+        setStatus({ phase: "ready", scene: created, canvas: surface });
+      },
+      (error) => fail(error),
+    );
     return () => {
       abort.abort();
+      trial.end();
+      stopWaiting();
+      open3D.end();
       scene?.dispose();
       restore();
     };
@@ -159,6 +211,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     let display: MediaQueryList | undefined;
     const refresh = () => {
       scene.setResolution(renderScale);
+      picture.current?.update({ resolution: renderScale });
       display?.removeEventListener("change", refresh);
       display = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
       display?.addEventListener("change", refresh);
@@ -181,6 +234,8 @@ interface LoopOptions {
   /** Sample the overhead field after the Radio clock advances. */
   onFieldFrame?: () => void;
   onFrame?: (scene: BroadcastScene) => void;
+  /** The game can be seen for the first time in this scene. */
+  onFirstPicture?: () => void;
 }
 
 /** Hidden tabs get no animation frames; a slow timer keeps the clock current instead. */
@@ -196,8 +251,9 @@ const LONGEST_WAIT = 6;
 
 export const useBroadcastLoop = (options: LoopOptions): void => {
   const { director, status, camera, floating = false, playsUnseen = false, onFrame } = options;
-  const latest = React.useRef({ camera, onFrame, onFieldFrame: options.onFieldFrame, floating });
-  latest.current = { camera, onFrame, onFieldFrame: options.onFieldFrame, floating };
+  const { onFieldFrame, onFirstPicture } = options;
+  const latest = React.useRef({ camera, onFrame, onFieldFrame, onFirstPicture, floating });
+  latest.current = { camera, onFrame, onFieldFrame, onFirstPicture, floating };
   const overdue = React.useRef<() => void>(() => {});
 
   // Timers instead of animation frames, which stop as soon as a phone looks at something else.
@@ -245,7 +301,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let unseen = 0;
     let waited = 0;
     let broken = false;
-    const show = (timestamp: number) => {
+    let pictured = false;
+    const opened = last;
+    const show = (timestamp: number, onTime: boolean) => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.elapsed ?? 0) < scene.settingUp;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
@@ -277,14 +335,22 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         return;
       }
       // Deliberate pauses, caps and background frames say nothing about the device.
-      if (!document.hidden && !still && !scene.manualLow) scene.measure(seconds);
+      if (!document.hidden && !still && !scene.manualLow)
+        scene.measure(seconds, onTime && !floating);
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
+      if (pictured) return;
+      // Only while the game waits too. Later in a play, drawing builds whoever is in view, and
+      // the game must not run on unseen.
+      const waiting = building && (shown?.elapsed ?? 0) < scene.settingUp;
+      if (waiting && now - opened < LONGEST_WAIT * 1000) return;
+      pictured = true;
+      latest.current.onFirstPicture?.();
     };
-    const draw = (timestamp = performance.now()) => {
+    const draw = (timestamp = performance.now(), onTime = false) => {
       try {
-        show(timestamp);
+        show(timestamp, onTime);
         // A skipped picture is still a clock tick. Don't let the worker tick it again.
         visited = performance.now();
       } catch (error) {
@@ -296,7 +362,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     };
     const loop = (timestamp: number) => {
       frame = requestAnimationFrame(loop);
-      if (!document.hidden || latest.current.floating) draw(timestamp);
+      if (!document.hidden || latest.current.floating) draw(timestamp, true);
     };
     frame = requestAnimationFrame(loop);
     overdue.current = () => {

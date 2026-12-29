@@ -1,4 +1,5 @@
 import { canRun3D } from "@blipit/broadcast/support";
+import { playerLooks } from "@blipit/league";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -80,6 +81,7 @@ describe("team colors in the editor", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [],
       loading: false,
+      failed: false,
       createTeam,
       updateTeam,
       deleteTeam: vi.fn(),
@@ -94,6 +96,7 @@ describe("team colors in the editor", () => {
     expect(model).toMatchObject({
       colors: { primary: swatch("main", "Navy").value },
       abbreviation: "EAG",
+      site: "both",
     });
     // Two of the team's own players, each with a look of their own.
     expect(model.players).toHaveLength(2);
@@ -105,10 +108,66 @@ describe("team colors in the editor", () => {
     show(team);
     expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
     expect(screen.getByTestId("uniform-home")).toBeInTheDocument();
+    for (const color of ["Blue", "Red"]) {
+      fireEvent.click(swatch("main", color));
+      const primary = swatch("main", color).value;
+      const home = screen.getByTestId("uniform-home");
+      const road = screen.getByTestId("uniform-road");
+      // The home cap takes the team color while the shirt stays white.
+      expect(home.querySelector(`path[fill="${primary}"]`)).toBeInTheDocument();
+      expect(home.querySelector("[data-jersey]")).toHaveAttribute("fill", "#e9e8e4");
+      expect(road.querySelector("[data-jersey]")).toHaveAttribute("fill", primary);
+    }
     expect(screen.getByText(/this device can’t show 3D/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Road" }));
     expect(screen.getByTestId("uniform-road")).toBeInTheDocument();
     expect(screen.queryByTestId("uniform-home")).not.toBeInTheDocument();
+  });
+
+  it("updates the catcher's weight estimate and preview, then reopens the saved body", async () => {
+    const catcher = team.roster.lineup.find((player) => player.position === "C")!;
+    const original = playerLooks(team.id, { hitters: [catcher], pitchers: [] }).get(catcher.id)!;
+    const look = { ...original, height: 190.5, bulk: 0, softness: 0.4 };
+    const name = "Dylan Baker";
+    const lineup = team.roster.lineup.map((player) =>
+      player === catcher ? { ...player, name, look } : player,
+    );
+    const view = renderEditor({ team: { ...team, roster: { ...team.roster, lineup } } });
+    openPlayer(name, "body");
+
+    const height = () => screen.getByTestId("player-height");
+    const pounds = () => {
+      const group = within(screen.getByRole("group", { name: "Height" }));
+      const estimate = group.getByText(/^About \d+ lb$/);
+      return Number(estimate.textContent!.match(/\d+/)![0]);
+    };
+    const preview = () => JSON.parse(screen.getByTestId("uniform-model").textContent!).players[0];
+    expect(height()).toHaveTextContent(`6'3"`);
+    const tall = pounds();
+    const shorter = screen.getByRole("button", { name: "Shorter" });
+    for (let i = 0; i < 4; i++) fireEvent.click(shorter);
+    expect(height()).toHaveTextContent(`5'11"`);
+    const short = pounds();
+    expect(short).toBeLessThan(tall);
+    expect(preview().look).toMatchObject({ height: 180.34, bulk: 0, softness: 0.4 });
+
+    fireEvent.change(screen.getByLabelText("Build"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Muscle"), { target: { value: "0.8" } });
+    const edited = { height: 180.34, bulk: 1, softness: 0 };
+    const estimate = pounds();
+    expect(estimate).toBeGreaterThan(short);
+    expect(preview().look).toMatchObject(edited);
+    await save();
+    const saved = updateTeam.mock.calls[0][1].roster;
+    view.unmount();
+
+    show({ ...team, roster: { ...team.roster, ...saved } });
+    openPlayer(name, "body");
+    expect(height()).toHaveTextContent(`5'11"`);
+    expect(screen.getByLabelText("Build")).toHaveValue("1");
+    expect(screen.getByLabelText("Muscle")).toHaveValue("0.8");
+    expect(pounds()).toBe(estimate);
+    expect(preview().look).toMatchObject(edited);
   });
 
   it("moves the picture to what is being changed, with a bat for its color", () => {

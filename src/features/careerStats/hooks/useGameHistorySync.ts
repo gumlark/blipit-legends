@@ -16,14 +16,16 @@ import { getRngState, getSeed } from "@shared/utils/rng";
 /** Maximum number of automatic retry attempts after a transient commit failure. */
 const MAX_COMMIT_RETRIES = 3;
 
-type ResultKeeper = Pick<GameKeeper, "id" | "flush" | "isGone" | "settle">;
+type ResultKeeper = Pick<GameKeeper, "id" | "flush" | "isGone" | "isTaken" | "settle">;
 
 /**
  * Store the result before counting it and mark it settled afterward. If
- * the app closes in between, it is counted when the game is opened again.
+ * the app closes in between, it is counted when the game is opened again. A game that another tab
+ * has taken is counted there, at the end that it gets there.
  */
 const countAndSettle = async (keeper: ResultKeeper, count: () => Promise<void>): Promise<void> => {
   const isStored = await keeper.flush();
+  if (keeper.isTaken()) return;
   if (!isStored && !keeper.isGone()) throw new Error("The result could not be stored");
   await count();
   await keeper.settle();
@@ -57,6 +59,8 @@ export const useGameHistorySync = (
   currentKeeper?: () => ResultKeeper | null,
   /** Whether the game can be stored at the moment. When it can again, its result is counted. */
   canBeStored = true,
+  /** The game that another tab got from this one, which counts it from then on. */
+  takenGameId?: () => string | null,
 ): { isCommitting: boolean } => {
   const gameContext = useGameContext();
   const { gameOver, gameInstanceId } = gameContext;
@@ -78,6 +82,9 @@ export const useGameHistorySync = (
   const currentKeeperRef = React.useRef(currentKeeper);
   currentKeeperRef.current = currentKeeper;
 
+  const takenGameIdRef = React.useRef(takenGameId);
+  takenGameIdRef.current = takenGameId;
+
   const gameStateRef = React.useRef(gameContext);
   gameStateRef.current = gameContext;
 
@@ -87,6 +94,8 @@ export const useGameHistorySync = (
       return;
     }
     if (alreadyFinalRef.current) return;
+    // Nothing keeps it here any more, so nothing else tells that this isn't its end.
+    if (gameInstanceId && takenGameIdRef.current?.() === gameInstanceId) return;
 
     const saveId = rxSaveIdRef.current;
     const state = gameStateRef.current;

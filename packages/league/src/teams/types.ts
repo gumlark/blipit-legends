@@ -1,5 +1,6 @@
 import type { Body } from "./bodies";
 import type { FaceLook } from "./faces";
+import type { PlayerFeatures } from "./features";
 
 /** The color of something that some match to their club, whichever that is. */
 export type KitShade = "club" | "black" | "light";
@@ -24,6 +25,8 @@ export interface PlayerLook extends FaceLook, Body, PlayerKit {
   heightForGame?: boolean;
   /** Measured weight in kilograms, absent for players without a chosen weight. */
   weightKg?: number;
+  /** What somebody chose to change about the face and hair. Absent until they do. */
+  features?: PlayerFeatures;
 }
 
 /** Batting statistics for a custom team player. */
@@ -288,6 +291,8 @@ export interface UpdateCustomTeamInput {
     lineup?: TeamPlayer[];
     bench?: TeamPlayer[];
     pitchers?: TeamPlayer[];
+    /** Everyone who was on the team when the caller read it. Players who joined since then stay. */
+    seenIds?: readonly string[];
   };
   metadata?: Partial<CustomTeamMetadata>;
   statsProfile?: string;

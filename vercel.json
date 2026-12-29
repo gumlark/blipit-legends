@@ -31,6 +31,11 @@
       "source": "/(.*)",
       "has": [{ "type": "host", "value": "staging.blipit.net" }],
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "staging.legends.blipit.net" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
   ],
   "rewrites": [

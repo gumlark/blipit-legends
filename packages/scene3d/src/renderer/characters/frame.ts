@@ -12,7 +12,7 @@ type Profile = readonly (readonly [at: number, gain: number])[];
  */
 // prettier-ignore
 const LIMBS: Record<string, { from: string; to: string; gain: Profile }> = {
-  thigh: { from: "thigh_l", to: "calf_l", gain: [[-0.1, -0.34], [0.2, -0.3], [0.45, -0.22], [0.8, -0.1], [1, -0.04]] },
+  thigh: { from: "thigh_l", to: "calf_l", gain: [[-0.1, -0.22], [0.2, -0.17], [0.45, -0.12], [0.8, -0.05], [1, -0.02]] },
   calf: { from: "calf_l", to: "foot_l", gain: [[0, -0.04], [0.3, 0.04], [0.7, 0], [0.95, 0]] },
   upperarm: { from: "upperarm_l", to: "lowerarm_l", gain: [[0, 0.03], [0.45, 0.1], [1, 0.1]] },
   lowerarm: { from: "lowerarm_l", to: "hand_l", gain: [[0, 0.12], [0.25, 0.2], [0.6, 0.13], [0.95, 0]] },

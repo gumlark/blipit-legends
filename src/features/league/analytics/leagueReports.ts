@@ -1,4 +1,4 @@
-import { getTotalGameDays } from "@blipit/league";
+import { getTotalGameDays, type SeasonProblem } from "@blipit/league";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import { sendEvent } from "@shared/utils/analytics";
 
@@ -34,3 +34,17 @@ export const reportLeagueAbandoned = (
   const played = Math.min(1, season.currentGameDay / size.games);
   sendEvent("league_abandoned", { ...size, played_percent: Math.round(played * 100) });
 };
+
+/** Something is wrong with a season that was opened. */
+export const reportLeagueProblem = (
+  season: SizedSeason & Pick<SeasonRecord, "status">,
+  problem: SeasonProblem,
+  /** Whether what the app was closed on could be finished first. */
+  isSettled: boolean,
+): void =>
+  sendEvent("league_problem", {
+    ...sizeOf(season),
+    problem,
+    status: season.status,
+    settled: isSettled ? "yes" : "no",
+  });

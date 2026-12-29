@@ -128,7 +128,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     forget,
   } = useTeamDraft(team);
   const { state, resolve: resolveKeptMascot } = useKeptMascot(teamId, draft, team && savedState);
-  const { createTeam, updateTeam, teams: allTeams } = useCustomTeams();
+  const { createTeam, updateTeam, teams: allTeams } = useCustomTeams({ includeHidden: true });
   const isDesktop = useMediaQuery(mq.desktop);
   const looks = usePlayerLooks(teamId, state);
   const place = useEditorPlace(isNew ? "name" : "players");
@@ -156,7 +156,8 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   const focusNext = React.useRef<string | undefined>(undefined);
   const lastOpen = React.useRef(openId);
   const lastPlace = React.useRef(`${part} ${openId}`);
-  React.useEffect(() => {
+  // In the same step as the drawing: later, it would take the focus from a field just tapped.
+  React.useLayoutEffect(() => {
     const now = `${part} ${openId}`;
     if (now === lastPlace.current) return;
     lastPlace.current = now;
@@ -171,7 +172,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   }, [part, openId]);
 
   // The page before is gone, and focus with it.
-  React.useEffect(() => document.getElementById(TITLE_ID)?.focus(), []);
+  React.useLayoutEffect(() => document.getElementById(TITLE_ID)?.focus(), []);
 
   const isLost = place.playerId !== undefined && !open;
   React.useEffect(() => {
@@ -219,7 +220,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     () => new Set(allTeams.filter(({ id }) => id !== teamId).map(({ name }) => name.toLowerCase())),
     [allTeams, teamId],
   );
-  const problems = problemsOf(state, changes, takenNames);
+  const hiddenNames = React.useMemo(
+    () => allTeams.filter((t) => t.metadata?.archived).map(({ name }) => name.toLowerCase()),
+    [allTeams],
+  );
+  const problems = problemsOf(state, changes, takenNames, hiddenNames);
   /** The last step has the button that saves, so it lists everything. */
   const belongsHere = ({ part: where, playerId }: EditorProblem) =>
     openId ? playerId === openId : !isNew || part === "players" || where === part;
@@ -280,7 +285,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         ? teamId
         : await createTeam(editorStateToCreateInput(looked), { id: teamId });
       if (saveChanges) {
-        const updates = updatesFor(looked, saveChanges);
+        const updates = updatesFor(looked, saveChanges, savedState);
         if (Object.keys(updates).length > 0) await updateTeam(teamId, updates);
       }
       forget();

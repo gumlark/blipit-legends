@@ -68,7 +68,7 @@ None of them imports from the app, which ESLint enforces. The engine and the lea
 
 ## Route Architecture
 
-The app uses **React Router v7** (`react-router` package — not `react-router-dom`) with the data router API (`createBrowserRouter` + `RouterProvider`) defined in `src/router.tsx`. `AppShell` keeps one [shared header](identity.md#shared-components) and an `<Outlet context={outletContext} />`. It owns audio settings, home music and resume availability. During play, Saves and Help register the live dialogs with the header. Opening a header panel temporarily pauses play. `Game` lives at the `/game` route as a real route element (`GamePage`) that mounts on entry and unmounts on navigation away. League games have their own route, described below.
+The app uses **React Router v7** (`react-router` package — not `react-router-dom`) with the data router API (`createBrowserRouter` + `RouterProvider`) defined in `src/router.tsx`. `AppShell` keeps one [shared header](identity.md#shared-components) and an `<Outlet context={outletContext} />`. It owns audio settings, home music and resume availability. During play, Saves and Help register the live dialogs with the header. League games save themselves, so they have no Saves. Opening a header panel temporarily pauses play. `Game` lives at the `/game` route as a real route element (`GamePage`) that mounts on entry and unmounts on navigation away. League games have their own route, described below.
 
 | Route                                                      | Component                         | Notes                                                                                                              |
 | ---------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -117,13 +117,13 @@ A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`Se
 
 Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts`:
 
-> **Note:** The game is always auto-play unless paused. There is **no step-by-step pitch mode**. The scheduler runs continuously, in Classic at the selected speed and in 3D at that view's own pace. It only pauses when: (a) the user presses the pause button, (b) a Manager Mode decision is pending, (c) the tab or app is in the background (`useAway`; Picture-in-Picture and radio can keep it going), (d) 3D Broadcast is still showing the last play or holding the game, (e) the help, or Decision Tuning on a phone, is open, or (f) `GamePage` unmounts.
+> **Note:** The game is always auto-play unless paused. There is **no step-by-step pitch mode**. The scheduler runs continuously, in Classic at the selected speed and in 3D at that view's own pace. It only pauses when: (a) the user presses the pause button, (b) a Manager Mode decision is pending, (c) the tab or app is in the background (`useAway`; Picture-in-Picture, or announcers with a recorded voice in 3D, keep it going), (d) 3D Broadcast is still showing the last play or holding the game, (e) the help, or Decision Tuning on a phone, is open, or (f) `GamePage` unmounts.
 
 - Speech-gated `setTimeout` scheduler (`tick`) that calls `handlePitch()`. Receives `inning` and `atBat` as direct values for proper React dependency tracking.
 - **Who talks in Classic** — `useClassicBooth` loads the recorded announcers (`packages/broadcast/src/booth/classic`) once a game is on and the announcer's volume is up. They say all there is to say about a play in one go; `setBoothTalking` makes `isSpeechPending()` true until the last word, so the next pitch waits, 20 seconds at most. If the list of recordings can't be had, the Web Speech voice in `utils/tts.ts` calls that whole game. The two never mix.
 - **Route-aware pause** — `GamePage` unmounts when the user navigates away from `/game`, which cancels the scheduler's cleanup function. No `isRouteActive` flag needed — the component lifecycle handles it.
 - Manager Mode pausing — when `pendingDecision` is set, the scheduler returns early and restarts once the decision resolves.
-- All settings are persisted in `localStorage` (`speed`, `announcementVolume`, `alertVolume`, `managerMode`, `strategy`, `managedTeam`, `managerDecisionValues`, `gameView`) and restored on page load.
+- All settings are persisted in `localStorage` (`speed`, `announcementVolume`, `alertVolume`, `managerMode`, `strategy`, `managedTeam`, `managerDecisionValues`, `decisionSeconds`, `gameView`) and restored on page load.
 
 **Persistence split:**
 
@@ -138,7 +138,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 - `packages/engine/src/steps/decide.ts` determines when to ask the manager for a decision. Each side controls its own choices, such as a steal for the batting team or an intentional walk for the fielding team. `brains/manager.ts` handles computer decisions.
 - `src/features/gameplay/engineAdapter/prompts.ts` translates a question for the panel and maps button and notification actions back to an answer.
-- `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a 10-second countdown bar.
+- `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a countdown bar: 10 or 30 seconds, or none (`answerTime.ts`, stored as `decisionSeconds`; opening Decision Tuning stops it for the question that is waiting).
 
 ### The engine plugged in
 

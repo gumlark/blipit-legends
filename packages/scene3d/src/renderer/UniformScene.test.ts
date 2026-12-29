@@ -85,9 +85,16 @@ describe("UniformScene shots", () => {
     expect(camera.position.y).toBeCloseTo(1.695);
     await scene.dress(team, [{ ...SAMPLE_PLAYERS[0], id: "tall" }]);
     expect(camera.position.y).toBeCloseTo(1.695 * 1.1);
-    // Somebody taller looks taller beside the edge of the picture, and lower down is the shoes.
     scene.frameOn("whole");
+    expect(camera.position.y).toBeCloseTo(0.98 * 1.1);
+    scene.zoom(1.25);
+    scene.turn(Math.PI / 2);
+    scene.resize(320, 720);
+    await scene.dress(team, [SAMPLE_PLAYERS[0]]);
     expect(camera.position.y).toBeCloseTo(0.98);
+    expect(camera.zoom).toBe(1.25);
+    scene.resize(600, 400);
+    await scene.dress(team, [{ ...SAMPLE_PLAYERS[0], id: "tall" }]);
     scene.frameOn("legs");
     expect(camera.position.y).toBeCloseTo(0.42 * 1.1);
     await scene.dress(team, SAMPLE_PLAYERS);
@@ -95,6 +102,31 @@ describe("UniformScene shots", () => {
     scene.frameOn(undefined);
     await scene.dress(team, [SAMPLE_PLAYERS[0]]);
     expect(camera.position.y).toBeCloseTo(1.5);
+    scene.dispose();
+  });
+
+  it("shows hair from the side, with room for a long beard, and turns back afterwards", async () => {
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => (draw(), 0));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const abort = new AbortController();
+    const canvas = document.createElement("canvas");
+    const scene = await UniformScene.create(canvas, "/", abort.signal, vi.fn());
+    const inside = scene as unknown as { camera: PerspectiveCamera; stands: Group[] };
+    const team = {
+      colors: { primary: "#000000", secondary: "#ffffff" },
+      abbreviation: "ABC",
+      logo: { id: "team", name: "Team", city: "City" },
+    };
+    scene.resize(400, 600);
+    await scene.dress(team, [SAMPLE_PLAYERS[0]]);
+    scene.frameOn("face");
+    const facing = inside.stands[0].rotation.y;
+    const near = inside.camera.position.z;
+    scene.frameOn("hair");
+    expect(inside.stands[0].rotation.y - facing).toBeGreaterThan(0.5);
+    expect(inside.camera.position.z).toBeGreaterThan(near);
+    scene.frameOn("face");
+    expect(inside.stands[0].rotation.y).toBeCloseTo(facing);
     scene.dispose();
   });
 });

@@ -42,12 +42,7 @@ vi.mock("@feat/saves/components/SavesModal", () => ({
     managedTeam: unknown;
     onLoadSave?: (slot: unknown, onLoaded: () => void) => void;
   }) => (
-    <button
-      data-managed-team={String(props.managedTeam)}
-      onClick={() => props.onLoadSave?.({ id: "save_1" }, onLoaded)}
-    >
-      Load test save
-    </button>
+    <button onClick={() => props.onLoadSave?.({ id: "save_1" }, onLoaded)}>Load test save</button>
   ),
 }));
 
@@ -93,6 +88,7 @@ describe("GameControls", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -270,6 +266,7 @@ describe("GameControls", () => {
         },
       ] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -368,11 +365,28 @@ describe("GameControls", () => {
     });
   });
 
-  describe("in a league game", () => {
+  it("hands a loaded save to the page around the game, when that wants it", async () => {
+    onLoaded.mockClear();
     const openSave = vi.fn();
+    const onLoadSave = vi.fn(() => true);
+    renderWithContext(
+      <GamePlaceProvider value={{ leadsTo: "home", openSave }}>
+        <GameControls gameStarted onLoadSave={onLoadSave} />
+      </GamePlaceProvider>,
+    );
+    fireEvent.click(await screen.findByText("Load test save"));
+    expect(openSave).toHaveBeenCalledWith({ id: "save_1" }, expect.any(Function));
+    expect(onLoadSave).not.toHaveBeenCalled();
+    // The panel must not take the save for the game on screen, or it would write over it.
+    expect(onLoaded).not.toHaveBeenCalled();
+    openSave.mock.calls[0][1]();
+    expect(onLoaded).toHaveBeenCalledOnce();
+  });
+
+  describe("in a league game", () => {
     const renderLeagueGame = (ui: React.ReactElement, gameOver = false) =>
       renderWithContext(
-        <GamePlaceProvider value={{ leadsTo: "schedule", openSave }}>{ui}</GamePlaceProvider>,
+        <GamePlaceProvider value={{ leadsTo: "schedule" }}>{ui}</GamePlaceProvider>,
         makeContextValue({ gameOver }),
       );
 
@@ -384,7 +398,7 @@ describe("GameControls", () => {
     const renderManaged = () => {
       nameTeams();
       renderWithContext(
-        <GamePlaceProvider value={{ leadsTo: "schedule", openSave }}>
+        <GamePlaceProvider value={{ leadsTo: "schedule" }}>
           <GameControls gameStarted leagueTeam={1} />
         </GamePlaceProvider>,
         makeContextValue({ teams: ["ct_yankees", "ct_redsox"] }),
@@ -398,8 +412,6 @@ describe("GameControls", () => {
       renderManaged();
       expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
       expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
-      // What a save made now would say.
-      expect(await screen.findByText("Load test save")).toHaveAttribute("data-managed-team", "1");
       await userEvent.click(screen.getByRole("button", { name: "Substitution" }));
       expect(screen.getByRole("heading", { name: "Red Sox Substitutions" })).toBeInTheDocument();
     });
@@ -456,25 +468,29 @@ describe("GameControls", () => {
       expect(screen.getByTestId("new-game-button")).toHaveTextContent("Back to schedule");
     });
 
-    it.each([
-      [true, "0"],
-      [false, "null"],
-    ])("saves who is managed (Manager Mode allowed: %s)", async (managerModeAllowed, team) => {
-      renderLeagueGame(<GameControls gameStarted managerModeAllowed={managerModeAllowed} />);
-      expect(await screen.findByText("Load test save")).toHaveAttribute("data-managed-team", team);
-    });
+    it.each(["schedule", "final", "playoffs"] as const)(
+      "has no saves, and says that it keeps itself until it is over (%s)",
+      (leadsTo) => {
+        const renderGame = (gameOver: boolean) =>
+          renderWithContext(
+            <GamePlaceProvider value={{ leadsTo }}>
+              <GameControls gameStarted />
+            </GamePlaceProvider>,
+            makeContextValue({ gameOver }),
+          );
+        const { unmount } = renderGame(false);
+        expect(screen.getByTestId("league-game-saved")).toHaveTextContent("Saved as you play");
+        expect(screen.queryByText("Load test save")).toBeNull();
+        expect(screen.queryByRole("button", { name: /saves/i })).toBeNull();
+        unmount();
+        renderGame(true);
+        expect(screen.queryByTestId("league-game-saved")).toBeNull();
+      },
+    );
 
-    it("hands a loaded save to the page instead of replacing the league game", async () => {
-      onLoaded.mockClear();
-      const onLoadSave = vi.fn(() => true);
-      renderLeagueGame(<GameControls gameStarted onLoadSave={onLoadSave} />);
-      fireEvent.click(await screen.findByText("Load test save"));
-      expect(openSave).toHaveBeenCalledWith({ id: "save_1" }, expect.any(Function));
-      expect(onLoadSave).not.toHaveBeenCalled();
-      // The panel must not take the save for the game on screen, or it would write over it.
-      expect(onLoaded).not.toHaveBeenCalled();
-      openSave.mock.calls[0][1]();
-      expect(onLoaded).toHaveBeenCalledOnce();
+    it("doesn't say that it is saved while it can't be", () => {
+      renderLeagueGame(<GameControls gameStarted isKept={false} />);
+      expect(screen.queryByTestId("league-game-saved")).toBeNull();
     });
   });
 

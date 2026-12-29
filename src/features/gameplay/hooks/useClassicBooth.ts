@@ -1,9 +1,11 @@
 import * as React from "react";
 
 import type { ClassicPace, OpenClassicBooth } from "@blipit/broadcast/booth/classic";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { usePlayEvents } from "@feat/gameplay/context/index";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
+import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
 import { setAnnouncementsSuppressed, setBoothTalking } from "@feat/gameplay/utils/announce";
 import { cancelAnnouncements, setClassicSpeech } from "@feat/gameplay/utils/tts";
 import { appLog } from "@shared/utils/logger";
@@ -25,9 +27,11 @@ const PATIENCE_MS = 6000;
 const paceOf = ({ speed, quick }: Pick<Options, "speed" | "quick">): ClassicPace =>
   quick || speed === 0 ? "quick" : "full";
 
-const loadBooth = async (): Promise<OpenClassicBooth | null> => {
+const loadBooth = async (
+  series: () => SeriesPlace | undefined,
+): Promise<OpenClassicBooth | null> => {
   const { openClassicBooth } = await import("@blipit/broadcast/booth/classic");
-  return openClassicBooth(setBoothTalking);
+  return openClassicBooth(setBoothTalking, series);
 };
 
 /**
@@ -39,8 +43,9 @@ export const useClassicBooth = (options: Options): void => {
   const { active, state, volume, speed, quick, paused } = options;
   const events = usePlayEvents();
   const ready = usePresentationGate()?.ready ?? true;
-  const latest = React.useRef({ ...options, events, ready });
-  latest.current = { ...options, events, ready };
+  const { series } = useGamePlace();
+  const latest = React.useRef({ ...options, events, ready, series });
+  latest.current = { ...options, events, ready, series };
 
   const game = state.gameInstanceId ?? null;
   const [booth, setBooth] = React.useState<OpenClassicBooth | null>(null);
@@ -82,7 +87,7 @@ export const useClassicBooth = (options: Options): void => {
       setAnnouncementsSuppressed(false);
     };
     const patience = window.setTimeout(goWithout, PATIENCE_MS);
-    loadBooth()
+    loadBooth(() => latest.current.series)
       .catch((error: unknown) => {
         appLog.warn("[announcer] the recorded announcer is not available:", error);
         return null;

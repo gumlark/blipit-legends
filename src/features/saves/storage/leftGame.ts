@@ -18,6 +18,8 @@ export type LeftGame = Required<
     stored: boolean;
     name: string;
     createdAt: number;
+    /** The record's own `turn` when this was noted. A lower one is of a tab that lost the game. */
+    turn?: number;
   };
 };
 

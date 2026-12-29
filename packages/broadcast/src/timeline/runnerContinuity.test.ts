@@ -2,7 +2,6 @@ import { distance, HOME, SECOND } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
@@ -16,7 +15,7 @@ import { TICKS } from "./recordedBall";
 import { ScriptDraft } from "./scriptDraft";
 
 const play = async (seed: number, pitch: number, kind: "pitch" | "steal" = "pitch") => {
-  const event = recordedGame(seed, pitch, await loadGameEngine()).findLast((e) => e.kind === kind);
+  const event = (await recordedGame(seed, pitch)).findLast((e) => e.kind === kind);
   if ((event?.kind !== "pitch" && event?.kind !== "steal") || !event.recorded?.track)
     throw Error(`Missing ${kind} in game ${seed} at pitch ${pitch}`);
   const script = buildPlayScript(event, {

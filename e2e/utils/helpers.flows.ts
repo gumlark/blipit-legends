@@ -11,6 +11,7 @@ import {
   playersV1CollectionConfig,
   teamsV1CollectionConfig,
 } from "../../src/features/customTeams/storage/schemaV1";
+import { engineGamesCollectionConfig } from "../../src/features/engineGames/storage/schema";
 import {
   eventsV1CollectionConfig,
   savesV1CollectionConfig,
@@ -190,7 +191,9 @@ export async function loadLocalSaveByName(page: Page, saveName: string): Promise
     await expect(saves).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 20_000 });
   const saveRow = page.getByTestId("saves-list-item").filter({ hasText: saveName });
-  await expect(saveRow).toBeVisible({ timeout: 15_000 });
+  // An older save is moved to the current layout: for a moment both copies are listed.
+  await expect(saveRow).toHaveCount(1, { timeout: 15_000 });
+  await expect(saveRow).toBeVisible();
   await saveRow.getByTestId("load-save-button").click();
   const failure = page.getByText(
     /^(?:This (?:older save|game|save) (?:can't|couldn't|is open|was saved|isn't)|".+" wasn't opened)/,
@@ -201,6 +204,7 @@ export async function loadLocalSaveByName(page: Page, saveName: string): Promise
 
 const collectionVersions = {
   saves: savesV1CollectionConfig.schema.version,
+  engineGames: engineGamesCollectionConfig.schema.version,
   events: eventsV1CollectionConfig.schema.version,
   teams: teamsV1CollectionConfig.schema.version,
   players: playersV1CollectionConfig.schema.version,
@@ -394,10 +398,19 @@ export async function importTeamsFixture(
   } else {
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
   }
+  await waitForStored(page, "teams", minTeams);
+}
+
+/** Waits until a collection holds at least this many documents, deleted ones included. */
+export async function waitForStored(
+  page: Page,
+  collection: keyof typeof collectionVersions,
+  atLeast: number,
+): Promise<void> {
   await expect(async () => {
-    const count = await page.evaluate(async (version) => {
+    const count = await page.evaluate(async (name) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(`rxdb-dexie-ballgame--${version}--teams`);
+        const request = indexedDB.open(name);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
@@ -408,7 +421,7 @@ export async function importTeamsFixture(
       });
       db.close();
       return count;
-    }, collectionVersions.teams);
-    expect(count).toBeGreaterThanOrEqual(minTeams);
+    }, `rxdb-dexie-ballgame--${collectionVersions[collection]}--${collection}`);
+    expect(count).toBeGreaterThanOrEqual(atLeast);
   }).toPass({ timeout: 15_000, intervals: [250, 500, 1000] });
 }

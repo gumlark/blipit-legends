@@ -3,7 +3,6 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
-import { appLog } from "@shared/utils/logger";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PitchingPlans } from "../timeline/bullpen";
@@ -13,6 +12,7 @@ import { actAt } from "../timeline/playScript";
 import { buildPregame, isUntouched } from "../timeline/pregame";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
+import { attempt } from "./attempt";
 
 /**
  * Owns presentation time. Events go in as the simulator produces them; scripts, cues and the
@@ -57,6 +57,11 @@ export interface Clip {
   talk?: readonly { t: number; beat: BoothBeat }[];
   /** Draw the strike zone and the way of the pitch. */
   zone?: boolean;
+  /**
+   * The biggest play of a finished game, shown as it stood then, under its sponsor's name. It brings
+   * back the sounds of the field and crowd, as highlights do.
+   */
+  playOfTheGame?: boolean;
 }
 
 /**
@@ -81,6 +86,7 @@ export interface ClipView {
   cover: "closing" | "closed" | "open";
   /** The clip has reached the moment its outcome was first known. */
   revealed: boolean;
+  playOfTheGame: boolean;
 }
 
 export interface DirectorSnapshot {
@@ -156,19 +162,6 @@ const sameTurn = (last: PlayEvent | null, next: PlayEvent): boolean => {
   if (next.kind !== "pitch" && next.kind !== "steal") return false;
   const ended = last.kind === "pitch" && last.result !== null && next.kind !== "steal";
   return !ended && last.batterId === next.batterId && last.pitcherId === next.pitcherId;
-};
-
-/**
- * The game waits for this picture, so a fault in how one play is shown or sounds must cost no more
- * than that: the play's outcome still becomes public and the next one still comes.
- */
-const attempt = <T>(what: string, work: () => T): T | null => {
-  try {
-    return work();
-  } catch (error) {
-    appLog.error(`[broadcast] ${what} failed:`, error);
-    return null;
-  }
 };
 
 export class Director {
@@ -294,7 +287,7 @@ export class Director {
   private clipView(): ClipView | null {
     const replay = this.replayState;
     if (!replay) return null;
-    const { script, time, from, to, rate, hold = 0, held } = replay;
+    const { script, time, from, to, rate, hold = 0, held, playOfTheGame = false } = replay;
     const closing = (to - time) / rate + hold - held < COVER.closing;
     const closed = (time - from) / rate < COVER.closed;
     const next: ClipView = {
@@ -304,6 +297,7 @@ export class Director {
       count: this.clips.length,
       cover: closed ? "closed" : closing ? "closing" : "open",
       revealed: time >= script.revealAt,
+      playOfTheGame,
     };
     const { clip } = this.current;
     const keys = Object.keys(next) as (keyof ClipView)[];
@@ -312,9 +306,10 @@ export class Director {
 
   private thrown({ thrown, revealed, revealedSeq }: DirectorSnapshot): PlayEvent | null {
     if (this.replayState) {
-      const { script, time } = this.replayState;
+      const { script, time, playOfTheGame } = this.replayState;
       // The live play goes on behind a replay; its pitch belongs to the picture that comes back.
-      const known = this.clipKind !== "highlights" || time >= (script.thrownAt ?? Infinity);
+      const isOld = this.clipKind === "highlights" || playOfTheGame;
+      const known = !isOld || time >= (script.thrownAt ?? Infinity);
       return known ? script.event : null;
     }
     const { script } = this;
@@ -353,7 +348,7 @@ export class Director {
     const keys = Object.keys(next) as (keyof DirectorSnapshot)[];
     if (keys.every((key) => next[key] === this.current[key])) return;
     this.current = next;
-    this.subscribers.forEach((notify) => notify());
+    this.subscribers.forEach((notify) => attempt("telling a view", notify));
   }
 
   enqueue(events: readonly PlayEvent[]): void {
@@ -629,6 +624,7 @@ export class Director {
   dropAutoReplay(): boolean {
     const showing = this.replayState !== null && this.clipKind === "auto";
     if (!this.coming && !showing) return false;
+    this.stopClipSounds();
     this.clearClips();
     this.publish();
     return true;
@@ -772,7 +768,7 @@ export class Director {
   private advanceReplay(dt: number): void {
     const replay = this.replayState!;
     const time = replay.time + Math.min(dt, 0.25) * replay.rate;
-    if (this.clipKind === "highlights") this.emitClipCues(replay, time);
+    if (this.clipKind === "highlights" || replay.playOfTheGame) this.emitClipCues(replay, time);
     this.emitTalk(replay, replay.time, Math.min(time, replay.to));
     if (time < replay.to) this.replayState = { ...replay, time };
     else if (replay.held < (replay.hold ?? 0))
@@ -812,11 +808,16 @@ export class Director {
     this.clipIndex = 0;
   }
 
+  /** Bat, ball and crowd of an earlier play must not ring on over the live picture. */
+  private stopClipSounds(): void {
+    if (!this.replayState) return;
+    if (this.clipKind === "highlights" || this.replayState.playOfTheGame)
+      attempt("stopping the sound", () => this.listener.onFlush?.());
+  }
+
   endReplay(): void {
     if (!this.replayState) return;
-    // Bat, ball and crowd of a highlight must not ring on over the live picture.
-    if (this.clipKind === "highlights")
-      attempt("stopping the sound", () => this.listener.onFlush?.());
+    this.stopClipSounds();
     this.clearClips();
     this.publish();
   }

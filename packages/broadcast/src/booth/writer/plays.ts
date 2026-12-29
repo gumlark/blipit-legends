@@ -2,6 +2,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
+import { outOnHit } from "../../timeline/onHits";
 import { isThrownOutTagging } from "../../timeline/tagUps";
 import type { BoothLine, BoothRequest, Energy } from "../types";
 import {
@@ -19,6 +20,7 @@ import * as closePitch from "./closePitch";
 import type { BattedBall, Booth } from "./context";
 import { asItHappens, pbp, PRIORITY, reply } from "./context";
 import type { Deck } from "./deck";
+import { fallsIn, hasNewsOnHit, newsOnHit } from "./hits";
 import { positionWord, spokenPlayer } from "./names";
 import { afterTheOuts } from "./outs";
 import { CONTACT, FLIGHT_RADIO } from "./phrases/contact";
@@ -27,6 +29,8 @@ import * as PITCH from "./phrases/pitches";
 import * as RES from "./phrases/results";
 import type { Whereabouts } from "./pitchSpot";
 import { whereabouts } from "./pitchSpot";
+import { seriesWon, winsSeries } from "./series";
+import { askedCount, askedOut } from "./swingCheck";
 import type { Tokens } from "./tokens";
 import { countWords, flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
@@ -145,6 +149,12 @@ const buntCall = (deck: Deck, event: PitchEvent, maxSeconds: number): string | n
   );
 };
 
+/** A swing he couldn't hold back and a tip the catcher held are strikes, but no clean misses. */
+const strikeBank = ({ recorded }: PitchEvent): string[] | null => {
+  if (recorded?.tip) return PITCH.TIPPED;
+  return recorded?.check ? PITCH.WENT : null;
+};
+
 const countCall = (
   booth: Booth,
   event: PitchEvent,
@@ -158,6 +168,8 @@ const countCall = (
   const tense = after.balls === 3 || after.strikes === 2;
   if (buntAttempt(event))
     return pbp(buntCall(deck, event, booth.available), full ? "engaged" : "calm", PRIORITY.call);
+  const asked = askedCount(booth, event, tense ? "engaged" : "calm");
+  if (asked.length) return asked;
   const quiet = !radio && !tense && deck.roll("quiet") < (outcome === "ball" ? 0.45 : 0.25);
   if (quiet) return [];
   const [plain, extra] =
@@ -167,7 +179,7 @@ const countCall = (
         ? [PITCH.FOUL, PITCH.FOUL_RADIO]
         : outcome === "called_strike"
           ? [PITCH.CALLED, PITCH.CALLED_RADIO]
-          : [PITCH.WHIFF, PITCH.WHIFF_RADIO];
+          : [strikeBank(event) ?? PITCH.WHIFF, strikeBank(event) ? [] : PITCH.WHIFF_RADIO];
   const same = before.balls === after.balls && before.strikes === after.strikes;
   const bank = full && !same ? PITCH.FULL_COUNT : radio ? [...plain, ...extra] : plain;
   const text = deck.draw(
@@ -297,12 +309,18 @@ const scoringLines = (
   return lines;
 };
 
-const finalCall = (booth: Booth, event: PitchEvent | StealEvent, tokens: Tokens): BoothLine[] => {
+const finalCall = (
+  booth: Booth,
+  event: PitchEvent | StealEvent,
+  tokens: Tokens,
+  room: number,
+): BoothLine[] => {
   const winner = event.after.score[0] > event.after.score[1] ? "away" : "home";
   const t: Tokens = { ...tokens };
   for (const [key, value] of Object.entries(tokens)) {
     if (key === winner || key.startsWith(`${winner}:`)) t[key.replace(winner, "winner")] = value;
   }
+  if (winsSeries(booth, event.after)) return seriesWon(booth, event.after, room);
   return pbp(booth.deck.draw(RES.FINAL_OUT, t), "electric", PRIORITY.score);
 };
 
@@ -368,6 +386,8 @@ const outcomeBank = (event: PitchEvent): readonly string[] => {
   }
   if (result === "strikeout") {
     if (outcome === "called_strike") return PITCH.STRIKEOUT_LOOKING;
+    if (recorded?.tip) return PITCH.STRIKEOUT_TIPPED;
+    if (recorded?.check) return PITCH.STRIKEOUT_WENT;
     return event.swung ? PITCH.STRIKEOUT_SWINGING : PITCH.STRIKEOUT_BUNT;
   }
   if (result === "homerun" && runs === 4) return RES.GRAND_SLAM;
@@ -384,6 +404,7 @@ const drawOutcome = (
     return buntCall(deck, event, maxSeconds);
   const caughtOff = outOnFly(event);
   return (
+    askedOut(deck, event, maxSeconds) ??
     (caughtOff && deck.draw(caughtOff, tokens, { maxSeconds })) ??
     deck.draw(outcomeBank(event), tokens, { maxSeconds })
   );
@@ -492,7 +513,11 @@ export const pitchResult = (
   // Leave room to say that a run came in, and for the score too when it ties the game or
   // changes the lead.
   const moved = hasAdvance(event);
-  const spare = event.result === "homerun" ? -TROT_SECONDS : moved ? ADVANCE_SECONDS : 0;
+  const news = !walkOff && hasNewsOnHit(event);
+  // An out on the bases can be the last one, and then who won has to be heard as well.
+  const ending = event.endsGame ? LAST_OUT_SECONDS : 0;
+  const spare =
+    event.result === "homerun" ? -TROT_SECONDS : moved || news ? ADVANCE_SECONDS + ending : 0;
   const room = !scoring ? spare : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
   const special = great
     ? deck.draw(GREAT_PLAY[great], tokens, {
@@ -508,11 +533,15 @@ export const pitchResult = (
     : afterTheOuts(booth, event, { tokens, maxSeconds: available - last });
   const isCalled = isCaught || rest !== undefined;
   const outcome = isCaught ? runnerToo(booth, event, available - room) : rest;
+  const between = isCalled ? null : fallsIn(booth, event, available - room);
+  const plain = () => drawOutcome(deck, event, tokens, available - room);
   let lines = pbp(
-    isCalled ? (outcome ?? null) : (special ?? drawOutcome(deck, event, tokens, available - room)),
-    energy,
+    isCalled ? (outcome ?? null) : (special ?? between ?? plain()),
+    between ? "excited" : energy,
     PRIORITY.call,
   );
+  // Only the single says what it was worth.
+  if (between && event.result !== "single") lines.push(...pbp(plain(), energy, PRIORITY.call));
   if (!lines.length && event.recorded?.call === "hitBatter") lines = sayHitByPitch(energy);
   // A third strike or a fourth ball that got away can also cost a runner at the plate.
   const cutDown = event.outcome === "in_play" ? undefined : outAtHome(event);
@@ -538,21 +567,37 @@ export const pitchResult = (
       const words = [...lines.map(({ text }) => text), deck.draw(bank, tokens)];
       lines = pbp(words.filter(Boolean).join(" "), energy, PRIORITY.call);
     }
-    if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+    if (event.endsGame) {
+      if (news) lines.push(...newsOnHit(booth, view, event, tokens, SHORT.maxSeconds));
+      return [...lines, ...finalCall(booth, event, tokens, booth.available - secondsFor(lines))];
+    }
     // A tie or a new leader is worth running late for.
-    const news = swings(event) ? deck.draw(scoreBank(event), tokens, SHORT) : null;
-    return news && lines.length ? [{ ...lines[0], text: `${lines[0].text} ${news}` }] : lines;
+    const late = [
+      swings(event) ? deck.draw(scoreBank(event), tokens, SHORT) : null,
+      // So is an out on the bases.
+      ...(outOnHit(event) ? newsOnHit(booth, view, event, tokens, SHORT.maxSeconds) : []).map(
+        ({ text }) => text,
+      ),
+    ].filter(Boolean);
+    return late.length && lines.length
+      ? [{ ...lines[0], text: [lines[0].text, ...late].join(" ") }]
+      : lines;
   }
-  if (walkOff) return lines;
+  if (walkOff) return [...lines, ...seriesWon(booth, event.after, available - secondsFor(lines))];
   if (event.runs > 0) {
     booth.sinceReset = 0;
     if (isRunAndOut(event)) lines.push(...outBehindTheRun(booth, tokens));
     lines.push(...scoringLines(booth, event, tokens, available - secondsFor(lines)));
   }
+  if (news) {
+    const left = available - ending - secondsFor(lines);
+    lines.push(...newsOnHit(booth, view, event, tokens, left));
+  }
   if (moved) {
     lines.push(...advanceLine(booth, view, event, tokens, available - secondsFor(lines)));
   }
-  if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+  if (event.endsGame)
+    return [...lines, ...finalCall(booth, event, tokens, booth.available - secondsFor(lines))];
   if (event.endsHalf) {
     const bank = tokens.left
       ? [...RES.LAST_OUT.stranded, ...RES.LAST_OUT.retired]
@@ -584,7 +629,8 @@ export const stealResult = (booth: Booth, event: StealEvent): BoothLine[] => {
           PRIORITY.call,
         )
       : homeOutCall(booth, tokens);
-  if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+  if (event.endsGame)
+    return [...lines, ...finalCall(booth, event, tokens, booth.available - secondsFor(lines))];
   if (event.endsHalf) {
     lines.push(
       ...pbp(booth.deck.draw(RES.LAST_OUT.retired, tokens), "engaged", PRIORITY.setup - 1),

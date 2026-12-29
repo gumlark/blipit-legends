@@ -28,6 +28,8 @@ interface Watched {
   decisions: string[];
   /** What a busy manager did besides answering. */
   extras: string[];
+  /** The play of the game came on. */
+  featured: boolean;
 }
 
 /** Game time without any news. The introductions are the longest real wait, a minute and a half. */
@@ -39,7 +41,7 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
   await page.addInitScript(
     ([quiet, busy, stopped]) => {
       localStorage.setItem("_e2eNoInningPause", "1");
-      const watched: Watched = { problems: [], decisions: [], extras: [] };
+      const watched: Watched = { problems: [], decisions: [], extras: [], featured: false };
       Object.assign(window, { watched });
       const report = (problem: string) => {
         if (!watched.problems.includes(problem)) watched.problems.push(problem);
@@ -87,7 +89,10 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
           await until(() => find("field-view") && find("manager-decision-panel"));
         }
         const waiting = find("manager-decision-panel");
-        const buttons = [...(waiting?.querySelectorAll("button") ?? [])];
+        // The button that explains the risks answers nothing.
+        const buttons = [
+          ...(waiting?.querySelectorAll("button:not([aria-expanded])") ?? []),
+        ] as HTMLButtonElement[];
         if (!buttons.length) return report("a decision went away before it was answered");
         asked = waiting;
         const chosen = buttons[watched.decisions.length % buttons.length];
@@ -128,6 +133,7 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
             scores = shown;
           }
         }
+        watched.featured ||= find("play-of-the-game") !== null;
         const panel = find("manager-decision-panel");
         if (working) return;
         if (!panel) asked = null;
@@ -148,17 +154,18 @@ const readLog = (page: Page): Promise<string[]> =>
     .locator("[data-log-index]")
     .evaluateAll((lines) => lines.map((line) => line.textContent ?? ""));
 
+const readWatched = (page: Page): Promise<Watched> =>
+  page.evaluate(() => (window as unknown as { watched: Watched }).watched);
+
 /** Plays to the end, or stops at the first problem. Both views end on the same line score. */
 const finishGame = async (page: Page, crashes: string[]) => {
   await showEveryPitch(page);
-  const readWatched = () =>
-    page.evaluate(() => (window as unknown as { watched: Watched }).watched);
   const over = page.getByTestId("bug-final");
   await expect(async () => {
-    const failed = crashes.length > 0 || (await readWatched()).problems.length > 0;
+    const failed = crashes.length > 0 || (await readWatched(page)).problems.length > 0;
     expect(failed || (await over.isVisible())).toBe(true);
   }).toPass({ timeout: 1_200_000, intervals: [1000] });
-  const watched = await readWatched();
+  const watched = await readWatched(page);
   expect([...crashes, ...watched.problems]).toEqual([]);
   await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 60_000 });
   await showEveryPitch(page);
@@ -228,7 +235,10 @@ for (const { screen, pacing, seed, managedTeam, busy = false, watching = "tv" } 
       await watchGame(page, busy);
       await startGameIn3D(page, setup);
       const shown = await finishGame(page, crashes);
-      await expect(page.getByTestId("broadcast-final")).toBeVisible();
+      await expect(page.getByTestId("broadcast-final")).toBeVisible({ timeout: 60_000 });
+      const hasTime = pacing === "realistic" || pacing === "brisk";
+      const { featured } = await readWatched(page);
+      expect(featured).toBe(hasTime && watching === "tv");
       // The finished page would go on competing with Classic for the processor.
       await page.close();
 

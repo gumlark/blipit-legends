@@ -2,7 +2,12 @@ import { advance, openSaved, saveGame } from "@blipit/engine";
 import { applyChoices, showNewGame, throwPitch } from "@feat/gameplay/context/engine";
 import { describe, expect, it } from "vitest";
 
-import { type EngineGameFixture, startEngineGame, WATCHING } from "@test/helpers/engine";
+import {
+  type EngineGameFixture,
+  gameBeforePickoffs,
+  startEngineGame,
+  WATCHING,
+} from "@test/helpers/engine";
 
 import { carryOver } from "./carryOver";
 import { gameEngine } from "./session";
@@ -97,8 +102,15 @@ describe("between-pitch sacrifice sign", () => {
   });
 
   it("stays on across two throws but refuses an old cancellation at the same pitch count", () => {
-    const game = startEngineGame(3);
-    for (let i = 0; i < 160 && game.session().running.game.now.pitchNo < 132; i++) game.pitch();
+    const game = gameBeforePickoffs(
+      ([one, two]) =>
+        one.pickoff.attempt === 1 &&
+        one.before.strikes < 2 &&
+        one.before.outs < 2 &&
+        [one, two].every(({ pickoff }) => pickoff.result === "return"),
+      { throws: 2 },
+    );
+    const { pitchNo } = game.session().running.game.now;
     const manager = { ...choices, managedTeam: game.view().atBat };
     game.send(applyChoices(manager));
     game.send(sign(game).action!);
@@ -112,7 +124,7 @@ describe("between-pitch sacrifice sign", () => {
         kind: "pickoff",
         pickoff: { attempt, result: "return" },
       });
-      expect(game.session().running.game.now.pitchNo).toBe(132);
+      expect(game.session().running.game.now.pitchNo).toBe(pitchNo);
       expect(sign(game).active).toBe(true);
     }
     expect(game.log.slice(length).join(" ")).not.toMatch(/bunt/i);

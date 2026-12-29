@@ -1,7 +1,7 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { BALL_RADIUS, distance, GRAVITY } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance, GRAVITY, HOME, yawToward } from "@blipit/scene3d/field/geometry";
 import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
-import { batSweetSpot, getMotionInfo } from "@blipit/scene3d/motion";
+import { batSweetSpot, getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import {
   flight,
@@ -12,6 +12,7 @@ import {
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { toLocal } from "@blipit/scene3d/timeline/sampling";
+import type { PitchGrip } from "@blipit/scene3d/timeline/types";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -28,10 +29,10 @@ import {
   wasHit,
 } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
-import { castFor } from "./stage";
+import { castFor, holdsRunner, HOPS_OFF_TO } from "./stage";
 
 /** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
-const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
+const PITCHES: Record<PitchGrip, { time: number; bend: Vec3 }> = {
   fastball: { time: 0.43, bend: [1.2, 5, 0] },
   sinker: { time: 0.44, bend: [3, 2.5, 0] },
   cutter: { time: 0.46, bend: [-1.2, 3, 0] },
@@ -159,7 +160,9 @@ export const deliver = (
     if (turnedFrom(actor.where(t).yaw, yaw) > 0.12) actor.face(t, yaw, Math.max(0.2, latest - t));
   }
   const recorded = recordedPitchOf(event);
-  const kind = recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
+  // A steal is shown on its own, with the pitch it came on.
+  const kind =
+    event.recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
   const signing = takeSign(draft, { set, armed: assembly.armed, vary, event, pitch: kind });
   pitcher.loop("pitch_set", set);
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
@@ -170,11 +173,19 @@ export const deliver = (
   draft.get("ump_plate").loop("umpire_ready", Math.max(0, assembly.ready - 0.5));
   for (const role of ["1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const)
     draft.get(role).loop("field_ready", Math.max(0, release - vary.range(1, 1.5)));
+  if (event.kind === "pitch" && holdsRunner(event.before)) {
+    // Off the bag as soon as the pitcher is bound for home, and set before the ball gets there.
+    const holder = draft.get("1B");
+    const t0 = Math.max(release - 0.7, holder.idleFrom);
+    const t1 = t0 + slideSeconds(distance(holder.where(t0).at, HOPS_OFF_TO));
+    holder.shuffle({ t0, t1, to: HOPS_OFF_TO, yaw: yawToward(HOPS_OFF_TO, HOME) });
+  }
   draft.get("batter").loop("bat_stance", Math.max(0, assembly.ready - 0.6));
   for (const role of ["runner_1", "runner_2", "runner_3"] as const)
     draft.actors.get(role)?.loop("runner_lead", Math.max(0, assembly.ready - 0.3));
 
-  const pitch = PITCHES[kind] ?? PITCHES.fastball;
+  const grip: PitchGrip = kind in PITCHES ? (kind as PitchGrip) : "fastball";
+  const pitch = PITCHES[grip];
   const measured = recorded?.flight;
   if (measured?.release) pitcher.reach("throwing", release, measured.release, 0.18);
   const from = measured?.release ?? pitcher.hand("throwing", release);
@@ -205,7 +216,7 @@ export const deliver = (
   if (measured?.spin) path.spin = measured.spin;
   const low = flightReaches(path, LOWEST_MITT);
 
-  draft.passToHand("P", release, { earliest: release - lead });
+  draft.passToHand("P", release, { earliest: release - lead, grip });
   let ballAt = (t: number): Vec3 => flightPosition(path, t);
   if (low === null) draft.fly(path);
   else {
@@ -400,11 +411,12 @@ export const swingAsRecorded = (
 /** Metres a second over a throw back to the mound from farther away than the plate. */
 const THROWN_BACK = 28;
 
-/** Whoever has it, mostly the catcher, lobs it back. */
-export const returnToPitcher = (draft: ScriptDraft, release: number): number => {
+/** Whoever has it, mostly the catcher, gets up and lobs it back. */
+export const returnToPitcher = (draft: ScriptDraft, soonest: number): number => {
   const last = draft.ball[draft.ball.length - 1];
   const from = last.kind === "held" ? last.by : "C";
-  if (from === "P") return release;
+  if (from === "P") return soonest;
+  const release = Math.max(soonest, draft.get(from).soonestStanding("field_toss", "release"));
   const metres = distance(draft.get(from).where(release).at, draft.get("P").where(release).at);
   const arrive = release + Math.max(1, metres / THROWN_BACK);
   draft.get("P").loop("stand", Math.max(0, release - 1));

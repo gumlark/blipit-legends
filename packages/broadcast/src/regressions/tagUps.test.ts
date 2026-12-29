@@ -51,7 +51,8 @@ describe("a runner who goes on a catch", () => {
   });
 
   it("has the organ play for a run of the home side on a fly ball, never for the visitors'", () => {
-    const scored = races.filter(({ event }) => event.runs > 0 && !event.endsGame);
+    // When a second runner is thrown out on the same play, the defense gets the noise.
+    const scored = made().filter(({ event }) => event.runs > 0 && !event.endsGame);
     for (const { event, script } of scored)
       expect(script.cues.some((cue) => cue.kind === "organ" && cue.piece === "run")).toBe(
         event.battingTeam === 1,

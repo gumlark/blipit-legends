@@ -68,7 +68,7 @@ const lookAway = (state: State, vary: Cosmetic): Look => {
 /** Seconds to stay on one subject between pitches before considering another. */
 export const MIN_LOOK = 4;
 /** How worn out a pitcher is when the cameras start to stay with him. */
-const TIRED = 0.3;
+export const TIRED = 0.3;
 
 export type Occasion = "break" | "new_batter" | "between_pitches" | "stretch";
 

@@ -3,7 +3,8 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import { scheduledTimeOfDay, type TimeOfDay } from "@blipit/league";
-import type { NewGame } from "@feat/gameplay/context/engine";
+import { MAX_WAIT_FOR_PRESS_MS, MAX_WAIT_MS } from "@feat/engineGames/storage/gameSaver";
+import type { GameEngine, NewGame } from "@feat/gameplay/context/engine";
 import { EngineGameContext, throwPitch } from "@feat/gameplay/context/engine";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
@@ -52,7 +53,7 @@ afterEach(async () => {
 });
 
 /** The game page without its controls and clock. */
-const openPage = () => {
+const openPage = (engine: GameEngine = gameEngine) => {
   const now = {} as { ctx: ContextValue; keeper: NewGameKeeper; game: NewGame | null };
   const Page: React.FunctionComponent = () => {
     now.ctx = useGameContext();
@@ -61,7 +62,7 @@ const openPage = () => {
     return null;
   };
   const { unmount } = render(
-    <GameProviderWrapper gameEngine={gameEngine}>
+    <GameProviderWrapper gameEngine={engine}>
       <Page />
     </GameProviderWrapper>,
   );
@@ -95,6 +96,49 @@ const openPage = () => {
 const stored = async () => (await EngineGameStore.read(ID))?.body.app.view;
 
 describe("useNewGameKeeper", () => {
+  it("tells that another tab has the game when it was asked for while it opened", async () => {
+    const first = openPage();
+    await first.start();
+    first.unmount();
+    const page = openPage({
+      ...gameEngine,
+      open: async (...args) => {
+        const opened = await gameEngine.open(...args);
+        return opened.ok
+          ? { ...opened, keeper: { ...opened.keeper, isTaken: () => true } }
+          : opened;
+      },
+    });
+    expect(await page.open()).toEqual({ ok: false, why: "taken" });
+    expect(page.now.game).toBeNull();
+  });
+
+  it("tells it also when that happens just before the game shows, and stores no more", async () => {
+    const first = openPage();
+    await first.start();
+    first.unmount();
+    let giveAway = () => {};
+    const page = openPage({
+      ...gameEngine,
+      open: (save, options) => {
+        giveAway = options.onTaken;
+        return gameEngine.open(save, options);
+      },
+    });
+    await act(async () => {
+      await page.now.keeper.open({ id: ID });
+      expect(page.now.game).toBeNull();
+      giveAway();
+      expect(page.now.keeper.takenId()).toBe(ID);
+    });
+    expect(page.now.keeper.taken).toMatchObject({ id: ID, name: NAME.name });
+    expect(page.now.keeper.current()).toBeNull();
+    // Bringing it back ends that.
+    expect(await page.open()).toMatchObject({ ok: true });
+    expect(page.now.keeper.taken).toBeNull();
+    expect(page.now.keeper.takenId()).toBeNull();
+  });
+
   it("lists a game as a save from its first moment", async () => {
     const page = openPage();
     await page.start();
@@ -318,6 +362,48 @@ describe("useNewGameKeeper", () => {
     await act(async () => void (id = await page.now.keeper.saveNow()));
     expect(id).toBe(ID);
     expect(page.now.keeper.notSaved).toBeNull();
+  });
+
+  it("waits for a slow save that the game itself has given up on", async () => {
+    const page = openPage();
+    await page.start();
+    await page.now.keeper.saveNow();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let answer = () => {};
+    const kept = { stored: true, unstored: [] } as const;
+    vi.spyOn(EngineGameStore, "keep").mockImplementation(
+      () => new Promise((resolve) => (answer = () => resolve({ ...kept, unstored: [] }))),
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    let id: string | null = "";
+    const saving = page.now.keeper.saveNow().then((saved) => (id = saved));
+    await act(() => vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 2));
+    expect(id).toBe("");
+    answer();
+    vi.useRealTimers();
+    await act(async () => void (await saving));
+    expect(id).toBe(ID);
+    vi.mocked(EngineGameStore.keep).mockRestore();
+  });
+
+  it("gives up on a save when the database never answers", async () => {
+    const page = openPage();
+    await page.start();
+    await page.now.keeper.saveNow();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const never = () => new Promise<never>(() => {});
+    vi.spyOn(EngineGameStore, "keep").mockImplementation(never);
+    vi.spyOn(EngineGameStore, "read").mockImplementation(never);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    let id: string | null = "";
+    const saving = page.now.keeper.saveNow().then((saved) => (id = saved));
+    await act(() => vi.advanceTimersByTimeAsync(MAX_WAIT_FOR_PRESS_MS));
+    vi.useRealTimers();
+    await act(async () => void (await saving));
+    expect(id).toBeNull();
+    expect(page.now.keeper.notSaved).toBe("failed");
+    vi.mocked(EngineGameStore.keep).mockRestore();
+    vi.mocked(EngineGameStore.read).mockRestore();
   });
 
   it("stores a game that takes the place of a save which another tab deleted", async () => {
