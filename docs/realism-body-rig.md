@@ -28,7 +28,7 @@ The baseline is staging revision `084dd98a5`. The comparison movies hold the ori
 
 ## Reproduce the checks
 
-The [plays above](../src/test/plays/README.md) are saved as the game recorded them, with the hitter’s tracking held at 0.56. An engine change plays the same seed differently, so replaying it would lose these motions. The separate live bounce check in `recordedDoubles.test.ts` finds three ground contacts by their recorded facts with the current hitting model and compares the rendered time and position.
+The [plays above](../src/test/plays/README.md) are saved as the game recorded them, with the hitter’s tracking held at 0.56 (37-254 with normal tracking). An engine change plays the same seed differently, so replaying it would lose these motions. The separate live bounce check in `recordedDoubles.test.ts` finds three ground contacts by their recorded facts with the current hitting model and compares the rendered time and position.
 
 From the appropriate workspace, run Vitest against `bodyRig.test.ts`, `bodyFit.test.ts`, `fieldersRig.test.ts`, `tagResume.test.ts`, `referee/support.test.ts`, `recordedLanding.test.ts`, `recordedDoubles.test.ts`, `followTrack.test.ts`, `runnerContinuity.test.ts` and `smoothness.test.ts`. Use the [baseball review skills](baseball-realism-review.md) for a separate real-speed review.
 
