@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T15:15:00.000Z"
+last_updated: "2026-12-29T15:42:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -252,7 +252,7 @@ development_status:
   12-29-the-ball-flies-and-is-held-like-a-real-one:
     status: review
     priority: P2
-    description: "Story 12.29: Flight and grips are in or with the merge thread (74cd48b09). Thrown balls with backspin and drag: 29552cca7, with the merge thread"
+    description: "Story 12.29: Grips are on master. Thrown balls with backspin and drag: PR 672, the eighth batch, ready"
 
   12-30-every-pitcher-has-a-form-of-his-own:
     status: in-progress
@@ -393,29 +393,27 @@ development_status:
     description: "Story 13.22: Small"
 
   13-23-a-full-park-looks-full-on-every-picture-quality:
-    status: review
-    priority: P2
-    description: "Story 13.23: 5d324f20e, with the merge thread"
+    status: done
+    description: "Story 13.23: Merged with PR 667 on 2026-12-29"
 
   13-24-a-grounds-crew-gets-the-field-ready:
     status: in-progress
     priority: P2
-    description: "Story 13.24: Approved by the owner on 2026-12-29. Started in Add a grounds crew in 3D"
+    description: "Story 13.24: Approved by the owner on 2026-12-29. PR 671, reviewed: fixes needed"
 
   13-25-a-sunset-game-turns-into-a-night-game:
-    status: review
-    priority: P2
-    description: "Story 13.25: PR 667, reviewed at 2d55fa62f. Merges after 13.23. Left: loading time on a real graphics card and a phone"
+    status: done
+    description: "Story 13.25: PR 667, merged on 2026-12-29. Before a release: time how long a sunset game loads on a real phone"
 
   13-26-the-sky-and-the-ground-match-the-weather:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 13.26: Approved by the owner on 2026-12-29. Same thread, after 13.25"
+    description: "Story 13.26: Approved by the owner on 2026-12-29. PR 674 (draft), merges after PR 671"
 
   13-27-a-tight-shot-of-the-catchers-signs:
     status: review
     priority: P2
-    description: "Story 13.27: 29552cca7, with the merge thread"
+    description: "Story 13.27: PR 672, the eighth batch, ready"
 
   13-28-players-bags-and-the-ball-sit-on-the-ground:
     status: backlog
@@ -470,7 +468,7 @@ development_status:
   13-38-hair-that-looks-like-hair-and-moves:
     status: in-progress
     priority: P2
-    description: "Story 13.38: Asked for by the owner on 2026-12-29. Being built, after 21.19"
+    description: "Story 13.38: Asked for by the owner on 2026-12-29. On PR 668 at e492fd638, reviewed: fixes needed"
 
   13-39-players-sit-in-the-parks-light:
     status: backlog
@@ -526,6 +524,11 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 13.49: LATER. Approved by the owner on 2026-12-29, for devices with WebGPU. After 13.38, once the WebGPU picture (PR 633) is chosen and merged"
+
+  13-50-the-fans-and-the-dugouts-dress-for-the-weather:
+    status: backlog
+    priority: P2
+    description: "Story 13.50: Asked for by the owner on 2026-12-29. After 13.26, in its own pull request, same thread"
 
   epic-13-retrospective:
     status: optional
@@ -641,19 +644,19 @@ development_status:
     description: "Story 14.25: PR 659, on staging since 2026-12-29. Nobody has heard how loud the new shows are"
 
   14-26-a-call-for-a-runner-who-goes-from-first-to-third:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 14.26: PR 654, a draft. After PR 646"
+    description: "Story 14.26: PR 672, the eighth batch, ready"
 
   14-27-a-reaction-when-a-ball-drops-between-two-fielders:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 14.27: The call is in PR 654. The fielders react in the picture since PR 659, on staging"
+    description: "Story 14.27: PR 672, the eighth batch, ready"
 
   14-28-playoff-and-finals-games-sound-like-it:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 14.28: PR 654, a draft. After PR 646, which changes the same files"
+    description: "Story 14.28: PR 672, the eighth batch, ready"
 
   14-29-three-takes-of-every-line-and-more-of-jim:
     status: in-progress
@@ -739,9 +742,9 @@ development_status:
     description: "Story 15.13: The owner chose Three.js only (633) on 2026-12-29, Kiss3d (635) stops. First the review fixes, then the trial of 13.40, 13.39 and 13.41"
 
   15-14-a-better-picture-on-iphones-that-can-carry-it:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 15.14: Started in Make the 3D picture look real. Needs a real iPhone before a release"
+    description: "Story 15.14: PR 672, the eighth batch, ready. Needs a real iPhone before a release"
 
   epic-15-retrospective:
     status: optional
@@ -1313,9 +1316,9 @@ development_status:
     description: "Story 21.18: PR 653, on staging since 2026-12-29"
 
   21-19-choose-a-players-face-beard-and-features:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 21.19: Asked for by the owner on 2026-12-29. PR 668, a draft, reviewed. First part of 23.15"
+    description: "Story 21.19: Asked for by the owner on 2026-12-29. PR 668 without its newer moving hair, in PR 672, the eighth batch, ready. First part of 23.15"
 
   21-26-new-hair-and-beards-for-everyone-once:
     status: in-progress
@@ -1467,7 +1470,7 @@ development_status:
   22-25-release-a-hotfix-while-staging-holds-other-work:
     status: review
     priority: P1
-    description: "Story 22.25: Built and reviewed on claude/hotfix-path-1229. Its first real run on GitHub is still to come"
+    description: "Story 22.25: In PR 672, the eighth batch, ready. Its first real run on GitHub is still to come"
 
   epic-22-retrospective:
     status: optional
@@ -1582,9 +1585,9 @@ development_status:
     description: "Story 24.7: PR 658, on staging since 2026-12-29. The game asks in its own window instead of the browser's"
 
   24-8-the-newest-tab-gets-the-game:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 24.8: Asked for by the owner on 2026-12-29. Being built by Improve screens for new users"
+    description: "Story 24.8: Asked for by the owner on 2026-12-29. PR 672, the eighth batch, ready"
 
   24-9-backup-and-restore-without-hunting-for-tabs:
     status: backlog

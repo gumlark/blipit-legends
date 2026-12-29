@@ -665,6 +665,18 @@ From the owner's question on 2026-12-29 whether perfect hair has to wait for Web
 - **Done when:** On devices with WebGPU, a player in a close-up has tens of thousands of single hairs, in his beard and eyebrows too. They move on the graphics card, let light through and shade each other. Without WebGPU, and in wide shots, the hair of 13.38 stays, and the change between the two can't be seen. The frame rate holds on the WebGPU devices that are chosen, and memory is measured.
 - **Order:** After 13.38 and the trial of 13.39 to 13.41, once the WebGPU picture (PR 633) is chosen and merged. **Owner:** Let players customize faces and beards.
 
+### Story 13.50: The fans and the dugouts dress for the weather
+
+The owner on 2026-12-29, about the weather picture (13.26): "make sure players in dugout and the fans also match the weather -- can be a follow-up in a different change". It gets its own pull request, and 13.26 doesn't wait for it. The clothes below are suggestions, not the owner's words.
+
+- **Cold:** Jackets, hoodies and beanies in the stands and the dugouts, long sleeves under jerseys, and breath you can see in the evening.
+- **Hot:** Short sleeves, sunglasses, and fans who fan themselves.
+- **Damp:** Ponchos in the stands and a few closed umbrellas. No rain falls and nobody holds up an umbrella; that comes with 18.31 and 18.32.
+- **On the field:** Pitchers, batters and fielders stay in legal uniform. Pitchers wear nothing that could distract a batter.
+- **Done when:** On a cold, a mild, a hot and a damp day, by day and at night, the clothes in the stands and in both dugouts fit the temperature that the game shows (14.24), with a mix of people and never all alike. The same game always looks the same, also in a replay and after a reload. Coming out of the dugout to bat or to field, a player has his jacket off before he is on the field, and nobody changes clothes in view. Hats, hoods and ponchos don't cut through hair, faces, seats or neighbors, and a player's chosen hair, beard and gear (21.19, 21.20) still show. The names on jerseys and the signs stay readable. No play and no number changes. The frame rate, triangles, downloads and the time to the first picture don't get worse, measured before and after on Low and High.
+- **Depends on:** 13.26
+- **Agree on files with:** Make the 3D picture look real (the crowd) and Let players customize faces and beards (hair and gear). **Owner:** Make the 3D sky match the weather.
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
