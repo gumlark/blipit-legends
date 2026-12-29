@@ -7,6 +7,17 @@ const run = (governor: FrameGovernor, seconds: () => number, windows: number) =>
 };
 
 describe("FrameGovernor", () => {
+  it("discards a pending slowdown trial when the viewer sets a new ceiling", () => {
+    const governor = new FrameGovernor({ min: 1.5, max: 2.25 }, () => {});
+    run(governor, () => 1 / 20, 1);
+    expect(governor.ratio).toBeLessThan(2.25);
+    governor.setLimits({ min: 0.75, max: 1.125 });
+    run(governor, () => 1 / 20, 1);
+    expect(governor.ratio).toBeLessThan(1.125);
+    run(governor, () => 1 / 60, 12);
+    expect(governor.ratio).toBe(1.125);
+  });
+
   it("keeps full sharpness while the device keeps up", () => {
     const apply = vi.fn();
     const governor = new FrameGovernor({ min: 1.5, max: 2.25 }, apply);

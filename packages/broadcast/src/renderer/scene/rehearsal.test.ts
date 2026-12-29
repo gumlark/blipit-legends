@@ -31,8 +31,11 @@ vi.mock("three", async (original) => {
       building();
     };
     initTexture = () => {};
-    setPixelRatio = () => {};
-    setSize = (width: number, height: number) => log.push(`size ${width}x${height}`);
+    getContext = () => ({
+      MAX_VIEWPORT_DIMS: 1,
+      getParameter: (key: number) => key === 1 ? [8192, 8192] : 8192,
+    });
+    setDrawingBufferSize = (width: number, height: number) => log.push(`size ${width}x${height}`);
     render = () => log.push("draw");
     clear = () => log.push("clear");
     dispose = () => log.push("free renderer");

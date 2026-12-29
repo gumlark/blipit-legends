@@ -48,6 +48,7 @@ import type { CrowdMusic } from "../../audio/types";
 import { closeLookOf } from "../../closePitch/closeLook";
 import { GraphicsLost } from "../../downloadProblem";
 import { gateOpen } from "../../timeline/bullpen";
+import type { RenderScale } from "../../components/settings";
 import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
 import { ActorPool, SETTING_UP } from "./ActorPool";
@@ -63,6 +64,7 @@ export interface SceneParts {
 export interface SceneOptions {
   canvas: HTMLCanvasElement;
   quality: QualityLevel;
+  renderScale?: RenderScale;
   /** Give up some sharpness when the device falls behind. Off when the viewer chose a level. */
   adaptive: boolean;
   timeOfDay: TimeOfDay;
@@ -126,6 +128,8 @@ export class BroadcastScene {
   private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
+  private scale: RenderScale;
+  private readonly maxSide: number;
   private readonly finish: PictureFinish | null;
   private readonly portraits: PortraitCamera;
   private free: FreeCamera | null = null;
@@ -191,6 +195,16 @@ export class BroadcastScene {
       park.setPortrait(id, picture);
       this.invalidate();
     });
+    this.scale = options.renderScale ?? 100;
+    const gl = renderer.getContext();
+    const viewport: Int32Array | null = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    if (!viewport) throw new Error("The graphics context was lost while checking picture size.");
+    this.maxSide = Math.min(
+      gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+      gl.getParameter(gl.MAX_TEXTURE_SIZE),
+      viewport[0],
+      viewport[1],
+    );
     this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
     options.canvas.addEventListener("webglcontextrestored", this.invalidate);
@@ -314,12 +328,34 @@ export class BroadcastScene {
     const { min, max } = PIXEL_RATIO[quality];
     const own = window.devicePixelRatio || 1;
     const screen = quality === "ultra" ? Math.max(own, ULTRA_FINER_THAN_SCREEN) : own;
-    return { min: Math.min(min, screen), max: Math.min(max, screen) };
+    const [width, height] = this.size ?? [1, 1];
+    // Keep the whole preset at 100%. Only the optional boost spends additional
+    // pixels, up to a 4K frame. Never exceed the GPU or the existing 3x ceiling.
+    const deviceLimit = this.maxSide / Math.max(width, height);
+    const base = Math.min(max, screen, deviceLimit);
+    const budget = Math.sqrt((3840 * 2160) / (width * height));
+    const ceiling = Math.min((base * this.scale) / 100, Math.max(base, budget), deviceLimit, PIXEL_RATIO.ultra.max);
+    const floor = (Math.min(min, screen) * Math.min(100, this.scale)) / 100;
+    return { min: Math.min(ceiling, floor), max: ceiling };
+  }
+
+  /** A monitor or zoom change can affect the ratio without resizing the stage. */
+  setResolution(scale: RenderScale): void {
+    this.scale = scale;
+    this.governor.setLimits(this.pixelRatios);
+  }
+
+  drawingSize(): { width: number; height: number } | null {
+    const gl = this.renderer.getContext();
+    return gl.drawingBufferWidth && gl.drawingBufferHeight
+      ? { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight }
+      : null;
   }
 
   resize(width: number, height: number): void {
     if (width < 1 || height < 1) return;
     this.size = [width, height];
+    this.governor.setLimits(this.pixelRatios);
     this.resized = true;
   }
 
@@ -328,8 +364,7 @@ export class BroadcastScene {
     if (!this.resized || !this.size) return;
     this.resized = false;
     const [width, height] = this.size;
-    this.renderer.setPixelRatio(this.governor.ratio);
-    this.renderer.setSize(width, height, false);
+    this.renderer.setDrawingBufferSize(width, height, this.governor.ratio);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }

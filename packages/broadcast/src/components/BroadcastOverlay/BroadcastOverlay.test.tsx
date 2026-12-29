@@ -751,6 +751,25 @@ describe("controls", () => {
     expect(props.onSettingsChange).not.toHaveBeenCalled();
   });
 
+  it("places 3D resolution after graphics quality and describes it without repeated announcements", () => {
+    const { props } = setup();
+    props.picture!.size = () => ({ width: 800, height: 450 });
+    press("Broadcast settings");
+    const panel = within(screen.getByTestId("broadcast-settings"));
+    const quality = panel.getByRole("combobox", { name: "Graphics quality" });
+    const resolution = panel.getByRole("combobox", { name: "3D resolution" });
+    expect(quality.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(resolution).toHaveValue("100");
+    expect(resolution).toHaveAccessibleDescription(/selected quality.*Text stays sharp/);
+    const size = panel.getByTestId("broadcast-picture-size");
+    expect(size).toHaveTextContent("800 × 450");
+    expect(size.closest('[aria-live], [role="status"]')).toBeNull();
+    fireEvent.change(resolution, { target: { value: "75" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ renderScale: 75 });
+    fireEvent.change(quality, { target: { value: "ultra" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ quality: "ultra" });
+  });
+
   it("changes sound, picture and commentary, and closes with Escape", () => {
     const { props } = setup();
     press("Broadcast settings");

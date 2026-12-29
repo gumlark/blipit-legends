@@ -26,11 +26,20 @@ vi.mock("three", async (original) => {
     setRenderTarget = () => {};
     clear = () => {};
     dispose = () => {};
-    setPixelRatio = (value: number) => {
+    getContext = () => ({
+      MAX_VIEWPORT_DIMS: 1,
+      getParameter: (key: number) => key === 1 ? [8192, 8192] : 8192,
+      drawingBufferWidth: this.width,
+      drawingBufferHeight: this.height,
+    });
+    width = 0;
+    height = 0;
+    setDrawingBufferSize = (width: number, height: number, value: number) => {
       ratio = value;
+      this.width = Math.floor(width * value);
+      this.height = Math.floor(height * value);
       calls.push("wipe");
     };
-    setSize = () => calls.push("wipe");
     render = () => calls.push("draw");
   }
   return { ...(await original<typeof import("three")>()), WebGLRenderer: Recorder };
@@ -104,7 +113,70 @@ it("never leaves a wiped canvas on screen when the size or sharpness changes", a
   scene.resize(700, 390);
   expect(calls).toEqual([]);
   scene.render(NOTHING_YET, "auto", 1 / 60);
-  expect(calls).toEqual(["wipe", "wipe", "draw"]);
+  expect(calls).toEqual(["wipe", "draw"]);
+  scene.dispose();
+});
+
+it("changes the paused picture in place and preserves the selected ceiling across rotation", async () => {
+  const scene = await open("medium");
+  scene.resize(390, 844);
+  scene.render(null, "auto", 0);
+  expect(scene.drawingSize()).toEqual({ width: 877, height: 1899 });
+  calls.length = 0;
+  scene.setResolution(75);
+  expect(calls).toEqual([]);
+  expect(scene.needsFrame).toBe(true);
+  scene.render(null, "auto", 0);
+  expect(calls).toEqual(["wipe", "draw"]);
+  expect(scene.drawingSize()).toEqual({ width: 658, height: 1424 });
+  struggle(scene);
+  scene.resize(844, 390);
+  scene.render(null, "auto", 0);
+  expect(ratio).toBe(1.125);
+  expect(scene.drawingSize()).toEqual({ width: 949, height: 438 });
+  scene.setResolution(50);
+  scene.render(null, "auto", 0);
+  struggle(scene);
+  scene.render(null, "auto", 0);
+  expect(ratio).toBe(0.75);
+  scene.setResolution(100);
+  scene.render(null, "auto", 0);
+  expect(ratio).toBe(2.25);
+  scene.dispose();
+});
+
+it("does not downscale a standard desktop at default quality or exceed the chosen scale", async () => {
+  vi.stubGlobal("devicePixelRatio", 1);
+  const scene = await open("high");
+  scene.resize(1280, 720);
+  struggle(scene);
+  scene.render(null, "auto", 0);
+  expect(ratio).toBe(1);
+  scene.setResolution(75);
+  scene.render(null, "auto", 0);
+  expect(scene.drawingSize()).toEqual({ width: 960, height: 540 });
+  scene.dispose();
+});
+
+it("uses the current display density, with GPU limits and a bounded optional boost", async () => {
+  vi.stubGlobal("devicePixelRatio", 1);
+  const scene = await open("ultra");
+  scene.resize(1280, 720);
+  scene.setResolution(125);
+  scene.render(null, "auto", 0);
+  expect(ratio).toBe(1.875);
+  vi.stubGlobal("devicePixelRatio", 3);
+  scene.setResolution(125);
+  scene.render(null, "auto", 0);
+  expect(ratio).toBe(3);
+  expect(scene.drawingSize()).toEqual({ width: 3840, height: 2160 });
+  vi.stubGlobal("devicePixelRatio", 2);
+  scene.resize(1920, 1080);
+  scene.render(null, "auto", 0);
+  expect(ratio).toBe(2);
+  scene.resize(8192, 180);
+  scene.render(null, "auto", 0);
+  expect(ratio).toBe(1);
   scene.dispose();
 });
 

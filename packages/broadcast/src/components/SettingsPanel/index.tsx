@@ -190,9 +190,9 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
         <Group>
           <GroupTitle>Picture</GroupTitle>
           <QualityField
-            quality={settings.quality}
+            settings={settings}
             picture={picture}
-            onChange={(quality) => onChange({ quality })}
+            onChange={onChange}
           />
           <OfflineSection />
         </Group>
