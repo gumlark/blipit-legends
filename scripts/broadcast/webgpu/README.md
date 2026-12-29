@@ -40,6 +40,10 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
    adapter data is possible. Keep software and hardware runs separate. A missing WebGL 2 baseline
    ends this comparison. The game remains independent.
 2. Compare day and night for Glove, Cleat and Bounce at the same sequence, tick and offset.
+   Use the Play lens for timings. Switch to Ball detail for a tracking close-up at the bounce.
+   Check that rotation and local shutter vectors match for each still. Compare red stitches,
+   leather grain and the highlight along the raised seam on both sides of the shadow.
+   A glove can hide the ball at the catch. Keep the recorded position unchanged.
    Both paths use 1280 × 720, the same lens and camera placement per shot, sRGB output and the
    broadcast film curve at exposure 1. Compare the park's sun and fill, night banks, 2048-square
    PCF shadows and soft ground patches clipped separately to the top of the bag. Each renderer
@@ -76,18 +80,18 @@ The pilot uses the real skinned pitcher and runner, glove, helmet, field photos,
 and recorded actor poses. Both paths use a single available face with base tint, vertex dyes and
 standard materials. The helmet uses its kit roughness of 0.3, cloth 0.9. The ground is a local
 flat grass and clay patch with a regulation bag. BallView supplies the same size, grounding and
-emissive intensity used in the broadcast. Compare its displayed centre and scale with the recorded
-ball. The WebGL renderer uses loadFilm, and the node renderers reproduce the same power curve
+emissive intensity used in the broadcast. Both paths use sampleBallTurn from the same script.
+The original GLSL stitches are the reference for the two Three.js node backends. The WebGL renderer uses loadFilm, and the node renderers reproduce the same power curve
 and highlight knee in TSL. Each backend captures the field and a gradient sky twice for indirect
 light, excluding players and the test card. This smaller environment omits stands and sky detail.
-The skin and uniform detail shaders, stitched seams, crowd, picture finish, strike zone and live
+The skin and uniform detail shaders, crowd, picture finish, strike zone and live
 feed are outside this comparison. The incoming motion and force call belong to the engine. No GPU result feeds a save or a
 ruling. This slice cannot establish whole-game speed, production visual parity or phone readiness.
 
 [Three.js r188](https://github.com/mrdoob/three.js/blob/r188/src/renderers/webgpu/WebGPURenderer.js)
 can reuse these meshes with either graphics backend. [Porting the remaining shaders](https://threejs.org/manual/pages/webgpurenderer)
-requires node materials and TSL for the custom hooks in characterMaterial, ground, crowd and
-baseball, plus new passes for PictureFinish, ZoneView and LiveFeed. Keep the existing renderer
+requires node materials and TSL for the custom hooks in characterMaterial, ground and crowd,
+plus new passes for PictureFinish, ZoneView and LiveFeed. Keep the existing renderer
 available until those comparisons pass.
 
 [Kiss3d](https://kiss3d.dimforge.com/) could take over scene traversal, mesh submission, camera
