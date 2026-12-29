@@ -99,6 +99,46 @@ describe("the defense", () => {
     expect(home(9)).toBeLessThan(home(3));
   });
 
+  it("never leaves an outfielder standing there with a ball he has run down", () => {
+    const gap: Launch = { speed: 45, angle: 10, spray: 36 };
+    const held = rolls(gap, { on: [false, true, false], outs: 2 }).flatMap(({ events }) => {
+      const got = events.find((e) => e.type === "fielded");
+      const threw = events.find((e) => e.type === "threw");
+      if (got?.type !== "fielded" || threw?.type !== "threw") return [];
+      return got.by === threw.by && got.effort === "running" ? [(threw.tick - got.tick) / 50] : [];
+    });
+    expect(held.length).toBeGreaterThan(ROLLS / 2);
+    expect(Math.max(...held)).toBeLessThan(1.6);
+    // He still has to stop and turn first.
+    expect(Math.min(...held)).toBeGreaterThan(0.7);
+  });
+
+  it("takes an angle that cuts off a ball in the gap, and never lets it roll by at arm's length", () => {
+    const tracked = { ...setup, tracks: true };
+    const passed: string[] = [];
+    let cutOff = 0;
+    for (const speed of [43, 45, 47])
+      for (const angle of [11, 14])
+        for (const spray of [-16, -14, -12, -10, 10, 12, 14, 16]) {
+          const { events, over } = hitBall(tracked, { speed, angle, spray });
+          const got = events.find((e) => e.type === "fielded");
+          if (got?.type !== "fielded" || got.inAir || !over.track) continue;
+          cutOff++;
+          const { who, rows, every } = over.track;
+          const [me, ball] = [who.indexOf(got.by) * 2, who.length * 2];
+          // The track counts in centimeters. Half a second later he has had to turn and chase it.
+          const wentBy = rows.some(
+            (row, i) =>
+              i * every < got.tick - 25 &&
+              row[ball + 1]! < 230 &&
+              Math.hypot(row[me]! - row[ball]!, row[me + 1]! - row[ball + 2]!) < 135,
+          );
+          if (wentBy) passed.push(`${speed} m/s at ${angle} and ${spray} degrees`);
+        }
+    expect(cutOff).toBeGreaterThan(20);
+    expect(passed).toEqual([]);
+  });
+
   it("dives, and sometimes leaps", () => {
     const events: GameEvent[] = [];
     for (let seed = 1; seed <= 900; seed++)

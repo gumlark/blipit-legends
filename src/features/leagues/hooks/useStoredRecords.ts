@@ -10,8 +10,8 @@ const NONE: never[] = [];
 /**
  * The stored records a query finds, kept up to date. Keep `query` the same object between renders.
  *
- * Use this instead of RxDB's `useLiveRxQuery` where "nothing found" is shown to the player: that
- * hook never reports that it is loading, so a page says "not found" before it has looked.
+ * Use this instead of RxDB's `useLiveRxQuery` where "nothing found" is shown to the player: it
+ * says `loading` until the first answer. After an `error` there are no records, so show that first.
  */
 export function useStoredRecords<T>(collectionName: string, query: MangoQuery<T>) {
   const collection = useRxCollection<T>(collectionName);

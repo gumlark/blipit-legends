@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { SrOnly } from "@blipit/broadcast/components/shared.styles";
 import { useHeaderAction } from "@feat/gameplay/context/headerActions";
 import type { Strategy } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -42,6 +43,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     open,
     close,
     handleSave,
+    saving,
     saveError,
     handleLoad,
     handleDelete,
@@ -95,12 +97,13 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
           <>
             <SmallButton
               data-testid="save-game-button"
-              aria-disabled={props.openingSave || undefined}
+              aria-disabled={props.openingSave || saving || undefined}
               aria-describedby={props.openingSave ? openingId : undefined}
-              onClick={props.openingSave ? undefined : handleSave}
+              onClick={props.openingSave || saving ? undefined : handleSave}
             >
-              {props.currentSaveId ? "Update save" : "Save current game"}
+              {saving ? "Saving…" : props.currentSaveId ? "Update save" : "Save current game"}
             </SmallButton>
+            <SrOnly role="status">{saving && "Saving…"}</SrOnly>
             {props.openingSave && (
               <EmptyMsg role="status" id={openingId}>
                 Opening saved game…

@@ -136,6 +136,12 @@ export const turnTime = (spot: FieldSpot, ran: number, settled = false): number 
   (settled ? 0.25 : 1) *
   (isOutfield(spot) ? clamp(ran / 18, 0, 1) * 1.15 : clamp(ran / 30, 0, 0.4));
 
+/**
+ * How much that turn differs from play to play, as a share of it. An outfielder plants and throws
+ * in one movement: with an infielder's spread he could stand there with the ball for 2.5 seconds.
+ */
+export const turnSpread = (spot: FieldSpot): number => (isOutfield(spot) ? 0.15 : 0.5);
+
 /** Seconds before a fielder is moving the right way. */
 export const firstStep = (player: Player, spot: FieldSpot): number => {
   // A pitcher has to finish the delivery first.
@@ -158,7 +164,7 @@ const RISK: Record<FieldSpot, number> = {
 /** Chance of a mistake with the glove and with the arm on an ordinary play. */
 export const mistakes = (player: Player, spot: FieldSpot): { drop: number; wild: number } => {
   const share = RISK[spot] * Math.max(0.3, 1 - glove(player) * 0.0525);
-  return { drop: 0.026 * share, wild: 0.024 * share };
+  return { drop: 0.0245 * share, wild: 0.0225 * share };
 };
 /** How often a hard chance gets away, against an average fielder. */
 export const hardMisses = (player: Player): number => clamp(1 - glove(player) * 0.014, 0.6, 1.4);

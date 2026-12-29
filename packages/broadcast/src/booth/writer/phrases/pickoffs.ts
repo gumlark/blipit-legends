@@ -17,6 +17,20 @@ export const PICKOFF = {
   automaticStrike: ["Automatic strike."],
 } as const;
 
+/** For the fastest clock, when there is no time to say more. */
+export const QUICK_MOVE = {
+  both: "Both move up!",
+  second: "He gets second!",
+  third: "He gets third!",
+} as const;
+
+export const LOOSE_RUNS = {
+  one: "A run scores!",
+  two: "Two runs are in!",
+  winning: "The winning run is home!",
+  balk: "Balk, a run scores!",
+} as const;
+
 /** Jim comments only on the call that Walt just made. */
 export const PICKOFF_COLOR = {
   second: "That's the second disengagement.",

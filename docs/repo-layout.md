@@ -237,11 +237,12 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   │   ├── styles.ts       # Baseball keyframes + Baseball styled-component
     │       │   │   └── index.tsx       # Ball animation component; key={pitchKey} restarts CSS animation
     │       │   ├── DecisionPanel/
+    │       │   │   ├── answerTime.ts   # How long a question waits: 10 s, 30 s or no limit, and whether Decision Tuning is open
     │       │   │   ├── constants.ts    # DECISION_TIMEOUT_SEC (10), NOTIF_TAG ("manager-decision")
     │       │   │   ├── DecisionButtons.tsx      # Decision action button groups per decision kind
     │       │   │   ├── notificationHelpers.ts   # showManagerNotification, closeManagerNotification
     │       │   │   ├── styles.ts       # Styled components for DecisionPanel layout + button variants (ActionButton, SkipButton, Prompt, Odds)
-    │       │   │   └── index.tsx       # Manager decision UI: prompt, buttons, 10s countdown bar
+    │       │   │   └── index.tsx       # Manager decision UI: prompt, buttons, countdown bar
     │       │   ├── Diamond/
     │       │   │   ├── index.tsx       # Baseball diamond — self-contained with FieldWrapper container
     │       │   │   └── styles.ts       # Styled components for diamond layout

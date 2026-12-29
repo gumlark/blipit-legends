@@ -216,8 +216,8 @@ class Teller {
         Object.assign(play, this.signs());
       } else if (e.type === "swing") play.swing = e;
       else if (e.type === "call") {
-        play.call = e.call;
-        if (e.deflection) play.deflection = e.deflection;
+        const { call, deflection, check, tip } = e;
+        Object.assign(play, { call, deflection, check, tip });
       } else if (e.type === "misplayed") play.misplayed.push(e);
       else if (e.type === "playOver") over = e;
       else if (e.type === "halfStart") ending.push(...halfLines(e, this.view));
@@ -269,10 +269,13 @@ class Teller {
   }
 
   /** What the next pitch was ordered to be. The engine forgets it once the play is over. */
-  private signs(): Pick<Play, "goingFrom"> {
-    const { going, bases } = this.game.now;
+  private signs(): Pick<Play, "goingFrom" | "greenLight"> {
+    const { going, bases, order } = this.game.now;
     const from = going === null ? -1 : bases.findIndex((runner) => runner?.id === going);
-    return { goingFrom: from < 0 ? null : (from as 0 | 1) };
+    return {
+      goingFrom: from < 0 ? null : (from as 0 | 1),
+      ...(order === "swing" && { greenLight: true }),
+    };
   }
 
   private decided(e: Decided, now: Situation): void {
