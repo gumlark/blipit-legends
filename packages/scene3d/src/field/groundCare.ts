@@ -1,0 +1,62 @@
+import type { GroundPoint } from "./geometry";
+import { RUBBER_DISTANCE } from "./geometry";
+
+/**
+ * What the grounds crew does to the dirt, in numbers. Mats are pulled round the rubber in lanes, so
+ * a place on the dirt is a distance from the rubber and an angle: 0 straight toward the stands on
+ * that side, a right angle toward center field. Both halves of the infield are done alike.
+ */
+
+/** Width of the steel mats, metres. */
+export const MAT_WIDTH = 1.8;
+/** Metres from whoever pulls one to the middle of it. */
+export const MAT_BEHIND = 2.1;
+
+/** Middles of the lanes, from the outer edge in, in the order a pair pulls its mats over them. */
+export const LANES = { outer: [27.8, 25.9], inner: [21.1, 23] } as const;
+/** Lanes farther out than this are done on the way out, the others on the way back. */
+export const LANE_TURN = (LANES.outer[0] + LANES.inner[0]) / 2;
+/** Where the outermost and innermost mats end, metres from the rubber. */
+export const LANE_ENDS = [LANES.inner[0] - 1.15, LANES.outer[0] + 1.15] as const;
+
+/** How far round the lanes a place is, seen from its own side of the field. */
+export const angleRound = ([x, z]: GroundPoint): number =>
+  Math.atan2(-RUBBER_DISTANCE - z, Math.abs(x));
+
+/** A spot on the dirt on one side of the field: 1 toward first base, -1 toward third. */
+export const dirtSpot = (side: 1 | -1, metres: number, angle: number): GroundPoint => [
+  side * metres * Math.cos(angle),
+  -RUBBER_DISTANCE - metres * Math.sin(angle),
+];
+
+/** The angle reached in each lane, outermost first. */
+export type LaneFronts = readonly [number, number, number, number];
+/** Beyond any angle there is: a lane done on the way out, or one not begun on the way back. */
+export const PAST_ALL = 9;
+const ALL_DONE: LaneFronts = [PAST_ALL, PAST_ALL, -1, -1];
+
+/** What the infield looks like at one moment. All shares run from 0 to 1. */
+export interface GroundCare {
+  /** Cleat marks everywhere, from freshly dragged to trodden all game. */
+  worn: number;
+  /** The same in the lanes: before the mats have come by, and after. */
+  lanes: { before: number; after: number };
+  /** How far round the lanes were pulled the last time, radians. */
+  reach: number;
+  /** Where the mats are, toward first and toward third base. */
+  swept: readonly [first: LaneFronts, third: LaneFronts];
+  /** Water on the dirt: everywhere, and in the wedge behind second base. */
+  wet: readonly [around: number, middle: number];
+  /** The first-base line has chalk from here outward, metres from home. */
+  chalkedFrom: number;
+}
+
+/** The infield as it is once everybody has gone and nothing has been played on it. */
+export const FRESH_GROUND: GroundCare = {
+  worn: 0,
+  lanes: { before: 0, after: 0 },
+  reach: Math.PI / 2,
+  swept: [ALL_DONE, ALL_DONE],
+  wet: [0, 0],
+  chalkedFrom: 0,
+};

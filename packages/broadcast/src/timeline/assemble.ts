@@ -27,6 +27,7 @@ import {
   wayOff,
   wayOut,
 } from "./dugoutWay";
+import { workInBreak } from "./groundsCrew";
 import { keepApart, spotAt } from "./keepApart";
 import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -903,6 +904,10 @@ export const assemble = (
       movable: (role, motion) => motion !== "bat_walk" || (role !== "batter" && role !== "exit_0"),
     });
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
+  if (BREAKS.has(kind) && kind !== "first_pitch") {
+    const cut = workInBreak(draft, state, { ready, pacing, before: stage?.fieldwork });
+    edited ||= cut;
+  }
   const seen = { edited, after: stage?.shot, announced: stage?.announced };
   if (!BREAKS.has(kind))
     return {

@@ -12,6 +12,7 @@ import type {
 
 import type { ScreenCall } from "../bigscreen/calls";
 import type { Vec3 } from "../field/geometry";
+import type { GroundCare } from "../field/groundCare";
 import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
 import type { Sponsor } from "../timeline/commercials";
@@ -42,7 +43,7 @@ export interface CharacterSpec {
   id: string;
   /** Only here while things are made ready; not worth fetching a face for. */
   passing?: boolean;
-  kind: "player" | "umpire" | "coach";
+  kind: "player" | "umpire" | "coach" | "crew";
   /** Size and build; an average athlete when left out. */
   physique?: Physique;
   look: TeamLook | null;
@@ -274,6 +275,8 @@ export interface Ballpark {
    * half of the play on screen, so that a replay has the sign the play had.
    */
   turnSign(half: number): void;
+  /** Shows the infield as the grounds crew and the players have left it at the moment on screen. */
+  tendGround(care: GroundCare): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

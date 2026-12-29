@@ -28,6 +28,10 @@ const PA_CHANGE_SECONDS = 6;
 /** Back on the pitching shot this long before the pitch, when there is time to be. */
 const BACK_BEFORE = { usual: 3, hurried: 2.3 };
 
+/** The one of the grounds crew whose mat the picture stays with: the camera by first base has a clear view. */
+const RAKER: ActorRole = "crew_2";
+const rakesUntil = ({ actors }: ScriptDraft): number => actors.get(RAKER)?.track.visible[1] ?? 0;
+
 /** Cameras, booth, crowd and organ for the time before the pitch. */
 export const directBuildUp = (
   draft: ScriptDraft,
@@ -49,7 +53,13 @@ export const directBuildUp = (
   // The crew's own choices, so that cutting differently never changes what the players do.
   const cuts = cosmeticFor(`cuts:${vary.next()}`);
   const { edited, after } = assembly;
-  const looks = coverWait(before, { occasion, seconds: live, vary: cuts, away: edited });
+  const looks = coverWait(before, {
+    occasion,
+    seconds: live,
+    vary: cuts,
+    away: edited,
+    crew: rakesUntil(draft) > MIN_LOOK * 2 ? RAKER : null,
+  });
   // From one picture to the same one, a jump would show.
   if (edited && looks[0].kind === after) looks[0] = crowdLook(cuts);
   // Between pitches give each subject time to register, then vary only the spare time.

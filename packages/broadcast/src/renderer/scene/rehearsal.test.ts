@@ -71,6 +71,7 @@ const park = {
   update: () => {},
   setReducedMotion: () => {},
   setScoreboard: () => false,
+  tendGround: () => {},
   turnSign: () => {},
   openGate: () => {},
   watchBall: () => {},
@@ -231,7 +232,11 @@ it("holds the paused shot only after the actual TV lens settles", async () => {
     time: 1,
     replaying: false,
     script: {
-      event: { kind: "session", seq: 1, before: { inning: 1, atBat: 0 } },
+      event: {
+        kind: "session",
+        seq: 1,
+        before: { inning: 1, atBat: 0, outs: 0, teams: ["away", "home"] },
+      },
       actors: [],
       ball: [],
       spareBalls: [],

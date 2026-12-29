@@ -13,6 +13,7 @@ import * as ground from "./clips/fieldGround";
 import { fieldLayout } from "./clips/fieldLayout";
 import { fieldShuffle } from "./clips/fieldShuffle";
 import * as wall from "./clips/fieldWall";
+import * as groundsWork from "./clips/groundsWork";
 import * as habits from "./clips/habits";
 import * as liveBall from "./clips/liveBall";
 import * as pitching from "./clips/pitching";
@@ -25,7 +26,15 @@ import * as umpiring from "./clips/umpiring";
 import { type Gait, JOG, RUN, WALK } from "./gait";
 import type { MotionName } from "./types";
 
-export type LocomotionName = "walk" | "jog" | "run" | "bat_walk" | "walk_greet" | "field_catch_run";
+export type LocomotionName =
+  | "walk"
+  | "jog"
+  | "run"
+  | "bat_walk"
+  | "walk_greet"
+  | "field_catch_run"
+  | "crew_pull"
+  | "crew_cart";
 
 export const GAITS: Record<LocomotionName, Gait> = {
   walk: WALK,
@@ -34,6 +43,8 @@ export const GAITS: Record<LocomotionName, Gait> = {
   bat_walk: WALK,
   walk_greet: WALK,
   field_catch_run: RUN,
+  crew_pull: JOG,
+  crew_cart: WALK,
 };
 export const isLocomotion = (name: MotionName): name is LocomotionName => name in GAITS;
 
@@ -161,4 +172,5 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   field_fake: liveBall.fieldFake,
   coach_wave: liveBall.coachWave,
   coach_stop: liveBall.coachStop,
+  crew_hose: groundsWork.crewHose,
 };

@@ -1,5 +1,6 @@
 import { BASES, RUBBER_DISTANCE } from "../../field/geometry";
 import { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "../../field/ground";
+import { LANE_ENDS, LANE_TURN, LANES } from "../../field/groundCare";
 import { FIELD_LOGO } from "../../field/logos";
 
 export { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS };
@@ -25,6 +26,12 @@ varying vec3 vGround;
 varying float vDirt;
 #else
 uniform sampler2D logoMap;
+// What the grounds crew has done; see GroundCare in field/groundCare.ts.
+// Cleat marks: everywhere, in the lanes before the mats and after them, and how far those went.
+uniform vec4 careWorn;
+uniform vec4 careSwept[2];
+// Water all round and behind second base, and where the chalk of the first-base line begins.
+uniform vec3 careWater;
 #endif
 float gRough;
 float gBump;
@@ -59,6 +66,21 @@ vec4 logoAt(vec2 p, vec2 ragged) {
   at += ragged / ${f(FIELD_LOGO.size)};
   if (max(abs(at.x), abs(at.y)) > 0.5) return vec4(0.0);
   return textureGrad(logoMap, (at + vec2(1.0 + side * 0.5, 0.5)) * tile, dx, dy);
+}
+
+// How trodden the infield is here. Mats go round the rubber, out along the outer lanes and back
+// along the inner ones, on both sides alike, and leave the dirt behind them smooth.
+float marksAt(float metres, float angle, vec4 fronts, float ragged) {
+  float lane = metres > ${f((LANES.outer[0] + LANES.outer[1]) / 2)} ? fronts.x
+    : metres > ${f(LANE_TURN)} ? fronts.y
+    : metres > ${f((LANES.inner[0] + LANES.inner[1]) / 2)} ? fronts.z : fronts.w;
+  // On the way back the angle left to do gets smaller.
+  float behind = metres > ${f(LANE_TURN)} ? lane - angle : angle - lane;
+  float inLanes = below(max(${f(LANE_ENDS[0])} - metres, metres - ${f(LANE_ENDS[1])}) + ragged, 0.0, 0.12);
+  // Where the mats turn round, what they have done fades out.
+  inLanes *= below((angle - careWorn.w) * metres + ragged * 3.0, 0.0, 1.4);
+  float done = smoothstep(-0.004, 0.004, behind);
+  return mix(careWorn.x, mix(careWorn.y, careWorn.z, done), inLanes);
 }
 #endif
 
@@ -152,6 +174,18 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float drag_ = texture2D(detailMap, vec2(swept * 0.9, atan(sweep.x, sweep.y) * 0.8)).g;
   float lanes = texture2D(detailMap, vec2(swept * 0.16, atan(sweep.x, sweep.y) * 0.06)).g;
   float groove = sin(swept * 62.0 + near.b * 5.0) * clamp(1.0 - px * 14.0, 0.0, 1.0);
+  #ifdef BULLPEN
+  float marks = 1.0, damp = 0.0, chalkedFrom = 0.0;
+  #else
+  float round_ = atan(-sweep.y, abs(sweep.x));
+  float marks = marksAt(length(sweep), round_, sweep.x < 0.0 ? careSwept[1] : careSwept[0], ragged * 0.5);
+  float damp = mix(careWater.x, careWater.y, smoothstep(0.95, 1.1, round_ + (mid.b - 0.5) * 0.2));
+  // It dries in patches, and the last to dry are the low places.
+  damp *= smoothstep(0.0, 0.5, damp + (mid.g - 0.5) * 0.5 + (near.g - 0.5) * 0.2);
+  float chalkedFrom = careWater.z;
+  #endif
+  // Combed by the mat, and duller again with every inning that is played on it.
+  groove *= 1.8 - 0.8 * marks;
   vec3 grit = texture2D(clayPhoto, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.55).rgb * 4.0;
   clay *= (0.80 + 0.26 * drag_ + 0.14 * lanes + 0.07 * groove) * grit * mix(vec3(1.0), texture2D(clayPhoto, p * 0.09).rgb * 4.0, 0.45);
   // Cleat marks: small dark digs with a pale crumb beside them, thickest where people work.
@@ -162,13 +196,17 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float bags = min(length(vec2(a - BP, b)), min(length(vec2(a, b - BP)), length(vec2(a - BP, b - BP))));
   float busy = 0.24 + 0.7 * (1.0 - smoothstep(0.8, 3.4, min(min(home, bags), mound)));
   busy = max(busy, 0.5 * (1.0 - smoothstep(0.2, 1.1, min(abs(b), abs(a)))) );
-  float dug = step(dice.w, busy) * (1.0 - smoothstep(0.02, 0.2, px));
+  float dug = step(dice.w, busy * marks) * (1.0 - smoothstep(0.02, 0.2, px));
   clay *= 1.0 - dug * 0.42 * (1.0 - smoothstep(0.03, 0.13, length(dig * vec2(1.0, 0.42))));
   clay *= 1.0 + dug * 0.3 * (1.0 - smoothstep(0.02, 0.12, length((dig - vec2(0.13, 0.03)) * vec2(1.0, 0.5))));
   float worn = 1.0 - smoothstep(0.0, 0.9, length((p - vec2(sign(p.x) * 0.95, -0.2)) * vec2(1.4, 0.8)));
   worn = max(worn, 1.0 - smoothstep(0.0, 1.1, length((p - vec2(0.0, ${f(-RUBBER_DISTANCE + 0.5)})) * vec2(1.3, 0.8))));
   worn = max(worn, 0.7 - 0.7 * smoothstep(0.0, 1.0, length(p - vec2(0.0, 1.6))));
+  worn *= 0.25 + 0.75 * marks;
   clay *= 1.0 - 0.3 * worn * (0.6 + 0.8 * near.g);
+  // The mat turns up dirt from below that has not dried yet.
+  clay *= 0.88 + 0.12 * marks;
+  clay *= mix(vec3(1.0), vec3(0.58, 0.54, 0.52), damp);
   vec3 cinder = mix(vec3(0.110, 0.049, 0.027), vec3(0.185, 0.086, 0.047), near.g) * (0.86 + 0.28 * mid.b) * grit;
 
   vec3 color = mix(grass, cinder, track);
@@ -181,7 +219,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   // Chalk, slightly broken up by the ground beneath it.
   float wa = pixel(a), wb = pixel(b), wx = pixel(p.x), wy = pixel(p.y);
   float outOfBox = step(1.45, home);
-  float lineA = band(b - 0.051, 0.051, wb) * step(0.0, a) * step(0.3, wall);
+  float lineA = band(b - 0.051, 0.051, wb) * step(chalkedFrom, a) * step(0.3, wall);
   float lineB = band(a - 0.051, 0.051, wa) * step(0.0, b) * step(0.3, wall);
   float chalk = max(lineA, lineB) * outOfBox;
   vec2 q = vec2(abs(p.x), p.y + ${f(8.5 * 0.0254)});
@@ -203,14 +241,15 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   // The batters' feet rub out the inside of the boxes and drag the chalk through the dirt.
   vec2 stand_ = abs(vec2(abs(p.x) - 0.85, p.y + 0.1)) - vec2(0.55, 0.85);
   float trodden = 1.0 - smoothstep(-0.35, 0.45, max(stand_.x, stand_.y) + (mid.b - 0.5) * 0.9);
+  trodden *= marks;
   chalk *= 1.0 - trodden * smoothstep(0.30, 0.62, near.b * 0.55 + thin * 0.45) * 0.95;
   float smear = trodden * smoothstep(0.52, 0.78, texture2D(detailMap, p * vec2(0.31, 0.62) + 0.4).b * 0.6 + near.g * 0.5);
   color = mix(color, vec3(0.50, 0.42, 0.36), smear * 0.42);
-  float dust = max(band(b - 0.05, 0.05, 0.16), band(a - 0.05, 0.05, 0.16)) * step(0.3, wall) * step(-0.1, min(a, b)) * outOfBox;
+  float dust = max(band(b - 0.05, 0.05, 0.16) * step(chalkedFrom, a), band(a - 0.05, 0.05, 0.16)) * step(0.3, wall) * step(-0.1, min(a, b)) * outOfBox;
   color = mix(color, vec3(0.62, 0.58, 0.53), dust * 0.28 * thin);
   color = mix(color, vec3(0.80, 0.79, 0.76), clamp(chalk, 0.0, 0.94));
 
-  gRough = mix(0.93, 0.97, bare);
+  gRough = mix(0.93, 0.97, bare) - 0.22 * damp * dirt * (1.0 - clamp(chalk, 0.0, 1.0));
   gBump = mix(min(blade, 0.8) * 0.8, min(grit.g, 1.6) * 0.16 + near.g * 0.3 - worn * near.b * 0.8, bare) ;
   return color;
 }

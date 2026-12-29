@@ -91,6 +91,12 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 `ActorTrack.kneeThrows` carries release times in seconds. The sampler lowers the hips, plants the opposite foot and moves the hands with the torso. This keeps the release in the throwing hand when a replay seeks to the middle of the throw.
 
+## The grounds crew
+
+- `timeline/groundsCrew.ts` says in which breaks a park's crew comes out. It depends on the home team's id and nothing else, so a park keeps its routine from game to game.
+- `field/groundCare.ts` has the lanes they drag and `GroundCare`, which is everything the dirt needs to know: how marked it is, how far each mat has come, how wet it is and how much of the first-base line is laid. `ballpark.tendGround(care)` hands it to the shader in `ballpark/groundShader.ts`. Darken wet dirt there and take the larger of two sources of water, so that rain and a hose don't add up.
+- An actor with the role `crew_N` and an `equipment.tool` (`mat`, `hose` or `cart`) gets its gear from `renderer/scene/CrewGear.ts`, made in code. A mat follows the path of whoever pulls it (`draggedBehind` in `timeline/sampling.ts`), folded on the grass and spread on the dirt.
+
 ## Tests
 
 ```bash

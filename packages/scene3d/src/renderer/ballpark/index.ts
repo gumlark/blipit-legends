@@ -188,6 +188,7 @@ const assemble = (
     setLivePicture: board.setLivePicture,
     openGate: fences.openGate,
     turnSign: fences.turnSign,
+    tendGround: ground.tend,
     wantsLivePicture: board.wantsLivePicture,
     film: (time, camera) => {
       camera.updateMatrixWorld();

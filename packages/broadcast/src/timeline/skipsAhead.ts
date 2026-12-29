@@ -29,7 +29,7 @@ export const skipsAhead = (stage: Stage | null, { actors }: PlayScript): boolean
           role: `coach_${base}` as const,
           at: coachSpot(base),
         }));
-  const crew = (stage.umpires ?? []).map(({ role, at }) => ({
+  const crew = [...(stage.umpires ?? []), ...(stage.crew ?? [])].map(({ role, at }) => ({
     team: null,
     playerId: role,
     role,
@@ -44,7 +44,7 @@ export const skipsAhead = (stage: Stage | null, { actors }: PlayScript): boolean
   }: {
     team: StagePlayer["team"] | null;
     at: StagePlayer["at"];
-  }) => side !== null && isBelow(at, side);
+  }) => (side === null ? isBelow(at, 0) || isBelow(at, 1) : isBelow(at, side));
   const there = new Set<string>();
   for (const track of actors) {
     if (track.visible[0] > 0 || track.visible[1] <= 0) continue;

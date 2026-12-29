@@ -98,6 +98,16 @@ When a ball in the air comes down between two fielders who both came for it, and
 
 On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
 
+## The grounds crew at work
+
+`timeline/groundsRoutes.ts` holds three fixed plans, each on a clock of its own: getting the field ready before a game (drag, water, chalk), dragging in an ordinary break, and dragging farther round in the seventh-inning stretch. `timeline/groundsCrew.ts` puts the part of a plan that falls into a script in it, so the last out, a substitution and the wait for the first pitch each show the next stretch of the same work.
+
+- They never make anybody wait. A plan is moved so that the last of them is gone before the pitcher comes set. Where it doesn't fit, they stay in.
+- Players and umpires have the way, and the crew goes round them (`keepApart` with `movable`).
+- At Brisk they are picked up partway through. At Fast nobody comes out and the dirt is simply raked.
+- `timeline/groundCare.ts` works out what the dirt looks like from the inning, the outs and the plan alone. A reopened game and a replay get the same field, with nothing saved.
+- The crew has roles `crew_0` to `crew_5` and no team. Other jobs, such as pulling a tarp, can be further plans of the same kind.
+
 ## 3D resolution
 
 In **Broadcast settings → Picture**, **Graphics quality** controls detail such as shadows and spectators. **3D resolution** changes the width and height drawn for that preset. It leaves the score, captions and controls at the same size. Try 75% or 50% to draw fewer pixels. At 100%, the picture starts at the selected preset’s pixel dimensions. Those can differ from the screen’s native resolution. Automatic quality can still reduce resolution if frames slow down.

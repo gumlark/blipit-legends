@@ -16,6 +16,7 @@ import type {
   ActorRole,
   ActorSegment,
   ActorTrack,
+  Fieldwork,
   PathKey,
   ReachConstraint,
   ShotKind,
@@ -51,6 +52,9 @@ export interface Stage {
   players: StagePlayer[];
   /** Umpires who have left their posts for a play. */
   umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
+  /** The grounds crew, on the clock of the next play, and those of them on the field. */
+  fieldwork?: Fieldwork;
+  crew?: { role: ActorRole; at: GroundPoint }[];
   /** Whose coaches are in their boxes: nobody's between two halves, until the next one starts. */
   coaches?: 0 | 1;
   /** The last script showed a change the booth has news of, such as a new pitcher or a shift. */
@@ -94,7 +98,7 @@ const exitWalk = (track: ActorTrack, t: number, team: 0 | 1): StagePlayer["exitW
 };
 
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
-  const { event } = script;
+  const { event, fieldwork } = script;
   const last = script.ball[script.ball.length - 1];
   const halfOver = "endsHalf" in event && event.endsHalf;
   // Whoever has a ball at that moment, or is about to catch it.
@@ -171,6 +175,10 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   return {
     players,
     umpires,
+    fieldwork: fieldwork && { ...fieldwork, since: fieldwork.since - t },
+    crew: script.actors
+      .filter(({ role, visible }) => role.startsWith("crew_") && visible[0] <= t && t < visible[1])
+      .map((track) => ({ role: track.role, at: sampleRoot(track, t).at })),
     coaches: posted?.team ?? undefined,
     announced: isSubstitution(event) || event.kind === "defensive_shift",
     shot: script.shots.filter((shot) => shot.t <= t).pop()?.kind,

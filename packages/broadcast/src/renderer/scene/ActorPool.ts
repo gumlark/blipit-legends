@@ -82,13 +82,15 @@ export class ActorPool {
   private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
     const { team, playerId, equipment, throws } = track;
     const own = playerId ?? track.role;
-    const id = team === null ? `ump:${own}` : personId(script.event.before, team, own);
+    const crew = track.role.startsWith("crew_");
+    const id =
+      team === null ? `${crew ? "crew" : "ump"}:${own}` : personId(script.event.before, team, own);
     const staff = track.role.startsWith("coach_") || isPenCatcher(track.role);
     return {
       id,
       physique: track.physique,
-      kind: team === null ? "umpire" : staff ? "coach" : "player",
-      look: team === null ? null : this.looks[team],
+      kind: crew ? "crew" : team === null ? "umpire" : staff ? "coach" : "player",
+      look: crew ? this.looks[1] : team === null ? null : this.looks[team],
       ...this.shirts.wornBy(track, script),
       head: equipment.head,
       earFlap: equipment.earFlap,

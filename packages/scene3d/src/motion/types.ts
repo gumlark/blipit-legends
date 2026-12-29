@@ -109,6 +109,11 @@ export type MotionName =
   | "jog"
   | "run"
   | "walk_greet"
+  // The grounds crew: pulling something along behind, and pushing a cart
+  | "crew_pull"
+  | "crew_cart"
+  // The grounds crew, watering
+  | "crew_hose"
   // Everyone
   | "stand"
   | "celebrate"

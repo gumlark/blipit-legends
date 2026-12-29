@@ -15,6 +15,7 @@ import { crowdWaits } from "./crowdBefore";
 import { directBuildUp, directContact, directResult, showFeeling, talkUntil } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
 import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
+import { carryOn } from "./groundsCrew";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
@@ -115,6 +116,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
               : 0.5;
     if (!stage || stage.coaches === event.battingTeam) keepCoaches(draft, event.battingTeam);
     addUmpires(draft, stage, { ready: seconds, edits: pacing !== "realistic" });
+    carryOn(draft, stage?.fieldwork, seconds);
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);

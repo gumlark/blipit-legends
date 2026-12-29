@@ -56,6 +56,7 @@ const ROAD_GRAY = fromHex(ROAD_GRAY_HEX);
 const UMPIRE_SHIRT = 0x1c2230;
 const UMPIRE_SLACKS = 0x4b4e54;
 const BLACK = 0x17181b;
+const KHAKI = 0xa8946f;
 
 const luminance = (hex: number) => {
   const c = new Color(hex);
@@ -130,18 +131,22 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const secondary = umpire ? BLACK : parseColor(spec.look!.secondary, 0xb3202c);
   // Home wears white. Visitors wear their color, or gray when that color could pass for white.
   const road = fromHex(roadJersey(`#${primary.toString(16).padStart(6, "0")}`));
-  const cloth = umpire ? UMPIRE_SHIRT : spec.look!.home ? HOME_WHITE : road;
-  const slacks = umpire ? UMPIRE_SLACKS : spec.look!.home ? HOME_WHITE : ROAD_GRAY;
+  // The grounds crew: a plain shirt in the club's color, work pants and dark shoes.
+  const crew = spec.kind === "crew";
+  const shirt = crew ? primary : spec.look?.home ? HOME_WHITE : road;
+  const pants = crew ? KHAKI : spec.look?.home ? HOME_WHITE : ROAD_GRAY;
+  const cloth = umpire ? UMPIRE_SHIRT : shirt;
+  const slacks = umpire ? UMPIRE_SLACKS : pants;
   const accent = contrasting(primary, secondary, 0xf5f5f2);
   const trim = umpire ? 0xb9bcc0 : letterColor(cloth, primary, secondary);
-  const piping = umpire ? slacks : contrasting(slacks, primary, secondary);
+  const piping = umpire || crew ? slacks : contrasting(slacks, primary, secondary);
   const sleeve = identity.sleeves === "both" && !umpire;
   const gloves = spec.head === "helmet" && identity.battingGloves && !umpire;
   const bare: Paint = { base: identity.skin, trim: identity.skin };
 
-  const edged = !umpire && trimmingOf(spec.look!)[1] > 0;
+  const edged = !umpire && !crew && trimmingOf(spec.look!)[1] > 0;
   // Most cleats are black or white; some match the club.
-  const shoes = umpire ? "black" : identity.shoeShade;
+  const shoes = umpire || crew ? "black" : identity.shoeShade;
   const cleats = { black: BLACK, club: primary, light: 0xe4e4e2 }[shoes];
   const panel = umpire ? 0x26272a : shoes === "light" ? primary : 0xe4e4e2;
 
@@ -151,7 +156,7 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
 
   return {
     ...pieces(spec, identity),
-    trimming: umpire ? [0, 1, 0] : trimmingOf(spec.look!),
+    trimming: umpire ? [0, 1, 0] : crew ? [0, 0, 0] : trimmingOf(spec.look!),
     paints: {
       arm: sleeve ? { base: primary, trim: primary, covers: true } : bare,
       hand: gloves
@@ -161,7 +166,7 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
       collar: { base: umpire || !edged ? cloth : trim, trim, rough: 0.9 },
       undershirt: { base: primary, trim: primary, rough: 0.9 },
       pants: { base: slacks, trim: piping },
-      belt: { base: umpire ? BLACK : piping, trim: slacks },
+      belt: { base: umpire || crew ? BLACK : piping, trim: slacks },
       metal: { base: 0xb9bcc0, trim: 0xb9bcc0, metal: 0.9 },
       sock: { base: primary, trim: accent },
       shoe: { base: cleats, trim: panel },

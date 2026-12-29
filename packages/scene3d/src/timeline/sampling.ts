@@ -62,6 +62,8 @@ const LOCOMOTION: ReadonlySet<MotionName> = new Set([
   "bat_walk",
   "walk_greet",
   "field_catch_run",
+  "crew_pull",
+  "crew_cart",
 ]);
 export const isLocomotion = (motion: MotionName): boolean => LOCOMOTION.has(motion);
 
@@ -146,7 +148,7 @@ const segmentIndex = (segments: ActorSegment[], t: number): number => {
 };
 
 /** Gaits that are one and the same at a given speed, so a change of name is not a change of step. */
-const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run"]);
+const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run", "crew_pull"]);
 /** Starts that end in the stride a run begins with, and what can take over from a run's last one. */
 const INTO_RUN = new Set<MotionName>([
   ...RUNS,
@@ -358,6 +360,13 @@ const alongPath = (track: ActorTrack, distance: number): { at: GroundPoint; yaw:
     yaw: turnBy(a.yaw ?? 0, b.yaw ?? a.yaw ?? 0, k),
   };
 };
+
+/** Where something is that is dragged along `metres` behind somebody, the way they came. */
+export const draggedBehind = (
+  track: ActorTrack,
+  t: number,
+  metres: number,
+): { at: GroundPoint; yaw: number } => alongPath(track, sampleRoot(track, t).travelled - metres);
 
 /** Metres before the end of a path over which the feet take up the facing it ends in. */
 const ARRIVING = 0.3;
