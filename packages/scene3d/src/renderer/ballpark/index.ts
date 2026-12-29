@@ -174,8 +174,12 @@ const assemble = (
       board.update(time, still, camera);
     },
     react: crowd.react,
-    keepTime: crowd.keepTime,
+    keepTime: (music) => {
+      crowd.keepTime(music);
+      board.keepTime(music);
+    },
     setScoreboard: board.show,
+    hearScreen: board.hear,
     watchBall: (at, soon) => {
       crowd.setFocus(at);
       crowd.expect(soon);

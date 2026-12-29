@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { showFor } from "../../bigscreen";
 import { SPONSORS } from "../../timeline/commercials";
 import type { Pacing } from "../../timeline/types";
 import type { BoardStats, ScoreboardFeed } from "../types";
-import { createProgramme, showBefore, wantsNoise } from "./screenShow";
+import { createProgramme, wantsNoise } from "./screenShow";
 
 const STATS: BoardStats = {
   runs: [[], []],
@@ -105,28 +104,9 @@ describe("the big screen's programme", () => {
     expect(programme.at(10).page.kind).not.toBe("shout");
   });
 
-  it("puts on one race and one cap game a night, never during the stretch", () => {
-    const seen = new Set<string>();
-    for (let game = 0; game < 60; game++) {
-      const shows: string[] = [];
-      for (let inning = 1; inning <= 9; inning++)
-        for (const half of [0, 1] as const) {
-          const seed = showBefore({ ...feed({ inning, half }), game: String(game) });
-          if (!seed) continue;
-          expect([inning, half]).not.toEqual([7, 1]);
-          shows.push(showFor(seed));
-          seen.add(seed);
-        }
-      expect(shows.sort()).toEqual(["caps", "derby"]);
-    }
-    expect(seen.size).toBe(120);
-  });
-
   it("fits the show into the break, after the score, and drops it for the next pitch", () => {
-    const at = [...Array(18).keys()]
-      .map((n) => ({ inning: 1 + (n >> 1), half: (n % 2) as 0 | 1 }))
-      .find((when) => showBefore({ ...feed(when), game: "g" }))!;
-    const before = { inning: at.half ? at.inning : at.inning - 1, half: (1 - at.half) as 0 | 1 };
+    const before = { inning: 4, half: 1 } as const;
+    const at = { inning: 5, half: 0, show: "caps" } as const;
     const play = (pacing: Pacing) => {
       const programme = createProgramme();
       programme.follow({ ...feed({ ...before, outs: 2 }), game: "g", pacing }, 0);
@@ -135,7 +115,7 @@ describe("the big screen's programme", () => {
     };
     const calm = play("realistic");
     expect(calm.at(12).page.kind).toBe("break");
-    expect(calm.at(16).page).toMatchObject({ kind: "show", seconds: 16 });
+    expect(calm.at(16).page).toMatchObject({ kind: "show", show: "caps", seconds: 16 });
     expect(calm.at(40).page.kind).toBe("break");
     calm.follow({ ...feed({ ...at, balls: 1 }), game: "g" }, 20);
     expect(calm.at(20).page.kind).toBe("batter");
@@ -165,22 +145,37 @@ describe("the big screen's programme", () => {
   it("asks for noise only when it matters, and only a few times a game", () => {
     const big = feed({ half: 0, strikes: 2, outs: 2, inning: 8 });
     expect(wantsNoise(big)).toBe(true);
+    expect(wantsNoise({ ...big, strikes: 1 })).toBe(false);
     expect(wantsNoise({ ...big, half: 1 })).toBe(false);
-    expect(wantsNoise({ ...big, outs: 1 })).toBe(false);
     expect(wantsNoise({ ...big, score: [9, 0] })).toBe(false);
-    expect(wantsNoise({ ...big, inning: 2 })).toBe(false);
-    expect(wantsNoise(feed({ half: 1, inning: 8, outs: 2 }, { scoringPosition: true }))).toBe(true);
+    expect(wantsNoise({ ...big, inning: 3 })).toBe(false);
+    // Two strikes are enough late on, or with a runner in scoring position.
+    expect(wantsNoise({ ...big, outs: 0 })).toBe(true);
+    expect(wantsNoise({ ...big, outs: 0, inning: 5 })).toBe(false);
+    const jam = { scoringPosition: true };
+    expect(wantsNoise(feed({ half: 0, strikes: 2, inning: 5 }, jam))).toBe(true);
+    // A rally: with two outs, or whenever the home side is not ahead.
+    expect(wantsNoise(feed({ half: 1, inning: 8, outs: 2, score: [1, 3] }, jam))).toBe(true);
+    expect(wantsNoise(feed({ half: 1, inning: 5, score: [2, 1] }, jam))).toBe(true);
+    expect(wantsNoise(feed({ half: 1, inning: 5, score: [1, 2] }, jam))).toBe(false);
 
     const programme = createProgramme();
-    let asked = 0;
-    for (let i = 0; i < 40; i++) {
-      programme.follow(big, i * 60);
-      if (programme.at(i * 60 + 1).page.kind === "noise") asked++;
-      // The pitch is thrown: the request is over.
-      programme.follow({ ...big, strikes: 1 }, i * 60 + 3);
-      expect(programme.at(i * 60 + 3).page.kind).toBe("batter");
-    }
-    expect(asked).toBe(4);
+    const turns: number[] = [];
+    const play = (inning: number, from: number) => {
+      for (let i = from; i < from + 40; i++) {
+        programme.follow({ ...big, inning }, i * 60);
+        const { page } = programme.at(i * 60 + 1);
+        if (page.kind === "noise") turns.push(page.turn);
+        // The pitch is thrown: the request is over.
+        programme.follow({ ...big, inning, strikes: 1 }, i * 60 + 3);
+        expect(programme.at(i * 60 + 3).page.kind).toBe("batter");
+      }
+    };
+    play(5, 0);
+    expect(turns).toEqual([0, 1, 2]);
+    // Some are kept for the end, when they are needed most.
+    play(8, 40);
+    expect(turns).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 });
 
@@ -223,15 +218,8 @@ describe("the joke commercials", () => {
   });
 
   it("never takes the place of a show", () => {
-    for (let game = 0; game < 40; game++)
-      for (let inning = 2; inning <= 9; inning++) {
-        const next = feed({ inning, half: 0, game: `g${game}`, commercial: "gumlark" });
-        if (!showBefore(next)) continue;
-        const programme = createProgramme();
-        programme.follow(feed({ inning: inning - 1, half: 1, outs: 2, game: `g${game}` }), 0);
-        programme.follow(next, 10);
-        expect(kinds(programme, 10, 40)).toEqual(["break", "show"]);
-      }
+    const programme = goToBreak({ show: "derby" });
+    expect(kinds(programme, 10, 40)).toEqual(["break", "show"]);
   });
 
   it("waits for a voice that will read it, and follows its three lines", () => {

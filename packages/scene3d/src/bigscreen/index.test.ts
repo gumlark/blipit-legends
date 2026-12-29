@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { drawShow, showFor, type ShowFrame } from ".";
+import { callsIn, drawShow, type ShowFrame } from ".";
+import { handsAt } from "./clap";
+import { loudnessAt } from "./meter";
 import { recorder } from "./recorder.testHelper";
 
-const seedFor = (kind: "derby" | "caps"): string => {
-  let i = 0;
-  while (showFor(`game-${i}`) !== kind) i++;
-  return `game-${i}`;
+const KINDS = ["derby", "caps", "clap", "meter"] as const;
+
+const ENDINGS = {
+  derby: "WINS!",
+  caps: "IT WAS NUMBER",
+  clap: "THANK YOU!",
+  meter: "THAT IS LOUD!",
 };
 
 const frame = (over: Partial<ShowFrame>): ShowFrame => ({
@@ -14,6 +19,7 @@ const frame = (over: Partial<ShowFrame>): ShowFrame => ({
   height: 432,
   time: 0,
   duration: 12,
+  show: "derby",
   seed: "game",
   park: "Harbor Light Park",
   home: "Tides",
@@ -31,15 +37,7 @@ const shows = (calls: string[], text: string): boolean =>
   calls.some((call) => call.startsWith("fillText(") && call.includes(text));
 
 describe("the big screen", () => {
-  it("runs the derby about two times in three", () => {
-    const seeds = Array.from({ length: 3000 }, (_, i) => `game-${i}`);
-    const share = seeds.filter((seed) => showFor(seed) === "derby").length / seeds.length;
-    expect(share).toBeGreaterThan(0.62);
-    expect(share).toBeLessThan(0.71);
-  });
-
-  it.each(["derby", "caps"] as const)("draws %s cleanly at any length and time", (kind) => {
-    const seed = seedFor(kind);
+  it.each(KINDS)("draws %s cleanly at any length and time", (show) => {
     for (const duration of [4, 5.5, 8.9, 9, 13, 30, 60])
       for (const [width, height] of [
         [1024, 432],
@@ -48,34 +46,63 @@ describe("the big screen", () => {
       ] as const)
         for (let part = -0.1; part <= 1.3; part += 0.035) {
           const { g, depth, calls } = recorder();
-          drawShow(g, frame({ seed, duration, width, height, time: part * duration }));
+          drawShow(g, frame({ show, duration, width, height, time: part * duration }));
           expect(depth()).toBe(0);
-          expect(calls.length).toBeGreaterThan(50);
+          expect(calls.length).toBeGreaterThan(40);
         }
   });
 
-  it.each(["derby", "caps"] as const)("ends %s in time and holds the last picture", (kind) => {
-    const seed = seedFor(kind);
+  it.each(KINDS)("ends %s in time and holds the last picture", (show) => {
     for (const duration of [4, 7, 20, 60]) {
-      const last = callsFor({ seed, duration, time: duration });
-      expect(shows(last, kind === "derby" ? "WINS!" : "IT WAS NUMBER")).toBe(true);
-      expect(callsFor({ seed, duration, time: duration + 100 })).toEqual(last);
+      const last = callsFor({ show, duration, time: duration });
+      expect(shows(last, ENDINGS[show])).toBe(true);
+      expect(callsFor({ show, duration, time: duration + 100 })).toEqual(last);
     }
   });
 
   it("draws the same moment the same way in any order", () => {
     const { g, calls } = recorder();
-    const seed = seedFor("derby");
-    for (const time of [9, 2, 5]) drawShow(g, frame({ seed, time }));
-    expect(calls.slice(-callsFor({ seed, time: 5 }).length)).toEqual(callsFor({ seed, time: 5 }));
+    for (const time of [9, 2, 5]) drawShow(g, frame({ time }));
+    expect(calls.slice(-callsFor({ time: 5 }).length)).toEqual(callsFor({ time: 5 }));
   });
 
   it("copes with a missing name, odd colors and an empty canvas", () => {
     for (const time of [0, 5, 12])
-      for (const kind of ["derby", "caps"] as const)
+      for (const show of KINDS)
         expect(() =>
-          callsFor({ seed: seedFor(kind), time, home: "", park: "", colors: ["#fff", "teal"] }),
+          callsFor({ show, time, home: "", park: "", colors: ["#fff", "teal"] }),
         ).not.toThrow();
     expect(callsFor({ width: 0 })).toEqual([]);
+  });
+
+  it("brings the hands together on every clap of the organ, and nowhere else", () => {
+    const claps = [3, 3.6, 5];
+    const apart = (time: number) => handsAt(claps, time).apart;
+    expect(claps.map(apart)).toEqual([0, 0, 0]);
+    expect([2.7, 3.3, 4.5, 5.5].map(apart)).toEqual([1, 1, 1, 1]);
+    expect(callsFor({ show: "clap", time: 5, claps })).not.toEqual(
+      callsFor({ show: "clap", time: 5, claps: [3, 3.6, 5.4] }),
+    );
+    // Without an organ the hands keep their own time.
+    expect(callsFor({ show: "clap", time: 5, claps: [] })).toEqual(
+      callsFor({ show: "clap", time: 5 }),
+    );
+  });
+
+  it("asks the crowd for more and more, while the needle climbs, sags and tops out", () => {
+    expect(callsIn("derby", 16)).toEqual([]);
+    expect(callsIn("caps", 16)).toEqual([]);
+    for (const duration of [4, 8, 16]) {
+      const calls = callsIn("meter", duration);
+      expect(calls.map(({ call }) => call)).toEqual(["warm", "loud", "loudest"]);
+      const [warm, loud, loudest] = calls.map(({ at }) => at) as [number, number, number];
+      const level = (time: number) => loudnessAt(time, duration);
+      expect(level(warm)).toBe(0);
+      expect(level(warm + (loud - warm) * 0.72)).toBeGreaterThan(level(loud) + 0.05);
+      expect(level(loudest)).toBeGreaterThan(0.9);
+      expect(loudest).toBeLessThan(duration);
+    }
+    const [clap] = callsIn("clap", 16);
+    expect(clap).toMatchObject({ call: "clap" });
   });
 });

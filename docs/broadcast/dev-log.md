@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-29 — More shows between innings, more calls for noise
+
+- Asked for by the owner: "where is the between innings in stadium games? And maybe some make some noise things for the crowd midgame?" Two new shows join the race and the cap game: a clap-along, and a noise meter whose needle climbs, sags and climbs again.
+- `scene3d/src/timeline/shows.ts` decides which break has which, from the game alone: seven shows a game, never in the stretch, a commercial's or a promo's break, and three of the breaks from the second to the sixth inning stay with the organist. The feed carries it as `show`, the way it carries `commercial`.
+- A show can ask the park for something (`bigscreen/calls.ts`, `Ballpark.hearScreen`). For the clap-along the organist starts a number with claps in it, and the hands on the screen meet on those very claps, like the fans. The meter gets applause, a cheer and a roar. Only viewers in the stands hear these: on TV and radio the announcers have the break to themselves. With the music off the hands keep their own time.
+- The needle does not measure anything.
+- The call for noise during play now also comes with two strikes and a runner in scoring position, with two strikes from the eighth, and for a rally when the home side is not ahead. Never before the fourth, three times at most before the seventh and seven in all, two minutes apart. In twelve games of the new engine: three to seven a game, apart from one with none. At Realistic a rally gets an organ fanfare as well.
+- Nobody sees or hears a show at Fast or Instant, or with less movement.
+
 ## 2026-12-24 — Both teams loosen up before the game
 
 - The pregame has two acts now. In the first, `timeline/loosenUp.ts` has both teams play catch, stretch and run on their own side of the outfield during the welcome. In the second, the home side takes the field from there and the introductions go on as before.

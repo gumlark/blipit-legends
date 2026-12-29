@@ -430,6 +430,11 @@ export class BroadcastScene {
     return this.park.setScoreboard(feed);
   }
 
+  /** See `Ballpark.hearScreen`. */
+  hearScreen(listener: Parameters<Ballpark["hearScreen"]>[0]): void {
+    this.park.hearScreen(listener);
+  }
+
   setReducedMotion(reduced: boolean): void {
     this.invalidate();
     this.seat.setStill(reduced);

@@ -70,6 +70,7 @@ beforeEach(() => {
   const scene = {
     ...{
       setScoreboard,
+      hearScreen: vi.fn(),
       resize: vi.fn(),
       drawingSize: () => null,
       react: vi.fn(),

@@ -1,7 +1,7 @@
-import { type Beats, RECORDED, showFor, type ShowKind } from "../../bigscreen";
+import { type Beats, RECORDED } from "../../bigscreen";
 import type { Sponsor } from "../../timeline/commercials";
+import type { ShowKind } from "../../timeline/shows";
 import type { BoardStats, ScoreboardFeed } from "../types";
-import { pick, seedOf } from "./variety";
 
 /** Decides what the big screen shows, from nothing but the scores and counts already revealed. */
 
@@ -11,13 +11,13 @@ export type Page =
   | { kind: "welcome" }
   | { kind: "batter" }
   | { kind: "break" }
-  /** A cartoon race or game for the crowd, `seed` choosing which. */
-  | { kind: "show"; seed: string; seconds: number }
+  /** A cartoon race or game for the crowd. */
+  | { kind: "show"; show: ShowKind; seed: string; seconds: number }
   /** The joke commercial, told in time with whoever reads it. */
   | { kind: "commercial"; sponsor: Sponsor; beats: Beats }
   | { kind: "final" }
-  /** Asks the home crowd for noise. */
-  | { kind: "noise" }
+  /** Asks the home crowd for noise, in other words each time: `turn` counts from 0. */
+  | { kind: "noise"; turn: number }
   | { kind: "shout"; shout: Shout; count: number };
 
 export interface Programme {
@@ -44,36 +44,24 @@ const AD = { score: 2, hold: 3.6, least: 2 } as const;
 const LONGEST_AD = 16;
 
 /** Asking for noise too often would make it mean nothing. */
-const NOISE_REST = 150;
-const NOISE_LIMIT = 4;
+const NOISE_REST = 120;
+/** How often in a game, and how much of that before the seventh: the end needs it most. */
+const NOISE_LIMIT = { early: 3, all: 7 } as const;
 
-/** The home side needs help: a big pitch to make, or runners waiting to be driven in. */
+/**
+ * The home side needs help: a big pitch to make, or a rally to keep going. A game that is out of
+ * reach, or has hardly begun, needs none.
+ */
 export const wantsNoise = ({ stats, half, outs, strikes, inning, score }: ScoreboardFeed) => {
-  if (!stats || stats.final) return false;
-  const apart = Math.abs(score[0] - score[1]);
-  if (outs !== 2 || apart > (inning >= 7 ? 3 : 1) || inning < 4) return false;
-  return half === 0 ? strikes === 2 : stats.scoringPosition;
+  if (!stats || stats.final || inning < 4) return false;
+  const [away, home] = score;
+  if (Math.abs(away - home) > (inning >= 7 ? 4 : 2)) return false;
+  if (half === 0) return strikes === 2 && (outs === 2 || stats.scoringPosition || inning >= 8);
+  return stats.scoringPosition && (outs === 2 || home <= away);
 };
 
 /** Halves since the game began: 0 is the top of the first. */
 const halfOf = ({ inning, half }: ScoreboardFeed): number => inning * 2 + half - 2;
-/** The crowd is on its feet singing in the middle of the seventh, so no show then. */
-const STRETCH = 13;
-
-/** The show before this half, if there is one: one race and one cap game a night. */
-export const showBefore = (feed: ScoreboardFeed): string | null => {
-  const now = halfOf(feed);
-  const night = `${feed.game ?? ""}:${feed.away}:${feed.home}`;
-  const breaks: Record<ShowKind, number> = {
-    derby: 6 + Math.floor(pick(seedOf(night), 0, 71) * 6),
-    caps: 3 + Math.floor(pick(seedOf(night), 0, 72) * 3),
-  };
-  const kind = (["derby", "caps"] as const).find((name) => breaks[name] === now);
-  if (!kind || now === STRETCH) return null;
-  // Each seed belongs to one kind of show, so look for one of the right kind.
-  for (let i = 0; i < 40; i++) if (showFor(`${night}:${i}`) === kind) return `${night}:${i}`;
-  return null;
-};
 
 /** Good news for the home side between two moments of the game, the biggest first. */
 const newsIn = (before: ScoreboardFeed, after: ScoreboardFeed): Page | null => {
@@ -150,16 +138,20 @@ export const createProgramme = (): Programme => {
     show = null;
     ad = null;
     if (kind !== "break") return;
-    const seed = showBefore(feed);
     const { pacing = "realistic", commercialLine } = feed;
     if (pacing === "fast" || pacing === "instant") return;
-    if (!seed) {
+    if (!feed.show) {
       if (commercialLine === undefined) runUnread(feed, now + AD.score);
       return;
     }
     const { score, show: seconds } = BREAKS[pacing];
     const since = now + score;
-    show = { page: { kind: "show", seed, seconds }, since, until: since + seconds };
+    const seed = `${feed.game ?? ""}:${feed.away}:${feed.home}:${halfOf(feed)}`;
+    show = {
+      page: { kind: "show", show: feed.show, seed, seconds },
+      since,
+      until: since + seconds,
+    };
   };
 
   /** Takes the commercial's cues from the voice reading it. */
@@ -220,11 +212,11 @@ export const createProgramme = (): Programme => {
         // Answered: the big pitch has been thrown.
         if (special?.page.kind === "noise") special = null;
       } else if (
-        asked < NOISE_LIMIT &&
+        asked < (feed.inning < 7 ? NOISE_LIMIT.early : NOISE_LIMIT.all) &&
         now - rested > NOISE_REST &&
         !(special && now < special.until)
       ) {
-        special = { page: { kind: "noise" }, since: now, until: now + NOISE_SECONDS };
+        special = { page: { kind: "noise", turn: asked }, since: now, until: now + NOISE_SECONDS };
         rested = now;
         asked++;
       }

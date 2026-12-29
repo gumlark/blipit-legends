@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
-import { showBefore } from "../renderer/ballpark/screenShow";
 import { commercialBefore, promoBefore, SPONSORS } from "./commercials";
+import { showBefore } from "./shows";
 
 const games = Array.from({ length: 200 }, (_, i) => `game-${i}`);
 const halves = Array.from({ length: 24 }, (_, i) => ({
@@ -25,14 +25,9 @@ it("leaves the first pitch, the seventh-inning stretch and the big screen's show
   const taken = games.flatMap((game) => night(game).map(({ inning, half }) => `${inning}-${half}`));
   expect(taken).not.toContain("1-0");
   expect(taken).not.toContain("7-1");
-  const feed = { away: "AWY", home: "HOM", score: [0, 0], balls: 0, strikes: 0, outs: 0 } as const;
-  const shows = games.flatMap((game) =>
-    halves
-      .filter(({ inning, half }) => showBefore({ ...feed, game, inning, half }))
-      .map(({ inning, half }) => `${inning}-${half}`),
-  );
-  expect(shows.length).toBeGreaterThan(300);
-  expect(shows.filter((at) => taken.includes(at))).toEqual([]);
+  for (const game of games)
+    for (const { inning, half } of halves)
+      if (commercialBefore(game, inning, half)) expect(showBefore(game, inning, half)).toBeNull();
 });
 
 it("promotes one show a game, in a break without a commercial, the stretch or a show on the big screen", () => {
@@ -40,7 +35,9 @@ it("promotes one show a game, in a break without a commercial, the stretch or a 
   const promos = games.map((game) =>
     halves.flatMap(({ inning, half }) => {
       const show = promoBefore(shows, game, inning, half);
-      return show ? [{ show, inning, half, sponsor: commercialBefore(game, inning, half) }] : [];
+      if (!show) return [];
+      expect(showBefore(game, inning, half)).toBeNull();
+      return [{ show, inning, half, sponsor: commercialBefore(game, inning, half) }];
     }),
   );
   expect(promos.every((night) => night.length === 1 && night[0]!.sponsor === null)).toBe(true);

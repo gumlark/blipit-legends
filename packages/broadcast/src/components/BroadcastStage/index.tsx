@@ -57,6 +57,7 @@ import { useDocumentHidden } from "../useDocumentHidden";
 import { useFullscreen } from "../useFullscreen";
 import { usePlaysUnseen } from "../usePlaysUnseen";
 import { scoreboardFeed } from "./boardStats";
+import { answerNoise, answerScreen } from "./crowdAnswers";
 import { excitementOf } from "./excitement";
 import { Loading, StageFrame } from "./styles";
 
@@ -413,11 +414,24 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     const about = { game: currentSeedStr(), pacing: settings.pacing, moment, commercialLine };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
-    if (!wantsNoise || onScreen !== shown) return;
-    scene.react("applause", 0.9, 1);
-    sound.audio()?.playCrowd("applause", 0.9, 1);
+    if (wantsNoise && onScreen === shown)
+      answerNoise(scene, sound.audio(), {
+        rally: onScreen.atBat === 1,
+        unhurried: settings.pacing === "realistic",
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, shown, onScreen, commercialLine, settings.pacing]);
+
+  React.useEffect(() => {
+    if (status.phase !== "ready") return;
+    const { scene } = status;
+    // Only those in the park hear it: on the air the announcers have the break to themselves.
+    const inPark = isInPark(watching);
+    scene.hearScreen((call, seconds) =>
+      answerScreen(scene, inPark ? audio() : null, { call, seconds }),
+    );
+    return () => scene.hearScreen(null);
+  }, [status, watching, audio]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);
