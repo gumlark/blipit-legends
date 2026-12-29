@@ -23,10 +23,6 @@ import GameNote from "@feat/gameplay/components/GameNote";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PitchNoteCard from "@feat/gameplay/components/PitchNoteCard";
 import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
-import PlayByPlay from "@feat/gameplay/components/PlayByPlay";
-import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
-import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
-import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
 import { describeConditions, weatherForSeed } from "@feat/gameplay/context/ballInPlay";
 import { EngineContext, SaveNewGameContext, useIsEngineGame } from "@feat/gameplay/context/engine";
 import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
@@ -71,8 +67,8 @@ import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { unsavedText, unsavedTitle } from "@feat/space/unsavedText";
 import { useUnsaved } from "@feat/space/useUnsaved";
-import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
+import PageFooter from "@shared/components/SiteFooter";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -87,8 +83,10 @@ import { generateGameInstanceId, generateSaveId } from "@storage/generateId";
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
+import GameDetails from "./GameDetails";
 import GameElsewhere from "./GameElsewhere";
 import MissedPitch from "./MissedPitch";
+import NoticeFooter from "./NoticeFooter";
 import { FieldPanel, GameBody, GameDiv, LogPanel, NoteActions, StealClampNotice } from "./styles";
 
 /**
@@ -267,7 +265,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   onGameOver,
 }) => {
   const { leadsTo, seasonGameId: routedGame } = useGamePlace();
-  const { dispatch, dispatchLog, teams, teamLabels, gameOver, gameInstanceId } = useGameContext();
+  const { dispatch, dispatchLog, gameOver, gameInstanceId } = useGameContext();
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
@@ -331,8 +329,6 @@ const GameInner: React.FunctionComponent<Props> = ({
   // The side the season gives the player in a league game, or null when it is only watched.
   // Undefined in every other game, where the player picks the side and may change it.
   const [leagueTeam, setLeagueTeam] = React.useState<0 | 1 | null | undefined>(undefined);
-  const [activeTeam, setActiveTeam] = React.useState<0 | 1>(0);
-  const [detailsOpen, setDetailsOpen] = useLocalStorage("gameDetailsOpen", false);
   // One-time dismissible toast shown when a loaded save's steal threshold is clamped.
   const [showStealClampToast, setShowStealClampToast] = React.useState(false);
 
@@ -951,19 +947,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const noGame = nothingToContinue && !gameActive && !notOpened;
   const alsoUnsaved = unsaved.filter((kind) => kind !== "game" && kind !== "open");
 
-  const details = (
-    <>
-      <TeamTabBar
-        teams={teams}
-        teamLabels={teamLabels}
-        activeTeam={activeTeam}
-        onSelect={setActiveTeam}
-      />
-      <PlayerStatsPanel activeTeam={activeTeam} />
-      <PlayByPlay />
-      <UmpireCrew />
-    </>
-  );
+  const hasScreen = gameActive || (!gameEngine?.requiresPhysics && !notOpened);
 
   return (
     <PresentationProvider
@@ -1109,7 +1093,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      {(gameActive || (!gameEngine?.requiresPhysics && !notOpened)) && (
+      {hasScreen && (
         <GameDiv
           ref={fieldRef}
           $broadcast={inBroadcast}
@@ -1141,7 +1125,7 @@ const GameInner: React.FunctionComponent<Props> = ({
                 onBroadcastUnavailable={handleBroadcastUnavailable}
               />
             </SaveNewGameContext.Provider>
-            <GameBody $single={inBroadcast}>
+            <GameBody $single={inBroadcast} data-game-body>
               {!inBroadcast && (
                 <FieldPanel>
                   <Diamond />
@@ -1150,24 +1134,16 @@ const GameInner: React.FunctionComponent<Props> = ({
               <LogPanel data-testid="log-panel">
                 {inBroadcast && <VoiceQuestion />}
                 <PitchNoteCard />
-                {inBroadcast ? (
-                  <Fold
-                    label="Stats and play-by-play"
-                    open={detailsOpen}
-                    onOpenChange={setDetailsOpen}
-                    data-testid="game-details"
-                  >
-                    <LineScore tableOnly />
-                    {details}
-                  </Fold>
-                ) : (
-                  details
-                )}
+                <GameDetails withScore={inBroadcast} />
+                {/* On phones these stats lie over the bottom of the page. */}
+                {!inBroadcast && <PageFooter newTab />}
               </LogPanel>
             </GameBody>
+            {inBroadcast && <PageFooter newTab />}
           </FieldScreen.Provider>
         </GameDiv>
       )}
+      {!hasScreen && <NoticeFooter />}
     </PresentationProvider>
   );
 };

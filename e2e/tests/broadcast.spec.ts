@@ -6,7 +6,6 @@ import {
   enter3D,
   fastForward,
   loadDecision,
-  openGameDetails,
   skipIntroductions,
   SOFTWARE_3D,
   stage,
@@ -220,7 +219,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       // A wheel over the picture itself, where most swipes start.
       const box = (await stage(page).boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6);
-      const stats = page.getByTestId("log-panel").getByText("Stats and play-by-play").first();
+      const stats = page.locator("footer");
       // The question under the pointer can be taller than its place. Then it scrolls to its end
       // first, and the page with the next swipe.
       await expect(async () => {
@@ -301,7 +300,6 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await page.keyboard.press("Escape");
 
     // Held sideways and with the stats open, the page scrolls the whole decision away.
-    await openGameDetails(page);
     await page.mouse.move(200, 200);
     await page.mouse.wheel(0, 5000);
     await expect(stopped).toBeAttached();
@@ -600,23 +598,15 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await expect(batter).toHaveText(hitter.split(" ").pop()!);
 
       // The change counts from the very next pitch: this trip to the plate is the new hitter's.
-      await openGameDetails(page);
       const line = page.getByTestId("log-panel").getByRole("row", { name: hitter });
       await expect(line).toHaveText(/\d/, { timeout: 150_000 });
     });
   }
 
-  test("everything under the picture is one closed line, and plays are read out", async ({
-    page,
-  }) => {
+  test("everything under the picture is open, and plays are read out", async ({ page }) => {
     await enter3D(page);
     await startGameIn3D(page);
     const details = page.getByTestId("game-details");
-    await expect(page.getByText("Stats and play-by-play")).toBeVisible();
-    await expect(page.getByTestId("player-stats-panel")).toBeHidden();
-    const height = (await details.locator("> summary").boundingBox())!.height;
-    expect(height).toBeGreaterThanOrEqual(44);
-    await openGameDetails(page);
     await expect(page.getByTestId("player-stats-panel")).toBeVisible();
     const score = details.getByRole("table", { name: "Runs by inning" });
     await expect(score.getByRole("columnheader", { name: "Errors" })).toBeVisible();

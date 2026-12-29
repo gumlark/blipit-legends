@@ -16,6 +16,7 @@ import type { ExhibitionGameSetup } from "@storage/types";
 import type { SaveRecord } from "@storage/types";
 
 import GameInner from "./GameInner";
+import NoticeFooter from "./NoticeFooter";
 import { LoadingScreen } from "./styles";
 
 type Props = {
@@ -144,17 +145,20 @@ const Game: React.FunctionComponent<Props> = ({
   }, []);
 
   const failure = (
-    <LoadingScreen>
-      <span role="alert">The game couldn’t start. Your progress is unchanged.</span>
-      <button type="button" onClick={() => window.location.reload()}>
-        Retry
-      </button>
-      {onBackToHome && (
-        <button type="button" onClick={onBackToHome}>
-          {leadsTo === "home" ? "Back to Home" : LEAVING[leadsTo].afterGame}
+    <>
+      <LoadingScreen>
+        <span role="alert">The game couldn’t start. Your progress is unchanged.</span>
+        <button type="button" onClick={() => window.location.reload()}>
+          Retry
         </button>
-      )}
-    </LoadingScreen>
+        {onBackToHome && (
+          <button type="button" onClick={onBackToHome}>
+            {leadsTo === "home" ? "Back to Home" : LEAVING[leadsTo].afterGame}
+          </button>
+        )}
+      </LoadingScreen>
+      <NoticeFooter />
+    </>
   );
   if (unavailable) return failure;
   if (!db || gameEngine === undefined) return <LoadingScreen>Loading game…</LoadingScreen>;

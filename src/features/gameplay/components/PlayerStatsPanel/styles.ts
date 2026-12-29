@@ -76,19 +76,6 @@ export const StatValue = styled.div`
 
 // ── PlayerStatsPanel (index.tsx) styled-components ─────────────────────────
 
-export const PanelToggle = styled.button`
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.colors.textDisabled};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  cursor: pointer;
-  padding: 0 ${({ theme }) => theme.spacing.xs};
-  &:hover {
-    color: ${({ theme }) => theme.colors.textMuted};
-  }
-`;
-
 export const ModeToggle = styled.button<{ $active?: boolean }>`
   min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;
@@ -154,9 +141,10 @@ export const StatsTableTr = styled.tr<{ $selected?: boolean; $batting?: boolean 
     box-shadow: ${({ $batting, theme }) =>
       $batting ? `inset 3px 0 0 ${theme.colors.accentPrimary}` : "none"};
   }
+  ${({ $batting, theme }) => $batting && `td { color: ${theme.colors.textBody}; }`}
   cursor: pointer;
-  background: ${({ $selected, theme }) =>
-    $selected ? theme.colors.bgPlayerSelected : "transparent"};
+  background: ${({ $selected, $batting, theme }) =>
+    $selected ? theme.colors.bgPlayerSelected : $batting ? theme.colors.bgInput : "transparent"};
   &:hover {
     background: ${({ $selected, theme }) =>
       $selected ? theme.colors.bgPlayerHover : theme.colors.bgSubtle};

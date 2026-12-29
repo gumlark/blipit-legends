@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useBackFromHelp } from "@feat/help/hooks/useBackFromHelp";
 import { ContactPage as Contact } from "@gumlark/blipit-components/game/Contact/index";
+import WithFooter from "@shared/components/PageLayout/WithFooter";
 import {
   buildIssueUrl,
   buildReportEmailUrl,
@@ -45,17 +46,19 @@ const ContactPage: React.FunctionComponent = () => {
   });
 
   return (
-    <Contact
-      onBack={handleBack}
-      forms={ISSUE_FORMS.map(({ template, hasDetails, ...form }) => ({
-        ...form,
-        href: buildIssueUrl(template, hasDetails ? details : undefined),
-      }))}
-      email={CONTACT_EMAIL}
-      emailUrl={buildReportEmailUrl(details)}
-      fromDataUpgrade={fromDataUpgrade}
-      code={code}
-    />
+    <WithFooter>
+      <Contact
+        onBack={handleBack}
+        forms={ISSUE_FORMS.map(({ template, hasDetails, ...form }) => ({
+          ...form,
+          href: buildIssueUrl(template, hasDetails ? details : undefined),
+        }))}
+        email={CONTACT_EMAIL}
+        emailUrl={buildReportEmailUrl(details)}
+        fromDataUpgrade={fromDataUpgrade}
+        code={code}
+      />
+    </WithFooter>
   );
 };
 export default ContactPage;

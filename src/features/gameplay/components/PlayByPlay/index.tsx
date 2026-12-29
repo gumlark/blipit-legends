@@ -105,7 +105,7 @@ const PlayByPlay: React.FunctionComponent = () => {
           <EveryPitch hasPlays={lines.length > 0} />
         </Area>
       ) : (
-        // Not live: PlayAnnouncer reads each play out, also while this list is folded away.
+        // Not live: PlayAnnouncer reads each play out, also while this list is out of sight.
         <Area
           key="plays"
           id={logId}

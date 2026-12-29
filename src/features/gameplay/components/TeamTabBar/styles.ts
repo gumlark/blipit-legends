@@ -8,6 +8,7 @@ export const Tabs = styled.div`
 
 export const TabBtn = styled.button<{ $active: boolean }>`
   flex: 1;
+  min-width: 0;
   min-height: ${({ theme }) => theme.sizes.btnLg};
   background: ${({ $active, theme }) => ($active ? theme.colors.bgInput : "transparent")};
   border: 1px solid
@@ -18,7 +19,20 @@ export const TabBtn = styled.button<{ $active: boolean }>`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.xs};
   cursor: pointer;
-  text-overflow: ellipsis;
+`;
+
+export const Name = styled.span`
+  display: block;
   overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+`;
+
+/** What the team is doing, in words, so that it doesn't rest on the color. */
+export const Role = styled.span<{ $batting: boolean }>`
+  display: block;
+  margin-top: ${({ theme }) => theme.spacing.xxs};
+  color: ${({ $batting, theme }) =>
+    $batting ? theme.colors.accentPrimary : theme.colors.textHint};
+  font-weight: ${({ $batting }) => ($batting ? 700 : 400)};
 `;
