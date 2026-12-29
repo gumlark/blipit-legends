@@ -23,11 +23,15 @@ const further = ([x, , z]: Vec3, metres: number): Vec3 => {
   return onGrass(x * k, z * k);
 };
 
-const meetsWall = ([x, y, z]: Vec3): boolean =>
-  y < BATTERS_EYE.top &&
-  z < 0 &&
-  Math.abs(angleOf(x, z)) < BATTERS_EYE.half &&
-  -distanceToWall(x, z) >= BATTERS_EYE.out - 0.1;
+/** Metres before and behind the wall in which a ball meets it. One that went over it falls behind. */
+const BEFORE = 0.1;
+const BEHIND = 0.5;
+
+const meetsWall = ([x, y, z]: Vec3): boolean => {
+  if (y >= BATTERS_EYE.top || z > 0 || Math.abs(angleOf(x, z)) >= BATTERS_EYE.half) return false;
+  const past = -distanceToWall(x, z) - BATTERS_EYE.out;
+  return past >= -BEFORE && past < BEHIND;
+};
 
 /**
  * A ball that leaves the park in straight center comes down on the grass there, or against the big

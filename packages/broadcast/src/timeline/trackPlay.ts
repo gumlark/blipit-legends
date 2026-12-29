@@ -9,6 +9,7 @@ import {
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
@@ -1039,8 +1040,10 @@ export class Defense {
     // Down behind the wall, where nobody sits: it lies in a bullpen, or is gone behind the stands.
     const last = flies[flies.length - 1];
     if (-distanceToWall(last.to[0], last.to[2]) < BULLPEN.depth + 2) {
-      draft.fly(...flies);
-      draft.dead(last.t1, last.to);
+      const [x, y, z] = last.to;
+      const at: Vec3 = [x, Math.max(y, groundHeight(x, z) + BALL_RADIUS), z];
+      draft.fly(...flies.slice(0, -1), { ...last, to: at });
+      draft.dead(last.t1, at);
       return Math.max(gone, contactAt);
     }
     const below: Vec3 = [last.to[0], -1.5, last.to[2]];
