@@ -7,6 +7,8 @@ import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 
 /** Seconds by which the hiss may miss the ball before anybody would notice. */
 const UNNOTICED = 0.03;
+/** Where the bat goes by. */
+const PLATE = [0, 0.9, 0] as const;
 /** An almost empty park still hums a little. */
 const HUM = 0.15;
 
@@ -45,13 +47,14 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   }, [identity, settings]);
   React.useEffect(() => audio.current?.setPaused(paused), [identity, paused]);
 
+  /** Every swing swishes, hit or miss, the moment it is made. */
+  const onSwing = React.useCallback(() => audio.current?.playSound("bat_miss", PLATE, 1), []);
+
   /** Plays what is heard between two moments. `rate` is how fast the picture runs. */
-  return React.useCallback((script: PlayScript, { from, to, rate }: Heard) => {
+  const onHeard = React.useCallback((script: PlayScript, { from, to, rate }: Heard) => {
     const now = performance.now() / 1000;
     for (const cue of script.cues) {
       if (cue.kind !== "sound" || cue.t > to) continue;
-      // Its metal pings hurt the ears so close to the bat. The net stays silent.
-      if (cue.sound === "backstop") continue;
       const left = cue.seconds && Math.max(0, cue.t + cue.seconds - to) / rate;
       if (cue.t > from) {
         const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left);
@@ -67,4 +70,6 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
       }
     }
   }, []);
+
+  return { onHeard, onSwing };
 };

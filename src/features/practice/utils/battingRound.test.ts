@@ -56,13 +56,12 @@ describe("batting practice", () => {
       expect(cues.map(({ sound }) => sound)).toContain("pitch_effort");
       expect(cues.filter(({ sound }) => /^glove/.test(sound))).toEqual([]);
       expect(stop?.by).toBe("cage");
-      expect(cues.filter(({ sound }) => sound === "backstop").map(({ t }) => t)).toEqual([stop!.t]);
+      expect(cues.filter(({ sound }) => sound === "net").map(({ t }) => t)).toEqual([stop!.t]);
       // One that is swung at and missed gets there too.
       swingAt(round, -0.4);
       if (round.hitAt !== null) continue;
       const missed = heard(round).map(({ sound }) => sound);
-      expect(missed.filter((sound) => sound === "backstop")).toHaveLength(1);
-      expect(missed).toContain("bat_miss");
+      expect(missed.filter((sound) => sound === "net")).toHaveLength(1);
       expect(missed).not.toContain("glove_pop");
     }
   });
@@ -70,23 +69,32 @@ describe("batting practice", () => {
   it.each([-0.2, 0, 0.05, 0.1])("cracks once when the bat gets there, %s s from on time", (off) => {
     const { round } = newRound(forgivingAt(0));
     let hits = 0;
-    for (let i = 0; i < 40 && hits < 4; i++, round.next()) {
-      swingAt(round, off);
-      if (round.hitAt === null) continue;
-      hits++;
-      const cracks: number[] = [];
-      const until = round.hitAt + 0.5;
-      while (round.time < until) {
+    for (let i = 0; i < 40 && hits < 6; i++, round.next()) {
+      const { release, plate } = round.picture;
+      run(round, () => round.time >= plate - 0.004 + off / 3.5 && round.time >= release);
+      const mayFlick = i % 2 === 0;
+      round.swing({ since: 0, mayFlick, isTouch: mayFlick });
+      const cracks: { sound: string; at: number }[] = [];
+      const hear = (seconds: number) => {
         const from = round.time;
-        round.advance(FRAME);
+        round.advance(seconds);
         for (const cue of round.picture.script.cues)
           if (cue.kind === "sound" && cue.sound.startsWith("bat_"))
-            if (cue.t > from && cue.t <= round.time) cracks.push(cue.t);
-      }
-      expect(cracks).toHaveLength(1);
-      expect(Math.abs(cracks[0]! - round.hitAt)).toBeLessThan(0.06);
+            if (cue.t > from && cue.t <= round.time) cracks.push({ sound: cue.sound, at: cue.t });
+      };
+      hear(FRAME);
+      hear(FRAME);
+      // The finger says where to a moment after it touched.
+      if (mayFlick) round.steer("lift");
+      const until = round.time + 0.6;
+      while (round.time < until) hear(FRAME);
+      // The swish is heard at the tap, and must not come a second time.
+      expect(cracks).toHaveLength(round.hitAt === null ? 0 : 1);
+      if (round.hitAt === null) continue;
+      hits++;
+      expect(Math.abs(cracks[0]!.at - round.hitAt)).toBeLessThan(0.06);
     }
-    expect(hits).toBe(4);
+    expect(hits).toBe(6);
   });
 
   it("keeps what came of a hit a secret until it can be seen, or a tap asks for the next", () => {

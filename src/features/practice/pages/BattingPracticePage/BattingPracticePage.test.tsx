@@ -219,6 +219,28 @@ describe("batting", () => {
     expect(seconds).toBeLessThan(0.6 * 3.6);
   });
 
+  it("swishes at the tap, once for every swing, however long the finger may still decide", async () => {
+    await start();
+    const swishes = () => playSound.mock.calls.filter(([sound]) => sound === "bat_miss");
+    playSound.mockClear();
+    const tap = () => {
+      const button = screen.getByTestId("swing-button");
+      fireEvent.pointerDown(button, { button: 0, pointerType: "touch" });
+      const heardAtOnce = swishes().length;
+      fireEvent.pointerUp(button, { pointerType: "touch" });
+      return heardAtOnce;
+    };
+    // The ball is still in the pitcher's hand.
+    expect(tap()).toBe(0);
+    play(2.2);
+    expect(tap()).toBe(1);
+    expect(swishes()).toEqual([["bat_miss", [0, 0.9, 0], 1]]);
+    tap();
+    play(2);
+    expect(swishes()).toHaveLength(1);
+    expect(playSound).not.toHaveBeenCalledWith("backstop", expect.anything(), expect.anything());
+  });
+
   it("moves the Swing button to the left and remembers it", async () => {
     await start();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));

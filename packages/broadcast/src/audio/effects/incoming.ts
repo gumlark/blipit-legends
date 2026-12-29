@@ -4,8 +4,8 @@ import { PASSES, USUAL_FLIGHT } from "./pitchSounds";
 
 /** How many times nearer the ball is as it goes by the plate than when it left the hand. */
 const COMES_NEARER = 9;
-/** The highest pitch left of the rushing air, far away and close by. */
-const TONE = { far: 1500, near: 4800 };
+/** The highest pitch left of the rushing air, far away and close by. Higher ones hurt the ears. */
+const TONE = { far: 1300, near: 3400 };
 /** Makes up for what the filter takes away. */
 const MAKEUP = 1.6;
 /** Straight pieces that the swell is drawn with. */

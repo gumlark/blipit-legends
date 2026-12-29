@@ -203,7 +203,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     return () => setGameMoment(null);
   }, [isBatting]);
 
-  const onHeard = usePracticeSound(identity, paused);
+  const { onHeard, onSwing } = usePracticeSound(identity, paused);
   const drawnAt = useBattingPicture({
     status,
     round,
@@ -230,8 +230,9 @@ const BattingStage: React.FunctionComponent<Props> = ({
     if (paused || status.phase !== "ready" || round.skip()) return;
     const since = Math.min(0.1, Math.max(0, (stamp - drawnAt.current) / 1000));
     const tap = { since, height: held.current ?? height, mayFlick: control !== "keyboard" };
-    if (round.swing({ ...tap, isTouch: control === "touch" }))
-      report.current?.controlled(control, side);
+    if (!round.swing({ ...tap, isTouch: control === "touch" })) return;
+    onSwing();
+    report.current?.controlled(control, side);
   };
   // The header's menu covers the picture.
   const isCovered = React.useContext(HeaderPanelOpen);
