@@ -11,7 +11,7 @@ import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
-import { DECISION_TIMEOUT_SEC } from "./constants";
+import { NO_LIMIT, useAnswerTime, useChoosingTime } from "./answerTime";
 import DecisionButtons from "./DecisionButtons";
 import DecisionHelp from "./DecisionHelp";
 import {
@@ -29,13 +29,29 @@ type Props = {
   countdownPaused?: boolean;
 };
 
-const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
+const DecisionPanel: React.FunctionComponent<Props> = ({
+  strategy,
+  countdownPaused: held = false,
+}) => {
+  const isChoosingTime = useChoosingTime();
+  const [isHeldForTime, setIsHeldForTime] = React.useState(false);
+  const countdownPaused = held || isHeldForTime;
   const game = useGameContext();
   const { dispatch, gameInstanceId, pitchKey } = game;
   const pendingDecision =
     game.pendingDecision?.kind === "defensive_shift" ? null : game.pendingDecision;
   const isEngineGame = useIsEngineGame();
-  const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
+  const [waited, setWaited] = React.useState(0);
+  const [limit] = useAnswerTime();
+  // Read by the interval, so that a new limit counts for the question that is waiting.
+  const limitRef = React.useRef(limit);
+  const waitedRef = React.useRef(0);
+  React.useEffect(() => {
+    // The question gets all of the new time, also when that is shorter than what has gone by.
+    limitRef.current = limit;
+    waitedRef.current = 0;
+    setWaited(0);
+  }, [limit]);
 
   // Read by the interval so that pausing does not restart the decision effect (and its chime).
   const countdownPausedRef = React.useRef(countdownPaused);
@@ -143,17 +159,22 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     return () => navigator.serviceWorker.removeEventListener("message", handler);
   }, [answer, skip]);
 
+  // Opening Decision Tuning stops the clock of the question that is waiting. Left open beside a
+  // running game, it doesn't hold up the questions that come later: see the next effect.
+  React.useEffect(() => setIsHeldForTime(isChoosingTime), [isChoosingTime]);
+
   // Countdown timer + chime + notification on new decision
   React.useEffect(() => {
     if (!pendingDecision) {
-      setSecondsLeft(DECISION_TIMEOUT_SEC);
+      setWaited(0);
       closeManagerNotification();
       decisionGone();
       return;
     }
     appLog.log("pendingDecision set:", pendingDecision.kind);
     decisionShown(`${gameInstanceId} ${pitchKey} ${pendingDecision.kind}`);
-    setSecondsLeft(DECISION_TIMEOUT_SEC);
+    setWaited(0);
+    setIsHeldForTime(false);
 
     // Sound alert (respects mute)
     playDecisionChime();
@@ -175,13 +196,15 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
-    let left = DECISION_TIMEOUT_SEC;
+    waitedRef.current = 0;
     const id = setInterval(() => {
-      if (countdownPausedRef.current) return;
-      left = left <= 1 ? DECISION_TIMEOUT_SEC : left - 1;
-      setSecondsLeft(left);
+      if (countdownPausedRef.current || limitRef.current === NO_LIMIT) return;
+      const next = waitedRef.current + 1;
+      const seconds = next < limitRef.current ? next : 0;
+      waitedRef.current = seconds;
+      setWaited(seconds);
       // The engine's log tells an answer that never came from a skip.
-      if (left === DECISION_TIMEOUT_SEC) {
+      if (seconds === 0) {
         decisionEnded("timed_out");
         dispatch({ type: "skip_decision", ...(isEngineGame && { payload: TIMED_OUT }) });
       }
@@ -194,7 +217,30 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
 
   if (!pendingDecision) return null;
 
-  const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
+  const secondsLeft = Math.max(1, limit - waited);
+
+  const countdown =
+    limit === NO_LIMIT ? (
+      <CountdownRow>
+        <CountdownLabel>The game waits for your answer</CountdownLabel>
+      </CountdownRow>
+    ) : (
+      <CountdownRow>
+        <CountdownTrack
+          role="progressbar"
+          aria-label="Decision countdown until auto-skip"
+          aria-valuemin={0}
+          aria-valuemax={limit}
+          aria-valuenow={secondsLeft}
+          aria-valuetext={`${secondsLeft} seconds remaining${countdownPaused ? ", paused" : ""}`}
+        >
+          <CountdownFill $pct={(secondsLeft / limit) * 100} />
+        </CountdownTrack>
+        <CountdownLabel>
+          {countdownPaused ? "timer paused" : `auto-skip ${secondsLeft}s`}
+        </CountdownLabel>
+      </CountdownRow>
+    );
 
   return (
     <Panel data-testid="manager-decision-panel">
@@ -203,23 +249,9 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
         strategy={strategy}
         onSkip={skip}
         onDispatch={answer}
+        countdown={countdown}
       />
-      <DecisionHelp decision={pendingDecision} />
-      <CountdownRow>
-        <CountdownTrack
-          role="progressbar"
-          aria-label="Decision countdown until auto-skip"
-          aria-valuemin={0}
-          aria-valuemax={DECISION_TIMEOUT_SEC}
-          aria-valuenow={secondsLeft}
-          aria-valuetext={`${secondsLeft} seconds remaining${countdownPaused ? ", paused" : ""}`}
-        >
-          <CountdownFill $pct={pct} />
-        </CountdownTrack>
-        <CountdownLabel>
-          {countdownPaused ? "timer paused" : `auto-skip ${secondsLeft}s`}
-        </CountdownLabel>
-      </CountdownRow>
+      <DecisionHelp decision={pendingDecision} isTimed={limit !== NO_LIMIT} />
     </Panel>
   );
 };

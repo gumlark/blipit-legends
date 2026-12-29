@@ -18,7 +18,7 @@ import type {
   Why,
 } from "../contract";
 import { clamp, hypot } from "../math";
-import { isOutfield, releaseTime, turnTime } from "../people";
+import { isOutfield, releaseTime, turnSpread, turnTime } from "../people";
 import {
   alongLine,
   BAG_AT,
@@ -482,7 +482,7 @@ const gather = (
   if (f.lunge) land(play, f, "held", hands.weather, supportOf(hands, f));
   else if (!thrown && !f.skid) {
     // Chasing a ball down means stopping and turning before a throw.
-    const some = 1 + clamp(dice.normal("turn", f.spot), -1.8, 2) * 0.5;
+    const some = 1 + clamp(dice.normal("turn", f.spot), -1.8, 2) * turnSpread(f.spot);
     const settled = inAir && hypot(f.vx, f.vz) < 2;
     f.busyUntil = play.tick + Math.round(turnTime(f.spot, f.ran, settled) * some * TICKS);
   }

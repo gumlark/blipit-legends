@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { yawToward } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { flight } from "@blipit/scene3d/timeline/ballistics";
 import type { HandKind } from "@blipit/scene3d/timeline/sampling";
@@ -10,6 +11,7 @@ import type {
   BallSegment,
   BattedDirection,
   Cue,
+  PitchGrip,
   Shot,
   SoundId,
 } from "@blipit/scene3d/timeline/types";
@@ -106,7 +108,7 @@ export class ScriptDraft {
   readonly quiet: Span[] = [];
 
   constructor(
-    private readonly state: State,
+    readonly state: State,
     private readonly saved?: SavedPlayerLooks,
     private readonly movement?: MovementSource,
   ) {}
@@ -160,17 +162,21 @@ export class ScriptDraft {
   passToHand(
     by: ActorRole,
     release: number,
-    { earliest = release - TRANSFER, ball = this.gameBall } = {},
+    {
+      earliest = release - TRANSFER,
+      ball = this.gameBall,
+      grip,
+    }: { earliest?: number; ball?: BallDraft; grip?: PitchGrip } = {},
   ): void {
     const last = ball.segments[ball.segments.length - 1];
     const has = last?.kind === "held" && last.by === by;
     const from = Math.max(0, earliest, has ? last.t0 : 0);
-    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing");
+    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing", grip);
     const until = Math.max(from, release - LET_GO);
     // The renderer blends both hands over HAND_CHANGE. Centre that
     // interval on the exchange, while the ball is still in the pocket.
     const meet = this.get(by).handsMeet(from, until);
-    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing");
+    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing", grip);
   }
 
   fly(...segments: BallSegment[]): void {
@@ -213,6 +219,7 @@ export class ScriptDraft {
       stillComing,
     });
     if (throwMotion) {
+      thrower.upBy(release - (getMotionInfo(throwMotion).markers.release ?? 0));
       const start = Math.max(0, release - (unhurried ? 1.3 : THROW_SET));
       thrower.halt(start);
       thrower.face(

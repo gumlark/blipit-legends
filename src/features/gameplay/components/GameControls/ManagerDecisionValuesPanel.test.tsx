@@ -4,7 +4,7 @@ import {
   DEFAULT_MANAGER_DECISION_VALUES,
   STEAL_PCT_MAX,
 } from "@feat/gameplay/context/managerDecisionValues";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,22 @@ describe("ManagerDecisionValuesPanel", () => {
     expect(screen.getByTestId("manager-decision-tuning-toggle").textContent).not.toContain(
       "· defaults",
     );
+  });
+
+  it("keeps the time to answer on this device, and resets it with the rest", async () => {
+    const user = userEvent.setup();
+    render(<ManagerDecisionValuesPanel {...defaultProps} />);
+    const toggle = screen.getByTestId("manager-decision-tuning-toggle");
+    await user.click(toggle);
+    const times = screen.getByRole("group", { name: "Time to answer a question" });
+    expect(within(times).getByRole("radio", { name: "10 seconds" })).toBeChecked();
+    await user.click(within(times).getByRole("radio", { name: "No limit" }));
+    expect(localStorage.getItem("decisionSeconds")).toBe("0");
+    expect(toggle.textContent).not.toContain("· defaults");
+    await user.click(screen.getByTestId("manager-decision-tuning-reset"));
+    await user.click(screen.getByTestId("manager-decision-tuning-reset-confirm"));
+    expect(within(times).getByRole("radio", { name: "10 seconds" })).toBeChecked();
+    expect(toggle.textContent).toContain("· defaults");
   });
 
   it("reports closing when it goes away while open, and only then", async () => {

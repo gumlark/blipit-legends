@@ -44,6 +44,8 @@ export interface SavesModalState {
   open: () => void;
   close: () => void;
   handleSave: () => void;
+  /** While the game on screen is being saved, which a slow device takes seconds for. */
+  saving: boolean;
   /** Set when the last try to save the game on screen failed. */
   saveError: string | null;
   handleLoad: (slot: SaveRecord) => void;
@@ -81,13 +83,19 @@ export const useSavesModal = ({
   const { saves, createSave, updateProgress, deleteSave } = useSaveStore();
 
   // Custom team docs for resolving human-readable labels on save names.
-  const { teams: customTeams } = useCustomTeams();
+  const { teams: customTeams } = useCustomTeams({ includeHidden: true });
 
   const logRef = React.useRef(dispatchLog);
   logRef.current = dispatchLog;
   const log = (msg: string) => logRef.current({ type: "log", payload: msg });
 
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  const { gameInstanceId } = gameStateRest;
+  /** The game that is being saved. Another one can be opened meanwhile. */
+  const [savingId, setSavingId] = React.useState<string | null>(null);
+  /** The latest press on Save or Load. An earlier one has nothing to say any more. */
+  const press = React.useRef(0);
+  React.useEffect(() => () => void press.current++, []);
 
   const open = () => ref.current?.showModal();
   const close = () => {
@@ -95,10 +103,24 @@ export const useSavesModal = ({
     ref.current?.close();
   };
 
+  /**
+   * Its id, or null when it couldn't be saved. Undefined when that no longer matters, because the
+   * player has left the game or pressed something else.
+   */
+  const saveShownGame = async (): Promise<string | null | undefined> => {
+    const turn = ++press.current;
+    setSavingId(gameInstanceId ?? "");
+    const id = await saveNewGame().catch(() => null);
+    if (turn !== press.current) return undefined;
+    setSavingId(null);
+    return latest.current.gameInstanceId === gameInstanceId ? id : undefined;
+  };
+
   const saveCurrent = () => {
     if (isEngineGame) {
       // It has one save, which is kept up to date. This stores it now, or again if it was deleted.
-      void saveNewGame().then((id) => {
+      void saveShownGame().then((id) => {
+        if (id === undefined) return;
         if (id !== null) onSaveIdChange(id);
         // The play-by-play is behind this window.
         else setSaveError("This game couldn't be saved.");
@@ -196,10 +218,14 @@ export const useSavesModal = ({
   const handleLoadListed = async (slot: SaveRecord) => {
     setSaveError(null);
     // The list can be a play behind the game on screen, which must not go back to that.
-    const isOnScreen = isEngineGame && slot.id === gameStateRest.gameInstanceId;
-    if (isOnScreen && (await saveNewGame()) === null) {
-      setSaveError("This game couldn't be saved, so it wasn't loaded again.");
-      return;
+    if (isEngineGame && slot.id === gameInstanceId) {
+      const id = await saveShownGame();
+      if (id === null) setSaveError("This game couldn't be saved, so it wasn't loaded again.");
+      // Closing the window calls it off.
+      if (!id || !ref.current?.open) return;
+    } else {
+      press.current++;
+      setSavingId(null);
     }
     handleLoad(slot);
   };
@@ -208,7 +234,7 @@ export const useSavesModal = ({
     deleteSave,
     onDeleted: (id) => {
       // Converting a snapshot can assign a different id to the session.
-      const isOnScreen = isEngineGame && gameStateRest.gameInstanceId === id;
+      const isOnScreen = isEngineGame && gameInstanceId === id;
       if (currentSaveId === id || isOnScreen) onSaveIdChange(null);
     },
     onError: (msg, err) => log(`${msg}: ${err instanceof Error ? err.message : String(err)}`),
@@ -219,7 +245,6 @@ export const useSavesModal = ({
    */
   const resolveSaveName = (name: string): string => resolveCustomIdsInString(name, customTeams);
 
-  const { gameInstanceId } = gameStateRest;
   const updating = isEngineGame
     ? saves.some(({ id }) => id === gameInstanceId)
     : currentSaveId !== null;
@@ -260,6 +285,7 @@ export const useSavesModal = ({
     open,
     close,
     handleSave,
+    saving: savingId !== null && savingId === (gameInstanceId ?? ""),
     saveError,
     handleLoad: (slot) => void handleLoadListed(slot),
     handleDelete,

@@ -37,12 +37,29 @@ export const useAutoReplay = ({
   React.useEffect(() => {
     const element = stage.current;
     if (!element) return;
-    const press = () => {
-      if (director.dropAutoReplay()) ended.current = performance.now();
+    /** Where the press began that ended the replay. */
+    let began: Node | null = null;
+    const press = ({ target }: Event) => {
+      began = null;
+      if (!director.dropAutoReplay()) return;
+      ended.current = performance.now();
+      if (target instanceof Node) began = target;
     };
+    // What comes up as the replay goes, like the final card, may stand right under the finger. The
+    // rest of that press is not meant for it.
+    const click = (event: Event) => {
+      const isSame = began && performance.now() - ended.current < ONE_PRESS_MS;
+      if (isSame && !(event.target as Node).contains(began)) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      began = null;
+    };
+    element.addEventListener("click", click, true);
     element.addEventListener("pointerdown", press, true);
     window.addEventListener("keydown", press, true);
     return () => {
+      element.removeEventListener("click", click, true);
       element.removeEventListener("pointerdown", press, true);
       window.removeEventListener("keydown", press, true);
     };

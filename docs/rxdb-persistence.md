@@ -142,13 +142,23 @@ CustomTeamStore.createCustomTeam(input: CreateCustomTeamInput, meta?: { id?: str
   // Throws if a team with the same name (case-insensitive) already exists.
   // A generated team may share its name with a team from another city.
 CustomTeamStore.updateCustomTeam(id: string, updates: UpdateCustomTeamInput, ctx?: SanctionedWriteContext): Promise<void>
+  // Throws CustomTeamGoneError when the team was deleted, for example in another tab.
+  // With roster.seenIds, players who joined since the caller read the team stay on it.
 CustomTeamStore.deleteCustomTeam(id: string, options?: { cascade?: boolean }): Promise<void>
+  // Throws CustomTeamLockedError during a season, and CustomTeamHasHistoryError once a season, a
+  // finished game or a saved game refers to the team.
+CustomTeamStore.setTeamHidden(id: string, isHidden: boolean): Promise<void>
+  // For those: sets metadata.archived and leaves updatedAt alone, since an edit makes a generated
+  // team the user's own.
+CustomTeamStore.listTeamsWithHistory(ids: readonly string[]): Promise<Set<string>>
 CustomTeamStore.listCustomTeams(filter?: { includeArchived?: boolean; withRoster?: boolean }): Promise<TeamWithRoster[]>
 CustomTeamStore.exportPlayer(teamId: string, playerId: string): Promise<string>
   // Returns signed portable JSON bundle (type: "customPlayer", formatVersion: 1)
 CustomTeamStore.importCustomTeams(json: string, options?: ImportCustomTeamsOptions): Promise<ImportCustomTeamsResult>
   // options.allowDuplicatePlayers = true → proceed despite duplicate players
 ```
+
+Reading, updating and deleting teams go by what is on the disk (`storedDocs.ts`), because tabs don't hear of each other's writes. Always read a roster that way before writing it back: whoever is missing from it gets deleted.
 
 `ImportCustomTeamsResult` carries `{ teams, created, remapped, skipped, duplicateWarnings, duplicatePlayerWarnings, requiresDuplicateConfirmation }`.
 

@@ -494,6 +494,16 @@ export interface Ruling {
 
 export type Call = "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay" | "hitBatter";
 
+/** A swing the batter tried to hold up, and what the umpires made of it. */
+export interface CheckedSwing {
+  /** How far the bat came around, from 0 to 1. Past a half it is a swing. */
+  reach: number;
+  /** What was ruled, right or wrong. */
+  went: boolean;
+  /** Who ruled on it. The plate umpire asks down the line when it is close. */
+  by: "plate" | "first" | "third";
+}
+
 /** What is worth keeping of a live play once it is over. */
 export interface PlaySummary {
   away: LivePlay["away"];

@@ -52,6 +52,20 @@ test.describe("League game page", { tag: "@league" }, () => {
     expect(await pitchesKept(page)).toBeGreaterThan(0);
   });
 
+  test("Leagues stays in the header, also on the narrowest phone", async ({ page }) => {
+    await openNextGame(page, "watch");
+    const leagues = page.getByTestId("header-leagues");
+    await expect(leagues).toBeInViewport({ ratio: 1 });
+    const { height } = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height });
+    await expect(leagues).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("header-more")).toBeInViewport({ ratio: 1 });
+
+    await leagues.click();
+    await expect(page).toHaveURL(/\/leagues$/);
+    await expect(page.getByTestId("leagues-hub")).toContainText("Harbor Summer");
+  });
+
   test("only the player's own team can be managed", async ({ page }) => {
     const own = await page.getByText("Your team:").locator("strong").innerText();
     await openNextGame(page, "play");

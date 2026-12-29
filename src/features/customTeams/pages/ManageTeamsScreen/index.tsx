@@ -3,11 +3,18 @@ import * as React from "react";
 import { SrOnly } from "@blipit/broadcast/components/shared.styles";
 import { rosterSize } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import { useLockedTeams } from "@feat/customTeams/hooks/useLockedTeams";
+import { useTeamsWithHistory } from "@feat/customTeams/hooks/useTeamsWithHistory";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
-import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import {
+  CustomTeamGoneError,
+  CustomTeamHasHistoryError,
+  CustomTeamLockedError,
+} from "@feat/customTeams/storage/errors";
 import { fillTeam } from "@feat/customTeams/storage/fillTeam";
 import { problemText } from "@feat/space/problemText";
 import BackupLink from "@shared/components/BackupLink";
+import CouldNotRead from "@shared/components/CouldNotRead";
 import Welcome from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -17,6 +24,7 @@ import { isOutOfSpace } from "@storage/deviceSpace";
 
 import CustomTeamEditor from "../../components/CustomTeamEditor";
 import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
+import HiddenTeams from "./HiddenTeams";
 import {
   BackBtn,
   CreateBtn,
@@ -24,6 +32,7 @@ import {
   EditorShell,
   EditorShellHeader,
   EmptyState,
+  ErrorMessage,
   InfoBanner,
   ManageTeamsActionBtn,
   NotFoundMsg,
@@ -58,7 +67,16 @@ type Props = {
 };
 
 const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGame }) => {
-  const { teams, loading, deleteTeam, refresh } = useCustomTeams();
+  const {
+    teams: allTeams,
+    loading,
+    failed,
+    deleteTeam,
+    refresh,
+  } = useCustomTeams({ includeHidden: true });
+  const teams = React.useMemo(() => allTeams.filter((t) => !t.metadata?.archived), [allTeams]);
+  const hiddenTeams = React.useMemo(() => allTeams.filter((t) => t.metadata?.archived), [allTeams]);
+  const lockedIds = useLockedTeams(teams);
   const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
@@ -66,7 +84,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const [deleteError, setDeleteError] = React.useState<{ teamId: string; message: string } | null>(
     null,
   );
-  const [deletedName, setDeletedName] = React.useState("");
+  const [goneText, setGoneText] = React.useState("");
+  const [missingText, setMissingText] = React.useState("");
   const [filledText, setFilledText] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [page, setPage] = React.useState<number | null>(null);
@@ -85,7 +104,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const current = Math.min(page ?? Math.max(0, Math.floor(targetIndex / PAGE_SIZE)), lastPage);
   const visible = matches.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
 
-  /** Who gets focus once a deleted team is off the page. */
+  const hasPlayed = useTeamsWithHistory(visible, allTeams);
+
+  /** Who gets focus once a deleted or hidden team is off the page. */
   const afterDelete = React.useRef<{ gone: string; next: string } | null>(null);
   React.useEffect(() => {
     const { gone, next } = afterDelete.current ?? {};
@@ -94,34 +115,72 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     document.getElementById(next)?.focus();
   }, [teams]);
 
-  const handleDeleteTeam = async (id: string) => {
+  const setTeamHidden = async (id: string, isHidden: boolean) => {
+    await CustomTeamStore.setTeamHidden(id, isHidden);
+    refresh();
+  };
+
+  const clearMessages = () => {
     setDeleteError(null);
-    setDeletedName("");
+    setGoneText("");
+    setMissingText("");
+    setFilledText("");
+  };
+
+  /** Another tab deleted the team, so its card goes away, and the button that was pressed. */
+  const showMissing = (err: CustomTeamGoneError) => {
+    setMissingText(err.message);
+    document.getElementById(TITLE_ID)?.focus();
+    refresh();
+  };
+
+  /** Takes a team off the list, for good or until it is brought back. */
+  const takeOffList = async (id: string, isForGood: boolean) => {
+    clearMessages();
     const at = teams.findIndex((team) => team.id === id);
     const filtered = matches.findIndex((team) => team.id === id);
     const neighbor = matches[filtered + 1] ?? matches[filtered - 1];
     try {
-      await deleteTeam(id);
+      await (isForGood ? deleteTeam(id) : setTeamHidden(id, true));
       afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
-      setDeletedName(customTeamToDisplayName(teams[at]));
+      const name = customTeamToDisplayName(teams[at]);
+      setGoneText(isForGood ? `${name} is deleted.` : `${name} is hidden.`);
       // Clear this so a later deletion can announce the name again.
       if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
+      if (err instanceof CustomTeamGoneError) return showMissing(err);
+      const isRefused =
+        err instanceof CustomTeamLockedError || err instanceof CustomTeamHasHistoryError;
+      // It has played in another tab since, so the card offers what isn't possible any more.
+      if (isRefused) refresh();
       setDeleteError({
         teamId: id,
-        message:
-          err instanceof CustomTeamLockedError
-            ? err.message
-            : isOutOfSpace(err)
-              ? problemText(err, "")
-              : "Failed to delete team. Please try again.",
+        message: isRefused
+          ? err.message
+          : isOutOfSpace(err)
+            ? problemText(err, "")
+            : `Failed to ${isForGood ? "delete" : "hide"} the team. Please try again.`,
       });
     }
   };
 
+  const bringBack = async (id: string) => {
+    clearMessages();
+    const team = hiddenTeams.find((one) => one.id === id);
+    try {
+      await setTeamHidden(id, false);
+      if (team) setFilledText(`${customTeamToDisplayName(team)} is back on your list.`);
+      // The button that was pressed goes away with the card.
+      document.getElementById(TITLE_ID)?.focus();
+    } catch (err) {
+      if (err instanceof CustomTeamGoneError) return showMissing(err);
+      const message = problemText(err, "Failed to bring the team back. Please try again.");
+      setDeleteError({ teamId: id, message });
+    }
+  };
+
   const handleFillTeam = async (id: string) => {
-    setDeleteError(null);
-    setFilledText("");
+    clearMessages();
     const team = teams.find((one) => one.id === id);
     try {
       const joined = await fillTeam(CustomTeamStore, id);
@@ -135,6 +194,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       document.getElementById(editButtonId(id))?.focus();
       refresh();
     } catch (err) {
+      if (err instanceof CustomTeamGoneError) return showMissing(err);
+      if (err instanceof CustomTeamLockedError) refresh();
       const message =
         err instanceof CustomTeamLockedError
           ? err.message
@@ -145,7 +206,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
 
   const isCreating = location.pathname === "/teams/new";
   const isEditing = Boolean(teamId);
-  const editingTeam = isEditing ? teams.find((t) => t.id === teamId) : undefined;
+  const editingTeam = isEditing ? allTeams.find((t) => t.id === teamId) : undefined;
   const navigateToTeamCareerStats = (id: string) => navigate(`/stats/${encodeURIComponent(id)}`);
 
   const goToSavedTeam = (id: string) => {
@@ -159,17 +220,20 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     navigate("/teams", {
       state: { returnTo: teamId ? editButtonId(teamId) : CREATE_ID } satisfies ListState,
     });
-  const savedTeam = teams.find(({ id }) => id === savedTeamId);
+  const savedTeam = allTeams.find(({ id }) => id === savedTeamId);
+  const isSavedHidden = savedTeam?.metadata?.archived === true;
 
   /** The visit to the list that already gave focus, so that a refresh doesn't take it again. */
   const returned = React.useRef("");
   React.useEffect(() => {
     if (isCreating || isEditing || !returnTo || returned.current === location.key) return;
-    const target = document.getElementById(returnTo);
+    // A hidden team has no button to go back to.
+    const isToHidden = hiddenTeams.some(({ id }) => editButtonId(id) === returnTo);
+    const target = document.getElementById(isToHidden ? TITLE_ID : returnTo);
     if (!target) return;
     returned.current = location.key;
     target.focus();
-  }, [isCreating, isEditing, returnTo, location.key, teams]);
+  }, [isCreating, isEditing, returnTo, location.key, hiddenTeams]);
 
   const editorHeader = (
     <EditorShellHeader>
@@ -202,6 +266,14 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         <EditorShell data-testid="manage-teams-editor-shell">
           {editorHeader}
           <EditorLoading>Loading team…</EditorLoading>
+        </EditorShell>
+      );
+    }
+    if (!editingTeam && failed) {
+      return (
+        <EditorShell data-testid="manage-teams-editor-shell">
+          {editorHeader}
+          <CouldNotRead what="This team" />
         </EditorShell>
       );
     }
@@ -266,15 +338,16 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       <div role="status">
         {savedTeam && (
           <SuccessMessage id={SAVED_ID} tabIndex={-1} data-testid="team-saved-message">
-            {customTeamToDisplayName(savedTeam)} is saved.
+            {customTeamToDisplayName(savedTeam)} is saved{isSavedHidden && ", and still hidden"}.
           </SuccessMessage>
         )}
         {filledText && (
           <SuccessMessage data-testid="team-filled-message">{filledText}</SuccessMessage>
         )}
-        {deletedName && <SrOnly>{deletedName} is deleted.</SrOnly>}
+        {missingText && <ErrorMessage>{missingText}</ErrorMessage>}
+        {goneText && <SrOnly>{goneText}</SrOnly>}
       </div>
-      {savedTeam && (
+      {savedTeam && !isSavedHidden && (
         <PlayRow>
           <ManageTeamsActionBtn
             type="button"
@@ -328,6 +401,10 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       )}
       {loading ? (
         <EmptyState>Loading teams…</EmptyState>
+      ) : failed ? (
+        <CouldNotRead what="Your teams" />
+      ) : teams.length === 0 && hiddenTeams.length > 0 ? (
+        <EmptyState>All your teams are hidden. Bring one back below, or create a team.</EmptyState>
       ) : teams.length === 0 ? (
         <Welcome
           panel
@@ -343,14 +420,25 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             <TeamListItem
               key={team.id}
               team={team}
+              isLocked={lockedIds?.has(team.id)}
               onCareerStats={navigateToTeamCareerStats}
               onEdit={(id) => navigate(`/teams/${id}/edit`)}
               deleteError={deleteError?.teamId === team.id ? deleteError.message : undefined}
-              onDelete={handleDeleteTeam}
+              hasPlayed={hasPlayed(team.id)}
+              onDelete={(id) => takeOffList(id, true)}
+              onHide={(id) => takeOffList(id, false)}
               onFill={handleFillTeam}
             />
           ))}
         </TeamList>
+      )}
+      {hiddenTeams.length > 0 && (
+        <HiddenTeams
+          teams={hiddenTeams}
+          problem={deleteError}
+          onCareerStats={navigateToTeamCareerStats}
+          onBringBack={bringBack}
+        />
       )}
     </ScreenContainer>
   );

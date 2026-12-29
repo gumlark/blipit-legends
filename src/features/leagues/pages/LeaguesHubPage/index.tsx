@@ -12,6 +12,7 @@ import { SectionHeading } from "@feat/leagues/components/SeasonRecap/styles";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { STATUS_LABELS } from "@feat/leagues/utils/statusLabels";
+import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -43,17 +44,34 @@ const ALL_TEAMS_QUERY = { selector: {} };
 
 const comingLater = <ComingLater>Coming later: trades and injuries.</ComingLater>;
 
+const CouldNotReadLeagues: React.FunctionComponent = () => {
+  const navigate = useNavigate();
+  return (
+    <PageContainer data-testid="leagues-hub">
+      <PageHeader>
+        <BackBtn type="button" onClick={() => navigate("/")} aria-label="Back to home">
+          ← Home
+        </BackBtn>
+      </PageHeader>
+      <PageTitle>Leagues</PageTitle>
+      <CouldNotRead what="Your leagues" />
+    </PageContainer>
+  );
+};
+
 const LeaguesHubPageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
 
-  const { records: seasons, loading: seasonsLoading } = useStoredRecords<SeasonRecord>(
-    "seasons",
-    ALL_SEASONS_QUERY,
-  );
-  const { records: clubs, loading: teamsLoading } = useStoredRecords<TeamRecord>(
-    "teams",
-    ALL_TEAMS_QUERY,
-  );
+  const {
+    records: seasons,
+    loading: seasonsLoading,
+    error: seasonsError,
+  } = useStoredRecords<SeasonRecord>("seasons", ALL_SEASONS_QUERY);
+  const {
+    records: clubs,
+    loading: teamsLoading,
+    error: teamsError,
+  } = useStoredRecords<TeamRecord>("teams", ALL_TEAMS_QUERY);
 
   const loading = seasonsLoading || teamsLoading;
   const hasCustomTeams = clubs.length > 0;
@@ -88,6 +106,8 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
       </PageContainer>
     );
   }
+
+  if (seasonsError !== null || teamsError !== null) return <CouldNotReadLeagues />;
 
   if (!hasAnySeasons) {
     return (
@@ -244,14 +264,20 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
 const LeaguesHubPage: React.FunctionComponent = () => {
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
+  const [failed, setFailed] = React.useState(false);
+
   React.useEffect(() => rememberLeagueOpenedFrom("leagues"), []);
 
   React.useEffect(() => {
     getDb()
       .then(setDb)
-      .catch((err: unknown) => appLog.error("[LeaguesHubPage] DB init failed:", err));
+      .catch((err: unknown) => {
+        appLog.error("[LeaguesHubPage] DB init failed:", err);
+        setFailed(true);
+      });
   }, []);
 
+  if (failed) return <CouldNotReadLeagues />;
   if (!db) {
     return (
       <PageContainer data-testid="leagues-hub">

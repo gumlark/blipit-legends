@@ -5,11 +5,13 @@ import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAd
 import { shortRosterText } from "@feat/customTeams/shortRoster";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
+import Icon from "@shared/components/Icon";
 import { teamColorsOf } from "@shared/utils/teamColors";
 
 import type { TeamWithRoster } from "@storage/types";
 
 import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
+import { AutoTag, LockNote } from "./cardStyles";
 import {
   ActionBtn,
   DraftNote,
@@ -27,21 +29,32 @@ export const editButtonId = (teamId: string): string => `edit-team-${teamId}`;
 
 type Props = {
   team: TeamWithRoster;
-  /** Why the last attempt to delete or fill this team failed. */
+  /**
+   * Whether the team is in a season now, so that its names and players have to stay. Undefined
+   * until that is known.
+   */
+  isLocked?: boolean;
+  /** Whether it has played, so that it can be hidden but not deleted. Undefined until known. */
+  hasPlayed?: boolean;
+  /** Why the last attempt to delete, hide or fill this team failed. */
   deleteError?: string;
   onCareerStats: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  onHide: (id: string) => void;
   /** Brings in the players that a short team is missing. */
   onFill: (id: string) => Promise<void>;
 };
 
 const TeamListItem: React.FunctionComponent<Props> = ({
   team,
+  isLocked,
+  hasPlayed,
   deleteError,
   onCareerStats,
   onEdit,
   onDelete,
+  onHide,
   onFill,
 }) => {
   const displayName = customTeamToDisplayName(team);
@@ -60,13 +73,24 @@ const TeamListItem: React.FunctionComponent<Props> = ({
       <TeamInfo>
         <TeamName>{displayName}</TeamName>
         <TeamMeta>
+          {team.autogen && (
+            <>
+              <AutoTag>Auto</AutoTag>{" "}
+            </>
+          )}
           {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
         </TeamMeta>
+        {isLocked && (
+          <LockNote data-testid="custom-team-locked">
+            <Icon name="lock" size={16} />
+            In a season. Its names and players can’t change until it ends.
+          </LockNote>
+        )}
         {short && (
           <ShortRow>
             <span>{short}</span>
             {/* Unsaved changes belong to the roster as it is, so those are for the editor. */}
-            {!hasDraft && (
+            {!hasDraft && isLocked === false && (
               <ActionBtn
                 type="button"
                 aria-label={`Fill to ${FULL_ROSTER_SIZE} · ${displayName}`}
@@ -107,15 +131,29 @@ const TeamListItem: React.FunctionComponent<Props> = ({
         >
           Edit
         </ActionBtn>
-        <ActionBtn
-          type="button"
-          $danger
-          aria-label={`Delete ${displayName}`}
-          onClick={() => setAsking(true)}
-          data-testid="custom-team-delete-button"
-        >
-          Delete
-        </ActionBtn>
+        {/* A team in a season has to stay until it ends. */}
+        {!isLocked &&
+          (hasPlayed ? (
+            <ActionBtn
+              type="button"
+              aria-label={`Hide ${displayName}`}
+              onClick={() => onHide(team.id)}
+              data-testid="custom-team-hide-button"
+            >
+              Hide
+            </ActionBtn>
+          ) : (
+            <ActionBtn
+              type="button"
+              $danger
+              aria-label={`Delete ${displayName}`}
+              disabled={hasPlayed === undefined || isLocked === undefined}
+              onClick={() => setAsking(true)}
+              data-testid="custom-team-delete-button"
+            >
+              Delete
+            </ActionBtn>
+          ))}
       </TeamActions>
       {asking && (
         <ConfirmWindow

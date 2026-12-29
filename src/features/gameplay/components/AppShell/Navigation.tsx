@@ -39,7 +39,8 @@ export default function Navigation({
       href: "/leagues",
       onSelect: () => navigate("/leagues"),
       current: section === "leagues" || inLeagueGame,
-      essential: !inGame,
+      // On a phone it takes the place that Saves has in other games.
+      essential: !inGame || inLeagueGame,
     },
     {
       id: "teams",

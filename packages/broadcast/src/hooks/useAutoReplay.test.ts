@@ -81,6 +81,33 @@ describe("an automatic replay", () => {
     expect(nextPlayIsOn()).toBe(true);
   });
 
+  it("does not let the press that ends it land on what comes up under it", () => {
+    const { begin, replaying } = setUp();
+    const picture = stage.appendChild(document.createElement("div"));
+    const mine = stage.appendChild(document.createElement("button"));
+    const newcomer = stage.appendChild(document.createElement("button"));
+    const clicked = vi.fn();
+    mine.addEventListener("click", () => clicked("mine"));
+    newcomer.addEventListener("click", () => clicked("newcomer"));
+    const press = (from: Element, to: Element) =>
+      act(() => {
+        from.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        to.dispatchEvent(new Event("click", { bubbles: true, cancelable: true }));
+      });
+    begin();
+    press(picture, newcomer);
+    expect(replaying()).toBe(false);
+    expect(clicked).not.toHaveBeenCalled();
+    // The next press is meant for it, and so is one that began on the button.
+    press(newcomer, newcomer);
+    expect(clicked).toHaveBeenLastCalledWith("newcomer");
+    const again = setUp();
+    again.begin();
+    press(mine, mine);
+    expect(again.replaying()).toBe(false);
+    expect(clicked).toHaveBeenLastCalledWith("mine");
+  });
+
   it.each([true, false])("is all that Next play ends (finger or mouse: %s)", (pointer) => {
     const { result, begin, onSkip, nextPlayIsOn } = setUp();
     begin();

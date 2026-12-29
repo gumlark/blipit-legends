@@ -41,6 +41,26 @@ They leave the game's speed, replay choices and sound controls alone.
 | `src/hooks`       | React hooks binding scene/audio/director          |
 | `src/regressions` | End-to-end broadcast behavior regression tests    |
 
+## Jim's commentary in Radio and TV
+
+Walt leads the broadcast. Jim can comment on the starters and a complete batting order,
+react at a break, or offer a thought before the sign-off. A short clock keeps the essential
+calls first. The writer uses only the score on air and checks for a recording in recorded mode.
+
+To resume voice work, start with the scripts in `src/booth/writer/phrases`. Each row has six new lines.
+
+| When        | Where to look                                                                           |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Before play | `opening.ts` welcome replies and `pregame.ts` starter and lineup replies                |
+| During play | `breaks.ts` scoreless, quiet and tied breaks, pitching change, pinch hitter and stretch |
+| After play  | `breaks.ts` comeback, one-run final, shutout, starting pitcher and two farewells        |
+
+Check [the recording guide](../../scripts/broadcast/voices/recorded/README.md) before making takes.
+The manifest counts installed performances. A writer test with a simulated recording only checks
+selection and timing. Run `src/booth/writer/analysis.test.ts` for both styles, then check real
+playback with the installed pack, an older pack and a cold offline start. Let a live pitch
+interrupt a reply and check that speech and captions agree when switching views.
+
 ## Rules
 
 - Never decide gameplay outcomes; only present what the engine already decided.
@@ -89,6 +109,10 @@ When a pitcher takes a toss on the run and forces the batter at first in the sam
 A slide in the engine track specifies the motion and positions of the leading hand or foot. `timeline/baserunning.ts` lines up the animated pose with those points. Recorded steals and returns use the same clock. On a double, keep the hand or shoe at the recorded position through the tag attempt. An overslide can leave a gap before the runner reaches back.
 
 The engine puts whoever covers a bag on the middle of it, where the runner goes too. `timeline/outOfTheWay.ts` lets a fielder without a throw to take end the same run beside it. Only what happens before a catch can move anybody before that catch. A first baseman holds a runner at the bag, hops off it with the pitch, and `setOffFrom` in `timeline/followTrack.ts` joins him to the engine's track from there.
+
+Nobody throws out of a crouch: `throwTo` has the thrower up (`upBy` in `timeline/actorDraft.ts`) by the release, and the catcher tosses the ball back only once on his feet. A first baseman comes round to the throw over the last strides (`comesRound` in `timeline/followTrack.ts`), and from close by steps over to the bag sideways. He does the same for a throw that will get away from him (`expects` in `timeline/trackPlay.ts`), so his way to the bag gives nothing away. An infielder who takes the ball to a bag himself is told so with `keepsBall`, so he comes up square instead of setting up for a throw.
+
+On a dive the glove goes wherever the ball is, so `openGloves` (`timeline/openGloves.ts`) works out once, for the moment of the catch, how far the forearm turns to show the ball the pocket (`ReachConstraint.opens`).
 
 When a ball in the air comes down between two fielders who both came for it, and neither touched it, `timeline/mixUp.ts` has them sort it out after the play: a shrug from the one who left it, and a hand on the chest from the one who picked it up. They first make room for each other's hands and turn so that the camera behind home plate sees both. It takes the place of the hitter's close-up, and is left out at Brisk and Fast, after an error, and on the last play of a half inning.
 

@@ -2,7 +2,6 @@ import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
 import { ballPoint } from "@blipit/scene3d/motion/reach";
 import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
@@ -12,7 +11,7 @@ import { buildPlayScript } from "./buildScript";
 import { TICKS } from "./recordedBall";
 
 it("shows the sliding fielder losing the ball on landing before recording a clean pickup", async () => {
-  const event = recordedGame(37, 4, await loadGameEngine()).findLast((e) => e.kind === "pitch");
+  const event = (await recordedGame(37, 4)).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing recorded slide");
   const { steps } = event.recorded;
   const lost = steps.find((s) => s.type === "misplayed");
@@ -93,7 +92,7 @@ it("shows the sliding fielder losing the ball on landing before recording a clea
 }, 45000);
 
 it("waits for the teammate to control a tipped fly before signaling the out", async () => {
-  const event = recordedGame(37, 4, await loadGameEngine()).findLast((e) => e.kind === "pitch");
+  const event = (await recordedGame(37, 4)).findLast((e) => e.kind === "pitch");
   if (!event?.recorded?.track) throw Error("Missing pitch");
   const record = event.recorded;
   const first = record.steps.find((s) => s.type === "misplayed");

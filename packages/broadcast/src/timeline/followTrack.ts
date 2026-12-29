@@ -1,8 +1,9 @@
 import type { Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
-import { DEFENSIVE_POSITIONS, distance } from "@blipit/scene3d/field/geometry";
+import { DEFENSIVE_POSITIONS, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { turnBy } from "@blipit/scene3d/timeline/sampling";
 
 import type { ActorDraft } from "./actorDraft";
 import { spotAt } from "./keepApart";
@@ -53,6 +54,41 @@ export const setOffFrom = (way: Stop[], here: GroundPoint): Stop[] => {
     gone = Math.max(gone, distance(at, first));
     const left = over ? Math.max(0, 1 - gone / over) : 0;
     return { t, at: [at[0] + by[0] * left, at[1] + by[1] * left] };
+  });
+};
+
+/** One pair of steps on a bag turns somebody this far, radians. More than that begins on the way. */
+const ONE_PAIR = 0.6;
+/** The most, radians, that the way in bends toward the throw, and over how many metres. */
+const BENDS = 1.15;
+const BENDS_OVER = 5.5;
+
+/**
+ * The same way to `spot` with a bend at the end of it, so that whoever takes a throw there comes
+ * round to `yaw` in stride instead of spinning on the bag.
+ */
+export const comesRound = (way: Stop[], spot: GroundPoint, yaw: number): Stop[] => {
+  const near = way.findIndex(({ at }) => distance(at, spot) < BENDS_OVER);
+  if (near < 1) return way;
+  const start = way[near].at;
+  const reach = distance(start, spot);
+  if (reach < BENDS_OVER * 0.6) return way;
+  const ahead = yawToward(start, spot);
+  const turn = turnBy(0, yaw - ahead, 1);
+  const bend = Math.sign(turn) * Math.min(BENDS, Math.max(0, Math.abs(turn) - ONE_PAIR));
+  if (!bend) return way;
+  const heading = ahead + bend;
+  // Through here the last stretch leaves in the old direction and comes in with the new one.
+  const corner = [0, 1].map(
+    (n) => spot[n] - (n ? Math.cos(heading) : Math.sin(heading)) * reach * 0.5,
+  );
+  return way.map((stop, n) => {
+    const left = distance(stop.at, spot);
+    if (n < near || left > reach) return stop;
+    const k = 1 - left / reach;
+    const on = (i: 0 | 1): number =>
+      start[i] * (1 - k) ** 2 + corner[i] * 2 * k * (1 - k) + spot[i] * k * k;
+    return { ...stop, at: [on(0), on(1)] };
   });
 };
 

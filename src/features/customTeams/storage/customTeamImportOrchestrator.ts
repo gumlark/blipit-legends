@@ -4,7 +4,7 @@ import { parseTeamColors } from "@shared/utils/teamColors";
 
 import type { BallgameDb } from "@storage/db";
 import { generatePlayerId } from "@storage/generateId";
-import type { TeamPlayer, TeamWithRoster, UpdateCustomTeamInput } from "@storage/types";
+import type { TeamPlayer, TeamRecord, TeamWithRoster, UpdateCustomTeamInput } from "@storage/types";
 
 import { type ImportPlayerResult } from "./customTeamExportBundles";
 import { resolvePlayerConflict } from "./customTeamIdentity";
@@ -16,6 +16,7 @@ import {
   pinFielding,
   sanitizePlayer,
 } from "./customTeamSanitizers";
+import { teamsV1CollectionConfig } from "./schemaV1";
 
 const DEFAULT_BATTER_POSITION = "DH";
 const DEFAULT_PITCHER_POSITION = "RP";
@@ -104,15 +105,11 @@ function normalizeImportedPlayer(
 
 /**
  * Orchestrates the upsert of a single team and its player docs during an import.
- * Stores the team doc with empty embedded roster arrays (players live in the
- * `players` collection), then upserts all player docs and removes any stale ones.
+ * Stores the team doc without its roster (players live in the `players` collection), then
+ * upserts all player docs and removes any stale ones.
  * On failure, rolls back the team upsert so no empty-roster team is left behind.
  */
-export async function orchestrateTeamImport(
-  db: BallgameDb,
-  team: TeamWithRoster,
-  rosterSchemaVersion: number,
-): Promise<void> {
+export async function orchestrateTeamImport(db: BallgameDb, team: TeamWithRoster): Promise<void> {
   const {
     colors: importedColors,
     logo: importedLogo,
@@ -122,14 +119,19 @@ export async function orchestrateTeamImport(
   const colors = parseTeamColors(importedColors);
   const logo = parseTeamLogo(importedLogo);
   const jersey = parseTeamJersey(importedJersey);
-  const teamDoc: TeamWithRoster = {
+  const { properties } = teamsV1CollectionConfig.schema;
+  // The players are stored on their own, and older files have fields that teams no longer do.
+  // A team stored with a field that the layout doesn't name can't go in a backup.
+  const known = Object.fromEntries(
+    Object.entries(withoutLooks).filter(([field]) => Object.hasOwn(properties, field)),
+  ) as unknown as TeamRecord;
+  const teamDoc: TeamRecord = {
     // Older export files have no `nameLowercase`; without it the team is hidden from lists.
-    ...withNameLowercase(withoutLooks),
+    ...withNameLowercase(known),
     // Colors that can't be read are left out, so the team wears its automatic ones.
     ...(colors && { colors }),
     ...(logo && { logo }),
     ...(jersey && { jersey }),
-    roster: { schemaVersion: rosterSchemaVersion, lineup: [], bench: [], pitchers: [] },
   };
   await db.teams.upsert(teamDoc);
   try {

@@ -56,6 +56,7 @@ export const TeamSelect = styled.select`
 `;
 
 export const TeamEditorLinkBtn = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: transparent;
   color: ${({ theme }) => theme.colors.textLink};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};

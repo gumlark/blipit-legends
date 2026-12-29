@@ -1,6 +1,7 @@
 import { distance } from "@blipit/scene3d/field/geometry";
 import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
@@ -62,6 +63,43 @@ describe("the pregame", () => {
         expect(turns).toHaveLength(6);
         expect(Math.min(...turns)).toBeGreaterThan(2.5);
       }
+  });
+
+  it("names the plate umpire once, after the lineups, for as long as it takes to read", () => {
+    const { before, ...rest } = sessionFor(games[0][0]);
+    const state = { ...before, umpires: umpiresForSeed("abc") };
+    const lengths = (options: object, umpires: object = state) => {
+      const event = { ...rest, before: { ...before, ...umpires } } as PlayEvent;
+      const { boards } = buildPregame(event, { pacing: "realistic", ...options });
+      return boards!.flatMap(({ t, board }, i) =>
+        board?.kind === "umpire" ? [boards![i + 1].t - t] : [],
+      );
+    };
+    for (const options of [{}, { pacing: "brisk" }, { read: false }]) {
+      const [seconds, ...more] = lengths(options);
+      expect(seconds).toBeGreaterThan(2.5);
+      expect(more).toEqual([]);
+    }
+    expect(lengths({ pacing: "fast" })).toEqual([]);
+    expect(lengths({ fromStands: true })).toEqual([]);
+    expect(lengths({}, { umpires: undefined })).toEqual([]);
+  });
+
+  it("knows who works where, and gives the same umpire the same body at every base", () => {
+    const { before, ...rest } = sessionFor(games[0][0]);
+    const crew = umpiresForSeed("abc");
+    const bodies = (umpires: State["umpires"]) => {
+      const event = { ...rest, before: { ...before, umpires } } as PlayEvent;
+      const { actors } = onTheField(buildPregame(event, { pacing: "brisk" }));
+      const working = actors.filter(({ role }) => role.startsWith("ump_"));
+      return Object.fromEntries(working.map((one) => [one.playerId, one.physique]));
+    };
+    const tonight = bodies(crew);
+    const { plate, first, second, third } = crew;
+    expect(Object.keys(tonight).sort()).toEqual(
+      [plate, first, second, third].map(({ id }) => id).sort(),
+    );
+    expect(bodies({ plate: first, first: second, second: third, third: plate })).toEqual(tonight);
   });
 
   it("shows the pitcher getting loose the whole time", () => {

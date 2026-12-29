@@ -57,6 +57,7 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
     loading: false,
+    failed: false,
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
     deleteTeam: vi.fn(),
@@ -500,6 +501,83 @@ describe("SavesModal", () => {
     expect(store.createSave).not.toHaveBeenCalled();
     expect(onSaveIdChange.mock.calls).toEqual(id ? [[id]] : []);
     expect(screen.queryAllByText("This game couldn't be saved.")).toHaveLength(id ? 0 : 1);
+  });
+
+  it("says that it is saving, and takes no second press meanwhile", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore());
+    let answer = (_id: string | null) => {};
+    const save = vi.fn(() => new Promise<string | null>((resolve) => (answer = resolve)));
+    render(
+      <EngineGameContext.Provider value={someNewGame}>
+        <SaveNewGameContext.Provider value={save}>
+          <GameContext.Provider value={makeContextValue({ dispatchLog: vi.fn() })}>
+            <SavesModal
+              strategy="balanced"
+              managedTeam={0}
+              managerMode={false}
+              currentSaveId={null}
+              onSaveIdChange={vi.fn()}
+              gameStarted
+            />
+          </GameContext.Provider>
+        </SaveNewGameContext.Provider>
+      </EngineGameContext.Provider>,
+    );
+    await openPanel();
+    const button = screen.getByTestId("save-game-button");
+    fireEvent.click(button);
+    expect(button).toHaveTextContent("Saving…");
+    expect(screen.getByText("Saving…", { ignore: "button" })).toHaveAttribute("role", "status");
+    fireEvent.click(button);
+    expect(save).toHaveBeenCalledOnce();
+    await act(async () => answer(null));
+    expect(button).toHaveTextContent("Save current game");
+    expect(screen.getByRole("alert")).toHaveTextContent("This game couldn't be saved.");
+  });
+
+  it("lets a slow save say and do nothing once another game is opened", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const slotOf = (id: string) =>
+      makeSaveDoc({
+        ...slotBase,
+        id,
+        name: id,
+        stateSnapshot: { state: makeState({ gameInstanceId: id }), rngState: null },
+      });
+    const saves = [slotOf("game_1"), slotOf("game_2")];
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ saves }));
+    let answer = (_id: string | null) => {};
+    const save = () => new Promise<string | null>((resolve) => (answer = resolve));
+    const loaded: string[] = [];
+    const onSaveIdChange = vi.fn();
+    render(
+      <EngineGameContext.Provider value={someNewGame}>
+        <SaveNewGameContext.Provider value={save}>
+          <GameContext.Provider value={makeContextValue({ gameInstanceId: "game_1" })}>
+            <SavesModal
+              strategy="balanced"
+              managedTeam={0}
+              managerMode={false}
+              currentSaveId={null}
+              onSaveIdChange={onSaveIdChange}
+              onLoadSave={(slot) => loaded.push(slot.id)}
+              gameStarted
+            />
+          </GameContext.Provider>
+        </SaveNewGameContext.Provider>
+      </EngineGameContext.Provider>,
+    );
+    await openPanel();
+    const [first, second] = screen.getAllByRole("button", { name: /^load$/i });
+    fireEvent.click(first);
+    expect(screen.getByTestId("save-game-button")).toHaveTextContent("Saving…");
+    fireEvent.click(second);
+    expect(loaded).toEqual(["game_2"]);
+    expect(screen.getByTestId("save-game-button")).toHaveTextContent("Save current game");
+    await act(async () => answer("game_1"));
+    expect(loaded).toEqual(["game_2"]);
+    expect(onSaveIdChange).not.toHaveBeenCalled();
   });
 
   it.each([

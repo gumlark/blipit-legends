@@ -1,4 +1,4 @@
-import type { EventOf, OutMade } from "@blipit/engine";
+import type { CheckedSwing, EventOf, Launch, OutMade } from "@blipit/engine";
 import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import {
   fieldDirection,
@@ -52,31 +52,60 @@ const POSITIONS: Record<string, string> = {
 const runsLine = (runs: number): string[] =>
   runs === 0 ? [] : [runs === 1 ? "One run scores!" : `${runs} runs score!`];
 
-const countLine = ({ call, over, pitch, bunt }: Play, before: State): string | null => {
+const capital = (text: string): string => `${text[0].toUpperCase()}${text.slice(1)}`;
+
+/** What a batter who tried to hold up is said to have done, and who said so. */
+const checkWords = ({ went, by }: CheckedSwing): string => {
+  if (by === "plate") return went ? "he tries to hold up, but he went" : "he checks his swing";
+  const ruled = went ? "he went" : "he held up";
+  return `he checks his swing, and the ${by} base umpire says ${ruled}`;
+};
+
+/** Where a foul went, from how it left the bat. */
+const foulWords = (launch: Launch | null | undefined): string => {
+  if (!launch) return "foul ball";
+  const { angle, spray } = launch;
+  const side = spray < 0 ? "third" : "first";
+  if (angle < -35) return "foul ball, off the dirt at the plate";
+  if (angle >= 50) return "foul ball, popped up out of reach";
+  if (Math.abs(spray) > 100) return "foul ball, straight back";
+  if (angle < 25) return `foul ball, down the ${side} base side`;
+  return `foul ball, up toward the seats on the ${side} base side`;
+};
+
+const countLine = (play: Play, before: State): string | null => {
+  const { call, check, tip, over, pitch, bunt } = play;
   if (!pitch) return null;
   const say = (text: string) => `${pitchName(pitch.flight.kind)}, ${text}`;
   const strike = before.strikes + 1;
   const struckOut = over.ruling.batter === "strikeout";
   const safeAnyway = struckOut && !over.ruling.outs.some((out) => out.id === over.batter);
+  const held = check && !check.went ? `${checkWords(check)}. ` : "";
+  const called = (text: string) => (held ? capital(text) : text);
   switch (call) {
     case "ball":
-      return say(before.balls === 3 ? "ball four. Take your base!" : `ball ${before.balls + 1}.`);
+      return say(
+        held +
+          called(before.balls === 3 ? "ball four. Take your base!" : `ball ${before.balls + 1}.`),
+      );
     case "hitBatter":
       return say("hits the batter. Take your base!");
     case "calledStrike":
     case "swingingStrike": {
-      const how =
-        call === "calledStrike"
-          ? "called strike"
-          : bunt
-            ? "missed the bunt. Strike"
-            : "swing and a miss. Strike";
+      const missed = bunt ? "missed the bunt" : "swing and a miss";
+      const swung = check ? checkWords(check) : tip ? "foul tip, into the glove" : missed;
+      const how = call === "calledStrike" ? held + called("called strike") : `${swung}. Strike`;
       if (safeAnyway) return say(`${how} three, but the ball gets away! The batter is safe.`);
       return say(struckOut ? `${how} three! He's out!` : `${how} ${strike}.`);
     }
-    case "foul":
+    case "foul": {
       if (struckOut && bunt) return say("bunted foul. Strike three! He's out!");
-      return say(strike > 2 ? "foul ball. The count stays." : `foul ball. Strike ${strike}.`);
+      if (bunt && strike <= 2) return say(`bunted foul. Strike ${strike}.`);
+      // One that a fielder got a glove on and dropped wasn't out of reach.
+      const known = !bunt && over.errors.length === 0;
+      const where = foulWords(known ? (over.launch ?? play.deflection) : null);
+      return say(`${where}. ${strike > 2 ? "The count stays." : `Strike ${strike}.`}`);
+    }
     default:
       return null;
   }
@@ -116,8 +145,6 @@ const fielderName = (play: Play, before: State, id: string): string => {
     (position ? `the ${position}` : nameOf(before, fielding, id))
   );
 };
-
-const capital = (text: string): string => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 /** Where the ball went, who got to it first and how, in words. */
 const ballTo = (play: Play, before: State) => {
@@ -209,7 +236,9 @@ const errorLines = (play: Play, before: State): string[] => {
   const hit = hitOf(play.over.ruling.batter) !== undefined;
   const dropped = hit ? "bobbles it" : wasInAir(play) ? "drops it" : "can't handle it";
   const did = how === "throw" ? "throws it away" : dropped;
-  const safe = play.over.ruling.batter === "error" ? " The batter is safe." : "";
+  const base = play.over.ruling.bases.findIndex((runner) => runner?.id === play.over.batter);
+  const at = base < 0 ? "" : ` at ${["first", "second", "third"][base]}`;
+  const safe = play.over.ruling.batter === "error" ? ` The batter is safe${at}.` : "";
   return [`${capital(name)} ${did}!`, `Error on ${name}.${safe}`];
 };
 
@@ -392,6 +421,8 @@ export const playLines = (play: Play, before: State): string[] => {
     if (play.bunt) lines.push("Batter squares to bunt...");
     const count = countLine(play, before);
     if (count) lines.push(count);
+    if (play.greenLight && !play.check && (play.call === "ball" || play.call === "calledStrike"))
+      lines.push("He had the green light, but it wasn't his pitch, so he let it go.");
     lines.push(...(play.call === "inPlay" ? battedLines(play, before) : baseLines(play, before)));
   }
   if (ruling.outs.length > 0)

@@ -25,7 +25,7 @@ interface Props {
  */
 const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
   const [saves, setSaves] = React.useState<SaveRecord[]>([]);
-  const { teams } = useCustomTeams();
+  const { teams } = useCustomTeams({ includeHidden: true });
 
   React.useEffect(() => {
     // Live, because a game just left may still be writing its save when this mounts.
