@@ -2,7 +2,7 @@
 
 Prioritize reading the call and following the ball. Keep one settings sheet
 with the same order on phones and desktop: sound, speed and announcers first, then
-rows to **Captions and voices**, **Volumes**, **Picture quality** and **Motion**.
+rows to **Captions and voices**, **All volumes**, **Picture quality** and **Motion**.
 Cameras have a button of their own. How it is built:
 [the package README](../../packages/broadcast/README.md#settings-and-the-camera-menu).
 [#637](https://github.com/gumlark/blipit-legends/pull/637) covers captions and motion.

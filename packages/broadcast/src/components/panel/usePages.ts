@@ -20,13 +20,10 @@ export const usePages = <P extends string>(
   React.useLayoutEffect(() => {
     const left = lastPage.current;
     lastPage.current = page;
-    // To the way back, or back to the row it came from.
-    if (page) backRef.current?.focus({ preventScroll: true });
-    else if (left)
-      panelRef.current
-        ?.querySelector<HTMLElement>(`[data-page="${left}"]`)
-        ?.focus({ preventScroll: true });
     if (page && panelRef.current) panelRef.current.scrollTop = 0;
+    // To the way back, or back to the row it came from, which may have to scroll into sight.
+    if (page) backRef.current?.focus();
+    else if (left) panelRef.current?.querySelector<HTMLElement>(`[data-page="${left}"]`)?.focus();
   }, [page, panelRef]);
   const reset = () => {
     lastPage.current = null;

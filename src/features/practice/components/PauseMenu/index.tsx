@@ -19,7 +19,7 @@ import { handOf, handOptions } from "../../utils/picks";
 import { HEIGHTS, LEVEL_OPTIONS } from "../../utils/words";
 import BattingHelp from "./BattingHelp";
 import PictureAndSound from "./PictureAndSound";
-import { GoOn, Leave, Sheet } from "./styles";
+import { GoOn, Leave, Loading, Sheet } from "./styles";
 
 const WAYS = [
   { value: true, label: "Flick" },
@@ -30,6 +30,8 @@ const TITLES = { help: "Batting help", shared: "Picture and sound" } as const;
 interface Props {
   /** The picture and sound settings of the 3D game. */
   shared: React.ComponentProps<typeof PictureAndSound>;
+  /** A lost picture and another quality both need a new one. */
+  isLoading: boolean;
   team: TeamWithRoster;
   settings: BattingSettings;
   update: (patch: Partial<BattingSettings>) => void;
@@ -42,7 +44,8 @@ interface Props {
 
 /** The practice's own rows, in the panel that the 3D game has for its settings. */
 const PauseMenu: React.FunctionComponent<Props> = (props) => {
-  const { shared, team, settings, update, hasKeyboard, takesFocus, onResume, onLeave } = props;
+  const { shared, isLoading, team, settings, update, hasKeyboard, takesFocus, onResume, onLeave } =
+    props;
   const sheet = React.useRef<HTMLElement>(null);
   const { page, setPage, backRef } = usePages<keyof typeof TITLES>(sheet);
   const [focusesFirst] = React.useState(takesFocus);
@@ -52,19 +55,24 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
   }, [focusesFirst]);
   const { quality, renderScale } = shared.settings;
   const title = page ? TITLES[page] : "Paused";
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key !== "Escape") return;
-    if (page) setPage(null);
-    else onResume();
-  };
+  const escape = React.useRef(onResume);
+  escape.current = page ? () => setPage(null) : onResume;
+  React.useEffect(() => {
+    // Also after a click beside the buttons, which takes the focus out of the menu.
+    const onKeyDown = (event: KeyboardEvent) => {
+      const { target } = event;
+      const isElsewhere = target instanceof Element && target.closest("header, footer, dialog");
+      const isMine = target instanceof Node && sheet.current?.contains(target);
+      if (event.key !== "Escape" || event.defaultPrevented || (isElsewhere && !isMine)) return;
+      // Full screen would end with the same press.
+      event.preventDefault();
+      escape.current();
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, []);
   return (
-    <Sheet
-      ref={sheet}
-      data-tool
-      data-testid="practice-pause"
-      aria-label={title}
-      onKeyDown={onKeyDown}
-    >
+    <Sheet ref={sheet} data-tool data-testid="practice-pause" aria-label={title}>
       <PanelHeading
         title={title}
         back={
@@ -74,6 +82,7 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
         }
         close={{ label: "Close and play", onClick: onResume }}
       />
+      <Loading role="status">{isLoading && "The picture is loading…"}</Loading>
       {page === "help" && (
         <BattingHelp settings={settings} update={update} hasKeyboard={hasKeyboard} />
       )}

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { AudioChannel } from "../../audio/types";
 import AnnouncerField from "../AnnouncerField";
 import Icon from "../Icon";
 import OfflineSection from "../OfflineSection";
@@ -14,6 +15,7 @@ import {
   channelVolume,
   labelOf,
   MOTION_OPTIONS,
+  overallVolume,
   PACING_OPTIONS,
   QUALITY_OPTIONS,
 } from "../settings";
@@ -105,6 +107,9 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   if (page === "volumes")
     return (
       <div data-testid="broadcast-settings">
+        {overallVolume(settings) === 0 && (
+          <Note>All sound is off. Turn Sound up on the page before to hear these.</Note>
+        )}
         {silent && <Note>Unmute Commentary or Stadium music to hear the crowd and field.</Note>}
         {CHANNELS.map(({ value: channel, label }) => {
           const restore =
@@ -185,8 +190,11 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       </div>
     );
 
-  const volumes = [alerts.volume, ...CHANNELS.map(({ value }) => channelVolume(settings, value))];
-  const off = volumes.filter((volume) => volume === 0).length;
+  const isOff = (channel: AudioChannel) =>
+    channelVolume(settings, channel) === 0 ||
+    silent ||
+    (channel === "music" ? !!music : (channel === "booth" || channel === "pa") && !!announcements);
+  const off = CHANNELS.filter(({ value }) => isOff(value)).length + (alerts.volume === 0 ? 1 : 0);
   const now: Record<SettingsPage, string> = {
     volumes: `Crowd, announcers, music${off > 0 ? `. ${off} off` : ""}`,
     captions: settings.captions ? `On, ${settings.captionSize} size` : "Off",

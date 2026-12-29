@@ -30,6 +30,15 @@ export const Bar = styled.div`
     width: 100%;
     justify-content: space-between;
   }
+  /* Seven buttons share the smallest phones' width. */
+  ${cq.slim} {
+    padding: 0;
+
+    > button {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
 `;
 
 /** Pace also lives in Settings, where narrow stages reach it. */

@@ -205,7 +205,7 @@ export const Segment = styled.button`
 export const Choices = styled.div<{ $isList: boolean }>`
   display: grid;
   grid-template-columns: ${({ $isList }) => ($isList ? "1fr" : "repeat(2, minmax(0, 1fr))")};
-  gap: ${({ theme }) => theme.spacing.s6};
+  gap: ${({ theme }) => theme.spacing.sm};
 `;
 
 export const ChoiceButton = styled.button`

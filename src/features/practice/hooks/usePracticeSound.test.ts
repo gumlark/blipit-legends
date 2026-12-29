@@ -1,13 +1,15 @@
 import * as stadium from "@blipit/broadcast/audio";
 import type { StadiumAudio } from "@blipit/broadcast/audio/types";
+import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { usePracticeSound } from "./usePracticeSound";
 
 const PLATE = [0, 0.9, 0] as const;
 const lasts = vi.fn();
+const setVolume = vi.fn();
 const playSound = vi.fn(() => ({ lasts }));
 let clock = 0;
 
@@ -15,7 +17,7 @@ beforeEach(() => {
   vi.spyOn(performance, "now").mockImplementation(() => clock * 1000);
   vi.spyOn(stadium, "createStadiumAudio").mockReturnValue({
     ...{ playSound, unlock: () => Promise.resolve(), dispose: () => {} },
-    ...{ setVolume: () => {}, setExcitement: () => {}, setPaused: () => {} },
+    ...{ setVolume, setExcitement: () => {}, setPaused: () => {} },
   } as unknown as StadiumAudio);
 });
 afterEach(() => {
@@ -64,5 +66,18 @@ it("ends the swish at the crack, and lets that of a miss go on", () => {
   result.current.onHeard(hears("bat_solid"), step);
   expect(lasts).toHaveBeenCalledExactlyOnceWith(0);
   expect(playSound).toHaveBeenLastCalledWith("bat_solid", PLATE, 1, undefined);
+  unmount();
+});
+
+it("is as loud as the settings of the 3D game say, also when they change", () => {
+  const { result, unmount } = renderHook(() => {
+    usePracticeSound("Mesa Foxes", true);
+    return useBroadcastSettings();
+  });
+  const last = (channel: string) =>
+    setVolume.mock.calls.findLast(([name]) => name === channel)?.[1];
+  expect(last("effects")).toBeGreaterThan(0);
+  act(() => result.current[1]({ soundOff: true }));
+  expect([last("effects"), last("crowd")]).toEqual([0, 0]);
   unmount();
 });

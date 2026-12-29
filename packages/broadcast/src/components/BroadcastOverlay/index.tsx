@@ -164,6 +164,15 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const fieldCovered = deciding || (panel !== null && !isSheet) || showFinal;
   usePanelReport(asSheet ? panel : null, settings);
   const { page, setPage, reset: resetPage, backRef } = usePages<SettingsPage>(panelRef);
+  // Radio has no picture to set up and no cameras.
+  const hasCameras = settings.watching !== "radio" && pictureProblem === null;
+  React.useEffect(() => {
+    if (!hasCameras) setPanel((open) => (open === "camera" ? null : open));
+  }, [hasCameras]);
+  const hasPicture = picture !== null;
+  React.useEffect(() => {
+    if (!hasPicture && page === "picture") setPage(null);
+  }, [hasPicture, page, setPage]);
   // Opened while this decision waits, so on small stages the panel goes in front of it.
   // Known by its pitch: a substitution changes the decision's candidates, not which one it is.
   const decisionKey = `${state.pitchKey}-${state.pendingDecision?.kind}`;

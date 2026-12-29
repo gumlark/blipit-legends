@@ -518,13 +518,13 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
           shared={{
             settings: picture,
             onChange: setPicture,
-            isLoading: status.phase === "loading",
             picture: {
               autoLevel:
                 scene && picture.quality === "auto" ? scene.stats().quality : autoQuality(),
               size: () => scene?.drawingSize() ?? null,
             },
           }}
+          isLoading={status.phase === "loading"}
           team={team}
           settings={settings}
           update={update}

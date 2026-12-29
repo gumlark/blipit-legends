@@ -958,6 +958,15 @@ describe("controls", () => {
     expect(screen.getByRole("button", { name: "Close broadcast settings" })).toHaveFocus();
   });
 
+  it("leaves the cameras and the picture's page when the picture goes for Radio", () => {
+    const radio = { settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const }, picture: null }; // prettier-ignore
+    const { update } = setup();
+    press("Camera");
+    expect(screen.getByRole("region", { name: "Camera" })).toBeVisible();
+    update({}, radio);
+    expect(screen.queryByRole("region", { name: "Camera" })).not.toBeInTheDocument();
+  });
+
   it("turns the announcers off without losing the choice of radio", () => {
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "radio" as const };
     const { props } = setup({}, { settings });

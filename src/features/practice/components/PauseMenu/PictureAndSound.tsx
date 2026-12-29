@@ -10,17 +10,10 @@ interface Props {
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
   picture: Pick<PictureControls, "autoLevel" | "size">;
-  /** Another quality needs another picture. */
-  isLoading: boolean;
 }
 
 /** The settings that practice shares with the 3D game. A change counts for both. */
-const PictureAndSound: React.FunctionComponent<Props> = ({
-  settings,
-  onChange,
-  picture,
-  isLoading,
-}) => {
+const PictureAndSound: React.FunctionComponent<Props> = ({ settings, onChange, picture }) => {
   const shared = { settings, onChange };
   return (
     <>
@@ -30,7 +23,6 @@ const PictureAndSound: React.FunctionComponent<Props> = ({
       <QualityField {...shared} picture={picture} />
       <MotionField {...shared} />
       <Note>These count for 3D games too.</Note>
-      <Note role="status">{isLoading ? "The new picture is loading…" : ""}</Note>
     </>
   );
 };

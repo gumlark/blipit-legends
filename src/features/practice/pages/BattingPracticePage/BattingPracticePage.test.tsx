@@ -274,6 +274,22 @@ describe("batting", () => {
     await waitFor(() => expect(line()).toBe(""), { timeout: 2000 });
   });
 
+  it("swings where the flick goes, and straight without one, whatever Tap was set to", async () => {
+    localStorage.setItem("battingPractice", JSON.stringify({ taught: true, height: "low" }));
+    const steer = vi.spyOn(BattingRound.prototype, "steer");
+    const swing = vi.spyOn(BattingRound.prototype, "swing");
+    await start();
+    play(2.2);
+    const stage = screen.getByTestId("batting-stage");
+    const finger = { button: 0, pointerId: 1, pointerType: "touch", clientX: 50 };
+    fireEvent.pointerDown(stage, { ...finger, clientY: 300 });
+    expect(swing).toHaveBeenLastCalledWith(
+      expect.objectContaining({ height: "level", mayFlick: true }),
+    );
+    fireEvent.pointerMove(stage, { ...finger, clientY: 180 });
+    expect(steer).toHaveBeenLastCalledWith("lift");
+  });
+
   it("lets a slipping finger change nothing once Tap is chosen", async () => {
     const steer = vi.spyOn(BattingRound.prototype, "steer");
     const swing = vi.spyOn(BattingRound.prototype, "swing");
@@ -310,8 +326,11 @@ describe("batting", () => {
       renderScale: 75,
       muted: { crowd: true, effects: false },
     });
-    // Escape goes back a page, and then on with practice.
-    fireEvent.keyDown(document.activeElement!, { key: "Escape", code: "Escape" });
+    // Escape goes back a page, and then on with practice, wherever the focus went.
+    screen.getByTestId("batting-stage").focus();
+    expect(fireEvent.keyDown(document.activeElement!, { key: "Escape", code: "Escape" })).toBe(
+      false,
+    );
     expect(row()).toHaveFocus();
     expect(row()).toHaveTextContent("75%");
     fireEvent.keyDown(row(), { key: "Escape", code: "Escape" });
