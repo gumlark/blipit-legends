@@ -20,7 +20,7 @@ Build Rapier first, see `../rapier-build/README.md`. Then:
 
 ## What came out
 
-On a cloud computer with Node 24, 671 balls from ten games, 459 of them without a home run, a ball over the fence or a foul out of play:
+On a cloud computer with Node 24, 671 balls from ten games, 457 of them without a home run, a ball over the fence, a foul out of play or a fly off the wall:
 
 - **Speed.** 14 ms a ball with 50 steps a second in the air and 200 on the ground; 78 ms with 800 all the way. Today's code takes 0.4 ms. With about 67 balls in a game, that adds almost a second to a skipped game that takes about half a second today. Much of a path is worked out for nothing, since fielders pick the ball up long before it stops.
 - **Steps in the air.** 50 a second land within half a meter of 800, once the ball may spin freely.

@@ -60,7 +60,11 @@ const main = async () => {
     `${launches.length} balls, today's code ${((performance.now() - today) / launches.length).toFixed(2)} ms each`,
   );
   // A ball that meets a wall or leaves play goes its own way after that, so those are counted apart.
-  const free = ours.filter(({ path }) => !path.leaves);
+  // The wall counts as a landing in today's path, so there a landing can be above the ground.
+  const free = ours.filter(
+    ({ path }) =>
+      !path.leaves && !path.points.some(([tick, , up]) => tick === path.lands && up > 0.05),
+  );
   for (const [name, settings] of Object.entries(variants)) {
     for (const { launch } of free.slice(0, 20)) fly(R, hitOf(launch), PARK, settings);
     const start = performance.now();
