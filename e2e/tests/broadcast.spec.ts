@@ -598,8 +598,16 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await expect(batter).toHaveText(hitter.split(" ").pop()!);
 
       // The change counts from the very next pitch: this trip to the plate is the new hitter's.
-      const line = page.getByTestId("log-panel").getByRole("row", { name: hitter });
-      await expect(line).toHaveText(/\d/, { timeout: 150_000 });
+      // The stats move to the other team when this trip ends the half-inning, so pick the
+      // hitter's team again for every look.
+      const details = page.getByTestId("log-panel");
+      const team = await details.getByRole("tab", { selected: true }).getAttribute("data-testid");
+      const line = details.getByRole("row", { name: hitter });
+      await expect(async () => {
+        // A plain click would not get past the picture in full screen.
+        await page.getByTestId(team!).dispatchEvent("click");
+        await expect(line).toHaveText(/\d/, { timeout: 1_000 });
+      }).toPass({ timeout: 150_000 });
     });
   }
 
