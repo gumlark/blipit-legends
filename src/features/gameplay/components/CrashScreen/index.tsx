@@ -1,25 +1,16 @@
 import * as React from "react";
 
 import { PageContainer } from "@gumlark/blipit-components/game/PageLayout/styles";
-import ConfirmWindow from "@shared/components/ConfirmWindow";
 
 import CrashReport from "./CrashReport";
-import {
-  ActionButton,
-  Actions,
-  Heading,
-  LastButton,
-  Main,
-  Result,
-  Section,
-  Text,
-  Title,
-} from "./styles";
+import { ActionButton, Actions, Heading, Main, Result, Section, Text, Title } from "./styles";
 
 interface Props {
   /** The words of the error, without any names. */
   error: string;
   report: string;
+  /** The Contact page has the report too, after a reload. */
+  isKept: boolean;
   /** A part of the game could not be downloaded, mostly because there is a newer version. */
   isChunkLoad: boolean;
   issueUrl: string;
@@ -27,15 +18,21 @@ interface Props {
   contactEmail: string;
   onReload: () => void;
   onHome: () => void;
-  onDownloadAgain: () => void;
-  /** Rejects when not everything could be erased. */
-  onErase: () => Promise<void>;
+  /** Says whether it could be done. */
+  onDownloadAgain: () => Promise<boolean>;
 }
+
+const MESSAGES = {
+  "": "",
+  busy: "One moment…",
+  failed: "The game can't be reached right now. Connect to the internet, then try again.",
+};
 
 /** Takes the place of the whole app after an error in it. */
 const CrashScreen: React.FunctionComponent<Props> = ({
   error,
   report,
+  isKept,
   isChunkLoad,
   issueUrl,
   emailUrl,
@@ -43,25 +40,16 @@ const CrashScreen: React.FunctionComponent<Props> = ({
   onReload,
   onHome,
   onDownloadAgain,
-  onErase,
 }) => {
-  const [isAsking, setIsAsking] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-  const [failed, setFailed] = React.useState(false);
+  const [status, setStatus] = React.useState<"" | "busy" | "failed">("");
   const title = React.useRef<HTMLHeadingElement>(null);
   // What had the focus is gone, and so is what a screen reader was reading.
   React.useEffect(() => title.current?.focus(), []);
 
-  const handleErase = async () => {
-    setIsAsking(false);
-    setBusy(true);
-    setFailed(false);
-    try {
-      await onErase();
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
+  const handleDownload = async () => {
+    if (status === "busy") return;
+    setStatus("busy");
+    if (!(await onDownloadAgain())) setStatus("failed");
   };
 
   return (
@@ -76,10 +64,10 @@ const CrashScreen: React.FunctionComponent<Props> = ({
             : "The game ran into an error and had to stop. This didn't delete any teams, saves or stats. Reloading usually gets you going again."}
         </Text>
         <Actions>
-          <ActionButton type="button" $variant="primary" onClick={onReload} disabled={busy}>
+          <ActionButton type="button" $variant="primary" onClick={onReload}>
             Reload
           </ActionButton>
-          <ActionButton type="button" $variant="secondary" onClick={onHome} disabled={busy}>
+          <ActionButton type="button" $variant="secondary" onClick={onHome}>
             Go to the home page
           </ActionButton>
         </Actions>
@@ -90,8 +78,8 @@ const CrashScreen: React.FunctionComponent<Props> = ({
             <a href={issueUrl} target="_blank" rel="noopener noreferrer">
               on GitHub
             </a>{" "}
-            or by email to <a href={emailUrl}>{contactEmail}</a>. After a reload, you still find it
-            on the Contact page.
+            or by email to <a href={emailUrl}>{contactEmail}</a>.
+            {isKept && " After a reload, you still find it on the Contact page."}
           </Text>
           <CrashReport report={report} />
         </Section>
@@ -101,42 +89,13 @@ const CrashScreen: React.FunctionComponent<Props> = ({
             Download the game again. Your teams, saves and stats stay. 3D and voices you saved for
             offline have to be downloaded again too.
           </Text>
-          <ActionButton
-            type="button"
-            $variant="secondary"
-            onClick={onDownloadAgain}
-            disabled={busy}
-          >
+          <ActionButton type="button" $variant="secondary" onClick={() => void handleDownload()}>
             Download the game again
           </ActionButton>
-          <br />
-          <LastButton
-            type="button"
-            $variant="danger"
-            onClick={() => setIsAsking(true)}
-            disabled={busy}
-          >
-            Erase my data and start over…
-          </LastButton>
-          <Result role="alert">
-            {failed &&
-              "Not everything could be erased. Close other tabs with the game open and try again."}
-          </Result>
+          <Result role="status">{MESSAGES[status]}</Result>
         </Section>
         <Text>Error: {error}</Text>
       </Main>
-      {isAsking && (
-        <ConfirmWindow
-          title="Erase everything?"
-          goAhead="Erase everything"
-          wayOut="Keep my data"
-          onClose={() => setIsAsking(false)}
-          onGoAhead={() => void handleErase()}
-        >
-          This permanently deletes every team, save, season and stat on this device. It can’t be
-          undone.
-        </ConfirmWindow>
-      )}
     </PageContainer>
   );
 };
