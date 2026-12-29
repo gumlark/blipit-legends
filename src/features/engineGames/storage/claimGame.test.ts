@@ -122,7 +122,7 @@ describe("claimGame", () => {
     const lost = vi.fn();
     void first.lost.then(lost);
     expect(await two.claimGame("a")).toBe("unsaved elsewhere");
-    expect(await two.claimGame("a", true)).toBe("unsaved elsewhere");
+    expect(await two.claimGame("a", { insist: true })).toBe("unsaved elsewhere");
     expect(lost).not.toHaveBeenCalled();
   });
 
@@ -138,6 +138,48 @@ describe("claimGame", () => {
     await first.lost;
   });
 
+  it("asks the tab that got the game first, when two want it from one that sleeps", async () => {
+    const third = await openTab();
+    got(await one.claimGame("a"));
+    // The sleeping tab hears nothing.
+    const [asleep] = channels;
+    channels.delete(asleep);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const second = two.claimGame("a");
+    await vi.advanceTimersByTimeAsync(3_000);
+    const last = third.claimGame("a");
+    await vi.advanceTimersByTimeAsync(2_000);
+    const { onAsked, release, isTaken, lost } = got(await second);
+    expect(isTaken).toBe(true);
+    const wasRobbed = vi.fn();
+    void lost.then(wasRobbed);
+    // It is slow to store the game, but it answers.
+    const giveAway = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+      await release();
+      return true;
+    });
+    onAsked(giveAway);
+    await vi.advanceTimersByTimeAsync(10_100);
+    expect(giveAway).toHaveBeenCalledOnce();
+    expect(got(await last).isTaken).toBe(false);
+    expect(wasRobbed).not.toHaveBeenCalled();
+  });
+
+  it("leaves the game where it is when the player goes away while waiting", async () => {
+    const first = got(await one.claimGame("a"));
+    const lost = vi.fn();
+    void first.lost.then(lost);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const leaving = new AbortController();
+    const claiming = two.claimGame("a", { signal: leaving.signal });
+    await vi.advanceTimersByTimeAsync(1_000);
+    leaving.abort();
+    expect(await claiming).toBe("elsewhere");
+    await vi.advanceTimersByTimeAsync(two.GIVING_WAIT_MS);
+    expect(lost).not.toHaveBeenCalled();
+  });
+
   it("takes it from an older version only when told to", async () => {
     // An older version holds the lock, and nothing else.
     void navigator.locks
@@ -147,7 +189,7 @@ describe("claimGame", () => {
     const claiming = two.claimGame("a");
     await vi.advanceTimersByTimeAsync(two.CLAIM_WAIT_MS);
     expect(await claiming).toBe("elsewhere");
-    const insisting = two.claimGame("a", true);
+    const insisting = two.claimGame("a", { insist: true });
     await vi.advanceTimersByTimeAsync(two.CLAIM_WAIT_MS);
     expect(got(await insisting).isTaken).toBe(true);
   });

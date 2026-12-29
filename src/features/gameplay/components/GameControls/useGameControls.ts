@@ -6,7 +6,7 @@ import {
   PACING_OPTIONS,
   useBroadcastSettings,
 } from "@blipit/broadcast/components/settings";
-import { onOtherGameOpened } from "@feat/engineGames/storage/gameTabs";
+import { onOtherGameOpened, tellGameOpened } from "@feat/engineGames/storage/gameTabs";
 import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
 import { useClassicControls } from "@feat/gameplay/components/Ball/Playback";
@@ -112,6 +112,14 @@ export const useGameControls = ({
       }),
     [gameStarted, setPaused],
   );
+  // Going on here after that stops the other one in its turn.
+  const wasPausedRef = React.useRef(pausedByUser);
+  const { gameInstanceId } = currentState;
+  React.useEffect(() => {
+    if (wasPausedRef.current && !pausedByUser && gameStarted && !gameOver && gameInstanceId)
+      tellGameOpened(gameInstanceId);
+    wasPausedRef.current = pausedByUser;
+  }, [pausedByUser, gameStarted, gameOver, gameInstanceId]);
   const browsing = React.useContext(HeaderPanelOpen);
   // What covers the game stops it, and the countdown of a decision too. It is gone after a reload,
   // so it is no pause of the user's: the help on every screen, Decision Tuning on a phone.

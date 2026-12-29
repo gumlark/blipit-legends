@@ -132,8 +132,10 @@ const makeKeeper = ({
       if (!isStored) return false;
       isTaken = true;
       onTaken();
+      // Half innings may be left that were refused before. They get one more try, and none later.
       await letGo(async () => {
-        if (!(await saver.stop())) leftUnstored.set(id, saver);
+        await saver.stop();
+        await saver.drop();
       });
       return true;
     });
@@ -307,7 +309,10 @@ export const openStored: GameEngine["open"] = async (save, options) => {
   await finishLeft(save.id);
   let claim: GameClaim | null = null;
   try {
-    const claimed = await claimGame(save.id, options.insist);
+    // That one can't be opened here, so it isn't taken from the tab that can.
+    const record = await EngineGameStore.read(save.id);
+    if (record && record.format > SAVE_FORMAT) return { ok: false, why: "newer" };
+    const claimed = await claimGame(save.id, options);
     if (typeof claimed === "string") return { ok: false, why: claimed };
     claim = claimed;
     const opened = await open(save, claim, options);

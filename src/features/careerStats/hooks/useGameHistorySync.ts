@@ -59,6 +59,8 @@ export const useGameHistorySync = (
   currentKeeper?: () => ResultKeeper | null,
   /** Whether the game can be stored at the moment. When it can again, its result is counted. */
   canBeStored = true,
+  /** The game that another tab got from this one, which counts it from then on. */
+  takenGameId?: () => string | null,
 ): { isCommitting: boolean } => {
   const gameContext = useGameContext();
   const { gameOver, gameInstanceId } = gameContext;
@@ -80,6 +82,9 @@ export const useGameHistorySync = (
   const currentKeeperRef = React.useRef(currentKeeper);
   currentKeeperRef.current = currentKeeper;
 
+  const takenGameIdRef = React.useRef(takenGameId);
+  takenGameIdRef.current = takenGameId;
+
   const gameStateRef = React.useRef(gameContext);
   gameStateRef.current = gameContext;
 
@@ -89,6 +94,8 @@ export const useGameHistorySync = (
       return;
     }
     if (alreadyFinalRef.current) return;
+    // Nothing keeps it here any more, so nothing else tells that this isn't its end.
+    if (gameInstanceId && takenGameIdRef.current?.() === gameInstanceId) return;
 
     const saveId = rxSaveIdRef.current;
     const state = gameStateRef.current;

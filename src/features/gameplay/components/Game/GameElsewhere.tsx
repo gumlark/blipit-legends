@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { focusIfLost } from "@feat/leagues/components/Playoffs/focusIfLost";
+import { pageTitle } from "@shared/utils/installation";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
@@ -54,7 +55,7 @@ const Action = styled.button<{ $primary?: boolean }>`
   font-weight: ${({ $primary }) => ($primary ? 700 : 400)};
   cursor: pointer;
 
-  &:disabled {
+  &[aria-disabled="true"] {
     opacity: 0.6;
     cursor: wait;
   }
@@ -88,6 +89,15 @@ const GameElsewhere: React.FunctionComponent<Props> = ({
   const titleRef = React.useRef<HTMLHeadingElement>(null);
   // The control that had the keyboard's place went away with the game.
   React.useEffect(() => focusIfLost(titleRef.current), []);
+  // Tells this tab from the one with the game, in a row of tabs that would all be named the same.
+  React.useEffect(() => {
+    const before = document.title;
+    const now = pageTitle(`${title} | BlipIt`);
+    document.title = now;
+    return () => {
+      if (document.title === now) document.title = before;
+    };
+  }, [title]);
   return (
     <Panel data-testid="game-elsewhere">
       <div role="status">
@@ -102,7 +112,12 @@ const GameElsewhere: React.FunctionComponent<Props> = ({
             {leaveLabel}
           </Action>
         )}
-        <Action type="button" $primary disabled={isAsking} onClick={onAsk}>
+        <Action
+          type="button"
+          $primary
+          aria-disabled={isAsking}
+          onClick={isAsking ? undefined : onAsk}
+        >
           {isAsking ? "Opening\u2026" : askLabel}
         </Action>
       </Actions>

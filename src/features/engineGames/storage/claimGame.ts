@@ -57,25 +57,37 @@ const hold = (locks: LockManager, name: string, options: LockOptions): Promise<H
       .catch((err: unknown) => (isGranted ? lose() : reject(err)));
   });
 
-const whenVisible = (): Promise<void> =>
+/** Or once `signal` is aborted. */
+const whenVisible = (signal?: AbortSignal): Promise<void> =>
   new Promise((resolve) => {
-    if (document.visibilityState === "visible") return resolve();
     const check = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" && !signal?.aborted) return;
       document.removeEventListener("visibilitychange", check);
+      signal?.removeEventListener("abort", check);
       resolve();
     };
     document.addEventListener("visibilitychange", check);
+    signal?.addEventListener("abort", check);
+    check();
   });
+
+export interface ClaimOptions {
+  /** Takes it also from a tab that doesn't answer and may be of an older version. */
+  insist?: boolean;
+  /** Aborted when the player no longer wants the game here, which then stays where it is. */
+  signal?: AbortSignal;
+}
 
 /**
  * Keeps a game to this tab until `release` is called or the tab closes. Two tabs playing the same
  * game would write over each other, so the tab that has it is asked to store it and let go.
  *
- * @param insist Takes it also from a tab that doesn't answer and may be of an older version.
  * @returns Browsers without the Web Locks API can't tell, so there it always succeeds.
  */
-export async function claimGame(gameId: string, insist = false): Promise<GameClaim | NotClaimed> {
+export async function claimGame(
+  gameId: string,
+  { insist = false, signal }: ClaimOptions = {},
+): Promise<GameClaim | NotClaimed> {
   const locks = globalThis.navigator?.locks;
   if (!locks) {
     const lost = new Promise<void>(() => {});
@@ -104,19 +116,22 @@ export async function claimGame(gameId: string, insist = false): Promise<GameCla
   if (free) return claimed(free, false);
 
   // A tab that was opened in the background takes nothing from the one that is being looked at.
-  await whenVisible();
+  await whenVisible(signal);
+  if (signal?.aborted) return "elsewhere";
   const waiting = new AbortController();
   const giveUp = () => waiting.abort();
+  signal?.addEventListener("abort", giveUp);
   let timer = setTimeout(giveUp, CLAIM_WAIT_MS);
   let isRefused = false;
   const stopListening = askForGame(gameId, (answer) => {
     clearTimeout(timer);
-    if (answer === "wait") {
-      timer = setTimeout(giveUp, GIVING_WAIT_MS);
+    if (answer === "no") {
+      isRefused = true;
+      giveUp();
       return;
     }
-    isRefused = true;
-    giveUp();
+    // Another tab that gets the game first is asked in its turn.
+    timer = setTimeout(giveUp, answer === "wait" ? GIVING_WAIT_MS : CLAIM_WAIT_MS);
   });
   try {
     const given = await hold(locks, lockOf(gameId), { signal: waiting.signal });
@@ -126,7 +141,9 @@ export async function claimGame(gameId: string, insist = false): Promise<GameCla
   } finally {
     clearTimeout(timer);
     stopListening();
+    signal?.removeEventListener("abort", giveUp);
   }
+  if (signal?.aborted) return "elsewhere";
   if (isRefused) return "unsaved elsewhere";
 
   const { held = [] } = await locks.query();

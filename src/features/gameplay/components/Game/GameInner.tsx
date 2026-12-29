@@ -37,6 +37,7 @@ import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { canResume, findMatchedSave } from "@feat/gameplay/utils/gameToResume";
+import { focusIfLost } from "@feat/leagues/components/Playoffs/focusIfLost";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import {
@@ -146,7 +147,15 @@ const keepAsLeagueCopy = (save: ResumableGame) => {
   });
 };
 
-type OpenFailure = NotOpened | "taken" | "unreadable" | "other";
+/** Only for as long as it has the focus, so that a click on the game doesn't move it there. */
+const focusGame = (main: HTMLElement | null) => {
+  if (!main) return;
+  main.tabIndex = -1;
+  main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+  focusIfLost(main);
+};
+
+type OpenFailure = NotOpened | "unreadable" | "other";
 
 /** The game is safe in another tab, and this one can ask for it. */
 const CAN_ASK: Partial<Record<OpenFailure, string>> = {
@@ -166,11 +175,11 @@ const NOT_OPENED: Record<OpenFailure, { title: string; text: string }> = {
   },
   elsewhere: {
     title: "This game is open in another tab",
-    text: "That tab doesn't answer. If you play here, it can't go on with this game.",
+    text: "That tab doesn't answer. Close it if you can find it: playing on in both can lose part of the game.",
   },
   "unsaved elsewhere": {
     title: "This game is open in another tab",
-    text: "It couldn't be saved there, so it stays there for now. Check the space on this device and try again.",
+    text: "That tab couldn't save it in time, so it stays there for now. Try again, or play on there.",
   },
   taken: {
     title: "This game moved to another tab",
@@ -374,6 +383,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     seasonGameIdRef,
     newGameKeeper.current,
     newGameKeeper.notSaved === null,
+    newGameKeeper.takenId,
   );
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(seasonGameIdRef, management, gameKey);
@@ -530,7 +540,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         onGameSessionStarted?.();
       };
 
-      const showNotOpened = (game: ResumableGame, why: Exclude<OpenFailure, "taken">): false => {
+      const showNotOpened = (game: ResumableGame, why: OpenFailure): false => {
         if (why === "missing" && game === leftGame) {
           // This tab's last game was deleted since, so the next best save goes on.
           forgetLeftGame();
@@ -539,7 +549,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           return false;
         }
         // A game that is open in another tab is safe there.
-        if (why !== "elsewhere" && why !== "unsaved elsewhere") {
+        if (why !== "elsewhere" && why !== "unsaved elsewhere" && why !== "taken") {
           reportSaveFailed("open", why === "no engine" ? "no_engine" : why);
         }
         const isLeagueGame = Boolean(game.setup?.seasonGameId);
@@ -624,8 +634,10 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [isAsking, setIsAsking] = React.useState(false);
   const bringHere = async (game: ResumableGame) => {
     setIsAsking(true);
-    await showSave(game, notOpened?.why === "elsewhere");
+    const isHere = await showSave(game, notOpened?.why === "elsewhere");
     setIsAsking(false);
+    // The button that was pressed has gone.
+    if (isHere) requestAnimationFrame(() => focusGame(fieldRef.current));
   };
   const { taken } = newGameKeeper;
   React.useEffect(() => {

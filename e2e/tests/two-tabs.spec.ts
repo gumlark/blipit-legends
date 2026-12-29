@@ -4,8 +4,10 @@ import {
   createMixedManagedSeason,
   expectGameOnScreen,
   gameScore,
+  pauseGame,
   playbackButton,
   resetAppState,
+  resumeGame,
   setFixturePacing,
   startGameViaPlayBall,
 } from "../utils/helpers";
@@ -13,37 +15,35 @@ import {
 const MOVED = "This game moved to another tab";
 const movedNote = (page: Page) => page.getByText(MOVED);
 
-/** Every stored game, by its id: how far it is and whether it is over. */
-const storedGames = (page: Page) =>
-  page.evaluate(async () => {
-    const found: { id: string; pitch: number; status: string }[] = [];
-    for (const { name } of await indexedDB.databases()) {
-      if (!name?.includes("engineGames")) continue;
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(name);
+interface StoredGame {
+  id: string;
+  status: string;
+  body: { app: { view?: { pitchKey: number } } };
+}
+
+/** What a collection holds on the disk, whatever the page itself has read of it. */
+const readStored = <T>(page: Page, collection: string): Promise<T[]> =>
+  page.evaluate(async (wanted) => {
+    const done = <R>(request: IDBRequest<R>) =>
+      new Promise<R>((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
-      if (db.objectStoreNames.contains("docs")) {
-        const rows = await new Promise<Record<string, never>[]>((resolve, reject) => {
-          const request = db.transaction("docs").objectStore("docs").getAll();
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        for (const row of rows) {
-          const { id, status, body } = row as unknown as {
-            id: string;
-            status: string;
-            body: { app: { view?: { pitchKey: number } } };
-          };
-          if (body?.app?.view) found.push({ id, status, pitch: body.app.view.pitchKey });
-        }
-      }
+    const found: unknown[] = [];
+    for (const { name } of await indexedDB.databases()) {
+      if (!name?.includes(wanted)) continue;
+      const db = await done(indexedDB.open(name));
+      if (db.objectStoreNames.contains("docs"))
+        found.push(...(await done(db.transaction("docs").objectStore("docs").getAll())));
       db.close();
     }
-    return found;
-  });
-const pitchStored = async (page: Page) => (await storedGames(page))[0]?.pitch ?? -1;
+    return found as T[];
+  }, collection);
+
+const storedGames = async (page: Page) =>
+  (await readStored<StoredGame>(page, "engineGames")).filter(({ body }) => body?.app?.view);
+const pitchOf = (game?: StoredGame) => game?.body.app.view?.pitchKey ?? -1;
+const pitchStored = async (page: Page) => pitchOf((await storedGames(page))[0]);
 
 const openInNewTab = async (context: BrowserContext, address: string): Promise<Page> => {
   const tab = await context.newPage();
@@ -65,12 +65,14 @@ test.describe("A game in two tabs", () => {
 
     await page.bringToFront();
     await expect(movedNote(page)).toBeVisible();
+    expect(await page.title()).toContain(MOVED);
     const there = await pitchStored(page);
     await page.getByRole("button", { name: "Bring it back here" }).click();
     await expect(movedNote(page)).toHaveCount(0, { timeout: 15_000 });
     await expectGameOnScreen(page);
     expect(await pitchStored(page)).toBeGreaterThanOrEqual(there);
     await expect.poll(() => pitchStored(page), { timeout: 30_000 }).toBeGreaterThan(there);
+    expect(await page.title()).not.toContain(MOVED);
 
     await other.bringToFront();
     await expect(movedNote(other)).toBeVisible();
@@ -96,8 +98,14 @@ test.describe("A game in two tabs", () => {
     await expect.poll(() => pitchStored(other), { timeout: 30_000 }).toBeGreaterThan(before);
 
     // It may not write to the game any more, and says so.
+    await pauseGame(other);
+    // Whatever was still being stored is stored then.
+    await other.waitForTimeout(1_500);
+    const there = await pitchStored(other);
     await page.bringToFront();
     await expect(movedNote(page)).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(2_000);
+    expect(await pitchStored(page)).toBe(there);
     expect(await storedGames(page)).toHaveLength(1);
   });
 
@@ -118,6 +126,11 @@ test.describe("A game in two tabs", () => {
     await page.bringToFront();
     await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Resume/);
     await expect(movedNote(page)).toHaveCount(0);
+
+    // Going on here stops the other one in its turn.
+    await resumeGame(page);
+    await other.bringToFront();
+    await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Resume/);
   });
 });
 
@@ -133,7 +146,7 @@ test.describe("A league game in two tabs", { tag: "@league" }, () => {
     const id = decodeURIComponent(new URL(page.url()).pathname.split("/").pop()!);
     const stored = async (tab: Page) => (await storedGames(tab)).find((game) => game.id === id);
     await expect
-      .poll(async () => (await stored(page))?.pitch ?? -1, { timeout: 30_000 })
+      .poll(async () => pitchOf(await stored(page)), { timeout: 30_000 })
       .toBeGreaterThan(2);
 
     await setFixturePacing(page, "instant");
@@ -149,5 +162,7 @@ test.describe("A league game in two tabs", { tag: "@league" }, () => {
     await page.getByRole("button", { name: "Bring it back here" }).click();
     await expect(movedNote(page)).toHaveCount(0, { timeout: 15_000 });
     expect((await stored(page))?.status).toBe("settled");
+    const results = await readStored<{ id: string }>(page, "completedGames");
+    expect(results.filter((result) => result.id === id)).toHaveLength(1);
   });
 });

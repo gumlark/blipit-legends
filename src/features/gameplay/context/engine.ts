@@ -169,11 +169,12 @@ export interface GameEngine {
    * Opens a stored game, or where this tab left it if that is further. Another tab that has it is
    * asked to let go. Never rejects.
    *
-   * @param options.insist Takes it also from a tab that doesn't answer, after a "elsewhere".
+   * @param options.insist Takes it also from a tab that doesn't answer, after an "elsewhere".
+   * @param options.signal Aborted when the player no longer wants it here.
    */
   open: (
     save: Pick<SaveRecord, "id"> & Partial<LeftGame>,
-    options: KeepingOptions & { insist?: boolean },
+    options: KeepingOptions & { insist?: boolean; signal?: AbortSignal },
   ) => Promise<OpenedGame>;
 }
 

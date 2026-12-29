@@ -134,6 +134,10 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   padding-bottom: calc(${({ theme }) => theme.spacing.xxl} + ${NOTICE});
   margin: 0 auto;
 
+  &:focus {
+    outline: none;
+  }
+
   ${mq.tablet} {
     height: ${({ theme }) => theme.sizes.page};
     /* Scrolls when the controls, the field and the stats do not fit at once. */

@@ -19,7 +19,7 @@ import type { GameSaveSetup, SaveRecord } from "@storage/types";
 /** What stays the same for as long as a game lasts. */
 export type GameName = Omit<GameLabels, "setup"> & Pick<GameSaveSetup, "seasonGameId">;
 
-export type NotOpened = Extract<OpenedGame, { ok: false }>["why"] | "no engine";
+export type NotOpened = Extract<OpenedGame, { ok: false }>["why"] | "no engine" | "taken";
 
 /** Its save was deleted here or in another tab, or writing it failed. */
 export type NotSaved = "deleted" | "failed";
@@ -52,6 +52,8 @@ export interface NewGameKeeper {
   notSaved: NotSaved | null;
   /** The game that was on screen, once another tab has it. */
   taken: TakenGame | null;
+  /** Its id, also before that shows. */
+  takenId: () => string | null;
 }
 
 export type TakenGame = Pick<GameLabels, "name" | "seed" | "setup"> & { id: string };
@@ -70,9 +72,10 @@ export const useNewGameKeeper = (
   const [taken, setTaken] = React.useState<TakenGame | null>(null);
   const keeperRef = React.useRef<GameKeeper | null>(null);
   const takenRef = React.useRef<string | null>(null);
-  takenRef.current = taken?.id ?? null;
   const nameRef = React.useRef<GameName>({ name: "", seed: "0", createdAt: 0 });
+  const openedRef = React.useRef<GameLabels | null>(null);
   const opening = React.useRef(0);
+  const waitingRef = React.useRef<AbortController | null>(null);
 
   const gameRef = React.useRef(game);
   gameRef.current = game;
@@ -125,7 +128,8 @@ export const useNewGameKeeper = (
     // Stored before its result shows, so that closing the app is no way to try again.
     let isOver = false;
     void Promise.resolve(keeper?.flush()).then(() => {
-      if (!isOver) dispatch(goOn());
+      const isTaken = takenRef.current === game.view.gameInstanceId;
+      if (!isOver && !isTaken) dispatch(goOn());
     });
     return () => {
       isOver = true;
@@ -166,6 +170,7 @@ export const useNewGameKeeper = (
       document.removeEventListener("visibilitychange", keepIfHidden);
       keepPosition();
       latestOpening.current++;
+      waitingRef.current?.abort();
       void keeperRef.current?.stop();
       keeperRef.current = null;
     };
@@ -180,8 +185,12 @@ export const useNewGameKeeper = (
     };
     const giveUpFor = (id?: string) => () => {
       const now = gameRef.current;
-      if (!id || keeperRef.current?.id !== id || !now) return;
-      const { name, seed, setup } = labelsOf(now);
+      if (!id || keeperRef.current?.id !== id) return;
+      // One that was opened a moment ago isn't on screen yet.
+      const labels = now?.view.gameInstanceId === id ? labelsOf(now) : openedRef.current;
+      if (!labels) return;
+      const { name, seed, setup } = labels;
+      takenRef.current = id;
       keeperRef.current = null;
       setNotSaved(null);
       setTaken({ id, name, seed, setup });
@@ -191,8 +200,10 @@ export const useNewGameKeeper = (
     const optionsFor = (id?: string) => ({ onSaving: tellFor(id), onTaken: giveUpFor(id) });
     const leave = () => {
       opening.current++;
+      waitingRef.current?.abort();
       void keeperRef.current?.stop();
       keeperRef.current = null;
+      takenRef.current = null;
       setNotSaved(null);
       setTaken(null);
     };
@@ -219,7 +230,11 @@ export const useNewGameKeeper = (
           await same.drop();
           if (keeperRef.current === same) keeperRef.current = null;
         }
-        const opened = await engine.open(save, { ...optionsFor(save.id), insist });
+        waitingRef.current?.abort();
+        const waiting = new AbortController();
+        waitingRef.current = waiting;
+        const { signal } = waiting;
+        const opened = await engine.open(save, { ...optionsFor(save.id), insist, signal });
         if (turn !== opening.current) {
           if (opened.ok) void opened.keeper.drop();
           return null;
@@ -229,9 +244,19 @@ export const useNewGameKeeper = (
           if (gameRef.current && !keeperRef.current) setNotSaved("failed");
           return opened;
         }
+        // Yet another tab asked for it while it was opening, and has it by now.
+        if (opened.keeper.isTaken()) {
+          if (same) {
+            const { name, seed, setup } = opened.labels;
+            takenRef.current = save.id;
+            setTaken({ id: save.id, name, seed, setup });
+          }
+          return { ok: false, why: "taken" };
+        }
         onLeaving?.();
         leave();
         keeperRef.current = opened.keeper;
+        openedRef.current = opened.labels;
         const { setup, ...name } = opened.labels;
         nameRef.current = { ...name, seasonGameId: setup.seasonGameId };
         dispatch(showNewGame(opened.game));
@@ -255,6 +280,7 @@ export const useNewGameKeeper = (
         return (await keeperRef.current?.flush(MAX_WAIT_FOR_PRESS_MS)) ? keeper.id : null;
       },
       current: () => keeperRef.current,
+      takenId: () => takenRef.current,
     };
   }, [engine, dispatch, keeperOf, labelsOf, notePosition]);
 

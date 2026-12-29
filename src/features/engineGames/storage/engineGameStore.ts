@@ -184,8 +184,9 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   const takeOver = async (id: string): Promise<number> => {
     let before = 0;
     await writeStoredDoc<EngineGameRecord>((await getDbFn()).engineGames, id, (now) => {
-      if (!now) return null;
-      before = now.body.turn ?? 0;
+      before = now?.body.turn ?? 0;
+      // Only the version that wrote a newer format writes to it.
+      if (!now || now.format > SAVE_FORMAT) return null;
       return { ...now, body: { ...now.body, turn: before + 1 } };
     });
     return before;

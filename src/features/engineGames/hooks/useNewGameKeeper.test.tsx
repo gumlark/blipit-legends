@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { scheduledTimeOfDay, type TimeOfDay } from "@blipit/league";
 import { MAX_WAIT_FOR_PRESS_MS, MAX_WAIT_MS } from "@feat/engineGames/storage/gameSaver";
-import type { NewGame } from "@feat/gameplay/context/engine";
+import type { GameEngine, NewGame } from "@feat/gameplay/context/engine";
 import { EngineGameContext, throwPitch } from "@feat/gameplay/context/engine";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
@@ -53,7 +53,7 @@ afterEach(async () => {
 });
 
 /** The game page without its controls and clock. */
-const openPage = () => {
+const openPage = (engine: GameEngine = gameEngine) => {
   const now = {} as { ctx: ContextValue; keeper: NewGameKeeper; game: NewGame | null };
   const Page: React.FunctionComponent = () => {
     now.ctx = useGameContext();
@@ -62,7 +62,7 @@ const openPage = () => {
     return null;
   };
   const { unmount } = render(
-    <GameProviderWrapper gameEngine={gameEngine}>
+    <GameProviderWrapper gameEngine={engine}>
       <Page />
     </GameProviderWrapper>,
   );
@@ -96,6 +96,49 @@ const openPage = () => {
 const stored = async () => (await EngineGameStore.read(ID))?.body.app.view;
 
 describe("useNewGameKeeper", () => {
+  it("tells that another tab has the game when it was asked for while it opened", async () => {
+    const first = openPage();
+    await first.start();
+    first.unmount();
+    const page = openPage({
+      ...gameEngine,
+      open: async (...args) => {
+        const opened = await gameEngine.open(...args);
+        return opened.ok
+          ? { ...opened, keeper: { ...opened.keeper, isTaken: () => true } }
+          : opened;
+      },
+    });
+    expect(await page.open()).toEqual({ ok: false, why: "taken" });
+    expect(page.now.game).toBeNull();
+  });
+
+  it("tells it also when that happens just before the game shows, and stores no more", async () => {
+    const first = openPage();
+    await first.start();
+    first.unmount();
+    let giveAway = () => {};
+    const page = openPage({
+      ...gameEngine,
+      open: (save, options) => {
+        giveAway = options.onTaken;
+        return gameEngine.open(save, options);
+      },
+    });
+    await act(async () => {
+      await page.now.keeper.open({ id: ID });
+      expect(page.now.game).toBeNull();
+      giveAway();
+      expect(page.now.keeper.takenId()).toBe(ID);
+    });
+    expect(page.now.keeper.taken).toMatchObject({ id: ID, name: NAME.name });
+    expect(page.now.keeper.current()).toBeNull();
+    // Bringing it back ends that.
+    expect(await page.open()).toMatchObject({ ok: true });
+    expect(page.now.keeper.taken).toBeNull();
+    expect(page.now.keeper.takenId()).toBeNull();
+  });
+
   it("lists a game as a save from its first moment", async () => {
     const page = openPage();
     await page.start();
