@@ -117,6 +117,22 @@ const stepsTo = (
   };
 };
 
+/** Seconds that a change of feet and arms from one movement to the next takes. */
+const CHANGES = 0.46;
+const isDelivery = ({ motion }: ActorSegment) =>
+  motion === "pitch_windup" || motion === "pitch_stretch";
+
+/**
+ * Seconds until the pitcher may walk off. He finishes his follow-through first, for somebody who
+ * taps early, and whatever he has just begun to turn to, or his arms would jump.
+ */
+const settlesIn = (segments: ActorSegment[], time: number): number =>
+  segments.reduce((until, segment) => {
+    const { t0, t1 } = segment;
+    if (t0 >= until) return until;
+    return Math.max(until, isDelivery(segment) ? t1 + BLEND_SECONDS : t0 + CHANGES);
+  }, time + PAUSES) - time;
+
 const pitcherAgain = (
   next: ActorTrack,
   { last, begins, release }: { last: ReturnType<typeof endOf> | null; begins: number; release: number }, // prettier-ignore
@@ -216,9 +232,7 @@ export const followOn = (pitch: LivePitch, left: LeftAt | null, waits = 0): Foll
     return isSame ? endOf(before, { left: left.time, begins, stays }) : null;
   };
   const isSamePitcher = lastOf("P", 0) !== null;
-  // Somebody who taps early leaves him in the middle of his follow-through, which he finishes first.
-  const thrown = left && actorOf(left.script, "P")?.segments.findLast(({ motion }) => motion === "pitch_windup"); // prettier-ignore
-  const pauses = Math.max(PAUSES, thrown ? thrown.t1 + BLEND_SECONDS - left.time : 0);
+  const pauses = left ? settlesIn(actorOf(left.script, "P")?.segments ?? [], left.time) : PAUSES;
   // The first one of all has his ball already, so that nobody waits for the start.
   if (!left) return { pitch, begins: Math.max(0, release - WINDUP), takes: 0 };
   const begins = takes - waits - (isSamePitcher ? STEPS_BACK + pauses : REACHES);

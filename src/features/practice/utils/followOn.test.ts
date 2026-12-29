@@ -65,6 +65,27 @@ describe("from one pitch to the next", () => {
     }
   });
 
+  // A tap asks for the next pitch early on. A foul goes by itself, just as the pitcher stands up.
+  it.each([0.6, 0.65, 1.6, 1.7, 1.8])(
+    "the pitcher's arms don't jump %s s after the plate, whether he winds up or not",
+    async (after) => {
+      const view = startEngineGame().view();
+      const was = view.rosterPitchers[1][view.activePitcherIdx[1]]!;
+      const physics = await loadGamePhysics();
+      for (const id of [was, "pitcher-7"]) {
+        const teams = JSON.parse(JSON.stringify(view).replaceAll(`"${was}"`, `"${id}"`));
+        const his = practiceGame(teams as typeof view, 7, physics);
+        const call = { kind: his.kinds[0]!, target: { x: 0, y: 0 } };
+        const shown = (n: number) => showPitch(his.pitch(n, call).answer({ swing: false }));
+        const last = shown(1);
+        const left = { script: last.script, time: last.plate + after };
+        const { pitch, begins } = followOn(shown(2), left);
+        const [before, now] = [bodyAt(actorOf(last, "P"), left.time), bodyAt(actorOf(pitch, "P"), begins)]; // prettier-ignore
+        expect(farthest(before, now), id).toBeLessThan(0.05);
+      }
+    },
+  );
+
   it("takes the ball out of the basket and holds it from then on", () => {
     const { pitch, takes } = followOn(letGo(2), { script: letGo(1).script, time: 11 });
     const [x, y, z] = basketSpot("R");
@@ -108,7 +129,8 @@ describe("from one pitch to the next", () => {
 
   it("doesn't take long, and goes on without a pitcher from before", () => {
     const { begins, pitch } = followOn(letGo(2), { script: letGo(1).script, time: 11 });
-    expect(pitch.release - begins).toBeLessThan(4.1);
+    // His steps back take the longest. Up to 0.4 s more go by if he has just begun to stand up.
+    expect(pitch.release - begins).toBeLessThan(4.4);
     const first = followOn(letGo(1), null);
     expect(first.pitch.release - first.begins).toBeCloseTo(2);
     expect(sampleActor(actorOf(first.pitch, "P"), first.begins).root.at[1]).toBeCloseTo(-18.44, 1);
