@@ -16,14 +16,17 @@ export const formOf = (person: string): PitchingForm => {
   let form = forms.get(person);
   if (!form) {
     const own = cosmeticFor(`form:${person}`);
-    // Most are in the middle, and the odd one is really different.
-    const seldom = (): number => own.next() ** 3;
+    const either = own.range(-1, 1);
     form = {
       slot: armSlot(person),
-      kick: 0.1 + 0.9 * own.next() ** 1.6,
-      coil: seldom(),
-      hands: own.next() < 0.18 ? own.range(0.6, 1) : 0,
+      kick: own.next(),
+      // Every third or fourth turns his back to the batter, some only a little.
+      coil: own.next() < 0.3 ? own.range(0.4, 1) : 0,
+      hands: own.next() < 0.25 ? own.range(0.7, 1) : 0,
       follow: own.next(),
+      // Nearer to the belt or the chin than in between, so that one tells them apart as they wait.
+      carries: Math.sign(either) * Math.abs(either) ** 0.6,
+      leg: own.next() < 0.2 ? own.range(0.6, 1) : 0,
     };
     forms.set(person, form);
   }

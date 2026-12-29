@@ -54,8 +54,8 @@ const cache = new Map<string, ReadyClip>();
 /** Hardly two slides or rows of signs are alike, so only the latest are kept. */
 const SLIDES_KEPT = 32;
 const slideCache = new Map<string, ReadyClip>();
-/** No two pitchers throw alike either: room for both teams' staffs, windup and stretch. */
-const PITCHES_KEPT = 64;
+/** No two pitchers throw alike either: room for both teams' staffs, set, windup and stretch. */
+const PITCHES_KEPT = 96;
 const pitchCache = new Map<string, ReadyClip>();
 
 /** To the next twentieth of a second, so that like signs share a clip. */
@@ -96,7 +96,7 @@ const heightOf = ([, y]: Vec3): ClipContext["level"] =>
   y < 0.5 ? "shins" : y < 0.68 ? "knees" : "chest";
 
 type ClipName = Exclude<MotionName, LocomotionName>;
-const PITCHES = new Set<ClipName>(["pitch_windup", "pitch_stretch"]);
+const PITCHES = new Set<ClipName>(["pitch_set", "pitch_windup", "pitch_stretch"]);
 /** Those that otherwise come up ready to throw. */
 const KEEPS = new Set<ClipName>(["field_ground", "field_backhand"]);
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
