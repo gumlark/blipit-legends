@@ -10,12 +10,12 @@ export type Roll = () => number;
  * `playSeed`. Everything else comes from streams named here, so adding a roll to
  * one fielder never disturbs another fielder, or the rest of the game.
  */
-export type PlayRng = (stream: string) => Roll;
+type PlayRng = (stream: string) => Roll;
 
 const hashToUint = (text: string): number => parseInt(fnv1a(text), 16) >>> 0;
 
 /** A mulberry32 stream that leaves the game's own generator alone. */
-export const createStream = (seed: number): Roll => {
+const createStream = (seed: number): Roll => {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

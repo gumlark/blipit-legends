@@ -9,8 +9,6 @@ import {
 import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
 import { useClassicControls } from "@feat/gameplay/components/Ball/Playback";
-import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
-import { useIsEngineGame } from "@feat/gameplay/context/engine";
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { ContextValue, Strategy, useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -28,7 +26,6 @@ import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
 import { useWakeLock } from "@feat/gameplay/hooks/useWakeLock";
 import { cancelAnnouncements, setSpeechRate, stopTune } from "@feat/gameplay/utils/announce";
-import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { useLocalStorage } from "usehooks-ts";
 
 import { SPEED_FAST, SPEED_SLOW, SPEED_STEPS } from "./constants";
@@ -137,25 +134,6 @@ export const useGameControls = ({
     if (gameOver) setPaused(false);
   }, [gameOver]);
 
-  const awayTeamDoc = useTeamWithRoster(teams[0]);
-  const homeTeamDoc = useTeamWithRoster(teams[1]);
-
-  // Derive pitcher roles for both teams — fetched directly from DB by team ID.
-  // Used by the AI manager to respect SP/RP role restrictions when making pitching changes.
-  const allTeamPitcherRoles = React.useMemo((): [
-    Record<string, PitchingRole>,
-    Record<string, PitchingRole>,
-  ] => {
-    return [awayTeamDoc, homeTeamDoc].map((doc) => {
-      if (!doc) return {};
-      const roles: Record<string, PitchingRole> = {};
-      for (const p of doc.roster.pitchers) {
-        if (p.pitchingRole) roles[p.id] = p.pitchingRole;
-      }
-      return roles;
-    }) as [Record<string, PitchingRole>, Record<string, PitchingRole>];
-  }, [awayTeamDoc, homeTeamDoc]);
-
   // The active director owns the time between pitches in either view.
   const presentation = usePresentationGate();
   const broadcasting = presentation !== null;
@@ -182,31 +160,14 @@ export const useGameControls = ({
     managerMode: safeManagerMode,
     strategy: safeStrategy,
     managedTeam: safeManagedTeam,
-    skipDecision: currentState.decisionSettled ?? false,
-    newRunner: currentState.stealNotOffered,
-    dispatchLog,
-    allTeamPitcherRoles,
     decisionValues,
   });
 
   // A walk is the fielding team's choice. Drop the question if it reaches the manager of
   // the team at bat: older saves can hold one, and the managed team can be switched.
   const asksToWalkOwnBatter =
-    (pendingDecision?.kind === "ibb" || pendingDecision?.kind === "ibb_or_steal") &&
-    safeManagerMode &&
-    atBat === safeManagedTeam;
-  // A league game left on an older version can hold a question to the other team. The engine
-  // drops those itself, once it is told who manages.
-  const isEngineGame = useIsEngineGame();
-  const asksOtherTeam =
-    leagueTeam !== undefined &&
-    !isEngineGame &&
-    safeManagerMode &&
-    pendingDecision !== null &&
-    !["ibb", "ibb_or_steal"].includes(pendingDecision.kind) &&
-    atBat !== leagueTeam;
-  const dropsQuestion =
-    asksToWalkOwnBatter || asksOtherTeam || pendingDecision?.kind === "defensive_shift";
+    pendingDecision?.kind === "ibb" && safeManagerMode && atBat === safeManagedTeam;
+  const dropsQuestion = asksToWalkOwnBatter || pendingDecision?.kind === "defensive_shift";
   React.useEffect(() => {
     if (dropsQuestion) dispatch({ type: "skip_decision" });
   }, [dropsQuestion, dispatch]);

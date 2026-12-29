@@ -11,6 +11,7 @@ import type { BallgameDb } from "@storage/db";
 import { fnv1a } from "@storage/hash";
 import { createTestDb } from "@test/helpers/db";
 import { startEngineGame } from "@test/helpers/engine";
+import { makeOldSaveWriter, PLAYABLE_SNAPSHOT } from "@test/helpers/oldSaves";
 
 import { makeEngineGameStore } from "./engineGameStore";
 import { KNOWN_SAVE_FORMAT } from "./engineSaves";
@@ -45,7 +46,7 @@ const appFor = ({ view }: NewGame, name: string): EngineGameApp => ({
   view,
 });
 
-/** Stores an engine session, half an inning or more into it. */
+/** Stores a game, half an inning or more into it. */
 const storeNew = async (id: string, seasonGameId?: string) => {
   const game = startEngineGame(1, { gameInstanceId: id });
   const begun = game.session();
@@ -59,14 +60,14 @@ const storeNew = async (id: string, seasonGameId?: string) => {
 };
 
 const storeClassic = (id: string) =>
-  store.createSave(
+  makeOldSaveWriter(async () => db).createSave(
     { homeTeamId: "h", awayTeamId: "a", seed: "1", setup: appFor({} as NewGame, id).setup },
     { id },
   );
 const ids = async () => (await store.listSaves()).map(({ id }) => id);
 
-describe("saves of engine sessions", () => {
-  it("lists sessions and snapshot saves by last play, excluding league games", async () => {
+describe("saves of games", () => {
+  it("are listed with the older ones, last played first, without league games", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
     await storeNew("game_1");
     vi.setSystemTime(2_000);
@@ -77,17 +78,13 @@ describe("saves of engine sessions", () => {
     expect(await ids()).toEqual(["game_2", "save_1", "game_1"]);
   });
 
-  it("shares the three-save limit across both formats", async () => {
+  it("share the limit of three with the older ones", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
-    await storeNew("game_1");
-    for (const [i, id] of ["save_1", "save_2"].entries()) {
+    for (const [i, id] of ["save_1", "save_2", "save_3"].entries()) {
       vi.setSystemTime(2_000 + i);
       await storeClassic(id);
+      await db.saves.findOne(id).patch({ stateSnapshot: PLAYABLE_SNAPSHOT });
     }
-    vi.setSystemTime(3_000);
-    await storeClassic("save_3");
-    expect(await ids()).toEqual(["save_3", "save_2", "save_1"]);
-    expect(await db.engineEvents.find().exec()).toEqual([]);
     vi.setSystemTime(4_000);
     await storeNew("game_2");
     expect(await ids()).toEqual(["game_2", "save_3", "save_2"]);

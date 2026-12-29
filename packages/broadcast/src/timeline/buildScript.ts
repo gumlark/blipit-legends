@@ -6,7 +6,6 @@ import { addUmpires, assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
 import { withBenchCall } from "./benchCalls";
-import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
@@ -38,8 +37,6 @@ export interface BuildOptions {
   pacing: Exclude<Pacing, "instant">;
   /** Somebody watches from the stands, who can hear the bullpens and look at them any time. */
   fromStands?: boolean;
-  /** Who may relieve whom, for the bullpens. */
-  plans?: PitchingPlans;
   /** How the players look, where that is saved. */
   saved?: SavedPlayerLooks;
 }
@@ -67,8 +64,8 @@ const keyOf = (event: PlayEvent): string => {
 };
 
 const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
-  const { stage, pacing, fromStands = false, plans } = options;
-  const pens = (seconds: number) => ({ stage, plans, seconds, fromStands });
+  const { stage, pacing, fromStands = false } = options;
+  const pens = (seconds: number) => ({ stage, seconds, fromStands });
   const bench = (seconds: number) => ({ stage, seconds });
   const draft = new ScriptDraft(event.before, options.saved, options.movement);
   draft.significance = significanceOf(event);
@@ -101,7 +98,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
     draft.hold(0, "P", "glove");
     const seconds =
       event.kind === "pitching_change"
-        ? changePitcher(draft, event, { stage, pacing, fromStands, plans })
+        ? changePitcher(draft, event, { stage, pacing, fromStands })
         : event.kind === "pinch_hitter"
           ? pinchHit(draft, event, { stage, pacing })
           : event.kind === "pinch_runner"

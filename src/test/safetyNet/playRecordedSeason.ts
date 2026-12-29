@@ -14,7 +14,8 @@ const COLLECTIONS: (keyof DbCollections)[] = [
 const DAYS_IN_SEASON = 14;
 /** Nobody wins two in a row here. In the older season the first one is drawn, as made-up games can be. */
 const GAMES_IN_FINAL = 3;
-const TIMES = new Set(["createdAt", "updatedAt", "completedAt", "playedAt"]);
+/** Clock times, and where a generator stood that games no longer use. The app saves null there. */
+const LEFT_OUT = new Set(["createdAt", "updatedAt", "completedAt", "playedAt", "rngState"]);
 
 async function savedRows(): Promise<string[]> {
   const db = await getDb();
@@ -22,7 +23,7 @@ async function savedRows(): Promise<string[]> {
     COLLECTIONS.map(async (collection) => {
       const docs = await db[collection].find().exec();
       const lines = docs.map((doc) =>
-        JSON.stringify(doc.toJSON(), (key, value) => (TIMES.has(key) ? undefined : value)),
+        JSON.stringify(doc.toJSON(), (key, value) => (LEFT_OUT.has(key) ? undefined : value)),
       );
       return lines.sort().map((line) => `${collection} ${line}`);
     }),

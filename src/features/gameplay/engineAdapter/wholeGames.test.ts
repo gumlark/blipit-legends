@@ -24,7 +24,7 @@ const fastTeams = () => {
   return { playerOverrides };
 };
 
-describe("whole engine sessions", () => {
+describe("whole games", () => {
   const games: EngineGameFixture[] = [];
   const problems: string[] = [];
   const events: ReturnType<EngineGameFixture["events"]> = [];

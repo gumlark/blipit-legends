@@ -1,4 +1,10 @@
-import { pitcherMinimumRemaining, readySpots, type Running, type Situation } from "@blipit/engine";
+import {
+  pitcherMinimumRemaining,
+  readBullpen,
+  readySpots,
+  type Running,
+  type Situation,
+} from "@blipit/engine";
 import type { OnePitchModifier } from "@feat/gameplay/context/decisionTypes";
 import type { OfficialScore, State } from "@feat/gameplay/context/gameStateTypes";
 
@@ -119,6 +125,10 @@ export const show = (view: State, running: Running): State => {
       // Someone batted for the pitcher, and the next one hasn't come in yet.
       return idx < 0 ? view.activePitcherIdx[side] : idx;
     }),
+    bullpen: both((side) => ({
+      ...readBullpen(game, side),
+      staff: game.setup.teams[side].bullpen.length,
+    })),
     pitcherPitchCount: both((side) => now.teams[side].pitches),
     pitcherBattersFaced: both((side) => now.teams[side].battersFaced),
     pitcherMinimumRemaining: both((side) => pitcherMinimumRemaining(game, side)),

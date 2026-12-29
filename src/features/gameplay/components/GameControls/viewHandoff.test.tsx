@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { type GameView, useViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
+import { type GameEngine, throwPitch } from "@feat/gameplay/context/engine";
 import {
   GameProviderWrapper,
   useAuthoritativeGameContext,
@@ -16,11 +17,23 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeIdleEngine, WATCHING } from "@test/helpers/engine";
+
+/** Every pitch is a strike. */
+const strike: GameEngine["act"] = (game) => ({
+  game: { ...game, view: { ...game.view, strikes: game.view.strikes + 1 } },
+  lines: [],
+  events: [
+    { kind: "pickoff", before: game.view } as ReturnType<GameEngine["act"]>["events"][number],
+  ],
+});
+
 function setup(first: GameView) {
   const user = userEvent.setup();
   const changed = vi.fn();
   const listeners = new Set<() => void>();
-  let snapshot = { revealedSeq: 0, settled: true, unfolding: false, replaying: false };
+  // The start of the game is the first event, and it has been shown.
+  let snapshot = { revealedSeq: 1, settled: true, unfolding: false, replaying: false };
   const source: PresentationSource = {
     subscribe: (fn) => {
       listeners.add(fn);
@@ -51,6 +64,9 @@ function setup(first: GameView) {
       },
       { playing: !!gate.playing, paused: true, game: "demo" },
     );
+    React.useEffect(() => {
+      live.dispatch({ type: "setTeams", payload: { teams: ["A", "B"], engineSeed: 1 } });
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the game starts once
     const { attach } = gate;
     React.useEffect(() => {
       attach(source);
@@ -58,9 +74,7 @@ function setup(first: GameView) {
     }, [attach, view]);
     return (
       <>
-        <button onClick={() => live.dispatch({ type: "strike", payload: { swung: true } })}>
-          Pitch
-        </button>
+        <button onClick={() => live.dispatch(throwPitch(WATCHING))}>Pitch</button>
         <button onClick={() => setMore(!more)}>More</button>
         <div key={view}>{more && picker}</div>
         <div data-testid="count">{[live.strikes, shown.strikes, events.length].join("/")}</div>
@@ -69,7 +83,7 @@ function setup(first: GameView) {
   }
 
   render(
-    <GameProviderWrapper>
+    <GameProviderWrapper gameEngine={makeIdleEngine({ act: strike })}>
       <PresentationProvider active instant={false}>
         <Toolbar />
       </PresentationProvider>
@@ -92,22 +106,22 @@ describe("handing off a live play", () => {
       const { user, changed, tick } = setup(first);
       await user.click(screen.getByRole("button", { name: "Pitch" }));
       tick({ settled: false });
-      expect(count()).toBe("1/0/1");
+      expect(count()).toBe("1/0/2");
       const before = localStorage.getItem("broadcastSettings");
       const toTV = first === "classic";
       await user.click(toTV ? tv() : radio());
       expect(screen.getByText(/Resume to finish/)).toBeVisible();
       expect(changed).not.toHaveBeenCalled();
       expect(localStorage.getItem("broadcastSettings")).toBe(before);
-      expect(count()).toBe("1/0/1");
-      tick({ revealedSeq: 1, settled: true, unfolding: true });
-      expect(count()).toBe("1/1/1");
+      expect(count()).toBe("1/0/2");
+      tick({ revealedSeq: 2, settled: true, unfolding: true });
+      expect(count()).toBe("1/1/2");
       expect(changed).not.toHaveBeenCalled();
       tick({ unfolding: false });
       expect(changed).toHaveBeenCalledTimes(1);
       expect(changed).toHaveBeenCalledWith(toTV ? "broadcast" : "classic");
       expect(toTV ? tv() : radio()).toHaveFocus();
-      expect(count()).toBe("1/1/1");
+      expect(count()).toBe("1/1/2");
     },
   );
 

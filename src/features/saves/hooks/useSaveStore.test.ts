@@ -12,16 +12,19 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
 import { startEngineGame } from "@test/helpers/engine";
+import { makeOldSaveWriter } from "@test/helpers/oldSaves";
 
 import { useSaveStore } from "./useSaveStore";
 
 describe("useSaveStore", () => {
   let db: BallgameDb;
   let testStore: ReturnType<typeof makeSaveStore>;
+  let oldSaves: ReturnType<typeof makeOldSaveWriter>;
 
   beforeEach(async () => {
     db = await createTestDb(getRxStorageMemory());
     testStore = makeSaveStore(async () => db);
+    oldSaves = makeOldSaveWriter(async () => db);
   });
 
   afterEach(async () => {
@@ -56,7 +59,7 @@ describe("useSaveStore", () => {
     await waitFor(() => expect(result.current.saves).toBeDefined());
 
     await act(async () => {
-      await testStore.createSave(
+      await oldSaves.createSave(
         { homeTeamId: "A", awayTeamId: "B", seed: "abc", setup: {} as never },
         { name: "Test Save" },
       );
@@ -66,9 +69,9 @@ describe("useSaveStore", () => {
     expect(result.current.saves[0].name).toBe("Test Save");
   });
 
-  it("waits for sessions and snapshot saves before showing the list", async () => {
+  it("shows no list before it has the old saves and the new ones", async () => {
     const setup = { homeTeamId: "A", awayTeamId: "B", seed: "abc", setup: {} as never };
-    await testStore.createSave(setup, { id: "save_1" });
+    await oldSaves.createSave(setup, { id: "save_1" });
     const { session } = startEngineGame(1, { gameInstanceId: "game_1" });
     const { running, view } = session();
     const app = { name: "", seed: "1", createdAt: 1, setup: setup.setup, view };
@@ -88,7 +91,7 @@ describe("useSaveStore", () => {
   });
 
   it("reactively removes saves when deleted", async () => {
-    const saveId = await testStore.createSave(
+    const saveId = await oldSaves.createSave(
       { homeTeamId: "A", awayTeamId: "B", seed: "abc", setup: {} as never },
       { name: "To Delete" },
     );
@@ -105,8 +108,8 @@ describe("useSaveStore", () => {
   it("exposes stable write callbacks", async () => {
     const { result, rerender } = renderHook(() => useSaveStore(), { wrapper: makeWrapper(db) });
     await waitFor(() => expect(result.current.saves).toBeDefined());
-    const first = result.current.createSave;
+    const first = result.current.deleteSave;
     rerender();
-    expect(result.current.createSave).toBe(first);
+    expect(result.current.deleteSave).toBe(first);
   });
 });

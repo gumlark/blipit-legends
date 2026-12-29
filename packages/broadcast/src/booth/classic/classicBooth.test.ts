@@ -1,11 +1,10 @@
 import { repositoryPath } from "@blipit/testing/paths";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
-import type { PickoffEvent } from "@feat/gameplay/context/playEvents";
-import { derivePlayEvent } from "@feat/gameplay/context/playEvents";
+import type { PickoffEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { makeBall, playGame } from "@test/helpers/broadcast";
 import { startEngineGame } from "@test/helpers/engine";
 
 import type { RecordedVoice } from "../recorded/engine";
@@ -334,13 +333,13 @@ describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) 
 
   it("keeps the pitch and steal calls distinct from throws back to the bag", () => {
     const { before, after } = pickoff("wild");
-    const ball = derivePlayEvent(before, { type: "wait" }, { ...before, balls: 3 }, 1)!;
-    const steal = derivePlayEvent(
-      before,
-      { type: "steal_attempt", payload: { base: 0, successPct: 100 } },
-      after,
-      2,
-    )!;
+    const ball = makeBall(before, 3, 1);
+    const { inning, battingTeam, batterId, pitcherId } = ball;
+    const steal: StealEvent = {
+      ...{ kind: "steal", seq: 2, before, after, inning, battingTeam, batterId, pitcherId },
+      ...{ success: true, outs: 0, runs: 0, endsHalf: false, endsGame: false },
+      moves: [{ playerId: "A9", from: 0, to: 1 }],
+    };
     expect(classicRequests(ball, pace).map((r) => r.beat)).toEqual(
       quick ? [] : ["result", "between_pitches"],
     );

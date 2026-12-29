@@ -1,5 +1,4 @@
 import { readLeftGame } from "@feat/saves/storage/leftGame";
-import { readStartedGame } from "@feat/saves/storage/startedGame";
 import { transferPair } from "@gumlark/blipit-core/progress";
 import { normalizeMangoQuery, prepareQuery, type RxCollection } from "rxdb";
 
@@ -26,7 +25,7 @@ export async function progressDestination(origin: string): Promise<string | null
     const since = copiedThrough(pair.to);
     // A first save can be interrupted. A tab-only game has no database write time, so an
     // older receipt cannot safely rule it out. A deleted checkpoint must stay deleted.
-    if (readStartedGame() || readLeftGame()?.engineGame?.stored === false) return pair.to;
+    if (readLeftGame()?.engineGame?.stored === false) return pair.to;
     const db = await getDb();
     if (
       (await changed(db.seasons, since)) ||

@@ -62,6 +62,12 @@ export const SaveDate = styled.div`
   margin-top: ${({ theme }) => theme.spacing.xxs};
 `;
 
+export const SaveNote = styled.p`
+  color: ${({ theme }) => theme.colors.textPrimary};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  margin: ${({ theme }) => theme.spacing.xs} 0 0;
+`;
+
 export const SaveActions = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.md};

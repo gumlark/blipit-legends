@@ -74,9 +74,8 @@ describe("runEngineGameSim", () => {
     );
     watched.playOut();
 
-    const { finalState, rngState } = (await runEngineGameSim({ setup }))!;
+    const { finalState } = await runEngineGameSim({ setup });
     expect(finalState).toEqual(watched.view());
-    expect(rngState).toBeNull();
 
     const { teams: books } = watched.session().running.book;
     const { officialScore, hits, battingOrder } = summarizeGame(finalState);
@@ -89,9 +88,10 @@ describe("runEngineGameSim", () => {
     expect(decided(officialScore?.loserId)).toEqual(["loss"]);
   }, 60_000);
 
-  it("says so when it can't play the teams", async () => {
+  it("throws when it can't play the teams", async () => {
     const nobody = { ...setup.playerOverrides, awayOrder: [] };
-    expect(await runEngineGameSim({ setup: { ...setup, playerOverrides: nobody } })).toBeNull();
+    const game = runEngineGameSim({ setup: { ...setup, playerOverrides: nobody } });
+    await expect(game).rejects.toThrow("Visitors: A lineup needs nine batters");
   });
 
   it("gives the page turns, and leaves the generator of a game on screen alone", async () => {

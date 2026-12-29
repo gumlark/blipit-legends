@@ -15,8 +15,8 @@ import {
 import { answersTo } from "@test/helpers/restlessManager";
 
 /*
- * See the Manager Mode checklist in _bmad-output/planning-artifacts/new-engine/prd.md.
- * “Same” and “fixed on purpose” refer to the behavior specified there.
+ * The Manager Mode checklist in _bmad-output/planning-artifacts/new-engine/prd.md. "Same" works as
+ * in the first version of the game; "fixed on purpose" is a difference listed there.
  * Items about the panel, the countdown, sounds and notifications are in
  * managerModeScreens.test.tsx.
  */
@@ -305,6 +305,23 @@ describe("prompts", () => {
       Object.assign(now, change);
     });
     expect(kind(game.pitch(HOSTS))).toBe(offered ? "ibb" : null);
+  });
+
+  it("6: a manager who declines the walk gets a pitch, not the computer's walk", () => {
+    const game = midGame(walkSpot);
+    game.pitch(HOSTS);
+    game.send({ type: "skip_decision" });
+    const after = game.pitch(HOSTS);
+    expect(after.atBatPitches?.length).toBeGreaterThan(0);
+    expect(game.log).not.toContain("Hosts manager issues an intentional walk.");
+  });
+
+  it("7, same: no pinch hitter is offered with two outs", () => {
+    const twoOut = midGame((now) => {
+      pinchSpot(now);
+      now.outs = 2;
+    });
+    expect(kind(twoOut.pitch(VISITORS))).not.toBe("pinch_hitter");
   });
 
   it("7, same: a pinch hitter is offered late, with a runner in scoring position", () => {

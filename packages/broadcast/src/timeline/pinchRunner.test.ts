@@ -2,11 +2,9 @@ import { distance, dugoutSpot } from "@blipit/scene3d/field/geometry";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PinchRunnerEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
-import { withPlayEvents } from "@feat/gameplay/context/playEvents";
-import reducerFactory from "@feat/gameplay/context/reducer";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { actAfter, playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { besideBag } from "./baserunning";
@@ -16,7 +14,6 @@ import type { Stage } from "./stage";
 import { leadOff, stageAfter } from "./stage";
 
 const PACES = ["realistic", "brisk", "fast"] as const;
-const step = withPlayEvents(reducerFactory(() => {}));
 
 /** What the engine reports when a manager runs for whoever is on this base. */
 const runFor = (event: PlayEvent, base: 0 | 1 | 2): PlayEvent | null => {
@@ -31,8 +28,7 @@ const runFor = (event: PlayEvent, base: 0 | 1 | 2): PlayEvent | null => {
     lineupIdx,
     benchPlayerId: game.rosterBench[team][0],
   };
-  const sim = { game, events: [], nextSeq: event.seq + 1 };
-  return step(sim, { type: "make_substitution", payload }).events.at(-1) ?? null;
+  return actAfter(event, { type: "make_substitution", payload });
 };
 
 interface Change {

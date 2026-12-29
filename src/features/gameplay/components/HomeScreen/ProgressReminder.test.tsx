@@ -4,7 +4,6 @@ import * as React from "react";
 
 import { progressDestination } from "@feat/gameplay/utils/progressReminder";
 import { keepLeftGame } from "@feat/saves/storage/leftGame";
-import { keepStartedGame } from "@feat/saves/storage/startedGame";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
@@ -137,15 +136,8 @@ describe("local progress on the two original Legends sites", () => {
     expect(preferences()).toEqual({ local: {}, tab: {} });
   });
 
-  it("recognizes a pending exhibition and a tab-only engine save, but ignores a stale deleted checkpoint", async () => {
+  it("recognizes a tab-only engine save, but ignores a stale deleted checkpoint", async () => {
     const { id, seed, setup, stateSnapshot } = game();
-    keepStartedGame({
-      saveId: id,
-      gameInstanceId: "game",
-      setup: { ...setup, seed, playerOverrides: {} } as never,
-    });
-    expect(await progressDestination(from)).toBe(to);
-    sessionStorage.clear();
     for (const stored of [false, true]) {
       keepLeftGame({
         id,

@@ -18,7 +18,7 @@ Uses `useLiveRxQuery` from `rxdb/plugins/react` to watch both `saves` and the ex
 
 ```ts
 vi.mock("@feat/saves/hooks/useSaveStore", () => ({
-  useSaveStore: vi.fn(() => ({ saves: [], createSave: vi.fn(), ... })),
+  useSaveStore: vi.fn(() => ({ saves: [], deleteSave: vi.fn(), ... })),
 }));
 ```
 
@@ -95,9 +95,6 @@ The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storag
 The JSON import and export methods documented below remain internal; no player-facing screen offers them. Local saves and loading continue to use RxDB.
 
 ```ts
-SaveStore.createSave(setup: GameSetup, meta?: { name?: string; id?: string }): Promise<string>
-SaveStore.appendEvents(saveId: string, events: GameEvent[]): Promise<void>
-SaveStore.updateProgress(saveId: string, progressIdx: number, summary?: ProgressSummary): Promise<void>
 SaveStore.deleteSave(saveId: string): Promise<void>
 SaveStore.listSaves(): Promise<SaveRecord[]>               // most recently updated first
 SaveStore.exportRxdbSave(saveId: string): Promise<string>   // FNV-1a signed JSON bundle
@@ -129,7 +126,7 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 - Games with a higher `format` than this app knows are never written to, except to delete them.
 - `createGameSaver` stores a game while it is played, at most once a second, and tries again by itself after a failed write. Give it `begin` for a new game. Await its `flush` after an answer and before the result shows. Hand it every `keepUp` result: the half innings it closed are in that one only. On leaving, await `stop` and then release the claim.
 - `claimGame` keeps a game to one tab.
-- `engineAdapter/carryOverSaves.ts` converts idle saves after startup and handles individual saves when opened. `canCarryOver` checks both teams for an active pitcher and enough players to fill the lineup. Saves without that data, including those from before February 25, 2026, stay intact.
+- `engineAdapter/carryOverSaves.ts` converts idle saves after startup and handles individual saves when opened. `canCarryOver` checks both teams for an active pitcher and enough players to fill the lineup. Saves without that data, including those from before February 25, 2026, stay on the list until the player deletes them, marked as too old to play on (`saveAge.ts`). They don't count toward the three.
 - Conversion writes the destination record before deleting the source. `body.app.carriedFrom` and `carriedAt` identify the source save and revision so an interrupted conversion can finish without creating a duplicate. A Web Lock coordinates tabs when available. If another tab changes a save during conversion, the app checks it again.
 - A league game can go back to an earlier position only when the player chooses that save (`chosen`). A second save of the same game keeps `countsAs` so the same result counts only once.
 - `storedDocs.ts` (`src/storage/`) reads and writes by what is on the disk instead of what this tab last saw. Don't use RxDB's incremental writes or `upsert` in new code (imports and `leagueStore` still use `upsert`): after one failed write that collection's later ones wait forever.
@@ -192,7 +189,7 @@ The former import flow in `useImportCustomTeams` is retained internally but is n
 3. User confirms → `importFn(json, { allowDuplicatePlayers: true })`
 4. User cancels → clear pending state
 
-### Game Loop Integration
+### Older saves
 
 `beginKeeping` claims a game and requests its first write immediately. As play advances, the keeper receives game state and screen labels together. It saves through `EngineGameStore`. The `saves` and `events` collections remain readable for [conversion](#saved-games-and-conversion).
 

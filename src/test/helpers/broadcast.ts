@@ -1,12 +1,9 @@
+import { goOn, type NewGame, throwPitch } from "@feat/gameplay/context/engine";
 import type { GameAction, PlayEvent, State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import type { SimulationState } from "@feat/gameplay/context/playEvents";
-import { withPlayEvents } from "@feat/gameplay/context/playEvents";
-import reducerFactory from "@feat/gameplay/context/reducer";
-import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
-import { reinitSeed } from "@shared/utils/rng";
+import { gameEngine } from "@feat/gameplay/engineAdapter";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { generateRoster } from "@shared/utils/roster";
-import { renderHook } from "@testing-library/react";
 
 import { makeState } from "./gameplay";
 
@@ -37,7 +34,6 @@ export const makeMatchupState = (
 
 export interface PlayedGame {
   events: PlayEvent[];
-  actions: GameAction[];
   final: State;
   log: string[];
 }
@@ -45,47 +41,58 @@ export interface PlayedGame {
 /** Set to run the broadcast tests on other games than usual: this is added to every seed. */
 const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
 
-/** Plays a full AI-vs-AI game through the production pitch-dispatch path. */
+/** The game as the engine has it right after an event, to try something out from there. */
+const gameAfter = new WeakMap<PlayEvent, { newGame: NewGame; nextSeq: number }>();
+
+/** One action on a game. A manager's answer is played on at once, as if it had been stored. */
+const actOn = (newGame: NewGame, action: GameAction, firstSeq: number) => {
+  const events: PlayEvent[] = [];
+  const log: string[] = [];
+  let game = newGame;
+  let next: GameAction | null = action;
+  while (next) {
+    const step = gameEngine.act(game, next);
+    step.events.forEach((event) => events.push({ ...event, seq: firstSeq + events.length }));
+    log.push(...step.lines);
+    next = step.game.answered ? goOn() : null;
+    game = step.game;
+  }
+  const last = events.at(-1);
+  if (last) gameAfter.set(last, { newGame: game, nextSeq: last.seq + 1 });
+  return { newGame: game, events, log };
+};
+
+/**
+ * What the engine reports when somebody does this right after an event of a played game. Null when
+ * nothing comes of it, or when the engine had already gone on by then.
+ */
+export const actAfter = (event: PlayEvent, action: GameAction): PlayEvent | null => {
+  const at = gameAfter.get(event);
+  return (at && actOn(at.newGame, action, at.nextSeq).events.at(-1)) ?? null;
+};
+
+/** Plays a whole game in which the computer manages both teams. */
 export const playGame = (
   seed: number,
   initial: State = makeMatchupState(),
   decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
 ): PlayedGame => {
-  reinitSeed((seed + OTHER_GAMES).toString(36));
-  const log: string[] = [];
-  const step = withPlayEvents(
-    reducerFactory((a) => {
-      if (a.type === "log") log.push(a.payload);
-    }),
-  );
-  let sim: SimulationState = { game: initial, events: [], nextSeq: 1 };
+  let newGame = gameEngine.start(initial, seed + OTHER_GAMES);
+  const pitch = throwPitch({
+    managerMode: false,
+    managedTeam: 0,
+    strategy: "balanced",
+    decisionValues,
+  });
   const events: PlayEvent[] = [];
-  const actions: GameAction[] = [];
-  const dispatch = (action: GameAction) => {
-    const next = step(sim, action);
-    if (next.nextSeq !== sim.nextSeq) events.push(next.events[next.events.length - 1]);
-    actions.push(action);
-    sim = next;
-  };
-  const { result, rerender, unmount } = renderHook(
-    ({ state }: { state: State }) =>
-      usePitchDispatch({
-        dispatch,
-        currentState: state,
-        managerMode: false,
-        strategy: "balanced",
-        managedTeam: 0,
-        skipDecision: false,
-        decisionValues,
-      }),
-    { initialProps: { state: sim.game } },
-  );
-  for (let i = 0; i < 3000 && !sim.game.gameOver; i++) {
-    result.current();
-    rerender({ state: sim.game });
+  const log: string[] = [];
+  for (let i = 0; i < 3000 && !newGame.view.gameOver; i++) {
+    const step = actOn(newGame, pitch, events.length + 1);
+    newGame = step.newGame;
+    events.push(...step.events);
+    log.push(...step.log);
   }
-  unmount();
-  return { events, actions, final: sim.game, log };
+  return { events, final: newGame.view, log };
 };
 
 /** More games than this without a kind of play means that it no longer happens. */
@@ -108,3 +115,26 @@ export const playUntil = (
   }
   return games;
 };
+
+/** A pitch that he let go for a ball, for tests that need no more of it than that. */
+export const makeBall = (before: State, balls: number, seq: number): PitchEvent => ({
+  kind: "pitch",
+  seq,
+  before,
+  after: { ...before, balls },
+  inning: before.inning,
+  battingTeam: before.atBat,
+  batterId: "batter",
+  pitcherId: null,
+  pitchType: null,
+  location: null,
+  outcome: "ball",
+  swung: false,
+  contact: null,
+  result: null,
+  moves: [],
+  outs: 0,
+  runs: 0,
+  endsHalf: false,
+  endsGame: false,
+});

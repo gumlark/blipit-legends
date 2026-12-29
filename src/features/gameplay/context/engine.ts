@@ -1,15 +1,15 @@
 import * as React from "react";
 
 import type { LeftGame, ResumableGame } from "@feat/saves/storage/leftGame";
-import { appLog } from "@shared/utils/logger";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
 import type { GameAction, State } from "./gameStateTypes";
 import type { ManagerDecisionValues } from "./managerDecisionValues";
 import type { Strategy } from "./playerTypes";
-import type { PlayEvent, SimulationState } from "./playEvents";
+import type { PlayEvent } from "./playEvents";
 import { PLAY_EVENT_BUFFER } from "./playEvents";
+import { reduceSession, SESSION_ACTIONS } from "./reducer";
 
 /*
  * The game page loads the engine separately. Keep runtime imports inside engineAdapter/.
@@ -178,58 +178,54 @@ export const showNewGame = (payload: NewGame): GameAction => ({
   type: "engine_restore",
   payload,
 });
-const OWN_ACTIONS = ["engine_pitch", "engine_choices", "engine_go_on", "engine_bunt_sign"];
-const SESSION_ACTIONS = ["reset", "setTeams", "restore_game"];
-
-export interface EngineState extends SimulationState {
-  /** Active session, or null during setup. */
+/** The game on screen and what has just happened in it. */
+export interface GameSession {
+  game: State;
+  events: PlayEvent[];
+  nextSeq: number;
+  /** Null before a game has started, and for a finished game from before this engine. */
   newGame: NewGame | null;
 }
 
-/** Start a session for a seeded team setup and route play actions to it. */
-export const withEngine =
-  (
-    classic: (sim: SimulationState, action: GameAction) => SimulationState,
-    engineRef: { current: GameEngine | null },
-    log: (line: string) => void,
-  ) =>
-  (sim: EngineState, action: GameAction): EngineState => {
+/** Shows what the session actions prepared, and has the engine play everything else. */
+export const createGameReducer =
+  (engineRef: { current: GameEngine | null }, log: (line: string) => void) =>
+  (sim: GameSession, action: GameAction): GameSession => {
     const { newGame } = sim;
     const engine = engineRef.current;
+    const add = (events: UnnumberedPlayEvent[]): Pick<GameSession, "events" | "nextSeq"> => {
+      const numbered = events.map((event, i) => ({ ...event, seq: sim.nextSeq + i }));
+      return {
+        events: [...sim.events, ...numbered].slice(-PLAY_EVENT_BUFFER),
+        nextSeq: sim.nextSeq + events.length,
+      };
+    };
+    const replaceWith = (after: State): GameSession => {
+      const { game: before } = sim;
+      const at = { inning: before.inning, battingTeam: before.atBat };
+      return { game: after, newGame: null, ...add([{ kind: "session", before, after, ...at }]) };
+    };
     if (action.type === "engine_restore") {
       const opened = action.payload as NewGame;
-      const next = classic(sim, { type: "restore_game", payload: opened.view });
-      return { ...next, newGame: opened, game: opened.view };
+      return { ...replaceWith(opened.view), newGame: opened };
     }
-    if (engine && newGame && !SESSION_ACTIONS.includes(action.type)) {
+    if (!SESSION_ACTIONS.includes(action.type)) {
+      if (!engine || !newGame) return sim;
       const step = engine.act(newGame, action);
       if (step.game === newGame) return sim;
       step.lines.forEach((line) => log(line));
-      const events = step.events.map((event, i) => ({ ...event, seq: sim.nextSeq + i }));
-      return {
-        newGame: step.game,
-        game: step.game.view,
-        events: [...sim.events, ...events].slice(-PLAY_EVENT_BUFFER),
-        nextSeq: sim.nextSeq + events.length,
-      };
+      return { newGame: step.game, game: step.game.view, ...add(step.events) };
     }
-    if (OWN_ACTIONS.includes(action.type)) return sim;
 
-    const next: EngineState = { ...classic(sim, action), newGame: null };
+    const next = replaceWith(reduceSession(sim.game, action));
     const seed = (action.payload as { engineSeed?: number } | undefined)?.engineSeed;
-    if (action.type !== "setTeams" || seed === undefined || !engine)
-      return next.game === sim.game && newGame === null ? sim : next;
-    try {
-      const started = engine.start(next.game, seed);
-      return { ...next, newGame: started, game: started.view };
-    } catch (error) {
-      if (engine.requiresPhysics) throw error;
-      appLog.error("Unable to start a session for these teams:", error);
-      return next;
-    }
+    if (action.type !== "setTeams" || seed === undefined || !engine) return next;
+    // Teams that can't play throw here, and the game page then says that nothing was started.
+    const started = engine.start(next.game, seed);
+    return { ...next, newGame: started, game: started.view };
   };
 
-/** Empty for games in snapshot format. */
+/** Empty until the first pitch. */
 export const PitchNotesContext = React.createContext<readonly PitchNote[]>([]);
 
 export const EngineGameContext = React.createContext<NewGame | null>(null);

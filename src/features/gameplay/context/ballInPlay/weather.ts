@@ -2,7 +2,6 @@ import type { TimeOfDay } from "@blipit/league";
 import { TIME_OF_DAY_LABELS } from "@shared/utils/timeOfDay";
 
 import { fieldDirection } from "./field";
-import { clamp } from "./playMath";
 import { createPlayRng, rollBell } from "./playRng";
 
 /** Conditions for one game, fixed from the first pitch to the last. */
@@ -17,6 +16,9 @@ export interface Weather {
 
 /** Used when a save has no weather. Must not change how the ball flies. */
 export const NEUTRAL_WEATHER: Weather = { temperatureF: 72, windMph: 0, windTowardDeg: 0 };
+
+const clamp = (value: number, min: number, max: number): number =>
+  value < min ? min : value > max ? max : value;
 
 /** Works out a game's weather from its seed, without touching the game's random sequence. */
 export const weatherForSeed = (seed: number | null): Weather => {

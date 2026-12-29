@@ -1,11 +1,9 @@
-/** The custom teams from `e2e/fixtures/metrics-teams.json`, ready for `simulateGame`. */
+/** The custom teams from `e2e/fixtures/metrics-teams.json` and games between them. */
 import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTeamAdapter";
 import { readFileSync } from "fs";
 import { join } from "path";
 
 import type { TeamWithRoster } from "@storage/types";
-
-import type { SimulateGameOptions } from "./simulateGame";
 
 const FIXTURE_PATH = join(process.cwd(), "e2e/fixtures/metrics-teams.json");
 
@@ -20,11 +18,8 @@ const pitcherRolesOf = (team: TeamWithRoster): Record<string, string> =>
 
 const idsOf = (players: Array<{ id: string }> = []): string[] => players.map((p) => p.id);
 
-/** Builds the setup half of `SimulateGameOptions` for two custom teams. */
-export const customMatchup = (
-  away: TeamWithRoster,
-  home: TeamWithRoster,
-): Pick<SimulateGameOptions, "teams" | "setup" | "pitcherRoles"> => ({
+/** A game between two teams, as `startEngineGame` takes it. */
+export const customMatchup = (away: TeamWithRoster, home: TeamWithRoster) => ({
   teams: [away.id, home.id],
   setup: {
     teams: [away.id, home.id],
@@ -36,13 +31,3 @@ export const customMatchup = (
   },
   pitcherRoles: [pitcherRolesOf(away), pitcherRolesOf(home)],
 });
-
-/** A different pairing of the fixture teams for each game, every pairing in turn. */
-export const metricsMatchup = (
-  game: number,
-): Pick<SimulateGameOptions, "teams" | "setup" | "pitcherRoles"> => {
-  const teams = loadMetricsTeams();
-  const away = game % teams.length;
-  const gap = 1 + (Math.floor(game / teams.length) % (teams.length - 1));
-  return customMatchup(teams[away], teams[(away + gap) % teams.length]);
-};

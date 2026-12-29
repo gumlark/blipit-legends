@@ -38,25 +38,14 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
 
 const onLoaded = vi.hoisted(() => vi.fn());
 vi.mock("@feat/saves/components/SavesModal", () => ({
-  default: (props: {
-    managedTeam: unknown;
-    onLoadSave?: (slot: unknown, onLoaded: () => void) => void;
-  }) => (
-    <button
-      data-managed-team={String(props.managedTeam)}
-      onClick={() => props.onLoadSave?.({ id: "save_1" }, onLoaded)}
-    >
-      Load test save
-    </button>
+  default: (props: { onLoadSave?: (slot: unknown, onLoaded: () => void) => void }) => (
+    <button onClick={() => props.onLoadSave?.({ id: "save_1" }, onLoaded)}>Load test save</button>
   ),
 }));
 
 vi.mock("@feat/saves/hooks/useSaveStore", () => ({
   useSaveStore: vi.fn(() => ({
     saves: [],
-    createSave: vi.fn().mockResolvedValue("save_1"),
-    appendEvents: vi.fn().mockResolvedValue(undefined),
-    updateProgress: vi.fn().mockResolvedValue(undefined),
     deleteSave: vi.fn().mockResolvedValue(undefined),
     exportRxdbSave: vi.fn().mockResolvedValue("{}"),
     importRxdbSave: vi.fn().mockResolvedValue(undefined),
@@ -108,17 +97,14 @@ describe("GameControls", () => {
   });
 
   it.each([
-    { kind: "ibb" as const, managed: "0", skipped: true },
-    { kind: "ibb_or_steal" as const, managed: "0", skipped: true },
-    { kind: "ibb" as const, managed: "1", skipped: false },
+    { managed: "0", skipped: true },
+    { managed: "1", skipped: false },
   ])(
-    "team $managed managed, team 0 at bat: open $kind prompt dropped = $skipped",
-    ({ kind, managed, skipped }) => {
+    "team $managed managed, team 0 at bat: question of a walk dropped = $skipped",
+    ({ managed, skipped }) => {
       localStorage.setItem("managerMode", "true");
       localStorage.setItem("managedTeam", managed);
-      const pendingDecision = (
-        kind === "ibb" ? { kind } : { kind, base: 0, successPct: 80 }
-      ) as ContextValue["pendingDecision"];
+      const pendingDecision = { kind: "ibb" as const };
       const dispatch = vi.fn();
       renderWithContext(
         <GameControls gameStarted />,
@@ -398,8 +384,6 @@ describe("GameControls", () => {
       renderManaged();
       expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Red Sox");
       expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
-      // What a save made now would say.
-      expect(await screen.findByText("Load test save")).toHaveAttribute("data-managed-team", "1");
       await userEvent.click(screen.getByRole("button", { name: "Substitution" }));
       expect(screen.getByRole("heading", { name: "Red Sox Substitutions" })).toBeInTheDocument();
     });
@@ -432,12 +416,11 @@ describe("GameControls", () => {
     });
 
     it.each([
-      { asked: { kind: "bunt" as const }, atBat: 0 as const, dropped: true },
       { asked: { kind: "bunt" as const }, atBat: 1 as const, dropped: false },
       { asked: { kind: "defensive_shift" as const }, atBat: 1 as const, dropped: true },
       { asked: { kind: "defensive_shift" as const }, atBat: 0 as const, dropped: true },
     ])(
-      "drops retired or opposing questions ($asked.kind, team $atBat at bat: $dropped)",
+      "drops a retired question ($asked.kind, team $atBat at bat: $dropped)",
       ({ asked, atBat, dropped }) => {
         localStorage.setItem("managerMode", "true");
         const dispatch = vi.fn();
@@ -454,14 +437,6 @@ describe("GameControls", () => {
       renderLeagueGame(<GameControls onBackToHome={vi.fn()} onNewGame={vi.fn()} />, true);
       expect(screen.queryByTestId("back-to-home-button")).not.toBeInTheDocument();
       expect(screen.getByTestId("new-game-button")).toHaveTextContent("Back to schedule");
-    });
-
-    it.each([
-      [true, "0"],
-      [false, "null"],
-    ])("saves who is managed (Manager Mode allowed: %s)", async (managerModeAllowed, team) => {
-      renderLeagueGame(<GameControls gameStarted managerModeAllowed={managerModeAllowed} />);
-      expect(await screen.findByText("Load test save")).toHaveAttribute("data-managed-team", team);
     });
 
     it("hands a loaded save to the page instead of replacing the league game", async () => {

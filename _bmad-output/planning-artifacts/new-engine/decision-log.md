@@ -288,3 +288,12 @@ The reported game was replayed from its save, on the engine it was played on (re
 - **A held foul tip keeps the call `swingingStrike`** and adds `tip: true`. Stats, counts and the 3D picture need no new kind of pitch, and that is how the majors score it. About 1.1% of pitches (majors 1.04% in 2024).
 - **A swing held up is drawn as a pitch let go** for now. The recorded pitch doesn't carry the half swing or the umpire's signal yet.
 - **The kind of a foul comes from how it left the bat** (angle and side), in the app's words, not in the engine.
+
+## The first engine is removed (December 29, 2026, story 18.7)
+
+- **What went:** its reducer and rules, the code that wrote its saves, the test harnesses that copied its odds, and the question about a walk and a steal at once, which could never come up.
+- **What stayed:** the `saves` and `events` collections, because old saves are still converted, read from a backup and shown once they are over. There is no change to the database.
+- **Saves that are too old to play on** (before February 25, 2026) stay in the list with teams, score and inning until the player deletes them. They don't count toward the three saves and are never pushed out. Gumlark agreed on December 22 that they can't be moved ("That's fine").
+- **A league team that can't field nine hitters or has no pitcher** loses its game 9-0, the score of a forfeit, so that the season can go on. When the engine can't be loaded, nothing is decided and the game stays on the schedule.
+- **Seasons go on as before.** The seasons recorded by version 1.4 and by the current version still give the same results. Only the generator position that the made-up games of those tests used to report is left out of the comparison; the app has saved none there since the switch.
+- **Turning back.** Until this step the switch could be undone by reverting one pull request. After it, that takes reverting both. The version before still opens and finishes the games saved now.

@@ -5,7 +5,14 @@ import type { Game, GameEvent, Order, Player, Situation } from "../contract";
 import { battingRatings, playerOf } from "../people";
 import { advance, createGame } from "../steps";
 import { playGame, testSetup } from "../testing";
-import { hookBrain, isBetterBat, isLightBat, pickReliever, stealNeeds } from "./manager";
+import {
+  hookBrain,
+  isBetterBat,
+  isLightBat,
+  pickReliever,
+  stealNeeds,
+  strategyBrain,
+} from "./manager";
 
 /** What the computer decides right now: its calls, changes and strategy, but not the pitch. */
 const decisions = (game: Game) => {
@@ -220,5 +227,71 @@ describe("when the computer runs", () => {
     Object.assign(lineup[1]!.ratings, { contact: 20, power: 20 });
     expect(isLightBat(lineup[0]!, lineup, pitcher)).toBe(true);
     expect(isLightBat(lineup[1]!, lineup, pitcher)).toBe(false);
+  });
+});
+
+describe("the style of the computer's hitters", () => {
+  const { now } = createGame(testSetup(1));
+  const nobody = [null, null, null] as const;
+  const second = [null, { id: "x" }, null] as const;
+
+  it.each([
+    {
+      spot: "early with nobody on",
+      inning: 3,
+      us: 0,
+      them: 0,
+      outs: 0,
+      bases: nobody,
+      style: "balanced",
+    },
+    {
+      spot: "early with a runner on second",
+      inning: 3,
+      us: 0,
+      them: 4,
+      outs: 0,
+      bases: second,
+      style: "contact",
+    },
+    {
+      spot: "late and two behind",
+      inning: 7,
+      us: 1,
+      them: 3,
+      outs: 0,
+      bases: second,
+      style: "power",
+    },
+    {
+      spot: "late and one behind",
+      inning: 7,
+      us: 2,
+      them: 3,
+      outs: 0,
+      bases: second,
+      style: "aggressive",
+    },
+    {
+      spot: "late, close, two outs",
+      inning: 8,
+      us: 4,
+      them: 3,
+      outs: 2,
+      bases: second,
+      style: "aggressive",
+    },
+    {
+      spot: "late and ahead by a lot",
+      inning: 8,
+      us: 9,
+      them: 3,
+      outs: 2,
+      bases: nobody,
+      style: "balanced",
+    },
+  ])("is $style $spot", ({ inning, us, them, outs, bases, style }) => {
+    const spot = { ...now, inning, outs, score: [us, them], bases } as unknown as typeof now;
+    expect(strategyBrain(spot, 0)).toBe(style);
   });
 });

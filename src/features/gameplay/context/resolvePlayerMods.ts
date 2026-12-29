@@ -11,7 +11,7 @@ import type { PlayerCustomization, ResolvedPlayerMods } from "./playerTypes";
  * ### Batter stats
  * | Stat       | Stored | resolvedMods | Used in sim                                   |
  * |------------|--------|--------------|-----------------------------------------------|
- * | contact    | ✓      | contactMod   | pitchSimulation: whiffs and contact; hitBall (bunts) |
+ * | contact    | ✓      | contactMod   | pitchSimulation: whiffs and contact |
  * | power      | ✓      | powerMod     | pitchSimulation: hard contact; ballInPlay: exit speed and pull |
  * | speed      | ✓      | speedMod     | reducer steal success %; ballInPlay: running the bases and in the field |
  * | stamina    | ✓      | staminaMod   | batter fatigue: contact/power penalties over PA |

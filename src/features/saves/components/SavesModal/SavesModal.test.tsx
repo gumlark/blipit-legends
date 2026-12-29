@@ -37,7 +37,7 @@ const mockSetup: GameSaveSetup = {
 };
 
 /** SavesModal-specific defaults that differ from the shared makeSaveDoc defaults. */
-const slotBase = { name: "Test save", setup: mockSetup } as const;
+const slotBase = { name: "Test save", setup: mockSetup, onEngine: true } as const;
 
 // Default no-op store returned by the hook mock.
 const makeMockStore = (
@@ -46,12 +46,9 @@ const makeMockStore = (
   > = {},
 ) => ({
   saves: [] as SaveRecord[],
-  createSave: vi.fn().mockResolvedValue("save_1"),
-  updateProgress: vi.fn().mockResolvedValue(undefined),
   deleteSave: vi.fn().mockResolvedValue(undefined),
   exportRxdbSave: vi.fn().mockResolvedValue('{"version":1,"sig":"abc","header":{},"events":[]}'),
   importRxdbSave: vi.fn().mockResolvedValue(makeSaveDoc({ ...slotBase })),
-  appendEvents: vi.fn().mockResolvedValue(undefined),
   ...overrides,
 });
 
@@ -81,22 +78,20 @@ vi.mock("@shared/utils/saves", async (importOriginal) => {
 });
 
 const noop = vi.fn();
+const saveNewGame = vi.fn(async (): Promise<string | null> => "game_1");
 
 const renderModal = (
   props: Partial<React.ComponentProps<typeof SavesModal>> = {},
   ctxOverrides: Partial<ReturnType<typeof makeContextValue>> = {},
 ) =>
   render(
-    <GameContext.Provider value={makeContextValue(ctxOverrides)}>
-      <SavesModal
-        strategy="balanced"
-        managedTeam={0}
-        managerMode={false}
-        currentSaveId={null}
-        onSaveIdChange={noop}
-        {...props}
-      />
-    </GameContext.Provider>,
+    <EngineGameContext.Provider value={props.gameStarted ? someNewGame : null}>
+      <SaveNewGameContext.Provider value={saveNewGame}>
+        <GameContext.Provider value={makeContextValue(ctxOverrides)}>
+          <SavesModal currentSaveId={null} onSaveIdChange={noop} {...props} />
+        </GameContext.Provider>
+      </SaveNewGameContext.Provider>
+    </EngineGameContext.Provider>,
   );
 
 /** Clicks the Saves button to open the dialog. */
@@ -142,27 +137,12 @@ describe("SavesModal", () => {
     expect(screen.getByRole("button", { name: /update save/i })).toBeInTheDocument();
   });
 
-  it("calls createSave and onSaveIdChange when save button is clicked", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const mockCreateSave = vi.fn().mockResolvedValue("save_1");
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ createSave: mockCreateSave }));
-    const onSaveIdChange = vi.fn();
-    renderModal({ onSaveIdChange, gameStarted: true });
-    await openPanel();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /save current game/i }));
-      await vi.waitFor(() => expect(mockCreateSave).toHaveBeenCalled());
-    });
-    expect(onSaveIdChange).toHaveBeenCalledWith("save_1");
-  });
-
   it("asks before a new save deletes the oldest one, and keeps it when declined", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const createSave = vi.fn().mockResolvedValue("save_4");
     const saves = [3, 2, 1].map((n) =>
       makeSaveDoc({ ...slotBase, id: `save_${n}`, name: `Game ${n}`, updatedAt: n }),
     );
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ createSave, saves }));
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ saves }));
     renderModal({ gameStarted: true });
     await openPanel();
     const saveButton = screen.getByRole("button", { name: /save current game/i });
@@ -170,11 +150,11 @@ describe("SavesModal", () => {
     confirmMock.mockReturnValue(false);
     await act(async () => void fireEvent.click(saveButton));
     expect(confirmMock).toHaveBeenCalledWith(expect.stringContaining('"Game 1"'));
-    expect(createSave).not.toHaveBeenCalled();
+    expect(saveNewGame).not.toHaveBeenCalled();
 
     confirmMock.mockReturnValue(true);
     await act(async () => void fireEvent.click(saveButton));
-    expect(createSave).toHaveBeenCalledTimes(1);
+    expect(saveNewGame).toHaveBeenCalledTimes(1);
   });
 
   it("shows saved slot name after opening", async () => {
@@ -237,55 +217,6 @@ describe("SavesModal", () => {
       expect.objectContaining({ id: slot.id, setup: slot.setup }),
       expect.any(Function),
     );
-  });
-
-  it("falls back to same-seed save's snapshot when clicked slot has none", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const snapshotState = makeState({ inning: 3 });
-    const slotWithSnapshot = makeSaveDoc({
-      ...slotBase,
-      id: "save_2",
-      seed: "abc",
-      updatedAt: 3000,
-      stateSnapshot: { state: snapshotState, rngState: null },
-    });
-    const slotWithoutSnapshot = makeSaveDoc({
-      ...slotBase,
-      id: "save_1",
-      seed: "abc",
-      updatedAt: 1000,
-    });
-    vi.mocked(useSaveStore).mockReturnValue(
-      makeMockStore({ saves: [slotWithoutSnapshot, slotWithSnapshot] }),
-    );
-    const onLoadSave = vi.fn();
-    const onSaveIdChange = vi.fn();
-    renderModal({ onLoadSave, onSaveIdChange });
-    await openPanel();
-    // Click Load on the slot that has no snapshot (first in list)
-    fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
-    // Should pass an enriched slot with the fallback snapshot filled in
-    expect(onLoadSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: slotWithoutSnapshot.id,
-        stateSnapshot: slotWithSnapshot.stateSnapshot,
-      }),
-      expect.any(Function),
-    );
-    act(() => onLoadSave.mock.calls[0][1]());
-    expect(onSaveIdChange).toHaveBeenCalledWith(slotWithoutSnapshot.id);
-  });
-
-  it("shows error when no snapshot exists for any save", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const slot = makeSaveDoc({ ...slotBase, seed: "abc" }); // no stateSnapshot
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ saves: [slot] }));
-    const onLoadSave = vi.fn();
-    renderModal({ onLoadSave });
-    await openPanel();
-    fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
-    expect(onLoadSave).not.toHaveBeenCalled();
-    // Error message logged to play-by-play (via dispatchLog)
   });
 
   it("calls deleteSave when the delete button is clicked", async () => {
@@ -375,10 +306,20 @@ describe("SavesModal", () => {
     expect(screen.getByTestId("save-game-button")).toBeInTheDocument();
   });
 
+  it("offers nothing to save on a finished game from before the current engine", async () => {
+    render(
+      <GameContext.Provider value={makeContextValue({ gameOver: true })}>
+        <SavesModal currentSaveId="save_1" onSaveIdChange={noop} gameStarted />
+      </GameContext.Provider>,
+    );
+    await openPanel();
+    expect(screen.queryByTestId("save-game-button")).not.toBeInTheDocument();
+  });
+
   it.each([
     { id: "game_1", said: "Game saved!" },
     { id: null, said: "Failed to save game" },
-  ])("stores an engine session under its own id: $said", async ({ id, said }) => {
+  ])("stores a game under its own id: $said", async ({ id, said }) => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const store = makeMockStore();
     vi.mocked(useSaveStore).mockReturnValue(store);
@@ -388,14 +329,7 @@ describe("SavesModal", () => {
       <EngineGameContext.Provider value={someNewGame}>
         <SaveNewGameContext.Provider value={async () => id}>
           <GameContext.Provider value={makeContextValue({ dispatchLog: log })}>
-            <SavesModal
-              strategy="balanced"
-              managedTeam={0}
-              managerMode={false}
-              currentSaveId={null}
-              onSaveIdChange={onSaveIdChange}
-              gameStarted
-            />
+            <SavesModal currentSaveId={null} onSaveIdChange={onSaveIdChange} gameStarted />
           </GameContext.Provider>
         </SaveNewGameContext.Provider>
       </EngineGameContext.Provider>,
@@ -403,7 +337,6 @@ describe("SavesModal", () => {
     await openPanel();
     fireEvent.click(screen.getByTestId("save-game-button"));
     await waitFor(() => expect(log).toHaveBeenCalledWith({ type: "log", payload: said }));
-    expect(store.createSave).not.toHaveBeenCalled();
     expect(onSaveIdChange.mock.calls).toEqual(id ? [[id]] : []);
     expect(screen.queryAllByText("This game couldn't be saved.")).toHaveLength(id ? 0 : 1);
   });
@@ -431,9 +364,6 @@ describe("SavesModal", () => {
         >
           <GameContext.Provider value={makeContextValue({ gameInstanceId: "game_1" })}>
             <SavesModal
-              strategy="balanced"
-              managedTeam={0}
-              managerMode={false}
               currentSaveId="game_1"
               onSaveIdChange={vi.fn()}
               onLoadSave={() => steps.push("loaded")}
@@ -451,19 +381,12 @@ describe("SavesModal", () => {
     expect(screen.queryAllByText(/wasn't loaded again/)).toHaveLength(loads ? 0 : 1);
   });
 
-  it("offers no save button in a league game with automatic progress saving", async () => {
+  it("offers no save button in a league game, which saves itself", async () => {
     render(
       <GamePlaceProvider value={{ leadsTo: "schedule" }}>
         <EngineGameContext.Provider value={someNewGame}>
           <GameContext.Provider value={makeContextValue()}>
-            <SavesModal
-              strategy="balanced"
-              managedTeam={0}
-              managerMode={false}
-              currentSaveId={null}
-              onSaveIdChange={vi.fn()}
-              gameStarted
-            />
+            <SavesModal currentSaveId={null} onSaveIdChange={vi.fn()} gameStarted />
           </GameContext.Provider>
         </EngineGameContext.Provider>
       </GamePlaceProvider>,
@@ -471,63 +394,6 @@ describe("SavesModal", () => {
     await openPanel();
     expect(screen.getByText(/saved as you play/)).toBeInTheDocument();
     expect(screen.queryByTestId("save-game-button")).not.toBeInTheDocument();
-  });
-
-  it("handleSave stores no function fields in the state snapshot (regression: DataCloneError)", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const mockUpdateProgress = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ updateProgress: mockUpdateProgress }));
-    renderModal({ currentSaveId: "save_1", gameStarted: true });
-    await openPanel();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /update save/i }));
-      await vi.waitFor(() => expect(mockUpdateProgress).toHaveBeenCalled());
-    });
-    const [, , summary] = mockUpdateProgress.mock.calls[0];
-    const storedState = (summary as { stateSnapshot?: { state?: unknown } }).stateSnapshot?.state;
-    expect(storedState).toBeDefined();
-    // Every value in the stored state must be serializable (no functions).
-    const hasFunction = (obj: unknown): boolean => {
-      if (typeof obj === "function") return true;
-      if (obj !== null && typeof obj === "object") {
-        return Object.values(obj as Record<string, unknown>).some(hasFunction);
-      }
-      return false;
-    };
-    expect(hasFunction(storedState)).toBe(false);
-  });
-
-  it("forwards setup (incl. decisionValues) to updateProgress on overwrite so user changes are not lost", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const { DEFAULT_MANAGER_DECISION_VALUES } =
-      await import("@feat/gameplay/context/managerDecisionValues");
-    const mockUpdateProgress = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ updateProgress: mockUpdateProgress }));
-    const customDecisionValues = {
-      ...DEFAULT_MANAGER_DECISION_VALUES,
-      stealMinOfferPct: 80,
-      aiStealThreshold: 70,
-      buntEnabled: false,
-      aiPitchingChangeAggressiveness: 90,
-    };
-    renderModal({
-      currentSaveId: "save_1",
-      gameStarted: true,
-      managerMode: true,
-      strategy: "aggressive",
-      decisionValues: customDecisionValues,
-    });
-    await openPanel();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /update save/i }));
-      await vi.waitFor(() => expect(mockUpdateProgress).toHaveBeenCalled());
-    });
-    const [, , summary] = mockUpdateProgress.mock.calls[0];
-    const setup = (summary as { setup?: GameSaveSetup }).setup;
-    expect(setup).toBeDefined();
-    expect(setup?.decisionValues).toEqual(customDecisionValues);
-    expect(setup?.strategy).toBe("aggressive");
-    expect(setup?.managerMode).toBe(true);
   });
 
   it("preserves custom team IDs in snapshot state when onLoadSave is called (resolved only at presentation time)", async () => {

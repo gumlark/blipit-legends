@@ -29,7 +29,6 @@ import { useAutoReplay } from "../../hooks/useAutoReplay";
 import { autoQuality, useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import { useHeldBack } from "../../hooks/useHeldBack";
-import { usePitchingPlans } from "../../hooks/usePitchingPlans";
 import { useStandIn } from "../../hooks/useStandIn";
 import { lockScreenText } from "../../lockScreen/lockScreenText";
 import { useLockScreen } from "../../lockScreen/useLockScreen";
@@ -287,8 +286,6 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setFromStands(isInPark(watching)), [director, watching]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
-  const plans = usePitchingPlans(live.teams, manager.tuning.values.aiPitchingChangeAggressiveness);
-  React.useEffect(() => director.setPlans(plans), [director, plans]);
 
   React.useEffect(() => {
     if (status.phase === "failed") onUnavailable(status.reason);

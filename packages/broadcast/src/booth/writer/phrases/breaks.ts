@@ -129,7 +129,6 @@ export const DECISION: Record<string, string[]> = {
   count30: ["Three and oh. Does {batter} get the green light?"],
   count02: ["Oh and two. {batter} just has to protect the plate now."],
   ibb: ["First base is open. {field} may not want any part of {batter}."],
-  ibb_or_steal: ["There's a lot for both dugouts to think about here."],
   pinch_hitter: ["There's some activity in the dugout. {bat} may go to the bench."],
   defensive_shift: ["{field} {field:are} talking over how to play {batter}."],
 };

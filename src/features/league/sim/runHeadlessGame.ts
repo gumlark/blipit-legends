@@ -16,7 +16,8 @@ import {
   GameHistoryStore,
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
-import type { GameSummary, HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
+import type { State } from "@feat/gameplay/context/index";
+import type { GameSummary, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
@@ -56,16 +57,10 @@ export interface RunHeadlessGameInput {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-const pitcherRolesOf = (team: TeamWithRoster | null) =>
-  Object.fromEntries(
-    (team?.roster.pitchers ?? []).flatMap(({ id, pitchingRole }) =>
-      pitchingRole ? [[id, pitchingRole]] : [],
-    ),
-  );
-
 /**
- * Seasons from before rosters were locked can hold a team that was deleted since. It loses its
- * games 9-0, the official score of a forfeit, so that the other teams can play on.
+ * Seasons from before rosters were locked can hold a team that was deleted since, and an imported
+ * team can have too few players. It loses its games 9-0, the official score of a forfeit, so that
+ * the other teams can play on.
  */
 const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   homeScore: side === "home" ? 0 : 9,
@@ -76,12 +71,15 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-/** A failed load releases the scheduled game for retry. Never score it with different physics. */
-const playToTheEnd = async (options: HeadlessGameOptions): Promise<HeadlessGame> => {
+/** The engine needs nine batters and somebody to pitch. */
+const canPlay = ({ roster }: TeamWithRoster): boolean =>
+  new Set([...roster.lineup, ...(roster.bench ?? [])].map(({ id }) => id)).size >= 9 &&
+  roster.pitchers.length > 0;
+
+/** When the engine can't be loaded this throws, and the game stays on the schedule. */
+const playToTheEnd = async (setup: HeadlessGameOptions["setup"]): Promise<State> => {
   const { runEngineGameSim } = await import("@feat/gameplay/engineAdapter");
-  const game = await runEngineGameSim(options);
-  if (!game) throw new Error("The league game could not start with these rosters.");
-  return game;
+  return (await runEngineGameSim({ setup })).finalState;
 };
 
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
@@ -102,16 +100,14 @@ async function playAndRecord(
     loadSeasonTeamRoster(db, awayTeam),
     loadSeasonTeamRoster(db, homeTeam),
   ]);
-  if (!rosters[0] || !rosters[1]) {
-    const forfeit = forfeitedBy(rosters[1] ? "away" : "home");
+  const [away, home] = rosters.map((team) => team !== null && canPlay(team));
+  if (!away || !home) {
+    const forfeit = forfeitedBy(home ? "away" : "home");
     return (await applySeasonGameResult(db, game.id, forfeit, { settleLater })) ? forfeit : null;
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
-  const { finalState, rngState } = await playToTheEnd({
-    setup: { ...setup, seed: game.derivedSeed },
-    pitcherRoles: [pitcherRolesOf(rosters[0]), pitcherRolesOf(rosters[1])],
-  });
+  const finalState = await playToTheEnd({ ...setup, seed: game.derivedSeed });
   const summary = summarizeGame(finalState);
   const { homeScore, awayScore, innings } = summary;
 
@@ -121,7 +117,7 @@ async function playAndRecord(
   const meta = {
     playedAt: Date.now(),
     seed: game.derivedSeed,
-    rngState,
+    rngState: null,
     homeTeamId: homeTeam.customTeamId,
     awayTeamId: awayTeam.customTeamId,
     homeScore,

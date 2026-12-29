@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type BallgameDb, getDb } from "@storage/db";
 import type { GameSetup, SaveRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
+import { makeOldSaveWriter, PLAYABLE_SNAPSHOT } from "@test/helpers/oldSaves";
 
 import SaveLimitNotice from "./index";
 
@@ -26,8 +27,8 @@ let db: BallgameDb;
 
 /** Creates a save last played at the given time. */
 const addSave = async (name: string, updatedAt: number) => {
-  const id = await makeSaveStore(() => Promise.resolve(db)).createSave(setup, { name });
-  await db.saves.findOne(id).patch({ updatedAt });
+  const id = await makeOldSaveWriter(async () => db).createSave(setup, { name });
+  await db.saves.findOne(id).patch({ updatedAt, stateSnapshot: PLAYABLE_SNAPSHOT });
   return id;
 };
 
@@ -85,8 +86,8 @@ describe("SaveLimitNotice", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 
     // What the notice promised: with those three gone, a new game deletes none.
-    await store.createSave(setup, { name: "New" });
-    expect((await store.listSaves()).map(({ name }) => name)).toEqual(["New", "Second", "Oldest"]);
+    await store.storeEngineGame("new", async () => true);
+    expect((await store.listSaves()).map(({ name }) => name)).toEqual(["Second", "Oldest"]);
   });
 
   it("names the right save when the game just left is saved late", async () => {

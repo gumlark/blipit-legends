@@ -6,7 +6,6 @@ export type DecisionType =
   | { kind: "count30" }
   | { kind: "count02" }
   | { kind: "ibb" }
-  | { kind: "ibb_or_steal"; base: 0 | 1; successPct: number }
   | {
       kind: "pinch_hitter";
       /** Available bench players for selection (empty when no bench roster is set). */

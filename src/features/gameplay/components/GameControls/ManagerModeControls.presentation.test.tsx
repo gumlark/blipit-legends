@@ -2,6 +2,7 @@ import * as React from "react";
 
 import * as managerDecisions from "@feat/gameplay/analytics/managerDecisions";
 import * as timePlayed from "@feat/gameplay/analytics/timePlayed";
+import { throwPitch } from "@feat/gameplay/context/engine";
 import {
   GameProviderWrapper,
   useAuthoritativeGameContext,
@@ -10,12 +11,13 @@ import {
 } from "@feat/gameplay/context/index";
 import type { PresentationSource } from "@feat/gameplay/context/presentation";
 import { PresentationProvider, usePresentationGate } from "@feat/gameplay/context/presentation";
+import { gameEngine } from "@feat/gameplay/engineAdapter";
 import { theme } from "@shared/theme";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeMatchupState } from "@test/helpers/broadcast";
+import { makeEngineTeams, startEngineGame, WATCHING } from "@test/helpers/engine";
 
 import ManagerModeControls from "./ManagerModeControls";
 import { useGameControls } from "./useGameControls";
@@ -44,6 +46,16 @@ const makeStage = () => {
       listeners.forEach((notify) => notify());
     },
   };
+};
+
+const SEED = 1;
+
+/** How many pitches the first batter sees. */
+const firstAtBat = (): number => {
+  const game = startEngineGame(SEED);
+  let pitches = 1;
+  while (game.pitch().batterIndex[0] === 0) pitches++;
+  return pitches;
 };
 
 type Seen = {
@@ -79,23 +91,17 @@ const setup = (inBroadcast: boolean) => {
   };
   render(
     <ThemeProvider theme={theme}>
-      <GameProviderWrapper>
+      <GameProviderWrapper gameEngine={gameEngine}>
         <PresentationProvider active={inBroadcast} instant={false}>
           <Harness />
         </PresentationProvider>
       </GameProviderWrapper>
     </ThemeProvider>,
   );
-  const { lineupOrder, rosterBench, ...rest } = makeMatchupState();
-  const bench: [string[], string[]] = [["bench-a", "bench-b"], rosterBench[1]];
-  act(() =>
-    seen.live.dispatch({
-      type: "restore_game",
-      payload: { ...rest, lineupOrder, rosterBench: bench, strikes: 2 },
-    }),
-  );
+  const payload = { ...makeEngineTeams(), engineSeed: SEED };
+  act(() => seen.live.dispatch({ type: "setTeams", payload }));
   if (inBroadcast) act(() => seen.gate!.attach(stage.source));
-  return { stage, seen, batter: lineupOrder[0][0] };
+  return { stage, seen, batter: payload.lineupOrder[0][0] };
 };
 
 const openPanel = () => fireEvent.click(screen.getByRole("button", { name: "Substitution" }));
@@ -114,10 +120,13 @@ afterEach(() => {
 describe("substitutions in 3D Broadcast", () => {
   it("never swaps out a batter whose at-bat is already decided", () => {
     const { stage, seen, batter } = setup(true);
-    act(() => stage.finish(seen.lastSeq));
-    // The pitch that strikes the batter out is thrown, and its picture starts.
-    act(() => seen.live.dispatch({ type: "strike", payload: { swung: true } }));
-    expect(seen.live.outs).toBe(1);
+    const pitches = firstAtBat();
+    for (let thrown = 0; thrown < pitches; thrown++) {
+      act(() => stage.finish(seen.lastSeq));
+      // The last of them ends the at-bat, and its picture starts.
+      act(() => seen.live.dispatch(throwPitch(WATCHING)));
+    }
+    expect(seen.live.batterIndex[0]).toBe(1);
 
     openPanel();
     expect(subIn()).toBeDisabled();
@@ -125,7 +134,7 @@ describe("substitutions in 3D Broadcast", () => {
     expect(screen.getByTestId("substitution-wait")).toHaveTextContent("as soon as this play ends");
     fireEvent.click(subIn());
     expect(seen.live.lineupOrder[0][0]).toBe(batter);
-    expect(seen.live.rosterBench[0]).toContain("bench-a");
+    expect(seen.live.rosterBench[0]).toContain("A-bench1");
 
     act(() => stage.finish(seen.lastSeq));
     expect(screen.queryByTestId("substitution-wait")).toBeNull();
@@ -179,7 +188,7 @@ describe("substitutions in 3D Broadcast", () => {
     // The batter on deck now is the one who gets replaced, before any other pitch.
     fireEvent.change(screen.getByLabelText("Player to replace"), { target: { value: "0" } });
     fireEvent.click(subIn());
-    expect(seen.live.lineupOrder[0][0]).toBe("bench-a");
+    expect(seen.live.lineupOrder[0][0]).toBe("A-bench1");
     expect(screen.queryByTestId("substitution-panel")).toBeNull();
     act(() => stage.finish(seen.lastSeq));
     const after = seen.lastSeq;

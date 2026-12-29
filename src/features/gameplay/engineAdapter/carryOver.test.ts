@@ -9,27 +9,13 @@ import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingS
 import { describe, expect, it } from "vitest";
 
 import { makeEngineTeams, startEngineGame, WATCHING } from "@test/helpers/engine";
-import { simulateGame } from "@test/helpers/simulateGame";
+import { OLD_GAMES } from "@test/oldEngine/games";
 
 import { type CarriedGame, carryOver } from "./carryOver";
 import { gameEngine } from "./session";
 import type { Session } from "./sessionType";
 
 const SEED = 77;
-
-/** Collect snapshots throughout a game with both managers making decisions. */
-const statesOf = (seed: number): State[] => {
-  const states: State[] = [];
-  const roles = (side: string) =>
-    Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`${side}-arm${n}`, n % 4 === 1 ? "SP" : "RP"]));
-  simulateGame({
-    seed,
-    setup: makeEngineTeams(),
-    pitcherRoles: [roles("A"), roles("H")],
-    onStep: ({ after }) => void states.push(after),
-  });
-  return states;
-};
 
 /** Through the file or database, as every carried game goes. */
 const reopen = ({ game, view }: CarriedGame): Session => {
@@ -53,18 +39,15 @@ const NOT_KNOWN = ["batters' runs don't add up", "putouts and outs differ"];
 const boxOf = ({ game, book }: Running) =>
   problemsIn(game, book).filter((problem) => !NOT_KNOWN.includes(problem));
 
-const GAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed, states: statesOf(seed) }));
-const EVERY = 23;
-
 describe("resuming from a snapshot save", () => {
   it("preserves the original extra-inning rule for an existing playoff snapshot", () => {
-    const old = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
+    const old = OLD_GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
     const session = reopen(carryOver(old, "season-7:final:7", SEED)!);
     expect(session.running.game.setup.rules.extraInningRunner).toBe(true);
   });
 
   it("retires a waiting shift without advancing the snapshot or changing its history", () => {
-    const original = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
+    const original = OLD_GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
     const old: State = { ...original, pendingDecision: { kind: "defensive_shift" } };
     const session = reopen(carryOver(old, "decision", SEED)!);
     expect(session.running.game.open).toBeNull();
@@ -88,7 +71,7 @@ describe("resuming from a snapshot save", () => {
   });
 
   it("can dismiss a waiting batting decision without advancing the count", () => {
-    const original = GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
+    const original = OLD_GAMES[0].states.find((s) => !s.gameOver && s.pitchKey > 0)!;
     const old: State = { ...original, pendingDecision: { kind: "bunt" } };
     const session = reopen(carryOver(old, "decision", SEED)!);
     expect(session.running.game.open).toMatchObject({ kind: "bunt", seat: { side: old.atBat } });
@@ -98,10 +81,9 @@ describe("resuming from a snapshot save", () => {
     expect(result.view.pitchKey).toBe(old.pitchKey);
   });
 
-  it.each(GAMES)("game $seed, stopped at many points", ({ seed, states }) => {
+  it.each(OLD_GAMES)("game $seed, stopped at many points", ({ seed, states }) => {
     const live = states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0);
-    for (let i = seed; i < live.length; i += EVERY) {
-      const old = live[i];
+    for (const [i, old] of live.entries()) {
       const { view, running } = reopen(carryOver(old, "game", SEED)!);
       const at = `state ${i}`;
       for (const field of [
@@ -124,7 +106,7 @@ describe("resuming from a snapshot save", () => {
     }
   });
 
-  it.each(GAMES)(
+  it.each(OLD_GAMES)(
     "game $seed is played to its end, and its box score adds up",
     ({ seed, states }) => {
       const live = states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0);
@@ -150,14 +132,14 @@ describe("resuming from a snapshot save", () => {
     },
   );
 
-  const everyLive = GAMES.flatMap(({ states }) =>
+  const everyLive = OLD_GAMES.flatMap(({ states }) =>
     states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0),
   );
 
   it("still knows who started, and lets no reliever stay in like a starter", () => {
     const relieved = everyLive.filter(({ pitcherGameLog }) => pitcherGameLog[1].length > 1);
     expect(relieved.length).toBeGreaterThan(20);
-    for (const old of relieved.filter((_, i) => i % 40 === 0)) {
+    for (const old of relieved.filter((_, i) => i % 5 === 0)) {
       const { running, view } = reopen(carryOver(old, "game", SEED)!);
       const { setup, now } = running.game;
       const [starter, ...others] = old.pitcherGameLog[1].map(({ pitcherId }) => pitcherId);
@@ -193,7 +175,7 @@ describe("resuming from a snapshot save", () => {
   });
 
   it("knows who would win and lose", () => {
-    for (const { states } of GAMES) {
+    for (const { states } of OLD_GAMES) {
       const last = states.at(-1)!;
       const [away, home] = last.pitcherGameLog.map((log) =>
         log.map(({ pitcherId, ...line }) => ({ ...line, playerId: pitcherId })),

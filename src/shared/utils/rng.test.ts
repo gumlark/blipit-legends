@@ -1,8 +1,7 @@
 /**
- * Tests for src/utilities/rng.ts and getRandomInt.ts
+ * Tests for src/utilities/rng.ts
  */
 
-import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getSeed, initSeed, random, reinitSeed } from "./rng";
@@ -12,7 +11,6 @@ import { getSeed, initSeed, random, reinitSeed } from "./rng";
 //  - initSeed returns a non-null number
 //  - random() returns values in [0,1)
 //  - the sequence is deterministic within a single test run
-//  - getRandomInt returns integers in [0, max)
 
 describe("rng – basic", () => {
   it("initSeed returns a number", () => {
@@ -51,31 +49,6 @@ describe("rng – basic", () => {
   });
 });
 
-describe("getRandomInt", () => {
-  it("returns integers in [0, max)", () => {
-    for (let i = 0; i < 100; i++) {
-      const v = getRandomInt(10);
-      expect(v).toBeGreaterThanOrEqual(0);
-      expect(v).toBeLessThan(10);
-      expect(Number.isInteger(v)).toBe(true);
-    }
-  });
-
-  it("getRandomInt(1) always returns 0", () => {
-    for (let i = 0; i < 20; i++) {
-      expect(getRandomInt(1)).toBe(0);
-    }
-  });
-
-  it("getRandomInt(1000) returns values across a wide range", () => {
-    const vals = new Set(Array.from({ length: 200 }, () => getRandomInt(1000)));
-    expect(vals.size).toBeGreaterThan(50);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Isolated module instances (reset module registry for each test)
-// ---------------------------------------------------------------------------
 describe("rng.ts — isolated module instances", () => {
   beforeEach(() => {
     vi.resetModules();

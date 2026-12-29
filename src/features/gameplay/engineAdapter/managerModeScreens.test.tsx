@@ -88,12 +88,10 @@ const startScreens = (
     isNew = useIsEngineGame();
     throwNext = usePitchDispatch({
       dispatch: game.dispatch,
-      dispatchLog: game.dispatchLog,
       currentState: game,
       managerMode,
       managedTeam,
       strategy: "balanced",
-      skipDecision: false,
       decisionValues,
     });
     return (

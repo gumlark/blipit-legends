@@ -329,9 +329,15 @@ const withPitcher = (
 ): readonly string[] =>
   pitcher === startingPitcher || bullpen.includes(pitcher) ? bullpen : [...bullpen, pitcher];
 
+/** Saves of the first engine can wait on this one, which offered a steal or a walk. */
+type OldQuestion = { kind: "ibb_or_steal"; base: 0 | 1; successPct: number };
+
 /** Reopen an unanswered snapshot decision against the actual batter, runners and bench.
  * Use a separate id so an old answer cannot also answer the next fresh question. */
-const resumeQuestion = (game: Game, pending: State["pendingDecision"]): Game["open"] => {
+const resumeQuestion = (
+  game: Game,
+  pending: State["pendingDecision"] | OldQuestion,
+): Game["open"] => {
   if (!pending) return null;
   const { batting, teams, bases } = game.now;
   const team = teams[batting];

@@ -40,37 +40,6 @@ export const createPitcherLogEntry = (
 });
 
 /**
- * Returns the index of the current pitcher's log entry for the given pitching team.
- * Returns -1 if no entry exists (should not happen after setTeams initializes).
- */
-export const activePitcherLogIdx = (
-  pitcherGameLog: [PitcherLogEntry[], PitcherLogEntry[]],
-  teamIdx: 0 | 1,
-): number => {
-  const entries = pitcherGameLog[teamIdx];
-  return entries.length - 1;
-};
-
-/**
- * Immutably updates the last pitcher log entry for the given pitching team.
- * Returns the same `pitcherGameLog` reference if there is no entry to update.
- */
-export const updateActivePitcherLog = (
-  pitcherGameLog: [PitcherLogEntry[], PitcherLogEntry[]],
-  teamIdx: 0 | 1,
-  updater: (entry: PitcherLogEntry) => PitcherLogEntry,
-): [PitcherLogEntry[], PitcherLogEntry[]] => {
-  // Guard: pitcherGameLog[teamIdx] can be undefined at runtime if teamIdx is out-of-bounds
-  // (e.g. pitchingTeam derived from an invalid atBat value in a corrupted restore).
-  const entries = pitcherGameLog[teamIdx] as PitcherLogEntry[] | undefined;
-  if (!entries || entries.length === 0) return pitcherGameLog;
-  const lastIdx = entries.length - 1;
-  const updated = updater(entries[lastIdx]);
-  const newEntries = [...entries.slice(0, lastIdx), updated];
-  return teamIdx === 0 ? [newEntries, pitcherGameLog[1]] : [pitcherGameLog[0], newEntries];
-};
-
-/**
  * Pushes a new pitcher log entry for the given pitching team.
  * Used when a pitcher change is made (make_substitution with kind=pitcher)
  * or when the game starts (setTeams initializes the first pitcher).

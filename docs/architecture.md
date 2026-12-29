@@ -142,13 +142,14 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The engine plugged in
 
-`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics. A startup failure there leaves the scheduled game open for retry.
+`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics. A startup failure there leaves the scheduled game open for retry. A team without nine hitters or without a pitcher forfeits 9-0.
 
 - `src/features/gameplay/context/engine.ts` defines the interface between the screens and the adapter. Keep the implementation behind the dynamic import.
 - `engineAdapter/` is imported dynamically as `@feat/gameplay/engineAdapter` by `Game/index.tsx`. It translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
 - `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
 - `engineAdapter/teams.ts` makes a small, bounded power/speed tradeoff from rostered players' height and weight when building the team sheet. Each measurement works independently; a missing weight is estimated from height, and a player without a look stays neutral. The saved engine setup contains the adjusted ratings, so changing a roster later cannot change a game already in progress; no extra random draws are made. New games made from older teams with generated heights can differ from earlier versions.
 - `State.atBatPitches` carries the pitch kind and speed in `reading`. `readingText()` formats them for `LineScore` and the 3D score box (for example, “94 mph Fastball”). Omit the reading if the saved pitch has no measurement.
+- `useIsEngineGame()` tells whether a game is being played. It is false for a finished game from the previous save format, which can only be looked at. `context/reducer.ts` prepares the state around a game and has no rules of play.
 - See [saved games and conversion](rxdb-persistence.md#saved-games-and-conversion) for checkpoints, interrupted writes and resuming from a previous save format.
 
 To inspect a pitch during development, open an app page with `?pitchNotes=on`. The “Last pitch” card (`components/PitchNoteCard`) shows what the batter saw, how they swung and what came of it. Use `?pitchNotes=off` to hide the card.

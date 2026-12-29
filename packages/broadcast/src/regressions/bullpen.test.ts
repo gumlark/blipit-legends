@@ -3,7 +3,7 @@ import { distance, dugoutSpot } from "@blipit/scene3d/field/geometry";
 import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { sampleRoot, sampleSpareBall } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, Pacing } from "@blipit/scene3d/timeline/types";
-import type { PlayEvent } from "@feat/gameplay/context/index";
+import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { makeMatchupState, playGame, playUntil } from "@test/helpers/broadcast";
@@ -16,6 +16,18 @@ import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
 
 /** Reported: nobody in the bullpen, and a new pitcher out of thin air on the outfield grass. */
+
+/** The same bullpens, with a change of pitchers near or not. */
+const withSoon = (state: State, soon: boolean): State => {
+  const [away, home] = state.bullpen!;
+  return {
+    ...state,
+    bullpen: [
+      { ...away, soon },
+      { ...home, soon },
+    ],
+  };
+};
 
 const isChange = ({ kind }: PlayEvent): boolean => kind === "pitching_change";
 const inPen = ({ role }: ActorTrack): boolean => role.startsWith("pen_");
@@ -231,7 +243,7 @@ it("a pitcher nobody expected gets up from the bench and goes", async () => {
   const [events] = playUntil(4100, { wanted: isChange, count: 1 });
   const event = events.find(isChange)!;
   if (event.kind !== "pitching_change") throw new Error("not a change");
-  const fresh = { ...event.before, pitcherPitchCount: [3, 3] as [number, number] };
+  const fresh = withSoon(event.before, false);
   const script = buildPlayScript(
     { ...event, before: fresh },
     { stage: null, pacing: "realistic", fromStands: true },
@@ -246,27 +258,23 @@ it("a pitcher nobody expected gets up from the bench and goes", async () => {
   expect(distance(sampleRoot(relief, script.duration).at, [0.9, -17.6])).toBeLessThan(0.1);
 });
 
-it("nobody is up while the pitchers are fresh, and starters are not in the bullpen", () => {
+it("nobody is up while the pitchers are fresh, and only relievers are in the bullpen", () => {
   const [events] = playUntil(4100, { wanted: isChange, count: 1 });
   const event = events[2];
-  const [starter, ...others] = event.before.rosterPitchers![1];
-  const plans = {
-    aggressiveness: 50,
-    roles: [{}, { [starter]: "SP", [others[0]]: "SP", [others[1]]: "RP" }] as const,
-  };
-  const script = buildPlayScript(event, {
-    stage: null,
-    pacing: "realistic",
-    fromStands: true,
-    plans,
-  });
+  const before = withSoon(event.before, false);
+  const [arm] = before.bullpen![1].arms;
+  before.bullpen![1] = { arms: [arm], next: [arm], soon: false, staff: 1 };
+  const script = buildPlayScript(
+    { ...event, before },
+    { stage: null, pacing: "realistic", fromStands: true },
+  );
   const pen = teamInPen(script, 1);
-  expect(pen.map(({ playerId }) => playerId)).toContain(others[1]);
-  expect(pen.map(({ playerId }) => playerId)).not.toContain(others[0]);
+  const names = pen.flatMap(({ playerId }) => playerId ?? []);
+  expect(names).toEqual([arm]);
   expect(
     pen.flatMap(({ segments }) => segments).some(({ motion }) => motion.startsWith("pitch")),
   ).toBe(false);
-  // Somebody without a name fills the starter's empty place on the bench.
+  // People without a name fill the empty places on the bench.
   expect(pen.length).toBeGreaterThanOrEqual(5);
 });
 
@@ -298,11 +306,10 @@ describe.each([1, 4, 6, 8])("with %i relievers", (relievers) => {
 
   it.each(calls)("$inId comes in, tired: $tired, from the stands: $fromStands", (call) => {
     const { inId, tired, fromStands } = call;
-    const counts: [number, number] = tired ? [90, 90] : [3, 3];
     const pacing = tired ? "realistic" : "fast";
     let stage: Stage | null = null;
     const show = (event: PlayEvent): PlayScript => {
-      const before = { ...event.before, pitcherPitchCount: counts };
+      const before = withSoon(event.before, tired);
       const script = buildPlayScript({ ...event, before }, { stage, pacing, fromStands });
       stage = stageAfter(script);
       return script;

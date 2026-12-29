@@ -1,11 +1,9 @@
 import { distance } from "@blipit/scene3d/field/geometry";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-import { withPlayEvents } from "@feat/gameplay/context/playEvents";
-import reducerFactory from "@feat/gameplay/context/reducer";
 import { expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { actAfter, playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
@@ -13,8 +11,6 @@ import type { PlayScript } from "./playScript";
 import { routeLength } from "./route";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-
-const step = withPlayEvents(reducerFactory(() => {}));
 
 /** The hitter due up is replaced as a half inning starts. */
 const replaceFirst = (last: PlayEvent): PlayEvent | null => {
@@ -27,8 +23,7 @@ const replaceFirst = (last: PlayEvent): PlayEvent | null => {
     lineupIdx: game.batterIndex[team],
     benchPlayerId: game.rosterBench[team][0],
   };
-  const sim = { game, events: [], nextSeq: last.seq + 1 };
-  return step(sim, { type: "make_substitution", payload }).events.at(-1) ?? null;
+  return actAfter(last, { type: "make_substitution", payload });
 };
 
 /** Found in review: sent for before the half inning, they walked out over the rail and back in. */
@@ -100,21 +95,23 @@ it("hitters sent up at Fast pass everybody with room to spare, also three in a r
       if (last.kind === "pinch_hitter")
         expect(nearest(script), `game ${seed} #${last.seq}`).toBeGreaterThan(0.7);
       if (i % 12 || last.after.gameOver) return;
-      let [game, before] = [last.after, stage];
-      for (let sent = 1; sent <= 3 && game.rosterBench[game.atBat].length; sent++) {
+      let [change, before]: [PlayEvent, Stage] = [last, stage];
+      for (let sent = 1; sent <= 3; sent++) {
+        const game = change.after;
         const team = game.atBat;
         const payload = {
           teamIdx: team,
           kind: "batter" as const,
           lineupIdx: game.batterIndex[team],
-          benchPlayerId: game.rosterBench[team].find((id) => !game.lineupOrder[team].includes(id))!,
+          benchPlayerId: game.rosterBench[team].find(
+            (id) => !game.substitutedOut[team].includes(id),
+          ),
         };
-        const sim = { game, events: [], nextSeq: last.seq + sent };
-        const event = step(sim, { type: "make_substitution", payload }).events.at(-1);
+        const event = actAfter(change, { type: "make_substitution", payload });
         if (event?.kind !== "pinch_hitter") break;
         const next = buildPlayScript(event, { stage: before, pacing: "fast" });
         expect(nearest(next), `game ${seed} #${last.seq}, number ${sent}`).toBeGreaterThan(0.7);
-        [game, before] = [event.after, stageAfter(next)];
+        [change, before] = [event, stageAfter(next)];
         if (sent > 1) chains++;
       }
     });

@@ -3,7 +3,6 @@ import * as React from "react";
 import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { GameEngine } from "@feat/gameplay/context/engine";
 import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
-import type { GameAction } from "@feat/gameplay/context/index";
 import { GameProviderWrapper } from "@feat/gameplay/context/index";
 import { cancelAnnouncements } from "@feat/gameplay/utils/announce";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -69,7 +68,6 @@ const Game: React.FunctionComponent<Props> = ({
   onGameOver,
 }) => {
   const { leadsTo } = useGamePlace();
-  const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
   // Snapshot the opening teams before the route consumes its pending setup.
@@ -139,10 +137,6 @@ const Game: React.FunctionComponent<Props> = ({
       });
   }, []);
 
-  const onDispatch = React.useCallback((action: GameAction) => {
-    actionBufferRef.current.push(action);
-  }, []);
-
   const failure = (
     <LoadingScreen>
       <span role="alert">The game couldn’t start. Your progress is unchanged.</span>
@@ -168,13 +162,8 @@ const Game: React.FunctionComponent<Props> = ({
         // align with our concrete BallgameDb type without explicit coercion.
         database={db as unknown as Parameters<typeof RxDatabaseProvider>[0]["database"]}
       >
-        <GameProviderWrapper
-          onDispatch={onDispatch}
-          announcePreprocessor={announcePreprocessor}
-          gameEngine={gameEngine}
-        >
+        <GameProviderWrapper announcePreprocessor={announcePreprocessor} gameEngine={gameEngine}>
           <GameInner
-            actionBufferRef={actionBufferRef}
             onBackToHome={onBackToHome}
             onNewGame={onNewGame}
             onGameSessionStarted={onGameSessionStarted}

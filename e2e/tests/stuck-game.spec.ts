@@ -82,7 +82,7 @@ test.describe("Stuck games", () => {
       if (sessionStorage.getItem("savesWork")) return;
       const { transaction } = IDBDatabase.prototype;
       IDBDatabase.prototype.transaction = function (stores, mode, options) {
-        if (mode === "readwrite" && /saves/.test(this.name) && location.pathname === "/game") {
+        if (mode === "readwrite" && /engine/.test(this.name) && location.pathname === "/game") {
           throw new Error("not yet");
         }
         return transaction.call(this, stores, mode, options);
@@ -99,11 +99,14 @@ test.describe("Stuck games", () => {
     await expect.poll(() => teamNames(page)).toEqual(teams);
     await expect(page.getByTestId("no-game-new-game-button")).toHaveCount(0);
     // It is saved now, so another reload continues it.
-    await expect
-      .poll(() => page.evaluate(() => sessionStorage.getItem("gameBeingSaved")), {
-        timeout: 15_000,
-      })
-      .toBeNull();
+    const isStored = () =>
+      page.evaluate(() => {
+        window.dispatchEvent(new Event("pagehide"));
+        return (
+          JSON.parse(sessionStorage.getItem("gameLeft") ?? "null")?.engineGame?.stored === true
+        );
+      });
+    await expect.poll(isStored, { timeout: 15_000 }).toBe(true);
     await page.reload();
     await openLineScore(page);
     await expect.poll(() => teamNames(page)).toEqual(teams);

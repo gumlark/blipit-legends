@@ -1,13 +1,35 @@
 import type { BattedBallType } from "../pitchSimulation";
 import type { BaseNumber, FieldPosition } from "./field";
-import { roundTo } from "./playMath";
-import type { Effort } from "./pursuit";
-import type { PlayError, PlayOutcome, PlayResult } from "./resolveBallInPlay";
-import type { RunnerMove } from "./runners";
 
 export interface FielderRef {
   position: FieldPosition;
   playerId: string;
+}
+
+/** How hard the fielder had to work for the ball. */
+export type Effort = "routine" | "running" | "dive" | "leap";
+
+export type PlayOutcome =
+  | "home_run"
+  | "hit"
+  | "fly_out"
+  | "ground_out"
+  | "double_play"
+  | "fielders_choice"
+  | "reached_on_error";
+
+export type ErrorKind = "bobble" | "throw" | "drop";
+
+export interface PlayError extends FielderRef {
+  kind: ErrorKind;
+}
+
+export interface RunnerMove {
+  id: string | null;
+  /** 0 is home plate. */
+  from: 0 | 1 | 2 | 3;
+  /** 4 is a run. A runner who holds has `to` equal to `from`. */
+  to: BaseNumber | "out";
 }
 
 /**
@@ -43,41 +65,3 @@ export interface BattedBallRecord {
   /** Throws to a base, in order. Margin is how early the ball was, in seconds. */
   plays: Array<{ base: BaseNumber; margin: number }>;
 }
-
-const withOutBase = (move: RunnerMove, caught: boolean): BattedBallRecord["moves"][number] =>
-  move.to === "out" && !caught ? { ...move, outAt: (move.from + 1) as BaseNumber } : move;
-
-export const toBattedBallRecord = (
-  play: PlayResult,
-  { contact, pitchKey }: { contact: BattedBallType; pitchKey: number },
-): BattedBallRecord => {
-  const { launch, flight, fielded } = play;
-  return {
-    pitchKey,
-    contact,
-    exitVelocity: roundTo(launch.exitVelocityMph, 1),
-    launchAngle: roundTo(launch.launchAngle, 1),
-    angle: roundTo(launch.angle, 1),
-    distance: roundTo(flight.distance, 0),
-    hangTime: roundTo(flight.hangTime, 2),
-    outcome: play.outcome,
-    fielder: fielded
-      ? { position: fielded.fielder.position, playerId: fielded.fielder.playerId }
-      : null,
-    effort: fielded?.effort ?? null,
-    caught: fielded?.caught ?? false,
-    fieldedAt: fielded
-      ? {
-          x: roundTo(fielded.spot.x, 0),
-          y: roundTo(fielded.spot.y, 0),
-          time: roundTo(fielded.time, 2),
-        }
-      : null,
-    missedDive: fielded?.missedDive
-      ? { position: fielded.missedDive.position, playerId: fielded.missedDive.playerId }
-      : null,
-    error: play.error,
-    moves: play.moves.map((move) => withOutBase(move, fielded?.caught ?? false)),
-    plays: play.plays.map(({ base, margin }) => ({ base, margin: roundTo(margin, 2) })),
-  };
-};

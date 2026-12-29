@@ -26,8 +26,6 @@ export const getNotificationBody = (d: DecisionType): string => {
       return "Two strikes (0-2). Try a shorter swing for better contact?";
     case "ibb":
       return "Intentional walk opportunity";
-    case "ibb_or_steal":
-      return `Intentional walk or steal from ${d.base === 0 ? "1st" : "2nd"}? (${d.successPct}% steal success)`;
     case "pinch_hitter": {
       if (d.candidates.length === 0) return "Nobody is left on the bench. Pick a batting style.";
       const vs = d.pitcherHandedness ? ` vs ${d.pitcherHandedness}HP` : "";
@@ -67,12 +65,6 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
     case "ibb":
       return [
         { action: "ibb", title: "Walk Them" },
-        { action: "skip", title: "Skip" },
-      ];
-    case "ibb_or_steal":
-      return [
-        { action: "ibb", title: "Walk Them" },
-        { action: "steal", title: `Steal! (${(d as { successPct: number }).successPct}%)` },
         { action: "skip", title: "Skip" },
       ];
     case "pinch_hitter":

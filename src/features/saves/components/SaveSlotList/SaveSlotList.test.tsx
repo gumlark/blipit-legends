@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { State } from "@feat/gameplay/context/index";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +9,7 @@ vi.mock("@storage/saveIO", () => ({
 }));
 
 import { makeSaveDoc } from "@test/helpers/saves";
-import { expectPseudoInset } from "@test/testHelpers";
+import { expectPseudoInset, makeState } from "@test/testHelpers";
 
 import SaveSlotList from "./index";
 
@@ -32,6 +33,30 @@ describe("SaveSlotList", () => {
     const save = { ...makeSaveDoc(), seed: "abc123" };
     render(<SaveSlotList {...defaultProps} saves={[save]} />);
     expect(screen.getByTestId("slot-seed")).toHaveTextContent("Seed: abc123");
+  });
+
+  describe("with a game from before saves knew who pitches", () => {
+    const { lineupOrder: _l, rosterPitchers: _p, ...state } = makeState({ inning: 6 });
+    const old = makeSaveDoc({
+      scoreSnapshot: { away: 3, home: 2 },
+      stateSnapshot: { state: state as State, rngState: 1 },
+    });
+
+    it("says so and where it stood, and can still delete it", () => {
+      render(<SaveSlotList {...defaultProps} saves={[old]} />);
+      expect(screen.getByTestId("slot-too-old")).toHaveTextContent(
+        "Score 3 to 2, inning 6. This game is too old to play on. It stays here until you delete it.",
+      );
+      expect(screen.queryByTestId("load-save-button")).not.toBeInTheDocument();
+      expect(screen.getByTestId("delete-save-button")).toBeInTheDocument();
+    });
+
+    it("still shows it when it was finished", () => {
+      const over = { state: { ...state, gameOver: true } as State, rngState: 1 };
+      render(<SaveSlotList {...defaultProps} saves={[{ ...old, stateSnapshot: over }]} />);
+      expect(screen.getByTestId("load-save-button")).toBeInTheDocument();
+      expect(screen.queryByTestId("slot-too-old")).not.toBeInTheDocument();
+    });
   });
 
   it("shows a delete button for each save", () => {

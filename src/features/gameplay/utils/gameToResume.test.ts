@@ -1,6 +1,5 @@
 import { keepLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
-import { keepStartedGame } from "@feat/saves/storage/startedGame";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRecord } from "@storage/types";
@@ -34,6 +33,7 @@ const saveAt = (id: string, gameOver: boolean, progressIdx = 9): SaveRecord => (
   },
   stateSnapshot: { state: makeState({ gameOver }), rngState: 1 },
   schemaVersion: 1,
+  onEngine: true,
 });
 
 describe("hasGameToResume", () => {
@@ -58,6 +58,14 @@ describe("hasGameToResume", () => {
     expect(await hasGameToResume()).toBe(found);
   });
 
+  it("passes over a save that is too old to play on", async () => {
+    const old = { ...saveAt("old", false), onEngine: undefined };
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([old]);
+    expect(await hasGameToResume()).toBe(false);
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([old, saveAt("playable", false)]);
+    expect(await hasGameToResume()).toBe(true);
+  });
+
   it("goes by where this tab's game was left, when its save is behind", async () => {
     vi.mocked(SaveStore.listSaves).mockResolvedValue([saveAt("mine", false)]);
     const { id, seed, setup, stateSnapshot } = saveAt("mine", true);
@@ -68,19 +76,11 @@ describe("hasGameToResume", () => {
   it.each([
     { stored: false, found: true },
     { stored: true, found: false },
-  ])("knows an engine session without a save (had one: $stored)", async (left) => {
+  ])("knows a game without a save (had one: $stored)", async (left) => {
     const { id, seed, setup, stateSnapshot } = saveAt("mine", false);
     const engineGame = { game: {} as never, stored: left.stored, name: id, createdAt: 1 };
     keepLeftGame({ id, seed, setup, progressIdx: 1, stateSnapshot: stateSnapshot!, engineGame });
     expect(await hasGameToResume()).toBe(left.found);
-  });
-
-  it("finds a game whose first save was cut off", async () => {
-    const setup = { seed: "abc", playerOverrides: {} } as Parameters<
-      typeof keepStartedGame
-    >[0]["setup"];
-    keepStartedGame({ saveId: "s", gameInstanceId: "g", setup });
-    expect(await hasGameToResume()).toBe(true);
   });
 
   it.each([

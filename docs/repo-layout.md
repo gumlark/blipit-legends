@@ -281,7 +281,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │       ├── styles.ts       # Styled components for the umpire list
     │       │       └── index.tsx       # Names the four umpires working the game
     │       ├── constants/
-    │       │   └── pitchTypes.ts       # PitchType enum + selectPitchType, pitchName helpers
+    │       │   └── pitchTypes.ts       # The kinds of pitches and their names
     │       ├── umpires/                # Who umpires each game (never touches the shared PRNG)
     │       │   ├── types.ts            # Umpire, GameUmpires
     │       │   ├── pool.ts             # 40 invented umpires in 10 crews; list order is part of the seed contract
@@ -311,7 +311,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       └── utils/
     │           ├── announce.ts         # Barrel re-export: audio + homeMusic + tts
     │           ├── audio.ts            # Web Audio API: playDecisionChime, playVictoryFanfare, play7thInningStretch
-    │           ├── getRandomInt.ts     # Random number helper — delegates to rng.ts random()
     │           ├── homeMusic.ts        # Home screen looping background music
     │           ├── homeMusicNotes.ts   # The theme's notes, and its simple built-in version
     │           ├── homeTheme.ts        # Loads and plays the recorded theme (assets/main-theme.mp3, built by scripts/music/)
@@ -348,7 +347,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 
 Code that runs without the app lives in `packages/`, and each package has a README: [engine](../packages/engine/README.md), [league](../packages/league/README.md), [scene3d](../packages/scene3d/README.md). See also [Packages](architecture.md#packages).
 
-Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/strategy.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/` and `src/test/safetyNet/`, which checks recorded leagues and old databases and must not move with the code it checks.
+Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/engine.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/` and `src/test/safetyNet/`, which checks recorded leagues and old databases and must not move with the code it checks.
 
 ---
 

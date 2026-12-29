@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import type { DecisionType, Strategy } from "@feat/gameplay/context/index";
-import Icon from "@shared/components/Icon";
 
 import DescribedChoices, { type DescribedChoice } from "./DescribedChoices";
 import PinchHitterDecisionButtons from "./PinchHitterDecisionButtons";
@@ -123,26 +122,6 @@ const Answers: React.FunctionComponent<Props> = ({
           <SkipButton onClick={onSkip}>Skip</SkipButton>
         </>
       );
-    case "ibb_or_steal": {
-      const { base, successPct } = pendingDecision;
-      return (
-        <>
-          <Prompt>Intentional walk or steal?</Prompt>
-          <Odds>Steal success: {successPct}%</Odds>
-          <ActionButton onClick={() => onDispatch({ type: "intentional_walk" })}>
-            <Icon name="walk" /> Intentional Walk
-          </ActionButton>
-          <ActionButton
-            onClick={() => onDispatch({ type: "steal_attempt", payload: { base, successPct } })}
-          >
-            <Icon name="steal" /> Steal! ({successPct}%)
-          </ActionButton>
-          <SkipButton onClick={onSkip}>
-            <Icon name="skip" /> Skip
-          </SkipButton>
-        </>
-      );
-    }
     case "pinch_hitter":
       return (
         <PinchHitterDecisionButtons

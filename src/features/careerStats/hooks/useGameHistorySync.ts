@@ -8,10 +8,9 @@ import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import { type GameKeeper, useIsEngineGame } from "@feat/gameplay/context/engine";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { countInnings } from "@feat/gameplay/sim/summarizeGame";
-import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { countLeagueGame } from "@feat/leagues/utils/finishEngineGame";
 import { appLog } from "@shared/utils/logger";
-import { getRngState, getSeed } from "@shared/utils/rng";
+import { getSeed } from "@shared/utils/rng";
 
 /** Maximum number of automatic retry attempts after a transient commit failure. */
 const MAX_COMMIT_RETRIES = 3;
@@ -86,7 +85,8 @@ export const useGameHistorySync = (
       committedRef.current = null;
       return;
     }
-    if (alreadyFinalRef.current) return;
+    // Without a game, a finished one from before it is shown again.
+    if (alreadyFinalRef.current || !isEngineGame) return;
 
     const saveId = rxSaveIdRef.current;
     const state = gameStateRef.current;
@@ -107,28 +107,26 @@ export const useGameHistorySync = (
       playedAt: Date.now(),
       seed: getSeed()?.toString(36) ?? "",
       // The engine has dice of its own. Counting a game again must find the same run.
-      rngState: isEngineGame ? null : getRngState(),
+      rngState: null,
       homeTeamId: state.teams[1],
       awayTeamId: state.teams[0],
       homeScore: state.score[1],
       awayScore: state.score[0],
       innings: countInnings(state),
-      ...(isEngineGame && { schemaVersion: ENGINE_HISTORY_VERSION }),
+      schemaVersion: ENGINE_HISTORY_VERSION,
       // Two games can count as one, when they go on from two saves of it.
-      ...(isEngineGame && !seasonGameIdRef?.current
-        ? { committedBySaveId: state.gameInstanceId }
-        : saveId && { committedBySaveId: saveId }),
+      ...(seasonGameIdRef?.current
+        ? saveId && { committedBySaveId: saveId }
+        : { committedBySaveId: state.gameInstanceId }),
     };
 
     const isLeagueGame = Boolean(seasonGameIdRef?.current);
     const count = () => {
-      // For snapshot saves, useSeasonGameSync records the league result.
-      if (isLeagueGame && isEngineGame) return countLeagueGame(gameId, state, gameMeta);
+      if (isLeagueGame) return countLeagueGame(gameId, state, gameMeta);
       const { statRows, pitcherRows } = buildGameStatRows(state, gameId);
-      const commit = isLeagueGame ? commitSeasonGameStats : GameHistoryStore.commitCompletedGame;
-      return commit(gameId, gameMeta, statRows, pitcherRows);
+      return GameHistoryStore.commitCompletedGame(gameId, gameMeta, statRows, pitcherRows);
     };
-    const keeper = isEngineGame ? currentKeeperRef.current?.() : null;
+    const keeper = currentKeeperRef.current?.();
     const isKept = keeper && keeper.id === (state.countsAs ? state.gameInstanceId : gameId);
     const counted = isKept ? countAndSettle(keeper, count) : count();
     counted

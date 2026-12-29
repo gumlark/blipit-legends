@@ -1,13 +1,33 @@
 import * as React from "react";
 
 import { isLeagueSave } from "@feat/leagues/utils/leagueSave";
+import { isTooOldToPlay } from "@feat/saves/utils/saveAge";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
 import Icon from "@shared/components/Icon";
 
 import { formatSaveDate } from "@storage/saveIO";
 import type { SaveRecord } from "@storage/types";
 
-import { ActionBtn, SaveActions, SaveCard, SaveDate, SaveInfo, SaveList, SaveName } from "./styles";
+import {
+  ActionBtn,
+  SaveActions,
+  SaveCard,
+  SaveDate,
+  SaveInfo,
+  SaveList,
+  SaveName,
+  SaveNote,
+} from "./styles";
+
+/** The score and the inning, for a game that can't be opened to see them. */
+const whereItStood = ({ scoreSnapshot, inningSnapshot, stateSnapshot }: SaveRecord): string => {
+  const [away, home] = scoreSnapshot
+    ? [scoreSnapshot.away, scoreSnapshot.home]
+    : (stateSnapshot?.state.score ?? []);
+  const inning = inningSnapshot?.inning ?? stateSnapshot?.state.inning;
+  if (away === undefined || home === undefined || inning === undefined) return "";
+  return `Score ${away} to ${home}, inning ${inning}. `;
+};
 
 interface Props {
   saves: SaveRecord[];
@@ -34,6 +54,7 @@ const SaveSlotList: React.FunctionComponent<Props> = ({
       <SaveList data-testid={listTestId}>
         {saves.map((s) => {
           const displayName = nameOf(s);
+          const isTooOld = isTooOldToPlay(s);
           return (
             <SaveCard key={s.id} data-testid="saves-list-item">
               <SaveInfo>
@@ -41,16 +62,24 @@ const SaveSlotList: React.FunctionComponent<Props> = ({
                 <SaveDate data-testid="slot-date">{formatSaveDate(s.updatedAt)}</SaveDate>
                 {isLeagueSave(s) && <SaveDate data-testid="slot-league">League game</SaveDate>}
                 <SaveDate data-testid="slot-seed">Seed: {s.seed}</SaveDate>
+                {isTooOld && (
+                  <SaveNote data-testid="slot-too-old">
+                    {whereItStood(s)}
+                    This game is too old to play on. It stays here until you delete it.
+                  </SaveNote>
+                )}
               </SaveInfo>
               <SaveActions>
-                <ActionBtn
-                  type="button"
-                  $variant="primary"
-                  onClick={() => onLoad(s)}
-                  data-testid="load-save-button"
-                >
-                  Load
-                </ActionBtn>
+                {!isTooOld && (
+                  <ActionBtn
+                    type="button"
+                    $variant="primary"
+                    onClick={() => onLoad(s)}
+                    data-testid="load-save-button"
+                  >
+                    Load
+                  </ActionBtn>
+                )}
                 <ActionBtn
                   type="button"
                   $variant="danger"

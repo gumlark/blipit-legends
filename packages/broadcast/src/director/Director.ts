@@ -6,7 +6,6 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { appLog } from "@shared/utils/logger";
 
 import { buildPlayScript } from "../timeline/buildScript";
-import type { PitchingPlans } from "../timeline/bullpen";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import type { PlayScript } from "../timeline/playScript";
 import { actAt } from "../timeline/playScript";
@@ -197,7 +196,6 @@ export class Director {
   private replayPaused = false;
   private pacing: Pacing;
   private fromStands = false;
-  private plans: PitchingPlans | undefined;
   private saved: SavedPlayerLooks | undefined;
   /** Real seconds since the introductions were skipped. */
   private sinceIntro = Infinity;
@@ -397,7 +395,6 @@ export class Director {
         stage: null,
         pacing,
         fromStands: this.fromStands,
-        plans: this.plans,
         saved: this.saved,
       }),
     );
@@ -435,11 +432,11 @@ export class Director {
   }
 
   private pregameOf(event: PlayEvent): PlayScript | null {
-    const { pacing, fromStands, plans, saved, listener } = this;
+    const { pacing, fromStands, saved, listener } = this;
     if (pacing === "instant") return null;
     return attempt("introducing the teams", () => {
       const read = listener.readsLineups?.(event.before);
-      return buildPregame(event, { pacing, fromStands, plans, read, saved });
+      return buildPregame(event, { pacing, fromStands, read, saved });
     });
   }
 
@@ -508,7 +505,7 @@ export class Director {
   private startNext(): void {
     const event = this.queue.shift();
     if (!event || this.pacing === "instant") return;
-    const { script: last, time, pacing, fromStands, plans, saved } = this;
+    const { script: last, time, pacing, fromStands, saved } = this;
     const script = attempt("building a play", () => {
       const joining = !last || (last.event.kind === "session" && !last.boards);
       const act = last && actAt(last, time);
@@ -517,7 +514,6 @@ export class Director {
         stage: joining || !act ? this.stage : stageAfter(act.script, act.time),
         pacing,
         fromStands,
-        plans,
         saved,
       });
     });
@@ -695,11 +691,6 @@ export class Director {
     if (!this.introducing) return;
     this.recast(this.script!.event.before);
     this.publish();
-  }
-
-  /** From the next play on, the bullpens get ready the way these managers would have them. */
-  setPlans(plans: PitchingPlans): void {
-    this.plans = plans;
   }
 
   /** Looks saved with the players, which the next script uses. */

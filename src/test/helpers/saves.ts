@@ -1,5 +1,7 @@
 import type { SaveRecord } from "@storage/types";
 
+import { PLAYABLE_SNAPSHOT } from "./oldSaves";
+
 /**
  * Builds a minimal valid SaveRecord fixture for unit tests.
  * Pass `overrides` to adjust any field from the defaults.
@@ -15,6 +17,7 @@ export const makeSaveDoc = (overrides: Partial<SaveRecord> = {}): SaveRecord =>
     updatedAt: 2000,
     progressIdx: 0,
     schemaVersion: 1,
+    stateSnapshot: PLAYABLE_SNAPSHOT,
     setup: {
       strategy: "balanced",
       managedTeam: null,

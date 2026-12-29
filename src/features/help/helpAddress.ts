@@ -14,7 +14,6 @@ const DECISION_HEADINGS: Record<DecisionType["kind"], string> = {
   count02: "two-strikes-0-2",
   pinch_hitter: "pinch-hitter",
   ibb: "issue-an-intentional-walk",
-  ibb_or_steal: "issue-an-intentional-walk",
   // Older saves can still name this retired question.
   defensive_shift: "what-each-question-means",
 };

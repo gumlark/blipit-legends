@@ -1,7 +1,6 @@
 import { countFinishedLeagueGames } from "@feat/leagues/utils/finishEngineGame";
 import { type LeagueGame, loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { keepLeftGame, type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
-import { keepStartedGame, readStartedGame } from "@feat/saves/storage/startedGame";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRecord } from "@storage/types";
@@ -80,16 +79,9 @@ describe("kept league game", () => {
     leaveLeagueGame();
     const left = readSeasonGameProgress("sg_1");
     markOtherGameStarted();
-    keepStartedGame({
-      saveId: "save_1",
-      gameInstanceId: "gi_1",
-      setup: { seed: "x", playerOverrides: {} } as Parameters<typeof keepStartedGame>[0]["setup"],
-    });
-
     expect(continueLeagueGame("sg_1", 0)).toBe(true);
     expect(lastLeagueGameId()).toBe("sg_1");
     expect(readSeasonGameProgress("sg_1")).toEqual({ ...left, updated: expect.any(Number) });
-    expect(readStartedGame()?.saveId).toBe("save_1");
   });
 
   it("does not continue a league game that was not the one kept", () => {

@@ -5,7 +5,6 @@
  * - non-lifecycle actions return undefined (sentinel)
  * - reset returns a fresh game state (reusing createFreshGameState from Stage 1)
  * - restore_game correctly backfills optional fields on older saves
- * - nextInning increments the inning counter
  */
 
 import { Hit } from "@shared/constants/hitTypes";
@@ -126,24 +125,5 @@ describe("handleLifecycleAction — restore_game", () => {
     });
     expect(Array.isArray(next?.strikeoutLog)).toBe(true);
     expect(Array.isArray(next?.outLog)).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// nextInning
-// ---------------------------------------------------------------------------
-
-describe("handleLifecycleAction — nextInning", () => {
-  it("increments the inning counter", () => {
-    const state = makeState({ inning: 3 });
-    const next = handleLifecycleAction(state, { type: "nextInning" });
-    expect(next?.inning).toBe(4);
-  });
-
-  it("does not mutate any other fields", () => {
-    const state = makeState({ inning: 5, score: [2, 3], outs: 1 });
-    const next = handleLifecycleAction(state, { type: "nextInning" });
-    expect(next?.score).toEqual([2, 3]);
-    expect(next?.outs).toBe(1);
   });
 });

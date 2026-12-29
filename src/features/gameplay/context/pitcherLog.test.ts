@@ -4,12 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PitcherLogEntry } from "./gameLogTypes";
-import {
-  activePitcherLogIdx,
-  createPitcherLogEntry,
-  pushPitcherLogEntry,
-  updateActivePitcherLog,
-} from "./pitcherLog";
+import { createPitcherLogEntry, pushPitcherLogEntry } from "./pitcherLog";
 
 // Minimal State-like fixture (only the fields pitcherLog helpers read).
 const baseState = {
@@ -66,68 +61,6 @@ describe("createPitcherLogEntry", () => {
     const state = { ...baseState, atBat: 1 as 0 | 1 };
     const entry = createPitcherLogEntry(1, "p1", state);
     expect(entry.halfEntered).toBe(1);
-  });
-});
-
-describe("activePitcherLogIdx", () => {
-  it("returns -1 when the team log is empty", () => {
-    const log: [PitcherLogEntry[], PitcherLogEntry[]] = [[], []];
-    expect(activePitcherLogIdx(log, 0)).toBe(-1);
-  });
-
-  it("returns 0 when there is exactly one entry", () => {
-    const entry = makeEntry();
-    const log: [PitcherLogEntry[], PitcherLogEntry[]] = [[entry], []];
-    expect(activePitcherLogIdx(log, 0)).toBe(0);
-  });
-
-  it("returns the last index when multiple entries exist", () => {
-    const entries = [makeEntry(), makeEntry({ pitcherId: "p2" }), makeEntry({ pitcherId: "p3" })];
-    const log: [PitcherLogEntry[], PitcherLogEntry[]] = [entries, []];
-    expect(activePitcherLogIdx(log, 0)).toBe(2);
-  });
-
-  it("works for team index 1", () => {
-    const entry = makeEntry({ teamIdx: 1 });
-    const log: [PitcherLogEntry[], PitcherLogEntry[]] = [[], [entry, makeEntry({ teamIdx: 1 })]];
-    expect(activePitcherLogIdx(log, 1)).toBe(1);
-  });
-});
-
-describe("updateActivePitcherLog", () => {
-  it("returns the same reference when the team log is empty", () => {
-    const log: [PitcherLogEntry[], PitcherLogEntry[]] = [[], []];
-    const result = updateActivePitcherLog(log, 0, (e) => ({ ...e, outsPitched: 1 }));
-    expect(result).toBe(log); // same reference — no copy
-  });
-
-  it("updates the last entry for team 0", () => {
-    const entry = makeEntry({ outsPitched: 3 });
-    const log: [PitcherLogEntry[], PitcherLogEntry[]] = [[entry], []];
-    const result = updateActivePitcherLog(log, 0, (e) => ({
-      ...e,
-      outsPitched: e.outsPitched + 1,
-    }));
-    expect(result[0][0].outsPitched).toBe(4);
-  });
-
-  it("updates the last entry for team 1", () => {
-    const entry = makeEntry({ teamIdx: 1, outsPitched: 6 });
-    const log: [PitcherLogEntry[], PitcherLogEntry[]] = [[], [entry]];
-    const result = updateActivePitcherLog(log, 1, (e) => ({
-      ...e,
-      outsPitched: e.outsPitched + 3,
-    }));
-    expect(result[1][0].outsPitched).toBe(9);
-  });
-
-  it("does not mutate entries before the last one", () => {
-    const first = makeEntry({ pitcherId: "p1", outsPitched: 9 });
-    const last = makeEntry({ pitcherId: "p2", outsPitched: 3 });
-    const log: [PitcherLogEntry[], PitcherLogEntry[]] = [[first, last], []];
-    const result = updateActivePitcherLog(log, 0, (e) => ({ ...e, outsPitched: 6 }));
-    expect(result[0][0].outsPitched).toBe(9); // first unchanged
-    expect(result[0][1].outsPitched).toBe(6); // last updated
   });
 });
 

@@ -124,7 +124,7 @@ afterEach(async () => {
 });
 
 describe("loadGameBreakdown", () => {
-  it("adds up for skipped engine sessions, with errors and its own winner and loser", async () => {
+  it("adds up for skipped games, with errors and its own winner and loser", async () => {
     const ids = Array.from({ length: 10 }, (_, i) => `sg${i}`);
     for (const id of ids) await addGame(id);
     for (const id of ids) {

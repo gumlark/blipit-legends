@@ -87,7 +87,7 @@ describe("thirdOutView", () => {
 });
 
 describe("pitchReading", () => {
-  it("reads every pitch of an engine session, the ones with a steal too", () => {
+  it("reads every pitch of a game, the ones with a steal too", () => {
     const plays = new Map<number, PlayEvent>();
     for (const seed of [11, 12, 13]) {
       const game = startEngineGame(seed);
@@ -110,7 +110,11 @@ describe("pitchReading", () => {
     expect([...kinds].sort()).toEqual(["pitch", "steal"]);
   });
 
-  it("omits the pitch reading when the recording has no speed", () => {
-    expect(playGame(7).events.map(pitchReading).filter(Boolean)).toEqual([]);
+  it("has nothing to say about a pitch without a reading", () => {
+    const event = playGame(7).events.find(({ kind }) => kind === "pitch")!;
+    const pitches = event.after.atBatPitches?.map(({ reading: _, ...pitch }) => pitch);
+    const before = { ...event.before, atBatPitches: pitches };
+    const after = { ...event.after, atBatPitches: pitches };
+    expect(pitchReading({ ...event, before, after } as PlayEvent)).toBeFalsy();
   });
 });

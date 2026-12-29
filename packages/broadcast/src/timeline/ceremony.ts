@@ -11,7 +11,6 @@ import type {
 
 import { sendOff } from "./assemble";
 import { besideBag, headIn } from "./baserunning";
-import type { PitchingPlans } from "./bullpen";
 import { calledFrom, penShot, wayFromPen } from "./bullpen";
 import { battingSide, helmetOf, pitchingHand } from "./cast";
 import {
@@ -107,15 +106,10 @@ const ON_MOUND = 6;
 export const changePitcher = (
   draft: ScriptDraft,
   event: SubstitutionEvent,
-  {
-    stage,
-    pacing,
-    fromStands,
-    plans,
-  }: { stage: Stage | null; pacing: Shown; fromStands: boolean; plans?: PitchingPlans },
+  { stage, pacing, fromStands }: { stage: Stage | null; pacing: Shown; fromStands: boolean },
 ): number => {
   const { team, inId: playerId } = event;
-  const from = calledFrom(draft, event, { stage, plans });
+  const from = calledFrom(draft, event, { stage });
   // While their own side bats, whoever is called in waits by the dugout.
   const pitching = team !== event.before.atBat;
   const mound: GroundPoint = pitching ? [0.9, -17.6] : dugoutSpot(team);

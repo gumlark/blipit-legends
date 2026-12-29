@@ -23,8 +23,9 @@ import type { BallgameDb } from "@storage/db";
 import { readStoredDocs, writeStoredDoc } from "@storage/storedDocs";
 import type { GameSaveSetup, SaveRecord, TeamRecord, TeamRoster } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
-import { makeEngineTeams, startEngineGame, WATCHING } from "@test/helpers/engine";
-import { simulateGame } from "@test/helpers/simulateGame";
+import { startEngineGame, WATCHING } from "@test/helpers/engine";
+import { makeOldSaveWriter } from "@test/helpers/oldSaves";
+import { OLD_GAMES } from "@test/oldEngine/games";
 
 import clubs from "../../../../e2e/fixtures/fixture-teams.json";
 import midGame from "../../../../e2e/fixtures/mid-game-with-rbi.json";
@@ -46,13 +47,11 @@ vi.mock("@storage/db", async (importOriginal) => ({
 }));
 
 let db: BallgameDb;
+const oldSaves = makeOldSaveWriter(async () => db);
 
-const states: State[] = [];
-simulateGame({
-  seed: 3,
-  setup: makeEngineTeams(),
-  onStep: ({ after }) => void states.push({ ...after, gameInstanceId: "game_run" }),
-});
+const states = OLD_GAMES[2].states.map(
+  (state): State => ({ ...state, gameInstanceId: "game_run" }),
+);
 const stateAt = (share: number) => states[Math.floor((states.length - 1) * share)];
 
 const setup: GameSaveSetup = {
@@ -78,7 +77,7 @@ const saveOf = (id: string, state: State, change: Partial<SaveRecord> = {}): Sav
 });
 const put = async (save: SaveRecord) => {
   await db.saves.insert(structuredClone(save));
-  await SaveStore.appendEvents(save.id, [{ at: 1, type: "pitch", payload: {} }]);
+  await oldSaves.appendEvents(save.id, [{ at: 1, type: "pitch", payload: {} }]);
 };
 const gameOf = async (id: string) => (await readStoredDocs(db.engineGames, [id]))[0];
 const isOldSaveThere = async (id: string) => (await readStoredDocs(db.saves, [id])).length === 1;
@@ -388,7 +387,7 @@ describe("snapshot conversion after an app update", () => {
     await put(saveOf("save_1", stateAt(0.4)));
     const deleteOld = SaveStore.deleteMovedSave;
     vi.spyOn(SaveStore, "deleteMovedSave").mockImplementationOnce(async (save) => {
-      await SaveStore.updateProgress("save_1", further.pitchKey, {
+      await oldSaves.updateProgress("save_1", further.pitchKey, {
         stateSnapshot: { state: further, rngState: 1 },
       });
       return deleteOld(save);

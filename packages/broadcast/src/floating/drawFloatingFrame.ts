@@ -53,7 +53,6 @@ const QUESTIONS: Record<DecisionType["kind"], string> = {
   count30: "3-0 count",
   count02: "0-2 count",
   ibb: "walk him?",
-  ibb_or_steal: "walk or steal?",
   pinch_hitter: "pinch hitter?",
   defensive_shift: "shift?",
 };

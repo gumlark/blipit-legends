@@ -15,17 +15,14 @@ import {
   removeEngineGame,
   storeEngineGameFile,
 } from "@feat/engineGames/storage/engineSaves";
+import { saveToPushOut } from "@feat/saves/utils/saveAge";
 import { appLog } from "@shared/utils/logger";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import { generateSaveId } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import { findStoredDocs, readStoredDocs, removeStoredDoc } from "@storage/storedDocs";
 import type {
   EventRecord,
-  GameEvent,
-  GameSetup,
-  ProgressSummary,
   RxdbExportedSave,
   SaveRecord,
   TeamRecord,
@@ -33,13 +30,9 @@ import type {
 } from "@storage/types";
 
 import { canonicalJSON } from "./canonicalJSON";
-import { lastPlayedFirst, saveToReplace } from "./saveLimit";
-import { forgetStartedGame } from "./startedGame";
+import { lastPlayedFirst } from "./saveLimit";
 import type { V2BundleCollections } from "./types";
 
-// DOC_SCHEMA_VERSION is the schemaVersion field on SaveRecord/EventRecord rows —
-// it is independent of the RxDB collection schema version (saves collection is v2).
-const DOC_SCHEMA_VERSION = 1;
 const RXDB_EXPORT_VERSION = 1 as const;
 const RXDB_EXPORT_KEY = "ballgame:rxdb:v1";
 export const RXDB_EXPORT_VERSION_V2 = 2 as const;
@@ -107,21 +100,8 @@ const validateImportedEvents = (events: unknown, saveId: string): EventRecord[] 
   return eventRecords.sort((a, b) => a.idx - b.idx);
 };
 
-type NewSaveMeta = { name?: string; id?: string };
-
 function buildStore(getDbFn: GetDb) {
-  // Per-save promise chain: serializes all appendEvents calls for the same save
-  // so index allocation never races even under rapid fire-and-forget writes.
-  const appendQueues = new Map<string, Promise<void>>();
-
-  // Per-save monotonic next-index counter.  Set to 0 on createSave (new save
-  // has no events yet) and incremented synchronously inside the queue chain so
-  // overlapping batches always get distinct, gapless indices.  Cleared on
-  // deleteSave / importRxdbSave to force a DB-query re-initialization if the
-  // save is ever reused from a different store instance (e.g. after import).
-  const nextIdxMap = new Map<string, number>();
-
-  // Making, updating and deleting saves happens one at a time. Two at once would push out the same
+  // Making and deleting saves happens one at a time. Two at once would push out the same
   // oldest save, or fail on each other's write. A failed write doesn't hold up the next one, which
   // is why this doesn't use RxDB's incremental writes: after one failure those never run again.
   let lastWrite: Promise<unknown> = Promise.resolve();
@@ -141,7 +121,7 @@ function buildStore(getDbFn: GetDb) {
       ...(await findStoredDocs<SaveRecord>(db.saves, {})),
       ...(await listEngineSaves(db)),
     ];
-    const oldest = saveToReplace(all.filter(({ id }) => id !== newId));
+    const oldest = saveToPushOut(all.filter(({ id }) => id !== newId));
     if (oldest) await removeSave(db, oldest.id);
   };
 
@@ -157,8 +137,6 @@ function buildStore(getDbFn: GetDb) {
     return isThere ? saveId : ((await findCarriedFrom(db, saveId))[0]?.id ?? saveId);
   };
   const removeClassicSave = async (db: BallgameDb, saveId: string): Promise<void> => {
-    nextIdxMap.delete(saveId);
-    appendQueues.delete(saveId);
     // Goes by the disk: another tab may have played on or deleted it, which this one hasn't heard.
     await removeStoredDoc(db.saves, saveId, {});
     await removeEvents(db, saveId);
@@ -168,55 +146,7 @@ function buildStore(getDbFn: GetDb) {
     await removeEngineGame(db, saveId);
   };
 
-  const writeNewSave = async (
-    setup: GameSetup,
-    id: string,
-    meta?: NewSaveMeta,
-  ): Promise<string> => {
-    const db = await getDbFn();
-    const now = Date.now();
-    // A game that is started again after a reload keeps the save it may already have.
-    if (meta?.id && (await db.saves.findOne(id).exec())) return id;
-
-    // Enforce max-saves rule: evict the oldest save before inserting a new one.
-    // The UI warns about this beforehand (SaveLimitNotice, useSavesModal).
-    await makeRoom(db);
-    const doc: SaveRecord = {
-      id,
-      name: meta?.name ?? `${setup.homeTeamId} vs ${setup.awayTeamId}`,
-      seed: setup.seed,
-      homeTeamId: setup.homeTeamId,
-      awayTeamId: setup.awayTeamId,
-      createdAt: now,
-      updatedAt: now,
-      // -1 is the sentinel for "not started" (no pitches persisted yet).
-      progressIdx: -1,
-      setup: setup.setup,
-      schemaVersion: DOC_SCHEMA_VERSION,
-    };
-    try {
-      await db.saves.insert(doc);
-    } catch (err) {
-      // Another tab made this save in the meantime.
-      if (meta?.id && (err as { code?: string } | null)?.code === "CONFLICT") return id;
-      throw err;
-    }
-    // New save has no events — seed counter at 0 to skip the DB-query path.
-    nextIdxMap.set(id, 0);
-    return id;
-  };
-
   return {
-    /**
-     * Creates a new save header document.
-     * @returns The generated saveId.
-     * Team IDs are stored as provided and validated on import by DB existence checks.
-     * GameInner sources these from customTeamToGameId() which returns team.id directly.
-     */
-    createSave(setup: GameSetup, meta?: NewSaveMeta): Promise<string> {
-      return inTurn(() => writeNewSave(setup, meta?.id ?? generateSaveId(), meta));
-    },
-
     /**
      * Store the session under this id before making room in the list. A failed write on a
      * full device must leave the existing saves intact.
@@ -238,136 +168,9 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
-     * Appends a batch of events for a save.
-     * Calls are serialized per saveId via a promise queue so concurrent
-     * fire-and-forget writes never produce colliding `${saveId}:${idx}` keys.
-     * The in-memory counter is incremented synchronously inside the queue, so
-     * the next queued batch always starts at the correct index.
-     */
-    async appendEvents(saveId: string, events: GameEvent[]): Promise<void> {
-      if (events.length === 0) return;
-
-      // Chain this write behind any in-progress append for the same save.
-      const prev = appendQueues.get(saveId) ?? Promise.resolve();
-      const thisWrite = prev.then(async () => {
-        const db = await getDbFn();
-        // The save was deleted, or pushed out by a newer one, while its game went on.
-        if (!(await db.saves.findOne(saveId).exec())) return;
-
-        // Initialise the counter from DB only the very first time (e.g. when
-        // loading a save created by a different store instance after import).
-        if (!nextIdxMap.has(saveId)) {
-          const existing = await db.events
-            .find({ selector: { saveId }, sort: [{ idx: "desc" }], limit: 1 })
-            .exec();
-          nextIdxMap.set(saveId, existing.length > 0 ? existing[0].idx + 1 : 0);
-        }
-
-        const startIdx = nextIdxMap.get(saveId)!;
-        // Optimistically advance the counter so the next queued batch sees the
-        // updated value immediately (writes are serialized by the queue).
-        nextIdxMap.set(saveId, startIdx + events.length);
-
-        const now = Date.now();
-        const docs: EventRecord[] = events.map((ev, i) => ({
-          id: `${saveId}:${startIdx + i}`,
-          saveId,
-          idx: startIdx + i,
-          at: ev.at,
-          type: ev.type,
-          payload: ev.payload,
-          ts: now,
-          schemaVersion: DOC_SCHEMA_VERSION,
-        }));
-
-        try {
-          await db.events.bulkInsert(docs);
-        } catch (err) {
-          // Roll back the counter so the next batch retries from the correct idx.
-          nextIdxMap.set(saveId, startIdx);
-          throw err;
-        }
-      });
-
-      // Keep the chain alive; swallow errors so one failed batch doesn't
-      // permanently break subsequent appends for this save.
-      appendQueues.set(
-        saveId,
-        thisWrite.catch(() => {}),
-      );
-      return thisWrite;
-    },
-
-    /**
-     * Updates the progress cursor and optional snapshot fields on a save header.
-     * Silently no-ops if the save is not found (e.g. deleted between game start and
-     * game over) rather than throwing, to avoid spurious console errors in that case.
-     * With `unlessAhead` it also does nothing when the save already holds a later pitch.
-     */
-    async updateProgress(
-      saveId: string,
-      progressIdx: number,
-      summary?: ProgressSummary,
-      { unlessAhead = false }: { unlessAhead?: boolean } = {},
-    ): Promise<void> {
-      return inTurn(async () => {
-        const db = await getDbFn();
-        const doc = await db.saves.findOne(saveId).exec();
-        if (!doc || (unlessAhead && doc.progressIdx > progressIdx)) return;
-        await doc.patch({
-          progressIdx,
-          updatedAt: Date.now(),
-          ...(summary?.scoreSnapshot !== undefined && { scoreSnapshot: summary.scoreSnapshot }),
-          ...(summary?.inningSnapshot !== undefined && { inningSnapshot: summary.inningSnapshot }),
-          ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
-          ...(summary?.setup !== undefined && { setup: summary.setup }),
-        });
-        // From here on a reload continues the save instead of starting the game again.
-        if (summary?.stateSnapshot) forgetStartedGame(saveId);
-      });
-    },
-
-    /**
-     * Stores the game on screen anew, under its own id, after the browser erased everything. Its
-     * earlier plays are lost, but it can go on from here.
-     */
-    async storeAgain(
-      id: string,
-      { name, seed }: { name: string; seed: string },
-      progressIdx: number,
-      summary: ProgressSummary & Required<Pick<ProgressSummary, "setup">>,
-    ): Promise<void> {
-      return inTurn(async () => {
-        const db = await getDbFn();
-        // By the disk: RxDB's memory still has the save that was erased.
-        if ((await readStoredDocs(db.saves, [id])).length > 0) return;
-        // The next index is counted from the plays that were stored since.
-        nextIdxMap.delete(id);
-        const now = Date.now();
-        await db.saves.insert({
-          id,
-          name,
-          seed,
-          homeTeamId: summary.setup.homeTeam,
-          awayTeamId: summary.setup.awayTeam,
-          createdAt: now,
-          updatedAt: now,
-          progressIdx,
-          schemaVersion: DOC_SCHEMA_VERSION,
-          ...summary,
-        });
-      });
-    },
-
-    /**
      * Permanently removes a save header and all its associated event documents.
      */
     async deleteSave(saveId: string): Promise<void> {
-      // Clear in-memory state first so any concurrent appendEvents call that
-      // starts after this point will not resurrect a zombie event stream for
-      // the deleted save.
-      nextIdxMap.delete(saveId);
-      appendQueues.delete(saveId);
       return inTurn(async () => {
         const db = await getDbFn();
         await removeSave(db, await currentIdOf(db, saveId));
@@ -395,8 +198,6 @@ function buildStore(getDbFn: GetDb) {
         await removeEvents(db, id);
         const after = await look();
         if (after) return after;
-        nextIdxMap.delete(id);
-        appendQueues.delete(id);
         await removeStoredDoc(db.saves, id, {});
         return "deleted";
       });
@@ -515,9 +316,6 @@ function buildStore(getDbFn: GetDb) {
           await db.events.bulkInsert(importedEvents);
         }
       });
-      const cleanId = (cleanHeader as unknown as Record<string, unknown>).id as string;
-      nextIdxMap.delete(cleanId);
-      appendQueues.delete(cleanId);
       return cleanHeader;
     },
 

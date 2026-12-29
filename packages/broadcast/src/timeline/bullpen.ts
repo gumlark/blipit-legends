@@ -12,11 +12,7 @@ import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot, toLocal } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, Shot, ShotKind } from "@blipit/scene3d/timeline/types";
-import {
-  derivePitchCountThresholds,
-  isPitcherEligibleForChange,
-  likelyReliever,
-} from "@feat/gameplay/context/aiPitchingDecision";
+import type { BullpenState } from "@feat/gameplay/context/gameStateTypes";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 
@@ -35,15 +31,6 @@ import type { Stage } from "./stage";
  * here follows from its state, so whoever comes in has been warming up whenever that could be seen
  * coming.
  */
-
-/** What managers know about their pitchers that a game's state doesn't say. */
-export interface PitchingPlans {
-  /** Starters, relievers or both, by player, as set in the team editor. */
-  roles: readonly [Record<string, string>, Record<string, string>];
-  /** How early the computer changes pitchers, 0 to 100. */
-  aggressiveness: number;
-}
-const NO_PLANS: PitchingPlans = { roles: [{}, {}], aggressiveness: 50 };
 
 type Rest = "sit_bench" | "rail_lean";
 type PenRole = Extract<ActorRole, `pen_${number}`>;
@@ -108,51 +95,24 @@ const plateOf = (team: 0 | 1, lane: number): Post => {
 
 /* ---------------------------------------------------------------- who is there */
 
-/** Pitches before the earliest change at which somebody gets up: about an inning's worth. */
-const AHEAD = 15;
+const EMPTY: BullpenState = { arms: [], next: [], soon: false, staff: 0 };
 
-const isRelief = (role: string | undefined): boolean => role !== "SP";
+/** The game says who waits there and who is likely to be next. An old finished game doesn't. */
+const penOf = (state: State, team: 0 | 1): BullpenState => state.bullpen?.[team] ?? EMPTY;
 
-/** Relievers who can still come in, in the order of the roster. */
-const available = (state: State, team: 0 | 1, { roles }: PitchingPlans): string[] => {
-  const active = state.activePitcherIdx?.[team] ?? 0;
-  const gone = state.substitutedOut?.[team] ?? [];
-  return (state.rosterPitchers?.[team] ?? []).filter((id, i) =>
-    isPitcherEligibleForChange(id, i, active, gone, roles[team][id]),
-  );
+/** Whom the manager may want next, one for each lane, always in the same order. */
+const likely = (state: State, team: 0 | 1): string[] => {
+  const { arms, next } = penOf(state, team);
+  return next.slice(0, PEN.lanes.length).sort((a, b) => arms.indexOf(a) - arms.indexOf(b));
 };
 
-/**
- * Whom the manager may want next, one for each lane. It depends on which side the hitter bats from,
- * so there can be one for the left-handers and one for the others.
- */
-const likely = (state: State, team: 0 | 1, { roles }: PitchingPlans): string[] => {
-  const batting = (1 - team) as 0 | 1;
-  const picks = (state.lineupOrder?.[batting] ?? [null]).map((_, slot) => {
-    const batterIndex: [number, number] = [...(state.batterIndex ?? [0, 0])];
-    batterIndex[batting] = slot;
-    return likelyReliever({ ...state, batterIndex }, team, roles[team]);
-  });
-  const order = state.rosterPitchers?.[team] ?? [];
-  return [...new Set(picks)]
-    .filter((id): id is string => id !== null)
-    .slice(0, PEN.lanes.length)
-    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
-};
-
-/** The pitcher in the game is getting tired, so somebody should be ready. */
-const isTiring = (state: State, team: 0 | 1, { aggressiveness }: PitchingPlans): boolean =>
-  (state.pitcherPitchCount?.[team] ?? 0) >=
-  derivePitchCountThresholds(aggressiveness).mediumCount - AHEAD;
-
-/** Who throws in which lane. */
-const warmingUp = (state: State, team: 0 | 1, plans: PitchingPlans): string[] =>
-  isTiring(state, team, plans) ? likely(state, team, plans) : [];
+/** Who throws in which lane: nobody before a change is near. */
+const warmingUp = (state: State, team: 0 | 1): string[] =>
+  penOf(state, team).soon ? likely(state, team) : [];
 
 type Seats = (string | null | undefined)[];
 
 interface Seating {
-  plans: PitchingPlans;
   stage: Stage | null;
   /** On the field or in the dugout during this play. */
   gone: ReadonlySet<string | null>;
@@ -163,28 +123,25 @@ interface Seating {
  * Whoever had one in the last play keeps it. After that only somebody who has to warm up joins them,
  * by the door.
  */
-const seatRelievers = (state: State, team: 0 | 1, { plans, stage, gone }: Seating): Seats => {
+const seatRelievers = (state: State, team: 0 | 1, { stage, gone }: Seating): Seats => {
   const before = Array.from(
     { length: RELIEVERS },
     (_, place) => stage?.players.find(({ role }) => role === roleFor(team, place))?.playerId,
   );
-  const free = available(state, team, plans).filter((id) => !gone.has(id));
-  const wanted = likely(state, team, plans).filter((id) => free.includes(id));
+  const free = penOf(state, team).arms.filter((id) => !gone.has(id));
+  const wanted = likely(state, team).filter((id) => free.includes(id));
   const seats: Seats = before.map((id) => (id && free.includes(id) ? id : undefined));
+  // Counted from the whole staff, so that nobody turns up when somebody else is called in.
+  const nameless = Math.max(1, COMPANY - penOf(state, team).staff);
   const joining = isManned(stage, team) ? wanted : [...wanted, ...free];
   for (const id of new Set(joining)) {
-    const empty = seats.findIndex((taken, i) => taken === undefined && before[i] === undefined);
+    const empty = seats.findIndex(
+      (taken, i) => i < RELIEVERS - nameless && taken === undefined && before[i] === undefined,
+    );
     if (!seats.includes(id) && empty >= 0) seats[empty] = id;
   }
-  // Counted from the whole staff, so that nobody turns up when somebody else is called in.
-  const { roles } = plans;
-  const staff = (state.rosterPitchers?.[team] ?? []).slice(1);
-  const nameless = COMPANY - staff.filter((id) => isRelief(roles[team][id])).length;
-  for (let place = RELIEVERS - 1, left = nameless; place >= 0 && left > 0; place--)
-    if (seats[place] === undefined && !before[place]) {
-      seats[place] = null;
-      left -= 1;
-    }
+  // At least the bullpen coach is there, also when every reliever has been used.
+  for (let i = 1; i <= Math.min(nameless, RELIEVERS); i++) seats[RELIEVERS - i] = null;
   return seats;
 };
 
@@ -508,13 +465,11 @@ const fillOne = (
   {
     team,
     stage,
-    plans,
     seconds,
     audible,
   }: {
     team: 0 | 1;
     stage: Stage | null;
-    plans: PitchingPlans;
     seconds: number;
     audible: boolean;
   },
@@ -525,10 +480,11 @@ const fillOne = (
   const gone = elsewhere(draft, team);
   if (called) gone.delete(event.inId);
   // As they sat before the call, so that nobody is on the place that the new pitcher gets up from.
-  const seats = seatRelievers(event.before, team, { plans, stage, gone }).map((id) =>
+  const seats = seatRelievers(event.before, team, { stage, gone }).map((id) =>
     called && id === event.inId ? undefined : id,
   );
-  const throwing = warmingUp(state, team, plans).filter((id) => seats.includes(id));
+  // Everybody watches whoever is called go. The next one gets up after that.
+  const throwing = called ? [] : warmingUp(state, team).filter((id) => seats.includes(id));
   const up = lanesOf(throwing, team, stage);
   const manned = isManned(stage, team);
   const wait = called ? seesOff(draft, team, seconds) : 0;
@@ -608,7 +564,6 @@ const fillOne = (
 
 export interface PenOptions {
   stage: Stage | null;
-  plans?: PitchingPlans;
   /** How long the play lasts. */
   seconds: number;
   /** Somebody in the stands can look over at any time. */
@@ -619,13 +574,13 @@ export interface PenOptions {
 export const fillPens = (
   draft: ScriptDraft,
   event: PlayEvent,
-  { stage, plans = NO_PLANS, seconds, fromStands }: PenOptions,
+  { stage, seconds, fromStands }: PenOptions,
 ): void => {
   const fielding = (1 - event.before.atBat) as 0 | 1;
-  if (!fromStands && event.kind === "pitch" && warmingUp(event.before, fielding, plans).length)
+  if (!fromStands && event.kind === "pitch" && warmingUp(event.before, fielding).length)
     lookIn(draft, fielding, cosmeticFor(`look:${event.seq}:${event.before.pitchKey ?? 0}`));
   for (const team of [0, 1] as const) {
-    fillOne(draft, event, { team, stage, plans, seconds, audible: fromStands });
+    fillOne(draft, event, { team, stage, seconds, audible: fromStands });
   }
 };
 
@@ -633,12 +588,12 @@ export const fillPens = (
 export const calledFrom = (
   draft: ScriptDraft,
   event: SubstitutionEvent,
-  { stage, plans = NO_PLANS }: Pick<PenOptions, "stage" | "plans">,
+  { stage }: Pick<PenOptions, "stage">,
 ): Placement & { idle: MotionName; warm: boolean } => {
   const { before, team, inId } = event;
   const gone = elsewhere(draft, team);
-  const place = seatRelievers(before, team, { plans, stage, gone }).indexOf(inId);
-  const lane = lanesOf(warmingUp(before, team, plans), team, stage).indexOf(inId);
+  const place = seatRelievers(before, team, { stage, gone }).indexOf(inId);
+  const lane = lanesOf(warmingUp(before, team), team, stage).indexOf(inId);
   const was = stage?.players.find(
     (p) => p.team === team && p.playerId === inId && p.role.startsWith("pen_"),
   );

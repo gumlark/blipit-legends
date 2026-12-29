@@ -11,7 +11,6 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { assemble } from "./assemble";
 import { fillBench } from "./bench";
-import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { postCoaches } from "./coaches";
 import { buildLoosening } from "./loosenUp";
@@ -122,8 +121,6 @@ export interface PregameOptions {
   fromStands?: boolean;
   /** Someone can be heard reading the batting orders. */
   read?: boolean;
-  /** Who may relieve whom, for the bullpens. */
-  plans?: PitchingPlans;
   /** How the players look, where that is saved. */
   saved?: SavedPlayerLooks;
 }
@@ -235,13 +232,11 @@ const takingTheField = (state: State, loosening: PlayScript, fromStands: boolean
 /** Everything before the first pitch, from the two teams loosening up. Reveals nothing. */
 export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScript => {
   const state = event.before;
-  const { pacing, fromStands = false, plans, saved } = options;
+  const { pacing, fromStands = false, saved } = options;
   const plan = planFor(options);
   const from = plan.loose ?? 0;
   const loosening =
-    plan.loose === null
-      ? null
-      : buildLoosening(event, { seconds: plan.loose, fromStands, plans, saved });
+    plan.loose === null ? null : buildLoosening(event, { seconds: plan.loose, fromStands, saved });
   const stage = loosening && takingTheField(state, loosening, fromStands);
 
   const draft = new ScriptDraft(state, saved);
@@ -259,7 +254,7 @@ export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScr
     contactAt: null,
     over: seconds,
   });
-  fillPens(draft, event, { stage, plans, seconds, fromStands });
+  fillPens(draft, event, { stage, seconds, fromStands });
   fillBench(draft, event, { stage, seconds });
   const field = draft.finish(event, seconds);
 

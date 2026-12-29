@@ -262,10 +262,6 @@ const GameControls: React.FunctionComponent<Props> = ({
           }
         >
           <SavesModal
-            strategy={strategy}
-            managedTeam={managerModeAllowed ? managedTeam : null}
-            managerMode={managerMode}
-            decisionValues={decisionValues}
             openingSave={openingSave}
             currentSaveId={currentSaveId}
             onSaveIdChange={setCurrentSaveId}

@@ -609,7 +609,6 @@ describe("manager decisions", () => {
     [{ kind: "count30" }, /^Green light/, { type: "set_one_pitch_modifier", payload: "swing" }],
     [{ kind: "count02" }, /^Normal swing/, { type: "set_one_pitch_modifier", payload: "normal" }],
     [{ kind: "ibb" }, "Yes, walk them", { type: "intentional_walk" }],
-    [{ kind: "ibb_or_steal", ...steal }, "Skip", { type: "skip_decision" }],
     [
       { kind: "pinch_hitter", candidates, teamIdx: 0, lineupIdx: 3 },
       "Send up pinch hitter",
@@ -640,7 +639,10 @@ describe("manager decisions", () => {
     Object.defineProperty(document, "hidden", { value: false, configurable: true });
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     act(() => vi.advanceTimersByTime(11_000));
-    expect(dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "skip_decision",
+      payload: { timedOut: true },
+    });
   });
 
   it("moves focus to a new decision and gives it back", () => {

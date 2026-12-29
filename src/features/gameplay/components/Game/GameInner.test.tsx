@@ -7,8 +7,9 @@ import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
-import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
+import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
+import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
 import {
   forgetLeftGame,
   keepLeftGame,
@@ -16,7 +17,6 @@ import {
   readLeftGame,
 } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
-import { readStartedGame } from "@feat/saves/storage/startedGame";
 import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
@@ -26,7 +26,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRecord } from "@storage/types";
-import { makeIdleEngine, makeIdleKeeper } from "@test/helpers/engine";
+import { makeEngineTeams, makeIdleEngine, makeIdleKeeper } from "@test/helpers/engine";
 import { makeContextValue, makeState } from "@test/testHelpers";
 
 import Game from ".";
@@ -36,7 +36,7 @@ import GameInner from "./GameInner";
 HTMLDialogElement.prototype.showModal = vi.fn();
 HTMLDialogElement.prototype.close = vi.fn();
 
-// A started game is kept there until it is saved.
+// The game a tab was on is kept there.
 beforeEach(() => sessionStorage.clear());
 
 // The app harness stubs only chimes. Exercise the full field with captions
@@ -45,8 +45,6 @@ beforeEach(() => {
   vi.stubGlobal("AudioContext", undefined);
 });
 afterEach(() => vi.unstubAllGlobals());
-
-vi.mock("@feat/leagues/hooks/useSeasonGameSync", () => ({ useSeasonGameSync: vi.fn() }));
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
   playDecisionChime: vi.fn(),
@@ -83,8 +81,6 @@ vi.mock("@shared/utils/rng", async (importOriginal) => {
   return {
     ...actual,
     getSeed: vi.fn().mockReturnValue(12345),
-    restoreRng: vi.fn(),
-    restoreSeed: vi.fn(),
     reinitSeed: vi.fn(),
   };
 });
@@ -92,8 +88,6 @@ vi.mock("@shared/utils/rng", async (importOriginal) => {
 vi.mock("@feat/saves/storage/saveStore", () => ({
   SaveStore: {
     listSaves: vi.fn().mockResolvedValue([]),
-    createSave: vi.fn().mockResolvedValue("save_1"),
-    updateProgress: vi.fn().mockResolvedValue(undefined),
     deleteSave: vi.fn().mockResolvedValue(undefined),
     exportRxdbSave: vi.fn().mockResolvedValue("{}"),
     importRxdbSave: vi.fn().mockResolvedValue(undefined),
@@ -103,9 +97,6 @@ vi.mock("@feat/saves/storage/saveStore", () => ({
 vi.mock("@feat/saves/hooks/useSaveStore", () => ({
   useSaveStore: vi.fn(() => ({
     saves: [],
-    createSave: vi.fn().mockResolvedValue("save_1"),
-    appendEvents: vi.fn().mockResolvedValue(undefined),
-    updateProgress: vi.fn().mockResolvedValue(undefined),
     deleteSave: vi.fn().mockResolvedValue(undefined),
     exportRxdbSave: vi.fn().mockResolvedValue("{}"),
     importRxdbSave: vi.fn().mockResolvedValue(undefined),
@@ -115,6 +106,8 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 vi.mock("rxdb/plugins/react", () => ({
   RxDatabaseProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+
+vi.mock("@feat/leagues/hooks/useSeasonGameProgress", () => ({ useSeasonGameProgress: vi.fn() }));
 
 vi.mock("@storage/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@storage/db")>();
@@ -136,27 +129,32 @@ vi.mock("@shared/hooks/useTeamWithRoster", () => ({
   useTeamWithRoster: vi.fn().mockReturnValue(null),
 }));
 
+const listSaves = (saves: SaveRecord[]) =>
+  vi.mocked(useSaveStore).mockReturnValue({ ...vi.mocked(useSaveStore)(), saves });
+
 describe("GameInner", () => {
-  it("renders without crashing", () => {
-    render(
-      <GameContext.Provider value={makeContextValue()}>
-        <GameInner />
-      </GameContext.Provider>,
+  /** A finished game is on screen, opened from its save. */
+  const renderFinished = async (props: React.ComponentProps<typeof GameInner> = {}) => {
+    listSaves([makeAutoSaveSlot() as SaveRecord]);
+    await act(async () =>
+      render(
+        <GameProviderWrapper>
+          <GameInner {...props} />
+        </GameProviderWrapper>,
+      ),
     );
+    listSaves([]);
+  };
+
+  it("renders without crashing", async () => {
+    await renderFinished();
     expect(screen.getByTestId("scoreboard")).toBeInTheDocument();
   });
 
-  it("clicking New Game button calls onNewGame when provided", () => {
+  it("clicking New Game button calls onNewGame when provided", async () => {
     const onNewGame = vi.fn();
-    // Render with a game-over context so the "New Game" button is visible in GameControls
-    render(
-      <GameContext.Provider
-        value={makeContextValue({ gameOver: true, teams: ["Yankees", "Mets"] })}
-      >
-        <GameInner onNewGame={onNewGame} />
-      </GameContext.Provider>,
-    );
-    // "New Game" button is present because gameOver=true in context and onNewGame provided
+    await renderFinished({ onNewGame });
+    // "New Game" button is present because the game is over and onNewGame is provided
     expect(screen.getByRole("button", { name: /new game/i })).toBeInTheDocument();
     // Click it — should delegate to onNewGame (navigate to /exhibition/new)
     act(() => {
@@ -173,9 +171,14 @@ describe("GameInner", () => {
 const SEED_NUM = 12345;
 const SEED_STR = SEED_NUM.toString(36); // matches what getSeed().toString(36) returns
 
-const makeAutoSaveSlot = () => ({
+/** A game from before the engine in packages/engine can be shown once it is over. */
+const finished = makeState({ inning: 9, gameOver: true, teams: ["Mets", "Yankees"] });
+const { teams: _teams, gameInstanceId: _id, ...lineups } = makeEngineTeams();
+const unfinished = makeState({ ...lineups, inning: 5, teams: ["Mets", "Yankees"] });
+
+const makeAutoSaveSlot = (state = finished) => ({
   id: "autosave",
-  name: "Auto-save — Mets vs Yankees · Inning 5",
+  name: "Auto-save — Mets vs Yankees",
   createdAt: 1000,
   updatedAt: 2000,
   seed: SEED_STR,
@@ -189,41 +192,18 @@ const makeAutoSaveSlot = () => ({
     homeTeam: "Yankees",
     awayTeam: "Mets",
   },
-  stateSnapshot: {
-    state: makeState({ inning: 5, teams: ["Mets", "Yankees"] as [string, string] }),
-    rngState: 42,
-  },
+  stateSnapshot: { state, rngState: 42 },
   schemaVersion: 1,
 });
 
 describe("GameInner — auto-save resume", () => {
   beforeEach(async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [],
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
-    vi.mocked(rngModule.restoreRng).mockClear();
-    vi.mocked(rngModule.restoreSeed).mockClear();
+    listSaves([]);
     vi.mocked(rngModule.getSeed).mockReturnValue(SEED_NUM);
   });
 
   it("auto-restores from rxAutoSave without dialog when snapshot exists", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [makeAutoSaveSlot() as SaveRecord],
-      createSave: vi.fn().mockResolvedValue("save_abc"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
+    listSaves([makeAutoSaveSlot() as SaveRecord]);
     const onGameSessionStarted = vi.fn();
     await act(async () => {
       render(
@@ -234,67 +214,14 @@ describe("GameInner — auto-save resume", () => {
     });
     // Auto-restore fires onGameSessionStarted without any dialog interaction
     expect(onGameSessionStarted).toHaveBeenCalled();
-    expect(rngModule.restoreSeed).toHaveBeenCalledWith(SEED_STR);
-    expect(rngModule.restoreRng).toHaveBeenCalledWith(42);
+    expect(rngModule.reinitSeed).toHaveBeenCalledWith(SEED_STR);
   });
 
-  describe("after a reload in the middle of a half-inning", () => {
-    afterEach(() => forgetLeftGame());
-
-    /** Shows the pitch the game continues at. */
-    const PitchShown = () => <output>pitch {useGameContext().pitchKey}</output>;
-    const continueWith = async (saves: SaveRecord[], left: Partial<LeftGame>) => {
-      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-      vi.mocked(useSaveStore).mockReturnValue({ ...vi.mocked(useSaveStore)(), saves });
-      const slot = makeAutoSaveSlot() as SaveRecord;
-      const { state } = slot.stateSnapshot!;
-      keepLeftGame({
-        id: slot.id,
-        seed: slot.seed,
-        setup: slot.setup,
-        progressIdx: 57,
-        stateSnapshot: { state: { ...state, pitchKey: 57 }, rngState: 7 },
-        ...left,
-      });
-      await act(async () => {
-        render(
-          <GameProviderWrapper>
-            <PitchShown />
-            <GameInner />
-          </GameProviderWrapper>,
-        );
-      });
-    };
-    const at = (id: string, pitchKey: number): SaveRecord => {
-      const slot = makeAutoSaveSlot() as SaveRecord;
-      const state = { ...slot.stateSnapshot!.state, pitchKey };
-      return { ...slot, id, progressIdx: pitchKey, stateSnapshot: { state, rngState: 42 } };
-    };
-
-    it("continues at the pitch it was left at, also when another save is newer", async () => {
-      const { id } = makeAutoSaveSlot() as SaveRecord;
-      await continueWith([at("save_newer", 90), at(id, 40)], {});
-      expect(screen.getByText("pitch 57")).toBeInTheDocument();
-      expect(rngModule.restoreRng).toHaveBeenCalledExactlyOnceWith(7);
-    });
-
-    it("goes by the save when the game went on elsewhere", async () => {
-      const { id } = makeAutoSaveSlot() as SaveRecord;
-      await continueWith([at(id, 80)], {});
-      expect(screen.getByText("pitch 80")).toBeInTheDocument();
-    });
-
-    it("does not bring back a game whose save was deleted", async () => {
-      await continueWith([at("save_other", 12)], { id: "save_gone" });
-      expect(screen.getByText("pitch 12")).toBeInTheDocument();
-    });
-  });
-
-  describe("with an engine session", () => {
+  describe("with a game that isn't over", () => {
     afterEach(() => forgetLeftGame());
 
     const PitchShown = () => <output>pitch {useGameContext().pitchKey}</output>;
-    const slot = makeAutoSaveSlot() as SaveRecord;
+    const slot = makeAutoSaveSlot(unfinished) as SaveRecord;
     const gameAt = (id: string, pitchKey: number): OpenedGame => ({
       ok: true,
       game: { view: { ...makeState({ pitchKey }), gameInstanceId: id }, notes: [] },
@@ -307,8 +234,7 @@ describe("GameInner — auto-save resume", () => {
       open: GameEngine["open"],
       more: Partial<GameEngine> = {},
     ) => {
-      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-      vi.mocked(useSaveStore).mockReturnValue({ ...vi.mocked(useSaveStore)(), saves });
+      listSaves(saves);
       return act(async () =>
         render(
           <GameProviderWrapper gameEngine={makeIdleEngine({ open, ...more })}>
@@ -323,56 +249,99 @@ describe("GameInner — auto-save resume", () => {
     it("goes on with it", async () => {
       await resume([onNew], async ({ id }) => gameAt(id, 33));
       expect(await screen.findByText("pitch 33")).toBeInTheDocument();
-      expect(rngModule.restoreRng).not.toHaveBeenCalled();
     });
 
-    describe("opening a snapshot save", () => {
-      const open: GameEngine["open"] = async ({ id }) => gameAt(id, 33);
+    describe("from before the engine", () => {
+      const openIt = async (carryOver: GameEngine["carryOver"]) => {
+        const open = vi.fn<GameEngine["open"]>(async ({ id }) => gameAt(id, 33));
+        const view = await act(async () =>
+          render(
+            <GameProviderWrapper gameEngine={makeIdleEngine({ open, carryOver })}>
+              <PitchShown />
+              <GameInner pendingLoadSave={slot} />
+            </GameProviderWrapper>,
+          ),
+        );
+        return { ...view, open };
+      };
 
-      it("moves it and goes on with it", async () => {
+      it("converts it and goes on with it", async () => {
         const carryOver = vi.fn(async () => onNew);
-        await resume([slot], open, { carryOver });
+        await openIt(carryOver);
         expect(await screen.findByText("pitch 33")).toBeInTheDocument();
         expect(carryOver).toHaveBeenCalledExactlyOnceWith(slot);
-        expect(rngModule.restoreRng).not.toHaveBeenCalled();
       });
 
       it.each([
-        ["This older save can't be opened", async (): Promise<null> => null],
-        [
-          "This save couldn't be updated",
-          (): Promise<never> => Promise.reject(new Error("disk full")),
-        ],
-      ] as const)("keeps an unconverted save intact and explains %s", async (title, carryOver) => {
-        const opened = vi.fn(open);
-        vi.mocked(SaveStore.updateProgress).mockClear();
+        {
+          why: "is too old",
+          title: "This older save can't be opened",
+          carryOver: async () => null,
+        },
+        {
+          why: "can't be converted now",
+          title: "This save couldn't be updated",
+          carryOver: () => Promise.reject(new Error("disk full")),
+        },
+      ])("says so when it $why", async ({ title, carryOver }) => {
         vi.mocked(SaveStore.deleteSave).mockClear();
-        const { container } = await resume([slot], opened, { carryOver });
-        expect(await screen.findByText(title)).toBeInTheDocument();
+        const { open, container } = await openIt(carryOver);
+        expect(screen.getByText(title)).toBeInTheDocument();
         expect(screen.getByText(/original is unchanged/i)).toBeInTheDocument();
-        expect(opened).not.toHaveBeenCalled();
-        expect(rngModule.restoreRng).not.toHaveBeenCalled();
-        expect(SaveStore.updateProgress).not.toHaveBeenCalled();
         expect(SaveStore.deleteSave).not.toHaveBeenCalled();
         expect(container.querySelector("[data-engine]")).toBeNull();
-        expect(screen.queryByTestId("no-game-new-game-button")).not.toBeInTheDocument();
+        expect(open).not.toHaveBeenCalled();
       });
 
       it("says that it is gone when it was deleted", async () => {
-        const carryOver = () => Promise.reject(new SaveIsGone(slot.id));
-        await resume([slot], open, { carryOver });
-        expect(await screen.findByText("This game isn't there any more")).toBeInTheDocument();
-        expect(rngModule.restoreRng).not.toHaveBeenCalled();
+        const { open } = await openIt(() => Promise.reject(new SaveIsGone(slot.id)));
+        expect(screen.getByText("This game isn't there any more")).toBeInTheDocument();
+        expect(open).not.toHaveBeenCalled();
       });
 
-      it("opens nothing when the page was left while it moved", async () => {
-        let moved = (_: SaveRecord) => {};
-        const carryOver = () => new Promise<SaveRecord>((resolve) => (moved = resolve));
-        const opened = vi.fn(open);
-        const { unmount } = await resume([slot], opened, { carryOver });
+      it("opens nothing when the page was left while it was converted", async () => {
+        let finish = (_: SaveRecord) => {};
+        const carryOver = () => new Promise<SaveRecord>((resolve) => (finish = resolve));
+        const { unmount, open } = await openIt(carryOver);
         unmount();
-        await act(async () => moved(onNew));
-        expect(opened).not.toHaveBeenCalled();
+        await act(async () => finish(onNew));
+        expect(open).not.toHaveBeenCalled();
+      });
+
+      it("opens nothing when New Game was chosen while it was converted", async () => {
+        let finish = (_: SaveRecord) => {};
+        const carryOver = () => new Promise<SaveRecord>((resolve) => (finish = resolve));
+        const open = vi.fn<GameEngine["open"]>(async ({ id }) => gameAt(id, 33));
+        const game = (props: React.ComponentProps<typeof GameInner>) => (
+          <GameProviderWrapper gameEngine={makeIdleEngine({ open, carryOver })}>
+            <PitchShown />
+            <GameInner {...props} />
+          </GameProviderWrapper>
+        );
+        const { rerender } = await act(async () => render(game({ pendingLoadSave: slot })));
+        const pendingGameSetup = {
+          homeTeam: "Yankees",
+          awayTeam: "Mets",
+          homeTeamLabel: "Yankees",
+          awayTeamLabel: "Mets",
+          managedTeam: null,
+          playerOverrides: { away: {}, home: {}, awayOrder: [], homeOrder: [] },
+        };
+        await act(async () => rerender(game({ pendingGameSetup })));
+        await act(async () => finish(onNew));
+        expect(open).not.toHaveBeenCalled();
+        expect(screen.getByText("pitch 0")).toBeInTheDocument();
+      });
+
+      it("isn't resumed when it is too old", async () => {
+        const carryOver = vi.fn(async () => null);
+        await resume(
+          [makeAutoSaveSlot(makeState({ inning: 5 })) as SaveRecord],
+          async ({ id }) => gameAt(id, 33),
+          { carryOver },
+        );
+        expect(carryOver).not.toHaveBeenCalled();
+        expect(screen.getByTestId("no-game-new-game-button")).toBeInTheDocument();
       });
     });
 
@@ -517,6 +486,19 @@ describe("GameInner — auto-save resume", () => {
       HTMLDialogElement.prototype.showModal = vi.fn();
     });
 
+    it("goes on with the game this tab was on, also when another save is newer", async () => {
+      keepLeftGame({
+        id: "game_left",
+        seed: slot.seed,
+        setup: slot.setup,
+        progressIdx: 57,
+        stateSnapshot: { state: slot.stateSnapshot!.state, rngState: null },
+        engineGame: { game: {}, stored: true } as LeftGame["engineGame"],
+      });
+      await resume([onNew], async ({ id }) => gameAt(id, id === "game_left" ? 57 : 12));
+      expect(await screen.findByText("pitch 57")).toBeInTheDocument();
+    });
+
     it("opens the next save when the game this tab played was deleted", async () => {
       keepLeftGame({
         id: "game_gone",
@@ -536,17 +518,8 @@ describe("GameInner — auto-save resume", () => {
   });
 
   it("does not auto-restore when no snapshot exists", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const noSnapshotSlot = { ...makeAutoSaveSlot(), stateSnapshot: undefined };
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [noSnapshotSlot as SaveRecord],
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
+    listSaves([noSnapshotSlot as SaveRecord]);
     const onGameSessionStarted = vi.fn();
     await act(async () => {
       render(
@@ -558,62 +531,24 @@ describe("GameInner — auto-save resume", () => {
     expect(onGameSessionStarted).not.toHaveBeenCalled();
   });
 
-  it("calls restoreRng when a matched auto-save is present on mount", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [makeAutoSaveSlot() as SaveRecord],
-      createSave: vi.fn().mockResolvedValue("save_abc"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
-    await act(async () => {
-      render(
-        <GameProviderWrapper>
-          <GameInner />
-        </GameProviderWrapper>,
-      );
-    });
-    expect(rngModule.restoreSeed).toHaveBeenCalledWith(SEED_STR);
-    expect(rngModule.restoreRng).toHaveBeenCalledWith(42);
-  });
-
-  it("calls createSave and onGameSessionStarted when starting a new game via pendingGameSetup", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const mockCreateSave = vi.fn().mockResolvedValue("save_1");
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [],
-      createSave: mockCreateSave,
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
+  it("calls onGameSessionStarted when starting a new game via pendingGameSetup", async () => {
+    listSaves([]);
     const pendingSetup = {
       homeTeam: "Yankees",
       awayTeam: "Mets",
       homeTeamLabel: "Yankees",
       awayTeamLabel: "Mets",
-      managedTeam: null as null,
-      playerOverrides: {
-        away: {},
-        home: {},
-        awayOrder: [] as string[],
-        homeOrder: [] as string[],
-      },
+      managedTeam: null,
+      playerOverrides: { away: {}, home: {}, awayOrder: [], homeOrder: [] },
     };
     const onGameSessionStarted = vi.fn();
     render(
-      <GameProviderWrapper>
+      <GameProviderWrapper gameEngine={makeIdleEngine()}>
         <GameInner pendingGameSetup={pendingSetup} onGameSessionStarted={onGameSessionStarted} />
       </GameProviderWrapper>,
     );
     await act(async () => {});
-    expect(mockCreateSave).toHaveBeenCalled();
-    expect(onGameSessionStarted).toHaveBeenCalled();
+    expect(onGameSessionStarted).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -786,16 +721,7 @@ describe("GameInner — custom team label resolution", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [],
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
+    listSaves([]);
   });
 
   it("preserves ct_* IDs in state.teams (v1 canonical format)", async () => {
@@ -862,22 +788,13 @@ describe("GameInner — custom team label resolution", () => {
   });
 
   it("auto-resume keeps ct_* IDs intact in restored state", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const snapState = makeState({ teams: ["ct_abc123", "Home"] as [string, string] });
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [
-        {
-          ...makeAutoSaveSlot(),
-          stateSnapshot: { state: snapState, rngState: null },
-        } as SaveRecord,
-      ],
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
+    const snapState = makeState({ gameOver: true, teams: ["ct_abc123", "Home"] });
+    listSaves([
+      {
+        ...makeAutoSaveSlot(),
+        stateSnapshot: { state: snapState, rngState: null },
+      } as SaveRecord,
+    ]);
     const dispatch = vi.fn();
     await act(async () => {
       render(
@@ -897,13 +814,14 @@ describe("GameInner — custom team label resolution", () => {
   describe("with a save made during a season game", () => {
     const seasonSave = {
       ...makeAutoSaveSlot(),
-      stateSnapshot: { state: makeState({ gameInstanceId: "sg_1" }), rngState: null },
+      stateSnapshot: {
+        state: makeState({ gameInstanceId: "sg_1", gameOver: true }),
+        rngState: null,
+      },
     } as SaveRecord;
     const copyId = `copy:${seasonSave.id}:sg_1`;
     const renderWith = async (props: React.ComponentProps<typeof GameInner>, state = {}) => {
-      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-      const store = vi.mocked(useSaveStore)();
-      vi.mocked(useSaveStore).mockReturnValue({ ...store, saves: [seasonSave] });
+      listSaves([seasonSave]);
       const dispatch = vi.fn();
       await act(async () => {
         render(
@@ -915,17 +833,9 @@ describe("GameInner — custom team label resolution", () => {
       return dispatch.mock.calls.find((c) => c[0]?.type === "restore_game")?.[0].payload;
     };
 
-    it("counts it apart from the season's own game, and stores that at once", async () => {
-      const update = vi.mocked(SaveStore.updateProgress);
+    it("counts it apart from the season's own game", async () => {
       const restored = await renderWith({ pendingLoadSave: seasonSave });
       expect(restored.gameInstanceId).toBe(copyId);
-      expect(update).toHaveBeenCalledWith(seasonSave.id, expect.any(Number), {
-        stateSnapshot: {
-          state: expect.objectContaining({ gameInstanceId: copyId }),
-          rngState: null,
-        },
-      });
-      update.mockClear();
     });
 
     it("is played at the time on the schedule, whatever the save says", async () => {
@@ -972,14 +882,14 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     vi.mocked(analytics.sendEvent).mockClear();
     const onConsumeGameSetup = vi.fn();
     render(
-      <GameProviderWrapper>
+      <GameProviderWrapper gameEngine={makeIdleEngine()}>
         <GameInner pendingGameSetup={pendingSetup} onConsumeGameSetup={onConsumeGameSetup} />
       </GameProviderWrapper>,
     );
     // onConsumeGameSetup must be called to clear the pending setup
     expect(onConsumeGameSetup).toHaveBeenCalled();
     expect(vi.mocked(analytics.sendEvent).mock.calls).toEqual([
-      ["game_started", { manager: "off", view: "classic", engine: "classic" }],
+      ["game_started", { manager: "off", view: "classic", engine: "new" }],
     ]);
     // No new-game-dialog should exist (it has been removed)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
@@ -987,7 +897,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
 
   it("staffs an exhibition game with the umpires its seed picks", () => {
     render(
-      <GameProviderWrapper>
+      <GameProviderWrapper gameEngine={makeIdleEngine()}>
         <GameInner pendingGameSetup={pendingSetup} />
       </GameProviderWrapper>,
     );
@@ -997,7 +907,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
 
   it("lists the umpires below the play-by-play, so they don't push it off laptop screens", () => {
     render(
-      <GameProviderWrapper>
+      <GameProviderWrapper gameEngine={makeIdleEngine()}>
         <GameInner pendingGameSetup={pendingSetup} />
       </GameProviderWrapper>,
     );
@@ -1012,7 +922,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       plate: { id: "u", name: "Pat Example", missRate: 72, zone: "average" as const },
     };
     render(
-      <GameProviderWrapper>
+      <GameProviderWrapper gameEngine={makeIdleEngine()}>
         <GameInner pendingGameSetup={{ ...pendingSetup, umpires }} />
       </GameProviderWrapper>,
     );
@@ -1041,7 +951,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     const onConsumeGameSetup = vi.fn();
     act(() => {
       render(
-        <GameProviderWrapper>
+        <GameProviderWrapper gameEngine={makeIdleEngine()}>
           <GameInner pendingGameSetup={pendingSetup} onConsumeGameSetup={onConsumeGameSetup} />
         </GameProviderWrapper>,
       );
@@ -1052,10 +962,8 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
   it.each([
     { game: "an exhibition game", seasonGameId: undefined },
     { game: "a league game", seasonGameId: "sg_new" },
-  ])("stores $game as a separate session", async ({ seasonGameId }) => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const createSave = vi.fn().mockResolvedValue("save_1");
-    vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
+  ])("$game is stored once, under its own id", async ({ seasonGameId }) => {
+    listSaves([]);
     const begin = vi.fn<GameEngine["begin"]>(() => makeIdleKeeper());
     const gameEngine = makeIdleEngine({
       start: vi.fn((state) => ({ view: { ...state }, notes: [] })),
@@ -1079,7 +987,6 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     // getSeed is mocked at the top of this file.
     expect(gameEngine.start).toHaveBeenCalledWith(expect.anything(), 12345);
     expect(begin).toHaveBeenCalledTimes(1);
-    expect(createSave).not.toHaveBeenCalled();
   });
 
   it.each(["missing physics", "rejected roster", "database unavailable"])(
@@ -1128,20 +1035,6 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     },
   );
 
-  it("saves once in a provider isolated from the game adapter", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const createSave = vi.fn().mockResolvedValue("save_1");
-    vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
-    const { container } = render(
-      <GameProviderWrapper gameEngine={null}>
-        <GameInner pendingGameSetup={pendingSetup} />
-      </GameProviderWrapper>,
-    );
-    await act(async () => {});
-    expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "classic");
-    expect(createSave).toHaveBeenCalledTimes(1);
-  });
-
   it("asks before a reload only while an engine session can't be saved", async () => {
     let tell: Parameters<GameEngine["begin"]>[2] = () => {};
     const begin: GameEngine["begin"] = ({ view }, _labels, onSaving) => {
@@ -1165,14 +1058,14 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
   it("does not auto-start twice for the same pendingGameSetup reference", () => {
     const onConsumeGameSetup = vi.fn();
     const { rerender } = render(
-      <GameProviderWrapper>
+      <GameProviderWrapper gameEngine={makeIdleEngine()}>
         <GameInner pendingGameSetup={pendingSetup} onConsumeGameSetup={onConsumeGameSetup} />
       </GameProviderWrapper>,
     );
     // Rerender with the same object reference — should NOT fire again
     act(() => {
       rerender(
-        <GameProviderWrapper>
+        <GameProviderWrapper gameEngine={makeIdleEngine()}>
           <GameInner pendingGameSetup={pendingSetup} onConsumeGameSetup={onConsumeGameSetup} />
         </GameProviderWrapper>,
       );
@@ -1184,7 +1077,6 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     // Simulate the bug scenario: there is a finished game in RxDB saves, but the user
     // is starting a brand-new game.  The auto-resume logic must NOT overwrite the fresh
     // session with the finished-game state.
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const finishedSave = {
       ...makeAutoSaveSlot(),
       id: "finished-save",
@@ -1193,242 +1085,62 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
         rngState: 99,
       },
     } as SaveRecord;
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [finishedSave],
-      createSave: vi.fn().mockResolvedValue("save_new"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
-    vi.mocked(rngModule.restoreRng).mockClear();
-    vi.mocked(rngModule.restoreSeed).mockClear();
+    listSaves([finishedSave]);
 
     const onGameSessionStarted = vi.fn();
     await act(async () => {
       render(
-        <GameProviderWrapper>
+        <GameProviderWrapper gameEngine={makeIdleEngine()}>
           <GameInner pendingGameSetup={pendingSetup} onGameSessionStarted={onGameSessionStarted} />
         </GameProviderWrapper>,
       );
     });
 
+    expect(screen.queryByText("FINAL")).not.toBeInTheDocument();
     // New game session must have started via handleStart
     expect(onGameSessionStarted).toHaveBeenCalled();
-    // restoreRng/restoreSeed are only called by the auto-resume (restore_game) path — must NOT fire
-    expect(rngModule.restoreRng).not.toHaveBeenCalled();
-    expect(rngModule.restoreSeed).not.toHaveBeenCalled();
   });
 
-  it("starts the game again after a reload that came before its first save", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const createSave = vi.fn(() => new Promise<string>(() => {}));
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [],
-      createSave,
-      appendEvents: vi.fn(),
-      updateProgress: vi.fn(),
-      deleteSave: vi.fn(),
-      exportRxdbSave: vi.fn(),
-      importRxdbSave: vi.fn(),
-    });
-    vi.mocked(rngModule.reinitSeed).mockClear();
-    const renderGame = (setup?: typeof pendingSetup) =>
-      act(async () =>
-        render(
-          <GameProviderWrapper>
-            <GameInner pendingGameSetup={setup} />
-          </GameProviderWrapper>,
-        ),
-      );
-    const { unmount } = await renderGame(pendingSetup);
-    const firstStart = readStartedGame();
-    unmount();
-
-    await renderGame();
-
-    // The same career stats id too, so that the game counts once.
-    expect(firstStart?.gameInstanceId).toBeTruthy();
-    expect(readStartedGame()).toEqual(firstStart);
-
-    expect(rngModule.reinitSeed).toHaveBeenCalledWith("9ix");
-    expect(createSave).toHaveBeenCalledTimes(2);
-    // The same save, so that the list doesn't show the game twice.
-    expect(createSave.mock.calls[1]).toEqual(createSave.mock.calls[0]);
-  });
-
-  describe("when another game takes its place before its save is made", () => {
-    const loadedSave = {
+  it("opens a loaded save once, when the teams are there", async () => {
+    const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
+    const before = vi.mocked(useCustomTeams).getMockImplementation()!;
+    const teams = (loading: boolean) => ({ ...before(), teams: [], loading });
+    const open = vi.fn<GameEngine["open"]>(async () => ({ ok: false, why: "damaged" }));
+    const save = {
       ...makeAutoSaveSlot(),
-      id: "save_loaded",
-      stateSnapshot: {
-        state: makeState({ inning: 6, teams: ["Mets", "Yankees"] as [string, string] }),
-        rngState: 99,
-      },
+      id: "game_new",
+      onEngine: true,
     } as SaveRecord;
-
-    const openOnNew: GameEngine["open"] = async ({ id }) => ({
-      ok: true,
-      game: { view: makeState({ inning: 6, gameInstanceId: id }), notes: [] },
-      keeper: makeIdleKeeper(id),
-      labels: { name: "", seed: SEED_STR, createdAt: 1, setup: loadedSave.setup },
-      settled: true,
-    });
-
-    const startUnsavedGame = async (extra: React.ComponentProps<typeof GameInner> = {}) => {
-      let finishSaving = (_id: string) => {};
-      const createSave = vi.fn(() => new Promise<string>((resolve) => (finishSaving = resolve)));
-      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-      vi.mocked(useSaveStore).mockReturnValue({
-        saves: [loadedSave],
-        createSave,
-        appendEvents: vi.fn(),
-        updateProgress: vi.fn(),
-        deleteSave: vi.fn(),
-        exportRxdbSave: vi.fn(),
-        importRxdbSave: vi.fn(),
-      });
-      const { SaveStore } = await import("@feat/saves/storage/saveStore");
-      vi.mocked(SaveStore.updateProgress).mockClear();
-      let endGame = () => {};
-      const EndGame: React.FunctionComponent = () => {
-        const { dispatch, dispatchLog: _dl, log: _l, ...state } = useGameContext();
-        endGame = () => dispatch({ type: "restore_game", payload: { ...state, gameOver: true } });
-        return null;
-      };
-      const game = (props: React.ComponentProps<typeof GameInner>) => (
-        <GameProviderWrapper
-          gameEngine={props.pendingLoadSave?.onEngine ? makeIdleEngine({ open: openOnNew }) : null}
-        >
-          <EndGame />
-          <GameInner {...extra} {...props} />
-        </GameProviderWrapper>
-      );
-      const view = await act(async () => render(game({ pendingGameSetup: pendingSetup })));
-      const started = readStartedGame();
-      expect(started).not.toBeNull();
-      return {
-        started,
-        updateProgress: vi.mocked(SaveStore.updateProgress),
-        show: (props: React.ComponentProps<typeof GameInner>) =>
-          act(async () => view.rerender(game(props))),
-        endGame: () => act(async () => endGame()),
-        finishSaving: () => act(async () => finishSaving("save_new")),
-        unmount: view.unmount,
-      };
-    };
-
-    it("saves each game under its own id when a save is loaded", async () => {
-      const { started, updateProgress, show, finishSaving, unmount } = await startUnsavedGame();
-      await show({ pendingLoadSave: loadedSave });
-      expect(readStartedGame()).toBeNull();
-
-      await finishSaving();
-      const saved = updateProgress.mock.calls.filter(([id]) => id === "save_new");
-      expect(saved).toHaveLength(1);
-      const [, , left] = saved[0];
-      expect(left?.stateSnapshot?.state).toMatchObject({
-        inning: 1,
-        gameInstanceId: started?.gameInstanceId,
-      });
-
-      unmount();
-      const [lastId, , last] = updateProgress.mock.lastCall!;
-      expect(lastId).toBe("save_loaded");
-      expect(last?.stateSnapshot?.state.inning).toBe(6);
-    });
-
-    it("opens a loaded save once, when the teams are there", async () => {
-      const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
-      const before = vi.mocked(useCustomTeams).getMockImplementation()!;
-      const teams = (loading: boolean) => ({ ...before(), teams: [], loading });
-      const open = vi.fn<GameEngine["open"]>(async () => ({ ok: false, why: "damaged" }));
-      const save: SaveRecord = { ...loadedSave, id: "game_new", onEngine: true };
-      // As on the game page, the save is still handed down after it was opened.
-      const game = () => (
-        <GameProviderWrapper gameEngine={makeIdleEngine({ open })}>
-          <GameInner pendingLoadSave={save} />
-        </GameProviderWrapper>
-      );
-      vi.mocked(useCustomTeams).mockImplementation(() => teams(true));
-      const view = await act(async () => render(game()));
-      vi.mocked(useCustomTeams).mockImplementation(() => teams(false));
-      await act(async () => view.rerender(game()));
-      await act(async () => view.rerender(game()));
-      vi.mocked(useCustomTeams).mockImplementation(before);
-      expect(open).toHaveBeenCalledOnce();
-    });
-
-    it("doesn't put an engine session into the save of the one before", async () => {
-      const { started, updateProgress, show, finishSaving } = await startUnsavedGame();
-      await show({ pendingLoadSave: { ...loadedSave, id: "game_new", onEngine: true } });
-      await finishSaving();
-      const saved = updateProgress.mock.calls.map(([id, , { stateSnapshot } = {}]) => ({
-        id,
-        gameInstanceId: stateSnapshot?.state.gameInstanceId,
-      }));
-      expect(saved).toEqual([{ id: "save_new", gameInstanceId: started?.gameInstanceId }]);
-    });
-
-    it("does the same when the save is loaded from the Saves window", async () => {
-      HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-        this.setAttribute("open", "");
-      });
-      const plays = { current: [{ type: "hit" }] as GameAction[] };
-      const { started, updateProgress, finishSaving } = await startUnsavedGame({
-        actionBufferRef: plays,
-      });
-      await act(async () =>
-        fireEvent.click(await screen.findByRole("button", { name: /open saves panel/i })),
-      );
-      await act(async () => fireEvent.click(await screen.findByTestId("load-save-button")));
-      HTMLDialogElement.prototype.showModal = vi.fn();
-      expect(readStartedGame()).toBeNull();
-      // Plays of the old game must not be added to the loaded one.
-      expect(plays.current).not.toContainEqual({ type: "hit" });
-
-      await finishSaving();
-      const saved = updateProgress.mock.calls.filter(([id]) => id === "save_new");
-      expect(saved).toHaveLength(1);
-      expect(saved[0][2]?.stateSnapshot?.state).toMatchObject({
-        inning: 1,
-        gameInstanceId: started?.gameInstanceId,
-      });
-    });
-
-    it("saves the old game, not an empty one, after New Game", async () => {
-      const { started, updateProgress, endGame, finishSaving } = await startUnsavedGame();
-      await endGame();
-      await act(async () => fireEvent.click(screen.getByTestId("new-game-button")));
-
-      await finishSaving();
-      expect(updateProgress.mock.calls[0][2]?.stateSnapshot?.state).toMatchObject({
-        gameOver: true,
-        teams: [pendingSetup.awayTeam, pendingSetup.homeTeam],
-        gameInstanceId: started?.gameInstanceId,
-      });
-    });
-  });
-});
-
-describe("GameInner — onNewGame prop (external navigation)", () => {
-  it("calls onNewGame when the in-game New Game button is clicked (game over)", () => {
-    const onNewGame = vi.fn();
-    render(
-      <GameContext.Provider
-        value={makeContextValue({ gameOver: true, teams: ["Yankees", "Mets"] })}
-      >
-        <GameInner onNewGame={onNewGame} />
-      </GameContext.Provider>,
+    // As on the game page, the save is still handed down after it was opened.
+    const game = () => (
+      <GameProviderWrapper gameEngine={makeIdleEngine({ open })}>
+        <GameInner pendingLoadSave={save} />
+      </GameProviderWrapper>
     );
-    // "New Game" button is visible because gameOver=true in context and onNewGame provided
-    expect(screen.getByRole("button", { name: /new game/i })).toBeInTheDocument();
-    // Click it — should delegate to onNewGame (navigate to /exhibition/new)
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: /new game/i }));
-    });
-    expect(onNewGame).toHaveBeenCalled();
+    vi.mocked(useCustomTeams).mockImplementation(() => teams(true));
+    const view = await act(async () => render(game()));
+    vi.mocked(useCustomTeams).mockImplementation(() => teams(false));
+    await act(async () => view.rerender(game()));
+    await act(async () => view.rerender(game()));
+    vi.mocked(useCustomTeams).mockImplementation(before);
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("shows the loaded save when one is opened right after a start", async () => {
+    const loaded = { ...makeAutoSaveSlot(), id: "save_loaded" } as SaveRecord;
+    listSaves([loaded]);
+    const stop = vi.fn(async () => {});
+    const keeper = { ...makeIdleKeeper(), stop };
+    const engine = makeIdleEngine({ begin: () => keeper });
+    const game = (props: React.ComponentProps<typeof GameInner>) => (
+      <GameProviderWrapper gameEngine={engine}>
+        <GameInner {...props} />
+      </GameProviderWrapper>
+    );
+    const { rerender } = await act(async () => render(game({ pendingGameSetup: pendingSetup })));
+    await act(async () => rerender(game({ pendingLoadSave: loaded })));
+    expect(stop).toHaveBeenCalled();
+    expect(screen.getByText("FINAL")).toBeInTheDocument();
   });
 });
 
@@ -1485,7 +1197,7 @@ const makeModalSaveSlot = (): SaveRecord => ({
     awayTeam: "Away",
   },
   stateSnapshot: {
-    state: makeState({ inning: 4, teams: ["Away", "Home"] as [string, string] }),
+    state: makeState({ inning: 9, gameOver: true, teams: ["Away", "Home"] }),
     rngState: null,
   },
 });
@@ -1503,16 +1215,7 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
     ) {
       this.removeAttribute("open");
     });
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [],
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
+    listSaves([]);
   });
 
   afterEach(() => {
@@ -1522,17 +1225,8 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
   });
 
   it("dispatches restore_game and calls onGameSessionStarted after Load is clicked in the modal", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const slot = makeModalSaveSlot();
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [slot],
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
+    listSaves([slot]);
 
     const dispatch = vi.fn();
     const onGameSessionStarted = vi.fn();
@@ -1573,16 +1267,14 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
   });
 
   it("stops tracking the league game being watched when another save is loaded", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const store = vi.mocked(useSaveStore)();
-    vi.mocked(useSaveStore).mockReturnValue({ ...store, saves: [makeModalSaveSlot()] });
-    vi.mocked(useSeasonGameSync).mockClear();
+    listSaves([makeModalSaveSlot()]);
+    vi.mocked(useSeasonGameProgress).mockClear();
     render(
       <GameContext.Provider value={makeContextValue()}>
         <GameInner />
       </GameContext.Provider>,
     );
-    const [seasonGameId] = vi.mocked(useSeasonGameSync).mock.calls[0];
+    const [seasonGameId] = vi.mocked(useSeasonGameProgress).mock.calls[0];
     seasonGameId.current = "sg_watched";
 
     fireEvent.click(await screen.findByRole("button", { name: /open saves panel/i }));
@@ -1592,17 +1284,8 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
   });
 
   it("calls reinitSeed and dispatches restore_game when a legacy save (rngState: null) is loaded from the modal", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const slot = makeModalSaveSlot(); // seed: "modalseed", rngState: null
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [slot],
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
+    listSaves([slot]);
 
     const dispatch = vi.fn();
     await act(async () => {
@@ -1642,7 +1325,8 @@ describe("GameInner — continuing a season game", () => {
       awayTeam: "Away",
       seasonGameId: "sg_1",
     },
-    stateSnapshot: { state: makeState({ inning: 5, pitchKey: 77 }), rngState: 4242 },
+    stateSnapshot: { state: makeState({ inning: 5, pitchKey: 77 }), rngState: null },
+    engineGame: { game: {} as SavedGame, stored: true, name: "Away vs Home", createdAt: 1 },
   };
   const seasonSetup = {
     homeTeam: "Home",
@@ -1655,56 +1339,60 @@ describe("GameInner — continuing a season game", () => {
     disableSave: true,
     seasonGameId: "sg_1",
   };
+  const InningShown = () => <output>inning {useGameContext().inning}</output>;
   const renderGame = async (props: React.ComponentProps<typeof GameInner> = {}) => {
-    const dispatch = vi.fn();
-    vi.mocked(useSeasonGameSync).mockClear();
+    const open = vi.fn<GameEngine["open"]>(async ({ id }) => ({
+      ok: true,
+      game: { view: { ...kept.stateSnapshot.state, gameInstanceId: id }, notes: [] },
+      keeper: makeIdleKeeper(id),
+      labels: { name: "Away vs Home", seed: kept.seed, createdAt: 1, setup: kept.setup },
+      settled: false,
+    }));
+    vi.mocked(useSeasonGameProgress).mockClear();
     await act(async () => {
       render(
-        <GameContext.Provider value={makeContextValue({ dispatch })}>
+        <GameProviderWrapper gameEngine={makeIdleEngine({ open })}>
+          <InningShown />
           <GameInner {...props} />
-        </GameContext.Provider>,
+        </GameProviderWrapper>,
       );
     });
-    const [seasonGameId] = vi.mocked(useSeasonGameSync).mock.calls[0];
-    const restored = dispatch.mock.calls.find(([a]) => a.type === "restore_game")?.[0].payload;
-    return { dispatch, seasonGameId, restored };
+    const [seasonGameId] = vi.mocked(useSeasonGameProgress).mock.calls[0];
+    return { open, seasonGameId };
   };
 
   beforeEach(() => {
     localStorage.clear();
-    vi.mocked(rngModule.restoreRng).mockClear();
+    listSaves([]);
     vi.spyOn(progressModule, "isSeasonGameOpen").mockResolvedValue(true);
   });
 
-  it("continues it after a reload, with its random position and season link", async () => {
+  it("continues it after a reload, with its season link", async () => {
     progressModule.writeSeasonGameProgress(kept);
-    const { restored, seasonGameId } = await renderGame();
-    expect(restored).toMatchObject({ inning: 5, pitchKey: 77 });
-    expect(rngModule.restoreRng).toHaveBeenCalledWith(4242);
+    const { open, seasonGameId } = await renderGame();
+    expect(open.mock.lastCall?.[0].id).toBe("sg_1");
+    expect(screen.getByText("inning 5")).toBeInTheDocument();
     expect(seasonGameId.current).toBe("sg_1");
-    expect(restored.gameInstanceId).toBe("sg_1");
     expect(JSON.parse(localStorage.getItem("managerMode")!)).toBe(true);
     expect(screen.queryByTestId("no-game-new-game-button")).not.toBeInTheDocument();
   });
 
   it("opens no save in its place when it no longer counts", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const store = vi.mocked(useSaveStore)();
-    vi.mocked(useSaveStore).mockReturnValue({ ...store, saves: [makeModalSaveSlot()] });
+    listSaves([makeModalSaveSlot()]);
     vi.mocked(progressModule.isSeasonGameOpen).mockResolvedValue(false);
     progressModule.writeSeasonGameProgress(kept);
 
-    const { restored } = await renderGame();
+    const { open } = await renderGame();
 
-    expect(restored).toBeUndefined();
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.queryByText("FINAL")).not.toBeInTheDocument();
     expect(screen.getByTestId("no-game-new-game-button")).toBeInTheDocument();
-    vi.mocked(useSaveStore).mockReturnValue(store);
   });
 
   it("continues it when it is opened from the season again, watched or managed as chosen", async () => {
     progressModule.writeSeasonGameProgress(kept);
-    const { restored } = await renderGame({ pendingGameSetup: seasonSetup });
-    expect(restored).toMatchObject({ inning: 5 });
+    await renderGame({ pendingGameSetup: seasonSetup });
+    expect(screen.getByText("inning 5")).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("managerMode")!)).toBe(false);
   });
 
@@ -1792,31 +1480,15 @@ describe("GameInner — continuing a season game", () => {
   it("starts a different season game from the beginning", async () => {
     progressModule.writeSeasonGameProgress(kept);
     const pendingGameSetup = { ...seasonSetup, seasonGameId: "sg_2" };
-    const { dispatch, restored } = await renderGame({ pendingGameSetup });
-    expect(restored).toBeUndefined();
-    expect(dispatch).toHaveBeenCalledWith({ type: "reset" });
+    const { open, seasonGameId } = await renderGame({ pendingGameSetup });
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.getByText("inning 1")).toBeInTheDocument();
+    expect(seasonGameId.current).toBe("sg_2");
   });
 });
 
 describe("GameInner — usage reports", () => {
   const sent = () => vi.mocked(analytics.sendEvent).mock.calls;
-  const useSaves = async (saves: SaveRecord[]) => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves,
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
-    });
-  };
-  const game = (gameOver: boolean) => (
-    <GameContext.Provider value={makeContextValue({ gameOver })}>
-      <GameInner />
-    </GameContext.Provider>
-  );
 
   beforeEach(() => {
     localStorage.clear();
@@ -1824,21 +1496,45 @@ describe("GameInner — usage reports", () => {
   });
 
   it("reports only the finish of a game continued from a save, and only once", async () => {
-    await useSaves([makeAutoSaveSlot() as SaveRecord]);
-    const { rerender } = render(game(false));
-    await act(async () => {});
+    const slot = { ...makeAutoSaveSlot(), id: "game_new", onEngine: true } as SaveRecord;
+    listSaves([slot]);
+    const open: GameEngine["open"] = async ({ id }) => ({
+      ok: true,
+      game: { view: makeState({ gameInstanceId: id }), notes: [] },
+      keeper: makeIdleKeeper(id),
+      labels: { name: "Mets vs Yankees", seed: SEED_STR, createdAt: 1, setup: slot.setup },
+      settled: false,
+    });
+    const endGame: GameEngine["act"] = (game, { type }) => ({
+      game: type === "skip_decision" ? { ...game, view: { ...game.view, gameOver: true } } : game,
+      lines: [],
+      events: [],
+    });
+    let finish = () => {};
+    const Finish: React.FunctionComponent = () => {
+      const { dispatch } = useGameContext();
+      finish = () => dispatch({ type: "skip_decision" });
+      return null;
+    };
+    await act(async () =>
+      render(
+        <GameProviderWrapper gameEngine={makeIdleEngine({ open, act: endGame })}>
+          <Finish />
+          <GameInner />
+        </GameProviderWrapper>,
+      ),
+    );
     expect(sent()).toEqual([]);
-    rerender(game(true));
-    rerender(game(true));
+    await act(async () => finish());
+    await act(async () => finish());
     expect(sent()).toEqual([
-      ["game_finished", { manager: "on", view: "classic", engine: "classic", continued: "yes" }],
+      ["game_finished", { manager: "on", view: "classic", engine: "new", continued: "yes" }],
     ]);
   });
 
   it("reports nothing for a save that was already finished", async () => {
     const slot = makeAutoSaveSlot();
-    slot.stateSnapshot.state = makeState({ gameOver: true, teams: ["Mets", "Yankees"] });
-    await useSaves([slot as SaveRecord]);
+    listSaves([slot as SaveRecord]);
     await act(async () => {
       render(
         <GameProviderWrapper>
@@ -1851,7 +1547,7 @@ describe("GameInner — usage reports", () => {
   });
 
   it("reports a start with Manager Mode on when a team is managed", async () => {
-    await useSaves([]);
+    listSaves([]);
     const setup = {
       homeTeam: "Yankees",
       awayTeam: "Mets",
@@ -1862,13 +1558,11 @@ describe("GameInner — usage reports", () => {
     };
     await act(async () => {
       render(
-        <GameProviderWrapper>
+        <GameProviderWrapper gameEngine={makeIdleEngine()}>
           <GameInner pendingGameSetup={setup} />
         </GameProviderWrapper>,
       );
     });
-    expect(sent()).toEqual([
-      ["game_started", { manager: "on", view: "classic", engine: "classic" }],
-    ]);
+    expect(sent()).toEqual([["game_started", { manager: "on", view: "classic", engine: "new" }]]);
   });
 });

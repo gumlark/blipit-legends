@@ -6,14 +6,17 @@ import {
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
 import { type LeftGame, readLeftGame, type ResumableGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
-import { readStartedGame } from "@feat/saves/storage/startedGame";
+import { isTooOldToPlay } from "@feat/saves/utils/saveAge";
 import { getSeed } from "@shared/utils/rng";
 
 import type { SaveRecord } from "@storage/types";
 
-/** A save of a league game needs a look at its season first, so it opens only when it is picked. */
+/**
+ * A save of a league game needs a look at its season first, so it opens only when it is picked.
+ * One that is too old to play on can't be opened at all.
+ */
 export const canResume = (save: SaveRecord): boolean =>
-  save.stateSnapshot != null && leagueGameIdOfSave(save) === null;
+  save.stateSnapshot != null && leagueGameIdOfSave(save) === null && !isTooOldToPlay(save);
 
 /**
  * Finds the game to continue: the one this tab was playing, else a seed+snapshot match, else any
@@ -38,7 +41,6 @@ export const findMatchedSave = (
 
 /** Whether the game page, opened without choosing a game, would go on with an unfinished one. */
 export const hasGameToResume = async (): Promise<boolean> => {
-  if (readStartedGame()) return true;
   const left = readLeftGame();
   const seasonGameId = left ? null : lastSeasonGameId();
   if (seasonGameId !== null) {

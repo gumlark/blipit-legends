@@ -1,8 +1,6 @@
 import * as React from "react";
 
 import { useHeaderAction } from "@feat/gameplay/context/headerActions";
-import type { Strategy } from "@feat/gameplay/context/index";
-import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import Icon from "@shared/components/Icon";
 
@@ -21,16 +19,11 @@ import {
 import { useSavesModal } from "./useSavesModal";
 
 interface Props {
-  strategy: Strategy;
-  /** Null while a league game is only watched. */
-  managedTeam: 0 | 1 | null;
-  managerMode: boolean;
-  decisionValues?: ManagerDecisionValues;
   openingSave?: boolean;
   currentSaveId: string | null;
   onSaveIdChange: (id: string | null) => void;
   onLoadSave?: (slot: SaveRecord, onLoaded: () => void) => void;
-  /** When true a real game session is active and "Save current game" is shown. */
+  /** Whether a game is on screen. */
   gameStarted?: boolean;
 }
 
@@ -42,6 +35,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     close,
     handleSave,
     saveError,
+    isEngineGame,
     isKeptLeagueGame,
     handleLoad,
     handleDelete,
@@ -90,7 +84,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
           <Icon name="saves" /> Saves
         </DialogTitle>
 
-        {props.gameStarted && !isKeptLeagueGame && (
+        {props.gameStarted && isEngineGame && !isKeptLeagueGame && (
           <>
             <SmallButton
               data-testid="save-game-button"

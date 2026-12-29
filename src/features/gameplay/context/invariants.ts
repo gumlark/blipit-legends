@@ -1,8 +1,6 @@
-import { appLog } from "@shared/utils/logger";
-
 import type { State } from "./gameStateTypes";
 
-export interface InvariantViolation {
+interface InvariantViolation {
   message: string;
 }
 
@@ -44,8 +42,6 @@ export const checkGameInvariants = (state: State): InvariantViolation[] => {
   }
 
   // inningRuns sum must match the scoreboard for each team.
-  // Both hitBall and buntAttempt always update score and inningRuns together,
-  // so a mismatch here indicates a scoring-path bug.
   for (let t = 0; t < 2; t++) {
     const inningSum = (state.inningRuns[t as 0 | 1] ?? []).reduce((acc, r) => acc + (r ?? 0), 0);
     if (inningSum !== state.score[t as 0 | 1]) {
@@ -56,34 +52,4 @@ export const checkGameInvariants = (state: State): InvariantViolation[] => {
   }
 
   return violations;
-};
-
-/**
- * Emits a console warning for every invariant violation found in `state`.
- * Should only be called in development / test environments (never in production).
- *
- * @param state  The game state to inspect.
- * @param meta   Optional context included in the warning message so the issue
- *               can be reproduced: seed, saveId, pitchKey, etc.
- */
-export const warnIfImpossible = (
-  state: State,
-  meta?: { seed?: number | null; saveId?: string; pitchKey?: number },
-): void => {
-  const violations = checkGameInvariants(state);
-  if (violations.length === 0) return;
-
-  const ctx = [
-    meta?.seed != null ? `seed=0x${meta.seed.toString(16)}` : null,
-    meta?.saveId ? `saveId=${meta.saveId}` : null,
-    `inning=${state.inning}`,
-    `half=${state.atBat}`,
-    meta?.pitchKey != null ? `pitchKey=${meta.pitchKey}` : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  for (const v of violations) {
-    appLog.warn(`Invariant violation [${ctx}]: ${v.message}`);
-  }
 };

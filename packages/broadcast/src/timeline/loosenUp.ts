@@ -11,7 +11,6 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 import type { ActorDraft } from "./actorDraft";
 import { addUmpires } from "./assemble";
 import { fillBench } from "./bench";
-import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { defenseOf } from "./cast";
 import { wayIn } from "./dugoutWay";
@@ -34,8 +33,6 @@ export interface LoosenOptions {
   seconds: number;
   /** Somebody in the stands can look anywhere at any time. */
   fromStands?: boolean;
-  /** Who may relieve whom, for the bullpens. */
-  plans?: PitchingPlans;
   /** How the players look, where that is saved. */
   saved?: SavedPlayerLooks;
 }
@@ -232,7 +229,7 @@ const runOut = (
 
 export const buildLoosening = (
   event: PlayEvent,
-  { seconds, fromStands = false, plans, saved }: LoosenOptions,
+  { seconds, fromStands = false, saved }: LoosenOptions,
 ): PlayScript => {
   const state = event.before;
   const vary = cosmeticFor(`loosen:${state.gameInstanceId ?? state.teams.join()}`);
@@ -340,7 +337,7 @@ export const buildLoosening = (
     else draft.shot({ t, kind: sight === "run" ? "outfield_track" : "runner", subject });
   }
   addUmpires(draft, null, { ready: seconds, edits: false });
-  fillPens(draft, event, { stage: null, plans, seconds, fromStands });
+  fillPens(draft, event, { stage: null, seconds, fromStands });
   fillBench(draft, event, { stage: null, seconds });
   return draft.finish(event, seconds);
 };

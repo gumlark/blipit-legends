@@ -29,6 +29,17 @@ export interface OfficialScore {
   loserId: string;
 }
 
+export interface BullpenState {
+  /** Pitchers who can still come in. */
+  arms: string[];
+  /** Who is likely to be next, by the hitters ahead. */
+  next: string[];
+  /** The pitcher in the game may be taken out within about an inning. */
+  soon: boolean;
+  /** How many relievers the team began with. */
+  staff: number;
+}
+
 export interface State {
   /**
    * Stable identity for the current game run — generated once when a new game
@@ -69,8 +80,6 @@ export interface State {
   decisionLog: string[];
   /** The manager answered a decision in this at-bat, so no other is offered in it. */
   decisionSettled?: boolean;
-  /** Except this one: a pinch runner came in whose steal has not been offered yet. */
-  stealNotOffered?: boolean;
   suppressNextDecision: boolean; // true after an intentional walk; clears on next pitch
   pinchHitterStrategy: Strategy | null; // overrides manager strategy for one batter
   defensiveShift: boolean; // moves the infielders toward the batter's pull side
@@ -92,6 +101,11 @@ export interface State {
   rosterPitchers: [string[], string[]];
   /** Index into rosterPitchers of the currently active pitcher per team. [away, home] */
   activePitcherIdx: [number, number];
+  /**
+   * Who waits in each bullpen, and whom the computer would call. For the 3D picture only, and
+   * worked out anew for every pitch. Missing in games from before the current engine.
+   */
+  bullpen?: [BullpenState, BullpenState];
   /**
    * Defensive slot assignment for each batting-order position per team. [away, home]
    * Each entry is the position (e.g. "SS", "CF") that the player in that batting slot

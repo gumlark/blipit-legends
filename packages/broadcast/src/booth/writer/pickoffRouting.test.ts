@@ -1,9 +1,9 @@
 import { repositoryPath } from "@blipit/testing/paths";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-import { derivePlayEvent } from "@feat/gameplay/context/playEvents";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { makeBall } from "@test/helpers/broadcast";
 import { makeState } from "@test/helpers/gameplay";
 
 import { createBoothConductor } from "../conductor";
@@ -122,9 +122,7 @@ describe("pickoffs on air", () => {
 
   it("preserves pitch counts across throws until the inning ends", () => {
     const memory = createMemory();
-    const ball = derivePlayEvent(before, { type: "wait" }, { ...before, balls: 1 }, 1);
-    expect(ball?.kind).toBe("pitch");
-    memory.watched(ball!);
+    memory.watched(makeBall(before, 1, 1));
     memory.watched(play(2));
     memory.watched(play(3, { pickoff: { ...back, attempt: 2 } }));
     expect(memory.pitchesThisAtBat()).toBe(1);
@@ -152,10 +150,8 @@ describe("pickoffs on air", () => {
         moves: [{ playerId: "lead", from: 2, to: "home" }, moved],
       }),
     );
-    const ball = derivePlayEvent(before, { type: "wait" }, { ...before, balls: 1 }, 3);
-    if (ball?.kind !== "pitch") throw new Error("Missing pitch");
     memory.watched({
-      ...ball,
+      ...makeBall(before, 1, 3),
       pitcherId: "reliever",
       result: "single",
       outcome: "in_play",

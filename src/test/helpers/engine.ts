@@ -1,18 +1,15 @@
 import type {
-  EngineState,
   GameEngine,
   GameKeeper,
+  GameSession,
   ManagerChoices,
   NewGame,
 } from "@feat/gameplay/context/engine";
-import { goOn, throwPitch, withEngine } from "@feat/gameplay/context/engine";
+import { createGameReducer, goOn, throwPitch } from "@feat/gameplay/context/engine";
 import type { GameAction, PlayEvent, State } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
-import type { LogAction } from "@feat/gameplay/context/logReducer";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { ModPreset, TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
-import { withPlayEvents } from "@feat/gameplay/context/playEvents";
-import reducer from "@feat/gameplay/context/reducer";
 import { gameEngine } from "@feat/gameplay/engineAdapter";
 import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { show } from "@feat/gameplay/engineAdapter/view";
@@ -104,13 +101,8 @@ export const startEngineGame = (
   engine: GameEngine = gameEngine,
 ) => {
   const log: string[] = [];
-  const write = (action: LogAction) => {
-    if (action.type === "log" && action.payload) log.push(action.payload);
-  };
-  const reduce = withEngine(withPlayEvents(reducer(write)), { current: engine }, (line) =>
-    log.push(line),
-  );
-  let sim: EngineState = {
+  const reduce = createGameReducer({ current: engine }, (line) => log.push(line));
+  let sim: GameSession = {
     game: createFreshGameState(["A", "B"]),
     events: [],
     nextSeq: 1,

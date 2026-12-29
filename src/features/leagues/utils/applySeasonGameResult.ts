@@ -1,6 +1,6 @@
 /**
  * Records the result of a finished season game, whether it was skipped (runHeadlessGame),
- * watched or managed (useSeasonGameSync).
+ * watched or managed (finishEngineGame).
  *
  * There are no transactions across RxDB collections, so one write decides everything: the
  * game's own record becomes 'completed' and holds the result, including how rested it leaves

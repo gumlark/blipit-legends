@@ -23,7 +23,10 @@ vi.mock("@feat/gameplay/engineAdapter", async (importActual) => ({
 afterAll(_resetDbSingletonForTests);
 
 it("plays a season of version 1.4 to the same end", async () => {
-  const recorded = readFileSync(path.join(__dirname, "recordedSeason-1.4.txt"), "utf8");
+  const recorded = readFileSync(path.join(__dirname, "recordedSeason-1.4.txt"), "utf8").replace(
+    /"rngState":\d+,/g,
+    "",
+  );
   const db = await getDb();
   const [created] = recorded.split("\n\n");
   const moments = { createdAt: 1, updatedAt: 1 };

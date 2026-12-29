@@ -20,6 +20,7 @@ import type { BallgameDb } from "@storage/db";
 import { removeStoredDoc } from "@storage/storedDocs";
 import { createTestDb } from "@test/helpers/db";
 import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
+import { makeOldSaveWriter } from "@test/helpers/oldSaves";
 
 import { EngineGameStore } from "../storage/engineGameStore";
 import { type NewGameKeeper, useNewGameKeeper } from "./useNewGameKeeper";
@@ -323,7 +324,8 @@ describe("useNewGameKeeper", () => {
   it("stores a game that takes the place of a save which another tab deleted", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const setup = { homeTeamId: "h", awayTeamId: "a", seed: "1", setup: {} as never };
-    for (const id of ["save_1", "save_2", "save_3"]) await SaveStore.createSave(setup, { id });
+    const oldSaves = makeOldSaveWriter(async () => db);
+    for (const id of ["save_1", "save_2", "save_3"]) await oldSaves.createSave(setup, { id });
     // This tab has seen the save, and doesn't hear that it is gone.
     const seen = await db.saves.findOne("save_1").exec();
     vi.spyOn(db.saves, "findOne").mockReturnValue({ exec: async () => seen } as never);

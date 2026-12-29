@@ -37,6 +37,8 @@ const setDocumentHidden = (hidden: boolean) => {
   Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
 };
 
+const TIMED_OUT = { type: "skip_decision", payload: { timedOut: true } };
+
 describe("DecisionPanel", () => {
   it("reports an answer as an order from the player, but not a skip", () => {
     const ctx = makeContextValue({ pendingDecision: { kind: "bunt" } });
@@ -252,7 +254,7 @@ describe("DecisionPanel", () => {
     rerender(panel(false));
     expect(screen.getByText("auto-skip 6s")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(6000));
-    expect(ctx.dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
+    expect(ctx.dispatch).toHaveBeenCalledWith(TIMED_OUT);
     vi.useRealTimers();
   });
 
@@ -266,7 +268,7 @@ describe("DecisionPanel", () => {
     act(() => {
       vi.advanceTimersByTime(10000);
     });
-    expect(dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
+    expect(dispatch).toHaveBeenCalledWith(TIMED_OUT);
     vi.useRealTimers();
   });
 });

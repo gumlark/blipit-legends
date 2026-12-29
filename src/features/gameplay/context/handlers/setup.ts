@@ -24,7 +24,7 @@ const buildHandednessMap = (overrides: TeamCustomPlayerOverrides): Record<string
 /**
  * Handles pre-game setup / new-game configuration actions.
  * Returns `undefined` for any action type that is not a setup action,
- * allowing the root reducer to fall through to its own branches.
+ * so that the other handlers get their turn.
  */
 export const handleSetupAction = (state: State, action: GameAction): State | undefined => {
   switch (action.type) {

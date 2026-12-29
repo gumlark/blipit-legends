@@ -325,13 +325,12 @@ The Saves page opens the seeded local record through the normal restoration path
 
 ## Simulation Metrics Baseline
 
-There are **three complementary ways** to collect aggregate simulation metrics. The right choice depends on the context:
+There are **two complementary ways** to collect aggregate simulation metrics. The right choice depends on the context:
 
-| Method                         | Speed      | Sample size    | Environment            | Authoritative?      | Best for                                |
-| ------------------------------ | ---------- | -------------- | ---------------------- | ------------------- | --------------------------------------- |
-| Vitest in-process harness      | ~30 s      | 100 games      | Node.js only           | ❌ Directional      | Rapid iteration inside an agent session |
-| **MCP browser (agent method)** | **~2 min** | **200+ games** | **Full Chrome + RxDB** | **✅ Ground truth** | **Agent-driven tuning rounds**          |
-| Playwright spec runner         | ~20–25 min | 200 games      | Full Chrome + RxDB     | ✅ Ground truth     | CI / human-driven full runs             |
+| Method                         | Speed      | Sample size    | Environment            | Authoritative?      | Best for                       |
+| ------------------------------ | ---------- | -------------- | ---------------------- | ------------------- | ------------------------------ |
+| **MCP browser (agent method)** | **~2 min** | **200+ games** | **Full Chrome + RxDB** | **✅ Ground truth** | **Agent-driven tuning rounds** |
+| Playwright spec runner         | ~20–25 min | 200 games      | Full Chrome + RxDB     | ✅ Ground truth     | CI / human-driven full runs    |
 
 > **For agents (Copilot sessions): use the MCP browser batch-loop method.**
 > The Playwright spec (`e2e/tests/metrics-baseline.spec.ts`) is a **reference implementation** that documents the full automated flow. For agent-driven tuning it is far faster to run games directly through the MCP browser using the single-tab batch-loop evaluate — you get results in real time, can interleave with code changes, and can collect 200 games in **under 2 minutes** of wall-clock time (vs ~20–25 minutes for the sequential spec runner).
@@ -890,20 +889,6 @@ npx playwright test --config=playwright-metrics.config.ts --project=desktop
 
 The spec runs `GAMES_PER_BLOCK` games per matchup block. `GAMES_PER_BLOCK = 20` gives 200 games (the minimum per tuning-round policy). Change it to `30` for a 300-game final validation run.
 
-### Vitest in-process harness vs browser run
+### Without a browser
 
-The project has three ways to measure simulation metrics at scale:
-
-|                    | Stock-team harness                        | Custom-team harness                              | Browser run (MCP or spec)                           |
-| ------------------ | ----------------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
-| **File**           | `src/test/calibration/simHarness.test.ts` | `src/test/calibration/customTeamMetrics.test.ts` | MCP browser / `metrics-baseline.spec.ts`            |
-| **Speed**          | ~5 s                                      | ~30 s                                            | ~2 min (MCP batch-loop) / ~20–25 min (spec)         |
-| **Teams**          | All-balanced stock players                | `metrics-teams.json` fixture                     | `metrics-teams.json` fixture                        |
-| **Environment**    | Node.js only                              | Node.js only                                     | Full Chrome + RxDB + React                          |
-| **RNG sequence**   | Pure game logic                           | Pure game logic                                  | Extra `random()` calls from React, RxDB, audio, TTS |
-| **Authoritative?** | ❌ Directional only                       | ❌ Directional only                              | ✅ Ground truth                                     |
-| **Use for**        | Fastest iteration signal                  | Better fixture match                             | Required final validation                           |
-
-**Key rule:** Never claim a tuning success based solely on the in-process harness. The harness provides a fast directional signal (seconds), but the browser run is the only valid apple-to-apple comparison against prior browser baselines. The harness BB% is typically **~1–2 pp lower** than browser BB% due to PRNG sequence differences.
-
-If the harness and browser results move in opposite directions, the browser result is correct.
+`packages/engine/src/testing/` plays whole games in Node and checks how often things happen. `ENGINE_GAMES=1000 yarn workspace @blipit/engine test` plays more of them. A game is the same in Node and in a browser, so use this while tuning, and the browser run to check the app around it.
