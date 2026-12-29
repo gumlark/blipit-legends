@@ -9,6 +9,7 @@ import {
   type Change,
   type Job,
   newerSaves,
+  problemsCutting,
   problemsWith,
   readChecks,
   savedVersionsIn,
@@ -47,6 +48,41 @@ describe("the required checks of a commit", () => {
 
   it("can't pass when GitHub names none", () => {
     expect(() => readChecks([], [])).toThrow("no required checks");
+  });
+});
+
+describe("a new release", () => {
+  const told = (...versions: string[]) =>
+    versions.map((one) => `## ${one}\n\n- Something.\n`).join("\n");
+  const now = {
+    version: "1.2.0",
+    isHotfix: false,
+    released: ["1.0.0", "1.1.0"],
+    branches: ["release/1.1.0-back"],
+    changelog: `# Changelog\n\n${told("1.1.0", "1.0.0")}`,
+  };
+
+  it("can be cut when nothing is in its way", () => {
+    expect(problemsCutting(now)).toEqual([]);
+  });
+
+  it.each([true, false])("stops when its number is taken (hotfix: %s)", (isHotfix) => {
+    const cut = { ...now, isHotfix };
+    expect(problemsCutting({ ...cut, version: "1.1.0" })).toEqual([
+      expect.stringContaining("1.1.0 is out already"),
+    ]);
+    expect(problemsCutting({ ...cut, branches: ["release/1.2.0"] })).toEqual([
+      expect.stringContaining("release/1.2.0 exists already"),
+    ]);
+  });
+
+  it("waits for a hotfix to come back and for another release, unless it is urgent", () => {
+    const cut = { ...now, released: [...now.released, "1.1.1"], branches: ["release/1.3.0"] };
+    expect(problemsCutting(cut)).toEqual([
+      expect.stringContaining("Merge the pull request of release/1.1.1-back first"),
+      expect.stringContaining("Another release is under way: release/1.3.0"),
+    ]);
+    expect(problemsCutting({ ...cut, version: "1.1.2", isHotfix: true })).toEqual([]);
   });
 });
 
@@ -267,6 +303,13 @@ describe("a hotfix, in a real repository", () => {
     const { status, stderr } = run("take", make());
     expect(stderr).toContain(problem);
     expect(status).toBe(1);
+  });
+
+  it("isn't cut twice", () => {
+    expect(run("can-cut", "1.1.1", "hotfix").status).toBe(0);
+    git("push", "--quiet", "origin", "HEAD:refs/heads/release/1.1.1");
+    expect(run("can-cut", "1.1.1", "hotfix").stderr).toContain("release/1.1.1 exists already");
+    expect(run("can-cut", "1.1.0").stderr).toContain("1.1.0 is out already");
   });
 
   it("refuses a merge", () => {

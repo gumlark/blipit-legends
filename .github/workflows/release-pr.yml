@@ -54,6 +54,7 @@ jobs:
         env:
           APP: ${{ inputs.app }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_OPTIONS: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
         run: |
           set -euo pipefail
           if [ -n "$APP" ] && ! printf '%s' "$APP" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -67,8 +68,8 @@ jobs:
           if [ -n "$APP" ]; then yarn release "$APP"; else yarn release; fi
           app=$(node -p 'require("./package.json").version')
           branch="release/$app"
-          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
-            echo "::error::$branch already exists on origin; merge or delete its PR first"
+          if ! node scripts/release.ts can-cut "$app" 2> "$RUNNER_TEMP/why"; then
+            echo "::error::$(tr '\n' ' ' < "$RUNNER_TEMP/why")"
             exit 1
           fi
           git branch -m "$branch"
@@ -132,8 +133,8 @@ jobs:
           fi
           app="$(node -p 'require("./package.json").version')"
           branch="release/$app"
-          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
-            echo "::error::$branch already exists on origin; delete it first, or go on with it"
+          if ! node "$RUNNER_TEMP/release.ts" can-cut "$app" hotfix 2> "$RUNNER_TEMP/why"; then
+            echo "::error::$(tr '\n' ' ' < "$RUNNER_TEMP/why")"
             exit 1
           fi
           git add -A

@@ -225,6 +225,39 @@ export const decide = (moment: Moment): { isRelease: boolean; reason: string } =
   return goes;
 };
 
+export interface Cut {
+  version: string;
+  /** A hotfix is urgent, so it doesn't wait for what is only unfinished. */
+  isHotfix: boolean;
+  /** Every version with a tag. */
+  released: string[];
+  /** The release/ branches on GitHub. An open pull request has one too. */
+  branches: string[];
+  /** The changelog on master. */
+  changelog: string;
+}
+
+/** Why this release can't be cut now. */
+export const problemsCutting = (cut: Cut): string[] => {
+  const { version, isHotfix, released, branches, changelog } = cut;
+  const problems: string[] = [];
+  const newest = newestOf(released);
+  const own = `release/${version}`;
+  if (released.includes(version))
+    problems.push(`${version} is out already, and a number is never used again.`);
+  if (branches.includes(own))
+    problems.push(`${own} exists already. Go on with it, or close its pull request and delete it.`);
+  if (isHotfix) return problems;
+  if (newest && !releaseLines(changelog, newest))
+    problems.push(
+      `${newest} is out, but master doesn't have it yet. Merge the pull request of ${backBranch(newest)} first.`,
+    );
+  const others = branches.filter((name) => name !== own && VERSION.test(name.slice(8)));
+  if (others.length > 0)
+    problems.push(`Another release is under way: ${others.join()}. Finish it or delete it first.`);
+  return problems;
+};
+
 export interface Job {
   name: string;
   /** Jobs of a later run have a higher number. */
@@ -440,6 +473,21 @@ const take = (named: string[]): void => {
   release();
 };
 
+/** Stops Cut release before it pushes anything. */
+const canCut = (version: string, kind?: string): void => {
+  git("fetch", "--quiet", "--tags", "origin", "+refs/heads/master:refs/remotes/origin/master");
+  const problems = problemsCutting({
+    version,
+    isHotfix: kind === "hotfix",
+    released: releasedVersions(),
+    branches: list(git("ls-remote", "--heads", "origin", "release/*")).map((line) =>
+      line.replace(/^.*refs\/heads\//, ""),
+    ),
+    changelog: git("show", `origin/master:${CHANGELOG}`),
+  });
+  if (problems.length > 0) throw new Error(problems.join(" "));
+};
+
 const github = <T>(path: string): T =>
   JSON.parse(execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 1 << 26 })) as T;
 
@@ -548,10 +596,11 @@ const main = async ([command, ...args]: string[]): Promise<void> => {
     console.log(releaseLines(readFileSync(CHANGELOG, "utf8"), args[0] ?? ""));
   else if (command === "decide") decideHere(...args);
   else if (command === "take") take(args);
+  else if (command === "can-cut") canCut(args[0], args[1]);
   else if (command === "gate") await gate(args[0], args[1]);
   else if (command === "saves") saves(args[0]);
   else if (command === "back") back(args[0]);
-  else throw new Error("Use cut, check, notes, decide, take, gate, saves or back");
+  else throw new Error("Use cut, check, notes, decide, take, can-cut, gate, saves or back");
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
