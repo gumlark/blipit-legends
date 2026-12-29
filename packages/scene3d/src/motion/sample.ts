@@ -326,12 +326,16 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
   }
   if (name !== "field_catch_run") return finishFrame(target ? watching(frame, target) : frame);
   const up = window(t, RUN_CATCH.catch, 0.34, 0.36);
-  const armL = unpackArm(mixRow(packArm(frame.armL), packArm(RUN_CATCH.armL), up));
+  const { height = Infinity } = params;
+  const low = height < RUN_CATCH.below;
+  const reaches = low ? RUN_CATCH.lowAt(height) : RUN_CATCH.armL;
+  const armL = unpackArm(mixRow(packArm(frame.armL), packArm(reaches), up));
   const look: Vec3 = target ?? RUN_CATCH.look;
+  const eyes = low ? height : Math.max(1.5, look[1]) + 1;
   const pose = finishFrame({
     ...frame,
     armL,
-    look: [look[0], Math.max(1.5, look[1]) + 1, look[2] + 2],
+    look: [look[0], eyes, look[2] + 2],
   });
   if (!target) return pose;
   return applyReach(pose, "glove", target, window(t, RUN_CATCH.catch, 0.26, 0.3));

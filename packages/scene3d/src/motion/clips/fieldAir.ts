@@ -160,6 +160,14 @@ export const RUN_CATCH = {
   duration: 0.9,
   catch: 0.5,
   armL: joints("l", { raise: 122, forward: 58, external: 82, bend: 34, turn: 10, flex: -20 }),
+  /** A ball below the shoulders: the glove goes out in front of the body, not over the head. */
+  below: 1.6,
+  lowAt: (height: number) =>
+    hand("l", [0, Math.max(-0.42, Math.min(0, height - 1.18) - 0.14), 0.42], {
+      elbow: [0.6, -0.8, -0.1],
+      turn: 5,
+      flex: -35,
+    }),
   tuckL: gatherL,
   look: [0.2, 3.2, 2.2] as const,
 };
