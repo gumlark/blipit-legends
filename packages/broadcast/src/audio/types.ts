@@ -18,6 +18,11 @@ export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
 export interface StadiumAudio {
   /** Resume the AudioContext from a user gesture. */
   unlock(): Promise<void>;
+  /**
+   * Leaves the connection to something more urgent: only the crowd's hum is fetched until this
+   * is called with false.
+   */
+  holdClips(held: boolean): void;
   /** 0–1. A channel at 0 schedules nothing. */
   setVolume(channel: AudioChannel, volume: number): void;
   /** Freeze or resume everything, including tails, with a short fade. */

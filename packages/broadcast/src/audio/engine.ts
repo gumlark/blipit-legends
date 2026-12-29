@@ -26,12 +26,12 @@ import { walkUpSong } from "./walkUps";
 /** Everything that needs a live audio clock. `StadiumAudio` adds unlocking, pausing and listeners. */
 export interface Engine extends Omit<
   StadiumAudio,
-  "unlock" | "setPaused" | "boothInput" | "onMusic"
+  "unlock" | "holdClips" | "setPaused" | "boothInput" | "onMusic"
 > {
   readonly booth: AudioNode;
   setOpen(open: boolean, seconds: number): void;
-  /** Fetches whatever has not arrived yet. */
-  load(): Promise<void>;
+  /** Fetches whatever has not arrived yet: the hum, then the rest once `turn` has passed. */
+  load(turn?: () => Promise<void> | undefined): Promise<void>;
 }
 
 export interface EngineOptions {
@@ -187,10 +187,12 @@ export const createEngine = (options: EngineOptions): Engine => {
   const engine: Engine = {
     booth: mixer.inputs.booth,
     setOpen: mixer.setMasterOpen,
-    load: async () => {
+    load: async (turn) => {
       // The hum first, since silence is what people notice.
       await clips.load(["bed_low", "bed_high"]);
       crowd.refresh();
+      await turn?.();
+      if (disposed) return;
       await clips.load(CLIP_NAMES);
       loaded = true;
       if (!disposed) life.setRunning(volumes.crowd > 0);

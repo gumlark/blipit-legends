@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createStadiumAudio } from ".";
+import { CLIP_NAMES } from "./clips";
 import { CLAP_LEAD } from "./crowd/crowdPlayer";
 import { FakeAudioContext } from "./fakeAudio.testHelper";
 import type { CrowdMusic, StadiumAudio } from "./types";
@@ -67,6 +68,38 @@ describe("createStadiumAudio", () => {
     audio.playUmpire("out");
     expect(ctx.sounding()).toEqual([]);
     expect(audio.playOrgan("run", { maxDuration: 10 })).toBeGreaterThan(1);
+  });
+
+  it("fetches only the hum while something else needs the connection", async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      const name = /([^/]+)\.mp3$/.exec(url)![1];
+      fetched.push(name);
+      return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve({ name }) });
+    });
+    const starting = audio.unlock();
+    audio.holdClips(true);
+    await starting;
+    await settle();
+    await unlock();
+    expect(fetched.sort()).toEqual(["bed_high", "bed_low"]);
+    audio.holdClips(false);
+    await settle();
+    expect(new Set(fetched)).toEqual(new Set(CLIP_NAMES));
+    expect(fetched).toHaveLength(CLIP_NAMES.length);
+  });
+
+  it("fetches nothing more after it was closed while waiting", async () => {
+    const fetching = vi.fn((_: string) =>
+      Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve({ name: "bed_low" }) }),
+    );
+    vi.stubGlobal("fetch", fetching);
+    audio.holdClips(true);
+    await unlock();
+    audio.dispose();
+    audio.holdClips(false);
+    await settle();
+    expect(fetching).toHaveBeenCalledTimes(2);
   });
 
   it("starts the crowd hum once and offers the booth an input", async () => {

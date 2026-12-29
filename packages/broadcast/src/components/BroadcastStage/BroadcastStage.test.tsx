@@ -18,12 +18,16 @@ import { BROADCAST_SETTINGS_KEY, DEFAULT_BROADCAST_SETTINGS } from "../settings"
 import BroadcastStage, { type BroadcastStageProps } from ".";
 
 const heard = vi.hoisted(() => ({ line: undefined as 0 | 1 | 2 | null | undefined }));
+const holdClips = vi.hoisted(() => vi.fn());
 const setScoreboard = vi.hoisted(() => vi.fn((_: object) => false));
 
 vi.mock("../../hooks/useBroadcastSound", () => ({
   useBroadcastSound: vi.fn(() => ({
     ...{ caption: null, voice: "silent", voiceReason: null },
-    ...{ audio: () => null, commercialLine: () => heard.line },
+    ...{
+      audio: () => ({ holdClips, setExcitement: vi.fn(), setListener: vi.fn() }),
+      commercialLine: () => heard.line,
+    },
     ...{ whenReady: () => Promise.resolve(), readsLineups: () => false },
     ...{ onScript: vi.fn(), onTalk: vi.fn(), onCue: vi.fn(), onRevised: vi.fn(), onFlush: vi.fn() },
   })),
@@ -175,3 +179,40 @@ it.each(["day", "sunset", "night"] as const)(
     expect(vi.mocked(useBroadcastAnalytics).mock.lastCall![0].timeOfDay).toBe(timeOfDay);
   },
 );
+
+it("keeps the loading picture up until the game has been drawn", async () => {
+  const ready = vi.mocked(useBroadcastScene).getMockImplementation()!;
+  const opened = ready({} as never);
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "loading", progress: 0.3 });
+  const { rerender, ...screen } = render(stage());
+  expect(screen.getByRole("status")).toHaveTextContent("Opening the ballpark…");
+  expect(screen.getByRole("progressbar")).toHaveAttribute("value", "0.3");
+  expect(holdClips).toHaveBeenLastCalledWith(true);
+
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "loading", progress: 0.65 });
+  await act(async () => rerender(stage()));
+  // One element, so each change of words is read out once.
+  expect(screen.getByRole("status")).toHaveTextContent("Setting up the cameras…");
+  expect(holdClips).toHaveBeenLastCalledWith(false);
+
+  vi.mocked(useBroadcastScene).mockReturnValue(opened);
+  await act(async () => rerender(stage()));
+  const picture = screen.getByTestId("broadcast-stage");
+  expect(picture).toHaveAttribute("data-ready", "true");
+  expect(picture).not.toHaveAttribute("data-picture");
+  expect(screen.getByRole("progressbar")).toBeVisible();
+
+  const { onFirstPicture } = vi.mocked(useBroadcastLoop).mock.lastCall![0];
+  if (opened.phase === "ready") act(() => onFirstPicture!(opened.scene));
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  expect(picture).toHaveAttribute("data-picture", "live");
+});
+
+it("lets the sounds load when there will be no picture", async () => {
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "sound" });
+  let queryByTestId!: ReturnType<typeof render>["queryByTestId"];
+  await act(async () => void ({ queryByTestId } = render(stage())));
+  expect(holdClips).toHaveBeenCalled();
+  expect(holdClips).not.toHaveBeenCalledWith(true);
+  expect(queryByTestId("broadcast-loading")).not.toBeInTheDocument();
+});

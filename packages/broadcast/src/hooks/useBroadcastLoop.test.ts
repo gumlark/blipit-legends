@@ -20,6 +20,7 @@ let now = 0;
 let frames: FrameRequestCallback[] = [];
 const advance = vi.fn();
 const onFrame = vi.fn();
+const onFirstPicture = vi.fn();
 let paused = false;
 let clip: object | null = null;
 let shown: { script: object; time: number } | null = null;
@@ -49,6 +50,7 @@ const start = ({ playsUnseen = false, floating = false }) =>
         playsUnseen,
         floating,
         onFrame,
+        onFirstPicture,
       }),
     { initialProps: "auto" as CameraChoice },
   );
@@ -333,4 +335,36 @@ it("uses the floating worker only when frames stop arriving", () => {
   expect(advance).toHaveBeenLastCalledWith(0.26);
   expect(scene.render).toHaveBeenCalledTimes(2);
   unmount();
+});
+
+it("says once that the game can be seen, when the people in it have been built", () => {
+  shown = { script: {}, time: 0 };
+  scene.prepare.mockReturnValueOnce(true).mockReturnValueOnce(true);
+  const { unmount } = start({});
+  drawFrame();
+  now += 16;
+  drawFrame();
+  expect(scene.render).toHaveBeenCalledTimes(2);
+  expect(onFirstPicture).not.toHaveBeenCalled();
+  for (let i = 0; i < 3; i++) {
+    now += 16;
+    drawFrame();
+  }
+  expect(onFirstPicture).toHaveBeenCalledTimes(1);
+  expect(onFirstPicture).toHaveBeenCalledWith(scene);
+  unmount();
+});
+
+it("shows what there is when building the people takes too long", () => {
+  shown = { script: {}, time: 0 };
+  scene.prepare.mockReturnValue(true);
+  const { unmount } = start({});
+  now += 5_900;
+  drawFrame();
+  expect(onFirstPicture).not.toHaveBeenCalled();
+  now += 200;
+  drawFrame();
+  expect(onFirstPicture).toHaveBeenCalledTimes(1);
+  unmount();
+  scene.prepare.mockReturnValue(false);
 });

@@ -92,6 +92,14 @@ In **Broadcast settings → Picture**, **Graphics quality** controls detail such
 
 For the sharpest picture, choose Ultra and Up to 125%. The extra detail stops at three pixels per CSS pixel, the device limit or a 3840 × 2160 pixel budget. An already larger preset keeps its normal size. While open, the panel checks the actual drawing buffer once a second. It reports a reduction by Automatic separately from a device or boost limit, even when the displayed dimensions stay the same. The preference stays on this device and applies between games.
 
+## Opening the picture
+
+`LoadingPicture` holds the place of the picture from the moment TV is chosen until the game has been drawn. `BroadcastGate` shows it while the code downloads, `BroadcastStage` from then on, in the same size, so nothing on the page moves. `src/loading.ts` has the points on the bar and the words that go with them; each is read out once.
+
+- `data-ready="true"` on the stage means that the scene is open and the clock may run. `data-picture="live"` means that the game can be seen.
+- The scene opens only when the graphics card has finished the rehearsal picture (`graphicsDone` in `@blipit/scene3d`). Drawing by itself only hands the work over.
+- Until the picture has all its files, the stadium sound fetches nothing but the crowd's hum (`holdClips`). Radio never waits.
+
 ## TV drawing rate
 
 The director keeps its normal clock. With Low selected manually, fixed and directed TV cameras aim for 30 pictures per second. Between pictures, the loop collects elapsed time for camera motion and the stadium clock. The first picture of a play, cast loading, setting changes and resize events can draw earlier. Auto keeps its existing adaptive resolution and live drawing rate.
