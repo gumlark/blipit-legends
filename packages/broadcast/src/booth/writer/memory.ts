@@ -24,6 +24,12 @@ export interface BoothMemory {
   logsComplete(state: State): boolean;
 }
 
+/** Nobody has batted yet in the half this pitch belongs to. */
+const opensHalf = ({ before, inning, battingTeam }: PlayEvent): boolean =>
+  before.outs + before.balls + before.strikes === 0 &&
+  before.baseLayout.every((runner) => !runner) &&
+  !before.playLog.some((play) => play.inning === inning && play.half === battingTeam);
+
 export const createMemory = (): BoothMemory => {
   let lastSeq: number | null = null;
   let retired: [number, number] = [0, 0];
@@ -49,8 +55,13 @@ export const createMemory = (): BoothMemory => {
         const { playLog, outLog } = event.after;
         const opening = !missed && playLog.length + outLog.length === 0;
         batters = opening ? 0 : null;
-      } else if (now !== half) batters = 0;
-      half = now;
+        half = now;
+      } else if (now !== half && event.kind === "pitch") {
+        // A new pitcher or a pinch-hitter already belongs to the next half, before the break is
+        // talked about. After loading a save the first pitch may be in the middle of one.
+        batters = half === "" && !opensHalf(event) ? null : 0;
+        half = now;
+      }
       if (event.kind === "session") {
         retired = [0, 0];
         seen = 0;

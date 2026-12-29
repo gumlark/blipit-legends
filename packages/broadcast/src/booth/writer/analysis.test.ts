@@ -163,7 +163,12 @@ describe.each(["radio", "television"] as const)("%s Jim analysis", (style) => {
 
   describe("after a half with nobody on in the log", () => {
     /** What is said in the break after a half with this many batters, given Jim's recordings. */
-    const heardAfter = (batters: number, game: number, jim: (text: string) => boolean) => {
+    const heardAfter = (
+      batters: number,
+      game: number,
+      jim: (text: string) => boolean,
+      newPitcher = false,
+    ) => {
       const start = { ...makeNamedMatchup(4), gameInstanceId: `quick-${game}` };
       const writer = createCommentaryWriter(undefined, {
         covers: () => true,
@@ -201,6 +206,17 @@ describe.each(["radio", "television"] as const)("%s Jim analysis", (style) => {
         };
         say(last, "result", batter === batters ? next : start);
       }
+      // Announced before the break is talked about, and already part of the next half.
+      if (newPitcher)
+        say(
+          {
+            ...{ kind: "pitching_change", seq: batters + 1, inning: 1, battingTeam: 1, team: 0 },
+            ...{ outId: start.rosterPitchers[0][0], inId: start.rosterPitchers[0][1] },
+            ...{ before: next, after: next },
+          },
+          "result",
+          next,
+        );
       return say(last, "half_break", next).map((line) => line.text);
     };
     const games = Array.from({ length: 90 }, (_, i) => i);
@@ -222,12 +238,14 @@ describe.each(["radio", "television"] as const)("%s Jim analysis", (style) => {
         "Three up, three down",
         "When they go in order",
       ];
-      const claims = (batters: number) =>
+      const claims = (batters: number, newPitcher = false) =>
         games
-          .flatMap((game) => heardAfter(batters, game, () => true))
+          .flatMap((game) => heardAfter(batters, game, () => true, newPitcher))
           .filter((text) => inOrder.some((words) => text.includes(words.replace(/\.$/, ""))));
       expect(claims(3).length).toBeGreaterThan(30);
       expect(claims(4)).toEqual([]);
+      expect(claims(3, true).length).toBeGreaterThan(30);
+      expect(claims(4, true)).toEqual([]);
     });
   });
 
