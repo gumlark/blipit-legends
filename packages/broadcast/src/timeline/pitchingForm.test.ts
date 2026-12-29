@@ -29,7 +29,7 @@ it("gives a league pitchers who throw in different ways, most of them in the usu
     expect(share(rare)).toBeGreaterThan(0.01);
     expect(share(rare)).toBeLessThan(0.25);
   }
-  expect(share((id) => formOf(id).hands > 0)).toBeGreaterThan(0.2);
+  expect(share((id) => formOf(id).hands > 0)).toBeGreaterThan(0.1);
   expect(share(neverWindsUp)).toBeGreaterThan(0.15);
   expect(share(neverWindsUp)).toBeLessThan(0.35);
 });

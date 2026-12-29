@@ -53,6 +53,9 @@ const cache = new Map<string, ReadyClip>();
 /** Hardly two slides or rows of signs are alike, so only the latest are kept. */
 const SLIDES_KEPT = 32;
 const slideCache = new Map<string, ReadyClip>();
+/** No two pitchers throw alike either: room for both teams' staffs, windup and stretch. */
+const PITCHES_KEPT = 64;
+const pitchCache = new Map<string, ReadyClip>();
 
 /** To the next twentieth of a second, so that like signs share a clip. */
 const twentieth = (seconds: number): number => Math.round(seconds * 20) / 20;
@@ -117,7 +120,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
   const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${level}|${height}|${given}|${reads}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
-  const kept = slides || signs ? slideCache : cache;
+  const kept = slides || signs ? slideCache : form ? pitchCache : cache;
   let ready = kept.get(id);
   if (!ready) {
     const context: ClipContext = {
@@ -143,7 +146,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       ready.contact = contactPoint(pose, reach.with);
     }
     kept.set(id, ready);
-    if (kept === slideCache && kept.size > SLIDES_KEPT) kept.delete([...kept.keys()][0]);
+    const most = kept === slideCache ? SLIDES_KEPT : kept === pitchCache ? PITCHES_KEPT : Infinity;
+    if (kept.size > most) kept.delete([...kept.keys()][0]);
   }
   return ready;
 };
