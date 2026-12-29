@@ -135,7 +135,7 @@ ORDER BY first_week, weeks_later LIMIT 64
 
 `src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: no cookies, nothing for a browser that asks not to be tracked.
 
-- An error is sent as its type, the place in our code and a short fixed text: the beginning of a message that browsers write themselves, or an error code. Anything else can hold a name or a whole save, so it is left out; the place in the code tells those errors apart.
+- An error is sent as its type, the place in our code and a short fixed text: the beginning of a message that browsers write themselves, or an error code, with the part of the database it is about (such as `DB6 batterGameStats`). Anything else can hold a name or a whole save, so it is left out; the place in the code tells those errors apart.
 - Only JavaScript files in the published game and help asset folders qualify as stack frames. Reports strip script URL queries and fragments, and use a fixed set of error types.
 - Errors from browser extensions are not sent. Errors on the help pages are sent too, with the address of the page. Errors inside workers are not covered yet. A page load sends each error once, and ten at most.
 - The help pages have no source maps, so a place in their code stays hard to read.
