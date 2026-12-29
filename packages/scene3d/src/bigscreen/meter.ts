@@ -9,20 +9,31 @@ import type { Stage } from "./types";
 const SEGMENTS = 13;
 const GREEN = 6;
 const AMBER = 10;
-/** Where the needle gets to before people run out of breath, and where it sags to. */
-const FIRST = 0.6;
-const SAG = 0.44;
+/** How one evening goes: how far the first try gets, how far it sags, and how far the second gets. */
+const eveningOf = (seed: string) => {
+  const roll = (channel: number): number => pick(seedOf(seed), 0, channel);
+  const first = between(0.48, 0.7, roll(76));
+  return {
+    first,
+    sag: first - between(0.12, 0.24, roll(77)),
+    // Now and then the crowd falls short.
+    goal: roll(78) < 0.3 ? between(0.8, 0.88, roll(79)) : 1,
+    /** What the dial would read at its very end. */
+    most: between(98, 112, roll(75)),
+  };
+};
 
 /** How high the needle is, 0 to 1. Nothing really listens: it goes where a good show takes it. */
-export const loudnessAt = (time: number, duration: number): number => {
+export const loudnessAt = (time: number, duration: number, seed: string): number => {
   const { start, again, top } = meterActs(duration);
   if (time <= start) return 0;
+  const { first, sag, goal } = eveningOf(seed);
   const tired = start + (again - start) * 0.72;
-  const rise = FIRST * smooth(ramp(time, start, tired));
-  const sag = (FIRST - SAG) * smooth(ramp(time, tired, again));
-  const push = (1 - SAG) * smooth(ramp(time, again, top));
+  const rise = first * smooth(ramp(time, start, tired));
+  const drop = (first - sag) * smooth(ramp(time, tired, again));
+  const push = (goal - sag) * smooth(ramp(time, again, top));
   const shiver = 0.022 * Math.sin(time * 19) + 0.014 * Math.sin(time * 31);
-  return clamp(rise - sag + push + shiver * ramp(time, start, start + 0.5) - 0.03);
+  return clamp(rise - drop + push + shiver * ramp(time, start, start + 0.5) - 0.03);
 };
 
 const colorOf = (segment: number): string =>
@@ -59,7 +70,8 @@ const drawDial = ({ g }: Stage, pivot: Point, radius: number, level: number): vo
 export const drawMeter = (stage: Stage, time: number, duration: number): void => {
   const { g, wide, high, frame } = stage;
   const acts = meterActs(duration);
-  const level = loudnessAt(time, duration);
+  const level = loudnessAt(time, duration, frame.seed);
+  const { goal, most } = eveningOf(frame.seed);
   const over = time - acts.top;
   // Warms up slowly, by the clock and not by the shivering needle: a wall of light must not flicker.
   const heat = smooth(ramp(time, acts.again, acts.top));
@@ -72,8 +84,7 @@ export const drawMeter = (stage: Stage, time: number, duration: number): void =>
   const radius = Math.min(high * 0.5, wide * 0.34);
   const pivot: Point = [wide / 2, high * 0.95];
   drawDial(stage, pivot, radius, level);
-  const peak = between(98, 112, pick(seedOf(frame.seed), 0, 75));
-  const reading = Math.round(between(58, peak, level));
+  const reading = Math.round(between(58, most, level));
   lettering(g, `${reading} dB`, [pivot[0], pivot[1] - radius * 0.2], {
     size: radius * 0.34,
     room: radius * 1.1,
@@ -86,10 +97,12 @@ export const drawMeter = (stage: Stage, time: number, duration: number): void =>
     time < acts.start
       ? "HOW LOUD ARE YOU?"
       : over >= 0
-        ? "THAT IS LOUD!"
+        ? goal === 1
+          ? "THAT IS LOUD!"
+          : "SO CLOSE!"
         : time >= acts.again
           ? "LOUDER!"
-          : level > SAG && time > acts.start + (acts.again - acts.start) * 0.75
+          : time > acts.start + (acts.again - acts.start) * 0.75
             ? "IS THAT ALL?"
             : "MAKE SOME NOISE!";
   lettering(g, words, [wide / 2, high * 0.13], {

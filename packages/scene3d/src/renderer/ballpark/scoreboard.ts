@@ -218,7 +218,9 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
       listener = next;
     },
     keepTime: (music) => {
-      tune = music?.claps.length ? { at: now + music.startsIn, claps: music.claps } : null;
+      // Music without claps ends the clapping, but the beat so far is still how it went.
+      if (!music) tune = null;
+      else if (music.claps.length) tune = { at: now + music.startsIn, claps: music.claps };
     },
     setPortrait: (id, taken) => {
       portrait = { id, picture: taken };

@@ -584,6 +584,7 @@ describe("createStadiumAudio", () => {
     const tunes: (CrowdMusic | null)[] = [];
     const start = async () => {
       const ctx = await unlock();
+      audio.setOnAir(false);
       tunes.length = 0;
       audio.onMusic((music) => tunes.push(music));
       return ctx;
@@ -638,6 +639,15 @@ describe("createStadiumAudio", () => {
       expect(claps()).toEqual([true, true, null]);
       // Nothing is held up any more.
       expect(audio.playOrgan("half_inning", { maxDuration: 20 })).toBeGreaterThan(5);
+    });
+
+    it("goes back to the break number for somebody who turns to TV meanwhile", async () => {
+      const ctx = await start();
+      audio.playClapAlong(13);
+      audio.playOrgan("half_inning", { maxDuration: 40 });
+      audio.setOnAir(true);
+      for (let t = 0; t < 15; t += 0.5) ctx.advance(0.5);
+      expect(claps()).toEqual([true, false]);
     });
 
     it("holds nothing up when the music is off", async () => {

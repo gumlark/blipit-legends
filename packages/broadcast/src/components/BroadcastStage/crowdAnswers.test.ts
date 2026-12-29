@@ -14,7 +14,7 @@ it("answers a call for noise, with a fanfare for a rally when there is time", ()
   expect(speakers.playCrowd).toHaveBeenCalledTimes(2);
   expect(speakers.playOrgan).not.toHaveBeenCalled();
   answerNoise(stands, speakers, { rally: true, unhurried: true });
-  expect(speakers.playOrgan).toHaveBeenCalledWith("charge", { maxDuration: 6 });
+  expect(speakers.playOrgan).toHaveBeenCalledWith("charge", { maxDuration: 6, after: 1 });
   expect(stands.react).toHaveBeenCalledTimes(3);
 });
 

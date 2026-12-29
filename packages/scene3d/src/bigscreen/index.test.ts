@@ -11,7 +11,7 @@ const ENDINGS = {
   derby: "WINS!",
   caps: "IT WAS NUMBER",
   clap: "THANK YOU!",
-  meter: "THAT IS LOUD!",
+  meter: /THAT IS LOUD!|SO CLOSE!/,
 };
 
 const frame = (over: Partial<ShowFrame>): ShowFrame => ({
@@ -33,8 +33,8 @@ const callsFor = (over: Partial<ShowFrame>): string[] => {
   return calls;
 };
 
-const shows = (calls: string[], text: string): boolean =>
-  calls.some((call) => call.startsWith("fillText(") && call.includes(text));
+const shows = (calls: string[], text: string | RegExp): boolean =>
+  calls.some((call) => call.startsWith("fillText(") && call.search(text) >= 0);
 
 describe("the big screen", () => {
   it.each(KINDS)("draws %s cleanly at any length and time", (show) => {
@@ -98,16 +98,23 @@ describe("the big screen", () => {
   it("asks the crowd for more and more, while the needle climbs, sags and tops out", () => {
     expect(callsIn("derby", 16)).toEqual([]);
     expect(callsIn("caps", 16)).toEqual([]);
-    for (const duration of [4, 8, 16]) {
+    const tops = [4, 8, 16].flatMap((duration) => {
       const calls = callsIn("meter", duration);
       expect(calls.map(({ call }) => call)).toEqual(["warm", "loud", "loudest"]);
       const [warm, loud, loudest] = calls.map(({ at }) => at) as [number, number, number];
-      const level = (time: number) => loudnessAt(time, duration);
-      expect(level(warm)).toBe(0);
-      expect(level(warm + (loud - warm) * 0.72)).toBeGreaterThan(level(loud) + 0.05);
-      expect(level(loudest)).toBeGreaterThan(0.9);
       expect(loudest).toBeLessThan(duration);
-    }
+      return Array.from({ length: 60 }, (_, i) => {
+        const level = (time: number) => loudnessAt(time, duration, `night-${i}`);
+        expect(level(warm)).toBe(0);
+        expect(level(warm + (loud - warm) * 0.72)).toBeGreaterThan(level(loud) + 0.03);
+        expect(level(loudest)).toBeGreaterThan(level(loud) + 0.2);
+        return level(loudest);
+      });
+    });
+    // Most evenings end at the top of the dial, and some do not.
+    const short = tops.filter((top) => top < 0.9).length / tops.length;
+    expect(short).toBeGreaterThan(0.1);
+    expect(short).toBeLessThan(0.5);
     const [clap] = callsIn("clap", 16);
     expect(clap).toMatchObject({ call: "clap" });
   });

@@ -179,6 +179,18 @@ describe("the big screen's programme", () => {
   });
 });
 
+it("does not cheer an out against the home side, but the next pitch to the next hitter", () => {
+  const programme = createProgramme();
+  const jam = { scoringPosition: true };
+  const late = { inning: 8, half: 1, score: [3, 2] } as const;
+  programme.follow(feed({ ...late, outs: 1, strikes: 2, score: [2, 3] }, jam), 0);
+  expect(programme.at(1).page.kind).toBe("batter");
+  programme.follow(feed({ ...late, outs: 2, score: [2, 3] }, jam), 10);
+  expect(programme.at(11).page.kind).toBe("batter");
+  programme.follow(feed({ ...late, outs: 2, balls: 1, score: [2, 3] }, jam), 20);
+  expect(programme.at(21).page.kind).toBe("noise");
+});
+
 describe("the joke commercials", () => {
   const over = feed({ inning: 1, half: 0, outs: 2 }, { hits: [1, 0] });
   const between = (change: Partial<Omit<ScoreboardFeed, "stats">> = {}) =>

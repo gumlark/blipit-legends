@@ -206,8 +206,10 @@ export const createProgramme = (): Programme => {
       if (shout) special = { page: shout, since: now, until: now + SHOUT_SECONDS[shout.shout] };
       settle(feed, now);
       listen(feed, now);
+      // An out against the home side is no moment to cheer: the call waits for the next pitch.
+      const letdown = last !== null && feed.half === 1 && feed.outs > last.outs;
       last = feed;
-      if (shout) return;
+      if (shout || letdown) return;
       if (!wantsNoise(feed)) {
         // Answered: the big pitch has been thrown.
         if (special?.page.kind === "noise") special = null;

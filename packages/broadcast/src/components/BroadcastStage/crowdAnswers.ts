@@ -9,6 +9,8 @@ type Speakers = Pick<StadiumAudio, "playCrowd" | "playOrgan" | "playClapAlong">;
 
 /** Longest fanfare that fits between two pitches. */
 const FANFARE_SECONDS = 6;
+/** The organist sees the play end before joining in, as after any other play. */
+const FANFARE_AFTER = 1;
 /** The organ stops a little before the show does. */
 const LAST_NOTE = 0.6;
 
@@ -31,7 +33,8 @@ export const answerNoise = (
   { rally, unhurried }: { rally: boolean; unhurried: boolean },
 ): void => {
   all(stands, speakers, "applause", 0.9);
-  if (rally && unhurried) speakers?.playOrgan("charge", { maxDuration: FANFARE_SECONDS });
+  if (rally && unhurried)
+    speakers?.playOrgan("charge", { maxDuration: FANFARE_SECONDS, after: FANFARE_AFTER });
 };
 
 /** A show between innings has asked for something, with `seconds` of it left. */

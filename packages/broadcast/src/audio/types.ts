@@ -44,8 +44,12 @@ export interface StadiumAudio {
   /**
    * Returns the seconds the piece will last; it fades out by `maxDuration`. When a home hitter
    * walks up, named by place in the order, their own song plays instead if all of it fits.
+   * `after` holds the first note back for so many seconds of `maxDuration`.
    */
-  playOrgan(piece: OrganPiece, options: { maxDuration: number; walkUp?: number | null }): number;
+  playOrgan(
+    piece: OrganPiece,
+    options: { maxDuration: number; walkUp?: number | null; after?: number },
+  ): number;
   /**
    * A spoken commercial over the park's loudspeakers, one recorded line after another, in place of
    * the organ, which comes back if there is time. Nothing is heard unless all of it has arrived

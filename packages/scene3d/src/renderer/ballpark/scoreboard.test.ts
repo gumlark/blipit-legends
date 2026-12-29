@@ -181,4 +181,11 @@ it("claps on the screen with the organ, and not to a tune that is over", () => {
   const tune = { startsIn: 1, claps: [0, 2], seconds: 4, sung: false };
   expect(picture((board) => board.keepTime(tune))).not.toBe(alone);
   expect(picture((board) => board.keepTime({ ...tune, startsIn: -15 }))).toBe(alone);
+  // The next number has nothing to clap to, so the hands do not make up a beat of their own.
+  const quiet = { startsIn: 0, claps: [], seconds: 9, sung: false };
+  const after = picture((board) => {
+    board.keepTime(tune);
+    board.keepTime(quiet);
+  });
+  expect(after).toBe(picture((board) => board.keepTime(tune)));
 });

@@ -46,6 +46,7 @@ import RadioScreen from "../RadioScreen/index";
 import ReplayWipe from "../ReplayWipe/index";
 import { scorebugView } from "../scorebugView";
 import {
+  hearsShows,
   isInPark,
   playsAsRadio,
   settingsForPresentation,
@@ -149,6 +150,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     settings: mix,
     musicMaster,
     paused,
+    reducedMotion,
     state: currentState,
     onMusic: (music) => sceneRef.current?.keepTime(music),
   });
@@ -405,6 +407,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [status, onlyFloating, floatingSize]);
 
   const commercialLine = sound.commercialLine(onScreen);
+  const showsHeard = hearsShows(mix);
   React.useEffect(() => {
     sound.audio()?.setExcitement(excitementOf(onScreen));
     if (status.phase !== "ready") return;
@@ -425,13 +428,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => {
     if (status.phase !== "ready") return;
     const { scene } = status;
-    // Only those in the park hear it: on the air the announcers have the break to themselves.
-    const inPark = isInPark(watching);
-    scene.hearScreen((call, seconds) =>
-      answerScreen(scene, inPark ? audio() : null, { call, seconds }),
-    );
+    scene.hearScreen((call, seconds) => {
+      // Slow motion of the last play is no place for a roar.
+      if (director.snapshot().clip) return;
+      answerScreen(scene, showsHeard ? audio() : null, { call, seconds });
+    });
     return () => scene.hearScreen(null);
-  }, [status, watching, audio]);
+  }, [status, director, showsHeard, audio]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);

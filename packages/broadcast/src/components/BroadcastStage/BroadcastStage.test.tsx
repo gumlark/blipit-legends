@@ -18,12 +18,17 @@ import { BROADCAST_SETTINGS_KEY, DEFAULT_BROADCAST_SETTINGS } from "../settings"
 import BroadcastStage, { type BroadcastStageProps } from ".";
 
 const heard = vi.hoisted(() => ({ line: undefined as 0 | 1 | 2 | null | undefined }));
+const hearScreen = vi.hoisted(() => vi.fn());
+const speakers = vi.hoisted(() => ({
+  ...{ playCrowd: vi.fn(), playOrgan: vi.fn(), playClapAlong: vi.fn() },
+  ...{ setExcitement: vi.fn(), setListener: vi.fn() },
+}));
 const setScoreboard = vi.hoisted(() => vi.fn((_: object) => false));
 
 vi.mock("../../hooks/useBroadcastSound", () => ({
   useBroadcastSound: vi.fn(() => ({
     ...{ caption: null, voice: "silent", voiceReason: null },
-    ...{ audio: () => null, commercialLine: () => heard.line },
+    ...{ audio: () => speakers, commercialLine: () => heard.line },
     ...{ whenReady: () => Promise.resolve(), readsLineups: () => false },
     ...{ onScript: vi.fn(), onTalk: vi.fn(), onCue: vi.fn(), onRevised: vi.fn(), onFlush: vi.fn() },
   })),
@@ -35,6 +40,7 @@ vi.mock("../../hooks/useBroadcastScene", () => ({
 }));
 vi.mock("../../analytics/useBroadcastAnalytics", () => ({ useBroadcastAnalytics: vi.fn() }));
 vi.mock("../BroadcastOverlay/index", () => ({ default: () => null }));
+vi.mock("../Binoculars/index", () => ({ default: () => null }));
 
 const props: BroadcastStageProps = {
   savedLooks: {},
@@ -70,7 +76,7 @@ beforeEach(() => {
   const scene = {
     ...{
       setScoreboard,
-      hearScreen: vi.fn(),
+      hearScreen,
       resize: vi.fn(),
       drawingSize: () => null,
       react: vi.fn(),
@@ -176,3 +182,31 @@ it.each(["day", "sunset", "night"] as const)(
     expect(vi.mocked(useBroadcastAnalytics).mock.lastCall![0].timeOfDay).toBe(timeOfDay);
   },
 );
+
+it.each([
+  ["seat", "off", 1],
+  ["seat", "on", 0],
+  ["tv", "off", 0],
+] as const)(
+  "from the %s with announcers %s, hears a show %i times",
+  async (watching, booth, times) => {
+    const muted = { booth: booth === "off" };
+    localStorage.setItem(BROADCAST_SETTINGS_KEY, JSON.stringify({ watching, muted }));
+    await act(async () => render(stage()));
+    const ask = hearScreen.mock.lastCall![0];
+    act(() => ask("clap", 10));
+    act(() => ask("loud", 5));
+    expect(speakers.playClapAlong).toHaveBeenCalledTimes(times);
+    expect(speakers.playCrowd).toHaveBeenCalledTimes(times);
+  },
+);
+
+it.each([
+  ["home", 1, 1],
+  ["visitors", 0, 0],
+] as const)("has a fanfare when the %s bat and the screen wants noise", async (_, atBat, times) => {
+  setScoreboard.mockReturnValueOnce(true);
+  await act(async () => render(stage({ ...context, atBat })));
+  expect(speakers.playCrowd).toHaveBeenCalledWith("applause", 0.9, 1);
+  expect(speakers.playOrgan).toHaveBeenCalledTimes(times);
+});
