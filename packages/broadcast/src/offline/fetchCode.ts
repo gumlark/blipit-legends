@@ -2,6 +2,7 @@ import { CODE_CACHE } from "./cacheNames";
 import { isPage } from "./isPage";
 import type { OfflineList } from "./offlineCopy";
 import { isNewerThanPage, LIST, listIn, savedList, url } from "./offlineCopy";
+import { setPageOutdated } from "./pageVersion";
 
 /** The picture's own code, which radio never needs. */
 const PICTURE = /^assets\/broadcast\/stadium-[^/]*\.js$/;
@@ -48,6 +49,7 @@ export const fetchCode = async ({ picture }: { picture: boolean }): Promise<void
     }
     throw error;
   }
+  setPageOutdated(list !== null && isNewerThanPage(list));
   // A development server has no list, and a newer build's list does not name this page's files.
   if (!list || isNewerThanPage(list)) return;
   await Promise.all(

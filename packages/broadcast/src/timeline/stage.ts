@@ -211,12 +211,22 @@ const SHIFTED: Partial<Record<DefensivePosition, GroundPoint>> = {
   LF: [-36, -80],
 };
 
+/**
+ * Where a first baseman holds a runner: a foot at the bag, on the infield side of it. With the pitch
+ * they hop off it. The engine has them farther along the line all the while, inside the runner.
+ */
+const HOLDING: GroundPoint = [17.7, -21.9];
+const HOLDS: GroundPoint = [18.6, -18.95];
+export const HOPS_OFF_TO: GroundPoint = [17.55, -20.35];
+export const holdsRunner = ({ fielderSpots }: State): boolean =>
+  fielderSpots?.["1B"] !== undefined && distance(fielderSpots["1B"], HOLDING) < 0.1;
+
 /** Ready spot for a fielder, mirrored toward the batter's pull side when the shift is on. */
 export const fieldSpot = (position: DefensivePosition, state: State): GroundPoint => {
   const spot = FIELDER_SPOTS[position];
   if (position === "P" || position === "C") return spot;
   const known = state.fielderSpots?.[position];
-  if (known) return known;
+  if (known) return position === "1B" && holdsRunner(state) ? HOLDS : known;
   if (!state.defensiveShift) return spot;
   const batter = resolveBatterPlayerId(state, state.atBat, state.batterIndex[state.atBat]);
   if (battingSide(state, batter) === "L") return SHIFTED[position] ?? spot;

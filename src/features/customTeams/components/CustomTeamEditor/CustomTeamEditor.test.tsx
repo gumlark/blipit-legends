@@ -250,6 +250,9 @@ describe("CustomTeamEditor — edit mode", () => {
     expect(teamName.value).toBe("Existing Eagles");
     const abbrevInput = screen.getByTestId("custom-team-abbreviation-input") as HTMLInputElement;
     expect(abbrevInput.value).toBe("EXE");
+    expect(
+      screen.getByText(/Names can change any time except during a season they play in/),
+    ).toBeInTheDocument();
   });
 
   it("calls updateTeam and onSave on successful save in edit mode", async () => {

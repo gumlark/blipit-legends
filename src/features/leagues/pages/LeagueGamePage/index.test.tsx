@@ -29,8 +29,6 @@ vi.mock("@feat/leagues/utils/leagueGame", () => ({
   setUpLeagueGame: vi.fn(),
 }));
 
-const save = { id: "save_1" } as SaveRecord;
-
 vi.mock("@feat/gameplay/components/Game", () => ({
   default: function GameMock(props: {
     pendingGameSetup: ExhibitionGameSetup | null;
@@ -38,7 +36,7 @@ vi.mock("@feat/gameplay/components/Game", () => ({
     onBackToHome: () => void;
     onNewGame: () => void;
   }) {
-    const { openSave, attendance } = useGamePlace();
+    const { attendance } = useGamePlace();
     const [firstSetup] = React.useState(props.pendingGameSetup);
     return (
       <div
@@ -49,7 +47,6 @@ vi.mock("@feat/gameplay/components/Game", () => ({
         <button onClick={props.onConsumeGameSetup}>started</button>
         <button onClick={props.onBackToHome}>back</button>
         <button onClick={props.onNewGame}>after the game</button>
-        <button onClick={() => openSave?.(save, () => {})}>load a save</button>
       </div>
     );
   },
@@ -206,15 +203,6 @@ describe("LeagueGamePage", () => {
     fireEvent.click(await screen.findByText(button));
     expect(router.state.location.search).toBe("?day=3");
     expect(router.state.location.pathname).toBe("/leagues/s_1/schedule");
-  });
-
-  it("opens a loaded save on the page for saves", async () => {
-    const router = openPage({ choice: "watch" });
-    fireEvent.click(await screen.findByText("load a save"));
-    expect(router.state.location).toMatchObject({
-      pathname: "/game",
-      state: { pendingLoadSave: save, pendingGameSetup: null },
-    });
   });
 
   it("starts over for another league game", async () => {

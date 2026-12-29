@@ -11,6 +11,7 @@ import { ALTERNATES, COMMERCIALS, CREDITS } from "./phrases/commercials";
 import { readSpot, type Spot, spotLines } from "./spots";
 import { secondsFor } from "./words";
 
+/** Text for this one game, that every choice made between innings follows from. */
 export const gameOf = (state: State) => state.gameInstanceId ?? state.teamLabels.join("|");
 
 /** The commercial in the break before the half that `state` is in. */

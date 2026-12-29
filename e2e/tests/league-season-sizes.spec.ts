@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { resetAppState } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 
 test.describe("Season sizes", { tag: "@league" }, () => {
   test("a longer season counts its own days on every page", async ({ page }) => {
@@ -80,7 +81,6 @@ test.describe("Season sizes", { tag: "@league" }, () => {
 
   test("16 teams play a whole season, with playoffs in both leagues", async ({ page }) => {
     test.setTimeout(900_000);
-    page.on("dialog", (dialog) => void dialog.accept());
     await resetAppState(page);
     await page.goto("/leagues/new?mode=allAutogen");
     await page.getByRole("radio", { name: "16 teams" }).check();
@@ -96,7 +96,8 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
     await page.getByTestId("create-season-button").click();
 
-    await page.getByRole("button", { name: "Play to the playoffs" }).click();
+    await page.getByRole("button", { name: "Play to the playoffs", exact: true }).click();
+    await answerQuestion(page, "Play to the playoffs?", "Play to the playoffs");
     const bracket = page.getByTestId("playoff-bracket");
     await expect(bracket).toBeVisible({ timeout: 500_000 });
     await expect(bracket.getByRole("heading", { name: /^(Coast|West) League$/ })).toHaveCount(2);
@@ -104,7 +105,17 @@ test.describe("Season sizes", { tag: "@league" }, () => {
       await expect(page.getByTestId(`${series}-card`)).toBeVisible();
     }
 
-    await page.getByTestId("simulate-rest-button").click();
+    const simulateAll = page.getByTestId("simulate-rest-button");
+    await expect(simulateAll).toBeEnabled();
+    await simulateAll.press("Enter");
+    const question = page.getByRole("alertdialog", { name: "Simulate all games left?" });
+    await question.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(simulateAll).toBeFocused();
+    await expect(page.getByRole("link", { name: /^Game \d:/ })).toHaveCount(0);
+    await expect(page.getByTestId("champion-card")).toBeHidden();
+
+    await simulateAll.click();
+    await answerQuestion(page, "Simulate all games left?", "Simulate all");
     const champion = page.getByTestId("champion-card");
     await expect(champion).toContainText(/4–[0-3] in the final/, { timeout: 300_000 });
     await expect(page.getByText("Series that are over (6)")).toBeVisible();

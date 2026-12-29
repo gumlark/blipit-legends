@@ -1,4 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
+import type * as React from "react";
 import styled, { css } from "styled-components";
 
 import { FacePicture } from "./controlStyles";
@@ -116,13 +117,31 @@ export const Main = styled.div`
   }
 `;
 
-/** The only part that scrolls up to a tablet. Very small screens scroll everything instead. */
-export const Scroller = styled.div`
+/**
+ * Chromium leaves a field where it is when half of it shows, so the rest stays under a bar. Up to
+ * version 145 it also takes no notice of `scroll-margin` for a field that is inside the window, so
+ * a desktop, where the page itself scrolls, is moved by hand.
+ */
+const showWhole = ({ target }: React.FocusEvent) => {
+  if (!target.matches(":focus-visible")) return;
+  target.scrollIntoView?.({ block: "nearest" });
+  const margin = parseFloat(getComputedStyle(target).scrollMarginBottom) || 0;
+  const hidden = target.getBoundingClientRect().bottom + margin - window.innerHeight;
+  if (margin > 0 && hidden > 0) window.scrollBy(0, hidden);
+};
+
+/**
+ * The only part that scrolls up to a tablet. Its least height has to fit above the buttons on a
+ * phone held sideways: they lie over whatever sticks out.
+ */
+export const Scroller = styled.div.attrs({ onFocus: showWhole })`
   flex: 1 1 0;
-  min-height: 140px;
+  min-height: 64px;
   padding: 0 ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.xs};
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* What gets focus comes fully into view, with its outline. */
+  scroll-padding: ${({ theme }) => theme.spacing.lg} 0;
 
   ${mq.desktop} {
     padding: 0;

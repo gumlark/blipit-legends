@@ -4,10 +4,9 @@ import { solePoint } from "@blipit/scene3d/motion/reach";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
+import { recordedPlay } from "@test/helpers/recordedGame";
 
 import { Director } from "../director/Director";
 import { TICKS } from "./recordedBall";
@@ -50,9 +49,7 @@ const checkFirst = (actor: ActorTrack, at: number) => {
 
 // A throw past first lets the batter round first and the runner on second advance.
 it("touches all three bags on the recorded overthrow steps", async () => {
-  const game = startEngineGame(5, {}, await loadGameEngine());
-  for (let i = 0; i < 186; i++) game.pitch();
-  const event = game.events().at(-1);
+  const event = (await recordedPlay("overthrow")).at(-1);
   if (event?.kind !== "pitch" || !event.recorded?.track)
     throw Error("Expected an in-play overthrow");
   expect(event.seq).toBe(194);

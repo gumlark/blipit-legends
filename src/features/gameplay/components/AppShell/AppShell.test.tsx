@@ -101,6 +101,7 @@ function renderAppShell(initialPath = "/") {
         <Route path="/" element={<AppShell />}>
           <Route index element={<HomeRouteEl />} />
           <Route path="game" element={<GameRouteEl />} />
+          <Route path="game/league/:seasonGameId" element={<div data-testid="league-game" />} />
           <Route path="teams/*" element={<TeamsRouteEl />} />
           <Route path="exhibition/new" element={<div data-testid="exhibition-mock" />} />
           <Route path="saves" element={<SavesRouteEl />} />
@@ -347,6 +348,15 @@ describe("AppShell", () => {
     expect(screen.getByTestId("stats-page-mock")).toBeVisible();
     await user.click(screen.getByTestId("header-home"));
     expect(screen.getByTestId("home-screen-mock")).toBeVisible();
+  });
+
+  it.each([
+    ["/game", 1],
+    ["/game/league/sg_1", 0],
+  ])("offers the saves in the header except in a league game (%s)", (path, count) => {
+    renderAppShell(path);
+    expect(screen.getByTestId("header-teams")).toBeInTheDocument();
+    expect(screen.queryAllByTestId("header-saves")).toHaveLength(count);
   });
 
   it("shares live audio settings and returns keyboard focus on Escape", async () => {

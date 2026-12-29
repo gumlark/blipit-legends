@@ -56,6 +56,15 @@ test.describe("Help pages", () => {
     await expect(page.getByRole("heading", { name: "Where did my save go?" })).toBeInViewport();
   });
 
+  test("search finds how to back up", async ({ page }) => {
+    await page.goto("/help/");
+    await page.getByRole("button", { name: "Search" }).click();
+    const search = page.getByRole("dialog", { name: "Search" });
+    await search.getByRole("textbox").pressSequentially("backup");
+    await search.getByRole("link", { name: "Back up, or move to another device" }).click();
+    await expect(page).toHaveURL(/\/help\/saves\/.*#back-up-or-move-to-another-device$/);
+  });
+
   test("an unknown topic says so and leads to the topic list", async ({ page }) => {
     await page.goto("/help/no-such-page/");
     await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });

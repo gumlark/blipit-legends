@@ -74,8 +74,10 @@ describe("SavesPage", () => {
   it("renders the saves page", async () => {
     renderSavesPage();
     await waitFor(() => expect(screen.getByTestId("saves-page")).toBeInTheDocument());
-    expect(screen.getByRole("note")).toHaveTextContent(
-      "Saves stay in this browser. Importing and exporting files is currently unavailable.",
+    expect(screen.getByRole("note")).toHaveTextContent("Saves stay in this browser.");
+    expect(screen.getByRole("link", { name: "Back up or restore progress" })).toHaveAttribute(
+      "href",
+      "/recover/",
     );
   });
 

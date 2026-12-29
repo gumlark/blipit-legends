@@ -106,6 +106,14 @@ What needs more room, such as how a rule is worked out, goes into a `docs/` fold
 
 ---
 
+## Identifying a deployed build
+
+For QA, record the hostname, UTC time and the four `blipit-*` meta tags in the loaded game document. Compare these with the `build` object of a fresh `/version.json` from the same host. The document can be older than the host, especially after offline use. A different deployment ID can indicate a rebuild of the same commit. A missing field, null or unknown value is insufficient to establish equality.
+
+- `build.commit` is the full commit used to build the app, including the wrapper on production. `build.deployment` identifies the individual Vercel deployment when available.
+- `build.branch` identifies the hosting ref for master, production and numbered previews. `build.channel` distinguishes staging on master from production, PR preview, local and unknown builds. An alias can be moved. Check the loaded identity before reporting a result.
+- The existing top-level `version`, `sha` and `releases` remain release fields. In particular a production commit named `Live: abc1234` still reports `abc1234` as the release source. Staging may share that version while running a newer commit.
+
 ## Versioning
 
 The game has one version, `major.minor.patch`, in `package.json`. Everything else reads it from there: `/version.json`, analytics events, exported saves. The packages in `packages/` are private and keep their own.
@@ -122,6 +130,8 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 2. On a new branch from `master`, run `yarn release`. It takes any number of notes, so one release can hold several batches. It raises the version by the highest level among the waiting notes, moves their lines into `CHANGELOG.md` and deletes them. For a milestone, name the version: `yarn release 2.0.0`.
 3. Read the new lines and put the three that matter most to players first, because the update notice shows only those. Name the branch `release/<version>`, commit and open the pull request. Nothing else goes into it.
 4. Merge it. The Release workflow tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
+
+**Players who come back after a release** start in the version saved on their device, and get the new one when they choose "Update now" or close every BlipIt window. So that 3D still opens for them, a build for `blipit.net` or staging copies the 3D code of the 20 builds before it from the site it replaces (`scripts/broadcast/keepOldCode.ts`). `/broadcast/older.json` lists what is kept, and the download for offline play doesn't include it. If the site can't be read, the build goes on without the old code and its log on Vercel says "Earlier 3D code". Models and sounds keep their names, so an old version gets the new ones: don't change such a file in a way that the last releases can't read; give it a new name.
 
 Have one release open at a time. If a pull request with a note is merged before it, merge `master` into the release and run `yarn release` again: it adds the new lines to the same release. Once the release is merged, the workflow refuses to put it live while a note is waiting; the way out is the same, on a new `release/` branch.
 

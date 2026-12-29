@@ -23,8 +23,8 @@ const daylight = (view: FieldView, me: Runner, next: Bag): number => {
   if (next === 4 && me.from === 3 && grounder) return -0.25;
   if (next === 4) return view.outs === 2 ? -0.2 : -0.08;
   if (next === 2) return me.from === 0 ? -0.2 : 0;
-  // A triple has to be a sure thing.
-  if (me.from === 0) return view.outs === 1 ? 0.5 : 0.65;
+  // Going for three has to be close to a sure thing.
+  if (me.from === 0) return view.outs === 1 ? 0.1 : 0.25;
   if (grounder && me.from === 2 && me.touched === 2) return 0.1;
   // With one out, third base is worth the most: a fly or a grounder scores a run from there.
   return view.outs === 1 ? -0.2 : -0.1;
