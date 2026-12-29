@@ -385,7 +385,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
       onContextMenu={(event) => event.preventDefault()}
     >
       <canvas ref={canvas} aria-hidden="true" />
-      {settings.swipe && <Swipe ref={swipe} />}
+      {settings.swipe && settings.flicks && <Swipe ref={swipe} />}
       <Controls hidden={paused || hasFailed} $isLeft={side === "left"}>
         {!isAway && !outcome && (
           <PitchChoice

@@ -303,12 +303,13 @@ describe("batting", () => {
     const finger = { button: 0, pointerId: 1, pointerType: "touch", clientX: 50 };
     fireEvent.pointerDown(stage, { ...finger, clientY: 300 });
     fireEvent.pointerMove(stage, { ...finger, clientY: 180 });
+    // No line under the finger either.
+    expect(stage.querySelector("polyline")).toBeNull();
     fireEvent.pointerUp(stage, { ...finger, clientY: 180 });
     expect(swing).toHaveBeenLastCalledWith(
       expect.objectContaining({ height: "low", mayFlick: false }),
     );
     expect(steer).not.toHaveBeenCalledWith("lift");
-    expect(stage.querySelector("polyline")?.getAttribute("points") ?? "").toBe("");
     expect(JSON.parse(localStorage.getItem("battingPractice")!)).toMatchObject({
       ...{ flicks: false, height: "low" },
     });
