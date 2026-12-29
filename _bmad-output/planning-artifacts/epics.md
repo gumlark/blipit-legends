@@ -1835,4 +1835,290 @@ Every field of a saved team was locked, so a typo in a name stayed for good. The
 The browser's own question boxes, and buttons that swap sides from screen to screen, made testers unsure what a tap would do.
 
 - **Done when:** `docs/windows-and-buttons.md` holds the rules shared with the studio's other games, and deleting a team or save and leaving the team editor with unsaved changes ask in the game's own window, which follows them.
-- **Left:** The leagues pages and the question before the oldest save is replaced still use the browser's box.
+- **Left:** The [Codex dialog design swarm](league-and-staging-qa.md#dialog-design-swarm) owns the remaining seven prompts. Preserve warnings, cancellation, focus, keyboard behavior and safe rechecks. Include league batches, playoff games, existing progress, the oldest save and league rewind.
+
+## Epic 25: A first game and a season players can trust
+
+The [first-run plan](first-run-qa.md) assigns five workstreams. The [QA ledger](league-and-staging-qa.md) separates production and staging, links the active fixes and records what still needs proof. Extend [24.7](#story-247-one-standard-for-windows-and-buttons) for in-app questions.
+
+P1 covers production trust, usability, investigations and regression evidence. A P1 investigation means gather evidence before deciding what to change. P2 designs safe transfer while existing profile recovery remains available. P3 tests new depth with players before a large build.
+
+### Story 25.1: Choose a role and game speed before starting
+
+- **Owner:** Sally, first-run UX
+- **Dependencies:** Use the current setup options and the settings terms shared with 25.7. Coordinate the Broadcast settings label with #637 and #638.
+- **Done when:** Before Play, a player can choose Watch or manage a named side, compare Realistic, Brisk, Fast and Instant, and find a short, dismissible tip about the count or runners. Explain that Watch lets the computer manage, a manager gets decisions, and TV or Radio changes presentation. Point to global Settings for app preferences and backup, and Broadcast settings for Speed, Sound and available Picture controls. Explain which choices persist. Keep the existing defaults and a direct path to play.
+- **Tests:** Extend ExhibitionSetupPage and setup-window.spec.ts. Try Watch, manage home and manage away across speeds, dismiss the tip, reload and revisit. Verify the selected pace, manager prompts only for the chosen side, and keyboard access to both settings surfaces. Include the tasks in 25.4.
+
+### Story 25.2: Explain where Advance Season stops
+
+- **Owner:** Amelia, league hub
+- **Dependencies:** Use the current schedule and managed team. Coordinate terminology with 25.1. Leave simulation to the league module.
+- **Done when:** Before a managed player acts, explain “Simulate other games until your team plays next.” Show the next opponent or a saved game to continue. Stop before playing the user's game. Distinguish Simulate Next Day when no side is managed and explain completion when no fixtures remain.
+- **Tests:** Extend SeasonHomePage and league-qa-followup.spec.ts for an immediate fixture, an off day, a saved fixture, no selected team and the last day. Compare game IDs and totals before and after repeated activation. Run the full schedule once in 25.12.
+
+### Story 25.3: Show team requirements before Save
+
+- **Owner:** Amelia, team editor
+- **Dependencies:** Reuse the editor's validation rules and the summary from 24.1 and 21.16.
+- **Done when:** Mark required inputs before typing. On blur or moving between steps, explain a missing name, an invalid short name or an incomplete roster beside the relevant control. Keep city optional. Clear each message as it is fixed. Save still lists every problem together with links back to the right field or roster step. Preserve the draft.
+- **Tests:** Extend CustomTeamEditor tests and custom-team-editor-accessibility.spec.ts. For the blank fixture expect exactly four fixes covering name, short name, lineup and pitcher. Exercise whitespace, short-name length, keyboard navigation from the summary, generation, reload, correction and a single saved team.
+
+### Story 25.4: Observe a new player's first game
+
+- **Owner:** Mary, player research
+- **Dependencies:** Prepare tasks now. Use the integrated 25.1–25.3, 25.7 and 25.9 changes for the final pass.
+- **Done when:** At least one person new to Legends completes the uncoached tasks in the [session guide](first-run-qa.md#first-time-player-session). Record attempts, explanations, errors and prompts, including where they got stuck. Assign each concern to the owning story. Repeat a blocked task with a fresh participant after a fix.
+- **Tests:** Use disposable profiles and synthetic teams. Compare the participant's expected and actual role, speed, next game, manager choice and settings destination. Record an assisted completion as assisted. A scripted run does not count as this study.
+
+### Story 25.5: Measure and protect the first visible TV frame
+
+- **Owner:** Broadcast playback lead
+- **Dependencies:** Extend 15.1 and feed timings to 15.6. Start on shipped WebGL 2. Share the [measurement protocol](first-run-qa.md#first-visible-tv-frame) with #633 and #635.
+- **Done when:** Account for the interval between starting TV and seeing real game pixels. Reproduce or document the limits of the reported wait. Keep useful progress or a usable fallback visible until the first live picture, including during retry. Explain delays without exposing the play's result. Any prewarming needs measured benefit and must preserve Radio's startup, downloads and memory budget.
+- **Tests:** Extend broadcast-watch.spec.ts and broadcast-offline.spec.ts with a delayed first draw, a failed load and return to TV. Attach cold and warm measurements and a timed strip of frames. Check the first visible frame separately from the first pitch. Re-run on each eligible renderer using that team's build.
+
+### Story 25.6: Keep a pending TV or Radio switch understandable
+
+- **Owner:** Broadcast controls lead
+- **Dependencies:** Preserve the existing ViewSwitcher queue. Reuse the loading handoff from 25.5 and coordinate the shared overlay with #629 and #637.
+- **Done when:** During a play, show the destination, why the switch waits and how to cancel. Keep the cue accessible after closing More in fullscreen. Tell paused players when they need to resume. Cancel leaves the current view intact. A completed switch applies once at the safe boundary, preserves focus and game state, and offers recovery if TV cannot load.
+- **Tests:** Extend ViewSwitcher and BroadcastStage tests and the browser matrix in [Switching views](first-run-qa.md#switching-views). Verify both directions, both Radio field choices, cancellation, pause, replay, a second choice and failure. Compare against an uninterrupted control at the same play boundary.
+
+### Story 25.7: Explain what players can back up today
+
+- **Owner:** Paige, recovery guidance
+- **Dependencies:** Use the existing whole-profile recovery path and agree on global Settings wording with 25.1. No dependency on new file formats.
+- **Done when:** Teams explains that custom clubs are local to this browser or installed app, single-team transfer is unavailable and global Settings offers Back up or restore progress for the whole profile. Explain the scope and effect of restore before sending someone there. Do not offer a transfer that the installed version cannot perform.
+- **Tests:** Extend ManageTeamsScreen and the global-header navigation test. Check the recovery link online and offline, Back and cancel with unchanged teams and saves. Retain no-file-transfer.spec.ts for individual records. In 25.4 ask which data would move.
+
+### Story 25.8: Design a versioned, additive team transfer
+
+- **Owner:** Winston, storage architecture
+- **Dependencies:** Reconcile 19.12–19.14 with the shipped recovery path and LG-17–LG-21. The design can start now. Any team importer belongs to 19.14 after review of 19.13.
+- **Done when:** Approve or revise the [file contract and migration plan](first-run-qa.md#team-transfer-design) with a compatibility table, example synthetic files, failure behavior and rollback proof. Keep whole-profile backup separate. The proposal cannot silently overwrite a team, rewrite a save, activate a different profile or change existing league history.
+- **Tests:** Specify executable fixtures for round trips, duplicates, remapped links, older and unknown versions, malformed content, interrupted writes and recovery. Require passing them before enabling imports. Keep current safeguards in place until the approved feature changes their scope.
+
+### Story 25.9: Explain a manager's choice and its result
+
+- **Owner:** Buck, baseball decisions
+- **Dependencies:** Build on 24.2 and the current decision history. Use 25.1 for entry wording. Coordinate bunt examples with #632. Leave #609 paused.
+- **Done when:** For one batting and one fielding decision, say what the options attempt, what is at risk and what happens on decline or timeout. Show the choice taken and the observed result only after the play resolves. Distinguish an order from a successful outcome. Keep explanations optional, with no hidden information, new strategy or change to the decision clock.
+- **Tests:** Extend manager-mode.spec.ts and broadcast-manager-decisions.spec.ts. Cover accept, decline, timeout, pause, reload, a failed attempt and Watch. Compare the same seeded game and inputs with help open and closed. Verify one decision and one result in the correct order. Check understanding in 25.4.
+
+### Story 25.10: Test why players would come back
+
+- **Owner:** John, product discovery
+- **Dependencies:** Use 25.4 and 25.12 findings and existing stories 19.23, 19.27 and 20.1. Start only after the core flows are understood.
+- **Done when:** Evaluate season storylines, milestones, progression and finding highlights as four separate hypotheses. Record an advance, revise or stop decision for each using the [player experiments](first-run-qa.md#player-experiments). Bring an evidence-backed proposal back for prioritization before a large build.
+- **Tests:** Observe players using the existing game first. Compare one low-cost prototype per demonstrated need against that baseline. Record unaided discovery, comprehension and actual return behavior separately. A successful first highlight is part of the baseline.
+
+### Story 25.11: Protect a complete exhibition and its saves
+
+- **Owner:** Amelia, end-to-end automation
+- **Dependencies:** Start from existing fixtures. Reuse the focused cases from 25.1, 25.3, 25.6 and 25.9. Own the journey between screens.
+- **Done when:** With synthetic data, create and reopen a team, launch an exhibition, read live stats, save, reload and finish. Exercise TV and both Radio views. Reconcile the final score, box score, player totals and available highlights. Restore the same starting point and prove the same outcome without duplicate results.
+- **Tests:** Extend the [exhibition and recovery runs](first-run-qa.md#exhibition-and-recovery). Cover normal play, Instant, offline recovery and failed writes. Attach the seed, recorded choices, expected states and evidence from the run. Keep observed scores separate from fixture expectations.
+
+### Story 25.12: Follow one league through the final result
+
+- **Owner:** League QA lead
+- **Dependencies:** Extend 19.2, 19.3, 19.4, 19.22, 19.23, 19.27 and 19.28 using the [separate production and staging cases](league-and-staging-qa.md). Coordinate dialogs with 24.7.
+- **Done when:** One league runs from creation through the regular season, any configured postseason, champion and reopened season summary. Include Watch, Manager, simulation, an off day and an interrupted saved fixture. Demonstrate exactly one result per completed game and no skipped user fixture.
+- **Tests:** Run the [season checks](league-and-staging-qa.md#complete-league-season) twice with identical inputs, once uninterrupted and once after restart. Compare schedule, standings, statistics and champion. Record which rules and season size ran.
+
+### Story 25.13: Check access, sound and performance across devices
+
+- **Owner:** Release QA lead
+- **Dependencies:** Use evidence from 25.5, 25.6, 25.11 and 25.12. Feed results into 15.7, 15.10 and 15.11. Coordinate with #623, #637 and #638.
+- **Done when:** Publish the [device and accessibility matrix](first-run-qa.md#device-and-accessibility-matrix) with per-case results, device and build, evidence and named follow-up owners for failures. Mark untested items explicitly. Include human listening, assistive technology and real lower-end hardware.
+- **Tests:** Run keyboard, focus, contrast, touch, zoom, screen reader, reduced motion, audio and performance checks. Pair automated results with manual evidence. Verify recovery on device and flag settings or graphics regressions to their owning drafts.
+
+### Story 25.14: Keep FINAL on screen after changing speed
+
+- **Owner:** Broadcast graphics lead
+- **Dependencies:** Follow the two production reproductions in the [league log](league-and-staging-qa.md#production-league). Coordinate the league page with 25.12.
+- **Done when:** Instant to Realistic, Brisk or Fast cannot revive a skipped graphic or an earlier inning once FINAL is visible. Explicit highlights still work. A live speed change continues from the current play. Keep Back to schedule reachable and the final score and standings unchanged.
+- **Tests:** Reproduce with the final out and a walk-off. Test a paused final and a change while the last graphic is active. Check the overlay, scorebug, team lines and saved fixture before and after changing speed and reloading. Do not assume a presentation fault corrupted a save.
+
+### Story 25.15: Describe the champion without guessing who managed
+
+- **Owner:** League recap lead
+- **Dependencies:** Correct the claim in 19.23. Use the postseason fixtures in 25.12.
+- **Done when:** A followed champion gets a truthful congratulations even after full simulation. Avoid attributing choices without reliable evidence. Preserve runner-up, eliminated team, spectator and historical summaries.
+- **Tests:** Exercise a mixed season and a simulated sweep, a non-qualifier, a team losing the final, no selected team and a reload after starting Season 2. Match names, records and championship history.
+
+### Story 25.16: Distinguish a running build from a published release
+
+- **Owner:** Build and release lead
+- **Dependencies:** Use the existing release stamp and Git deployment metadata. No deployment as part of QA.
+- **Done when:** Keep the version, release reference, update notices and saved app version stable. Make the actual revision and source branch distinguishable for staging, production and previews, including a production wrapper commit. Identify unknown metadata explicitly. Compare the loaded copy with the hosted build without modifying saves.
+- **Tests:** Use two builds of one release, a production Live commit, detached or missing Git metadata and offline use. Verify no stale service worker or HTML fallback answers the build metadata request. Record build provenance separately for each environment in the [QA ledger](league-and-staging-qa.md).
+
+### Story 25.17: Protect saved player and club edits
+
+- **Owner:** Editor regression lead
+- **Dependencies:** Extend 12.2, 21.1, 21.16 and 24.6 using the [staging editor sample](league-and-staging-qa.md#staging-team-editor).
+- **Done when:** Test the 180-point cap, main-rating locks, editable fields, height, build and estimated weight, both uniforms, generated short name and player and club rename across reopen. Preserve the existing contract.
+- **Tests:** Add deterministic cases to stat-budget.spec.ts, team-colors.spec.ts and TeamColors tests. Wait for settled previews. Check the roster, tile and reopened editor, including an invalid save followed by correction.
+
+### Story 25.18: Align Short name and City
+
+- **Owner:** Team editor layout lead
+- **Dependencies:** Use 21.16 and coordinate inline errors with 25.3.
+- **Done when:** Remove the unintended fieldset outline without losing disabled or focus semantics. Inputs align when labels wrap or an error appears. Narrow layouts stack in reading order.
+- **Tests:** Check 320, 390, 844, 1023, 1024 and 1280 CSS pixels, doubled text, keyboard focus, errors, locked team, tap size and contrast. Compare field bounds and styling against the surrounding editor.
+
+### Story 25.19: Keep the whole player in view and the glove clear
+
+- **Owner:** Editor 3D lead
+- **Dependencies:** Build on 12.2, 12.3 and 21.16. Confine changes to the editor preview.
+- **Done when:** Fit the head and cap in the default Body view at every allowed height. Preserve deliberate zoom. Measure thigh and glove mesh clearance on both sides in Gear. Resolve confirmed penetration and use a natural resting pose. Distinguish silhouette overlap from a mesh collision.
+- **Tests:** Exercise both throwing hands, catcher, first base, infield, outfield and pitcher, at height and build extremes. Inspect front, side and three-quarter views, Home and Road, reset, rotate and resize. Compare skinned geometry as well as pixels.
+
+### Story 25.20: Inspect leg shape, motion and umpire transitions
+
+- **Owner:** Animation lead
+- **Dependencies:** Extend 12.2 and 12.5 using the [staging TV observations](league-and-staging-qa.md#staging-tv). No renderer fork.
+- **Done when:** Compare the jog, batter, pitcher and catcher with baseball reference footage. Isolate proportions, uniform fit, deformation and camera perspective. Inspect umpire transitions independently. Record evidence for each before scheduling a change.
+- **Tests:** Sample planted and swinging legs across a stride, both body sides and builds. Check stance transitions frame by frame for a bind pose or discontinuity. Retain the actual poses and timing when comparing images.
+
+### Story 25.21: Trace the crowd cut after a foul
+
+- **Owner:** Stadium animation lead
+- **Dependencies:** Use the same locator as 25.20 and keep the test independent of both WebGPU branches.
+- **Done when:** Identify the shot and its time window. Inspect seat placement, foot support, row offsets and body overlap during the cut. Separate genuine intersections from perspective. Record an exact reproduction or the missing evidence.
+- **Tests:** Compare ordinary crowd staging and a foul landing near occupied seats through approach, scramble and reset. Measure separation and check for sliding or simultaneous pose jumps, including transitions between levels of detail.
+
+### Story 25.22: Make stats, the game seed and hidden pitches easy to find
+
+- **Owner:** Game details UX lead
+- **Dependencies:** Revisit the collapsed layout of 24.5 with #629. Coordinate with 25.23 on announcements.
+- **Done when:** Compare open by default with always open, including the space needed for live controls. Make the disclosure and seed obvious. Distinguish no events from no completed plays with hidden pitches. Make the filter, heading styles and capitalization consistent with Batting Stats and Umpires.
+- **Tests:** Before the first completed appearance, verify a foul and swinging strike are discoverable. Toggle both ways, finish the appearance and reload. Test focus, hidden future results, keyboard, zoom and narrow phone layouts with a first-time player.
+
+### Story 25.23: Make the last pitch clear without duplicate announcements
+
+- **Owner:** Broadcast accessibility lead
+- **Dependencies:** Coordinate with 25.22 and 15.11. Use the existing revealed event.
+- **Done when:** Document the current badge, position, duration and pause behavior. Keep a visible result available to silent viewers. Evaluate a visual option when commentary conveys the same result. Ensure one accessible result per revealed pitch.
+- **Tests:** Test all audio and caption combinations, paused and rapid pitches, display changes and replay. Check with screen readers and people who rely on text. Verify the score, caption and result stay clear of each other.
+
+### Story 25.24: Check the batter’s neckline and jersey silhouette in motion
+
+- **Owner:** Character art and rigging lead
+- **Dependencies:** Share the 25.20 pose sample with the #633 and #635 renderer leads. Start on the current WebGL 2 path.
+- **Done when:** Isolate collar, jersey, undershirt and skin across a whole movement. Separate geometric intrusion, seam gaps, depth or light artifacts and the shirt outline. Assign the fix at the first layer where the defect appears.
+- **Tests:** Compare front, side and rear views before and throughout a bat lift, stance, swing and return. Test both hands, builds, uniform colors and detail changes. Inspect silhouette and seam clearance with neutral lighting, then compare matched frames on each supported renderer.
+
+### Story 25.25: Explain the picture settings and actual resolution
+
+- **Owner:** Display settings lead
+- **Dependencies:** Use #637 for guidance and #638 for controls and tests. Share the sizing contract with #633 and #635.
+- **Done when:** Distinguish effects and detail from 3D render scale. Say that 100% uses the selected preset’s starting size, which can differ from native pixels. Show actual drawing width and height and flag automatic reductions and safe limits. Explain how lowering scale trades sharpness for smoother motion.
+- **Tests:** Verify real drawing dimensions at each scale with zoom, DPR changes, resize, pause, fullscreen and automatic reductions. Test accessible labels without live chatter. Confirm game timing, audio, readable detail and input on a desktop and lower-end phone before sign-off.
+
+### Story 25.26: Make the shelf gloves look like fielding gloves
+
+- **Owner:** Ballpark props lead
+- **Dependencies:** Use the dugout cut in the staging ledger. Leave wearable models to 25.19.
+- **Done when:** Shelf props read as used leather gloves from the actual camera, with a pocket, thumb, fingers, web and natural support. Keep the existing park budget.
+- **Tests:** Check geometry, normals, visible side, shelf contact and triangle cost. Inspect both dugouts in day and night at low and Ultra with players in front.
+
+### Story 25.27: Review spectator clapping
+
+- **Owner:** Crowd animation lead
+- **Dependencies:** Use an applause shot independently of the seat movement in 25.21.
+- **Done when:** Capture a complete clap cycle and its transition with spectators in neighboring seats. Compare timing, palm contact, variation and pose against reference before proposing a fix.
+- **Tests:** Review several spectators at normal speed and frame by frame. Compare detail changes, replay and reduced motion.
+
+### Story 25.28: Verify apparent thumb and leg contact
+
+- **Owner:** Player rigging lead
+- **Dependencies:** Identify the player and action around the bottom-first transition. Separate from 25.19 and the general leg shape in 25.20.
+- **Done when:** Record a time window, inspect hand and thigh surfaces and classify overlap, occlusion or insufficient evidence.
+- **Tests:** Check both hands, poses before and after the cut, two angles and the solved thumb against the skinned pants.
+
+### Story 25.29: Check the catcher’s turn
+
+- **Owner:** Catcher animation lead
+- **Dependencies:** Find the transition in the staging capture. Keep the face assessment separate.
+- **Done when:** Determine whether a rapid turn reflects play direction, a pose discontinuity, a cut or another cause. Document the evidence before editing.
+- **Tests:** Sample torso, head, feet and facing across the turn and return at normal speed and slow replay, then check adjacent camera shots.
+
+### Story 25.30: Review the catcher’s face at Ultra
+
+- **Owner:** Character art lead
+- **Dependencies:** Match the Ultra shot and camera distance, independently of 25.29.
+- **Done when:** Identify what makes the face read as a flat picture. Compare depth, expression, head rotation, mask, lighting and texture at fixed geometry.
+- **Tests:** Review front and oblique views in motion and pause, compare detail tiers and record any actual asset fallback.
+
+### Story 25.31: Check Jensen’s neck while crouched and looking up
+
+- **Owner:** Rigging lead
+- **Dependencies:** Locate the rear pre-pitch close-up at Ultra. No close-up screenshot has been captured.
+- **Done when:** Reproduce the look up from a crouch and document visible continuity of neck, head and shoulders. Record the view and angles before proposing a cause.
+- **Tests:** Review entry, hold, head movement and exit in side and rear views at real speed and frame by frame.
+
+### Story 25.32: Review Jensen’s pitching motion
+
+- **Owner:** Pitch animation lead
+- **Dependencies:** Use the pitch following the 25.31 shot if available. Keep delivery timing separate from face and neck appearance.
+- **Done when:** Compare the delivery with real pitching references. Describe which phases, if any, look unusual. Retain the runner as a motion control.
+- **Tests:** Track set, leg lift, stride, plant, release and follow-through at normal speed and in slow motion, from fixed and broadcast cameras.
+
+### Story 25.33: Review leg appearance across the roster
+
+- **Owner:** Character art lead
+- **Dependencies:** Use the same samples as 25.20. Own the static outline and fabric comparison, while animation owns motion.
+- **Done when:** Check the rear silhouette described as two rigid separate legs across roles, body types and stances. Report whether the same appearance is present in matched plain and striped uniforms.
+- **Tests:** Hold camera, pose, lighting and player fixed while swapping uniforms. Compare hip-to-thigh continuity and full leg outline on batter, pitcher, runner, fielders and catcher.
+
+### Story 25.34: Inspect flat-looking faces under batting helmets
+
+- **Owner:** Character shading lead
+- **Dependencies:** Compare against the separate catcher report 25.30. Use Ultra first.
+- **Done when:** Document depth, light, detail and motion of faces with and without helmets. Isolate any differences before choosing a fix.
+- **Tests:** Check multiple batters and face types, helmet shade and orientation, front and profile shots and detail transitions.
+
+### Story 25.35: Assess uniform variation at the waist
+
+- **Owner:** Uniform art lead
+- **Dependencies:** Review after the fit investigation in 25.24. Preserve team uniform rules.
+- **Done when:** Compare tucks across the field. If visual repetition is confirmed, test subtle variations that keep the jersey tucked without clipping belts or obscuring numbers.
+- **Tests:** Compare multiple players at rest, running and batting. Repeat with different body shapes and identical uniform settings.
+
+### Story 25.36: Check the apparent missing part of Jensen’s left arm
+
+- **Owner:** Character rendering lead
+- **Dependencies:** Use the Ultra close-up immediately before Turner’s first pitch in the bottom of the first. Keep this forward-looking shot separate from the crouched look up in 25.31.
+- **Done when:** Identify which camera, mesh and detail level drew the arm. Document whether anything is actually missing, occluded or clipped. Use the later circled frame and compare other pitchers.
+- **Tests:** Step into and out of the shot from both sides. Compare the posed arm and sleeve from a second camera. Check depth, near plane, culling, triangle winding, skinning, draw ranges, detail changes and possible foreground blockers one at a time.
+
+### Story 25.37: Check Young’s side-tracking walk-up
+
+- **Owner:** Playback and camera lead
+- **Dependencies:** Ultra, bottom first, following Turner’s strikeout.
+- **Done when:** Separate actor movement, camera tracking and frame delivery. Identify the irregularity or report what evidence is missing.
+- **Tests:** Match world, camera and projected foot positions to frame timestamps. Compare fixed and tracking views at 1× and paused steps.
+
+### Story 25.38: Check Young’s horizontal stretch grip
+
+- **Owner:** Batting motion lead
+- **Dependencies:** Inspect the pre-bat stretch, separately from the walk-up. No screenshot.
+- **Done when:** Identify the active motion and check both grips against the rendered handle and barrel through turns and release.
+- **Tests:** Sample both hands, finger closure and bat transform through entry and exit. Compare left and right batters and body sizes.
+
+### Story 25.39: Inspect the catcher immediately after the return throw
+
+- **Owner:** Catcher animation lead
+- **Dependencies:** Bottom first, called strike. Use the return to the mound and the next transition, independently of the umpire.
+- **Done when:** Document the T-like stance and apparent shoulder gap or identify missing evidence. Distinguish occlusion from deformation and a rest-pose flash.
+- **Tests:** Track the actual release to the next ready pose, including a cut. Check both shoulders and protector, visible triangles, actor reuse and replay from multiple angles.
+
+### Story 25.40: Isolate how build, clothing and joint controls affect the silhouette
+
+- **Owner:** Character engineering lead
+- **Dependencies:** Use [the source and measurement handoff](league-and-staging-qa.md#what-gives-a-limb-its-shape) to support 25.20, 25.24, 25.33 and 25.36.
+- **Done when:** Record which geometry changes with the belly, muscle, leg shaping and joint controls. Distinguish animation bones from physics proxies and visible anatomy. Recommend a change only after matched comparisons.
+- **Tests:** Vary one influence at a time on a frozen skeleton. Compare bent and straight poses, normals, contact, contour and draw cost, then test motion without altering game outcomes.

@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-22T14:35:00.000Z"
+last_updated: "2026-12-29T02:04:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1288,9 +1288,217 @@ development_status:
 
   24-7-one-standard-for-windows-and-buttons:
     status: review
-    priority: P2
-    description: "One standard for windows and buttons. Story 24.7"
+    priority: P1
+    description: "Story 24.7: Codex design swarm for all seven remaining native questions. See league-and-staging-qa.md."
 
   epic-24-retrospective:
     status: optional
     description: "Epic 24 retrospective"
+
+  epic-25:
+    status: in-progress
+    description: "A first game and a season players can trust. See first-run-qa.md and league-and-staging-qa.md."
+
+  25-1-choose-a-role-and-game-speed:
+    status: backlog
+    priority: P1
+    description: "Story 25.1: Explain role, pace, tips and the two settings menus before play."
+
+  25-2-explain-advance-season:
+    status: backlog
+    priority: P1
+    description: "Story 25.2: Explain the next fixture and protect a game already in progress."
+
+  25-3-show-required-team-fields-early:
+    status: backlog
+    priority: P1
+    description: "Story 25.3: Add early, accessible errors while preserving the four-fix blank-team summary."
+
+  25-4-observe-a-first-game:
+    status: backlog
+    priority: P1
+    description: "Story 25.4: Check comprehension with a real first-time player and retest obstacles."
+
+  25-5-measure-first-visible-tv-frame:
+    status: backlog
+    priority: P1
+    description: "Story 25.5: Investigate the reported ten-second wait and brief black canvas."
+
+  25-6-make-queued-view-switches-clear:
+    status: backlog
+    priority: P1
+    description: "Story 25.6: Keep queued destination, wait reason and cancellation reachable."
+
+  25-7-explain-local-teams-and-backup:
+    status: backlog
+    priority: P1
+    description: "Story 25.7: Make the whole-profile backup discoverable without promising individual transfers."
+
+  25-8-specify-safe-team-import:
+    status: backlog
+    priority: P2
+    description: "Story 25.8: Design additive team files and compatibility tests under 19.14."
+
+  25-9-explain-manager-consequences:
+    status: backlog
+    priority: P1
+    description: "Story 25.9: Make existing manager decisions and consequences legible."
+
+  25-10-test-reasons-to-return:
+    status: backlog
+    priority: P3
+    description: "Story 25.10: LATER: after 25.4 and 25.12, validate retention concepts with players before building."
+
+  25-11-regress-exhibition-and-recovery:
+    status: backlog
+    priority: P1
+    description: "Story 25.11: Add repeatable exhibition, stats, recovery and highlight checks."
+
+  25-12-regress-one-complete-season:
+    status: in-progress
+    priority: P1
+    description: "Story 25.12: Verify league continuity, recovery and season totals from setup through the final."
+
+  25-13-qualify-access-sound-and-performance:
+    status: backlog
+    priority: P1
+    description: "Story 25.13: Collect human audio, accessibility, mobile and lower-end device evidence."
+
+  25-14-protect-final-after-speed-change:
+    status: in-progress
+    priority: P1
+    description: "Story 25.14: Prevent a speed change from replaying the ninth inning after FINAL."
+
+  25-15-tell-the-truth-about-the-champion:
+    status: in-progress
+    priority: P1
+    description: "Story 25.15: Remove the unsupported claim of managing every game."
+
+  25-16-identify-the-deployed-build:
+    status: in-progress
+    priority: P1
+    description: "Story 25.16: Separate deployed build identity from release version."
+
+  25-17-protect-saved-editor-changes:
+    status: in-progress
+    priority: P1
+    description: "Story 25.17: Lock in the passing editor checks with repeatable tests."
+
+  25-18-align-team-name-fields:
+    status: in-progress
+    priority: P1
+    description: "Story 25.18: Remove the bright frame and align the two inputs."
+
+  25-19-fit-editor-models-and-gloves:
+    status: in-progress
+    priority: P1
+    description: "Story 25.19: Check tall-player framing and glove-to-thigh clearance."
+
+  25-20-inspect-player-and-umpire-motion:
+    status: in-progress
+    priority: P1
+    description: "Story 25.20: Investigate the lanky appearance and apparent T-pose without assuming the cause."
+
+  25-21-trace-foul-crowd-cut:
+    status: in-progress
+    priority: P1
+    description: "Story 25.21: Investigate floating or merging spectators after a foul."
+
+  25-22-make-pitch-history-discoverable:
+    status: in-progress
+    priority: P1
+    description: "Story 25.22: Review the default fold, seed location, heading styles and pitch filter."
+
+  25-23-make-pitch-results-accessible:
+    status: in-progress
+    priority: P1
+    description: "Story 25.23: Evaluate the pitch badge alongside captions, audio and screen readers."
+
+  25-24-inspect-jersey-collar-in-motion:
+    status: in-progress
+    priority: P1
+    description: "Story 25.24: Trace the uneven collar and squared-off shirt without assuming a GPU change fixes either."
+
+  25-25-explain-picture-quality-and-scale:
+    status: in-progress
+    priority: P1
+    description: "Story 25.25: Clarify quality, render scale and current pixel dimensions in #637 and #638."
+
+  epic-25-retrospective:
+    status: optional
+    description: "Epic 25 retrospective"
+
+  25-26-dugout-leather-gloves:
+    status: in-progress
+    priority: P1
+    description: "Story 25.26: Correct the trophy-like shelf gloves seen before Davis batted."
+
+  25-27-review-spectator-applause:
+    status: backlog
+    priority: P3
+    description: "Story 25.27: LATER: review clapping that looked unreal in a brief staging cut."
+
+  25-28-inspect-thumb-and-leg:
+    status: backlog
+    priority: P2
+    description: "Story 25.28: Check an apparent thumb through a leg in staging."
+
+  25-29-review-catcher-turn:
+    status: backlog
+    priority: P2
+    description: "Story 25.29: Investigate an odd catcher turn reported in staging."
+
+  25-30-review-catcher-face:
+    status: backlog
+    priority: P2
+    description: "Story 25.30: Investigate a flat-looking catcher face at Ultra."
+
+  25-31-inspect-jensen-neck:
+    status: backlog
+    priority: P2
+    description: "Story 25.31: Jensen’s neck looked twisted while crouched and looking UP before a pitch."
+
+  25-32-inspect-jensen-delivery:
+    status: backlog
+    priority: P2
+    description: "Story 25.32: The pitcher’s motion looked odd. The runner’s movement looked fine in this comparison."
+
+  25-33-compare-leg-silhouettes:
+    status: backlog
+    priority: P2
+    description: "Story 25.33: The robotic look was reported across players. Pinstripes seemed to mask it more."
+
+  25-34-review-helmeted-faces:
+    status: backlog
+    priority: P2
+    description: "Story 25.34: Helmeted batters’ faces looked flat at Ultra."
+
+  25-35-compare-jersey-tucks:
+    status: backlog
+    priority: P3
+    description: "Story 25.35: LATER: the user felt every player’s shirt was tucked in exactly the same way."
+
+  25-36-check-jensen-left-arm:
+    status: backlog
+    priority: P2
+    description: "Story 25.36: Inspect the apparent triangular gap in Jensen’s left arm before Turner’s first pitch."
+
+  25-37-trace-young-walkup:
+    status: backlog
+    priority: P2
+    description: "Story 25.37: Investigate the reported side-on jitter."
+
+  25-38-trace-stretch-grip:
+    status: backlog
+    priority: P2
+    description: "Story 25.38: Verify the apparent bat through a hand during a horizontal stretch."
+
+  25-39-trace-catcher-toss:
+    status: backlog
+    priority: P1
+    description: "Story 25.39: Check for shoulder loss and a brief spread-arm pose immediately after throwing back."
+
+  25-40-test-garment-and-rig-contributions:
+    status: backlog
+    priority: P1
+    description: "Story 25.40: Test the missing muscle or internal support hypothesis against the actual rig and clothing."
