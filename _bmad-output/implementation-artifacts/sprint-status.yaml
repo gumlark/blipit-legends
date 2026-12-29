@@ -809,7 +809,7 @@ development_status:
   18-21-checked-swings-foul-tips-and-kinds-of-fouls:
     status: review
     priority: P2
-    description: "Story 18.21: Built at 448f6a2bf, on top of 18.26. Being reviewed. Then 18.7 can start"
+    description: "Story 18.21: Reviewed at 448f6a2bf: two fixes before it merges, since the announcers say something else than the play-by-play and a test is missing. Then 18.7 can start"
 
   18-22-the-owner-watches-a-full-game-on-the-new-engine:
     status: done
@@ -831,12 +831,12 @@ development_status:
   18-26-a-green-light-at-three-balls-and-no-strikes:
     status: review
     priority: P1
-    description: "Story 18.26: Fixed after its review, at c319dc096. The fixes are being read"
+    description: "Story 18.26: Reviewed with its fixes at c319dc096, ready for a batch"
 
   18-27-replay-the-plays-the-owner-reported-on-december-27:
     status: review
     priority: P1
-    description: "Story 18.27: Results are in the story. The fielding fixes are at c319dc096 with 18.26, and are being read"
+    description: "Story 18.27: Results are in the story. The fielding fixes were reviewed at c319dc096 with 18.26, ready for a batch"
 
   18-28-study-five-big-league-seasons-with-video:
     status: backlog
@@ -1393,9 +1393,9 @@ development_status:
     description: "Story 25.4: Check comprehension with a real first-time player and retest obstacles."
 
   25-5-measure-first-visible-tv-frame:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 25.5: Investigate the reported ten-second wait and brief black canvas."
+    description: "Story 25.5: One loading screen until the game is drawn, at baaef95cd, with the merge thread. Real phones and graphics cards are not measured"
 
   25-6-make-queued-view-switches-clear:
     status: backlog
@@ -1413,9 +1413,9 @@ development_status:
     description: "Story 25.8: Design additive team files and compatibility tests under 19.14."
 
   25-9-explain-manager-consequences:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 25.9: Being built"
+    description: "Story 25.9: Built and reviewed at f73001624, with the merge thread, on top of 25.1. Whether players understand it is checked in 25.4"
 
   25-10-test-reasons-to-return:
     status: backlog
@@ -1488,9 +1488,9 @@ development_status:
     description: "Story 25.23: Evaluate the pitch badge alongside captions, audio and screen readers."
 
   25-24-inspect-jersey-collar-in-motion:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 25.24: Trace the uneven collar and squared-off shirt without assuming a GPU change fixes either."
+    description: "Story 25.24: Built and reviewed at ce3e362e4, with the merge thread. The collar had bone weights and build shapes of its own, so the shirt came through it. The squared shoulders come from the pose of the swing"
 
   25-25-explain-picture-quality-and-scale:
     status: in-progress
@@ -1537,9 +1537,9 @@ development_status:
     description: "Story 25.32: The pitcher’s motion looked odd. The runner’s movement looked fine in this comparison."
 
   25-33-compare-leg-silhouettes:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 25.33: The robotic look was reported across players. Pinstripes seemed to mask it more."
+    description: "Story 25.33: Built and reviewed at ce3e362e4, with the merge thread. Thighs were drawn too thin at the top, in plain pants and pinstripes alike"
 
   25-34-review-helmeted-faces:
     status: backlog
@@ -1552,9 +1552,9 @@ development_status:
     description: "Story 25.35: LATER: the user felt every player’s shirt was tucked in exactly the same way."
 
   25-36-check-jensen-left-arm:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 25.36: Inspect the apparent triangular gap in Jensen’s left arm before Turner’s first pitch."
+    description: "Story 25.36: Built and reviewed at ce3e362e4, with the merge thread. The triangle is open air between body, cuff and forearm. Bits of skin at the end of the sleeve were real"
 
   25-37-trace-young-walkup:
     status: backlog
@@ -1572,6 +1572,6 @@ development_status:
     description: "Story 25.39: Check for shoulder loss and a brief spread-arm pose immediately after throwing back."
 
   25-40-test-garment-and-rig-contributions:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 25.40: Test the missing muscle or internal support hypothesis against the actual rig and clothing."
+    description: "Story 25.40: Built and reviewed at ce3e362e4, with the merge thread. No muscle or support was missing. See How the clothes stay together in packages/scene3d/README.md"
