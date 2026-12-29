@@ -56,6 +56,11 @@ export interface StadiumAudio {
     lines: Promise<string[] | null>,
     options: { maxDuration: number; onLine?: (line: number | null) => void },
   ): void;
+  /**
+   * The organist leads the park in clapping for up to `seconds`. The number for the break waits
+   * until it is over, and is left out if little of the break remains.
+   */
+  playClapAlong(seconds: number): void;
   /** Fade whatever the organ is playing, e.g. as the pitcher comes set. */
   fadeOrgan(seconds: number): void;
   /**

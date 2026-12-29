@@ -4,7 +4,7 @@ import { answerNoise, answerScreen } from "./crowdAnswers";
 
 const park = () => ({
   stands: { react: vi.fn() },
-  speakers: { playCrowd: vi.fn(), playOrgan: vi.fn(() => 3) },
+  speakers: { playCrowd: vi.fn(), playOrgan: vi.fn(() => 3), playClapAlong: vi.fn() },
 });
 
 it("answers a call for noise, with a fanfare for a rally when there is time", () => {
@@ -25,7 +25,7 @@ it("gets louder with the needle, and claps to the organ until the show is over",
   const loudness = speakers.playCrowd.mock.calls.map((call: unknown[]) => call[1] as number);
   expect(loudness).toEqual([...loudness].sort((a, b) => a - b));
   answerScreen(stands, speakers, { call: "clap", seconds: 13.6 });
-  expect(speakers.playOrgan).toHaveBeenCalledWith("clap", { maxDuration: 13 });
+  expect(speakers.playClapAlong).toHaveBeenCalledWith(13);
 });
 
 it("is only seen on the air, where the announcers have the break", () => {

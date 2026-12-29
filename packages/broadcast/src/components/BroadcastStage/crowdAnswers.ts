@@ -5,7 +5,7 @@ import type { StadiumAudio } from "../../audio/types";
 import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
 
 type Stands = Pick<BroadcastScene, "react">;
-type Speakers = Pick<StadiumAudio, "playCrowd" | "playOrgan">;
+type Speakers = Pick<StadiumAudio, "playCrowd" | "playOrgan" | "playClapAlong">;
 
 /** Longest fanfare that fits between two pitches. */
 const FANFARE_SECONDS = 6;
@@ -41,6 +41,6 @@ export const answerScreen = (
   { call, seconds }: { call: ScreenCall; seconds: number },
 ): void => {
   // The stands clap by themselves to whatever the organ plays.
-  if (call === "clap") speakers?.playOrgan("clap", { maxDuration: seconds - LAST_NOTE });
+  if (call === "clap") speakers?.playClapAlong(seconds - LAST_NOTE);
   else all(stands, speakers, ...LOUDNESS[call]);
 };

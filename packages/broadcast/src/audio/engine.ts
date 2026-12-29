@@ -152,9 +152,22 @@ export const createEngine = (options: EngineOptions): Engine => {
   const commercial = createSounding(ctx);
   /** Goes up with every number that ends, so a commercial that arrives late stays out. */
   let program = 0;
+  /** When the organ's number for the break has to be over, and whether a clap-along holds it up. */
+  let breakEnds = 0;
+  let clapping = false;
   const stopCommercial = (seconds: number): void => {
     program++;
+    clapping = false;
     commercial.flush(seconds);
+  };
+
+  /** Runs `then` on the audio clock, which a pause stops, unless the number has ended by then. */
+  const during = (when: number, then: () => void): void => {
+    const source = ctx.createBufferSource();
+    source.buffer = ctx.createBuffer(1, Math.ceil(CUE_SECONDS * ctx.sampleRate), ctx.sampleRate);
+    const mine = program;
+    const onEnd = () => !disposed && mine === program && then();
+    ceremony.start(source, { gain: 0, destination: mixer.organInput, when, onEnd });
   };
 
   const fadeOrgan = (seconds: number): void => {
@@ -277,6 +290,8 @@ export const createEngine = (options: EngineOptions): Engine => {
       crowd.react(reaction, intensity, favors);
     },
     playOrgan: (piece, { maxDuration, walkUp = null }) => {
+      if (piece === "half_inning") breakEnds = ctx.currentTime + maxDuration;
+      if (piece === "half_inning" && clapping) return 0;
       const notice = REPERTOIRE[piece].some(({ claps }) => claps) ? CLAP_NOTICE : NOTICE;
       const start = ctx.currentTime + notice;
       fadeOrgan(SKIP_FADE);
@@ -326,6 +341,16 @@ export const createEngine = (options: EngineOptions): Engine => {
         sung: tune.sung === true,
       });
       return Math.max(0, tuneEnds - ctx.currentTime);
+    },
+    playClapAlong: (seconds) => {
+      const lasts = engine.playOrgan("clap", { maxDuration: seconds });
+      if (!lasts) return;
+      clapping = true;
+      during(ctx.currentTime + lasts, () => {
+        clapping = false;
+        const left = breakEnds - ctx.currentTime;
+        if (left > MIN_MUSIC_AFTER_BREAK) engine.playOrgan("half_inning", { maxDuration: left });
+      });
     },
     playCommercial: (wanted, { maxDuration, onLine }) => {
       // Counted from here, however long the recordings take to arrive.
