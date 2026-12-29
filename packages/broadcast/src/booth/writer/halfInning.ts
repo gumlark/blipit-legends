@@ -1,9 +1,11 @@
 import type { State } from "@feat/gameplay/context/index";
 
+import { fnv1a } from "@storage/hash";
+
 import type { BoothLine } from "../types";
 import { gameMoments } from "./banter/moments";
 import type { Moment } from "./banter/parse";
-import { commercial } from "./commercials";
+import { commercial, gameOf } from "./commercials";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
@@ -15,6 +17,10 @@ import { buildView } from "./view";
 import { plural, secondsFor } from "./words";
 
 /** The longer waits: between halves, and the seventh-inning stretch. */
+
+/** Three quick outs happen in nearly every game, so Jim remarks on them in one game of three. */
+const likesQuiet = (state: State): boolean =>
+  parseInt(fnv1a(`${gameOf(state)}|quiet inning`), 16) % 3 === 0;
 
 export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
   const { deck } = booth;
@@ -87,7 +93,13 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
       ? [BREAK.TIED_BREAK]
       : []),
     ...(presented.inning > 4 && away + home === 0 ? [BREAK.SCORELESS_BREAK] : []),
-    ...(quiet && booth.memory.retiredInARow(next) >= 3 ? [BREAK.QUIET_BREAK] : []),
+    // An error isn't in the play log, so count who came up as well as who got on.
+    ...(quiet &&
+    booth.memory.retiredInARow(next) >= 3 &&
+    booth.memory.battersThisHalf() === 3 &&
+    likesQuiet(presented)
+      ? [BREAK.QUIET_BREAK]
+      : []),
   ].filter((line) => !deck.hasTold(line));
   if (!ideas.some((idea) => deck.offers([idea], "color"))) return [...summary, ...nextUp];
   const thought = deck.draw(

@@ -13,6 +13,13 @@
 "give a big target hold it still": [
 "0416e8def97d"
 ],
+"give me a start like that and i'll carry the bags": [
+"21f8f5ffe8e0"
+],
+"glad to be here my knees like this job walt": [
+"fb0778d18b15",
+"10b69b8fd3ec"
+],
 "good read no hesitation at all": [
 "3c61c09dba39"
 ],
@@ -28,17 +35,30 @@
 "hit by the pitch no argument he takes his base": [
 "9c81d466e5cf"
 ],
+"i always circled the ninth spot that's a chance to turn the lineup over": [
+"501acd30d146"
+],
 "i caught a knuckleball once": [
 "567116287f20"
 ],
 "i caught those nicely too": [
 "0590691b19ef"
 ],
+"i loved innings like that you get to the dugout and your water's still cold": [
+"67afed32f63f"
+],
 "i made that out so often my dad numbered them": [
 "f8795a235d4f"
 ],
 "i'd stare at my bat after those": [
 "dd439da9605a"
+],
+"i'll stand walt singing costs extra": [
+"8f3eae3069ef",
+"928b5a00a824"
+],
+"i've got it": [
+"1ad4de10c181"
 ],
 "i've kept the menus": [
 "1a77ef8a5ba2"
@@ -58,8 +78,28 @@
 "not with dot listening": [
 "7d7a762d9aac"
 ],
+"off the bench i'd get my timing watching from the steps": [
+"ccd871c2e05f"
+],
+"one run walt you'll be going through that scorebook all night": [
+"0326c4393f5f"
+],
+"save me this seat walt": [
+"5d9529cd756e"
+],
+"thanks for the company walt i enjoyed that": [
+"355a7f5e7c5a",
+"4b38554b652e"
+],
 "thanks walt i still duck when a foul ball comes straight back": [
 "2935a76bd02b"
+],
+"that first trip through i'm watching who takes a strike": [
+"49b07c853219"
+],
+"that last zero's the one you want to hang on to": [
+"91fbb8f3efc2",
+"bec3e9aaea5a"
 ],
 "that was so quick my nachos are still hot": [
 "0e83c7eed6df"
@@ -73,11 +113,17 @@
 "the rest i chased": [
 "6fcc311f975f"
 ],
+"they came all the way back walt that's a loud dugout": [
+"a60b9096ef1e"
+],
 "they'd like that one back": [
 "f110d5c8d57c"
 ],
 "those cost a pitcher dinner gus owes me nine": [
 "bc7e563db242"
+],
+"tie game walt i'm checking who's left on the bench": [
+"5bd1970d58c0"
 ],
 "two words you're getting better": [
 "42fd2f210986"
@@ -1128,9 +1174,12 @@
 "everybody heard that": "ec38e92d0d0b",
 "first thing i watch is how often the catcher has to move that mitt": "b594625d58b3",
 "for two": "5c61f7fe393a",
+"fresh arm different look that's the idea": "81a70cf6ee8b",
 "full count i'd set up late hitters listen for you": "edaf0cbc0607",
 "give a big target hold it still": "5839126b7690",
 "give me a start like that and i'll carry the bags": "dd9a73d8df3a",
+"glad to be here my knees like this job walt": "93903450fcda",
+"good eye that's as good as a hit": "f2da52b4b99e",
 "good jump good route great catch": "e833c740e651",
 "good read no hesitation at all": "03a774eef53d",
 "good thing nobody asked me": "3ae53c4472b8",
@@ -1142,6 +1191,7 @@
 "hear it i felt it in my teeth": "52a6970f5f7a",
 "hit by the pitch no argument he takes his base": "28fe160ee6d1",
 "how did he get to that one": "92c690f0ea05",
+"i always asked the new guy what feels good today": "a943a7e2a3b8",
 "i always circled the ninth spot that's a chance to turn the lineup over": "3e21d2290f06",
 "i begged skip once to leave a pitcher in he said wet dog knows the porch": "6ecd7b2b016e",
 "i caught a knuckleball once": "8c8069591e94",
@@ -1168,7 +1218,9 @@
 "i'd have swung at it too": "ce35a58b8262",
 "i'd pay to see that one again": "bb139b138f01",
 "i'd stare at my bat after those": "cb5d278fab9a",
+"i'll stand walt singing costs extra": "d579c4cbcf0c",
 "i'll take that one": "e8dd333ea552",
+"i've got it": "74ff49a228ee",
 "i've kept the menus": "4c2c5a746efa",
 "i've never had them hot i don't care for it": "dd88da77e652",
 "in a bag": "765d5535aba2",
@@ -1181,12 +1233,14 @@
 "let me look at that again": "a1248e82bf51",
 "like a rooster": "742fd48ef68a",
 "like it owed me money": "b4d9b035b9de",
+"listen to that dugout that one mattered": "91bbe046ebfa",
 "look at my arm look at it": "7a46d9e7d0d5",
 "look at that arm that's a long throw": "ca2fb3cb369c",
 "more than me it could hit": "d392a26d25ef",
 "my aunt taught me to catch with raw eggs": "01eb933a64f5",
 "my first ball club had a cat on the payroll": "d22d6af8b2f5",
 "no but oof": "f598048f0ed2",
+"no doubt about it that was just a beautiful swing": "8c2fc845fbc6",
 "no great buzz": "26ae82d4799c",
 "nobody can hit that one": "b983eb71adc3",
 "nobody gets them all": "90b50b23f7a9",
@@ -1198,17 +1252,23 @@
 "oh that's a beautiful play": "d49528b3c267",
 "oh what a play": "92817c8700f9",
 "once you come out you're out that's a move you only get to make once": "52eed05c4f1f",
+"one run game and it feels like it": "c6755ae69e3e",
 "one run walt you'll be going through that scorebook all night": "51b2ffae571b",
+"pitchers generally": "a72ef5c2f3d8",
 "quick feet quick hands that's how you do it": "5ce0ac6f2a63",
 "save me this seat walt": "17ad879f5673",
 "shin guards squeak": "3f7dc5b25c0b",
 "shows what i know": "95845ac68a6c",
 "so much for my eyes": "21df5cc87286",
 "soft hands by june lots of omelets": "706c857464f4",
+"thanks for the company walt i enjoyed that": "9265a73b702c",
 "thanks walt fresh chalk clean uniforms that won't last": "04850f8acfb2",
+"thanks walt i still check the lineup for my name": "066eee240995",
 "thanks walt i still duck when a foul ball comes straight back": "0856725074a1",
 "that call got away": "dbd0c7cee906",
+"that first trip through i'm watching who takes a strike": "37101b8dd247",
 "that is a bold send and the throw won it": "d5ac81812884",
+"that last zero's the one you want to hang on to": "2d06d44440a1",
 "that looked good to me": "55e0d2360069",
 "that looked off to me": "9e6ccc1f553d",
 "that one caught him he'll take his base": "bdf65d5ab94f",
@@ -1231,19 +1291,24 @@
 "that's why i sit up here": "1365dc90f7ab",
 "the pitcher owes him a steak dinner": "a142acc16ae5",
 "the rest i chased": "6f2655c47557",
+"the tying run is out there now": "da11438c9720",
 "the umpire beat us both": "891f7246af84",
+"the winning run is aboard nobody's sitting down": "ebee23e54e51",
+"they came all the way back walt that's a loud dugout": "972ac0bc3da4",
 "they'd like that one back": "f7be0301803f",
 "those cost a pitcher dinner gus owes me nine": "4660327fc69c",
 "tie game walt i'm checking who's left on the bench": "5f9d7e6cded4",
+"tied this late every pitch is a little louder": "aaac0fc532d5",
 "tough way to go down": "7e4b7a7aa916",
+"two out hits win ball games here's a chance": "d4fe4409dff3",
 "two seconds mitt to glove if the pitcher left you any": "2adc4b47eac8",
 "two words you're getting better": "62253ca7f716",
 "what a catch what a catch": "1e465445ec70",
+"what a throw right on the bag": "80ac9bb43986",
 "what about ketchup": "7e0d5c83aa84",
 "what if the elevator breaks": "ae2c7868d4f1",
 "what's in it now": "ee6ca9eab01d",
 "when somebody blocks a bad one and nobody claps": "5021013477ee",
-"when you're down that far the dugout gets loud with every baserunner": "90d173367ec0",
 "where is it now": "604dcfd1dde8",
 "where to": "b359c8c94cd4",
 "worth it worth it": "1ab1c58f2168",
@@ -3258,6 +3323,7 @@
 "05cee8633e28",
 "0620b5d15297",
 "0645edd04a53",
+"066eee240995",
 "06ba9796fe70",
 "06c00be1967e",
 "06f7acc1885d",
@@ -3478,6 +3544,7 @@
 "2c6fbeaf5b44",
 "2ca96f4a757e",
 "2cb3f652d8e6",
+"2d06d44440a1",
 "2d070d42143e",
 "2d70d72aabd3",
 "2d924bd05a0e",
@@ -3540,6 +3607,7 @@
 "3629ebb9e2ef",
 "363f419eea93",
 "36639d67e259",
+"37101b8dd247",
 "3719f624902c",
 "371dc91fdc7e",
 "375fa487c727",
@@ -3910,6 +3978,7 @@
 "74e636ee900b",
 "74f74c55d796",
 "74fabbe34ce3",
+"74ff49a228ee",
 "754f2bd8b467",
 "757e52769f96",
 "75919d55f3c9",
@@ -3978,11 +4047,13 @@
 "80546113b32b",
 "805f6551b001",
 "8062c24e9808",
+"80ac9bb43986",
 "80ba86bd1b30",
 "80e30e4afe39",
 "81150bbeebd6",
 "8165af073ed0",
 "817d3794f5d4",
+"81a70cf6ee8b",
 "8200b6682d83",
 "82176d41310e",
 "822b518d17ad",
@@ -4047,6 +4118,7 @@
 "8bafa665a97a",
 "8c1127338e05",
 "8c2f97da37a3",
+"8c2fc845fbc6",
 "8c32ef64b24f",
 "8c5065e72525",
 "8c65ff4df3b0",
@@ -4079,10 +4151,10 @@
 "9089db3cda86",
 "9090b607a28a",
 "90b50b23f7a9",
-"90d173367ec0",
 "91263bbcdef9",
 "914b726c006f",
 "91640fa7d25d",
+"91bbe046ebfa",
 "91c5f2eeb142",
 "91ea649eed48",
 "92019a71d098",
@@ -4091,6 +4163,7 @@
 "9221241c7921",
 "9240324273c2",
 "9258fe94c1f7",
+"9265a73b702c",
 "927f0b10a03a",
 "92a5beea25c2",
 "92a68d35ae64",
@@ -4106,6 +4179,7 @@
 "935231bf1430",
 "937a92c9207a",
 "938d63aaec1e",
+"93903450fcda",
 "939bbcdcb9f5",
 "93a2f411347d",
 "93aa2b986406",
@@ -4136,6 +4210,7 @@
 "96d1b5078248",
 "96d72fc34006",
 "96e6a7b6bbe6",
+"972ac0bc3da4",
 "974474849562",
 "975eb73a37d9",
 "977988d36388",
@@ -4243,6 +4318,7 @@
 "a6e6082213e6",
 "a70a98f1b636",
 "a723a73edf6f",
+"a72ef5c2f3d8",
 "a7347848065b",
 "a7bb54d04864",
 "a7ccbf0f08b2",
@@ -4253,6 +4329,7 @@
 "a8d9d7289aa1",
 "a91c9f5bc401",
 "a931bd9e1080",
+"a943a7e2a3b8",
 "a951523bc257",
 "a967b328e441",
 "a99e47cd3af2",
@@ -4263,6 +4340,7 @@
 "a9fbe7df9c78",
 "aa0f4932cace",
 "aa5b3da38ee1",
+"aaac0fc532d5",
 "aaee62418599",
 "aaf085e3f31a",
 "ab20e6cdf0f8",
@@ -4422,6 +4500,7 @@
 "c5ec29d08f12",
 "c635331096cf",
 "c65646853cc8",
+"c6755ae69e3e",
 "c67a6c5c728b",
 "c691ba3b415f",
 "c69dbb4b5694",
@@ -4521,10 +4600,12 @@
 "d4e88f48d602",
 "d4f8154a8d32",
 "d4fb1e739071",
+"d4fe4409dff3",
 "d507093996fb",
 "d5170624919c",
 "d51cecf42f4b",
 "d5619ea6e23e",
+"d579c4cbcf0c",
 "d636bfebad30",
 "d65fb7098f0e",
 "d660d08d2671",
@@ -4547,6 +4628,7 @@
 "d9c1071e4ec6",
 "d9ef23688a9b",
 "d9f5863abb9a",
+"da11438c9720",
 "da27756596bc",
 "da8c3ab3f59a",
 "daa38bbc9571",
@@ -4652,6 +4734,7 @@
 "ebc10deb5e4e",
 "ebd0946616fd",
 "ebd6bae045f2",
+"ebee23e54e51",
 "ec2b3c4cde38",
 "ec970bf80b46",
 "ecc9fe947eaf",
@@ -4687,6 +4770,7 @@
 "f25f82bdba60",
 "f26314acd9a2",
 "f2d0c58db108",
+"f2da52b4b99e",
 "f314a04ba972",
 "f31b6f1704b9",
 "f32dfd1ac3cf",

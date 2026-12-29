@@ -121,7 +121,7 @@ the child and captures both output streams beside the WAV. It refuses to overwri
 scene. On interruption, preserve the log and use a fresh directory after investigating the
 cause. Never loop on a memory stop. The CUDA worker in `compact.py` reads one tensor at a
 time and shares the final FP32 embedding with the output head. Only language blocks use BF16.
-The reference encoder runs once. Its GPU allocation is released before decoding, while the
+The reference encoder runs once. Its GPU allocation is released before the language model loads, while the
 acoustic decoder and semantic encoder stay on the GPU. Each scene needs a fresh worker.
 
 The monitor logs MiB. Launch requires 9,000 free RAM, 11,700 free Windows commit and 9,770 free

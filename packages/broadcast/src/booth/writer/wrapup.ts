@@ -98,8 +98,6 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
   ];
   const goodbye = deck.draw(BREAK.SIGN_OFF, tokens);
   const close = pbp(goodbye, "calm", PRIORITY.setup);
-  const thanks =
-    call && goodbye && state.gameOver ? credit(booth, state, "postgame", lines, close) : [];
   let farewell = close;
   // When Jim couldn't name a star or the comeback, let him explain one fact he can say.
   if (call && goodbye && state.gameOver && !lines.some((line) => line.speaker === "color")) {
@@ -111,11 +109,7 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
     ];
     const fit = {
       by: "color" as const,
-      // A sponsor read may have its own earlier deadline.
-      maxSeconds: Math.min(
-        booth.available - secondsFor([...lines, ...thanks, ...close]) - 0.9,
-        (thanks[0]?.within ?? Infinity) / 1000 - secondsFor(lines) - 0.45,
-      ),
+      maxSeconds: booth.available - secondsFor([...lines, ...close]) - 0.9,
       strict: true,
     };
     const goodbyeBank =
@@ -126,5 +120,8 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
     if (thought) lines.push(...color(thought, "calm", PRIORITY.insight));
     else farewell = [...color(deck.draw(goodbyeBank, {}, fit), "calm", PRIORITY.chatter), ...close];
   }
+  // The sponsor gets the time that Jim leaves, never the other way round.
+  const thanks =
+    call && goodbye && state.gameOver ? credit(booth, state, "postgame", lines, farewell) : [];
   return [...lines, ...thanks, ...farewell];
 };

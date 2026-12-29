@@ -119,8 +119,7 @@ export const lineup = (booth: Booth, state: State, team: 0 | 1): BoothLine[] => 
   if (!order) return [];
   const end = pbp(deck.draw(PRE.LINEUP_END, {}), "engaged", PRIORITY.insight);
   const lines = spare([...order, ...end]) >= 0 ? [...order, ...end] : order;
-  // The mitt observation also stands alone after the order if the names weren't recorded.
-  const replies = [...PRE.LINEUP_REPLY, ...PRE.STARTER_REPLY].filter((line) => !deck.hasTold(line));
+  const replies = PRE.LINEUP_REPLY.filter((line) => !deck.hasTold(line));
   const thought = deck.draw(
     replies,
     {},
