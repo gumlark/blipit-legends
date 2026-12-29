@@ -89,6 +89,7 @@ graphics path. BallView owns the supplied mesh, updates its spin and brightness 
 The pilot also supplies the node material from `scene/contactNodes.ts` to the same ground
 contact layer used by WebGL. Both use the distance to the receiving surface to fade the patch.
 The pilot alone draws a second patch where a shoe or ball overlaps the raised first-base bag.
+The pitch, swing and wide runner shots use the park's `moundGeometry` and `basesGeometry`.
 The scene tests check those inputs. Compare the stitches and shadows in the browser separately.
 
 ## Sliding and getting up

@@ -9,7 +9,7 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { startEngineGame } from "@test/helpers/engine";
 
 export const bagX = FIRST[0] + bagInset(1);
-export type Moment = "catch" | "force" | "bounce";
+export type Moment = import("./camera.mjs").Moment;
 
 // Mirrors regressions/firstBase.test.ts. Keep the very same recording for every renderer.
 export async function record() {
@@ -48,6 +48,10 @@ export async function record() {
     if (!ball || Math.hypot(ball[0] - x, ball[1] - BALL_RADIUS, ball[2] - z) > 0.001) continue;
     const fixture = {
       actors: [pitcher, batter],
+      launch: event.recorded.launch,
+      pitch: { script: play, tick: -10, seq: event.seq },
+      bat: { script: play, tick: 0, seq: event.seq },
+      run: { script: play, tick: call.contactTick - TICKS, seq: event.seq },
       catch: { script: play, tick: caught.tick, seq: event.seq },
       force: { script: play, tick: call.contactTick, seq: event.seq },
       bounce: { script, tick: path.lands, seq: candidate.seq },
@@ -67,6 +71,19 @@ export function sample(fixture: Fixture, moment: Moment, offset: number) {
   const frame = { seed: 37, seq, tick: tick + offset, ball, time };
   if (moment === "bounce") return { ...frame, poses: [], clearanceM: ball[1] - BALL_RADIUS };
   const poses = fixture.actors.map((actor) => sampleActor(actor, time));
+  if (moment === "bat" || moment === "pitch" || moment === "run") {
+    const hitter = poses[1];
+    const { launch } = fixture;
+    const origin = launch?.origin;
+    const atImpact = moment === "bat" && offset === 0;
+    return {
+      ...frame,
+      poses,
+      hasBat: hitter.hasBat && !!hitter.pose.batDir,
+      launchGapM: atImpact && origin ? Math.hypot(...ball.map((v, i) => v - origin[i])) : undefined,
+      recordedBarrel: atImpact ? launch?.bat : undefined,
+    };
+  }
   const { root, scale, pose } = poses[0];
   const glove = handPoint(fixture.actors[0], time, "glove");
   // Exactly at a catch the held segment can already own the ball. Also test the

@@ -11,11 +11,11 @@ With the repository's usual Node 24 and Yarn dependencies available, use these c
 
 ```sh
 yarn tsc -p scripts/broadcast/webgpu/tsconfig.json
-node --test scripts/broadcast/webgpu/comparison.test.mjs
+node --test scripts/broadcast/webgpu/camera.test.mjs scripts/broadcast/webgpu/comparison.test.mjs
 yarn vite --config scripts/broadcast/webgpu/vite.config.mjs
 ```
 
-The pilot's strict no-emit check covers all pilot TypeScript and the two JavaScript modules used
+The pilot's strict no-emit check covers all pilot TypeScript and the three JavaScript modules used
 by the browser. The root type check and the photo-booth job skip these files. Run the pilot
 commands separately. The Node tests cover synthetic loss sequences, contact tolerances,
 shadow clipping and frame accounting.
@@ -31,6 +31,43 @@ stops the comparison. The incoming throw endpoint must be within 5 cm of the glo
 the ball must remain within 5 cm and a sole must be over the bag within 5 mm of its top. Check one
 tick before and two after. The bounce must agree with the recorded ball centre to 1 mm. These
 checks locate the animation targets. Inspect the actual skin, leather and cloth for gaps separately.
+
+## Matched scenes and camera movement
+
+Keep the original first-base comparison on 3534e1cbc separate from this expanded pass. For each
+pass run all backends on the same revision and fixture. Use seed 37, pitch 254 and realistic
+pacing. Time in seconds is `contactOf(script) + (anchorTick + offset) / 50`. The bounce can use
+a different recorded pitch. Verify its actual sequence and clock before comparing frames.
+
+| Moment | Anchor tick | Checks |
+| --- | --- | --- |
+| Incoming pitch | −10 | Follow the ball into the plate, pitcher stance on the mound, hand position and bat grip |
+| Bat contact | 0 | Look for barrel alignment, finger position, spin change, motion blur and the launch origin |
+| Run to first | Force tick − 50 | Compare the batter and covering pitcher in a wide view, stride, occlusion and helmet reflections |
+| Glove | Recorded catch | Check the last incoming position and first held frame against the glove |
+| Cleat | Recorded force | Compare both soles at −1, 0 and +2 ticks and check the shadow crossing the bag edge |
+| Bounce | Recorded landing | Inspect the seam, ground clearance and ball contrast across the shadow edge at −1, 0 and +1 |
+
+Use medium lighting first. Compare day and night, then sunset with the warm directional light
+and longer shadows. The sunset probe uses the sunset atmosphere with the same linear gradient
+and sun glow formula as day, two captures at midfield and no visible solar disc. Use 1280 × 720,
+27° vertical field of view, near 0.05 m and far 200 m. The pure `shotAt` in [camera.mjs](camera.mjs)
+is the camera reference for all paths. Use a Y-up camera looking down local −Z.
+
+- **Play** holds a fixed view. Pitch looks from (2.7, 3.2, −27) to (0, 1, −4), bat from
+  (4, 1.7, 2.4) to (0, 1, −0.5), and run from (34, 14, 7) to (12, 1, −13).
+- **Fixed close-up** holds the zero-offset ball position, the bag top on the force, or the
+  runner's zero-offset root at 1.15 m for the run. The subject can move out of frame.
+- **Moving camera** orbits and moves in during the same 45-sample sweep. It follows the current
+  ball on the pitch and the current runner on the run. The other four shots hold the anchor.
+- **Ball detail** follows the current ball from a fixed displacement. Use this to inspect stitches.
+
+**Replay one pass** renders the 45 offsets once, one sample per display frame, then returns to
+the selected still. This is for inspection. Use Measure for timing. Check for jumps on seeks
+and during detail changes. Reject unmatched poses, hidden contact points or missing evidence.
+Compare the visible mesh vertex and bone counts, world transforms for the hands and feet,
+and the actual bat transform. The bat moment also reports the recorded barrel and launch gap
+when available. A matching launch origin alone cannot establish contact with the visible bat.
 
 ## Controlled comparison
 
@@ -89,7 +126,8 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
 The pilot uses the real skinned pitcher and runner, glove, helmet, field photos, baseball mesh,
 and recorded actor poses. Both paths use a single available face with base tint, vertex dyes and
 standard materials. The helmet uses its kit roughness of 0.3, cloth 0.9. The ground is a local
-flat grass and clay patch with a regulation bag. BallView supplies the same size, grounding and
+grass and clay patch with a regulation bag. Pitch, bat and run add the game mound, rubber,
+home plate and bases. BallView supplies the same size, grounding and
 emissive intensity used in the broadcast. Both paths use sampleBallTurn from the same script.
 The original GLSL stitches are the reference for the two Three.js node backends. The WebGL renderer uses loadFilm, and the node renderers reproduce the same power curve
 and highlight knee in TSL. Each backend captures the field and a gradient sky twice for indirect
