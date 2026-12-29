@@ -69,7 +69,9 @@ export class Shirt {
         bones.push(skinIndex.getComponent(i, k));
         weights.push(weight);
       }
-      this.spots.push({ rest, normal: n, bones, weights });
+      // They have to add up to one, or the shirt would stay behind far from the middle of the park.
+      const held = weights.reduce((sum, weight) => sum + weight, 0);
+      this.spots.push({ rest, normal: n, bones, weights: weights.map((w) => w / held) });
     }
   }
 

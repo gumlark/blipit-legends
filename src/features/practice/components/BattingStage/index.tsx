@@ -186,9 +186,13 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     playerLooks,
   });
   const marks = React.useRef<{ at: Vec3; isLongest: boolean }[]>([]);
+  const { onHeard, onSwing, onLanded } = usePracticeSound(identity, paused);
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
     swung(shown);
+    const isGone = shown.event.result === "homerun";
+    // After a tap for the next pitch it may still be in the air.
+    if (landing && round.time >= landing.t) onLanded({ feet: landing.feet, isGone });
     const at = landing && coneSpot(landing);
     if (at && status.phase === "ready") {
       const mark = { at, isLongest: isFarthest(tally, shown.event, landing) };
@@ -222,7 +226,6 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     return () => setGameMoment(null);
   }, [isBatting]);
 
-  const { onHeard, onSwing } = usePracticeSound(identity, paused);
   const drawnAt = useBattingPicture({
     status,
     round,

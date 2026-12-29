@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { isLanding } from "@blipit/broadcast/timeline/ballLands";
 import type { SwingAnswer } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { batSweetSpot, jointsOf } from "@blipit/scene3d/motion";
@@ -108,6 +109,23 @@ describe("batting practice", () => {
       }
     },
   );
+
+  it("lets every hit that no net stops be heard as it comes down, and never before", () => {
+    const { round } = newRound(forgivingAt(0));
+    let open = 0;
+    for (let i = 0; i < 12; i++, round.next()) {
+      swingAt(round, 0);
+      run(round, () => !round.isSwinging);
+      const { hitAt } = round;
+      if (hitAt === null || round.picture.stop) continue;
+      open++;
+      const landings = round.picture.script.cues.filter(isLanding);
+      expect(landings.length).toBeGreaterThan(0);
+      expect(landings.length).toBeLessThan(9);
+      expect(Math.min(...landings.map(({ t }) => t))).toBeGreaterThan(hitAt);
+    }
+    expect(open).toBeGreaterThan(5);
+  });
 
   it("sounds of the throw, the ball coming in and the net, and never of a mitt", () => {
     const heard = (round: BattingRound) =>
