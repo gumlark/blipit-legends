@@ -5,6 +5,7 @@ import { playEngineGame } from "@test/helpers/engineBroadcast";
 
 import type { Booth } from "./context";
 import { createDeck } from "./deck";
+import { createCommentaryWriter } from "./index";
 import { createMemory } from "./memory";
 import { BREAK_THOUGHT, FINAL_THOUGHT } from "./phrases/thoughts";
 import { breakFacts, breakThought, finalFacts, finalThought } from "./thoughts";
@@ -64,13 +65,39 @@ describe("Jim's thoughts by himself", () => {
 
   it("looks back on the game that was played", () => {
     const base = games[0].at(-1)!.after;
-    const ended = (score: [number, number], inning = 9) => finalFacts({ ...base, score, inning });
+    const ended = (score: [number, number], inning = 9) =>
+      finalFacts({ ...base, atBat: 1, score, inning });
     expect(ended([4, 3])).toEqual(["oneRun"]);
     expect(ended([0, 1], 12)).toEqual(["extras", "oneRun"]);
     expect(ended([8, 0])).toEqual(["shutout", "runaway"]);
     expect(ended([5, 2])).toEqual([]);
     const said = finalThought(boothOf(), { ...base, score: [4, 3], inning: 9 }, 8);
     expect(FINAL_THOUGHT.oneRun).toContain(said[0].text);
+  });
+
+  it("counts the innings that were played, whoever won", () => {
+    const visitors = games
+      .map((events) => events.at(-1)!.after)
+      .filter(({ score, atBat }) => score[0] > score[1] && atBat === 0);
+    expect(visitors.length).toBeGreaterThan(0);
+    for (const state of visitors) {
+      // The simulator has moved on to the next inning by then.
+      const played = state.inningRuns[0].length;
+      expect(finalFacts(state).includes("extras")).toBe(played > 9);
+      const writer = createCommentaryWriter();
+      writer.reset(games[0][0].before);
+      const event = { kind: "session", seq: 1, before: state, after: state } as PlayEvent;
+      const lines = writer.write({
+        beat: "final",
+        event,
+        presented: state,
+        available: 30,
+        style: "radio",
+        significance: 0,
+      });
+      const said = lines.map(({ text }) => text).join(" ");
+      if (played === 9) expect(said).not.toMatch(/took|innings, but/);
+    }
   });
 
   it("leaves the game alone once it has won a series", () => {

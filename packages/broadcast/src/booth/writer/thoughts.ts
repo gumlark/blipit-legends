@@ -1,6 +1,7 @@
 import type { State } from "@feat/gameplay/context/index";
 import { clinches } from "@feat/gameplay/context/seriesPlace";
 
+import { finalInning } from "../../finalInning";
 import type { BoothLine } from "../types";
 import type { Booth } from "./context";
 import { color, PRIORITY } from "./context";
@@ -48,9 +49,10 @@ export const breakFacts = (booth: Booth, presented: State): BreakFact[] => {
 /** What is true of the whole game, once it is over. */
 export const finalFacts = (state: State): FinalFact[] => {
   const [low, high] = [...state.score].sort((a, b) => a - b);
+  const played = finalInning(state);
   const facts: [FinalFact, boolean][] = [
-    ["extras", state.inning > 9],
-    ["shutout", low === 0 && state.inning === 9],
+    ["extras", played > 9],
+    ["shutout", low === 0 && played === 9],
     ["oneRun", high - low === 1],
     ["slugfest", low >= 7],
     ["runaway", high - low >= 7],
