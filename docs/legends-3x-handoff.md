@@ -12,7 +12,7 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 | --- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | 1   | Save the work that is only on the PC, then review it branch by branch                                         | See below                                                                | Record Jim pushes, the owners below review                              |
 | 2   | Release 3.4.0                                                                                                 | [#647](https://github.com/gumlark/blipit-legends/pull/647), 22.17        | Merge pull requests                                                     |
-| 3   | Replay the owner's game of December 27, then the 3-0 swing                                                    | 18.27, 18.26                                                             | Switch to the new engine                                                |
+| 3   | Replay the owner's game of December 27, then "Green light" at 3-0                                             | 18.27, 18.26                                                             | Switch to the new engine                                                |
 | 4   | League faults, then the proof that a restored season ends the same                                            | 25.14, 25.15, 25.2, 19.42, 25.12, 19.13                                  | Improve leagues, stats and saves                                        |
 | 5   | The crowd never cheers before the result                                                                      | 13.11, then 18.16                                                        | Improve sound and announcers                                            |
 | 6   | The first minutes: the help on backups, the wait for the first picture, role and speed, what a decision risks | 21.18, 25.5, 25.1, 25.9, 25.4                                            | Improve screens for new users, 25.5 with Make the 3D picture look real  |
@@ -32,7 +32,6 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 ### Waiting for the owner
 
-- 18.26: at 3-0, should "Swing" mean any strike, or his pitch only?
 - 18.7: what happens to unfinished games of the old engine.
 - Closing [#609](https://github.com/gumlark/blipit-legends/pull/609), whose design story 23.2 keeps.
 - Who is the first-time player for 25.4.

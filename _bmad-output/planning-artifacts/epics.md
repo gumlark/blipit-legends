@@ -1137,11 +1137,11 @@ The owner on 2026-12-22: "Ya a rundown would be cool too." Today a runner who is
 - **Done when:** A rundown can have several throws back and forth, ends in an out, a safe return or an error, and is about as common as in the majors. The play-by-play and the scorer's numbers name every fielder who threw. 3D draws it as the engine recorded it, with the movement work. 18.12's ranges still hold.
 - **Depends on:** 18.7 and 18.12
 
-### Story 18.26: Swing at three balls and no strikes means what it says
+### Story 18.26: A green light at three balls and no strikes
 
 The owner told a batter to swing at 3-0, and he let the pitch go. It works as written, but surprises. In `packages/engine/src/brains/plate.ts` the sign only makes him readier to swing at a good pitch: by the formula about 9 in 10 down the middle, half of them three quarters of the way to the edge, and 2 in 10 on the edge.
 
-- **The owner decides first:** he swings at any strike he sees and lets a clear ball go, or the sign keeps its meaning and is called "Green light", as in a real dugout: he swings if it's his pitch. In the ranking of 2026-12-29 four of five roles wanted the first, and the baseball manager wanted the second.
+- **The owner chose on 2026-12-29:** the sign keeps its meaning and is called "Green light", as in a real dugout. The batter swings if it's his pitch, and may still take a strike. A short explanation says so.
 - **Done when:** The button and the batter agree, a test plays 1,000 such pitches in each part of the zone, and the manager is told when the batter lets one go on purpose. Walks and strikeouts stay in the ranges of 18.12.
 
 ### Story 18.27: Replay the plays the owner reported on December 27
