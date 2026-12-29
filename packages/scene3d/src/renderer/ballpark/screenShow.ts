@@ -129,7 +129,7 @@ export const createProgramme = (): Programme => {
     const waiting = standing.page.kind === "break" && !(last && pitched(last, feed));
     const onBreak = turned || waiting;
     let kind: "welcome" | "batter" | "break" | "final" = "batter";
-    if (!feed.stats) kind = "welcome";
+    if (!feed.stats || feed.opening) kind = "welcome";
     else if (feed.stats.final) kind = "final";
     else if (onBreak && fresh) kind = "break";
     // Skipped from one break straight into the next, that is another break.

@@ -57,7 +57,11 @@ async function loadTeamCareer(teamId: string): Promise<TeamCareer> {
 export function useCareerStatsData() {
   const { teamId: routeTeamId } = useParams<{ teamId?: string }>();
   const navigate = useNavigate();
-  const { teams: customTeams, loading: teamsLoading } = useCustomTeams();
+  const {
+    teams: customTeams,
+    loading: teamsLoading,
+    failed: couldNotReadTeams,
+  } = useCustomTeams({ includeHidden: true });
 
   const selectedTeamId = routeTeamId ?? "";
 
@@ -164,6 +168,7 @@ export function useCareerStatsData() {
     batting: namedBatting,
     pitching: namedPitching,
     customTeams,
+    couldNotReadTeams: couldNotReadTeams && customTeams.length === 0,
     dataLoading: selectedTeamId !== "" && career === null,
     noTeams,
     selectTeam,

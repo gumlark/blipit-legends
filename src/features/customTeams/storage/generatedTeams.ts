@@ -6,6 +6,8 @@ import type { BallgameDb } from "@storage/db";
 import { generatePlayerId } from "@storage/generateId";
 import type { TeamPlayer, TeamRecord } from "@storage/types";
 
+import { writePlayerRecords } from "./customTeamPlayerDocs";
+import { buildRoster } from "./customTeamSanitizers";
 import { getLockedTeamIds, makeCustomTeamStore } from "./customTeamStore";
 
 const RECIPE_KEYS = ["baseSeed", "theme", "parity", "version"] as const;
@@ -23,8 +25,12 @@ function freeName({ city, name }: GeneratedLeagueTeam, taken: Set<string>): stri
   return candidate;
 }
 
-/** Whether `saved` is this generated team from an earlier attempt, perhaps with a number. */
+/**
+ * Whether `saved` is this generated team from an earlier attempt, perhaps with a number. A team is
+ * the user's own from their first change on: every edit is saved with a new `updatedAt`.
+ */
 const isSavedCopy = (saved: TeamRecord, team: GeneratedLeagueTeam): boolean =>
+  saved.createdAt === saved.updatedAt &&
   isSameRecipe(saved.autogen, team.autogen) &&
   saved.city === team.city &&
   saved.name.replace(/ \d+$/, "") === team.name.replace(/ \d+$/, "");
@@ -95,7 +101,8 @@ export async function namesOfGeneratedTeams(
  * Saves the teams generated for a new season and returns their ids, in order.
  *
  * It never replaces a team: earlier seasons and career stats still refer to the old ones.
- * A team that was already saved from the same recipe is used again, and a different team with
+ * A team that was already saved from the same recipe is used again, unless the user changed it.
+ * That includes a hidden one, which the season brings back when it starts. A different team with
  * the same city and name makes the new one "Rockets 2".
  * New teams get colors that no other team of the season wears.
  *
@@ -117,9 +124,12 @@ export async function saveGeneratedTeams(
       // The app may have been closed before the players were saved.
       const hasPlayers = await db.players.findOne({ selector: { teamId: saved.id } }).exec();
       if (!hasPlayers) {
-        await store.updateCustomTeam(saved.id, {
-          roster: await withFreePlayerIds(db, team.roster),
-        });
+        // Straight to the players: through the store it would count as the user's edit.
+        await writePlayerRecords(
+          db,
+          saved.id,
+          buildRoster(await withFreePlayerIds(db, team.roster)),
+        );
       }
       ids.push(saved.id);
       continue;

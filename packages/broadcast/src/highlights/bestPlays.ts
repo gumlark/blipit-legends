@@ -82,14 +82,73 @@ export const rememberPlays = (
 };
 
 /** The play that put the winner ahead for good. */
-const decider = (plays: readonly Highlight[]): Highlight | undefined => {
-  const final = plays[plays.length - 1]?.after.score;
+const decider = (
+  plays: readonly Highlight[],
+  final = plays.at(-1)?.after.score,
+): Highlight | undefined => {
   if (!final || final[0] === final[1]) return undefined;
   const winner = final[0] > final[1] ? 0 : 1;
   return plays.findLast(({ before, after }) => {
     const lead = ({ score }: typeof before): number => score[winner] - score[1 - winner];
     return lead(before) <= 0 && lead(after) > 0;
   });
+};
+
+/** Not always one of the best plays: a wild pitch can end a game. */
+export const endsGame = (event: PlayEvent): boolean => "endsGame" in event && event.endsGame;
+
+/** Whether it helped the side that won: a run or a base for them, or a plain out for the others. */
+const helpedToWin = (play: Highlight, { score }: Highlight["after"]): boolean => {
+  if (score[0] === score[1]) return false;
+  const winner = score[0] > score[1] ? 0 : 1;
+  return play.battingTeam === winner
+    ? play.outs === 0 || play.runs > 0
+    : play.outs > 0 && play.runs === 0;
+};
+
+const PROUD = new Set(["homerun", "triple", "double", "single", "sacrifice_fly"]);
+/** Outs, errors and walks bring in runs too, but nobody remembers a game by one. */
+const isModest = (play: Highlight, winner: number): boolean =>
+  play.battingTeam === winner && play.kind === "pitch" && !PROUD.has(play.result ?? "");
+
+/** The first run is only the first run. From these innings on, the lead for good is what decided it. */
+const DECIDING = 5;
+/** And from this one on, a lead or a tie is remembered even if it did not last. */
+const LATE = 7;
+/** With a lead like this, one more run is only one more run. */
+const SAFE_LEAD = 4;
+const FOR_PADDING = -0.3;
+
+/**
+ * The biggest play of a finished game, by the side that won it. The last out ends every game, so
+ * it is never the one; a hit that wins it on the spot is. Null before `last` has ended the game, and
+ * when part of it was not seen.
+ */
+export const playOfTheGame = (
+  { plays, partial }: BestPlays,
+  last: PlayEvent | undefined,
+): Highlight | null => {
+  if (partial || !last || !endsGame(last)) return null;
+  const { score } = last.after;
+  const winner = score[0] > score[1] ? 0 : 1;
+  const decisive = decider(plays, score);
+  const weight = (play: Highlight): number => {
+    const own = significanceOf(play) + (play.runs > 0 ? FOR_SCORING : 0);
+    if (play === decisive) return own + (play.inning >= DECIDING ? FOR_TURNING : 0);
+    const { score: was } = play.before;
+    if (was[winner] - was[1 - winner] >= SAFE_LEAD) return own + FOR_PADDING;
+    if (!(play.runs > 0 && turnsGame(play))) return own;
+    return own + (play.inning >= LATE ? FOR_TURNING : -FOR_TURNING);
+  };
+  const eligible = plays.filter(
+    (play) => (!play.endsGame || play.runs > 0) && helpedToWin(play, last.after),
+  );
+  const proud = eligible.filter((play) => !isModest(play, winner));
+  // Of two that weigh the same, the later one is what people still talk about on the way home.
+  const [best] = (proud.length ? proud : eligible).sort(
+    (a, b) => weight(b) - weight(a) || b.seq - a.seq,
+  );
+  return best ?? null;
 };
 
 /** The best plays of a finished game, in the order they happened. */

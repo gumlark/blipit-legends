@@ -125,6 +125,7 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
     loading: false,
+    failed: false,
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
     deleteTeam: vi.fn(),
@@ -818,6 +819,7 @@ describe("GameInner — custom team label resolution", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [CUSTOM_TEAM_DOC as any, CUSTOM_TEAM_DOC_2 as any],
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
