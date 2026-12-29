@@ -65,7 +65,12 @@ const countLine = ({ call, over, pitch, bunt }: Play, before: State): string | n
       return say("hits the batter. Take your base!");
     case "calledStrike":
     case "swingingStrike": {
-      const how = call === "calledStrike" ? "called strike" : "swing and a miss. Strike";
+      const how =
+        call === "calledStrike"
+          ? "called strike"
+          : bunt
+            ? "missed the bunt. Strike"
+            : "swing and a miss. Strike";
       if (safeAnyway) return say(`${how} three, but the ball gets away! The batter is safe.`);
       return say(struckOut ? `${how} three! He's out!` : `${how} ${strike}.`);
     }

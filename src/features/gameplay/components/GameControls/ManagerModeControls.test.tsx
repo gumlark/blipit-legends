@@ -48,59 +48,91 @@ describe("ManagerModeControls", () => {
     onRequestNotifPermission: noop,
   };
 
-  it("holds the next pitch, hides future information and returns focus after calling off a bunt", async () => {
-    const user = userEvent.setup();
-    const release = vi.fn();
-    const hold = vi.fn(() => release);
-    const gate = vi.spyOn(presentation, "usePresentationGate");
-    const dispatch = vi.fn();
-    const buntSign = vi.fn((_game: unknown, side: number) => ({
-      active: dispatch.mock.calls.length === 1,
-      detail: "Bunt for Casey next pitch",
-      action: { type: "engine_bunt_sign", payload: { side } },
-    }));
-    const ui = (managerMode: boolean) => (
-      <GameContext.Provider value={{ ...makeContextValue(), dispatch }}>
-        <EngineContext.Provider value={makeIdleEngine({ buntSign })}>
-          <EngineGameContext.Provider value={someNewGame}>
-            <ManagerModeControls {...defaultProps} managerMode={managerMode} gameStarted />
-          </EngineGameContext.Provider>
-        </EngineContext.Provider>
-      </GameContext.Provider>
-    );
-    const ready = { ready: true, open: true, held: true, instant: false, attach: noop, hold };
-    try {
-      gate.mockReturnValue({ ...ready, ready: false, open: false, playing: true });
-      const { rerender } = render(ui(false));
-      expect(screen.queryByRole("button", { name: "Bunt" })).toBeNull();
-      rerender(ui(true));
-      const opener = screen.getByRole("button", { name: "Bunt" });
-      opener.focus();
-      await user.keyboard("{Enter}");
-      expect(hold).toHaveBeenCalledTimes(1);
-      expect(buntSign).not.toHaveBeenCalled();
-      expect(screen.getByRole("button", { name: "Call bunt" })).toBeDisabled();
-      gate.mockReturnValue(ready);
-      rerender(ui(true));
-      expect(screen.getByRole("status")).toHaveTextContent(/Casey next pitch/);
-      await user.tab();
-      await user.keyboard(" ");
-      expect(dispatch).toHaveBeenCalledWith({ type: "engine_bunt_sign", payload: { side: 0 } });
-      rerender(ui(true));
-      expect(screen.getByRole("button", { name: "Cancel bunt" })).toHaveFocus();
-      await user.keyboard("{Enter}");
-      expect(dispatch).toHaveBeenCalledTimes(2);
-      rerender(ui(true));
-      await user.keyboard("{Escape}");
-      expect(opener).toHaveFocus();
-      expect(release).toHaveBeenCalledTimes(1);
-      await user.click(opener);
-      rerender(ui(false));
-      expect(release).toHaveBeenCalledTimes(2);
-    } finally {
-      gate.mockRestore();
-    }
-  });
+  it.each([0, 1] as const)(
+    "holds the next pitch and returns keyboard focus after canceling a bunt for team %i",
+    async (side) => {
+      const user = userEvent.setup();
+      const release = vi.fn();
+      const hold = vi.fn(() => release);
+      const gate = vi.spyOn(presentation, "usePresentationGate");
+      const dispatch = vi.fn();
+      const buntSign = vi.fn((_game: unknown, team: number) => ({
+        active: dispatch.mock.calls.length === 1,
+        detail: "Bunt for Casey next pitch",
+        action: {
+          type: "engine_bunt_sign",
+          payload: { side: team, on: !dispatch.mock.calls.length },
+        },
+      }));
+      const ui = (managerMode: boolean) => (
+        <GameContext.Provider value={{ ...makeContextValue(), dispatch }}>
+          <EngineContext.Provider value={makeIdleEngine({ buntSign })}>
+            <EngineGameContext.Provider value={someNewGame}>
+              <ManagerModeControls
+                {...defaultProps}
+                managedTeam={side}
+                managerMode={managerMode}
+                gameStarted
+              />
+            </EngineGameContext.Provider>
+          </EngineContext.Provider>
+        </GameContext.Provider>
+      );
+      const ready = { ready: true, open: true, held: true, instant: false, attach: noop, hold };
+      try {
+        gate.mockReturnValue({ ...ready, ready: false, open: false, playing: true });
+        const { rerender } = render(ui(false));
+        expect(screen.queryByRole("button", { name: "Bunt" })).toBeNull();
+        rerender(ui(true));
+        const opener = screen.getByRole("button", { name: "Bunt" });
+        opener.focus();
+        await user.keyboard("{Enter}");
+        expect(hold).toHaveBeenCalledTimes(1);
+        expect(buntSign).not.toHaveBeenCalled();
+        for (const pending of [
+          { ready: false, open: false, playing: false },
+          { playing: true },
+          { hideLiveBatter: true },
+        ]) {
+          gate.mockReturnValue({ ...ready, ...pending });
+          rerender(ui(true));
+          expect(buntSign).not.toHaveBeenCalled();
+          expect(screen.queryByText(/Casey/)).toBeNull();
+          const call = screen.getByRole("button", { name: "Call bunt" });
+          expect(call).toBeDisabled();
+          await user.click(call);
+          expect(dispatch).not.toHaveBeenCalled();
+        }
+        gate.mockReturnValue(ready);
+        rerender(ui(true));
+        expect(screen.getByRole("status")).toHaveTextContent(/Casey next pitch/);
+        opener.focus();
+        await user.tab();
+        await user.keyboard(" ");
+        expect(dispatch).toHaveBeenCalledWith({
+          type: "engine_bunt_sign",
+          payload: { side, on: true },
+        });
+        rerender(ui(true));
+        expect(screen.getByRole("button", { name: "Cancel bunt" })).toHaveFocus();
+        await user.keyboard("{Enter}");
+        expect(dispatch).toHaveBeenCalledTimes(2);
+        expect(dispatch).toHaveBeenLastCalledWith({
+          type: "engine_bunt_sign",
+          payload: { side, on: false },
+        });
+        rerender(ui(true));
+        await user.keyboard("{Escape}");
+        expect(opener).toHaveFocus();
+        expect(release).toHaveBeenCalledTimes(1);
+        await user.click(opener);
+        rerender(ui(false));
+        expect(release).toHaveBeenCalledTimes(2);
+      } finally {
+        gate.mockRestore();
+      }
+    },
+  );
 
   it("renders Manager Mode checkbox", () => {
     renderWithContext(<ManagerModeControls {...defaultProps} />);

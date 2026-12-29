@@ -126,6 +126,28 @@ describe("between-pitch sacrifice sign", () => {
     expect(sign(game).active).toBe(false);
   });
 
+  it("enables the home manager only when batting and binds the sign to the home batter", () => {
+    const game = ready();
+    game.send(applyChoices({ ...choices, managedTeam: 1 }));
+    expect(gameEngine.buntSign!(game.session(), 0)).toBeNull();
+    const defense = gameEngine.buntSign!(game.session(), 1);
+    expect(defense?.action).toBeUndefined();
+    expect(defense?.detail).toContain("batting");
+    game.arrange((now) => {
+      now.batting = 1;
+      now.teams[1].up = 1;
+      now.bases = [null, { id: "H1", pitcher: "A-arm1", earned: true }, null];
+    });
+    expect(sign(game).action?.payload).toMatchObject({ side: 1, batter: "H2", on: true });
+    const before = game.view();
+    game.send(sign(game).action!);
+    expect(game.view()).toEqual(before);
+    expect(game.session().running.game.now.order).toBe("bunt");
+    game.send(sign(game).action!);
+    expect(game.session().running.game.now.order).toBeNull();
+    expect(game.view()).toEqual(before);
+  });
+
   it("refuses an order once delivery has started, even with a fresh event number", () => {
     const game = ready();
     const committed = advance(game.session().running.game, { until: "phase" }).game;
