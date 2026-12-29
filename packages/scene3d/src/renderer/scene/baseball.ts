@@ -1,4 +1,4 @@
-import type { WebGLProgramParametersWithUniforms } from "three";
+import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -195,13 +195,24 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
     );
 }
 
-export const baseballMaterial = (): MeshStandardMaterial => {
-  const material = new MeshStandardMaterial({
-    color: "#bfb7a7",
-    emissive: "#ffffff",
-    roughness: 0.55,
-  });
-  material.userData.smear = { value: new Vector3() } satisfies Smear;
+export const leather = {
+  color: "#bfb7a7",
+  emissive: "#ffffff",
+  roughness: 0.55,
+} as const;
+
+export type BallMaterial = Material & { emissiveIntensity: number; userData: { smear: Smear } };
+
+/** Each ball owns one rotation vector. The shader reads the vector that BallView mutates. */
+export function withSmear<T extends Material & { emissiveIntensity: number }>(
+  material: T,
+  value: Vector3,
+) {
+  return Object.assign(material, { userData: { ...material.userData, smear: { value } } });
+}
+
+export const baseballMaterial = () => {
+  const material = new MeshStandardMaterial(leather);
   material.onBeforeCompile = sew;
-  return material;
+  return withSmear(material, new Vector3());
 };

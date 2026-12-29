@@ -9,6 +9,11 @@ import people from "../../../packages/scene3d/src/renderer/characters/people.jso
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import {
+  type BallMaterial,
+  baseballMaterial,
+  baseballShape,
+} from "@blipit/scene3d/renderer/scene/baseball";
+import {
   BoxGeometry,
   CircleGeometry,
   Color,
@@ -89,7 +94,7 @@ export function createScene(
   fixture: Fixture,
   assets: Awaited<ReturnType<typeof loadAssets>>,
   capture: Capture,
-  sewnBall?: typeof import("./sewnBall").sewnBall,
+  makeBall: () => BallMaterial = baseballMaterial,
 ) {
   const scene = new Scene();
   const { library, grassPhoto, dirtPhoto } = assets;
@@ -148,17 +153,8 @@ export function createScene(
   // BallView owns the distance response, grounding and soft shadow source.
   // Keep the production GLSL seams on the reference path and the node graph on
   // both experimental paths. The pilot renders directly without PictureFinish.
-  const ballView = new BallView(scene);
-  const ball = scene.children.at(-1);
-  if (!(ball instanceof Mesh) || !(ball.material instanceof MeshStandardMaterial))
-    throw Error("Unexpected BallView mesh");
-  ball.geometry = ball.geometry.clone();
-  if (sewnBall) {
-    ball.material.dispose();
-    ball.material = sewnBall();
-  } else {
-    ball.material.onBeforeRender = MeshStandardMaterial.prototype.onBeforeRender;
-  }
+  const ball = new Mesh(baseballShape().clone(), makeBall());
+  const ballView = new BallView(scene, ball);
   turf.receiveShadow = clay.receiveShadow = bag.receiveShadow = true;
   bag.castShadow = true;
   scene.add(turf, clay, bag);
