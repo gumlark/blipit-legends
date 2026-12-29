@@ -102,7 +102,11 @@ test.describe("Visual — seeded history data", () => {
     // team, causing the subsequent 5 s batting-tab check to time out.
     const sluggerButton = playerRowButton(page, "J. Slugger");
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const sluggerVisible = await sluggerButton.isVisible().catch(() => false);
+      // `isVisible` alone doesn't wait, and a slow machine is still drawing the table.
+      const sluggerVisible = await sluggerButton.waitFor({ timeout: 10_000 }).then(
+        () => true,
+        () => false,
+      );
       if (sluggerVisible) {
         break;
       }

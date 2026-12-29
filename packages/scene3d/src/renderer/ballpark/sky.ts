@@ -51,6 +51,10 @@ export interface Atmosphere {
   /** How much of the sky is the photograph, and what darkens it. */
   photo: number;
   photoTint: string;
+  /** How much of the blue is behind a layer of cloud. */
+  veil: number;
+  /** Haze along the horizon and around the lamps. */
+  murk: number;
 }
 
 /**
@@ -83,6 +87,8 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     night: 0,
     photo: 1,
     photoTint: "#ffffff",
+    veil: 0,
+    murk: 0,
   },
   sunset: {
     sun: new Vector3(...DAYLIGHT.sunset).normalize(),
@@ -110,6 +116,8 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     night: 0,
     photo: 1,
     photoTint: "#ffffff",
+    veil: 0,
+    murk: 0,
   },
   night: {
     sun: new Vector3(-0.42, 0.86, -0.3).normalize(),
@@ -136,13 +144,15 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     night: 1,
     photo: 0,
     photoTint: "#ffffff",
+    veil: 0,
+    murk: 0,
   },
 };
 
 const FRAGMENT = /* glsl */ `
 uniform sampler2D detailMap, photo;
 uniform vec3 zenith, horizon, glow, cloud, earth, sun, tint;
-uniform float cover, night, time, disc, real;
+uniform float cover, night, time, disc, real, veil, murk;
 varying vec3 vWay;
 float puff(vec2 p) {
   float n = texture2D(detailMap, p).b * 0.55 + texture2D(detailMap, p * 2.3 + 0.4).b * 0.28;
@@ -153,26 +163,40 @@ ${UNDEVELOPED}
 void main() {
   vec3 d = normalize(vWay);
   float up = max(d.y, 0.0);
-  vec3 color = mix(horizon, zenith, pow(up, 0.52));
-  float near = max(dot(d, sun), 0.0);
-  color += glow * (pow(near, 6.0) * 0.16 + pow(near, 60.0) * 0.35) * (1.0 - night);
-  color += glow * exp(-up * 7.0) * 0.5 * night;
-  color += vec3(1.0, 0.95, 0.85) * smoothstep(0.9994, 0.9998, near) * 12.0 * (1.0 - night) * disc;
-  if (d.y > 0.02) {
-    vec2 p = d.xz / (d.y + 0.16) * 0.085 + time * 0.00022;
-    float n = puff(p);
-    float amount = smoothstep(0.95 - cover, 1.2 - cover, n + 0.12) * smoothstep(0.02, 0.2, d.y);
-    float lit = clamp(0.62 + (n - puff(p + sun.xz * 0.012)) * 3.2, 0.25, 1.15);
-    color = mix(color, cloud * lit, amount * 0.86);
-    vec2 cell = floor(d.xz / (d.y + 0.35) * 210.0);
-    float star = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-    color += vec3(step(0.9975, star)) * (star - 0.997) * 90.0 * night * (1.0 - amount) * up;
+  vec3 color = vec3(0.0);
+  // Below the horizon there is only ground, which is most of what the high cameras see.
+  bool above = d.y > -0.04;
+  // Nothing painted shows through a photograph.
+  if (above && real * disc < 1.0) {
+    color = mix(horizon, zenith, pow(up, 0.52));
+    float near = max(dot(d, sun), 0.0);
+    color += glow * (pow(near, 6.0) * 0.16 + pow(near, 60.0) * 0.35) * (1.0 - night);
+    color += glow * exp(-up * 7.0) * 0.5 * night;
+    color += vec3(1.0, 0.95, 0.85) * smoothstep(0.9994, 0.9998, near) * 12.0 * (1.0 - night) * disc;
+    if (d.y > 0.02) {
+      vec2 p = d.xz / (d.y + 0.16) * 0.085 + time * 0.00022;
+      float n = puff(p);
+      float amount = smoothstep(0.95 - cover, 1.2 - cover, n + 0.12) * smoothstep(0.02, 0.2, d.y);
+      float lit = clamp(0.62 + (n - puff(p + sun.xz * 0.012)) * 3.2, 0.25, 1.15);
+      color = mix(color, cloud * lit, amount * 0.86);
+      vec2 cell = floor(d.xz / (d.y + 0.35) * 210.0);
+      float star = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+      color += vec3(step(0.9975, star)) * (star - 0.997) * 90.0 * night * (1.0 - amount) * up;
+    }
   }
-  if (real * disc > 0.0) {
+  if (above && real * disc > 0.0) {
     float round = atan(d.z, d.x) - atan(sun.z, sun.x);
     vec3 taken = undeveloped(texture2D(photo, vec2(0.5 + round / 6.2831853, asin(up) / 1.5707963)).rgb) * tint;
+    if (veil > 0.0) {
+      // The photographed clouds go on showing in the layer that covers the blue between them.
+      float bright = pow(dot(taken, vec3(0.3, 0.5, 0.2)), 0.45);
+      vec2 over = d.xz / (up + 0.22) * 0.16;
+      float layer = bright * (0.44 + 0.42 * puff(over) - 0.2 * texture2D(detailMap, over * 0.31 + 0.6).b);
+      taken = mix(taken, cloud * vec3(0.93, 0.97, 1.05) * layer, veil * 0.92);
+    }
     color = mix(color, mix(earth, taken, smoothstep(-0.01, 0.07, d.y)), real);
   }
+  color = mix(color, earth, murk * 0.75 * exp(-up * 7.0));
   color = mix(color, earth, 1.0 - smoothstep(-0.04, 0.0, d.y));
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
@@ -202,6 +226,8 @@ export const createSky = (detail: Texture, a: Atmosphere, photo: Texture | null)
     disc: { value: 1 },
     photo: { value: photo },
     real: { value: 0 },
+    veil: { value: 0 },
+    murk: { value: 0 },
   };
   const material = new ShaderMaterial({
     side: BackSide,
@@ -227,6 +253,8 @@ export const createSky = (detail: Texture, a: Atmosphere, photo: Texture | null)
     uniforms.sun.value.copy(now.west);
     uniforms.cover.value = now.cloudCover;
     uniforms.night.value = now.night;
+    uniforms.veil.value = now.veil;
+    uniforms.murk.value = now.murk;
     uniforms.real.value = photo ? now.photo : 0;
   };
   light(a);

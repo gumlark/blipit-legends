@@ -366,7 +366,8 @@ describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) 
     }
     expect(calls.at(-1)?.presented).toBe(event.after);
     const { written, recorded } = await call(event);
-    const result = /(?:^| )(Safe!|Back in time\.|He's back\.)$/;
+    // Walt has the ruling. Jim may add how the runner got back, and nothing else.
+    const result = /(?:^| )(Safe!|Back in time\.|He's back\.)(?: He got back with a dive\.)?$/;
     expect(recorded).toMatch(result);
     expect(written.match(result)?.[1]).toBe(recorded.match(result)?.[1]);
     expect(written).not.toMatch(/strike|pitch|stolen|steal/i);

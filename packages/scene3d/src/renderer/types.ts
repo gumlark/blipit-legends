@@ -12,6 +12,7 @@ import type {
 
 import type { ScreenCall } from "../bigscreen/calls";
 import type { Vec3 } from "../field/geometry";
+import type { GroundCare } from "../field/groundCare";
 import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
 import type { Sponsor } from "../timeline/commercials";
@@ -46,7 +47,7 @@ export interface CharacterSpec {
   passing?: boolean;
   /** Hair and beard to make ready with them, in place of what is saved with a player. */
   features?: PlayerFeatures;
-  kind: "player" | "umpire" | "coach";
+  kind: "player" | "umpire" | "coach" | "crew";
   /** Size and build; an average athlete when left out. */
   physique?: Physique;
   look: TeamLook | null;
@@ -125,9 +126,12 @@ export interface Character {
   setBall?(hand: "l" | "r", share: number, grip?: PitchGrip): void;
   /**
    * Lets long hair and beards swing on to this moment. Call once the pose and place are set.
-   * Says whether they still move.
+   * Without it they only go along with the head. `gradually` says that they could be seen to hang still in the
+   * picture before, so they go on from there. Says whether they still move.
    */
-  swing?(carry: BatCarry): boolean;
+  swing?(carry: BatCarry, gradually?: boolean): boolean;
+  /** Instead of `swing`, for somebody far away: lets the hair down and leaves it hanging still. */
+  hangHair?(carry: BatCarry): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */
@@ -318,11 +322,18 @@ export interface Ballpark {
    * half of the play on screen, so that a replay has the sign the play had.
    */
   turnSign(half: number): void;
+  /** Shows the infield as the grounds crew and the players have left it at the moment on screen. */
+  tendGround(care: GroundCare): void;
   /**
    * How much of the game has been played at the moment on screen, in half innings, with each out as
    * a third of one. A game that starts at sunset gets darker with it. Cheap enough for any frame.
    */
   setPlayed(halves: number): void;
+  /**
+   * The weather at the moment on screen, or null for a game without any. The sky, the light and the
+   * flags follow it. Cheap when nothing changed.
+   */
+  setWeather(weather: ParkWeather | null): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**
@@ -355,6 +366,16 @@ export interface Ballpark {
   dispose(): void;
 }
 
+/** The game's own weather. Only shown here; what it does to the ball is up to the game. */
+export interface ParkWeather {
+  temperatureF: number;
+  windMph: number;
+  /** Where the wind blows toward: 0 center field, 90 the first-base side, 180 home plate. */
+  windTowardDeg: number;
+  /** Water on the ground, from 0 to 1. Dry when left out. */
+  wetness?: number;
+}
+
 /** Pre-game league crowd. The share is how much of the seats is taken, at any quality. */
 export interface Attendance {
   readonly seed: number;
@@ -366,6 +387,8 @@ export type CreateBallpark = (options: {
   renderer: WebGLRenderer;
   quality: QualityLevel;
   timeOfDay: TimeOfDay;
+  /** At the start. The light around the park is taken once, in this weather. */
+  weather?: ParkWeather | null;
   /** [away, home] */
   teams: readonly [TeamLook, TeamLook];
   /** Stable text; seeds signage and crowd variety without the game PRNG. */

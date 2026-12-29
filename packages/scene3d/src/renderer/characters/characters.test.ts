@@ -365,6 +365,17 @@ describe("outfit", () => {
     expect(createOutfit(umpire, createIdentity(umpire)).trimming).toEqual([0, 1, 0]);
   });
 
+  it("gives the grounds crew plain work clothes in the club's color, home and road alike", () => {
+    for (const home of [true, false]) {
+      const crew: CharacterSpec = { ...player, kind: "crew", look: { ...player.look!, home } };
+      const { paints, trimming } = createOutfit(crew, createIdentity(crew));
+      expect(paints.jersey.base).toBe(paints.cap.base);
+      expect(paints.pants.base).not.toBe(0xffffff);
+      expect(paints.pants.trim).toBe(paints.pants.base);
+      expect(trimming).toEqual([0, 0, 0]);
+    }
+  });
+
   it("falls back when a color cannot be read or would not stand out", () => {
     const spec = { ...player, look: { ...player.look!, primary: "teal" } };
     expect(createOutfit(spec, createIdentity(spec)).paints.cap.base).toBe(0x1f3a68);

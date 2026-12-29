@@ -68,7 +68,8 @@ for (const { role, half, speed } of [
       await expect(panel).toBeVisible({ timeout: 75_000 });
       await expect(situation).toHaveText(new RegExp(`^${half} of the`));
       await panel.getByRole("button", { name: "Skip" }).click();
-      await expect(panel).toBeHidden();
+      // A question goes away by itself after 10 seconds, so a longer wait would prove nothing.
+      await expect(panel).toBeHidden({ timeout: 5_000 });
     }
     await expectSpeed(page, speed.toLowerCase());
   });

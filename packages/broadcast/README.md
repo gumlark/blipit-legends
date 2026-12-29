@@ -124,6 +124,19 @@ When a ball in the air comes down between two fielders who both came for it, and
 
 On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
 
+## The grounds crew at work
+
+`timeline/groundsRoutes.ts` holds three fixed plans, each on a clock of its own: getting the field ready before a game (drag, water, chalk), dragging round the corners in an ordinary break, and dragging as far as second base in the seventh-inning stretch. `timeline/groundsCrew.ts` puts a plan in the script that opens the next half, or in the warm-up before a game.
+
+- They set off a few seconds into a break, when the sides have mostly changed over, and never make anybody wait. The last of them is gone before the pitcher comes set. Where a break is too short for that, they stay in and the dirt is simply raked. The same goes for every break at Brisk and Fast.
+- Players and umpires have the way. The hose and the cart step aside (`keepApart` with `movable`). Whoever pulls a mat has more to keep clear: `timeline/clearMats.ts` looks for the cheapest way round everybody for him, the ropes and the mat at once, and tries setting off a little sooner or later if that is easier. It runs as a break begins, so keep it quick.
+- Before a game the dirt starts without any chalk. Two carts lay the foul lines toward home and a third the runner's lane. For each batter's box somebody lays a stencil down, walks round it with a can of chalk and lifts it off. The catcher's box is done before anybody tunes in, because the stencils would overlap. The plate umpire waits on the grass until both batter's boxes are done.
+- Chalk is only ever where somebody has laid it: `groundCare.ts` works it out from where the cart or the person is, and `groundsCrew.test.ts` checks that it is within an arm's length of the hand. Don't switch a whole line on at once.
+- Everybody goes through the dugout steps in turn. Check the times in `loosenUp.test.ts` when a job gets longer.
+- `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.test.ts` checks a whole game with it.
+- `timeline/groundCare.ts` works out what the dirt looks like from the inning, the outs and the plan alone. A reopened game and a replay get the same field, with nothing saved.
+- The crew has roles `crew_0` to `crew_9` and no team. Other jobs, such as pulling a tarp, can be further plans of the same kind.
+
 ## 3D resolution
 
 In **Broadcast settings → Picture**, **Graphics quality** controls detail such as shadows and spectators. **3D resolution** changes the width and height drawn for that preset. It leaves the score, captions and controls at the same size. Try 75% or 50% to draw fewer pixels. At 100%, the picture starts at the selected preset’s pixel dimensions. Those can differ from the screen’s native resolution. Automatic quality can still reduce resolution if frames slow down.

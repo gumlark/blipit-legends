@@ -40,6 +40,8 @@ Pre-commit hooks (Husky + lint-staged) auto-run ESLint fix, Prettier, a type che
 
 A pull request that changes what players get needs a note in `.changes/`, and never edits the version. Merges go to staging, releases to blipit.net: "Versioning" in `CONTRIBUTING.md`.
 
+Keep releases small and frequent: "Small releases" in [`AGENTS.md`](AGENTS.md#small-releases). The owner decides when one goes live. Read it before you open or merge a pull request.
+
 ## Detailed Reference Docs
 
 | Doc                                           | Contents                                                                                                                                                                                  |

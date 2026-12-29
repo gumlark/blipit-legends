@@ -11,6 +11,7 @@ import type {
   BallSegment,
   BattedDirection,
   Cue,
+  Fieldwork,
   PitchGrip,
   Shot,
   SoundId,
@@ -103,6 +104,8 @@ export class ScriptDraft {
   plateAt = 0;
   highlight: readonly [number, number] = [0, 0];
   hit: BattedDirection | null = null;
+  /** What the grounds crew is doing meanwhile. */
+  fieldwork: Fieldwork | undefined;
   private readonly throws: ThrowSpan[] = [];
   /** The umpire's call that the picture stays for and until when; `beaten` is the runner's arrival. */
   call: { by: ActorRole; bag: 0 | 1 | 2 | 3; beaten: number; t: number; until: number } | null =
@@ -307,6 +310,7 @@ export class ScriptDraft {
       cues: [...this.cues].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
+      fieldwork: this.fieldwork,
     };
   }
 }

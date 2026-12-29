@@ -51,6 +51,8 @@ export interface Stage {
   players: StagePlayer[];
   /** Umpires who have left their posts for a play. */
   umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
+  /** Whoever of the grounds crew is on the field, when somebody skips ahead while they work. */
+  crew?: { role: ActorRole; at: GroundPoint }[];
   /** Whose coaches are in their boxes: nobody's between two halves, until the next one starts. */
   coaches?: 0 | 1;
   /** The last script showed a change the booth has news of, such as a new pitcher or a shift. */
@@ -171,6 +173,9 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   return {
     players,
     umpires,
+    crew: script.actors
+      .filter(({ role, visible }) => role.startsWith("crew_") && visible[0] <= t && t < visible[1])
+      .map((track) => ({ role: track.role, at: sampleRoot(track, t).at })),
     coaches: posted?.team ?? undefined,
     announced: isSubstitution(event) || event.kind === "defensive_shift",
     shot: script.shots.filter((shot) => shot.t <= t).pop()?.kind,

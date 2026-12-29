@@ -22,12 +22,14 @@ import { createDeck } from "./deck";
 import { decision, managerStory, substitution } from "./dugout";
 import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
+import { catchMade, contact } from "./offTheBat";
 import * as outs from "./outs";
 import { pickoffCall } from "./pickoffs";
-import * as plays from "./plays";
+import { pitchResult } from "./plays";
 import * as pregame from "./pregame";
 import { outsAway, seriesFinal, seriesMoments, seriesWelcome, seriesWon } from "./series";
 import * as setup from "./setup";
+import { runnerGoes, stealResult } from "./steals";
 import { estimateSeconds, secondsFor } from "./words";
 import { final } from "./wrapup";
 
@@ -101,9 +103,9 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
     case "windup":
       return setup.windup(booth, presented);
     case "contact":
-      if (event.kind === "steal") return plays.runnerGoes(booth);
+      if (event.kind === "steal") return runnerGoes(booth);
       if (event.kind !== "pitch" || !event.contact) return [];
-      return plays.contact(
+      return contact(
         booth,
         presented,
         event.contact,
@@ -114,9 +116,7 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
           (event.recorded?.path?.lands ?? Infinity) > 0.45 * TICKS,
       );
     case "caught":
-      return event.kind === "pitch"
-        ? plays.catchMade(booth, event, request.ball, request.tagging)
-        : [];
+      return event.kind === "pitch" ? catchMade(booth, event, request.ball, request.tagging) : [];
     case "first_out":
       return event.kind === "pitch" ? outs.firstOut(booth, event) : [];
     case "second_out":
@@ -125,9 +125,9 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
       // For anything but a play, the news is the move itself.
       if (isSubstitution(event)) return substitution(booth, event);
       if (event.kind === "defensive_shift") return decision(booth, event, presented);
-      if (event.kind === "steal") return plays.stealResult(booth, event);
+      if (event.kind === "steal") return stealResult(booth, event);
       if (event.kind !== "pitch") return [];
-      return withReaction(booth, request, plays.pitchResult(booth, event, request));
+      return withReaction(booth, request, pitchResult(booth, event, request));
     case "aftermath":
       return "endsGame" in event && event.endsGame
         ? seriesWon(booth, event.after)

@@ -86,6 +86,8 @@ const STEP = 1 / 90;
 /** After a longer gap or a jump, hair hangs as if nothing had happened. */
 const GAP = 0.35;
 const JUMP = 1.2;
+/** Seconds in which hair that isn't asked to swing any more comes to hang; longer than a gap. */
+const DROPS = 0.4;
 /** Coarser steps do for hair that nobody saw fall. */
 const SETTLING = { steps: 45, step: 1 / 45 };
 /** Metres a second, about the head. */
@@ -105,6 +107,8 @@ const CALM = 8;
 
 interface Link {
   bone: Bone;
+  /** The bone while the hair hangs still. */
+  hangs: Matrix4;
   rest: Vector3;
   long: number;
   /** Per second squared. */
@@ -158,6 +162,10 @@ export class HairSwing {
   private readonly wind = new Vector3();
   /** Nothing is known yet about how fast the head goes. */
   private fresh = true;
+  /** It hung still and goes on from there, instead of starting anew. */
+  private takenUp = false;
+  /** When it was let down, as the time of a picture; null while it swings. */
+  private let: { from: number; at: number } | "hangs" | null = "hangs";
   private readonly sway: Sway;
   private readonly off: number;
   private readonly ahead: boolean;
@@ -192,6 +200,7 @@ export class HairSwing {
         const down = links.length > 2 ? i / (links.length - 2) : 1;
         return {
           bone,
+          hangs: bone.matrix.clone(),
           rest: new Vector3(...rest),
           long: new Vector3(...rest).distanceTo(point.set(...links[i])),
           shape: sway.shape[0] + (sway.shape[1] - sway.shape[0]) * down,
@@ -209,10 +218,12 @@ export class HairSwing {
 
   /**
    * Moves the hair on to the time of this picture. Call once the body has its pose.
+   * `gradually` says that everybody could see it hang still until now, so that it may not jump.
    * Says whether it still moves.
    */
-  update(carry: BatCarry): boolean {
+  update(carry: BatCarry, gradually = false): boolean {
     if (this.chains.length === 0) return false;
+    this.let = null;
     const { last, now, posed } = this;
     this.object.updateWorldMatrix(true, false);
     this.head.updateWorldMatrix(true, false);
@@ -223,7 +234,12 @@ export class HairSwing {
     const passed = sinceLast(this.time, carry);
     this.time = carry.time;
     const jumped = posed.at.distanceTo(last.at) > JUMP;
-    if (passed > GAP || jumped) {
+    if (gradually) {
+      now.at.copy(posed.at);
+      now.turn.copy(posed.turn);
+      this.takeUp();
+      this.fresh = this.takenUp = true;
+    } else if (passed > GAP || jumped) {
       for (const { root, links } of this.chains)
         for (const link of links) {
           link.stiff.copy(link.rest).applyMatrix4(whole);
@@ -236,6 +252,7 @@ export class HairSwing {
       now.turn.copy(posed.turn);
       this.settle(this.sway.air + CALM);
       this.fresh = true;
+      this.takenUp = false;
     } else if (passed > 0 && this.fresh) {
       // A picture that opens on somebody who runs already shows hair that is blown back already.
       this.wind.copy(last.at).sub(posed.at).divideScalar(passed);
@@ -243,11 +260,12 @@ export class HairSwing {
       now.turn.copy(posed.turn);
       for (const { links } of this.chains)
         for (const link of links) this.place(link.rest, link.stiff);
-      this.settle(this.sway.air);
+      if (this.takenUp) this.takeUp();
+      else this.settle(this.sway.air);
       for (const { links } of this.chains)
         for (const { speed } of links) speed.copy(this.wind).negate();
       this.wind.set(0, 0, 0);
-      this.fresh = false;
+      this.fresh = this.takenUp = false;
     } else if (passed > 0) {
       const steps = Math.ceil(passed / STEP);
       for (let step = 1; step <= steps; step++) {
@@ -262,8 +280,34 @@ export class HairSwing {
     return this.chains.some(({ links }) => links.some(({ speed }) => speed.length() > RESTS));
   }
 
+  /** Lets the hair down for as long as nobody looks closely. That costs next to nothing. */
+  hang({ time }: BatCarry): void {
+    if (this.let === "hangs") return;
+    // A replay goes back in time.
+    const { from, at } = this.let && time >= this.let.at ? this.let : { from: time, at: time };
+    const left = DROPS - (at - from);
+    const share = left > time - at ? (time - at) / left : 1;
+    for (const { links } of this.chains)
+      for (const { bone, hangs } of links) {
+        bone.matrix.elements.forEach((value, i, all) => {
+          all[i] = value + (hangs.elements[i] - value) * share;
+        });
+        bone.matrixWorldNeedsUpdate = true;
+      }
+    this.let = share === 1 ? "hangs" : { from, at: time };
+  }
+
   private place(rest: Vector3, out: Vector3): Vector3 {
     return out.copy(rest).multiply(this.size).applyQuaternion(this.now.turn).add(this.now.at);
+  }
+
+  /** Every link is where it went along with the head to. */
+  private takeUp(): void {
+    for (const { links } of this.chains)
+      for (const { at, bone, speed } of links) {
+        at.setFromMatrixPosition(bone.matrix).applyMatrix4(this.head.matrixWorld);
+        speed.set(0, 0, 0);
+      }
   }
 
   private settle(air: number): void {
@@ -337,8 +381,12 @@ export class HairSwing {
   }
 
   private leaveHead(at: Vector3): void {
-    point.copy(at).applyMatrix4(this.skull.back).toArray(this.spot);
-    if (keepOut(this.spot)) at.fromArray(this.spot).applyMatrix4(this.skull.out);
+    const { spot } = this;
+    point.copy(at).applyMatrix4(this.skull.back);
+    spot[0] = point.x;
+    spot[1] = point.y;
+    spot[2] = point.z;
+    if (keepOut(spot)) at.set(spot[0], spot[1], spot[2]).applyMatrix4(this.skull.out);
   }
 
   /** Hair that lies down does so on the hair under it. */

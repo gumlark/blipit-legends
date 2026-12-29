@@ -102,7 +102,8 @@ export function project({ script, time }: { script: PlayScript; time: number }):
       if (event.kind === "pinch_runner")
         role = (["runner_1", "runner_2", "runner_3"] as const)[event.base];
     }
-    if (time < visible[0] || time > visible[1] || /^(ump|coach|bench|pen)_/.test(role)) continue;
+    if (time < visible[0] || time > visible[1] || /^(ump|coach|bench|pen|crew)_/.test(role))
+      continue;
     const running = role === "batter" || role.startsWith("runner_");
     const at = (running && playerId ? runner?.(playerId) : undefined) ?? position(track, time);
     if (team !== null && (behindRail(at, team) || isBelow(at, team))) continue;
