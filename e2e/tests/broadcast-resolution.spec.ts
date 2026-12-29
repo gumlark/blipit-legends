@@ -45,6 +45,8 @@ for (const phone of [false, true]) {
       const panel = page.getByTestId("broadcast-settings");
       const control = panel.getByRole("combobox", { name: "3D resolution" });
       await expect(control).toHaveValue("100");
+      await expect(control).toHaveAccessibleDescription(/100%.*preset.*native resolution/);
+      await expect(panel.getByLabel("Graphics quality")).toHaveAccessibleDescription(/shadows/);
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeInViewport();
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -61,10 +63,16 @@ for (const phone of [false, true]) {
             );
           })
           .toBe(true);
-        const { width, height } = await dimensions(page);
-        await expect(panel.getByTestId("broadcast-picture-size")).toContainText(
-          `${width} × ${height}`,
-        );
+        const { width, height, clientWidth, clientHeight } = await dimensions(page);
+        const readout = panel.getByTestId("broadcast-picture-size");
+        await expect(readout).toContainText(`Drawing ${width} × ${height} pixels.`);
+        if (percent !== 100) {
+          const base = phone ? 1.5 : 1;
+          await expect(readout).toContainText(
+            `100% starts at ${Math.floor(clientWidth * base)} × ${Math.floor(clientHeight * base)}`,
+          );
+        }
+        await expect(readout).not.toContainText("Automatic lowered");
         expect(await canvas!.evaluate((node) => node.isConnected)).toBe(true);
         await expect(panel.getByLabel("Graphics quality")).toHaveValue("low");
       };
@@ -83,6 +91,7 @@ for (const phone of [false, true]) {
         await expect(control).toHaveValue("75");
         await expect(control).toBeFocused();
         await verify(75);
+        await expect(control).toBeFocused();
       }
       await control.selectOption("125");
       await verify(125);

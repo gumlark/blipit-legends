@@ -77,9 +77,9 @@ On a tipped fly, the first glove touch lets runners leave. Wait for control befo
 
 ## 3D resolution
 
-In **Broadcast settings → Picture**, **Graphics quality** controls detail such as shadows and spectators. **3D resolution** changes the width and height drawn for that preset. It leaves the score, captions and controls at the same size. Try 75% or 50% to draw fewer pixels. Choose 100% to restore the preset. Automatic quality can still reduce resolution if frames slow down.
+In **Broadcast settings → Picture**, **Graphics quality** controls detail such as shadows and spectators. **3D resolution** changes the width and height drawn for that preset. It leaves the score, captions and controls at the same size. Try 75% or 50% to draw fewer pixels. At 100%, the picture starts at the selected preset’s pixel dimensions. Those can differ from the screen’s native resolution. Automatic quality can still reduce resolution if frames slow down.
 
-For the sharpest picture, choose Ultra and Up to 125%. The extra detail stops at three pixels per CSS pixel, the device limit or a 3840 × 2160 pixel budget. An already larger preset keeps its normal size. The panel shows the current drawing buffer size. The preference stays on this device and applies between games.
+For the sharpest picture, choose Ultra and Up to 125%. The extra detail stops at three pixels per CSS pixel, the device limit or a 3840 × 2160 pixel budget. An already larger preset keeps its normal size. While open, the panel checks the actual drawing buffer once a second. It reports a reduction by Automatic separately from a device or boost limit, even when the displayed dimensions stay the same. The preference stays on this device and applies between games.
 
 ## TV drawing rate
 

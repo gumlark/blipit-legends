@@ -2,6 +2,7 @@ import * as React from "react";
 
 import styled from "styled-components";
 
+import type { PictureSize } from "../../renderer/scene/BroadcastScene";
 import type { PictureControls } from "../props";
 import type { BroadcastSettings, QualityChoice } from "../settings";
 import { QUALITY_OPTIONS, RESOLUTION_OPTIONS } from "../settings";
@@ -16,6 +17,28 @@ type Props = {
 };
 
 const REFRESH_MS = 1000;
+
+const limits = {
+  device: "The device limits the picture size.",
+  density: "The boost has reached the 3× pixel density limit.",
+  budget: "The boost has reached the 4K pixel budget.",
+};
+
+const dimensions = ({ width, height }: PictureSize["preset"]) => `${width} × ${height}`;
+
+const readout = (size: PictureSize | null) => {
+  if (!size) return "";
+  const { preset, ceiling, reduced, limit } = size;
+  const parts = [`Drawing ${dimensions(size)} pixels.`];
+  if (reduced) {
+    parts.push(`Automatic lowered resolution from ${dimensions(ceiling)} for smoother motion.`);
+  }
+  if (dimensions(preset) !== dimensions(reduced ? ceiling : size)) {
+    parts.push(`100% starts at ${dimensions(preset)}.`);
+  }
+  if (limit) parts.push(limits[limit]);
+  return parts.join(" ");
+};
 
 const PictureField = styled(Field)`
   display: flex;
@@ -33,15 +56,15 @@ const PictureField = styled(Field)`
 /** Graphics quality, with the level Automatic is using and the size being drawn. */
 const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onChange }) => {
   const { quality, renderScale } = settings;
+  const qualityHint = React.useId();
   const hint = React.useId();
   const { autoLevel, size } = picture;
-  const [drawn, setDrawn] = React.useState(size);
+  const [drawn, setDrawn] = React.useState(() => readout(size()));
   const latest = React.useRef(size);
   latest.current = size;
   React.useEffect(() => {
     const timer = window.setInterval(() => {
-      const next = latest.current();
-      setDrawn((now) => (now?.width === next?.width && now?.height === next?.height ? now : next));
+      setDrawn(readout(latest.current()));
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
   }, []);
@@ -53,6 +76,7 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         Graphics quality
         <SelectBox
           value={quality}
+          aria-describedby={qualityHint}
           onChange={(e) => onChange({ quality: e.target.value as QualityChoice })}
         >
           {QUALITY_OPTIONS.map(({ value, label }) => (
@@ -62,6 +86,10 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
           ))}
         </SelectBox>
       </PictureField>
+      <Note id={qualityHint}>
+        Low turns off shadows. Ultra shows the most crowd detail. Automatic picks a preset and
+        adjusts resolution for smoother play.
+      </Note>
       <PictureField>
         3D resolution
         <SelectBox
@@ -82,17 +110,13 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         </SelectBox>
       </PictureField>
       <Note id={hint}>
-        Scales the width and height of the selected quality. Lower values may improve performance.
-        Text stays sharp.
+        100% uses the selected quality preset’s starting pixel dimensions. These can differ from
+        your screen’s native resolution. Lower the percentage for smoother motion or raise it for
+        sharper detail. Text stays sharp.
         {renderScale === 125 &&
-          " Ultra gives the sharpest picture. The boost stops at 4K or 3× pixel density and may be limited by your device."}
+          " The boost stops at 8.3 million pixels (4K), 3× pixel density or your device’s limit."}
       </Note>
-      {drawn && (
-        <Note data-testid="broadcast-picture-size">
-          Drawing {drawn.width} × {drawn.height} pixels.
-          {quality === "auto" && " Automatic lowers this if the game starts to stutter."}
-        </Note>
-      )}
+      {drawn && <Note data-testid="broadcast-picture-size">{drawn}</Note>}
     </>
   );
 };

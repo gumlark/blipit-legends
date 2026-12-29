@@ -56,6 +56,16 @@ import type { Laundry } from "./dirt";
 import { LooseBat } from "./LooseBat";
 import { type SavedNumbers, Shirts } from "./shirts";
 
+/** The last drawing buffer in pixels, with the targets used for that frame. */
+export interface PictureSize {
+  width: number;
+  height: number;
+  preset: { width: number; height: number };
+  ceiling: { width: number; height: number };
+  reduced: boolean;
+  limit: "device" | "density" | "budget" | null;
+}
+
 export interface SceneParts {
   loadCharacterLibrary: LoadCharacterLibrary | null;
   createBallpark: CreateBallpark;
@@ -145,6 +155,7 @@ export class BroadcastScene {
   private clock = 0;
   private size: readonly [number, number] | null = null;
   private resized = false;
+  private applied: PictureSize | null = null;
   private dirty = true;
 
   get manualLow(): boolean {
@@ -323,7 +334,7 @@ export class BroadcastScene {
     this.options.onContextLost();
   };
 
-  private get pixelRatios(): { min: number; max: number } {
+  private get pixelRatios() {
     const { quality } = this.options;
     const { min, max } = PIXEL_RATIO[quality];
     const own = window.devicePixelRatio || 1;
@@ -332,29 +343,56 @@ export class BroadcastScene {
     // Keep the whole preset at 100%. Only the optional boost spends additional
     // pixels, up to a 4K frame. Never exceed the GPU or the existing 3x ceiling.
     const deviceLimit = this.maxSide / Math.max(width, height);
-    const base = Math.min(max, screen, deviceLimit);
+    const preset = Math.min(max, screen);
+    const base = Math.min(preset, deviceLimit);
+    const requested = (base * this.scale) / 100;
     const budget = Math.sqrt((3840 * 2160) / (width * height));
-    const ceiling = Math.min(
-      (base * this.scale) / 100,
-      Math.max(base, budget),
-      deviceLimit,
-      PIXEL_RATIO.ultra.max,
-    );
+    const ceiling = Math.min(requested, Math.max(base, budget), deviceLimit, PIXEL_RATIO.ultra.max);
     const floor = (Math.min(min, screen) * Math.min(100, this.scale)) / 100;
-    return { min: Math.min(ceiling, floor), max: ceiling };
+    let limit: PictureSize["limit"] = null;
+    if (deviceLimit < preset || (ceiling < requested && ceiling === deviceLimit)) {
+      limit = "device";
+    } else if (ceiling < requested) {
+      limit = ceiling === PIXEL_RATIO.ultra.max ? "density" : "budget";
+    }
+    return { min: Math.min(ceiling, floor), max: ceiling, base, limit };
   }
 
   /** A monitor or zoom change can affect the ratio without resizing the stage. */
   setResolution(scale: RenderScale): void {
     this.scale = scale;
     this.governor.setLimits(this.pixelRatios);
+    // A capped boost can change the explanation without changing a single pixel.
+    if (!this.resized) this.rememberSize();
   }
 
-  drawingSize(): { width: number; height: number } | null {
-    const gl = this.renderer.getContext();
-    return gl.drawingBufferWidth && gl.drawingBufferHeight
-      ? { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight }
-      : null;
+  private rememberSize(): void {
+    if (!this.size) return;
+    const [width, height] = this.size;
+    const pixels = (ratio: number) => ({
+      width: Math.floor(width * ratio),
+      height: Math.floor(height * ratio),
+    });
+    const { base, max, limit } = this.pixelRatios;
+    const { ratio } = this.governor;
+    this.applied = {
+      ...pixels(ratio),
+      preset: pixels(base),
+      ceiling: pixels(max),
+      reduced: this.options.adaptive && ratio < max,
+      limit,
+    };
+  }
+
+  drawingSize(): PictureSize | null {
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = this.renderer.getContext();
+    const applied = this.applied;
+    if (!applied || !width || !height) return null;
+    // The browser can allocate a smaller buffer than the one we asked for.
+    if (width !== applied.width || height !== applied.height) {
+      return { ...applied, width, height, limit: "device" };
+    }
+    return applied;
   }
 
   resize(width: number, height: number): void {
@@ -370,6 +408,7 @@ export class BroadcastScene {
     this.resized = false;
     const [width, height] = this.size;
     this.renderer.setDrawingBufferSize(width, height, this.governor.ratio);
+    this.rememberSize();
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
