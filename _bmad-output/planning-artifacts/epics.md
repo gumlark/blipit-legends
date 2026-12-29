@@ -1971,6 +1971,15 @@ The owner on 2026-12-22: "how do we signal to a user that closed this modal that
 - **Done when** The [production verification checklist](../../docs/analytics.md#posthog-sdk-migration) passes on both Legends production hosts and their staging counterparts. Confirm the destination of real browser requests, safe page exits and Web Vitals, accurate session IDs and a production report that counts anonymous returning visits independently of recording. Record the release and any remaining data gaps.
 - **Tests** Cover first visits, reloads, fresh tabs, 24-hour rollover, help pages, history navigation and restored pages. Exercise all three privacy choices, migration of saved choices, browser privacy signals, offline use and blocked requests. Verify that declining recording still allows anonymous counts and that opting out stops queued sends. Use intercepted requests and synthetic data for automated tests.
 
+### Story 22.25: Release a hotfix while staging holds other work
+
+Asked for by the owner on 2026-12-29. The first case is 3.4.1 (PR 665): two fixes from `master`, on top of 3.4.0.
+
+- **Done when:** "Cut release" can make a hotfix release from the version that is live, with only the chosen commits. It gets the same checks and the same independent review as any other release, and nothing else that waits on staging comes along. Its version, changelog lines and fixes get back to `master`, without a note that is announced twice and without a second release. The steps are written in "Versioning" in `CONTRIBUTING.md`, and one hotfix has gone through them.
+- **Still open:** how it works in detail. The releases thread sends its recommendation, and the owner decides.
+- **Order:** Before 3.4.1 goes live. **Owner:** Run releases, analytics and search.
+- **Depends on:** 22.16, 22.17
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.

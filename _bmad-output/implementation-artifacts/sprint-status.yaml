@@ -1320,7 +1320,7 @@ development_status:
 
   22-17-releases-with-a-number:
     status: in-progress
-    priority: P2
+    priority: P1
     description: "Story 22.17: Releases since 1.1.0, up to 3.4.0. Left: putting an older one back once"
 
   22-18-know-where-visits-come-from-and-how-long-they-last:
@@ -1349,6 +1349,11 @@ development_status:
     status: in-progress
     priority: P1
     description: "Story 22.24: PR 645 is on master and staging, not released yet. Left: the checks on both live sites after the next release"
+
+  22-25-release-a-hotfix-while-staging-holds-other-work:
+    status: in-progress
+    priority: P1
+    description: "Story 22.25: Being designed. The owner decides how, before 3.4.1 goes live"
 
   epic-22-retrospective:
     status: optional
