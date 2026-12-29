@@ -6,6 +6,7 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 
 - Players who imported a team file in an older version can back up their progress again.
 - A .blipit backup file stays good after later updates, because BlipIt brings an older file up to date when you open it.
+- 3D keeps opening after a new version comes out, even before you update.
 
 ## 3.4.0
 
