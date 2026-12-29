@@ -56,6 +56,67 @@ def sponsors(out, seed, passes):
     return result
 
 
+# Explicit review list for the three Jim passes. Fail closed if the writer changes.
+JIM_GROUPS = (
+    (
+        "First thing I watch is how often the catcher has to move that mitt.",
+        'I always asked the new guy, "What feels good today?"',
+        "One run, Walt. You'll be going through that scorebook all night.",
+    ),
+    (
+        "Thanks, Walt. I still check the lineup for my name.",
+        "Glad to be here. My knees like this job, Walt.",
+        "I always circled the ninth spot. That's a chance to turn the lineup over.",
+        "I want to see how they pitch to the top of that order.",
+        "That first trip through, I'm watching who takes a strike.",
+    ),
+    (
+        "All those zeros. I'd settle for a run on a wild pitch.",
+        "I loved innings like that. You get to the dugout and your water's still cold.",
+        "Off the bench, I'd get my timing watching from the steps.",
+        "I'll stand, Walt. Singing costs extra.",
+        "Tie game, Walt. I'm checking who's left on the bench.",
+    ),
+    (
+        "They came all the way back, Walt. That's a loud dugout.",
+        "That last zero's the one you want to hang on to.",
+        "Give me a start like that and I'll carry the bags.",
+        "Thanks for the company, Walt. I enjoyed that.",
+        "Save me this seat, Walt.",
+    ),
+)
+
+
+def jim_analysis(manifest, out, seed):
+    """Keep stable scene numbers when resuming from a partially approved manifest."""
+    from publish import PHRASES, key_of
+
+    scripts = "\n".join((Path(PHRASES) / f"{name}.ts").read_text(encoding="utf8")
+                        for name in ("breaks", "opening", "pregame"))
+    # Apply the same duplicate, orphan and maximum-takes checks as the full catalog.
+    remaining_groups(manifest, set(manifest["names"]))
+    installed = manifest["clips"]["color"]
+    extras = manifest.get("alternates", {}).get("color", {})
+    counts = {}
+    for group in JIM_GROUPS:
+        for line in group:
+            key = key_of(line)
+            in_writer = json.dumps(line) in scripts or repr(line) in scripts
+            if not key or key in GUARDS or key in counts or not in_writer:
+                raise ValueError(f"Duplicate, reserved or changed Jim script: {line}")
+            counts[key] = int(key in installed) + len(extras.get(key, []))
+
+    rows = []
+    for number in range(3):
+        for index, group in enumerate(JIM_GROUPS):
+            rotated = group[number:] + group[:number]
+            lines = [line for line in rotated if counts[key_of(line)] <= number]
+            if lines:
+                slot = number * len(JIM_GROUPS) + index
+                rows.append(scene(out, seed, slot, "1", "jim", lines))
+    return rows
+
+
 def remaining_groups(manifest, names):
     """Keep each performance of the same line in a separate pass and scene."""
     from publish import key_of
@@ -118,6 +179,24 @@ def sheet(manifest, out, seed, lines=9, *, remaining_takes=False):
     return result
 
 
+def jim_only(manifest, out, seed):
+    """Prioritize new analysis, then fill Jim's other lines without double-counting."""
+    from publish import key_of
+
+    rows = jim_analysis(manifest, out, seed)
+    analysis = {key_of(line) for group in JIM_GROUPS for line in group}
+    # jim_analysis already validated the complete manifest before filtering.
+    def other(bank):
+        return {"color": {text: value for text, value in bank.get("color", {}).items()
+                          if key_of(text) not in analysis}}
+
+    existing = dict(manifest, clips=other(manifest["clips"]),
+                    alternates=other(manifest.get("alternates", {})))
+    # Reserve every original slot, even if one or more scenes were already installed.
+    rows.extend(sheet(existing, out, seed + 3 * len(JIM_GROUPS), remaining_takes=True))
+    return rows
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
@@ -125,6 +204,10 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--remaining-takes", action="store_true",
                       help="plan the performances still needed for three takes of each line")
+    mode.add_argument("--jim-only", action="store_true",
+                      help="plan all missing Jim takes, new analysis first, with no Walt scenes")
+    mode.add_argument("--jim-analysis", action="store_true",
+                      help="plan up to three readings of Jim's 18 new comments")
     mode.add_argument("--sponsor-passes", type=int, choices=range(1, 5),
                       help="record only the sponsor lines, this many times")
     args = parser.parse_args()
@@ -132,7 +215,12 @@ if __name__ == "__main__":
         rows = sponsors(args.out, args.seed, args.sponsor_passes)
     else:
         manifest = json.loads((BOOTH / "manifest.json").read_text(encoding="utf8"))
-        rows = sheet(manifest, args.out, args.seed, remaining_takes=args.remaining_takes)
+        if args.jim_only:
+            rows = jim_only(manifest, args.out, args.seed)
+        elif args.jim_analysis:
+            rows = jim_analysis(manifest, args.out, args.seed)
+        else:
+            rows = sheet(manifest, args.out, args.seed, remaining_takes=args.remaining_takes)
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "takes.json").open("x", encoding="utf8") as fh:
         json.dump(rows, fh, indent=1)

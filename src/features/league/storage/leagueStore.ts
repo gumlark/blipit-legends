@@ -25,6 +25,8 @@ import {
   seasonsOfSameLeague,
   sharedNameReason,
 } from "@blipit/league";
+import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import { canPlay } from "@feat/customTeams/shortRoster";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
 import { generateSeasonTeams } from "@feat/league/autogen/generateSeasonTeams";
@@ -44,7 +46,7 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
-import { missingTeamsReason } from "@feat/league/utils/missingTeams";
+import { missingTeamsReason, unfitTeamsReason } from "@feat/league/utils/missingTeams";
 import {
   assertSeasonUpToDate,
   isSeasonActive,
@@ -260,8 +262,10 @@ function buildStore(getDbFn: GetDb) {
       const doc = await db.teams.findOne(customTeamId).exec();
       if (!doc) return;
       // From the stored team: another tab may have changed it since this one read it.
-      await patchStored(doc, ({ activeLeagueIds = [] }) => ({
+      await patchStored(doc, ({ activeLeagueIds = [], metadata }) => ({
         activeLeagueIds: [...new Set([...activeLeagueIds, seasonId])],
+        // A hidden team that plays on is needed on the lists again.
+        ...(metadata?.archived && { metadata: { ...metadata, archived: false } }),
       }));
     });
   }
@@ -307,6 +311,14 @@ function buildStore(getDbFn: GetDb) {
     const { problem: playingProblem } = await findPlayingTeams(db, allCustomTeamIds);
     if (playingProblem) throw new Error(playingProblem);
     const rosters = await storedRosters(db, allCustomTeamIds);
+    const rosterProblem = unfitTeamsReason(
+      allCustomTeamIds.map((id) => ({
+        id,
+        name: customTeamToDisplayName(teams.get(id)!),
+        canPlay: canPlay(rosters.get(id)!),
+      })),
+    );
+    if (rosterProblem) throw new Error(rosterProblem);
 
     const seasonId = generateSeasonId();
     const now = Date.now();

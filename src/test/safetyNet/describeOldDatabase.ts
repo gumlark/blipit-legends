@@ -18,6 +18,7 @@ import {
   isShirtNumber,
   parseLook,
   PLAYER_FACES,
+  seasonProblemOf,
 } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
@@ -264,11 +265,19 @@ export function describeOldDatabase(name: string): void {
       }
     });
 
+    const problemOf = async (id: string) =>
+      seasonProblemOf(
+        (await (await getDb()).seasons.findOne(id).exec())!,
+        await LeagueStore.getSeasonGames(id),
+        await LeagueStore.getSeasonTeams(id),
+      );
+
     // Last, because it changes the database.
     it(
       "can finish its league",
       async () => {
         const { id } = (await LeagueStore.getActiveSeason())!;
+        expect(await problemOf(id), "before").toBeNull();
         const planned = await LeagueStore.getSeasonGames(id);
         await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
 
@@ -293,6 +302,7 @@ export function describeOldDatabase(name: string): void {
         expect(season?.status).toBe("complete");
         expect(season?.championTeamId).toBe(champion.seasonTeamId);
         expect(finished).toHaveLength((await LeagueStore.getSeasonGames(id)).length);
+        expect(await problemOf(id), "after").toBeNull();
       },
       SEASON_TIMEOUT_MS,
     );

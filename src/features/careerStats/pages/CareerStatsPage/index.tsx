@@ -19,6 +19,7 @@ import type { PlayerCareerLocationState } from "@feat/careerStats/pages/PlayerCa
 import { ALL_GAMES, hasChoice, recordOf } from "@feat/careerStats/utils/gameChoices";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import CouldNotRead from "@shared/components/CouldNotRead";
 import NoGamesYet from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
@@ -45,6 +46,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
   const {
     batting,
     customTeams,
+    couldNotReadTeams,
     dataLoading,
     noTeams,
     parts,
@@ -114,7 +116,9 @@ const CareerStatsPage: React.FunctionComponent = () => {
         <Icon name="stats" /> Career Stats
       </PageTitle>
 
-      {noTeams ? (
+      {couldNotReadTeams ? (
+        <CouldNotRead what="Your teams and their stats" />
+      ) : noTeams ? (
         <EmptyState data-testid="career-stats-no-teams">
           No teams yet. Create a team and play a completed game to see career stats.
         </EmptyState>

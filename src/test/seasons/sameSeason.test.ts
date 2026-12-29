@@ -4,7 +4,7 @@
  *
  * The games are made up here, which is quick. sameSeason.realGames.test.ts really plays them.
  */
-import { CURRENT_RULESET_VERSION, isPlayoffGame } from "@blipit/league";
+import { CURRENT_RULESET_VERSION, isPlayoffGame, seasonProblemOf } from "@blipit/league";
 import type { HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
 import { describe, expect, it, vi } from "vitest";
@@ -69,6 +69,33 @@ describe("two seasons from the same seed", () => {
     expectSameSeason(await describeSeason(await playInOtherOrder(db)), straight);
   });
 });
+
+it("is in order after every single game, in the playoffs too", async () => {
+  const db = await newDevice();
+  const { id } = await LeagueStore.quickStart({
+    masterSeed: "in order",
+    dhEnabled: true,
+    format: { preset: "standard", seasonLength: "standard" },
+    autogenOptions: { count: 16, theme: "classic", parity: "balanced" },
+  });
+  const problem = async () =>
+    seasonProblemOf(
+      (await db.seasons.findOne(id).exec())!,
+      await LeagueStore.getSeasonGames(id),
+      await LeagueStore.getSeasonTeams(id),
+    );
+  expect(await problem()).toBeNull();
+  let playoffGames = 0;
+  while ((await db.seasons.findOne(id).exec())!.status === "active") {
+    const { currentGameDay } = (await db.seasons.findOne(id).exec())!;
+    const games = await LeagueStore.getSeasonGames(id, "scheduled");
+    const next = games.find(({ gameDay }) => gameDay === currentGameDay)!;
+    await LeagueStore.simulateGame(id, next.id);
+    if (isPlayoffGame(next)) playoffGames++;
+    expect(await problem(), next.id).toBeNull();
+  }
+  expect(playoffGames).toBeGreaterThan(10);
+}, 240_000);
 
 describe("the schedule", () => {
   it("doesn't depend on the order in which the teams were picked", async () => {

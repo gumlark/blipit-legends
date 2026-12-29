@@ -20,19 +20,37 @@ export async function readStoredDocs<T>(collection: RxCollection<T>, ids: string
   return (await readAll(collection, ids)).filter(({ _deleted }) => !_deleted);
 }
 
-/** The documents that match, as they are on the disk. Order counts only with a `sort`. */
+type StoredSelector<T> = Partial<Record<keyof T & string, string | number>>;
+
+interface FindOptions<T> {
+  sort?: Partial<Record<keyof T & string, "asc" | "desc">>[];
+  limit?: number;
+}
+
+/**
+ * The documents that match, as they are on the disk, or the first `limit` of them. Order counts
+ * only with a `sort`.
+ */
 export async function findStoredDocs<T>(
   collection: RxCollection<T>,
-  selector: Partial<Record<keyof T & string, string | number>>,
-  sort?: Partial<Record<keyof T & string, "asc" | "desc">>[],
+  selector: StoredSelector<T>,
+  { sort, limit }: FindOptions<T> = {},
 ): Promise<T[]> {
   const schema = collection.schema.jsonSchema;
-  const mango = { selector: { ...selector, _deleted: false }, ...(sort && { sort }) } as Parameters<
-    typeof normalizeMangoQuery<T>
-  >[1];
+  const mango = {
+    selector: { ...selector, _deleted: false },
+    ...(sort && { sort }),
+    limit,
+  } as Parameters<typeof normalizeMangoQuery<T>>[1];
   const query = prepareQuery(schema, normalizeMangoQuery(schema, mango));
   return (await collection.storageInstance.query(query)).documents;
 }
+
+/** Whether a document on the disk matches. Reads no more than one. */
+export const hasStoredDoc = async <T>(
+  collection: RxCollection<T>,
+  selector: StoredSelector<T>,
+): Promise<boolean> => (await findStoredDocs(collection, selector, { limit: 1 })).length > 0;
 
 /** A stored document as the app knows it, without what RxDB adds for itself. */
 export const withoutMeta = <T extends object>(doc: T): T => {
