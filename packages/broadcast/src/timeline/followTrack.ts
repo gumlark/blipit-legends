@@ -80,6 +80,44 @@ export const brakeAtFence = (actor: ActorDraft, caught: number): void => {
   });
 };
 
+/** Metres apart at which two of them stand and watch a ball go out, and seconds one takes to stop. */
+const BESIDE = 1.7;
+const STOPS_IN = 0.3;
+/** Keys closer together than this, in seconds, are a jump of the path and not a stride. */
+const ONE_MOMENT = 0.01;
+/**
+ * The engine sends two outfielders after a ball to one and the same point. Whoever gets there second
+ * leaves it to the other and pulls up beside him, on his last way there since `since`.
+ */
+export const leaveItTo = (actor: ActorDraft, other: ActorDraft, since: number): void => {
+  const { path, segments } = actor.track;
+  const { at: spot } = other.track.path[other.track.path.length - 1];
+  const speedAt = (i: number): GroundPoint => {
+    const [a, b] = [path[i - 1], path[i]];
+    const seconds = b.t - a.t;
+    if (seconds < ONE_MOMENT) return [0, 0];
+    const per = Math.min(1 / seconds, FASTEST / Math.max(1e-6, distance(a.at, b.at)));
+    return [(b.at[0] - a.at[0]) * per, (b.at[1] - a.at[1]) * per];
+  };
+  const near = (i: number): boolean =>
+    path[i].t > since && distance(path[i].at, spot) < BESIDE + Math.hypot(...speedAt(i)) * STOPS_IN;
+  let from = path.length;
+  while (from > 1 && near(from - 1)) from -= 1;
+  // Too late, or there all along.
+  if (from >= path.length || path[from - 1].t <= since) return;
+  const [vx, vz] = speedAt(from);
+  const { t: stops, at } = path[from];
+  actor.track.path = path.map((key, i) => {
+    if (i <= from) return key;
+    const metres = STOPS_IN * (1 - Math.exp(-(key.t - stops) / STOPS_IN));
+    return { ...key, at: [at[0] + vx * metres, at[1] + vz * metres] };
+  });
+  // And doesn't go on running where he stands.
+  const last = segments[segments.length - 1];
+  const stands = stops + 4 * STOPS_IN;
+  if (last.t0 < stops && last.t1 > stands) last.t1 = stands;
+};
+
 /**
  * The same way for somebody the picture has a step or two from where the engine does. They take up
  * the difference as they go, rather than run to where the engine had them first.

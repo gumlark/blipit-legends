@@ -15,6 +15,8 @@ const FILE = { speed: 1.05, gap: 1.3, apart: 0.84 };
 /** Seconds for an arm to come up to a slap and drop again. */
 const ARM = 0.3;
 const BENCH = 7;
+/** Seconds each of them turns back after the one before him. */
+const TURNS_BACK = 0.5;
 
 /**
  * Pitcher and catcher meet in front of the mound, on the side the others don't come past, and
@@ -159,7 +161,8 @@ export const winningLine = (
   });
   cameOut.forEach(({ actor, joined }, j) => {
     const settled = Math.max(joined, bench.begins);
-    const done = Math.max(settled + 0.5, meets(order.length - 1, j) + 0.5);
+    // One after the other, so that they go back in a file too instead of through each other.
+    const done = Math.max(settled + 0.5, meets(order.length - 1, j) + 0.5) + j * TURNS_BACK;
     march(actor, bench, j, { joined: settled, until: done });
     // Round the outside and back in behind the others.
     const here = actor.where(done).at;

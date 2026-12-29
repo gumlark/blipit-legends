@@ -1277,7 +1277,9 @@ const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
   );
   if (!bag) return pose;
   const doing = track.segments[segmentIndex(track.segments, t)];
-  if (LOW_IN.test(doing.motion) || hasOwnStep(track, doing)) return pose;
+  if (LOW_IN.test(doing.motion)) return pose;
+  // Such a step may brush the edge on its way up, but not go through the bag.
+  const height = BAG_TOP - (hasOwnStep(track, doing) ? 0.035 : 0);
   const scale = track.physique.height;
   let raised = pose;
   for (const side of SIDES) {
@@ -1292,7 +1294,7 @@ const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
       }),
     );
     const [from, to] = BAG_EDGE;
-    const top = BAG_TOP * smooth(clamp01((inside - from) / (to - from)));
+    const top = height * smooth(clamp01((inside - from) / (to - from)));
     const under = top - (sole[1] - groundHeight(...root.at));
     if (top && under > 0) raised = { ...raised, [ankle]: add(pose[ankle], [0, under / scale, 0]) };
   }
