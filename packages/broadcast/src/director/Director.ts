@@ -22,7 +22,8 @@ export interface DirectorListener {
   /** A play is about to be shown; prepare commentary for it. */
   onScript?(script: PlayScript): void;
   /** `late` is how many seconds ago the cue should have happened. */
-  onCue?(cue: Cue, script: PlayScript, late: number): void;
+  /** `late` in seconds of play; `rate` is how many of those go by in one of the viewer's. */
+  onCue?(cue: Cue, script: PlayScript, late: number, rate?: number): void;
   /** A play has been shown to its end. Clips handed back are shown before the next one. */
   onOver?(script: PlayScript): readonly Clip[] | null;
   /** A play that is cut away from before it is over, and when. Asked as the play begins. */
@@ -633,11 +634,12 @@ export class Director {
   private emitCues(): void {
     const { script } = this;
     if (!script) return;
+    const rate = RATE[this.pacing];
     while (this.nextCue < script.cues.length && script.cues[this.nextCue].t <= this.time) {
       const cue = script.cues[this.nextCue++];
       if (cue.kind === "reveal") this.reveal(script);
       const late = this.time - cue.t;
-      attempt(`a ${cue.kind} cue`, () => this.listener.onCue?.(cue, script, late));
+      attempt(`a ${cue.kind} cue`, () => this.listener.onCue?.(cue, script, late, rate));
     }
   }
 
@@ -784,10 +786,10 @@ export class Director {
         attempt(`talking over a ${beat}`, () => this.listener.onTalk?.(beat, script));
   }
 
-  private emitClipCues({ script, time: last }: Replay, now: number): void {
+  private emitClipCues({ script, time: last, rate }: Replay, now: number): void {
     for (const cue of script.cues)
       if (cue.t > last && cue.t <= now && HIGHLIGHT_SOUNDS.has(cue.kind))
-        attempt(`a ${cue.kind} cue`, () => this.listener.onCue?.(cue, script, now - cue.t));
+        attempt(`a ${cue.kind} cue`, () => this.listener.onCue?.(cue, script, now - cue.t, rate));
   }
 
   seekReplay(position: number): void {

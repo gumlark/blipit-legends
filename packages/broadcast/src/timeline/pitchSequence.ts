@@ -19,6 +19,7 @@ import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/conte
 import type { ActorDraft } from "./actorDraft";
 import type { Assembly } from "./assemble";
 import { giveSigns, ROW } from "./catcherSigns";
+import { pitchSounds } from "./pitchSounds";
 import {
   DAYLIGHT,
   LOWEST_BAT,
@@ -230,8 +231,9 @@ export const deliver = (
     ballAt = (t) => flightPosition(t < turns ? path : hop, t);
   }
   draft.shot({ t: 0, kind: "pitcher_close", subject: "P" });
-  if (!recorded || !wasHit(recorded)) return { release, cross, crossing, caught, ballAt };
-  const met = cross + meetsAfter(recorded);
+  const met = recorded && wasHit(recorded) ? cross + meetsAfter(recorded) : null;
+  pitchSounds(draft, { release, from, meets: met ?? cross });
+  if (met === null) return { release, cross, crossing, caught, ballAt };
   return { release, cross: met, crossing: ballAt(met), caught, ballAt };
 };
 
