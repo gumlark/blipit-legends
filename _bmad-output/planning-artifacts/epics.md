@@ -2299,6 +2299,22 @@ The owner on 2026-12-22: "we can add a server package that anyone can run to hos
 - **Done when:** Its requirements come first. Proposed for them: the server decides every result, not the player's device, so nobody can cheat. The game keeps working offline without any server.
 - **Depends on:** 18.18, 19.12
 
+### Story 23.16: The game in the phone app stores
+
+Asked for by the owner on 2026-12-29, for later: the whole game, with the practice modes, as an app on Google Play and in Apple's App Store. The PRD leaves store apps out of the first version, so change it when this starts.
+
+- **Settle first:**
+  - How the web app is wrapped for each store. Apple turns down apps that are little more than a website, so the app needs to work fully offline and feel at home on the phone. Check both stores' current rules then.
+  - How saves move. The app may not see what the browser saved, so players need an easy way across. The backup file is a start.
+  - What comes inside the app and what is downloaded later: 3D files, faces and both voice packs, within each store's size limits and without a connection.
+  - Whether 3D runs well and stays up inside the app on real phones (15.7, 15.13).
+  - Names and licenses: the game's name in each store, and every picture, sound, voice, font and library checked for use in a store app.
+  - The privacy forms and age rating, which must match the privacy text (22.23) and what the app really sends.
+  - Who releases it, how store reviews fit with our own releases and hotfixes, and how long an old version must keep opening saves.
+  - Developer accounts. They cost money and belong to the studio, so the owner opens them.
+- **Done when:** Requirements written and agreed with the owner. Then: the app installs from both stores on real phones, plays a whole 3D game with voices without a connection, and opens a backup made in the browser with nothing lost.
+- **Depends on:** 27.14, 27.15
+
 ### Story 23.11: Replace RxDB with plain Dexie
 
 RxDB, the database library, is pinned to a beta and limits how many tables can be open: 16 there, 13 in the current release. Blipit now has 13. It also can't save to two tables in one step. Dexie, which RxDB uses underneath, has neither limit.
