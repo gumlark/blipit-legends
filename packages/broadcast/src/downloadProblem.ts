@@ -1,11 +1,15 @@
-import type { DownloadCause, FailureReason } from "./analytics/events";
+import type { FailureCause, FailureReason } from "./analytics/events";
 import { isPageOutdated } from "./offline/pageVersion";
 
 /** Thrown when the browser takes the graphics card away, usually to save memory. */
 export class GraphicsLost extends Error {}
 
 /** The loading never came to an end. */
-export class NeverCame extends Error {}
+export class NeverCame extends Error {
+  constructor(readonly during: "downloading" | "drawing") {
+    super("3D picture never came");
+  }
+}
 
 /** How Chrome, Firefox and Safari word it, and our own loaders, which end with the HTTP status. */
 const NOT_DOWNLOADED =
@@ -23,8 +27,9 @@ export const failureReason = (error: unknown): FailureReason => {
   return isGone && isPageOutdated() ? "old_version" : "download";
 };
 
-/** Why a download failed, for the usage reports. Nothing for a failure of another kind. */
-export const downloadCause = (error: unknown): DownloadCause | undefined => {
+/** What exactly kept the picture away, for the usage reports, if more is known than the reason. */
+export const failureCause = (error: unknown): FailureCause | undefined => {
+  if (error instanceof NeverCame) return error.during;
   if (failureReason(error) !== "download") return undefined;
   if (!navigator.onLine) return "offline";
   const { message } = error as Error;

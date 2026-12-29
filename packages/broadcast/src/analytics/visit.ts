@@ -1,4 +1,4 @@
-import type { BroadcastEvents, DownloadCause, FailureReason, PictureReport } from "./events";
+import type { BroadcastEvents, FailureCause, FailureReason, PictureReport } from "./events";
 import { track } from "./events";
 
 /** Starting a game builds the page twice in a row; the first one is not a visit. */
@@ -81,7 +81,7 @@ export const visitReady = (): number => {
   return (performance.now() - openedAt) / 1000;
 };
 
-export const visitFailed = (reason: FailureReason, cause?: DownloadCause): void => {
+export const visitFailed = (reason: FailureReason, cause?: FailureCause): void => {
   if (leaving) return;
   loading = false;
   if (openedAt === null) return;

@@ -9,9 +9,16 @@ import type { GameView } from "../components/ViewSwitcher/index";
 export type FailureReason = "download" | "old_version" | "graphics_lost" | "never_came" | "crash";
 /**
  * `missing` when the site doesn't have the file, `server` for any other refusal, `offline` without a
- * network, `connection` when the browser says no more than that it didn't arrive.
+ * network, `connection` when the browser says no more than that it didn't arrive. For a picture that
+ * never came: what was still going on.
  */
-export type DownloadCause = "missing" | "server" | "offline" | "connection";
+export type FailureCause =
+  | "missing"
+  | "server"
+  | "offline"
+  | "connection"
+  | "downloading"
+  | "drawing";
 /** What was being drawn when it went wrong. */
 export type PictureReport = {
   quality: QualityLevel;
@@ -56,7 +63,7 @@ export type BroadcastEvents = {
     time_of_day: TimeOfDay;
   };
   /** Without a picture when even its code did not arrive. */
-  broadcast_failed: { reason: FailureReason; cause?: DownloadCause } & Partial<PictureReport>;
+  broadcast_failed: { reason: FailureReason; cause?: FailureCause } & Partial<PictureReport>;
   /** Sent when 3D is next opened: last time the page ended in front of the viewer, unannounced. */
   broadcast_page_died: PictureReport & { lasted: boolean };
   /** The page was closed or put away before the picture appeared. At most once per visit. */

@@ -10,7 +10,7 @@ import { visitDraws, visitFailed } from "../analytics/visit";
 import type { BroadcastSettings } from "../components/settings";
 import type { Director } from "../director/Director";
 import {
-  downloadCause,
+  failureCause,
   failureReason,
   GraphicsLost,
   NeverCame,
@@ -125,7 +125,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       window.clearTimeout(stuck);
       // Nothing loads on a page nobody sees.
       if (!isTouch() || document.hidden) return;
-      const giveUp = () => fail(new NeverCame("3D picture never came"), !downloading);
+      const giveUp = () =>
+        fail(new NeverCame(downloading ? "downloading" : "drawing"), !downloading);
       stuck = window.setTimeout(giveUp, downloading ? STALLED_MS : STUCK_MS);
     };
     const fail = (error: unknown, tooHeavy = false) => {
@@ -137,7 +138,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       appLog.error("[broadcast] 3D view unavailable:", error);
       trial.end();
       const code = failureReason(error);
-      visitFailed(code, downloadCause(error));
+      visitFailed(code, failureCause(error));
       setStatus({
         phase: "failed",
         reason: whyFailed(error, tooHeavy && lighterThan(open3D.drawn)),
@@ -361,7 +362,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         visited = performance.now();
       } catch (error) {
         budget.reset();
-        if (!broken) visitFailed(failureReason(error), downloadCause(error));
+        if (!broken) visitFailed(failureReason(error), failureCause(error));
         broken = true;
         throw error;
       }
