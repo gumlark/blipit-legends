@@ -1,12 +1,13 @@
 import type { GroundCare } from "@blipit/scene3d/field/groundCare";
-import { FRESH_GROUND } from "@blipit/scene3d/field/groundCare";
+import { BOX_ROUND, FRESH_GROUND } from "@blipit/scene3d/field/groundCare";
+import { chalkedRound } from "@blipit/scene3d/timeline/boxChalk";
 import { halfOf, lastDragged } from "@blipit/scene3d/timeline/groundsCrew";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { Fieldwork } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 
 import type { CrewPlan } from "./groundsRoutes";
-import { crewPlan, matsAt } from "./groundsRoutes";
+import { CART_AHEAD, crewPlan, matsAt } from "./groundsRoutes";
 import type { PlayScript } from "./playScript";
 
 /**
@@ -36,19 +37,23 @@ const progress = ({ inning, atBat, outs }: State): number =>
 const share = (t: number, [from, to]: readonly [number, number]): number =>
   Math.min(1, Math.max(0, (t - from) / (to - from)));
 
-/** The carts are a step ahead of those who push them. */
-const AHEAD = 1;
 const chalkedAt = ({ tracks, until }: NonNullable<CrewPlan["chalks"]>, at: number): number => {
   if (at >= until) return 0;
   const left = Math.max(...tracks.map((track) => Math.hypot(...sampleRoot(track, at).at)));
-  return Math.max(0, left - AHEAD);
+  return Math.max(0, left - CART_AHEAD);
+};
+
+const lanedAt = ({ track, until }: NonNullable<CrewPlan["lane"]>, at: number): number => {
+  if (at >= until) return 0;
+  const [x, z] = sampleRoot(track, at).at;
+  return (x - z) * Math.SQRT1_2 - CART_AHEAD;
 };
 
 const beingSetUp = ({ since }: Fieldwork, time: number): GroundCare => {
   const plan = crewPlan("setup");
   const at = time - since;
-  const { waters, chalks, boxes } = plan;
-  const boxed = (n: 0 | 1 | 2): boolean => !boxes || at >= boxes.from[n];
+  const { waters, chalks, lane, boxes } = plan;
+  const boxed = (n: 0 | 1): number => (boxes ? chalkedRound(boxes[n].track, at) : BOX_ROUND);
   const soaked = waters ? share(at, waters) : 1;
   return {
     ...FRESH_GROUND,
@@ -57,7 +62,8 @@ const beingSetUp = ({ since }: Fieldwork, time: number): GroundCare => {
     swept: matsAt(plan, at),
     wet: [WATERED * DRYING, WATERED * (DRYING * 0.5 + (1 - DRYING * 0.5) * soaked)],
     chalkedFrom: chalks ? chalkedAt(chalks, at) : 0,
-    boxes: [boxed(0), boxed(1), boxed(2)],
+    laneFrom: lane ? lanedAt(lane, at) : 0,
+    boxes: [boxed(0), boxed(1)],
   };
 };
 

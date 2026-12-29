@@ -1,7 +1,7 @@
 import { type ArmGoal, hand } from "../arms";
 import type { Keys } from "../tracks";
 import type { ClipBuilder } from "./shared";
-import { at, idleWaves, STAND, standArmL, still, stillArm } from "./shared";
+import { at, idleWaves, STAND, standArmL, standArmR, still, stillArm } from "./shared";
 
 /** What the grounds crew does with its hands. The legs come from an ordinary jog or walk. */
 
@@ -49,55 +49,58 @@ export const crewHose: ClipBuilder = () => ({
   ],
 });
 
-/** Seconds: how long it takes, when the stencil lies on the ground, and when it comes up again. */
-export const STENCIL = { seconds: 3.6, down: 1, up: 2.6 } as const;
-const BENT = { pelvis: [0, 0.8, -0.2], hips: [0, 52, 0], chest: [0, 26, 0], look: [0, 0.05, 1] };
+/** A can of chalk held out to the left, over the line they walk along. */
+export const POURING: ArmGoal = hand("l", [0.3, -0.34, 0.16], {
+  elbow: [0.6, -0.2, -0.7],
+  turn: 0,
+});
+
+/** Seconds that laying a stencil down takes, and after how many of them it lies on the ground. */
+export const LAYING = { seconds: 1.7, down: 1 } as const;
+const BENT = { pelvis: [0, 0.8, -0.2], hips: [0, 52, 0], chest: [0, 26, 0] };
 /** The stencil comes round in front of them, still upright, before it is tipped onto the ground. */
 const inFront = hand("r", [-0.16, -0.36, 0.42], { elbow: [0.7, -0.6, -0.2], turn: 40 });
 // Bent over like this, the ground is in front of the chest.
 const setsDown = hand("r", [-0.1, 0.12, 0.5], { elbow: [0.8, -0.3, 0.3], turn: 60 });
-const shakes = (out: number): ArmGoal =>
-  hand("r", [out, 0.16, 0.42], { elbow: [0.8, -0.3, 0.2], turn: 70 });
-const onKnee = hand("l", [0.02, -0.16, 0.42], { elbow: [0.9, 0.1, 0.1], turn: 50 });
+const onKnee = hand("l", [0.06, -0.16, 0.42], { elbow: [0.9, 0.1, 0.1], turn: 50 });
 
-/** Lays a stencil in front of them, shakes chalk along it from one side to the other, and lifts it. */
-export const crewStencil: ClipBuilder = () => {
-  const { seconds, down, up } = STENCIL;
-  const bent = (row: "pelvis" | "hips" | "chest", stands: readonly number[]): Keys => [
-    at(0, stands),
-    at(down, BENT[row]),
-    at(up, BENT[row]),
-    at(seconds, stands),
-  ];
+const laying = (lifts: boolean): ReturnType<ClipBuilder> => {
+  const { seconds, down } = LAYING;
+  const when = <K>(keys: [number, K][]): [number, K][] =>
+    lifts ? keys.map(([t, key]): [number, K] => [seconds - t, key]).reverse() : keys;
+  const bent = (row: keyof typeof BENT): Keys =>
+    when<readonly number[]>([
+      [0, STAND[row]],
+      [down, BENT[row]],
+      [seconds, STAND[row]],
+    ]).map(([t, key]) => at(t, key));
   return {
     duration: seconds,
     loop: false,
     markers: {},
-    pelvis: bent("pelvis", STAND.pelvis),
-    hips: bent("hips", STAND.hips),
-    chest: bent("chest", STAND.chest),
-    look: still(BENT.look),
+    pelvis: bent("pelvis"),
+    hips: bent("hips"),
+    chest: bent("chest"),
+    look: still([0, 0.05, 1]),
     footL: still([0.2, 0, 0.1, 10, 0]),
     footR: still([-0.2, 0, 0, -12, 0]),
-    armL: [
+    armL: when([
       [0, standArmL],
       [down, onKnee],
-      [up, onKnee],
-      [seconds, standArmL],
-    ],
-    armR: [
+      [seconds, POURING],
+    ]),
+    armR: when([
       [0, CARRYING],
       [down * 0.45, inFront],
       [down, setsDown],
-      [down + 0.35, shakes(0.3)],
-      [down + 0.7, shakes(-0.35)],
-      [down + 1.05, shakes(0.25)],
-      [up - 0.4, shakes(-0.3)],
-      [up, setsDown],
-      [seconds - down * 0.45, inFront],
-      [seconds, CARRYING],
-    ],
-    gripL: [[0, 0.3]],
+      [seconds, standArmR],
+    ]),
+    gripL: [[0, 1]],
     gripR: [[0, 1]],
   };
 };
+
+/** Tips a stencil from their side onto the ground in front of them, and stands up again. */
+export const crewLay: ClipBuilder = () => laying(false);
+/** The same backwards. */
+export const crewLift: ClipBuilder = () => laying(true);

@@ -4,14 +4,15 @@ import type { LaneFronts } from "@blipit/scene3d/field/groundCare";
 import {
   angleRound,
   BATTERS_BOX,
-  CATCHERS_BOX,
   dirtSpot,
+  fromBox,
   LANES,
   MAT_BEHIND,
+  OUTSIDE_BOX,
   PAST_ALL,
   STENCIL_AHEAD,
 } from "@blipit/scene3d/field/groundCare";
-import { STENCIL } from "@blipit/scene3d/motion/clips/groundsWork";
+import { LAYING } from "@blipit/scene3d/motion/clips/groundsWork";
 import { draggedBehind } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, Fieldwork } from "@blipit/scene3d/timeline/types";
 
@@ -25,6 +26,11 @@ import { routeLength } from "./route";
  * the dirt they leave behind.
  */
 
+interface Boxing {
+  track: ActorTrack;
+  until: number;
+}
+
 export interface CrewPlan {
   tracks: readonly ActorTrack[];
   /** Seconds until the last of them is out of sight. */
@@ -35,18 +41,22 @@ export interface CrewPlan {
   waters?: readonly [from: number, to: number];
   /** Who lays the chalk, one on each line, and until when. */
   chalks?: { tracks: readonly ActorTrack[]; until: number };
-  /** Who chalks the boxes round the plate, and from when on each of them is there. */
-  boxes?: { tracks: readonly ActorTrack[]; from: readonly [number, number, number] };
+  /** The same for the runner's lane beside the first-base line. */
+  lane?: { track: ActorTrack; until: number };
+  /** Who chalks the batter's boxes toward first and third, and when they have lifted the stencil. */
+  boxes?: readonly [Boxing, Boxing];
 }
 
 type Side = 1 | -1;
+/** Metres from whoever pushes a cart to where the chalk comes out, just behind the front wheels. */
+export const CART_AHEAD = 1.2;
 const DEG = Math.PI / 180;
 
 /** Metres a second with a mat behind, on the way with a hose, and behind the chalk cart. */
 const PULLS = 5;
 const JOGS = 4.6;
-const CHALKS = 2.3;
-const PUSHES_OFF = 2.5;
+const CHALKS = 2.1;
+const PUSHES_OFF = 2.8;
 /** Seconds to full speed and back to a stand, on average. */
 const UNDER_WAY = 0.7;
 /** The one with the inner lanes goes first, and the other follows this much later. */
@@ -159,12 +169,12 @@ const dragging = (
 /** Everything before a game takes this long. Whoever tunes in later sees the end of it. */
 const SETUP = 38;
 /** The hose is gone this long before the end, so that the way in is free for the others. */
-const HOSE_AWAY = 3.6;
+const HOSE_AWAY = 4.6;
 /** On the grass behind the mound, with second base in front of the nozzle. */
 const WATERS_FROM: GroundPoint = [4.5, -27.5];
 const WATERED: GroundPoint = [0, FIELDER_SPOTS["2B"][1] - 4];
 /** Metres from home at which a line begins to be laid, and at which it ends. */
-const CHALK = [26.8, 2.45] as const;
+const CHALK = [26.8, 2.75] as const;
 /** The mats are on their way by then, and nobody has laid any chalk yet. */
 const CHALK_BEGINS = 15.4;
 
@@ -216,45 +226,72 @@ const chalkingLine = (side: Side): { track: ActorTrack; until: number } => {
   return { track: person.track, until: leaves };
 };
 
-/** When the boxes are begun, and how much later the one behind the plate. */
-const BOXES_BEGIN = 22.5;
-const CATCHERS_LATER = 0.8;
-
-/** Lays a stencil from the side they come from, chalks one box through it, and takes it away. */
-const boxing = (
-  n: number,
-  side: Side,
-  { box: [x, z], begins }: { box: GroundPoint; begins: number },
-): { track: ActorTrack; from: number } => {
-  const spot: GroundPoint = [x + side * STENCIL_AHEAD, z];
-  const facing = (-side * Math.PI) / 2;
-  const way = [...wayUp(side), byLine(side, 5, 4)];
-  const person = personAt(n, way[0], { yaw: yawToward(way[0], way[1]), tool: "stencil" });
-  const there = begins - 0.5;
-  const walks = UNDER_WAY + routeLength([...way, spot]) / JOGS;
-  const t0 = there - walks;
-  person.go({ t0, t1: there, via: [...way.slice(1), spot], yaw: facing, gait: "crew_carry" });
-  const done = person.play("crew_stencil", begins);
-  const gone = done + 0.5 + walks;
-  person.go({ t0: done, t1: gone, via: way.reverse(), gait: "crew_carry" });
-  person.track.visible = [t0, gone];
-  return { track: person.track, from: begins + STENCIL.up };
+/** The runner's lane goes from the bag halfway home, three feet outside the line. */
+const LANE = { outside: 0.914, ends: 13.72 + CART_AHEAD, begins: CHALK_BEGINS + 0.9 } as const;
+const chalkingLane = (): Required<CrewPlan>["lane"] => {
+  const [from, to] = [CHALK[0], LANE.ends].map((along) => byLine(1, along, LANE.outside));
+  const person = personAt(9, from, { yaw: yawToward(from, to), tool: "cart" });
+  const until = LANE.begins + UNDER_WAY + (CHALK[0] - LANE.ends) / CHALKS;
+  const off = [...wayUp(1)].reverse();
+  const gone = until + UNDER_WAY + routeLength([to, ...off]) / PUSHES_OFF;
+  person.go({ t0: LANE.begins, t1: until, via: [to], gait: "crew_cart" });
+  person.go({ t0: until, t1: gone, via: off, gait: "crew_cart" });
+  person.track.visible = [0, gone];
+  return { track: person.track, until };
 };
 
-/** A stencil for each of the three boxes round the plate, all at about the same time. */
-const boxingAll = (): Required<Pick<CrewPlan, "boxes">> => {
-  const [x, z] = BATTERS_BOX.at;
-  const [first, third, catcher] = [
-    boxing(7, 1, { box: [x, z], begins: BOXES_BEGIN }),
-    boxing(8, -1, { box: [-x, z], begins: BOXES_BEGIN }),
-    boxing(9, -1, { box: CATCHERS_BOX, begins: BOXES_BEGIN + CATCHERS_LATER }),
+/** When the chalk is all the way round each of the batter's boxes: one after the other. */
+const BOXED = { first: 24.6, third: 14.6 } as const;
+/** Seconds to turn round beside a box. */
+const TURNS = 0.6;
+/** Metres a second beside a line that they chalk by hand. */
+const STROLLS = 1.05;
+
+/** Once round a batter's box outside the frame, which is on the left all the way. */
+const roundTheBox = (side: Side): GroundPoint[] => {
+  const [wide, long] = BATTERS_BOX.half;
+  const corners = [
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+    [1, -1],
   ];
-  return {
-    boxes: {
-      tracks: [first.track, third.track, catcher.track],
-      from: [first.from, third.from, catcher.from],
-    },
-  };
+  const bends = corners.flatMap(([x, y], k) =>
+    [0, 1, 2, 3].map((step): GroundPoint => {
+      const angle = ((k + step / 3) * Math.PI) / 2;
+      const [u, v] = [Math.cos(angle) * OUTSIDE_BOX, Math.sin(angle) * OUTSIDE_BOX];
+      return fromBox(side, [x * wide + u, y * long + v]);
+    }),
+  );
+  return [...bends, fromBox(side, [STENCIL_AHEAD, 0])];
+};
+
+/** Lays a stencil down, goes round it with the chalk, and takes it away. */
+const boxing = (n: number, side: Side, chalked: number): { track: ActorTrack; until: number } => {
+  const spot = fromBox(side, [STENCIL_AHEAD, 0]);
+  const facing = (-side * Math.PI) / 2;
+  const way = [...wayUp(side), byLine(side, 5, 4)];
+  const round = roundTheBox(side);
+  const starts = chalked - UNDER_WAY - routeLength([spot, ...round]) / STROLLS;
+  const lays = starts - LAYING.seconds - TURNS;
+  const there = lays - TURNS;
+  const walks = UNDER_WAY + routeLength([...way, spot]) / JOGS;
+  const t0 = there - walks;
+  // Whoever has the first box is out there from the start.
+  const waits = t0 < 0;
+  const person = personAt(n, waits ? spot : way[0], {
+    yaw: waits ? facing : yawToward(way[0], way[1]),
+    tool: "stencil",
+  });
+  if (!waits)
+    person.go({ t0, t1: there, via: [...way.slice(1), spot], yaw: facing, gait: "crew_carry" });
+  person.face(person.play("crew_lay", lays), yawToward(spot, round[0]));
+  person.go({ t0: starts, t1: chalked, via: round, yaw: facing, gait: "crew_chalk" });
+  const until = person.play("crew_lift", chalked + TURNS);
+  const gone = until + 0.5 + walks;
+  person.go({ t0: until, t1: gone, via: way.reverse(), gait: "crew_carry" });
+  person.track.visible = [Math.max(0, t0), gone];
+  return { track: person.track, until };
 };
 
 const planned = new Map<Fieldwork["kind"], CrewPlan>();
@@ -271,10 +308,17 @@ export const crewPlan = (kind: Fieldwork["kind"]): CrewPlan => {
     if (kind === "setup") {
       const { track, waters } = watering();
       const { chalks } = chalking();
-      const { boxes } = boxingAll();
+      const boxes = [boxing(7, 1, BOXED.first), boxing(8, -1, BOXED.third)] as const;
+      const lane = chalkingLane();
       const drags = dragging(reach, { from: SETUP - length });
-      const tracks = [...drags, track, ...chalks.tracks, ...boxes.tracks];
-      plan = { tracks, length: SETUP, reach, waters, chalks, boxes };
+      const tracks = [
+        ...drags,
+        track,
+        ...chalks.tracks,
+        lane.track,
+        ...boxes.map((box) => box.track),
+      ];
+      plan = { tracks, length: SETUP, reach, waters, chalks, lane, boxes };
     }
     planned.set(kind, plan);
   }

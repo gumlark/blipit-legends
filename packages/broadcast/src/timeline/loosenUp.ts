@@ -114,8 +114,8 @@ const MOVING = 1.6;
 
 /** Seconds before the end from which the mats are on their way across the infield. */
 const MATS_ARE_OUT = 25;
-/** And at which somebody chalks the boxes round the plate. */
-const BOXES_ARE_CHALKED = 14;
+/** And at which somebody is on the last side of a batter's box with the chalk. */
+const BOXES_ARE_CHALKED = 15.4;
 
 type Sight = "wide" | "crew" | "boxes" | "run" | "catch" | "stretch" | "heading_in";
 

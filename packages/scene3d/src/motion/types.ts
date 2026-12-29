@@ -113,9 +113,11 @@ export type MotionName =
   | "crew_pull"
   | "crew_cart"
   | "crew_carry"
-  // The grounds crew, watering, and chalking a box through a stencil
+  | "crew_chalk"
+  // The grounds crew, watering, and laying down and lifting a stencil
   | "crew_hose"
-  | "crew_stencil"
+  | "crew_lay"
+  | "crew_lift"
   // Everyone
   | "stand"
   | "celebrate"

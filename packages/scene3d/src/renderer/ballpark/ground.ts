@@ -231,11 +231,20 @@ export const createGround = (
 ): Ground => {
   const wall = createWallMap();
   const care = careUniforms();
-  const tend = ({ worn, lanes, reach, swept, wet, chalkedFrom, boxes }: GroundCare): void => {
+  const tend = ({
+    worn,
+    lanes,
+    reach,
+    swept,
+    wet,
+    chalkedFrom,
+    laneFrom,
+    boxes,
+  }: GroundCare): void => {
     care.careWorn.value.set(worn, lanes.before, lanes.after, reach);
     care.careSwept.value.forEach((side, i) => side.fromArray(swept[i]));
     care.careWater.value.set(wet[0], wet[1], chalkedFrom);
-    care.careBoxes.value.fromArray(boxes.map(Number));
+    care.careBoxes.value.set(boxes[0], boxes[1], laneFrom);
   };
   tend(FRESH_GROUND);
   const [material, pens] = [false, true].map((bullpen) =>

@@ -22,23 +22,40 @@ import type { Vec3 } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import {
   BATTERS_BOX,
+  BOX_ROUND,
+  boxOutline,
+  fromBox,
   MAT_BEHIND,
   MAT_LENGTH,
   MAT_WIDTH,
   matSpread,
   STENCIL_AHEAD,
 } from "../../field/groundCare";
-import { STENCIL } from "../../motion/clips/groundsWork";
+import { LAYING } from "../../motion/clips/groundsWork";
+import { boxWorkOf, chalkedRound } from "../../timeline/boxChalk";
 import { draggedBehind, sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
 import type { ActorTrack } from "../../timeline/types";
 import { movesByItself } from "../finish/moving";
 
 const UP = new Vector3(0, 1, 0);
+const [WIDE, LONG] = BATTERS_BOX.half;
 
 /** Metres from the middle of somebody to the stencil they carry, by their side and in front. */
 const [BESIDE, IN_FRONT] = [0.36, 0.5];
-/** Width of the boards a stencil is made of. */
-const BOARD = 0.18;
+/** The rails of a stencil, on both sides of the line, and the ties across the slot. */
+const RAIL = { away: 0.08, wide: 0.045, thick: 0.018 } as const;
+const TIE = { long: 0.2, wide: 0.02 } as const;
+const SIDES = [0, LONG, LONG + 2 * WIDE, 3 * LONG + 2 * WIDE, 3 * LONG + 4 * WIDE, BOX_ROUND];
+const TIES = SIDES.slice(1, -1).flatMap((corner) => [corner - 0.25, corner + 0.25]);
+/** How much of a rail it covers. */
+const DUST = 0.03;
+
+interface Stencil {
+  frame: Group;
+  dust: Group;
+  can: Mesh;
+  stream: Mesh;
+}
 
 /** Pieces the hose on the ground is made of, and their length. */
 const HOSE = { pieces: 26, each: 0.5 } as const;
@@ -84,8 +101,9 @@ export class CrewGear {
   private readonly hose: InstancedMesh;
   private readonly drops: InstancedMesh;
   private readonly carts: Group[] = [];
-  private readonly stencils: { frame: Group; chalk: Group; tin: Mesh }[] = [];
+  private readonly stencils: Stencil[] = [];
   private readonly white: MeshStandardMaterial;
+  private readonly powder: MeshStandardMaterial;
   private readonly body: MeshStandardMaterial;
   private readonly rubber: MeshStandardMaterial;
   private readonly paints: MeshStandardMaterial[] = [];
@@ -125,6 +143,9 @@ export class CrewGear {
     this.body = this.paint(0x6f2320, 0.75);
     this.rubber = this.paint(0x1d1e20, 0.8);
     this.white = this.paint(0xe6e2da, 1);
+    this.powder = this.paint(0xe6e2da, 1);
+    this.powder.transparent = true;
+    this.powder.opacity = 0.6;
     this.group.visible = false;
     scene.add(this.group);
   }
@@ -211,9 +232,9 @@ export class CrewGear {
     if (waters) this.placeHose(waters, time);
     const carried = withTool("stencil");
     while (this.stencils.length < carried.length) this.stencils.push(this.buildStencil());
-    this.stencils.forEach(({ frame, tin }, n) => {
-      frame.visible = n < carried.length;
-      tin.visible = false;
+    this.stencils.forEach(({ frame, can, stream }, n) => {
+      frame.visible = can.visible = n < carried.length;
+      stream.visible = false;
     });
     carried.forEach((track, n) => this.placeStencil(track, time, n));
     const pushed = withTool("cart");
@@ -228,72 +249,106 @@ export class CrewGear {
     });
   }
 
-  /** A frame of boards as large as a box, and the chalk that ends up along the middle of them. */
-  private buildStencil(): { frame: Group; chalk: Group; tin: Mesh } {
-    const [frame, chalk] = [new Group(), new Group()];
+  /** Two rails with an open slot between them, as wide as the line, and ties that hold them together. */
+  private buildStencil(): Stencil {
+    const [frame, dust] = [new Group(), new Group()];
     const [wide, long] = BATTERS_BOX.half;
-    const board = (into: Group, material: MeshStandardMaterial, [x, z, y, thick]: number[]) => {
-      for (const side of [-1, 1])
-        for (const along of [true, false]) {
-          const mesh = new Mesh(this.shapes.box, material);
-          mesh.position.set(along ? side * wide : 0, y, along ? 0 : side * long);
-          mesh.scale.set(along ? x : 2 * wide + x, thick, along ? 2 * long + z : z);
-          mesh.castShadow = mesh.receiveShadow = true;
-          into.add(mesh);
-        }
+    const add = (into: Group, material: MeshStandardMaterial): Mesh => {
+      const mesh = new Mesh(this.shapes.box, material);
+      into.add(mesh);
+      return mesh;
     };
-    board(frame, this.steel, [BOARD, BOARD, 0, 0.022]);
-    board(chalk, this.white, [0.1, 0.1, 0.013, 0.004]);
-    const handle = new Mesh(this.shapes.rod, this.steel);
-    handle.scale.set(0.014, 2 * wide, 0.014);
-    handle.rotation.z = Math.PI / 2;
-    frame.add(handle, chalk);
-    this.group.add(frame);
-    const tin = new Mesh(this.shapes.rod, this.white);
-    tin.scale.set(0.05, 0.17, 0.05);
-    tin.castShadow = true;
-    this.group.add(tin);
-    return { frame, chalk, tin };
+    for (const away of [-RAIL.away, RAIL.away])
+      for (const side of [-1, 1]) {
+        const [w, l] = [wide + away, long + away];
+        const [along, across] = [add(frame, this.steel), add(frame, this.steel)];
+        along.position.set(side * w, 0, 0);
+        along.scale.set(RAIL.wide, RAIL.thick, 2 * l + RAIL.wide);
+        across.position.set(0, 0, side * l);
+        across.scale.set(2 * w - RAIL.wide, RAIL.thick, RAIL.wide);
+      }
+    for (const metres of TIES) {
+      const [x, z] = boxOutline(metres);
+      const tie = add(frame, this.steel);
+      const alongside = Math.abs(x) >= wide - 1e-6;
+      tie.position.set(x, RAIL.thick, z);
+      tie.scale.set(alongside ? TIE.long : TIE.wide, 0.008, alongside ? TIE.wide : TIE.long);
+    }
+    for (const mesh of frame.children) mesh.castShadow = mesh.receiveShadow = true;
+    for (let i = 0; i < 2 * (SIDES.length - 1); i++) add(dust, this.powder);
+    frame.add(dust);
+    const [can, stream] = [
+      new Mesh(this.shapes.rod, this.white),
+      new Mesh(this.shapes.rod, this.powder),
+    ];
+    can.scale.set(0.05, 0.16, 0.05);
+    can.castShadow = true;
+    this.group.add(frame, can, stream);
+    return { frame, dust, can, stream };
   }
 
-  /** Upright beside whoever carries it, or on the ground in front of them. */
+  /** Chalk that has missed the slot and lies on the rails, as far round as the hand has come. */
+  private sprinkle(dust: Group, metres: number): void {
+    dust.children.forEach((strip, i) => {
+      const side = i >> 1;
+      const away = i % 2 ? RAIL.away : -RAIL.away;
+      const [from, to] = [SIDES[side], Math.min(metres, SIDES[side + 1])];
+      strip.visible = to - from > 0.01;
+      if (!strip.visible) return;
+      const [a, b] = [boxOutline(from + 1e-4), boxOutline(to - 1e-4)].map(([u, v]) => [
+        (u * (WIDE + away)) / WIDE,
+        (v * (LONG + away)) / LONG,
+      ]);
+      strip.position.set((a[0] + b[0]) / 2, RAIL.thick / 2 + 0.001, -(a[1] + b[1]) / 2);
+      const [x, z] = [Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
+      strip.scale.set(Math.max(x, DUST), 0.002, Math.max(z, DUST));
+    });
+  }
+
+  /** Upright beside whoever carries it, or on the ground round the box they chalk. */
   private placeStencil(track: ActorTrack, time: number, n: number): void {
-    const { frame, chalk, tin } = this.stencils[n];
-    const { at, yaw } = sampleRoot(track, time);
-    const work = track.segments.find(
-      ({ motion, t0, t1 }) => motion === "crew_stencil" && time >= t0 && time < t1,
-    );
-    const t = work ? time - work.t0 : 0;
+    const { frame, dust, can, stream } = this.stencils[n];
+    const work = boxWorkOf(track);
+    const { seconds, down } = LAYING;
     // Down and up again are the same way: round to the front of them, and then over.
-    const { seconds, down } = STENCIL;
-    const way = work ? Math.min(t, seconds - t) / down : 0;
+    const way = work
+      ? MathUtils.clamp(Math.min(time - work.lays.t0, work.lifts.t0 + seconds - time) / down, 0, 1)
+      : 0;
     const round = MathUtils.smoothstep(way, 0, 0.5);
     const lies = MathUtils.smoothstep(way, 0.4, 1);
-    const [x, y, z] = this.handOf(track, time);
+    // While it lies there they walk round it, and it stays where it was put.
+    const rests = work !== null && way >= 1;
+    const { at, yaw } = rests
+      ? { at: fromBox(work.side, [STENCIL_AHEAD, 0]), yaw: (-work.side * Math.PI) / 2 }
+      : sampleRoot(track, time);
     // Upright it goes round them like a gate, never nearer than this, so it can't pass through them.
     const from = yaw - ((1 - round) * Math.PI) / 2;
     const out = MathUtils.lerp(BESIDE, IN_FRONT, round);
-    frame.position.set(at[0] + Math.sin(from) * out, y, at[1] + Math.cos(from) * out);
+    const height = rests ? 0 : this.handOf(track, time)[1];
+    frame.position.set(at[0] + Math.sin(from) * out, height, at[1] + Math.cos(from) * out);
     const spot = [at[0] + Math.sin(yaw) * STENCIL_AHEAD, at[1] + Math.cos(yaw) * STENCIL_AHEAD];
-    this.aim.set(spot[0], groundHeight(spot[0], spot[1]) + 0.014, spot[1]);
+    this.aim.set(spot[0], groundHeight(spot[0], spot[1]) + 0.012, spot[1]);
     frame.position.lerp(this.aim, lies);
     // The edge away from them comes down first, onto the ground and not into it.
     const leans = ((1 - lies) * Math.PI) / 2;
-    const lower = (BATTERS_BOX.half[0] + BOARD / 2) * Math.sin(leans);
+    const lower = (BATTERS_BOX.half[0] + RAIL.away + RAIL.wide / 2) * Math.sin(leans);
     frame.position.y = Math.max(frame.position.y, this.aim.y + lower);
     frame.quaternion.setFromEuler(this.angles.set(0, from + Math.PI / 2, leans, "YXZ"));
-    // Shaken over the slots with the hand that carries the stencil.
-    tin.visible = work !== undefined && t > STENCIL.down + 0.1 && t < STENCIL.up - 0.1;
-    tin.position.set(x, y - 0.06, z);
-    // The catcher's box is open toward the plate.
-    chalk.children[3].visible = spot[1] < 1;
-    chalk.visible = work !== undefined && t > (STENCIL.down + STENCIL.up) / 2 && t < STENCIL.up;
+
+    const metres = chalkedRound(track, time);
+    this.sprinkle(dust, metres);
+    const [x, y, z] = this.handOf(track, time, "L");
+    can.position.set(x, y - 0.03, z);
+    stream.visible = work !== null && metres > 0 && metres < BOX_ROUND;
+    if (!work || !stream.visible) return;
+    const [a, b] = fromBox(work.side, boxOutline(metres));
+    this.span(stream, [x, y - 0.11, z], [a, groundHeight(a, b), b], 0.011);
   }
 
-  private handOf(track: ActorTrack, time: number): Vec3 {
+  private handOf(track: ActorTrack, time: number, which: "L" | "R" = "R"): Vec3 {
     const { root, scale, pose } = sampleActor(track, time);
-    const [x, y, z] = pose.handR;
-    const [a, b, c] = pose.handDirR;
+    const [x, y, z] = pose[`hand${which}`];
+    const [a, b, c] = pose[`handDir${which}`];
     return toWorld(root, scale, [x + a * 0.07, y + b * 0.07, z + c * 0.07]);
   }
 

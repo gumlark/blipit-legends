@@ -1,14 +1,15 @@
 import { distance } from "@blipit/scene3d/field/geometry";
 import {
-  BATTERS_BOX,
-  CATCHERS_BOX,
+  BOX_ROUND,
+  boxOutline,
+  fromBox,
   MAT_BEHIND,
   PAST_ALL,
-  STENCIL_AHEAD,
 } from "@blipit/scene3d/field/groundCare";
+import { boxWorkOf } from "@blipit/scene3d/timeline/boxChalk";
 import type * as GroundsCrew from "@blipit/scene3d/timeline/groundsCrew";
 import { dragsAt, halfOf } from "@blipit/scene3d/timeline/groundsCrew";
-import { draggedBehind, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import { draggedBehind, sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -19,7 +20,7 @@ import { buildPlayScript } from "./buildScript";
 import { onMat } from "./clearMats";
 import { isBelow } from "./dugoutWay";
 import { groundCareAt } from "./groundCare";
-import { crewPlan, matsAt } from "./groundsRoutes";
+import { CART_AHEAD, crewPlan, matsAt } from "./groundsRoutes";
 import { buildLoosening } from "./loosenUp";
 import type { PlayScript } from "./playScript";
 import { type Stage, stageAfter } from "./stage";
@@ -35,6 +36,8 @@ vi.mock("@blipit/scene3d/timeline/groundsCrew", async (original) => {
   };
 });
 
+/** Metres from the chalk to the hand it comes from, seen from above. */
+const ARM = 0.45;
 /** Metres from middle to middle at which two people walk through each other. */
 const TOUCHING = 0.7;
 /** Metres a second nobody gets to with a mat behind. */
@@ -276,40 +279,77 @@ describe("getting the field ready before a game", () => {
       if (seconds > 20) {
         // Whoever sees it from the start finds no chalk on the dirt yet.
         expect(starts.chalkedFrom).toBeGreaterThan(25);
-        expect(starts.boxes).toEqual([false, false, false]);
+        expect(starts.boxes[0]).toBeLessThan(0.5);
       }
       expect(ends.chalkedFrom).toBe(0);
-      expect(ends.boxes).toEqual([true, true, true]);
+      expect(ends.boxes).toEqual([BOX_ROUND, BOX_ROUND]);
       if (seconds > 20) expect(ends.wet[1]).toBeGreaterThan(starts.wet[1]);
       expect(ends.swept[0].slice(0, 2)).toEqual([PAST_ALL, PAST_ALL]);
       expect(Math.max(...ends.swept[0].slice(2))).toBeLessThan(0);
     }
   });
 
-  it("chalks each box under a stencil that is lying on it, after the line has come by", () => {
-    const script = buildLoosening(events[0], { seconds: 23 });
-    const [x, z] = BATTERS_BOX.at;
-    const places = [[x, z], [-x, z], CATCHERS_BOX] as const;
-    places.forEach((place, n) => {
-      const times = Array.from({ length: 23 * 20 }, (_, i) => i / 20);
-      const from = times.find((t) => groundCareAt(script, t).boxes[n])!;
-      const lying = crewOf(script).filter((person) => {
-        const { equipment, segments } = person;
-        if (equipment.tool !== "stencil") return false;
-        const work = segments.find(
-          ({ motion, t0, t1 }) => motion === "crew_stencil" && t0 < from && t1 > from,
-        );
-        const { at, yaw } = sampleRoot(person, from);
-        const middle: [number, number] = [
-          at[0] + Math.sin(yaw) * STENCIL_AHEAD,
-          at[1] + Math.cos(yaw) * STENCIL_AHEAD,
-        ];
-        return work && distance(middle, [place[0], place[1]]) < 0.05;
+  it("puts chalk only where somebody is laying it, by hand or with a cart", () => {
+    // Long enough to have all of it in the picture.
+    const seconds = 38;
+    const script = buildLoosening(events[0], { seconds });
+    const crew = (n: number) => script.actors.find(({ role }) => role === `crew_${n}`)!;
+    const line = (side: 1 | -1, along: number): [number, number] => [
+      side * Math.SQRT1_2 * along,
+      -Math.SQRT1_2 * along,
+    ];
+    let was = groundCareAt(script, 0);
+    expect(was.boxes).toEqual([0, 0]);
+    expect(was.chalkedFrom).toBeGreaterThan(25);
+    for (let t = 0.1; t < seconds; t += 0.1) {
+      const care = groundCareAt(script, t);
+      ([1, -1] as const).forEach((side, n) => {
+        const [before, metres] = [was.boxes[n], care.boxes[n]];
+        expect(metres).toBeGreaterThanOrEqual(before);
+        expect(metres - before, `chalk at once at ${t.toFixed(1)} s`).toBeLessThan(0.35);
+        const person = crew(7 + n);
+        if (metres > before) {
+          const { root, scale, pose } = sampleActor(person, t);
+          const [x, , z] = toWorld(root, scale, pose.handL);
+          expect(distance(fromBox(side, boxOutline(metres)), [x, z])).toBeLessThan(ARM);
+        }
+        if (care.chalkedFrom < was.chalkedFrom && care.chalkedFrom > 0) {
+          const cart = distance(line(side, care.chalkedFrom), sampleRoot(crew(5 + n), t).at);
+          expect(cart).toBeLessThan(CART_AHEAD + 0.1);
+        }
       });
-      expect(lying).toHaveLength(1);
-      // Nobody else stands on it meanwhile, the umpire least of all.
-      for (const other of script.actors.filter((actor) => actor !== lying[0]))
-        expect(distance(sampleRoot(other, from).at, [place[0], place[1]])).toBeGreaterThan(1.4);
-    });
+      if (care.laneFrom < was.laneFrom && care.laneFrom > 0) {
+        const [x, z] = line(1, care.laneFrom);
+        const beside: [number, number] = [x + 0.65, z + 0.65];
+        expect(distance(beside, sampleRoot(crew(9), t).at)).toBeLessThan(CART_AHEAD + 0.1);
+      }
+      was = care;
+    }
+    expect(was).toMatchObject({ boxes: [BOX_ROUND, BOX_ROUND], chalkedFrom: 0, laneFrom: 0 });
+  });
+
+  it("shows the stencil once, and has nobody else in a box while it is chalked", () => {
+    for (let seconds = 9; seconds <= 40; seconds++) {
+      const { shots } = buildLoosening(events[0], { seconds });
+      expect(shots.filter(({ subject }) => /^crew_[78]$/.test(subject ?? "")).length).toBeLessThan(
+        2,
+      );
+    }
+    const script = buildLoosening(events[0], { seconds: 38 });
+    for (const [n, side] of [
+      [7, 1],
+      [8, -1],
+    ] as const) {
+      const work = boxWorkOf(script.actors.find(({ role }) => role === `crew_${n}`)!)!;
+      for (let t = work.lays.t0; t < work.lifts.t1; t += 0.2)
+        for (const other of script.actors.filter(
+          ({ visible }) => t >= visible[0] && t < visible[1],
+        )) {
+          const { at } = sampleRoot(other, t);
+          const [x, z] = fromBox(side, [0, 0]);
+          const inside = Math.abs(at[0] - x) < 0.61 && Math.abs(at[1] - z) < 0.91;
+          expect(inside, `${other.role} at ${t.toFixed(1)} s`).toBe(false);
+        }
+    }
   });
 });

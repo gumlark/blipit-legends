@@ -35,7 +35,8 @@ export type LocomotionName =
   | "field_catch_run"
   | "crew_pull"
   | "crew_cart"
-  | "crew_carry";
+  | "crew_carry"
+  | "crew_chalk";
 
 export const GAITS: Record<LocomotionName, Gait> = {
   walk: WALK,
@@ -47,6 +48,7 @@ export const GAITS: Record<LocomotionName, Gait> = {
   crew_pull: JOG,
   crew_cart: WALK,
   crew_carry: JOG,
+  crew_chalk: WALK,
 };
 export const isLocomotion = (name: MotionName): name is LocomotionName => name in GAITS;
 
@@ -175,5 +177,6 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   coach_wave: liveBall.coachWave,
   coach_stop: liveBall.coachStop,
   crew_hose: groundsWork.crewHose,
-  crew_stencil: groundsWork.crewStencil,
+  crew_lay: groundsWork.crewLay,
+  crew_lift: groundsWork.crewLift,
 };

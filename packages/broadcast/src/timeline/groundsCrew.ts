@@ -104,10 +104,10 @@ export const workInBreak = (
   addCrew(draft, { ...best, until: ready });
 };
 
-/** When the last box round the plate is there, in a scene of so many seconds. */
+/** When the last stencil is off the ground round the plate, in a scene of so many seconds. */
 export const boxedBy = (seconds: number): number => {
   const { boxes, length } = crewPlan("setup");
-  return seconds - GONE_BY - length + (boxes ? Math.max(...boxes.from) : 0);
+  return seconds - GONE_BY - length + (boxes ? Math.max(...boxes.map(({ until }) => until)) : 0);
 };
 
 /** Before the game, so that the last of them is gone as this part of it ends. */

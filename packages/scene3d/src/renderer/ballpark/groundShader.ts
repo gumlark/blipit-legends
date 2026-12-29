@@ -1,6 +1,6 @@
 import { BASES, RUBBER_DISTANCE } from "../../field/geometry";
 import { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "../../field/ground";
-import { LANE_ENDS, LANE_TURN, LANES } from "../../field/groundCare";
+import { BATTERS_BOX, LANE_ENDS, LANE_TURN, LANES } from "../../field/groundCare";
 import { FIELD_LOGO } from "../../field/logos";
 
 export { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS };
@@ -32,7 +32,7 @@ uniform vec4 careWorn;
 uniform vec4 careSwept[2];
 // Water all round and behind second base, and how far from home the chalk on the dirt begins.
 uniform vec3 careWater;
-// 1 for each box round the plate that is there: toward first, toward third, the catcher's.
+// Metres of chalk round the batter's boxes toward first and third, and where the runner's lane begins.
 uniform vec3 careBoxes;
 #endif
 float gRough;
@@ -48,6 +48,15 @@ float boxEdge(vec2 p, vec2 c, vec2 h, float t) {
   float across = band(q.x + t, t, w.x) * below(q.y, 0.0, w.y);
   float along = band(q.y + t, t, w.y) * below(q.x, 0.0, w.x);
   return max(across, along);
+}
+// How far round a batter's box a place on its chalk is; see roundBox in field/groundCare.ts.
+float roundBox(vec2 p) {
+  vec2 h = vec2(${f(BATTERS_BOX.half[0])}, ${f(BATTERS_BOX.half[1])});
+  vec2 q = clamp(p - vec2(${f(BATTERS_BOX.at[0])}, 0.0), -h, h);
+  vec2 left = h - abs(q);
+  if (left.x > left.y) return q.y > 0.0 ? h.y + h.x - q.x : 3.0 * (h.x + h.y) + q.x;
+  if (q.x < 0.0) return 2.0 * (h.x + h.y) - q.y;
+  return q.y < 0.0 ? 4.0 * (h.x + h.y) + q.y : q.y;
 }
 float stripe(float x, float width, float w) {
   float s = abs(fract(x / (width * 2.0)) - 0.5) * 2.0 * width - width * 0.5;
@@ -178,7 +187,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float groove = sin(swept * 62.0 + near.b * 5.0) * clamp(1.0 - px * 14.0, 0.0, 1.0);
   #ifdef BULLPEN
   float marks = 1.0, damp = 0.0, chalkedFrom = 0.0;
-  vec3 careBoxes = vec3(1.0);
+  vec3 careBoxes = vec3(99.0, 99.0, 0.0);
   #else
   float round_ = atan(-sweep.y, abs(sweep.x));
   float marks = marksAt(length(sweep), round_, sweep.x < 0.0 ? careSwept[1] : careSwept[0], ragged * 0.5);
@@ -228,11 +237,10 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float lineB = band(a - 0.051, 0.051, wa) * step(0.0, b) * step(0.3, wall);
   float chalk = max(lineA, lineB) * outOfBox * laid;
   vec2 q = vec2(abs(p.x), p.y + ${f(8.5 * 0.0254)});
-  chalk = max(chalk, boxEdge(q, vec2(${f((8.5 + 6 + 24) * 0.0254)}, 0.0), vec2(${f(2 * FT)}, ${f(3 * FT)}), 0.051) * (p.x > 0.0 ? careBoxes.x : careBoxes.y));
+  chalk = max(chalk, boxEdge(q, vec2(${f((8.5 + 6 + 24) * 0.0254)}, 0.0), vec2(${f(2 * FT)}, ${f(3 * FT)}), 0.051) * step(roundBox(p.x > 0.0 ? vec2(q.x, -q.y) : vec2(q.x, q.y)), p.x > 0.0 ? careBoxes.x : careBoxes.y));
   float catcher = band(abs(p.x) - ${f(21.5 * 0.0254)}, 0.04, wx) * step(0.75, p.y) * step(p.y, 2.5);
   catcher = max(catcher, band(p.y - 2.5, 0.04, wy) * step(abs(p.x), ${f(23 * 0.0254)}));
-  catcher *= careBoxes.z;
-  float runLane = band(b + ${f(3 * FT)}, 0.045, wb) * step(BP * 0.5, a) * step(a, BP) * laid;
+  float runLane = band(b + ${f(3 * FT)}, 0.045, wb) * step(BP * 0.5, a) * step(a, BP) * step(careBoxes.z, a);
   chalk = max(chalk, runLane);
   chalk = max(chalk, catcher);
   vec2 c1 = vec2(a, -b); vec2 c3 = vec2(b, -a);

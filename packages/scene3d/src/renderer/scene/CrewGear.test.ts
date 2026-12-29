@@ -1,7 +1,15 @@
 import { InstancedMesh, Matrix4, Mesh, type Object3D, Scene, Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { matSpread, STENCIL_AHEAD } from "../../field/groundCare";
+import {
+  BATTERS_BOX,
+  BOX_ROUND,
+  boxOutline,
+  fromBox,
+  matSpread,
+  STENCIL_AHEAD,
+} from "../../field/groundCare";
+import { LAYING } from "../../motion/clips/groundsWork";
 import type { ActorSegment, ActorTrack } from "../../timeline/types";
 import { CrewGear } from "./CrewGear";
 
@@ -104,33 +112,73 @@ describe("what the grounds crew works with", () => {
   });
 
   it("carries the stencil upright, and lays it flat in front", () => {
-    const person = worker(0, "stencil");
+    let person = worker(0, "stencil");
     const lies = (time: number): { frame: Object3D; tilt: number } => {
       const [frame] = seen(show([person], time));
       return { frame, tilt: new Vector3(0, 1, 0).applyQuaternion(frame.quaternion).y };
     };
     expect(Math.abs(lies(5).tilt)).toBeLessThan(0.01);
-    person.path = [{ t: 0, at: [2, 0], yaw: -Math.PI / 2 }];
-    person.segments = [{ ...person.segments[0], motion: "crew_stencil" }];
-    const { frame, tilt } = lies(2);
-    expect(tilt).toBeCloseTo(1);
-    expect(frame.position.x).toBeCloseTo(2 - STENCIL_AHEAD);
-    expect(frame.position.y).toBeLessThan(0.1);
-    // On the way down no corner of it is in the ground, or passes through them.
-    for (let time = 0; time < 3.6; time += 0.1) {
-      const { frame: moving } = lies(time);
-      moving.updateMatrixWorld();
-      for (const [x, z] of [
-        [-0.7, -1],
-        [0.7, -1],
-        [-0.7, 1],
-        [0.7, 1],
-      ])
-        expect(moving.localToWorld(new Vector3(x, 0, z)).y).toBeGreaterThan(-0.01);
-      const normal = new Vector3(0, 1, 0).applyQuaternion(moving.quaternion);
-      const away = new Vector3(2, moving.position.y, 0).sub(moving.position).dot(normal);
-      expect(Math.abs(away)).toBeGreaterThanOrEqual(moving.position.y > 0.5 ? 0.3 : 0);
+    person = worker(0, "stencil");
+    // Laid from beside the box, gone round, and lifted from the same place.
+    const [x, z] = fromBox(1, [STENCIL_AHEAD, 0]);
+    const round = [
+      [STENCIL_AHEAD, 1.4],
+      [-STENCIL_AHEAD, 1.4],
+      [-STENCIL_AHEAD, -1.4],
+      [STENCIL_AHEAD, -1.4],
+      [STENCIL_AHEAD, 0],
+    ] as const;
+    person.path = [
+      { t: 0, at: [x, z], yaw: -Math.PI / 2 },
+      { t: 2, at: [x, z], yaw: -Math.PI / 2 },
+      ...round.map((spot, i) => ({ t: 3 + i, at: fromBox(1, [...spot]), yaw: -Math.PI / 2 })),
+    ];
+    person.segments = (
+      [
+        ["crew_lay", 0, 2],
+        ["crew_chalk", 2, 7],
+        ["crew_lift", 7, 7 + LAYING.seconds],
+      ] as const
+    ).map(([motion, t0, t1]) => ({ ...person.segments[0], motion, t0, t1 }));
+    // It stays where it was put while they walk round it.
+    for (const time of [1.5, 3.5, 5, 6.5]) {
+      const { frame, tilt } = lies(time);
+      expect(tilt).toBeCloseTo(1);
+      expect(frame.position.x).toBeCloseTo(BATTERS_BOX.at[0]);
+      expect(frame.position.z).toBeCloseTo(BATTERS_BOX.at[1]);
+      expect(frame.position.y).toBeLessThan(0.1);
     }
+    // On the way down and up no corner of it is in the ground, and it doesn't pass through them.
+    for (let since = 0; since < LAYING.down; since += 0.1)
+      for (const time of [since, 7 + LAYING.seconds - since - 0.001]) {
+        const { frame: moving } = lies(time);
+        moving.updateMatrixWorld();
+        for (const [a, b] of [
+          [-0.7, -1],
+          [0.7, -1],
+          [-0.7, 1],
+          [0.7, 1],
+        ])
+          expect(moving.localToWorld(new Vector3(a, 0, b)).y).toBeGreaterThan(-0.01);
+        const normal = new Vector3(0, 1, 0).applyQuaternion(moving.quaternion);
+        const away = new Vector3(x, moving.position.y, z).sub(moving.position).dot(normal);
+        expect(Math.abs(away)).toBeGreaterThanOrEqual(moving.position.y > 0.5 ? 0.3 : 0);
+      }
+  });
+
+  it("has a slot in the stencil exactly where the line goes", () => {
+    const person = worker(0, "stencil");
+    const [frame] = seen(show([person], 5));
+    const boards = frame.children.filter((one): one is Mesh => one instanceof Mesh);
+    const covered = Array.from({ length: 600 }, (_, i) => boxOutline((i / 600) * BOX_ROUND)).filter(
+      ([x, z]) =>
+        boards.some(
+          ({ position, scale }) =>
+            Math.abs(x - position.x) < scale.x / 2 && Math.abs(z - position.z) < scale.z / 2,
+        ),
+    );
+    // Only the ties cross it.
+    expect(covered.length / 600).toBeLessThan(0.05);
   });
 
   it("leaves nothing behind", () => {

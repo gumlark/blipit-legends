@@ -4,7 +4,7 @@ import { compileClip, type CompiledClip, localTime, sampleClip } from "./clip";
 import { batCarry } from "./clips/batting";
 import { GREETING } from "./clips/celebrating";
 import { RUN_CATCH } from "./clips/fieldAir";
-import { CARRYING, PULLING, PUSHING } from "./clips/groundsWork";
+import { CARRYING, POURING, PULLING, PUSHING } from "./clips/groundsWork";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
 import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
@@ -334,6 +334,17 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
       armR,
       gripR: 1,
       ...(name === "crew_cart" && { gripL: 1 }),
+    });
+  }
+  if (name === "crew_chalk") {
+    const { pelvisRot: hips, chestRot: chest } = frame;
+    return finishFrame({
+      ...frame,
+      pelvisRot: [hips[0], hips[1] + 12, hips[2]],
+      chestRot: [chest[0], chest[1] + 14, chest[2]],
+      look: [0.9, 0, 1.2],
+      armL: POURING,
+      gripL: 1,
     });
   }
   if (name !== "field_catch_run") return finishFrame(target ? watching(frame, target) : frame);
