@@ -59,8 +59,9 @@ vi.mock("@blipit/scene3d/renderer/finish/PictureFinish", () => ({
       finished
         ? {
             exposure,
-            render: ({ focus }: { focus: { blur: number } }) => {
+            render: ({ focus, night }: { focus: { blur: number }; night: number }) => {
               drawing();
+              if (night) log.push(`night ${night}`);
               log.push(focus.blur > SHARP ? "draw soft" : "draw sharp");
             },
             dispose: () => log.push("free finish"),
@@ -133,6 +134,17 @@ it("draws a full-size picture behind the loading bar and leaves nothing of it on
     ...["65%", "build offscreen", "80%"],
     ...["size 800x450", "draw soft", "clear", "95%"],
   ]);
+});
+
+it("develops the picture for as much of the night as the park has", async () => {
+  await open(
+    {},
+    {
+      loadCharacterLibrary: null,
+      createBallpark: async () => Object.create(park, { night: { value: 0.6 } }) as Ballpark,
+    },
+  );
+  expect(log).toContain("night 0.6");
 });
 
 it("builds for the screen where the picture is drawn straight to it", async () => {

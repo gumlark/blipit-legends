@@ -395,7 +395,8 @@ const booth = {
         : glance(skyOnly(camera));
       const shown = difference(seen, without);
 
-      if (finish) finish.render({ scene, camera, focus: focusFor(metres, picture.fov), dt: 0 });
+      if (finish)
+        finish.render({ scene, camera, focus: focusFor(metres, picture.fov), dt: 0, night: 0 });
       else renderer.render(scene, camera);
       const image = renderer.domElement.toDataURL("image/png");
       const finished = shrink();

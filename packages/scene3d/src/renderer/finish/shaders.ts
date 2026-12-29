@@ -96,7 +96,7 @@ uniform sampler2D shade;
 uniform sampler2D smeared;
 uniform sampler2D glow;
 uniform vec2 texel;
-uniform float seed;
+uniform float seed, night;
 ${VIEW}
 ${FOCUS}
 ${SLIDE}
@@ -122,7 +122,10 @@ void main() {
   }
   // Shade belongs to skylight; surfaces in full sun lose much less of theirs.
   float lit = smoothstep(0.25, 1.4, dot(color, LUMA));
-  color *= mix(texture2D(shade, vUv).r, 1.0, lit * 0.45);
+  // Lamps stand high and close: more of a night's light comes from above, and folds and feet keep
+  // more of their shade even where it is bright.
+  float dim = pow(texture2D(shade, vUv).r, 1.0 + night * 1.8);
+  color *= mix(dim, 1.0, lit * mix(0.45, 0.08, night));
   color += texture2D(glow, vUv).rgb * 0.10;
   // Television cameras crisp up edges, more so than any lens; blurred parts have none to crisp.
   vec2 step_ = max(texel, vec2(texel.x / texel.y, 1.0) / 1080.0) * 0.9;
@@ -139,10 +142,14 @@ void main() {
   color *= 1.0 - dot(q, q) * 0.2;
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
-  // A broadcast grade: a little less color than the eye sees, cool shadows.
+  // A broadcast grade: a little less color than the eye sees, cool shadows. Under the lights the
+  // cameras are turned up, and the picture is richer than by day.
   vec3 c = gl_FragColor.rgb;
   float y = dot(c, LUMA);
-  c = mix(vec3(y), c, 0.9);
+  // Grass has color enough, so it gets the least of that.
+  float most = max(c.r, max(c.g, c.b));
+  float full = (most - min(c.r, min(c.g, c.b))) / (most + 0.001);
+  c = mix(vec3(y), c, mix(0.9, mix(1.32, 1.0, smoothstep(0.2, 0.75, full)), night));
   c *= mix(vec3(0.98, 0.997, 1.025), vec3(1.0), smoothstep(0.02, 0.35, y));
   gl_FragColor.rgb = clamp(c, 0.0, 1.0);
   #include <colorspace_fragment>

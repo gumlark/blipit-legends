@@ -295,6 +295,8 @@ export interface Ballpark {
    * a third of one. A game that starts at sunset gets darker with it. Cheap enough for any frame.
    */
   setPlayed(halves: number): void;
+  /** From 0 by day to 1 under the lights, for the picture's own finish. */
+  readonly night: number;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

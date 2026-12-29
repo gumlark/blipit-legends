@@ -211,6 +211,9 @@ const assemble = async (
     openGate: fences.openGate,
     turnSign: fences.turnSign,
     setPlayed,
+    get night() {
+      return lighting.night;
+    },
     wantsLivePicture: board.wantsLivePicture,
     film: (time, camera) => {
       camera.updateMatrixWorld();
