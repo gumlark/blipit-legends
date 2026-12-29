@@ -249,7 +249,9 @@ export type ShotKind =
   /** Pitcher and the runner on first in one picture. */
   | "holding_runner"
   /** Pairs playing catch around `focus`, along their throws from beside the dugout near them. */
-  | "throwing_line";
+  | "throwing_line"
+  /** The catcher's fingers from the outfield, past the pitcher. */
+  | "signs";
 
 /** How much of a person fills the picture: head to toe, from the waist up, or the face. */
 export type FigureSize = "full" | "waist" | "face";
