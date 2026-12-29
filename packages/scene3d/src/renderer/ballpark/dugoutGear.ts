@@ -20,6 +20,21 @@ export function shelfContact(mesh: MeshBuilder, base: Point, radius: number) {
     mesh.quad(at(0, 0.002, 0), point(i + 2), point(i + 1), point(i), "#817d73");
 }
 
+/** Soft contact under the heel and finger pads, fading into the painted board. */
+export function gloveContact(mesh: MeshBuilder, base: Point, yaw: number) {
+  const at = local(base, yaw);
+  const point = (i: number) =>
+    at(0.152 * Math.cos((i * Math.PI) / 6), 0.001, 0.14 * Math.sin((i * Math.PI) / 6));
+  const board = "#d8d5cc";
+  for (let i = 0; i < 12; i += 2)
+    mesh.quad(at(0, 0.001, 0), point(i + 2), point(i + 1), point(i), [
+      "#44382e",
+      board,
+      board,
+      board,
+    ]);
+}
+
 export function benchTowel(mesh: MeshBuilder, base: Point, yaw: number, trim: string) {
   const at = local(base, yaw);
   const fold = (i: number, t: number) =>
@@ -139,126 +154,6 @@ export function battingHelmet(mesh: MeshBuilder, base: Point, yaw: number, shell
       );
     for (let i = 0; i < 8; i += 2)
       mesh.quad(at(side * 0.109, 0.055, 0.009), p(i), p(i + 1), p(i + 2), LINER);
-  }
-}
-
-export function mitt(mesh: MeshBuilder, base: Point, yaw: number) {
-  const at = local(base, yaw);
-  const leather = "#af6432",
-    lace = "#643920";
-  const rotate = local([0, 0, 0], yaw);
-  // The heel swells around a recessed pocket. Smooth the leather around the wrist,
-  // with a darker fold where the pocket turns back towards the fingers.
-  const palm = (i: number, width: number, height: number, depth: number) => {
-    const a = (i * Math.PI) / 5;
-    const x = Math.sin(a),
-      z = Math.cos(a);
-    return at(x * width, height, 0.018 + z * depth);
-  };
-  const outward = (i: number, rise: number) =>
-    rotate(Math.sin((i * Math.PI) / 5), rise, Math.cos((i * Math.PI) / 5));
-  for (let i = 0; i < 10; i++) {
-    const j = i + 1;
-    const a = palm(i, 0.06, 0, 0.052),
-      b = palm(j, 0.06, 0, 0.052);
-    const c = palm(i, 0.087, 0.037, 0.084),
-      d = palm(j, 0.087, 0.037, 0.084);
-    const e = palm(i, 0.082, 0.088, 0.04),
-      f = palm(j, 0.082, 0.088, 0.04);
-    mesh.quad(a, b, d, c, leather, undefined, [
-      outward(i, -0.85),
-      outward(j, -0.85),
-      outward(j, 0),
-      outward(i, 0),
-    ]);
-    mesh.quad(c, d, f, e, "#995126", undefined, [
-      outward(i, 0),
-      outward(j, 0),
-      outward(j, 1),
-      outward(i, 1),
-    ]);
-    const fold = at(0, 0.075, 0);
-    mesh.quad(e, f, fold, fold, lace);
-  }
-  const finger = (base: Point, tip: Point, radius: number) => {
-    const dx = tip[0] - base[0],
-      dy = tip[1] - base[1],
-      dz = tip[2] - base[2];
-    const side = Math.hypot(dx, dy),
-      length = Math.hypot(side, dz);
-    const axis: Point = [dx / length, dy / length, dz / length];
-    const point = (i: number, t: number, r: number, cap: number) => {
-      const a = (i * Math.PI) / 3;
-      const right = Math.sin(a),
-        front = Math.cos(a);
-      const x = (right * dy - front * dx * axis[2]) / side;
-      const y = (-right * dx - front * dy * axis[2]) / side;
-      const z = (front * side) / length;
-      const size = radius * r;
-      return {
-        pos: at(
-          base[0] + dx * t + x * size,
-          base[1] + dy * t + y * size,
-          base[2] + dz * t + z * size,
-        ),
-        normal: rotate(x * r + cap * axis[0], y * r + cap * axis[1], z * r + cap * axis[2]),
-      };
-    };
-    for (let i = 0; i < 6; i++) {
-      let a = point(i, 0, 0.9, 0),
-        b = point(i + 1, 0, 0.9, 0);
-      for (const [t, r, cap] of [
-        [0.75, 1, 0],
-        [0.94, 0.76, 0.55],
-        [1, 0, 1],
-      ] as const) {
-        const c = point(i + 1, t, r, cap),
-          d = point(i, t, r, cap);
-        mesh.quad(a.pos, b.pos, c.pos, d.pos, leather, undefined, [
-          a.normal,
-          b.normal,
-          c.normal,
-          d.normal,
-        ]);
-        a = d;
-        b = c;
-      }
-    }
-  };
-  // Splayed fingers, web and a folded thumb around the pocket.
-  for (let i = 0; i < 4; i++) {
-    const x = 0.034 * i - 0.071;
-    const height = 0.183 - 0.011 * (i - 2) ** 2;
-    finger([x, 0.04, 0.06], [x * 1.26, height, -0.017], 0.023);
-    const seam = x * 1.25;
-    mesh.quad(
-      at(seam - 0.014, height - 0.044, 0.027),
-      at(seam + 0.013, height - 0.029, 0.027),
-      at(seam + 0.012, height - 0.022, 0.027),
-      at(seam - 0.015, height - 0.037, 0.027),
-      lace,
-    );
-    if (i < 3)
-      mesh.beam(
-        at(x * 1.3, height - 0.034, 0.02),
-        at((x + 0.034) * 1.3, 0.149 - 0.011 * (i - 1) ** 2, 0.02),
-        0.01,
-        lace,
-      );
-  }
-  mesh.beam(at(0.03, 0.126, -0.03), at(0.105, 0.097, 0.033), 0.046, lace);
-  finger([0.056, 0.036, 0.083], [0.106, 0.142, 0.018], 0.031);
-  // A curved binding across the heel in place of a square bar.
-  for (let i = -4; i < 4; i++) {
-    const edge = (n: number, up: number) => {
-      const a = (n * Math.PI) / 10;
-      return at(
-        0.088 * Math.sin(a),
-        0.035 + 0.012 * Math.sin(a) ** 2 + up,
-        0.018 + 0.086 * Math.cos(a),
-      );
-    };
-    mesh.quad(edge(i, 0), edge(i + 1, 0), edge(i + 1, 0.009), edge(i, 0.009), "#e6aa62");
   }
 }
 

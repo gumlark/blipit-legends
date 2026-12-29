@@ -41,9 +41,12 @@ const inTime = <T>(work: Promise<T>, ms: number, signal: AbortSignal): Promise<T
   });
 
 type Requests = Map<string, Promise<ArrayBuffer | null>>;
-// Per-game wrappers share the library's ready function. Changing views while a call
-// loads should reuse its request, while each voice keeps its own volume and rotation.
+// Per-game wrappers share the library's ready function for the life of the page.
+// A joke airs at most once a game, so remember the last completed take across games.
+// Each original URL belongs to a single speaker and script line.
+type Take = { url: string };
 const pending = new WeakMap<ClipLibrary["ready"], Requests>();
+const rotations = new WeakMap<ClipLibrary["ready"], Map<string, Take>>();
 
 export const createRecordedVoice = (
   library: ClipLibrary,
@@ -55,8 +58,8 @@ export const createRecordedVoice = (
   const files: Requests = new Map();
   const loading: Requests = pending.get(library.ready) ?? new Map();
   pending.set(library.ready, loading);
-  /** Only a take heard on air moves the rotation. Writing and preparing can happen many times. */
-  const last = new Map<string, string>();
+  const last = rotations.get(library.ready) ?? new Map<string, Take>();
+  rotations.set(library.ready, last);
   /** Names heard in this game, to be there for the next one. */
   const names = new Set<string>();
   let heard = 0;
@@ -130,13 +133,14 @@ export const createRecordedVoice = (
   /** Prepare every sentence before the first word goes on air. Always reserve time
    * for the original, which prepare() has already requested. */
   const parts = async (line: BoothLine, node: AudioNode, patience: number, signal: AbortSignal) => {
-    const planned = new Map<string, string>();
+    const planned = new Map<string, Take>();
     const clips = await Promise.all(
       (line.clips ?? []).map(async (original) => {
         const previous = planned.get(original) ?? last.get(original);
         const choices = library.alternates?.(original);
-        const next = previous && choices?.[choices.indexOf(previous) + 1];
-        planned.set(original, next || original);
+        const next = previous && choices?.[choices.indexOf(previous.url) + 1];
+        const take = { url: next ?? original };
+        planned.set(original, take);
         if (next) {
           const clip = await inTime(
             decode(next, node).catch(() => {
@@ -146,11 +150,12 @@ export const createRecordedVoice = (
             Math.min(250, patience / 2),
             signal,
           );
-          if (clip) return { original, url: next, ...clip };
+          if (clip) return { original, previous, take, ...clip };
           if (signal.aborted || silenced()) return null;
+          take.url = original;
         }
         const clip = await decode(original, node);
-        return clip ? { original, url: original, ...clip } : null;
+        return clip ? { original, previous, take, ...clip } : null;
       }),
     );
     return clips.length && clips.every((clip) => clip !== null) ? clips : null;
@@ -170,18 +175,23 @@ export const createRecordedVoice = (
       if (!clips) return false;
       talking = true;
       try {
-        for (const { original, url, audio, bytes } of clips) {
+        for (const { audio } of clips) {
           if (signal.aborted || silenced()) return false;
           await player.play(audio, node, signal);
           if (signal.aborted || silenced()) return false;
-          last.set(original, url);
-          if (url !== original) void saveHeard(url, bytes).catch(() => undefined);
         }
       } finally {
         talking = false;
       }
       if (signal.aborted) return false;
-      for (const { original, url } of clips) {
+      // Commit only a complete line. A slow booth cannot overwrite a newer play,
+      // even if that play wrapped back to the same URL.
+      for (const { original, previous, take, bytes } of clips) {
+        if (last.get(original) === previous && library.alternates?.(original)?.length) {
+          last.set(original, take);
+        }
+        const { url } = take;
+        if (url !== original) void saveHeard(url, bytes).catch(() => undefined);
         if (url !== original || !library.isName(url) || names.has(url)) continue;
         names.add(url);
       }

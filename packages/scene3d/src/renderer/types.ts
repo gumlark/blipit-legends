@@ -1,5 +1,14 @@
 import type { PlayerLook, TeamRecord } from "@blipit/league";
-import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
+import type {
+  BufferGeometry,
+  Camera,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Scene,
+  Texture,
+  WebGLRenderer,
+} from "three";
 
 import type { Vec3 } from "../field/geometry";
 import type { Physique } from "../motion/physique";
@@ -121,7 +130,16 @@ export interface Character {
   dispose(): void;
 }
 
+export interface ShelfGlove {
+  base: readonly [number, number, number];
+  yaw: number;
+  pose: "pocket" | "fingers" | "wrist";
+  tone: number;
+}
+
 export interface CharacterLibrary {
+  /** Available once the equipment models and uniform textures are loaded. */
+  shelfGloves?(places: readonly ShelfGlove[]): Mesh<BufferGeometry, MeshStandardMaterial> | null;
   create(spec: CharacterSpec): Character;
   /** Gets people ready who weren't in the rosters: their saved looks, if any, and their faces. */
   welcome(people: readonly { id: string; look?: PlayerLook }[]): Promise<void>;
@@ -234,6 +252,8 @@ export interface BoardStats {
 }
 
 export interface Ballpark {
+  /** Install shared gear after the park and players finish loading in parallel. */
+  stockDugouts?(library: CharacterLibrary): void;
   /** Per frame. `time` is presentation seconds, so pausing the broadcast pauses the crowd. */
   update(time: number, dt: number, camera: Camera): void;
   /** Crowd response; `favors` decides which supporters celebrate and which deflate. */
