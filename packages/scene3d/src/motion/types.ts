@@ -241,7 +241,10 @@ export interface MotionParams {
   signs?: readonly { at: number; fingers: number; shown: number }[];
   /** `pitch_sign_nod`: seconds longer that the pitcher reads a row of signs. */
   reads?: number;
-  /** Height relative to the reference athlete, for leaning on a rail that is as high for everyone. */
+  /**
+   * Height relative to the reference athlete, for leaning on a rail that is as high for everyone. For
+   * `field_catch_run`, metres up at which the ball comes in.
+   */
   height?: number;
   /**
    * Where the bat meets, or the glove receives, the ball, in the actor's frame. What a jog or run
