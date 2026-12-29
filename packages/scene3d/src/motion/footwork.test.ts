@@ -55,6 +55,18 @@ describe("turning on the spot", () => {
     expect(lifted).toEqual({ l: true, r: true });
   });
 
+  it.each([-1, 1])("steps off to the side with the foot on that side (%s)", (way) => {
+    const params = { side: "R", style: 0.25 } as const;
+    const before = sampleMotion("stand", 0, params);
+    const after = sampleMotion("field_ready", 0, params);
+    for (let progress = 0; progress <= 1; progress += 0.05) {
+      const travelled = [way * 0.5 * progress, 0] as const;
+      const work = { before, after, turn: 0, turned: 0, progress, travel: [way * 0.5, 0] as const };
+      const pose = applyFootwork(blendPoses(before, after, progress), { ...work, travelled });
+      expect(solePoint(pose, "l")[0] - solePoint(pose, "r")[0]).toBeGreaterThan(0.05);
+    }
+  });
+
   it("leaves a pose alone once the turn is over", () => {
     const pose = sampleMotion("stand", 0, { side: "R" });
     const work = { before: pose, after: pose, turn: 1, turned: 1, progress: 1 };

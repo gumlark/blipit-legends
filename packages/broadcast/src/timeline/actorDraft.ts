@@ -256,6 +256,14 @@ export class ActorDraft {
     last.params = { ...last.params, ...more };
   }
 
+  /** Won't throw the ball fielded last before `t`, so doesn't set up for it on the way up. */
+  keepsBall(t: number): void {
+    const last = this.track.segments
+      .filter((s) => /^field_(?:ground|backhand)$/.test(s.motion) && s.t0 < t)
+      .pop();
+    if (last && last.t1 > t - 1) last.params = { ...last.params, keeps: true };
+  }
+
   loop(motion: MotionName, t: number, watch?: GroundPoint): void {
     this.push(motion, t, FOREVER, styleOf(personOf(this.track)) * 2);
     if (watch) this.track.segments[this.track.segments.length - 1].watch = watch;
@@ -377,6 +385,24 @@ export class ActorDraft {
     this.adjust(more);
     this.finish(motion, { t0: t, end }, then);
     return end;
+  }
+
+  /**
+   * On their feet by `t`, if they would be crouching behind the plate then: as late as they can
+   * without hurrying, and never before the crouch planned last begins.
+   */
+  upBy(t: number): void {
+    const last = this.track.segments[this.track.segments.length - 1];
+    if (last.motion !== "catcher_crouch" || last.t0 >= t) return;
+    this.play("catcher_rise_ball", Math.max(last.t0, t - this.lasts("catcher_rise_ball")), "stand");
+  }
+
+  /** The soonest this motion's marker can come if they have to get up from a crouch first. */
+  soonestStanding(motion: MotionName, marker: MotionMarker): number {
+    const { motion: doing, t0 } = this.track.segments[this.track.segments.length - 1];
+    if (doing !== "catcher_crouch") return 0;
+    const { markers } = getMotionInfo(motion, this.params(motion));
+    return t0 + this.lasts("catcher_rise_ball") + (markers[marker] ?? 0);
   }
 
   /** Where to stand, facing `yaw`, so that this motion's marker lands on a world point. */
@@ -530,11 +556,13 @@ export class ActorDraft {
     this.adjust({ slide });
     const exit = getMotionExit("field_shuffle", params);
     this.cut(end);
-    this.track.path.push({
-      t: end,
-      at: offsetBy(here.at, here.yaw, exit.x * this.scale, exit.z * this.scale),
-      yaw: here.yaw + exit.yaw,
-    });
+    // The motion comes in whole steps of a few centimetres; what is missing is made up on the way.
+    const { path } = this.track;
+    const last = path[path.length - 1];
+    const missing = slide.yaw - exit.yaw;
+    last.yaw = here.yaw + missing;
+    last.at = offsetBy(to, last.yaw, -exit.x * this.scale, -exit.z * this.scale);
+    path.push({ t: end, at: to, yaw: last.yaw + exit.yaw });
     this.carrying = { t0, end, turns: exit.yaw, until: end };
     this.loop("field_ready", end);
   }
@@ -546,10 +574,15 @@ export class ActorDraft {
     const skid = this.track.segments.findLast(
       (s) => s.t0 < t && (s.motion === "field_slide" || s.motion === "field_dive"),
     );
-    const turnFrom = Math.max(t - seconds, skid?.t1 ?? -Infinity);
+    const from = Math.max(t - seconds, skid?.t1 ?? -Infinity);
+    // What is left at the end is spread over the strides before, so that a bend never turns it round.
+    const left = turnBy(0, yaw - this.where(t).yaw, 1);
     this.track.path = this.track.path.map((k, i, path) =>
-      k.t >= turnFrom && k.t <= t && (!skid || k.t !== skid.t1 || path[i + 1]?.t !== k.t)
-        ? { ...k, yaw: turnBy(k.yaw ?? yaw, yaw, 1 - (t - k.t) / Math.max(0.001, t - turnFrom)) }
+      k.t >= from &&
+      k.t <= t &&
+      k.yaw !== undefined &&
+      (!skid || k.t !== skid.t1 || path[i + 1]?.t !== k.t)
+        ? { ...k, yaw: k.yaw + left * (1 - (t - k.t) / Math.max(0.001, t - from)) }
         : k,
     );
   }

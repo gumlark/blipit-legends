@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -16,7 +16,7 @@ const Late: React.FunctionComponent = () => {
   return ready && <h1>Late</h1>;
 };
 
-const open = () => {
+const openSlowly = () => {
   const router = createMemoryRouter([
     {
       element: (
@@ -35,9 +35,16 @@ const open = () => {
     },
   ]);
   render(<RouterProvider router={router} />);
+  return {
+    goTo: (path: string) => act(async () => router.navigate(path)),
+    wait: () => act(() => void vi.advanceTimersByTime(1000)),
+  };
+};
+const open = () => {
+  const { goTo, wait } = openSlowly();
   return async (path: string) => {
-    await act(async () => router.navigate(path));
-    act(() => void vi.advanceTimersByTime(1000));
+    await goTo(path);
+    wait();
   };
 };
 
@@ -83,6 +90,15 @@ it("reads the title out when the focus is still somewhere", async () => {
 it("leaves the focus free in a game, for the manager's questions", async () => {
   const goTo = open();
   await goTo("/game");
+  expect(document.body).toHaveFocus();
+  expect(readOut()).toHaveTextContent("The title");
+});
+
+it("leaves the focus alone once something on the new page was pressed", async () => {
+  const { goTo, wait } = openSlowly();
+  await goTo("/teams");
+  fireEvent.pointerDown(screen.getByRole("heading"));
+  wait();
   expect(document.body).toHaveFocus();
   expect(readOut()).toHaveTextContent("The title");
 });
