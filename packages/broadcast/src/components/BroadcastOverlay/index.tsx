@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
 import { useGameContext } from "@feat/gameplay/context/index";
@@ -21,6 +22,7 @@ import { useGraphicQueue } from "../graphics/useGraphicQueue";
 import { HighlightCaption, HighlightsBar } from "../Highlights";
 import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
+import MatchupStrip from "../MatchupStrip";
 import MorePanel from "../MorePanel";
 import PromoCard from "../PromoCard";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
@@ -73,6 +75,7 @@ const spaceTagText = (unsaved: readonly Unsaved[]): string => {
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   field,
+  matchupDock,
   viewDock,
   teams,
   revealed,
@@ -125,7 +128,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
-  const liveView = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
+  const thirdOut = playOnAir && revealed ? thirdOutView(revealed) : null;
+  const heldPlay = thirdOut ? revealed : null;
+  const liveView = thirdOut ?? scorebugView(state);
   const past = highlights ? (highlights.clip.script.event as Highlight) : null;
   const view = highlights && past ? scorebugThen(past, highlights.clip.revealed) : liveView;
 
@@ -304,6 +309,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
       <PlayAnnouncer />
+      {matchupDock &&
+        !state.gameOver &&
+        createPortal(
+          <MatchupStrip
+            view={liveView}
+            lineup={heldPlay?.before ?? state}
+            totals={heldPlay?.after ?? state}
+          />,
+          matchupDock,
+        )}
       {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>

@@ -18,6 +18,7 @@ import { TV_SHOWS } from "../../booth/writer/phrases/promos";
 import type { ClipView } from "../../director/Director";
 import { buildPlayScript } from "../../timeline/buildScript";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
+import { scorebugView } from "../scorebugView";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastOverlay from ".";
 
@@ -291,6 +292,57 @@ describe("graphics", () => {
     act(() => vi.advanceTimersByTime(6100));
     expect(graphicKind()).toBeNull();
   });
+
+  it.each(["live", "pause", "replay"] as const)(
+    "changes the phone matchup and pitch count with the third-out scoreboard (%s)",
+    (mode) => {
+      // Both starters normally have the same name in these fixtures.
+      const [away, home] = ender.before.rosterPitchers;
+      const playerOverrides: State["playerOverrides"] = [
+        { [away[0]]: { nickname: "Away Starter" } },
+        { [home[0]]: { nickname: "Home Starter" } },
+      ];
+      const before = { ...ender.before, playerOverrides };
+      const after = { ...ender.after, playerOverrides };
+      const matchupDock = document.createElement("div");
+      const field = mode === "pause";
+      const { props, update } = setup(after, {
+        matchupDock,
+        revealed: { ...ender, before, after },
+        ...(field && {
+          settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio", pacing: "fast" } as const,
+          field: <button>Field key</button>,
+          picture: null,
+        }),
+      });
+      const check = (lineup: State, outs: number) => {
+        const { batter, pitcher, half } = scorebugView(lineup);
+        const pitches = after.pitcherPitchCount[half === 0 ? 1 : 0];
+        const names = Array.from(
+          matchupDock.querySelectorAll("strong"),
+          (name) => name.textContent,
+        );
+        expect(screen.getByTestId("bug-outs")).toHaveAttribute("data-outs", String(outs));
+        expect(screen.getByTestId("bug-pitch-count").textContent).toBe(String(pitches));
+        expect(screen.getByTestId("broadcast-scorebug")).toHaveTextContent(`${batter} batting.`);
+        expect(screen.getByTestId("broadcast-scorebug")).toHaveTextContent(`${pitcher} pitching,`);
+        expect(names).toEqual([batter, pitcher]);
+        expect(matchupDock).toHaveTextContent(`${pitches} ${pitches === 1 ? "pitch" : "pitches"}`);
+      };
+      check(before, 3);
+      if (mode !== "live") {
+        update(after, {
+          playback: { ...props.playback, paused: mode === "pause" },
+          autoReplay: mode === "replay",
+        });
+        act(() => vi.advanceTimersByTime(60_000));
+        check(before, 3);
+        update(after);
+      }
+      act(() => vi.advanceTimersByTime(7100));
+      check(after, 0);
+    },
+  );
 
   it("does not introduce the next hitter until the last one has reached first", () => {
     const walk = events.find(
