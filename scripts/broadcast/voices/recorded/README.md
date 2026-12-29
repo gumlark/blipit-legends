@@ -9,6 +9,7 @@ The TV announcers in `public/broadcast/booth/` are performances made ahead of ti
 | `walt-tv-big.flac`                   | Walt when something happens, from his own liveliest calls below                                                                                           | MIT (model)                    |
 | VibeVoice-1.5B, Transformers version | Performs our script in those two voices                                                                                                                   | MIT                            |
 | Parakeet, through sherpa-onnx        | Speech recognition, used only to find and check lines                                                                                                     | CC BY 4.0                      |
+| CAM++, from Chatterbox's weights     | Tells speakers apart, used only to leave out cuts that drift from the announcer's voice                                                                   | MIT, Apache-2.0                |
 
 No recording, name or catchphrase of a real announcer was used. Microsoft describes VibeVoice as meant for research and asks that listeners are told a voice is artificial; the project's owner chose to use it, and the credits page says that the announcers' voices are made by AI.
 
@@ -16,8 +17,9 @@ No recording, name or catchphrase of a real announcer was used. Microsoft descri
 
 1. `python perform.py takes.json model_dir` performs each take. Python needs `torch` and `transformers` 5.27 or later.
 2. `python cut.py takes.json clips_dir models_dir --report report.json` cuts the takes into lines and checks them. It needs `librosa`, `praat-parselmouth`, `sherpa-onnx`, `soundfile` and `ffmpeg`, and the recognizer's files in `models_dir/pk`.
-3. Perform the lines the report marks as bad again, with other seeds, until few are left.
-4. Review and import the approved recordings as described below.
+3. `python voice.py clips_dir s3gen.safetensors report.json` marks the cuts that sound least like their announcer. It needs `torch`, `safetensors` and `ffmpeg`, and the `s3gen.safetensors` file of `ResembleAI/chatterbox`. It runs on the processor, with one thread.
+4. Perform the lines the report marks as bad again, with other seeds, until few are left.
+5. Review and import the approved recordings as described below.
 
 ## Adding takes without replacing the pack
 
@@ -62,6 +64,7 @@ for a new occasional line such as a sponsor read or an exchange heard once. Use 
 a new starter line. The first stem of a new line becomes the original.
 
 ```sh
+python "$rec/voice.py" "$scratch/clips" "$weights" "$scratch/report.json"
 python "$rec/import_reviewed.py" "$scratch/review.json" "$scratch/clips" "$scratch/report.json"
 ```
 
