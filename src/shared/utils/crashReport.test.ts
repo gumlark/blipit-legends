@@ -19,6 +19,7 @@ describe("the words of an error", () => {
     [Object.assign(new Error("long text"), { code: "DB6" }), "Error: DB6"],
     [new Error("The Secrets lost"), "Error: (message left out)"],
     [new SyntaxError(`Unexpected token 'S', "Secrets" is not valid JSON`), "SyntaxError: (message left out)"], // prettier-ignore
+    [new DOMException("Failed to execute 'add' on 'DOMTokenList': The token provided ('The Secrets') contains HTML space characters", "InvalidCharacterError"), "Error: Error"], // prettier-ignore
     ["Secrets", "Something else"],
   ])("%s", (error, words) => expect(errorInWords(error)).toBe(words));
 });

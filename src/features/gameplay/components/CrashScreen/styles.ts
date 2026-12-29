@@ -1,15 +1,7 @@
-import {
-  ActionButton,
-  Title as PageTitle,
-} from "@feat/gameplay/components/DataUpgradeFailed/styles";
+import { Title as PageTitle } from "@feat/gameplay/components/DataUpgradeFailed/styles";
 import styled from "styled-components";
 
-export {
-  ActionButton,
-  Actions,
-  Details,
-  Text,
-} from "@feat/gameplay/components/DataUpgradeFailed/styles";
+export { ActionButton, Actions, Text } from "@feat/gameplay/components/DataUpgradeFailed/styles";
 
 export const Main = styled.main`
   max-width: 680px;
@@ -66,8 +58,4 @@ export const Report = styled.pre`
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
-`;
-
-export const LastButton = styled(ActionButton)`
-  margin-top: ${({ theme }) => theme.spacing.xl};
 `;

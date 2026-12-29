@@ -32,16 +32,18 @@ interface ReportFacts {
   source: string;
   /** The short code of a data problem, such as DM4. */
   code?: string;
+  /** The page as its route is written, without ids. Otherwise its address. */
+  page?: string;
   /** The error message of a crash. */
   error?: string;
 }
 
 /** What the app knows about the problem, one fact per line. */
-export const describeReport = ({ source, code, error }: ReportFacts): string =>
+export const describeReport = ({ source, code, page, error }: ReportFacts): string =>
   [
     `- Version: ${runningVersion()}`,
     `- Browser/UA: ${navigator.userAgent}`,
-    `- URL: ${window.location.href}`,
+    `- URL: ${page ?? window.location.href}`,
     `- Source: ${source}`,
     ...(code ? [`- Problem code: ${code}`] : []),
     ...(error ? [`- Error: ${shorten(error)}`] : []),
