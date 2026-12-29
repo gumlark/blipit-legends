@@ -489,7 +489,7 @@ describe("GameInner — auto-save resume", () => {
         expect(save).toHaveAccessibleDescription("Opening saved game…");
 
         // Converting a snapshot can give its engine session a different ID.
-        const converted = { ...slot, id: "converted", onEngine: true };
+        const converted: SaveRecord = { ...slot, id: "converted", onEngine: true };
         await act(async () => conversion.resolve(succeeded ? converted : null));
         expect(screen.getByText(succeeded ? "pitch 12" : "pitch 33")).toBeInTheDocument();
         expect(save).not.toHaveAttribute("aria-disabled", "true");
