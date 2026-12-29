@@ -20,6 +20,10 @@ import { releasesIn } from "./scripts/release";
 // Vite puts these into the game's code and into index.html.
 process.env.VITE_APP_VERSION = buildStamp.version;
 process.env.VITE_APP_SHA = buildStamp.sha;
+process.env.VITE_BUILD_COMMIT = buildStamp.build.commit ?? "unknown";
+process.env.VITE_BUILD_CHANNEL = buildStamp.build.channel;
+process.env.VITE_BUILD_DEPLOYMENT = buildStamp.build.deployment ?? "unknown";
+process.env.VITE_BUILD_BRANCH = buildStamp.build.branch ?? "unknown";
 
 /** Serves the built help pages in `vite dev`, which otherwise ignores folders in `public/`. */
 const helpPagesInDev = (): Plugin => ({
