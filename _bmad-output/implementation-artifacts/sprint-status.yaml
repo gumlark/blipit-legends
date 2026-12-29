@@ -656,7 +656,7 @@ development_status:
   14-29-three-takes-of-every-line-and-more-of-jim:
     status: in-progress
     priority: P1
-    description: "Story 14.29: PR 646 merged on 2026-12-29. Nobody has listened to its 48 new takes, so they go into no release yet. PR 664 has 34 more. The other takes by Jim follow, then Walt"
+    description: "Story 14.29: PR 646 merged on 2026-12-29. The owner listened on staging, so its takes may go into the next release. PR 664 has 34 more, not heard yet. The other takes by Jim follow, then Walt"
 
   14-30-classic-reads-plays-only-with-voices-on-the-device:
     status: backlog
