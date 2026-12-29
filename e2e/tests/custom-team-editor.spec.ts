@@ -417,6 +417,20 @@ test.describe("The team editor on a phone", () => {
       }
     });
 
+  test("the list shows players as they really look, also where it hides the 3D picture", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!["desktop", "pixel-7"].includes(testInfo.project.name), "One wide, one narrow.");
+    test.setTimeout(150_000);
+    await openWholeNewTeam(page);
+    await page.getByTestId("team-step-players").click();
+    const pictures = page.locator("[data-photo]");
+    await expect(pictures.first()).toBeVisible();
+    await expect(page.locator('[data-photo="own"]')).toHaveCount(await pictures.count(), {
+      timeout: 90_000,
+    });
+  });
+
   test("the preview toolbar sits below the picture, clear of the face", async ({
     page,
   }, testInfo) => {

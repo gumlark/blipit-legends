@@ -17,7 +17,22 @@ export {
 } from "@gumlark/blipit-components/game/TeamEditor/controlStyles";
 
 /** Sized by whatever it is put in. */
-export const FacePicture = styled.span<{ $at: string }>`
+export const FacePicture = styled.span.attrs<{
+  $at: string;
+  /** Shown instead of the plain face: a picture of the player, or "none" until there is one. */
+  $photo?: string;
+}>(({ $photo }) => ({
+  // Not in a class, because every player has another one.
+  style: !$photo
+    ? undefined
+    : $photo === "none"
+      ? { backgroundImage: "none" }
+      : {
+          backgroundImage: `url(${$photo})`,
+          backgroundPosition: "center",
+          backgroundSize: "cover",
+        },
+}))`
   display: block;
   background: ${({ theme }) => theme.colors.bgInput} url(${FACES_PICTURE});
   background-position: ${({ $at }) => $at};

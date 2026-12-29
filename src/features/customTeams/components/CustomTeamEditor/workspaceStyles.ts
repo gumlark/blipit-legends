@@ -2,7 +2,7 @@ import { mq } from "@shared/utils/mediaQueries";
 import type * as React from "react";
 import styled, { css } from "styled-components";
 
-import { FacePicture } from "./controlStyles";
+import PlayerPicture from "./PlayerPicture";
 
 export { SrOnly } from "@blipit/broadcast/components/shared.styles";
 
@@ -407,7 +407,7 @@ export const RowDetail = styled(CardDetail)`
   }
 `;
 
-export const RowFace = styled(FacePicture)`
+export const RowFace = styled(PlayerPicture)`
   width: 44px;
   height: 38px;
 `;

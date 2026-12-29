@@ -633,6 +633,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                   <FillRoster state={state} savedNumbers={savedNumbers} dispatch={dispatch} />
                 )}
                 <RosterSections
+                  teamId={teamId}
                   only={isDesktop ? undefined : list}
                   state={state}
                   savedNumbers={savedNumbers}

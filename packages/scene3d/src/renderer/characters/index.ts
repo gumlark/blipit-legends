@@ -24,7 +24,8 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     ? [...facesOf(rosters.flatMap((r) => r.playing)), ...VETERAN_FACES]
     : options.faces;
   const assets = await loadCharacterAssets({ ...options, faces: first });
-  const cast = new Set<Character>();
+  /** Who is there, and whose face they wear. */
+  const cast = new Map<Character, string>();
   const painted = new PaintedFaces();
   const barber = new Barber();
   const teamMarks = new TeamMarks(options);
@@ -67,7 +68,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
         options.quality,
       );
       if (!own) character.outdated = () => assets.faces.has(look.face);
-      cast.add(character);
+      cast.set(character, identity.face);
       const { dispose } = character;
       character.dispose = () => {
         cast.delete(character);
@@ -82,9 +83,15 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       // Left while they were on their way: nobody will ever wear them.
       if (!open) disposeAssets(assets);
     },
+    rest: () => {
+      const worn = new Set(cast.values());
+      // A texture that is needed again is sent to the graphics card again.
+      for (const [name, { color, normal }] of assets.faces)
+        if (!worn.has(name)) for (const map of [color, normal]) map.dispose();
+    },
     dispose: () => {
       open = false;
-      for (const character of [...cast]) character.dispose();
+      for (const character of [...cast.keys()]) character.dispose();
       teamMarks.dispose();
       painted.dispose();
       disposeHair();

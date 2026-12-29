@@ -8,7 +8,15 @@ vi.mock("three", async (importOriginal) => {
   return {
     ...actual,
     WebGLRenderer: class {
+      constructor({ canvas }: { canvas: HTMLCanvasElement }) {
+        this.domElement = canvas;
+      }
+      domElement: HTMLCanvasElement;
       shadowMap = { enabled: false, type: 0 };
+      getPixelRatio = () => 2;
+      setViewport = vi.fn();
+      setScissor = vi.fn();
+      setScissorTest = vi.fn();
       setPixelRatio = vi.fn();
       setSize = vi.fn();
       render = vi.fn();
@@ -19,6 +27,7 @@ vi.mock("three", async (importOriginal) => {
 });
 
 const dressed = vi.hoisted(() => vi.fn());
+const disposed = vi.hoisted(() => vi.fn());
 const swing = vi.hoisted(() => vi.fn((_carry: { time: number; pace: number }) => false));
 vi.mock("./characters", () => ({
   loadCharacterLibrary: vi.fn(async () => ({
@@ -32,7 +41,8 @@ vi.mock("./characters", () => ({
         applyPose: vi.fn(),
         setBat: vi.fn(),
         swing,
-        dispose: vi.fn(),
+        outdated: id === "faceless" ? () => false : undefined,
+        dispose: () => disposed(id),
       };
     },
     dispose: vi.fn(),
@@ -222,5 +232,65 @@ describe("UniformScene turns", () => {
     expect(stand.rotation.y).toBeCloseTo(from + 1);
     expect(next()).toBe(false);
     scene.dispose();
+  });
+});
+
+describe("UniformScene photos", () => {
+  const team = {
+    colors: { primary: "#000000", secondary: "#ffffff" },
+    abbreviation: "ABC",
+    logo: { id: "team", name: "Team", city: "City" },
+  };
+  const print = {
+    canvas: { width: 0, height: 0, toDataURL: () => "data:photo" },
+    drawImage: vi.fn(),
+  };
+  const open = async () => {
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => (draw(), 0));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [800, 1200];
+    const scene = await UniformScene.create(canvas, "/", new AbortController().signal, vi.fn());
+    await scene.dress(team, [SAMPLE_PLAYERS[0]]);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(print as never);
+    disposed.mockClear();
+    const { renderer } = scene as unknown as {
+      renderer: Record<"render" | "setSize" | "setViewport", ReturnType<typeof vi.fn>>;
+    };
+    renderer.render.mockClear();
+    renderer.setSize.mockClear();
+    return { scene, canvas, renderer };
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("takes one of somebody who isn't in the picture, and puts the picture back", async () => {
+    const { scene, renderer } = await open();
+    const big = (scene as unknown as { scene: unknown }).scene;
+    expect(await scene.photograph(team, { ...SAMPLE_PLAYERS[1], id: "guest" })).toBe("data:photo");
+    expect(dressed).toHaveBeenLastCalledWith("guest", true);
+    expect(disposed.mock.calls).toEqual([["guest"]]);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    expect(renderer.render.mock.calls[0][0]).not.toBe(big);
+    expect(renderer.render.mock.calls[1][0]).toBe(big);
+    expect(renderer.setViewport).toHaveBeenLastCalledWith(0, 0, 400, 600);
+    expect(renderer.setSize).not.toHaveBeenCalled();
+    scene.dispose();
+  });
+
+  it("makes room when the big picture is hidden, as beside the list on a phone", async () => {
+    const { scene, canvas, renderer } = await open();
+    [canvas.width, canvas.height] = [0, 0];
+    expect(await scene.photograph(team, SAMPLE_PLAYERS[1])).toBe("data:photo");
+    expect(renderer.setSize).toHaveBeenCalledWith(88, 76, false);
+    scene.dispose();
+  });
+
+  it("takes none with somebody else's face, or after it was closed", async () => {
+    const { scene, renderer } = await open();
+    expect(await scene.photograph(team, { ...SAMPLE_PLAYERS[1], id: "faceless" })).toBeNull();
+    expect(disposed).toHaveBeenCalledWith("faceless");
+    scene.dispose();
+    expect(await scene.photograph(team, SAMPLE_PLAYERS[1])).toBeNull();
+    expect(renderer.render).not.toHaveBeenCalled();
   });
 });

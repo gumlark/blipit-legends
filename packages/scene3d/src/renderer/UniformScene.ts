@@ -73,6 +73,8 @@ const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number; yaw?:
   hands: { at: 1.05, tall: 1.25, wide: 1 },
 };
 const FIELD_OF_VIEW = 20;
+/** Metres away, for the simpler models. */
+const MIDDLING = 14;
 /** Metres of height in the picture for every metre of distance. */
 const VIEW = 2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
 /** Seconds, and the longest that hair misses while the picture stands still. */
@@ -82,6 +84,8 @@ const LONGEST = 1 / 15;
 const SWINGS_ON = 2500;
 /** Radians a second. Faster than a finger, but a tap on a button turns somebody, not a jump. */
 const TURNS = 9;
+/** A small picture of somebody's head: cap, beard and the hair behind the neck. */
+const PHOTO = { at: 1.665, tall: 0.44, yaw: 0.5, width: 176, height: 152 };
 const SKY = "#a9c3d6";
 const GRASS = "#5d8344";
 
@@ -110,6 +114,12 @@ const gloveAside = (pose: BodyPose, wears: keyof typeof GLOVE_ASIDE, throws: "L"
 export class UniformScene {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100);
+  /** For small pictures of players who aren't in the big one. */
+  private readonly studio = {
+    scene: new Scene(),
+    camera: new PerspectiveCamera(FIELD_OF_VIEW, PHOTO.width / PHOTO.height, 0.1, 100),
+  };
+  private isClosed = false;
   private readonly stands = [new Group(), new Group()] as const;
   private cast: Character[] = [];
   private places: readonly { x: number; yaw: number }[] = PLACES.pair;
@@ -144,6 +154,11 @@ export class UniformScene {
     grass.rotation.x = -Math.PI / 2;
     grass.receiveShadow = true;
     this.scene.add(new HemisphereLight("#dfeaff", "#6a6048", 1.6), sun, grass, ...this.stands);
+    // Without shadows and with more light from below, or the cap's brim hides the eyes.
+    const lamp = new DirectionalLight("#fff2dc", 2.4);
+    lamp.position.set(1.5, 3, 6);
+    this.studio.scene.background = new Color(SKY);
+    this.studio.scene.add(new HemisphereLight("#dfeaff", "#8a8068", 2), lamp);
   }
 
   static async create(
@@ -221,6 +236,66 @@ export class UniformScene {
     this.stand();
     this.aim();
     this.draw();
+  }
+
+  /**
+   * A small picture of one player's head, with their own hair, in the team's cap. Null if their
+   * own face didn't load, or the scene was closed in the meantime.
+   */
+  async photograph(
+    { colors, abbreviation, logo }: UniformTeam,
+    { id, look }: UniformPlayer,
+  ): Promise<string | null> {
+    await this.library.welcome([{ id, look }]);
+    const { renderer, studio } = this;
+    const { width, height, at, tall, yaw } = PHOTO;
+    const canvas = renderer.domElement;
+    const ratio = renderer.getPixelRatio();
+    const print = document.createElement("canvas").getContext("2d");
+    if (this.isClosed || !print) return null;
+    const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
+    const character = this.library.create({
+      id,
+      kind: "player",
+      physique,
+      look: { ...colors, home: true, abbreviation, logo },
+      jerseyName: "",
+      jerseyNumber: "",
+      head: "cap",
+      glove: "none",
+      throws: "R",
+      catcherGear: false,
+    });
+    // Their own face didn't load, and nobody wants somebody else's.
+    if (character.outdated) {
+      character.dispose();
+      return null;
+    }
+    // At this size nobody sees single hairs, and those take long to grow.
+    character.setDistance(MIDDLING);
+    character.applyPose(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON)); // prettier-ignore
+    character.object.rotation.y = yaw;
+    for (const time of [0, FRAME]) character.swing?.({ time, pace: 0 });
+    studio.scene.add(character.object);
+    studio.camera.position.set(0, at * character.scale, (tall * character.scale) / VIEW);
+    studio.camera.lookAt(0, at * character.scale, 0);
+    // It is drawn in a corner of the big picture, which is drawn again before anybody sees it. On a
+    // phone the list hides the big picture, which has no size then.
+    if (canvas.width < width || canvas.height < height)
+      renderer.setSize(width / ratio, height / ratio, false);
+    renderer.setScissorTest(true);
+    for (const set of ["setViewport", "setScissor"] as const)
+      renderer[set](0, 0, width / ratio, height / ratio);
+    renderer.render(studio.scene, studio.camera);
+    print.canvas.width = width;
+    print.canvas.height = height;
+    print.drawImage(canvas, 0, canvas.height - height, width, height, 0, 0, width, height);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio);
+    renderer.render(this.scene, this.camera);
+    character.dispose();
+    this.library.rest?.();
+    return print.canvas.toDataURL("image/webp", 0.85);
   }
 
   /** Turns everybody on the spot, in radians. */
@@ -329,6 +404,7 @@ export class UniformScene {
   }
 
   dispose(): void {
+    this.isClosed = true;
     this.asked++;
     cancelAnimationFrame(this.frame);
     this.library.dispose();
