@@ -1,3 +1,6 @@
+import { distance } from "@blipit/scene3d/field/geometry";
+import { sampleMotion } from "@blipit/scene3d/motion";
+import { sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, expect, it } from "vitest";
 
@@ -21,7 +24,7 @@ const doing = (script: PlayScript, motion: string) =>
   );
 
 beforeAll(async () => {
-  for (const seed of [5, 10, 12]) {
+  for (const seed of [5, 12, 25, 26]) {
     const game = startEngineGame(seed);
     const all = new Map<number, PlayEvent>();
     game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
@@ -33,7 +36,7 @@ beforeAll(async () => {
   }
 }, 120_000);
 
-it("has the one who pulled up ask, and the other answer, on camera", () => {
+it("has the one who left it ask, and the other answer, each on camera", () => {
   const mixUps = scripts.filter((script) => doing(script, ASKS).length > 0);
   expect(mixUps.length).toBeGreaterThanOrEqual(4);
   // Two fielders after the same fly that nobody catches is rare.
@@ -41,23 +44,48 @@ it("has the one who pulled up ask, and the other answer, on camera", () => {
   for (const script of mixUps) {
     const [asks] = doing(script, ASKS);
     const [answers] = doing(script, OWNS);
+    const onAir = (t: number) => script.shots.filter((shot) => shot.t <= t).at(-1)?.subject;
     expect(asks.t0).toBeGreaterThan(script.revealAt);
-    expect(script.shots.some(({ t, subject }) => subject === asks.actor.role && t <= asks.t0)).toBe(
-      true,
-    );
-    if (!answers) continue;
+    expect(onAir(asks.t0 + 0.7)).toBe(asks.actor.role);
     expect(answers.t0).toBeGreaterThan(asks.t0 + 1);
-    expect(answers.actor.role).not.toBe(asks.actor.role);
+    expect(onAir(answers.t0 + 0.7)).toBe(answers.actor.role);
+    expect(answers.t0 + 2.4).toBeLessThan(script.duration);
     // Whoever picked the ball up is the one who owns up to it.
     const first = script.ball.find(({ kind, t0 }) => kind === "held" && t0 > script.thrownAt!);
     expect(first?.kind === "held" && first.by).toBe(answers.actor.role);
   }
 });
 
-it("never happens on a ball that somebody caught", () => {
+it("leaves room for their hands, and shows both from the front", () => {
+  for (const script of scripts) {
+    const [asks] = doing(script, ASKS);
+    const [answers] = doing(script, OWNS);
+    if (!asks) continue;
+    const at = (actor: typeof asks.actor, t: number) => sampleActor(actor, t)!.root;
+    for (const t of [asks.t0 + 1, answers.t0 + 1])
+      expect(distance(at(asks.actor, t).at, at(answers.actor, t).at)).toBeGreaterThan(2);
+    for (const { actor, t0 } of [asks, answers]) {
+      const { at: here, yaw } = at(actor, t0 + 0.7);
+      const home = Math.atan2(-here[0], -here[1]);
+      expect(Math.cos(yaw - home)).toBeGreaterThan(Math.cos((70 * Math.PI) / 180));
+    }
+  }
+});
+
+it("never happens on a ball that somebody caught, or dropped", () => {
+  const dropped = scripts.filter(
+    ({ event }) => "result" in event && event.result === "reached_on_error",
+  );
+  // Reported in review: a fielder showed up the teammate who had it fall out of the glove.
+  expect(dropped.length).toBeGreaterThan(0);
   for (const script of scripts) {
     const { event } = script;
-    if (event.kind !== "pitch" || !/fly|line_out|pop/.test(event.result ?? "")) continue;
+    if (event.kind !== "pitch" || !/fly|line_out|pop|error/.test(event.result ?? "")) continue;
     expect(doing(script, ASKS)).toEqual([]);
   }
+});
+
+it("lays the palm on the chest", () => {
+  const { palmR } = sampleMotion(OWNS, 0.75, { side: "R" });
+  expect(palmR[2]).toBeLessThan(-0.6);
 });

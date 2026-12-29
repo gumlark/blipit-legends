@@ -33,7 +33,8 @@ it("turns the pocket to the ball on every dive in a game", async () => {
       script.ball.forEach((part, i) => {
         if (part.kind !== "held" || script.ball[i - 1]?.kind !== "flight") return;
         const actor = script.actors.find(({ role }) => role === part.by)!;
-        if (part.hand !== "glove" || segmentAt(actor, part.t0).motion !== "field_dive") return;
+        if (part.hand !== "glove") return;
+        if (!/^field_(dive|layout)$/.test(segmentAt(actor, part.t0).motion)) return;
         const { pose, root } = sampleActor(actor, part.t0)!;
         const palm = actor.throws === "R" ? pose.palmL : pose.palmR;
         const [near, far] = [0.002, 0.03].map((ago) => sampleBall(script, part.t0 - ago)!);

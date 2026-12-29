@@ -17,7 +17,7 @@ import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
-import { mixUpOf, mixUpSeconds, sortItOut } from "./mixUp";
+import { mixUpOf, sortItOut } from "./mixUp";
 import type { SavedPlayerLooks } from "./physique";
 import { pickoffSetup, playPickoff } from "./pickoff";
 import type { Delivery } from "./pitchSequence";
@@ -152,14 +152,10 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   } else {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
-  const showsUntil = pacing === "fast" ? 0 : showFeeling(draft, event, pacing);
-  over = Math.max(over, showsUntil);
-  const lastPlay = event.endsHalf || event.endsGame;
-  const inPlay = event.kind === "pitch" && event.outcome === "in_play";
-  const mixUp = inPlay && !lastPlay && pacing !== "fast" ? mixUpOf(draft, delivery.cross) : null;
-  // Once everybody has seen who is safe, and the camera has been with the hitter.
-  const sortsOut = Math.max(deadAt, draft.revealAt + 1, showsUntil) + 0.3;
-  if (mixUp) over = Math.max(over, sortsOut + mixUpSeconds);
+  const unhurried = pacing === "realistic" && !event.endsHalf && !event.endsGame;
+  const mixUp = unhurried ? mixUpOf(draft, event, delivery.cross) : null;
+  // The two who let it drop are the story then, not the hitter's face.
+  if (!mixUp && pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
   const talk = talkUntil(draft, event, pacing);
   const talksOn = talk > over;
   if (talksOn) over = talk;
@@ -173,7 +169,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
-  if (mixUp) sortItOut(draft, mixUp, { from: sortsOut, until: over });
+  if (mixUp) over = Math.max(over, sortItOut(draft, mixUp, Math.max(deadAt, draft.revealAt + 0.5)));
   // The longer everybody stays in the picture, the more of them cross on the way back.
   if (talksOn) keepApart(draft.actors.values(), { since: deadAt, until: over });
   if (event.kind === "pitch" && event.result === "homerun" && !event.endsGame)
