@@ -12,7 +12,7 @@ Use [realism research](../blipit-realism-research/SKILL.md) to check dimensions,
 ## Trace the physical inputs
 
 1. Follow player data from the roster through `src/features/gameplay/engineAdapter/teams.ts`, then `packages/engine/src/people` and `steps/play.ts`. Check both teams, substitutions and pitcher fielding. Use team and player identity together. An edited appearance is not a measurement of athletic ability.
-2. Read the actual solver port in `src/features/gameplay/engineAdapter/physics.ts`. Check that the live game, simulator and benchmark supply the same capabilities. Keep Rapier initialization and cleanup in the adapter. Keep saved snapshots numeric and serializable.
+2. Read [Rapier here](../blipit-rapier-physics/SKILL.md) before calling or changing the solver. Read the actual solver port in `src/features/gameplay/engineAdapter/physics.ts`. Check that the live game, simulator and benchmark supply the same capabilities. Keep Rapier initialization and cleanup in the adapter. Keep saved snapshots numeric and serializable.
 3. Trace the decision in `packages/engine/src/brains`, motion and contact in `physics`, then the ruling in `referee/play.ts`. A player can react to prior observations and physical state. A completed flight path or future ruling cannot be an input to that decision.
 
 ## Test the mechanism
