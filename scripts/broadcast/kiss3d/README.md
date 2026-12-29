@@ -23,15 +23,32 @@ WebGL2 adapter. Rows omit rehearsal. `atMs` uses the parent page's time origin p
 its monotonic clock. `time` and `contactSec` are script seconds. No bat contact gives
 a null `contactSec`. No history or pixel copy is kept by these observations.
 
-This is an unverified source checkpoint. The custom Kiss3d Renderer3d pass consumes the
-live posed scene, lights, skin matrices, morph offsets, geometry and camera, including
-during replay. Warm-up, fallback, park preprocessing and auxiliary offscreen views
-still use WebGL2. The surface follows the TV drawing buffer. The
-WebGPU material translations are approximate. A 2048-pixel shadow map follows the TV key light and the strike zone reads the existing
-verdict and trajectory. Crowd accessories, shirt decals, terrain, sky, live screen textures,
-shadows, zone styling and finishing effects do not have full parity. Confirm fallback, orientation, memory, motion and visual fidelity
-in a browser before enabling any preview or drawing conclusions about performance.
-There is no preview build or deployment hook.
+The custom Kiss3d Renderer3d pass consumes the live posed scene, lights, skin matrices, morph
+offsets, geometry and camera, including during replay. Warm-up, fallback, park preprocessing and
+auxiliary offscreen views still use WebGL2. The surface follows the TV drawing buffer. A
+2048-pixel shadow map follows the TV key light and the strike zone reads the existing verdict and
+trajectory.
+
+`stream.mjs` packs the scene and gives every draw a mode. These files hold one WGSL port for each
+WebGL shader, so a change to one needs the same change in the other:
+
+| Port                              | WebGL source in `packages/scene3d/src/renderer`                                       |
+| --------------------------------- | ------------------------------------------------------------------------------------- |
+| `src/ground.wgsl`                 | `ballpark/groundShader.ts`                                                            |
+| `src/people.wgsl`                 | `ballpark/crowd/shader.ts`, `characters/kitMaterial.ts`, `characters/skinMaterial.ts` |
+| `src/park.wgsl`                   | `ballpark/materials.ts`, `seats.ts`, `surroundings.ts` and `scene/baseball.ts`        |
+| `film` and `grade` in `live.wgsl` | `finish/filmCurve.ts` and the last pass of `finish/shaders.ts`                        |
+| `ambient.mjs`                     | The light of the park's environment picture, as six directions                        |
+
+It still lacks the rest of the finish (soft shade in corners, lens blur, camera streaks, glow and
+crisped edges), shine and cloth relief, small crowd props and mouths, and lamp halos. Confirm
+fallback, orientation, memory, motion and visual fidelity in a browser before drawing conclusions
+about performance.
+
+The pull request's own Vercel preview is the only deployment with this picture. `preview.sh` builds
+the Wasm there with pinned, checksummed tools, and `vite.config.ts` turns the picture on. Both look
+for `VERCEL_ENV=preview` and the branch `preview/pr-635`, so production, staging and every other
+preview leave all of it out. Remove both with the trial.
 
 ## Local first-base comparison
 

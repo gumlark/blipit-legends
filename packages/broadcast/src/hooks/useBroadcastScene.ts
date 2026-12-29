@@ -16,6 +16,9 @@ import { rostersOf } from "../renderer/scene/rosters";
 import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
 
+/** On in the Kiss3d trial's own preview, and in development with VITE_KISS3D_LIVE=1. */
+declare const __KISS3D_TV__: boolean;
+
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
   | { phase: "sound" }
@@ -78,7 +81,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   scale.current = renderScale;
   const pictured = settings.watching !== "radio";
   const [fallback, setFallback] = React.useState(false);
-  const preview = import.meta.env.DEV && import.meta.env.VITE_KISS3D_LIVE === "1";
+  const preview = typeof __KISS3D_TV__ !== "undefined" && __KISS3D_TV__;
   const [status, setStatus] = React.useState<SceneStatus>(
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );

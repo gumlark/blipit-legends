@@ -58,9 +58,29 @@ const versionFile = (): Plugin => ({
   },
 });
 
+/** Whether this is the Kiss3d trial's own preview (scripts/broadcast/kiss3d/README.md). */
+const kiss3dPreview =
+  process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "preview/pr-635";
+
+/** Puts the Wasm that preview.sh built where live.mjs asks for it, outside every offline list. */
+const kiss3dFiles = (): Plugin => ({
+  name: "kiss3d-preview-files",
+  apply: "build",
+  generateBundle() {
+    if (!kiss3dPreview) return;
+    for (const file of ["first_base.js", "first_base_bg.wasm"]) {
+      this.emitFile({
+        type: "asset",
+        fileName: `broadcast/kiss3d/${file}`,
+        source: readFileSync(path.resolve(__dirname, "scripts/broadcast/kiss3d/pkg", file)),
+      });
+    }
+  },
+});
+
 let startup: ReadonlySet<string>;
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   root: "src",
   publicDir: path.resolve(__dirname, "public"),
   build: {
@@ -114,6 +134,9 @@ export default defineConfig(({ mode }) => ({
   },
   define: {
     "process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV ?? mode),
+    __KISS3D_TV__: JSON.stringify(
+      kiss3dPreview || (command === "serve" && process.env.VITE_KISS3D_LIVE === "1"),
+    ),
     __IS_VERCEL_BUILD__: JSON.stringify(process.env.VERCEL === "1"),
   },
   plugins: [
@@ -137,6 +160,7 @@ export default defineConfig(({ mode }) => ({
       },
     },
     publicFiles(),
+    kiss3dFiles(),
     versionFile(),
     offlineList(path.resolve(__dirname, "dist")),
     VitePWA({

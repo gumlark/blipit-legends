@@ -58,6 +58,9 @@ import type { Laundry } from "./dirt";
 import { LooseBat } from "./LooseBat";
 import { type SavedNumbers, Shirts } from "./shirts";
 
+/** On in the Kiss3d trial's own preview, and in development with VITE_KISS3D_LIVE=1. */
+declare const __KISS3D_TV__: boolean;
+
 /** The last drawing buffer in pixels, with the targets used for that frame. */
 export interface PictureSize {
   width: number;
@@ -302,11 +305,7 @@ export class BroadcastScene {
         await warmUp(renderer, { scene, camera: opened.camera, into, signal });
         goOn();
         opened.rehearse();
-        if (
-          import.meta.env.DEV &&
-          import.meta.env.VITE_KISS3D_LIVE === "1" &&
-          options.experimental
-        ) {
+        if (typeof __KISS3D_TV__ !== "undefined" && __KISS3D_TV__ && options.experimental) {
           const { report, recover } = options.experimental;
           try {
             const { attach } = await import("../../../../../scripts/broadcast/kiss3d/live.mjs");
@@ -319,11 +318,7 @@ export class BroadcastScene {
         }
       });
       goOn();
-      if (
-        import.meta.env.DEV &&
-        import.meta.env.VITE_KISS3D_LIVE === "1" &&
-        !options.experimental
-      ) {
+      if (typeof __KISS3D_TV__ !== "undefined" && __KISS3D_TV__ && !options.experimental) {
         try {
           const { fallbackEvidence } =
             await import("../../../../../scripts/broadcast/kiss3d/evidence.mjs");
@@ -582,7 +577,7 @@ export class BroadcastScene {
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.autoUpdate = true;
     if (show && !submitted) this.zone.draw(this.renderer, this.camera, show);
-    if (import.meta.env.DEV && !submitted) this.recordFallback?.(frame);
+    if (!submitted) this.recordFallback?.(frame);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }

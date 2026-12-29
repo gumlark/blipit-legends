@@ -187,6 +187,13 @@ describe("the offline game", () => {
   const rapier = { url: "assets/physics/rapier-8J2_XA-W.js", size: 4_340_292 };
   const game = { url: "assets/index-4aeP.js", size: 900_000 };
   const read = (url: string) => new TextEncoder().encode(url);
+  it("keeps the Kiss3d trial's bridge with the optional TV", () => {
+    const id = "/project/scripts/broadcast/kiss3d/live.mjs";
+    expect(chunkFileName({ moduleIds: [id], facadeModuleId: id })).toBe(
+      "assets/broadcast/[name]-[hash].js",
+    );
+  });
+
   it("binds the required engine to its built contents", () => {
     const { manifest } = precacheWithPhysics([game, rapier], read);
     expect(manifest[0]).toEqual(game);

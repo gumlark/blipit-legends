@@ -49,7 +49,7 @@ export const chunkFileName = (
   // Never pull Three into the first install for those edges.
   if (has(/\/node_modules\/three\//)) return "assets/broadcast/[name]-[hash].js";
   if (
-    has(/\/packages\/(scene3d|broadcast)\/src\/renderer\//) &&
+    has(/\/packages\/(scene3d|broadcast)\/src\/renderer\/|\/scripts\/broadcast\/kiss3d\//) &&
     !moduleIds.some((id) => startup?.has(id))
   )
     return "assets/broadcast/[name]-[hash].js";

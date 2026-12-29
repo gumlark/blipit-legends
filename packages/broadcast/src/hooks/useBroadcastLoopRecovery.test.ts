@@ -27,13 +27,12 @@ const setup = () => {
     return 1;
   });
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
-  let worker: { onmessage?: () => void };
+  let notifyWorker: (() => void) | undefined;
   vi.stubGlobal(
     "Worker",
     class {
-      onmessage?: () => void;
-      constructor() {
-        worker = this;
+      set onmessage(callback: () => void) {
+        notifyWorker = callback;
       }
       terminate = vi.fn();
     },
@@ -51,9 +50,8 @@ const setup = () => {
   const scene = { prepare: vi.fn(), measure: vi.fn(), render: vi.fn() };
   const ready = (scene: object, recover?: (error: unknown) => void) =>
     ({ phase: "ready", scene: scene as BroadcastScene, recover }) as const;
-  const hook = renderHook(
-    (status: Parameters<typeof useBroadcastLoop>[0]["status"]) =>
-      useBroadcastLoop({ director, status, camera: "auto", onFrame, playsUnseen: true }),
+  const hook = renderHook<void, Parameters<typeof useBroadcastLoop>[0]["status"]>(
+    (status) => useBroadcastLoop({ director, status, camera: "auto", onFrame, playsUnseen: true }),
     { initialProps: ready(scene, recover) },
   );
   return {
@@ -71,7 +69,7 @@ const setup = () => {
     background() {
       hidden = true;
       now += 500;
-      worker.onmessage?.();
+      notifyWorker?.();
       vi.advanceTimersByTime(500);
       hidden = false;
     },
