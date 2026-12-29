@@ -1,5 +1,0 @@
----
-level: patch
----
-
-- If you last played before March 17, 2026, BlipIt opens again with your teams, saves and stats. Since December 21 it could only say that your data couldn't be upgraded.
