@@ -87,3 +87,16 @@ it("goes on when the sound or the crowd fails", () => {
   expect(watch(director)).toEqual(events.map(({ seq }) => seq));
   expect(() => director.setPacing("instant")).not.toThrow();
 });
+
+it("tells the other views when one of them fails, and logs it", () => {
+  const log = vi.spyOn(appLog, "error").mockImplementation(() => {});
+  const director = new Director("fast");
+  const heard = vi.fn();
+  director.subscribe(() => {
+    throw new Error("this view is gone");
+  });
+  director.subscribe(heard);
+  expect(watch(director)).toEqual(events.map(({ seq }) => seq));
+  expect(heard).toHaveBeenCalled();
+  expect(log).toHaveBeenCalledWith("[broadcast] telling a view failed:", expect.any(Error));
+});
