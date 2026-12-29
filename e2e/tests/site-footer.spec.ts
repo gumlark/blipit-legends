@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+
+import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
+
+const PAGES = [
+  "/",
+  "/exhibition/new",
+  "/leagues",
+  "/leagues/new",
+  "/saves",
+  "/teams",
+  "/teams/new",
+  "/stats",
+  "/contact",
+  "/credits",
+  "/game",
+];
+
+test.beforeEach(async ({ page }) => resetAppState(page));
+
+test("every page ends with the footer, at the bottom of the window when the page is short", async ({
+  page,
+}) => {
+  test.slow();
+  for (const path of PAGES) {
+    await page.goto(path);
+    const footer = page.locator("footer");
+    const report = footer.getByRole("link", { name: /^Report a bug or idea/ });
+    await expect(footer, path).toHaveCount(1, { timeout: 15_000 });
+    // What a page loads can still replace it.
+    await expect(async () => {
+      await report.scrollIntoViewIfNeeded({ timeout: 2_000 });
+      await expect(report, path).toBeInViewport({ ratio: 0.9 });
+    }).toPass();
+    await expect
+      .poll(
+        () =>
+          footer.evaluate((element) => {
+            // The page may scroll as a whole or inside itself: go to the end of either.
+            for (let at: Element | null = element; at; at = at.parentElement)
+              at.scrollTop = at.scrollHeight;
+            return Math.round(window.innerHeight - element.getBoundingClientRect().bottom);
+          }),
+        { message: path },
+      )
+      // On a phone the steps of a team or a league keep their buttons below all that scrolls.
+      .toBeLessThanOrEqual(path.endsWith("s/new") ? 100 : 40);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      path,
+    ).toBeLessThanOrEqual(0);
+  }
+});
+
+test("the footer adds no empty space below a page in a low window", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 700 });
+  for (const path of ["/leagues/new", "/teams/new"]) {
+    await page.goto(path);
+    await expect(page.locator("footer"), path).toHaveCount(1, { timeout: 15_000 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+      path,
+    ).toBeLessThanOrEqual(0);
+  }
+});
+
+test("in a game the footer comes after the stats, and its links leave the game open", async ({
+  page,
+}) => {
+  await startGameViaPlayBall(page, { seed: "footer1" });
+  const footer = page.locator("footer");
+  await expect(footer).toHaveCount(1);
+  const [stats, controls, end] = await Promise.all(
+    [page.getByTestId("game-details"), page.getByTestId("broadcast-transport"), footer].map(
+      async (part) => (await part.boundingBox())!,
+    ),
+  );
+  expect(end.y).toBeGreaterThanOrEqual(stats.y + stats.height - 1);
+  expect(end.y).toBeGreaterThanOrEqual(controls.y + controls.height);
+  for (const link of await footer.getByRole("link").all())
+    await expect(link).toHaveAttribute("target", "_blank");
+  await expect(footer.getByRole("link", { name: /^Report a bug or idea/ })).toHaveAccessibleName(
+    /opens in a new tab/,
+  );
+});

@@ -20,23 +20,22 @@ const press = (page: Page, name: string) =>
   // Drawing in software keeps the page too busy for a real pointer to wake hidden controls.
   page.getByRole("button", { name, exact: true }).dispatchEvent("click");
 
-/** On a phone the picture changes, but the live controls and folded stats stay put. */
+/** On a phone the picture changes, but the live controls and the stats stay put. */
 async function expectLiveShell(page: Page, display: "audio" | "field" | "tv") {
   const bug = page.getByTestId("broadcast-scorebug");
   const bar = page.getByTestId("broadcast-transport");
   const matchup = page.getByTestId("broadcast-matchup");
-  const fold = page.getByTestId("game-details");
+  const details = page.getByTestId("game-details");
   await page.keyboard.press("Shift");
-  for (const part of [bug, bar, matchup, fold.locator("> summary")]) {
+  for (const part of [bug, bar, matchup]) {
     await expect(part).toHaveCount(1);
     await expect(part).toBeInViewport({ ratio: 1 });
   }
   await expect(bug.getByTestId("bug-count")).toBeVisible();
   await expect(matchup).toContainText("At bat");
   await expect(matchup).toContainText("Pitching");
-  await expect(fold.locator("> summary")).toContainText("Stats and play-by-play");
-  await expect(fold).not.toHaveAttribute("open");
-  await expect(page.getByTestId("score-table")).toBeHidden();
+  await expect(details.getByTestId("score-table")).toBeVisible();
+  await expect(details.getByTestId("batting-stats-table")).toBeVisible();
 
   for (const name of [
     /^(Pause|Resume)$/,

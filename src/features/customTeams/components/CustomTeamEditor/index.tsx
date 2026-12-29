@@ -35,6 +35,7 @@ import { PlayerScreen } from "./PlayerScreen";
 import { PictureActions, PictureButton, PictureMessage, Toast } from "./playerStyles";
 import { rolled } from "./randomLooks";
 import { RosterSections, sectionHeadingId } from "./RosterSections";
+import { Scroller } from "./Scroller";
 import { StepNav } from "./StepNav";
 import {
   ButtonRow,
@@ -69,7 +70,6 @@ import {
   Picture,
   RosterBar,
   RosterSwitch,
-  Scroller,
   Side,
   SrOnly,
   Workspace,

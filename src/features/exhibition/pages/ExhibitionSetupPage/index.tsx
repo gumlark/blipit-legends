@@ -138,7 +138,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   const managedTeamLabel = isAwayManaged ? awayLabel : homeLabel;
 
   return (
-    <PageContainer id="blipit-exhibition" data-testid="exhibition-setup-page">
+    <PageContainer newTab id="blipit-exhibition" data-testid="exhibition-setup-page">
       <PageHeader>
         <BackBtn
           type="button"
