@@ -528,6 +528,11 @@ development_status:
     priority: P2
     description: "Story 13.50: Asked for by the owner on 2026-12-29. After 13.26, in its own pull request, same thread"
 
+  13-51-hair-nets-and-cloth-as-soft-bodies:
+    status: backlog
+    priority: P3
+    description: "Story 13.51: LATER. The direction the owner named on 2026-12-29. For the picture only, after 18.37"
+
   epic-13-retrospective:
     status: optional
     description: "Epic 13 retrospective"
@@ -1015,6 +1020,11 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 18.36: Asked for by the owner on 2026-12-29. A trial only, right after PR 677 is in master"
+
+  18-37-ball-bat-players-walls-and-ground-in-one-rapier-world:
+    status: backlog
+    priority: P3
+    description: "Story 18.37: LATER. The direction the owner named on 2026-12-29. After 18.36, if that goes well"
 
   epic-18-retrospective:
     status: optional

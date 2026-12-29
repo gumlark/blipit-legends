@@ -678,6 +678,14 @@ The owner on 2026-12-29, about the weather picture (13.26): "make sure players i
 - **Depends on:** 13.26
 - **Agree on files with:** Make the 3D picture look real (the crowd) and Let players customize faces and beards (hair and gear). **Owner:** Make the 3D sky match the weather.
 
+### Story 13.51: Hair, nets and cloth as soft bodies
+
+The third step after 18.36 and 18.37, in the direction the owner named on 2026-12-29: Rapier's hard and soft bodies. The version that the game already has (0.21.0) can make ropes and cloth, and doesn't need WebGPU for it.
+
+- **Done when:** Near the camera, long hair, the nets, the flags and loose cloth move as soft bodies. A ball in the net pushes it out, and hair and cloth don't go through a body. It is for the picture only: the engine never reads it, and no result depends on it. A replay looks right from any moment, also after a jump. Phones and far players keep today's simpler movement. Memory, download size and frame rate are measured against the hair of 13.38 and the flags of 13.26, and each part changes only where it looks better.
+- **Shares its ground with:** 13.30 (folds in uniforms), 13.45 (cloth on the graphics card) and 13.49 (single hairs). Settle first which one does what.
+- **Order:** After 18.37. **Owner:** Make the 3D picture look real, with Let players customize faces and beards for hair.
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
@@ -1456,9 +1464,19 @@ Approved by the owner on 2026-12-29 as the second step, soon after 18.34. Withou
 
 The owner asked on 2026-12-29 to try this once batting practice (27.14, PR 677) is in master. Rapier already works out contact with the bat, bodies, gloves and tags. The ball's flight, bounces and roll are our own code (`ball.ts`, `spinningPath.ts` and `environment.ts` in `packages/engine/src/physics`).
 
-- **Done when:** The same hits, from the same seeds, run through today's code and through Rapier: grounders, line drives, fly balls and balls off the wall, on grass, dirt and artificial turf, dry and wet. The owner sees them side by side in 3D. A short report says how they look, how far and how fast the ball goes, how many results change (hits, outs, extra bases), whether the same seed always gives the same game, and how long a skipped game takes. It ends with a recommendation.
+This is the first of three steps. The same day the owner named the direction: Rapier's hard and soft bodies, in one world. 18.37 and 13.51 follow.
+
+- **Done when:** The same hits, from the same seeds, run through today's code and through Rapier: grounders, line drives, fly balls and balls off the wall, on grass, dirt and artificial turf, dry and wet. The owner sees them side by side in 3D. A short report says how they look, how far and how fast the ball goes, against today's distances, how many results change (hits, outs, extra bases), whether the same seed gives the same result on every device (computer, Android and iPhone, in Chromium, Firefox and Safari), and how much longer a skipped league game takes. It ends with a recommendation.
 - **Not part of it:** Swapping anything. The trial stays out of the released game until the owner has seen it and decides. A swap would be a story of its own, with the balance measured again and earlier saves still opening. Three.js keeps drawing the picture.
+- **Look at first:** `@dimforge/rapier3d-deterministic-compat`, the library's build for equal results on every device, next to the build that the game has now.
 - **Order:** Right after PR 677 is in master. **Owner:** Switch to the new engine.
+
+### Story 18.37: Ball, bat, players, walls and ground in one Rapier world
+
+The second step after 18.36, in the direction the owner named on 2026-12-29. Today the engine builds small worlds for single moments, such as a tag or a slide, and throws them away.
+
+- **Done when:** The ball, bat, players, walls and ground of a play share one world, and every contact comes from it. Air drag and spin are worked out by our own code and go in as forces, because Rapier has no air. The engine still decides what players try to do. The same seed gives the same game on every device. Runs, hits, home runs and extra bases stay within the current targets over 10,000 games, and a skipped league game stays about as fast as the owner accepted after 18.36. The picture shows exactly what the engine recorded. Earlier saves still open and replay as they were played.
+- **Order:** Only if 18.36 goes well and the owner says yes to it. Split it before building. **Owner:** Switch to the new engine, with Make 3D players move naturally.
 
 ## Epic 19: Teams, saves, leagues and stats
 

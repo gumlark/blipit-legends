@@ -40,7 +40,7 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 
 **Being built now:** batting practice (27.14), then pitching practice (27.15), thread "Plan live pitching and swinging", on `claude/project-thread-lcmqxf`. The owner asked for both on 2026-12-29 and wants to try batting practice on a preview as soon as it plays. Both are released together, with a small "Coming soon: bat and pitch in real games" note, and only then follow the real games (27.1, 27.2, 27.4 to 27.7). Each is a page of its own, so no real game changes, and neither waits for 18.7. The owner chose the controls: tap as the ball arrives to bat ("Time it"), draw the pitch's line to throw ("Draw it").
 
-**Right after PR 677 is in master:** a trial of Rapier for the ball's bounces and roll, next to today's code (18.36, Switch to the new engine). The owner asked for it on 2026-12-29 and sees the comparison before anything is swapped.
+**Right after PR 677 is in master:** a trial of Rapier for the ball's bounces and roll, next to today's code (18.36, Switch to the new engine). The owner asked for it on 2026-12-29 and sees the comparison before anything is swapped. If it goes well, one Rapier world for ball, bat, players, walls and ground follows (18.37), then soft bodies for hair, nets and cloth in the picture (13.51).
 
 **Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7. And batting and pitching yourself in the big moments, first against the computer (Epic 27, which replaces 23.1); 27.2, measuring real thumbs on real phones, can start any time.
 
