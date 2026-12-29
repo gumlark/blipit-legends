@@ -157,8 +157,24 @@ export const createEngine = (options: EngineOptions): Engine => {
     commercial.flush(seconds);
   };
 
+  /** When the organ's number for the break has to be over, and whether a clap-along holds it up. */
+  let breakEnds = 0;
+  let clapping = false;
+  /** Goes up whenever the organ is stopped, which ends a clap-along. */
+  let stops = 0;
+  /** Runs `then` on the audio clock, which a pause stops, unless the organ is stopped first. */
+  const during = (when: number, then: () => void): void => {
+    const source = ctx.createBufferSource();
+    source.buffer = ctx.createBuffer(1, Math.ceil(CUE_SECONDS * ctx.sampleRate), ctx.sampleRate);
+    const mine = stops;
+    const onEnd = () => !disposed && mine === stops && then();
+    ceremony.start(source, { gain: 0, destination: mixer.organInput, when, onEnd });
+  };
+
   const fadeOrgan = (seconds: number): void => {
     stopCommercial(seconds);
+    stops++;
+    clapping = false;
     organ.fade(seconds);
     ceremony.flush(seconds);
     broadcast.flush(seconds);
@@ -278,8 +294,11 @@ export const createEngine = (options: EngineOptions): Engine => {
       if (reactions.count() >= MAX_REACTIONS) reactions.flush(REACTION_HANDOVER);
       crowd.react(reaction, intensity, favors);
     },
-    playOrgan: (piece, { maxDuration, walkUp = null }) => {
-      const notice = REPERTOIRE[piece].some(({ claps }) => claps) ? CLAP_NOTICE : NOTICE;
+    playOrgan: (piece, { maxDuration, walkUp = null, after = 0 }) => {
+      if (piece === "half_inning") breakEnds = ctx.currentTime + maxDuration;
+      if (piece === "half_inning" && clapping) return 0;
+      const isClapped = REPERTOIRE[piece].some(({ claps }) => claps);
+      const notice = after + (isClapped ? CLAP_NOTICE : NOTICE);
       const start = ctx.currentTime + notice;
       fadeOrgan(SKIP_FADE);
       const song =
@@ -328,6 +347,20 @@ export const createEngine = (options: EngineOptions): Engine => {
         sung: tune.sung === true,
       });
       return Math.max(0, tuneEnds - ctx.currentTime);
+    },
+    playClapAlong: (seconds) => {
+      const until = ctx.currentTime + seconds;
+      const lead = (): void => {
+        // Somebody who has turned to TV or radio since is no longer in the park.
+        const left = until - ctx.currentTime;
+        const lasts = onAir ? 0 : engine.playOrgan("clap", { maxDuration: left });
+        clapping = lasts > 0;
+        if (clapping) return during(ctx.currentTime + lasts, lead);
+        // No time for one more: the organist goes back to the number for the break.
+        const rest = breakEnds - ctx.currentTime;
+        if (rest > MIN_MUSIC_AFTER_BREAK) engine.playOrgan("half_inning", { maxDuration: rest });
+      };
+      lead();
     },
     playCommercial: (wanted, { maxDuration, onLine }) => {
       // Counted from here, however long the recordings take to arrive.

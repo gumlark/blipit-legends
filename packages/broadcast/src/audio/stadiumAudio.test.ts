@@ -613,6 +613,86 @@ describe("createStadiumAudio", () => {
     });
   });
 
+  describe("clapping along between innings", () => {
+    const tunes: (CrowdMusic | null)[] = [];
+    const start = async () => {
+      const ctx = await unlock();
+      audio.setOnAir(false);
+      tunes.length = 0;
+      audio.onMusic((music) => tunes.push(music));
+      return ctx;
+    };
+    const claps = () => tunes.map((tune) => tune && tune.claps.length > 0);
+
+    it("holds up the organ's number for the break, which follows if there is time", async () => {
+      const ctx = await start();
+      audio.playClapAlong(13);
+      expect(claps()).toEqual([true]);
+      expect(tunes[0]!.seconds).toBeGreaterThan(6);
+      ctx.advance(1);
+      expect(audio.playOrgan("half_inning", { maxDuration: 30 })).toBe(0);
+      expect(claps()).toEqual([true]);
+      ctx.advance(13);
+      expect(claps()).toEqual([true, false]);
+      expect(tunes[1]!.seconds).toBeLessThan(18);
+    });
+
+    it("follows one number with another while there is time", async () => {
+      const ctx = await start();
+      const breaks = 5;
+      for (let i = 0; i < breaks; i++) {
+        audio.playClapAlong(13);
+        for (let t = 0; t < 15; t += 0.5) ctx.advance(0.5);
+      }
+      expect(claps().length).toBeGreaterThan(breaks);
+      expect(claps().every((clapped) => clapped === true)).toBe(true);
+    });
+
+    it("takes over from that number when it is on already", async () => {
+      const ctx = await start();
+      audio.playOrgan("half_inning", { maxDuration: 30 });
+      ctx.advance(5);
+      audio.playClapAlong(10);
+      expect(claps()).toEqual([false, null, true]);
+      ctx.advance(12);
+      expect(claps()).toEqual([false, null, true, false]);
+    });
+
+    it("leaves a short rest quiet, and stays over once the pitcher is ready", async () => {
+      const ctx = await start();
+      audio.playClapAlong(10);
+      audio.playOrgan("half_inning", { maxDuration: 14 });
+      ctx.advance(20);
+      expect(claps()).toEqual([true]);
+      audio.playClapAlong(10);
+      audio.playOrgan("half_inning", { maxDuration: 60 });
+      ctx.advance(3);
+      audio.fadeOrgan(0.8);
+      ctx.advance(30);
+      expect(claps()).toEqual([true, true, null]);
+      // Nothing is held up any more.
+      expect(audio.playOrgan("half_inning", { maxDuration: 20 })).toBeGreaterThan(5);
+    });
+
+    it("goes back to the break number for somebody who turns to TV meanwhile", async () => {
+      const ctx = await start();
+      audio.playClapAlong(13);
+      audio.playOrgan("half_inning", { maxDuration: 40 });
+      audio.setOnAir(true);
+      for (let t = 0; t < 15; t += 0.5) ctx.advance(0.5);
+      expect(claps()).toEqual([true, false]);
+    });
+
+    it("holds nothing up when the music is off", async () => {
+      await start();
+      audio.setVolume("music", 0);
+      audio.playClapAlong(10);
+      expect(tunes).toEqual([]);
+      audio.setVolume("music", 1);
+      expect(audio.playOrgan("half_inning", { maxDuration: 20 })).toBeGreaterThan(5);
+    });
+  });
+
   describe("a commercial over the loudspeakers", () => {
     const LINES = ["/read.mp3", "/asks.mp3", "/answer.mp3"];
     const spoken = () =>

@@ -50,6 +50,7 @@ import RadioScreen from "../RadioScreen/index";
 import ReplayWipe from "../ReplayWipe/index";
 import { scorebugView } from "../scorebugView";
 import {
+  hearsShows,
   isInPark,
   playsAsRadio,
   settingsForPresentation,
@@ -61,6 +62,7 @@ import { useDocumentHidden } from "../useDocumentHidden";
 import { useFullscreen } from "../useFullscreen";
 import { usePlaysUnseen } from "../usePlaysUnseen";
 import { scoreboardFeed } from "./boardStats";
+import { answerNoise, answerScreen } from "./crowdAnswers";
 import { excitementOf } from "./excitement";
 import { StageFrame } from "./styles";
 
@@ -153,6 +155,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     settings: mix,
     musicMaster,
     paused,
+    reducedMotion,
     state: currentState,
     onMusic: (music) => sceneRef.current?.keepTime(music),
   });
@@ -413,6 +416,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [status, onlyFloating, floatingSize]);
 
   const commercialLine = sound.commercialLine(onScreen);
+  const showsHeard = hearsShows(mix);
   React.useEffect(() => {
     sound.audio()?.setExcitement(excitementOf(onScreen));
     if (status.phase !== "ready") return;
@@ -422,11 +426,25 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     const about = { game: currentSeedStr(), pacing: settings.pacing, moment, commercialLine };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
-    if (!wantsNoise || onScreen !== shown) return;
-    scene.react("applause", 0.9, 1);
-    sound.audio()?.playCrowd("applause", 0.9, 1);
+    if (wantsNoise && onScreen === shown)
+      answerNoise(scene, sound.audio(), {
+        // A new hitter walks up to a song, which would cut a fanfare short.
+        rally: onScreen.atBat === 1 && onScreen.balls + onScreen.strikes > 0,
+        unhurried: settings.pacing === "realistic",
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, shown, onScreen, commercialLine, settings.pacing]);
+
+  React.useEffect(() => {
+    if (status.phase !== "ready") return;
+    const { scene } = status;
+    scene.hearScreen((call, seconds) => {
+      // Slow motion of the last play is no place for a roar.
+      if (director.snapshot().clip) return;
+      answerScreen(scene, showsHeard ? audio() : null, { call, seconds });
+    });
+    return () => scene.hearScreen(null);
+  }, [status, director, showsHeard, audio]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);

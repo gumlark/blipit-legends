@@ -147,6 +147,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
       if (playing) playing.playCommercial(lines, options);
       else options.onLine?.(null);
     },
+    playClapAlong: (seconds) => live()?.playClapAlong(seconds),
     fadeOrgan: (seconds) => engine?.fadeOrgan(seconds),
     onMusic: (hear) => {
       musicListeners.add(hear);
