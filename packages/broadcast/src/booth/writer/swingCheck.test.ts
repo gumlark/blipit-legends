@@ -104,6 +104,9 @@ describe("a checked swing that first or third base ruled on", () => {
     const event = checked({ by: "third", went: false });
     const full = { ...event, after: { ...event.after, balls: 3, strikes: 2 } };
     for (const text of words(full, "result", 5.2)) expect(text).toMatch(/three and two/i);
+    // At Fast.
+    for (const text of words(full, "result", 1.6))
+      expect(text).toMatch(/full|three and two|fills/i);
     for (const text of words(event, "result", 5.2, "radio")) expect(text).toMatch(/one and one/i);
   });
 
@@ -125,7 +128,7 @@ describe("a checked swing that first or third base ruled on", () => {
         ],
       },
     );
-    for (const text of words(event, "result", 5)) expect(text).toMatch(/home|plate/i);
+    for (const text of words(event, "result", 5)) expect(text).toMatch(/at home|at the plate/i);
   });
 
   it("sends nobody back to the dugout who reached on strike three", () => {

@@ -64,6 +64,8 @@ const askedPitch = (booth: Booth, event: PitchEvent, post: "first" | "third"): s
     return text;
   };
   const needed = needsCount(booth, event) ? sayCount() : null;
+  // At Fast there may be time for one thing only, and then the full count is the news.
+  if (!needed && balls === 3 && strikes === 2) return null;
   const asks = askedFirst(deck, post, left);
   left -= asks ? estimateSeconds(asks) : 0;
   return [asks, answer, needed ?? sayCount()].filter(Boolean).join(" ");
