@@ -14,7 +14,7 @@ import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
-import { turnBy } from "@blipit/scene3d/timeline/sampling";
+import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
 
@@ -22,7 +22,15 @@ import type { ActorDraft } from "./actorDraft";
 import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
-import { follow, setOffFrom, slideApproach, spotOn, type Stop, wayOf } from "./followTrack";
+import {
+  comesRound,
+  follow,
+  setOffFrom,
+  slideApproach,
+  spotOn,
+  type Stop,
+  wayOf,
+} from "./followTrack";
 import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { REACT } from "./handling";
 import type { LiveBall, Shown } from "./inPlay";
@@ -95,6 +103,16 @@ const LEAPS = 2.45;
 const LOW = 0.95;
 /** Seconds after a catch and after a throw at which someone is free to go somewhere else. */
 const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
+/** Seconds from a catch until they set off to a bag with the ball themselves. */
+const GATHERS = 0.38;
+/** Metres a second at which they get there when they need the time to come round first. */
+const HURRIES = 5;
+/** Seconds in which the hips come round with the first strides; slower, and the legs cross more. */
+const COMES_ROUND = 0.3;
+/** Seconds until both feet are down after a run to the bag; stepping off sooner crosses the legs. */
+const BOTH_FEET = 0.35;
+/** Farther round than this, radians, and the first stride would cross the legs. */
+const OPENS_UP = 0.6;
 /** Metres a second over a run after a ball: the engine's fastest get this far. */
 const FULL_TILT = 8.4;
 /** Metres short of the ball that a dive or a leap comes up. */
@@ -114,6 +132,14 @@ const HANDLED = new Set<RecordedStep["type"]>(["fielded", "misplayed", "ballOver
 
 const nearestBag = (at: GroundPoint): Bag | null =>
   BAGS.find((bag) => distance(bagSpot(bag), at) < COVERS) ?? null;
+
+/** Seconds of the run to first in which he opens up to the throw, and radians left for the bag. */
+const LAST_STRIDES = 0.5;
+const LAST_STEP = 0.9;
+const QUICK_STEP = 0.25;
+/** From closer than this, metres, he steps over to the bag sideways, once he has seen it is his. */
+const STEPS_OVER = 2.4;
+const SEES_IT = 0.25;
 
 /** Plant the back cleat against the infield side of first. FIRST marks the outside
  * corner, so the centre of the 18-inch bag is half a diagonal to its left. */
@@ -740,8 +766,36 @@ export class Defense {
             : spot);
       const approach = clearThird
         ? way.filter((p) => distance(p.at, third) > distance(spot, third))
-        : way;
-      follow(catcher, approach, { from: starts, until, spot: planted, yaw, then: "field_ready" });
+        : catchMotion === "field_stretch_first"
+          ? comesRound(way, planted, yaw)
+          : way;
+      const stretches = catchMotion === "field_stretch_first";
+      const close = way.every(
+        ({ t, at }) => t < starts || t > until || distance(at, planted) < STEPS_OVER,
+      );
+      const near = distance(catcher.setsOffFrom(starts).at, planted);
+      if (stretches && close && near < STEPS_OVER) {
+        const t0 = starts + SEES_IT;
+        if (near > 0.25)
+          catcher.shuffle({ t0, t1: Math.min(until, t0 + 0.4 + near / 2), to: planted, yaw });
+      } else {
+        follow(catcher, approach, {
+          from: starts,
+          until,
+          spot: planted,
+          yaw,
+          then: stretches ? "stand" : "field_ready",
+          brakeAtTurns: true,
+        });
+        const run = catcher.track.segments[catcher.track.segments.length - 2];
+        if (stretches && metres > 2 && isLocomotion(run.motion)) {
+          const over = turnBy(0, yaw - catcher.where(run.t1).yaw, 1);
+          const rest = Math.sign(over) * Math.min(Math.abs(over), LAST_STEP);
+          catcher.settleFacing(run.t1, yaw - rest, LAST_STRIDES);
+          // The rest before he puts a foot back for the stretch, or his legs would cross in it.
+          catcher.face(run.t1, yaw, Math.max(QUICK_STEP, until - run.t1));
+        }
+      }
     }
     const pivoting = this.pivots?.role === from ? this.pivots : null;
     const leaves = pivoting
@@ -799,6 +853,20 @@ export class Defense {
   /** The step that a throw already told. */
   private taken: RecordedStep | null = null;
 
+  /** Round toward where they are headed first, or the first strides would cross their legs. */
+  private stepsRound(
+    actor: ActorDraft,
+    t: number,
+    { to, by }: { to: GroundPoint; by: number },
+  ): number {
+    const { at, yaw } = actor.where(t);
+    const round = turnBy(0, yawToward(at, to) - yaw, 1);
+    const over = Math.abs(round) - OPENS_UP;
+    if (over <= 0 || by - t < 0.1) return t;
+    actor.loop("stand", t);
+    return actor.face(t, yaw + Math.sign(round) * over, by - t);
+  }
+
   /** An out on the bases, and whoever had to carry the ball there. */
   private retire({ out }: StepOf<"out">, rest: RecordedStep[]): void {
     if (out.how === "strikeout" || out.how === "caught" || out.how === "infieldFly") return;
@@ -809,10 +877,13 @@ export class Defense {
     const { draft } = this.live;
     const actor = draft.get(holder.role);
     const spot = out.at ? edgeOf((out.at - 1) as Bag) : spotOn(this.wayFor(holder.role), t);
-    const from = this.free.get(holder.role)!;
+    const from = Math.min(this.free.get(holder.role)!, holder.since + GATHERS);
     const metres = distance(actor.setsOffFrom(from).at, spot);
-    if (metres > 0.4 && t > from + 0.15)
-      actor.go({ t0: from, t1: Math.max(t, from + metres / 8), via: [spot] });
+    if (metres > 0.4 && t > from + 0.15) {
+      actor.keepsBall(from);
+      const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
+      actor.go({ t0, t1: Math.max(t, t0 + metres / 8), via: [spot], turnIn: COMES_ROUND });
+    }
     const done = Math.max(t + 0.1, from);
     this.free.set(holder.role, done);
     if (!out.at) return;
@@ -823,7 +894,8 @@ export class Defense {
       return;
     // On a close one they stay as they are until the call, as they would if the runner were safe.
     const runner = spotOn(wayOf(this.play.track, out.id, this.live.contactAt), t);
-    const t0 = done + (distance(runner, bagSpot(bag)) < CLOSE_CALL ? UNTIL_CALLED : 0);
+    const close = distance(runner, bagSpot(bag)) < CLOSE_CALL;
+    const t0 = done + (close ? UNTIL_CALLED : BOTH_FEET);
     const to = offBag(bag);
     const t1 = t0 + slideSeconds(distance(actor.where(done).at, to));
     actor.shuffle({ t0, t1, to, yaw: actor.where(done).yaw });

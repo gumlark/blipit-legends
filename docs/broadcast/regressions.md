@@ -71,6 +71,8 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | No reaction to a ball that falls between two fielders   | `timeline/mixUp`                                                 |
 | Two infielders on one spot behind second                | `timeline/catches`                                               |
 | Runner stands inside the fielder at a bag               | `regressions/elbowRoom`                                          |
+| Catcher and others throw without standing up            | `regressions/onTheirFeet`                                        |
+| First baseman crosses his legs or spins at the bag      | `regressions/onTheirFeet`                                        |
 | A second elbow as the batter drops the bat              | `regressions/arms`                                               |
 | Arms flung straight at full speed                       | `regressions/arms`                                               |
 | Elbows of a runner swing up level with the shoulders    | `regressions/arms`                                               |
