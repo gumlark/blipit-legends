@@ -6,11 +6,11 @@ import { SIGN_OFF_MS, usePlaysUnseen } from "./usePlaysUnseen";
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-const start = (asRadio = true) =>
-  renderHook(({ silent }) => usePlaysUnseen(asRadio, silent), { initialProps: { silent: false } });
+const start = (byEar = true) =>
+  renderHook(({ silent }) => usePlaysUnseen(byEar, silent), { initialProps: { silent: false } });
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
-it("lets radio finish its final call, breaths included, before it stops", () => {
+it("lets the announcers finish the final call, breaths included, before the game stops", () => {
   const { result, rerender } = start();
   rerender({ silent: true });
   wait(SIGN_OFF_MS - 1);
@@ -31,6 +31,6 @@ it("starts again with the next game", () => {
   expect(result.current).toBe(true);
 });
 
-it("never carries on for TV", () => {
+it("never carries on with nothing to listen to", () => {
   expect(start(false).result.current).toBe(false);
 });

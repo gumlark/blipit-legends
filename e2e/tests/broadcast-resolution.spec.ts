@@ -1,6 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { SOFTWARE_3D, stage, startGameViaPlayBall, waitForPicture } from "../utils/helpers";
+import {
+  enter3D,
+  SOFTWARE_3D,
+  stage,
+  startGameViaPlayBall,
+  waitForPicture,
+} from "../utils/helpers";
 
 test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
@@ -46,7 +52,9 @@ for (const phone of [false, true]) {
       const control = panel.getByRole("combobox", { name: "3D resolution" });
       await expect(control).toHaveValue("100");
       await expect(control).toHaveAccessibleDescription(/100%.*preset.*native resolution/);
-      await expect(panel.getByLabel("Graphics quality")).toHaveAccessibleDescription(/shadows/);
+      await expect(panel.getByLabel("Graphics quality")).toHaveAccessibleDescription(
+        /older phones/,
+      );
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeInViewport();
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -111,3 +119,48 @@ for (const phone of [false, true]) {
     });
   });
 }
+
+/** Reported from an iPhone: after Ultra and 125% the page loaded again and again. */
+test.describe("a phone whose page died under its picture", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("comes back lighter, then without 3D, and TV can still be chosen @desktop-only", async ({
+    page,
+  }) => {
+    /** Browsers don't say goodbye to a page they end, so the mark it left is still there. */
+    const die = async () => {
+      const mark = await page.evaluate(() => localStorage.getItem("broadcastPageDeaths"));
+      expect(JSON.parse(mark!).open).toBeTruthy();
+      await page.addInitScript((mark) => {
+        if (sessionStorage.getItem("died") === mark) return;
+        sessionStorage.setItem("died", mark);
+        localStorage.setItem("broadcastPageDeaths", mark);
+      }, mark!);
+      await page.reload();
+    };
+    const saved = () =>
+      page.evaluate(() => {
+        const { quality, renderScale } = JSON.parse(localStorage.getItem("broadcastSettings")!);
+        return { quality, renderScale };
+      });
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("died")) return;
+      const chosen = { quality: "medium", renderScale: 125, studioVoices: "no" };
+      localStorage.setItem("broadcastSettings", JSON.stringify(chosen));
+    });
+    await startGameViaPlayBall(page, { freshView: true });
+    await waitForPicture(page);
+    await die();
+    await expect(page.getByText("so its picture is lighter now")).toBeVisible({ timeout: 60_000 });
+    expect(await saved()).toEqual({ quality: "auto", renderScale: 100 });
+    await waitForPicture(page);
+    await die();
+    await expect(page.getByText("3D keeps stopping on this device")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByRole("region", { name: "Radio broadcast" })).toBeVisible();
+    await page.getByRole("radio", { name: "TV (3D)" }).check();
+    await waitForPicture(page);
+    await expect(page.getByText("3D keeps stopping on this device")).toBeHidden();
+  });
+});

@@ -8,6 +8,7 @@ import { type CrowdLibrary, loadCrowd, loadNeighbours } from "./crowd/library";
 import { designFor } from "./design";
 import { createDetailTexture } from "./detailTexture";
 import { buildDugouts } from "./dugouts";
+import { EVENING, eveningAt } from "./evening";
 import { createFences } from "./fences";
 import { loadFieldLogos } from "./fieldLogos";
 import { createGround } from "./ground";
@@ -18,7 +19,7 @@ import { loadPhotos, type Photos } from "./photos";
 import { createScoreboard } from "./scoreboard";
 import { createSeats } from "./seats";
 import { createSignSheet } from "./signs";
-import { ATMOSPHERES, createSky } from "./sky";
+import { type Atmosphere, ATMOSPHERES, createSky } from "./sky";
 import { createSurroundings } from "./surroundings";
 
 const DETAIL_SIZE: Record<QualityLevel, number> = { low: 256, medium: 512, high: 512, ultra: 1024 };
@@ -72,10 +73,11 @@ const assemble = (
 
   const root = new Group();
   root.name = "ballpark";
-  const sky = createSky(detail, atmosphere, timeOfDay === "night", photos.sky);
+  const { mesh: sky, light: lightSky } = createSky(detail, atmosphere, photos.sky);
   own(sky.geometry);
   own(sky.material as Material);
-  const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky));
+  const darkens = timeOfDay === "sunset";
+  const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky, darkens));
   const ground = own(createGround(detail, { ...photos, logos }, design, quality !== "low"));
   const sheet = createSignSheet(design, quality !== "low");
   own(sheet.texture);
@@ -93,7 +95,6 @@ const assemble = (
   const gloves: ShelfGlove[] = [];
   buildDugouts(teams, { ...builders, masonry: shelter, gloves }, design);
   const fences = own(createFences(design, sheet, builders.painted, builders.metal));
-  const inStands = atmosphere.floodlights > 0.8 ? 0.62 : 1;
   const neighbours = () => loadNeighbours(options.baseUrl, anisotropy);
   const crowd = own(
     createCrowd({
@@ -104,7 +105,7 @@ const assemble = (
       identity,
       attendance: options.attendance,
       neighbours,
-      light: inStands,
+      light: atmosphere.stands,
     }),
   );
   const board = own(
@@ -122,7 +123,8 @@ const assemble = (
 
   const surfaces = createSurfaces(detail, photos.concrete);
   Object.values(surfaces).forEach(own);
-  const glow = own(createGlass(0.1 + atmosphere.floodlights * 1.1));
+  const rooms = { value: 0 };
+  const glow = own(createGlass(rooms));
   const structures = (["masonry", "painted", "metal"] as const).map((kind) => {
     const mesh = new Mesh(own(builders[kind].build()), surfaces[kind]);
     mesh.receiveShadow = true;
@@ -135,7 +137,7 @@ const assemble = (
     structures.push(roof);
   }
   const windows = new Mesh(own(builders.glow.build()), glow);
-  const seats = own(createSeats(design, quality, inStands));
+  const seats = own(createSeats(design, quality));
 
   const contacts = own(createContactLayer(scene));
   root.add(
@@ -152,7 +154,25 @@ const assemble = (
   undo.push(() => scene.remove(root));
   crowd.update(0, OVERHEAD);
   seats.update(OVERHEAD);
-  lighting.settle(root);
+  const light = (now: Atmosphere): void => {
+    lightSky(now);
+    lighting.light(now);
+    around.light(now);
+    seats.setLight(now.stands);
+    crowd.setLight(now.stands);
+    rooms.value = 0.1 + now.floodlights * 1.1;
+  };
+  light(atmosphere);
+  lighting.settle(root, darkens ? EVENING : [atmosphere], light);
+
+  let evening = 0;
+  const setPlayed = (played: number): void => {
+    if (!darkens || played === evening) return;
+    evening = played;
+    const { atmosphere: now, from, share } = eveningAt(played);
+    light(now);
+    lighting.surround(from, share);
+  };
 
   let still = false;
   const park: Ballpark = {
@@ -189,6 +209,7 @@ const assemble = (
     openGate: fences.openGate,
     turnSign: fences.turnSign,
     tendGround: ground.tend,
+    setPlayed,
     wantsLivePicture: board.wantsLivePicture,
     film: (time, camera) => {
       camera.updateMatrixWorld();

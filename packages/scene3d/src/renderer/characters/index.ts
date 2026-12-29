@@ -2,6 +2,8 @@ import type { Character, LoadCharacterLibrary } from "../types";
 import { disposeAssets, loadCharacterAssets } from "./assets";
 import { Casting, type Look, VETERAN_FACES } from "./casting";
 import { createCharacter } from "./character";
+import { disposeHair } from "./features/hairMaterial";
+import { PaintedFaces } from "./features/paintedFaces";
 import { createIdentity } from "./identity";
 import people from "./people.json";
 import { shelfGloves } from "./shelfGloves";
@@ -22,6 +24,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     : options.faces;
   const assets = await loadCharacterAssets({ ...options, faces: first });
   const cast = new Set<Character>();
+  const painted = new PaintedFaces();
   const teamMarks = new TeamMarks(options);
   let open = true;
 
@@ -57,7 +60,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       const identity = createIdentity(spec, own ? look : borrow(look));
       const character = createCharacter(
         assets,
-        { spec, identity, team: teamMarks.of(spec.kind === "crew" ? null : spec.look) },
+        { spec, identity, team: teamMarks.of(spec.kind === "crew" ? null : spec.look), painted },
         options.quality,
       );
       if (!own) character.outdated = () => assets.faces.has(look.face);
@@ -79,6 +82,8 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       open = false;
       for (const character of [...cast]) character.dispose();
       teamMarks.dispose();
+      painted.dispose();
+      disposeHair();
       disposeAssets(assets);
       disposePores();
     },

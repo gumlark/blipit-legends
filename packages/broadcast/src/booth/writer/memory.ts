@@ -12,8 +12,11 @@ export interface BoothMemory {
   watched(event: PlayEvent): void;
   retiredInARow(pitchingTeam: 0 | 1): number;
   pitchesThisAtBat(): number;
-  /** Batters finished in the half of the last play. Null if any of that half was missed. */
-  battersThisHalf(): number | null;
+  /**
+   * The half of the last play took three batters and nobody reached. An error isn't in the play
+   * log, so who came up is counted here. False if any of that half was missed.
+   */
+  inOrder(pitchingTeam: 0 | 1): boolean;
   /** The manager's decision that the last play followed up on, until somebody has told it. */
   story(): ManagerStory | null;
   storyTold(): void;
@@ -21,11 +24,18 @@ export interface BoothMemory {
   logsComplete(state: State): boolean;
 }
 
+/** Nobody has batted yet in the half this pitch belongs to. */
+const opensHalf = ({ before, inning, battingTeam }: PlayEvent): boolean =>
+  before.outs + before.balls + before.strikes === 0 &&
+  before.baseLayout.every((runner) => !runner) &&
+  !before.playLog.some((play) => play.inning === inning && play.half === battingTeam);
+
 export const createMemory = (): BoothMemory => {
   let lastSeq: number | null = null;
   let retired: [number, number] = [0, 0];
   let seen = 0;
   let half = "";
+  /** Batters finished in this half. Null if any of it was missed. */
   let batters: number | null = null;
   const moves = createManagerMoves();
 
@@ -45,8 +55,13 @@ export const createMemory = (): BoothMemory => {
         const { playLog, outLog } = event.after;
         const opening = !missed && playLog.length + outLog.length === 0;
         batters = opening ? 0 : null;
-      } else if (now !== half) batters = 0;
-      half = now;
+        half = now;
+      } else if (now !== half && event.kind === "pitch") {
+        // A new pitcher or a pinch-hitter already belongs to the next half, before the break is
+        // talked about. After loading a save the first pitch may be in the middle of one.
+        batters = half === "" && !opensHalf(event) ? null : 0;
+        half = now;
+      }
       if (event.kind === "session") {
         retired = [0, 0];
         seen = 0;
@@ -65,7 +80,7 @@ export const createMemory = (): BoothMemory => {
     },
     retiredInARow: (team) => retired[team],
     pitchesThisAtBat: () => seen,
-    battersThisHalf: () => batters,
+    inOrder: (team) => batters === 3 && retired[team] >= 3,
     story: moves.story,
     storyTold: moves.storyTold,
     logsComplete(state) {

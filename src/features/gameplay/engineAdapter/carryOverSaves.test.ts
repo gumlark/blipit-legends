@@ -83,9 +83,11 @@ const put = async (save: SaveRecord) => {
 const gameOf = async (id: string) => (await readStoredDocs(db.engineGames, [id]))[0];
 const isOldSaveThere = async (id: string) => (await readStoredDocs(db.saves, [id])).length === 1;
 
+const keeping = { onSaving: () => {}, onTaken: () => {} };
+
 /** Opens a stored game as the game page does, and plays it to its end. */
 const playToTheEnd = async (id: string): Promise<State> => {
-  const opened = await gameEngine.open({ id }, () => {});
+  const opened = await gameEngine.open({ id }, keeping);
   if (!opened.ok) throw new Error(opened.why);
   let { game } = opened;
   for (let i = 0; i < 2000 && !game.view.gameOver; i++)
@@ -157,10 +159,10 @@ it.each(["exhibition", "league"])(
       createdAt: 10,
       setup: kind === "league" ? { ...setup, seasonGameId: id } : setup,
     };
-    const keeper = gameEngine.begin(fixture.session(), labels, vi.fn())!;
+    const keeper = gameEngine.begin(fixture.session(), labels, keeping)!;
     await keeper.stop();
     if (kind === "league") expect(await gameOf(id)).toMatchObject({ seasonGameId: id });
-    const opened = await gameEngine.open({ id }, vi.fn());
+    const opened = await gameEngine.open({ id }, keeping);
     if (!opened.ok) throw new Error(opened.why);
     try {
       expect(opened.game.view.pitcherMinimumRemaining?.[1]).toBe(3);
@@ -190,11 +192,11 @@ it("retires an open engine shift once before showing the restored game", async (
     view: { ...show(start.view, running), pendingDecision: { kind: "defensive_shift" } },
   };
   const labels = { name: "Old rules", seed: "3", createdAt: 10, setup };
-  const keeper = gameEngine.begin(old, labels, vi.fn())!;
+  const keeper = gameEngine.begin(old, labels, keeping)!;
   await keeper.stop();
 
   for (let i = 0; i < 2; i++) {
-    const opened = await gameEngine.open({ id: keeper.id }, vi.fn());
+    const opened = await gameEngine.open({ id: keeper.id }, keeping);
     if (!opened.ok) throw new Error(opened.why);
     const game = opened.game as Session;
     opened.keeper.keep(game, opened.labels);
@@ -266,7 +268,7 @@ describe("snapshot conversion after an app update", () => {
     await put(saveOf("save_over", states.at(-1)!));
     await carryOverAll();
     expect((await SaveStore.listSaves())[0].name).toBe("Visitors vs Hosts · Final");
-    const opened = await gameEngine.open({ id: "game_run" }, () => {});
+    const opened = await gameEngine.open({ id: "game_run" }, keeping);
     expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
     if (!opened.ok) throw new Error("Expected a settled save");
     expect(gameEngine.fieldPlan!(opened.game)).toBeUndefined();
@@ -456,7 +458,7 @@ describe("opening a snapshot save", () => {
         }
         return { ...stored!, body };
       });
-      const opened = await gameEngine.open({ id: "game_run" }, () => {});
+      const opened = await gameEngine.open({ id: "game_run" }, keeping);
       if (!opened.ok) throw new Error(opened.why);
       expect(opened.game.view.playerOverrides[1][legacy].throwingHand).toBe("L");
       expect(opened.game.view.playerOverrides[1][recorded].throwingHand).toBe("L");
@@ -646,7 +648,7 @@ describe("opening a snapshot save", () => {
     it("is played at the time on the schedule, which it was begun without", async () => {
       const opened = await gameEngine.open(
         { ...noteOf(stateAt(0.5)), ...readSeasonGameProgress("sg_1")!, id: "sg_1" },
-        vi.fn(),
+        keeping,
       );
       if (!opened.ok) throw new Error(opened.why);
       await opened.keeper.stop();

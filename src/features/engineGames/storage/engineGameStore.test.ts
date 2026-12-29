@@ -122,6 +122,76 @@ describe("an engine session", () => {
     expect(await store.open("test-1")).toMatchObject({ ok: true });
   });
 
+  it("isn't written by a tab that lost it, however far that tab played on", async () => {
+    await store.create({ running: start() });
+    const left = await playOn(store, start(), ({ book }) => book.next > 50);
+    expect(await store.takeOver("test-1")).toBe(0);
+    expect(await store.takeOver("test-1")).toBe(1);
+
+    let late = left;
+    while (late.closed.length === 0) late = pitch(late);
+    const halves = (await db.engineEvents.find().exec()).length;
+    expect(await store.keep(late, undefined, 1)).toEqual(refused("taken"));
+    expect((await reopen(store, "test-1")).book).toEqual(left.book);
+    expect(await db.engineEvents.find().exec()).toHaveLength(halves);
+    expect(await store.keep(pitch(left), undefined, 2)).toEqual(KEPT);
+  });
+
+  it("gets no more half innings once another tab took it in the middle of a save", async () => {
+    await store.create({ running: start() });
+    let running = start();
+    const closed: Running["closed"][number][] = [];
+    while (closed.length < 3) {
+      running = pitch(running);
+      closed.push(...running.closed);
+    }
+    const { storageInstance } = db.engineEvents;
+    const write = storageInstance.bulkWrite.bind(storageInstance);
+    vi.spyOn(storageInstance, "bulkWrite").mockImplementationOnce(async (...args) => {
+      await store.takeOver("test-1");
+      return write(...args);
+    });
+    expect(await store.keep({ ...running, closed })).toEqual(refused("taken"));
+    expect(await db.engineEvents.find().exec()).toHaveLength(1);
+  });
+
+  // The step of the old tab's save during which its browser puts it to sleep.
+  it.each([
+    ["before it reads the stored one", "findDocumentsById", false],
+    ["after it read the stored one", "findDocumentsById", true],
+    ["before it writes", "bulkWrite", false],
+  ] as const)(
+    "keeps the half inning of the tab that took it, when the other one slept %s",
+    async (_when, step, isDone) => {
+      await store.create({ running: start() });
+      let running = start();
+      while (running.closed.length === 0) running = pitch(running);
+      const [half] = running.closed;
+      const played = { ...running, closed: [{ ...half!, events: half!.events.slice(0, 1) }] };
+
+      const { storageInstance } = db.engineEvents;
+      const real = storageInstance[step].bind(storageInstance) as (...args: unknown[]) => unknown;
+      let isAsleep = false;
+      const calls = vi.spyOn(storageInstance, step).mockImplementation((async (
+        ...args: unknown[]
+      ) => {
+        if (isAsleep) return real(...args);
+        isAsleep = true;
+        const answer = isDone ? await real(...args) : null;
+        const turn = (await store.takeOver("test-1")) + 1;
+        expect(await store.keep(played, undefined, turn)).toEqual(KEPT);
+        return answer ?? real(...args);
+      }) as never);
+
+      expect(await store.keep(running)).toEqual(refused("taken"));
+      expect(calls).toHaveBeenCalled();
+      expect(await store.readHalves("test-1")).toMatchObject([
+        { events: played.closed[0]!.events },
+      ]);
+      expect((await store.readHalves("test-1"))[0]!.events).toHaveLength(1);
+    },
+  );
+
   it("from a newer app, or a damaged one, is left as it is", async () => {
     await store.create({ running: start() });
     const { body } = (await store.read("test-1"))!;

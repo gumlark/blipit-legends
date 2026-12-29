@@ -155,7 +155,11 @@ export const storeEngineGameFile = async (
   // An old save that is still here has other plays than the file, so it may not go as moved.
   const { carriedAt: _, ...app } = game.body.app ?? {};
   const stored = { ...game, updated: Date.now(), body: { ...game.body, app } };
-  await writeStoredDoc(db.engineGames, game.id, () => stored);
+  await writeStoredDoc(db.engineGames, game.id, (now) => {
+    // A tab that lost the game here must not get it back through the file.
+    const turn = Math.max(now?.body.turn ?? 0, stored.body.turn ?? 0);
+    return turn > 0 ? { ...stored, body: { ...stored.body, turn } } : stored;
+  });
   const inFile = new Set(events.map(({ id }) => id));
   const before = await findStoredDocs(db.engineEvents, { gameId: game.id });
   for (const { id } of before)

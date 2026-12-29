@@ -2,15 +2,16 @@
  * Keeps the 3D code of earlier releases on the site: node scripts/broadcast/keepOldCode.ts
  *
  * After a release, most returning players start in the version saved on their device, and its 3D
- * code has names that only its own build knew. So a build for blipit.net or the staging site copies
- * those files from the site it is about to replace. `broadcast/older.json` lists them, for the
- * next build. The download for offline play goes by `broadcast/offline.json`, which stays as it is.
+ * code has names that only its own build knew. So a build for blipit.net copies those files from the
+ * site it is about to replace. The staging site asks for a sign-in, also from a build, so its builds
+ * hand them on in the folder that Vercel keeps between two builds of a branch.
+ * `broadcast/older.json` lists them, for the next build. The download for offline play goes by `broadcast/offline.json`, which stays as it is.
  *
  * It never stops a build. A release whose files can't all be read, whole and unchanged, is left out.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -19,6 +20,9 @@ import { pathToFileURL } from "node:url";
 export const KEEP = 20;
 const OLDER = "broadcast/older.json";
 const LIST = "broadcast/offline.json";
+export const STAGING = "https://staging.blipit.net/";
+/** Vercel keeps node_modules between builds. The voice pack is there too. */
+const HANDED_ON = "node_modules/.cache/older-3d";
 
 /** Code, whose name changes with its content. */
 const CODE = /^assets\/(?:broadcast\/[\w-][\w.-]*|[\w-][\w.-]*\.worker-[\w-]+)\.js$/;
@@ -75,7 +79,7 @@ export const keepOldCode = async (outDir: string, read: Read): Promise<string[]>
     throw new Error(`${LIST} of this build names no code, or files this script does not know`);
 
   const live = releaseIn(parse(await read(LIST)));
-  if (!live) throw new Error(`the site has no ${LIST} that this script understands`);
+  if (!live) throw new Error(`the build before has no ${LIST} that this script understands`);
   const listed = await read(OLDER).then(parse, () => {
     said.push(`${OLDER} can't be read, so only the newest earlier release is kept.`);
     return null;
@@ -131,7 +135,7 @@ export const siteFor = (
     return "https://blipit.net/";
   // Vercel may not name the branch: that is a setting of the project. Then a preview counts as
   // staging too, which only gives it a few files it doesn't need.
-  return !ref || ref === "master" ? "https://staging.blipit.net/" : null;
+  return !ref || ref === "master" ? STAGING : null;
 };
 
 /** Reads from a site, three times if need be, and gives up on it after `limit`. */
@@ -160,6 +164,27 @@ export const readFrom = (
   };
 };
 
+/** Reads what the build before this one handed on. */
+export const readFolder =
+  (folder: string): Read =>
+  async (file) => {
+    const from = path.join(folder, file);
+    return existsSync(from) ? readFileSync(from) : null;
+  };
+
+/** Leaves this build's 3D code, and the older code it kept, for the next one. */
+export const handOn = (outDir: string, folder: string): void => {
+  const contentOf = (file: string) =>
+    parse(existsSync(path.join(outDir, file)) ? readFileSync(path.join(outDir, file)) : null);
+  const older = contentOf(OLDER);
+  const releases = [contentOf(LIST), ...(Array.isArray(older) ? older : [])].map(releaseIn);
+  const code = releases.flatMap((release) => release?.files.map((file) => file.path) ?? []);
+  rmSync(folder, { recursive: true, force: true });
+  for (const file of [LIST, OLDER, ...code])
+    if (existsSync(path.join(outDir, file)))
+      cpSync(path.join(outDir, file), path.join(folder, file));
+};
+
 const lastSubject = (): string => {
   try {
     return execFileSync("git", ["log", "-1", "--format=%s"], {
@@ -174,9 +199,12 @@ const lastSubject = (): string => {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const site = siteFor(process.env, lastSubject());
   if (!site) console.log("Earlier 3D code: this build replaces no site, so none is kept.");
-  else
-    await keepOldCode("dist", readFrom(site)).then(
+  else {
+    const staging = site === STAGING;
+    await keepOldCode("dist", staging ? readFolder(HANDED_ON) : readFrom(site)).then(
       (said) => said.forEach((line) => console.log(`Earlier 3D code: ${line}`)),
       (error: Error) => console.warn(`Earlier 3D code: none kept, ${error.message}`),
     );
+    if (staging) handOn("dist", HANDED_ON);
+  }
 }

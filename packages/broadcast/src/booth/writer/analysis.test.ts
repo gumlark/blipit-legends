@@ -6,8 +6,9 @@ import type { ClipLibrary } from "../recorded/library";
 import { makeNamedMatchup } from "../testing/transcript";
 import type { BoothRequest, CommentaryStyle } from "../types";
 import { createCommentaryWriter } from "./index";
-import { PITCHING_CHANGE_COLOR, SIGN_OFF } from "./phrases/breaks";
+import { HALF_IN_ORDER, PITCHING_CHANGE_COLOR, SIGN_OFF } from "./phrases/breaks";
 import { CREDITS } from "./phrases/commercials";
+import { BREAK_THOUGHT } from "./phrases/thoughts";
 import { secondsFor } from "./words";
 
 const initial = makeNamedMatchup(4);
@@ -160,13 +161,19 @@ describe.each(["radio", "television"] as const)("%s Jim analysis", (style) => {
     expect(sponsored).toBeGreaterThan(0);
   });
 
-  it("enjoys a quick inning in about a third of games, and only with exactly three batters", () => {
-    const remarks = (batters: number, game: number) => {
+  describe("after a half with nobody on in the log", () => {
+    /** What is said in the break after a half with this many batters, given Jim's recordings. */
+    const heardAfter = (
+      batters: number,
+      game: number,
+      jim: (text: string) => boolean,
+      newPitcher = false,
+    ) => {
       const start = { ...makeNamedMatchup(4), gameInstanceId: `quick-${game}` };
       const writer = createCommentaryWriter(undefined, {
         covers: () => true,
         find: (speaker: string, text: string) =>
-          (speaker === "color" ? text === quiet : !/Gumlark|Verticopolis/.test(text))
+          (speaker === "color" ? jim(text) : !/Gumlark|Verticopolis/.test(text))
             ? [speaker + "/" + text]
             : null,
       } as ClipLibrary);
@@ -199,13 +206,47 @@ describe.each(["radio", "television"] as const)("%s Jim analysis", (style) => {
         };
         say(last, "result", batter === batters ? next : start);
       }
-      return say(last, "half_break", next).some((line) => line.text === quiet);
+      // Announced before the break is talked about, and already part of the next half.
+      if (newPitcher)
+        say(
+          {
+            ...{ kind: "pitching_change", seq: batters + 1, inning: 1, battingTeam: 1, team: 0 },
+            ...{ outId: start.rosterPitchers[0][0], inId: start.rosterPitchers[0][1] },
+            ...{ before: next, after: next },
+          },
+          "result",
+          next,
+        );
+      return say(last, "half_break", next).map((line) => line.text);
     };
     const games = Array.from({ length: 90 }, (_, i) => i);
-    const heard = games.filter((game) => remarks(3, game)).length;
-    expect(heard).toBeGreaterThan(8);
-    expect(heard).toBeLessThan(45);
-    expect(games.some((game) => remarks(4, game))).toBe(false);
+
+    it("enjoys a quick inning in about a third of games, and only with three batters", () => {
+      const remarks = (batters: number) =>
+        games.filter((game) => heardAfter(batters, game, (text) => text === quiet).includes(quiet))
+          .length;
+      const heard = remarks(3);
+      expect(heard).toBeGreaterThan(8);
+      expect(heard).toBeLessThan(45);
+      expect(remarks(4)).toBe(0);
+    });
+
+    it("says that they went in order only when they did, not after an error", () => {
+      const inOrder = [
+        ...HALF_IN_ORDER.map((line) => line.replace(/\{.*?\}/g, "").trim()),
+        ...BREAK_THOUGHT.inOrder,
+        "Three up, three down",
+        "When they go in order",
+      ];
+      const claims = (batters: number, newPitcher = false) =>
+        games
+          .flatMap((game) => heardAfter(batters, game, () => true, newPitcher))
+          .filter((text) => inOrder.some((words) => text.includes(words.replace(/\.$/, ""))));
+      expect(claims(3).length).toBeGreaterThan(30);
+      expect(claims(4)).toEqual([]);
+      expect(claims(3, true).length).toBeGreaterThan(30);
+      expect(claims(4, true)).toEqual([]);
+    });
   });
 
   it("speaks of the catcher's mitt with a pitcher, never after a batting order", () => {

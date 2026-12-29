@@ -108,7 +108,7 @@ const seatMaterial = (): MeshStandardMaterial => {
   return material;
 };
 
-export const createSeats = (design: ParkDesign, quality: QualityLevel, light = 1) => {
+export const createSeats = (design: ParkDesign, quality: QualityLevel) => {
   const seats = buildSeats();
   const places = new Float32Array(seats.length * 4);
   const ranges = SECTIONS.map(() => ({ start: 0, count: 0 }));
@@ -121,7 +121,6 @@ export const createSeats = (design: ParkDesign, quality: QualityLevel, light = 1
   const near = instanced(nearSeat(design.seat), Math.max(1, nearLimit));
   const far = instanced(farSeat(design.seat), seats.length);
   const material = seatMaterial();
-  material.color.setScalar(light);
   const meshes = [new Mesh(near, material), new Mesh(far, material)];
   const filmed = instanced(farSeat(design.seat), seats.length);
   const filmedMesh = new Mesh(filmed, material);
@@ -137,6 +136,10 @@ export const createSeats = (design: ParkDesign, quality: QualityLevel, light = 1
   let drawnFilm = "";
   return {
     group,
+    /** Share of the park's light that reaches the stands. */
+    setLight: (share: number): void => {
+      material.color.setScalar(share);
+    },
     /** Plain seats for a second camera, until the function it returns is called. */
     film: (camera: Camera): (() => void) => {
       const ids = view.sections(camera).map(({ id }) => id).sort((a, b) => a - b); // prettier-ignore

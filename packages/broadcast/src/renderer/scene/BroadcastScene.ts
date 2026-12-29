@@ -80,6 +80,8 @@ export interface SceneOptions {
   renderScale?: RenderScale;
   /** Give up some sharpness when the device falls behind. Off when the viewer chose a level. */
   adaptive: boolean;
+  /** Learns from how smoothly this picture runs which level the next one gets. */
+  trial?: { sample: (seconds: number, eased: boolean) => void };
   timeOfDay: TimeOfDay;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
@@ -325,6 +327,7 @@ export class BroadcastScene {
         park?.dispose();
         library?.dispose();
         renderer.dispose();
+        renderer.forceContextLoss();
       }
       throw error;
     } finally {
@@ -521,8 +524,10 @@ export class BroadcastScene {
     if (inside && frame) this.eyes.update(frame, dt);
     let filmed = false;
     if (frame) {
-      const { inning, atBat } = frame.script.event.before;
-      this.park.turnSign((inning - 1) * 2 + atBat);
+      const { inning, atBat, outs } = frame.script.event.before;
+      const half = (inning - 1) * 2 + atBat;
+      this.park.turnSign(half);
+      this.park.setPlayed(half + Math.min(outs, 2) / 3);
       this.park.tendGround(groundCareAt(frame.script, frame.time));
       // A lens easing back to its subject can still be moving when pause is pressed.
       const before =
@@ -607,9 +612,14 @@ export class BroadcastScene {
     else this.renderer.render(scene, camera);
   }
 
-  /** Real frame durations in, resolution changes out. */
-  measure(seconds: number): void {
-    if (this.options.adaptive) this.governor.sample(seconds);
+  /**
+   * Real frame durations in, resolution changes out.
+   * `onScreen` is false for one drawn for the pop-out window, or late from a timer.
+   */
+  measure(seconds: number, onScreen = true): void {
+    if (!this.options.adaptive) return;
+    this.governor.sample(seconds);
+    if (onScreen) this.options.trial?.sample(seconds, this.governor.ratio < this.pixelRatios.base);
   }
 
   stats(): { quality: QualityLevel; calls: number; triangles: number; ratio: number } {
@@ -634,5 +644,7 @@ export class BroadcastScene {
     this.library.dispose();
     this.park.dispose();
     this.renderer.dispose();
+    // Or the graphics memory stays taken while the next picture asks for its own.
+    this.renderer.forceContextLoss();
   }
 }

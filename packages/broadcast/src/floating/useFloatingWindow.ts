@@ -136,7 +136,7 @@ export const useFloatingWindow = ({ host, info, opensItself }: Options): Floatin
       try {
         navigator.mediaSession?.setActionHandler(OPEN_ON_LEAVING, handler);
       } catch {
-        // Not a browser that does this. The game pauses instead.
+        // Not a browser that does this. The game goes on as sound instead, or pauses.
       }
     };
     answer(() => {

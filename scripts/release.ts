@@ -5,8 +5,13 @@
  *   yarn release:check       checks a branch: its notes, and that only a release edits the version
  *   node scripts/release.ts notes 1.2.0     prints a release's lines
  *   node scripts/release.ts decide [<commit before a push>]     says whether this commit goes live
+ *   node scripts/release.ts take <commit>...     puts only these fixes on what is live, and cuts
+ *   node scripts/release.ts gate <commit>        waits for the required checks of this very commit
+ *   node scripts/release.ts saves <commit>       refuses to go back when saves have changed since
+ *   node scripts/release.ts back 1.2.1           brings a fix's version and lines to master
  *
  * Workflows run it with plain Node, before anything is installed, so it imports only from Node.
+ * It works on the folder it is started in, so that master's copy can handle an older release.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -92,6 +97,31 @@ export const withoutRelease = (changelog: string, version: string): string =>
     .filter((section) => section.split(/\r?\n/, 1)[0].trim() !== `## ${version}`)
     .join("");
 
+/** The notes with a line that players have read already, with an earlier release. */
+export const toldAlready = (changelog: string, notes: Note[]): string[] => {
+  const told = new Set(releasesIn(changelog).flatMap(({ notes: lines }) => lines));
+  return notes.filter(({ lines }) => lines.some((line) => told.has(line))).map(({ file }) => file);
+};
+
+const deleteTold = (files: string[]): string =>
+  `${CHANGELOG} has these already, so delete them: ${files.join()}`;
+
+/** A fix that went live from its own branch gets back to master as a branch with this name. */
+export const backBranch = (version: string): string => `release/${version}-back`;
+
+/** The changelog with a release that another branch made, in its place among the others. */
+export const bringBack = (changelog: string, version: string, from: string): string => {
+  const lines = releaseLines(from, version);
+  if (!lines) throw new Error(`That release's ${CHANGELOG} has no lines for ${version}`);
+  if (releaseLines(changelog, version)) return changelog;
+  const section = `## ${version}\n\n${lines}\n`;
+  const older = releasesIn(changelog).find((one) => compareVersions(one.version, version) < 0);
+  const at = older ? changelog.search(new RegExp(`^## ${older.version}\\s*$`, "m")) : -1;
+  return at < 0
+    ? `${changelog.trimEnd()}\n\n${section}`
+    : `${changelog.slice(0, at)}${section}\n${changelog.slice(at)}`;
+};
+
 /** Whether a file is part of what players get, and not only of its documents or tests. */
 export const reachesPlayers = (file: string): boolean => {
   if (/\.(test|spec|manual)\.[jt]sx?$|\/README\.md$|^src\/(test|__tests__)\//.test(file))
@@ -127,22 +157,19 @@ export const problemsWith = (change: Change, own: Note[], waiting = own): string
       problems.push(`${version} is not newer than ${versionBefore}`);
     if (!releaseLines(changelog, version))
       problems.push(`${CHANGELOG} has no lines for ${version}. Run yarn release.`);
-    const late = askingForRelease(own);
+    // The way back of a fix leaves master's other notes waiting.
+    const late = branch === backBranch(version) ? [] : askingForRelease(own);
     if (late.length > 0)
       problems.push(`These notes aren't in the release, so run yarn release again: ${late.join()}`);
     // A fix that was released from its own branch can have left its note on master.
-    const told = waiting.filter(
-      ({ file, lines }) =>
-        !late.includes(file) && lines.some((line) => changelog.includes(`- ${line}\n`)),
-    );
-    if (told.length > 0)
-      problems.push(
-        `${CHANGELOG} has these already, so delete them: ${told.map((n) => n.file).join()}`,
-      );
+    const told = toldAlready(changelog, waiting).filter((file) => !late.includes(file));
+    if (told.length > 0) problems.push(deleteTold(told));
     return problems;
   }
   if (version !== versionBefore)
     return ["Only a release changes the version in package.json. Take your edit out."];
+  const told = toldAlready(changelog, waiting);
+  if (told.length > 0) return [deleteTold(told)];
   if (addedNotes.length > 0 || !files.some(reachesPlayers)) return [];
   const name = `${FOLDER}/${branch.replaceAll("/", "-")}.md`;
   return [`This changes what players get, so add ${name}. ${FOLDER}/README.md shows how.`];
@@ -198,7 +225,86 @@ export const decide = (moment: Moment): { isRelease: boolean; reason: string } =
   return goes;
 };
 
-const git = (...args: string[]): string => execFileSync("git", args, { encoding: "utf8" }).trim();
+export interface Cut {
+  version: string;
+  /** A hotfix is urgent, so it doesn't wait for what is only unfinished. */
+  isHotfix: boolean;
+  /** Every version with a tag. */
+  released: string[];
+  /** The release/ branches on GitHub. An open pull request has one too. */
+  branches: string[];
+  /** The changelog on master. */
+  changelog: string;
+}
+
+/** Why this release can't be cut now. */
+export const problemsCutting = (cut: Cut): string[] => {
+  const { version, isHotfix, released, branches, changelog } = cut;
+  const problems: string[] = [];
+  const newest = newestOf(released);
+  const own = `release/${version}`;
+  if (released.includes(version))
+    problems.push(`${version} is out already, and a number is never used again.`);
+  else if (branches.includes(own))
+    problems.push(`${own} exists already. Go on with it, or close its pull request and delete it.`);
+  if (isHotfix) return problems;
+  if (newest && !releaseLines(changelog, newest))
+    problems.push(
+      `${newest} is out, but master doesn't have it yet. Merge the pull request of ${backBranch(newest)} first.`,
+    );
+  // A hotfix has no pull request, so nothing deletes its branch once it is out.
+  const others = branches.filter((name) => {
+    const other = name.slice("release/".length);
+    return name !== own && VERSION.test(other) && !released.includes(other);
+  });
+  if (others.length > 0)
+    problems.push(`Another release is under way: ${others.join()}. Finish it or delete it first.`);
+  return problems;
+};
+
+export interface Job {
+  name: string;
+  /** Jobs of a later run have a higher number. */
+  run: number;
+  status: string;
+  conclusion: string | null;
+}
+
+/**
+ * What the newest run of each required check says. Only `success` counts: GitHub also shows a
+ * skipped or cancelled check without a red cross.
+ */
+export const readChecks = (required: string[], jobs: Job[]) => {
+  if (required.length === 0) throw new Error("GitHub names no required checks, so none can pass.");
+  const newest = required.map((name) => ({
+    name,
+    job: jobs.filter((job) => job.name === name).sort((a, b) => b.run - a.run)[0],
+  }));
+  return {
+    missing: newest.filter(({ job }) => !job).map(({ name }) => name),
+    waiting: newest.filter(({ job }) => job && job.status !== "completed").map(({ name }) => name),
+    failed: newest
+      .filter(({ job }) => job?.status === "completed" && job.conclusion !== "success")
+      .map(({ name, job }) => `${name} (${job.conclusion})`),
+  };
+};
+
+export type SavedVersions = Record<string, number>;
+
+/** The versions of what the game stores on a device, by the name of each schema. */
+export const savedVersionsIn = (code: string): SavedVersions =>
+  Object.fromEntries(
+    [...code.matchAll(/^const (\w+): RxJsonSchema<.+> = \{\n {2}version: (\d+),$/gm)].map(
+      ([, name, version]) => [name, Number(version)],
+    ),
+  );
+
+/** What an older game couldn't open. A schema it doesn't know at version 0 is no trouble. */
+export const newerSaves = (target: SavedVersions, played: SavedVersions): string[] =>
+  Object.keys(played).filter((name) => played[name] > (target[name] ?? 0));
+
+const git = (...args: string[]): string =>
+  execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
 const versionIn = (json: string): string => (JSON.parse(json) as { version: string }).version;
 
 const waitingNotes = (): Note[] =>
@@ -220,6 +326,11 @@ const release = (named?: string): void => {
   const json = readFileSync("package.json", "utf8");
   const before = versionIn(json);
   let changelog = readFileSync(CHANGELOG, "utf8");
+  const told = toldAlready(
+    withoutRelease(changelog, released.includes(before) ? "" : before),
+    notes,
+  );
+  if (told.length > 0) throw new Error(deleteTold(told));
   const newest = newestOf(released);
   let asked = nextVersion(newestOf([before, ...released])!, notes);
   // Not out yet: the release is being made again, with the notes that came since.
@@ -293,20 +404,212 @@ const decideHere = (before?: string): void => {
   console.log(`version=${version}\nrelease=${isRelease}`);
 };
 
-const main = ([command, ...args]: string[]): void => {
+/** The commit that players have. release.yml names every commit on `production` after it. */
+const liveCommit = (): string => {
+  const subject = git("log", "-1", "--format=%s", "origin/production");
+  const live = /^Live: ([0-9a-f]{7,40})$/.exec(subject)?.[1];
+  if (!live) throw new Error(`The newest commit on production is "${subject}", not "Live: ...".`);
+  return git("rev-parse", "--verify", `${live}^{commit}`);
+};
+
+const savedVersionsAt = (commit: string): SavedVersions => {
+  const files = git("ls-tree", "-r", "--name-only", commit, "src", "packages")
+    .split("\n")
+    .filter((file) => /schema\w*\.ts$/i.test(file));
+  const all: SavedVersions = {};
+  for (const file of files) Object.assign(all, savedVersionsIn(git("show", `${commit}:${file}`)));
+  if (Object.keys(all).length === 0)
+    throw new Error(`Found no schemas in ${commit.slice(0, 9)}, so saves can't be compared.`);
+  return all;
+};
+
+const list = (text: string): string[] => text.split("\n").filter(Boolean);
+
+const cherryPick = (commit: string, title: string): void => {
+  try {
+    execFileSync("git", ["cherry-pick", "-x", commit], { stdio: "pipe" });
+  } catch (error) {
+    const files = list(git("diff", "--name-only", "--diff-filter=U"));
+    const said = String((error as { stderr?: Buffer }).stderr ?? error).trim();
+    git("cherry-pick", "--abort");
+    throw new Error(
+      files.length > 0
+        ? `"${title}" doesn't fit what is live. Build the branch by hand (CONTRIBUTING.md). In conflict: ${files.join(", ")}`
+        : `"${title}" can't be taken. It may be live already. Git says: ${said}`,
+    );
+  }
+};
+
+/** Puts only the named fixes on what is live, and makes a release of them. */
+const take = (named: string[]): void => {
+  if (named.length === 0) throw new Error("Name the commits to take, the oldest first.");
+  git("fetch", "--quiet", "--tags", "origin");
+  const fixes = [...new Set(named)].map((name) => {
+    if (!/^[0-9a-f]{7,40}$/.test(name)) throw new Error(`"${name}" isn't the number of a commit.`);
+    const commit = git("rev-parse", "--verify", `${name}^{commit}`);
+    const title = git("log", "-1", "--format=%s", commit);
+    if (!isIn(commit, "origin/master"))
+      throw new Error(`"${title}" isn't on master. A fix goes there first, or it would get lost.`);
+    if (git("rev-list", "--parents", "-1", commit).split(" ").length > 2)
+      throw new Error(`"${title}" is a merge. Name the commits that it brought in.`);
+    return { commit, title };
+  });
+  const live = liveCommit();
+  git("checkout", "--quiet", "-B", "release/pending", live);
+  for (const { commit, title } of fixes) cherryPick(commit, title);
+
+  const [before, after] = [savedVersionsAt(live), savedVersionsAt("HEAD")];
+  const changed = [...new Set([...newerSaves(before, after), ...newerSaves(after, before)])];
+  if (changed.length > 0)
+    throw new Error(`This changes how ${changed.join()} is stored. Use a normal release.`);
+  const notes = waitingNotes();
+  const big = notes.filter(({ level }) => level === "minor" || level === "major");
+  if (big.length > 0)
+    throw new Error(`More than a fix, by its note: ${big.map(({ file }) => file).join()}`);
+  if (askingForRelease(notes).length === 0)
+    throw new Error("These commits bring no note for players. Take the commit that has it too.");
+
+  for (const { commit, title } of fixes) {
+    console.log(`- ${commit.slice(0, 9)} ${title}`);
+    for (const file of list(git("show", "--format=", "--name-only", commit)))
+      console.log(`  - ${file}`);
+  }
+  release();
+};
+
+/** Stops Cut release before it pushes anything. */
+const canCut = (version: string, kind?: string): void => {
+  git("fetch", "--quiet", "--tags", "origin", "+refs/heads/master:refs/remotes/origin/master");
+  const problems = problemsCutting({
+    version,
+    isHotfix: kind === "hotfix",
+    released: releasedVersions(),
+    branches: list(git("ls-remote", "--heads", "origin", "release/*")).map((line) =>
+      line.replace(/^.*refs\/heads\//, ""),
+    ),
+    changelog: git("show", `origin/master:${CHANGELOG}`),
+  });
+  if (problems.length > 0) throw new Error(problems.join(" "));
+};
+
+const github = <T>(path: string): T =>
+  JSON.parse(execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 1 << 26 })) as T;
+
+/** Every job that ran on this commit itself. A pull request's run tests a merge with master. */
+const jobsOn = (repo: string, commit: string) => {
+  interface Run {
+    id: number;
+    event: string;
+    status: string;
+  }
+  const runs = github<{ workflow_runs: Run[] }>(
+    `${repo}/actions/runs?head_sha=${commit}&per_page=100`,
+  ).workflow_runs.filter(({ event }) => event === "push" || event === "workflow_dispatch");
+  const jobs = runs.flatMap(({ id }) =>
+    github<{ jobs: Omit<Job, "run">[] }>(`${repo}/actions/runs/${id}/jobs?per_page=100`).jobs.map(
+      (job): Job => ({ ...job, run: id }),
+    ),
+  );
+  return { jobs, going: runs.some(({ status }) => status !== "completed") };
+};
+
+/** Waits until the checks that master requires have passed on this commit, or throws. */
+const gate = async (commit: string, minutes = "150"): Promise<void> => {
+  const repo = `repos/${process.env.GH_REPO}`;
+  interface Rule {
+    type: string;
+    parameters?: { required_status_checks?: { context: string }[] };
+  }
+  const required = github<Rule[]>(`${repo}/rules/branches/master`).flatMap(
+    ({ parameters }) => parameters?.required_status_checks?.map(({ context }) => context) ?? [],
+  );
+  const until = Date.now() + Number(minutes) * 60_000;
+  const again =
+    `Run them again on ${commit.slice(0, 9)}, then run this again. ` +
+    "A newer merge to master can have cancelled them.";
+  // The checks of a push start beside this, so they may not be there yet.
+  for (let quiet = 0; ; ) {
+    const { jobs, going } = jobsOn(repo, commit);
+    const { missing, waiting, failed } = readChecks(required, jobs);
+    if (failed.length > 0) throw new Error(`Not passed: ${failed.join(", ")}. ${again}`);
+    if (missing.length + waiting.length === 0) break;
+    const left = [...missing, ...waiting].join(", ");
+    quiet = going ? 0 : quiet + 1;
+    if (quiet > 5) throw new Error(`Never ran: ${left}. ${again}`);
+    if (Date.now() > until) throw new Error(`Still not done: ${left}. ${again}`);
+    console.log(`Waiting for ${left}`);
+    await new Promise((done) => setTimeout(done, 60_000));
+  }
+  console.log(`All ${required.length} required checks have passed on ${commit.slice(0, 9)}.`);
+};
+
+/** Refuses an older release that couldn't open what players have saved with a newer one. */
+const saves = (target: string): void => {
+  const version = versionIn(git("show", `${target}:package.json`));
+  const since = releasedVersions().filter((one) => compareVersions(one, version) > 0);
+  for (const newer of since) {
+    const changed = newerSaves(savedVersionsAt(target), savedVersionsAt(`v${newer}`));
+    if (changed.length > 0)
+      throw new Error(
+        `${newer} stores ${changed.join()} in a newer way, which ${version} can't open. ` +
+          "Release a fix instead.",
+      );
+  }
+  console.log(`${version} can open what the releases since then have stored.`);
+};
+
+/** On a branch from master: takes over a fix's version and lines, and drops its notes. */
+const back = (version: string): void => {
+  const [tag, live] = [`v${version}`, git("merge-base", `v${version}`, "HEAD")];
+  const here = readFileSync(CHANGELOG, "utf8");
+  const isKnown = (commit: string): boolean => {
+    const [title, ...body] = git("log", "-1", "--format=%B", commit).split("\n");
+    const cut = /^Release (\S+)$/.exec(title)?.[1];
+    // This release, or a hotfix before it that came back the same way.
+    if (cut) return cut === version || releaseLines(here, cut) !== "";
+    const from = body.map((line) => /^\(cherry picked from commit (\w+)\)$/.exec(line)?.[1]);
+    if (from.some((one) => one && isIn(one, "HEAD"))) return true;
+    // master's workflows, for a release that is older than they are.
+    return list(git("show", "--format=", "--name-only", commit)).every((file) =>
+      /^(\.github|scripts\/ci)\//.test(file),
+    );
+  };
+  const strangers = list(git("log", "--format=%H", `${live}..${tag}`)).filter(
+    (commit) => !isKnown(commit),
+  );
+  if (strangers.length > 0)
+    throw new Error(
+      `master lacks ${strangers.map((one) => one.slice(0, 9)).join()}, so merge the release's branch instead.`,
+    );
+  const changelog = bringBack(here, version, git("show", `${tag}:${CHANGELOG}`));
+  writeFileSync(CHANGELOG, changelog);
+  const json = readFileSync("package.json", "utf8");
+  const before = versionIn(json);
+  if (compareVersions(before, version) < 0)
+    writeFileSync(
+      "package.json",
+      json.replace(`"version": "${before}"`, `"version": "${version}"`),
+    );
+  for (const file of toldAlready(changelog, waitingNotes())) rmSync(file);
+};
+
+const main = async ([command, ...args]: string[]): Promise<void> => {
   if (command === "cut") release(...args);
   else if (command === "check") check(...args);
   else if (command === "notes")
     console.log(releaseLines(readFileSync(CHANGELOG, "utf8"), args[0] ?? ""));
   else if (command === "decide") decideHere(...args);
-  else throw new Error("Use cut, check, notes or decide");
+  else if (command === "take") take(args);
+  else if (command === "can-cut") canCut(args[0], args[1]);
+  else if (command === "gate") await gate(args[0], args[1]);
+  else if (command === "saves") saves(args[0]);
+  else if (command === "back") back(args[0]);
+  else throw new Error("Use cut, check, notes, decide, take, can-cut, gate, saves or back");
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    main(process.argv.slice(2));
-  } catch (error) {
+  main(process.argv.slice(2)).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
-  }
+  });
 }

@@ -1,4 +1,4 @@
-import type { Material, Texture, WebGLProgramParametersWithUniforms } from "three";
+import type { Texture, WebGLProgramParametersWithUniforms } from "three";
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial } from "three";
 
 import { BESIDE, BROADER, BUILD_STEPS, ELBOWS, HEFT, RAISED } from "./builds";
@@ -274,7 +274,9 @@ export interface CrowdMaterialOptions {
   light: number;
 }
 
-export const createCrowdMaterial = (o: CrowdMaterialOptions): Material => {
+export const createCrowdMaterial = (
+  o: CrowdMaterialOptions,
+): MeshLambertMaterial | MeshStandardMaterial => {
   const material = o.rich ? new MeshStandardMaterial() : new MeshLambertMaterial();
   material.color.setScalar(o.light);
   const { library, body, level } = o;
