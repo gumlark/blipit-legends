@@ -650,7 +650,9 @@ describe("manager decisions", () => {
     replayButton.focus();
     update({ pendingDecision });
     expect(screen.getByRole("group", { name: "Manager decision" })).toHaveFocus();
-    expect(screen.getByRole("alert")).toHaveTextContent("Manager decision needed.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Manager decision: Sacrifice bunt opportunity",
+    );
     update({ pendingDecision: null });
     expect(replayButton).toHaveFocus();
   });
@@ -1094,6 +1096,54 @@ describe("through somebody's eyes", () => {
 
 describe("final card", () => {
   const { events, final } = playGame(5);
+
+  it("keeps the final score and card when leaving Instant after the last play", () => {
+    const revealed = events[events.length - 1];
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, pacing: "instant" as const };
+    const { update, props } = setup(final, { revealed, settings });
+    const card = screen.getByTestId("broadcast-final");
+    const score = screen.getByTestId("bug-final");
+
+    for (const pacing of ["realistic", "brisk", "fast", "instant"] as const) {
+      update(final, {
+        revealed,
+        settings: { ...settings, pacing },
+        playback: { ...props.playback, paused: true },
+      });
+      expect(graphicKind()).toBeNull();
+      expect(screen.getByTestId("broadcast-final")).toBe(card);
+      expect(screen.getByTestId("bug-final")).toBe(score);
+      const runs = [0, 1].map((i) => Number(screen.getByTestId(`bug-score-${i}`).textContent));
+      expect(runs).toEqual(final.score);
+    }
+  });
+
+  it("retires an unfinished last graphic on Instant without undoing Hide", () => {
+    const revealed = events[events.length - 1];
+    const { update } = setup(final, { revealed });
+    expect(graphicKind()).not.toBeNull();
+    update(final, { revealed, settings: { ...DEFAULT_BROADCAST_SETTINGS, pacing: "instant" } });
+    expect(screen.getByTestId("broadcast-final")).toBeVisible();
+    press("Hide");
+    update(final, { revealed, settings: { ...DEFAULT_BROADCAST_SETTINGS, pacing: "realistic" } });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    expect(screen.getByTestId("bug-final")).toBeVisible();
+    expect(graphicKind()).toBeNull();
+  });
+
+  it("doesn't bring back a last pitch that Fast left out", () => {
+    const pitch = events.find((event) => event.kind === "pitch" && !event.result)!;
+    const revealed = { ...pitch, after: final } as PlayEvent;
+    const at = (pacing: "fast" | "realistic") => ({
+      revealed,
+      settings: { ...DEFAULT_BROADCAST_SETTINGS, pacing },
+    });
+    const { update } = setup(final, at("fast"));
+    expect(screen.getByTestId("broadcast-final")).toBeVisible();
+    update(final, at("realistic"));
+    expect(graphicKind()).toBeNull();
+    expect(screen.getByTestId("broadcast-final")).toBeVisible();
+  });
 
   it("waits for the last play's graphic, then can be hidden", () => {
     const onNewGame = vi.fn();

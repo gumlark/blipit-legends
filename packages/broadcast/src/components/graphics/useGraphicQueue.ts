@@ -66,23 +66,33 @@ export const useGraphicQueue = ({
 
   const { scale, minWeight } = PACE[pacing];
   const queue = React.useMemo(
-    () =>
-      programGraphics(showing, { state, history: known, careers }).filter(
-        (graphic) =>
-          graphic.weight >= minWeight &&
-          // At a quicker pace the first pitch comes before there is time for the first hitter.
-          !(revealed === null && graphic.kind === "career" && pacing !== "realistic"),
-      ),
+    () => programGraphics(showing, { state, history: known, careers }),
     // Once a play has been shown, later changes of state are none of its business.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showing, known, careers, minWeight, pacing, revealed ? null : state],
+    [showing, known, careers, revealed ? null : state],
   );
 
   // Kept through a manager's move, so what it interrupted goes on where it was.
   const seq = showing.play?.seq ?? -1;
   const [done, setDone] = React.useState<{ seq: number; ids: string[] }>({ seq: -1, ids: [] });
   const finished = done.seq === seq ? done.ids : [];
-  const next = queue.find((graphic) => !finished.includes(graphic.id)) ?? null;
+  // Instant hands the screen straight to the final card, and Fast leaves out the smallest
+  // graphics. Retire what the last play skipped, so changing speed cannot put it back on
+  // air over the final card, even while paused.
+  const skipped = revealed?.after.gameOver
+    ? queue.filter(
+        ({ id, weight }) => !finished.includes(id) && (pacing === "instant" || weight < minWeight),
+      )
+    : [];
+  if (skipped.length > 0) setDone({ seq, ids: [...finished, ...skipped.map(({ id }) => id)] });
+  const next =
+    queue.find(
+      (graphic) =>
+        !finished.includes(graphic.id) &&
+        graphic.weight >= minWeight &&
+        // At a quicker pace the first pitch comes before there is time for the first hitter.
+        !(revealed === null && graphic.kind === "career" && pacing !== "realistic"),
+    ) ?? null;
   const introduces = next?.kind === "matchup" || next?.kind === "career";
   const yields = next?.board !== undefined || next?.kind === "career";
   const waits =

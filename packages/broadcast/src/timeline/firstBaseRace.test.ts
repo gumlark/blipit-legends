@@ -4,30 +4,12 @@ import { solePoint } from "@blipit/scene3d/motion/reach";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
-import { majorsSchedule } from "@feat/gameplay/engineAdapter/majorsSchedule";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
-import * as fixtures from "@test/helpers/engine";
-import { playThroughPitch } from "@test/helpers/recordedGame";
+import { recordedGame } from "@test/helpers/recordedGame";
 
 import { Director } from "../director/Director";
 import { TICKS } from "./recordedBall";
-
-// Use the exact generated clubs, lineups and rotation from the league review.
-// The schedule returns just the engine setup. Capture its app inputs before
-// conversion to play the same game with pitch recording and the live physics.
-const scheduledGame = async (seed: number) => {
-  const engine = await loadGameEngine();
-  const start = vi.spyOn(fixtures, "startEngineGame");
-  try {
-    majorsSchedule()(seed - 1);
-    const [number, setup] = start.mock.calls[0];
-    return fixtures.startEngineGame(number, setup, engine);
-  } finally {
-    start.mockRestore();
-  }
-};
 
 const stride = (actor: ActorTrack, time: number) => {
   const { root, pose, scale } = sampleActor(actor, time);
@@ -52,8 +34,7 @@ it.each([
 ] as const)(
   "shows the relay and the batter beating it to first in game %i, pitch %i",
   async (seed, pitch, touch, take) => {
-    const game = await scheduledGame(seed);
-    const event = playThroughPitch(game, pitch).findLast((e) => e.kind === "pitch");
+    const event = (await recordedGame(seed, pitch)).findLast((e) => e.kind === "pitch");
     if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Expected a tracked relay");
     const { steps, track } = event.recorded;
     expect(event.result).toBe("fielders_choice");

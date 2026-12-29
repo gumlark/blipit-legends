@@ -28,6 +28,8 @@ export interface PageContext {
   still?: boolean;
   /** A picture of the batter, when a camera has taken one. */
   portrait: CanvasImageSource | null;
+  /** When the crowd claps to the organ, in seconds since this page came up. */
+  claps?: readonly number[];
 }
 
 interface TextStyle {
@@ -216,7 +218,9 @@ export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
         ...SCREEN,
         time: t,
         duration: page.seconds,
+        show: page.show,
         seed: page.seed,
+        claps: context.claps,
         park,
         home: abbreviation,
         colors: [primary, secondary],
@@ -230,11 +234,21 @@ export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
       });
     case "noise":
       // Counts of eight, so the words change over with the beat.
-      return party(g, context, context.t % 3.2 < 1.6 ? ["MAKE SOME", "NOISE!"] : ["LOUDER!"], 2.5);
+      return party(g, context, asking(page.turn, context), 2.5);
     case "shout":
       return party(g, context, SHOUTS[page.shout](page.count, context.teams[1].abbreviation), 2);
   }
 };
+
+/** What the crowd is asked for, by turns, each with what follows it. */
+const ASKS: readonly (readonly [string[], string[]])[] = [
+  [["MAKE SOME", "NOISE!"], ["LOUDER!"]],
+  [["ON YOUR", "FEET!"], ["LET'S GO!"]],
+  [["GET", "LOUD!"], ["LOUDER!"]],
+];
+
+const asking = (turn: number, { t }: PageContext): string[] =>
+  ASKS[turn % ASKS.length]![t % 3.2 < 1.6 ? 0 : 1];
 
 const LAMPS: readonly [string, "balls" | "strikes" | "outs", number, string][] = [
   ["B", "balls", 3, "#5fd068"],

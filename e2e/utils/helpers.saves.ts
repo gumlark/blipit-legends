@@ -29,7 +29,8 @@ export async function saveCurrentGame(page: Page): Promise<void> {
   const save = page.getByTestId("save-game-button");
   await save.click();
   // A pre-existing autosave already has a Load button. Wait for the explicit save too.
-  await expect(save).toHaveText("Update save", { timeout: 10_000 });
+  // The app itself waits up to 30 seconds for a busy device.
+  await expect(save).toHaveText("Update save", { timeout: 35_000 });
   await expect(page.getByTestId("load-save-button").first()).toBeVisible({ timeout: 10_000 });
 }
 

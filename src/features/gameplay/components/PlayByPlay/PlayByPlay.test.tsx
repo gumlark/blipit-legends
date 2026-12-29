@@ -53,6 +53,32 @@ describe("PlayByPlay", () => {
     expect(screen.getByText("No plays yet.")).toBeInTheDocument();
     everyPitch();
     expect(screen.getByText(/no pitches since/i)).toBeInTheDocument();
+    expect(screen.queryByText(/earlier plays/i)).toBeNull();
+  });
+
+  it("points to the pitch calls during the first at-bat and keeps focus on the filter", () => {
+    show({ log: ["Swinging strike.", "Foul ball."] });
+    expect(screen.getByRole("heading", { name: "Play-by-play" })).toBeVisible();
+    const plays = screen.getByRole("region", { name: "Plays" });
+    expect(plays).toHaveTextContent(/No completed plays yet.*Show every pitch/);
+    expect(screen.queryByText("No plays yet.")).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Show every pitch" });
+    expect(toggle).toHaveAttribute("aria-controls", plays.id);
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAccessibleName("Show plays only");
+    const pitches = screen.getByRole("region", { name: "Every pitch" });
+    expect(toggle).toHaveAttribute("aria-controls", pitches.id);
+    expect(pitches).toHaveTextContent(/Swinging strike.*Foul ball/);
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("play-lines")).toHaveTextContent(/Show every pitch/);
+  });
+
+  it("points back to saved plays if the current session has no calls", () => {
+    show({ plays: [{ inning: 1, half: 0, tag: "K", text: "Ortiz strikes out", runs: 0 }] });
+    everyPitch();
+    expect(screen.getByTestId("play-by-play-log")).toHaveTextContent(/Show plays only.*earlier/);
   });
 
   it("shows every pitch when asked, and goes back", () => {
@@ -67,10 +93,14 @@ describe("PlayByPlay", () => {
     expect(screen.queryByText("Strike one.")).not.toBeInTheDocument();
   });
 
-  it("shows the seed of the game under it, even when a loaded save has no plays", () => {
+  it("keeps the seed before the log in both views, even when a save has no plays", () => {
     reinitSeed("abc123");
     show();
-    expect(screen.getByTestId("game-seed")).toHaveTextContent("Game seed: abc123");
+    const seed = screen.getByTestId("game-seed");
+    expect(seed).toHaveTextContent("Game seed: abc123");
+    expect(seed.nextElementSibling).toBe(screen.getByTestId("play-lines"));
+    everyPitch();
+    expect(seed.nextElementSibling).toBe(screen.getByTestId("play-by-play-log"));
   });
 
   it("shows team names instead of raw team IDs from old entries", () => {

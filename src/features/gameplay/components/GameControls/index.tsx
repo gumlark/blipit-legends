@@ -23,7 +23,7 @@ import ClassicDecision from "./ClassicDecision";
 import ClassicTransport from "./ClassicTransport";
 import ManagerDecisionValuesPanel from "./ManagerDecisionValuesPanel";
 import ManagerModeControls from "./ManagerModeControls";
-import { Button, Controls, HelpButton } from "./styles";
+import { Button, Controls, HelpButton, SavedNote } from "./styles";
 import { useGameControls } from "./useGameControls";
 import VolumeControls from "./VolumeControls";
 
@@ -33,6 +33,8 @@ const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"))
 type Props = {
   onNewGame?: () => void;
   gameStarted?: boolean;
+  /** False while the game can't be stored, so nothing here says that it is. */
+  isKept?: boolean;
   /** Puts the save on screen, now or in a moment. Tells whether that worked. */
   onLoadSave?: (slot: SaveRecord) => boolean | Promise<boolean>;
   /** Leaves the game. When provided, a back button is shown. */
@@ -49,7 +51,7 @@ type Props = {
   /** Why 3D Broadcast cannot run here; null when it can. */
   broadcastProblem?: string | null;
   broadcastFailure?: string | null;
-  onBroadcastUnavailable?: (reason: string) => void;
+  onBroadcastUnavailable?: (reason: string, needsUpdate?: boolean) => void;
 };
 
 const ignoreProblem = (): void => {};
@@ -57,6 +59,7 @@ const ignoreProblem = (): void => {};
 const GameControls: React.FunctionComponent<Props> = ({
   onNewGame,
   gameStarted = false,
+  isKept = true,
   onLoadSave,
   onBackToHome,
   isCommitting = false,
@@ -73,8 +76,9 @@ const GameControls: React.FunctionComponent<Props> = ({
     speed,
     setSpeed,
     paused,
-    pausedByUser,
     setPaused,
+    setHelpOpen,
+    setCovered,
     announcementVolume,
     alertVolume,
     musicVolume,
@@ -106,6 +110,8 @@ const GameControls: React.FunctionComponent<Props> = ({
   const presentation = usePresentationGate();
   const engineGame = useIsEngineGame();
   const { leadsTo, openSave } = useGamePlace();
+  // It belongs to its league: it keeps itself, and other games are opened elsewhere.
+  const inLeague = leadsTo !== "home";
   const [openingSave, startOpeningSave] = React.useTransition();
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
@@ -131,49 +137,27 @@ const GameControls: React.FunctionComponent<Props> = ({
       : teamLabels[side];
   const resolvedTeamLabels: [string, string] = [nameOf(0), nameOf(1)];
 
-  // Auto-pause the simulation while the Decision Tuning bottom-sheet is open
-  // on mobile (where it covers the field and the pause button), then restore
-  // the prior pause state on close. On desktop the panel is small and inline,
-  // so we leave the sim running.
-  const pausedBeforePanelRef = React.useRef<boolean | null>(null);
+  // Auto-pause the simulation while the Decision Tuning bottom-sheet is open on mobile, where it
+  // covers the field and the pause button. On desktop the panel is small and inline, so we leave
+  // the sim running. The width may be another by the time it closes.
   const handleDecisionPanelOpenChange = React.useCallback(
     (open: boolean) => {
       const isMobile =
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 768px)").matches;
-      if (open) {
-        if (isMobile && pausedBeforePanelRef.current === null) {
-          pausedBeforePanelRef.current = paused;
-          if (!paused) setPaused(true);
-        }
-      } else if (pausedBeforePanelRef.current !== null) {
-        // Whatever the width is by now: the phone may have been turned while the panel was open.
-        const prior = pausedBeforePanelRef.current;
-        pausedBeforePanelRef.current = null;
-        if (paused !== prior) setPaused(prior);
-      }
+      if (!open) setCovered(false);
+      else if (isMobile) setCovered(true);
     },
-    [paused, setPaused],
+    [setCovered],
   );
 
-  const handlePauseClick = () => {
-    // A choice made while the panel is open wins over what closing it would restore.
-    pausedBeforePanelRef.current = null;
-    setPaused(!paused);
+  const handlePausedChange = (next: boolean) => {
+    // A choice made while the panel is open wins over the panel.
+    setCovered(false);
+    setPaused(next);
   };
-
-  // The help covers the game on every screen size, so pause until it closes. That also holds the
-  // countdown of a pending decision.
-  const pausedBeforeHelpRef = React.useRef(false);
-  const handleHelpOpenChange = (open: boolean) => {
-    if (open) {
-      pausedBeforeHelpRef.current = pausedByUser;
-      setPaused(true);
-    } else {
-      setPaused(pausedBeforeHelpRef.current);
-    }
-  };
+  const handlePauseClick = () => handlePausedChange(!paused);
 
   const inBroadcast = view === "broadcast" || engineGame;
   const bestPlays = useBestPlays();
@@ -252,27 +236,32 @@ const GameControls: React.FunctionComponent<Props> = ({
               {LEAVING[leadsTo].afterGame}
             </Button>
           ))}
-        <React.Suspense
-          fallback={
-            header ? null : (
-              <Button $variant="saves" disabled aria-label="Open saves panel">
-                <Icon name="saves" /> Saves
-              </Button>
-            )
-          }
-        >
-          <SavesModal
-            strategy={strategy}
-            managedTeam={managerModeAllowed ? managedTeam : null}
-            managerMode={managerMode}
-            decisionValues={decisionValues}
-            openingSave={openingSave}
-            currentSaveId={currentSaveId}
-            onSaveIdChange={setCurrentSaveId}
-            onLoadSave={onLoadSave && handleLoadSave}
-            gameStarted={gameStarted}
-          />
-        </React.Suspense>
+        {inLeague ? (
+          isKept &&
+          !gameOver && <SavedNote data-testid="league-game-saved">Saved as you play</SavedNote>
+        ) : (
+          <React.Suspense
+            fallback={
+              header ? null : (
+                <Button $variant="saves" disabled aria-label="Open saves panel">
+                  <Icon name="saves" /> Saves
+                </Button>
+              )
+            }
+          >
+            <SavesModal
+              strategy={strategy}
+              managedTeam={managerModeAllowed ? managedTeam : null}
+              managerMode={managerMode}
+              decisionValues={decisionValues}
+              openingSave={openingSave}
+              currentSaveId={currentSaveId}
+              onSaveIdChange={setCurrentSaveId}
+              onLoadSave={onLoadSave && handleLoadSave}
+              gameStarted={gameStarted}
+            />
+          </React.Suspense>
+        )}
         <React.Suspense
           fallback={
             header ? null : (
@@ -284,7 +273,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         >
           <InstructionsModal
             openAt={pendingDecision && managerMode ? decisionHelp(pendingDecision.kind) : undefined}
-            onOpenChange={handleHelpOpenChange}
+            onOpenChange={setHelpOpen}
           />
         </React.Suspense>
         <UpdateButton />
@@ -346,7 +335,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             onToggleMute: handleToggleAlertMute,
           }}
           paused={paused}
-          onPausedChange={setPaused}
+          onPausedChange={handlePausedChange}
           onPlaysUnseenChange={setPlaysUnseen}
           onNewGame={onNewGame}
           isCommitting={isCommitting}

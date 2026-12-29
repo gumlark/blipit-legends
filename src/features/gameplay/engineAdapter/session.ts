@@ -43,6 +43,7 @@ import {
   styleLine,
 } from "./lines";
 import { withNineSpots } from "./lineups";
+import { callOf, isSettled, resultOf } from "./managerCall";
 import { loadGamePhysics, prepareBodies } from "./physics";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
@@ -236,6 +237,7 @@ class Teller {
     const path = launch && battedPath(launch, 0, this.game.setup.weather);
     const whole: Play = { ...play, bunt, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
+    this.followUp(whole, before);
     // A steal or bunt sign can remain on for the next pitch. Nobody has tried it yet.
     const reasons = this.reasons.filter((reason) => !reason.bunt || bunt).map(({ why }) => why);
     this.lines.push(...playLines(whole, before), ...(over.pickoff ? [] : reasons), ...ending);
@@ -244,6 +246,19 @@ class Teller {
     if (note) this.notes = [...this.notes, note].slice(-NOTES_KEPT);
     this.swing = null;
     this.happened(...pitchEvents(whole, before, this.view));
+  }
+
+  /** Says how the manager's decision turned out, once it has. */
+  private followUp(play: Play, before: State): void {
+    const { managerCall, ...view } = this.view;
+    if (!managerCall) return;
+    const now = {
+      signOn: this.game.now.going !== null,
+      sidesChanged: view.atBat !== before.atBat || view.gameOver,
+    };
+    if (!isSettled(managerCall, play, now)) return;
+    const text = resultOf(managerCall, play, now);
+    this.view = { ...view, managerCallResult: { pitchKey: view.pitchKey, text } };
   }
 
   /** Tells the picture what led to the present view, and writes it into the play-by-play. */
@@ -268,7 +283,12 @@ class Teller {
     const { view } = this;
     const who = by === "computer" ? ":computer" : "";
     const entry = `${view.pitchKey}:${decisionEntry(e, now)}${who}`;
-    this.view = { ...view, decisionLog: [...view.decisionLog, entry] };
+    const managerCall = callOf(e);
+    this.view = {
+      ...view,
+      ...(managerCall && { managerCall }),
+      decisionLog: [...view.decisionLog, entry],
+    };
     if (by === "skip" || by === "timeout") return;
     if (kind === "shift" && value === "shift") {
       this.lines.push(shiftLine(view, seat.side));
@@ -301,6 +321,10 @@ class Teller {
       ...recordChange(before, e),
       decisionLog: logged ? before.decisionLog : [...before.decisionLog, `${entry}${by}`],
     };
+    // The sign was for the runner who left. Whoever came in never got it, so nothing is tried.
+    const { managerCall, ...withoutCall } = this.view;
+    if (managerCall?.kind === "steal" && managerCall.answer === "yes" && now.going === null)
+      this.view = withoutCall;
     this.lines.push(
       changeLine(e, before, now.teams[e.side].settings.quickHook),
       ...this.afterChange,

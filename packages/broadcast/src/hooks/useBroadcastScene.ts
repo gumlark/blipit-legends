@@ -23,7 +23,7 @@ export type SceneStatus =
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
-  | { phase: "failed"; reason: string };
+  | { phase: "failed"; reason: string; needsUpdate?: boolean };
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
 export const autoQuality = (): QualityLevel => {
@@ -102,8 +102,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       if (abort.signal.aborted || failed) return;
       failed = true;
       appLog.error("[broadcast] 3D view unavailable:", error);
-      visitFailed(failureReason(error));
-      setStatus({ phase: "failed", reason: whyFailed(error) });
+      const code = failureReason(error);
+      visitFailed(code);
+      setStatus({
+        phase: "failed",
+        reason: whyFailed(error),
+        needsUpdate: code === "old_version",
+      });
     };
     const open = async () => {
       const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
@@ -181,6 +186,8 @@ interface LoopOptions {
   /** Sample the overhead field after the Radio clock advances. */
   onFieldFrame?: () => void;
   onFrame?: (scene: BroadcastScene) => void;
+  /** The game can be seen for the first time in this scene. */
+  onFirstPicture?: () => void;
 }
 
 /** Hidden tabs get no animation frames; a slow timer keeps the clock current instead. */
@@ -196,8 +203,9 @@ const LONGEST_WAIT = 6;
 
 export const useBroadcastLoop = (options: LoopOptions): void => {
   const { director, status, camera, floating = false, playsUnseen = false, onFrame } = options;
-  const latest = React.useRef({ camera, onFrame, onFieldFrame: options.onFieldFrame, floating });
-  latest.current = { camera, onFrame, onFieldFrame: options.onFieldFrame, floating };
+  const { onFieldFrame, onFirstPicture } = options;
+  const latest = React.useRef({ camera, onFrame, onFieldFrame, onFirstPicture, floating });
+  latest.current = { camera, onFrame, onFieldFrame, onFirstPicture, floating };
   const overdue = React.useRef<() => void>(() => {});
 
   // Timers instead of animation frames, which stop as soon as a phone looks at something else.
@@ -245,6 +253,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let unseen = 0;
     let waited = 0;
     let broken = false;
+    let pictured = false;
+    const opened = last;
     const show = (timestamp: number) => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.elapsed ?? 0) < scene.settingUp;
@@ -281,6 +291,13 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
+      if (pictured) return;
+      // Only while the game waits too. Later in a play, drawing builds whoever is in view, and
+      // the game must not run on unseen.
+      const waiting = building && (shown?.elapsed ?? 0) < scene.settingUp;
+      if (waiting && now - opened < LONGEST_WAIT * 1000) return;
+      pictured = true;
+      latest.current.onFirstPicture?.();
     };
     const draw = (timestamp = performance.now()) => {
       try {

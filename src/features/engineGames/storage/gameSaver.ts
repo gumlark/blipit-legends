@@ -12,6 +12,8 @@ export const RETRY_MS = 5_000;
 export const TRIES_ONCE_LEFT = 12;
 /** The game goes on after this long, stored or not. */
 export const MAX_WAIT_MS = 5_000;
+/** A press on Save waits longer: a busy phone has taken over ten seconds for a game's first save. */
+export const MAX_WAIT_FOR_PRESS_MS = 30_000;
 
 interface GameSaverOptions {
   store: Pick<EngineGameStoreApi, "create" | "keep">;
@@ -31,9 +33,11 @@ export interface GameSaver {
    * so that closing the app can't be used to try a decision again. Never rejects, and never takes
    * long: a full device or a stuck database doesn't stop a game.
    *
+   * @param maxWait Wait this long, also for a write that the game has given up on already. Without
+   *   it the game waits for such a write only once.
    * @returns Whether the latest state is stored. Some events may still have to be tried again.
    */
-  flush: () => Promise<boolean>;
+  flush: (maxWait?: number) => Promise<boolean>;
   /**
    * Stores what is left, for the last time. If that fails, it is tried again for a minute, until
    * `drop` is called.
@@ -134,21 +138,22 @@ export const createGameSaver = ({
     });
   }
 
-  const flush = async () => {
+  const flush = async (maxWait?: number) => {
     startWrite();
     // The game has waited once for the write that never ends.
-    if (stuck) return false;
+    if (stuck && maxWait === undefined) return false;
+    const waitMs = maxWait ?? MAX_WAIT_MS;
     let giveUp: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<false>((resolve) => {
       const wait = () => {
-        const due = Date.now() + MAX_WAIT_MS;
+        const due = Date.now() + waitMs;
         giveUp = setTimeout(() => {
           // A phone froze the page meanwhile, so the write has hardly had any time.
           if (Date.now() - due > MAX_WAIT_MS) return wait();
           stuck = true;
           reportProblem();
           resolve(false);
-        }, MAX_WAIT_MS);
+        }, waitMs);
       };
       wait();
     });
