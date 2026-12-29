@@ -157,7 +157,9 @@ export type SoundId =
   | "wall"
   | "slide"
   | "run_steps"
-  | "bat_drop";
+  | "bat_drop"
+  | "pitch_effort"
+  | "pitch_hiss";
 
 export type UmpireCall = "ball" | "strike" | "strikeout" | "foul" | "out" | "safe" | "play_ball";
 
@@ -222,17 +224,18 @@ export type BoothBeat =
 /** What the home bench shouts: "Good eye!", "Let's go, right here!", "Two hands!" and so on. */
 export type BenchLine = "eye" | "go" | "battle" | "runner" | "stay" | "hands";
 
-export type Cue = { t: number } & (
-  | { kind: "sound"; sound: SoundId; at: Vec3; gain: number }
-  | { kind: "umpire"; call: UmpireCall }
-  | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
-  | { kind: "bench"; line: BenchLine }
-  | { kind: "crowd"; reaction: CrowdReaction; intensity: number; favors: 0 | 1 | null }
-  | { kind: "organ"; piece: OrganPiece; maxDuration: number }
-  | { kind: "booth"; beat: BoothBeat }
-  /** The outcome is now public: scorebug, log and stats may show `event.after`. */
-  | { kind: "reveal" }
-);
+export type Cue = { t: number } &
+  /** `seconds` is how long a sound goes on that lasts as long as what makes it. */
+  (| { kind: "sound"; sound: SoundId; at: Vec3; gain: number; seconds?: number }
+    | { kind: "umpire"; call: UmpireCall }
+    | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
+    | { kind: "bench"; line: BenchLine }
+    | { kind: "crowd"; reaction: CrowdReaction; intensity: number; favors: 0 | 1 | null }
+    | { kind: "organ"; piece: OrganPiece; maxDuration: number }
+    | { kind: "booth"; beat: BoothBeat }
+    /** The outcome is now public: scorebug, log and stats may show `event.after`. */
+    | { kind: "reveal" }
+  );
 
 export type ShotKind =
   | "center_field"

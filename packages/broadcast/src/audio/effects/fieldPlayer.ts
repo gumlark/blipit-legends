@@ -7,8 +7,11 @@ import { renderFieldSound, SOUND_IDS, TAKES } from "./fieldSounds";
 
 /** Bat, glove, wall and dirt, synthesized once per take and reused. */
 export interface FieldPlayer {
-  play(sound: SoundId, at: Vec3 | null, gain: number): void;
+  play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): void;
 }
+
+/** Lengths this close together sound the same, and are rendered only once. */
+const LENGTH_STEP = 0.02;
 
 export const createFieldPlayer = (
   ctx: BaseAudioContext,
@@ -18,11 +21,12 @@ export const createFieldPlayer = (
   const takes = new Map<string, AudioBuffer>();
   const counts = new Map<SoundId, number>();
 
-  const take = (sound: SoundId, index: number): AudioBuffer => {
-    const key = `${sound}|${index}`;
+  const take = (sound: SoundId, index: number, length?: number): AudioBuffer => {
+    const steps = length === undefined ? undefined : Math.max(1, Math.round(length / LENGTH_STEP));
+    const key = `${sound}|${index}|${steps ?? ""}`;
     const ready = takes.get(key);
     if (ready) return ready;
-    const samples = renderFieldSound(sound, index, ctx.sampleRate);
+    const samples = renderFieldSound(sound, index, ctx.sampleRate, steps && steps * LENGTH_STEP);
     const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
     buffer.getChannelData(0).set(samples);
     takes.set(key, buffer);
@@ -32,11 +36,11 @@ export const createFieldPlayer = (
   SOUND_IDS.forEach((sound) => take(sound, 0));
 
   return {
-    play: (sound, at, gain) => {
+    play: (sound, at, gain, length) => {
       const count = counts.get(sound) ?? 0;
       counts.set(sound, count + 1);
       const source = ctx.createBufferSource();
-      source.buffer = take(sound, count % TAKES);
+      source.buffer = take(sound, count % TAKES, length);
       const { node, seconds } = stage.place(at);
       sounding.start(source, { gain, destination: node, when: ctx.currentTime + seconds });
     },

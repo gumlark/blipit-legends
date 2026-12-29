@@ -22,6 +22,8 @@ export const recordSound = async (
   const [away, home] = script.event.before.teams;
   const audio = createStadiumAudio({ identity: home, game: `${away} at ${home}` });
   await audio.unlock();
+  // The camera most pitches are watched from.
+  audio.setListener({ position: [4, 9, -125], forward: [0, 0, 1] });
   audio.setExcitement(0.6);
   await new Promise((done) => setTimeout(done, WARM_UP * 1000));
   const recorder = new MediaRecorder(speaker!.stream, { audioBitsPerSecond: 160_000 });
@@ -33,7 +35,7 @@ export const recordSound = async (
     if (cue.t < from || cue.t > to) continue;
     setTimeout(
       () => {
-        if (cue.kind === "sound") audio.playSound(cue.sound, null, cue.gain);
+        if (cue.kind === "sound") audio.playSound(cue.sound, cue.at, cue.gain, cue.seconds);
         else if (cue.kind === "umpire") audio.playUmpire(cue.call);
         else if (cue.kind === "crowd") audio.playCrowd(cue.reaction, cue.intensity, cue.favors);
         else if (cue.kind === "organ") audio.playOrgan(cue.piece, { maxDuration: cue.maxDuration });
