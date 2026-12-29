@@ -11,10 +11,10 @@ import { DEFAULT_BROADCAST_SETTINGS } from "../components/settings";
 import type { DirectorSnapshot } from "../director/Director";
 import { failureReason, GraphicsLost } from "../downloadProblem";
 import type { SceneStatus } from "../hooks/useBroadcastScene";
-import { downloadStep, playName } from "./events";
+import { downloadStep, type PictureReport, playName } from "./events";
 import { useBroadcastAnalytics } from "./useBroadcastAnalytics";
 import { useStuckReport } from "./useStuckReport";
-import { openVisit, visitFailed, visitFinished, visitReady } from "./visit";
+import { openVisit, visitDraws, visitFailed, visitFinished, visitReady } from "./visit";
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
@@ -247,9 +247,13 @@ describe("a visit to 3D", () => {
     const putAway = () => document.dispatchEvent(new Event("visibilitychange"));
     leave = openVisit();
     vi.advanceTimersByTime(15_000);
+    const drawn = { quality: "low", resolution: 100, loaded: 0, stage: "loading" } as const;
+    const picture: PictureReport = { ...drawn };
+    visitDraws(picture);
+    picture.loaded = 65;
     putAway();
-    putAway();
-    expect(reports("broadcast_left_loading")).toEqual([{ seconds: 15 }]);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(reports("broadcast_left_loading")).toEqual([{ seconds: 15, ...drawn, loaded: 65 }]);
 
     hidden.mockReturnValue(false);
     leave = openVisit();

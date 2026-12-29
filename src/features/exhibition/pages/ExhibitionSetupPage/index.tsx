@@ -13,6 +13,7 @@ import {
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
 import VoicePackSection from "@blipit/broadcast/components/VoicePackSection";
+import { allowPicture } from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import CountTip from "@feat/exhibition/components/CountTip";
 import GameSpeedField from "@feat/exhibition/components/GameSpeedField";
@@ -97,6 +98,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
 
   const handleViewChange = (chosen: GameView) => {
     setView(chosen);
+    allowPicture();
     track("game_view_chosen", { view: chosen, place: "setup" });
   };
 

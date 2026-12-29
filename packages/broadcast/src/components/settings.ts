@@ -10,6 +10,7 @@ import { useLocalStorage } from "usehooks-ts";
 
 import type { AudioChannel } from "../audio/types";
 import type { CommentaryStyle, VoiceEngineKind } from "../booth/types";
+import { isTouch } from "../isTouch";
 import { SPEED_SLOW, SPEED_STEPS } from "./pacing";
 
 export type CameraChoice = "auto" | "free" | ShotKind;
@@ -104,6 +105,18 @@ export const QUALITY_OPTIONS: Option<QualityChoice>[] = [
   { value: "high", label: "High" },
   { value: "ultra", label: "Ultra" },
 ];
+
+/**
+ * Ultra takes more memory than a phone's browser gives a page, which then ends without a word.
+ * One saved before phones stopped offering it goes, with the resolution chosen for it.
+ */
+export const qualityOptions = (): Option<QualityChoice>[] =>
+  isTouch() ? QUALITY_OPTIONS.filter(({ value }) => value !== "ultra") : QUALITY_OPTIONS;
+
+const forDevice = (settings: BroadcastSettings): BroadcastSettings =>
+  settings.quality === "ultra" && isTouch()
+    ? { ...settings, quality: "auto", renderScale: 100 }
+    : settings;
 
 export const RESOLUTION_OPTIONS: Option<RenderScale>[] = [
   { value: 50, label: "50%" },
@@ -445,12 +458,15 @@ export const useBroadcastSettings = (): [
   );
   const [legacySpeed] = useLocalStorage<number>("speed", SPEED_SLOW);
   const settings = React.useMemo(
-    () => settingsWithLegacySpeed(stored, legacySpeed),
+    () => forDevice(settingsWithLegacySpeed(stored, legacySpeed)),
     [stored, legacySpeed],
   );
   const update = React.useCallback(
     (patch: Partial<BroadcastSettings>) =>
-      setStored((previous) => ({ ...settingsWithLegacySpeed(previous, legacySpeed), ...patch })),
+      setStored((previous) => ({
+        ...forDevice(settingsWithLegacySpeed(previous, legacySpeed)),
+        ...patch,
+      })),
     [legacySpeed, setStored],
   );
   return [settings, update];

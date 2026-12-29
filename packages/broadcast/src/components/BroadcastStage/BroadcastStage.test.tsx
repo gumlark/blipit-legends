@@ -44,6 +44,7 @@ vi.mock("../../hooks/useBroadcastSound", () => ({
     ...{ onScript: vi.fn(), onTalk: vi.fn(), onCue: vi.fn(), onRevised: vi.fn(), onFlush: vi.fn() },
   })),
 }));
+vi.mock("../../hooks/autoQuality", () => ({ autoQuality: () => "low" }));
 vi.mock("../../hooks/useBroadcastScene", () => ({
   useBroadcastLoop: vi.fn(),
   useBroadcastScene: vi.fn(),

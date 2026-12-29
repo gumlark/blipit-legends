@@ -1,12 +1,14 @@
 import type { QualityLevel } from "@blipit/scene3d/renderer/types";
 import { appLog } from "@shared/utils/logger";
 
-import { track } from "../analytics/events";
 import type { QualityChoice } from "../components/settings";
+import { isTouch } from "../isTouch";
 
 /** The levels Automatic picks from. Ultra is only ever the player's own choice. */
-const LEVELS = ["low", "medium", "high"] as const;
-type AutoLevel = (typeof LEVELS)[number];
+type AutoLevel = Exclude<QualityLevel, "ultra">;
+const AUTO_LEVELS: AutoLevel[] = ["low", "medium", "high"];
+/** From the lightest up. */
+export const LEVELS: QualityLevel[] = [...AUTO_LEVELS, "ultra"];
 
 export const PICTURE_LEVEL_KEY = "broadcastPictureLevel";
 /** A bad evening, or a browser that has since been updated, must not count for ever. */
@@ -21,8 +23,6 @@ interface Learned {
   proven?: boolean;
   /** Too much for it, until `until`. */
   refused?: { level: AutoLevel; until: number };
-  /** On screen right now. Still there when 3D is next opened, the page died under it. */
-  open?: { level: QualityLevel; stage: "loading" | "playing" };
 }
 
 const read = (): Learned => {
@@ -42,8 +42,6 @@ const write = (change: Partial<Learned>): void => {
     appLog.warn("[broadcast] could not remember the picture level", error);
   }
 };
-
-const isTouch = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 /**
  * Every browser on an iPhone or iPad says it has 4 cores when it has fewer than 8, and every
@@ -65,12 +63,12 @@ const firstGuess = (): AutoLevel => {
 export const autoQuality = (): QualityLevel => {
   const { proven, refused } = read();
   const guess = proven === true && hidesItsCores() ? "medium" : firstGuess();
-  const at = LEVELS.indexOf(guess);
-  const barred = refused && refused.until > Date.now() ? LEVELS.indexOf(refused.level) : -1;
-  return barred > 0 && at >= barred ? LEVELS[barred - 1] : guess;
+  const at = AUTO_LEVELS.indexOf(guess);
+  const barred = refused && refused.until > Date.now() ? AUTO_LEVELS.indexOf(refused.level) : -1;
+  return barred > 0 && at >= barred ? AUTO_LEVELS[barred - 1] : guess;
 };
 
-const refuse = (level: QualityLevel, days = FAILED_DAYS): void => {
+export const refuse = (level: QualityLevel, days = FAILED_DAYS): void => {
   if (level !== "medium" && level !== "high") return;
   const { refused } = read();
   const before = refused && refused.until > Date.now() ? refused : null;
@@ -106,42 +104,31 @@ export class PictureTrial {
   private frames = 0;
   private good = 0;
   private bad = 0;
-  private stage: "loading" | "playing" = "loading";
   private inFrontSince = -Infinity;
   private over = false;
   /** Slower than this is too slow. */
   private readonly least: number;
-  /** Only what Automatic chose is judged. A page that dies is worth knowing at any level. */
+  /** Only what Automatic chose is judged. */
   private readonly automatic: boolean;
   /** What to draw. */
   readonly level: QualityLevel;
 
   constructor(choice: QualityChoice) {
-    const { open } = read();
-    if (open) {
-      track("broadcast_page_died", { quality: open.level, stage: open.stage });
-      // A phone ends a page that takes too much memory. On a computer it was something else.
-      if (isTouch()) refuse(open.level);
-    }
     this.automatic = choice === "auto";
-    // Only now, since how the last picture ended has a say in it.
     this.level = choice === "auto" ? autoQuality() : choice;
     this.least = this.level === "medium" && hidesItsCores() ? STAYS_SMOOTH : STUTTERS;
-    this.mark();
     document.addEventListener("visibilitychange", this.onVisibility);
-    window.addEventListener("pagehide", this.unmark);
   }
 
-  /** The picture is on the screen. */
-  ready(): void {
-    this.stage = "playing";
-    this.mark();
-  }
-
-  /** The graphics went away. In the background phones do that to every page. */
-  lost(): void {
-    if (!this.automatic || this.over || !isTouch() || document.hidden) return;
-    if (performance.now() - this.inFrontSince > BACK_FOR_MS) refuse(this.level);
+  /**
+   * The graphics went away. In the background phones do that to every page. Says whether this
+   * picture was too much.
+   */
+  lost(): boolean {
+    if (this.over || !isTouch() || document.hidden) return false;
+    if (performance.now() - this.inFrontSince <= BACK_FOR_MS) return false;
+    if (this.automatic) refuse(this.level);
+    return true;
   }
 
   /** One frame drawn in time for the screen. `eased` is a picture with fewer pixels than planned. */
@@ -165,20 +152,9 @@ export class PictureTrial {
   end(): void {
     this.over = true;
     document.removeEventListener("visibilitychange", this.onVisibility);
-    window.removeEventListener("pagehide", this.unmark);
-    this.unmark();
   }
-
-  private mark(): void {
-    if (!document.hidden) write({ open: { level: this.level, stage: this.stage } });
-  }
-
-  /** Left, closed or put away: whatever ends the page from here on is not the picture's doing. */
-  private readonly unmark = (): void => write({ open: undefined });
 
   private readonly onVisibility = (): void => {
-    if (document.hidden) return this.unmark();
-    this.inFrontSince = performance.now();
-    this.mark();
+    if (!document.hidden) this.inFrontSince = performance.now();
   };
 }

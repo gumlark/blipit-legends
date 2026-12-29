@@ -1,9 +1,6 @@
-import { sendEvent } from "@shared/utils/analytics";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { autoQuality, PICTURE_LEVEL_KEY, PictureTrial } from "./pictureLevel";
-
-vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
+import { autoQuality, PICTURE_LEVEL_KEY, PictureTrial, refuse } from "./pictureLevel";
 
 const DAY = 24 * 60 * 60 * 1000;
 let hidden = false;
@@ -23,14 +20,12 @@ const putAway = (away: boolean) => {
 /** One visit to 3D on Automatic at this many frames a second. */
 const watch = (fps: number, { minutes = 2, eased = false } = {}) => {
   const trial = new PictureTrial("auto");
-  trial.ready();
   for (let i = 0; i < minutes * 60 * fps; i++) trial.sample(1 / fps, eased);
   return trial;
 };
 
 beforeEach(() => {
   localStorage.clear();
-  vi.mocked(sendEvent).mockClear();
   hidden = false;
   vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
 });
@@ -121,10 +116,8 @@ test("an iPhone that loses its smoothness with the better picture goes back for 
 test("what Automatic learned outlives a try by hand", () => {
   device({ cores: 8, touch: true });
   watch(20).end();
-  new PictureTrial("high");
-  putAway(false);
-  // That page died.
-  new PictureTrial("auto").end();
+  // The page died under it.
+  refuse("high");
   expect(autoQuality()).toBe("low");
 });
 
@@ -141,51 +134,10 @@ test("two pictures a second is slow too, and a replaced picture teaches nothing"
 test("a level the player chose is not judged", () => {
   device({ cores: 8 });
   const trial = new PictureTrial("high");
-  trial.ready();
   for (let i = 0; i < 2400; i++) trial.sample(1 / 20, false);
   trial.lost();
   trial.end();
   expect(autoQuality()).toBe("high");
-});
-
-test("a page that died is reported, and a phone gets the lighter picture", () => {
-  device(IPHONE);
-  watch(60).end();
-  new PictureTrial("auto");
-  expect(sendEvent).not.toHaveBeenCalled();
-
-  // The page is gone without a word. The next one finds out.
-  const next = new PictureTrial("auto");
-  expect(sendEvent).toHaveBeenCalledExactlyOnceWith("broadcast_page_died", {
-    quality: "medium",
-    stage: "loading",
-  });
-  // This very picture, not only the one after it.
-  expect(next.level).toBe("low");
-  next.end();
-});
-
-test("a computer's page that ended says nothing about its picture", () => {
-  device({ cores: 8 });
-  watch(60);
-  watch(60).end();
-  expect(sendEvent).toHaveBeenCalledWith("broadcast_page_died", {
-    quality: "high",
-    stage: "playing",
-  });
-  expect(autoQuality()).toBe("high");
-});
-
-test.each([
-  ["was put away", () => putAway(true)],
-  ["was closed", () => window.dispatchEvent(new Event("pagehide"))],
-])("a page that %s did not die", (_, leave) => {
-  device(IPHONE);
-  watch(60);
-  leave();
-  new PictureTrial("auto").end();
-  expect(sendEvent).not.toHaveBeenCalled();
-  expect(autoQuality()).toBe("medium");
 });
 
 test("graphics lost in front of the viewer count on a phone, in the background not", () => {
@@ -194,14 +146,14 @@ test("graphics lost in front of the viewer count on a phone, in the background n
   vi.spyOn(performance, "now").mockImplementation(() => now);
   const trial = new PictureTrial("auto");
   putAway(true);
-  trial.lost();
+  expect(trial.lost()).toBe(false);
   expect(autoQuality()).toBe("medium");
   putAway(false);
   // Taken in the background, noticed on the way back.
-  trial.lost();
+  expect(trial.lost()).toBe(false);
   expect(autoQuality()).toBe("medium");
   now += 10_000;
-  trial.lost();
+  expect(trial.lost()).toBe(true);
   expect(autoQuality()).toBe("low");
   trial.end();
 });

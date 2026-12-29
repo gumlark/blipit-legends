@@ -6,10 +6,12 @@ import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
-import { visitFailed } from "../analytics/visit";
+import { visitDraws, visitFailed } from "../analytics/visit";
 import type { BroadcastSettings } from "../components/settings";
 import type { Director } from "../director/Director";
-import { failureReason, GraphicsLost, whyFailed } from "../downloadProblem";
+import { failureReason, GraphicsLost, NeverCame, whyFailed } from "../downloadProblem";
+import { isTouch } from "../isTouch";
+import { LOADED } from "../loading";
 import { fetchCode } from "../offline/fetchCode";
 import type { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import type { Laundry } from "../renderer/scene/dirt";
@@ -17,6 +19,7 @@ import { rostersOf } from "../renderer/scene/rosters";
 import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
+import { lighterThan, type OpenPicture, pictureOpens } from "./pageDeaths";
 import { PictureTrial } from "./pictureLevel";
 
 export type SceneStatus =
@@ -52,6 +55,12 @@ interface Options {
   playerLooks: SavedPlayerLooks;
 }
 
+/**
+ * How long a phone may go without getting any further once nothing is left to download. An iPhone
+ * was seen waiting for Ultra without end.
+ */
+const STUCK_MS = 60_000;
+
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
@@ -70,19 +79,27 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );
   const looksKey = JSON.stringify(looks);
+  const hasShown = React.useRef(false);
+  const gaveUp = React.useRef(false);
+  const picture = React.useRef<OpenPicture | null>(null);
   const reduced = React.useRef(reducedMotion);
   reduced.current = reducedMotion;
 
   React.useEffect(() => {
     if (!pictured) {
+      gaveUp.current = false;
       setStatus({ phase: "sound" });
       return;
     }
     const host = canvas.current;
-    if (!host) return;
+    // The lighter settings for next time must not load a picture on the way out of this one.
+    if (!host || gaveUp.current) return;
     const abort = new AbortController();
     let scene: BroadcastScene | null = null;
     const trial = new PictureTrial(quality);
+    const open3D = pictureOpens(trial.level, scale.current);
+    picture.current = open3D;
+    visitDraws(open3D.drawn);
     // A canvas keeps its first context for life, so every scene gets a fresh one.
     const surface = document.createElement("canvas");
     surface.setAttribute("aria-hidden", "true");
@@ -91,17 +108,20 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
-    const fail = (error: unknown) => {
+    let stuck: number | undefined;
+    const fail = (error: unknown, tooHeavy = false) => {
       // Losing the graphics while loading also ends the loading.
       if (abort.signal.aborted || failed) return;
-      failed = true;
+      failed = gaveUp.current = true;
+      window.clearTimeout(stuck);
+      open3D.end();
       appLog.error("[broadcast] 3D view unavailable:", error);
       trial.end();
       const code = failureReason(error);
       visitFailed(code);
       setStatus({
         phase: "failed",
-        reason: whyFailed(error),
+        reason: whyFailed(error, tooHeavy && lighterThan(open3D.drawn)),
         needsUpdate: code === "old_version",
       });
     };
@@ -129,27 +149,48 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         shirtNumbers: shirtNumbers.current,
         playerLooks: playerLooks.current,
         signal: abort.signal,
-        onProgress: (progress: number) =>
-          !abort.signal.aborted && setStatus({ phase: "loading", progress }),
+        onProgress: (progress: number) => {
+          if (abort.signal.aborted || failed) return;
+          open3D.update({ loaded: Math.round(progress * 100) });
+          if (progress >= LOADED.files) watch();
+          setStatus({ phase: "loading", progress });
+        },
         onContextLost: () => {
-          if (!abort.signal.aborted) trial.lost();
-          fail(new GraphicsLost("WebGL context lost"));
+          const tooHeavy = !abort.signal.aborted && trial.lost();
+          fail(new GraphicsLost("WebGL context lost"), tooHeavy);
         },
       };
       return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
     };
-    open().then((created) => {
-      if (abort.signal.aborted) {
-        created.dispose();
-        return;
-      }
-      scene = created;
-      trial.ready();
-      setStatus({ phase: "ready", scene: created, canvas: surface });
-    }, fail);
+    const watch = () => {
+      if (!isTouch()) return;
+      window.clearTimeout(stuck);
+      stuck = window.setTimeout(() => {
+        // Nothing loads on a page nobody sees.
+        if (document.hidden) watch();
+        else fail(new NeverCame("3D picture never came"), true);
+      }, STUCK_MS);
+    };
+    if (hasShown.current) watch();
+    open().then(
+      (created) => {
+        window.clearTimeout(stuck);
+        if (abort.signal.aborted || failed) {
+          created.dispose();
+          return;
+        }
+        scene = created;
+        open3D.update({ stage: "playing", loaded: 100 });
+        hasShown.current = true;
+        setStatus({ phase: "ready", scene: created, canvas: surface });
+      },
+      (error) => fail(error),
+    );
     return () => {
       abort.abort();
       trial.end();
+      window.clearTimeout(stuck);
+      open3D.end();
       scene?.dispose();
       restore();
     };
@@ -165,6 +206,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     let display: MediaQueryList | undefined;
     const refresh = () => {
       scene.setResolution(renderScale);
+      picture.current?.update({ resolution: renderScale });
       display?.removeEventListener("change", refresh);
       display = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
       display?.addEventListener("change", refresh);

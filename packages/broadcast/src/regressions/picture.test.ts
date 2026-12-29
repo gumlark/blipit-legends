@@ -27,6 +27,7 @@ vi.mock("three", async (original) => {
     setRenderTarget = () => {};
     clear = () => {};
     dispose = () => {};
+    forceContextLoss = () => {};
     getContext = () => ({
       MAX_VIEWPORT_DIMS: 1,
       fenceSync: () => null,

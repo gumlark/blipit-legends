@@ -120,32 +120,47 @@ for (const phone of [false, true]) {
   });
 }
 
-test.describe("a phone on Automatic", () => {
+/** Reported from an iPhone: after Ultra and 125% the page loaded again and again. */
+test.describe("a phone whose page died under its picture", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  test("draws a lighter picture after the page died under a richer one @desktop-only", async ({
+  test("comes back lighter, then without 3D, and TV can still be chosen @desktop-only", async ({
     page,
   }) => {
+    /** Browsers don't say goodbye to a page they end, so the mark it left is still there. */
+    const die = async () => {
+      const mark = await page.evaluate(() => localStorage.getItem("broadcastPageDeaths"));
+      expect(JSON.parse(mark!).open).toBeTruthy();
+      await page.addInitScript((mark) => {
+        if (sessionStorage.getItem("died") === mark) return;
+        sessionStorage.setItem("died", mark);
+        localStorage.setItem("broadcastPageDeaths", mark);
+      }, mark!);
+      await page.reload();
+    };
+    const saved = () =>
+      page.evaluate(() => {
+        const { quality, renderScale } = JSON.parse(localStorage.getItem("broadcastSettings")!);
+        return { quality, renderScale };
+      });
     await page.addInitScript(() => {
-      Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 });
+      if (sessionStorage.getItem("died")) return;
+      const chosen = { quality: "medium", renderScale: 125, studioVoices: "no" };
+      localStorage.setItem("broadcastSettings", JSON.stringify(chosen));
     });
-    await enter3D(page, { quality: "auto" });
-    const open = () =>
-      page.evaluate(() => JSON.parse(localStorage.getItem("broadcastPictureLevel") ?? "{}").open);
-    await startGameViaPlayBall(page);
+    await startGameViaPlayBall(page, { freshView: true });
     await waitForPicture(page);
-    const playing = { level: "medium", stage: "playing" };
-    expect(await open()).toEqual(playing);
-
-    await page.goto("/");
-    expect(await open()).toBeUndefined();
-
-    // What a page that ran out of memory leaves behind.
-    await page.evaluate((open) => {
-      localStorage.setItem("broadcastPictureLevel", JSON.stringify({ open }));
-    }, playing);
-    await page.goBack();
+    await die();
+    await expect(page.getByText("so its picture is lighter now")).toBeVisible({ timeout: 60_000 });
+    expect(await saved()).toEqual({ quality: "auto", renderScale: 100 });
     await waitForPicture(page);
-    expect(await open()).toEqual({ level: "low", stage: "playing" });
+    await die();
+    await expect(page.getByText("3D keeps stopping on this device")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByRole("region", { name: "Radio broadcast" })).toBeVisible();
+    await page.getByRole("radio", { name: "TV (3D)" }).check();
+    await waitForPicture(page);
+    await expect(page.getByText("3D keeps stopping on this device")).toBeHidden();
   });
 });

@@ -35,6 +35,11 @@ Give each control a short explanation immediately below it. Link it with
 > Low uses fewer effects. Ultra shows the most detail on supported devices.
 
 Offer Automatic (default, showing the active preset), Low, Medium, High and Ultra.
+Phones and tablets don't get Ultra: it takes more memory than their browsers give a page, which
+then ends without a word and loads again. A page that ends that way under its picture comes back
+with a lighter picture. The second time in a row, or when there is none, games open without 3D for
+a day unless the player chooses TV (`hooks/pageDeaths.ts`). On a phone, a picture that gets no
+further for a minute after its downloads is given up, with lighter settings ready.
 When Automatic has room to adapt, add “Automatic can lower sharpness if play stutters.”
 For a manual preset, hold resolution steady for the current window and display.
 
@@ -102,9 +107,7 @@ built (opening 3D, or coming back to TV from Radio), never under a picture that 
   level. So do lost graphics in front of the viewer and a page that died, on phones and
   tablets only. A level is barred for 30 days, or for a week if it only lost its smoothness.
 - Frames for the pop-out window, or drawn late from a timer, are not judged.
-- What was learned is in `localStorage`, under `broadcastPictureLevel`. Its `open` entry is
-  there only while the picture is in front of the viewer; if it is still there when 3D is
-  next opened, the page died. Two windows with 3D side by side on an iPad look like that too.
+- What was learned is in `localStorage`, under `broadcastPictureLevel`.
 
 Only Automatic adapts. Changing quality rebuilds the scene. Changes to
 scale, zoom, display or orientation must update the limits and redraw in place, even

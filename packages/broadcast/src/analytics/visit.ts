@@ -1,4 +1,4 @@
-import type { BroadcastEvents, FailureReason } from "./events";
+import type { BroadcastEvents, FailureReason, PictureReport } from "./events";
 import { track } from "./events";
 
 /** Starting a game builds the page twice in a row; the first one is not a visit. */
@@ -9,6 +9,8 @@ let timer: number | undefined;
 let counted = false;
 let finished = false;
 let loading = false;
+/** Kept up to date by the picture itself. */
+let picture: Readonly<PictureReport> | undefined;
 
 /** Something worth reporting happened, so this is a visit however short it was. */
 const count = (): void => {
@@ -18,17 +20,20 @@ const count = (): void => {
 };
 
 /** A slow download and a page that died look the same from outside, so say which one it was. */
-const leftWhileLoading = (): void => {
-  if (!loading || !document.hidden || openedAt === null) return;
+const leftWhileLoading = ({ type }: Event): void => {
+  if (!loading || openedAt === null || (type !== "pagehide" && !document.hidden)) return;
   loading = false;
   count();
-  track("broadcast_left_loading", { seconds: Math.round((performance.now() - openedAt) / 1000) });
+  const seconds = Math.round((performance.now() - openedAt) / 1000);
+  track("broadcast_left_loading", { seconds, ...picture });
 };
 
 const close = (): void => {
   window.clearTimeout(timer);
   document.removeEventListener("visibilitychange", leftWhileLoading);
+  window.removeEventListener("pagehide", leftWhileLoading);
   loading = false;
+  picture = undefined;
   const start = openedAt;
   openedAt = null;
   if (!counted || start === null) return;
@@ -47,8 +52,14 @@ export const openVisit = (): (() => void) => {
   finished = false;
   loading = true;
   document.addEventListener("visibilitychange", leftWhileLoading);
+  window.addEventListener("pagehide", leftWhileLoading);
   timer = window.setTimeout(count, COUNTS_AFTER_MS);
   return close;
+};
+
+/** What is being drawn from here on, for the reports of what went wrong. */
+export const visitDraws = (what: Readonly<PictureReport>): void => {
+  picture = what;
 };
 
 /** The picture appeared. Returns the seconds since 3D was asked for. */
@@ -63,7 +74,7 @@ export const visitFailed = (reason: FailureReason): void => {
   loading = false;
   if (openedAt === null) return;
   count();
-  track("broadcast_failed", { reason });
+  track("broadcast_failed", { reason, ...picture });
 };
 
 /** The game was watched to its end. */

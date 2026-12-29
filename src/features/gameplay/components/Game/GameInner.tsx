@@ -5,6 +5,7 @@ import { FieldScreen, useFullscreen } from "@blipit/broadcast/components/FieldDi
 import { presentationFor, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@blipit/broadcast/components/VoiceQuestion";
+import { allowPicture, comeBack, comebackShown } from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
@@ -246,12 +247,17 @@ const GameInner: React.FunctionComponent<Props> = ({
     getDefaultDecisionValues(),
   );
 
+  // Before the settings are read: it changes them when the last page died under its picture.
+  const [comeback, setComeback] = React.useState(comeBack);
+  React.useEffect(comebackShown, []);
   const [storedView, setGameView] = useLocalStorage<GameView>("gameView", "broadcast");
   const [broadcastSettings] = useBroadcastSettings();
   // Why 3D is off for the rest of this session; the stored preference is left alone.
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
   // A failed start may be a lost connection, so choosing 3D again tries again.
-  const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
+  const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(
+    comeback === "without" ? "3D keeps stopping on this device. Choose TV to try it again." : null,
+  );
   const handleBroadcastUnavailable = React.useCallback((reason: string, needsUpdate?: boolean) => {
     setBroadcastFailure(reason);
     if (needsUpdate) wantUpdate(true);
@@ -262,6 +268,8 @@ const GameInner: React.FunctionComponent<Props> = ({
   const handleViewChange = React.useCallback(
     (view: GameView) => {
       setBroadcastFailure(null);
+      setComeback(null);
+      allowPicture();
       setGameView(view);
       track("game_view_chosen", { view, place: "game" });
     },
@@ -908,6 +916,19 @@ const GameInner: React.FunctionComponent<Props> = ({
     >
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
       {gameActive && inBroadcast && gameInstanceId && <MissedPitch key={gameInstanceId} />}
+      {gameActive && comeback === "lighter" && (
+        <GameNote
+          variant="info"
+          title="3D stopped last time, so its picture is lighter now"
+          action={
+            <ActionBtn type="button" onClick={() => setComeback(null)}>
+              OK
+            </ActionBtn>
+          }
+        >
+          Your game is safe. Graphics quality and 3D resolution are in the broadcast settings.
+        </GameNote>
+      )}
       {notOpened && (
         <GameNote
           variant="warn"

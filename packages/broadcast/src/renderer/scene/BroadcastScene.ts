@@ -323,6 +323,7 @@ export class BroadcastScene {
         park?.dispose();
         library?.dispose();
         renderer.dispose();
+        renderer.forceContextLoss();
       }
       throw error;
     } finally {
@@ -634,5 +635,7 @@ export class BroadcastScene {
     this.library.dispose();
     this.park.dispose();
     this.renderer.dispose();
+    // Or the graphics memory stays taken while the next picture asks for its own.
+    this.renderer.forceContextLoss();
   }
 }
