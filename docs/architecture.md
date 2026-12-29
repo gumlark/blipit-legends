@@ -207,7 +207,7 @@ In a league game, `leagueTeam` wins over the `managedTeam` in `localStorage` (`u
 
 `src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), serves those files from the cache, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
 
-The build follows the static imports needed by the game and Rapier for offline play. Code shared with Classic, including people and studio voice helpers, must remain in the first install. **Optional 3D Broadcast** files stay outside this list. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
+Rapier is our own build in [`vendor/rapier`](../vendor/rapier/README.md). `resolutions` in `package.json` puts it in place of `@dimforge/rapier3d-compat` for every package. The build follows the static imports needed by the game and Rapier for offline play. Code shared with Classic, including people and studio voice helpers, must remain in the first install. **Optional 3D Broadcast** files stay outside this list. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 

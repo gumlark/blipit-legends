@@ -2,7 +2,7 @@
 
 Rapier limits how far a body may turn in one step to an eighth of a turn. A hit ball spins at up to 300 radians a second, so at 50 steps a second it would lose most of its spin, and its carry with it. Rapier's Rust engine can lift that limit for one body (`allow_fast_rotation`), but the JavaScript package 0.21.0 has no way to ask for it. This folder builds the same version with that one method added: `RigidBody.setAllowFastRotation(true)`.
 
-The game doesn't use this build. It is for the trial in `../ball-trial`.
+The result is the package `vendor/rapier`, [its README](../../../vendor/rapier/README.md), which the game uses for everything.
 
 | File                  | What it is                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ node scripts/physics/rapier-build/build.mjs
 node scripts/physics/rapier-build/check.mjs
 ```
 
-The result is `.cache/rapier-build/out/rapier.mjs`, 4.4 MB, with Rapier's license beside it. Git ignores that folder.
+It writes `vendor/rapier/rapier.mjs`, 4.4 MB, with Rapier's license beside it.
 
 The commit is the one that `@dimforge/rapier3d-deterministic-compat` 0.21.0 was published from. That package is built to give the same results on every kind of computer, and so is ours.
 

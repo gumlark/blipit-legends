@@ -3,7 +3,8 @@ import published from "@dimforge/rapier3d-deterministic-compat";
 import assert from "node:assert/strict";
 import { log } from "node:console";
 
-const ours = await import(new URL("../../../.cache/rapier-build/out/rapier.mjs", import.meta.url));
+import ours from "@dimforge/rapier3d-compat";
+
 await published.init();
 await ours.init();
 

@@ -22,13 +22,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const work = join(here, "../../../.cache/rapier-build");
 const source = join(work, "rapier");
 const js = join(source, "bindings/typescript");
-const out = join(work, "out");
+const out = join(here, "../../../vendor/rapier");
 const run = (command, args, cwd = source) => execFileSync(command, args, { cwd, stdio: "inherit" });
 
 rmSync(source, { recursive: true, force: true });
-rmSync(out, { recursive: true, force: true });
 mkdirSync(source, { recursive: true });
-mkdirSync(out, { recursive: true });
 
 log("1. Source");
 run("git", ["init", "--quiet"]);

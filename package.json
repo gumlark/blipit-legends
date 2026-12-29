@@ -11,6 +11,9 @@
   "workspaces": [
     "packages/*"
   ],
+  "resolutions": {
+    "@dimforge/rapier3d-compat": "file:./vendor/rapier"
+  },
   "scripts": {
     "build": "yarn build:help && vite build",
     "build:help": "astro build --root help-site --silent && node scripts/check-help-links.mjs",

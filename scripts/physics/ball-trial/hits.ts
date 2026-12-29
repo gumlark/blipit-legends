@@ -24,9 +24,7 @@ export const hitOf = (
 };
 
 export const loadRapier = async () => {
-  const R = await import(
-    new URL("../../../.cache/rapier-build/out/rapier.mjs", import.meta.url).href
-  );
+  const { default: R } = await import("@dimforge/rapier3d-compat");
   await R.init();
   return R;
 };

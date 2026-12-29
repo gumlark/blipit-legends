@@ -2,7 +2,7 @@
 
 Can Rapier move the ball as well as our own code does (`packages/engine/src/physics/spinningPath.ts`)? Nothing in the game uses this folder. The plan is in `_bmad-output/planning-artifacts/one-physics-world`.
 
-Build Rapier first, see `../rapier-build/README.md`. Then:
+It runs on our own build of Rapier in `vendor/rapier`:
 
 | Command                                                  | What it shows                                                                                         |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
