@@ -145,6 +145,12 @@ const PICTURES: Record<string, Picture> = {
     camera: { angle: 20, metres: 6, height: 1.4, aim: 0.8 },
     fov: 26,
   },
+  face: {
+    title: "Face in the shade of a cap",
+    person: { ...FIELDER, motion: "stand", at: 0.4, params: {}, build: AVERAGE },
+    camera: { angle: 35, metres: 2.2, height: 1.72, aim: 1.66 },
+    fov: 11,
+  },
   behind: {
     title: "Standing player from behind",
     person: { ...FIELDER, motion: "stand", at: 0.4, params: {}, build: HEAVY },
