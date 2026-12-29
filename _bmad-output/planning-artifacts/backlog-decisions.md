@@ -168,6 +168,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **How it moves (13.51):** Links with springs in one picture world. **Turned down:** Making today's hair simply faster or its springs weaker, because it then folds up in a run. Soft ropes, which cost about twice as much. A world for each head, which was slower and kept hair from touching a shoulder.
 - **After it, one by one:** Gear, age, tattoos, the cap, a stance and a walk-up song (21.20 to 21.25).
 
+### Ultra on phones (15.15)
+
+- **Before:** 3.5.0 took Ultra off all phones and tablets, after an iPhone ran out of memory and kept reloading.
+- **Asked:** The owner wants it back on Android, where it looked fine.
+- **Decided:** It comes back there as the player's own choice, because the game now returns with a lighter picture instead of looping. **Replaces** the rule for all phones. iPhones and iPads stay without it, because their browser gives a page less memory.
+
 ### The ballpark and the pitcher's legs (13.55, 25.41)
 
 - **Asked, on the evening of 2026-12-29:** Distances on the wall in left, center and right, as in a real ballpark. And why the pitcher's legs turn into lines from the side.

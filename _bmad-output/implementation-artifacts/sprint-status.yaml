@@ -759,6 +759,11 @@ development_status:
     status: done
     description: "Story 15.14: Merged with PR 672 on 2026-12-29. Needs a real iPhone before a release"
 
+  15-15-ultra-again-on-android-phones-and-tablets:
+    status: backlog
+    priority: P2
+    description: "Story 15.15: Asked for by the owner on 2026-12-29. A follow-up to PR 704. Not on iPhones and iPads"
+
   epic-15-retrospective:
     status: optional
     description: "Epic 15 retrospective"

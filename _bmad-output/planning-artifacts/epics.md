@@ -1056,6 +1056,16 @@ From the ranked list of five researchers, 2026-12-29. On Automatic, `autoQuality
 - **Done when:** A recent iPhone starts on Medium on Automatic. It drops to Low by itself after slow frames or lost graphics, and stays there for that visit. A choice made by hand is never changed. Heat, memory and frame rate are checked for a whole game on a real iPhone before a release. Older phones stay on Low. The sentence "Low turns off shadows" in the settings, which isn't true, is corrected.
 - **Near:** 15.7 and 25.25. **Owner:** Make the 3D picture look real.
 
+### Story 15.15: Ultra again on Android phones and tablets
+
+The owner on 2026-12-29 missed Ultra on an Android phone, where it had looked fine. Version 3.5.0 took it off every phone and tablet, because an iPhone ran out of memory with Ultra at 125% and reloaded again and again. The game has since learned to notice a picture that was too much for a phone, and comes back with a lighter one.
+
+- **Done when:** Android phones and tablets offer Ultra again, as the player's own choice and marked as heavy. Automatic never picks it there. iPhones and iPads stay without it, also an iPad that reports itself as a computer. A device that runs out of memory comes back once, with a lighter picture and a message that says why, and never in a loop. A test covers that. Ultra at 125% was played for a whole game on a real Android phone, with memory, heat and frame rate written down.
+- **The owner also asked:** What Ultra does on fast phones and tablets. The same game gives the answer, with a picture beside High.
+- **Keep in step:** `docs/broadcast/display-settings.md` and the help, which say that phones don't get Ultra.
+- **Order:** After 24.12, which changes the same settings.
+- **Depends on:** 24.12. **Owner:** Make the 3D picture look real
+
 ## Epic 16: Regular game fixes
 
 Fixes for today's engine. Only crashes, lost data and wrong scores are still fixed here, and other gameplay goes into epic 18. What a fix here protects must also hold on the new engine, so it goes on the list in the [new engine PRD](new-engine/prd.md).
