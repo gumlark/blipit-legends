@@ -26,7 +26,7 @@
 - **`@storage/*` alias** — always import from `@storage/db`, `@storage/types`, `@storage/hash`, `@storage/generateId`, `@storage/saveIO`; never relative paths across directories.
 - **`generateId.ts` is the only source of DB IDs** — use `generateTeamId()`, `generatePlayerId()`, `generateSaveId()`. Never `Date.now()` or `Math.random()` for IDs.
 - **`fnv1a` hash from `@storage/hash`** — never reimplement it.
-- **Releases are small and frequent**, one topic per pull request, unfinished work hidden: "Small releases" in [`AGENTS.md`](../AGENTS.md#small-releases). Planning too: split a story into pieces that can each go to players.
+- **Releases are small and frequent**, one topic per pull request, unfinished work hidden: "Small releases" in [`AGENTS.md`](../AGENTS.md#small-releases). The owner decides when one goes live. Planning too: split a story into pieces that can each go to players.
 - **Every package has its own README and docs** (`packages/*/README.md`, `packages/*/docs/`, `help-site/README.md`). Read them before you change the package, and update them in the same pull request. A new package gets a README; `yarn lint` fails without one. What goes in it: `CONTRIBUTING.md`, "Package docs".
 - **Rules for teams, stats and seasons live in `packages/league`** (`@blipit/league`). They get IDs and times handed in, and never touch the database. Files in `src/` that only re-export them are old import paths.
 - **3D drawing code lives in `packages/scene3d`** (`@blipit/scene3d`): models, movements, ballpark, cameras. It imports nothing from the app; `packages/broadcast` reads the game and tells it what to draw. For future package moves, use `docs/repo-layout.md` and the package README in the checked-out branch.
