@@ -20,7 +20,7 @@ import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/conte
 import type { ActorDraft } from "./actorDraft";
 import type { Assembly } from "./assemble";
 import { giveSigns, ROW } from "./catcherSigns";
-import { neverWindsUp } from "./pitchingForm";
+import { deliveryOf } from "./pitchingForm";
 import { pitchSounds } from "./pitchSounds";
 import {
   DAYLIGHT,
@@ -144,8 +144,7 @@ export const deliver = (
   const pitcher = draft.get("P");
   const catcher = draft.get("C");
   const runnersOn = event.before.baseLayout.some(Boolean);
-  const motion =
-    runnersOn || neverWindsUp(personOf(pitcher.track)) ? "pitch_stretch" : "pitch_windup";
+  const motion = runnersOn ? "pitch_stretch" : deliveryOf(personOf(pitcher.track));
   const lead = getMotionInfo(motion).markers.release ?? 1.2;
   const release = assembly.ready + vary.range(0.5, 1.1) + lead;
 
