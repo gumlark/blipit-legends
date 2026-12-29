@@ -301,7 +301,6 @@ describe("SeasonHomePage", () => {
   });
 
   it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
-    vi.stubGlobal("confirm", () => true);
     games = [makeOwnGame("sg_1", 0)];
     openSeason("ct_mine");
     vi.mocked(mayReplayLeftGames).mockResolvedValue(false);

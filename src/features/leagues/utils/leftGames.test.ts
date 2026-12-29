@@ -28,9 +28,9 @@ describe("mayReplayLeftGames", () => {
   const progress = (pitchKey: number) =>
     ({ stateSnapshot: { state: { pitchKey } } }) as SeasonGameProgress;
   const left = (...ids: string[]) =>
-    vi.mocked(readSeasonGameProgress).mockImplementation((id) =>
-      ids.includes(id) ? progress(4) : null,
-    );
+    vi
+      .mocked(readSeasonGameProgress)
+      .mockImplementation((id) => (ids.includes(id) ? progress(4) : null));
 
   beforeEach(() => {
     ask.mockReset().mockResolvedValue(false);
