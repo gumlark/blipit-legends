@@ -3,6 +3,8 @@ import type { MotionName } from "@blipit/scene3d/motion/types";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -78,13 +80,17 @@ const showGame = async (
   seed: number,
   look: (script: PlayScript, event: PlayEvent) => void,
 ): Promise<void> => {
-  const game = startEngineGame(seed);
+  const game = startEngineGame(seed, {}, await loadGameEngine());
   const all = new Map<number, PlayEvent>();
   game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
   let stage: Stage | null = null;
   for (const event of [...all.values()].sort((a, b) => a.seq - b.seq)) {
     await takeTurn();
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
+    const script = buildPlayScript(event, {
+      stage,
+      pacing: "realistic",
+      movement: currentMovement,
+    });
     stage = stageAfter(script);
     measureSteppingOff(script);
     look(script, event);

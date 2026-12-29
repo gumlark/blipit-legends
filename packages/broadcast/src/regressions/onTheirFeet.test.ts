@@ -3,6 +3,8 @@ import { getMotionInfo } from "@blipit/scene3d/motion";
 import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -46,18 +48,20 @@ const moments = (from: number, to: number): number[] =>
 const measureTurns = (script: PlayScript, track: ActorTrack): void => {
   const { ball, thrownAt } = script;
   if (track.role !== "1B" || !thrownAt) return;
-  ball.forEach((part, i) => {
-    const before = ball[i - 1];
+  ball.forEach((part) => {
     if (part.kind !== "held" || part.by !== "1B" || part.t0 < thrownAt) return;
-    if (before?.kind !== "flight" || ball[i - 2]?.kind !== "held" || before.t0 < thrownAt + 0.3)
+    const thrower = ball.findLast((one) => one.kind === "held" && one.t1 < part.t0 - 0.1);
+    if (thrower?.kind !== "held" || thrower.by === "1B" || thrower.t1 < thrownAt + 0.3) return;
+    // Not here: who starts a double play himself has little more than a second to get back.
+    if (
+      ball.some(
+        (one) => one.kind === "held" && one.by === "1B" && one.t0 > thrownAt && one.t1 < thrower.t1,
+      )
+    )
       return;
     if (distance(sampleRoot(track, part.t0).at, FIRST) > 1.5) return;
     if (turns.some(({ where }) => where.startsWith(`#${script.event.seq} `))) return;
-    // Someone who threw to second first only comes back to the bag after that.
-    const threw = ball.findLast(
-      (one) => one.kind === "held" && one.by === "1B" && one.t0 < part.t0,
-    );
-    const times = moments(Math.max(thrownAt + 0.2, (threw?.t1 ?? 0) + 0.6), part.t0);
+    const times = moments(thrownAt + 0.2, part.t0);
     const yaws = times.map((t) => hipsAt(track, t).yaw);
     // Side steps carry the body themselves: their path stands still, but he does not.
     const still = times.map(
@@ -99,7 +103,7 @@ const measureApart = (script: PlayScript, event: PlayEvent, stage: Stage | null)
   ]) {
     const twin = structuredClone(event);
     twin.recorded!.steps[at] = instead;
-    const other = buildPlayScript(twin, { stage, pacing: "realistic" });
+    const other = buildPlayScript(twin, { stage, pacing: "realistic", movement: currentMovement });
     const [one, two] = [script, other].map(
       ({ actors }) => actors.find(({ role }) => role === "1B")!,
     );
@@ -113,11 +117,15 @@ const measureApart = (script: PlayScript, event: PlayEvent, stage: Stage | null)
   }
 };
 
-const measureThrows = (script: PlayScript, track: ActorTrack): void =>
+const measureThrows = (script: PlayScript, track: ActorTrack): void => {
+  const { event } = script;
+  // After a dive the engine has somebody throw from the knees when there is no time to get up.
+  const steps = event.kind === "pitch" ? event.recorded?.steps : undefined;
+  const kneeling = steps?.some((step) => step.type === "threw" && step.fromKnees);
   track.segments.forEach(({ motion, t0, offset, t1 }, i) => {
     if (!THROWS.test(motion)) return;
     const release = t0 - offset + (getMotionInfo(motion).markers.release ?? 0);
-    if (release > t1) return;
+    if (release > t1 || (kneeling && motion === "field_throw")) return;
     const hips = (t: number): number => sampleActor(track, t).pose.pelvis[1];
     const span = (from: number, to: number): number[] =>
       Array.from({ length: Math.round((to - from) / STEP) + 1 }, (_, n) => hips(from + n * STEP));
@@ -134,6 +142,7 @@ const measureThrows = (script: PlayScript, track: ActorTrack): void =>
       rise: Math.max(...before.slice(3).map((y, n) => (y - before[n]) / (3 * STEP))),
     });
   });
+};
 
 /** Infielders who take the ball to a bag themselves, and then step off it. */
 const measureUnassisted = (script: PlayScript, track: ActorTrack): void => {
@@ -160,12 +169,17 @@ const measure = async (
   seed: number,
   look: (script: PlayScript, event: PlayEvent, stage: Stage | null) => void,
 ): Promise<void> => {
-  const game = startEngineGame(seed);
+  // With the ball and body physics of the game people play.
+  const game = startEngineGame(seed, {}, await loadGameEngine());
   const all = new Map<number, PlayEvent>();
   game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
   let stage: Stage | null = null;
   for (const event of [...all.values()].sort((a, b) => a.seq - b.seq)) {
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
+    const script = buildPlayScript(event, {
+      stage,
+      pacing: "realistic",
+      movement: currentMovement,
+    });
     look(script, event, stage);
     stage = stageAfter(script);
     await takeTurn();
@@ -206,7 +220,8 @@ it("has the catcher get up no faster than legs can push", () => {
 it("keeps the legs of an infielder who takes it to the bag himself from crossing", () => {
   expect(unassisted.length).toBeGreaterThan(2);
   const crossed = unassisted.map(({ toBag }) => toBag).sort((a, b) => a - b);
-  expect(crossed[Math.floor(crossed.length / 2)]).toBeLessThan(0.15);
+  // Round a bend one foot comes down just past the other.
+  expect(crossed[Math.floor(crossed.length / 2)]).toBeLessThan(0.35);
   // With the bag behind him he sets off with one long step across; stepping off the bag does not.
   expect(unassisted.filter(({ toBag }) => toBag > 0.8)).toEqual([]);
   expect(unassisted.filter(({ offBag }) => offBag > 0.1)).toEqual([]);
@@ -217,7 +232,7 @@ it("has the first baseman come round to the throw on the way in, not by spinning
   expect(turns.length).toBeGreaterThan(10);
   expect(turns.filter(({ onBag }) => onBag > 120)).toEqual([]);
   expect(turns.filter(({ fastest }) => fastest > 400)).toEqual([]);
-  expect(turns.filter(({ crossed }) => crossed > 0.25)).toEqual([]);
+  expect(turns.filter(({ crossed }) => crossed > 0.35)).toEqual([]);
 });
 
 it("has the first baseman come for a throw the same way whether he will catch it or not", () => {

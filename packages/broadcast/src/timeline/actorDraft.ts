@@ -569,11 +569,20 @@ export class ActorDraft {
 
   /** Blends the last strides of a run into the facing wanted on arrival. */
   settleFacing(t: number, yaw: number, seconds = 0.45): void {
+    // The first key at a slide's exit belongs to the old stance. Rotating
+    // it swings the outgoing hips around the takeoff spot several metres away.
+    const skid = this.track.segments.findLast(
+      (s) => s.t0 < t && (s.motion === "field_slide" || s.motion === "field_dive"),
+    );
+    const from = Math.max(t - seconds, skid?.t1 ?? -Infinity);
     // What is left at the end is spread over the strides before, so that a bend never turns it round.
     const left = turnBy(0, yaw - this.where(t).yaw, 1);
-    this.track.path = this.track.path.map((k) =>
-      k.t > t - seconds && k.t <= t && k.yaw !== undefined
-        ? { ...k, yaw: k.yaw + left * (1 - (t - k.t) / seconds) }
+    this.track.path = this.track.path.map((k, i, path) =>
+      k.t >= from &&
+      k.t <= t &&
+      k.yaw !== undefined &&
+      (!skid || k.t !== skid.t1 || path[i + 1]?.t !== k.t)
+        ? { ...k, yaw: k.yaw + left * (1 - (t - k.t) / Math.max(0.001, t - from)) }
         : k,
     );
   }
