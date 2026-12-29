@@ -12,6 +12,7 @@ import Icon from "@shared/components/Icon";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 
 import { SrOnly } from "../LineScore/styles";
+import BuntControl from "./BuntControl";
 import { NotifBadge, Select, SubButton, ToggleLabel } from "./styles";
 
 type Props = {
@@ -177,6 +178,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
           </ToggleLabel>
         )}
         <GameStrategyPicker strategy={strategy} onChange={onStrategyChange} />
+        {gameStarted && !gameOver && <BuntControl key={managedTeam} side={managedTeam} />}
         {gameStarted && !gameOver && (
           <SubstitutionButton
             managedTeam={managedTeam}

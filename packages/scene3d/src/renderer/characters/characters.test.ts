@@ -3,9 +3,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   type Bone,
+  Box3,
   type Mesh,
   type MeshStandardMaterial,
   Quaternion,
+  Raycaster,
   ShaderLib,
   type SkinnedMesh,
   Texture,
@@ -17,6 +19,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { Physique } from "../../motion/physique";
 import rest from "../../motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "../../motion/types";
+import { DUGOUT, dugoutCentre, offsetPoint, wallAt } from "../ballpark/layout";
+import { STATIONS } from "../cameras/stations";
 import type { CharacterLibrary, CharacterSpec } from "../types";
 import { loadCharacterLibrary } from ".";
 import { alongArm, assemble, DECAL_RECTS, decalAt } from "./assemble";
@@ -40,6 +44,7 @@ import { contrasting, createOutfit, letterColor, trimmingOf } from "./outfit";
 import people from "./people.json";
 import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
 import { applyShapes } from "./shape";
+import { shelfGloves } from "./shelfGloves";
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const LEVELS: Level[] = ["near", "mid", "far"];
@@ -133,6 +138,112 @@ it("fits every native TV kit into eight vertex buffers without changing the rig 
   } finally {
     native.dispose();
   }
+});
+
+it("puts native dugout gloves on the shelf within eight vertex buffers", async () => {
+  const { playerNodes } = await import("../ballpark/previewNodes");
+  const native = await loadCharacterLibrary({ quality: "high", baseUrl: "/" }, playerNodes);
+  const places = [{ base: [0, 0, 0], yaw: 0, pose: "pocket", tone: 0 }] as const;
+  try {
+    const mesh = native.shelfGloves!(places)!;
+    const original = library.shelfGloves!(places)!;
+    const streams = new Set(
+      Object.values(mesh.geometry.attributes).map((a) => ("data" in a ? a.data : a)),
+    );
+    expect(streams.size).toBeLessThanOrEqual(8);
+    expect("isNodeMaterial" in mesh.material).toBe(true);
+    expect(mesh.material.opacity).toBe(1);
+    expect(mesh.geometry.index!.count).toBe(original.geometry.index!.count);
+    for (const made of [mesh, original]) {
+      made.geometry.dispose();
+      made.material.dispose();
+    }
+  } finally {
+    native.dispose();
+  }
+});
+
+describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, %s out", (pose) => {
+  it.each(["ultra", "high", "medium", "low"] as const)(
+    "rests the player model on both shelves at %s",
+    (quality) => {
+      const model = assets.levels
+        .get(quality === "low" || quality === "medium" ? "mid" : "near")!
+        .get("glove")!;
+      const places = ([0, 1] as const).map((team) => {
+        const mid = dugoutCentre(team);
+        const [x, z] = offsetPoint(mid, DUGOUT.back - 0.16);
+        const wall = wallAt(mid);
+        return {
+          base: [x, 1.49, z] as const,
+          yaw: Math.atan2(-wall.nx, -wall.nz),
+          pose,
+          tone: team * 0.8,
+        };
+      });
+      const mesh = shelfGloves(assets, quality, places)!;
+      const { geometry, material } = mesh;
+      const { position, color, trim, uv } = geometry.attributes;
+      expect(material.normalMap).toBe(assets.textures.kitNormal);
+      expect(geometry.index!.count).toBe(model.index.length * places.length);
+      expect(geometry.hasAttribute("skinWeight")).toBe(false);
+      expect(position.count).toBe(2 * model.count);
+      expect(color.getX(0)).not.toBe(color.getX(model.count));
+      for (const [team, place] of places.entries()) {
+        const base = new Vector3(...place.base);
+        const bounds = new Box3();
+        const support = new Box3();
+        const first = team * model.count;
+        const hide = color.array.slice(3 * first, 3 * (first + model.count));
+        const reds = hide.filter((_, i) => i % 3 === 0);
+        expect(Math.min(...reds)).toBeLessThan(Math.max(...reds) * 0.4);
+        expect(trim.getX(first)).not.toEqual(color.getX(first));
+        expect(uv.array.slice(2 * first, 2 * (first + model.count))).toEqual(model.uv);
+        for (let i = first; i < first + model.count; i++) {
+          const point = new Vector3()
+            .fromBufferAttribute(position, i)
+            .sub(base)
+            .applyAxisAngle(new Vector3(0, 1, 0), -place.yaw);
+          bounds.expandByPoint(point);
+          if (point.y < 0.003) support.expandByPoint(point);
+        }
+        expect(bounds.min.y).toBeCloseTo(0, 5);
+        expect(support.max.x - support.min.x).toBeGreaterThan(0.06);
+        expect(support.max.z - support.min.z).toBeGreaterThan(0.06);
+        // A cubby has 32 cm of depth and 31 cm between the boards.
+        expect(Math.max(-bounds.min.z, bounds.max.z)).toBeLessThan(0.16);
+        // Empty gloves sit well below the neighbouring 22 cm helmet crowns.
+        expect(bounds.max.y).toBeLessThan(0.18);
+        expect(Math.max(-bounds.min.x, bounds.max.x)).toBeLessThan(0.155);
+        expect(bounds.max.x - bounds.min.x).toBeGreaterThan(bounds.max.y);
+        const camera = new Vector3().fromArray(
+          team === 0 ? STATIONS.low_first : STATIONS.low_third,
+        );
+        const ray = new Raycaster(
+          camera,
+          base
+            .clone()
+            .add(new Vector3(0, 0.1, 0))
+            .sub(camera)
+            .normalize(),
+        );
+        const hit = ray.intersectObject(mesh)[0]!;
+        expect(hit.face!.a).toBeGreaterThanOrEqual(first);
+        expect(hit.face!.a).toBeLessThan(first + model.count);
+      }
+      geometry.dispose();
+      material.dispose();
+    },
+  );
+});
+
+it("skips a missing equipment model without changing the player library", () => {
+  expect(
+    shelfGloves({ ...assets, levels: new Map() }, "high", [
+      { base: [0, 0, 0], yaw: 0, pose: "pocket", tone: 0 },
+    ]),
+  ).toBeNull();
+  expect(library.shelfGloves?.([])).toBeNull();
 });
 
 describe("shipped models", () => {

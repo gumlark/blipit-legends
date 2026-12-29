@@ -16,6 +16,7 @@ import {
   leaveForAnotherApp,
   lineOnAir,
   linesAskedWhileAway,
+  type Recording,
   serveStudioVoices,
   skipDrawing,
   type Spoken,
@@ -52,6 +53,10 @@ const open3DNewGame = async (page: Page, settings: object = {}, pace?: number): 
 /** Imports the teams each time, because the fixture's are not listed after a reload. */
 const goToNewGame = async (page: Page): Promise<void> => {
   await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+  await chooseMatchup(page);
+};
+
+const chooseMatchup = async (page: Page): Promise<void> => {
   await page.getByTestId("home-new-game-button").click();
   await page.getByTestId("seed-input").fill("booth");
   await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("", {
@@ -182,6 +187,73 @@ const studioGame = async (
   await hearMore(page, 1);
   return { download, panel: await openSettings(page) };
 };
+
+test.describe("Recorded announcers", { tag: "@desktop-only" }, () => {
+  test("only a finished welcome advances Jim's take in the next game", async ({
+    page,
+    context,
+  }) => {
+    const walt = "a05fde681259";
+    const waltAlternate = "e8d3300ef1ed";
+    const jim = "5c0461ca4abb";
+    const jimAlternate = "411518f990b6";
+    // The game ID varies even with a fixed seed. Offer just this exchange from the real
+    // manifest, including its actual alternates. The browser still fetches and decodes the MP3s.
+    await context.route("**/broadcast/booth/manifest.json", async (route) => {
+      const response = await route.fetch();
+      const list = (await response.json()) as {
+        clips: Record<"play_by_play" | "color", Record<string, string>>;
+      };
+      const only = (lines: Record<string, string>, file: string) =>
+        Object.fromEntries(Object.entries(lines).filter(([, stem]) => stem === file));
+      const clips = {
+        play_by_play: only(list.clips.play_by_play, walt),
+        color: only(list.clips.color, jim),
+      };
+      await route.fulfill({ json: { ...list, clips } });
+    });
+    await skipDrawing(page);
+    await installVoices(page, undefined, { recordings: true });
+    await enter3D(page, { pacing: "realistic", captions: true });
+    await resetAppState(page);
+    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+
+    // Go Home within the app. Reloading the document would reset both the rotation and the log.
+    const heard = async () => (await spokenLines(page)).map((line) => line.recording ?? line.by);
+    const expected: Recording[] = [];
+    const welcome = async (setup: string, file: string, leaveEarly = false) => {
+      await chooseMatchup(page);
+      await playBall(page);
+      const reply: Recording = { file };
+      expected.push({ file: setup, end: "finished" }, reply);
+      const caption = page.getByTestId("broadcast-caption");
+      await expect(caption.locator("strong")).toHaveText("Jim", { timeout: 30_000 });
+      await expect.poll(heard, { timeout: 5000 }).toEqual(expected);
+      await expect(caption).toContainText(
+        "Good to be here, Walt. I've got my scorecard, I've got my peanuts, I'm ready.",
+      );
+      if (leaveEarly) await pause(page);
+      reply.end = leaveEarly ? "stopped" : "finished";
+      await expect.poll(heard, { timeout: 10_000 }).toEqual(expected);
+      await page.getByTestId("back-to-home-button").click();
+      await expect(page.getByTestId("home-screen")).toBeVisible();
+    };
+
+    // Walt always finishes. Jim's interruption should only affect Jim's next take.
+    await welcome(walt, jim, true);
+    // The real voice falls back after 250 ms. Give it the two saved takes so the rotation
+    // assertion doesn't depend on the preview server winning that race on a busy runner.
+    await page.evaluate(
+      async (takes) => {
+        const cache = await caches.open("ballgame-broadcast-booth");
+        await cache.addAll(takes.map((name) => `/broadcast/booth/${name}.mp3`));
+      },
+      [waltAlternate, jimAlternate],
+    );
+    await welcome(waltAlternate, jim);
+    await welcome(walt, jimAlternate);
+  });
+});
 
 test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
   test("a pause holds the line, and resuming says it again", async ({ page }) => {

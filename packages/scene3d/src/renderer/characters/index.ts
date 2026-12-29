@@ -1,9 +1,12 @@
+import { type BufferGeometry, type Material, type Mesh, NormalBlending } from "three";
+
 import type { Character, LoadCharacterLibrary } from "../types";
 import { disposeAssets, loadCharacterAssets } from "./assets";
 import { Casting, type Look, VETERAN_FACES } from "./casting";
 import { type CharacterMaterials, createCharacter } from "./character";
 import { createIdentity } from "./identity";
 import people from "./people.json";
+import { shelfGloves } from "./shelfGloves";
 import { disposePores } from "./skinMaterial";
 import { TeamMarks } from "./teamMarks";
 
@@ -51,6 +54,21 @@ export const loadCharacterLibrary = async (
   };
 
   return {
+    shelfGloves: (places) => {
+      const mesh: Mesh<BufferGeometry, Material> | null = shelfGloves(
+        assets,
+        options.quality,
+        places,
+      );
+      if (!mesh || !materials) return mesh;
+      mesh.material.dispose();
+      materials.prepareGeometry?.(mesh.geometry);
+      mesh.material = materials.kit(assets.textures, null, [0, 0, 0], null);
+      // They stay on the shelf, so a camera move smears them like the rest of the park.
+      mesh.material.blending = NormalBlending;
+      mesh.material.opacity = 1;
+      return mesh;
+    },
     create: (spec) => {
       const look = casting.lookOf(spec);
       const own = assets.faces.has(look.face);

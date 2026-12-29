@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { ANNOUNCERS } from "../../booth/index";
 import type { BoothLine } from "../../booth/types";
+import { useReadingArea } from "../useReadingArea";
 import { Bars, Line, Matchup, OnAir, Set, Speaker } from "./styles";
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
   /** Plays go by quicker than anyone can call them. */
   tooFast: boolean;
   reducedMotion: boolean;
+  larger?: boolean;
   game: readonly [string, string];
   /** The cards of the introductions are up, in the corner under the words. */
   pregame: boolean;
@@ -25,6 +27,7 @@ const RadioScreen: React.FunctionComponent<Props> = ({
   state,
   tooFast,
   reducedMotion,
+  larger = false,
   game,
   pregame,
 }) => {
@@ -32,6 +35,9 @@ const RadioScreen: React.FunctionComponent<Props> = ({
   const [last, setLast] = React.useState(caption);
   if (caption && caption !== last) setLast(caption);
   const line = caption ?? (tooFast ? null : last);
+  const lineRef = useReadingArea<HTMLParagraphElement>(
+    line ? `${larger}:${line.speaker}:${line.text}` : null,
+  );
   const onAir = state === "live";
   return (
     <Set data-testid="radio-screen" $introducing={pregame}>
@@ -46,8 +52,10 @@ const RadioScreen: React.FunctionComponent<Props> = ({
       </Bars>
       {line && (
         <>
-          <Speaker>{ANNOUNCERS[line.speaker].full}</Speaker>
-          <Line data-testid="radio-line">{line.text}</Line>
+          <Speaker $larger={larger}>{ANNOUNCERS[line.speaker].full}</Speaker>
+          <Line ref={lineRef} $larger={larger} data-testid="radio-line">
+            {line.text}
+          </Line>
         </>
       )}
       {!line && tooFast && onAir && (

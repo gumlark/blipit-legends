@@ -45,6 +45,8 @@ const BUMP_READ = "vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 
 
 /** What sets one of the two materials apart, as pieces of its fragment shader. */
 export interface Surface {
+  /** Shared equipment on the bench follows the park during camera motion. */
+  stationary?: boolean;
   name: string;
   uniforms: Record<string, IUniform>;
   /** Uniforms and varyings. */
@@ -79,7 +81,7 @@ const spelled = (shader: string): string =>
 
 export const applySurface = (material: MeshStandardMaterial, surface: Surface): void => {
   const { name, uniforms, head, light, color, rough, metal, bumps, vertex, also = [] } = surface;
-  movesByItself(material);
+  if (!surface.stationary) movesByItself(material);
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader

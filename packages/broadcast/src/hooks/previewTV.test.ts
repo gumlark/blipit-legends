@@ -51,6 +51,7 @@ beforeEach(() => {
   mocks.create.mockReset().mockImplementation(async () => ({
     dispose: vi.fn(),
     setReducedMotion: vi.fn(),
+    setResolution: vi.fn(),
   }));
 });
 

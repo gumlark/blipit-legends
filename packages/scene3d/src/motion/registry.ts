@@ -56,6 +56,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   bat_swing: batting.batSwing,
   bat_take: batting.batTake,
   bat_bunt: batting.batBunt,
+  bat_bunt_recover: afterSwing.batBuntRecover,
   bat_recover: afterSwing.batRecover,
   bat_bunt_run: afterSwing.batBuntRun,
   bat_drop_run: batting.batDropRun,

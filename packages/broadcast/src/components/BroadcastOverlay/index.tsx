@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
 import { useGameContext } from "@feat/gameplay/context/index";
@@ -21,6 +22,7 @@ import { useGraphicQueue } from "../graphics/useGraphicQueue";
 import { HighlightCaption, HighlightsBar } from "../Highlights";
 import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
+import MatchupStrip from "../MatchupStrip";
 import MorePanel from "../MorePanel";
 import PromoCard from "../PromoCard";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
@@ -39,12 +41,14 @@ import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
 import { useHasKeyboard } from "../useHasKeyboard";
 import { useIdleControls } from "../useIdleControls";
+import { useReadingArea } from "../useReadingArea";
 import { useShortcuts } from "../useShortcuts";
 import ViewActions from "../ViewActions";
 import { watchRow } from "../watchRow";
 import {
   BugSlot,
   Caption,
+  CaptionLane,
   FieldSlot,
   FinalSlot,
   Frame,
@@ -71,6 +75,7 @@ const spaceTagText = (unsaved: readonly Unsaved[]): string => {
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   field,
+  matchupDock,
   viewDock,
   teams,
   revealed,
@@ -123,7 +128,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
-  const liveView = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
+  const thirdOut = playOnAir && revealed ? thirdOutView(revealed) : null;
+  const heldPlay = thirdOut ? revealed : null;
+  const liveView = thirdOut ?? scorebugView(state);
   const past = highlights ? (highlights.clip.script.event as Highlight) : null;
   const view = highlights && past ? scorebugThen(past, highlights.clip.revealed) : liveView;
 
@@ -131,6 +138,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
   const showFinal =
     state.gameOver && !graphic && !replaying && !autoReplay && hiddenFinal !== gameKey;
+  const fieldCovered = deciding || panel !== null || showFinal;
 
   const hasKeyboard = useHasKeyboard();
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -288,13 +296,42 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   };
   const panelTitle = panel ? titles[panel] : "";
 
+  const speaking = settings.captions && caption && !floating?.failed;
+  const callRef = useReadingArea<HTMLParagraphElement>(
+    speaking && (field || !onRadio)
+      ? `${settings.captionSize}:${caption.speaker}:${caption.text}`
+      : null,
+  );
+  const call = speaking && (
+    <Caption
+      ref={callRef}
+      $larger={settings.captionSize === "larger"}
+      data-testid={field ? "classic-caption" : "broadcast-caption"}
+    >
+      <strong>{ANNOUNCERS[caption.speaker].first}</strong>
+      {caption.text}
+    </Caption>
+  );
+
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
       <PlayAnnouncer />
+      {matchupDock &&
+        !state.gameOver &&
+        createPortal(
+          <MatchupStrip
+            view={liveView}
+            lineup={heldPlay?.before ?? state}
+            totals={heldPlay?.after ?? state}
+          />,
+          matchupDock,
+        )}
       {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug
+            field={!!field}
+            covered={fieldCovered}
             view={view}
             teams={teams}
             teamNames={state.teamLabels}
@@ -314,10 +351,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           )}
         </BugSlot>
         {field && (
-          <FieldSlot
-            $covered={deciding || panel !== null || showFinal}
-            inert={deciding || panel !== null || showFinal}
-          >
+          <FieldSlot $covered={fieldCovered} inert={fieldCovered}>
             {field}
           </FieldSlot>
         )}
@@ -408,11 +442,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             </Panel>
           )}
         </SideSlot>
-        {settings.captions && (!onRadio || !!field) && caption && !floating?.failed && (
-          <Caption data-testid={field ? "classic-caption" : "broadcast-caption"}>
-            <strong>{ANNOUNCERS[caption.speaker].first}</strong>
-            {caption.text}
-          </Caption>
+        {field ? (
+          <CaptionLane data-testid="field-caption-space" $busy={deciding || inFront}>
+            {call}
+          </CaptionLane>
+        ) : (
+          !onRadio && call
         )}
         {floating?.failed && (
           <Caption role="alert">This browser could not open the floating window.</Caption>

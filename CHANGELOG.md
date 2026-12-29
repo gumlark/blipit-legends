@@ -2,6 +2,25 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.3.0
+
+- You can make captions larger and reduce motion in Broadcast settings on TV and Radio.
+- In Manager Mode, you can call a sacrifice bunt between pitches and cancel it before the pitcher starts the next delivery.
+- Change 3D resolution in Broadcast settings under Picture. You can sharpen the field or lighten the load on your device without shrinking the score or captions.
+- The play-by-play identifies a missed bunt and keeps the bunt sign private when the batter takes the pitch.
+- A batter no longer gets sacrifice credit when a teammate is forced or tagged out at the next base on a bunt, even if another runner advances.
+- Batters square up with the barrel raised and bend their knees for low bunts. A foul bunt for strike three now shows the umpire's call and the batter leaving the box.
+- On TV, a batter rounding first after a throw gets away now steps on the bag at the recorded touch and keeps running toward second.
+- Incomplete game links now lead to saved games, Leagues or a new game. You can also go straight to Leagues when a result is missing.
+
+## 3.2.0
+
+- You can turn off visit counting and screen recording on the home screen. You can also allow anonymous visit counts without sharing a recording.
+- If you reopen Saves while loading a game, the Save button waits until that game is ready. This keeps you from saving the previous game by mistake.
+- If you try 3D for the first time while offline, you can switch to it after reconnecting without reloading your game.
+- On phones, the batter, pitcher and pitch count stay on screen with the third out until the scoreboard changes sides.
+- Keep the Radio field steady when captions change, runner names expand or you select a player.
+
 ## 3.1.0
 
 - Pitchers can throw to a base before delivering a pitch. Runners can dive back, get tagged out or advance on a miss. A failed third pickoff attempt can award a base.

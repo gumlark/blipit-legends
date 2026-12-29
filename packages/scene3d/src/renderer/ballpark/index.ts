@@ -1,7 +1,7 @@
 import { Group, type Material, Mesh, OrthographicCamera, type Texture } from "three";
 
 import { createContactLayer } from "../scene/contactShadows";
-import type { Ballpark, CreateBallpark, QualityLevel } from "../types";
+import type { Ballpark, CreateBallpark, QualityLevel, ShelfGlove } from "../types";
 import { buildBowl } from "./bowl";
 import { createCrowd } from "./crowd";
 import { type CrowdLibrary, loadCrowd, loadNeighbours } from "./crowd/library";
@@ -122,7 +122,8 @@ const assemble = (
   // The low tier skips the heavy stands in the shadow map. Separate out
   // the dugout ceilings and walls so the equipment under them still sits in shade.
   const shelter = quality === "low" ? new MeshBuilder() : builders.masonry;
-  buildDugouts(teams, { ...builders, masonry: shelter }, design);
+  const gloves: ShelfGlove[] = [];
+  buildDugouts(teams, { ...builders, masonry: shelter, gloves }, design);
   const fences = own(createFences(design, sheet, builders.painted, builders.metal));
   const inStands = atmosphere.floodlights > 0.8 ? 0.62 : 1;
   const neighbours = () => loadNeighbours(options.baseUrl, anisotropy);
@@ -188,6 +189,15 @@ const assemble = (
 
   let still = false;
   const park: Ballpark = {
+    stockDugouts(library) {
+      if (!gloves.length || !library.shelfGloves) return;
+      const mesh = library.shelfGloves(gloves);
+      if (!mesh) return;
+      own(mesh.geometry);
+      own(mesh.material);
+      root.add(mesh);
+      gloves.length = 0;
+    },
     update: (time, _dt, camera) => {
       camera.updateMatrixWorld();
       lighting.update(camera);

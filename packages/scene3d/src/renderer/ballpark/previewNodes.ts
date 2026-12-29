@@ -4,6 +4,7 @@ import {
   DoubleSide,
   InterleavedBuffer,
   InterleavedBufferAttribute,
+  Vector3,
   Vector4,
 } from "three";
 import {
@@ -193,7 +194,7 @@ export const playerNodes: CharacterMaterials = {
         crest.a.mul(shown.z).mul(onChest).mul(outside).mul(inside.x).mul(inside.y),
       );
     }
-    const amount = uniform(dirt.amount.value);
+    const amount = uniform(dirt?.amount.value ?? new Vector3());
     const worn = smoothstep(0, 0.4, amount.x).mul(smoothstep(0.08, 0.6, rest.y).oneMinus());
     const hip = smoothstep(0, 0.75, amount.y).mul(
       smoothstep(0.05, 0.28, abs(rest.y.sub(0.88))).oneMinus(),

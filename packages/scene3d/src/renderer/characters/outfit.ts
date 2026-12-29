@@ -118,6 +118,12 @@ const pieces = (spec: CharacterSpec, identity: Identity) => {
   return { skin, kit };
 };
 
+/** Rawhide laces take on the color of the leather around them. */
+export const glovePaint = (base: number): Paint => ({
+  base,
+  trim: new Color(base).lerp(new Color(0xc9a878), 0.3).getHex(),
+});
+
 export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit => {
   const umpire = spec.kind === "umpire" || !spec.look;
   const primary = umpire ? BLACK : parseColor(spec.look!.primary, 0x1f3a68);
@@ -141,8 +147,7 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
 
   const batting = { club: primary, black: BLACK, light: 0xdededb }[identity.battingGloveShade];
 
-  // Rawhide laces take on the color of the leather around them.
-  const laces = new Color(identity.leather).lerp(new Color(0xc9a878), 0.3).getHex();
+  const leather = glovePaint(identity.leather);
 
   return {
     ...pieces(spec, identity),
@@ -164,8 +169,8 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
       cap: { base: primary, trim: accent, rough: 0.92 },
       bill: { base: primary, trim: primary, rough: 0.92 },
       button: { base: primary, trim: primary, rough: 0.92 },
-      glove: { base: identity.leather, trim: laces },
-      lace: { base: identity.leather, trim: laces },
+      glove: leather,
+      lace: leather,
       helmet: { base: primary, trim: accent, rough: 0.3 },
       lining: { base: 0x1b1c1f, trim: 0x1b1c1f, rough: 0.95 },
       pad: { base: primary, trim: accent },

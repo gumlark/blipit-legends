@@ -334,51 +334,67 @@ export const batTake: ClipBuilder = ({ style }) => {
   };
 };
 
+/** Both exits from a bunt start with the same square, feet and two-handed grip. */
+export const BUNT_END = {
+  pelvis: [0.05, 0.8, 0],
+  hips: [58, 16, 0],
+  chest: [12, 12, 2],
+  footL: [0.36, 0, 0, 62, 0],
+  footR: [-0.36, 0, 0.09, 52, 32],
+  armL: hand("l", [0.05, -0.3, 0.3], { elbow: [0.7, -0.7, -0.2] }),
+  armR: hand("r", [0.05, -0.2, 0.4], { elbow: [0.6, -0.8, -0.2] }),
+  bat: [0.12, 0.86, 0.34, 0.3, 0.3, 0.88, 0.42],
+  onBat: [1, 1],
+  look: [4, 0, 2],
+} as const;
+
 export const batBunt: ClipBuilder = ({ style }) => {
   const s = stance(style);
   const c = 0.75;
-  const show = [0.14, 0.84, 0.36, 0.3, 0.2, 0.9, 0.42];
+  const show = [0.14, 1.02, 0.36, 0.22, 0.12, 0.96, 0.42];
   return {
     duration: 1.2,
     loop: false,
     markers: { contact: c },
     reach: { marker: "contact", with: "bat", before: 0.28, after: 0.2 },
-    pelvis: [key(0, s.pelvis), [0.42, 0.04, 0.8, 0.0], [c, 0.05, 0.77, 0.02], [1.2, 0.05, 0.8, 0]],
-    hips: [key(0, s.hips), [0.4, 58, 18, 0], [c, 60, 20, 2], [1.2, 58, 16, 0]],
-    chest: [key(0, s.chest), [0.42, 14, 14, 4], [c, 14, 16, 6], [1.2, 12, 12, 2]],
-    look: [
-      [0, ...PITCHER],
-      [0.5, ...PITCHER],
-      [c, 1.0, 0.8, 0.95],
-      [1.2, 4, 0, 2],
+    pelvis: [
+      key(0, s.pelvis),
+      [0.42, 0.04, 0.8, 0.0],
+      [c, 0.05, 0.77, 0.02],
+      key(1.2, BUNT_END.pelvis),
     ],
+    hips: [key(0, s.hips), [0.4, 58, 18, 0], [c, 60, 20, 2], key(1.2, BUNT_END.hips)],
+    chest: [key(0, s.chest), [0.42, 14, 14, 4], [c, 14, 16, 6], key(1.2, BUNT_END.chest)],
+    look: [[0, ...PITCHER], [0.5, ...PITCHER], [c, 1.0, 0.8, 0.95], key(1.2, BUNT_END.look)],
     armL: [
       [0, batArmL],
-      [0.4, hand("l", [0.05, -0.3, 0.3], { elbow: [0.7, -0.7, -0.2] })],
+      [0.4, BUNT_END.armL],
     ],
     armR: [
       [0, batArmR],
-      [0.4, hand("r", [0.05, -0.2, 0.4], { elbow: [0.6, -0.8, -0.2] })],
+      [0.4, BUNT_END.armR],
     ],
     footL: [
       key(0, s.footL),
       [0.08, ...s.footL],
       [0.22, 0.4, 0.05, 0.02, 40, 8],
-      [0.36, 0.36, 0, 0.0, 62, 0],
+      key(0.36, BUNT_END.footL),
     ],
-    footR: [key(0, s.footR), [0.1, ...s.footR], [0.4, -0.36, 0, 0.09, 52, 32]],
+    footR: [key(0, s.footR), [0.1, ...s.footR], key(0.4, BUNT_END.footR)],
     gripL: [[0, 1]],
     gripR: [
       [0, 1],
       [0.4, 0.75],
+      [c + 0.08, 0.75],
+      [1.1, 1],
     ],
     bat: [
       [0, ...s.bat, 0.09],
       [0.2, -0.04, 1.14, 0.42, 0.0, 0.85, 0.3, 0.2],
       [0.42, ...show],
       [c - 0.04, ...show],
-      [c + 0.08, 0.12, 0.82, 0.33, 0.28, 0.18, 0.9, 0.42],
-      [1.2, 0.12, 0.86, 0.34, 0.3, 0.3, 0.88, 0.42],
+      [c + 0.08, 0.12, 0.99, 0.33, 0.22, 0.12, 0.96, 0.42],
+      key(1.2, BUNT_END.bat),
     ],
   };
 };
