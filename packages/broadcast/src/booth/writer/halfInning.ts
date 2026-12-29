@@ -1,9 +1,11 @@
 import type { State } from "@feat/gameplay/context/index";
 
+import { fnv1a } from "@storage/hash";
+
 import type { BoothLine } from "../types";
 import { gameMoments } from "./banter/moments";
 import type { Moment } from "./banter/parse";
-import { commercial } from "./commercials";
+import { commercial, gameOf } from "./commercials";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
@@ -15,6 +17,10 @@ import { buildView } from "./view";
 import { plural, secondsFor } from "./words";
 
 /** The longer waits: between halves, and the seventh-inning stretch. */
+
+/** Three quick outs happen in nearly every game, so Jim remarks on them in one game of three. */
+const likesQuiet = (state: State): boolean =>
+  parseInt(fnv1a(`${gameOf(state)}|quiet inning`), 16) % 3 === 0;
 
 export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
   const { deck } = booth;
@@ -76,7 +82,37 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
           priority: PRIORITY.setup + 1,
         })
       : [];
-  return [...pbp(deck.draw(recap, tokens), "calm", PRIORITY.setup), ...score, ...chat, ...upNext()];
+  const summary = [...pbp(deck.draw(recap, tokens), "calm", PRIORITY.setup), ...score];
+  const nextUp = upNext();
+  if (chat.length || !summary.length || sponsored.length) return [...summary, ...chat, ...nextUp];
+
+  // One thought in a free break. Rest each line for the rest of this game.
+  const [away, home] = presented.score;
+  const ideas = [
+    ...(inning >= 7 && away === home && where?.toLowerCase().includes(String(tokens.standing))
+      ? [BREAK.TIED_BREAK]
+      : []),
+    ...(presented.inning > 4 && away + home === 0 ? [BREAK.SCORELESS_BREAK] : []),
+    // An error isn't in the play log, so count who came up as well as who got on.
+    ...(quiet &&
+    booth.memory.retiredInARow(next) >= 3 &&
+    booth.memory.battersThisHalf() === 3 &&
+    likesQuiet(presented)
+      ? [BREAK.QUIET_BREAK]
+      : []),
+  ].filter((line) => !deck.hasTold(line));
+  if (!ideas.some((idea) => deck.offers([idea], "color"))) return [...summary, ...nextUp];
+  const thought = deck.draw(
+    ideas,
+    {},
+    {
+      by: "color",
+      maxSeconds: booth.available - secondsFor([...summary, ...nextUp]) - 0.9,
+      strict: true,
+    },
+  );
+  if (thought) deck.tell(thought);
+  return [...summary, ...reply(color(thought, "calm", PRIORITY.insight)), ...nextUp];
 };
 
 export const stretch = (booth: Booth): BoothLine[] => {

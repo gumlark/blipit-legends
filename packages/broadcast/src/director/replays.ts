@@ -4,9 +4,11 @@ import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, Pacing, Shot } from "@blipit/scene3d/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import { breakdownClip } from "../closePitch/breakdown";
+import { endsGame } from "../highlights/bestPlays";
 import { isSlide } from "../timeline/baserunning";
 import type { PlayScript } from "../timeline/playScript";
 import type { Clip } from "./Director";
@@ -19,6 +21,8 @@ import type { Clip } from "./Director";
 
 /** How big a play has to be. Faster broadcasts keep only the biggest. */
 const WORTH_IT: Partial<Record<Pacing, number>> = { realistic: 0.4, brisk: 0.6 };
+
+export const hasTimeForReplays = (pacing: Pacing): boolean => WORTH_IT[pacing] !== undefined;
 /** Share of ordinary strikeouts seen again. */
 const STRIKEOUTS = 0.45;
 
@@ -204,17 +208,23 @@ export const breakdownNow = (script: PlayScript, options: ReplayOptions): Clip[]
   return breakdown && [breakdown];
 };
 
-/** The clips to show now that a play is over, or null to go straight on. */
+/**
+ * The clips to show now that a play is over, or null to go straight on. The last play has its own
+ * ceremony, and the play of the game comes after that.
+ */
 export const replaysFor = (
   script: PlayScript,
   { pacing, enabled, deciding }: ReplayOptions,
+  playOfTheGame: (last: PlayEvent) => Clip[] = () => [],
 ): Clip[] | null => {
   const { event, significance } = script;
   const least = WORTH_IT[pacing];
   if (!enabled || deciding || least === undefined) return null;
-  // The end of the game has its own ceremony.
+  if (endsGame(event)) {
+    const biggest = playOfTheGame(event);
+    return biggest.length ? biggest : null;
+  }
   if (event.kind !== "steal" && (event.kind !== "pitch" || !event.result)) return null;
-  if (event.endsGame) return null;
   const struckOut = event.kind === "pitch" && event.result === "strikeout";
   const again = struckOut && cosmeticFor(`replay:${event.seq}`).chance(STRIKEOUTS);
   const special = again || robbery(script) !== null;

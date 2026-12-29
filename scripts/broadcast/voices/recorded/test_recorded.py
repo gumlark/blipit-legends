@@ -11,7 +11,8 @@ from unittest.mock import patch
 
 from batch import conversation, groups
 from import_reviewed import add_reviewed
-from plan import BOOTH, LEADS, TAIL, sheet
+from plan import BOOTH, JIM_GROUPS, LEADS, TAIL, jim_analysis, jim_only, sheet
+from publish import key_of
 
 
 class RecordingTests(unittest.TestCase):
@@ -184,6 +185,56 @@ class RecordingTests(unittest.TestCase):
             for text in manifest["clips"][who]:
                 expected[role, text] = 2 - len(extras.get(text, []))
         self.assertEqual(actual, expected)
+
+    def test_jim_analysis_matches_writer_and_rotates_three_passes(self):
+        rows = jim_analysis(self.manifest, self.source, 3629080)
+        self.assertEqual(len(rows), 12)
+        self.assertEqual([row["seed"] for row in rows], list(range(3629080, 3629092)))
+        self.assertEqual(len({row["out"] for row in rows}), 12)
+        self.assertEqual(rows[0]["max"], 631)
+        self.assertEqual(rows[0]["lines"][2], ["1", 'I always asked the new guy, "What feels good today?"'])
+        for row in rows:
+            self.assertEqual(row["lines"][0], ["1", LEADS["1"]])
+            self.assertEqual(row["lines"][-1], ["1", TAIL])
+            self.assertTrue(row["voices"]["1"].endswith("/jim.flac"))
+            self.assertTrue(all(role == "1" for role, _ in row["lines"]))
+        for index in (0, 4, 8):
+            words = [s for row in rows[index:index + 4] for _, s in row["lines"][1:-1]]
+            self.assertEqual(len(words), 18)
+            self.assertCountEqual(words, [line for group in JIM_GROUPS for line in group])
+        self.assertEqual([row["lines"][1][1] for row in rows[::4]], list(JIM_GROUPS[0]))
+
+    def test_jim_analysis_resumes_only_missing_performances_for_jim(self):
+        keys = [key_of(line) for group in JIM_GROUPS for line in group]
+        self.manifest["clips"]["play_by_play"][keys[0]] = "walt"
+        self.manifest["clips"]["color"] = {key: f"jim{i}" for i, key in enumerate(keys[1:])}
+        self.manifest["alternates"] = {"color": {k: [f"a{i}", f"b{i}"] for i, k in enumerate(keys[2:])}}
+        rows = jim_analysis(self.manifest, self.source, 100)
+        self.assertEqual([r["seed"] for r in rows], [100, 104, 108])
+        self.assertEqual(Counter(key_of(s) for r in rows for _, s in r["lines"][1:-1]),
+                         {keys[0]: 3, keys[1]: 2})
+        for bad in ((TAIL,), ("This is not the script.",), JIM_GROUPS[0] * 2):
+            with patch("plan.JIM_GROUPS", (bad,)), self.assertRaises(ValueError):
+                jim_analysis(self.manifest, self.source, 100)
+
+        self.manifest["alternates"]["color"][keys[1]] = ["walt"]
+        with self.assertRaises(ValueError):
+            jim_analysis(self.manifest, self.source, 100)
+
+    def test_jim_only_does_not_replan_new_lines_in_the_catalog(self):
+        key = key_of(JIM_GROUPS[0][0])
+        self.manifest["clips"]["play_by_play"]["walt only"] = "walt"
+        self.manifest["clips"]["color"][key] = "mitt"
+        self.manifest["alternates"] = {"color": {key: ["second"]}}
+        rows = jim_only(self.manifest, self.source, 99)
+        counts = Counter((role, key_of(line)) for row in rows for role, line in row["lines"][1:-1])
+        self.assertEqual(counts["1", key], 1)
+        self.assertEqual(counts["1", "just once"], 2)
+        self.assertEqual(sum(counts.values()), 17 * 3 + 1 + 2)
+        self.assertTrue(all(r == "1" for r, _ in counts))
+        self.assertEqual(len(rows), len({row["seed"] for row in rows}))
+        self.assertEqual(len(rows), len({row["out"] for row in rows}))
+        self.assertEqual(rows[-1]["seed"], 112)
 
     def test_plans_one_guarded_scene(self):
         takes = sheet(self.manifest, Path("scratch"), 13)

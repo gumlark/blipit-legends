@@ -1,5 +1,6 @@
 import type { ScoreboardFeed, TeamLook } from "@blipit/scene3d/renderer/types";
 import { showBefore } from "@blipit/scene3d/timeline/shows";
+import { weatherParts } from "@feat/gameplay/context/ballInPlay";
 import type { State } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 
@@ -23,7 +24,7 @@ const byTeam = (count: (team: 0 | 1) => number): Pair => [count(0), count(1)];
 export const scoreboardFeed = (
   state: State,
   looks: readonly [TeamLook, TeamLook],
-  about: Pick<ScoreboardFeed, "game" | "pacing" | "moment" | "commercialLine">,
+  about: Pick<ScoreboardFeed, "game" | "pacing" | "moment" | "commercialLine" | "opening">,
 ): ScoreboardFeed => {
   const batterId = currentBatterId(state);
   const pitcher = currentPitcher(state);
@@ -44,6 +45,7 @@ export const scoreboardFeed = (
     strikes: state.strikes,
     outs: state.outs,
     commercial: sponsorOf(state),
+    ...(state.weather && { weather: weatherParts(state.weather) }),
     show: showBefore(gameOf(state), state.inning, state.atBat as 0 | 1),
     stats: {
       runs: [runs(0), runs(1)],
