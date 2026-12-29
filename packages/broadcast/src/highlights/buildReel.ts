@@ -4,8 +4,8 @@ import { appLog } from "@shared/utils/logger";
 import type { Clip } from "../director/Director";
 import { buildPlayScript } from "../timeline/buildScript";
 import type { SavedPlayerLooks } from "../timeline/physique";
-import type { Highlight } from "./bestPlays";
-import { pickHighlights } from "./bestPlays";
+import type { BestPlays, Highlight } from "./bestPlays";
+import { pickHighlights, playOfTheGame } from "./bestPlays";
 
 /** Seconds added before the delivery, so that a clip does not open in mid-pitch. */
 const LEAD_IN = 1.2;
@@ -44,9 +44,9 @@ const clipOf = (play: Highlight, options: ReelOptions): Clip => {
   };
 };
 
-/** The game's highlights, ready to play as they looked on air. A play that fails is left out. */
-export const buildReel = (plays: readonly Highlight[], options: ReelOptions = {}): Clip[] =>
-  pickHighlights(plays).flatMap((play) => {
+/** The clips of these plays. One that fails is left out. */
+const clipsOf = (plays: readonly Highlight[], options: ReelOptions): Clip[] =>
+  plays.flatMap((play) => {
     try {
       return [clipOf(play, options)];
     } catch (error) {
@@ -54,3 +54,13 @@ export const buildReel = (plays: readonly Highlight[], options: ReelOptions = {}
       return [];
     }
   });
+
+/** The game's highlights, ready to play as they looked on air. */
+export const buildReel = (plays: readonly Highlight[], options: ReelOptions = {}): Clip[] =>
+  clipsOf(pickHighlights(plays), options);
+
+/** The play of the game, ready to follow the final out. */
+export const buildPlayOfTheGame = (best: BestPlays, options: ReelOptions = {}): Clip[] => {
+  const play = playOfTheGame(best);
+  return clipsOf(play ? [play] : [], options).map((clip) => ({ ...clip, playOfTheGame: true }));
+};

@@ -204,17 +204,23 @@ export const breakdownNow = (script: PlayScript, options: ReplayOptions): Clip[]
   return breakdown && [breakdown];
 };
 
-/** The clips to show now that a play is over, or null to go straight on. */
+/**
+ * The clips to show now that a play is over, or null to go straight on. The last play has its own
+ * ceremony, and the play of the game comes after that.
+ */
 export const replaysFor = (
   script: PlayScript,
   { pacing, enabled, deciding }: ReplayOptions,
+  playOfTheGame: () => Clip[] = () => [],
 ): Clip[] | null => {
   const { event, significance } = script;
   const least = WORTH_IT[pacing];
   if (!enabled || deciding || least === undefined) return null;
-  // The end of the game has its own ceremony.
+  if ("endsGame" in event && event.endsGame) {
+    const biggest = playOfTheGame();
+    return biggest.length ? biggest : null;
+  }
   if (event.kind !== "steal" && (event.kind !== "pitch" || !event.result)) return null;
-  if (event.endsGame) return null;
   const struckOut = event.kind === "pitch" && event.result === "strikeout";
   const again = struckOut && cosmeticFor(`replay:${event.seq}`).chance(STRIKEOUTS);
   const special = again || robbery(script) !== null;

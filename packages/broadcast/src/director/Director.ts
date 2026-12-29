@@ -57,6 +57,8 @@ export interface Clip {
   talk?: readonly { t: number; beat: BoothBeat }[];
   /** Draw the strike zone and the way of the pitch. */
   zone?: boolean;
+  /** The biggest play of a finished game, shown as it stood then, under its sponsor's name. */
+  playOfTheGame?: boolean;
 }
 
 /**
@@ -81,6 +83,7 @@ export interface ClipView {
   cover: "closing" | "closed" | "open";
   /** The clip has reached the moment its outcome was first known. */
   revealed: boolean;
+  playOfTheGame: boolean;
 }
 
 export interface DirectorSnapshot {
@@ -294,7 +297,7 @@ export class Director {
   private clipView(): ClipView | null {
     const replay = this.replayState;
     if (!replay) return null;
-    const { script, time, from, to, rate, hold = 0, held } = replay;
+    const { script, time, from, to, rate, hold = 0, held, playOfTheGame = false } = replay;
     const closing = (to - time) / rate + hold - held < COVER.closing;
     const closed = (time - from) / rate < COVER.closed;
     const next: ClipView = {
@@ -304,6 +307,7 @@ export class Director {
       count: this.clips.length,
       cover: closed ? "closed" : closing ? "closing" : "open",
       revealed: time >= script.revealAt,
+      playOfTheGame,
     };
     const { clip } = this.current;
     const keys = Object.keys(next) as (keyof ClipView)[];
@@ -312,9 +316,10 @@ export class Director {
 
   private thrown({ thrown, revealed, revealedSeq }: DirectorSnapshot): PlayEvent | null {
     if (this.replayState) {
-      const { script, time } = this.replayState;
+      const { script, time, playOfTheGame } = this.replayState;
       // The live play goes on behind a replay; its pitch belongs to the picture that comes back.
-      const known = this.clipKind !== "highlights" || time >= (script.thrownAt ?? Infinity);
+      const isOld = this.clipKind === "highlights" || playOfTheGame;
+      const known = !isOld || time >= (script.thrownAt ?? Infinity);
       return known ? script.event : null;
     }
     const { script } = this;

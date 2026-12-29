@@ -17,12 +17,13 @@ import { playName, track } from "../../analytics/events";
 import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
 import { useStuckReport } from "../../analytics/useStuckReport";
 import { breakdownAt } from "../../closePitch/breakdown";
+import type { Clip } from "../../director/Director";
 import { Director } from "../../director/Director";
 import { rememberIntroduced, wasIntroduced } from "../../director/introduced";
 import { breakdownFor, breakdownNow, replaysFor } from "../../director/replays";
 import { useFloatingWindow } from "../../floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "../../highlights/bestPlays";
-import { buildReel } from "../../highlights/buildReel";
+import { buildPlayOfTheGame, buildReel } from "../../highlights/buildReel";
 import { scorebugThen } from "../../highlights/describe";
 import { radioMix } from "../../hooks/radioMix";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
@@ -165,6 +166,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const playerLooks = Object.fromEntries(
     Object.entries(savedLooks).map(([id, { players }]) => [id, players]),
   );
+  const biggestPlay = React.useRef<() => Clip[]>(() => []);
+  biggestPlay.current = () => buildPlayOfTheGame(bestPlays, { saved: playerLooks });
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
@@ -186,7 +189,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         onRevised: (script, time) => soundRef.current.onRevised(script, time),
         mayIntroduce: (state) => startedRef.current && !wasIntroduced(state),
         readsLineups: (state) => soundRef.current.readsLineups(state),
-        onOver: (script) => replaysFor(script, replayOptions.current),
+        onOver: (script) => replaysFor(script, replayOptions.current, () => biggestPlay.current()),
         onFlush: () => soundRef.current.onFlush(),
       },
       seq,
@@ -306,9 +309,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [status, onUnavailable]);
 
   const reel = show.clip?.kind === "highlights" ? show.clip : null;
-  const past = reel ? scorebugThen(reel.script.event as Highlight, reel.revealed) : null;
-  /** The game as the picture has it: during highlights, as it stood at the time. */
-  const onScreen = reel ? reel.script.event[reel.revealed ? "after" : "before"] : shown;
+  const playOfTheGame = show.clip?.playOfTheGame ? show.clip : null;
+  /** A play from earlier in the game, shown with the score as it stood at the time. */
+  const earlier = reel ?? playOfTheGame;
+  const past = earlier && scorebugThen(earlier.script.event as Highlight, earlier.revealed);
+  const onScreen = earlier ? earlier.script.event[earlier.revealed ? "after" : "before"] : shown;
   const asRadio = playsAsRadio(mix, sound.voice);
   const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
   const playsUnseen = usePlaysUnseen(asRadio, silentAfterGame);
@@ -420,7 +425,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     if (status.phase !== "ready") return;
     const { scene } = status;
     // Each highlight is a moment of its own, not the next thing that happened.
-    const moment = reel?.script.event.seq;
+    const moment = earlier?.script.event.seq;
     const about = { game: currentSeedStr(), pacing: settings.pacing, moment, commercialLine };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
@@ -574,6 +579,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               }),
             ]}
             autoReplay={autoReplay}
+            playOfTheGame={playOfTheGame}
             replayComing={show.replayComing}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={

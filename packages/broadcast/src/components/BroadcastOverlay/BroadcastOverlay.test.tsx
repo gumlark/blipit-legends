@@ -1119,6 +1119,7 @@ describe("highlights", () => {
     count: 6,
     cover: "open",
     revealed: false,
+    playOfTheGame: false,
     ...patch,
   });
   const controls = (patch: Partial<ClipView> = {}) => ({
@@ -1250,6 +1251,45 @@ describe("returning to live TV", () => {
     update({}, { replay: null });
     expect(outside).toHaveFocus();
     outside.remove();
+  });
+});
+
+describe("the play of the game", () => {
+  const { events, final } = playGame(42);
+  const scored = events.find((event) => event.kind === "pitch" && event.runs > 0)!;
+  const showing = (revealed: boolean): Partial<BroadcastOverlayProps> => ({
+    autoReplay: true,
+    playOfTheGame: {
+      kind: "auto",
+      script: buildPlayScript(scored, { stage: null, pacing: "realistic" }),
+      index: 0,
+      count: 1,
+      cover: "open",
+      revealed,
+      playOfTheGame: true,
+    },
+  });
+  const shownScore = () =>
+    [0, 1].map((i) => Number(screen.getByTestId(`bug-score-${i}`).textContent));
+
+  it("carries its sponsor's name, and the score as it stood", () => {
+    const { update } = setup(final, showing(false));
+    expect(screen.getByTestId("play-of-the-game")).toHaveTextContent(
+      "Play of the gamebrought to you by Whistlestop Hot Dogs",
+    );
+    expect(shownScore()).toEqual(scored.before.score);
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, showing(true));
+    expect(shownScore()).toEqual(scored.after.score);
+    update(final, { autoReplay: false, playOfTheGame: null });
+    expect(screen.queryByTestId("play-of-the-game")).toBeNull();
+    expect(shownScore()).toEqual(final.score);
+    expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
+  });
+
+  it("does not let the final card flash up before it", () => {
+    setup(final, { replayComing: true });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
   });
 });
 
