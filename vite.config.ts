@@ -168,6 +168,8 @@ export default defineConfig(({ mode }) => ({
           "assets/broadcast/**",
           // Only for players who say yes to being recorded, and useless offline.
           "assets/recording/**",
+          // The help's copy of the PostHog client, which has nothing to send offline.
+          "help/_astro/client.*.js",
           "**/*.worker-*.js",
           "broadcast/**",
           // Pagefind also writes ready-made search boxes, which the help does not use.
@@ -178,6 +180,9 @@ export default defineConfig(({ mode }) => ({
     }),
   ] as ViteUserConfig["plugins"],
   test: {
+    // Transform the optional browser entry in the test VM so SDK imports use its
+    // intercepted transports and mocks, just as they do in the bundled app.
+    server: { deps: { inline: ["@gumlark/blipit-core"] } },
     // vmForks creates an isolated V8 VM context per test file, torn down after
     // each file completes. This allows the GC to reclaim RxDB / fake-indexeddb
     // memory between files and prevents heap accumulation across the 145-file
