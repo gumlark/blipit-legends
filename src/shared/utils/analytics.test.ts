@@ -116,7 +116,7 @@ it("rechecks the current host policy before accepting an event", () => {
     vi.runAllTimers();
     expect(report).not.toHaveBeenCalled();
   } finally {
-    delete window.blipitReport!.canSend;
+    window.blipitReport!.canSend = () => true;
   }
 });
 
@@ -134,6 +134,6 @@ it("drops pending events if consent changes before idle delivery", () => {
     vi.runAllTimers();
     expect(report.mock.calls).toEqual([["team_saved", { how: "edit" }, "/"]]);
   } finally {
-    delete reporter.canSend;
+    reporter.canSend = () => true;
   }
 });
