@@ -40,7 +40,7 @@ export const LINEUP_REPLY = [
   "I'll be watching the first three.",
   "Let's see which one of them gets the first hit.",
   "The bottom of the order can hurt you too.",
-  "I always circled the guy hitting ninth. He can bring the whole order back around.",
+  "I always circled the ninth spot. That's a chance to turn the lineup over.",
   "I want to see how they pitch to the top of that order.",
   "That first trip through, I'm watching who takes a strike.",
 ];

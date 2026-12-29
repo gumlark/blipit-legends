@@ -60,13 +60,13 @@ def sponsors(out, seed, passes):
 JIM_GROUPS = (
     (
         "First thing I watch is how often the catcher has to move that mitt.",
-        "I always asked the new guy, 'What feels good today?'",
+        'I always asked the new guy, "What feels good today?"',
         "One run, Walt. You'll be going through that scorebook all night.",
     ),
     (
         "Thanks, Walt. I still check the lineup for my name.",
         "Glad to be here. My knees like this job, Walt.",
-        "I always circled the guy hitting ninth. He can bring the whole order back around.",
+        "I always circled the ninth spot. That's a chance to turn the lineup over.",
         "I want to see how they pitch to the top of that order.",
         "That first trip through, I'm watching who takes a strike.",
     ),
@@ -101,7 +101,8 @@ def jim_analysis(manifest, out, seed):
     for group in JIM_GROUPS:
         for line in group:
             key = key_of(line)
-            if not key or key in GUARDS or key in counts or json.dumps(line) not in scripts:
+            in_writer = json.dumps(line) in scripts or repr(line) in scripts
+            if not key or key in GUARDS or key in counts or not in_writer:
                 raise ValueError(f"Duplicate, reserved or changed Jim script: {line}")
             counts[key] = int(key in installed) + len(extras.get(key, []))
 

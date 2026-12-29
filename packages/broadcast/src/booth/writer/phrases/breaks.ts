@@ -75,7 +75,7 @@ export const PITCHING_CHANGE_COLOR = [
   "Fresh arm, different look. That's the idea.",
   "The first pitch is a big one here. You want to get ahead.",
   "Nobody likes giving up the ball, but it's the right time to make a move.",
-  "I always asked the new guy, 'What feels good today?'",
+  'I always asked the new guy, "What feels good today?"',
 ];
 export const PINCH_HITTER = [
   "We've got a pinch-hitter. {inFull} will bat for {out}.",

@@ -192,6 +192,7 @@ class RecordingTests(unittest.TestCase):
         self.assertEqual([row["seed"] for row in rows], list(range(3629080, 3629092)))
         self.assertEqual(len({row["out"] for row in rows}), 12)
         self.assertEqual(rows[0]["max"], 631)
+        self.assertEqual(rows[0]["lines"][2], ["1", 'I always asked the new guy, "What feels good today?"'])
         for row in rows:
             self.assertEqual(row["lines"][0], ["1", LEADS["1"]])
             self.assertEqual(row["lines"][-1], ["1", TAIL])
