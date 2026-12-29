@@ -485,6 +485,22 @@ describe("the panels over the picture", () => {
     expect(reports("broadcast_panel")).toEqual([{ panel: "settings", changed: "yes" }]);
   });
 
+  it("counts what the panel sets elsewhere, such as the manager's chime", () => {
+    const view = renderHook(
+      ({ panel, alerts }: { panel: "settings" | null; alerts: number }) =>
+        usePanelReport(panel, DEFAULT_BROADCAST_SETTINGS, [alerts]),
+      {
+        initialProps: { panel: "settings", alerts: 1 } as {
+          panel: "settings" | null;
+          alerts: number;
+        },
+      },
+    );
+    view.rerender({ panel: "settings", alerts: 0 });
+    view.rerender({ panel: null, alerts: 0 });
+    expect(reports("broadcast_panel")).toEqual([{ panel: "settings", changed: "yes" }]);
+  });
+
   it("reports a camera menu that was closed without a choice", () => {
     const view = open("camera");
     view.rerender({ panel: null, settings: DEFAULT_BROADCAST_SETTINGS });

@@ -162,7 +162,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const panelRef = React.useRef<HTMLElement>(null);
   const isSheet = useSheet(panelRef, overlayRef, asSheet);
   const fieldCovered = deciding || (panel !== null && !isSheet) || showFinal;
-  usePanelReport(asSheet ? panel : null, settings);
+  usePanelReport(asSheet ? panel : null, settings, [
+    alerts.volume,
+    !!radioMutes?.announcements,
+    !!radioMutes?.music,
+  ]);
   const { page, setPage, reset: resetPage, backRef } = usePages<SettingsPage>(panelRef);
   // Radio has no picture to set up and no cameras.
   const hasCameras = settings.watching !== "radio" && pictureProblem === null;

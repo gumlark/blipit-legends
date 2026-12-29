@@ -62,6 +62,7 @@ export const Pages = styled.ul`
   list-style: none;
 
   li {
+    padding: ${({ theme }) => theme.spacing.xs} 0;
     border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
   }
 `;
@@ -168,7 +169,7 @@ export const Keys = styled.dl`
 
 export const Segments = styled.div`
   display: flex;
-  gap: 2px;
+  gap: ${({ theme }) => theme.spacing.sm};
   margin: ${({ theme }) => theme.spacing.sm} 0;
   padding: 2px;
   border: 1px solid ${({ theme }) => theme.colors.borderForm};

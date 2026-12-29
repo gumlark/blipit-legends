@@ -7,9 +7,11 @@ import { track } from "./events";
 export const usePanelReport = (
   panel: "settings" | "camera" | null,
   settings: BroadcastSettings,
+  /** What the panel sets and other places keep: the alerts and the header's own volumes. */
+  elsewhere: readonly unknown[] = [],
 ): void => {
-  const latest = React.useRef(settings);
-  latest.current = settings;
+  const latest = React.useRef<unknown>(null);
+  latest.current = [settings, elsewhere];
   React.useEffect(() => {
     if (!panel) return;
     const before = JSON.stringify(latest.current);
