@@ -1264,22 +1264,33 @@ const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
 const BAG_EDGE = [-0.02, 0.03] as const;
 /** Feet that slide into a bag push against it. */
 const LOW_IN = /^(?:slide_|field_dive|field_layout|field_slide)/;
-/** Whoever runs the bases already has a step planned for each bag (`touchesOf`). */
-const hasOwnStep = (track: ActorTrack, { motion }: ActorSegment): boolean =>
-  RUNS.has(motion) &&
-  (track.firstBaseTouch !== undefined ||
-    track.role === "batter" ||
-    track.role.startsWith("runner"));
+/** What a step onto a bag that was planned (`touchesOf`) may go into its edge, metres. */
+const BRUSHES = 0.035;
+/** Seconds before and after a run in which that ends. */
+const STEADIES = 0.25;
+/** How far into a bag a foot may be: only that of somebody who runs the bases. */
+const intoBag = (track: ActorTrack, t: number): number => {
+  if (
+    track.firstBaseTouch === undefined &&
+    track.role !== "batter" &&
+    !track.role.startsWith("runner")
+  )
+    return 0;
+  const away = Math.min(
+    ...track.segments
+      .filter(({ motion }) => RUNS.has(motion))
+      .map(({ t0, t1 }) => Math.max(t0 - t, t - t1, 0)),
+  );
+  return BRUSHES * (1 - smooth(clamp01(away / STEADIES)));
+};
 /** Whoever stands or walks on a bag has their feet on top of it, not in it. */
 const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
   const bag = BAGS.slice(0, 3).find(
     ([x, z]) => Math.hypot(root.at[0] - x, root.at[1] - z) < BAG_HALF + 1,
   );
   if (!bag) return pose;
-  const doing = track.segments[segmentIndex(track.segments, t)];
-  if (LOW_IN.test(doing.motion)) return pose;
-  // Such a step may brush the edge on its way up, but not go through the bag.
-  const height = BAG_TOP - (hasOwnStep(track, doing) ? 0.035 : 0);
+  if (LOW_IN.test(track.segments[segmentIndex(track.segments, t)].motion)) return pose;
+  const height = BAG_TOP - intoBag(track, t);
   const scale = track.physique.height;
   let raised = pose;
   for (const side of SIDES) {
