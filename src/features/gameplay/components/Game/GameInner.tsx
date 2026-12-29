@@ -5,7 +5,6 @@ import { FieldScreen, useFullscreen } from "@blipit/broadcast/components/FieldDi
 import { presentationFor, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@blipit/broadcast/components/VoiceQuestion";
-import { isPageOutdated } from "@blipit/broadcast/offline/pageVersion";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
@@ -253,9 +252,9 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
   // A failed start may be a lost connection, so choosing 3D again tries again.
   const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
-  const handleBroadcastUnavailable = React.useCallback((reason: string) => {
+  const handleBroadcastUnavailable = React.useCallback((reason: string, needsUpdate?: boolean) => {
     setBroadcastFailure(reason);
-    if (isPageOutdated()) wantUpdate(true);
+    if (needsUpdate) wantUpdate(true);
   }, []);
   const picture = presentationFor(storedView, broadcastSettings, broadcastProblem);
   const gameView: GameView =

@@ -121,6 +121,8 @@ it("reports a 3D view that was never downloaded instead of breaking the game", a
     typeof BroadcastGate
   >;
   const { container } = render(<BroadcastGate {...props} />);
-  await waitFor(() => expect(onUnavailable).toHaveBeenCalledWith(expect.stringMatching(/offline/)));
+  await waitFor(() =>
+    expect(onUnavailable).toHaveBeenCalledWith(expect.stringMatching(/offline/), false),
+  );
   expect(container).toBeEmptyDOMElement();
 });

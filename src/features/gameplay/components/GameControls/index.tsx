@@ -49,7 +49,7 @@ type Props = {
   /** Why 3D Broadcast cannot run here; null when it can. */
   broadcastProblem?: string | null;
   broadcastFailure?: string | null;
-  onBroadcastUnavailable?: (reason: string) => void;
+  onBroadcastUnavailable?: (reason: string, needsUpdate?: boolean) => void;
 };
 
 const ignoreProblem = (): void => {};

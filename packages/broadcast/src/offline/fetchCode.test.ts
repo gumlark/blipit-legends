@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { failureReason, whyFailed } from "../downloadProblem";
+import { failureReason, GraphicsLost, whyFailed } from "../downloadProblem";
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { fetchCode } from "./fetchCode";
 
@@ -162,7 +162,11 @@ describe("getting the 3D code before importing it", () => {
     const gone = new TypeError("Failed to fetch dynamically imported module");
     expect(failureReason(gone)).toBe("old_version");
     expect(whyFailed(gone)).toContain("Choose Update now");
+    expect(failureReason(new Error("people-near.glb (404)"))).toBe("old_version");
+    // These have other causes, and the old 3D code may still work.
     expect(failureReason(new TypeError("x.load is not a function"))).toBe("crash");
+    expect(failureReason(new GraphicsLost())).toBe("graphics_lost");
+    expect(failureReason(new Error("people-near.glb (503)"))).toBe("download");
     vi.restoreAllMocks();
 
     // The page of the new version is up to date again.

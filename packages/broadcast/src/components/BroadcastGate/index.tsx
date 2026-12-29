@@ -71,8 +71,9 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
       },
       (error: unknown) => {
         if (!wanted) return;
-        visitFailed(failureReason(error));
-        report.current(whyFailed(error));
+        const code = failureReason(error);
+        visitFailed(code);
+        report.current(whyFailed(error), code === "old_version");
       },
     );
     return () => {
