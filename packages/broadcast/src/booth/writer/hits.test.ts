@@ -19,7 +19,9 @@ import { FELL_BETWEEN, FIRST_TO_THIRD, HIT_REACTION, OUT_ON_HIT } from "./phrase
 let hits: PitchEvent[];
 beforeAll(async () => {
   const games: PitchEvent[] = [];
-  for (let seed = 1; seed <= 40; seed++) {
+  // Runners thrown out on a hit are rare, and any change to the engine deals other games.
+  const outs = () => games.filter((e) => typeof outOnHit(e)?.from === "number").length;
+  for (let seed = 1; seed <= 40 || (outs() < 3 && seed <= 120); seed++) {
     for (const event of await playEngineGame(seed))
       if (event.kind === "pitch" && isHit(event)) games.push(event);
   }
