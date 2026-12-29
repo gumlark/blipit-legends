@@ -35,6 +35,8 @@ interface Props {
   /** This game, or the days up to the one after it, are being simulated. */
   isAutoSimulating: boolean;
   disabled: boolean;
+  /** The player is being asked about simulating this game. Its button keeps the focus. */
+  isAsking: boolean;
   onPlay: (choice: "manage" | "watch") => void;
   onAutoSimulate: () => void;
 }
@@ -64,6 +66,7 @@ const NextGame: React.FunctionComponent<Props> = ({
   isReady,
   isAutoSimulating,
   disabled,
+  isAsking,
   onPlay,
   onAutoSimulate,
 }) => {
@@ -125,7 +128,8 @@ const NextGame: React.FunctionComponent<Props> = ({
             type="button"
             $variant="secondary"
             onClick={onAutoSimulate}
-            disabled={disabled}
+            disabled={disabled && !isAsking}
+            aria-disabled={isAsking || undefined}
             aria-busy={isAutoSimulating}
             data-testid="auto-sim-next-game-button"
           >

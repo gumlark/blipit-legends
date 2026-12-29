@@ -1,21 +1,11 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { advanceWizardStep, importTeamsFixture, resetAppState } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 
 const original = "Staging QA League";
 const renamed = "Staging QA Playoffs";
 const gameTimeout = { timeout: 30_000 };
-
-/** Presses a button that asks first, and answers its question. */
-async function press(page: Page, button: Locator, question: RegExp, accept = true) {
-  const asked = page.waitForEvent("dialog").then(async (dialog) => {
-    const message = dialog.message();
-    await (accept ? dialog.accept() : dialog.dismiss());
-    return message;
-  });
-  await button.click();
-  expect(await asked).toMatch(question);
-}
 
 async function createLeague(page: Page) {
   await resetAppState(page);
@@ -89,11 +79,18 @@ async function renameLeague(page: Page) {
 }
 
 async function playToPostseason(page: Page) {
+  const title = "Play to the playoffs?";
   const skip = page.getByRole("button", { name: "Play to the playoffs", exact: true });
-  const warning = /your team's, without you managing them/;
-  await press(page, skip, warning, false);
+  await skip.click();
+  const warning = page.getByRole("alertdialog", { name: title, exact: true });
+  await expect(warning).toContainText(/your team.+without you managing them/i);
+  const cancel = warning.getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeFocused();
+  await answerQuestion(page, title, "Cancel");
+  await expect(warning).toBeHidden();
   await expect(page.getByText("Day 1 / 14", { exact: true })).toBeVisible();
-  await press(page, skip, warning);
+  await skip.click();
+  await answerQuestion(page, title, "Play to the playoffs");
   await expect(page.getByTestId("playoffs-card")).toBeVisible({ timeout: 300_000 });
 
   // Count actual finished games, including ties, before playing a single semifinal.
@@ -122,8 +119,8 @@ async function simulateOne(page: Page, card: Locator, number: number, round: str
   const simulate = card.getByTestId("simulate-playoff-game");
   await expect(simulate).toBeEnabled(gameTimeout);
   const managed = await card.getByTestId("play-playoff-game").isVisible();
-  if (managed) await press(page, simulate, new RegExp(`Simulate game ${number} of ${round}\\?`));
-  else await simulate.click();
+  await simulate.click();
+  if (managed) await answerQuestion(page, `Simulate game ${number} of ${round}?`, "Simulate game");
   await expect(results(card)).toHaveCount(number, gameTimeout);
 }
 
@@ -176,11 +173,8 @@ test(
         if ((await final.getByRole("status").innerText()).includes("won it")) break;
       }
     } else {
-      await press(
-        page,
-        page.getByTestId("simulate-rest-button"),
-        /Simulate every game that is left/,
-      );
+      await page.getByTestId("simulate-rest-button").click();
+      await answerQuestion(page, "Simulate all games left?", "Simulate all");
     }
     await expect(champion).toBeVisible({ timeout: 90_000 });
     if (place > 4) {
