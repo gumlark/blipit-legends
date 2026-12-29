@@ -13,6 +13,7 @@ import { appLog } from "@shared/utils/logger";
 
 import { DECISION_TIMEOUT_SEC } from "./constants";
 import DecisionButtons from "./DecisionButtons";
+import DecisionHelp from "./DecisionHelp";
 import {
   closeManagerNotification,
   type ManagerNotificationData,
@@ -203,6 +204,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
         onSkip={skip}
         onDispatch={answer}
       />
+      <DecisionHelp decision={pendingDecision} />
       <CountdownRow>
         <CountdownTrack
           role="progressbar"

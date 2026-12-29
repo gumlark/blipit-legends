@@ -53,6 +53,10 @@ preview is ready; changing the held item preserves the chosen zoom. Both control
 picture so they do not obscure the face. The drawing and retry control remain the fallback when 3D
 cannot load.
 
+## What became of a manager's decision
+
+In a managed game, `CallResult` sits under the scorebug and says how the last steal or intentional walk decision turned out. It reads the game state that waits for the picture, so it never gives a play away.
+
 ## Outs called as they are made
 
 The phone matchup follows the scorebug through a change of sides. While the third out is on
