@@ -35,9 +35,9 @@ export type OpenedEngineGame =
 
 /**
  * Why a game was not stored: it was deleted, it is over, or what is stored is newer, by this game's
- * own count or because a newer version of the app wrote it.
+ * own count or because a newer version of the app wrote it. Or another tab has taken the game.
  */
-export type NotKept = "missing" | "over" | "newer";
+export type NotKept = "missing" | "over" | "newer" | "taken";
 
 export type KeepResult =
   /** `unstored` are the half innings that could not be stored. Hand them in again. */
@@ -53,8 +53,13 @@ const halfId = (gameId: string, inning: number, batting: number): string =>
   `${gameId}:${inning}:${batting}`;
 
 /** Why `game` may not replace what is stored, or null when it may. */
-const reasonNotTo = (stored: EngineGameRecord | undefined, game: SavedGame): NotKept | null => {
+const reasonNotTo = (
+  stored: EngineGameRecord | undefined,
+  game: SavedGame,
+  turn: number,
+): NotKept | null => {
   if (!stored) return "missing";
+  if ((stored.body.turn ?? 0) > turn) return "taken";
   if (stored.format > SAVE_FORMAT) return "newer";
   const { next } = stored.body.game.book;
   if (stored.status === "live") return next > game.book.next ? "newer" : null;
@@ -132,17 +137,24 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
 
   /**
    * Stores where a game stands now, with the half innings that ended since the last time and
-   * what changed in `app`.
+   * what changed in `app`. `turn` is the record's own from when the game was opened.
    */
-  const keep = async (running: Running, app?: EngineGameBody["app"]): Promise<KeepResult> => {
+  const keep = async (
+    running: Running,
+    app?: EngineGameBody["app"],
+    turn = 0,
+  ): Promise<KeepResult> => {
     const { gameId } = running.game.setup;
     const { engineGames, engineEvents } = await getDbFn();
     const game = saveGame(running);
-    const refused = reasonNotTo(await read(gameId), game);
+    const refused = reasonNotTo(await read(gameId), game, turn);
     if (refused) return { stored: false, why: refused };
 
     const unstored: ClosedHalf[] = [];
-    for (const half of running.closed) {
+    for (const [i, half] of running.closed.entries()) {
+      // Another tab can have taken the game while the one before was written.
+      const now = i > 0 ? reasonNotTo(await read(gameId), game, turn) : null;
+      if (now === "taken") return { stored: false, why: now };
       const { inning, batting, events } = half;
       const id = halfId(gameId, inning, batting);
       try {
@@ -156,13 +168,28 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
 
     let why: NotKept | null = null;
     await writeStoredDoc<EngineGameRecord>(engineGames, gameId, (now) => {
-      why = reasonNotTo(now, game);
+      why = reasonNotTo(now, game, turn);
       return now && !why ? withGame(now, game, app) : null;
     });
     if (!why) return { stored: true, unstored };
     // It was deleted meanwhile, so nothing else would ever delete these.
     if (why === "missing") await removeHalves(gameId);
     return { stored: false, why };
+  };
+
+  /**
+   * From now on the tab that had this game can't store it any more.
+   * @returns The turn before, at which that tab may have noted a position.
+   */
+  const takeOver = async (id: string): Promise<number> => {
+    let before = 0;
+    await writeStoredDoc<EngineGameRecord>((await getDbFn()).engineGames, id, (now) => {
+      before = now?.body.turn ?? 0;
+      // Only the version that wrote a newer format writes to it.
+      if (!now || now.format > SAVE_FORMAT) return null;
+      return { ...now, body: { ...now.body, turn: before + 1 } };
+    });
+    return before;
   };
 
   /** Opens a stored game to play on. Never changes it, also when it can't be opened. */
@@ -222,7 +249,7 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   /** Deletes a game and its events, also when this version of the app can't open it. */
   const remove = async (id: string): Promise<void> => removeEngineGame(await getDbFn(), id);
 
-  return { create, keep, open, read, readHalves, settle, remove };
+  return { create, keep, takeOver, open, read, readHalves, settle, remove };
 };
 
 export type EngineGameStoreApi = ReturnType<typeof makeEngineGameStore>;
