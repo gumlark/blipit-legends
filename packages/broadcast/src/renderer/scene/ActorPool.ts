@@ -263,7 +263,10 @@ export class ActorPool {
     if (distance < HAIR_WITHIN * (still === null ? STICKINESS : 1)) {
       character.swing?.(carry, still !== null && still < distance * NO_CUT);
       entry.still = null;
-    } else entry.still = distance;
+    } else {
+      character.hangHair?.(carry);
+      entry.still = distance;
+    }
     character.setBall?.(track.throws === "R" ? "r" : "l", onBall, grip);
     return distance;
   }

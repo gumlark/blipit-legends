@@ -101,6 +101,28 @@ describe("hair that swings", () => {
     expect(placeOf(swing.skeleton.bones[TIP]).distanceTo(new Vector3(4 + end[0], end[1], 2 + end[2]))).toBeLessThan(1e-6); // prettier-ignore
   });
 
+  it("comes down within half a second once nobody asks it to swing", () => {
+    walkTo(0, 0);
+    const still = tip();
+    for (let time = 1 / 60; time < 1; time += 1 / 60) walkTo(time, 6.5);
+    pose("stand", 1);
+    person.updateMatrixWorld(true);
+    const blown = tip();
+    expect(blown.distanceTo(still)).toBeGreaterThan(0.03);
+    let before = blown;
+    for (let time = 1; time < 1.5; time += 1 / 60) {
+      swing.hang({ time, pace: 0 });
+      const now = tip();
+      expect(now.distanceTo(before)).toBeLessThan(0.02);
+      before = now;
+    }
+    swing.hang({ time: 0.2, pace: 0 });
+    expect(tip().distanceTo(before)).toBe(0);
+    const bone = swing.skeleton.bones[TIP];
+    const fresh = new HairSwing(LONG, rig.skeleton, person).skeleton.bones[TIP];
+    bone.matrix.elements.forEach((value, i) => expect(value).toBeCloseTo(fresh.matrix.elements[i]));
+  });
+
   it("goes on from where it hung still, without a jump, once somebody is close enough", () => {
     walkTo(0, 0);
     // Beyond that distance nobody asks it to swing, and it goes along with the head.
