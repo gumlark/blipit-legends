@@ -10,16 +10,21 @@ import {
   flightThrough,
 } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
-import { personOf } from "@blipit/scene3d/timeline/cosmetic";
-import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor, personOf } from "@blipit/scene3d/timeline/cosmetic";
 import { toLocal } from "@blipit/scene3d/timeline/sampling";
 import type { PitchGrip } from "@blipit/scene3d/timeline/types";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
-import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
+import type {
+  PitchEvent,
+  PlayEvent,
+  RecordedPitch,
+  StealEvent,
+} from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import type { Assembly } from "./assemble";
 import { giveSigns, ROW } from "./catcherSigns";
+import { lobsWith } from "./lob";
 import { deliveryOf } from "./pitchingForm";
 import { pitchSounds } from "./pitchSounds";
 import {
@@ -415,12 +420,20 @@ export const swingAsRecorded = (
 /** Metres a second over a throw back to the mound from farther away than the plate. */
 const THROWN_BACK = 28;
 
-/** Whoever has it, mostly the catcher, gets up and lobs it back. */
-export const returnToPitcher = (draft: ScriptDraft, soonest: number): number => {
+/** Whoever has it, mostly the catcher, lobs it back: he often stays down for that. */
+export const returnToPitcher = (draft: ScriptDraft, event: PlayEvent, soonest: number): number => {
   const last = draft.ball[draft.ball.length - 1];
   const from = last.kind === "held" ? last.by : "C";
   if (from === "P") return soonest;
-  const release = Math.max(soonest, draft.get(from).soonestStanding("field_toss", "release"));
+  const thrower = draft.get(from);
+  const since = thrower.crouchedSince;
+  const throwMotion = since === null ? "field_toss" : lobsWith(personOf(thrower.track), event);
+  const release = Math.max(
+    soonest,
+    throwMotion === "field_toss"
+      ? thrower.soonestStanding("field_toss", "release")
+      : since! + thrower.markerOf(throwMotion, "release"),
+  );
   const metres = distance(draft.get(from).where(release).at, draft.get("P").where(release).at);
   const arrive = release + Math.max(1, metres / THROWN_BACK);
   draft.get("P").loop("stand", Math.max(0, release - 1));
@@ -429,7 +442,7 @@ export const returnToPitcher = (draft: ScriptDraft, soonest: number): number => 
     to: "P",
     release,
     arrive,
-    throwMotion: "field_toss",
+    throwMotion,
     catchMotion: "field_catch_chest",
   });
   return arrive;

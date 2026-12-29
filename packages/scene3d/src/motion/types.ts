@@ -59,6 +59,8 @@ export type MotionName =
   | "catcher_crouch"
   | "catcher_receive"
   | "catcher_throw"
+  | "catcher_toss_knee"
+  | "catcher_toss_crouch"
   | "umpire_ready"
   | "umpire_strike"
   | "umpire_strikeout"

@@ -423,6 +423,12 @@ export class ActorDraft {
     this.play("catcher_rise_ball", Math.max(last.t0, t - this.lasts("catcher_rise_ball")), "stand");
   }
 
+  /** Since when they have been crouching behind the plate, or null when they aren't. */
+  get crouchedSince(): number | null {
+    const { motion, t0 } = this.track.segments[this.track.segments.length - 1];
+    return motion === "catcher_crouch" ? t0 : null;
+  }
+
   /** The soonest this motion's marker can come if they have to get up from a crouch first. */
   soonestStanding(motion: MotionName, marker: MotionMarker): number {
     const { motion: doing, t0 } = this.track.segments[this.track.segments.length - 1];

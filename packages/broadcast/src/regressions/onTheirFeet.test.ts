@@ -24,6 +24,8 @@ const INFIELD = new Set(["P", "1B", "2B", "3B", "SS"]);
 
 const throws: { where: string; motion: string; crouched: boolean; low: number; rise: number }[] =
   [];
+/** The catcher's throws back to the pitcher. */
+const lobs: { who: string; motion: string; runners: boolean; hips: number }[] = [];
 const unassisted: { where: string; toBag: number; offBag: number; fastest: number }[] = [];
 const turns: { where: string; onBag: number; fastest: number; crossed: number }[] = [];
 
@@ -144,6 +146,32 @@ const measureThrows = (script: PlayScript, track: ActorTrack): void => {
   });
 };
 
+const measureLobs = (script: PlayScript, track: ActorTrack): void => {
+  if (track.role !== "C") return;
+  for (const { motion, t0, offset } of track.segments) {
+    if (!/^(?:field_toss|catcher_toss_.*)$/.test(motion)) continue;
+    const release = t0 - offset + getMotionInfo(motion).markers.release!;
+    lobs.push({
+      who: `${track.playerId}`,
+      motion,
+      runners: script.event.before.baseLayout.some(Boolean),
+      hips: sampleActor(track, release).pose.pelvis[1],
+    });
+  }
+};
+
+/** Metres the catcher's hips jump from the last picture of one play to the first of the next. */
+const seams: { where: string; jump: number }[] = [];
+const measureSeam = (script: PlayScript, before: PlayScript | null): void => {
+  const [then, now] = [before, script].map((one) => one?.actors.find(({ role }) => role === "C"));
+  if (!before || !then || !now || then.playerId !== now.playerId) return;
+  const hips = (track: ActorTrack, t: number): number => sampleActor(track, t).pose.pelvis[1];
+  seams.push({
+    where: label(script, "C", 0),
+    jump: Math.abs(hips(now, 0) - hips(then, before.duration)),
+  });
+};
+
 /** Infielders who take the ball to a bag themselves, and then step off it. */
 const measureUnassisted = (script: PlayScript, track: ActorTrack): void => {
   const got = script.ball.find((part) => part.kind === "held" && part.t0 > (script.thrownAt ?? 0));
@@ -195,6 +223,7 @@ beforeAll(async () => {
       measureApart(script, event, stage);
       script.actors.forEach((track) => {
         measureThrows(script, track);
+        measureLobs(script, track);
         measureTurns(script, track);
         measureUnassisted(script, track);
       });
@@ -207,15 +236,31 @@ beforeAll(async () => {
     );
 }, 400_000);
 
-it("has everybody on their feet for every throw", () => {
-  expect(throws.filter(({ motion }) => motion === "field_toss").length).toBeGreaterThan(100);
+it("has everybody on their feet for a throw, but for the catcher's lob to the mound", () => {
+  expect(throws.filter(({ motion }) => motion === "field_toss").length).toBeGreaterThan(40);
   expect(throws.filter(({ motion }) => motion === "catcher_throw").length).toBeGreaterThan(10);
   expect(throws.filter(({ low }) => low < 0.76)).toEqual([]);
 });
 
+it("has the catcher lob it back from down there, in his own way", () => {
+  const down = lobs.filter(({ motion }) => motion !== "field_toss");
+  // Each has his own habit, and these are only a few catchers: lob.test.ts counts a league of them.
+  expect(down.length / lobs.length).toBeGreaterThan(0.3);
+  expect(down.filter(({ hips }) => hips > 0.65)).toEqual([]);
+  for (const catcher of new Set(down.map(({ who }) => who)))
+    expect(new Set(down.filter(({ who }) => who === catcher).map((lob) => lob.motion)).size).toBe(
+      1,
+    );
+});
+
+it("finds the catcher as the last play left him", () => {
+  expect(seams.length).toBeGreaterThan(300);
+  expect(seams.filter(({ jump }) => jump > 0.1)).toEqual([]);
+});
+
 it("has the catcher get up no faster than legs can push", () => {
   const fromCrouch = throws.filter(({ crouched }) => crouched);
-  expect(fromCrouch.length).toBeGreaterThan(100);
+  expect(fromCrouch.length).toBeGreaterThan(40);
   // Popping up for a throw to a bag is quicker than getting up to toss the ball back.
   const most = (motion: string): number => (motion === "catcher_throw" ? 2 : 1.2);
   expect(fromCrouch.filter(({ motion, rise }) => rise > most(motion))).toEqual([]);
