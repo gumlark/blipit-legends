@@ -55,7 +55,7 @@ afterAll(() => {
 const partOf = (level: Level, name: string) => assets.levels.get(level)!.get(name)!;
 const cornersOf = (part: PartGeometry, t: number) => [0, 1, 2].map((k) => part.index[t + k]);
 const along = (part: PartGeometry, i: number) =>
-  alongArm(part.position[i * 3], part.position[i * 3 + 1], part.position[i * 3 + 2]);
+  alongArm(Math.abs(part.position[i * 3]), part.position[i * 3 + 1], part.position[i * 3 + 2]);
 
 /** A part as it is drawn: every point and the way it faces. */
 const drawn = (part: PartGeometry, build: Record<string, number>, bones: readonly Matrix4[]) => {
@@ -140,8 +140,7 @@ const bandUnderShirt = (level: Level, build: Record<string, number>, bones: Matr
 const armThroughSleeve = (level: Level, build: Record<string, number>, bones: Matrix4[]) => {
   const [arm, shirt] = [partOf(level, "arm"), partOf(level, "jersey")];
   const [inside, sleeve] = [drawn(arm, build, bones), drawn(shirt, build, bones)];
-  const left = (i: number) => shirt.position[i * 3] > 0 && along(shirt, i) > 0.15;
-  const near = trianglesOf(shirt, left);
+  const near = trianglesOf(shirt, (i) => along(shirt, i) > 0.15);
   let [all, out] = [0, 0];
   for (let t = 0; t < arm.index.length; t += 3) {
     const corners = cornersOf(arm, t);
@@ -159,7 +158,11 @@ const armThroughSleeve = (level: Level, build: Record<string, number>, bones: Ma
   return out / all;
 };
 
-describe.each(["near", "mid"] as const)("clothes at the %s level", (level) => {
+/** At the coarsest level, a sleeve of a few flat pieces can't hide every arm behind a back. */
+const mostOut = (level: Level, motion: MotionName): number =>
+  level !== "far" ? 0.01 : motion.startsWith("bat") ? 0.05 : 0.2;
+
+describe.each(["near", "mid", "far"] as const)("clothes at the %s level", (level) => {
   it.each(Object.entries(BUILDS))("keep the neckband on top of the shirt, %s", (_, build) => {
     for (const [motion, t] of POSES)
       // Folds in front of the shoulder may still lean over a little of it.
@@ -171,8 +174,19 @@ describe.each(["near", "mid"] as const)("clothes at the %s level", (level) => {
   it.each(Object.entries(BUILDS))("keep the arm inside the sleeve, %s", (_, build) => {
     for (const [motion, t] of POSES)
       for (const side of ["L", "R"] as const)
-        expect(armThroughSleeve(level, build, bonesIn(motion, t, side)), `${motion} ${t} ${side}`).toBeLessThan(0.01); // prettier-ignore
+        expect(armThroughSleeve(level, build, bonesIn(motion, t, side)), `${motion} ${t} ${side}`).toBeLessThan(mostOut(level, motion)); // prettier-ignore
   });
+});
+
+it("keeps the shirt's opening at the neck of a strong player", () => {
+  // The back of the band went 3 cm out and up with a shirt that grew, and the neck stayed.
+  const band = partOf("near", "collar");
+  const { position } = applyShapes(band, { power: 0.97 });
+  const plain = applyShapes(band, { power: 0.01 }).position;
+  const moved = Array.from({ length: band.count }, (_, i) =>
+    Math.hypot(...[0, 1, 2].map((k) => position[i * 3 + k] - plain[i * 3 + k])),
+  );
+  expect(Math.max(...moved)).toBeLessThan(0.02);
 });
 
 it("leaves out only skin that is under the shirt", () => {

@@ -63,10 +63,13 @@ const nearestOn = (p: Point, a: Point, b: Point, c: Point): Point => {
 
 const aroundNeck = ([x, y]: Point): boolean => Math.abs(x) < WIDEST && y > LOWEST;
 
-/** Finds the nearest spot of a part, around the neck if nothing else is said. */
+/** The triangles that touch the neck's surroundings. */
+const byTheNeck = (corners: readonly Point[]): boolean => corners.some(aroundNeck);
+
+/** Finds the nearest spot of a part, on the triangles around the neck if nothing else is said. */
 const spotsOn = (
   part: PartGeometry,
-  wanted: (p: Point) => boolean = aroundNeck,
+  wanted: (corners: readonly Point[]) => boolean = byTheNeck,
 ): ((p: Point) => Spot) => {
   const triangles: {
     corners: Spot["corners"];
@@ -77,7 +80,7 @@ const spotsOn = (
   for (let t = 0; t < part.index.length; t += 3) {
     const corners = [part.index[t], part.index[t + 1], part.index[t + 2]] as const;
     const [a, b, c] = corners.map((corner) => pointAt(part.position, corner));
-    if (![a, b, c].some(wanted)) continue;
+    if (!wanted([a, b, c])) continue;
     const [x, y, z] = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3);
     const reach = Math.max(...[a, b, c].map((p) => Math.hypot(p[0] - x, p[1] - y, p[2] - z)));
     triangles.push({ corners, at: [a, b, c], middle: [x, y, z], reach });
@@ -107,7 +110,7 @@ const spotsOn = (
 const sewOn = (
   part: PartGeometry,
   shirt: PartGeometry,
-  wanted?: (p: Point) => boolean,
+  wanted?: (corners: readonly Point[]) => boolean,
   held: (p: Point) => number = () => 1,
 ): PartGeometry => {
   const spotOf = spotsOn(shirt, wanted);
@@ -158,8 +161,6 @@ const outsideOpening = ([x, , z]: Point): number => {
   const front = 0.081 + 0.026 * between(1 - Math.abs(x) / 0.05);
   return (Math.hypot(x / 0.074, ahead / (ahead > 0 ? front : 0.049)) - 1) * 0.075;
 };
-/** Nothing further up than this is under a shirt. */
-const HIGHEST = 1.6;
 /** Skin outside the opening and this far below the nearest place on the band is under the shirt. */
 const BELOW = 0.012;
 
@@ -176,9 +177,10 @@ export const withoutShoulders = (
   const done = known.get(head);
   if (done) return done;
   const spotOf = spotsOn(band);
+  const highest = band.position.reduce((top, y, i) => (i % 3 === 1 ? Math.max(top, y) : top), 0);
   const hidden = Array.from({ length: head.count }, (_, i) => {
     const p = pointAt(head.position, i);
-    if (p[1] > HIGHEST || outsideOpening(p) < 0) return false;
+    if (p[1] > highest - BELOW || outsideOpening(p) < 0) return false;
     const { corners, share } = spotOf(p);
     const height = corners.reduce((sum, c, n) => sum + band.position[c * 3 + 1] * share[n], 0);
     return p[1] < height - BELOW;
@@ -192,6 +194,27 @@ export const withoutShoulders = (
   };
   known.set(head, out);
   return out;
+};
+
+/** A bigger build widens the shirt this little at the band, and in full this many metres from it. */
+const AT_BAND = 0.25;
+const FULL = 0.1;
+/**
+ * The shirt with an opening that stays at the neck. The build shapes of the model files push it out
+ * and up by 2 cm, but not the neck, and one could look down inside the back of the shirt.
+ */
+const closeAtNeck = (shirt: PartGeometry, band: PartGeometry): PartGeometry => {
+  const spotOf = spotsOn(band);
+  const share = Array.from({ length: shirt.count }, (_, i) => {
+    const t = between(spotOf(pointAt(shirt.position, i)).away / FULL);
+    return AT_BAND + (1 - AT_BAND) * t * t * (3 - 2 * t);
+  });
+  const shapes = new Map(shirt.shapes);
+  for (const name of ["heavy", "power"]) {
+    const offsets = shapes.get(name);
+    if (offsets) shapes.set(name, offsets.map((offset, i) => offset * share[(i - (i % 3)) / 3])); // prettier-ignore
+  }
+  return { ...shirt, shapes };
 };
 
 /** The shirt pressed in below the band, so that no fold or coarse edge of it comes out on top. */
@@ -217,7 +240,9 @@ const inSleeve = ([x, y, z]: Point): number => {
   const t = between((along - IN_SLEEVE) / (OUT - IN_SLEEVE));
   return x > 0 && along > 0 ? 1 - t * t * (3 - 2 * t) : 0;
 };
-const sleeve = ([x, y, z]: Point): boolean => x > 0 && alongArm(x, y, z) > 0.3;
+/** Only whole triangles: far away, some run from the sleeve to the chest, which moves otherwise. */
+const sleeve = (corners: readonly Point[]): boolean =>
+  corners.every(([x, y, z]) => x > 0 && alongArm(x, y, z) > 0.3);
 
 /** An arm that stays inside its sleeve when the elbow bends and the skin around it swells. */
 const putInSleeve = (arm: PartGeometry, shirt: PartGeometry): PartGeometry => {
@@ -231,8 +256,9 @@ const putInSleeve = (arm: PartGeometry, shirt: PartGeometry): PartGeometry => {
 
 /** One level's clothes, sewn to the shirt. */
 export const sewTogether = (parts: PartSet): PartSet => {
-  const [band, shirt, vest] = ["collar", "jersey", "undershirt"].map((name) => parts.get(name));
-  if (!band || !shirt) return parts;
+  const [band, jersey, vest] = ["collar", "jersey", "undershirt"].map((name) => parts.get(name));
+  if (!band || !jersey) return parts;
+  const shirt = closeAtNeck(jersey, band);
   const sewn = new Map([...parts, ["collar", sewOn(band, shirt)], ["jersey", pressUnder(shirt, band)]]); // prettier-ignore
   const arm = parts.get("arm");
   if (arm) sewn.set("arm", putInSleeve(arm, shirt));
