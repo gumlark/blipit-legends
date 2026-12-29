@@ -67,11 +67,13 @@ export type RecordedStep = EventOf<
 >;
 
 /** What the engine worked out about one pitch, for a picture that shows it as it was. */
+export type PictureSwing = Exclude<SwingAnswer, { swing: "check" }>;
+
 export interface RecordedPitch {
   flight: PitchFlight;
   call: Call;
   /** Where the bat went and when, or that it was a bunt or a pitch taken. */
-  swing: SwingAnswer;
+  swing: PictureSwing;
   /** How the ball left the bat; null for a miss, and for a foul the engine says no more about. */
   launch: Launch | null;
   /** The way it went from there, in ticks of a fiftieth of a second; null without a launch. */

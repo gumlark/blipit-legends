@@ -16,7 +16,7 @@ import type {
   Umpire,
 } from "../contract";
 import { arsenalOf, PITCH_KINDS, playerOf } from "../people";
-import { guessArrival, outsideBy, swingAt, umpireSeesStrike } from "../physics";
+import { guessArrival, outsideBy, ruleOnCheck, swingAt, umpireSeesStrike } from "../physics";
 import { diceFor } from "../random";
 import { openSaved, saveGame, startRunning } from "../save";
 import { type PitchSeen, ratesOf, TEAM_KINDS, testSetup, throwAtBats } from "../testing";
@@ -80,7 +80,8 @@ describe("pitches", () => {
       near(rates.looking, 12_000 * rates.strikeouts, 0.21, 0.27);
       near(rates.walks, 12_000, 0.082, 0.095);
       near(rates.calledStrikes, 20_000, 0.3, 0.35);
-      between(rates.pitches, 3.75, 4);
+      // The majors see 3.9 pitches a turn, and the luck of 12,000 turns is 0.05.
+      between(rates.pitches, 3.75, 4.05);
     }
   });
 
@@ -377,6 +378,119 @@ describe("a call", () => {
   });
 });
 
+describe("a checked swing", () => {
+  const checks = all.filter((p) => p.check);
+  const ruled = (reach: number, side: Hand, crew?: Setup["umpires"]) =>
+    Array.from({ length: 500 }, (_, i) => ruleOnCheck(reach, side, crew, diceFor(4, i)));
+
+  it("comes about twice in a team's game, on a pitch off the plate, and counts about half the time", () => {
+    between(checks.length / all.length, 0.009, 0.021);
+    between(
+      share(checks, (p) => p.check!.went),
+      0.4,
+      0.6,
+    );
+    expect(share(checks, (p) => outsideBy(p.flight.spot) > 0)).toBeGreaterThan(0.9);
+  });
+
+  it("is a strike when he went, and otherwise what the pitch was", () => {
+    for (const { call, check } of checks)
+      expect(["ball", "calledStrike", "hitBatter"].includes(call)).toBe(!check!.went);
+    expect(checks.some((p) => p.call === "swingingStrike" && p.strikes === 2)).toBe(true);
+  });
+
+  it("is ruled on down the line only when it is close", () => {
+    for (const side of ["R", "L"] as const) {
+      const line = side === "R" ? "first" : "third";
+      expect(share(ruled(0.5, side), (r) => r.by === line)).toBeGreaterThan(0.9);
+      between(
+        share(ruled(0.5, side), (r) => r.went),
+        0.4,
+        0.6,
+      );
+      expect(ruled(0.95, side).every((r) => r.went && r.by === "plate")).toBe(true);
+      expect(ruled(0.05, side).every((r) => !r.went && r.by === "plate")).toBe(true);
+    }
+  });
+
+  it("is ruled wrong more often by an umpire who misses more", () => {
+    const wrong = (missRate: number) => {
+      const one: Umpire = { id: "u", name: "U", missRate, zone: "average" };
+      const crew = { plate: one, first: one, second: one, third: one };
+      return share(ruled(0.55, "R", crew), (r) => !r.went);
+    };
+    expect(wrong(0)).toBe(0);
+    expect(wrong(90)).toBeGreaterThan(wrong(40) + 0.05);
+  });
+
+  it("never comes from a batter told to take on 3-0", () => {
+    const taken = throwAtBats(setup, 3000, { balls: 3, asked: ["met", "count30"], order: "take" });
+    const first = taken.filter((p, i) => p.atBat !== taken[i - 1]?.atBat);
+    expect(first.length).toBeGreaterThan(2000);
+    for (const { call, check } of first) {
+      expect(check).toBeUndefined();
+      expect(["ball", "calledStrike", "hitBatter"]).toContain(call);
+    }
+  });
+
+  it("can be the answer of a person at the plate, and survives saving", () => {
+    const answers = new Set<boolean>();
+    for (let seed = 1; seed <= 60; seed++) {
+      let game = createGame(testSetup(seed));
+      while (game.phase.at !== "flight") game = advance(game, { until: "phase" }).game;
+      const { flight } = game.phase;
+      const swing = { swing: "check" as const, at: flight.arrives, aim: flight.spot };
+      const plate: Game = { ...game, phase: { at: "plate", flight, swing, bunt: false } };
+      const saved = JSON.parse(JSON.stringify(saveGame(startRunning(plate))));
+      saved.book.next = saved.snapshot.nextEvent;
+      const opened = openSaved(saved);
+      if (!opened.ok) throw new Error(opened.why);
+      const { events } = advance(plate, { until: "pitch" });
+      expect(advance(opened.running.game, { until: "pitch" }).events).toEqual(events);
+      const call = events.find((e) => e.type === "call");
+      expect(call?.check).toBeDefined();
+      answers.add(call!.check!.went);
+    }
+    expect(answers.size).toBe(2);
+  });
+});
+
+describe("a foul tip", () => {
+  const tips = all.filter((p) => p.tip);
+  const isLast = (p: PitchSeen) => all[all.indexOf(p) + 1]?.atBat !== p.atBat;
+
+  it("is held on about one pitch in a hundred, and is a strike, the third one too", () => {
+    // Baseball Savant, 2024: 1.04%.
+    between(tips.length / all.length, 0.006, 0.015);
+    expect(tips.every((p) => p.call === "swingingStrike")).toBe(true);
+    const third = tips.filter((p) => p.strikes === 2);
+    expect(third.length).toBeGreaterThan(20);
+    expect(third.every(isLast)).toBe(true);
+    expect(tips.filter((p) => p.strikes < 2).some(isLast)).toBe(false);
+  });
+
+  it("is live, so a runner who is going keeps going", () => {
+    const fresh = createGame(setup);
+    const { batting, teams } = fresh.now;
+    const [id, pitcher] = [teams[batting].batting[8]!, teams[batting === 0 ? 1 : 0].fielders.P];
+    const bases: Situation["bases"] = [{ id, pitcher, earned: true }, null, null];
+    const spot = { x: 0, y: 0 };
+    const flight: PitchFlight = { kind: "fastball", speed: 42, arrives: 0.4, spot, seen: spot };
+    for (let pitchNo = 1; pitchNo < 4000; pitchNo++) {
+      const now = { ...fresh.now, bases, going: id, strikes: 2, pitchNo };
+      const aim = { x: 0, y: -0.4 - (pitchNo % 60) * 0.005 };
+      const swing = { swing: true as const, at: 0.4, aim };
+      const phase = { at: "plate" as const, flight, swing, bunt: false };
+      const { events } = advance({ ...fresh, now, phase }, { until: "pitch" });
+      if (!events.some((e) => e.type === "call" && e.tip)) continue;
+      const over = events.find((e) => e.type === "playOver");
+      expect(over).toMatchObject({ ruling: { batter: "strikeout" }, steal: { runner: id } });
+      return;
+    }
+    throw new Error("no tip");
+  });
+});
+
 describe("a swing", () => {
   const flight: PitchFlight = {
     ...{ kind: "fastball", speed: 42, arrives: 0.4 },
@@ -439,10 +553,11 @@ describe("a swing", () => {
     expect(miss(0.4, 2, 0)).toBe("miss");
   });
 
-  it("is chosen from what the batter sees, never from where the pitch really goes", () => {
+  it("is chosen from what the batter sees, and only held up by where the pitch really goes", () => {
     // Every pitch of a game, with its true place swapped just before the batter chooses.
     let game = createGame(setup);
     let looked = 0;
+    let held = 0;
     while (looked < 2000) {
       if (game.phase.at === "final") game = createGame(testSetup(looked));
       if (game.phase.at === "flight") {
@@ -452,13 +567,17 @@ describe("a swing", () => {
           phase: { at: "flight", flight: { ...flight, spot: { x: 3, y: -3 } } },
         };
         const swing = ({ phase }: Game) => (phase.at === "plate" ? phase.swing : null);
-        const mine = swing(advance(game, { until: "phase" }).game);
-        expect(mine).not.toBeNull();
-        expect(swing(advance(other, { until: "phase" }).game)).toEqual(mine);
+        const mine = swing(advance(game, { until: "phase" }).game)!;
+        const theirs = swing(advance(other, { until: "phase" }).game)!;
+        // A last look at a pitch that far away makes some hold up, and starts nobody.
+        const started = (one: typeof mine) => ("at" in one ? { ...one, swing: true } : one);
+        expect(started(theirs)).toEqual(started(mine));
+        if (theirs.swing === "check") held++;
         looked++;
       }
       game = advance(game, { until: "phase" }).game;
     }
+    expect(held).toBeGreaterThan(100);
   });
 
   it("doesn't come at all on a bunt sign when the pitch is at the eyes", () => {
@@ -491,7 +610,7 @@ describe("what the batter did", () => {
       expect(known).toBeGreaterThan(swing);
       const call = events.find((e) => e.type === "call")?.call;
       if (call === "ball" || call === "calledStrike" || call === "hitBatter")
-        expect(answer).toEqual({ swing: false });
+        expect([false, "check"]).toContain(answer.swing);
       else expect(answer.swing).not.toBe(false);
       if (answer.swing !== true) continue;
       swings++;

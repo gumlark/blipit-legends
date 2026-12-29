@@ -215,8 +215,8 @@ class Teller {
         Object.assign(play, this.signs());
       } else if (e.type === "swing") play.swing = e;
       else if (e.type === "call") {
-        play.call = e.call;
-        if (e.deflection) play.deflection = e.deflection;
+        const { call, deflection, check, tip } = e;
+        Object.assign(play, { call, deflection, check, tip });
       } else if (e.type === "misplayed") play.misplayed.push(e);
       else if (e.type === "playOver") over = e;
       else if (e.type === "halfStart") ending.push(...halfLines(e, this.view));

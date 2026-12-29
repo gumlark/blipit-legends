@@ -12,7 +12,12 @@ import { gameEngine } from "@feat/gameplay/engineAdapter";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { type EngineGameFixture, startEngineGame, WATCHING } from "@test/helpers/engine";
+import {
+  type EngineGameFixture,
+  gameBeforePickoffs,
+  startEngineGame,
+  WATCHING,
+} from "@test/helpers/engine";
 
 import { nextSwing } from "./pitchNotes";
 
@@ -65,23 +70,30 @@ const play = (game: EngineGameFixture) => {
 
 describe("throws to a base between pitches", () => {
   it("keeps the full count during a natural pickoff in a seeded exhibition", () => {
-    const game = startEngineGame(1);
-    for (let i = 0; i < 50; i++) game.pitch();
+    const game = gameBeforePickoffs(
+      ([{ before, pickoff }]) =>
+        before.balls === 3 && before.strikes === 2 && pickoff.result === "return",
+    );
+    const { pitchKey } = game.view();
+    expect(pitchKey).toBeGreaterThan(0);
     const event = play(game);
     expect(event).toMatchObject({
-      pickoff: { runner: "A7", base: 1, result: "return" },
-      before: { balls: 3, strikes: 2, pitchKey: 50 },
-      after: { balls: 3, strikes: 2, pitchKey: 50 },
+      pickoff: { result: "return" },
+      before: { balls: 3, strikes: 2, pitchKey },
+      after: { balls: 3, strikes: 2, pitchKey },
     });
   });
 
   it("publishes consecutive throws with distinct sequences at the same pitch number", () => {
-    const game = startEngineGame(3);
-    for (let i = 0; i < 160 && game.session().running.game.now.pitchNo < 132; i++) game.pitch();
+    const game = gameBeforePickoffs(
+      ([one, two]) => one.pickoff.attempt === 1 && two.pickoff.attempt === 2,
+      { throws: 2 },
+    );
     const first = play(game);
     const second = play(game);
-    expect(first.pickoff).toMatchObject({ base: 1, attempt: 1 });
-    expect(second.pickoff).toMatchObject({ base: 1, attempt: 2, runner: first.pickoff.runner });
+    expect(first.pickoff.attempt).toBe(1);
+    const { base, runner: held } = first.pickoff;
+    expect(second.pickoff).toMatchObject({ base, attempt: 2, runner: held });
     expect(second.seq).toBe(first.seq + 1);
     expect(second.before.pitchKey).toBe(first.before.pitchKey);
     expect(second.before.plays).toEqual(first.after.plays);

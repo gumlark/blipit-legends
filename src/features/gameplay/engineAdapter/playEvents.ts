@@ -1,10 +1,11 @@
-import type { EventOf } from "@blipit/engine";
+import type { EventOf, SwingAnswer } from "@blipit/engine";
 import type { UnnumberedPlayEvent } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type {
   BaseIndex,
   BattedResult,
   MoveDestination,
+  PictureSwing,
   PitchEvent,
   RecordedPitch,
   RunnerMove,
@@ -68,11 +69,18 @@ const movesIn = (play: Play, before: State): RunnerMove[] => {
   return ruling.batter === null ? runners : [...runners, move(batter, "batter")];
 };
 
+/** The picture knows a swing, a bunt and a pitch let go. A swing held up is a pitch let go. */
+const swungOrNot = (answer: SwingAnswer, went: boolean): PictureSwing => {
+  if (answer.swing !== "check") return answer;
+  return went ? { ...answer, swing: true } : { swing: false };
+};
+
 const recordedPitch = ({
   pitch,
   call,
   deflection,
   swing,
+  check,
   over,
   path,
   steps,
@@ -81,7 +89,7 @@ const recordedPitch = ({
     ? {
         flight: pitch.flight,
         call,
-        swing: swing.answer,
+        swing: swungOrNot(swing.answer, check?.went ?? false),
         launch: over.launch ?? deflection ?? null,
         path,
         track: over.track,

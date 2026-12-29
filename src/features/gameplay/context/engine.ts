@@ -40,9 +40,18 @@ export interface PitchNote {
   seen: PlateSpot;
   crossed: PlateSpot;
   /** Null for a pitch that was let go. `lateMs` is negative for an early swing. */
-  swing: { bunt: true } | { bunt: false; lateMs: number; aim: PlateSpot } | null;
+  swing:
+    | { bunt: true }
+    | {
+        bunt: false;
+        lateMs: number;
+        aim: PlateSpot;
+        /** He tried to hold up: whether he did, as it was ruled. */
+        checked?: "held" | "went";
+      }
+    | null;
   /** The umpire's call, or what the swing came to. */
-  result: "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay" | "hitBatter";
+  result: "ball" | "calledStrike" | "swingingStrike" | "foulTip" | "foul" | "inPlay" | "hitBatter";
   /** How a ball that was put in play left the bat. */
   offTheBat: { milesPerHour: number; degreesUp: number } | null;
 }
