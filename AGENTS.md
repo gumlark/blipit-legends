@@ -10,6 +10,7 @@ This repository is `gumlark/blipit-legends`. All agent-routing guidance, custom 
 | Gameplay realism (Buck ⚾)                                      | `.agents/skills/bmad-agent-baseball-manager/`                                         |
 | Online sources for baseball rules, movement, audio and rates    | [Realism research](.agents/skills/blipit-realism-research/SKILL.md)                   |
 | Baseball video, motion, joint physics and independent review    | [Baseball realism skills](docs/baseball-realism-review.md)                            |
+| Rapier, the physics engine: how it works, traps, measurements   | [Rapier physics](.agents/skills/blipit-rapier-physics/SKILL.md)                       |
 | Game reviewers (TV director, umpire, players, fans, developers) | `.agents/skills/blipit-game-review/references/reviewers.md`                           |
 | Planning / baseball rules (John 📋)                             | `.agents/skills/bmad-agent-pm/` + `_bmad/custom/bmad-agent-pm.toml`                   |
 | Engineering sign-off / architecture (Winston 🏗️)                | `.agents/skills/bmad-agent-architect/` + `_bmad/custom/bmad-agent-architect.toml`     |

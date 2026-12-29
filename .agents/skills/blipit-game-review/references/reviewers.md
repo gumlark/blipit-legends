@@ -1,6 +1,6 @@
 # Reviewers
 
-Eleven invented people who each notice something the lists miss. They are BMAD agents, so party mode can seat them next to Buck, Sally and the others. Who they are is written once, in `_bmad/custom/config.toml`; what each one checks is in that agent's skill.
+Twelve invented people who each notice something the lists miss. They are BMAD agents, so party mode can seat them next to Buck, Sally and the others. Who they are is written once, in `_bmad/custom/config.toml`; what each one checks is in that agent's skill.
 
 ## Pick two or three
 
@@ -15,6 +15,7 @@ Take the row that fits the change. The first name leads. Take the third only whe
 | Score box, cards             | Roz (TV director), Marcus (deaf fan), Tessa (first-time player)       |
 | Announcers, sound, captions  | Roz (TV director), Marcus (deaf fan), Odette (blind fan)              |
 | Radio play-by-play and mix   | Ruth (radio director), Odette (blind fan), Roz for TV handoffs        |
+| Contacts, bounces, Rapier    | Joss (physics engineer), Tobias (engine developer), Ines (animator)   |
 | Rules, calls, strike zone    | Gil (umpire), Tobias (engine developer)                               |
 | Odds, ratings, tiredness     | Tobias (engine developer), Hollis (sim player), Dez (major leaguer)   |
 | Manager Mode                 | Hollis (sim player), Odette (blind fan), and Buck for tactics         |
@@ -35,10 +36,11 @@ Take the row that fits the change. The first name leads. Take the third only whe
 | Odette   | `bmad-agent-blind-fan`            |
 | Marcus   | `bmad-agent-deaf-fan`             |
 | Ines     | `bmad-agent-animator`             |
+| Joss     | `bmad-agent-physics-engineer`     |
 
 ## Real-world comparisons
 
-All eleven reviewers can use [realism research](../../blipit-realism-research/SKILL.md) when a judgment depends on real baseball. For example, Gil can verify a scoring exception, Ines can compare footwork and Roz can time a broadcast cue. If the reviewer has no search tool, provide the source and observation with the evidence or mark the comparison unverified. Keep each role's own perspective, including checks with the sound off.
+All twelve reviewers can use [realism research](../../blipit-realism-research/SKILL.md) when a judgment depends on real baseball. For example, Gil can verify a scoring exception, Ines can compare footwork and Roz can time a broadcast cue. If the reviewer has no search tool, provide the source and observation with the evidence or mark the comparison unverified. Keep each role's own perspective, including checks with the sound off.
 
 ## In a game review
 
@@ -54,7 +56,7 @@ Read the chosen agents' "What to check" lists before you film or play, because t
 
 Party mode finds them by itself. Its agents only get the short description and use no tools, so when the talk is about a real build, put the agent's "What to check" list and the evidence (log, sheets, screenshots described in words) into the prompt. Without a played build, what they say is advice to check, not a finding.
 
-Sally's personas P1 to P6 are asked before something is built: "Would you want this?" These eleven come after: "Does this hold up?"
+Sally's personas P1 to P6 are asked before something is built: "Would you want this?" These twelve come after: "Does this hold up?"
 
 ## Becoming a reviewer
 
