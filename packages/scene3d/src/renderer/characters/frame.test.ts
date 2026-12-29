@@ -63,6 +63,22 @@ describe("a ballplayer's frame", () => {
     expect(spread(pants, 2, 0.72, 0.8) * 100).toBeGreaterThan(18);
   });
 
+  it("gives thighs that carry on from the hips, instead of two sticks below them", () => {
+    // Seen from behind. With the thinner thighs of before, the lean measured 16.2 cm.
+    for (const [build, least] of [
+      [{}, 18.8],
+      [{ lean: 0.8 }, 17.4],
+      [{ power: 0.6 }, 21.1],
+    ] as const) {
+      // prettier-ignore
+      const { position } = applyShapes(near("pants"), build);
+      const oneLeg = position.filter((_, i) => position[i - (i % 3)] > 0.005);
+      const wide = spread(oneLeg, 0, 0.72, 0.8) * 100;
+      expect(wide).toBeGreaterThan(least);
+      expect(wide).toBeLessThan(24);
+    }
+  });
+
   it("tells a shortstop, a slugger and a heavy catcher apart", () => {
     const [short, slugger, catcher] = [
       sizes({ lean: 0.4, power: 0.05 }),
