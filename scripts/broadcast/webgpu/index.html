@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Legends renderer comparison</title>
+    <style>
+      body {
+        color-scheme: dark;
+        color: #faf8f0;
+        background: #102322;
+        font: 1rem system-ui;
+        margin: 1rem auto;
+        max-width: 80rem;
+        padding: 0 1rem;
+      }
+      fieldset {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        align-items: center;
+        border: 0;
+        padding: 0;
+      }
+      select,
+      button {
+        font: inherit;
+        padding: 0.45rem;
+      }
+      canvas {
+        width: 100%;
+        height: auto;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>First base · Renderer comparison</h1>
+    <fieldset disabled>
+      <label
+        >Renderer
+        <select id="mode">
+          <option value="legacy">Current WebGL 2</option>
+          <option value="gpu">Try WebGPU</option>
+          <option value="forced">Three.js forced WebGL 2</option>
+        </select>
+      </label>
+      <label
+        >Lights
+        <select id="light">
+          <option>day</option>
+          <option>night</option>
+        </select></label
+      >
+      <label
+        >Moment
+        <select id="moment">
+          <option value="catch">Glove</option>
+          <option value="force">Cleat</option>
+          <option value="bounce">Bounce</option>
+        </select>
+      </label>
+      <label
+        >Tick offset
+        <select id="offset">
+          <option>-2</option>
+          <option>-1</option>
+          <option selected>0</option>
+          <option>1</option>
+          <option>2</option>
+        </select>
+      </label>
+      <button id="run">Measure 180 frames</button>
+      <button id="save">Save frame</button>
+    </fieldset>
+    <p role="status">Preparing seed 37 with game physics…</p>
+    <div id="view"></div>
+    <pre id="data"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
