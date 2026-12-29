@@ -10,8 +10,8 @@ name: Release
 #   opens the pull request that brings it back to master.
 # - Run by hand with a tag, it puts that release live again, unless saves have changed since.
 #
-# Each time, it waits for the required checks of that very commit (not for a tag) and then for the
-# owner's approval, which the `go-live` environment asks for (Settings, Environments).
+# Each time, it waits for the required checks of that very commit (not for a tag), and then goes live
+# by itself. Starting Cut release, or this by hand, is the owner's decision to go live.
 #
 # Never commit to `production` by hand. Each step on it is a commit of its own with the files of
 # the one it puts live, for two reasons: Vercel does not build a commit it has built before on
@@ -122,16 +122,6 @@ jobs:
             exit 1
           fi
 
-      # Without its setting, GitHub would go on without asking anyone.
-      - name: See whether going live asks for approval
-        if: ${{ inputs.tag || steps.see.outputs.release == 'true' }}
-        run: |
-          rules="$(gh api "repos/$GH_REPO/environments/go-live" --jq '.protection_rules[].type' || true)"
-          if ! grep -qx required_reviewers <<< "$rules"; then
-            echo "::error::Nobody is asked before a release goes live. In Settings, Environments, give go-live a required reviewer. blipit.net stays as it is."
-            exit 1
-          fi
-
       # Those of this very commit. A pull request's checks test its merge with master.
       - name: Wait for the required checks
         if: steps.see.outputs.release == 'true'
@@ -142,7 +132,7 @@ jobs:
             exit 1
           fi
 
-      - name: Say what is waiting for approval
+      - name: Say what goes live
         if: ${{ inputs.tag || steps.see.outputs.release == 'true' }}
         env:
           TAG: ${{ inputs.tag }}
@@ -170,7 +160,7 @@ jobs:
     if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Its settings ask for the owner's approval before this job starts.
+    # Lists the releases under Deployments. A required reviewer in its settings would stop them here.
     environment: go-live
     permissions:
       contents: write
@@ -194,7 +184,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # The approval can come much later, and another release may be out by then.
+      # The checks can take long, and another release may be out by then.
       - name: See whether it still is a release
         if: ${{ !inputs.tag }}
         env:

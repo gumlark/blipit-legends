@@ -84,7 +84,7 @@ jobs:
             echo
             echo "**Start the checks:** this PR was opened by the workflow token, which starts no runs on its own. Start the required checks with the run button on this PR if GitHub shows one, or else close and reopen this PR."
             echo
-            echo "Review the changelog sections, then merge with a merge commit. Merging releases it: the Release workflow waits for the checks and for the owner's approval, then tags it and puts it live."
+            echo "Review the changelog sections, then merge with a merge commit. Merging releases it: the Release workflow waits for the checks, then tags it and puts it live without asking again."
           } > "$RUNNER_TEMP/body.md"
           gh pr create --base master --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
 
