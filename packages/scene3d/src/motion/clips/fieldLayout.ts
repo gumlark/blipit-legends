@@ -28,9 +28,8 @@ export const fieldLayout: ClipBuilder = (params): AuthoredClip => {
     armL: [
       ...dive.armL.slice(0, 1),
       [0.2, hand("l", [0.06, 0.2, 0.4], { elbow: [0.8, -0.2, -0.3], turn: -20 })],
-      // Palm up, so that the ball drops into the pocket and not over the side of the glove.
-      [0.36, hand("l", [0.04, 0.5, 0.16], { elbow: [-0.4, -0.9, 0], turn: 10, flex: -20 })],
-      [0.58, hand("l", [0.04, 0.5, 0.18], { elbow: [-0.4, -0.9, 0], turn: 10, flex: -20 })],
+      [0.36, hand("l", [0.04, 0.5, 0.16], { elbow: [0.9, 0, -0.3], turn: -60, flex: 0 })],
+      [0.58, hand("l", [0.04, 0.5, 0.18], { elbow: [0.9, 0, -0.3], turn: -60, flex: 0 })],
       [0.8, hand("l", [0.06, 0.44, 0.3], { elbow: [0.9, 0, -0.2], turn: -40, flex: 0 })],
       // Up off the grass, so that everybody can see it is in there.
       [1.0, hand("l", [0.14, 0.32, -0.14], { elbow: [0.6, 0.3, 0.7], turn: -10, flex: 0 })],

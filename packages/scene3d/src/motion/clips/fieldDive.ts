@@ -12,7 +12,7 @@ export const fieldDive: ClipBuilder = ({ target }): AuthoredClip => {
   const w = far ? -0.36 : 0.36;
   // The pocket faces the ball: up and ahead, with the elbow under it.
   const gloveOut = far
-    ? hand("l", [-0.42, 0.3, 0.12], { elbow: [0.8, 0.5, -0.2], turn: 10, flex: 20 })
+    ? hand("l", [-0.42, 0.3, 0.12], { elbow: [0.76, -0.57, 0.31], turn: -45, flex: -10 })
     : hand("l", [0.02, 0.44, 0.27], { elbow: [0.53, -0.85, 0.03], turn: -45, flex: 15 });
   const leadFoot: Keys = [
     [0, w, 0, 0.1, d * 16, 6],

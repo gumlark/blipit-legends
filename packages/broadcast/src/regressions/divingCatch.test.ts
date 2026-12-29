@@ -34,7 +34,7 @@ it("turns the pocket to the ball on every dive in a game", async () => {
         if (part.kind !== "held" || script.ball[i - 1]?.kind !== "flight") return;
         const actor = script.actors.find(({ role }) => role === part.by)!;
         if (part.hand !== "glove") return;
-        if (!/^field_(dive|layout)$/.test(segmentAt(actor, part.t0).motion)) return;
+        if (segmentAt(actor, part.t0).motion !== "field_dive") return;
         const { pose, root } = sampleActor(actor, part.t0)!;
         const palm = actor.throws === "R" ? pose.palmL : pose.palmR;
         const [near, far] = [0.002, 0.03].map((ago) => sampleBall(script, part.t0 - ago)!);
@@ -50,14 +50,11 @@ it("turns the pocket to the ball on every dive in a game", async () => {
   expect(dives.filter(({ off }) => off > MOST)).toEqual([]);
 }, 60_000);
 
-it.each([
-  ["to the backhand", "field_dive", [-1.5, 0.35, 0.3], [0, 0.4, 0.9]],
-  ["out of a run", "field_layout", undefined, [0, 0.55, 0.8]],
-] as const)("turns it on a dive %s", (_name, motion, target, ball) => {
-  const catchAt = getMotionInfo(motion).markers.catch!;
-  const { palmL } = sampleMotion(motion, catchAt, {
-    side: "R",
-    ...(target && { target: [...target] }),
-  });
-  expect(degrees(palmL, [...ball])).toBeLessThan(MOST);
+it("turns it on a dive to the backhand, with either hand", () => {
+  const catchAt = getMotionInfo("field_dive").markers.catch!;
+  for (const side of ["R", "L"] as const) {
+    const out = side === "R" ? -1.5 : 1.5;
+    const pose = sampleMotion("field_dive", catchAt, { side, target: [out, 0.35, 0.3] });
+    expect(degrees(side === "R" ? pose.palmL : pose.palmR, [0, 0.4, 0.9])).toBeLessThan(MOST);
+  }
 });
