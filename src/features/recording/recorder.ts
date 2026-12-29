@@ -17,6 +17,10 @@ export const startRecorder = (reporter: Reporter): void => {
   if (!allowed()) return;
   const visit = reporter.visit;
   const ids = { distinctID: reporter.tabId, sessionID: visit };
+  reporter.onTabRollover = (next) => {
+    if (!posthog.__loaded || !allowed()) return;
+    posthog.reset({ resetDeviceID: true, bootstrap: { distinctID: next, sessionID: next } });
+  };
   if (posthog.__loaded) {
     if (posthog.get_distinct_id() !== reporter.tabId)
       posthog.reset({ resetDeviceID: true, bootstrap: ids });

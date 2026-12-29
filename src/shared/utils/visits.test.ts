@@ -334,6 +334,39 @@ it.each([{ onLine: false }, { globalPrivacyControl: true }, { doNotTrack: "1" }]
   },
 );
 
+it("hands the recorder the new tab id before the first event at 24 hours", () => {
+  vi.useFakeTimers();
+  const began = Date.now();
+  const { page, sent, sendBeacon } = visit(HOME);
+  const report = page.blipitReport!;
+  report.setAnswer("yes");
+  const original = report.tabId;
+  const rollover = vi.fn();
+  report.onTabRollover = rollover;
+  report.follow("recorder-session");
+
+  vi.setSystemTime(began + DAY_MS - 1);
+  report("one", {}, "/");
+  expect(rollover).not.toHaveBeenCalled();
+  expect(sent()[0]).toMatchObject({
+    distinct_id: original,
+    properties: { $session_id: "recorder-session" },
+  });
+
+  vi.setSystemTime(began + DAY_MS);
+  report("two", {}, "/");
+  report("three", {}, "/");
+  expect(report.tabId).not.toBe(original);
+  expect(rollover).toHaveBeenCalledExactlyOnceWith(report.tabId);
+  expect(rollover.mock.invocationCallOrder[0]).toBeLessThan(sendBeacon.mock.invocationCallOrder[1]);
+  for (const event of sent().slice(1)) {
+    expect(event).toMatchObject({
+      distinct_id: report.tabId,
+      properties: { $session_id: report.tabId },
+    });
+  }
+});
+
 it("starts another visit after a day", () => {
   const { page, sent } = visit("https://blipit.net/");
   page.blipitReport!("one", {}, "/");

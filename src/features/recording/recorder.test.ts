@@ -49,6 +49,29 @@ it("records under the same ids as the reports, and keeps nothing on the device",
   expect(reporter.follow).toHaveBeenCalledWith("next");
 });
 
+it("moves the recorder to the new tab and session without starting another recording", () => {
+  const canSend = vi.fn(() => true);
+  const live = { ...reporter, canSend } as unknown as Reporter;
+  startRecorder(live);
+  posthog.__loaded = true;
+  live.onTabRollover!("fresh");
+  expect(posthog.reset).toHaveBeenCalledExactlyOnceWith({
+    resetDeviceID: true,
+    bootstrap: { distinctID: "fresh", sessionID: "fresh" },
+  });
+
+  canSend.mockReturnValue(false);
+  live.onTabRollover!("blocked");
+  canSend.mockReturnValue(true);
+  live.answer = "no";
+  live.onTabRollover!("declined");
+  live.answer = "off";
+  live.onTabRollover!("opted-out");
+  expect(posthog.reset).toHaveBeenCalledTimes(1);
+  expect(posthog.init).toHaveBeenCalledTimes(1);
+  expect(posthog.startSessionRecording).not.toHaveBeenCalled();
+});
+
 it("sends only recordings, with the route instead of the address", () => {
   sendPageView("/teams/:teamId/edit");
   const send = settings().before_send as (event: object | null) => object | null;

@@ -422,6 +422,11 @@
         began = Date.now();
         tabId = newVisit();
         report.follow(tabId);
+        try {
+          report.onTabRollover?.(tabId);
+        } catch {
+          // A blocked recorder must not prevent the game from reporting the new visit.
+        }
       }
       return visit;
     },

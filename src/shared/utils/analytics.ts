@@ -28,6 +28,8 @@ export interface Reporter {
   /** Remains stable if the recorder rotates its session. */
   readonly tabId: string;
   follow: (visit: string) => void;
+  /** A new tab id also starts a fresh session. Ordinary recorder session changes skip this. */
+  onTabRollover?: (tabId: string) => void;
   project: { token: string; server: string };
 }
 
