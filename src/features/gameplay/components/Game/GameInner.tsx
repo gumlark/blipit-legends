@@ -72,6 +72,7 @@ import { appLog } from "@shared/utils/logger";
 import { getSeed, peekSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
 import { withTimeOfDay } from "@shared/utils/timeOfDay";
+import { wantUpdate } from "@shared/utils/updateWanted";
 import { useLocalStorage } from "usehooks-ts";
 
 import { dismissUnsaved } from "@storage/deviceSpace";
@@ -251,6 +252,10 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
   // A failed start may be a lost connection, so choosing 3D again tries again.
   const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
+  const handleBroadcastUnavailable = React.useCallback((reason: string, needsUpdate?: boolean) => {
+    setBroadcastFailure(reason);
+    if (needsUpdate) wantUpdate(true);
+  }, []);
   const picture = presentationFor(storedView, broadcastSettings, broadcastProblem);
   const gameView: GameView =
     picture !== "field" && broadcastFailure === null ? "broadcast" : "classic";
@@ -1021,7 +1026,7 @@ const GameInner: React.FunctionComponent<Props> = ({
                 onViewChange={handleViewChange}
                 broadcastProblem={broadcastProblem}
                 broadcastFailure={broadcastFailure}
-                onBroadcastUnavailable={setBroadcastFailure}
+                onBroadcastUnavailable={handleBroadcastUnavailable}
               />
             </SaveNewGameContext.Provider>
             <GameBody $single={inBroadcast}>

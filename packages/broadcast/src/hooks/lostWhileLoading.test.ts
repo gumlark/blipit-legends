@@ -8,6 +8,7 @@ import { makeState } from "@test/testHelpers";
 
 import { openVisit } from "../analytics/visit";
 import { GraphicsLost } from "../downloadProblem";
+import { setPageOutdated } from "../offline/pageVersion";
 import { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import { teamLooks } from "../renderer/scene/teamLooks";
 import { useBroadcastScene } from "./useBroadcastScene";
@@ -21,6 +22,7 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     onContextLost();
     throw error;
   });
+  setPageOutdated(true);
   const host = document.body.appendChild(document.createElement("canvas"));
   const options = {
     canvas: { current: host },
@@ -37,6 +39,8 @@ it("reports graphics lost while loading once, though loading fails as well", asy
   });
   // All of the 3D code is imported for real, which a busy machine takes a while over.
   await waitFor(() => expect(result.current.phase).toBe("failed"), { timeout: 20_000 });
+  // A new version is out, but that isn't why the picture went away.
+  expect(result.current).toMatchObject({ needsUpdate: false });
   await Promise.resolve();
   expect(vi.mocked(sendEvent).mock.calls.filter(([name]) => name === "broadcast_failed")).toEqual([
     ["broadcast_failed", { reason: "graphics_lost" }],

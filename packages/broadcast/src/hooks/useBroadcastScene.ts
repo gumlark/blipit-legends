@@ -23,7 +23,7 @@ export type SceneStatus =
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
-  | { phase: "failed"; reason: string };
+  | { phase: "failed"; reason: string; needsUpdate?: boolean };
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
 export const autoQuality = (): QualityLevel => {
@@ -102,8 +102,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       if (abort.signal.aborted || failed) return;
       failed = true;
       appLog.error("[broadcast] 3D view unavailable:", error);
-      visitFailed(failureReason(error));
-      setStatus({ phase: "failed", reason: whyFailed(error) });
+      const code = failureReason(error);
+      visitFailed(code);
+      setStatus({
+        phase: "failed",
+        reason: whyFailed(error),
+        needsUpdate: code === "old_version",
+      });
     };
     const open = async () => {
       const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
