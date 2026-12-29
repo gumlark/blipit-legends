@@ -1674,6 +1674,14 @@ The owner on 2026-12-22: "how do we signal to a user that closed this modal that
 - **Depends on:** 22.17
 - **Pull request:** [#520](https://github.com/maniator/blipit-legends/pull/520)
 
+### Story 22.24: Send Legends events through the official PostHog SDK
+
+- **Priority** P1. The studio wants every Gumlark app to use the official SDK for its PostHog events. Coordinate Verticopolis Web and other apps with their owners.
+- **Owner** Legends analytics lead, with the release coordinator. Follow up on 22.9, 22.10, 22.12, 22.16, 22.18 and 22.19.
+- **Scope** Replace the custom PostHog transport for game, help, error and performance events. Keep the typed event checks and consent controls. Use a single sender for each event, including when the recorder is active. Keep the separate Vercel integration unchanged.
+- **Done when** The [production verification checklist](../../docs/analytics.md#posthog-sdk-migration) passes on both Legends production hosts and their staging counterparts. Confirm the destination of real browser requests, safe page exits and Web Vitals, accurate session IDs and a production report that counts anonymous returning visits independently of recording. Record the release and any remaining data gaps.
+- **Tests** Cover first visits, reloads, fresh tabs, 24-hour rollover, help pages, history navigation and restored pages. Exercise all three privacy choices, migration of saved choices, browser privacy signals, offline use and blocked requests. Verify that declining recording still allows anonymous counts and that opting out stops queued sends. Use intercepted requests and synthetic data for automated tests.
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
