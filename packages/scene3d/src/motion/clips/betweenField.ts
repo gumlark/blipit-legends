@@ -439,3 +439,72 @@ const shuffle = (dx: number): ReturnType<ClipBuilder> => {
 };
 export const runnerExtend: ClipBuilder = () => shuffle(-0.5);
 export const runnerRetreat: ClipBuilder = () => shuffle(0.5);
+
+/** Both hands out to a teammate, palms up: "I thought you had it." */
+export const fieldShrug: ClipBuilder = ({ style }) => {
+  const open = (side: "l" | "r", up: number) =>
+    hand(side, [0.33, up, 0.22], { elbow: [0.6, -1, -0.35], turn: -66, flex: -8 });
+  const s = style > 0.5 ? 1 : -1;
+  return gesture({
+    from: STANDING,
+    duration: 2.9,
+    chest: [
+      [0.5, 0, -3, 0],
+      [1.8, 0, -2, 0],
+    ],
+    look: [
+      [0.35, 0, 1.6, 14],
+      [1.0, 0, 1.6, 14],
+      [1.35, s * 3, 1.5, 14],
+      [1.7, -s * 2.5, 1.4, 14],
+      [2.2, 0, 0.6, 8],
+    ],
+    armL: [
+      [0.28, hand("l", [0.1, -0.4, 0.2], { elbow: [0.5, -1, -0.35], turn: -20 })],
+      [0.62, open("l", -0.2)],
+      [0.85, open("l", -0.24)],
+      [1.7, open("l", -0.23)],
+      [2.2, hand("l", [0.1, -0.42, 0.18], { elbow: [0.5, -1, -0.35], turn: -10 })],
+    ],
+    armR: [
+      [0.3, hand("r", [0.1, -0.4, 0.2], { elbow: [0.5, -1, -0.35], turn: -20 })],
+      [0.66, open("r", -0.19)],
+      [0.9, open("r", -0.23)],
+      [1.75, open("r", -0.22)],
+      [2.25, hand("r", [0.1, -0.42, 0.18], { elbow: [0.5, -1, -0.35], turn: -10 })],
+    ],
+    gripR: [
+      [0.5, 0.1],
+      [1.8, 0.1],
+    ],
+  });
+};
+
+/** The bare hand to the chest and then up to the teammate: "My fault." */
+export const fieldMyBad: ClipBuilder = () => {
+  const chest = hand("r", [-0.13, -0.13, 0.145], { elbow: [0.7, -0.7, 0], turn: 60, flex: 8 });
+  const off = hand("r", [-0.02, -0.15, 0.27], { elbow: [0.7, -0.7, 0], turn: 55, flex: 5 });
+  const up = joints("r", { raise: 58, forward: 22, external: 80, bend: 96, turn: 30 });
+  return gesture({
+    from: STANDING,
+    duration: 3,
+    look: [
+      [0.4, 0, 1.5, 14],
+      [1.9, 0, 1.5, 14],
+      [2.4, 0, 0.5, 8],
+    ],
+    armR: [
+      [0.45, chest],
+      [0.6, off],
+      [0.75, chest],
+      [0.95, off],
+      [1.35, up],
+      [1.85, up],
+      [2.4, hand("r", [0.1, -0.4, 0.2], { elbow: [0.5, -1, -0.35], turn: 10 })],
+    ],
+    gripR: [
+      [0.4, 0.2],
+      [1.9, 0.1],
+    ],
+  });
+};
