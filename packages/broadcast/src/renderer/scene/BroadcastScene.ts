@@ -288,6 +288,7 @@ export class BroadcastScene {
         people,
       ]);
       goOn();
+      park.stockDugouts?.(library);
       onProgress?.(0.9);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;

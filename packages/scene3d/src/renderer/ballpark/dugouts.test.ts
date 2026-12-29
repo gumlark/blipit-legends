@@ -3,6 +3,7 @@ import { Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "
 import { expect, it } from "vitest";
 
 import { dugoutDoor, dugoutTunnel } from "../../field/geometry";
+import type { ShelfGlove } from "../types";
 import { designFor } from "./design";
 import { buildDugouts } from "./dugouts";
 import { MeshBuilder } from "./meshBuilder";
@@ -14,9 +15,25 @@ const parts = {
   metal: new MeshBuilder(),
   glow: new MeshBuilder(),
 };
-buildDugouts([{ ...home, home: false, abbreviation: "HAR" }, home], parts, designFor("x", home));
+const gloves: ShelfGlove[] = [];
+buildDugouts(
+  [{ ...home, home: false, abbreviation: "HAR" }, home],
+  { ...parts, gloves },
+  designFor("x", home),
+);
 const material = new MeshBasicMaterial({ side: DoubleSide });
 const things = Object.values(parts).map((part) => new Mesh(part.build(), material));
+
+it("places gloves along both lower shelves without stacking them", () => {
+  expect(new Set(gloves.map((g) => Math.sign(g.base[0]))).size).toBe(2);
+  for (const [i, { base, tilt }] of gloves.entries()) {
+    expect(base[1]).toBe(1.49);
+    expect(tilt).toBeGreaterThanOrEqual(0.84);
+    expect(tilt).toBeLessThanOrEqual(0.93);
+    for (const other of gloves.slice(i + 1))
+      expect(new Vector3(...other.base).distanceTo(new Vector3(...base))).toBeGreaterThan(0.31);
+  }
+});
 
 const doors = ([0, 1] as const).flatMap((team) =>
   (["plate", "outfield"] as const).map((door) => ({ team, door })),

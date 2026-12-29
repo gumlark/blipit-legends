@@ -1,8 +1,8 @@
 import { PEN, penEnds, penMoundHeight, penPoint, penYaw } from "../../field/bullpen";
-import type { TeamLook } from "../types";
+import type { ShelfGlove, TeamLook } from "../types";
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
-import { battingHelmet, benchTowel, mitt, mittYaw, shelfContact, towel } from "./dugoutGear";
+import { battingHelmet, benchTowel, shelfContact, towel } from "./dugoutGear";
 import { BULLPEN, DUGOUT, dugoutCentre, offsetPoint, stops, wallAt } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { rowPath } from "./stands";
@@ -15,6 +15,7 @@ interface Parts {
   painted: MeshBuilder;
   metal: MeshBuilder;
   glow: MeshBuilder;
+  gloves?: ShelfGlove[];
 }
 
 const at = (u: number, out: number, y: number): Point => {
@@ -38,10 +39,13 @@ const stow = (mid: number, back: number, yaw: number, look: TeamLook, parts: Par
     const shelf = back - 0.16;
     const turn = p(i + 30);
     const base = at(spot, shelf, 1.49);
-    shelfContact(painted, base, 0.127);
     if (p(i + 10) < 0.7) {
+      shelfContact(painted, base, 0.127);
       battingHelmet(painted, base, facing(spot) + (turn - 0.5) * 1.35, look.primary);
-    } else mitt(painted, base, mittYaw(base, turn), p(i + 70));
+    } else {
+      // Keep the long axis along the board, including at the ends of the dugout.
+      parts.gloves?.push({ base, yaw, tilt: 0.84 + turn * 0.09, tone: p(i + 70) });
+    }
     if (p(i + 20) < 0.28) {
       shelfContact(painted, at(spot, shelf, 1.84), 0.138);
       towel(painted, at(spot - 0.065, shelf, 1.84), yaw, look.primary);

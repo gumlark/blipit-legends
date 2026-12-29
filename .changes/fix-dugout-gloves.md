@@ -2,4 +2,4 @@
 level: patch
 ---
 
-- The gloves on the dugout shelves now rest with their leather pockets, laces and open webbing facing the field.
+- The dugout shelves now hold the same leather gloves the fielders wear, resting on their sides.

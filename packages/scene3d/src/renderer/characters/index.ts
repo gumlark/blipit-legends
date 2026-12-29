@@ -4,6 +4,7 @@ import { Casting, type Look, VETERAN_FACES } from "./casting";
 import { createCharacter } from "./character";
 import { createIdentity } from "./identity";
 import people from "./people.json";
+import { shelfGloves } from "./shelfGloves";
 import { disposePores } from "./skinMaterial";
 import { TeamMarks } from "./teamMarks";
 
@@ -48,6 +49,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
   };
 
   return {
+    shelfGloves: (places) => shelfGloves(assets, options.quality, places),
     create: (spec) => {
       const look = casting.lookOf(spec);
       const own = assets.faces.has(look.face);
