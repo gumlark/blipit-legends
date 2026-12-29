@@ -84,7 +84,8 @@ export interface BroadcastStageProps {
   /** Best plays so far, including any not shown yet; only for use once the game is over. */
   bestPlays: BestPlays;
   /** 3D cannot run here; the host goes back to Classic and says why. */
-  onUnavailable: (reason: string) => void;
+  /** `needsUpdate`: only a new version of the app can bring 3D back. */
+  onUnavailable: (reason: string, needsUpdate?: boolean) => void;
   /** Why only radio works on this device, in words for the viewer. Null when 3D does too. */
   pictureProblem?: string | null;
 }
@@ -288,7 +289,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => director.setPlans(plans), [director, plans]);
 
   React.useEffect(() => {
-    if (status.phase === "failed") onUnavailable(status.reason);
+    if (status.phase === "failed") onUnavailable(status.reason, status.needsUpdate);
   }, [status, onUnavailable]);
 
   const reel = show.clip?.kind === "highlights" ? show.clip : null;

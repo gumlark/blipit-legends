@@ -3,6 +3,7 @@ import * as React from "react";
 import { playAhead, simulatePlayoffs } from "@feat/league/storage/leagueStore";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { problemText } from "@feat/space/problemText";
+import { useConfirmation } from "@shared/components/ConfirmWindow/useConfirmation";
 import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
@@ -33,32 +34,45 @@ const SimulateRest: React.FunctionComponent<Props> = ({
   choices,
   onBusy,
 }) => {
+  const { ask, confirmation } = useConfirmation();
   const [running, setRunning] = React.useState<SimulateChoice | null>(null);
   const [problem, setProblem] = React.useState<string | null>(null);
   const runRef = React.useRef<AbortController | null>(null);
 
   // Nobody could stop it from another page, so leaving this one does.
-  React.useEffect(() => () => runRef.current?.abort(), []);
+  React.useLayoutEffect(() => () => runRef.current?.abort(), [seasonId]);
+  // A new round or a change of managed team may remove an option while the player decides.
+  const available = choices.join(" ");
+  React.useLayoutEffect(() => {
+    if (!running) runRef.current?.abort();
+  }, [available, playersTeamId, running]);
 
   const simulate = async (choice: SimulateChoice) => {
     if (runRef.current) return;
-    if (choice === "all" && !window.confirm("Simulate every game that is left, up to the title?")) {
-      return;
-    }
     const run = new AbortController();
     runRef.current = run;
-    setRunning(choice);
-    onBusy(true);
-    setProblem(null);
     const seasonTeamId = choice === "others" ? playersTeamId : undefined;
     try {
       const { signal } = run;
-      const mayStart = await mayReplayLeftGames({
-        seasonId,
-        userSeasonTeamId: seasonTeamId ?? null,
-        withPlayoffs: true,
-      });
-      if (!mayStart) return;
+      if (choice === "all") {
+        const accepted = await ask(
+          {
+            title: "Simulate all games left?",
+            message: "This plays every remaining playoff game until a team wins the title.",
+            confirmLabel: "Simulate all",
+          },
+          signal,
+        );
+        if (!accepted || signal.aborted) return;
+      }
+      onBusy(true);
+      const mayStart = await mayReplayLeftGames(
+        { seasonId, userSeasonTeamId: seasonTeamId ?? null, withPlayoffs: true },
+        (question) => ask(question, signal),
+      );
+      if (!mayStart || signal.aborted) return;
+      setRunning(choice);
+      setProblem(null);
       if (choice === "all") await playAhead({ seasonId, withPlayoffs: true, signal });
       else await simulatePlayoffs({ seasonId, seasonTeamId, oneDay: choice === "day", signal });
     } catch (err: unknown) {
@@ -92,6 +106,7 @@ const SimulateRest: React.FunctionComponent<Props> = ({
         </ActionButton>
       ))}
       {problem && <Problem role="alert">{problem}</Problem>}
+      {confirmation}
     </Rest>
   );
 };

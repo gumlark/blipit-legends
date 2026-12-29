@@ -4,7 +4,7 @@ import { EngineGameContext, SaveNewGameContext } from "@feat/gameplay/context/en
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 import { someNewGame } from "@test/helpers/engine";
@@ -21,11 +21,6 @@ HTMLDialogElement.prototype.showModal = vi.fn().mockImplementation(function (
 HTMLDialogElement.prototype.close = vi.fn().mockImplementation(function (this: HTMLDialogElement) {
   this.removeAttribute("open");
 });
-
-// jsdom doesn't implement window.confirm; stub it for the question about the oldest save.
-const confirmMock = vi.fn(() => true);
-vi.stubGlobal("confirm", confirmMock);
-afterAll(() => vi.unstubAllGlobals());
 
 const mockSetup: GameSaveSetup = {
   strategy: "balanced" as Strategy,
@@ -107,7 +102,6 @@ const openPanel = () =>
 describe("SavesModal", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    confirmMock.mockReturnValue(true);
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     vi.mocked(useSaveStore).mockReturnValue(makeMockStore());
     // Restore showModal/close mock implementations after vi.clearAllMocks()
@@ -166,14 +160,101 @@ describe("SavesModal", () => {
     await openPanel();
     const saveButton = screen.getByRole("button", { name: /save current game/i });
 
-    confirmMock.mockReturnValue(false);
-    await act(async () => void fireEvent.click(saveButton));
-    expect(confirmMock).toHaveBeenCalledWith(expect.stringContaining('"Game 1"'));
+    saveButton.focus();
+    fireEvent.click(saveButton);
+    const question = screen.getByRole("alertdialog", { name: "Replace oldest save?" });
+    expect(question).toHaveAccessibleDescription(/only 3 saves.*"Game 1"/i);
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(createSave).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent(question, new Event("cancel", { cancelable: true }));
+    });
+    expect(screen.getByTestId("saves-modal")).toHaveAttribute("open");
+    expect(saveButton).toHaveFocus();
     expect(createSave).not.toHaveBeenCalled();
 
-    confirmMock.mockReturnValue(true);
-    await act(async () => void fireEvent.click(saveButton));
+    fireEvent.click(saveButton);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Replace save" }));
+    });
     expect(createSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("never replaces a different save if the list changes while the question is open", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const saves = [3, 2, 1].map((n) =>
+      makeSaveDoc({ ...slotBase, id: `save_${n}`, name: `Game ${n}`, updatedAt: n }),
+    );
+    const store = makeMockStore({ saves });
+    vi.mocked(useSaveStore).mockReturnValue(store);
+    const modal = () => (
+      <GameContext.Provider value={makeContextValue()}>
+        <SavesModal
+          strategy="balanced"
+          managedTeam={0}
+          managerMode={false}
+          currentSaveId={null}
+          onSaveIdChange={noop}
+          gameStarted
+        />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(modal());
+    await openPanel();
+    fireEvent.click(screen.getByTestId("save-game-button"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Game 1");
+    vi.mocked(useSaveStore).mockReturnValue({
+      ...store,
+      saves: [{ ...saves[2], updatedAt: 4 }, saves[0], saves[1]],
+    });
+    rerender(modal());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Replace save" }));
+    });
+    expect(store.createSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/saves changed/i);
+    fireEvent.click(screen.getByTestId("save-game-button"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Game 2");
+  });
+
+  it("also asks before restoring a deleted engine save at the limit", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const saves = [3, 2, 1].map((n) =>
+      makeSaveDoc({ ...slotBase, id: `save_${n}`, name: `Game ${n}`, updatedAt: n }),
+    );
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ saves }));
+    const saveNow = vi.fn().mockResolvedValue("game_1");
+    const onSaveIdChange = vi.fn();
+    render(
+      <EngineGameContext.Provider value={someNewGame}>
+        <SaveNewGameContext.Provider value={saveNow}>
+          <GameContext.Provider value={makeContextValue({ gameInstanceId: "game_1" })}>
+            <SavesModal
+              strategy="balanced"
+              managedTeam={0}
+              managerMode={false}
+              currentSaveId={null}
+              onSaveIdChange={onSaveIdChange}
+              gameStarted
+            />
+          </GameContext.Provider>
+        </SaveNewGameContext.Provider>
+      </EngineGameContext.Provider>,
+    );
+    await openPanel();
+    const button = screen.getByTestId("save-game-button");
+    fireEvent.click(button);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    });
+    expect(saveNow).not.toHaveBeenCalled();
+    expect(onSaveIdChange).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Replace save" }));
+    });
+    expect(saveNow).toHaveBeenCalledOnce();
+    expect(onSaveIdChange).toHaveBeenCalledWith("game_1");
   });
 
   it("shows saved slot name after opening", async () => {
@@ -360,6 +441,20 @@ describe("SavesModal", () => {
     fireEvent.click(dialog, { clientX: 200, clientY: 200 });
     // The close mock should only have been called 0 times (we removed the attr manually above).
     expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
+  });
+
+  it("stays open when a button inside is pressed with the keyboard, and closes beside it", async () => {
+    const { container } = renderModal({ gameStarted: true });
+    await openPanel();
+    const dialog = container.querySelector('[data-testid="saves-modal"]') as HTMLDialogElement;
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 300, 300));
+    // Browsers report a key press on a button as a click at 0,0.
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("save-game-button"), { clientX: 0, clientY: 0 });
+    });
+    expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
+    fireEvent.click(dialog, { clientX: 5, clientY: 5 });
+    expect(HTMLDialogElement.prototype.close).toHaveBeenCalledOnce();
   });
 
   it("hides 'Save current game' when gameStarted is false (passive load-saves entry)", async () => {

@@ -8,7 +8,9 @@ import {
   importTeamsFixture,
   openClassicPanel,
   resetAppState,
+  waitForStored,
 } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 
 // ---------------------------------------------------------------------------
 // P0-1: watch-mode launches must not expose manager controls
@@ -207,9 +209,12 @@ test.describe("League QA — playing ahead", () => {
     async ({ page }) => {
       test.setTimeout(180_000);
       await createAutogenSeason(page);
-      page.on("dialog", (dialog) => void dialog.accept());
+      const playToFinal = async () => {
+        await page.getByTestId("play-to-end-button").click();
+        await answerQuestion(page, "Play to the final?", "Play to the final");
+      };
 
-      await page.getByTestId("play-to-end-button").click();
+      await playToFinal();
       const progress = page.getByTestId("skip-ahead-progress");
       await expect(progress).toContainText(/Played [1-9]\d* of 56 games/, { timeout: 30_000 });
       await page.getByTestId("skip-ahead-stop-button").click();
@@ -221,7 +226,7 @@ test.describe("League QA — playing ahead", () => {
 
       // What was played is still there after a reload.
       await page.reload();
-      await page.getByTestId("play-to-end-button").click();
+      await playToFinal();
       await expect(progress).toContainText(`of ${56 - played} games`, { timeout: 30_000 });
 
       // The final is left for the player, one game at a time.
@@ -306,6 +311,9 @@ test.describe("League QA — abandon season", () => {
       await page.getByTestId("simulate-day-button").click();
       await page.getByTestId("play-next-game-button").click();
       await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
+      // The score shows a moment before the game is stored. When the own game comes first that
+      // day, no other was simulated, and only the stored game tells home which league was played.
+      await waitForStored(page, "engineGames", 1);
       await page.goto("/");
       await expect(page.getByTestId("home-league-row").first()).toContainText("Coast League");
     },
