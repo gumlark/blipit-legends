@@ -11,6 +11,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   disableAnimations,
+  expectGameOnScreen,
   openClassicPanel,
   pressSave,
   resetAppState,
@@ -115,7 +116,7 @@ test.describe("Starting pitcher selector — Exhibition Setup page", { tag: "@de
     // Start the game with the chosen (default) starter.
     await page.getByTestId("seed-input").fill("sp-select1");
     await page.getByTestId("play-ball-button").click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
+    await expectGameOnScreen(page);
     await waitForLogLines(page, 2);
 
     // Enable manager mode so the Substitution button is rendered, then open the panel

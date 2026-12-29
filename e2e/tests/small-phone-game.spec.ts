@@ -6,6 +6,7 @@ import {
   parkGeometry,
   pauseGame,
   preferClassic,
+  pressPlayBall,
   resetAppState,
   startGameViaPlayBall,
 } from "../utils/helpers";
@@ -79,7 +80,7 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     await page.goto("/");
     await page.getByTestId("home-new-game-button").click();
     await page.getByTestId("seed-input").fill("37");
-    await page.getByTestId("play-ball-button").click();
+    await pressPlayBall(page);
     const caption = page.getByTestId("classic-caption");
     await expect(caption).toBeVisible({ timeout: 30_000 });
     const count = page.getByTestId("bug-count");

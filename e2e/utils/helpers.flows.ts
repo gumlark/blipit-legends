@@ -89,7 +89,7 @@ export async function startGameViaPlayBall(page: Page, options: GameConfig = {})
 
   await expect(setupSurface).not.toBeVisible({ timeout: 25_000 });
   // Wait for the stage before reading the score. TV can take longer to draw.
-  await expect(gameSurface(page)).toBeVisible({ timeout: 15_000 });
+  await expect(gameSurface(page)).toBeVisible({ timeout: GAME_OPENS });
   await expect(page.locator('[data-engine="new"]'), "the engine plays every new game").toHaveCount(
     1,
   );
@@ -172,11 +172,33 @@ const gameSurface = (page: Page) =>
   );
 
 /**
- * Waits until the game's score is on screen. A busy test machine can take well over ten seconds to
- * load the game after Play Ball, a resume or opening a save.
+ * Milliseconds a game may take to open after Play Ball, a resume or opening a save. That loads most
+ * of the app: about 2 seconds on an idle computer, and four times that on one four times slower.
  */
+const GAME_OPENS = 60_000;
+
+/** Waits until the game's score is on screen. */
 export const expectGameOnScreen = (page: Page): Promise<void> =>
-  expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 20_000 });
+  expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: GAME_OPENS });
+
+/**
+ * Waits until the setup screen has chosen two teams. It reads them after it opens, and on a first
+ * visit one team can be on both sides for a moment.
+ */
+export async function waitForMatchup(page: Page): Promise<void> {
+  const away = page.getByTestId("new-game-custom-away-team-select");
+  const home = page.getByTestId("new-game-custom-home-team-select");
+  await expect(home).not.toHaveValue("");
+  await expect(async () => {
+    expect(await home.inputValue()).not.toBe(await away.inputValue());
+  }).toPass({ timeout: 20_000 });
+}
+
+/** Presses Play Ball once there are two teams. A press before that starts nothing. */
+export async function pressPlayBall(page: Page): Promise<void> {
+  await waitForMatchup(page);
+  await page.getByTestId("play-ball-button").click();
+}
 
 /** Opens a locally persisted save through the normal Saves page and Load button. */
 export async function loadLocalSaveByName(page: Page, saveName: string): Promise<void> {
@@ -198,7 +220,7 @@ export async function loadLocalSaveByName(page: Page, saveName: string): Promise
   const failure = page.getByText(
     /^(?:This (?:older save|game|save) (?:can't|couldn't|is open|was saved|isn't)|".+" wasn't opened)/,
   );
-  await expect(gameSurface(page).or(failure)).toBeVisible({ timeout: 15_000 });
+  await expect(gameSurface(page).or(failure)).toBeVisible({ timeout: GAME_OPENS });
   await expect(failure, "a stored game must open without a recovery warning").toHaveCount(0);
 }
 

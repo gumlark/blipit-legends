@@ -187,6 +187,7 @@ test.describe("Classic Manager Mode", () => {
   });
 
   test("a whole game ends, with the score of its line score", async ({ page }) => {
+    test.setTimeout(180_000);
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => {
@@ -213,6 +214,14 @@ test.describe("Classic Manager Mode", () => {
       expect(byInning.reduce((sum, runs) => sum + runs, 0)).toBe(Number(cells.at(-3)));
       expect(cells.at(-1)).toMatch(/^\d+$/);
     }
+
+    // It can't be taken up again, and starts the players' career records.
+    await page.getByTestId("back-to-home-button").click();
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    await expect(page.getByTestId("home-resume-current-game-button")).toBeHidden();
+    await page.getByTestId("home-career-stats-button").click();
+    await expect(page.getByTestId("career-stats-batting-tab")).toBeVisible();
+    await expect(page.locator("table tbody").getByRole("button").first()).toBeVisible();
     expect(problems).toEqual([]);
   });
 

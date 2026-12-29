@@ -151,7 +151,7 @@ export const playOn = async (
     if (await skipDecision.isVisible()) {
       prompts.push(await prompt(page));
       await skipDecision.click();
-      await expect(decisionPanel(page)).toHaveCount(0);
+      await expect(decisionPanel(page)).toHaveCount(0, { timeout: 5_000 });
     }
     if (await skipPlayButton(page).count()) await skipPlay(page);
     expect((await playByPlay(page)).length).toBeGreaterThanOrEqual(count);

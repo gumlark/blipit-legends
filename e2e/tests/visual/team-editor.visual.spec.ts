@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   disableAnimations,
+  expectGameOnScreen,
   pressSave,
   resetAppState,
   saveCurrentGame,
@@ -415,7 +416,7 @@ test.describe("Visual — Stage 2B: saves modal with custom-team game rows", () 
       await setFixturePacing(page, "fast");
 
       await page.getByTestId("play-ball-button").click();
-      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
+      await expectGameOnScreen(page);
 
       // Wait for a few log lines so the game is progressing.
       await waitForLogLines(page, 5);
