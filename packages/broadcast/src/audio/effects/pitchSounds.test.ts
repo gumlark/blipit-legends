@@ -66,3 +66,16 @@ describe("the hiss of a pitch", () => {
         expect(peak(quiet)).toBeLessThan(peak(loud) * 0.6);
   });
 });
+
+it("cuts a swing short without a click", () => {
+  const ctx = new FakeAudioContext();
+  const audio = ctx as unknown as BaseAudioContext;
+  const stage = { place: () => ({ node: ctx.destination, seconds: 0 }) } as unknown as Stage;
+  const swish = createFieldPlayer(audio, stage, createSounding(audio)).play("bat_miss", PLATE, 1);
+  ctx.advance(0.1);
+  swish.lasts(0);
+  const source = ctx.nodes.find(({ kind }) => kind === "source")!;
+  expect(source.stopAt).toBeCloseTo(0.12, 5);
+  const { events } = ([...source.outputs][0] as FakeNode).gain as FakeParam;
+  expect(events.at(-1)).toMatchObject({ value: 0, at: 0.1 });
+});

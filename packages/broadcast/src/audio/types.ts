@@ -14,9 +14,9 @@ export type { CrowdMusic };
 
 export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
 
-/** A sound that is on its way to its loudest moment. */
+/** A sound that ends together with something else: a pitch as it arrives, a swing at the crack. */
 export interface Lasting {
-  /** From now on it takes so many seconds to get there. Does nothing once it has. */
+  /** It goes on for so many seconds from now. Does nothing once it is over. */
   lasts(seconds: number): void;
 }
 
