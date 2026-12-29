@@ -1231,7 +1231,7 @@ Approved by the owner on 2026-12-29. Today a game keeps the weather of its first
 Approved by the owner on 2026-12-29 as the last and biggest of the weather stories.
 
 - **Done when:** It rains in a few games, about as often as big-league games are delayed, with the source noted. Umpires stop play when it rains hard, and play goes on afterwards with the same count, outs and runners. Pitchers cool down during a long wait. A watching player never waits longer than a short scene, and can skip it. Leagues skip and simulate through rain without getting stuck. Before it is built, the owner decides whether a game may end early or be played on another day. Earlier saves still open.
-- **Picture:** Rain, umbrellas, the crew (13.24) rolling out the tarp and taking it off, wet ground (13.26).
+- **Picture:** Rain, umbrellas, the crew (13.24) rolling out the tarp and taking it off, wet ground (13.26). The owner added that the tarp's color can vary: each home park has its own, from the team's colors or a plain white, blue or green, and it is the same every time that team plays at home.
 - **Sound:** Rain, thunder far away, and lines for the announcers. Owner: Improve sound and announcers.
 - **Order:** After 18.30, engine first, then picture and sound. **Owner:** Switch to the new engine.
 
