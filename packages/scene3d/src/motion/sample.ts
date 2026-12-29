@@ -180,6 +180,20 @@ const aimBat = (frame: Frame, delta: Vec3, w: number): Frame => {
   };
 };
 
+/** The top hand sets a slightly raised barrel. Bend the knees for height
+ * instead of rotating the barrel below that hand on a low bunt. */
+const aimBunt = (frame: Frame, delta: Vec3, w: number): Frame => {
+  if (!frame.bat || w <= 0) return frame;
+  const drop = clamp(-delta[1], -0.16, 0.55) * w;
+  const [yaw, pitch, roll] = frame.chestRot;
+  return {
+    ...frame,
+    bat: { ...frame.bat, grip: addScaled(frame.bat.grip, delta, w) },
+    pelvis: add(frame.pelvis, [delta[0] * 0.3 * w, -drop * 0.48, delta[2] * 0.15 * w]),
+    chestRot: [yaw, pitch + Math.max(0, drop) * 0.36, roll],
+  };
+};
+
 /** Seconds before and after contact over which the body goes out to a pitch and comes back. */
 const LEAN = [0.42, 0.4] as const;
 /** Farthest the hips go out, metres; beyond it a batter falls over, so a bat chasing a pitch misses. */
@@ -189,13 +203,17 @@ const OFF_BALANCE = 0.2;
  * The hand by the knob carries the bat, and is the first to run out of arm on outside pitches.
  * What the body has to add at contact is spread over the whole swing, or it would lurch.
  */
-const leaning = (ready: ReadyClip, frame: Frame, { t, delta }: { t: number; delta: Vec3 }) => {
+const leaning = (
+  ready: ReadyClip,
+  frame: Frame,
+  { t, delta, aim }: { t: number; delta: Vec3; aim: typeof aimBat },
+) => {
   const { contact = 0 } = ready.clip.markers;
   const share = window(t, contact, ...LEAN);
   if (share <= 0) return frame;
   const key = delta.join();
   if (ready.lean?.key !== key) {
-    const pose = finishFrame(aimBat(sampleClip(ready, contact), delta, 1));
+    const pose = finishFrame(aim(sampleClip(ready, contact), delta, 1));
     const { pelvis, chestRot } = leanInto(pose, "l", { both: true });
     const [x, y, z] = sub(pelvis, pose.pelvis);
     const k = Math.min(1, OFF_BALANCE / Math.max(1e-6, Math.hypot(x, z)));
@@ -241,7 +259,8 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
   const w = window(t, markers[reach.marker] ?? 0, reach.before, reach.after);
   const delta = sub(target, ready.contact);
   if (reach.with === "bat") {
-    const aimed = aimBat(leaning(ready, frame, { t, delta }), delta, w);
+    const aim = name === "bat_bunt" ? aimBunt : aimBat;
+    const aimed = aim(leaning(ready, frame, { t, delta, aim }), delta, w);
     return finishFrame(throughImpact(aimed, params, t - (markers.contact ?? 0)));
   }
   if (reach.with === "glove" || reach.with === "throwing") {

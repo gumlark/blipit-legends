@@ -233,7 +233,7 @@ export const playTaken = (
     const end = recorded
       ? swingAsRecorded(draft, delivery, recorded)
       : swingAt(draft, delivery, { miss });
-    batter.play("bat_recover", end);
+    batter.play(recorded?.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", end);
   } else
     batter.sync({ motion: "bat_take", marker: "contact", at: delivery.cross, then: "bat_stance" });
 
@@ -304,7 +304,7 @@ export const playFoul = (
   const swung = recorded
     ? swingAsRecorded(draft, delivery, recorded)
     : swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
-  batter.play("bat_recover", swung);
+  batter.play(recorded?.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", swung);
   draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
   if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
   if (flies) draft.dead(flies[flies.length - 1].t1, to);
