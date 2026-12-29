@@ -9,6 +9,7 @@ import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 import { type BallBasket, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
 import { battingView, comeBack, lookAfter, RETURNS, standsOf } from "../../utils/battingView";
+import { armOf } from "../../utils/livePitch";
 
 /** Longer than this between two pictures and the pitch waited for the device. */
 const LONGEST_FRAME = 0.1;
@@ -23,6 +24,8 @@ interface Options {
   /** Off for whoever asked their device for less movement. */
   follows: boolean;
   help: { box: boolean; timing: boolean; isFaint: boolean };
+  /** The arm of whoever throws from now on. What came of the last pitch may still be told. */
+  onThrower: (arm: "L" | "R") => void;
   onNext: () => void;
   onSeen: (seconds: number) => void;
   onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
@@ -31,7 +34,6 @@ interface Options {
 /** Seconds after the next pitch has begun until what came of the last one goes. */
 const STAYS = 0.9;
 
-const armOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "P")?.throws ?? "R";
 const batterOf = (script: PlayScript) => script.actors.find(({ role }) => role === "batter")!;
 
 /** Draws the pitches. Returns the moment of the last picture, for taps to be counted from. */
@@ -50,7 +52,7 @@ export const useBattingPicture = (options: Options) => {
     let last = performance.now();
     let rest = 0;
     /** Until when what came of the last pitch is still told. */
-    let tells = Infinity;
+    let tells = round.number > 1 && round.waiting ? round.time : Infinity;
     let isLoading = false;
     let isStopped = false;
     const drawBasket = (seconds: number) => {
@@ -133,6 +135,7 @@ export const useBattingPicture = (options: Options) => {
           rest = 0;
           if (looking && latest.current.follows) returning = { from: looking, since: 0 };
           round.next();
+          latest.current.onThrower(armOf(round.picture.script));
           tells = round.time + STAYS;
           if (basket.current?.left === 0) basket.current.refill();
         }

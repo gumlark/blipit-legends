@@ -86,7 +86,8 @@ const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: St
   ...(stop ? [netSound(stop)] : []),
 ];
 
-const armOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "P")?.throws ?? "R";
+export const armOf = ({ actors }: PlayScript) =>
+  actors.find(({ role }) => role === "P")?.throws ?? "R";
 
 /** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
 export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): LivePitch => {

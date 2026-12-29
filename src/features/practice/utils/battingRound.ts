@@ -247,9 +247,9 @@ export class BattingRound {
     return { ahead: Math.max(0, (plate - this.time) / (plate - release)), isNow };
   }
 
-  /** A finger can still say where the ball should go. */
-  get isSteered(): boolean {
-    return this.swung?.undecided != null;
+  /** The bat is on its way to the ball. */
+  get isSwinging(): boolean {
+    return this.swung !== null && this.time < this.swung.meets;
   }
 
   /** The finger went up or down, or came off again. When it touched stays what counts. */

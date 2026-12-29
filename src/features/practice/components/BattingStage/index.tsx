@@ -25,6 +25,7 @@ import { BattingRound, type Outcome } from "../../utils/battingRound";
 import { standsOf } from "../../utils/battingView";
 import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../../utils/ladder";
 import { coneSpot, type Landing } from "../../utils/landing";
+import { armOf } from "../../utils/livePitch";
 import { inOneUniform } from "../../utils/matchup";
 import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
@@ -193,12 +194,14 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     setTally((before) => withResult(before, shown, landing));
   };
   latest.current = { settings, onSettled, onShown };
-  const arm = round.picture.script.actors.find(({ role }) => role === "P")?.throws ?? "R";
+  const [arm, setArm] = React.useState(() => armOf(round.picture.script));
   React.useEffect(() => {
     if (status.phase !== "ready") return;
     // The screen stands the other way round for a left-hander. The cones stay where they were.
     status.scene.setUpPractice(arm);
     for (const { at, isLongest } of marks.current) status.scene.markPractice(at, isLongest);
+    const { current } = basket;
+    if (current?.arm === arm) status.scene.fillBasket(current.balls);
   }, [status, arm]);
   React.useEffect(() => {
     if (status.phase !== "ready") return;
@@ -229,6 +232,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     },
     onHeard,
     onSeen: (seconds) => report.current?.watched(seconds),
+    onThrower: setArm,
     onNext: () => {
       setOutcome(null);
       setNews(null);
@@ -238,7 +242,9 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   });
   const fullscreen = useFullscreen(stage);
 
-  const finger = React.useRef<{ id: number; y: number; hasFlicked?: true } | null>(null);
+  const finger = React.useRef<{ id: number; y: number; hasFlicked?: true; isDrawn?: true } | null>(
+    null,
+  );
   /** Says whether the bat came round. */
   const swing = (stamp: number, control: Control): boolean => {
     if (paused || status.phase !== "ready" || round.skip()) return false;
@@ -319,14 +325,15 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     finger.current = { id: event.pointerId, y: event.clientY };
     const hasSwung = swing(event.timeStamp, event.pointerType === "mouse" ? "mouse" : "touch");
     // Without a swing there is nothing to draw.
-    if (hasSwung && settings.swipe) swipe.current?.start(event.clientX, event.clientY);
+    if (!hasSwung || !settings.swipe) return;
+    finger.current.isDrawn = true;
+    swipe.current?.start(event.clientX, event.clientY);
   };
   const onPointerMove = ({ pointerId, clientX, clientY }: React.PointerEvent) => {
     const { current } = finger;
     if (current?.id !== pointerId) return;
-    // Once the bat goes, the finger no longer changes anything, and the line says so.
-    if (!round.isSteered) return swipe.current?.end();
-    swipe.current?.move(clientX, clientY);
+    // Until the crack, or until the bat has missed. The rest of the way says nothing any more.
+    if (current.isDrawn && round.isSwinging) swipe.current?.move(clientX, clientY);
     const way = current.hasFlicked ? null : flicked(current.y - clientY);
     if (!way) return;
     round.steer(way);
@@ -335,8 +342,8 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const onPointerEnd = ({ pointerId }: React.PointerEvent) => {
     if (finger.current?.id !== pointerId) return;
     if (!finger.current.hasFlicked) round.steer(null);
+    if (finger.current.isDrawn) swipe.current?.end();
     finger.current = null;
-    swipe.current?.end();
   };
 
   const off = outcome?.off ?? null;

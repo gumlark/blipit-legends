@@ -13,6 +13,7 @@ import type {
   PathKey,
 } from "@blipit/scene3d/timeline/types";
 
+import { sideOf } from "./battingView";
 import type { LivePitch } from "./livePitch";
 
 /** Where the last pitch was left, for the next one to go on from. */
@@ -167,7 +168,7 @@ const batterAgain = (
     path: [
       ...last.path,
       last.here,
-      { ...last.here, t: ready - 0.6 },
+      { ...last.here, t: Math.max(last.here.t, ready - 0.6) },
       { t: ready, ...(({ at, yaw }) => ({ at, yaw }))(sampleRoot(next, ready)) },
       ...next.path.filter(({ t }) => t > ready),
     ],
@@ -206,8 +207,13 @@ export const followOn = (pitch: LivePitch, left: LeftAt | null, waits = 0): Foll
   const lastOf = (role: ActorRole, begins: number, stays = 0) => {
     const before = left && actorOf(left.script, role);
     const now = actorOf(script, role);
-    const isSame = before?.playerId === now?.playerId && before?.throws === now?.throws;
-    return before && isSame ? endOf(before, { left: left.time, begins, stays }) : null;
+    if (!before || !now) return null;
+    // Somebody who bats from both sides goes round to the other one for another arm.
+    const isSame =
+      before.playerId === now.playerId &&
+      before.throws === now.throws &&
+      sideOf(before) === sideOf(now);
+    return isSame ? endOf(before, { left: left.time, begins, stays }) : null;
   };
   const isSamePitcher = lastOf("P", 0) !== null;
   // Somebody who taps early leaves him in the middle of his follow-through, which he finishes first.

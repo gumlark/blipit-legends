@@ -45,7 +45,7 @@ vi.mock("@blipit/broadcast/audio", () => ({
 const scene = {
   prepare: vi.fn(() => false),
   measure: vi.fn(),
-  render: vi.fn(),
+  render: vi.fn((_: any) => {}),
   resize: vi.fn(),
   setUpPractice: vi.fn((_: string) => {}),
   setScoreboard: vi.fn((_: any) => {}),
@@ -235,7 +235,7 @@ describe("batting", () => {
     expect(playSound).not.toHaveBeenCalledWith("backstop", expect.anything(), expect.anything());
   });
 
-  it("draws the swipe only for a swing, and only until the bat goes", async () => {
+  it("draws the swipe only for a swing, and only until the bat gets there", async () => {
     await start();
     const stage = screen.getByTestId("batting-stage");
     const line = () => stage.querySelector("polyline")!.getAttribute("points") ?? "";
@@ -368,13 +368,22 @@ describe("batting", () => {
   it("changes the pitchers' hand from the pause screen, from the next pitch on", async () => {
     await start();
     const arm = () => scene.setUpPractice.mock.lastCall![0];
+    let late = 0;
+    scene.render.mockImplementation(({ script }) => {
+      const throws = script.actors.find(({ role }: { role: string }) => role === "P").throws;
+      if (throws !== arm()) late += 1;
+    });
     for (const hand of ["L", "R", "L"]) {
       fireEvent.click(screen.getByRole("button", { name: "Pause" }));
       fireEvent.change(screen.getByLabelText("Pitcher throws"), { target: { value: hand } });
       fireEvent.click(screen.getByRole("button", { name: "Go on" }));
-      play(8);
+      // Frame by frame, so that React gets to work in between as it does in a browser.
+      for (let t = 0; t < 8; t += 0.05) play(0.05);
       expect(arm()).toBe(hand);
     }
+    // The screen and the basket change sides with the pitcher, a picture later at most.
+    expect(late).toBeLessThanOrEqual(3);
+    scene.render.mockReset();
   });
 
   it("turns the timing help and the strike zone box off, and remembers it", async () => {

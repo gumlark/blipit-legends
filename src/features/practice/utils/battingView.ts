@@ -1,13 +1,16 @@
 import type { CameraView } from "@blipit/broadcast/renderer/scene/BroadcastScene";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+
+/** The side that somebody hits from. Before the pitch they may still be on the way there. */
+export const sideOf = ({ segments }: ActorTrack) =>
+  segments.findLast(({ motion }) => motion.startsWith("bat_"))?.params?.side;
 
 /** Which side of the plate the hitter stands on; a right-handed one on the lower side of x. */
 export const standsOf = ({ actors }: PlayScript): 1 | -1 => {
   const batter = actors.find(({ role }) => role === "batter");
-  // Where they stand right now may still be on the way to the box.
-  const side = batter?.segments.find(({ params }) => params?.side)?.params?.side;
-  return side === "L" ? 1 : -1;
+  return batter && sideOf(batter) === "L" ? 1 : -1;
 };
 
 /** Behind the plate and a little to the open side of the hitter, who stays in the picture. */

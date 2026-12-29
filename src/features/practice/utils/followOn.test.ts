@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
+import { standsOf } from "./battingView";
 import { followOn } from "./followOn";
 import { type LivePitch, showPitch, showSwing } from "./livePitch";
 
@@ -76,6 +77,21 @@ describe("from one pitch to the next", () => {
       expect(apart(was, is) / FRAME, (t - pitch.release).toFixed(2)).toBeLessThan(45);
       was = is;
     }
+  });
+
+  it("takes somebody who bats from the other side now for somebody new", async () => {
+    const view = startEngineGame().view();
+    const left = view.lineupOrder.map((ids) => Object.fromEntries(ids.map((id) => [id, "L"])));
+    const teams = { ...view, handednessByTeam: left as unknown as typeof view.handednessByTeam };
+    const other = practiceGame(teams, 7, await loadGamePhysics());
+    const call = { kind: other.kinds[0]!, target: { x: 0, y: 0 } };
+    const next = showPitch(other.pitch(2, call).answer({ swing: false }));
+    const before = letGo(1);
+    expect(actorOf(next, "batter").playerId).toBe(actorOf(before, "batter").playerId);
+    const { pitch, begins } = followOn(next, { script: before.script, time: before.plate + 0.65 });
+    expect(standsOf(pitch.script)).toBe(1);
+    for (let t = begins; t < pitch.release; t += 0.1)
+      expect(sampleActor(actorOf(pitch, "batter"), t).root.at[0]).toBeGreaterThan(-0.2);
   });
 
   it("keeps the pitcher's arms and legs off the basket", () => {

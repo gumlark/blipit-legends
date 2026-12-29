@@ -21,7 +21,8 @@ export interface BallBasket {
 
 const STEP = 1 / 120;
 /** Seconds of falling at most before the first picture. */
-const SETTLES = 3;
+const SETTLES = 2;
+const COARSE = 1 / 60;
 /** Its surface is multiplied by that of what it touches, so every surface has its own share. */
 const BASEBALL = { radius: 0.0368, mass: 0.145, friction: 1, bounce: 0.55 } as const;
 const GRASS = { friction: 0.4, bounce: 0.73 } as const;
@@ -43,7 +44,7 @@ export const createBasket = (
   const [x, ground, z] = basketSpot(arm);
   const { half, floor, rim, holds } = BASKET;
   const world = new rapier.World({ x: 0, y: -GRAVITY, z: 0 });
-  world.timestep = STEP;
+  world.timestep = COARSE;
   const wall = (
     size: Vec3,
     at: Vec3,
@@ -162,7 +163,8 @@ export const createBasket = (
       z + (row - 1) * gap + aside(n, 7) * 0.2,
     ]);
   }
-  for (let t = 0; t < SETTLES && !isStill; t += STEP) advance();
+  for (let t = 0; t < SETTLES && !isStill; t += COARSE) advance();
+  world.timestep = STEP;
   place();
   return basket;
 };
