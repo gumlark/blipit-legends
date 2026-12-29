@@ -270,7 +270,7 @@ test(
     // Flush the final input even if no further interaction starts a batch.
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
     await expect.poll(sawMaskedInput, { timeout: 15_000 }).toBe(true);
-    expect(snapshots.some((batch) => batch.includes("New Exhibition Game"))).toBe(true);
+    expect(snapshots.some((batch) => batch.includes("Play one game"))).toBe(true);
     expect(snapshots.some((batch) => batch.includes(secret))).toBe(false);
     expect(JSON.stringify(events)).not.toContain(secret);
     expect(unexpected).toEqual([]);

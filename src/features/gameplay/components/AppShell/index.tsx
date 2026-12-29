@@ -21,7 +21,7 @@ export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } fr
 /** Remembers a game to resume while the player is on the help site, which is outside the app. */
 const RESUME_KEY = "resumeAfterHelp";
 
-/** The pages with a Resume button. */
+/** The pages that lead back to the game. */
 const RESUME_PATHS = ["/", "/saves"];
 
 /** Browsers can block storage. Then only the Resume button is lost. */
@@ -49,11 +49,11 @@ const AppShell: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Whether there is a game to go back to — gates Resume.
+  // Whether there is a game to go back to — gates the way back to it on the saves page.
   const [hasActiveSession, setHasActiveSession] = React.useState(
     () => withStorage((storage) => storage.getItem(RESUME_KEY)) === "1",
   );
-  // Shows the button at once on the way back. The lookup below then decides.
+  // Shows the way back at once after the help. The lookup below then decides.
   React.useEffect(() => {
     withStorage((storage) => storage.removeItem(RESUME_KEY));
   }, []);
