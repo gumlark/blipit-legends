@@ -1,6 +1,7 @@
 import { parseLook, playerLooks, shirtNumbersAfterMoves } from "@blipit/league";
 
 import type { BallgameDb } from "@storage/db";
+import { findStoredDocs, removeStoredDoc } from "@storage/storedDocs";
 import type { PlayerRecord, TeamPlayer, TeamRoster } from "@storage/types";
 
 import { ROSTER_SCHEMA_VERSION } from "./customTeamSanitizers";
@@ -160,10 +161,8 @@ export async function removeTeamPlayerRecords(
   teamId: string,
   exceptIds?: Set<string>,
 ): Promise<void> {
-  const existing = await db.players.find({ selector: { teamId } }).exec();
+  const existing = await findStoredDocs(db.players, { teamId });
   const toRemove = exceptIds ? existing.filter((p) => !exceptIds.has(p.id)) : existing;
-  if (toRemove.length > 0) {
-    // Single bulk operation instead of N individual remove() calls.
-    await db.players.bulkRemove(toRemove.map((p) => p.id));
-  }
+  // By what is on the disk: another tab's save rewrites every player of the team.
+  await Promise.all(toRemove.map(({ id }) => removeStoredDoc(db.players, id, {})));
 }

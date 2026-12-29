@@ -205,6 +205,44 @@ describe("DecisionPanel", () => {
     );
   });
 
+  describe("the time to answer", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      localStorage.removeItem("decisionSeconds");
+    });
+    const ask = (seconds: unknown) => {
+      localStorage.setItem("decisionSeconds", JSON.stringify(seconds));
+      const dispatch = vi.fn();
+      renderWithContext(
+        <DecisionPanel strategy="balanced" />,
+        makeContextValue({ pendingDecision: { kind: "bunt" }, dispatch }),
+      );
+      const wait = (time: number) => act(() => void vi.advanceTimersByTime(time * 1000));
+      return { dispatch, wait };
+    };
+
+    it.each([
+      ["30 seconds", 30, 30],
+      ["10 seconds for a time that isn't on the list", 7, 10],
+    ])("can be %s", (_, stored, limit) => {
+      const { dispatch, wait } = ask(stored);
+      wait(limit - 1);
+      expect(screen.getByText("auto-skip 1s")).toBeInTheDocument();
+      expect(dispatch).not.toHaveBeenCalled();
+      wait(1);
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
+    });
+
+    it("can be as long as it takes", () => {
+      const { dispatch, wait } = ask(0);
+      expect(screen.getByText("The game waits for your answer")).toBeInTheDocument();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      wait(600);
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+  });
+
   it("dispatches steal_attempt when Yes clicked", () => {
     const dispatch = vi.fn();
     const decision: DecisionType = { kind: "steal", base: 0, successPct: 80 };

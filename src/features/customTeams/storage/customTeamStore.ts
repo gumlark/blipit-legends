@@ -4,6 +4,12 @@ import { appLog } from "@shared/utils/logger";
 import { type BallgameDb, getDb } from "@storage/db";
 import { generateTeamId } from "@storage/generateId";
 import { SANCTIONED_WRITE_CTX, type SanctionedWriteContext } from "@storage/sanctionedWrite";
+import {
+  findStoredDocs,
+  readStoredDocs,
+  removeStoredDoc,
+  writeStoredDoc,
+} from "@storage/storedDocs";
 import type {
   CreateCustomTeamInput,
   CustomTeamMetadata,
@@ -40,7 +46,7 @@ import {
   ROSTER_SCHEMA_VERSION,
   sanitizeAbbreviation,
 } from "./customTeamSanitizers";
-import { CustomTeamLockedError } from "./errors";
+import { CustomTeamGoneError, CustomTeamLockedError } from "./errors";
 import { FREE_AGENT_TEAM_ID } from "./schemaV1";
 
 type GetDb = () => Promise<BallgameDb>;
@@ -210,8 +216,9 @@ function buildStore(getDbFn: GetDb) {
       ctx?: SanctionedWriteContext,
     ): Promise<void> {
       const db = await getDbFn();
-      const doc = await db.teams.findOne(id).exec();
-      if (!doc) throw new Error(`Custom team not found: ${id}`);
+      // What is on the disk, because another tab may have changed or deleted the team.
+      const [saved] = await readStoredDocs(db.teams, [id]);
+      if (!saved) throw new CustomTeamGoneError(id);
 
       // Enforce the roster-edit lock for teams in active seasons.
       const changed = Object.entries(updates).flatMap(([field, value]) =>
@@ -250,7 +257,7 @@ function buildStore(getDbFn: GetDb) {
       if (updates.autogen !== undefined) patch.autogen = updates.autogen;
 
       if (updates.roster !== undefined) {
-        const current = await populateRoster(db, doc.toJSON() as unknown as TeamRecord);
+        const current = await populateRoster(db, saved);
         const newRoster = buildRoster({
           lineup: updates.roster.lineup ?? current.roster.lineup,
           bench: updates.roster.bench ?? current.roster.bench,
@@ -263,23 +270,25 @@ function buildStore(getDbFn: GetDb) {
       }
 
       if (updates.metadata !== undefined) {
-        const currentMeta = (doc.toJSON() as unknown as TeamWithRoster).metadata;
+        const currentMeta = saved.metadata;
         patch.metadata = { ...currentMeta, ...updates.metadata } as CustomTeamMetadata;
       }
 
       // Recompute fingerprint only when identity fields (name or abbreviation) change.
       // roster changes do not affect the fingerprint.
       if (updates.name !== undefined || updates.abbreviation !== undefined) {
-        const currentDoc = doc.toJSON() as unknown as TeamWithRoster;
         const merged: TeamWithRoster = {
-          ...currentDoc,
+          ...(saved as unknown as TeamWithRoster),
           ...(patch.name !== undefined && { name: patch.name }),
           ...(patch.abbreviation !== undefined && { abbreviation: patch.abbreviation }),
         };
         patch.fingerprint = buildTeamFingerprint(merged);
       }
 
-      await doc.patch(patch);
+      const isThere = await writeStoredDoc(db.teams, id, (now) =>
+        now ? { ...now, ...patch } : null,
+      );
+      if (!isThere) throw new CustomTeamGoneError(id);
     },
 
     /**
@@ -293,18 +302,24 @@ function buildStore(getDbFn: GetDb) {
     async deleteCustomTeam(id: string, options?: { cascade?: boolean }): Promise<void> {
       const cascade = options?.cascade ?? true;
       const db = await getDbFn();
-      const doc = await db.teams.findOne(id).exec();
-      if (doc) {
+      const [saved] = await readStoredDocs(db.teams, [id]);
+      if (saved) {
         await assertTeamNotLocked(db, id);
         // Clean up / detach players first so we never leave orphaned docs pointing
         // at a now-missing teamId.
         if (cascade) {
           await removeTeamPlayerRecords(db, id);
         } else {
-          const existing = await db.players.find({ selector: { teamId: id } }).exec();
-          await Promise.all(existing.map((p) => p.patch({ teamId: FREE_AGENT_TEAM_ID })));
+          const existing = await findStoredDocs(db.players, { teamId: id });
+          await Promise.all(
+            existing.map((player) =>
+              writeStoredDoc(db.players, player.id, (now) =>
+                now ? { ...now, teamId: FREE_AGENT_TEAM_ID } : null,
+              ),
+            ),
+          );
         }
-        await doc.remove();
+        await removeStoredDoc(db.teams, id, {});
       }
     },
 

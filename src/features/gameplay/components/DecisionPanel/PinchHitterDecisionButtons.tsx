@@ -18,6 +18,34 @@ type Props = {
   onDispatch: (action: { type: string; payload?: unknown }) => void;
 };
 
+const signed = (value: number) => `${value >= 0 ? "+" : ""}${value}`;
+
+const candidateLabel = (c: PinchHitterCandidate): string => {
+  const contact = signed(c.effectiveContactMod ?? c.contactMod);
+  const power = signed(c.effectivePowerMod ?? c.powerMod);
+  return `${c.name}${c.position ? ` (${c.position})` : ""}: contact ${contact}, power ${power}`;
+};
+
+type HitterToday = {
+  matchup?: number;
+  timesUp?: number;
+  lostContact?: number;
+  lostPower?: number;
+};
+
+/** Such as "matchup +8%, 2 times up, tired (contact -1)". */
+const hitterToday = ({ matchup, timesUp = 0, lostContact = 0, lostPower = 0 }: HitterToday) => {
+  const lost = [
+    ...(lostContact > 0 ? [`contact -${lostContact}`] : []),
+    ...(lostPower > 0 ? [`power -${lostPower}`] : []),
+  ];
+  return [
+    ...(matchup === undefined ? [] : [`matchup ${signed(matchup)}%`]),
+    timesUp === 0 ? "hasn't batted yet" : `${timesUp} ${timesUp === 1 ? "time" : "times"} up`,
+    ...(lost.length > 0 ? [`tired (${lost.join(", ")})`] : []),
+  ].join(", ");
+};
+
 const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
   candidates,
   teamIdx,
@@ -63,45 +91,32 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
     onDispatch({ type: "set_pinch_hitter_strategy", payload: "contact" });
   };
 
-  const candidateLabel = (c: PinchHitterCandidate) => {
-    const name = c.position ? `${c.name} (${c.position})` : c.name;
-    const effectiveContact = c.effectiveContactMod ?? c.contactMod;
-    const effectivePower = c.effectivePowerMod ?? c.powerMod;
-    const pa = c.plateAppearances ?? 0;
-    const fatigue = (c.fatigueContactPenalty ?? 0) + (c.fatiguePowerPenalty ?? 0);
-    return `${name} [C ${effectiveContact >= 0 ? "+" : ""}${effectiveContact}, P ${effectivePower >= 0 ? "+" : ""}${effectivePower}, PA ${pa}${fatigue > 0 ? `, fatigue -${fatigue}` : ""}]`;
-  };
-  const selectedCandidate = candidates.find((c) => c.id === selectedCandidateId) ?? candidates[0];
-  const formatPct = (value: number) => `${value >= 0 ? "+" : ""}${value}%`;
+  const selected = candidates.find((c) => c.id === selectedCandidateId) ?? candidates[0];
 
   return (
     <>
       <Prompt>
-        Send up a pinch hitter{pitcherHandedness ? ` vs ${pitcherHandedness}HP` : ""}:
+        Send up a pinch hitter
+        {pitcherHandedness && ` against a ${pitcherHandedness === "R" ? "right" : "left"}-hander`}:
       </Prompt>
-      {currentBatterMatchupDeltaPct !== undefined && (
-        <Odds>Current batter platoon edge: {formatPct(currentBatterMatchupDeltaPct)}</Odds>
-      )}
-      {currentBatterPlateAppearances !== undefined && (
-        <Odds>Current batter workload: {currentBatterPlateAppearances} PA</Odds>
-      )}
-      {(currentBatterFatigueContactPenalty ?? 0) > 0 && (
-        <Odds>Current batter fatigue: contact -{currentBatterFatigueContactPenalty}</Odds>
-      )}
-      {(currentBatterFatiguePowerPenalty ?? 0) > 0 && (
-        <Odds>Current batter fatigue: power -{currentBatterFatiguePowerPenalty}</Odds>
-      )}
-      {selectedCandidate?.matchupDeltaPct !== undefined && (
-        <Odds>Selected hitter platoon edge: {formatPct(selectedCandidate.matchupDeltaPct)}</Odds>
-      )}
-      {selectedCandidate && (
-        <Odds>
-          Selected hitter workload: {selectedCandidate.plateAppearances ?? 0} PA
-          {((selectedCandidate.fatigueContactPenalty ?? 0) > 0 ||
-            (selectedCandidate.fatiguePowerPenalty ?? 0) > 0) &&
-            ` (contact -${selectedCandidate.fatigueContactPenalty ?? 0}, power -${selectedCandidate.fatiguePowerPenalty ?? 0})`}
-        </Odds>
-      )}
+      <Odds>
+        Batting now:{" "}
+        {hitterToday({
+          matchup: currentBatterMatchupDeltaPct,
+          timesUp: currentBatterPlateAppearances,
+          lostContact: currentBatterFatigueContactPenalty,
+          lostPower: currentBatterFatiguePowerPenalty,
+        })}
+      </Odds>
+      <Odds>
+        Your pick:{" "}
+        {hitterToday({
+          matchup: selected.matchupDeltaPct,
+          timesUp: selected.plateAppearances,
+          lostContact: selected.fatigueContactPenalty,
+          lostPower: selected.fatiguePowerPenalty,
+        })}
+      </Odds>
       <CandidateSelect
         value={selectedCandidateId}
         onChange={(e) => setSelectedCandidateId(e.target.value)}
@@ -111,9 +126,6 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
         {candidates.map((c) => (
           <option key={c.id} value={c.id}>
             {candidateLabel(c)}
-            {c.matchupDeltaPct !== undefined
-              ? ` [${c.matchupDeltaPct >= 0 ? "+" : ""}${c.matchupDeltaPct}%]`
-              : ""}
           </option>
         ))}
       </CandidateSelect>

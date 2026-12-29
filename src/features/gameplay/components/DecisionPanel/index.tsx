@@ -11,7 +11,7 @@ import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
-import { DECISION_TIMEOUT_SEC } from "./constants";
+import { NO_LIMIT, useAnswerTime } from "./answerTime";
 import DecisionButtons from "./DecisionButtons";
 import DecisionHelp from "./DecisionHelp";
 import {
@@ -35,7 +35,11 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
   const pendingDecision =
     game.pendingDecision?.kind === "defensive_shift" ? null : game.pendingDecision;
   const isEngineGame = useIsEngineGame();
-  const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
+  const [waited, setWaited] = React.useState(0);
+  const [limit] = useAnswerTime();
+  // Read by the interval, so that a new limit counts for the question that is waiting.
+  const limitRef = React.useRef(limit);
+  limitRef.current = limit;
 
   // Read by the interval so that pausing does not restart the decision effect (and its chime).
   const countdownPausedRef = React.useRef(countdownPaused);
@@ -146,14 +150,14 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
   // Countdown timer + chime + notification on new decision
   React.useEffect(() => {
     if (!pendingDecision) {
-      setSecondsLeft(DECISION_TIMEOUT_SEC);
+      setWaited(0);
       closeManagerNotification();
       decisionGone();
       return;
     }
     appLog.log("pendingDecision set:", pendingDecision.kind);
     decisionShown(`${gameInstanceId} ${pitchKey} ${pendingDecision.kind}`);
-    setSecondsLeft(DECISION_TIMEOUT_SEC);
+    setWaited(0);
 
     // Sound alert (respects mute)
     playDecisionChime();
@@ -175,13 +179,13 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
-    let left = DECISION_TIMEOUT_SEC;
+    let seconds = 0;
     const id = setInterval(() => {
-      if (countdownPausedRef.current) return;
-      left = left <= 1 ? DECISION_TIMEOUT_SEC : left - 1;
-      setSecondsLeft(left);
+      if (countdownPausedRef.current || limitRef.current === NO_LIMIT) return;
+      seconds = seconds + 1 < limitRef.current ? seconds + 1 : 0;
+      setWaited(seconds);
       // The engine's log tells an answer that never came from a skip.
-      if (left === DECISION_TIMEOUT_SEC) {
+      if (seconds === 0) {
         decisionEnded("timed_out");
         dispatch({ type: "skip_decision", ...(isEngineGame && { payload: TIMED_OUT }) });
       }
@@ -194,7 +198,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
 
   if (!pendingDecision) return null;
 
-  const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
+  const secondsLeft = Math.max(1, limit - waited);
 
   return (
     <Panel data-testid="manager-decision-panel">
@@ -205,21 +209,25 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
         onDispatch={answer}
       />
       <DecisionHelp decision={pendingDecision} />
-      <CountdownRow>
-        <CountdownTrack
-          role="progressbar"
-          aria-label="Decision countdown until auto-skip"
-          aria-valuemin={0}
-          aria-valuemax={DECISION_TIMEOUT_SEC}
-          aria-valuenow={secondsLeft}
-          aria-valuetext={`${secondsLeft} seconds remaining${countdownPaused ? ", paused" : ""}`}
-        >
-          <CountdownFill $pct={pct} />
-        </CountdownTrack>
-        <CountdownLabel>
-          {countdownPaused ? "timer paused" : `auto-skip ${secondsLeft}s`}
-        </CountdownLabel>
-      </CountdownRow>
+      {limit === NO_LIMIT ? (
+        <CountdownLabel>The game waits for your answer</CountdownLabel>
+      ) : (
+        <CountdownRow>
+          <CountdownTrack
+            role="progressbar"
+            aria-label="Decision countdown until auto-skip"
+            aria-valuemin={0}
+            aria-valuemax={limit}
+            aria-valuenow={secondsLeft}
+            aria-valuetext={`${secondsLeft} seconds remaining${countdownPaused ? ", paused" : ""}`}
+          >
+            <CountdownFill $pct={(secondsLeft / limit) * 100} />
+          </CountdownTrack>
+          <CountdownLabel>
+            {countdownPaused ? "timer paused" : `auto-skip ${secondsLeft}s`}
+          </CountdownLabel>
+        </CountdownRow>
+      )}
     </Panel>
   );
 };

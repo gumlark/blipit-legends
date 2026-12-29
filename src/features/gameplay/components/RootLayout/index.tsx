@@ -19,6 +19,7 @@ import { Outlet, useLocation } from "react-router";
 
 import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
 
+import PageChange from "./PageChange";
 import { SrOnly } from "./styles";
 
 /**
@@ -97,7 +98,10 @@ const RootLayout: React.FunctionComponent = () => {
         {upgradeError && !isContactRoute ? (
           <DataUpgradeFailed error={upgradeError} onUpdate={updateNow} />
         ) : (
-          <Outlet />
+          <>
+            <Outlet />
+            <PageChange />
+          </>
         )}
       </OpenUpdateNotice.Provider>
       {/* Always there, because screen readers only read what changes in it. */}

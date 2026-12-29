@@ -34,7 +34,7 @@ const DecisionHelp: React.FunctionComponent<{ decision: DecisionType }> = ({ dec
       </HelpToggle>
       {open && (
         <HelpText id={id} data-testid="decision-help">
-          {text} Pausing stops the clock.
+          {text} Pausing stops the clock, and Decision Tuning can give you more time.
         </HelpText>
       )}
     </>

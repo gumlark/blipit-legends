@@ -437,6 +437,37 @@ export const DecisionPanelSection = styled.div`
   gap: ${({ theme }) => theme.spacing.xs};
 `;
 
+export const AnswerTimes = styled.fieldset`
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: ${({ theme }) => theme.spacing.lg};
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  color: ${({ theme }) => theme.colors.textBodyAlt};
+
+  legend {
+    padding: 0;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.spacing.s6};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    cursor: pointer;
+  }
+
+  input {
+    accent-color: ${({ theme }) => theme.colors.accentPrimary};
+    width: ${({ theme }) => theme.sizes.iconSm};
+    height: ${({ theme }) => theme.sizes.iconSm};
+    margin: 0;
+    cursor: pointer;
+  }
+`;
+
 export const DecisionRow = styled.div<{ $disabled?: boolean }>`
   display: grid;
   grid-template-columns: 1fr auto auto;
