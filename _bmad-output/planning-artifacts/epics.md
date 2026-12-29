@@ -2765,6 +2765,8 @@ In 24 games of fastballs and other pitches always aimed down the middle, the com
 
 ### Story 27.4: Bat yourself with one tap
 
+This is "Time it", which the owner chose on 2026-12-29.
+
 You tap as the ball reaches the plate, or let it go by. The hitter's ratings decide where the bat goes. You can guess fastball, breaking ball or changeup before the pitch: a right guess helps and a wrong one costs. A flick steers the hit.
 
 - **Screens:** Phone upright: picture on top, tap area and guesses below. Phone sideways and desktop: the picture fills the screen, controls at the edges. Keyboard: Space swings, arrow keys steer, 1 to 4 guess. The camera is low behind the batter, on the side that leaves the zone free, and mirrored for left-handed hitters. Controls fade while the ball flies. After a swing: one big word and one reason, such as "Early".
@@ -2789,16 +2791,16 @@ One choice before the game. Play gives you Manager Mode plus the bat in the big 
 
 ### Story 27.7: New players try it, then batting is released
 
-- **Done when:** A few practice pitches come before the first real one, with "You can let it go by" said once. Five people who don't know the game play a whole game with key moments without help. They can say why they missed. The help explains it. The question that counts: do they want another at-bat?
-- **Depends on:** 27.6
+- **Done when:** New players are offered batting practice (27.14) before the first real pitch, with "You can let it go by" said once. Five people who don't know the game play a whole game with key moments without help. They can say why they missed. The help explains it. The question that counts: do they want another at-bat?
+- **Depends on:** 27.6, 27.14
 - **Owner:** Screens
 
-### Story 27.8: Pitch yourself with Strike or ball
+### Story 27.8: Pitch yourself with Draw it
 
-You pick the pitch, then strike or ball, then a direction. The pitcher's control decides how close it gets. Keyboard: 1 to 5 pick the pitch, B switches strike and ball, arrow keys aim, Space throws.
+You pick the pitch and draw its line up to the zone. Where the line ends is where you aim, and how well it matches the pitch's shape decides how close it gets, together with the pitcher's control. The owner chose this on 2026-12-29, after trying three ways. Mouse: draw the same way. Keyboard: 1 to 7 pick the pitch, arrow keys aim, hold Space and let go as the dot reaches the zone.
 
-- **Done when:** It works in the three layouts, with the center field camera. Only the pitches that this pitcher throws are offered. The last pitches to this hitter are shown. A tired pitcher is easy to see. Key moments include innings on the mound. The computer's hitters never learn from a button, only from pitches already thrown. In 1,000 games each, no single habit beats a sensible mix.
-- **Depends on:** 27.3, 27.7
+- **Done when:** It works in the three layouts, with the camera behind the pitcher. Only the pitches that this pitcher throws are offered. The last pitches to this hitter are shown. A tired pitcher is easy to see. Key moments include innings on the mound. The computer's hitters never learn from a drawing, only from pitches already thrown. In 1,000 games each, no single habit beats a sensible mix.
+- **Depends on:** 27.3, 27.7, 27.15
 - **Owner:** Screens, with the engine
 
 ### Story 27.9: At-bats played by hand in leagues and careers
@@ -2834,3 +2836,19 @@ The engine already has orders for both. Every game with this either slows down o
 - **Done when:** Requirements written, with what players of 27.10 asked for.
 - **Depends on:** 27.10
 - **Owner:** Engine
+
+### Story 27.14: Batting practice
+
+Asked for by the owner on 2026-12-29: a place to get better at batting before it counts. It has a page of its own, so nothing in a real game changes. It also builds the first half of 27.1, a pitch that is shown before its result is known.
+
+- **What it does:** Choose who bats and who pitches, from any team including your own. Choose which pitches come, or a mix. Pitches start slow to look at and speed up as you make contact, and slow down again after misses. After each swing a mark says how early or late it was in plain words. A lesson of three pitches opens it the first time and can be skipped.
+- **Done when:** Time it works with a finger, a mouse and the keyboard, on a phone upright and sideways and on a desktop. Left-handed controls swap sides. The real engine decides every hit. The picture before a swing is the same whatever follows. A person whose taps scatter by 80 ms makes contact on at least half of their swings at the starting speed. Nothing is written to stats, saves or leagues. Leaving and coming back keeps the speed reached on this device. The setting is a quiet park with a batting cage and a screen in front of the mound.
+- **Depends on:** Nothing unfinished. Games already use the new engine, and practice adds a page beside them.
+- **Owner:** Play it yourself, with movement for the cage and screens for the menu entry
+
+### Story 27.15: Pitching practice
+
+- **What it does:** Choose who pitches, and with or without a hitter in the box, from any team including your own. Draw it, with targets to hit in the zone. After each pitch you see where you aimed, where it went and how close your line was to the pitch's shape. Targets get smaller as you hit them. A lesson of three pitches opens it the first time and can be skipped.
+- **Done when:** Draw it works with a finger and a mouse, and with hold and release on the keyboard, in the same three layouts as 27.14. Only pitches this pitcher throws are offered. Nothing is written to stats, saves or leagues. The setting is the bullpen.
+- **Depends on:** 27.14
+- **Owner:** Play it yourself, with movement for the bullpen

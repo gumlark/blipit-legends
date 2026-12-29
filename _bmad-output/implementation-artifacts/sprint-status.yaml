@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T14:15:00.000Z"
+last_updated: "2026-12-29T15:15:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1851,7 +1851,7 @@ development_status:
     description: "Epic 26 retrospective"
 
   epic-27:
-    status: backlog
+    status: in-progress
     description: "Play it yourself. Planned on 2026-12-29"
 
   27-1-show-a-pitch-before-its-result-is-known:
@@ -1872,7 +1872,7 @@ development_status:
   27-4-bat-yourself-with-one-tap:
     status: backlog
     priority: P3
-    description: "LATER: after 27.1, 27.2. The controls wait for the owner's choice. Story 27.4"
+    description: "LATER: after 27.1, 27.2. Story 27.4"
 
   27-5-pause-leave-and-come-back-in-the-middle-of-an-at-bat:
     status: backlog
@@ -1887,12 +1887,12 @@ development_status:
   27-7-new-players-try-it-then-batting-is-released:
     status: backlog
     priority: P3
-    description: "LATER: after 27.6. Story 27.7"
+    description: "LATER: after 27.6, 27.14. Story 27.7"
 
-  27-8-pitch-yourself-with-strike-or-ball:
+  27-8-pitch-yourself-with-draw-it:
     status: backlog
     priority: P3
-    description: "LATER: after 27.3, 27.7. The controls wait for the owner's choice. Story 27.8"
+    description: "LATER: after 27.3, 27.7, 27.15. Story 27.8"
 
   27-9-at-bats-played-by-hand-in-leagues-and-careers:
     status: backlog
@@ -1918,6 +1918,16 @@ development_status:
     status: backlog
     priority: P3
     description: "LATER: after 27.10. Story 27.13"
+
+  27-14-batting-practice:
+    status: in-progress
+    priority: P1
+    description: "Asked for by the owner on 2026-12-29, being built on claude/project-thread-lcmqxf. Story 27.14"
+
+  27-15-pitching-practice:
+    status: backlog
+    priority: P1
+    description: "After 27.14, same thread. Story 27.15"
 
   epic-27-retrospective:
     status: optional

@@ -38,6 +38,8 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then hair that looks finer and moves (13.38), then new hair and beards once for every player on a device and for the demo teams (21.26, for the next version), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 
+**Being built now:** batting practice (27.14), then pitching practice (27.15), thread "Plan live pitching and swinging", on `claude/project-thread-lcmqxf`. The owner asked for both on 2026-12-29 and wants to try batting practice on a preview as soon as it plays. Each is a page of its own, so no real game changes, and neither waits for 18.7. The owner chose the controls: tap as the ball arrives to bat ("Time it"), draw the pitch's line to throw ("Draw it").
+
 **Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7. And batting and pitching yourself in the big moments, first against the computer (Epic 27, which replaces 23.1); 27.2, measuring real thumbs on real phones, can start any time.
 
 **Alongside:** the WebGPU trial (story 15.13). The owner chose "Three.js only, then test" on 2026-12-29: [#633](https://github.com/gumlark/blipit-legends/pull/633) goes on, on top of [#630](https://github.com/gumlark/blipit-legends/pull/630). Kiss3d ([#635](https://github.com/gumlark/blipit-legends/pull/635)) is closed without merging, and its branch stays. The review fixes come first, then the trial against today's picture on a good computer. Phones keep today's renderer. Jim's recordings still come first on the graphics card. No previews, labels or merges until the trial passes.
@@ -49,7 +51,6 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 ### Waiting for the owner
 
 - Closing [#609](https://github.com/gumlark/blipit-legends/pull/609), whose design story 23.2 keeps.
-- Which controls to bat and pitch with, on the playable test page (27.4 and 27.8).
 - Who is the first-time player for 25.4.
 - 14.30, voices on the device only, proposed by the studio.
 - Listening to Jim's finished takes. The recording thread can't hear them.
