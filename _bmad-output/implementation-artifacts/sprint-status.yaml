@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T12:10:00.000Z"
+last_updated: "2026-12-29T12:30:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -436,7 +436,7 @@ development_status:
   14-9-3d-shows-the-new-game-facts:
     status: in-progress
     priority: P2
-    description: "Story 14.9: Pitches, hit direction and fielder are in. Left: hit distance and umpires"
+    description: "Story 14.9: The ball goes where the engine says. The rest, umpires with a name and a face of their own, is in PR 663, a draft, reviewed"
 
   14-10-team-colors-in-3d:
     status: done
@@ -1336,7 +1336,7 @@ development_status:
     description: "Epic 23 retrospective"
 
   epic-24:
-    status: done
+    status: in-progress
     description: "What new users ran into"
 
   24-1-create-a-team-without-getting-stuck:
@@ -1366,6 +1366,16 @@ development_status:
   24-7-one-standard-for-windows-and-buttons:
     status: done
     description: "Story 24.7: PR 658, on staging since 2026-12-29. The game asks in its own window instead of the browser's"
+
+  24-8-the-newest-tab-gets-the-game:
+    status: in-progress
+    priority: P1
+    description: "Story 24.8: Asked for by the owner on 2026-12-29. Being built by Improve screens for new users"
+
+  24-9-backup-and-restore-without-hunting-for-tabs:
+    status: backlog
+    priority: P2
+    description: "Story 24.9: After 24.8"
 
   epic-24-retrospective:
     status: optional

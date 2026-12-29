@@ -1990,6 +1990,20 @@ The browser's own question boxes, and buttons that swap sides from screen to scr
 - **Done when:** `docs/windows-and-buttons.md` holds the rules shared with the studio's other games, and deleting a team or save and leaving the team editor with unsaved changes ask in the game's own window, which follows them.
 - **Left:** The [Codex dialog design swarm](league-and-staging-qa.md#dialog-design-swarm) owns the remaining seven prompts. Preserve warnings, cancellation, focus, keyboard behavior and safe rechecks. Include league batches, playoff games, existing progress, the oldest save and league rewind.
 
+### Story 24.8: The newest tab gets the game
+
+The owner on 2026-12-29: opening a game that is already open in another tab gives "a weird error message", and somebody with many tabs open has to hunt for the old one. The owner asked whether the other tab can close or pause.
+
+- **Done when:** Opening a game in a new tab brings it there. The older tab saves, stops and says that the game moved, with a button to bring it back. A different game in another tab is paused. It works for a tab that is asleep and for one that runs an earlier version. The older tab's progress is stored before the new one goes on, and no play is lost or counted twice, league games included. A test covers a tab that never answers.
+- **Owner:** Improve screens for new users. The claim on a game (`claimGame`) belongs to the storage code, so changes to it are agreed with Improve leagues, stats and saves.
+
+### Story 24.9: Backup and restore without hunting for tabs
+
+"Back up or restore progress" says "Close the other Legends tabs or app windows on this site, then try again". The handover of 24.8 could spare players that hunt.
+
+- **Done when:** Backing up or restoring asks the other tabs to save and stop by itself. Only a tab that doesn't answer has to be closed by hand, and the page says so. Nothing is written by another tab while a restore runs, and the other tabs say what happened.
+- **Depends on:** 24.8
+
 ## Shipped without a story
 
 Between 2026-12-23 and 2026-12-28 these went live without a story of their own. The [changelog](../../CHANGELOG.md) has the details.
