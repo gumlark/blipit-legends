@@ -133,6 +133,10 @@ test.describe("Preview controls", () => {
       await face.click();
       await expect(model).toHaveAttribute("data-shot", "face");
       await face.press("ArrowRight");
+      const hair = page.getByTestId("player-tab-hair");
+      await expect(hair).toBeFocused();
+      await expect(model).toHaveAttribute("data-shot", "hair");
+      await hair.press("ArrowRight");
       await expect(page.getByTestId("player-tab-body")).toBeFocused();
       await expect(model).toHaveAttribute("data-shot", "whole");
       await button("Zoom in on face").click();
