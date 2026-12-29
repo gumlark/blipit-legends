@@ -131,7 +131,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   const managedTeamLabel = isAwayManaged ? awayLabel : homeLabel;
 
   return (
-    <PageContainer data-testid="exhibition-setup-page">
+    <PageContainer id="blipit-exhibition" data-testid="exhibition-setup-page">
       <PageHeader>
         <BackBtn
           type="button"
@@ -269,6 +269,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           )}
           <PlayBallButton
             ref={playRef}
+            id="blipit-play"
             type="submit"
             disabled={isSameTeam}
             data-testid="play-ball-button"

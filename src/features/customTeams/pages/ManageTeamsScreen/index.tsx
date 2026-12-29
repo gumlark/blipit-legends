@@ -232,7 +232,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   }
 
   return (
-    <ScreenContainer data-testid="manage-teams-screen">
+    <ScreenContainer id="blipit-teams" data-testid="manage-teams-screen">
       <ScreenHeader>
         <BackBtn onClick={onBack} data-testid="manage-teams-back-button" aria-label="Back to Home">
           ← Back to Home
