@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T12:30:00.000Z"
+last_updated: "2026-12-29T14:15:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -656,7 +656,7 @@ development_status:
   14-29-three-takes-of-every-line-and-more-of-jim:
     status: in-progress
     priority: P1
-    description: "Story 14.29: PR 646, reviewed at d73ef71a6 and ready for staging. Nobody has listened to its 48 new takes, so it goes into no release yet. The other takes by Jim follow, then Walt"
+    description: "Story 14.29: PR 646 merged on 2026-12-29. Nobody has listened to its 48 new takes, so they go into no release yet. PR 664 has 34 more. The other takes by Jim follow, then Walt"
 
   14-30-classic-reads-plays-only-with-voices-on-the-device:
     status: backlog
@@ -944,9 +944,8 @@ development_status:
     description: "Story 18.20: PR 441"
 
   18-21-checked-swings-foul-tips-and-kinds-of-fouls:
-    status: review
-    priority: P2
-    description: "Story 18.21: In PR 661, the sixth batch for staging. Reviewed. Then 18.7 can follow"
+    status: done
+    description: "Story 18.21: Merged with PR 661 on 2026-12-29"
 
   18-22-the-owner-watches-a-full-game-on-the-new-engine:
     status: done
@@ -966,14 +965,12 @@ development_status:
     description: "Story 18.25: After 18.12 and 18.7"
 
   18-26-a-green-light-at-three-balls-and-no-strikes:
-    status: review
-    priority: P1
-    description: "Story 18.26: In PR 661, the sixth batch for staging. Reviewed"
+    status: done
+    description: "Story 18.26: Merged with PR 661 on 2026-12-29"
 
   18-27-replay-the-plays-the-owner-reported-on-december-27:
-    status: review
-    priority: P1
-    description: "Story 18.27: Results are in the story. The fielding fixes are in PR 661, the sixth batch for staging. Reviewed"
+    status: done
+    description: "Story 18.27: Results are in the story. The fielding fixes merged with PR 661 on 2026-12-29"
 
   18-28-study-five-big-league-seasons-with-video:
     status: backlog
@@ -1067,9 +1064,8 @@ development_status:
     description: "Story 19.9: 19.11 is in, so it can start"
 
   19-10-finding-your-way-in-leagues:
-    status: review
-    priority: P2
-    description: "Story 19.10: In PR 661, the sixth batch for staging. Shows which teams are in a season and which the game made"
+    status: done
+    description: "Story 19.10: Merged with PR 661 on 2026-12-29. Shows which teams are in a season and which the game made"
 
   19-11-league-package:
     status: done
@@ -1201,9 +1197,8 @@ development_status:
     description: "Story 19.42: PR 656, on staging since 2026-12-29"
 
   19-43-open-backups-from-older-versions:
-    status: review
-    priority: P1
-    description: "Story 19.43: In PR 661, the sixth batch for staging. It also lets players who imported a team file before 2.1.0 make a backup again, which fails in 3.4.0"
+    status: done
+    description: "Story 19.43: Merged with PR 661 on 2026-12-29. It also lets players who imported a team file before 2.1.0 make a backup again"
 
   19-44-league-crowds-follow-the-season:
     status: review
@@ -1321,7 +1316,7 @@ development_status:
   21-19-choose-a-players-face-beard-and-features:
     status: in-progress
     priority: P2
-    description: "Story 21.19: Asked for by the owner on 2026-12-29. PR 668, a draft. First part of 23.15"
+    description: "Story 21.19: Asked for by the owner on 2026-12-29. PR 668, a draft, reviewed. First part of 23.15"
 
   21-20-gear-on-the-face-and-arms:
     status: backlog
@@ -1466,9 +1461,9 @@ development_status:
     description: "Story 22.24: PR 645 is on master and staging, not released yet. Left: the checks on both live sites after the next release"
 
   22-25-release-a-hotfix-while-staging-holds-other-work:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 22.25: Being designed. The owner decides how, before 3.4.1 goes live"
+    description: "Story 22.25: Built and reviewed on claude/hotfix-path-1229. Its first real run on GitHub is still to come"
 
   epic-22-retrospective:
     status: optional
