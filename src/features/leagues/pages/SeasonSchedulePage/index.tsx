@@ -23,6 +23,7 @@ import { problemText } from "@feat/space/problemText";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { ScheduleDays } from "@gumlark/blipit-components/game/Schedule/index";
 import { useConfirmation } from "@shared/components/ConfirmWindow/useConfirmation";
+import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -73,7 +74,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { seasonId } = useParams<{ seasonId: string }>();
-  const { season, seasonTeams, loading, error: seasonError } = useSeasonContext();
+  const { season, seasonTeams, loading } = useSeasonContext();
 
   const gamesQuery = React.useMemo(
     () => ({ selector: { seasonId: seasonId ?? "" }, sort: [{ gameDay: "asc" as const }] }),
@@ -199,7 +200,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     );
   }
 
-  if (seasonError !== null || gamesError !== null) {
+  if (gamesError !== null) {
     return (
       <PageContainer data-testid="season-schedule">
         <PageHeader>
@@ -212,7 +213,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
           </BackBtn>
         </PageHeader>
         <PageTitle>Schedule</PageTitle>
-        <EmptyState title="The schedule could not be read" body="Reload the page to try again." />
+        <CouldNotRead what="The schedule" />
       </PageContainer>
     );
   }

@@ -10,6 +10,7 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
     loading: false,
     deleteTeam: vi.fn(),
     refresh: vi.fn(),
+    failed: false,
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
   })),
@@ -123,6 +124,7 @@ describe("ManageTeamsScreen", () => {
       loading: false,
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
     });
@@ -149,6 +151,7 @@ describe("ManageTeamsScreen", () => {
       loading: true,
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
     });
@@ -157,12 +160,34 @@ describe("ManageTeamsScreen", () => {
     expect(screen.queryByTestId("custom-team-editor")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["/teams", "Your teams could not be read"],
+    ["/teams/some-id/edit", "This team could not be read"],
+  ])(
+    "says that the teams could not be read, instead of that there are none (%s)",
+    (path, title) => {
+      vi.mocked(useCustomTeams).mockReturnValueOnce({
+        teams: [],
+        loading: false,
+        failed: true,
+        deleteTeam: vi.fn(),
+        refresh: vi.fn(),
+        createTeam: vi.fn(),
+        updateTeam: vi.fn(),
+      });
+      renderAt(path);
+      expect(screen.getByTestId("could-not-read")).toHaveTextContent(title);
+      expect(screen.queryByText(/no custom teams yet|team not found/i)).toBeNull();
+    },
+  );
+
   it("shows not-found state at /teams/:id/edit when team does not exist", () => {
     vi.mocked(useCustomTeams).mockReturnValueOnce({
       teams: [],
       loading: false,
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
     });
@@ -198,6 +223,7 @@ describe("ManageTeamsScreen — local team management", () => {
       loading: false,
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
     });
@@ -236,6 +262,7 @@ it("searches across pages and starts a new search on the first page", () => {
     loading: false,
     deleteTeam: vi.fn(),
     refresh: vi.fn(),
+    failed: false,
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
   });
@@ -264,6 +291,7 @@ describe("ManageTeamsScreen — deleting", () => {
       loading: false,
       deleteTeam: vi.fn().mockRejectedValue(new CustomTeamLockedError("ct_1")),
       refresh: vi.fn(),
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
     });

@@ -42,7 +42,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
   const timeOfDay = isTimeOfDay(lastTime) ? lastTime : usualTime;
   const [teamValidationError, setTeamValidationError] = React.useState<string>("");
 
-  const { teams: customTeams } = useCustomTeams();
+  const { teams: customTeams, failed: couldNotReadTeams } = useCustomTeams();
   const [customAwayId, setCustomAwayId] = React.useState<string>("");
   const [customHomeId, setCustomHomeId] = React.useState<string>("");
 
@@ -102,6 +102,11 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const mt: ManagedTeam = managed === "none" ? null : (Number(managed) as 0 | 1);
+
+    if (couldNotReadTeams && customTeams.length === 0) {
+      setTeamValidationError("Your teams could not be read. Try again first.");
+      return;
+    }
 
     if (customTeams.length < 2) {
       setTeamValidationError(
@@ -186,6 +191,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     teamValidationError,
     isSameTeam,
     customTeams,
+    couldNotReadTeams,
     customAwayId,
     setCustomAwayId: pickAway,
     customHomeId,

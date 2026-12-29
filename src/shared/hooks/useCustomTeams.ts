@@ -9,6 +9,8 @@ import type { CreateCustomTeamInput, TeamWithRoster, UpdateCustomTeamInput } fro
 export interface CustomTeamsHook {
   teams: TeamWithRoster[];
   loading: boolean;
+  /** The teams couldn't be read, so an empty list doesn't mean that there are none. */
+  failed: boolean;
   createTeam: (input: CreateCustomTeamInput, meta?: { id?: string }) => Promise<string>;
   updateTeam: (id: string, updates: UpdateCustomTeamInput) => Promise<void>;
   deleteTeam: (id: string) => Promise<void>;
@@ -25,12 +27,12 @@ export interface CustomTeamsHook {
  * Hidden teams are left out unless `includeHidden` is true. What looks a team up by its id, such as
  * a saved game, needs them.
  *
- * Returns an empty list (loading=false) on DB errors so the UI degrades
- * gracefully in test environments where IndexedDB is unavailable.
+ * When the database can't be read, `failed` is true. Teams that were read before stay listed.
  */
 export function useCustomTeams({ includeHidden = false } = {}): CustomTeamsHook {
   const [teams, setTeams] = React.useState<TeamWithRoster[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
   const [tick, setTick] = React.useState(0);
   // Only show the loading spinner on the very first fetch.  Subsequent
   // refreshes (after create/update/delete) update teams in-place without
@@ -48,6 +50,7 @@ export function useCustomTeams({ includeHidden = false } = {}): CustomTeamsHook 
         if (!cancelled) {
           // Seasons add many generated teams; the user's own come first.
           setTeams([...list.filter((t) => !t.autogen), ...list.filter((t) => t.autogen)]);
+          setFailed(false);
           setLoading(false);
           hasLoaded.current = true;
         }
@@ -55,7 +58,7 @@ export function useCustomTeams({ includeHidden = false } = {}): CustomTeamsHook 
       .catch(() => {
         if (!cancelled) {
           appLog.warn("Failed to load custom teams");
-          setTeams([]);
+          setFailed(true);
           setLoading(false);
           hasLoaded.current = true;
         }
@@ -95,5 +98,5 @@ export function useCustomTeams({ includeHidden = false } = {}): CustomTeamsHook 
     [refresh],
   );
 
-  return { teams, loading, createTeam, updateTeam, deleteTeam, refresh };
+  return { teams, loading, failed, createTeam, updateTeam, deleteTeam, refresh };
 }

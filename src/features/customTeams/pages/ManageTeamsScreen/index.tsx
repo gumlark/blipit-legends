@@ -14,6 +14,7 @@ import {
 import { fillTeam } from "@feat/customTeams/storage/fillTeam";
 import { problemText } from "@feat/space/problemText";
 import BackupLink from "@shared/components/BackupLink";
+import CouldNotRead from "@shared/components/CouldNotRead";
 import Welcome from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -66,7 +67,13 @@ type Props = {
 };
 
 const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGame }) => {
-  const { teams: allTeams, loading, deleteTeam, refresh } = useCustomTeams({ includeHidden: true });
+  const {
+    teams: allTeams,
+    loading,
+    failed,
+    deleteTeam,
+    refresh,
+  } = useCustomTeams({ includeHidden: true });
   const teams = React.useMemo(() => allTeams.filter((t) => !t.metadata?.archived), [allTeams]);
   const hiddenTeams = React.useMemo(() => allTeams.filter((t) => t.metadata?.archived), [allTeams]);
   const lockedIds = useLockedTeams(teams);
@@ -262,6 +269,14 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         </EditorShell>
       );
     }
+    if (!editingTeam && failed) {
+      return (
+        <EditorShell data-testid="manage-teams-editor-shell">
+          {editorHeader}
+          <CouldNotRead what="This team" />
+        </EditorShell>
+      );
+    }
     if (!editingTeam) {
       return (
         <EditorShell data-testid="manage-teams-editor-shell">
@@ -386,6 +401,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       )}
       {loading ? (
         <EmptyState>Loading teams…</EmptyState>
+      ) : failed ? (
+        <CouldNotRead what="Your teams" />
       ) : teams.length === 0 && hiddenTeams.length > 0 ? (
         <EmptyState>All your teams are hidden. Bring one back below, or create a team.</EmptyState>
       ) : teams.length === 0 ? (
