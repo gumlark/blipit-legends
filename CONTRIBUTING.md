@@ -131,7 +131,7 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 1. Try it on staging.
 2. Run the Cut release workflow (Actions, "Run workflow", on `master`). It makes the branch and opens the pull request; close and reopen that to start its checks. By hand: on a new branch from `master`, run `yarn release`. It takes any number of notes, so one release can hold several batches. It raises the version by the highest level among the waiting notes, moves their lines into `CHANGELOG.md` and deletes them. For a milestone, name the version: `yarn release 2.0.0`.
 3. Read the new lines and put the three that matter most to players first, because the update notice shows only those. Name the branch `release/<version>`, commit and open the pull request. Nothing else goes into it.
-4. Merge it. The Release workflow waits until the required checks have passed on the merged commit, which the pull request's checks never saw, and then for the owner's approval. After that it tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
+4. Merge it. The Release workflow waits until the required checks have passed on the merged commit, which the pull request's checks never saw. Then nobody is asked again: it tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
 
 **Players who come back after a release** start in the version saved on their device, and get the new one when they choose "Update now" or close every BlipIt window. So that 3D still opens for them, a build for `blipit.net` copies the 3D code of the 20 builds before it from the site it replaces (`scripts/broadcast/keepOldCode.ts`). Staging asks for a sign-in, so its builds hand that code on in Vercel's build cache instead; a build without the cache starts over. `/broadcast/older.json` lists what is kept, and the download for offline play doesn't include it. If the site can't be read, the build goes on without the old code and its log on Vercel says "Earlier 3D code". Models and sounds keep their names, so an old version gets the new ones: don't change such a file in a way that the last releases can't read; give it a new name.
 
@@ -144,7 +144,7 @@ Don't revert a release pull request, since its number is used. Revert the change
 1. Merge the fix and its note to `master` first, like any change. The note's level is `patch`.
 2. Run Cut release on `master` and name the commits in "fixes", the oldest first. It puts only those on what is live, makes `release/<version>` and starts the checks on that very commit. Its summary lists what it took, what players will read and a link to the whole difference. It refuses a commit that isn't on `master`, a merge commit, and anything that changes how saves are stored.
 3. Someone who didn't write the fix reviews that commit, and opens a save from the live version in it.
-4. Run Release on `master` with the branch's name. It goes live once the checks have passed and the owner has approved.
+4. Run Release on `master` with the branch's name. It goes live once the checks have passed.
 5. Release opens the pull request `release/<version>-back`. Close and reopen it to start its checks, then merge it. It brings the version and the changelog, and deletes the notes that players have read. The next release is refused until then.
 
 A second hotfix can go live before the first is back, but its way back fails until the first one's is merged; then run that job again. A normal release that was open meanwhile has to take `master` in after that merge.
@@ -158,9 +158,9 @@ Cut release stops when a commit doesn't fit what is live, and names the files. T
 
 Do the same when GitHub doesn't let the workflow push, which can happen when `master`'s workflows have changed since the live release.
 
-**To put an older release back**, run Release on `master` with its tag, such as `v1.2.0`. It asks for the owner's approval too. It refuses when a release since then changed how saves are stored (a schema `version`), because older code can't open newer saves. Release a fix instead.
+**To put an older release back**, run Release on `master` with its tag, such as `v1.2.0`. It goes live right away. It refuses when a release since then changed how saves are stored (a schema `version`), because older code can't open newer saves. Release a fix instead.
 
-**The approval** is the required reviewer of the `go-live` environment (Settings, Environments). Release refuses to go on while that is missing. Only the owner approves, never a tool that works with the owner's account. GitHub can't enforce all of this: 3.4.1 and older releases have a copy of the workflow that asks nobody, and whoever can write to the repository can move `production`. So always run Release from `master`, and never commit to `production` by hand.
+**The owner decides** when players get something, by starting Cut release or by asking for that very release. No other approval comes after it, so a tool that works with the owner's account never starts Cut release or Release, and never merges a release pull request, without being asked for that one. GitHub can't enforce this. Always run Release from `master`, and never commit to `production` by hand.
 
 A released number is never used again. Open and installed copies of the game stay on an old release for days, so compare analytics by `version`, never by date.
 
