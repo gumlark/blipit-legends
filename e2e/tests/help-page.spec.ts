@@ -290,7 +290,8 @@ test("a waiting decision holds its countdown and opens its own explanation", asy
   await page.getByTestId("instructions-close-button").click();
   await expect(panel.getByText("timer paused")).toBeHidden();
   await panel.getByRole("button", { name: "Skip" }).click();
-  await expect(panel).toBeHidden();
+  // Shorter than the 10 seconds after which a decision goes away by itself.
+  await expect(panel).toBeHidden({ timeout: 5_000 });
 });
 
 test.describe("Help on a phone", { tag: "@mobile-only" }, () => {

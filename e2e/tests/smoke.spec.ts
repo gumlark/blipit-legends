@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   assertFieldAndLogVisible,
+  expectGameOnScreen,
   fastForward,
   introButton,
   loadFixture,
@@ -30,7 +31,7 @@ test.describe("Smoke", () => {
 
   test("Play Ball! button starts the game", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "abc123" });
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+    await expectGameOnScreen(page);
   });
 
   test("scoreboard and field visible after game starts", async ({ page }) => {
@@ -93,7 +94,7 @@ test.describe("Smoke", () => {
       // Loads a pre-built finished-game fixture and verifies the FINAL banner is displayed.
       // This is a fast smoke check for the game-over UI state, not a full autoplay regression.
       // Restrict to desktop Chromium to avoid multiplying CI time.
-      test.setTimeout(60_000);
+      test.setTimeout(120_000);
 
       await loadFixture(page, "finished-game.json");
       // Scope to the scoreboard to avoid matching "final" text inside the

@@ -17,6 +17,9 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   workers: isCI ? 4 : undefined,
   timeout: 90_000,
+  // How long to look for something that has not happened, not how fast it has to be: a check goes on
+  // the moment it holds. GitHub's machines are at times several times slower than ours.
+  expect: { timeout: 20_000 },
   // In CI: each shard writes a blob report; the merge-reports job combines them
   // into a single HTML report (playwright-report-merged artifact, 14-day retention).
   // "line" reporter prints each test result immediately as it finishes, so
