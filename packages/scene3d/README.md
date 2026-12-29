@@ -139,6 +139,10 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 - `field/groundCare.ts` has the lanes they drag and `GroundCare`, which is everything the dirt needs to know: how marked it is, how far each mat has come, how wet it is and how much of the chalk on the infield is laid: the foul lines and the runner's lane from a distance outward, and so many metres round each batter's box. `ballpark.tendGround(care)` hands it to the shader in `ballpark/groundShader.ts`. Darken wet dirt there and take the larger of two sources of water, so that rain and a hose don't add up.
 - An actor with the role `crew_N` and an `equipment.tool` (`mat`, `hose`, `cart` or `stencil`) gets its gear from `renderer/scene/CrewGear.ts`, made in code. A mat follows the path of whoever pulls it (`draggedBehind` in `timeline/sampling.ts`), folded on the grass and spread on the dirt. A stencil goes round in front of whoever carries it before it is laid down, so that it never passes through them; its slot runs exactly where the shader draws the line (`BATTERS_BOX` and `boxOutline` in `field/groundCare.ts`). `timeline/boxChalk.ts` says how far round somebody has come.
 
+## Dust and chalk
+
+Both come from the play. `puffsBetween` (`renderer/scene/dust.ts`) finds who slides, where the ball hops and which steps land on a foul line; `surfaceAt` (`renderer/ballpark/surface.ts`) knows what the field is made of there. Change it together with `groundShader.ts`, which paints the field. `renderer/scene/dustView.ts` draws all of it in one call, or in none while the air is clear. Clouds between the camera and the ball thin out.
+
 ## Tests
 
 ```bash
