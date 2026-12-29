@@ -98,13 +98,14 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Turned down:** A shorter time window for hard swings, because timing must never get harder. A power meter. Holding longer for power. The other reasons are in its [decision log](swipe-swing/decision-log.md).
 - **Still open:** Whether a hard swing needs an added price once the bat has real weight. Until always swinging hard stops paying off, it stays in practice.
 
-### After playing 3.7.0 (27.23 to 27.25, 24.12)
+### After playing 3.7.0 (27.23 to 27.26, 24.12)
 
 - **Asked, on the evening of 2026-12-29:** Why a ball that lands on the field goes through the floor. The farthest hit on the screen. What was thrown and how fast, and how hard it was hit. The game's picture settings in practice too, in the same design. What "Lift, Level, Low" means. And practice that is still there after switching apps.
 - **The ball through the floor (27.23):** It was a real home run. Behind the fence in straight center lies a hill in front of the big wall, and ball, cone and camera didn't know about it, in real games either. It is fixed in today's code and doesn't wait for the Rapier world.
 - **Pitch and speed (27.23):** Only after the swing, so that nothing gives the pitch away before it.
 - **Flick or Tap (27.24):** The owner asked for the switch, with the three choices and their explanations only for Tap. **Settled by us:** Flick is what you start with, and the words are Up, Straight and Down everywhere. **Replaces** "Lift, Level and Low" in the pause menu, and "My usual swing" and "Swipe shapes my swing" in the plan for the swipe. "Level" was also the word for the difficulty.
 - **One set of parts for settings (24.12):** The owner confirmed that practice and games use the same parts. **Turned down:** A copy for practice, and putting the new settings inside practice's old pause screen, which looked older than the game's.
+- **Replays of great hits (27.26):** The owner wants them later, "when we have Walt especially", in practice and in the derby. **Our reading:** built on the replay cameras of real games, skipped with a tap, and never in the way of the next pitch. **Still open:** which hits count as great.
 - **Practice that goes on (27.25):** **Settled by us:** It is kept for a few hours on the device only, and still counts for nothing.
 
 ### High scores (27.16) and the funky derby (27.18)

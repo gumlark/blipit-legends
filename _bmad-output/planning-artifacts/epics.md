@@ -3212,3 +3212,11 @@ The owner on 2026-12-29, on 3.7.0: after switching apps, practice had no picture
 - **Done when:** A 3D game starts its picture again too, instead of falling back to Classic, with the same shared code. Practice in progress stays on the device for a few hours, also after the app was closed: level, pitches, results and the marks on the grass. The start page then offers "Go on" with the results so far, or "Start over". Practice still writes nothing to stats, teams or leagues. A browser test takes the graphics away and closes the page.
 - **State:** Built, in review. No pull request yet, and it comes after #694.
 - **Depends on:** 27.19. **Owner:** Make the 3D picture look real
+
+### Story 27.26: Replays of your great hits
+
+Asked for by the owner on 2026-12-29, as a follow-up once Walt's lines for practice are in: a replay of a great hit, in batting practice and in the derby (27.18).
+
+- **Done when:** After a great hit the picture shows it once more, with the cameras of the automatic replays in 3D games, and Walt has a line over it. The replay shows exactly the hit that was played. A tap, a click or a key skips it at once, and that touch never counts as a swing. It doesn't slow the next pitch down for somebody who skips it, and it can be turned off. With less motion turned on in the device's settings, it doesn't start by itself. Without Walt's voice on the device the replay still works.
+- **Open, for the owner:** Which hits count as great. Ideas: a new farthest hit, a ball over the big wall in center, a ball off the wall. It has to stay rare enough to be special.
+- **Depends on:** 27.23, and Walt's recorded lines for practice. The derby gets it once 27.18 is built. **Owner:** Plan live pitching and swinging, with Improve sound and announcers

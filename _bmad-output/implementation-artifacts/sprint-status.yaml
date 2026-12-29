@@ -2111,6 +2111,11 @@ development_status:
     priority: P2
     description: "Story 27.25: From the owner's report on 2026-12-29. Built, in review, no pull request yet"
 
+  27-26-replays-of-your-great-hits:
+    status: backlog
+    priority: P3
+    description: "Story 27.26: LATER. Asked for by the owner on 2026-12-29. After Walt's lines for practice"
+
   epic-27-retrospective:
     status: optional
     description: "Epic 27 retrospective"
