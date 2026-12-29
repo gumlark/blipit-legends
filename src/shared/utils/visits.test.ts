@@ -1,3 +1,4 @@
+import { startVisits } from "@blipit/analytics";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -52,15 +53,17 @@ const visit = (
     setItem: localStorage.setItem.bind(localStorage),
     removeItem: localStorage.removeItem.bind(localStorage),
   };
-  new Function(
-    "window",
-    "location",
-    "navigator",
-    "document",
-    "performance",
-    "localStorage",
-    SOURCE,
-  )(page, new URL(url), browser, document, { getEntriesByType: () => [{ type: load }] }, kept);
+  const win = Object.assign(page, {
+    location: new URL(url),
+    navigator: browser,
+    document,
+    performance: { getEntriesByType: () => [{ type: load }] },
+    localStorage: kept,
+    sessionStorage,
+  }) as unknown as Window;
+  new Function("window", "location", "document", SOURCE)(win, win.location, document);
+  expect(win.webAnalyticsBeforeSend!({ type: "pageview", url })).toBeNull();
+  win.webAnalyticsBeforeSend = startVisits(win, win.blipitVisitConfig!);
   if (connect) page.blipitReport?.attach?.(capture);
   const sent = () => capture.mock.calls.map(([event]) => event);
   return { page, browser, capture, sent, cookies, kept };
@@ -87,6 +90,15 @@ it.each([
   expect(page.blipitReport).toBeUndefined();
   expect(capture).not.toHaveBeenCalled();
   expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toBeNull();
+});
+
+it("saves an opt-out even if shutting down the SDK fails", () => {
+  const report = visit("https://blipit.net/help/").page.blipitReport!;
+  report.onForget = () => {
+    throw new Error("blocked");
+  };
+  report.setAnswer("off");
+  expect(visit("https://blipit.net/help/").sent()).toEqual([]);
 });
 
 it("discards help events when consent changes before the SDK loads", () => {

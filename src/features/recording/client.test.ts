@@ -10,6 +10,7 @@ afterEach(() => {
 });
 
 it("uses one SDK for templated visits, exits, errors, recording and numeric Web Vitals", async () => {
+  // Use a synthetic proxy and project for every request.
   const server = "https://proxy.test";
   const beacon = vi.fn((_url: string, _body: Blob) => true);
   const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
@@ -23,7 +24,7 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
     language: "en",
     sendBeacon: beacon,
   });
-  const { connect, ensureClient } = await import("./client");
+  const { connect, startRecording } = await import("./client");
   const { default: sdk } = await import("posthog-js/dist/module.slim.no-external");
   const id = "01a29f87-3900-7c18-a214-dc5db859a1be";
   let deliver: (event: VisitEvent) => void;
@@ -51,7 +52,7 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
       tabId: id,
       project: { token: "phc_test", server },
       follow: vi.fn(),
-      canSend: () => online,
+      canSend: (): boolean => online && report.answer !== "off",
       attach: (capture: typeof deliver) => {
         deliver = capture;
       },
@@ -64,7 +65,7 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   connect(report);
   send("$pageview");
   expect(sdk.config.disable_session_recording).toBe(true);
-  expect(ensureClient(report, true)).toBe(false);
+  expect(await startRecording(report)).toBe(false);
   send("$exception");
   document.dispatchEvent(new Event("visibilitychange"));
   send("$pageview", "/game");
@@ -138,7 +139,7 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   transition("pageshow", true);
   expect(beacon).toHaveBeenCalledTimes(8);
   report.answer = "yes";
-  expect(ensureClient(report, true)).toBe(true);
+  expect(await startRecording(report)).toBe(true);
   expect(sdk.config.disable_session_recording).toBe(false);
   expect(beacon).toHaveBeenCalledTimes(8);
   report.answer = "off";

@@ -174,6 +174,9 @@ export default defineConfig(({ mode }) => ({
     }),
   ] as ViteUserConfig["plugins"],
   test: {
+    // Transform the optional browser entry in the test VM so SDK imports use its
+    // intercepted transports and mocks, just as they do in the bundled app.
+    server: { deps: { inline: ["@gumlark/blipit-core"] } },
     // vmForks creates an isolated V8 VM context per test file, torn down after
     // each file completes. This allows the GC to reclaim RxDB / fake-indexeddb
     // memory between files and prevents heap accumulation across the 145-file

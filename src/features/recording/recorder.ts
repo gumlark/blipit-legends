@@ -1,12 +1,7 @@
-import "posthog-js/dist/posthog-recorder";
-
 import type { Reporter } from "@shared/utils/analytics";
 
-import { ensureClient, stopRecording } from "./client";
-
-/** Only a yes loads the recording bundle. Events already use the same client. */
-export const startRecorder = (reporter: Reporter): void => {
-  ensureClient(reporter, true);
-};
-
+import { startRecording, stopRecording } from "./client";
+export async function startRecorder(report: Reporter): Promise<void> {
+  await startRecording(report);
+}
 export const stopRecorder = stopRecording;

@@ -1,7 +1,8 @@
+import { startVisits } from "@blipit/analytics";
 import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blipit-core/analytics";
 
 /**
- * Sends events to PostHog through public/visits.js, which leaves out tests, previews and robots.
+ * Sends events to PostHog through the shared SDK, which leaves out tests, previews and robots.
  * Then, and when it is blocked or the device is offline, this does nothing.
  *
  * Never send anything a person typed or named: no players, teams, saves or seeds. Describe each
@@ -10,42 +11,7 @@ import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blip
 export type EventValue = string | number | boolean;
 export type EventParams = Record<string, EventValue>;
 
-export type VisitEvent = {
-  event: string;
-  distinct_id: string;
-  properties: Record<string, unknown> & { $session_id: string; $pathname: string };
-};
-
-/** What `public/visits.js` offers the game. */
-export interface Reporter {
-  (name: string, params: object, page: string): void;
-  attach?: (capture: (event: VisitEvent) => void) => void;
-  onForget?: () => void;
-  environment: "production" | "staging" | "preview";
-  /** Test visits never load recording or Vercel Analytics. */
-  isTest?: boolean;
-  /** Recheck connectivity and browser privacy signals immediately before delivery. */
-  canSend?: () => boolean;
-  /** Yes or no to recording, or off for all reporting. */
-  answer?: "yes" | "no" | "off";
-  setAnswer: (answer: "yes" | "no" | "off") => void;
-  /** Looks up the answer again, which another tab may have changed. */
-  readAnswer: () => void;
-  /** The random id of this tab's current visit. */
-  readonly visit: string;
-  /** Remains stable if the recorder rotates its session. */
-  readonly tabId: string;
-  follow: (visit: string) => void;
-  /** A new tab id also starts a fresh session. Ordinary recorder session changes skip this. */
-  onTabRollover?: (tabId: string) => void;
-  project: { token: string; server: string };
-}
-
-declare global {
-  interface Window {
-    blipitReport?: Reporter;
-  }
-}
+export type { Reporter, VisitEvent } from "@blipit/analytics";
 
 /**
  * A mistake in a loop must not flood the reports. Counted per event name and page load, with
@@ -85,6 +51,14 @@ const schedule = (): void => {
 
 /** Start the same SDK for a game or a static help page. Recorder code stays opt-in. */
 export const connectAnalytics = (): void => {
+  const config = window.blipitVisitConfig;
+  if (config) {
+    try {
+      window.webAnalyticsBeforeSend = startVisits(window, config);
+    } catch {
+      return;
+    }
+  }
   const report = window.blipitReport;
   if (!report?.attach) return;
   report.onForget = () => {
