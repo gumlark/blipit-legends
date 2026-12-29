@@ -155,6 +155,43 @@ describe("an engine session", () => {
     expect(await db.engineEvents.find().exec()).toHaveLength(1);
   });
 
+  // The step of the old tab's save during which its browser puts it to sleep.
+  it.each([
+    ["before it reads the stored one", "findDocumentsById", false],
+    ["after it read the stored one", "findDocumentsById", true],
+    ["before it writes", "bulkWrite", false],
+  ] as const)(
+    "keeps the half inning of the tab that took it, when the other one slept %s",
+    async (_when, step, isDone) => {
+      await store.create({ running: start() });
+      let running = start();
+      while (running.closed.length === 0) running = pitch(running);
+      const [half] = running.closed;
+      const played = { ...running, closed: [{ ...half!, events: half!.events.slice(0, 1) }] };
+
+      const { storageInstance } = db.engineEvents;
+      const real = storageInstance[step].bind(storageInstance) as (...args: unknown[]) => unknown;
+      let isAsleep = false;
+      const calls = vi.spyOn(storageInstance, step).mockImplementation((async (
+        ...args: unknown[]
+      ) => {
+        if (isAsleep) return real(...args);
+        isAsleep = true;
+        const answer = isDone ? await real(...args) : null;
+        const turn = (await store.takeOver("test-1")) + 1;
+        expect(await store.keep(played, undefined, turn)).toEqual(KEPT);
+        return answer ?? real(...args);
+      }) as never);
+
+      expect(await store.keep(running)).toEqual(refused("taken"));
+      expect(calls).toHaveBeenCalled();
+      expect(await store.readHalves("test-1")).toMatchObject([
+        { events: played.closed[0]!.events },
+      ]);
+      expect((await store.readHalves("test-1"))[0]!.events).toHaveLength(1);
+    },
+  );
+
   it("from a newer app, or a damaged one, is left as it is", async () => {
     await store.create({ running: start() });
     const { body } = (await store.read("test-1"))!;

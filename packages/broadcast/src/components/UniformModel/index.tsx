@@ -67,7 +67,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     if (status === "ready" && document.activeElement === model.current) holder.current?.focus();
   }, [status, focusOnLoad]);
   const initialFocus = shot === "face" ? "head" : shot === "whole" || !shot ? "full" : shot;
-  const look = useLookControls<"waist" | "legs" | "hands">({
+  const look = useLookControls<"waist" | "hair" | "legs" | "hands">({
     label,
     disabled: !ready,
     initialFocus,

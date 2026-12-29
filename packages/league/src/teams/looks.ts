@@ -1,6 +1,7 @@
 import type { Body } from "./bodies";
 import { clamp, drawBody, SHORTEST, SOFTEST, TALLEST } from "./bodies";
 import { BULLPEN_USE, chooseFace, facesAsBefore, finishFace, PLAYER_FACES, trait } from "./faces";
+import { isHexColor, parseFeatures } from "./features";
 import type { KitShade, PlayerKit, PlayerLook, TeamPlayer } from "./types";
 
 /** What the rule needs to know about a player. */
@@ -40,8 +41,6 @@ export const drawKit = (person: string): PlayerKit => ({
   batColor: pick(WOOD, trait(person, "bat")),
 });
 
-const isColor = (value: unknown): value is string =>
-  typeof value === "string" && /^#[0-9a-f]{6}$/.test(value);
 const isShade = (value: unknown): value is KitShade =>
   value === "club" || value === "black" || value === "light";
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -79,8 +78,8 @@ export const parseLook = (value: unknown): PlayerLook | undefined => {
     (heightForGame !== undefined && typeof heightForGame !== "boolean") ||
     !isShade(battingGloveShade) ||
     !isShade(shoeShade) ||
-    !isColor(gloveColor) ||
-    !isColor(batColor)
+    !isHexColor(gloveColor) ||
+    !isHexColor(batColor)
   )
     return undefined;
   const within = (name: keyof typeof LIMITS) => {
@@ -88,6 +87,7 @@ export const parseLook = (value: unknown): PlayerLook | undefined => {
     return clamp(value[name] as number, low, high);
   };
   const share = (amount: unknown) => clamp(amount as number, 0, 1);
+  const features = parseFeatures(value.features);
   return {
     face: face as string,
     tint: within("tint"),
@@ -104,6 +104,7 @@ export const parseLook = (value: unknown): PlayerLook | undefined => {
     shoeShade,
     gloveColor,
     batColor,
+    ...(features && { features }),
   };
 };
 

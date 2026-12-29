@@ -224,8 +224,13 @@ describe("a strike that was no clean miss", () => {
     },
     {
       what: "a swing he couldn't hold back",
-      more: { check: { went: true, by: "first" as const } },
+      more: { check: { went: true, by: "plate" as const } },
       says: /hold up|too far|in time|a swing|to stop|check it/i,
+    },
+    {
+      what: "a swing that first base ruled on",
+      more: { check: { went: true, by: "first" as const } },
+      says: /first base says yes|fist up/i,
     },
   ])("doesn't call $what a miss, at any count", ({ more, says }) => {
     // Another play number draws another line.

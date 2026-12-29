@@ -43,6 +43,7 @@ type View =
       seasonId: string;
       day: number;
       attendance?: GamePlace["attendance"];
+      series?: GamePlace["series"];
       setup: ExhibitionGameSetup | null;
     };
 
@@ -88,20 +89,21 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
         const starters = await loadStarterChoices(db, seasonGameId);
         if (starters.length > 0) return { name: "notice", game, starters };
       }
+      const playing = {
+        name: "playing",
+        seasonId,
+        day: game.day,
+        attendance: game.attendance,
+        series: game.playoff?.series,
+      } as const;
       if (choice !== null) {
         const managedTeam = choice === "manage" ? game.playersSide : null;
         const setup = await setUpLeagueGame(db, seasonGameId, { managedTeam, starterId });
-        return { name: "playing", seasonId, day: game.day, attendance: game.attendance, setup };
+        return { ...playing, setup };
       }
       // Asked last, so that a page that was left meanwhile changes nothing.
       if (!cancelled && continueLeagueGame(seasonGameId, game.playersSide)) {
-        return {
-          name: "playing",
-          seasonId,
-          day: game.day,
-          attendance: game.attendance,
-          setup: null,
-        };
+        return { ...playing, setup: null };
       }
       return { name: "notice", game };
     };
@@ -124,13 +126,15 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
   );
 
   const attendance = view.name === "playing" ? view.attendance : undefined;
+  const series = view.name === "playing" ? view.series : undefined;
   const place = React.useMemo<GamePlace>(
     () => ({
       leadsTo,
       seasonGameId,
       attendance,
+      series,
     }),
-    [leadsTo, seasonGameId, attendance],
+    [leadsTo, seasonGameId, attendance, series],
   );
 
   if (view.name === "loading") return <AppLoadingFallback label="Loading game…" />;

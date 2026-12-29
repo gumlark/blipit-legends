@@ -189,6 +189,7 @@ const chase = (
   const time = zero + recovered / TICKS;
   const fly = recordedThrow(loose, time - start, start, time, hand);
   draft.fly(...fly);
+  draft.threw({ from: "P", t0: start, t1: time });
   const point = fly.at(-1)!.to;
   if (!move.recoveredBy || move.recoveryTick === undefined) {
     draft.dead(time, point);
@@ -349,6 +350,7 @@ const takeThrow = (
   }
   const glove = actor.hand("glove", receive);
   draft.fly(...recordedThrow(path, receive - release, release, receive, hand, glove));
+  draft.threw({ from: "P", to: cover, t0: release, t1: receive });
   draft.sound(receive, "glove_catch", glove, miss ? 0.32 : 0.8);
   if (miss === "drop") return chase(draft, move, zero, cover, glove);
   draft.hold(receive, cover, "glove");

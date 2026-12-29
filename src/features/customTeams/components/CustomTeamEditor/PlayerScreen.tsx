@@ -8,6 +8,7 @@ import { BodyPanel } from "./BodyPanel";
 import type { EditorAction, EditorPlayer, EditorState, RosterSection } from "./editorState";
 import { FacePanel, type FaceWearer } from "./FacePanel";
 import { type GearInView, GearPanel } from "./GearPanel";
+import { HairPanel } from "./HairPanel";
 import { InfoPanel } from "./InfoPanel";
 import { type LookPart, PLAYER_TABS, type PlayerTab } from "./playerParts";
 import PlayerStatFields from "./PlayerStatFields";
@@ -96,6 +97,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
           onChange={changeLook("face")}
         />
       );
+    if (tab === "hair") return <HairPanel look={look} onChange={changeLook("hair")} />;
     if (tab === "body") return <BodyPanel look={look} onChange={changeLook("body")} />;
     return (
       <GearPanel

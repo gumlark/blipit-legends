@@ -84,6 +84,21 @@ describe("ExhibitionSetupPage", () => {
     });
   });
 
+  it("offers TV again when 3D keeps stopping on this device", async () => {
+    vi.spyOn(support, "broadcastSupport").mockReturnValue(null);
+    const later = Date.now() + 60_000;
+    localStorage.setItem("broadcastPageDeaths", JSON.stringify({ deaths: 2, without: later }));
+    const user = userEvent.setup();
+    renderPage();
+    const tv = screen.getByRole("radio", { name: "TV (3D)" });
+    expect(tv).not.toBeChecked();
+    expect(screen.getByText(/3D keeps stopping/)).toBeVisible();
+    await user.click(tv);
+    expect(tv).toBeChecked();
+    expect(screen.queryByText(/3D keeps stopping/)).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("broadcastPageDeaths")!).without).toBeUndefined();
+  });
+
   it("keeps the TV picture when commentary changes and restores Radio's field choice", async () => {
     vi.spyOn(support, "broadcastSupport").mockReturnValue(null);
     const user = userEvent.setup();

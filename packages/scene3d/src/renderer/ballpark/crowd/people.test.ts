@@ -15,21 +15,37 @@ const people = seatCrowd(seats, 7, "high", teams);
 vi.setConfig({ testTimeout: 300_000 });
 
 describe("seatCrowd", () => {
-  it.each(["low", "medium", "high", "ultra"] as const)("sells about the right share at %s", (q) => {
-    const crowd = q === "high" ? people : seatCrowd(seats, 7, q, teams);
-    expect(crowd.length).toBeGreaterThan(ATTENDANCE[q] * 0.75);
-    expect(crowd.length).toBeLessThan(ATTENDANCE[q] * 1.25);
-  });
+  it.each(["low", "medium", "high", "ultra"] as const)(
+    "has bodies for as many as %s can draw",
+    (q) => {
+      const share = { share: 1, seed: 9 };
+      const crowd = seatCrowd(seats, 7, q, teams, share);
+      const bodies = crowd.filter((p) => !p.extra).length;
+      expect(bodies).toBeGreaterThan(ATTENDANCE[q] * 0.9);
+      expect(bodies).toBeLessThan(ATTENDANCE[q] * 1.05);
+      // Without the pictures there are only those.
+      const alone = seatCrowd(seats, 7, q, teams, share, false);
+      expect(alone.some((p) => p.extra)).toBe(false);
+      expect(alone.length).toBeLessThan(ATTENDANCE[q] * 1.05);
+    },
+  );
 
-  it("changes the league audience with demand and keeps a packed final within Low's budget", () => {
-    const rows = (share: number, seed = 9) =>
-      seatCrowd(seats, 7, "low", teams, { share, seed }).map((p) => p.seat.x);
-    const quiet = rows(0.55);
-    const full = rows(1);
-    expect(full.length).toBeGreaterThan(quiet.length * 1.4);
-    expect(full.length).toBeLessThanOrEqual(ATTENDANCE.low);
-    expect(rows(0.55)).toEqual(quiet);
-    expect(rows(0.55, 10)).not.toEqual(quiet);
+  it.each(["low", "medium", "high", "ultra"] as const)(
+    "sells the wanted share of the seats at %s",
+    (q) => {
+      const taken = (share: number) =>
+        seatCrowd(seats, 7, q, teams, { share, seed: 9 }).length / seats.length;
+      expect(taken(1)).toBeGreaterThan(0.95);
+      for (const share of [0.45, 0.65, 0.85])
+        expect(Math.abs(taken(share) - share)).toBeLessThan(0.08);
+    },
+  );
+
+  it("draws a different audience for each game, and the same one each time", () => {
+    const rows = (seed: number) =>
+      seatCrowd(seats, 7, "low", teams, { share: 0.55, seed }).map((p) => p.seat.x);
+    expect(rows(9)).toEqual(rows(9));
+    expect(rows(10)).not.toEqual(rows(9));
   });
 
   it("offers both rosters in all six colors alongside street clothes and club gear", () => {

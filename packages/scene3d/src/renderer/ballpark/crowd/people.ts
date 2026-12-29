@@ -44,6 +44,8 @@ export interface Person {
   scale: number;
   headWidth: number;
   build: Build;
+  /** Has no room as a whole body on this device, so is a picture until seen from near. */
+  extra: boolean;
   colors: { shirt: Color; trim: Color; cap: Color };
 }
 
@@ -55,12 +57,16 @@ const isWoman = (body: number): boolean =>
 /** Bodies whose hair fits under a cap. */
 export const CAPPED: ReadonlySet<number> = new Set([2, 3, 4, 7, 15]);
 
+/** How many people a device draws with a body. Everybody else is a picture of one. */
 export const ATTENDANCE: Record<QualityLevel, number> = {
-  low: 9500,
+  low: 8900,
   medium: 16000,
   high: 18500,
   ultra: 21500,
 };
+
+/** Share of the seats sold for a game that is not in a league. */
+const EXHIBITION = 0.8;
 
 /** What people wear to a game: mostly dark, white, grey and denim, with a bright one here and there. */
 const CASUAL = ["#e4e2dc", "#d8d6d0", "#1d2026", "#24272d", "#17191d", "#22304a", "#2a3a58", "#4a5a70", "#6f8199", "#8f9296", "#5c5f63", "#3f4238", "#5a2a2c", "#33493d", "#a89a80", "#6b5a48", "#8fa3b8", "#b9663c", "#7d3b52", "#c9a94e"]; // prettier-ignore
@@ -182,7 +188,9 @@ const LOOK_BACK = 260;
 
 /** Somebody of the same sort whose double, if any, sits farthest from this seat. */
 const unlike = (body: number, seat: Seat, people: readonly Person[]): number => {
-  const pool = [man, woman].find((kind) => (kind as Party).includes(body)) as Party | undefined;
+  const pool = [man, woman, [boy, girl]].find((kind) => (kind as Party).includes(body)) as
+    | Party
+    | undefined;
   if (!pool) return body;
   const nearest = pool.map(() => Infinity);
   // Seats come row by row, so those near this one are among the last few filled.
@@ -208,14 +216,18 @@ export const seatCrowd = (
   quality: QualityLevel,
   teams: readonly [TeamLook, TeamLook],
   attendance?: Attendance,
+  /** Whether there are pictures to fill the seats that this device has no bodies for. */
+  pictures = true,
 ): Person[] => {
   const people: Person[] = [];
   // An exhibition keeps its usual audience. A league matchup changes only the
   // seating draw, leaving the park, signs and simulation random stream alone.
   const seed = attendance ? parkSeed ^ attendance.seed : parkSeed;
-  const capacity = ATTENDANCE[quality];
-  const target = capacity * (attendance?.share ?? 1);
-  const fill = fillFor(seats, target / seats.length);
+  const share = attendance?.share ?? EXHIBITION;
+  // Every device seats the same crowd. How many of them get a body is up to the device.
+  const bodies = ATTENDANCE[quality] / seats.length;
+  const fill = fillFor(seats, pictures ? share : Math.min(share, bodies));
+  const drawn = share > bodies ? fillFor(seats, bodies) : fill;
   let party = 0;
   let i = 0;
   while (i < seats.length) {
@@ -223,13 +235,14 @@ export const seatCrowd = (
     party++;
     const members = partyOf(seed, party);
     // A party arrives or stays home together; the average size keeps the total on target.
-    if (pick(seed, party, 31) > demand(first, fill)) {
+    const wanted = demand(first, fill);
+    if (pick(seed, party, 31) > wanted) {
       i += Math.max(1, Math.round(members.length * between(0.5, 1.4, pick(seed, party, 32))));
       continue;
     }
-    // A packed final cannot exceed the graphics budget, even by one party.
-    if (attendance && people.length + members.length > capacity) break;
     const supports = allegiance(seed, party, first);
+    // Bodies go where the cameras look most, which is also where seats sell first.
+    const extra = pick(seed, party, 37) * wanted > demand(first, drawn);
     const start = people.length;
     for (const member of members) {
       const seat = seats[i];
@@ -251,6 +264,7 @@ export const seatCrowd = (
         // A heavier person has a rounder face too.
         headWidth: between(0.95, 1.05, p(36)) + 0.03 * build.girth,
         build,
+        extra,
         ...dress(seed, i, body, supports, teams),
       });
       i++;
@@ -263,7 +277,8 @@ export const seatCrowd = (
       people[k]!.friend = left ? 1 : -1;
       if (k + 1 === people.length - 1) people[k + 1]!.friend = left ? -1 : 1;
     }
-    i += pick(seed, party, 38) < 0.3 ? 1 : 0;
+    // Strangers leave a seat between them for as long as there are enough.
+    i += pick(seed, party, 38) < Math.min(0.3, 2 * (1 - wanted)) ? 1 : 0;
   }
   return people;
 };

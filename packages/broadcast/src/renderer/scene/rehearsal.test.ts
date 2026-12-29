@@ -48,6 +48,7 @@ vi.mock("three", async (original) => {
     render = () => log.push("draw");
     clear = () => log.push("clear");
     dispose = () => log.push("free renderer");
+    forceContextLoss = () => log.push("give back the graphics");
   }
   return { ...(await original<typeof import("three")>()), WebGLRenderer: Recorder };
 });
@@ -72,6 +73,7 @@ const park = {
   setReducedMotion: () => {},
   setScoreboard: () => false,
   turnSign: () => {},
+  setPlayed: () => {},
   openGate: () => {},
   watchBall: () => {},
   dispose: () => log.push("free park"),
@@ -152,7 +154,7 @@ it("releases the park if the phone loses its context while checking resolution l
   viewport = null;
   const canvas = document.createElement("canvas");
   await expect(open({ canvas })).rejects.toBeInstanceOf(GraphicsLost);
-  expect(log).toEqual(["15%", "65%", "free park", "free renderer"]);
+  expect(log).toEqual(["15%", "65%", "free park", "free renderer", "give back the graphics"]);
   canvas.dispatchEvent(new Event("webglcontextlost"));
   expect(contextLost).not.toHaveBeenCalled();
 });

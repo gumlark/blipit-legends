@@ -1,3 +1,5 @@
+import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
+
 import type { BoothLine, BoothRequest, CommentaryStyle, Energy } from "../types";
 import type { BanterDirector } from "./banter/director";
 import type { Deck } from "./deck";
@@ -12,6 +14,8 @@ export interface Booth {
   banter: BanterDirector;
   memory: BoothMemory;
   style: CommentaryStyle;
+  /** Which game of the playoffs this is. Missing for every other game. */
+  series?: SeriesPlace;
   /** Only recorded words can be said, and players go by their surnames. */
   recorded(): boolean;
   available: number;
