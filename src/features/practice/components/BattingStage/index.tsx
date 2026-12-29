@@ -20,7 +20,7 @@ import type { PracticeGames } from "../../hooks/usePractice";
 import { usePracticeReport } from "../../hooks/usePracticeReport";
 import { useBattingSettings, useButtonSide } from "../../hooks/usePracticeSettings";
 import { usePracticeSound } from "../../hooks/usePracticeSound";
-import { type BallBasket, REFILL_SECONDS } from "../../utils/ballBasket";
+import type { BallBasket } from "../../utils/ballBasket";
 import { BattingRound, type Outcome } from "../../utils/battingRound";
 import { standsOf } from "../../utils/battingView";
 import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../../utils/ladder";
@@ -155,7 +155,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
         },
         slower: () => SLOWER[latest.current.settings.level]!,
         forgiving: () => forgivingAt(latest.current.settings.level),
-        waits: () => (basket.current?.left === 0 ? REFILL_SECONDS : 0),
+        isEmpty: () => basket.current?.left === 0,
         onSettled: (settled) => latest.current.onSettled(settled),
         onShown: (shown, landing) => latest.current.onShown(shown, landing),
       }),

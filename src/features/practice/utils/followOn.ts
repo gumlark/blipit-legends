@@ -14,6 +14,7 @@ import type {
 } from "@blipit/scene3d/timeline/types";
 
 import { sideOf } from "./battingView";
+import { REFILL_SECONDS, throwsMore, type Toss } from "./catcherThrows";
 import type { LivePitch } from "./livePitch";
 
 /** Where the last pitch was left, for the next one to go on from. */
@@ -28,6 +29,8 @@ export interface Follows {
   begins: number;
   /** When the pitcher has the next ball. */
   takes: number;
+  /** The balls that the catcher throws in before that, a handful at a time. */
+  tosses: Toss[];
 }
 
 /** Seconds before the ball leaves the hand. */
@@ -199,9 +202,9 @@ const ballFrom = (
 /**
  * The next pitch as it goes on from the last one: the pitcher steps back up the mound and takes a
  * ball out of the basket, and the hitter gets ready again. Another pitcher is there already.
- * With an empty basket he `waits` for more, in seconds.
+ * With an empty basket he waits until the catcher has thrown him more.
  */
-export const followOn = (pitch: LivePitch, left: LeftAt | null, waits = 0): Follows => {
+export const followOn = (pitch: LivePitch, left: LeftAt | null, isEmpty = false): Follows => {
   const { release, script } = pitch;
   const takes = release - TAKES;
   const lastOf = (role: ActorRole, begins: number, stays = 0) => {
@@ -220,14 +223,18 @@ export const followOn = (pitch: LivePitch, left: LeftAt | null, waits = 0): Foll
   const thrown = left && actorOf(left.script, "P")?.segments.findLast(({ motion }) => motion === "pitch_windup"); // prettier-ignore
   const pauses = Math.max(PAUSES, thrown ? thrown.t1 + BLEND_SECONDS - left.time : 0);
   // The first one of all has his ball already, so that nobody waits for the start.
-  if (!left) return { pitch, begins: Math.max(0, release - WINDUP), takes: 0 };
-  const begins = takes - waits - (isSamePitcher ? STEPS_BACK + pauses : REACHES);
+  if (!left) return { pitch, begins: Math.max(0, release - WINDUP), takes: 0, tosses: [] };
+  const walks = isSamePitcher ? STEPS_BACK + pauses : 0;
+  const begins = takes - Math.max(walks, isEmpty ? REFILL_SECONDS : 0, REACHES);
+  const catcher = actorOf(script, "C");
+  const refill = catcher && throwsMore(catcher, { last: actorOf(left.script, "C"), left: left.time, begins, isEmpty }); // prettier-ignore
   const actors = script.actors.map((track) => {
     if (track.role === "P")
       return pitcherAgain(track, { last: lastOf("P", begins, pauses), begins, release });
+    if (track.role === "C") return refill!.track;
     const last = track.role === "batter" ? lastOf("batter", begins) : null;
     return last ? batterAgain(track, { last, release }) : track;
   });
   const ball = ballFrom(pitch, { left, takes });
-  return { pitch: { ...pitch, script: { ...script, actors, ball } }, begins, takes };
+  return { pitch: { ...pitch, script: { ...script, actors, ball } }, begins, takes, tosses: refill?.tosses ?? [] }; // prettier-ignore
 };

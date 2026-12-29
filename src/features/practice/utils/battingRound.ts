@@ -2,6 +2,8 @@ import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import type { PitchCall, PracticeGame, PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 
+import { FLIES } from "./ballBasket";
+import type { Toss } from "./catcherThrows";
 import { followOn } from "./followOn";
 import type { Stop } from "./intoTheNet";
 import { type Forgiving, ON_TIME } from "./ladder";
@@ -53,8 +55,8 @@ interface Options {
   slower: () => number;
   /** How much the bat makes up for. */
   forgiving?: () => Forgiving;
-  /** Seconds that the pitcher has to wait for a ball to throw. */
-  waits?: () => number;
+  /** Whether the pitcher has no ball left to throw, so that the catcher throws him more first. */
+  isEmpty?: () => boolean;
   /** The bat has met the ball or missed it, or the ball has gone by. */
   onSettled: (outcome: Outcome) => void;
   /**
@@ -93,6 +95,8 @@ export class BattingRound {
   number = 0;
   /** When the pitcher has the ball in his hand. */
   takes = 0;
+  /** What the catcher throws to the basket before this pitch. */
+  tosses: Toss[] = [];
   /** The pitcher on the mound. */
   game!: PracticeGame;
   private pitch!: PracticePitch;
@@ -138,6 +142,12 @@ export class BattingRound {
     return this.time < this.live.release;
   }
 
+  /** The catcher is at it, and what he threw is still on its way. */
+  get isRefilling(): boolean {
+    const last = this.tosses.at(-1);
+    return last !== undefined && this.time < last.t + FLIES;
+  }
+
   /** Seconds of play in each second of the viewer's. */
   get rate(): number {
     const { release, plate } = this.live;
@@ -169,15 +179,16 @@ export class BattingRound {
   }
 
   next(): void {
-    const { game, choose, saved, slower, waits } = this.options;
+    const { game, choose, saved, slower, isEmpty } = this.options;
     const left = this.number > 0 ? { script: this.live.script, time: this.time } : null;
     this.number += 1;
     this.game = game(this.number);
     this.pitch = this.game.pitch(this.number, choose(this.number, this.game.kinds));
     this.watched = this.pitch.answer({ swing: false });
-    const { pitch, begins, takes } = followOn(showPitch(this.watched, saved), left, waits?.());
+    const { pitch, begins, takes, tosses } = followOn(showPitch(this.watched, saved), left, isEmpty?.()); // prettier-ignore
     this.live = pitch;
     this.takes = takes;
+    this.tosses = tosses;
     this.slow = slower();
     this.forgiving = this.options.forgiving?.() ?? { timing: 1, read: 1 };
     this.swung = null;

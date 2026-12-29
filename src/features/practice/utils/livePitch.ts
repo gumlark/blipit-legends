@@ -9,6 +9,7 @@ import type { ActorRole, ActorSegment, ActorTrack, BallSegment, Cue } from "@bli
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
+import { besideCage } from "./catcherThrows";
 import { intoTheNet, type Stop } from "./intoTheNet";
 import { touchedIt } from "./words";
 
@@ -22,12 +23,15 @@ export interface LivePitch {
   stop: Stop | null;
 }
 
+export const armOf = ({ actors }: PlayScript) =>
+  actors.find(({ role }) => role === "P")?.throws ?? "R";
+
 const NEVER = [Infinity, Infinity] as const;
 /**
- * Only the pitcher and the hitter are out for practice. Nobody catches what is hit, so nobody may
- * stand where it comes down, and a catcher would be between the batter's camera and the ball.
+ * Nobody catches what is hit, so nobody may stand where it comes down. The catcher would be between
+ * the batter's camera and the ball, and has the balls for the pitcher beside the cage.
  */
-const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter";
+const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter" && role !== "C";
 
 /** Seconds that a ball which nobody catches still flies on, into the net behind the cage. */
 const TO_THE_NET = 0.35;
@@ -66,9 +70,10 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
   return {
     ...script,
     ball: touchedIt(event) ? script.ball : pastThePlate(script),
-    actors: script.actors.map((track) =>
-      isAbsent(track.role) ? { ...track, visible: NEVER } : track,
-    ),
+    actors: script.actors.map((track) => {
+      if (track.role === "C") return besideCage(track, armOf(script));
+      return isAbsent(track.role) ? { ...track, visible: NEVER } : track;
+    }),
   };
 };
 
@@ -85,9 +90,6 @@ const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: St
   ...cues.filter((cue) => cue.kind !== "sound" || (cue.t < plate && !isSwish(cue))),
   ...(stop ? [netSound(stop)] : []),
 ];
-
-export const armOf = ({ actors }: PlayScript) =>
-  actors.find(({ role }) => role === "P")?.throws ?? "R";
 
 /** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
 export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): LivePitch => {

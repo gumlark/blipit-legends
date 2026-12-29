@@ -1,6 +1,7 @@
 import type { CameraView } from "@blipit/broadcast/renderer/scene/BroadcastScene";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { openSide } from "@blipit/scene3d/field/practiceNets";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 
 /** The side that somebody hits from. Before the pitch they may still be on the way there. */
@@ -18,6 +19,18 @@ export const battingView = (shape: number, stands: 1 | -1): CameraView => {
   if (shape < 0.8)
     return { at: [0.25 * stands, 1.7, 5], to: [0.2 * stands, 1.15, -3], fov: 44, shift: 0.06 };
   return { at: [0, 1.5, 3.1], to: [0, 0.95, -3], fov: shape > 1.9 ? 31 : 33 };
+};
+
+/** From behind the catcher, over to the basket that he fills. `arm` is the pitcher's. */
+export const refillView = (shape: number, arm: "L" | "R"): CameraView => {
+  const side = openSide(arm);
+  const isTall = shape < 0.8;
+  return {
+    at: [side * 5.1, 2.3, isTall ? 5 : 3.2],
+    to: [side * 3.1, 1.35, -5],
+    fov: isTall ? 50 : 40,
+    shift: 0,
+  };
 };
 
 /** Degrees of the picture while the camera flies. */

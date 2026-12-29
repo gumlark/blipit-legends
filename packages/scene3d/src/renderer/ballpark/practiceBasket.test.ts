@@ -7,16 +7,18 @@ import { createPracticeGear } from "./practiceGear";
 it("draws as many balls as there are, where they are", () => {
   const gear = createPracticeGear("R");
   const pile = gear.group.children.find(
-    (part) => (part as InstancedMesh).instanceMatrix?.count === BASKET.holds,
+    (part) => (part as InstancedMesh).instanceMatrix?.count > BASKET.holds * 3,
   ) as InstancedMesh;
-  expect(pile.count).toBe(0);
+  const spare = pile.count;
+  expect(spare).toBeGreaterThan(8);
   const at = basketSpot("R");
   gear.fill([
     { at, turn: [0, 0, 0, 1] },
     { at: [1, 2, 3], turn: [0, 0, 0, 1] },
   ]);
-  expect(pile.count).toBe(2);
-  expect([...pile.instanceMatrix.array.slice(28, 31)]).toEqual([1, 2, 3]);
+  expect(pile.count).toBe(spare + 2);
+  const last = (spare + 1) * 16 + 12;
+  expect([...pile.instanceMatrix.array.slice(last, last + 3)]).toEqual([1, 2, 3]);
   gear.dispose();
 });
 
