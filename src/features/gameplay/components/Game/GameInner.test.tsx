@@ -353,6 +353,7 @@ describe("GameInner — auto-save resume", () => {
         ),
       );
       expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+      expect(screen.queryAllByTestId("league-game-saved")).toHaveLength(leadsTo === "home" ? 0 : 1);
       act(() => tell(false));
       expect(screen.getByText(title)).toBeInTheDocument();
       expect(screen.getByText(text)).toBeInTheDocument();

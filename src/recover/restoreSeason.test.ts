@@ -103,8 +103,10 @@ it("changes nothing for a file that is damaged or from a newer version", async (
   const { file, expectUnchanged } = await playOnAfterBackup();
   const damaged = new Uint8Array(file);
   damaged[damaged.length >> 1] ^= 1;
-  await expect(reviewFile(buffer(damaged))).rejects.toThrow();
-  await expect(reviewFile(buffer(file.slice(0, file.length - 40)))).rejects.toThrow();
+  await expect(reviewFile(buffer(damaged))).rejects.toThrow(/damaged/);
+  await expect(reviewFile(buffer(file.slice(0, file.length - 40)))).rejects.toThrow(
+    /damaged|incomplete/,
+  );
 
   const { data } = await decodeFile(buffer(file), stamp);
   const newer = data as { tables: { seasonGames: { version: number } } };
@@ -152,6 +154,10 @@ it.each(["while the records are written", "while the settings change"])(
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await expectUnchanged();
+    // The half copy is gone, but for RxDB's own note of it.
+    const left = (await indexedDB.databases()).map(({ name }) => name!);
+    const tables = left.filter((name) => /import(?!.*_rxdb_internal$)/.test(name));
+    if (when.includes("records")) expect(tables).toEqual([]);
 
     // And nothing is in the way of trying again.
     await _resetDbSingletonForTests();

@@ -477,8 +477,8 @@ function App() {
                       <>
                         Only open a backup you trust. This copy will become active. Your current
                         progress stays separate and you can switch back here. You can also save a
-                        file of it first.
-                        {download ? (
+                        file of it first.{" "}
+                        {download && (
                           <a
                             ref={downloadLink}
                             href={download}
@@ -486,11 +486,10 @@ function App() {
                           >
                             Download current progress
                           </a>
-                        ) : (
-                          <button type="button" aria-disabled={busy} onClick={save}>
-                            Save current progress first
-                          </button>
                         )}
+                        <button type="button" aria-disabled={busy} onClick={save}>
+                          Save current progress first
+                        </button>
                       </>
                     ),
                   }
