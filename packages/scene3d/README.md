@@ -115,6 +115,10 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 `ActorTrack.kneeThrows` carries release times in seconds. The sampler lowers the hips, plants the opposite foot and moves the hands with the torso. This keeps the release in the throwing hand when a replay seeks to the middle of the throw.
 
+## Dust and chalk
+
+Both come from the play. `puffsBetween` (`renderer/scene/dust.ts`) finds who slides, where the ball hops and which steps land on a foul line; `surfaceAt` (`renderer/ballpark/surface.ts`) knows what the field is made of there. Change it together with `groundShader.ts`, which paints the field. `renderer/scene/dustView.ts` draws all of it in one call, or in none while the air is clear. Clouds between the camera and the ball thin out.
+
 ## Tests
 
 ```bash

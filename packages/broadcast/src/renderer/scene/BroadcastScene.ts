@@ -9,6 +9,7 @@ import { type Focus, focusFor } from "@blipit/scene3d/renderer/finish/focus";
 import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { type DustAir, DustView } from "@blipit/scene3d/renderer/scene/dustView";
 import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
 import { NEAR, nearPlaneOf } from "@blipit/scene3d/renderer/scene/nearPlane";
 import { PortraitCamera } from "@blipit/scene3d/renderer/scene/PortraitCamera";
@@ -129,6 +130,14 @@ const ULTRA_FINER_THAN_SCREEN = 1.5;
 /** The big screen's picture has about a quarter of the lines, so its players need less detail. */
 const FEED_IS_SMALLER = 4;
 
+const MPH = 0.447;
+const airOf = ({ event }: PlayScript): DustAir => {
+  const { windMph = 0, windTowardDeg = 0, wetness = 0 } = event.before.weather ?? {};
+  const toward = (windTowardDeg * Math.PI) / 180;
+  const speed = windMph * MPH;
+  return { wind: [Math.sin(toward) * speed, -Math.cos(toward) * speed], wetness };
+};
+
 /** As many as people ever warm up with at once: pitcher, infield, outfield and four in the bullpens. */
 const SPARE_BALLS = 7;
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
@@ -139,6 +148,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
+  private readonly dust: DustView;
   private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -203,6 +213,7 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene, options.playerLooks);
+    this.dust = new DustView(scene, options.quality === "low" ? 3 : undefined);
     this.zone = new ZoneView(scene, {
       strike: theme.colors.bsoStrike,
       ball: theme.colors.bsoBall,
@@ -604,6 +615,7 @@ export class BroadcastScene {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
+    this.dust.update(script, time, airOf(script), camera);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
       const turned = () => sampleBallTurn(script, ball, time);
@@ -648,6 +660,7 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
+    this.dust.dispose();
     this.zone.dispose();
     this.finish?.dispose();
     this.library.dispose();
