@@ -40,12 +40,24 @@ const lineupGraphic = (
   weight: 0,
 });
 
+const umpireGraphic = (state: State): BroadcastGraphic => ({
+  id: `${state.gameInstanceId ?? ""}-umpire`,
+  kind: "umpire",
+  team: null,
+  title: state.umpires?.plate.name ?? "",
+  detail: "Plate umpire",
+  people: [],
+  hold: Infinity,
+  weight: 0,
+});
+
 /** The introductions before the first pitch. The pregame turns them over, not a clock of their own. */
 export const pregameGraphic = (
   state: State,
   { board, careers }: { board: PregameBoard; careers: CareerBook },
 ): BroadcastGraphic => {
   if (board.kind === "lineup") return lineupGraphic(state, board);
+  if (board.kind === "umpire") return umpireGraphic(state);
   const matchup = `${state.teamLabels[0]} at ${state.teamLabels[1]}`;
   return {
     id: `${state.gameInstanceId ?? ""}-title`,
