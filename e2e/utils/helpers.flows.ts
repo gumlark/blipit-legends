@@ -191,7 +191,9 @@ export async function loadLocalSaveByName(page: Page, saveName: string): Promise
     await expect(saves).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 20_000 });
   const saveRow = page.getByTestId("saves-list-item").filter({ hasText: saveName });
-  await expect(saveRow).toBeVisible({ timeout: 15_000 });
+  // An older save is moved to the current layout: for a moment both copies are listed.
+  await expect(saveRow).toHaveCount(1, { timeout: 15_000 });
+  await expect(saveRow).toBeVisible();
   await saveRow.getByTestId("load-save-button").click();
   const failure = page.getByText(
     /^(?:This (?:older save|game|save) (?:can't|couldn't|is open|was saved|isn't)|".+" wasn't opened)/,

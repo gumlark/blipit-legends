@@ -27,6 +27,8 @@ export interface Fixed {
   eye: readonly [number, number, number];
   target: readonly [number, number, number];
   fov: number;
+  /** What is up in the picture, for a close look at a hand. */
+  up?: readonly [number, number, number];
 }
 
 let scene: BroadcastScene;
@@ -40,6 +42,7 @@ const aimAt = (
 ): void => {
   if ("eye" in shot) {
     camera.position.set(...shot.eye);
+    camera.up.set(...(shot.up ?? ([0, 1, 0] as const)));
     camera.lookAt(...shot.target);
     camera.fov = shot.fov;
     camera.updateProjectionMatrix();
@@ -82,10 +85,17 @@ const api = {
       { loadCharacterLibrary, createBallpark },
     );
     scene.resize(w, h);
-    const { rig } = scene as unknown as { rig: { update: (...args: never[]) => void } };
+    const inside = scene as unknown as {
+      rig: { update: (...args: never[]) => void };
+      setNear: (near: number) => void;
+    };
+    const { rig } = inside;
+    const usualNear = inside.setNear.bind(scene);
+    inside.setNear = (near) => usualNear(close && "eye" in close && close.up ? 0.1 : near);
     const usual = rig.update.bind(rig);
     rig.update = (...args: never[]) => {
       const [{ script: playing, time }] = args as unknown as [{ script: PlayScript; time: number }];
+      scene.camera.up.set(0, 1, 0);
       if (close) aimAt(scene.camera, playing, time, close);
       else usual(...args);
     };

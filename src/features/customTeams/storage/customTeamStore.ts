@@ -1,4 +1,5 @@
 import { parseLook, parseTeamJersey, parseTeamLogo } from "@blipit/league";
+import { withSeasonLock } from "@feat/league/utils/seasonLock";
 import { appLog } from "@shared/utils/logger";
 
 import { type BallgameDb, getDb } from "@storage/db";
@@ -48,10 +49,16 @@ import {
   requireTeamColors,
   sanitizeAbbreviation,
 } from "./customTeamSanitizers";
-import { CustomTeamGoneError, CustomTeamLockedError } from "./errors";
+import { CustomTeamGoneError, CustomTeamHasHistoryError, CustomTeamLockedError } from "./errors";
 import { FREE_AGENT_TEAM_ID } from "./schemaV1";
+import { findTeamsWithHistory } from "./teamHistory";
 
 type GetDb = () => Promise<BallgameDb>;
+
+const nameTakenReason = ({ name, metadata }: Pick<TeamRecord, "name" | "metadata">): string =>
+  metadata?.archived
+    ? `A hidden team is named "${name}". Bring it back in Manage Teams, or pick another name.`
+    : `A team named "${name}" already exists. Team names must be unique.`;
 
 /**
  * Module-level lock cache: a macrotask-scoped Set of team IDs currently enrolled
@@ -62,21 +69,15 @@ type GetDb = () => Promise<BallgameDb>;
 let lockCache: Set<string> | null = null;
 let lockCacheInvalidation: ReturnType<typeof setTimeout> | null = null;
 
+/** From the disk, because this tab doesn't hear of a season that another one started. */
+async function readLockedTeamIds(db: BallgameDb): Promise<Set<string>> {
+  const seasons = await findStoredDocs(db.seasons, { status: "active" });
+  return new Set(seasons.flatMap(({ leagues = [] }) => leagues.flatMap((l) => l.teamIds ?? [])));
+}
+
 export async function getLockedTeamIds(db: BallgameDb): Promise<Set<string>> {
   if (lockCache !== null) return lockCache;
-
-  const activeSeasons = await findStoredDocs(db.seasons, { status: "active" });
-  const lockedIds = new Set<string>();
-  for (const doc of activeSeasons) {
-    if (Array.isArray(doc.leagues)) {
-      for (const league of doc.leagues) {
-        if (Array.isArray(league.teamIds)) {
-          for (const tid of league.teamIds) lockedIds.add(tid);
-        }
-      }
-    }
-  }
-
+  const lockedIds = await readLockedTeamIds(db);
   lockCache = lockedIds;
   // Invalidate after one macrotask tick so the cache is still reusable within
   // the current async batch (e.g. bulk writes), but never carries over to a
@@ -156,7 +157,7 @@ function buildStore(getDbFn: GetDb) {
     }): Promise<TeamWithRoster[]> {
       const db = await getDbFn();
       // By what is on the disk, because another tab may have changed or deleted some.
-      const docs = await findStoredDocs(db.teams, {}, [{ updatedAt: "desc" }]);
+      const docs = await findStoredDocs(db.teams, {}, { sort: [{ updatedAt: "desc" }] });
       const teams = docs.map((team) => withoutMeta(team) as unknown as TeamWithRoster);
       const filtered = filter?.includeArchived ? teams : teams.filter((t) => !t.metadata?.archived);
       if (filter?.withRoster === false) return filtered;
@@ -189,7 +190,7 @@ function buildStore(getDbFn: GetDb) {
         (team) => !input.autogen || (team.city ?? "") === (input.city ?? ""),
       );
       if (dup) {
-        throw new Error(`A team named "${dup.name}" already exists. Team names must be unique.`);
+        throw new Error(nameTakenReason(dup));
       }
       const roster = buildRoster(input.roster);
       const id = meta?.id ?? generateTeamId();
@@ -246,7 +247,7 @@ function buildStore(getDbFn: GetDb) {
         const sameName = await findStoredDocs(db.teams, { nameLowercase: nameLower });
         const dup = sameName.find((team) => team.id !== id);
         if (dup) {
-          throw new Error(`A team named "${dup.name}" already exists. Team names must be unique.`);
+          throw new Error(nameTakenReason(dup));
         }
         patch.name = newName;
         // Keep nameLowercase in sync for the indexed dedup field.
@@ -279,11 +280,6 @@ function buildStore(getDbFn: GetDb) {
         await removeTeamPlayerRecords(db, id, newDocIds);
       }
 
-      if (updates.metadata !== undefined) {
-        const currentMeta = saved.metadata;
-        patch.metadata = { ...currentMeta, ...updates.metadata } as CustomTeamMetadata;
-      }
-
       // Recompute fingerprint only when identity fields (name or abbreviation) change.
       // roster changes do not affect the fingerprint.
       if (updates.name !== undefined || updates.abbreviation !== undefined) {
@@ -296,9 +292,20 @@ function buildStore(getDbFn: GetDb) {
       }
 
       const isThere = await writeStoredDoc(db.teams, id, (now) =>
-        now ? { ...now, ...patch } : null,
+        now
+          ? {
+              ...now,
+              ...patch,
+              // Onto what is there now: another tab may have hidden the team.
+              metadata: { ...now.metadata, ...updates.metadata } as CustomTeamMetadata,
+            }
+          : null,
       );
-      if (!isThere) throw new CustomTeamGoneError(id);
+      if (!isThere) {
+        // Another tab deleted it in the meantime, and the players just written belong to nobody.
+        if (updates.roster !== undefined) await removeTeamPlayerRecords(db, id);
+        throw new CustomTeamGoneError(id);
+      }
     },
 
     /**
@@ -308,15 +315,18 @@ function buildStore(getDbFn: GetDb) {
      *   team. When `false`, player docs are detached (their `teamId` is set to `null`) so they
      *   become free agents and can be re-assigned or listed via `listFreePlayers()`.
      * @throws `CustomTeamLockedError` if the team is enrolled in an active season.
+     * @throws `CustomTeamHasHistoryError` if the team has played: `setTeamHidden` is for those.
      */
     async deleteCustomTeam(id: string, options?: { cascade?: boolean }): Promise<void> {
       const cascade = options?.cascade ?? true;
       const db = await getDbFn();
-      const [saved] = await readStoredDocs(db.teams, [id]);
-      if (saved) {
-        await assertTeamNotLocked(db, id);
-        // Clean up / detach players first so we never leave orphaned docs pointing
-        // at a now-missing teamId.
+      // No season can start with the team between the checks and the end.
+      await withSeasonLock(async () => {
+        if ((await readStoredDocs(db.teams, [id])).length === 0) return;
+        if ((await readLockedTeamIds(db)).has(id)) throw new CustomTeamLockedError(id);
+        if ((await findTeamsWithHistory(db, [id])).has(id)) throw new CustomTeamHasHistoryError(id);
+        // The team first: if that fails, it still has its players.
+        await removeStoredDoc(db.teams, id, {});
         if (cascade) {
           await removeTeamPlayerRecords(db, id);
         } else {
@@ -329,8 +339,33 @@ function buildStore(getDbFn: GetDb) {
             ),
           );
         }
-        await removeStoredDoc(db.teams, id, {});
-      }
+      });
+    },
+
+    /**
+     * Takes a team off the lists it can be picked from, or puts it back. Its players, results and
+     * stats stay. It is no edit, so `updatedAt` stays as well.
+     * @throws `CustomTeamLockedError` when hiding a team that is enrolled in an active season.
+     * @throws `CustomTeamGoneError` when it isn't there any more.
+     */
+    async setTeamHidden(id: string, isHidden: boolean): Promise<void> {
+      const db = await getDbFn();
+      await withSeasonLock(async () => {
+        if (isHidden && (await readLockedTeamIds(db)).has(id)) throw new CustomTeamLockedError(id);
+        let isThere = false;
+        await writeStoredDoc(db.teams, id, (team) => {
+          isThere = team !== undefined;
+          return !team || (team.metadata?.archived ?? false) === isHidden
+            ? null
+            : { ...team, metadata: { ...team.metadata, archived: isHidden } };
+        });
+        if (!isThere) throw new CustomTeamGoneError(id);
+      });
+    },
+
+    /** Those of these teams that have played, so that they can be hidden but not deleted. */
+    async listTeamsWithHistory(ids: readonly string[]): Promise<Set<string>> {
+      return findTeamsWithHistory(await getDbFn(), ids);
     },
 
     /**

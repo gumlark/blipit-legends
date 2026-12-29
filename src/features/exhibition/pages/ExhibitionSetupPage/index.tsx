@@ -70,6 +70,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     teamValidationError,
     isSameTeam,
     customTeams,
+    couldNotReadTeams,
     customAwayId,
     setCustomAwayId,
     customHomeId,
@@ -151,6 +152,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
       <SetupForm onSubmit={handleSubmit}>
         <CustomTeamMatchup
           teams={customTeams}
+          failed={couldNotReadTeams}
           awayTeamId={customAwayId}
           homeTeamId={customHomeId}
           onAwayChange={setCustomAwayId}

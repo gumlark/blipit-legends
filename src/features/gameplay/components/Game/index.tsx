@@ -124,7 +124,7 @@ const Game: React.FunctionComponent<Props> = ({
 
   // Load custom teams to build the per-call TTS preprocessor that resolves
   // `ct_*` fragments to human-readable names before speech.
-  const { teams: customTeams } = useCustomTeams();
+  const { teams: customTeams } = useCustomTeams({ includeHidden: true });
   const announcePreprocessor = React.useCallback(
     (msg: string) => resolveCustomIdsInString(msg, customTeams),
     [customTeams],

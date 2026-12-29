@@ -16,6 +16,8 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import type { BoothLine } from "../../booth/types";
 import { TV_SHOWS } from "../../booth/writer/phrases/promos";
 import type { ClipView } from "../../director/Director";
+import type { Highlight } from "../../highlights/bestPlays";
+import { describeHighlight } from "../../highlights/describe";
 import { buildPlayScript } from "../../timeline/buildScript";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import { scorebugView } from "../scorebugView";
@@ -1169,6 +1171,7 @@ describe("highlights", () => {
     count: 6,
     cover: "open",
     revealed: false,
+    playOfTheGame: false,
     ...patch,
   });
   const controls = (patch: Partial<ClipView> = {}) => ({
@@ -1300,6 +1303,56 @@ describe("returning to live TV", () => {
     update({}, { replay: null });
     expect(outside).toHaveFocus();
     outside.remove();
+  });
+});
+
+describe("the play of the game", () => {
+  const { events, final } = playGame(42);
+  const scored = events.find((event) => event.kind === "pitch" && event.runs > 0)!;
+  const showing = (revealed: boolean): Partial<BroadcastOverlayProps> => ({
+    autoReplay: true,
+    playOfTheGame: {
+      kind: "auto",
+      script: buildPlayScript(scored, { stage: null, pacing: "realistic" }),
+      index: 0,
+      count: 1,
+      cover: "open",
+      revealed,
+      playOfTheGame: true,
+    },
+  });
+  const shownScore = () =>
+    [0, 1].map((i) => Number(screen.getByTestId(`bug-score-${i}`).textContent));
+
+  it("carries its sponsor's name, and the score as it stood", () => {
+    const { update } = setup(final, showing(false));
+    expect(screen.getByTestId("play-of-the-game")).toHaveTextContent(
+      /^Play of the gamebrought to you byWhistlestop Hot Dogs (Top|Bottom) of the .* batting$/,
+    );
+    expect(shownScore()).toEqual(scored.before.score);
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, showing(true));
+    expect(shownScore()).toEqual(scored.after.score);
+    // Once everybody has seen it, who did what takes the sponsor's place.
+    const { inning, title, detail } = describeHighlight(scored as Highlight, true);
+    expect(screen.getByTestId("play-of-the-game")).toHaveTextContent(
+      `Play of the game${inning}${title}: ${detail}`,
+    );
+    update(final, { autoReplay: false, playOfTheGame: null });
+    expect(screen.queryByTestId("play-of-the-game")).toBeNull();
+    expect(shownScore()).toEqual(final.score);
+    expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
+  });
+
+  it("does not let the final card flash up before it", () => {
+    const { update } = setup(final, { expectsPlayOfTheGame: true });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, { expectsPlayOfTheGame: false, replayComing: true });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, { ...showing(false), expectsPlayOfTheGame: false });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, { expectsPlayOfTheGame: false });
+    expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
   });
 });
 
