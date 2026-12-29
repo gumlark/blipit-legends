@@ -29,6 +29,16 @@ The test skips when `PICKOFF_PAIRS` is unset. A run accepts 1–40 pairs. The ze
 
 On engine 9 at game revision `3d199f2a4`, seed 1 finished 4–5 with 300 pitches in both games. Each side of the comparison had two team-games. The disabled game had 133 opportunities. The enabled game had 137, including four throws and four safe returns. This one pair checks bookkeeping only. The original balance limits and earlier results remain unchanged.
 
+## Regulation margins
+
+Set `REGULATION_MARGINS=1` when [recording and merging paired blocks](pickoff-balance-619.md#reproduce-the-full-comparison). The [reader](../scripts/physics/regulationMargins.ts) uses the same games and draws no randomness. With the flag off, the study writes its usual rows and report. For a check of just one matched pair, set `REGULATION_SMOKE=1` and run the [study test](../src/test/calibration/pickoffStudy.test.ts) with one worker. This mode writes no blocks and takes precedence over the study directory. Clear the flag before collecting blocks.
+
+Each schedule and pickoff setting has its own `margins` table. Regulation and extra-inning finishes are divided by final margin into one run, two to four runs and five or more. Within each group, use `games - unknown` as the observed denominator. A historical or truncated line contributes to the final group only. When no complete lines remain, `observed` is null. Inconsistent complete scores stop the merge.
+
+- The three histograms count games by home runs scored minus visiting runs scored through eight, after the top of the ninth and through nine. An unplayed home ninth is `skipped`. Walk-offs come from the scorebook.
+- Each inning counts played team halves and those with at least three runs. A partial walk-off half counts once.
+- Each extra half contributes one outcome for the placed runner on that side. Follow pinch runners through substitutions and count official runs, outs or runners left. `none` means no runner was placed.
+
 ## Rule 9.11 scoring evidence
 
 Set `RULE_911=1` for [benchmark](../scripts/physics/benchmark.ts), [mergeBalance](../scripts/physics/mergeBalance.ts) or [mergePickoffStudy](../scripts/physics/mergePickoffStudy.ts) to include `rule911`. The historical `doublePlays` total still counts plays with two outs. The separate evidence uses the same sample as each total. Benchmark angle groups include only completed non-bunt contact within 45° of center. The season includes all plays.

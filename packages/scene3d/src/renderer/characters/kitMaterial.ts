@@ -273,10 +273,12 @@ export const createKitMaterial = (
   textures: CharacterTextures,
   decals: { map: Texture; inks: Color[] } | null,
   trimming: readonly [piping: number, cuffs: number, pinstripes: number],
-  dirt: { amount: IUniform<Vector3>; seed: number },
+  /** Null for stationary gear on the bench, outside the player dirt and motion passes. */
+  wear: { amount: IUniform<Vector3>; seed: number } | null,
   marks: readonly Matrix4[] = MARK_FRAMES,
   team: TeamMark | null = null,
 ): MeshStandardMaterial => {
+  const dirt = wear ?? { amount: { value: new Vector3() }, seed: 0 };
   const material = new MeshStandardMaterial({
     vertexColors: true,
     normalMap: textures.kitNormal,
@@ -287,6 +289,7 @@ export const createKitMaterial = (
   material.defines = { ...material.defines, LETTERED: "" };
   applySurface(material, {
     name: "kit",
+    stationary: wear === null,
     head: KIT_HEAD,
     light: CLOTH_LIGHT,
     color: KIT_COLOR,

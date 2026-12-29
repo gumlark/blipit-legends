@@ -65,7 +65,12 @@ const countLine = ({ call, over, pitch, bunt }: Play, before: State): string | n
       return say("hits the batter. Take your base!");
     case "calledStrike":
     case "swingingStrike": {
-      const how = call === "calledStrike" ? "called strike" : "swing and a miss. Strike";
+      const how =
+        call === "calledStrike"
+          ? "called strike"
+          : bunt
+            ? "missed the bunt. Strike"
+            : "swing and a miss. Strike";
       if (safeAnyway) return say(`${how} three, but the ball gets away! The batter is safe.`);
       return say(struckOut ? `${how} three! He's out!` : `${how} ${strike}.`);
     }
@@ -384,7 +389,7 @@ export const playLines = (play: Play, before: State): string[] => {
     lines.push(`${team} manager issues an intentional walk.`, ...runsLine(ruling.runs.length));
   } else if (play.pitch) {
     if (play.goingFrom !== null) lines.push(`Steal attempt from ${BASES[play.goingFrom]}...`);
-    if (play.squared) lines.push("Batter squares to bunt...");
+    if (play.bunt) lines.push("Batter squares to bunt...");
     const count = countLine(play, before);
     if (count) lines.push(count);
     lines.push(...(play.call === "inPlay" ? battedLines(play, before) : baseLines(play, before)));

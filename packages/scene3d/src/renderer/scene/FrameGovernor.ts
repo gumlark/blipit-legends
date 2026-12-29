@@ -18,10 +18,21 @@ export class FrameGovernor {
   private givenUp = false;
 
   constructor(
-    private readonly limits: { min: number; max: number },
+    private limits: { min: number; max: number },
     private readonly apply: (ratio: number) => void,
   ) {
     this.ratio = limits.max;
+  }
+
+  /** Old frame times describe the previous drawing size. Start a fresh trial on new limits. */
+  setLimits(limits: { min: number; max: number }): void {
+    if (limits.min === this.limits.min && limits.max === this.limits.max) return;
+    this.limits = limits;
+    this.samples = [];
+    this.beforeCut = null;
+    this.quickWindows = 0;
+    this.givenUp = false;
+    this.set(limits.max);
   }
 
   private set(ratio: number): void {

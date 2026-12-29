@@ -1,6 +1,7 @@
 import { type BalanceChunk, mergeBalance, outOfRange } from "@blipit/engine/testing";
 
 import { type measureResult, observeMoves, summarize } from "./pickoffPairs";
+import { type MarginEvidence, marginReport } from "./regulationMargins";
 
 export type StudyLine = ReturnType<typeof measureResult> & {
   inning: number;
@@ -14,7 +15,10 @@ type Arm = "without" | "withPickoffs";
 type Meta = Pick<BalanceChunk, "revision" | "engine" | "first" | "count" | "offset">;
 export type Block = Meta &
   Record<Arm, Omit<BalanceChunk, keyof Meta>> & {
-    rows: ({ seed: number } & Record<Arm, StudyLine>)[];
+    rows: ({
+      seed: number;
+      margins?: Partial<Record<Arm, MarginEvidence>>;
+    } & Record<Arm, StudyLine>)[];
   };
 
 const moveKeys = Object.keys(observeMoves([])) as (keyof ReturnType<typeof observeMoves>)[];
@@ -107,6 +111,9 @@ export function study(blocks: Block[], expected = 1000) {
       return {
         pickoffs: summarize(rows.map((r) => r[arm])),
         ...(process.env.RULE_911 === "1" && { rule911: tally.rule911() }),
+        ...(process.env.REGULATION_MARGINS === "1" && {
+          margins: marginReport(rows.map((r) => ({ ...r[arm], evidence: r.margins?.[arm] }))),
+        }),
         season,
         outside: outOfRange(season, 0),
         strict: outOfRange(season, 1),

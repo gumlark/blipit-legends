@@ -128,6 +128,23 @@ export const settledState = (event: PitchEvent | StealEvent): State => {
   };
 };
 
+/** A bunt sign alone tells us nothing about what the hitter did on this pitch. */
+const buntAttempt = (event: PitchEvent) =>
+  event.recorded?.swing?.swing === "bunt" &&
+  (event.outcome === "swinging_strike" || event.outcome === "foul");
+
+/** Walt has both halves of these calls in the starter pack. On a short clock keep the ruling. */
+const buntCall = (deck: Deck, event: PitchEvent, maxSeconds: number): string | null => {
+  const { after, outcome, result } = event;
+  const lead = outcome === "foul" ? "Foul ball." : "Missed it.";
+  const last = result === "strikeout";
+  const ending = last ? "Strike three!" : `${countWords(after.balls, after.strikes)}.`;
+  return (
+    deck.draw([`${lead} ${ending}`], {}, { maxSeconds, strict: true }) ??
+    deck.draw([last ? ending : lead], {})
+  );
+};
+
 const countCall = (
   booth: Booth,
   event: PitchEvent,
@@ -139,6 +156,8 @@ const countCall = (
   const radio = style === "radio";
   const full = after.balls === 3 && after.strikes === 2;
   const tense = after.balls === 3 || after.strikes === 2;
+  if (buntAttempt(event))
+    return pbp(buntCall(deck, event, booth.available), full ? "engaged" : "calm", PRIORITY.call);
   const quiet = !radio && !tense && deck.roll("quiet") < (outcome === "ball" ? 0.45 : 0.25);
   if (quiet) return [];
   const [plain, extra] =
@@ -361,6 +380,8 @@ const drawOutcome = (
   tokens: Tokens,
   maxSeconds: number,
 ): string | null => {
+  if (event.result === "strikeout" && buntAttempt(event) && !(event.endsGame && event.runs > 0))
+    return buntCall(deck, event, maxSeconds);
   const caughtOff = outOnFly(event);
   return (
     (caughtOff && deck.draw(caughtOff, tokens, { maxSeconds })) ??

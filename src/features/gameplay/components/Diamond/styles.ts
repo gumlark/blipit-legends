@@ -51,10 +51,13 @@ export const FieldWrapper = styled.div`
     min-height: 0;
     min-width: 0;
     display: grid;
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    /* The key and a player's details share one rail. Opening the details
+       must not change the SVG transform used for both drawing and taps. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(116px, 34%, 260px);
+    column-gap: ${spacing.xs};
     > svg {
       position: static;
-      grid-area: 2 / 1;
+      grid-area: 1 / 1;
       min-width: 0;
       min-height: 0;
     }
@@ -85,6 +88,12 @@ export const KeyButton = styled.button`
   left: ${spacing.s6};
   bottom: ${spacing.s6};
   max-width: 27%;
+  [data-embedded] & {
+    position: static;
+    grid-area: 1 / 2;
+    place-self: center;
+    max-width: 100%;
+  }
   &:disabled {
     cursor: default;
   }
@@ -179,8 +188,9 @@ export const Panel = styled.div<{ $compact: boolean }>`
     }
     &[data-selection] {
       position: static;
-      grid-area: 2 / 2;
-      width: min(300px, 47cqw);
+      grid-area: 1 / 2;
+      min-width: 0;
+      width: 100%;
       padding: ${spacing.s6};
       font-size: ${fontSizes.base};
       line-height: 1.3;
@@ -192,11 +202,6 @@ export const Panel = styled.div<{ $compact: boolean }>`
       }
       header button {
         font-size: ${fontSizes.dialogTitle};
-      }
-      @container radio-field (max-aspect-ratio: 6/5) {
-        grid-area: 1 / 1;
-        width: min(340px, 100%);
-        max-height: 36cqh;
       }
     }
   }

@@ -71,6 +71,7 @@ export type MotionName =
   | "bat_swing"
   | "bat_take"
   | "bat_bunt"
+  | "bat_bunt_recover"
   | "bat_recover"
   | "bat_bunt_run"
   | "bat_drop_run"
