@@ -36,7 +36,11 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
 
 1. Start on Current WebGL 2. Select Try WebGPU, then Three.js forced WebGL 2, then return to
    Current WebGL 2. Record the backend **actually reported**, including errors and any available
-   adapter details. A secure context and successful device initialization are required. Redacted
+   adapter details. The JSON records the last requested path separately from the active backend.
+   Compare camera position in metres, XYZW rotation, vertical field of view, clip distances,
+   exposure, key light, shadow settings and actor roots before scoring matched images. World
+   matrices are column-major and Y is up. The bounce card also reports its world matrix.
+   A secure context and successful device initialization are required. Redacted
    adapter data is possible. Keep software and hardware runs separate. A missing WebGL 2 baseline
    ends this comparison. The game remains independent.
 2. Compare day and night for Glove, Cleat and Bounce at the same sequence, tick and offset.
@@ -60,7 +64,9 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
    interpreting a number. No pixel readback or PNG encoding runs in the timed loop.
 4. Measure 180 frames discards 45 warm-up frames and repeats the same 45 sample times four times.
    It measures animation-frame cadence including CPU work, browser scheduling and refresh limits.
-   Record median, p95, FPS and intervals over 50 ms. Repeat three times per backend in alternating
+   The report describes the displayed still after the run. Its cycleOffsets are the timed
+   samples relative to the moment, independent of the selected still offset. Compare the same
+   cycle at the same viewport and lighting quality. Record median, p95, FPS and intervals over 50 ms. Repeat three times per backend in alternating
    order. Keep hardware, browser, power mode, viewport and refresh rate fixed. Interrupting the
    tab invalidates the sample. Compare first-use import, compilation, power and memory separately.
    A healthy pilot should sustain 60 FPS on desktop and 30 on real midrange phones within display

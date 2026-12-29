@@ -261,8 +261,25 @@ export function createScene(
         player.setBall?.(fixture.actors[i].throws === "R" ? "r" : "l", onBall);
       });
       shade.update();
+      return facts;
+    },
+    // Collect comparison inputs only for displayed frames, outside the timed loop.
+    describe() {
+      if (!rig) throw Error("Missing frame lighting");
       return {
-        ...facts,
+        keyPosition: rig.key.position.toArray(),
+        keyTarget: rig.key.target.position.toArray(),
+        keyColorLinear: rig.key.color.toArray(),
+        keyIntensity: rig.key.intensity,
+        environmentIntensity: scene.environmentIntensity,
+        shadowBias: rig.key.shadow.bias,
+        shadowNormalBiasM: rig.key.shadow.normalBias,
+        shadeCard: card.visible ? card.matrixWorld.toArray() : null,
+        actors: players.flatMap((player, i) =>
+          player.object.visible
+            ? [{ role: fixture.actors[i].role, world: player.object.matrixWorld.toArray() }]
+            : [],
+        ),
         displayedBall: ball.position.toArray(),
         ballScale: ball.scale.x,
         shadowSize: rig.key.shadow.mapSize.x,

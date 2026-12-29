@@ -95,21 +95,47 @@ async function main() {
   let active = baseline;
   let run = 0;
   let warning = "";
-  const draw = (surface: Surface, offset = Number(select("offset").value)) => {
-    const moment = select("moment").value as Moment;
-    const light = select("light").value as "day" | "night";
-    const close = select("lens").value === "detail";
-    const quality = select("quality").value as QualityLevel;
-    const facts = surface.scene.frame(surface.camera, light, moment, offset, close, quality);
+  let requested = "legacy";
+  const settings = () => ({
+    moment: select("moment").value as Moment,
+    light: select("light").value as "day" | "night",
+    lens: select("lens").value,
+    quality: select("quality").value as QualityLevel,
+  });
+  function render(surface: Surface, shot: ReturnType<typeof settings>, offset: number) {
+    const facts = surface.scene.frame(
+      surface.camera,
+      shot.light,
+      shot.moment,
+      offset,
+      shot.lens === "detail",
+      shot.quality,
+    );
     surface.renderer.render(surface.scene.scene, surface.camera);
+    return facts;
+  }
+  const draw = (surface: Surface) => {
+    const shot = settings();
+    const offset = Number(select("offset").value);
+    const facts = render(surface, shot, offset);
+    const { camera } = surface;
     return {
       ...facts,
-      moment,
-      lens: select("lens").value,
-      quality,
-      light,
+      ...shot,
+      ...surface.scene.describe(),
+      offset,
+      camera: {
+        position: camera.position.toArray(),
+        quaternion: camera.quaternion.toArray(),
+        fovYDegrees: camera.fov,
+        near: camera.near,
+        far: camera.far,
+        aspect: camera.aspect,
+      },
       width,
       height,
+      exposure: surface.renderer.toneMappingExposure,
+      requested,
       backend: surface.backend,
       adapter: surface.adapter,
     };
@@ -202,6 +228,7 @@ async function main() {
   const measure = async () => {
     const id = ++run;
     const target = active;
+    const shot = settings();
     status.textContent = "Warming up · " + target.backend;
     const intervals: number[] = [];
     let last = 0;
@@ -210,11 +237,16 @@ async function main() {
       const now = await nextFrame();
       if (id !== run) return;
       if (i > 0) intervals.push(now - last);
-      if (i < sequence.length) draw(target, sequence[(i + sequence.length) % sequence.length]);
+      if (i < sequence.length)
+        render(target, shot, sequence[(i + sequence.length) % sequence.length]);
       last = now;
     }
     const frame = draw(target);
-    data.textContent = JSON.stringify({ ...frame, ...timing(intervals) }, null, 2);
+    data.textContent = JSON.stringify(
+      { ...frame, ...timing(intervals), warmup: 45, cycleOffsets: sequence.slice(0, 45) },
+      null,
+      2,
+    );
     status.textContent = warning || target.backend;
   };
   document.addEventListener("visibilitychange", () => {
@@ -236,7 +268,10 @@ async function main() {
       syncControls();
     }
   };
-  mode.onchange = () => void action(() => choose(mode.value));
+  mode.onchange = () => {
+    requested = mode.value;
+    void action(() => choose(requested));
+  };
   for (const name of ["moment", "light", "offset", "lens", "quality"])
     select(name).onchange = () => void action(async () => show(active));
   document.querySelector<HTMLButtonElement>("#run")!.onclick = () => void action(measure);
