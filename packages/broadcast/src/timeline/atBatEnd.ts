@@ -7,6 +7,7 @@ import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { headIn, PAST_HOME, settleOnBag } from "./baserunning";
+import { tossAside } from "./batToss";
 import { callIt } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
@@ -25,6 +26,8 @@ import type { ScriptDraft } from "./scriptDraft";
 /** Metres a second to first on a walk: an easy jog, or a run when the viewer is in a hurry. */
 const STROLL = 3.4;
 const HUSTLE = 6.6;
+/** Seconds on his way to first before a hitter who walked gets rid of his bat. */
+const TAKES_ALONG = 0.8;
 
 /** Everyone who moves up on a walk goes to the next base, with the camera on the hitter. */
 export const awardFirst = (
@@ -33,15 +36,12 @@ export const awardFirst = (
   { t, hurried }: { t: number; hurried: boolean },
 ): number => {
   const speed = hurried ? HUSTLE : STROLL;
-  const batter = draft.get("batter");
   const lead = event.moves.find((move) => move.to === "home" && move.from !== "batter");
   if (hurried) draft.shot({ t: t + 0.3, kind: "runner", subject: "batter" });
   else {
     draft.shot({ t: t + 0.3, kind: "player_close", subject: "batter" });
     draft.shot({ t: t + 3.4, kind: "runner", subject: lead ? "runner_3" : "batter" });
   }
-  batter.track.equipment.batUntil = t + 0.5;
-  draft.sound(t + 0.8, "bat_drop", [0.8, 0, 0.3], 0.3);
   let last = t;
   for (const move of event.moves) {
     if (move.to === "out" || move.to === move.from) continue;
@@ -59,6 +59,7 @@ export const awardFirst = (
     const arrive = start + metres / speed;
     if (role === "batter" && !hurried) actor.go({ t0: start, t1: arrive, via, gait: "jog" });
     else actor.go({ t0: start, t1: arrive, via, carry: bag === 3 });
+    if (role === "batter") tossAside(draft, actor, start + TAKES_ALONG);
     if (bag === 3) headIn(draft, role, { t: arrive, team: event.battingTeam });
     else settleOnBag(draft, role, bag, arrive);
     // The picture stays on a run until it is in.

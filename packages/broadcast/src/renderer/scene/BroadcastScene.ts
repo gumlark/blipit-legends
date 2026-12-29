@@ -54,7 +54,7 @@ import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import type { Laundry } from "./dirt";
-import { LooseBat } from "./LooseBat";
+import { LooseBats } from "./LooseBats";
 import { type SavedNumbers, Shirts } from "./shirts";
 
 /** The last drawing buffer in pixels, with the targets used for that frame. */
@@ -137,7 +137,7 @@ export class BroadcastScene {
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
-  private readonly bat: LooseBat;
+  private readonly bat: LooseBats;
   private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -201,7 +201,7 @@ export class BroadcastScene {
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
-    this.bat = new LooseBat(scene, options.playerLooks);
+    this.bat = new LooseBats(scene, options.playerLooks);
     this.zone = new ZoneView(scene, {
       strike: theme.colors.bsoStrike,
       ball: theme.colors.bsoBall,
@@ -587,7 +587,7 @@ export class BroadcastScene {
   private pose({ script, time, rate }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
-    this.bat.update(script, time);
+    if (camera === this.camera) this.bat.update(script, time, camera);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
       const turned = () => sampleBallTurn(script, ball, time);

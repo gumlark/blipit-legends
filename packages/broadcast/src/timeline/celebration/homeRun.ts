@@ -4,6 +4,7 @@ import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";
+import { tossAside } from "../batToss";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import { crossPlate, walkOn } from "./crossPlate";
@@ -80,8 +81,8 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
   });
   if (deck) {
     // He leaves his bat in the circle: he needs the hand.
-    deck.track.equipment.batUntil = draft.revealAt + 2.4;
     comeOver(deck, draft.revealAt + 2.5, posts[0]);
+    tossAside(draft, deck, draft.revealAt + 3.3);
   }
   runners.forEach(({ actor, home: scored, past }, i) =>
     walkOn(
