@@ -107,7 +107,6 @@ const NextGame: React.FunctionComponent<Props> = ({
             type="button"
             onClick={() => onPlay("manage")}
             disabled={disabled}
-            aria-label={`${kept?.choice === "manage" ? "Continue" : "Play"} next game in Manager Mode`}
             data-testid="play-next-game-button"
           >
             <Icon name="play" />{" "}
@@ -118,9 +117,6 @@ const NextGame: React.FunctionComponent<Props> = ({
             $variant="secondary"
             onClick={() => onPlay("watch")}
             disabled={disabled}
-            aria-label={
-              kept?.choice === "watch" ? "Continue watching next game" : "Watch next game"
-            }
             data-testid="watch-next-game-button"
           >
             <Icon name="watch" /> {kept?.choice === "watch" ? "Continue watching" : "Watch"}
@@ -131,7 +127,6 @@ const NextGame: React.FunctionComponent<Props> = ({
             onClick={onAutoSimulate}
             disabled={disabled}
             aria-busy={isAutoSimulating}
-            aria-label={isAutoSimulating ? "Auto-simulating game…" : "Auto-simulate next game"}
             data-testid="auto-sim-next-game-button"
           >
             {!isAutoSimulating && <Icon name="skip" />}{" "}
