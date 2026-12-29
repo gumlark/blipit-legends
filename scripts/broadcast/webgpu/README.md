@@ -2,16 +2,23 @@
 
 This is a local developer page. No route, setting, app build input or offline list references it.
 The game still uses its existing WebGL renderer and CPU physics. Open the pilot only with a
-coordinated graphics slot and enough memory to leave 7 GiB free. Use a separate origin from the PWA.
+coordinated graphics slot. Start with 9 GiB available in both physical and commit memory and leave
+at least 7 GiB free in each. Use a separate origin from the PWA.
 
 ## Run from the repository root
 
 With the repository's usual Node 24 and Yarn dependencies available, use these commands.
 
 ```sh
+yarn tsc -p scripts/broadcast/webgpu/tsconfig.json
 node --test scripts/broadcast/webgpu/comparison.test.mjs
 yarn vite --config scripts/broadcast/webgpu/vite.config.mjs
 ```
+
+The pilot's strict no-emit check covers all pilot TypeScript and the two JavaScript modules used
+by the browser. The root type check and the photo-booth job skip these files. Run the pilot
+commands separately. The Node tests cover synthetic loss sequences, contact tolerances,
+shadow clipping and frame accounting.
 
 Open the loopback URL Vite prints. The page plays seed 37 once through pitch 254 using the
 live physics adapter. It builds one realistic play script for the covering pitcher at first.
@@ -33,10 +40,10 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
    adapter data is possible. Keep software and hardware runs separate. A missing WebGL 2 baseline
    ends this comparison. The game remains independent.
 2. Compare day and night for Glove, Cleat and Bounce at the same sequence, tick and offset.
-   Both paths use 1280 × 720, the same lens and camera placement per shot, sRGB output, ACES
-   exposure 1, the park's sun and fill values, night banks, 1024-square PCF shadows and soft
-   patches from the live contact sources. Each backend owns its canvas, projection and shadow
-   target. A fixed overhead card crosses the key light at the bounce. Check both sides of the
+   Both paths use 1280 × 720, the same lens and camera placement per shot, sRGB output and the
+   broadcast film curve at exposure 1. Compare the park's sun and fill, night banks, 2048-square
+   PCF shadows and soft ground patches clipped separately to the top of the bag. Each renderer
+   owns its geometry, skinning buffers, camera, light probes and shadow targets. A fixed overhead card crosses the key light at the bounce. Check both sides of the
    shadow edge. Inspect shoe and bag overlap, glove and ball separation, double shadows, floating
    feet, fabric detail, helmet highlights and ball contrast on grass and clay.
 3. Save frame writes one PNG locally. Keep just matched frames needed for review. The projected
@@ -51,8 +58,9 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
    A healthy pilot should sustain 60 FPS on desktop and 30 on real midrange phones within display
    limits. Require an end-to-end benefit on the measured bottleneck before proposing a port.
 5. Test unavailable adapters, rejected initialization, device loss during a run, restored WebGL
-   contexts and repeated switches. Confirm the baseline returns at the selected tick, controls
-   recover, and no stale result is published. A forced WebGL backend in WebGPURenderer exercises
+   contexts and repeated switches. Losing idle WebGL should leave WebGPU usable. Restoring
+   WebGL must keep the active view. Lose both, then restore WebGL and check that controls
+   recover at the selected tick without publishing a stale timing result. A forced WebGL backend in WebGPURenderer exercises
    a different path from the existing WebGLRenderer. Verify a real loss on hardware separately
    from the synthetic callback tests. On phones use an approved secure development origin.
 6. With build clearance, run `yarn vite build --config scripts/broadcast/webgpu/vite.config.mjs`.
@@ -67,9 +75,13 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
 The pilot uses the real skinned pitcher and runner, glove, helmet, field photos, baseball mesh,
 and recorded actor poses. Both paths use a single available face with base tint, vertex dyes and
 standard materials. The helmet uses its kit roughness of 0.3, cloth 0.9. The ground is a local
-flat grass and clay patch with a regulation bag. This omits skin and uniform detail shaders,
-stitched seams, the crowd, sky shader, environment capture, picture finish, strike zone and live
-feed. The incoming motion and force call belong to the engine. No GPU result feeds a save or a
+flat grass and clay patch with a regulation bag. BallView supplies the same size, grounding and
+emissive intensity used in the broadcast. Compare its displayed centre and scale with the recorded
+ball. The WebGL renderer uses loadFilm, and the node renderers reproduce the same power curve
+and highlight knee in TSL. Each backend captures the field and a gradient sky twice for indirect
+light, excluding players and the test card. This smaller environment omits stands and sky detail.
+The skin and uniform detail shaders, stitched seams, crowd, picture finish, strike zone and live
+feed are outside this comparison. The incoming motion and force call belong to the engine. No GPU result feeds a save or a
 ruling. This slice cannot establish whole-game speed, production visual parity or phone readiness.
 
 [Three.js r188](https://github.com/mrdoob/three.js/blob/r188/src/renderers/webgpu/WebGPURenderer.js)

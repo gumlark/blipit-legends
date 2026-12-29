@@ -1,6 +1,7 @@
+import { loadFilm } from "@blipit/scene3d/renderer/finish/filmCurve";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import {
-  ACESFilmicToneMapping,
+  PMREMGenerator,
   PCFShadowMap,
   PerspectiveCamera,
   SRGBColorSpace,
@@ -11,7 +12,8 @@ import type { WebGPURenderer } from "three/webgpu";
 
 import { comparison, sequence, timing, validate } from "./comparison.mjs";
 import { type Moment, record, sample } from "./fixture";
-import { createKey, createScene, height, width } from "./scene";
+import { midfield, type Capture } from "./lighting";
+import { loadAssets, createScene, height, width } from "./scene";
 
 const controls = document.querySelector("fieldset")!;
 const status = document.querySelector<HTMLElement>("[role=status]")!;
@@ -24,24 +26,28 @@ const message = (error: unknown) => {
 };
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
 
-function surface(renderer: WebGLRenderer | WebGPURenderer, backend: string, adapter?: unknown) {
+function surface(
+  renderer: WebGLRenderer | WebGPURenderer,
+  backend: string,
+  scene: ReturnType<typeof createScene>,
+  adapter?: unknown,
+) {
   renderer.setSize(width, height, false);
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   // WebGPU changes the camera's clip coordinates. Keep one camera per backend.
   const camera = new PerspectiveCamera(27, width / height, 0.05, 200);
-  const key = createKey();
+
   return {
     renderer,
     camera,
-    key,
+    scene,
     backend,
     adapter,
     dispose() {
-      key.shadow.dispose();
+      scene.dispose();
       void Promise.resolve(renderer.dispose()).catch(console.warn);
     },
   };
@@ -49,55 +55,49 @@ function surface(renderer: WebGLRenderer | WebGPURenderer, backend: string, adap
 
 type Surface = ReturnType<typeof surface>;
 
-async function open(mode: string, lost: (error: unknown) => void) {
-  if (mode === "gpu" && (!isSecureContext || !("gpu" in navigator)))
-    throw Error("WebGPU unavailable in this context");
-  const { WebGPURenderer } = await import("three/webgpu");
-  const renderer = new WebGPURenderer({ antialias: true, forceWebGL: mode === "forced" });
-  renderer.onError = (info: unknown) => {
-    const reason = info && typeof info === "object" && "message" in info ? info.message : info;
-    queueMicrotask(() => lost("Graphics error · " + String(reason)));
-  };
-  renderer.onDeviceLost = (info) => lost("Graphics device lost · " + info.message);
-  try {
-    await renderer.init();
-    const backend = renderer.backend as {
-      isWebGPUBackend?: boolean;
-      device?: { adapterInfo?: { vendor: string; architecture: string; description: string } };
-    };
-    if (mode === "gpu" && !backend.isWebGPUBackend)
-      throw Error("Three.js could not initialize WebGPU");
-    const info = backend.device?.adapterInfo;
-    return surface(
-      renderer,
-      backend.isWebGPUBackend ? "WebGPU" : "Three.js WebGL 2 backend",
-      info && {
-        vendor: info.vendor,
-        architecture: info.architecture,
-        description: info.description,
-      },
-    );
-  } catch (error) {
-    void renderer.dispose().catch(console.warn);
-    throw error;
-  }
-}
-
 async function main() {
   const fixture = await record();
   validate((moment: Moment, offset: number) => sample(fixture, moment, offset));
-  const scene = await createScene(fixture);
+  const assets = await loadAssets();
+  const make = (capture: Capture) => createScene(fixture, assets, capture);
   const legacy = new WebGLRenderer({ antialias: true });
+  loadFilm(legacy);
   const gl = legacy.getContext();
-  const baseline = surface(legacy, "Current WebGL 2", gl.getParameter(gl.RENDERER));
+  const baseline = surface(
+    legacy,
+    "Current WebGL 2",
+    make((scene) => {
+      const generator = new PMREMGenerator(legacy);
+      try {
+        return generator.fromScene(scene, 0.02, 0.5, 600, { position: midfield, size: 128 });
+      } finally {
+        generator.dispose();
+      }
+    }),
+    gl.getParameter(gl.RENDERER),
+  );
+
+  async function open(mode: string, lost: (error: unknown) => void) {
+    if (mode === "gpu" && (!isSecureContext || !("gpu" in navigator)))
+      throw Error("WebGPU unavailable in this context");
+    const { initialize } = await import("./gpu");
+    const { renderer, backend, adapter, capture } = await initialize(mode, lost);
+    try {
+      return surface(renderer, backend, make(capture), adapter);
+    } catch (error) {
+      void renderer.dispose().catch(console.warn);
+      throw error;
+    }
+  }
+  let busy = false;
   let active = baseline;
   let run = 0;
   let warning = "";
   const draw = (surface: Surface, offset = Number(select("offset").value)) => {
     const moment = select("moment").value as Moment;
     const light = select("light").value as "day" | "night";
-    const facts = scene.frame(surface.camera, surface.key, light, moment, offset);
-    surface.renderer.render(scene.scene, surface.camera);
+    const facts = surface.scene.frame(surface.camera, light, moment, offset);
+    surface.renderer.render(surface.scene.scene, surface.camera);
     return {
       ...facts,
       moment,
@@ -112,8 +112,10 @@ async function main() {
   // the glove when the ball is hidden. It is a comparison aid, not a visibility verdict.
   const inspect = (surface: Surface, frame: ReturnType<typeof draw>) => {
     const { camera } = surface;
-    const center = new Vector3(...frame.ball).applyMatrix4(camera.matrixWorldInverse);
-    const radius = (-BALL_RADIUS * camera.projectionMatrix.elements[5] * height) / (2 * center.z);
+    const center = new Vector3(...frame.displayedBall).applyMatrix4(camera.matrixWorldInverse);
+    const radius =
+      (-BALL_RADIUS * frame.ballScale * camera.projectionMatrix.elements[5] * height) /
+      (2 * center.z);
     center.applyMatrix4(camera.projectionMatrix);
     const x = ((1 + center.x) * width) / 2,
       y = ((1 - center.y) * height) / 2;
@@ -161,7 +163,7 @@ async function main() {
     const frame = draw(surface);
     active = surface;
     view.replaceChildren(surface.renderer.domElement);
-    if (reason) mode.value = "legacy";
+    if (reason || (!busy && surface === baseline)) mode.value = "legacy";
     warning = reason ? reason + " · Using current WebGL 2" : "";
     status.textContent = warning || surface.backend;
     let region;
@@ -172,20 +174,25 @@ async function main() {
     }
     data.textContent = JSON.stringify({ ...frame, region }, null, 2);
   };
-  const choose = comparison(baseline, open, show);
+  function syncControls() {
+    controls.disabled = busy || !choose.usable();
+    mode.disabled = !choose.canSwitch();
+  }
+  const choose = comparison(baseline, open, show, (reason) => {
+    run++;
+    message(reason);
+    syncControls();
+  });
   legacy.domElement.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
-    run++;
-    controls.disabled = true;
-    message("WebGL context lost. Waiting for recovery.");
+    choose.baselineLost();
+    syncControls();
   });
   legacy.domElement.addEventListener("webglcontextrestored", () => {
-    mode.value = "legacy";
-    void choose("legacy").then(() => {
-      controls.disabled = false;
-    }, message);
+    baseline.scene.resetLight();
+    choose.baselineRestored();
+    syncControls();
   });
-
   const measure = async () => {
     const id = ++run;
     const target = active;
@@ -211,33 +218,33 @@ async function main() {
     }
   });
   const action = async (work: () => Promise<void>) => {
-    controls.disabled = true;
+    busy = true;
+    syncControls();
     try {
       await work();
     } catch (error) {
-      if (active !== baseline) {
-        mode.value = "legacy";
-        await choose("legacy");
-      }
-      message(error);
+      if (active !== baseline) choose.failed(error);
+      else message(error);
     } finally {
-      controls.disabled = gl.isContextLost();
+      busy = false;
+      syncControls();
     }
   };
   mode.onchange = () => void action(() => choose(mode.value));
   for (const name of ["moment", "light", "offset"])
     select(name).onchange = () => void action(async () => show(active));
   document.querySelector<HTMLButtonElement>("#run")!.onclick = () => void action(measure);
-  document.querySelector<HTMLButtonElement>("#save")!.onclick = () => {
-    const frame = draw(active);
-    const link = document.createElement("a");
-    link.download =
-      [frame.backend, frame.light, frame.moment, frame.seq, frame.tick].join("-") + ".png";
-    link.href = active.renderer.domElement.toDataURL("image/png");
-    link.click();
-  };
+  document.querySelector<HTMLButtonElement>("#save")!.onclick = () =>
+    void action(async () => {
+      const frame = draw(active);
+      const link = document.createElement("a");
+      link.download =
+        [frame.backend, frame.light, frame.moment, frame.seq, frame.tick].join("-") + ".png";
+      link.href = active.renderer.domElement.toDataURL("image/png");
+      link.click();
+    });
   show(baseline);
-  controls.disabled = false;
+  syncControls();
 }
 
 main().catch(message);

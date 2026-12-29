@@ -64,7 +64,7 @@ export function sample(fixture: Fixture, moment: Moment, offset: number) {
   const time = contactOf(script) + (tick + offset) / TICKS;
   const ball = sampleBall(script, time);
   if (!ball) throw Error("No ball at recorded tick");
-  const frame = { seed: 37, seq, tick: tick + offset, ball };
+  const frame = { seed: 37, seq, tick: tick + offset, ball, time };
   if (moment === "bounce") return { ...frame, poses: [], clearanceM: ball[1] - BALL_RADIUS };
   const poses = fixture.actors.map((actor) => sampleActor(actor, time));
   const { root, scale, pose } = poses[0];

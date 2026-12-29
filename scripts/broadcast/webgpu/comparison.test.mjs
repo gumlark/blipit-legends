@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { onBag } from "./contact.mjs";
 import { comparison, sequence, timing, validate } from "./comparison.mjs";
 
 test("every pass includes exact contact and equal samples before and after", () => {
@@ -102,5 +103,75 @@ test("rejects a hidden throw discontinuity, early foot or floating bounce", () =
     assert.throws(() =>
       validate((m, tick) => ({ ...read(m, tick), ...(m === moment ? bad : {}) })),
     );
+  }
+});
+
+test("losing the idle baseline never replaces or disables a healthy candidate", async () => {
+  const calls = [];
+  const select = comparison(
+    { id: "base" },
+    async () => ({
+      id: "gpu",
+      dispose() {
+        calls.push("disposed");
+      },
+    }),
+    (surface) => calls.push(surface.id),
+    () => calls.push("wait"),
+  );
+  await select("gpu");
+  select.baselineLost();
+  assert.equal(select.usable(), true);
+  assert.equal(select.canSwitch(), false);
+  await select("legacy");
+  select.baselineRestored();
+  assert.deepEqual(calls, ["base", "gpu"]);
+  await select("legacy");
+  assert.deepEqual(calls, ["base", "gpu", "base", "disposed"]);
+});
+
+test("losing both surfaces defers redraw until actual WebGL restoration", async () => {
+  const calls = [];
+  const select = comparison(
+    { id: "base" },
+    async () => ({
+      id: "gpu",
+      dispose() {
+        calls.push("disposed");
+      },
+    }),
+    (surface) => calls.push(surface.id),
+    () => calls.push("wait"),
+  );
+  await select("gpu");
+  select.baselineLost();
+  select.failed("device lost");
+  assert.equal(select.usable(), false);
+  assert.deepEqual(calls, ["base", "gpu", "wait", "disposed"]);
+  select.baselineRestored();
+  assert.equal(select.usable(), true);
+  assert.equal(calls.at(-1), "base");
+});
+
+test("a partly planted shadow stops at the diamond edge and preserves its UV gradient", () => {
+  const quad = (x) =>
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ].map(([u, v]) => ({ x: x + u, z: v - 0.5, u, v }));
+  const half = Math.SQRT1_2;
+  assert.deepEqual(onBag(quad(2), half), []);
+  const inside = quad(-0.5);
+  assert.deepEqual(onBag(inside, half), inside);
+  for (const x of [0.25, -1.25, 0.7, -1.7]) {
+    const clipped = onBag(quad(x), half);
+    assert.ok(clipped.length >= 3);
+    for (const p of clipped) {
+      assert.ok(Math.abs(p.x) + Math.abs(p.z) <= 1 + 1e-9);
+      assert.ok(Math.abs(p.u - (p.x - x)) < 1e-9);
+      assert.ok(Math.abs(p.v - (p.z + 0.5)) < 1e-9);
+    }
   }
 });

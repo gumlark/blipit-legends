@@ -1,18 +1,12 @@
-import { teamLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
+import { teamLooks } from "../../../packages/broadcast/src/renderer/scene/teamLooks";
 import { BAG_HALF, FIRST } from "@blipit/scene3d/field/geometry";
 import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
 import { ATMOSPHERES } from "@blipit/scene3d/renderer/ballpark/sky";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import people from "../../../packages/scene3d/src/renderer/characters/people.json";
-import { baseballShape } from "@blipit/scene3d/renderer/scene/baseball";
-import {
-  contactSources,
-  shadowBall,
-  type Span,
-} from "@blipit/scene3d/renderer/scene/contactSources";
+import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import {
   BoxGeometry,
-  CanvasTexture,
   CircleGeometry,
   Color,
   DirectionalLight,
@@ -21,6 +15,8 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  type Material,
+  FogExp2,
   PerspectiveCamera,
   PlaneGeometry,
   RepeatWrapping,
@@ -31,6 +27,9 @@ import {
 } from "three";
 
 import { bagX, type Fixture, type Moment, sample } from "./fixture";
+
+import { environment, type Capture } from "./lighting";
+import { contacts } from "./shadows";
 
 export const width = 1280;
 export const height = 720;
@@ -73,54 +72,11 @@ function dress(mesh: SkinnedMesh) {
   geometry.addGroup(start, index.count - start, material);
 }
 
-// Reuse the broadcast's actual world-space contact sources. No GLSL or physics corrections.
-function contacts(scene: Scene) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext("2d")!;
-  const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  fade.addColorStop(0, "black");
-  fade.addColorStop(1, "transparent");
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, 64, 64);
-  const map = new CanvasTexture(canvas);
-  const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const pool = Array.from({ length: 24 }, () => {
-    const patch = new Mesh(
-      plane,
-      new MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-    );
-    scene.add(patch);
-    return patch;
-  });
-  let count = 0;
-  const span: Span = (a, b, radius) => {
-    const x = (a.x + b.x) / 2,
-      z = (a.z + b.z) / 2;
-    const onBag = (Math.abs(x - bagX) + Math.abs(z - FIRST[1])) / Math.SQRT2 < BAG_HALF;
-    const surface = onBag ? 0.064 : 0;
-    const gap = Math.max(0, Math.min(a.y, b.y) - surface);
-    if (gap >= radius || count === pool.length) return;
-    const patch = pool[count++];
-    patch.visible = true;
-    patch.position.set(x, surface + 0.002, z);
-    patch.rotation.y = Math.atan2(a.z - b.z, b.x - a.x);
-    patch.scale.set(2 * radius + Math.hypot(b.x - a.x, b.z - a.z), 1, 2 * radius);
-    patch.material.opacity = 0.42 * (1 - gap / radius) ** 2;
-  };
-  return () => {
-    scene.updateMatrixWorld(true);
-    count = 0;
-    for (const root of scene.children) if (root.visible) contactSources.get(root)?.(span);
-    for (let i = count; i < pool.length; i++) pool[i].visible = false;
-  };
-}
-
 // Three writes backend-specific render targets and camera coordinates onto shadows.
-export function createKey() {
+function createKey() {
   const key = new DirectionalLight();
   key.castShadow = true;
-  key.shadow.mapSize.setScalar(1024);
+  key.shadow.mapSize.setScalar(2048);
   Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 30 });
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.bias = -0.0001;
@@ -128,14 +84,29 @@ export function createKey() {
   return key;
 }
 
-export async function createScene(fixture: Fixture) {
-  const scene = new Scene();
+export async function loadAssets() {
   const loader = new TextureLoader();
-  const [library, grass, dirt] = await Promise.all([
+  const [library, grassPhoto, dirtPhoto] = await Promise.all([
     loadCharacterLibrary({ quality: "medium", baseUrl: "/", faces: [people[0].face] }),
     loader.loadAsync("/broadcast/ballpark/photos/grass.webp"),
     loader.loadAsync("/broadcast/ballpark/photos/clay.webp"),
   ]);
+  return { library, grassPhoto, dirtPhoto };
+}
+
+// Character creation builds independent skinned meshes, skeletons and pose buffers.
+// Only CPU inputs are shared. A WebGPU upload may widen a Uint8 skinIndex in place.
+export function createScene(
+  fixture: Fixture,
+  assets: Awaited<ReturnType<typeof loadAssets>>,
+  capture: Capture,
+) {
+  const scene = new Scene();
+  const key = createKey();
+  const { library, grassPhoto, dirtPhoto } = assets;
+  const grass = grassPhoto.clone(),
+    dirt = dirtPhoto.clone();
+  const clothing = new Set<Material>();
   const looks = teamLooks(fixture.catch.script.event.before);
   const players = fixture.actors.map((actor) => {
     const character = library.create({
@@ -151,7 +122,10 @@ export async function createScene(fixture: Fixture) {
       physique: actor.physique,
     });
     character.object.traverse((mesh) => {
-      if (mesh instanceof SkinnedMesh) dress(mesh);
+      if (mesh instanceof SkinnedMesh) {
+        dress(mesh);
+        for (const m of [mesh.material].flat()) clothing.add(m);
+      }
     });
     scene.add(character.object);
     return character;
@@ -182,21 +156,28 @@ export async function createScene(fixture: Fixture) {
   );
   bag.position.set(bagX, 0.032, FIRST[1]);
   bag.rotation.y = Math.PI / 4;
-  const ball = new Mesh(
-    baseballShape().clone(),
-    new MeshStandardMaterial({ color: "#bfb7a7", roughness: 0.62 }),
-  );
-  shadowBall(ball);
-  turf.receiveShadow = clay.receiveShadow = ball.receiveShadow = bag.receiveShadow = true;
-  ball.castShadow = bag.castShadow = true;
-  let previous: DirectionalLight | undefined;
+  // BallView owns the distance response, grounding and soft shadow source.
+  // Clone its cached geometry before upload. Only the WebGL-only seam shader
+  // and postprocessing opacity mask are omitted from this matched comparison.
+  const ballView = new BallView(scene);
+  const ball = scene.children.at(-1);
+  if (!(ball instanceof Mesh) || !(ball.material instanceof MeshStandardMaterial))
+    throw Error("Unexpected BallView mesh");
+  ball.geometry = ball.geometry.clone();
+  ball.material.onBeforeCompile = MeshStandardMaterial.prototype.onBeforeCompile;
+  ball.material.onBeforeRender = MeshStandardMaterial.prototype.onBeforeRender;
+  ball.material.emissive.copy(ball.material.color);
+  turf.receiveShadow = clay.receiveShadow = bag.receiveShadow = true;
+  bag.castShadow = true;
   const sky = new HemisphereLight();
   const bounce = new HemisphereLight(0);
   const fill = new DirectionalLight("#eaf0ff", 1.5);
   const back = new DirectionalLight("#eaf0ff", 0.55);
   fill.position.set(0.4, 0.6, 0.75);
   back.position.set(0.1, 0.7, -0.8);
-  scene.add(turf, clay, ball, bag, sky, bounce, fill, back);
+  scene.add(turf, clay, bag, sky, bounce, fill, back, key, key.target);
+  const probe = environment(scene, capture);
+  let settled: string | undefined;
   const shade = contacts(scene);
   const landing = sample(fixture, "bounce", 0).ball;
   // A camera-external shade card puts the recorded bounce on a hard shadow boundary.
@@ -209,41 +190,65 @@ export async function createScene(fixture: Fixture) {
   scene.add(card);
   return {
     scene,
-    frame(
-      camera: PerspectiveCamera,
-      key: DirectionalLight,
-      light: "day" | "night",
-      moment: Moment,
-      offset: number,
-    ) {
-      if (key !== previous) {
-        if (previous) scene.remove(previous, previous.target);
-        scene.add(key, key.target);
-        previous = key;
+    resetLight() {
+      probe.clear();
+      settled = undefined;
+    },
+    dispose() {
+      probe.dispose();
+      key.shadow.dispose();
+      shade.dispose();
+      ballView.dispose();
+      for (const player of players) player.dispose();
+      for (const m of clothing) m.dispose();
+      for (const mesh of [clay, turf, bag, card]) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
       }
+      grass.dispose();
+      dirt.dispose();
+    },
+    frame(camera: PerspectiveCamera, light: "day" | "night", moment: Moment, offset: number) {
       const { poses, ...facts } = sample(fixture, moment, offset);
       const hop = moment === "bounce";
       const [x, y, z] = hop ? landing : [bagX, 0.85, FIRST[1]];
       camera.position.set(x + (hop ? 2 : 4), hop ? 0.8 : 1.65, z + (hop ? 2.8 : 5));
       camera.lookAt(x, hop ? 0.32 : y, z);
       const a = ATMOSPHERES[light];
+
+      key.target.position.set(x, 0, z);
+      key.position.copy(key.target.position).addScaledVector(a.sun, 15);
+      if (settled !== light) {
+        scene.background = new Color(a.horizon);
+        scene.fog = new FogExp2(a.fogColor, a.fogDensity);
+        key.shadow.radius = a.floodlights > 0.8 ? 1.8 : 1;
+        key.color.set(a.sunColor);
+        key.intensity = a.sunPower;
+        sky.color.set(a.skyLight);
+        sky.groundColor.set(a.ground);
+        sky.intensity = a.skyFill + 0.9;
+        bounce.groundColor.set(a.bounceColor);
+        bounce.intensity = a.bounce;
+        fill.visible = back.visible = light === "night";
+        card.visible = ball.visible = false;
+        for (const player of players) player.object.visible = false;
+        shade.hide();
+        sky.visible = true;
+        key.castShadow = false;
+        try {
+          probe.settle(light);
+          settled = light;
+        } finally {
+          key.castShadow = true;
+          sky.visible = false;
+        }
+      }
       card.visible = hop;
       if (hop) {
         card.position.set(...landing).addScaledVector(a.sun, 5 / a.sun.y);
         card.translateX(2);
       }
-      scene.background = new Color(a.horizon);
-      key.target.position.set(x, 0, z);
-      key.position.copy(key.target.position).addScaledVector(a.sun, 15);
-      key.color.set(a.sunColor);
-      key.intensity = a.sunPower;
-      sky.color.set(a.skyLight);
-      sky.groundColor.set(a.ground);
-      sky.intensity = a.skyFill + 0.9;
-      bounce.groundColor.set(a.bounceColor);
-      bounce.intensity = a.bounce;
-      fill.visible = back.visible = light === "night";
-      ball.position.fromArray(facts.ball);
+      ballView.update(facts.ball, { ball: fixture[moment].script.ball, time: facts.time }, camera);
       players.forEach((player, i) => {
         player.object.visible = !hop;
         if (hop) return;
@@ -254,8 +259,13 @@ export async function createScene(fixture: Fixture) {
         player.applyPose(solvePose(pose, REST_SKELETON));
         player.setBall?.(fixture.actors[i].throws === "R" ? "r" : "l", onBall);
       });
-      shade();
-      return facts;
+      shade.update();
+      return {
+        ...facts,
+        displayedBall: ball.position.toArray(),
+        ballScale: ball.scale.x,
+        glow: ball.material.emissiveIntensity,
+      };
     },
   };
 }
