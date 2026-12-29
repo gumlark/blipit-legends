@@ -15,9 +15,10 @@ const page = (): string => `${window.location.origin}${openRoute()}`;
 export const startRecorder = (reporter: Reporter): void => {
   const allowed = () => reporter.answer === "yes" && reporter.canSend?.() !== false;
   if (!allowed()) return;
-  const ids = { distinctID: reporter.visitor, sessionID: reporter.visit };
+  const visit = reporter.visit;
+  const ids = { distinctID: reporter.tabId, sessionID: visit };
   if (posthog.__loaded) {
-    if (posthog.get_distinct_id() !== reporter.visitor)
+    if (posthog.get_distinct_id() !== reporter.tabId)
       posthog.reset({ resetDeviceID: true, bootstrap: ids });
     posthog.startSessionRecording();
     return;
@@ -54,7 +55,9 @@ export const startRecorder = (reporter: Reporter): void => {
       recordBody: false,
     },
   });
-  posthog.onSessionId((visit) => reporter.follow(visit));
+  posthog.onSessionId((next) => {
+    if (allowed()) reporter.follow(next);
+  });
 };
 
 export const stopRecorder = (): void => {

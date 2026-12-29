@@ -22,7 +22,7 @@ vi.mock("posthog-js/dist/module.slim.no-external", () => ({
 const reporter = {
   answer: "yes",
   visit: "visit",
-  visitor: "visitor",
+  tabId: "tab",
   follow: vi.fn(),
   project: { token: "phc_test", server: "https://e.example" },
 } as unknown as Reporter;
@@ -40,7 +40,7 @@ const settings = () => {
 it("records under the same ids as the reports, and keeps nothing on the device", () => {
   expect(settings()).toMatchObject({
     api_host: "https://e.example",
-    bootstrap: { distinctID: "visitor", sessionID: "visit" },
+    bootstrap: { distinctID: "tab", sessionID: "visit" },
     persistence: "memory",
     autocapture: false,
     session_recording: { maskAllInputs: true, maskTextSelector: "*" },
@@ -88,7 +88,7 @@ it("stops, and picks up again under the new ids after a no and another yes", () 
   startRecorder(reporter);
   expect(posthog.reset).toHaveBeenCalledWith({
     resetDeviceID: true,
-    bootstrap: { distinctID: "visitor", sessionID: "visit" },
+    bootstrap: { distinctID: "tab", sessionID: "visit" },
   });
   expect(posthog.startSessionRecording).toHaveBeenCalled();
   expect(posthog.init).not.toHaveBeenCalled();

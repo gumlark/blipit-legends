@@ -9,6 +9,8 @@ export const Question = styled(FixedBottomBanner)`
   justify-content: center;
   gap: ${({ theme }) => theme.spacing.xxl};
   text-align: left;
+  max-height: 60dvh;
+  overflow-y: auto;
 
   ${mq.mobile} {
     flex-direction: column;
@@ -44,16 +46,23 @@ export const Words = styled.div`
 
 export const Answers = styled.div`
   display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
   flex-shrink: 0;
+  flex-direction: column;
+  gap: 0;
+  ${mq.mobile} {
+    flex-direction: row;
+  }
+  ${mq.phoneLandscape} {
+    flex-direction: column;
+  }
 `;
 
-/** Both answers look the same, so that neither is pushed. */
+/** All answers look the same, so that neither is pushed. */
 export const Answer = styled.button`
   flex: 1;
-  min-width: 120px;
+  min-width: 0;
   min-height: ${({ theme }) => theme.sizes.btnXl};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xl};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.sm};
   background: transparent;
   color: ${({ theme }) => theme.colors.textLink};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
