@@ -284,7 +284,7 @@ const FRAMES: Record<ShotKind, Frame> = {
     span: [7.4, 3.6],
     whole: true,
   }),
-  // Cap to shoes: the fingers are in the middle, and the batter's legs at the side.
+  // A crouching catcher from cap to shoes, with the batter's legs at the side.
   signs: ({ subject, station, upright }) => ({
     position: STATIONS[station ?? "right_center"],
     target: above(subject ?? PLATE, 0.66),

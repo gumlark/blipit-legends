@@ -47,8 +47,9 @@ of more than one and a half picture heights.
 - With a runner on second, the first pitch to a batter opens wide enough to include him.
 - Between pitches a picture lasts four seconds or more, and leaves pitcher and batter only for a
   reason: a runner, the dugout, a tense face.
-- On about one pitch in four, and on every other one with a runner on second, the last picture before
-  center field is the catcher's signs, from the outfield past the pitcher.
+- On about one pitch in five the last picture before center field is the catcher's signs, from the
+  outfield past the pitcher. It waits until he is down, and never takes the place of a hitter's
+  first picture or of a tired pitcher. The rows of signs with a runner on second are shown whenever they fit.
 - On contact, high home follows the ball; then the fielder going after it until he has it; then
   the runner.
 - The cut to the fielder goes by how long the ball stays up, which everybody can see, and never by
