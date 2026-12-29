@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
 import { useFieldScreen } from "@feat/gameplay/components/Ball/LiveField";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -18,12 +19,14 @@ import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
 import { useStuckReport } from "../../analytics/useStuckReport";
 import { breakdownAt } from "../../closePitch/breakdown";
 import { attempt } from "../../director/attempt";
+import type { Clip } from "../../director/Director";
 import { Director } from "../../director/Director";
 import { rememberIntroduced, wasIntroduced } from "../../director/introduced";
-import { breakdownFor, breakdownNow, replaysFor } from "../../director/replays";
+import { breakdownFor, breakdownNow, hasTimeForReplays, replaysFor } from "../../director/replays";
 import { useFloatingWindow } from "../../floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "../../highlights/bestPlays";
-import { buildReel } from "../../highlights/buildReel";
+import { playOfTheGame as biggestOf } from "../../highlights/bestPlays";
+import { buildPlayOfTheGame, buildReel } from "../../highlights/buildReel";
 import { scorebugThen } from "../../highlights/describe";
 import { radioMix } from "../../hooks/radioMix";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
@@ -40,6 +43,7 @@ import { saveOffline } from "../../offline/offlineCopy";
 import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
 import { Laundry } from "../../renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "../../renderer/scene/teamLooks";
+import { isUntouched } from "../../timeline/pregame";
 import Binoculars from "../Binoculars/index";
 import BroadcastOverlay from "../BroadcastOverlay/index";
 import { highlightsRow } from "../highlightsRow";
@@ -171,6 +175,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const playerLooks = Object.fromEntries(
     Object.entries(savedLooks).map(([id, { players }]) => [id, players]),
   );
+  const biggestPlay = React.useRef<(last: PlayEvent) => Clip[]>(() => []);
+  biggestPlay.current = (last) => buildPlayOfTheGame(bestPlays, last, { saved: playerLooks });
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
@@ -193,7 +199,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         onRevised: (script, time) => soundRef.current.onRevised(script, time),
         mayIntroduce: (state) => startedRef.current && !wasIntroduced(state),
         readsLineups: (state) => soundRef.current.readsLineups(state),
-        onOver: (script) => replaysFor(script, replayOptions.current),
+        onOver: (script) =>
+          replaysFor(script, replayOptions.current, (last) => biggestPlay.current(last)),
         onFlush: () => soundRef.current.onFlush(),
       },
       seq,
@@ -307,9 +314,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [status, onUnavailable]);
 
   const reel = show.clip?.kind === "highlights" ? show.clip : null;
-  const past = reel ? scorebugThen(reel.script.event as Highlight, reel.revealed) : null;
-  /** The game as the picture has it: during highlights, as it stood at the time. */
-  const onScreen = reel ? reel.script.event[reel.revealed ? "after" : "before"] : shown;
+  const playOfTheGame = show.clip?.playOfTheGame ? show.clip : null;
+  /** A play from earlier in the game, shown with the score as it stood at the time. */
+  const earlier = reel ?? playOfTheGame;
+  const past = earlier && scorebugThen(earlier.script.event as Highlight, earlier.revealed);
+  const onScreen = earlier ? earlier.script.event[earlier.revealed ? "after" : "before"] : shown;
   const asRadio = playsAsRadio(mix, sound.voice);
   const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
   const playsUnseen = usePlaysUnseen(asRadio, silentAfterGame);
@@ -389,6 +398,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     enabled: watching === "tv" && settings.replays && settings.camera === "auto" && !unseen,
     deciding,
   };
+  /** The winners are still celebrating, and the play of the game comes next. */
+  const expectsPlayOfTheGame =
+    shown.gameOver &&
+    show.unfolding &&
+    replayOptions.current.enabled &&
+    hasTimeForReplays(settings.pacing) &&
+    biggestOf(bestPlays, last) !== null;
   const { autoReplay, skip } = useAutoReplay({
     director,
     show,
@@ -422,8 +438,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     if (status.phase !== "ready") return;
     const { scene } = status;
     // Each highlight is a moment of its own, not the next thing that happened.
-    const moment = reel?.script.event.seq;
-    const about = { game: currentSeedStr(), pacing: settings.pacing, moment, commercialLine };
+    const moment = earlier?.script.event.seq;
+    const about = {
+      game: currentSeedStr(),
+      pacing: settings.pacing,
+      moment,
+      commercialLine,
+      // From the first sight of the park, before anybody speaks, until the introductions are over.
+      opening: moment === undefined && isUntouched(onScreen) && !wasIntroduced(onScreen),
+    };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
     if (wantsNoise && onScreen === shown)
@@ -433,7 +456,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         unhurried: settings.pacing === "realistic",
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, shown, onScreen, commercialLine, settings.pacing]);
+  }, [status, shown, onScreen, commercialLine, settings.pacing, introducing]);
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
@@ -590,6 +613,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               }),
             ]}
             autoReplay={autoReplay}
+            playOfTheGame={playOfTheGame}
+            expectsPlayOfTheGame={expectsPlayOfTheGame}
             replayComing={show.replayComing}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={

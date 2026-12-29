@@ -35,8 +35,8 @@ import { createClipLibrary } from "./library";
 /** The recordings that ship, over whole games with the timing of the 3D view. */
 const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 const STARTER_BYTES = 5_000_000;
-const ORIGINAL_BYTES = 18_000_000;
-const EXTRA_BYTES = 2 * ORIGINAL_BYTES;
+const ORIGINAL_BYTES = 38_000_000;
+const EXTRA_BYTES = 36_000_000;
 /** Share of the calls that may be lost for want of a recording. */
 const SILENT = 0.03;
 

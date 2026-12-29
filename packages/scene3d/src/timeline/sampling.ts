@@ -50,7 +50,14 @@ import {
 import { flightPosition } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
 import { loadStance } from "./stance";
-import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
+import type {
+  ActorSegment,
+  ActorTrack,
+  BallSegment,
+  PitchGrip,
+  PlayScript,
+  ReachConstraint,
+} from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
@@ -470,6 +477,8 @@ export interface ActorFrame {
   hasBat: boolean;
   /** How far the throwing hand is closed on a ball: 0 without one, 1 with one in it. */
   onBall: number;
+  /** Which pitch that hand is about to throw, or has just thrown. */
+  grip?: PitchGrip;
 }
 
 /**
@@ -1009,6 +1018,12 @@ const graspAt = ({ ballInHand = [] }: ActorTrack, t: number): number =>
       smooth(clamp01(Math.min(1 - (from - t) / CLOSING, 1 - (t - to) / OPENING))),
     ),
   );
+/** The grip of the ball that the hand has taken last. Spare balls come after the game's in the list. */
+const gripAt = ({ ballInHand = [] }: ActorTrack, t: number): PitchGrip | undefined =>
+  ballInHand.reduce<readonly [from: number, grip?: PitchGrip]>(
+    (last, [from, , grip]) => (from - CLOSING <= t && from >= last[0] ? [from, grip] : last),
+    [-Infinity],
+  )[1];
 const graspBall = (pose: BodyPose, track: ActorTrack, share: number): BodyPose => {
   if (share <= 0) return pose;
   const grip = track.throws === "R" ? "gripR" : "gripL";
@@ -1296,7 +1311,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   const onBall = graspAt(track, t);
-  return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };
+  const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
+  return { root, scale, pose: graspBall(pose, track, onBall), ...holding };
 };
 
 /** Follow the observed carom after a reaction delay, never the future pickup. */

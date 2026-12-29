@@ -49,7 +49,21 @@ export const starters = (booth: Booth, state: State): BoothLine[] => {
     (style === "radio" ? deck.draw(PRE.STARTERS_RADIO, tokens, fit) : null) ??
     deck.draw(PRE.STARTERS, tokens, fit);
   const names = pbp(text, "engaged", PRIORITY.setup);
-  return [...names, ...credit(booth, state, "pregame", names)];
+  const read = credit(booth, state, "pregame", names);
+  const replies = PRE.STARTER_REPLY.filter((line) => !deck.hasTold(line));
+  if (!text || read.length || !replies.length || !deck.offers(replies, "color"))
+    return [...names, ...read];
+  const comment = deck.draw(
+    replies,
+    {},
+    {
+      by: "color",
+      maxSeconds: available - secondsFor(names) - 0.45,
+      strict: true,
+    },
+  );
+  if (comment) deck.tell(comment);
+  return [...names, ...reply(color(comment, "calm", PRIORITY.insight))];
 };
 
 const placeOf = (slot: number, size: number): keyof typeof PRE.PLACE =>
@@ -103,12 +117,18 @@ export const lineup = (booth: Booth, state: State, team: 0 | 1): BoothLine[] => 
   };
   const order = read((slot) => PRE.PLACE[placeOf(slot, size)]) ?? read(() => PRE.PLACE_SHORT);
   if (!order) return [];
-  const after = [
-    pbp(deck.draw(PRE.LINEUP_END, {}), "engaged", PRIORITY.insight),
-    reply(color(deck.draw(PRE.LINEUP_REPLY, {}, { by: "color" }), "engaged", PRIORITY.insight)),
-  ];
-  return after.reduce(
-    (said, more) => (spare([...said, ...more]) >= 0 ? [...said, ...more] : said),
-    order,
+  const end = pbp(deck.draw(PRE.LINEUP_END, {}), "engaged", PRIORITY.insight);
+  const lines = spare([...order, ...end]) >= 0 ? [...order, ...end] : order;
+  const replies = PRE.LINEUP_REPLY.filter((line) => !deck.hasTold(line));
+  const thought = deck.draw(
+    replies,
+    {},
+    {
+      by: "color",
+      maxSeconds: spare(lines) - 0.45,
+      strict: true,
+    },
   );
+  if (thought) deck.tell(thought);
+  return [...lines, ...reply(color(thought, "engaged", PRIORITY.insight))];
 };

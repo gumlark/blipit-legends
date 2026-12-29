@@ -20,6 +20,8 @@ export interface Look {
 const VETERANS = people.filter((p) => p.veteran);
 export const VETERAN_FACES: readonly string[] = VETERANS.map((p) => p.face);
 
+type Person = Pick<CharacterSpec, "id" | "kind" | "crew" | "passing">;
+
 const BARE = [0, 0, 0] as const;
 
 const finish = (id: string, face: string): Look => {
@@ -73,11 +75,18 @@ export class Casting {
     this.looks.set(id, look);
   }
 
-  lookOf({ id, kind }: Pick<CharacterSpec, "id" | "kind">): Look {
-    const known = this.looks.get(id);
+  lookOf(person: Person): Look {
+    const known = this.looks.get(person.id);
     if (known) return known;
+    // They change bases every night, so who is seen first must not decide who gets which face.
+    for (const id of [...(person.crew ?? [])].sort()) this.cast({ ...person, id });
+    return this.looks.get(person.id) ?? this.cast(person);
+  }
+
+  private cast({ id, kind, crew = [], passing }: Person): Look {
     const player = kind === "player";
-    const team = player ? teamOf(id) : kind;
+    // Neither another crew nor somebody who is never seen may take a face away from this one.
+    const team = player ? teamOf(id) : [kind, passing, ...[...crew].sort()].join();
     const used = this.usedOn(team);
     const face = chooseFace(id, player ? facesAsBefore(used) : VETERANS, used);
     const look: Look = player ? finish(id, face) : { face, tint: 1, beard: BARE };
