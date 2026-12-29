@@ -14,6 +14,8 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { writeNotices } from "./notices.mjs";
+
 /** The commit that @dimforge/rapier3d-deterministic-compat 0.21.0 was published from. */
 const COMMIT = "b716d375efc0201003f0cd9ef7168eee0b62c177";
 const BINARYEN = "134.0.0";
@@ -109,9 +111,17 @@ await build({
   outfile: join(out, "rapier.mjs"),
   plugins: [only3d],
   banner: {
-    js: `/* Rapier 0.21.0, deterministic build, Copyright 2020 Dimforge EURL, Apache License 2.0, https://github.com/dimforge/rapier/tree/${COMMIT}. Changed: added RigidBody.setAllowFastRotation. */`,
+    js: `/*! Rapier 0.21.0, deterministic build, Copyright 2020 Dimforge EURL, Apache License 2.0, https://github.com/dimforge/rapier/tree/${COMMIT}. Changed: added RigidBody.setAllowFastRotation. Licenses: https://blipit.net/licenses/rapier.txt */`,
   },
 });
 writeFileSync(join(out, "LICENSE"), license);
+writeNotices(crate, join(out, "NOTICES"));
+// Whoever gets the game gets the file, so the site offers both texts too.
+const site = join(here, "../../../public/licenses");
+mkdirSync(site, { recursive: true });
+writeFileSync(
+  join(site, "rapier.txt"),
+  `Rapier 0.21.0, Copyright 2020 Dimforge EURL. Changed: added RigidBody.setAllowFastRotation.\n\n${license}\n${readFileSync(join(out, "NOTICES"), "utf8")}`,
+);
 if (!existsSync(lock)) cpSync(join(js, "Cargo.lock"), lock);
 log(`${join(out, "rapier.mjs")}: ${(statSync(join(out, "rapier.mjs")).size / 1e6).toFixed(1)} MB`);

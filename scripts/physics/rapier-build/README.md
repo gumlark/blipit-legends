@@ -9,6 +9,7 @@ The result is the package `vendor/rapier`, [its README](../../../vendor/rapier/R
 | `build.mjs`           | Fetches Rapier at a fixed commit, applies the patch and builds one script          |
 | `fast-rotation.patch` | The only change: twelve lines that pass the switch on                              |
 | `Cargo.lock`          | The exact Rust packages, so that a later build is the same                         |
+| `notices.mjs`         | Lists the Rust packages inside, with the license texts they ask for                |
 | `check.mjs`           | Compares it with the published package, byte for byte, while the switch isn't used |
 
 ## Build it
@@ -28,7 +29,7 @@ The commit is the one that `@dimforge/rapier3d-deterministic-compat` 0.21.0 was 
 
 Rapier is Copyright 2020 Dimforge EURL, under the Apache License 2.0. The built file names the license, the commit and our change in its first line, and the full license lies beside it. Whoever ships the file has to ship both.
 
-The file also holds other Rust packages. Most may be used under the Apache License too, but some are under the MIT License only, such as bincode, libm, ordered-float, phf and slab, and the MIT License asks for its notice in every copy. Before the game ships the file, the build has to collect those notices.
+The file also holds other Rust packages. Some may be used under the MIT or Zlib License only, which ask for their notices in every copy. `notices.mjs` collects them into `vendor/rapier/NOTICES` and `public/licenses/rapier.txt` as part of the build.
 
 ## When to drop it
 

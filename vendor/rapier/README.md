@@ -15,4 +15,4 @@ A new version can change the results of games. Treat it as a change to the engin
 
 ## License
 
-Rapier is Copyright 2020 Dimforge EURL, under the [Apache License 2.0](LICENSE). The first line of `rapier.mjs` names the commit it was built from and what we changed.
+Rapier is Copyright 2020 Dimforge EURL, under the [Apache License 2.0](LICENSE). The first line of `rapier.mjs` names the commit it was built from and what we changed. [NOTICES](NOTICES) lists the other Rust packages inside, with the texts that their licenses ask for. The site offers both texts at `/licenses/rapier.txt`.

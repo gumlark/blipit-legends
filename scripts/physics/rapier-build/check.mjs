@@ -1,9 +1,8 @@
 /** With the switch off, our build has to give the same bytes as the published package. */
+import ours from "@dimforge/rapier3d-compat";
 import published from "@dimforge/rapier3d-deterministic-compat";
 import assert from "node:assert/strict";
 import { log } from "node:console";
-
-import ours from "@dimforge/rapier3d-compat";
 
 await published.init();
 await ours.init();
