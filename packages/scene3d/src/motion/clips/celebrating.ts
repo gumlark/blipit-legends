@@ -1,6 +1,9 @@
 import type { ArmGoal } from "../arms";
-import { celebratingTake, greetingArm } from "../recorded/celebrating";
+import type { ArmKey, PinnedHand } from "../clip";
+import { celebratingTake, celebratingTakes, greetingArm } from "../recorded/celebrating";
 import type { TakeKeys } from "../recorded/people";
+import { DEG } from "../vec";
+import { HANDS_ON_HIPS } from "./betweenField";
 import type { ClipBuilder } from "./shared";
 
 /** What players do about a home run, a win or a loss, all of it as real people were recorded. */
@@ -38,10 +41,38 @@ export const clap: ClipBuilder = ({ style }) => {
   return { ...take, armL, armR, loop: true, markers: {}, gripL: [[0, 0.12]], gripR: [[0, 0.12]] };
 };
 
+/** The take in which both hands go to the hips, and from when to when they rest there. */
+const ON_HIPS = { take: 0, from: 2.6, to: 9.2 };
+
+/** How high the hips are where `HANDS_ON_HIPS` was made. */
+const STANDS = 0.985;
+
+/** Hands that were on the slim hips of the person recorded hover beside a ballplayer's: put them there. */
+const onHips = (keys: TakeKeys["armL"], body: TakeKeys, hip: PinnedHand): ArmKey[] => [
+  ...keys.filter(([t]) => t < ON_HIPS.from - 0.5),
+  // They go along as the weight shifts from one leg to the other, and as the hips turn.
+  ...body.pelvis.flatMap(([t, x, y, z], i): ArmKey[] => {
+    if (t < ON_HIPS.from || t > ON_HIPS.to) return [];
+    const yaw = body.hips[i][1] * DEG;
+    const [out, up, forward] = hip.pin;
+    const [side, front] = [
+      out * Math.cos(yaw) + forward * Math.sin(yaw),
+      forward * Math.cos(yaw) - out * Math.sin(yaw),
+    ];
+    return [[t, { ...hip, pin: [x + side, up + y - STANDS, z + front] }]];
+  }),
+  ...keys.filter(([t]) => t > ON_HIPS.to + 0.6),
+];
+
 /** Hands on hips, a hung head, arms thrown open at the unfairness of it. */
 export const dejected: ClipBuilder = ({ style }) => {
   const { touch: _touch, ...take } = celebratingTake("dejected", nth(style));
-  return { ...take, loop: false, markers: {}, gripL: [[0, 0.4]], gripR: [[0, 0.4]] };
+  const { hipL, hipR } = HANDS_ON_HIPS;
+  const rests = nth(style) % celebratingTakes("dejected") === ON_HIPS.take;
+  const arms = rests
+    ? { armL: onHips(take.armL, take, hipL), armR: onHips(take.armR, take, hipR) }
+    : { armL: take.armL, armR: take.armR };
+  return { ...take, ...arms, loop: false, markers: {}, gripL: [[0, 0.4]], gripR: [[0, 0.4]] };
 };
 
 /** When the first cheer has both arms in the air. */

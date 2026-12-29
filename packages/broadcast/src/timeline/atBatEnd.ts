@@ -17,7 +17,7 @@ import { intoTheSeats } from "./intoTheSeats";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
 import type { PlunkedPart } from "./plunk";
-import { nearestPart } from "./plunk";
+import { nearestPart, staysOn } from "./plunk";
 import { GOES_DOWN, reactionTo } from "./plunkReaction";
 import { recordedPitchOf } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
@@ -85,6 +85,12 @@ const unwind = (
 const GETS_HIM = 0.02;
 
 /**
+ * Seconds that the ball stays on them. A real one is gone in a few thousandths, between two pictures
+ * at any frame rate: it would be seen a foot in front of him and then already on its way back.
+ */
+const STAYS_ON = 0.05;
+
+/**
  * Off flesh a ball has lost nearly all of its speed: it pops up a little and drops beside them,
  * toward the plate and the catcher. Off the bones of an arm or a shin it comes back out in front,
  * between their way to first and the way home from third.
@@ -141,7 +147,7 @@ const playersSee = (
 ): void => {
   const pitcher = draft.get("P");
   const looksAway = Math.max(t + SEES_IT, pitcher.idleFrom);
-  if (vary.chance(0.6)) pitcher.play("dejected", looksAway, "stand", { longest: 2.6 });
+  if (vary.chance(0.6)) pitcher.play("idle_hips", looksAway, "stand", { longest: 2.6 });
   else pitcher.play("habit_cap", looksAway, "stand");
 
   const catcher = draft.get("C");
@@ -172,15 +178,11 @@ const hitByPitch = (
     batter.sync({ motion, marker: "contact", at: cross, then: "bat_rest" });
   const gets = () => nearestPart(batter, ballAt, { from: cross - GETS_HIM, to: cross + GETS_HIM });
   // They all turn away from it alike, and that decides where it gets them.
-  const {
-    t,
-    at: body,
-    part,
-    back,
-  } = batter.rehearse(() => {
+  const plunk = batter.rehearse(() => {
     takes("bat_plunked_high");
     return gets();
   });
+  const { t, at: body, part, back } = plunk;
   const speed = Math.hypot(...ballAt(cross).map((v, i) => v - ballAt(cross - 0.02)[i])) / 0.02;
   // At high speed there is no time to get up again, and nobody lies there who has just won the game.
   const upright = hurried || event.endsGame;
@@ -189,7 +191,10 @@ const hitByPitch = (
   const out = takes(reaction);
   const pitch = draft.ball.find((s) => s.kind === "flight" && Math.abs(s.t0 - release) < 1e-6);
   if (pitch?.kind === "flight") draft.fly({ ...pitch, t1: t, to: body });
-  dropsOff(draft, { t, from: body, part, vary });
+  const leaves = t + STAYS_ON;
+  const from = staysOn(batter, plunk, leaves);
+  draft.fly(flight(t, leaves, body, from, [0, 0, 0]));
+  dropsOff(draft, { t: leaves, from, part, vary });
   draft.sound(t, "glove_catch", body, 0.6);
   // Both arms go up: the ball is dead. Nobody calls the pitch.
   callIt(draft, "ump_plate", { t: t + 0.6, call: "foul", silent: true });
