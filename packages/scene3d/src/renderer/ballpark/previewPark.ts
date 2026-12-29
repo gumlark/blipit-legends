@@ -1,5 +1,22 @@
 import { BackSide, Color, FogExp2, Mesh, type Scene, type Texture } from "three";
-import { asin, atan, clamp, log, max, mix, normalize, positionGeometry, pow, smoothstep, step, texture, uniform, varying, vec2, vec3 } from "three/tsl";
+import {
+  asin,
+  atan,
+  clamp,
+  log,
+  max,
+  mix,
+  normalize,
+  positionGeometry,
+  pow,
+  smoothstep,
+  step,
+  texture,
+  uniform,
+  varying,
+  vec2,
+  vec3,
+} from "three/tsl";
 import { MeshBasicNodeMaterial, PMREMGenerator, type WebGPURenderer } from "three/webgpu";
 
 import { contactNodes } from "../scene/contactNodes";
@@ -20,16 +37,27 @@ type Options = Omit<Parameters<CreateBallpark>[0], "renderer" | "scene">;
 function skyMaterial(photo: Texture, sky: (typeof ATMOSPHERES)["day"]) {
   const material = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
   const way = normalize(varying(positionGeometry));
-  const angle = atan(way.z,way.x).sub(Math.atan2(sky.sun.z,sky.sun.x));
-  const uv = vec2(angle.div(2*Math.PI).add(0.5),asin(clamp(way.y,0,1)).div(Math.PI/2));
-  const image = clamp(texture(photo,uv).rgb,0,0.985);
-  const knee = log(max(image.oneMinus().mul(2),vec3(0.01))).mul(-0.5).add(0.5);
-  const light = pow(mix(image,knee,step(0.5,image)).div(0.18 ** -0.3),vec3(1/1.3));
-  material.colorNode = mix(uniform(new Color(sky.fogColor)).rgb,light,smoothstep(-0.01,0.07,way.y));
+  const angle = atan(way.z, way.x).sub(Math.atan2(sky.sun.z, sky.sun.x));
+  const uv = vec2(angle.div(2 * Math.PI).add(0.5), asin(clamp(way.y, 0, 1)).div(Math.PI / 2));
+  const image = clamp(texture(photo, uv).rgb, 0, 0.985);
+  const knee = log(max(image.oneMinus().mul(2), vec3(0.01)))
+    .mul(-0.5)
+    .add(0.5);
+  const light = pow(mix(image, knee, step(0.5, image)).div(0.18 ** -0.3), vec3(1 / 1.3));
+  material.colorNode = mix(
+    uniform(new Color(sky.fogColor)).rgb,
+    light,
+    smoothstep(-0.01, 0.07, way.y),
+  );
   return material;
 }
 
-function previewLights(scene: Scene, renderer: WebGPURenderer, { quality, timeOfDay }: Options, photo: Texture | null): Lighting {
+function previewLights(
+  scene: Scene,
+  renderer: WebGPURenderer,
+  { quality, timeOfDay }: Options,
+  photo: Texture | null,
+): Lighting {
   const sky = ATMOSPHERES[timeOfDay];
   const lights = createParkLights(quality, sky);
   const before = scene.fog;
@@ -45,7 +73,7 @@ function previewLights(scene: Scene, renderer: WebGPURenderer, { quality, timeOf
   probe.dome.scale.setScalar(2.5);
   probe.dome.material.depthWrite = false;
   probe.dome.renderOrder = -10;
-  const visibleSky = photo ? new Mesh(probe.dome.geometry,skyMaterial(photo,sky)) : probe.dome;
+  const visibleSky = photo ? new Mesh(probe.dome.geometry, skyMaterial(photo, sky)) : probe.dome;
   visibleSky.renderOrder = -10;
   visibleSky.scale.copy(probe.dome.scale);
   visibleSky.frustumCulled = false;
@@ -71,9 +99,14 @@ function previewLights(scene: Scene, renderer: WebGPURenderer, { quality, timeOf
 
 /** The TV path changes the shaders. Stadium construction, visibility, pose
  * batches and the board all use the same assembly as the supported renderer. */
-export function previewPark(scene: Scene, renderer: WebGPURenderer, options: Options): Promise<Ballpark> {
+export function previewPark(
+  scene: Scene,
+  renderer: WebGPURenderer,
+  options: Options,
+): Promise<Ballpark> {
   return createPark({
-    ...options, scene,
+    ...options,
+    scene,
     drawing: {
       lights: (sky) => previewLights(scene, renderer, options, sky),
       ground: fieldNodes,

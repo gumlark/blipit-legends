@@ -29,25 +29,32 @@ OVERHEAD.position.set(0, 450, -40);
 OVERHEAD.lookAt(0, 0, -40);
 
 type Supported = Parameters<CreateBallpark>[0];
-type Options = Supported | (Omit<Supported, "renderer"> & {
-  drawing: {
-    lights: (sky: Texture | null) => Lighting;
-    ground: NonNullable<Parameters<typeof createGround>[4]>;
-    seat: () => NonNullable<Parameters<typeof createSeats>[3]>;
-    spectator: NonNullable<Parameters<typeof createCrowd>[0]["material"]>;
-    contact: () => Material;
-    stadium: SurroundingMaterials & {
-      surface: NonNullable<Parameters<typeof createSurfaces>[2]>;
-      glass: (lit: number) => Material;
-    };
-  };
-});
+type Options =
+  | Supported
+  | (Omit<Supported, "renderer"> & {
+      drawing: {
+        lights: (sky: Texture | null) => Lighting;
+        ground: NonNullable<Parameters<typeof createGround>[4]>;
+        seat: () => NonNullable<Parameters<typeof createSeats>[3]>;
+        spectator: NonNullable<Parameters<typeof createCrowd>[0]["material"]>;
+        contact: () => Material;
+        stadium: SurroundingMaterials & {
+          surface: NonNullable<Parameters<typeof createSurfaces>[2]>;
+          glass: (lit: number) => Material;
+        };
+      };
+    });
 
 export const createBallpark: CreateBallpark = (options) => createPark(options);
 
 export async function createPark(options: Options): Promise<Ballpark> {
   const { baseUrl, quality } = options;
-  const sharp = quality === "low" ? 2 : "drawing" in options ? 8 : Math.min(16, options.renderer.capabilities.getMaxAnisotropy());
+  const sharp =
+    quality === "low"
+      ? 2
+      : "drawing" in options
+        ? 8
+        : Math.min(16, options.renderer.capabilities.getMaxAnisotropy());
   const [library, photos, logos] = await Promise.all([
     loadCrowd(baseUrl, sharp),
     loadPhotos(baseUrl, sharp, options.timeOfDay),
@@ -99,7 +106,9 @@ const assemble = (
     root.add(sky);
     lighting = own(createLighting(scene, options.renderer, quality, atmosphere, sky));
   }
-  const ground = own(createGround(detail, { ...photos, logos }, design, quality !== "low", drawing?.ground));
+  const ground = own(
+    createGround(detail, { ...photos, logos }, design, quality !== "low", drawing?.ground),
+  );
   const sheet = createSignSheet(design, quality !== "low");
   own(sheet.texture);
 
@@ -140,7 +149,15 @@ const assemble = (
     }),
   );
   const around = own(
-    createSurroundings(design, atmosphere, detail, photos, builders, quality === "low" ? 0.55 : 1, drawing?.stadium),
+    createSurroundings(
+      design,
+      atmosphere,
+      detail,
+      photos,
+      builders,
+      quality === "low" ? 0.55 : 1,
+      drawing?.stadium,
+    ),
   );
 
   const surfaces = createSurfaces(detail, photos.concrete, drawing?.stadium.surface);
@@ -161,14 +178,7 @@ const assemble = (
   const seats = own(createSeats(design, quality, inStands, drawing?.seat()));
 
   const contacts = own(createContactLayer(scene, drawing?.contact()));
-  root.add(
-    lighting.group,
-    ground.group,
-    fences.group,
-    board.group,
-    around.group,
-    contacts.mesh,
-  );
+  root.add(lighting.group, ground.group, fences.group, board.group, around.group, contacts.mesh);
   root.add(...structures, windows, seats.group, crowd.group);
   scene.add(root);
   undo.push(() => scene.remove(root));

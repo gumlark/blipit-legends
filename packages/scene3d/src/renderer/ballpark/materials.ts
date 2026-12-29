@@ -1,4 +1,11 @@
-import { DoubleSide, FrontSide, type Material, MeshStandardMaterial, type Side, type Texture } from "three";
+import {
+  DoubleSide,
+  FrontSide,
+  type Material,
+  MeshStandardMaterial,
+  type Side,
+  type Texture,
+} from "three";
 
 export interface SurfaceOptions {
   roughness: number;

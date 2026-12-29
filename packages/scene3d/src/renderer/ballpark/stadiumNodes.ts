@@ -55,11 +55,17 @@ export const stadiumNodes = {
       );
       const fired = fract(sin(dot(floor(course), vec2(12.9898, 78.233))).mul(43758.5453));
       const seen = smoothstep(0.35, 0.9, max(blur.x, blur.y)).oneMinus();
-      const laid = mix(stone.mul(fired.mul(0.6).add(0.68)), vec3(0.32, 0.29, 0.25), brick.oneMinus().mul(0.7));
+      const laid = mix(
+        stone.mul(fired.mul(0.6).add(0.68)),
+        vec3(0.32, 0.29, 0.25),
+        brick.oneMinus().mul(0.7),
+      );
       material.colorNode = mix(stone, mix(stone.mul(0.95).add(0.012), laid, seen), red);
     } else {
       const flecks = texture(detail, uv().mul(0.45)).a.sub(0.5);
-      const foot = smoothstep(0, 0.45, uv().y.add(stain.mul(0.3))).mul(0.22).add(0.78);
+      const foot = smoothstep(0, 0.45, uv().y.add(stain.mul(0.3)))
+        .mul(0.22)
+        .add(0.78);
       material.colorNode = dye.mul(flecks.mul(0.55).add(stain.mul(0.9)).mul(wear).add(1)).mul(foot);
     }
     return material;
@@ -90,21 +96,26 @@ export const stadiumNodes = {
     wall.colorNode = photo.rgb.mul(tint()).mul(power > 0.8 ? 0.3 : 1);
     wall.roughnessNode = mix(0.9, 0.12, pane);
     wall.emissiveNode = vec3(1, 0.76, 0.44)
-      .mul(pane).mul(awake).mul(power * power)
-      .mul(who.mul(0.5).add(0.35)).mul(photo.g.mul(2).add(0.6));
+      .mul(pane)
+      .mul(awake)
+      .mul(power * power)
+      .mul(who.mul(0.5).add(0.35))
+      .mul(photo.g.mul(2).add(0.6));
     return wall;
   },
 
   trees(detail: Texture, night: boolean) {
     const leaves = new MeshStandardNodeMaterial({ roughness: 1, alphaTest: 0.5 });
     const p = varying(positionGeometry).add(positionWorld.mul(0.13));
-    const leaf = texture(detail, p.xy.mul(0.55)).g
-      .add(texture(detail, p.zy.mul(0.55).add(0.3)).g).mul(0.5);
+    const leaf = texture(detail, p.xy.mul(0.55))
+      .g.add(texture(detail, p.zy.mul(0.55).add(0.3)).g)
+      .mul(0.5);
     const clump = texture(detail, p.xz.mul(0.21).add(p.y.mul(0.17))).b;
     const edge = abs(dot(normalViewGeometry, positionViewDirection));
     leaves.opacityNode = max(step(0.62, edge), step(edge.oneMinus().mul(0.62), leaf));
     leaves.colorNode = vec3(night ? 0.13 : 1)
-      .mul(leaf.mul(leaf).mul(1.9).add(0.05)).mul(clump.mul(1.1).add(0.25));
+      .mul(leaf.mul(leaf).mul(1.9).add(0.05))
+      .mul(clump.mul(1.1).add(0.25));
     return leaves;
   },
 };

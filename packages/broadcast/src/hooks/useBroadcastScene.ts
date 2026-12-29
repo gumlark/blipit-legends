@@ -28,6 +28,7 @@ export type SceneStatus =
       scene: BroadcastScene;
       canvas: HTMLCanvasElement;
       backend?: string;
+      signal?: AbortSignal;
       recover?: (error: unknown) => void;
     }
   | { phase: "failed"; reason: string };
@@ -180,7 +181,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           phase: "ready",
           scene: created,
           canvas: surface,
-          ...(preview && { backend, recover: gpu ? recover : undefined }),
+          ...(preview && { backend }),
+          ...(gpu && { recover, signal: abort.signal }),
         });
       },
       (error: unknown) => {

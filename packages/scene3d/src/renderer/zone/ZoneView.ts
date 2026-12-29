@@ -1,5 +1,4 @@
 import type { Material, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import type { WebGPURenderer } from "three/webgpu";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -14,6 +13,7 @@ import {
   Vector3,
   Vector4,
 } from "three";
+import type { WebGPURenderer } from "three/webgpu";
 
 import { BALL_RADIUS } from "../../field/geometry";
 import { BOX_FRAGMENT, BOX_VERTEX, TRAIL_FRAGMENT, TRAIL_VERTEX } from "./shaders";
@@ -118,17 +118,19 @@ export class ZoneView {
     this.box.miss.value = ink(colors.ball);
     this.boxMesh = new Mesh(
       sheet(),
-      materials?.box({ ...this.shared, ...this.box }) ?? graphic(
-        { vertexShader: BOX_VERTEX, fragmentShader: BOX_FRAGMENT },
-        { ...this.shared, ...this.box },
-      ),
+      materials?.box({ ...this.shared, ...this.box }) ??
+        graphic(
+          { vertexShader: BOX_VERTEX, fragmentShader: BOX_FRAGMENT },
+          { ...this.shared, ...this.box },
+        ),
     );
     this.trailMesh = new Mesh(
       ribbon(),
-      materials?.trail({ ...this.shared, ...this.trail }) ?? graphic(
-        { vertexShader: TRAIL_VERTEX, fragmentShader: TRAIL_FRAGMENT },
-        { ...this.shared, ...this.trail },
-      ),
+      materials?.trail({ ...this.shared, ...this.trail }) ??
+        graphic(
+          { vertexShader: TRAIL_VERTEX, fragmentShader: TRAIL_FRAGMENT },
+          { ...this.shared, ...this.trail },
+        ),
     );
     this.trailMesh.renderOrder = 1;
     this.group.add(this.boxMesh, this.trailMesh);

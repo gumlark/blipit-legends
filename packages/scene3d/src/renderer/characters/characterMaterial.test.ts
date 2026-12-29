@@ -18,9 +18,12 @@ it("uses the live team artwork and photographed cloth in the native TV material"
     shown: { value: new Vector3() },
     chest: { value: new Vector3() },
   };
-  const textures = new Proxy({ leagueMark: new Texture(), clothNormal: new Texture() }, {
-    get: (target, key) => Reflect.get(target, key) ?? new Texture(),
-  }) as CharacterTextures;
+  const textures = new Proxy(
+    { leagueMark: new Texture(), clothNormal: new Texture() },
+    {
+      get: (target, key) => Reflect.get(target, key) ?? new Texture(),
+    },
+  ) as CharacterTextures;
   const kit = playerNodes.kit(
     textures,
     { map: new Texture(), inks: Array.from({ length: 4 }, () => new Color()) },
@@ -36,7 +39,13 @@ it("uses the live team artwork and photographed cloth in the native TV material"
         if ("value" in n) inputs.add(n.value);
       });
     }
-    for (const value of [team.map.value, team.shown.value, team.chest.value, textures.leagueMark, textures.clothNormal]) {
+    for (const value of [
+      team.map.value,
+      team.shown.value,
+      team.chest.value,
+      textures.leagueMark,
+      textures.clothNormal,
+    ]) {
       expect(inputs.has(value)).toBe(true);
     }
   } finally {

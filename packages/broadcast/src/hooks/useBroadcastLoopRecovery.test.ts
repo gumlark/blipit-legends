@@ -15,7 +15,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const setup = () => {
+const setup = (signal?: AbortSignal) => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   let now = 0;
   let hidden = false;
@@ -27,13 +27,12 @@ const setup = () => {
     return 1;
   });
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
-  let worker: { onmessage?: () => void };
+  let notifyWorker: (() => void) | undefined;
   vi.stubGlobal(
     "Worker",
     class {
-      onmessage?: () => void;
-      constructor() {
-        worker = this;
+      set onmessage(callback: () => void) {
+        notifyWorker = callback;
       }
       terminate = vi.fn();
     },
@@ -51,10 +50,9 @@ const setup = () => {
   const scene = { prepare: vi.fn(), measure: vi.fn(), render: vi.fn() };
   const ready = (scene: object, recover?: (error: unknown) => void) =>
     ({ phase: "ready", scene: scene as BroadcastScene, recover }) as const;
-  const hook = renderHook(
-    (status: Parameters<typeof useBroadcastLoop>[0]["status"]) =>
-      useBroadcastLoop({ director, status, camera: "auto", onFrame, playsUnseen: true }),
-    { initialProps: ready(scene, recover) },
+  const hook = renderHook<void, Parameters<typeof useBroadcastLoop>[0]["status"]>(
+    (status) => useBroadcastLoop({ director, status, camera: "auto", onFrame, playsUnseen: true }),
+    { initialProps: { ...ready(scene, recover), signal } },
   );
   return {
     ...hook,
@@ -71,7 +69,7 @@ const setup = () => {
     background() {
       hidden = true;
       now += 500;
-      worker.onmessage?.();
+      notifyWorker?.();
       vi.advanceTimersByTime(500);
       hidden = false;
     },
@@ -106,6 +104,24 @@ it.each(["prepare", "measure", "render"] as const)(
     tv.unmount();
   },
 );
+
+it("retires every clock immediately if the graphics device is lost between frames", () => {
+  const device = new AbortController();
+  const tv = setup(device.signal);
+  tv.tick();
+  device.abort();
+  tv.background();
+  tv.tick(2000);
+  expect(tv.advance.mock.calls).toEqual([[0.016]]);
+  expect(tv.onFrame).toHaveBeenCalledOnce();
+  expect(tv.recover).not.toHaveBeenCalled();
+  expect(visitFailed).not.toHaveBeenCalled();
+
+  tv.rerender(tv.ready(tv.scene));
+  tv.tick();
+  expect(tv.advance.mock.calls).toEqual([[0.016], [0.016]]);
+  tv.unmount();
+});
 
 it("does not treat director or post-frame failures as graphics loss", () => {
   const tv = setup();

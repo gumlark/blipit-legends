@@ -173,17 +173,21 @@ export class BroadcastScene {
     this.scene = scene;
     this.finish = !("isWebGPURenderer" in renderer)
       ? PictureFinish.create(renderer, options.quality)
-      : preview?.finish() ?? null;
+      : (preview?.finish() ?? null);
     // One picture takes several passes; count them together.
     renderer.info.autoReset = false;
     const ball = () => (preview ? preview.ball(scene) : new BallView(scene));
     this.ball = ball();
     this.spares = Array.from({ length: SPARE_BALLS }, ball);
     this.bat = new LooseBat(scene, options.playerLooks);
-    this.zone = new ZoneView(scene, {
-      strike: theme.colors.bsoStrike,
-      ball: theme.colors.bsoBall,
-    }, preview?.zone);
+    this.zone = new ZoneView(
+      scene,
+      {
+        strike: theme.colors.bsoStrike,
+        ball: theme.colors.bsoBall,
+      },
+      preview?.zone,
+    );
     this.actors = new ActorPool(
       scene,
       library,

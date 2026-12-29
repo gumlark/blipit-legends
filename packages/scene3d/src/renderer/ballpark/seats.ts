@@ -9,7 +9,6 @@ import {
   Sphere,
   Vector3,
 } from "three";
-
 import type { MeshStandardNodeMaterial } from "three/webgpu";
 
 import type { QualityLevel } from "../types";
@@ -110,7 +109,12 @@ const seatMaterial = (): MeshStandardMaterial => {
   return material;
 };
 
-export const createSeats = (design: ParkDesign, quality: QualityLevel, light = 1, material: MeshStandardMaterial | MeshStandardNodeMaterial = seatMaterial()) => {
+export const createSeats = (
+  design: ParkDesign,
+  quality: QualityLevel,
+  light = 1,
+  material: MeshStandardMaterial | MeshStandardNodeMaterial = seatMaterial(),
+) => {
   const seats = buildSeats();
   const places = new Float32Array(seats.length * 4);
   const ranges = SECTIONS.map(() => ({ start: 0, count: 0 }));

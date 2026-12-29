@@ -86,7 +86,10 @@ it("replaces a lost device once, using a fresh canvas and the same game inputs",
   const { result, unmount } = renderHook(() => useBroadcastScene(options()));
   await waitFor(() => expect(result.current).toMatchObject(ready("WebGPU · simplified TV")));
   const lost = mocks.open.mock.calls[0][1];
-  act(() => { lost(); lost(); });
+  act(() => {
+    lost();
+    lost();
+  });
   await waitFor(() => expect(result.current).toMatchObject(ready("WebGL 2 · fallback")));
   const [[gpu], [gl, parts]] = mocks.create.mock.calls;
   expect(gl.canvas).not.toBe(gpu.canvas);

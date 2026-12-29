@@ -9,7 +9,12 @@ import { FrameBudget } from "./frameBudget";
 
 type LoopStatus =
   | { phase: "sound" | "loading" | "failed" }
-  | { phase: "ready"; scene: BroadcastScene; recover?: (error: unknown) => void };
+  | {
+      phase: "ready";
+      scene: BroadcastScene;
+      signal?: AbortSignal;
+      recover?: (error: unknown) => void;
+    };
 
 interface LoopOptions {
   director: Director;
@@ -68,7 +73,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
-    const { scene } = status;
+    const { scene, signal } = status;
+    if (signal?.aborted) return;
     let last = performance.now();
     let visited = last;
     const budget = new FrameBudget();
@@ -174,11 +180,14 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     const stop = () => {
       if (stopped) return;
       stopped = true;
+      signal?.removeEventListener("abort", stop);
       overdue.current = () => {};
       cancelAnimationFrame(frame);
       window.clearInterval(hidden);
       document.removeEventListener("visibilitychange", onVisibility);
     };
+    // Device loss may arrive between frames, before React replaces the scene.
+    signal?.addEventListener("abort", stop, { once: true });
     return stop;
   }, [director, status]);
 

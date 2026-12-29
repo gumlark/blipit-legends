@@ -78,7 +78,13 @@ const triangles = (crowd: ReturnType<typeof open>, set: 0 | 1 = 0): number =>
 it("feeds the same sections, pose pairs, props and walking paths to both TV materials", async () => {
   const { spectatorNodes } = await import("./spectatorNodes");
   const gl = open("medium");
-  const gpu = createCrowd({ library, quality: "medium", teams, identity: "x", material: spectatorNodes });
+  const gpu = createCrowd({
+    library,
+    quality: "medium",
+    teams,
+    identity: "x",
+    material: spectatorNodes,
+  });
   try {
     for (const [n, camera] of [pitching, followingToLeft, nearStands].entries()) {
       gl.update(n, camera);

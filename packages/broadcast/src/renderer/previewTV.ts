@@ -1,8 +1,8 @@
 import { playerNodes } from "@blipit/scene3d/renderer/ballpark/previewNodes";
 import { previewPark } from "@blipit/scene3d/renderer/ballpark/previewPark";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
-import { createNodeFinish } from "@blipit/scene3d/renderer/finish/NodeFinish";
 import { installFilm } from "@blipit/scene3d/renderer/finish/nodeFilm";
+import { createNodeFinish } from "@blipit/scene3d/renderer/finish/NodeFinish";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import { baseballShape } from "@blipit/scene3d/renderer/scene/baseball";
 import { sewnBall } from "@blipit/scene3d/renderer/scene/sewnBall";
@@ -61,7 +61,8 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
           kit: (...args) => moving(playerNodes.kit(...args)),
           skin: (...args) => moving(playerNodes.skin(...args)),
         }),
-      ball: (scene: Scene) => new BallView(scene, new Mesh(baseballShape().clone(), moving(sewnBall()))),
+      ball: (scene: Scene) =>
+        new BallView(scene, new Mesh(baseballShape().clone(), moving(sewnBall()))),
       verify,
     };
   } catch (error) {

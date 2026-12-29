@@ -26,7 +26,8 @@ it.each(["stripes", "checker", "diamond"] as const)(
         expect(mesh.geometry.getAttribute("position").array).toEqual(
           original.geometry.getAttribute("position").array,
         );
-        if (!mesh.castShadow) expect((mesh.material as MeshStandardNodeMaterial).normalNode).toBeTruthy();
+        if (!mesh.castShadow)
+          expect((mesh.material as MeshStandardNodeMaterial).normalNode).toBeTruthy();
       }
     } finally {
       gl.dispose();

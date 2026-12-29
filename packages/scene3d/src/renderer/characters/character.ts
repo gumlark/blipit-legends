@@ -1,10 +1,10 @@
 import {
   type BufferGeometry,
   Group,
+  type Material,
   MathUtils,
   Matrix4,
   Mesh,
-  type Material,
   Quaternion,
   SkinnedMesh,
   Sphere,
