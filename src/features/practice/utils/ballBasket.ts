@@ -139,8 +139,10 @@ export const createBasket = (
     },
     refill() {
       // Those that bounced out are picked up and thrown again.
-      for (const body of bodies) if (!isIn(body)) world.removeRigidBody(body);
+      // A body that is gone can't be asked where it is, so they are told apart first.
+      const outside = bodies.filter((body) => !isIn(body));
       bodies = bodies.filter(isIn);
+      for (const body of outside) world.removeRigidBody(body);
       coming = holds - bodies.length;
       isStill = false;
     },

@@ -242,9 +242,12 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   });
   const fullscreen = useFullscreen(stage);
 
-  const finger = React.useRef<{ id: number; y: number; hasFlicked?: true; isDrawn?: true } | null>(
-    null,
-  );
+  const finger = React.useRef<{
+    id: number;
+    y: number;
+    hasFlicked?: true;
+    isDrawn?: true | undefined;
+  } | null>(null);
   /** Says whether the bat came round. */
   const swing = (stamp: number, control: Control): boolean => {
     if (paused || status.phase !== "ready" || round.skip()) return false;
@@ -334,6 +337,10 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     if (current?.id !== pointerId) return;
     // Until the crack, or until the bat has missed. The rest of the way says nothing any more.
     if (current.isDrawn && round.isSwinging) swipe.current?.move(clientX, clientY);
+    else if (current.isDrawn) {
+      current.isDrawn = undefined;
+      swipe.current?.end();
+    }
     const way = current.hasFlicked ? null : flicked(current.y - clientY);
     if (!way) return;
     round.steer(way);

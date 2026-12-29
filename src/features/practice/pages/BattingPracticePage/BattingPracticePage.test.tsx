@@ -257,9 +257,15 @@ describe("batting", () => {
     finger("pointerMove", 295);
     const drawn = line();
     expect(drawn).not.toBe("");
+    // Long decided, and the bat is still on its way.
+    play(0.05);
+    finger("pointerMove", 200);
+    expect(line().length).toBeGreaterThan(drawn.length);
+    const until = line();
     play(0.3);
     finger("pointerMove", 100);
-    expect(line()).toBe(drawn);
+    expect(line()).toBe(until);
+    await waitFor(() => expect(line()).toBe(""), { timeout: 2000 });
   });
 
   it("moves the Swing button to the left and remembers it", async () => {
