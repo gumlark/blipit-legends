@@ -11,10 +11,12 @@ const format = (text, ...values) => text.replace(/\{(\d+)\}/g, (_, i) => values[
 /** Fills in the few GitHub expressions that these workflows use, which JavaScript reads the same. */
 const fill = (text, github) =>
   text.replace(/\$\{\{ (.+?) \}\}/g, (_, code) =>
-    new Function("github", "format", `return ${code.replace(/(?<=\w)\.(?=[a-z])/g, "?.")}`)(
-      github,
-      format,
-    ),
+    new Function(
+      "github",
+      "format",
+      "contains",
+      `return ${code.replace(/(?<=\w)\.(?=[a-z])/g, "?.")}`,
+    )(github, format, (text = "", part) => text.includes(part)),
   );
 
 /** The runs that a new run replaces or waits for, and whether it cancels them. */
@@ -84,6 +86,24 @@ test("on master a running run finishes, and only the newest one waits for it", (
     assert.equal(group, concurrency(file, push(3)).group, file);
     assert.equal(cancels, false, file);
     assert.equal(concurrency(file, updated).cancels, true, file);
+  }
+});
+
+test("a later merge doesn't stop or replace the checks of a release", () => {
+  const merge = (sha, branch) => ({
+    ...push(2),
+    sha,
+    event: { head_commit: { message: `Merge pull request #1 from o/${branch}\n\nA title` } },
+  });
+  for (const file of ["ci.yml", "lint.yml", "playwright-e2e.yml"]) {
+    const release = concurrency(file, merge("a1", "release/1.2.0")).group;
+    assert.notEqual(release, concurrency(file, merge("b2", "claude/bats")).group, file);
+    assert.notEqual(release, concurrency(file, merge("b2", "release/1.3.0")).group, file);
+    assert.equal(
+      concurrency(file, merge("b2", "claude/bats")).group,
+      concurrency(file, merge("c3", "claude/hats")).group,
+      file,
+    );
   }
 });
 

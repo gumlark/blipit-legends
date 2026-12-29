@@ -13,7 +13,7 @@ import {
 /** Vertices that share a position, so shading stays smooth across texture seams. */
 const welds = new WeakMap<PartGeometry, Uint32Array>();
 
-const weldOf = (part: PartGeometry): Uint32Array => {
+export const weldOf = (part: PartGeometry): Uint32Array => {
   const known = welds.get(part);
   if (known) return known;
   const seen = new Map<string, number>();
@@ -29,7 +29,11 @@ const weldOf = (part: PartGeometry): Uint32Array => {
   return weld;
 };
 
-const faceted = (position: Float32Array, index: Uint16Array, weld: Uint32Array): Float32Array => {
+export const faceted = (
+  position: Float32Array,
+  index: Uint16Array,
+  weld: Uint32Array,
+): Float32Array => {
   const sum = new Float32Array(position.length);
   for (let t = 0; t < index.length; t += 3) {
     const a = index[t] * 3;

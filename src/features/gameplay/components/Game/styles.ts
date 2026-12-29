@@ -134,6 +134,10 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   padding-bottom: calc(${({ theme }) => theme.spacing.xxl} + ${NOTICE});
   margin: 0 auto;
 
+  &:focus {
+    outline: none;
+  }
+
   ${mq.tablet} {
     height: ${({ theme }) => theme.sizes.page};
     /* Scrolls when the controls, the field and the stats do not fit at once. */
@@ -380,5 +384,15 @@ export const LogPanel = styled.div`
     padding-bottom: env(safe-area-inset-bottom);
     box-shadow: 0 -6px 12px ${({ theme }) => theme.colors.shadowDark};
     z-index: 10;
+  }
+`;
+
+/** Two buttons beside a note: next to each other, or below each other on a phone. */
+export const NoteActions = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.sm};
+
+  ${mq.mobile} {
+    flex-direction: column;
   }
 `;

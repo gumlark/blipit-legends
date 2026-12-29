@@ -11,6 +11,7 @@ import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
 import { promo } from "./promos";
+import { breakThought } from "./thoughts";
 import type { Tokens } from "./tokens";
 import { flag, viewTokens } from "./tokens";
 import { buildView } from "./view";
@@ -46,7 +47,7 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
     const id = order[(presented.batterIndex[next] + i) % Math.max(1, order.length)];
     return id ? spokenPlayer(presented, next, id) : null;
   });
-  const quiet = runs === 0 && reached.length === 0 && inning <= 9;
+  const quiet = reached.length === 0 && inning <= 9 && booth.memory.inOrder(next);
   const recap = runs > 0 ? BREAK.HALF_RUNS : quiet ? BREAK.HALF_IN_ORDER : BREAK.HALF_EMPTY;
   const coming = spokenTeam(presented.teamLabels[next]);
   const ahead: Tokens = {
@@ -93,26 +94,26 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
       ? [BREAK.TIED_BREAK]
       : []),
     ...(presented.inning > 4 && away + home === 0 ? [BREAK.SCORELESS_BREAK] : []),
-    // An error isn't in the play log, so count who came up as well as who got on.
-    ...(quiet &&
-    booth.memory.retiredInARow(next) >= 3 &&
-    booth.memory.battersThisHalf() === 3 &&
-    likesQuiet(presented)
-      ? [BREAK.QUIET_BREAK]
-      : []),
+    ...(quiet && likesQuiet(presented) ? [BREAK.QUIET_BREAK] : []),
   ].filter((line) => !deck.hasTold(line));
-  if (!ideas.some((idea) => deck.offers([idea], "color"))) return [...summary, ...nextUp];
+  const spare = booth.available - secondsFor([...summary, ...nextUp]) - 0.9;
   const thought = deck.draw(
     ideas,
     {},
     {
       by: "color",
-      maxSeconds: booth.available - secondsFor([...summary, ...nextUp]) - 0.9,
+      maxSeconds: spare,
       strict: true,
     },
   );
   if (thought) deck.tell(thought);
-  return [...summary, ...reply(color(thought, "calm", PRIORITY.insight)), ...nextUp];
+  const jim = thought
+    ? color(thought, "calm", PRIORITY.insight)
+    : // Now and then a break is only the crowd, more often with a picture to look at.
+      deck.roll("thought") < (booth.style === "radio" ? 0.85 : 0.6)
+      ? breakThought(booth, presented, spare)
+      : [];
+  return [...summary, ...reply(jim), ...nextUp];
 };
 
 export const stretch = (booth: Booth): BoothLine[] => {

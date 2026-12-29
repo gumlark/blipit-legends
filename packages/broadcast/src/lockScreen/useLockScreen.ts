@@ -21,7 +21,7 @@ interface Options {
 }
 
 /**
- * Keeps radio playing with the phone locked, and puts the score, play and pause wherever the
+ * Keeps the announcers going with the phone locked, and puts the score, play and pause wherever the
  * browser shows what is playing: a lock screen, the notifications, a floating window.
  */
 export const useLockScreen = (options: Options): void => {

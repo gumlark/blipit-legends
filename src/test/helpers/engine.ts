@@ -84,6 +84,7 @@ export const makeIdleKeeper = (id = "game"): GameKeeper => ({
   keep: () => {},
   flush: async () => true,
   isGone: () => false,
+  isTaken: () => false,
   exists: async () => true,
   position: () => null,
   stop: async () => {},

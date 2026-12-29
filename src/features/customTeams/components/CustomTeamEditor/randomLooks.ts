@@ -1,7 +1,8 @@
-import { drawKit, PLAYER_FACES } from "@blipit/league";
+import { BEARD_STYLES, drawKit, HAIR_STYLES, PLAYER_FACES } from "@blipit/league";
 
 import type { PlayerLook } from "@storage/types";
 
+import { HAIR_COLORS, OWN_FACE, withFeatures } from "./featureChoices";
 import type { LookPart } from "./playerParts";
 
 type Options = {
@@ -24,13 +25,31 @@ const randomFace = (own: string, taken: readonly string[], random: () => number)
   ).face;
 };
 
+/** Players' natural colors. Gray is for whoever picks it. */
+const NATURAL = HAIR_COLORS.filter(({ label }) => label !== "Gray");
+
+const randomHair = (look: PlayerLook, random: () => number): PlayerLook =>
+  withFeatures(look, {
+    hair: pick(HAIR_STYLES, random),
+    hairLength: Math.round(random() * 20) / 20,
+    hairColor: pick(NATURAL, random).value,
+    // Every other player is clean-shaven or nearly so.
+    beard: random() < 0.4 ? "shaved" : pick(BEARD_STYLES, random),
+    beardColor: undefined,
+  });
+
 /** One part of a look, rolled. Only for looks, which no game's dice depend on. */
 export const rolled = (
   look: PlayerLook,
   part: LookPart,
   { taken = [], random = Math.random }: Options = {},
 ): PlayerLook => {
-  if (part === "face") return { ...look, face: randomFace(look.face, taken, random), tint: 1 };
+  if (part === "face") {
+    // The new face brings its own eyes and nose. Hair and beard have a roll of their own.
+    const { face } = look;
+    return withFeatures({ ...look, face: randomFace(face, taken, random), tint: 1 }, OWN_FACE);
+  }
+  if (part === "hair") return randomHair(look, random);
   if (part === "gear") return { ...look, ...drawKit(`roll:${random()}`) };
   const rounded = (value: number) => Math.round(value * 100) / 100;
   return {
