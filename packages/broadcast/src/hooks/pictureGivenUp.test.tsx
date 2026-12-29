@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { makeState } from "@test/testHelpers";
@@ -36,12 +36,41 @@ it("lets the page go on without its canvas when a phone takes the graphics away"
   });
   const looks = teamLooks(makeState());
   const rest = { looks, identity: "park", timeOfDay: "day", state: () => makeState() };
-  const { container, unmount } = render(
-    <Stage options={{ ...rest, settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "tv" } }} />,
-  );
+  const options = { ...rest, settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "tv" } };
+  const { container, unmount } = render(<Stage options={options} />);
   await waitFor(() => expect(screen.getByText("ready")).toBeVisible(), { timeout: 20_000 });
   act(() => lose());
   expect(screen.getByText("No picture")).toBeVisible();
   expect(container.querySelector("canvas")).toBeNull();
   unmount();
+}, 30_000);
+
+it("starts again only when it is asked to", async () => {
+  const lost: (() => void)[] = [];
+  const dispose = vi.fn();
+  vi.spyOn(BroadcastScene, "create").mockImplementation(async ({ onContextLost }) => {
+    lost.push(onContextLost);
+    return {
+      ...{ dispose, setResolution: vi.fn(), setReducedMotion: vi.fn() },
+    } as unknown as BroadcastScene;
+  });
+  const canvas = { current: document.body.appendChild(document.createElement("canvas")) };
+  const at = (attempt: number) =>
+    ({
+      ...{ canvas, attempt, identity: "park", timeOfDay: "day", looks: teamLooks(makeState()) },
+      ...{ state: () => makeState(), settings: DEFAULT_BROADCAST_SETTINGS },
+    }) as unknown as Parameters<typeof useBroadcastScene>[0];
+  const { result, rerender, unmount } = renderHook(useBroadcastScene, { initialProps: at(0) });
+  const isReady = () => waitFor(() => expect(result.current.phase).toBe("ready"));
+  await isReady();
+  act(() => lost[0]!());
+  rerender(at(0));
+  expect(result.current.phase).toBe("failed");
+  expect(canvas.current.isConnected).toBe(true);
+  rerender(at(1));
+  await isReady();
+  expect(lost).toHaveLength(2);
+  expect(dispose).toHaveBeenCalledOnce();
+  unmount();
+  expect(canvas.current.isConnected).toBe(true);
 }, 30_000);

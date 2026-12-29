@@ -1,3 +1,4 @@
+import type { LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { NetHit } from "@blipit/scene3d/field/practiceNets";
 import {
@@ -573,6 +574,12 @@ export class BroadcastScene {
   /** The net of the cage or the pitcher's screen, `since` seconds after a ball flew into it. */
   pushNet(hit: Pick<NetHit, "at" | "way"> | null, since: number): void {
     this.gear?.push(hit, since);
+  }
+
+  /** The balls that are still in the basket beside the pitcher. */
+  fillBasket(balls: readonly LooseBall[]): void {
+    this.gear?.fill(balls);
+    this.invalidate();
   }
 
   /** Free view back to where it starts, behind home plate. Does nothing in other views. */
