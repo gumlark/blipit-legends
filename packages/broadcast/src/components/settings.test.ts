@@ -11,7 +11,6 @@ import {
   DEFAULT_BROADCAST_SETTINGS,
   effectiveVolume,
   goesOnUnseen,
-  needsNoPicture,
   nextCamera,
   type Presentation,
   presentationFor,
@@ -122,13 +121,6 @@ describe("broadcast settings", () => {
       expect(goesOnUnseen(off, "neural")).toBe(false);
     },
   );
-
-  it("asks for a floating picture with the television's calls, not with the radio's", () => {
-    const tv: BroadcastSettings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "television" };
-    expect(needsNoPicture(tv)).toBe(false);
-    expect(needsNoPicture({ ...tv, commentary: "radio" })).toBe(true);
-    expect(needsNoPicture({ ...tv, watching: "radio" })).toBe(true);
-  });
 
   it("goes on behind another app on the radio, whoever talks, but never from a seat", () => {
     const radio = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const };

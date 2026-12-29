@@ -98,6 +98,8 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Cameras perfectly still, too many cuts                  | `regressions/telecast`                                           |
 | Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                                    |
 | "FINAL/10" touches the score on phones                  | `e2e/tests/broadcast.spec.ts`                                    |
+| The pop-out stops opening by itself after radio         | `e2e/tests/broadcast-watch`, `lockScreen/useLockScreen`          |
+| The pop-out and the page both show the picture          | `e2e/tests/broadcast-watch`                                      |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                                     |
 | Radio stops with the phone locked or in another app     | `lockScreen/useLockScreen`                                       |
 | The same in a continued game, before anybody has spoken | `recorded/recorded`, `e2e/tests/broadcast-watch`                 |

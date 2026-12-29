@@ -15,6 +15,8 @@ interface Options {
   playsUnseen: boolean;
   /** A floating window is open. Its play and pause button is this same one. */
   floating: boolean;
+  /** The browser may open that window when the viewer leaves the page. */
+  floatsOnLeaving?: boolean;
   paused: boolean;
   onPausedChange: (paused: boolean) => void;
   text: LockScreenText;
@@ -25,23 +27,28 @@ interface Options {
  * browser shows what is playing: a lock screen, the notifications, a floating window.
  */
 export const useLockScreen = (options: Options): void => {
-  const { playsUnseen, floating, paused, onPausedChange, text } = options;
-  const active = playsUnseen || floating;
+  const { playsUnseen, floating, floatsOnLeaving = false, paused, onPausedChange, text } = options;
+  // Once the silent recording has played, Chrome takes its end for the end of all sound here, and
+  // no longer opens the window. So it goes on for as long as the window might be wanted.
+  const recording = React.useRef(false);
+  recording.current = playsUnseen || (recording.current && floatsOnLeaving);
+  const playsOn = recording.current;
+  const active = playsOn || floating;
   const latest = React.useRef(onPausedChange);
   latest.current = onPausedChange;
   const player = React.useRef<BackgroundPlayer | null>(null);
 
   React.useEffect(() => {
-    if (!playsUnseen) return;
+    if (!playsOn) return;
     const created = createBackgroundPlayer((playing) => latest.current(!playing));
     player.current = created;
     return () => {
       player.current = null;
       created.dispose();
     };
-  }, [playsUnseen]);
+  }, [playsOn]);
 
-  React.useEffect(() => player.current?.setPlaying(!paused), [playsUnseen, paused]);
+  React.useEffect(() => player.current?.setPlaying(!paused), [playsOn, paused]);
 
   React.useEffect(() => {
     const media = navigator.mediaSession;
