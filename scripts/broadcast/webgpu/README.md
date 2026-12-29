@@ -11,11 +11,11 @@ With the repository's usual Node 24 and Yarn dependencies available, use these c
 
 ```sh
 yarn tsc -p scripts/broadcast/webgpu/tsconfig.json
-node --test scripts/broadcast/webgpu/camera.test.mjs scripts/broadcast/webgpu/comparison.test.mjs
+node --test scripts/broadcast/webgpu/camera.test.mjs scripts/broadcast/webgpu/comparison.test.mjs scripts/broadcast/webgpu/clip.test.mjs
 yarn vite --config scripts/broadcast/webgpu/vite.config.mjs
 ```
 
-The pilot's strict no-emit check covers all pilot TypeScript and the three JavaScript modules used
+The pilot's strict no-emit check covers all pilot TypeScript and the four JavaScript modules used
 by the browser. The root type check and the photo-booth job skip these files. Run the pilot
 commands separately. The Node tests cover synthetic loss sequences, contact tolerances,
 shadow clipping and frame accounting.
@@ -132,6 +132,53 @@ when available. A matching launch origin alone cannot establish contact with the
    revision separately for production impact. Verify Classic still precaches just one integrity-
    checked Rapier chunk (5 MiB limit), no optional 3D files, and run the existing offline physics
    and broadcast tests before any integration.
+
+## Native clip capture
+
+The clip is a separate developer entry, independent of the live page and its 720p timing loop.
+It produces only the **24-second reduced-scene segment** of the 30-second comparison. The
+coordinator supplies frames 0–179 from the full broadcast. The segment's own timestamps start
+at zero. The JSONL file uses absolute frame numbers and seconds in the assembled comparison.
+
+| Absolute frames | Moment | Lens | Light |
+| --- | --- | --- | --- |
+| 180–299 | Pitch | Play | Day |
+| 300–419 | Bat | Fixed close-up | Day |
+| 420–539 | Run | Moving camera | Sunset |
+| 540–659 | Catch | Play | Night |
+| 660–779 | Force | Fixed close-up | Night |
+| 780–899 | Bounce | Ball detail | Sunset |
+
+Each shot has 120 frames. At index `j`, offset is `(j - 60) / 12` ticks. The anchor is always
+frame 60 within the shot. At 30 fps this plays at 1/20 speed. The original bounce sequence
+number is retained, even when the landing is from a separate play. The renderer uses the
+same 27° lens, medium actors and medium lighting on both paths.
+
+Use only during the coordinated graphics slot. The caller owns the process guard, the pilot
+Vite server, a new Playwright page for each path, timeout and cleanup. Require 9 GiB physical
+and commit available to start and retain 7 GiB throughout. Close each page even on failure.
+With the isolated loopback server already running, call the following once per path, serially.
+
+```js
+import { encodeClip } from "./scripts/broadcast/webgpu/encode-clip.mjs";
+
+const { video, report, info } = await encodeClip({ page, origin, mode, output });
+```
+
+`origin` is the local HTTP origin on 127.0.0.1, `output` an existing scratch directory,
+and `mode` either `gpu` or `forced`. The encoder creates a new directory and refuses to
+overwrite an existing run. Check 3840 × 2160 first, then 2560 × 1440, 1920 × 1080 and 1280 × 720.
+Hardware limits cap the chosen width. A buffer or allocation failure needs a fresh page with
+a lower `ceiling` and a recorded reason. Never rescale. Keep the native dimensions on the
+delivered file. A backend change, device error or invalid clock cancels the run.
+
+The audit checks each frame's native texture or WebGL buffer, canvas, Three.js dimensions and
+PNG header. Inspect the JSONL header for backend, adapter, resolution and scene omissions.
+Redacted adapter details are inconclusive. Review projected ball position separately from
+visible contact. A ball inside the camera frustum can still be hidden. Inspect cuts and anchors
+visually. The encoder sends one PNG at a time to ffmpeg, with no image files. It sets CRF 15
+and checks H.264, BT.709, yuv420p, frame count, duration and frame rate. There is no
+audio. Capture speed includes readback and encoding and cannot establish real-time performance.
 
 ## Limits and choices
 
