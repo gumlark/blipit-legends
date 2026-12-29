@@ -20,10 +20,11 @@ DIGITS = "oh one two three four five six seven eight nine ten eleven twelve".spl
 ORDINALS = "- first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split()
 FACTS = {*DIGITS, *ORDINALS, "top", "bottom", "middle", "end", "left", "right", "center", "corners", "loaded",
          "no", "not", "nobody", "nothing", "never", "in", "out", "outs", "safe", "tied", "ball", "strike", "foul"}
-SAME = {"homerun": "home run", "ok": "okay", "0h": "oh", "whoo": "woo", "o": "oh", "zero": "oh"}
+SAME = {"homerun": "home run", "ok": "okay", "0h": "oh", "whoo": "woo", "o": "oh", "zero": "oh", "ninety": "nine oh"}
 
 
 ALIKE = {"owen won": "oh and one", "owen one": "oh and one", "for shung": "for xiong", "owing to": "oh and two", "send foul": "sent foul",
+         "dug outs": "dugouts", "thinking too here": "thinking two here",
          "scent foul": "sent foul", "outta": "out of", "missus": "misses",
          "o1": "oh one", "o2": "oh two",
          "comes wynn": "comes nguyen", "right is ": "wright is ", "here's zealus": "here's ellis",
