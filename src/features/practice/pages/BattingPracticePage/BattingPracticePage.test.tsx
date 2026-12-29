@@ -239,8 +239,11 @@ describe("batting", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     fireEvent.click(screen.getByRole("button", { name: "Left" }));
     expect(localStorage.getItem("practiceButton")).toBe('"left"');
-    const controls = screen.getByTestId("swing-button").parentElement!;
-    expect(getComputedStyle(controls).flexDirection).toBe("row-reverse");
+    const button = screen.getByTestId("swing-button");
+    expect(getComputedStyle(button.parentElement!).flexDirection).toBe("row-reverse");
+    // The free space is on its other side, so that it stands at the left edge.
+    expect(getComputedStyle(button).marginInlineEnd).toBe("auto");
+    expect(getComputedStyle(button).marginInlineStart).not.toBe("auto");
   });
 
   it("swings with Space after a pitch type was picked with the mouse", async () => {

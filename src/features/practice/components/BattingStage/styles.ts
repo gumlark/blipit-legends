@@ -109,6 +109,11 @@ export const Controls = styled.div<{ $isLeft: boolean }>`
   > * {
     pointer-events: auto;
   }
+
+  /* Swing keeps to its edge, also while it is the only thing here. */
+  > :last-child {
+    ${({ $isLeft }) => ($isLeft ? "margin-inline-end" : "margin-inline-start")}: auto;
+  }
 `;
 
 /** Names the keys in one quiet line in the middle. */
@@ -159,7 +164,6 @@ export const Choice = styled.button`
 
 /** The picture shows through. Its colors change at once: fading over 3D made pictures drop. */
 export const SwingButton = styled.button<{ $isOff: boolean }>`
-  margin-inline-start: auto;
   width: 104px;
   height: 104px;
   background: color-mix(in srgb, ${({ theme }) => theme.colors.bgVoid} 38%, transparent);
