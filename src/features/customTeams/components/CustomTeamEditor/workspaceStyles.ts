@@ -1,5 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
-import styled, { css } from "styled-components";
+import styled, { createGlobalStyle, css } from "styled-components";
 
 export { SrOnly } from "@feat/broadcast/components/shared.styles";
 
@@ -96,28 +96,32 @@ export const Picture = styled.div<{ $layout: Layout }>`
   }
 `;
 
-/** Room above and below for the picture and the bars, which would cover what has focus. */
-const clearOfTheBars = css`
-  :is(button, input, select, a, h2) {
-    scroll-margin: 240px 0 150px;
-  }
+/**
+ * Room above and below for the picture and the bars, which would cover what has focus. It is on
+ * whatever scrolls: Chromium doesn't always scroll for a margin on the field itself.
+ */
+export const roomForTheBars = css`
+  --bars-below: calc(${({ theme }) => theme.sizes.bottomRoom} + 70px);
+  /* Also while the notice of a new version sets its own room on the page. */
+  scroll-padding: 240px 0 var(--bars-below) !important;
 
   ${mq.twoColumns} {
-    :is(button, input, select, a, h2) {
-      scroll-margin: 16px 0 130px;
-    }
+    scroll-padding-top: 16px !important;
   }
 
   ${mq.desktop} {
-    :is(button, input, select, a, h2) {
-      scroll-margin: 24px 0 150px;
-    }
+    scroll-padding-top: 24px !important;
+  }
+`;
+
+/** From 769px up the page itself scrolls. */
+export const PageRoom = createGlobalStyle`
+  html {
+    ${roomForTheBars}
   }
 `;
 
 export const Side = styled.div`
-  ${clearOfTheBars}
-
   &:empty {
     display: none;
   }
@@ -128,8 +132,6 @@ export const Side = styled.div`
 `;
 
 export const Main = styled.div`
-  ${clearOfTheBars}
-
   ${mq.desktop} {
     grid-area: main;
   }

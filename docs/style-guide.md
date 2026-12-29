@@ -215,7 +215,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 
 ### Bars at the bottom
 
-- Leave `theme.sizes.bottomRoom` free below a page's content. It covers the sound bar and, while it is open, the notice of a new version (`UpdateBanner` sets `--update-notice-height`). Use it for `scroll-padding-bottom` as well, so that the keyboard's focus never hides behind them.
+- Leave `theme.sizes.bottomRoom` free below a page's content. It covers the sound bar and, while it is open, the notice of a new version (`UpdateBanner` sets `--update-notice-height`). Use it for `scroll-padding-bottom` as well, so that the keyboard's focus never hides behind them. Put that room on what scrolls, not as a `scroll-margin` on the fields: Chromium doesn't always scroll for a margin.
 
 ### Form elements
 

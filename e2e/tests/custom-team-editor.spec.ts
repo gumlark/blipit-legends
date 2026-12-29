@@ -207,10 +207,14 @@ for (const [name, viewport] of [
       .toBeGreaterThanOrEqual(0);
   });
 
-test.describe("The team editor on a phone", () => {
-  test.use({ viewport: { width: 393, height: 659 } });
-
-  test("what has focus is never under the bars", async ({ page }) => {
+for (const [name, width, height] of [
+  ["a phone", 393, 659],
+  ["a small phone held sideways", 667, 375],
+  ["a phone held sideways", 852, 393],
+  ["a small desktop", 1280, 680],
+] as const)
+  test(`what has focus is never under the bars on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await openWholeNewTeam(page);
     await openPlayer(page);
     await page.getByTestId("custom-team-player-name-input").focus();
@@ -228,6 +232,9 @@ test.describe("The team editor on a phone", () => {
     }
     expect(covered).toEqual([]);
   });
+
+test.describe("The team editor on a phone", () => {
+  test.use({ viewport: { width: 393, height: 659 } });
 
   test("fits the width on every step and on a player's screen", async ({ page }) => {
     await openWholeNewTeam(page);

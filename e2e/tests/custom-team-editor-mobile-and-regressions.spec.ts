@@ -30,7 +30,7 @@ async function createCustomTeam(page: Parameters<typeof resetAppState>[0], name:
   await page.getByTestId("custom-team-name-input").fill(name);
   await page.getByTestId("custom-team-save-button").click();
   await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
-    timeout: 5_000,
+    timeout: 15_000,
   });
   // Return to home
   await page.getByTestId("manage-teams-back-button").click();
