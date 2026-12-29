@@ -58,6 +58,7 @@ export {
   REPEATABLE_SEASON_RULESET,
 } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
+export { type SeasonProblem, seasonProblemOf } from "./seasonHealth";
 export {
   nextInLine,
   type SeasonLine,

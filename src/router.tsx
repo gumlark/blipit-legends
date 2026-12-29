@@ -6,6 +6,7 @@ import AppShell from "@feat/gameplay/components/AppShell";
 import HomeScreen from "@feat/gameplay/components/HomeScreen";
 import RootLayout from "@feat/gameplay/components/RootLayout";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
+import { checkOpenedSeason } from "@feat/league/utils/checkSeason";
 import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
@@ -16,6 +17,7 @@ import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import {
   createBrowserRouter,
+  type LoaderFunctionArgs,
   Navigate,
   redirect,
   useNavigate,
@@ -121,19 +123,29 @@ function GameRoute() {
   );
 }
 
+const reportOpenedSeason = async (seasonId: string, isSettled: boolean): Promise<void> => {
+  try {
+    await checkOpenedSeason(await getDb(), seasonId, isSettled);
+  } catch (err) {
+    appLog.warn("[leagues loader] could not check the season:", err);
+  }
+};
+
 /**
  * Resets league games left in progress by an interrupted simulation, and finishes settling
  * results that were stored, so the pages that play games never see a stuck game or day.
  * A failure must not take the page down.
  */
-const resetStaleGamesLoader = async (): Promise<null> => {
+const resetStaleGamesLoader = async ({ params }: LoaderFunctionArgs): Promise<null> => {
+  // When games are being played nothing is stale, and the page should not wait for them.
+  let isBusy = true;
+  let isSettled = false;
   try {
-    // When games are being played nothing is stale, and the page should not wait for them.
-    let isBusy = true;
     await withSeasonLockIfFree(async () => {
       isBusy = false;
       await resetStaleInProgressGames();
       await settleActiveSeasons(await getDb());
+      isSettled = true;
     });
     const db = await getDb();
     const counted = countFinishedLeagueGames(db).catch((err: unknown) => {
@@ -144,6 +156,8 @@ const resetStaleGamesLoader = async (): Promise<null> => {
   } catch (err) {
     appLog.warn("[leagues loader] could not recover interrupted season games:", err);
   }
+  // Also after a failure, which may be what leaves the season stuck. The page doesn't wait.
+  if (params.seasonId && !isBusy) void reportOpenedSeason(params.seasonId, isSettled);
   return null;
 };
 

@@ -34,11 +34,14 @@ type Props = {
    * until that is known.
    */
   isLocked?: boolean;
-  /** Why the last attempt to delete or fill this team failed. */
+  /** Whether it has played, so that it can be hidden but not deleted. Undefined until known. */
+  hasPlayed?: boolean;
+  /** Why the last attempt to delete, hide or fill this team failed. */
   deleteError?: string;
   onCareerStats: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  onHide: (id: string) => void;
   /** Brings in the players that a short team is missing. */
   onFill: (id: string) => Promise<void>;
 };
@@ -46,10 +49,12 @@ type Props = {
 const TeamListItem: React.FunctionComponent<Props> = ({
   team,
   isLocked,
+  hasPlayed,
   deleteError,
   onCareerStats,
   onEdit,
   onDelete,
+  onHide,
   onFill,
 }) => {
   const displayName = customTeamToDisplayName(team);
@@ -126,15 +131,29 @@ const TeamListItem: React.FunctionComponent<Props> = ({
         >
           Edit
         </ActionBtn>
-        <ActionBtn
-          type="button"
-          $danger
-          aria-label={`Delete ${displayName}`}
-          onClick={() => setAsking(true)}
-          data-testid="custom-team-delete-button"
-        >
-          Delete
-        </ActionBtn>
+        {/* A team in a season has to stay until it ends. */}
+        {!isLocked &&
+          (hasPlayed ? (
+            <ActionBtn
+              type="button"
+              aria-label={`Hide ${displayName}`}
+              onClick={() => onHide(team.id)}
+              data-testid="custom-team-hide-button"
+            >
+              Hide
+            </ActionBtn>
+          ) : (
+            <ActionBtn
+              type="button"
+              $danger
+              aria-label={`Delete ${displayName}`}
+              disabled={hasPlayed === undefined || isLocked === undefined}
+              onClick={() => setAsking(true)}
+              data-testid="custom-team-delete-button"
+            >
+              Delete
+            </ActionBtn>
+          ))}
       </TeamActions>
       {asking && (
         <ConfirmWindow

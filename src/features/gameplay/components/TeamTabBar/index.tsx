@@ -13,7 +13,7 @@ interface Props {
 }
 
 const TeamTabBar: React.FunctionComponent<Props> = ({ teams, activeTeam, onSelect }) => {
-  const { teams: customTeams } = useCustomTeams();
+  const { teams: customTeams } = useCustomTeams({ includeHidden: true });
   const label = (t: string) => resolveTeamLabel(t, customTeams);
 
   const logoTeam = (id: string) => customTeams.find((team) => team.id === id);
