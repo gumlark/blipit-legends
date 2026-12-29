@@ -1,0 +1,191 @@
+import * as React from "react";
+
+import type { SceneStatus } from "@blipit/broadcast/hooks/useBroadcastScene";
+import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
+import { zoneBox } from "@blipit/scene3d/field/strikeZone";
+import type { ZoneHelp } from "@blipit/scene3d/renderer/ballpark/timingFrame";
+import { sampleBall } from "@blipit/scene3d/timeline/sampling";
+
+import { type BallBasket, loadBasket } from "../../utils/ballBasket";
+import type { BattingRound } from "../../utils/battingRound";
+import { battingView, comeBack, lookAfter, refillView, RETURNS, standsOf } from "../../utils/battingView"; // prettier-ignore
+import { inHisHand } from "../../utils/catcherThrows";
+import { armOf } from "../../utils/livePitch";
+
+/** Longer than this between two pictures and the pitch waited for the device. */
+const LONGEST_FRAME = 0.1;
+/** Seconds on which the result stays up before the next pitch. */
+const BETWEEN = 0.15;
+
+interface Options {
+  status: SceneStatus;
+  round: BattingRound;
+  basket: React.RefObject<BallBasket | null>;
+  paused: boolean;
+  /** Off for whoever asked their device for less movement. */
+  follows: boolean;
+  help: { box: boolean; timing: boolean; isFaint: boolean };
+  /** The arm of whoever throws from now on. What came of the last pitch may still be told. */
+  onThrower: (arm: "L" | "R") => void;
+  onNext: () => void;
+  onSeen: (seconds: number) => void;
+  onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
+}
+
+/** Seconds after the next pitch has begun until what came of the last one goes. */
+const STAYS = 0.9;
+
+const batterOf = (script: PlayScript) => script.actors.find(({ role }) => role === "batter")!;
+
+/** Draws the pitches. Returns the moment of the last picture, for taps to be counted from. */
+export const useBattingPicture = (options: Options) => {
+  const { status, round } = options;
+  const latest = React.useRef(options);
+  latest.current = options;
+  const drawnAt = React.useRef(0);
+  const { basket } = options;
+
+  React.useEffect(() => {
+    if (status.phase !== "ready") return;
+    const { scene, canvas } = status;
+    if (import.meta.env.DEV) Object.assign(window, { practiceDebug: round });
+    let frame = 0;
+    let last = performance.now();
+    let rest = 0;
+    /** Until when what came of the last pitch is still told. */
+    let tells = round.number > 1 && round.waiting ? round.time : Infinity;
+    let isLoading = false;
+    let isStopped = false;
+    /** The catcher had balls in his hand in the last picture. */
+    let hadSome = false;
+    const handful = (time: number) => {
+      const catcher = round.picture.script.actors.find(({ role }) => role === "C");
+      return catcher && round.tosses.length ? inHisHand(catcher, round.tosses, time) : [];
+    };
+    const drawBasket = (seconds: number) => {
+      const { current } = basket;
+      const arm = armOf(round.picture.script);
+      if (current?.arm === arm) {
+        const held = handful(round.time);
+        const isStill = !current.step(seconds) && !held.length && !hadSome;
+        if (!isStill || drawnFor !== current) scene.fillBasket([...current.balls, ...held]);
+        hadSome = held.length > 0;
+        drawnFor = current;
+        return;
+      }
+      if (isLoading) return;
+      isLoading = true;
+      // The other arm has its basket on the other side, with as many balls as there were.
+      void loadBasket(arm, current?.left)
+        .then((loaded) => {
+          if (isStopped) return loaded.dispose();
+          current?.dispose();
+          basket.current = loaded;
+          isLoading = false;
+        })
+        // The pitcher does without a pile.
+        .catch(() => {});
+    };
+    let drawnFor: BallBasket | null = null;
+    let looking: ReturnType<typeof battingView> | null = null;
+    /** The camera was on the catcher, who throws more balls in. */
+    let watched = false;
+    /** From where the camera is on its way back, and for how long. */
+    let returning: { from: ReturnType<typeof battingView>; since: number } | null = null;
+
+    const helpWith = (script: PlayScript): ZoneHelp | null => {
+      const { box: hasBox, timing, isFaint } = latest.current.help;
+      const isStill = !latest.current.follows;
+      const { hitAt, time } = round;
+      if (hitAt !== null && time > hitAt) return null;
+      const { ahead = null, isNow = false } = (timing && round.timing) || {};
+      return {
+        zone: zoneBox(batterOf(script).physique.height),
+        hasBox,
+        ahead,
+        isNow,
+        isFaint,
+        isStill,
+      };
+    };
+
+    const viewNow = (script: PlayScript, seconds: number) => {
+      const shape = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+      const watchesRefill = latest.current.follows && round.isRefilling;
+      const still = watchesRefill
+        ? refillView(shape, armOf(script))
+        : battingView(shape, standsOf(script));
+      if (watchesRefill !== watched && looking) returning = { from: looking, since: 0 };
+      watched = watchesRefill;
+      const { hitAt, time } = round;
+      const follows =
+        latest.current.follows && hitAt !== null && !round.picture.stop && time > hitAt;
+      const ball = follows ? sampleBall(script, time) : null;
+      if (!ball && returning) {
+        returning.since += seconds;
+        const { from, since } = returning;
+        if (since >= RETURNS) returning = null;
+        return (looking = comeBack(from, still, since));
+      }
+      if (!ball) return (looking = still);
+      return (looking = lookAfter(looking ?? still, { ball, seconds, since: time - hitAt! }));
+    };
+
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw);
+      const seconds = Math.min(LONGEST_FRAME, Math.max(0, (now - last) / 1000));
+      last = now;
+      if (document.hidden) return;
+      const { paused, onNext, onSeen, onHeard } = latest.current;
+      const building = scene.prepare(round.picture.script);
+      const waits = paused || building;
+      if (!paused) onSeen(seconds);
+      if (!waits) {
+        const from = round.time;
+        round.advance(seconds);
+        onHeard(round.picture.script, { from, to: round.time, rate: round.rate });
+        for (const cue of round.picture.script.cues)
+          if (cue.kind === "crowd" && cue.t > from && cue.t <= round.time)
+            scene.react(cue.reaction, cue.intensity, cue.favors);
+        rest = round.isOver ? rest + seconds : 0;
+        if (rest > BETWEEN) {
+          rest = 0;
+          if (looking && latest.current.follows) returning = { from: looking, since: 0 };
+          round.next();
+          latest.current.onThrower(armOf(round.picture.script));
+          tells = round.time + STAYS;
+          if (round.tosses.length) basket.current?.tidy();
+        }
+        for (const { t } of round.tosses)
+          if (from < t && round.time >= t) basket.current?.toss(handful(t));
+        if (from < round.takes && round.time >= round.takes) basket.current?.take();
+        if (round.time >= tells) {
+          tells = Infinity;
+          onNext();
+        }
+      }
+      drawnAt.current = now;
+      drawBasket(waits ? 0 : seconds);
+      const { script } = round.picture;
+      const { time, rate } = round;
+      const { stop } = round.picture;
+      scene.pushNet(stop, stop ? time - stop.t : 0);
+      scene.helpHitter(helpWith(script), latest.current.follows);
+      const view = viewNow(script, waits ? 0 : seconds);
+      if (!paused && !scene.manualLow) scene.measure(seconds, true);
+      scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
+    };
+    const fit = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(canvas);
+    frame = requestAnimationFrame(draw);
+    return () => {
+      isStopped = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [status, round, basket]);
+
+  return drawnAt;
+};
