@@ -55,6 +55,12 @@ asset without depending on the current directory or repository layout.
 
 `createBallpark` takes a `drawFieldLogo` that returns the home team's logo as a square SVG. It is painted on the first-base side of home plate, and the game's own logo on the third-base side. Without it, or when it returns null or fails, the team's letters are painted instead. `src/field/logos.ts` has the places.
 
+### Light during a game
+
+`setPlayed(halves)` tells the ballpark how much of the game had been played at the moment on screen, in half innings, with each out as a third of one. A sunset game gets darker with it: the lamps warm up in the second inning, the sun is gone by the fifth, and from the bottom of the seventh it is a night game. Day and night games ignore it. The light depends on that number alone, so a replay or a reopened game has the light of its moment.
+
+`ballpark/evening.ts` has the times and colors. The park is photographed for three times of the evening while it loads, and `blendedLight.ts` mixes two of them. A change of light sets numbers and draws small textures, and must never add or remove a lamp or a shader define, which would stop the picture while shaders compile. To see it: `node scripts/broadcast/ballpark/preview/shoot.mjs --time sunset --played 0,4,8,13 high plate`.
+
 ### Uniform previews
 
 The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `frameOn(shot)`, `resize(width, height)` and `dispose()` control the picture and its lifetime. `frameOn` moves the camera to the face, the hands, the legs, the waist or the whole of a single player, stays after a resize or a change of clothes, and leaves a pair alone.
@@ -80,6 +86,12 @@ What changes a player's outline, in this order: the build shapes in the model fi
 ### Fan clothing
 
 The crowd mixes everyday clothes with replica jerseys, logo tees and pullovers. Fans of either team can wear both clubs’ original primary and accent colors plus white and gray. A single canvas texture holds the chest prints, logos and roster backs, with the two clubs in adjacent tiles. Missing artwork falls back to initials.
+
+### Full stands
+
+`Attendance.share` is the share of all seats that are sold, the same on every quality. `ATTENDANCE` in `crowd/people.ts` is how many fans that quality gives a body. Everybody else is `extra`: a picture on two triangles (`crowd/flats.ts`), all in one drawing job, who copies the moves of a fan with a body nearby. Seen from near, an extra gets a body too. On Low, everybody becomes a picture where the simplest bodies would be drawn, which pays for the fuller stands.
+
+The pictures are in `flat.webp`, laid out as `crowd/flatSheet.ts` says. After a change to the crowd's bodies, poses or clothes, make it again with `node packages/scene3d/scripts/ballpark/fans/flat/bake.mjs`.
 
 On Low, every visible seating section uses the distant seat model. Zooming across the close-up threshold keeps the existing seat buffers until the set of visible sections changes.
 

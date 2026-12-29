@@ -87,7 +87,7 @@ export const gameAttendance = (
   const seed = Number.parseInt(fnv1a(game.derivedSeed + "|attendance"), 16);
   const draw = 0.6 * appeal(home, table) + 0.3 * appeal(away, table) + 0.1 * (seed / 2 ** 32);
   const round = playoffGameOf(game)?.round;
-  // Each postseason stage draws a bigger crowd, up to the device's seating budget.
+  // Each postseason stage draws a bigger crowd, up to nearly every seat in the park.
   if (round === "final") return { seed, share: 0.97 + 0.03 * draw };
   if (round === "east-final" || round === "west-final") return { seed, share: 0.91 + 0.05 * draw };
   if (round) return { seed, share: 0.85 + 0.05 * draw };
