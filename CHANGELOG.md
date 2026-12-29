@@ -2,6 +2,23 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.6.0
+
+- Every page now ends with the footer from home, also during a game, so the link to report a bug or an idea is always there.
+- The stats and the play-by-play of a game are always open. The batting stats follow the team at bat, and both the team and the batter are marked.
+- The Saves page has one way back, shows a save's whole name, and says how to back up your progress.
+- The hover color of the "Full screen" and "Pop out" buttons fills the whole button.
+- Every player on your device gets hair and a beard of their own, once. Hair and beards that you chose yourself stay, and you can change anyone's on the Hair tab. Players in a backup from before get theirs when you restore it.
+- The Rockets and the Legends, the two teams that come with the game, have all kinds of hair and beards too.
+- Hair and beards look like hair now. They are drawn as fine strands, and long hair, ponytails, dreadlocks and long beards swing when a player runs, turns or stops.
+- The small pictures in the team editor show each player as he really looks: his own hair and beard, in your team's cap.
+- Radio with the field shown can now play in the small pop-out window, with the score and the runners.
+- While the game plays in the pop-out window, the page no longer shows the same picture a second time. **Bring it back** closes the window.
+- The pop-out window opens by itself again when you switch tabs after changing from Radio to TV, and it does so with the Radio announcers too.
+- The 3D picture appears sooner, and its loading bar keeps moving while the ballpark is being lit instead of standing still and then jumping.
+- When the browser cuts off some of the game's files as the page opens, the page now tries again by itself before it says that it could not open.
+- An iPhone's screen now stays on while you watch a game. On every phone it may go dark again when the game is paused, or on Radio without the field.
+
 ## 3.5.0
 
 - In 3D, a game that starts at sunset gets darker inning by inning, the stadium lights come on, and it ends at night.
