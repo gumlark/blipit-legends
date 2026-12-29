@@ -183,10 +183,13 @@ describe("batting", () => {
   it("swings with the button or Space, counts it, and throws the next pitch", async () => {
     await start();
     play(2.2);
+    // What is coming stays a secret until the swing.
+    expect(screen.getByTestId("practice-result")).toBeEmptyDOMElement();
     fireEvent.pointerDown(screen.getByTestId("swing-button"), { button: 0, pointerType: "touch" });
     play(0.6);
     expect(swings()).toBe("1");
     expect(screen.getByTestId("practice-result")).toHaveTextContent(/early|late|perfect|feet/i);
+    expect(screen.getByTestId("practice-pitch")).toHaveTextContent(/^[A-Z][a-z]+, \d{2,3} mph$/);
     expect(sendEvent).toHaveBeenCalledWith("practice_controls", {
       ...{ mode: "batting", control: "touch", side: "off" },
     });
@@ -364,8 +367,8 @@ describe("batting", () => {
     fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
     expect(screen.getByRole("button", { name: "Pitches: fastballs" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    fireEvent.click(screen.getByRole("button", { name: "Lift" }));
-    expect(screen.getByRole("button", { name: "Lift" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Up" }));
+    expect(screen.getByRole("button", { name: "Up" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Go on" }));
     play(3);
     expect(swings()).toBe("0");

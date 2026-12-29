@@ -1,4 +1,6 @@
+import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import { milesPerHour } from "@feat/gameplay/engineAdapter/play";
 
 import { ON_TIME } from "./ladder";
 
@@ -47,6 +49,14 @@ export const resultWords = (
     : "That one was a strike";
 };
 
+/** What was thrown, for after it went by or was swung at. */
+export const pitchWords = ({ recorded }: PitchEvent): string =>
+  recorded ? `${pitchName(recorded.flight.kind)}, ${milesPerHour(recorded.flight.speed)} mph` : "";
+
+/** How fast it came off the bat, fouls too. */
+export const hitWords = ({ recorded }: PitchEvent): string =>
+  recorded?.launch ? `${milesPerHour(recorded.launch.speed)} mph off the bat` : "";
+
 export const SPEED_WORDS = {
   slow: "Slow pitches",
   medium: "Medium pitches",
@@ -56,9 +66,9 @@ export const SPEED_WORDS = {
 
 export type Height = "lift" | "level" | "low";
 export const HEIGHTS: readonly { value: Height; label: string }[] = [
-  { value: "lift", label: "Lift" },
-  { value: "level", label: "Level" },
-  { value: "low", label: "Low" },
+  { value: "lift", label: "Up" },
+  { value: "level", label: "Straight" },
+  { value: "low", label: "Down" },
 ];
 /**
  * Lifting a ball means getting a little under it. These are small on purpose: the bat is not much

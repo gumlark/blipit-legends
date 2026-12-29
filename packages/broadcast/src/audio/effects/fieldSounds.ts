@@ -186,12 +186,15 @@ const RECIPES: Record<SoundId, Recipe> = {
     });
     return finish(out, rate, 0.5);
   },
-  /** Loose netting that gives way and swallows the ball: a soft thump, and nothing that rings. */
+  /**
+   * Loose netting that gives way and swallows the ball: a rustle. No thump, which right after the
+   * crack of a bat made the bat sound hollow, and nothing that rings.
+   */
   net: (rate, noise) => {
     const out = silence(0.4, rate);
-    addNoise(out, rate, noise, { at: 0, attack: 0.008, decay: 0.14, low: 70, high: 380, gain: 1 });
-    const cloth = { at: 0.01, attack: 0.03, decay: 0.22 + noise() * 0.06 };
-    addNoise(out, rate, noise, { ...cloth, low: 300, high: 1400, gain: 0.35 });
+    const cloth = { at: 0, attack: 0.02, decay: 0.12 + noise() * 0.04 };
+    addNoise(out, rate, noise, { ...cloth, low: 700, high: 2600, gain: 1 });
+    addNoise(out, rate, noise, { ...cloth, at: 0.05, decay: 0.2, low: 500, high: 1600, gain: 0.4 });
     return finish(out, rate, 0.5);
   },
   backstop: (rate, noise) => {
