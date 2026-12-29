@@ -55,6 +55,11 @@ pub async fn open(
     context
         .device
         .set_device_lost_callback(|reason, message| failed(&format!("Lost {reason:?} {message}")));
+    context
+        .device
+        .on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
+            failed(&format!("WebGPU error {error}"));
+        }));
     if context.adapter.get_info().backend != wgpu::Backend::BrowserWebGpu {
         return Err("Expected browser WebGPU".into());
     }
@@ -65,13 +70,16 @@ pub async fn open(
     let mut actors = scene.add_gltf_from_memory(&people, Vec3::ONE).root;
     actors.enable_backface_culling_recursive(false);
     let mut skins = 0;
+    let mut unskinned = 0;
     actors.apply_to_objects_recursive(&mut |object| {
         if object.has_skin() {
             skins += 1;
+        } else {
+            unskinned += 1;
         }
     });
-    if skins == 0 {
-        return Err("GLB imported without skinning".into());
+    if skins == 0 || unskinned != 0 {
+        return Err("Expected skinning on every player primitive".into());
     }
     let mut joints = Vec::new();
     let mut levels = Vec::new();
@@ -113,6 +121,26 @@ pub async fn open(
 impl Pilot {
     pub fn adapter(&self) -> String {
         format!("{:?}", Context::get().adapter.get_info())
+    }
+
+    pub fn fallback(&self) -> bool {
+        Context::get().adapter.get_info().device_type == wgpu::DeviceType::Cpu
+    }
+
+    // Read back the actual flat joint nodes for stills. This is independent of the
+    // JS buffer after transfer. The private shader palette is not exposed by Kiss3d.
+    pub fn joint_matrices(&self) -> Vec<f32> {
+        self.joints
+            .iter()
+            .flat_map(|joint| {
+                kiss3d::glamx::Mat4::from_scale_rotation_translation(
+                    joint.local_scale(),
+                    joint.rotation(),
+                    joint.position(),
+                )
+                .to_cols_array()
+            })
+            .collect()
     }
 
     pub fn skins(&self) -> usize {
@@ -203,6 +231,14 @@ impl Pilot {
         };
         if !rendered {
             return Err("Window closed".into());
+        }
+        if camera.eye().distance(vector(&data)) > 0.0001
+            || camera.at().distance(vector(&data[3..])) > 0.0001
+        {
+            return Err("Camera changed during rendering".into());
+        }
+        if !self.window.shadows_enabled() || self.window.shadow_resolution() != 2048 {
+            return Err("Unexpected shadow configuration".into());
         }
         let size = self.window.size();
         if size.x != 1280 || size.y != 720 {

@@ -51,7 +51,7 @@ async function start() {
   await wasm.default();
   status.textContent = "Recording seed 37 and importing the skinned meshes…";
   const { pilot, draw } = await prepare(wasm.open);
-  const actual = identity(pilot.adapter());
+  const actual = identity(pilot.adapter(), pilot.fallback());
   const label = "Kiss3d · " + actual.backend + " · " + actual.acceleration;
   let frame, name;
   async function action(mode) {

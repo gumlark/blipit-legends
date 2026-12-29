@@ -1,8 +1,9 @@
 import { sequence, timing } from "../webgpu/comparison.mjs";
 
-export function identity(info) {
+export function identity(info, fallback = false) {
   if (!info.includes("BrowserWebGpu")) throw Error("Unconfirmed browser backend");
   const software =
+    fallback ||
     /swiftshader|llvmpipe|softpipe|software|device_type: Cpu|microsoft basic render|lavapipe|\bwarp\b/i.test(
       info,
     );

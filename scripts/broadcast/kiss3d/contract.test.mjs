@@ -6,6 +6,7 @@ import { shotAt } from "./camera.mjs";
 
 test("actual adapter is mandatory and acceleration is never inferred", () => {
   assert.throws(() => identity("Gl"));
+  assert.equal(identity("BrowserWebGpu", true).acceleration, "software");
   for (const name of ["SwiftShader", "device_type: Cpu", "llvmpipe", "WARP"])
     assert.equal(identity("BrowserWebGpu " + name).acceleration, "software");
   assert.equal(identity("BrowserWebGpu").acceleration, "unverified");

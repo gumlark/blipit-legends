@@ -54,8 +54,9 @@ the cached inputs and skip fetch when offline. This page has no offline install 
 - Save matching PNG and JSON stills. Check sequence, clock, camera, hand and foot matrices, bat,
   vertex counts, and the ball, cleat and glove edges before comparing appearance. All joints are
   sampled after posing and grip changes. The current character's pre-draw hook only tucks a head
-  in headless views. These two actors keep their heads. The joint error measures the round trip
-  through the packed float transforms on the CPU. Skin count comes from Kiss3d. Neither proves
+  in headless views. These two actors keep their heads. The joint error measures the largest matrix entry difference
+  between the posed rig and Kiss3d joint nodes read back after rendering, with a 0.0001 limit.
+  Skin count comes from Kiss3d. Neither proves
   final vertex alignment. Verify both visible and shadow silhouettes.
 - Replay 45 steps once. Measure separately three times per path in alternating order. Each run
   discards 45 frames, then times 180 animation-frame intervals including the last submission.

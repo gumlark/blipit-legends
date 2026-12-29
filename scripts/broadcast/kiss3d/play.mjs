@@ -1,5 +1,5 @@
 import { shotAt } from "./camera.mjs";
-import { Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
+import { PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
 import { FIRST } from "@blipit/scene3d/field/geometry";
 import { ATMOSPHERES } from "@blipit/scene3d/renderer/ballpark/sky";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
@@ -13,8 +13,7 @@ import { lights, reference } from "./lights.mjs";
 
 const p = new Vector3(),
   q = new Quaternion(),
-  s = new Vector3(),
-  matrix = new Matrix4();
+  s = new Vector3();
 function write(data, index, node) {
   node.matrixWorld.decompose(p, q, s);
   p.toArray(data, index);
@@ -118,18 +117,16 @@ export async function prepare(open) {
       await pilot.draw(data, joints, contact, capture);
       if (!inspect) return;
       let maxJointError = 0;
-      if (!hop)
+      if (!hop) {
+        const actual = pilot.joint_matrices();
+        if (actual.length !== bones.length * 16) throw Error("Incomplete Kiss3d skeleton");
         bones.forEach((bone, i) => {
-          const at = i * 10;
-          matrix.compose(
-            p.fromArray(joints, at),
-            q.fromArray(joints, at + 3).normalize(),
-            s.fromArray(joints, at + 7),
-          );
-          bone.matrixWorld.elements.forEach((v, j) => {
-            maxJointError = Math.max(maxJointError, Math.abs(matrix.elements[j] - v));
+          bone.matrixWorld.elements.forEach((value, j) => {
+            maxJointError = Math.max(maxJointError, Math.abs(actual[16 * i + j] - value));
           });
         });
+        if (!(maxJointError < 0.0001)) throw Error("Kiss3d joint mismatch " + maxJointError);
+      }
       return {
         ...facts,
         ...shot,
