@@ -60,10 +60,11 @@ describe("ManagerDecisionValuesPanel", () => {
     expect(screen.queryByTestId("manager-decision-tuning-panel")).toBeNull();
   });
 
-  it("shows panel after toggle is clicked", async () => {
+  it("opens the panel without offering the retired defensive shift", async () => {
     render(<ManagerDecisionValuesPanel {...defaultProps} />);
     await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
     expect(screen.getByTestId("manager-decision-tuning-panel")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /defensive shift/i })).toBeNull();
   });
 
   it("panel title is 'Manager & AI Decision Values' in normal mode", async () => {
@@ -138,8 +139,7 @@ describe("ManagerDecisionValuesPanel", () => {
     render(<ManagerDecisionValuesPanel {...defaultProps} />);
     await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
     const triggers = screen.getAllByRole("button").filter((b) => b.textContent?.includes("ⓘ"));
-    // 8 tooltip rows in normal mode.
-    expect(triggers.length).toBe(8);
+    expect(triggers).toHaveLength(7);
     const first = triggers[0]!;
     expect(first.getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(first);
@@ -165,7 +165,7 @@ describe("ManagerDecisionValuesPanel", () => {
       );
     });
 
-    it("hides player-facing controls (steal master switch, offer threshold, bunt, IBB, pinch hitter, defensive shift)", async () => {
+    it("hides player-facing controls", async () => {
       render(<ManagerDecisionValuesPanel {...defaultProps} spectatorMode />);
       await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
       expect(screen.queryByTestId("steal-enabled-toggle")).toBeNull();
@@ -173,7 +173,6 @@ describe("ManagerDecisionValuesPanel", () => {
       expect(screen.queryByTestId("bunt-enabled-toggle")).toBeNull();
       expect(screen.queryByTestId("ibb-enabled-toggle")).toBeNull();
       expect(screen.queryByTestId("pinch-hitter-enabled-toggle")).toBeNull();
-      expect(screen.queryByTestId("defensive-shift-enabled-toggle")).toBeNull();
     });
 
     it("shows AI steal threshold slider (not disabled)", async () => {

@@ -2,10 +2,15 @@ import { expect, type Locator, test } from "@playwright/test";
 
 import type { Question } from "../utils/decisionMoments";
 import {
+  canReach,
   importDecision,
   type LoadDecisionOptions,
   loadFixture,
+  openClassicPanel,
+  playbackButton,
   resetAppState,
+  setFixturePacing,
+  showEveryPitch,
   startGameViaPlayBall,
 } from "../utils/helpers";
 
@@ -16,12 +21,14 @@ test.describe("Manager Mode", () => {
 
   test("Manager Mode toggle is visible after game starts", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "manager1" });
+    await openClassicPanel(page);
     const toggle = page.getByTestId("manager-mode-toggle");
     await expect(toggle).toBeVisible({ timeout: 10_000 });
   });
 
   test("enabling Manager Mode shows strategy selector", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "manager2" });
+    await openClassicPanel(page);
     const toggle = page.getByTestId("manager-mode-toggle");
     await expect(toggle).toBeVisible({ timeout: 10_000 });
 
@@ -39,10 +46,22 @@ test.describe("Manager Mode", () => {
     await expect(strategy).toHaveText(/Contact/);
   });
 
-  test("manager decision panel appears and action can be taken", async ({ page }) => {
-    // Load a fixture that already has pendingDecision=defensive_shift and
-    // managerMode=true — the panel is visible immediately, no autoplay wait needed.
+  test("an old shift prompt resumes in normal alignment without a decision", async ({ page }) => {
     await loadFixture(page, "pending-decision.json");
+    await openClassicPanel(page);
+    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
+    await showEveryPitch(page);
+    await expect(page.getByText("Shift the infield?")).toHaveCount(0);
+    await expect(page.getByTestId("play-by-play-log")).toContainText(
+      /ball 1|strike 1|out|single|double|triple|home run|foul/i,
+      { timeout: 30000 },
+    );
+    await expect(page.getByTestId("play-by-play-log")).not.toContainText("Defensive shift on");
+  });
+
+  test("manager decision panel appears and action can be taken", async ({ page }) => {
+    // Begin at a 3–0 count rather than waiting for autoplay.
+    await importDecision(page, "3-0 count");
 
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
 
@@ -56,24 +75,24 @@ test.describe("Manager Mode", () => {
 
   test("a waiting decision waits as long as the game is paused", async ({ page }) => {
     await page.clock.install();
-    await loadFixture(page, "pending-decision.json");
+    await importDecision(page, "3-0 count");
     const panel = page.getByTestId("manager-decision-panel");
     await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
-    await page.getByTestId("pause-play-button").click();
+    await playbackButton(page).click();
     await expect(panel).toContainText("timer paused");
     const left = await panel.getByRole("progressbar").getAttribute("aria-valuenow");
     await page.clock.runFor(30_000);
     await expect(panel.getByRole("progressbar")).toHaveAttribute("aria-valuenow", left!);
 
-    await page.getByTestId("pause-play-button").click();
+    await playbackButton(page).click();
     await expect(panel).toContainText("auto-skip");
     await page.clock.runFor(12_000);
     await expect(panel).not.toBeVisible();
   });
 
   const secondsLeft = (panel: Locator) =>
-    panel.getByRole("progressbar").getAttribute("aria-valuenow");
+    panel.getByRole("progressbar", { includeHidden: true }).getAttribute("aria-valuenow");
 
   const COVERS: [name: string, opener: RegExp][] = [
     ["Decision Tuning", /Decision Tuning/],
@@ -84,10 +103,11 @@ test.describe("Manager Mode", () => {
     test(`a waiting decision is not skipped behind ${name} on a phone`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.clock.install();
-      await loadFixture(page, "pending-decision.json");
+      await importDecision(page, "3-0 count");
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
+      if (name === "Decision Tuning") await openClassicPanel(page);
       await page.getByRole("button", { name: opener }).first().click();
       await expect(panel).toContainText("timer paused");
       const left = await secondsLeft(panel);
@@ -95,6 +115,12 @@ test.describe("Manager Mode", () => {
       expect(await secondsLeft(panel)).toBe(left);
 
       await page.keyboard.press("Escape");
+      if (name === "Decision Tuning") {
+        await expect(page.getByTestId("manager-decision-tuning-panel")).toBeHidden();
+        const close = page.getByLabel("Close manager");
+        if (await close.isVisible()) await close.click();
+      }
+      await expect(panel).toBeVisible();
       await expect(panel).toContainText("auto-skip");
       expect(Number(await secondsLeft(panel))).toBeGreaterThanOrEqual(Number(left) - 1);
     });
@@ -103,19 +129,26 @@ test.describe("Manager Mode", () => {
   test("Decision Tuning never hides a running clock when the phone is turned", async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.clock.install();
-    await loadFixture(page, "pending-decision.json");
+    await importDecision(page, "3-0 count");
     const panel = page.getByTestId("manager-decision-panel");
     await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
-    // Sideways the decision stays in front of the open panel, and can be answered.
-    await page.getByRole("button", { name: /Decision Tuning/ }).click();
     const skip = panel.getByRole("button", { name: "Skip" });
     await expect(skip).toBeInViewport({ ratio: 0.99 });
     await skip.click({ trial: true });
-
-    // Upright the panel covers it.
+    // The shared phone dock has room for one sheet, even in short landscape.
+    await openClassicPanel(page);
+    await page.getByRole("button", { name: /Decision Tuning/ }).click();
+    await expect(panel).toContainText("timer paused");
+    const left = await secondsLeft(panel);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(panel).toContainText("timer paused");
+    await page.clock.runFor(12_000);
+    expect(await secondsLeft(panel)).toBe(left);
+    await page.getByLabel("Close manager").click();
+    await expect(skip).toBeInViewport({ ratio: 0.99 });
+    await skip.click({ trial: true });
+    await expect(panel).toContainText("auto-skip");
   });
 
   for (const [width, height] of [
@@ -125,19 +158,26 @@ test.describe("Manager Mode", () => {
     test(`a decision comes into view under an open panel at ${width}x${height}`, async ({
       page,
     }) => {
+      test.setTimeout(165_000);
       await page.setViewportSize({ width, height });
-      await loadFixture(page, "pending-decision.json");
+      await setFixturePacing(page, "fast");
+      await importDecision(page, "3-0 count");
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toBeVisible({ timeout: 10_000 });
+      await openClassicPanel(page);
       await page.getByRole("button", { name: /Decision Tuning/ }).click();
       await page.getByRole("button", { name: /Substitution/ }).click();
+      // A roster change deliberately holds play. Leave only Decision Tuning open.
+      await page.getByLabel("Close substitution panel").click();
+      await expect(page.getByTestId("substitution-panel")).toHaveCount(0);
+      await expect(page.getByTestId("manager-decision-tuning-panel")).toBeVisible();
       await panel.getByRole("button", { name: "Skip" }).click();
       await page.getByRole("main").evaluate((main) => {
         main.scrollTo(0, 0);
         window.scrollTo(0, 0);
       });
       // The game goes on by itself; the next question must be in plain sight.
-      await expect(panel).toBeVisible({ timeout: 60_000 });
+      await expect(panel).toBeVisible({ timeout: 120_000 });
       await expect(panel).toBeInViewport({ ratio: 0.99 });
       await expect(panel).toContainText("auto-skip");
     });
@@ -146,12 +186,13 @@ test.describe("Manager Mode", () => {
   test("closing Decision Tuning after turning the phone resumes the game", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await startGameViaPlayBall(page, { seed: "turned" });
+    await openClassicPanel(page);
     await page.getByRole("button", { name: /Decision Tuning/ }).click();
-    const pause = page.getByTestId("pause-play-button");
-    await expect(pause).toHaveAttribute("aria-label", "Resume game");
+    const pause = playbackButton(page);
+    await expect(pause).toHaveAttribute("aria-label", "Resume");
     await page.setViewportSize({ width: 844, height: 390 });
     await page.keyboard.press("Escape");
-    await expect(pause).toHaveAttribute("aria-label", "Pause game");
+    await expect(pause).toHaveAttribute("aria-label", "Pause");
   });
 
   test("the pinch hitter list can be read and stays inside its panel", async ({ page }) => {
@@ -234,14 +275,21 @@ test.describe("Manager Mode", () => {
             panel.getByText(/auto-skip/),
           ];
           for (const part of parts) {
+            expect(await canReach(part)).toBe(true);
             await expect(part).toBeInViewport({ ratio: 0.99 });
             // A trial click fails when something else covers the control.
             await part.click({ trial: true, timeout: 3_000 });
           }
-          // Trial clicks scroll even where a finger can't, so check that a finger can.
-          await expect(page.getByRole("main")).toHaveCSS("overflow-y", "auto");
-          const substitution = page.getByRole("button", { name: /Substitution/ });
+          // Decision and Manager share one dock. Check both, one at a time.
+          await openClassicPanel(page);
+          const manager = page.getByRole("region", { name: "Manager", exact: true });
+          await expect(manager).toHaveCSS("overflow-y", "auto");
+          const substitution = manager.getByRole("button", { name: "Substitution", exact: true });
+          expect(await canReach(substitution)).toBe(true);
           await substitution.click({ trial: true, timeout: 3_000 });
+          await expect(substitution).toBeInViewport({ ratio: 0.99 });
+          await page.getByLabel("Close manager").click();
+          await expect(panel).toBeVisible();
         });
       }
     });
@@ -254,6 +302,7 @@ test.describe("Manager Mode", () => {
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
     // The clock runs on until it is told to stop, which takes a slow machine a while.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await openClassicPanel(page);
     await page.getByRole("button", { name: /Substitution/ }).click();
     const controls = page.getByTestId("substitution-panel").locator("button, select");
     await expect(controls.first()).toBeVisible();

@@ -5,6 +5,7 @@ import type { FielderNow, GameEvent, LivePlay, OnBase, RunnerNow, Situation } fr
 import { BAG_AT, ballAt, battedPath, landingOf, LEG, restTick } from "../physics";
 import { diceFor } from "../random";
 import { advance, createGame } from "../steps";
+import { stepPlay } from "../steps/play";
 import { testSetup } from "../testing";
 import { errorsIn, isPlayOver, type PlayFact, ruleOnPlay, tickPlay } from "./index";
 
@@ -126,6 +127,127 @@ describe("two runners and one bag", () => {
     expect(facts.some((f) => f.type === "stopped")).toBe(true);
     const ruling = rule(p, situation({ bases: [on("r1"), null, null] }));
     expect(ruling.bases.map((r) => r?.id)).toEqual(["b", "r1", undefined]);
+  });
+});
+
+describe("returning a live ball from the outfield", () => {
+  it("sends the runner on first to second through a two-out drop in right", () => {
+    const now = situation({ inning: 7, outs: 2, bases: [on("r1"), null, null] });
+    const p = play({
+      tick: 100,
+      outsBefore: 2,
+      firstUp: null,
+      handled: [],
+      fielders: [
+        fielder("RF", 36, -68),
+        fielder("1B", ...BAG_AT[1]),
+        fielder("2B", ...BAG_AT[2]),
+        fielder("3B", ...BAG_AT[3]),
+        fielder("C", ...BAG_AT[4]),
+      ],
+      runners: [
+        { ...runner("r1", 1, 1.5 * LEG), pace: 8 },
+        { ...runner("b", 0, 0.4 * LEG), pace: 8 },
+      ],
+      ball: {
+        mode: "batted",
+        path: {
+          startTick: 0,
+          points: [
+            [0, 0, 1, 0],
+            [50, 18, 6, -34],
+            [101, 36, 1.2, -68],
+            [105, 37, 0, -70],
+          ],
+          lands: 105,
+          leaves: null,
+        },
+      },
+    });
+    // Force the glove mistake only. The runner, pickup and throw use the normal decisions.
+    const hands = { ...nobodyErrs, drop: { RF: 1 } };
+    const rolls: typeof dice = {
+      ...dice,
+      chance: (...key) => (key[0] === "glove" ? 0 : dice.chance(...key)),
+    };
+    const facts: PlayFact[] = [];
+    while (!stepPlay(p, hands, rolls, facts, undefined, true)) {
+      if (p.runners[0]!.touched === 1) expect(p.intents.r1?.do).toBe("advance");
+    }
+    const drop = facts.find((f) => f.type === "misplayed");
+    const second = facts.find((f) => f.type === "touched" && f.runner === "r1" && f.bag === 2);
+    expect(drop).toMatchObject({ by: "RF", how: "drop", effort: "routine" });
+    expect(second).toBeDefined();
+    expect(facts.indexOf(second!)).toBeGreaterThan(facts.indexOf(drop!));
+    expect(facts.some((f) => f.type === "threw" && f.by === "RF")).toBe(true);
+    expect(facts.some((f) => f.type === "stopped")).toBe(false);
+    expect(rule(p, now)).toMatchObject({ batter: "error" });
+  });
+
+  const single = () =>
+    play({
+      tick: 210,
+      outsBefore: 2,
+      ball: { mode: "held", by: "RF", since: 210 },
+      firstUp: "RF",
+      handled: ["RF"],
+      fielders: [
+        { ...fielder("RF", 36, -68), busyUntil: 236 },
+        fielder("2B", BAG_AT[2][0], BAG_AT[2][1]),
+      ],
+      runners: [{ ...runner("b", 0, LEG), touched: 1 }],
+      reached: [{ id: "b", bag: 1, tick: 208 }],
+      intents: { b: { do: "hold" }, RF: { do: "throw", to: 2 }, "2B": { do: "cover", bag: 2 } },
+    });
+
+  it.each([2, "2B"] as const)(
+    "allows time to turn and return the ball to %s after a single",
+    (to) => {
+      const p = single();
+      if (to === "2B") {
+        p.intents.RF = { do: "throw", to };
+        p.intents["2B"] = { do: "hold" };
+        p.fielders[1] = fielder("2B", 14, -48);
+      }
+      const now = situation({ outs: 2 });
+      const before = rule(p, now);
+      expect(before.batter).toBe("single");
+      expect(run(p, 10)).toEqual([]);
+      expect(isPlayOver(p, [])).toBe(false);
+      const saved: LivePlay = structuredClone(p);
+      const facts = run(p, 300);
+      expect(facts).toMatchObject([
+        { type: "threw", by: "RF", to },
+        { type: "fielded", by: "2B", inAir: false },
+      ]);
+      const [sent, caught] = facts;
+      if (sent?.type !== "threw" || caught?.type !== "fielded") throw new Error("No return");
+      expect(sent.tick).toBeGreaterThanOrEqual(236);
+      expect(caught.tick).toBeGreaterThan(sent.tick);
+      expect(isPlayOver(p, [])).toBe(true);
+      expect(run(saved, 300)).toEqual(facts);
+      expect(rule(p, now)).toEqual(before);
+    },
+  );
+
+  it("does not extend a hold, a recovered throw, empty bases or the third out", () => {
+    const hold = single();
+    hold.intents.RF = { do: "hold" };
+    const recovered = single();
+    recovered.throws = 1;
+    const empty = single();
+    empty.runners = [];
+    const uncovered = single();
+    uncovered.intents["2B"] = { do: "hold" };
+    uncovered.fielders[1] = fielder("2B", 14, -48);
+    for (const p of [hold, recovered, empty, uncovered]) {
+      expect(run(p, 100)).toEqual([]);
+      expect(p.tick).toBe(220);
+    }
+    const third = single();
+    third.outs.push({ id: "other", how: "tag", credit: ["RF"], at: null, tick: third.tick });
+    expect(run(third, 100)).toEqual([]);
+    expect(third.tick).toBe(210);
   });
 });
 
@@ -490,10 +612,59 @@ describe("close plays under physical rules", () => {
     return facts;
   };
 
+  it("clocks the standing batter's shoe at the same near edge as the defender", async () => {
+    const physics = await loadPhysics();
+    // The ball reaches the glove halfway through the tick. The runner covers 16 cm.
+    const run = (gap: number) => {
+      const p = race(1, (18 * 0.0254) / 2 + 0.055 + gap);
+      const facts: PlayFact[] = [];
+      tickPlay(p, { ...nobodyErrs, physics }, dice, facts, true);
+      return p;
+    };
+    expect(run(0.12).outs).toMatchObject([{ how: "force", at: 1 }]);
+    const tied = run(0.08);
+    expect(tied.outs).toEqual([]);
+    expect(tied.reached).toMatchObject([{ id: "lead", bag: 1, tick: 10 }]);
+    expect(run(0.04).outs).toEqual([]);
+    const hitter = tied.runners[0]!;
+    const at = LEG - (18 * 0.0254) / 2 - 0.055;
+    expect(hitter.along).toBeCloseTo(at + 0.08, 8);
+    expect(hitter.pace).toBe(8);
+    const rounding = structuredClone(tied);
+    // An aggressive runner must cover the rest of the same 16 cm strides.
+    for (let i = 0; i < 3; i++) {
+      const r = rounding.runners[0]!;
+      const from = r.along;
+      tickPlay(rounding, { ...nobodyErrs, physics }, dice, [], true);
+      expect(r.along - from).toBeLessThanOrEqual(0.16 + 1e-10);
+      expect(r.along).toBeGreaterThan(from);
+    }
+    expect(rounding.runners[0]!.along).toBeGreaterThan(LEG);
+    expect(rounding.reached).toHaveLength(1);
+    const resume: LivePlay = JSON.parse(JSON.stringify(tied));
+    for (const play of [tied, resume]) {
+      play.intents.lead = { do: "hold" };
+      for (let i = 0; i < 2; i++) tickPlay(play, { ...nobodyErrs, physics }, dice, [], true);
+      expect(play.outs).toEqual([]);
+      expect(play.reached).toHaveLength(1);
+      expect(play.runners[0]!.along).toBe(LEG);
+    }
+    expect(resume).toEqual(tied);
+
+    const stopped = race(1, (18 * 0.0254) / 2 + 0.055);
+    stopped.runners[0]!.pace = 0;
+    stopped.intents.lead = { do: "hold" };
+    tickPlay(stopped, { ...nobodyErrs, physics }, dice, [], true);
+    expect(stopped.outs).toEqual([]);
+    expect(stopped.reached).toMatchObject([{ id: "lead", bag: 1, tick: 10 }]);
+    expect(stopped.runners[0]!.along).toBeCloseTo(at, 8);
+  });
+
   it.each([1, 2, 3, 4] as const)("keeps a tip off the glove live at bag %i", async (bag) => {
     const physics = await loadPhysics();
     const run = (gap: number, side: number) => {
-      const p = race(bag, gap);
+      // These gaps measure remaining travel to first contact, not the bag centre.
+      const p = race(bag, gap + (bag === 1 ? (18 * 0.0254) / 2 + 0.055 : 0));
       const facts: PlayFact[] = [];
       const placed = {
         ...dice,

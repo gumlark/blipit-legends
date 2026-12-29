@@ -26,6 +26,7 @@ interface Props {
   managedTeam: 0 | 1 | null;
   managerMode: boolean;
   decisionValues?: ManagerDecisionValues;
+  openingSave?: boolean;
   currentSaveId: string | null;
   onSaveIdChange: (id: string | null) => void;
   onLoadSave?: (slot: SaveRecord, onLoaded: () => void) => void;
@@ -47,6 +48,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     resolveSaveName,
   } = useSavesModal(props);
 
+  const openingId = React.useId();
   const inHeader = useHeaderAction("saves", open);
   const handleClose = close;
 
@@ -89,9 +91,21 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
         </DialogTitle>
 
         {props.gameStarted && !isKeptLeagueGame && (
-          <SmallButton onClick={handleSave} data-testid="save-game-button">
-            {props.currentSaveId ? "Update save" : "Save current game"}
-          </SmallButton>
+          <>
+            <SmallButton
+              data-testid="save-game-button"
+              aria-disabled={props.openingSave || undefined}
+              aria-describedby={props.openingSave ? openingId : undefined}
+              onClick={props.openingSave ? undefined : handleSave}
+            >
+              {props.currentSaveId ? "Update save" : "Save current game"}
+            </SmallButton>
+            {props.openingSave && (
+              <EmptyMsg role="status" id={openingId}>
+                Opening saved game…
+              </EmptyMsg>
+            )}
+          </>
         )}
         {isKeptLeagueGame && (
           <EmptyMsg>This league game is saved as you play. Continue it from the schedule.</EmptyMsg>

@@ -1,6 +1,7 @@
 import type { PerspectiveCamera } from "three";
 
 import type { Vec3 } from "../../field/geometry";
+import { contactOf } from "../../timeline/contact";
 import { sampleRoot } from "../../timeline/sampling";
 import type { PlayScript, Shot, ShotKind } from "../../timeline/types";
 import { thrownPitch } from "../zone/thrownPitch";
@@ -62,7 +63,7 @@ const wander = (time: number, seed: number): readonly [x: number, y: number, zoo
 ];
 
 /** The picture a script has on the air at `time`, and when the next one replaces it. */
-export const onAir = (script: PlayScript, time: number): { shot: Shot; until: number } => {
+const scheduled = (script: PlayScript, time: number): { shot: Shot; until: number } => {
   let shot: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
   for (const next of script.shots) {
     if (next.t > time) break;
@@ -71,10 +72,50 @@ export const onAir = (script: PlayScript, time: number): { shot: Shot; until: nu
   return { shot, until: script.shots.find(({ t }) => t > shot.t)?.t ?? Infinity };
 };
 
+// Recorded plays timestamp the miss in fiftieths of a second after contact.
+// A throw to first alone says nothing about whether it will get away.
+const overthrows = new WeakMap<PlayScript, Shot | null>();
+const overthrowAtFirst = (script: PlayScript): Shot | null => {
+  const { event, hit } = script;
+  if (
+    event.kind !== "pitch" ||
+    !hit?.fielder ||
+    hit.fielder.endsWith("F") ||
+    !("result" in event) ||
+    event.result !== "reached_on_error" ||
+    !("recorded" in event)
+  )
+    return null;
+  const play = event.recorded;
+  if (!play || typeof play !== "object" || !("steps" in play) || !Array.isArray(play.steps))
+    return null;
+  const miss = play.steps.find((s) => s.type === "misplayed" && s.how === "throw");
+  if (!miss) return null;
+  const pass = play.steps.findLast((s) => s.type === "threw" && s.tick <= miss.tick);
+  if (pass?.to !== 1 || pass.by !== miss.by || pass.path?.leaves !== null) return null;
+  return {
+    t: contactOf(script) + miss.tick / 50,
+    kind: "infield_action",
+    subject: "ball",
+    includeRunners: true,
+  };
+};
+
+// Preserve the original operator's lookahead right up to the miss. Ending the
+// tracking shot early would change the lens before the ball gets away.
+export const onAir = (script: PlayScript, time: number) => {
+  const live = scheduled(script, time);
+  if (live.shot.kind !== "infield_action" || live.shot.subject !== "ball") return live;
+  let wide = overthrows.get(script);
+  if (wide === undefined) overthrows.set(script, (wide = overthrowAtFirst(script)));
+  return wide && wide.t >= live.shot.t && time >= wide.t ? { shot: wide, until: live.until } : live;
+};
+
 /** Cuts between shots and follows smoothly within one. */
 export class CameraRig {
   private kind: ShotKind | null = null;
   private place: Vec3 | null = null;
+  private aspect = 0;
   private operator: Operator | null = null;
   /** Aim x, y, z and lens angle on screen now. */
   private aim = [0, 1, 0, 30];
@@ -95,9 +136,19 @@ export class CameraRig {
     if (mode === "free") return;
     const { script, time, replaying } = view;
     const own = mode === "auto" ? clipShot(view) : null;
-    const live = onAir(script, time);
+    const live = mode === "auto" && !own ? onAir(script, time) : scheduled(script, time);
     const directed = own ?? live.shot;
-    const directing = own !== null || (mode === "auto" && !replaying);
+    // A manual replay normally follows just the ball. Preserve the planned
+    // wide on outfield returns and overthrows so the runners stay in view.
+    const wideReturn =
+      replaying &&
+      live.shot.kind === "infield_action" &&
+      live.shot.includeRunners === true &&
+      "result" in script.event &&
+      (script.event.result === "single" ||
+        script.event.result === "double" ||
+        script.event.result === "reached_on_error");
+    const directing = own !== null || (mode === "auto" && (!replaying || wideReturn));
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
     else if (!directing) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
@@ -120,11 +171,24 @@ export class CameraRig {
     const framing = this.operator.at(time);
     const { position, target } = framing;
     this.metres = Math.hypot(...target.map((v, axis) => v - position[axis]));
-    const wanted = [...target, fovFor(framing, this.metres, this.camera.aspect)];
+    // The loose ball can travel well beyond the first-base line while a runner reaches third.
+    const overthrow = shot === overthrows.get(script);
+    const widest = shot.includeRunners && upright ? (overthrow ? 106 : 92) : undefined;
+    const wanted = [...target, fovFor(framing, this.metres, this.camera.aspect, widest)];
 
     // The same camera swings round to its next subject; any other is a cut.
     const moved = this.place && Math.hypot(...position.map((v, axis) => v - this.place![axis]));
-    if (kind !== this.kind || moved === null || moved > ONE_CAMERA) this.returning = 0;
+    // An aspect change invalidates the old lens. Easing from it crops the play
+    // for the first frames after rotating a phone or entering fullscreen.
+    if (
+      this.aspect !== this.camera.aspect ||
+      kind !== this.kind ||
+      // Cut to the wide immediately. Easing out from the ball loses the runners.
+      (handover && overthrow) ||
+      moved === null ||
+      moved > ONE_CAMERA
+    )
+      this.returning = 0;
     else if (handover) {
       this.drift = this.aim.map((v, i) => v - wanted[i]);
       const picture =
@@ -132,6 +196,7 @@ export class CameraRig {
       this.returning = Math.hypot(...this.drift.slice(0, 3)) < SHORT_SWING * picture ? 1 : 0;
     }
     this.kind = kind;
+    this.aspect = this.camera.aspect;
     this.place = position;
     this.returning = Math.max(0, this.returning - dt / RETURN);
     const left = this.returning * this.returning * (3 - 2 * this.returning);

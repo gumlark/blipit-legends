@@ -19,7 +19,14 @@ export const startupModules = (
   ids: Iterable<string>,
   info: (id: string) => { importedIds: readonly string[] } | null,
 ) => {
-  const pending = Array.from(ids).filter(classicModule);
+  // All three screens share the lazy broadcast stage. Its static controls,
+  // clock and diagram must work without the optional TV renderer.
+  const pending = Array.from(ids).filter(
+    (id) =>
+      classicModule(id) ||
+      normalize(id).endsWith("/src/features/gameplay/components/Game/GameInner.tsx") ||
+      normalize(id).endsWith("/packages/broadcast/src/components/BroadcastStage/index.tsx"),
+  );
   const required = new Set<string>();
   while (pending.length) {
     const id = pending.pop()!;
@@ -39,9 +46,8 @@ export const chunkFileName = (
   if (has(/\/node_modules\/@gumlark\/blipit-physics\//)) return "assets/[name]-[hash].js";
   if (moduleIds.some(classicModule)) return "assets/[name]-[hash].js";
   // Re-exports on a barrel may appear in the source graph before tree shaking.
-  // Never pull the TV screen or Three into the first install for those edges.
-  if (has(/\/node_modules\/three\/|\/packages\/broadcast\/src\/components\/BroadcastStage\//))
-    return "assets/broadcast/[name]-[hash].js";
+  // Never pull Three into the first install for those edges.
+  if (has(/\/node_modules\/three\//)) return "assets/broadcast/[name]-[hash].js";
   if (
     has(/\/packages\/(scene3d|broadcast)\/src\/renderer\//) &&
     !moduleIds.some((id) => startup?.has(id))

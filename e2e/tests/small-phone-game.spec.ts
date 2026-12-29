@@ -1,15 +1,104 @@
 import { expect, test } from "@playwright/test";
 
-import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import { openClassicPanel, resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
 /** New users with small phones saw a game without its field: the controls had taken all the room. */
-test.describe("Classic game on a small phone", { tag: "@desktop-only" }, () => {
-  test.use({ viewport: { width: 360, height: 640 } });
+test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
+
+  test("a Radio introduction leaves the count, field and playback controls visible", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addInitScript(() => {
+      localStorage.setItem("gameView", JSON.stringify("classic"));
+      localStorage.setItem(
+        "broadcastSettings",
+        JSON.stringify({ captions: true, pacing: "realistic" }),
+      );
+    });
+    await page.goto("/");
+    await page.getByTestId("home-new-game-button").click();
+    await page.getByTestId("seed-input").fill("37");
+    await page.getByTestId("play-ball-button").click();
+    const caption = page.getByTestId("classic-caption");
+    await expect(caption).toBeVisible({ timeout: 30_000 });
+    const count = page.getByTestId("bug-count");
+    const diagram = page.getByTestId("field-view");
+    const toolbar = page.getByTestId("broadcast-transport");
+    const fold = page.getByTestId("game-details");
+    await expect(count).toBeVisible();
+    await expect(fold).not.toHaveAttribute("open");
+    await expect(page.getByTestId("score-table")).toBeHidden();
+
+    // One frame must fit the play, its caption and the controls without scrolling.
+    const rows = [count, diagram, caption, toolbar];
+    for (const row of rows) await expect(row).toBeInViewport({ ratio: 1 });
+    const [situation, field, line, controls] = await Promise.all(
+      rows.map(async (row) => (await row.boundingBox())!),
+    );
+    expect(situation.y + situation.height).toBeLessThanOrEqual(field.y);
+    expect(field.height).toBeGreaterThan(130);
+    expect(field.y + field.height).toBeLessThanOrEqual(line.y);
+    expect(line.y + line.height).toBeLessThanOrEqual(controls.y);
+    expect(controls.y + controls.height).toBeLessThanOrEqual((await fold.boundingBox())!.y);
+    await expect(diagram.locator('[data-detail="home"]')).toBeInViewport({ ratio: 1 });
+
+    const key = diagram.getByRole("button", { name: "Field key" });
+    await expect(key).toBeInViewport({ ratio: 1 });
+    await key.tap();
+    const guide = page.getByRole("dialog", { name: "Field key" });
+    await expect(guide.getByRole("combobox", { name: "Find on field" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(guide).toBeHidden();
+    await expect(key).toBeFocused();
+
+    // At the equivalent of 200% zoom on a 1280 × 830 window, the stats
+    // must scroll after the controls, clear of home plate.
+    await page.setViewportSize({ width: 640, height: 415 });
+    await expect(diagram.locator('[data-detail="home"]')).toBeInViewport({ ratio: 1 });
+    await expect(toolbar).toBeInViewport({ ratio: 1 });
+    const bar = (await toolbar.boundingBox())!;
+    expect(bar.y + bar.height).toBeLessThanOrEqual(
+      (await page.getByTestId("log-panel").boundingBox())!.y,
+    );
+    const summary = fold.locator("> summary");
+    await summary.press("Enter");
+    await expect(fold.getByTestId("score-table")).toBeVisible();
+    await expect(fold.getByTestId("player-stats-panel")).toBeVisible();
+    await summary.press("Space");
+    await expect(fold).not.toHaveAttribute("open");
+  });
+
+  test("full screen keeps one view switcher in More and returns it to the page", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Use the same full-window fallback as phones without native full screen.
+    await page.addInitScript(() => {
+      Object.assign(Element.prototype, { requestFullscreen: undefined });
+    });
+    await startGameViaPlayBall(page, { seed: "fullscreen37" });
+    const stage = page.getByTestId("broadcast-stage");
+    const picker = page.getByTestId("view-switcher");
+    await expect(stage.getByTestId("field-view")).toBeVisible();
+    await stage.getByRole("button", { name: "Full screen", exact: true }).tap();
+    await expect(stage.getByRole("button", { name: "Exit full screen" })).toBeVisible();
+    await stage.getByRole("button", { name: "More", exact: true }).tap();
+    await expect(picker).toHaveCount(1);
+    await expect(
+      stage.getByTestId("view-switcher").getByRole("checkbox", { name: "Show field" }),
+    ).toBeChecked();
+    await stage.getByRole("button", { name: "Close more", exact: true }).tap();
+    await stage.getByRole("button", { name: "Exit full screen" }).tap();
+    await expect(picker).toHaveCount(1);
+    await expect(stage.getByTestId("view-switcher")).toHaveCount(0);
+    await expect(picker.getByRole("checkbox", { name: "Show field" })).toBeChecked();
+  });
 
   test("Manager Mode leaves the field and the pause button in view", async ({ page }) => {
     await resetAppState(page);
     await startGameViaPlayBall(page, { seed: "smallphone1", managedTeam: "0" });
-    await expect(page.getByTestId("strategy-button")).toBeAttached();
 
     const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
     const stats = await box("log-panel");
@@ -17,10 +106,14 @@ test.describe("Classic game on a small phone", { tag: "@desktop-only" }, () => {
     expect(field.height).toBeGreaterThan(130);
     expect(field.y + field.height).toBeLessThanOrEqual(stats.y);
     const pause = (await page.getByRole("button", { name: /^pause/i }).boundingBox())!;
-    expect(pause.y).toBeGreaterThan(field.y + field.height);
+    expect(pause.width).toBeGreaterThanOrEqual(44);
+    expect(pause.height).toBeGreaterThanOrEqual(44);
+    expect(pause.y).toBeGreaterThanOrEqual(field.y + field.height);
     expect(pause.y + pause.height).toBeLessThanOrEqual(stats.y);
 
     // Everything below can still be scrolled to.
+    await openClassicPanel(page);
+    await expect(page.getByTestId("strategy-button")).toBeAttached();
     const tuning = page.getByTestId("manager-decision-tuning-toggle");
     await tuning.scrollIntoViewIfNeeded();
     await tuning.click();

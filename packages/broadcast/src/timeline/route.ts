@@ -112,6 +112,8 @@ export interface Travel {
   carry?: boolean;
   /** Seconds to full speed. Without it a short way is started faster than a long one. */
   ramp?: number;
+  /** Minimum seconds to ease into a planted stop, when the run allows it. */
+  brake?: number;
   /** Where the way came from and where it goes on to, when it is one of several in a row. */
   behind?: GroundPoint;
   onward?: GroundPoint;
@@ -128,7 +130,7 @@ export interface TravelKeys {
  */
 export const travel = (
   points: GroundPoint[],
-  { t0, t1, from = 0, carry = false, ramp, behind, onward }: Travel,
+  { t0, t1, from = 0, carry = false, ramp, brake = 0, behind, onward }: Travel,
 ): TravelKeys | null => {
   const whole = [...(behind ? [behind] : []), ...points, ...(onward ? [onward] : [])];
   const { points: route, stops } = roundedRoute(whole);
@@ -147,7 +149,7 @@ export const travel = (
   // A gentle stop leaves less time for the rest: not when somebody would have to run too fast.
   const spare = 2 * (span - usual / 2 - (total - (start * usual) / 2) / FASTEST);
   const gentle = Math.max(QUICKEST_STOP, Math.min(total / span / PULLS_UP, spare));
-  const down = carry ? 0 : Math.min(gentle, span * 0.33);
+  const down = carry ? 0 : Math.max(Math.min(brake, span / 2), Math.min(gentle, span * 0.33));
   const up = ramp ? Math.min(ramp, span - down) : usual;
   const top = (total - (start * up) / 2) / (span - up / 2 - down / 2);
   const covered = (s: number): number => {

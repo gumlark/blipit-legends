@@ -11,6 +11,8 @@ export interface RecordedManifest {
   styles: CommentaryStyle[];
   /** Speaker to the words, as `keyOf` writes them, to the file's name without its extension. */
   clips: Record<Announcer, Record<string, string>>;
+  /** Additional takes of exactly the same words, keyed like clips. Outside the starter set. */
+  alternates?: Partial<Record<Announcer, Record<string, string[]>>>;
   /**
    * Files of which a game needs only a few: the names of players, teams and cities, the scores,
    * where a ball went, great catches, commercials, and the talk while a close pitch is shown again.
@@ -25,6 +27,8 @@ export interface ClipLibrary {
   find(speaker: Announcer, text: string): string[] | null;
   /** Every file there is, and the list of them. */
   all(): string[];
+  /** Other available recordings of this original, in rotation order. */
+  alternates?(original: string): readonly string[];
   /** Whether this file is one of those a game needs only a few of, like the players' names. */
   isName(url: string): boolean;
   readonly list: string;
@@ -66,7 +70,10 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
   /** Null while the network answers. */
   let saved: ReadonlySet<string> | null = null;
   const missing = new Set<string>();
-  let names: ReadonlySet<string> = new Set();
+  const names = new Set<string>();
+  const takes = new Map<string, string[]>();
+  const extras = new Set<string>();
+  let savedOriginals = 0;
   const address = (name: string) => `${baseUrl}${name}.mp3`;
 
   const list = `${baseUrl}manifest.json`;
@@ -77,6 +84,7 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
     // The network may have come back while the device was looking.
     if (navigator.onLine) return;
     saved = found;
+    savedOriginals = [...found].filter((url) => !extras.has(url)).length;
     addEventListener("online", () => (saved = null), { once: true });
   };
 
@@ -87,7 +95,25 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
       .catch(() => null);
     if (isManifest(value)) {
       manifest = value;
-      names = new Set(value.names?.map(address));
+      value.names?.forEach((stem) => names.add(address(stem)));
+      if (value.alternates) {
+        const originals = new Set(library.all());
+        for (const who of ["play_by_play", "color"] as const) {
+          for (const [key, stems] of Object.entries(value.alternates[who] ?? {})) {
+            const original = value.clips[who][key];
+            if (typeof original !== "string" || !Array.isArray(stems)) continue;
+            const urls: string[] = [];
+            for (const stem of stems) {
+              if (typeof stem !== "string" || !/^[a-zA-Z0-9_-]+$/.test(stem)) continue;
+              const url = address(stem);
+              if (originals.has(url) || extras.has(url)) continue;
+              extras.add(url);
+              urls.push(url);
+            }
+            if (urls.length) takes.set(address(original), urls);
+          }
+        }
+      }
     }
     // Ask again next time, in case it was only the network.
     else loading = null;
@@ -111,7 +137,7 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
 
   const library: ClipLibrary = {
     covers: (style) =>
-      (!saved || saved.size >= ENOUGH_SAVED) &&
+      (!saved || savedOriginals >= ENOUGH_SAVED) &&
       !!manifest &&
       (style ? manifest.styles.includes(style) : manifest.styles.length > 0),
     find,
@@ -119,8 +145,11 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
       ...new Set(
         Object.values(manifest?.clips ?? {}).flatMap((c) => Object.values(c).map(address)),
       ),
+      ...extras,
     ],
-    isName: (url) => names.has(url),
+    alternates: (original) =>
+      takes.get(original)?.filter((url) => !missing.has(url) && (!saved || saved.has(url))) ?? [],
+    isName: (url) => names.has(url) || extras.has(url),
     list,
     ready: () => (loading ??= load()),
     async lost(url, answered) {

@@ -112,23 +112,64 @@ describe("broadcast chunk names", () => {
     const optional = "assets/broadcast/[name]-[hash].js";
     expect(name([renderer])).toBe(optional);
     expect(name([people, "/project/node_modules/three/build/three.module.js"])).toBe(optional);
-    expect(
-      name([
-        voices,
-        join(
-          "/",
-          "project",
-          "packages",
-          "broadcast",
-          "src",
-          "components",
-          "BroadcastStage",
-          "index.tsx",
-        ),
-      ]),
-    ).toBe(optional);
     expect(name([voices, "/project/node_modules/@dimforge/rapier3d-compat/index.js"])).toBe(
       "assets/physics/rapier-[hash].js",
+    );
+  });
+
+  it("keeps the shared stage, field clock and contact samples offline without the TV scene", () => {
+    const stage = join(
+      "/",
+      "project",
+      "packages",
+      "broadcast",
+      "src",
+      "components",
+      "BroadcastStage",
+      "index.tsx",
+    );
+    const live = "C:\\project\\src\\features\\gameplay\\components\\Ball\\LiveField.tsx";
+    const project = "/project/src/features/gameplay/components/Ball/project.ts";
+    const scene = join("/", "project", "packages", "scene3d", "src");
+    const contact = join(scene, "timeline", "contact.ts");
+    const thrownPitch = join(scene, "renderer", "zone", "thrownPitch.ts");
+    const modules = new Map([
+      [stage, { importedIds: [live], dynamicallyImportedIds: [renderer] }],
+      [live, { importedIds: [project], dynamicallyImportedIds: [] }],
+      [project, { importedIds: [contact], dynamicallyImportedIds: [] }],
+      [contact, { importedIds: [thrownPitch], dynamicallyImportedIds: [] }],
+      [renderer, { importedIds: [contact], dynamicallyImportedIds: [] }],
+    ]);
+    const required = startupModules(modules.keys(), (id) => modules.get(id) ?? null);
+    expect(required).toEqual(new Set([stage, live, project, contact, thrownPitch]));
+    const name = (...moduleIds: string[]) =>
+      chunkFileName({ moduleIds, facadeModuleId: null }, required);
+    expect(name(stage)).toBe("assets/[name]-[hash].js");
+    expect(name(contact, thrownPitch)).toBe("assets/[name]-[hash].js");
+    expect(name(renderer)).toBe("assets/broadcast/[name]-[hash].js");
+    expect(name(contact, "/project/node_modules/three/build/three.module.js")).toBe(
+      "assets/broadcast/[name]-[hash].js",
+    );
+  });
+
+  it("keeps the shared score contrast and download message offline when grouped together", () => {
+    const game = "/project/src/features/gameplay/components/Game/GameInner.tsx";
+    const broadcast = join("/", "project", "packages", "broadcast", "src");
+    const gate = join(broadcast, "components", "BroadcastGate", "index.tsx");
+    const message = join(broadcast, "downloadProblem.ts");
+    const ink = join("/", "project", "packages", "scene3d", "src", "renderer", "ink.ts");
+    const modules = new Map([
+      [game, { importedIds: [gate, ink] }],
+      [gate, { importedIds: [message], dynamicallyImportedIds: [renderer] }],
+      [renderer, { importedIds: [ink] }],
+    ]);
+    const required = startupModules(modules.keys(), (id) => modules.get(id) ?? null);
+    expect(required).toEqual(new Set([game, gate, ink, message]));
+    expect(chunkFileName({ moduleIds: [message, ink], facadeModuleId: null }, required)).toBe(
+      "assets/[name]-[hash].js",
+    );
+    expect(chunkFileName({ moduleIds: [renderer], facadeModuleId: null }, required)).toBe(
+      "assets/broadcast/[name]-[hash].js",
     );
   });
 

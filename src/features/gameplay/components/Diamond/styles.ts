@@ -1,5 +1,8 @@
+import { theme } from "@shared/theme";
 import { mq } from "@shared/utils/mediaQueries";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
+
+const { colors, spacing, fontSizes, radii, sizes } = theme;
 
 /**
  * Side of the field on phones. It follows the height too, so that on a small one the pause button
@@ -14,13 +17,14 @@ export const FieldWrapper = styled.div`
   width: 100%;
   flex-shrink: 0;
 
+  > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
   ${mq.desktop} {
-    /*
-     * --desktop-field scales the whole field responsively.
-     * Capped at 560 px so very wide monitors don't get an oversized field.
-     * The height is proportional (280/300 ≈ 0.933) to maintain the same
-     * visible crop of the outfield that the design uses.
-     */
     --desktop-field: clamp(300px, min(38vw, 52vh), 560px);
     height: calc(var(--desktop-field) * 0.933);
   }
@@ -39,130 +43,205 @@ export const FieldWrapper = styled.div`
     flex: 1;
     height: auto;
   }
-`;
 
-export const OutfieldDiv = styled.div`
-  height: 300px;
-  width: 300px;
-  background: ${({ theme }) => theme.colors.fieldGrass};
-  border-radius: 100% 0 0 0;
-  position: absolute;
-  /* Center the field horizontally so it doesn't hug one edge in wide containers */
-  left: 50%;
-  bottom: 65px;
-  transform: translateX(-50%) rotate(45deg);
-
-  ${mq.notMobile} {
-    /*
-     * --desktop-field is set on FieldWrapper and cascades to all children.
-     * bottom scales proportionally (65/300 ≈ 0.217) to keep the same
-     * visual crop as the base 300 px design.
-     */
-    height: var(--desktop-field, 300px);
-    width: var(--desktop-field, 300px);
-    bottom: calc(var(--desktop-field, 300px) * 0.217);
-  }
-
-  ${mq.mobile} {
-    /*
-     * --mobile-field scales the whole field with the viewport and is
-     * inherited by DiamondDiv, Mound, and their children via CSS cascade.
-     * On a tall screen: 320 px → 189 px; 375 px → 221 px; 414 px → 244 px; capped at 260 px.
-     */
-    --mobile-field: ${MOBILE_FIELD};
-    height: var(--mobile-field);
-    width: var(--mobile-field);
-    top: 0;
-    bottom: auto;
-    transform: translateX(-50%) translateY(-20%) rotate(45deg);
+  /* The shared stage reserves separate space for score, captions and controls. */
+  &[data-embedded] {
+    container: radio-field / size;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    > svg {
+      position: static;
+      grid-area: 2 / 1;
+      min-width: 0;
+      min-height: 0;
+    }
   }
 `;
 
-export const DiamondDiv = styled.div`
-  background: ${({ theme }) => theme.colors.fieldDirt};
-  height: 150px;
-  width: 150px;
-  position: absolute;
-  bottom: 0;
-  right: 0;
-
-  ${mq.notMobile} {
-    /* 50% of OutfieldDiv — same ratio as desktop (150/300) */
-    height: calc(var(--desktop-field, 300px) / 2);
-    width: calc(var(--desktop-field, 300px) / 2);
-  }
-
-  ${mq.mobile} {
-    /* 50% of OutfieldDiv — same ratio as mobile (150/300) */
-    height: calc(var(--mobile-field, 140px) / 2);
-    width: calc(var(--mobile-field, 140px) / 2);
+const button = css`
+  min-width: ${sizes.btnLg};
+  min-height: ${sizes.btnLg};
+  padding: ${spacing.xs} ${spacing.sm};
+  background: ${colors.bgInput};
+  color: ${colors.textPrimary};
+  border: 1px solid ${colors.textSecondaryLink};
+  border-radius: ${radii.lg};
+  font: inherit;
+  font-size: ${fontSizes.md};
+  cursor: pointer;
+  &:focus-visible {
+    outline: 3px solid ${colors.accentBright};
+    outline-offset: 2px;
   }
 `;
 
-export const Mound = styled.div`
-  height: 100px;
-  width: 100px;
-  background: ${({ theme }) => theme.colors.fieldGrass};
+// Use the space outside the third-base line. Leave the plate clear even on a phone.
+export const KeyButton = styled.button`
+  ${button}
   position: absolute;
-  left: calc(50% - 50px);
-  top: calc(50% - 50px);
+  left: ${spacing.s6};
+  bottom: ${spacing.s6};
+  max-width: 27%;
+  &:disabled {
+    cursor: default;
+  }
+  &[aria-expanded="true"] {
+    border-color: ${colors.accentBright};
+    color: ${colors.accentBright};
+  }
+`;
 
-  &:after {
-    display: block;
-    content: "";
+const popup = css`
+  position: fixed;
+  z-index: 1;
+  inset: auto 0 max(${spacing.sm}, env(safe-area-inset-bottom));
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: min(330px, 100% - ${spacing.lg});
+  max-height: calc(100dvh - ${spacing.lg});
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: ${spacing.sm} ${spacing.md};
+  background: ${colors.bgInput};
+  color: ${colors.textPrimary};
+  border: 1px solid ${colors.textSecondaryLink};
+  border-radius: ${radii.lg};
+  text-align: left;
+  font-size: ${fontSizes.body};
+  line-height: 1.4;
+`;
+
+export const Hint = styled.div`
+  ${popup}
+  width: fit-content;
+  max-width: min(330px, 100% - ${spacing.lg});
+  [data-embedded] & {
     position: absolute;
-    height: 50px;
-    width: 50px;
-    border-radius: 100%;
-    background: ${({ theme }) => theme.colors.fieldDirt};
-    left: calc(50% - 25px);
-    top: calc(50% - 25px);
-  }
-
-  ${mq.notMobile} {
-    /* ~1/3 of OutfieldDiv — same ratio as desktop (100/300) */
-    height: calc(var(--desktop-field, 300px) / 3);
-    width: calc(var(--desktop-field, 300px) / 3);
-    left: calc(50% - var(--desktop-field, 300px) / 6);
-    top: calc(50% - var(--desktop-field, 300px) / 6);
-
-    &:after {
-      /* ~1/6 of OutfieldDiv — same ratio as desktop (50/300) */
-      height: calc(var(--desktop-field, 300px) / 6);
-      width: calc(var(--desktop-field, 300px) / 6);
-      left: calc(50% - var(--desktop-field, 300px) / 12);
-      top: calc(50% - var(--desktop-field, 300px) / 12);
-    }
-  }
-
-  ${mq.mobile} {
-    /* ~1/3 of OutfieldDiv — same ratio as mobile (100/300) */
-    height: calc(var(--mobile-field, 140px) / 3);
-    width: calc(var(--mobile-field, 140px) / 3);
-    left: calc(50% - var(--mobile-field, 140px) / 6);
-    top: calc(50% - var(--mobile-field, 140px) / 6);
-
-    &:after {
-      /* ~1/6 of OutfieldDiv — same ratio as mobile (50/300) */
-      height: calc(var(--mobile-field, 140px) / 6);
-      width: calc(var(--mobile-field, 140px) / 6);
-      left: calc(50% - var(--mobile-field, 140px) / 12);
-      top: calc(50% - var(--mobile-field, 140px) / 12);
+    inset: auto 0 0 auto;
+    max-width: min(330px, 65%);
+    max-height: 42%;
+    padding: ${spacing.xs} ${spacing.sm};
+    font-size: ${fontSizes.base};
+    &[data-above] {
+      top: 0;
+      bottom: auto;
     }
   }
 `;
 
-export const BaseDiv = styled.div<{ $playerOnBase?: boolean; $isHome?: boolean; $base: number }>`
-  background: ${({ $playerOnBase, $isHome, theme }) =>
-    $playerOnBase
-      ? theme.colors.baseOccupied
-      : $isHome
-        ? theme.colors.textPrimary
-        : theme.colors.baseAway};
-  height: 10px;
-  width: 10px;
-  position: absolute;
-  right: ${({ $base }) => ($base === 1 || $base === 0 ? 0 : null)};
-  bottom: ${({ $base }) => ($base === 3 || $base === 0 ? 0 : null)};
-  left: ${({ $base }) => ($base === 2 ? 0 : null)};
+export const Panel = styled.div<{ $compact: boolean }>`
+  ${popup}
+  header {
+    display: flex;
+    position: sticky;
+    top: -${spacing.sm};
+    align-items: center;
+    justify-content: space-between;
+    gap: ${spacing.sm};
+    background: ${colors.bgInput};
+    padding-block: ${spacing.s6};
+  }
+  header button,
+  select + button {
+    ${button}
+  }
+  select + button {
+    margin-top: ${spacing.xs};
+  }
+  select {
+    ${button}
+    max-width: 100%;
+    width: 100%;
+    font-size: ${fontSizes.display};
+  }
+  h3 {
+    margin: ${spacing.md} 0 ${spacing.xs};
+    color: ${colors.accentBright};
+    font-size: ${fontSizes.bodyLg};
+  }
+  > div:last-child p {
+    margin: ${spacing.xs} 0;
+  }
+  [data-embedded] & {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(340px, 100%);
+    max-height: 100%;
+    height: fit-content;
+    scroll-padding-block: ${sizes.btnXxl} ${spacing.sm};
+    header button {
+      flex-shrink: 0;
+    }
+    &[data-selection] {
+      position: static;
+      grid-area: 2 / 2;
+      width: min(300px, 47cqw);
+      padding: ${spacing.s6};
+      font-size: ${fontSizes.base};
+      line-height: 1.3;
+      scroll-padding-top: ${spacing.s6};
+      header {
+        position: static;
+        gap: ${spacing.xs};
+        padding: 0;
+      }
+      header button {
+        font-size: ${fontSizes.dialogTitle};
+      }
+      @container radio-field (max-aspect-ratio: 6/5) {
+        grid-area: 1 / 1;
+        width: min(340px, 100%);
+        max-height: 36cqh;
+      }
+    }
+  }
+  ${({ $compact }) =>
+    $compact &&
+    css`
+      &:popover-open {
+        display: grid;
+      }
+      @supports not selector(:popover-open) {
+        display: grid;
+      }
+      grid-template-columns: min(172px, 57%) minmax(0, 1fr);
+      min-height: min(118px, 20dvh);
+      align-items: center;
+      gap: ${spacing.s6};
+      width: min(440px, 100% - ${spacing.lg});
+      padding: ${spacing.xs};
+      font-size: ${fontSizes.base};
+      line-height: 1.25;
+      header {
+        position: static;
+        padding: 0;
+        gap: ${spacing.xs};
+      }
+      header button {
+        font-size: ${fontSizes.dialogTitle};
+      }
+      @media (max-width: 360px) {
+        header {
+          display: contents;
+        }
+        header strong {
+          display: block;
+        }
+        header button {
+          float: right;
+          margin: ${spacing.s6} 0 0 ${spacing.sm};
+        }
+        > div:last-child p {
+          font-size: ${fontSizes.sm};
+        }
+      }
+      small {
+        color: ${colors.textScoreHeader};
+      }
+    `}
 `;

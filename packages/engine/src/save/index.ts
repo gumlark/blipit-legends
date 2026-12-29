@@ -138,6 +138,7 @@ const isWholeTeam = (team: TeamNow): boolean =>
   STYLES.includes(team.strategy) &&
   [team.bench, team.bullpen, team.used].every(Array.isArray) &&
   [team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
+  (team.finishedHalf === undefined || typeof team.finishedHalf === "boolean") &&
   [team.fielders, team.turns, team.settings].every(isObject);
 
 const isFlight = ({ kind, speed, arrives, spot, seen, tracked, readTime }: PitchFlight): boolean =>
@@ -312,6 +313,26 @@ const isWholePhase = (phase: Phase): boolean => {
 const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
   const { now, phase, chosen, nextEvent, held, waiting } = snapshot!;
   return (
+    (setup.rules.pickoffs === undefined || typeof setup.rules.pickoffs === "boolean") &&
+    (now.disengagements === undefined ||
+      (setup.rules.pickoffs === true &&
+        Number.isSafeInteger(now.disengagements) &&
+        now.disengagements > 0)) &&
+    (phase.at !== "dead" ||
+      phase.pickoff === undefined ||
+      (setup.rules.pickoffs === true &&
+        phase.pitch === null &&
+        phase.play === null &&
+        phase.pickoff.attempt === (now.disengagements ?? 0) + 1 &&
+        phase.pickoff.runner === now.bases[phase.pickoff.base - 1]?.id &&
+        ["out", "return", "advance", "excessDisengagement"].includes(phase.pickoff.result) &&
+        [
+          phase.pickoff.releaseTick,
+          phase.pickoff.catchTick,
+          phase.pickoff.returnTick,
+          phase.pickoff.lead,
+        ].every(Number.isFinite) &&
+        Array.isArray(phase.pickoff.path.points))) &&
     setup.teams.length === 2 &&
     (setup.weather?.wetness === undefined ||
       (Number.isFinite(setup.weather.wetness) &&

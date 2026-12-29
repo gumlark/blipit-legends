@@ -1,6 +1,7 @@
 import type { State } from "@feat/gameplay/context/index";
 
 import type { BoothLine } from "../types";
+import { credit } from "./commercials";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
@@ -8,7 +9,7 @@ import * as BREAK from "./phrases/breaks";
 import type { Tokens } from "./tokens";
 import { teamTokens } from "./tokens";
 import { battingLines, largestDeficit } from "./view";
-import { listOf, plural, spell } from "./words";
+import { listOf, plural, secondsFor, spell } from "./words";
 
 const inningsWords = (outs: number): string => {
   const whole = Math.floor(outs / 3);
@@ -82,7 +83,7 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
     deck.draw(BREAK.FINAL_WINNER, tokens) ??
     deck.draw(BREAK.FINAL_SCORE, tokens) ??
     deck.draw(BREAK.FINAL_PLAIN, tokens);
-  return [
+  const lines = [
     ...pbp(call, "engaged", PRIORITY.call),
     ...pbp(deck.draw(BREAK.FINAL_EXTRA, tokens), "engaged", PRIORITY.setup),
     ...color(star && deck.draw(star.bank, star.tokens, { by: "color" }), "engaged", PRIORITY.setup),
@@ -91,6 +92,17 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
       "engaged",
       PRIORITY.insight,
     ),
-    ...pbp(deck.draw(BREAK.SIGN_OFF, tokens), "calm", PRIORITY.setup),
   ];
+  const goodbye = deck.draw(BREAK.SIGN_OFF, tokens);
+  const close = pbp(goodbye, "calm", PRIORITY.setup);
+  let farewell = close;
+  // Jim joins this sign-off only if it costs neither a game fact nor Walt's last word.
+  if (call && goodbye === BREAK.BACK_AT_THE_PARK) {
+    const jim = deck.draw(BREAK.SIGN_OFF_COLOR, tokens, { by: "color" });
+    const both = [...color(jim, "calm", PRIORITY.chatter), ...close];
+    if (secondsFor([...lines, ...both]) <= booth.available) farewell = both;
+  }
+  const thanks =
+    call && goodbye && state.gameOver ? credit(booth, state, "postgame", lines, farewell) : [];
+  return [...lines, ...thanks, ...farewell];
 };

@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type { Attendance } from "@blipit/scene3d/renderer/types";
+
 import type { SaveRecord } from "@storage/types";
 
 /** What the page around a game decides for the buttons inside it. */
@@ -8,6 +10,8 @@ export interface GamePlace {
   leadsTo: "home" | "schedule" | "final" | "playoffs";
   /** Resume only the game named by the route, even if this tab left another game open. */
   seasonGameId?: string;
+  /** League crowd at first pitch. Lives on the page, outside game saves. */
+  attendance?: Attendance;
   /**
    * Opens a save that the player picked, on another page or with `loadHere`, which replaces the
    * game on screen. Without it every save is loaded here.

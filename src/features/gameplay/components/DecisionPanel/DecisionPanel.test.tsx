@@ -125,7 +125,7 @@ describe("DecisionPanel", () => {
       makeContextValue({ pendingDecision: { kind: "count02" } }),
     );
     expect(screen.getByText(/0-2/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /protect/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Short swing" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /normal swing/i })).toBeInTheDocument();
   });
 
@@ -205,13 +205,13 @@ describe("DecisionPanel", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "set_one_pitch_modifier", payload: "swing" });
   });
 
-  it("dispatches set_one_pitch_modifier: protect on count02 Protect click", () => {
+  it("dispatches set_one_pitch_modifier: protect on count02 Short swing click", () => {
     const dispatch = vi.fn();
     renderWithContext(
       <DecisionPanel strategy="balanced" />,
       makeContextValue({ pendingDecision: { kind: "count02" }, dispatch }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /protect/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Short swing" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "set_one_pitch_modifier", payload: "protect" });
   });
 
@@ -495,7 +495,7 @@ describe("DecisionPanel — service worker notification paths", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("handles ph_* and shift_on SW notification actions", () => {
+  it("handles ph_* SW notification actions", () => {
     const dispatch = vi.fn();
     renderWithContext(
       <DecisionPanel strategy="balanced" />,
@@ -517,7 +517,6 @@ describe("DecisionPanel — service worker notification paths", () => {
         action: "ph_balanced",
         expected: { type: "set_pinch_hitter_strategy", payload: "balanced" },
       },
-      { action: "shift_on", expected: { type: "set_defensive_shift", payload: true } },
     ];
     for (const { action, expected } of cases) {
       dispatch.mockClear();
@@ -535,7 +534,7 @@ describe("DecisionPanel — service worker notification paths", () => {
     }
   });
 
-  it("handles shift_off SW notification action", () => {
+  it.each(["shift_on", "shift_off"])("ignores a retired %s notification", (action) => {
     const dispatch = vi.fn();
     renderWithContext(
       <DecisionPanel strategy="balanced" />,
@@ -544,10 +543,11 @@ describe("DecisionPanel — service worker notification paths", () => {
     const handler = getRegisteredMessageHandler();
     act(() => {
       handler({
-        data: notificationMessage("shift_off", { kind: "defensive_shift" }).data,
+        data: notificationMessage(action, { kind: "defensive_shift" }).data,
       } as MessageEvent);
     });
-    expect(dispatch).toHaveBeenCalledWith({ type: "set_defensive_shift", payload: false });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("manager-decision-panel")).toBeNull();
   });
 
   it("re-sends notification on visibilitychange when tab becomes hidden", async () => {

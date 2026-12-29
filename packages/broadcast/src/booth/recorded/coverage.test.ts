@@ -10,6 +10,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { airGame, makeNamedMatchup, RUN_WORDS } from "../testing/transcript";
 import type { Announcer } from "../types";
+import { BANTER } from "../writer/banter/index";
 import { commercialLines } from "../writer/commercials";
 import {
   BEHIND_THE_RUN,
@@ -19,18 +20,25 @@ import {
   TAG_UP_REACTION,
   TAGGED_UP,
 } from "../writer/phrases/advances";
-import { PINCH_RUNNER, PINCH_RUNNER_COLOR } from "../writer/phrases/breaks";
+import {
+  BACK_AT_THE_PARK,
+  PINCH_RUNNER,
+  PINCH_RUNNER_COLOR,
+  SIGN_OFF_COLOR,
+} from "../writer/phrases/breaks";
 import { CLOSE_PITCH_SENTENCES } from "../writer/phrases/closePitches";
+import { WELCOME, WELCOME_REPLY } from "../writer/phrases/opening";
 import { LAST_OUT, RESULT } from "../writer/phrases/results";
-import type { ClipLibrary } from "./library";
+import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary } from "./library";
 
 /** The recordings that ship, over whole games with the timing of the 3D view. */
 const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
-const MOST_BYTES = 5_000_000;
+const STARTER_BYTES = 5_000_000;
+const ORIGINAL_BYTES = 18_000_000;
+const EXTRA_BYTES = 2 * ORIGINAL_BYTES;
 /** Share of the calls that may be lost for want of a recording. */
 const SILENT = 0.03;
-const withShifts = { ...DEFAULT_MANAGER_DECISION_VALUES, defensiveShiftEnabled: true };
 
 let library: ClipLibrary;
 beforeAll(async () => {
@@ -51,9 +59,62 @@ it("ships every file on the list, and nothing else, within the size agreed for i
   expect(files.filter((name) => name.endsWith(".mp3") && !listed.includes(name))).toEqual([]);
   const bytes = (names: string[]) =>
     names.reduce((sum, name) => sum + statSync(FOLDER + name).size, 0);
-  // What every device saves, and everything a game can ask for.
-  expect(bytes(listed.filter((name) => !library.isName(`/${name}`)))).toBeLessThan(MOST_BYTES);
-  expect(bytes(files)).toBeLessThan(MOST_BYTES * 3.6);
+  const manifest = JSON.parse(readFileSync(FOLDER + "manifest.json", "utf8")) as RecordedManifest;
+  const optional = new Set<string>();
+  for (const who of ["play_by_play", "color"] as const) {
+    for (const [key, stems] of Object.entries(manifest.alternates?.[who] ?? {})) {
+      const original = manifest.clips[who][key];
+      expect(original, key).toBeTruthy();
+      expect(stems.length, key).toBeLessThanOrEqual(2);
+      expect(library.alternates?.("/" + original + ".mp3"), key).toEqual(
+        stems.map((stem) => "/" + stem + ".mp3"),
+      );
+      for (const stem of stems) optional.add(stem + ".mp3");
+    }
+  }
+  expect([...optional].every((name) => library.isName("/" + name))).toBe(true);
+  // Include the whole, uncompressed manifest even when the optional audio stays online.
+  const metadata = statSync(FOLDER + "manifest.json").size;
+  const common = bytes(listed.filter((name) => !library.isName("/" + name)));
+  expect(common + metadata, "common MP3s and manifest").toBeLessThan(STARTER_BYTES);
+  expect(
+    bytes(files.filter((name) => !optional.has(name))),
+    "original pack and manifest",
+  ).toBeLessThan(ORIGINAL_BYTES);
+  expect(bytes([...optional]), "alternate MP3s only").toBeLessThan(EXTRA_BYTES);
+});
+
+it("keeps the slate out of the booth and each take on just one line", () => {
+  const manifest = JSON.parse(readFileSync(FOLDER + "manifest.json", "utf8")) as RecordedManifest;
+  const stems = Object.values(manifest.clips).flatMap((calls) => Object.values(calls));
+  for (const who of ["play_by_play", "color"] as const) {
+    for (const guard of [
+      "The pitcher takes a look around.",
+      "You can see it from here.",
+      "We'll take a moment.",
+    ])
+      expect(library.find(who, guard)).toBeNull();
+    stems.push(...Object.values(manifest.alternates?.[who] ?? {}).flat());
+  }
+  expect(new Set(stems).size).toBe(stems.length);
+  expect(stems.length).toBe(library.all().length);
+});
+
+it("has both sides of the recorded greetings, catcher stories and farewell", () => {
+  const whole = (speaker: Announcer, text: string) => {
+    const clips = library.find(speaker, text);
+    expect(clips, text).toHaveLength(1);
+    expect(library.alternates?.(clips![0]).length, text).toBeGreaterThan(0);
+  };
+  const greeting = WELCOME.find((line) => line.startsWith("{ifRecorded}Welcome to the ballpark."))!;
+  whole("play_by_play", greeting.replace("{ifRecorded}", ""));
+  whole("color", WELCOME_REPLY.find((line) => line.includes("still duck"))!);
+  for (const id of ["catcher_target", "catcher_knuckleball"]) {
+    const exchange = BANTER.find((e) => e.id === id)!;
+    for (const { speaker, text } of exchange.lines) whole(speaker, text);
+  }
+  whole("color", SIGN_OFF_COLOR[0]);
+  whole("play_by_play", BACK_AT_THE_PARK);
 });
 
 it("knows the teams and cities that the game makes up, and tells who leads and who won", () => {
@@ -226,7 +287,7 @@ describe.each([
     for (const seed of [1, 2, 3]) {
       await takeTurn();
       const initial = makeNamedMatchup(seed);
-      const { events } = playGame(seed, initial, withShifts);
+      const { events } = playGame(seed, initial, DEFAULT_MANAGER_DECISION_VALUES);
       beats.push(...airGame(events, initial, { style, pacing, ...(recorded ? { library } : {}) }));
     }
     return beats;

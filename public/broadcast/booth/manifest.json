@@ -1,8 +1,1085 @@
 {
+"alternates": {
+"color": {
+"another one in the book walt": [
+"314bc771d8f2"
+],
+"best seat in the house walt let's see some baseball": [
+"29ac5757c3e8"
+],
+"give a big target hold it still": [
+"0416e8def97d"
+],
+"he bought a second notebook": [
+"945c5b491eb5"
+],
+"hit by the pitch no argument he takes his base": [
+"9c81d466e5cf"
+],
+"i caught a knuckleball once": [
+"567116287f20"
+],
+"i'd stare at my bat after those": [
+"dd439da9605a"
+],
+"i've never had them hot i don't care for it": [
+"6ff1058a2abd"
+],
+"like it owed me money": [
+"3f812576ef98"
+],
+"my aunt taught me to catch with raw eggs": [
+"0032f5683f64"
+],
+"my first ball club had a cat on the payroll": [
+"e2143d2a85ba"
+],
+"not with dot listening": [
+"7d7a762d9aac"
+],
+"thanks walt i still duck when a foul ball comes straight back": [
+"2935a76bd02b"
+],
+"that's a smart runner deep enough and gone": [
+"dad459936477"
+],
+"that's ninety free feet walt": [
+"148349d6944d"
+],
+"the rest i chased": [
+"6fcc311f975f"
+],
+"they'd like that one back": [
+"f110d5c8d57c"
+],
+"those cost a pitcher dinner gus owes me nine": [
+"bc7e563db242"
+],
+"two words you're getting better": [
+"42fd2f210986"
+],
+"you mutter all the way back after those": [
+"6d384b3d7976"
+]
+},
+"play_by_play": {
+"a deep drive to left center": [
+"7fe1c12b2ea3"
+],
+"a diving stop he's up and he got him unbelievable": [
+"fe6874bf3794"
+],
+"a double and a run scores": [
+"a14f7c25d338"
+],
+"a stand up double": [
+"b97244a4ec32"
+],
+"an error and the batter is safe at first": [
+"c14d18d3478e"
+],
+"and both runners move up": [
+"7dee20a4a85f"
+],
+"and it's put away for the out": [
+"b15a90b9a69c"
+],
+"and look how nicely i've turned out": [
+"33b378de0e16"
+],
+"and that gives them the lead": [
+"79efc36832d1"
+],
+"and that is your final from the ballpark": [
+"815c33a5cc1e"
+],
+"and that's the end of the second": [
+"ccd1fb5175e3"
+],
+"and that's the middle of the eighth": [
+"1c5e3e251fcd"
+],
+"and that's the middle of the fourth": [
+"6be4e11d5944"
+],
+"and that's the middle of the third": [
+"ada960a980b8"
+],
+"and the count goes full": [
+"ff02bbfa5fcc"
+],
+"and the other runner moves up to second": [
+"144174147e7b"
+],
+"and the runner moves up to second": [
+"4b72108fc666"
+],
+"and the runner tags up and moves to third": [
+"780849970779"
+],
+"and the runner tags up and takes second": [
+"f00cb8381668"
+],
+"and the runners tag and move up": [
+"79e0c6b6a994"
+],
+"and the shift comes off": [
+"b7f920c97260"
+],
+"and they're going to the bullpen": [
+"672cff986d08"
+],
+"and we are tied at two": [
+"85caa29a1882"
+],
+"and when it wasn't a strike": [
+"77b9541c8ab1"
+],
+"archer goes down on strikes": [
+"feabdbd58d58"
+],
+"ball four": [
+"f599da0b174c"
+],
+"ball four and there's a runner at first": [
+"2942a97ce71b"
+],
+"ball one": [
+"1d66ce939a74",
+"f0c28795130c"
+],
+"ball three": [
+"6c3277d631b6",
+"43ae60dc2ed2"
+],
+"ball two": [
+"44967cf5e0c1",
+"6fbf157b0a83"
+],
+"base hit": [
+"aa455b2f21df",
+"c8b49d2205f0"
+],
+"batting eighth the third baseman": [
+"5562250db24a"
+],
+"batting fifth the first baseman": [
+"71507eefd757"
+],
+"batting fourth the designated hitter": [
+"6aeacc0a18bc"
+],
+"batting second the pitcher": [
+"7356764c61cc"
+],
+"batting second the right fielder": [
+"6bde57ef52f1"
+],
+"batting seventh the pitcher": [
+"9142d1e1195c"
+],
+"batting seventh the right fielder": [
+"8d5bccc05ce8"
+],
+"batting seventh the shortstop": [
+"90a08a5e6df1"
+],
+"batting sixth the shortstop": [
+"c6d305360e76"
+],
+"batting third the designated hitter": [
+"164d0410126d"
+],
+"big swing nothing there": [
+"a0598ad636f4"
+],
+"both runners tag up and both move up a base": [
+"c219580c636b"
+],
+"breaking ball for a strike": [
+"0a240ea17e86"
+],
+"breaking ball misses": [
+"7735880c3a43"
+],
+"but it moves both runners up a base": [
+"806516074909"
+],
+"but that gets the runner over to second": [
+"c49882738c07"
+],
+"caught and a run scores": [
+"123f9eebd381"
+],
+"caught and the runner can't get back double play": [
+"d76245b11d12"
+],
+"chopped on the ground to the left side": [
+"15deda32f799"
+],
+"chopped on the ground up the middle": [
+"c89d09a09ac7"
+],
+"clark is aboard": [
+"4e3e6ce2ab0d"
+],
+"collins is retired": [
+"b33f00b4c63a"
+],
+"couldn't catch up to it": [
+"5ebad6dddeb4"
+],
+"cruz is retired": [
+"305bbc8d78db"
+],
+"curveball for a strike": [
+"5a9ad903fba5"
+],
+"did you hear that": [
+"1abfd7da5927"
+],
+"double for foster": [
+"15cda55cd7ec"
+],
+"double for ortiz": [
+"fee086290953"
+],
+"drops the slider in there": [
+"cd240a86d294"
+],
+"eight to one": [
+"895a72f25361"
+],
+"evans is out on strikes": [
+"27d0ba457387"
+],
+"extra bases": [
+"248865d3f877"
+],
+"fastball misses": [
+"7ec665d32d59"
+],
+"five to four": [
+"680f78f4e803"
+],
+"five to one": [
+"00e9dd24b096"
+],
+"five to two": [
+"d85bd3402ef4"
+],
+"fooled on the four seamer": [
+"506e0889917c"
+],
+"fooled on the heater": [
+"ed555988bf4a"
+],
+"for jim calder i'm walt brannigan we'll see you back at the park": [
+"497b3f6a7643",
+"3e3abd27be3d"
+],
+"ford is aboard": [
+"3a3945376648"
+],
+"ford is retired": [
+"b9dd133bbcf4"
+],
+"foul": [
+"5b201b8d5b70"
+],
+"foul ball": [
+"d5c2780f62b7",
+"36a5506f83f9"
+],
+"fouled away": [
+"4772cb76bf94"
+],
+"four to nothing": [
+"4155ca537b65"
+],
+"four to two": [
+"7f7efbff240d"
+],
+"frozen by the changeup": [
+"afd71bfb56e8"
+],
+"frozen by the heater": [
+"a3abc4006660"
+],
+"good breaking ball called a strike": [
+"3cb2b00465b0"
+],
+"got a piece of it": [
+"405a566d8cf5"
+],
+"grant is aboard": [
+"15df9dcce505"
+],
+"hamilton is retired": [
+"f9b879369da3"
+],
+"harris is aboard": [
+"993c63137ad7"
+],
+"here comes quinn": [
+"bdb275bfed1d"
+],
+"here comes the designated hitter": [
+"3c364594faa8"
+],
+"here comes the second baseman": [
+"862586427cd1"
+],
+"here comes urban": [
+"1e3ad91d9505"
+],
+"here we go bottom of the fifth": [
+"9fc41e2e5efe"
+],
+"here we go bottom of the fourth": [
+"773806280311"
+],
+"here we go bottom of the seventh": [
+"1702271142c2"
+],
+"here we go bottom of the sixth": [
+"b49f3edb38ee"
+],
+"here we go top of the ninth": [
+"a7a043913f13"
+],
+"here's baker": [
+"2425e9d666ae"
+],
+"here's ellis": [
+"34288820fb49"
+],
+"here's jackson": [
+"56a7fe8ae80f"
+],
+"here's nash": [
+"37aa35c614d0"
+],
+"here's the batting order for the admirals": [
+"82748219783a"
+],
+"here's the oh one": [
+"09c944097683"
+],
+"here's the one oh": [
+"5407762666d9"
+],
+"here's the three oh": [
+"63a60946942b"
+],
+"here's the three one": [
+"9ac4f810cc58"
+],
+"here's the three two": [
+"a62a96969e8a"
+],
+"here's the two one": [
+"65c6d08a5a2e"
+],
+"here's usher": [
+"7338ab468255"
+],
+"here's watson": [
+"8225c3b47169"
+],
+"hit by the pitch": [
+"60738f71e87a",
+"4d1bf76f10b2"
+],
+"hit by the pitch and that forces in a run": [
+"9227f1a25e48"
+],
+"how long has a catcher got": [
+"997b302c97dd"
+],
+"i could watch ground balls forever": [
+"5b0f38522091"
+],
+"i know you've got it": [
+"61508b37ffd5"
+],
+"i'm standing when did i stand up": [
+"aa93019bb339"
+],
+"i'm walt brannigan alongside jim calder and it is a beautiful day for baseball": [
+"92918c06fe6a"
+],
+"in ink": [
+"bd8ef72d17d2"
+],
+"in the air": [
+"3c2f500005f5",
+"37fddbc350ac"
+],
+"is that a good thing": [
+"edda1e1752de"
+],
+"it's a sacrifice fly": [
+"2e42ade0b30f"
+],
+"it's baseball in albany": [
+"4af321dc7caa"
+],
+"it's baseball in baltimore": [
+"4c55d76d13fe"
+],
+"it's baseball in banana": [
+"f81dab235ad1"
+],
+"it's baseball in birmingham": [
+"2708da037c58"
+],
+"it's baseball in boston": [
+"2e28ec29a029"
+],
+"it's baseball in ceres": [
+"b36934664e0b"
+],
+"it's baseball in cincinnati": [
+"1957e1071224"
+],
+"it's baseball in dover": [
+"f960633c4131"
+],
+"it's baseball in erie": [
+"29dc541b411f"
+],
+"it's baseball in kepler": [
+"187ba3bcf77b"
+],
+"it's baseball in philadelphia": [
+"df45494388a9"
+],
+"it's baseball in phoenix": [
+"1b72601b3f47"
+],
+"it's baseball in quincy": [
+"75fd20db6d3c"
+],
+"it's baseball in raleigh": [
+"a9677a239bca"
+],
+"it's baseball in tampa": [
+"6d5f72e64c34"
+],
+"it's baseball in toronto": [
+"4b1f7713d708"
+],
+"it's baseball in ventura": [
+"412badaaa81f"
+],
+"it's good for two": [
+"759de1aab280"
+],
+"it's time for the seventh inning stretch": [
+"79525967bda3"
+],
+"jackson is aboard": [
+"8a404be5822c"
+],
+"jensen is aboard": [
+"10643a0cee40"
+],
+"jim how do you settle a nervous pitcher": [
+"4bc147cec81c"
+],
+"johnson is aboard": [
+"f013496e8523"
+],
+"johnson is next": [
+"11a7848c3265"
+],
+"just misses": [
+"d7c53b84280c"
+],
+"just once": [
+"c22adfba9f44"
+],
+"just stayed alive on the breaking ball": [
+"187cc9602e67"
+],
+"just stayed alive on the curve": [
+"e3fde23260a7"
+],
+"just stayed alive on the heater": [
+"10edaebca093"
+],
+"kestrel air three flights a day": [
+"b2aeb0f622a4"
+],
+"lifted in the air to right center": [
+"3546c2442883"
+],
+"lofted to right field": [
+"da638342896a"
+],
+"lopez is aboard": [
+"828d12e56432"
+],
+"martinez goes down on strikes": [
+"6079a89edbd5"
+],
+"mason is retired": [
+"e6a1afbb6b61"
+],
+"mitchell is out on strikes": [
+"96fb992ea9ba"
+],
+"mutter what": [
+"37832273309f"
+],
+"no says the umpire": [
+"bd9e35a92797"
+],
+"no score": [
+"a7d3b4efa3f7"
+],
+"nobody out and runners at first and second": [
+"9494a0e8a3d7"
+],
+"nothing but air": [
+"2df8aeb994c1"
+],
+"off speed pitch for a strike": [
+"065891371db6"
+],
+"off the bat and foul": [
+"d1069d2bf614"
+],
+"oh my voice cracked": [
+"d85332703d37"
+],
+"on to the bottom of the seventh": [
+"155250bf345f"
+],
+"on to the bottom of the sixth": [
+"18e443ae93e0"
+],
+"on to the top of the fifth": [
+"738ffc370f0a"
+],
+"on to the top of the sixth": [
+"f6e1a0b99763"
+],
+"one and two": [
+"91f433e62688"
+],
+"one oh": [
+"1cbca4767227"
+],
+"one out with runners at first and second": [
+"c81324d8dde7"
+],
+"one thing at a time jim": [
+"63cc9ffa3540"
+],
+"one to nothing": [
+"b2393ff95a1c"
+],
+"out at home": [
+"3fc4d27b1fd0",
+"e726a531319d"
+],
+"out of play": [
+"0f6523603230"
+],
+"over to first in time": [
+"2ca142764ed8"
+],
+"pop up to the left side": [
+"e65c0c389ce8"
+],
+"pop up to the right side": [
+"422b5d6e5430"
+],
+"pop up up the middle": [
+"2d8bcbbfd581"
+],
+"popped it up": [
+"fb98046f4c11"
+],
+"popped out": [
+"2c9066b1b537"
+],
+"price is retired": [
+"accd28d38fa2"
+],
+"ramirez is retired": [
+"29ea790cdfd1"
+],
+"rivera is aboard": [
+"5157496eb272"
+],
+"roberts is aboard": [
+"168ba291beb5"
+],
+"robinson is retired": [
+"0056fd379d74"
+],
+"rogers is aboard": [
+"17d8041a2509"
+],
+"runner at second nobody out": [
+"cc2c5bd996d4"
+],
+"runner at second two outs": [
+"e48753a42439"
+],
+"runner at third one out": [
+"70d213ce2688"
+],
+"runner at third two outs": [
+"9fe3b671b929"
+],
+"runner on the move": [
+"e61938f7ee29"
+],
+"runners at first and second two outs": [
+"b95fdd45afb9"
+],
+"safe that's a stolen base": [
+"4e3c6b13ff9f"
+],
+"sanchez is retired": [
+"0fd09c6b90a0"
+],
+"santos is retired": [
+"14dc73a638ee"
+],
+"sent foul oh and two": [
+"1427e47b34af"
+],
+"sent foul two and two": [
+"1f93362230f1"
+],
+"sharp grounder to the left side": [
+"61ae8e6550ee"
+],
+"sharp grounder to the right side": [
+"7e7393abe8ad"
+],
+"sharp grounder up the middle": [
+"2093131308a2"
+],
+"six to five": [
+"591d286c8c5b"
+],
+"slider misses": [
+"985bc5f76a2d"
+],
+"smith is out on strikes": [
+"6c1fdcefc66a"
+],
+"smith is retired": [
+"47d9c748f8da"
+],
+"smoked on the ground to the left side": [
+"38e0269e59cd"
+],
+"so long everybody": [
+"10c2f7467dc9"
+],
+"still oh and two": [
+"19591a05dea2"
+],
+"still two and two": [
+"09b8e0ec0390"
+],
+"strike three": [
+"6a629fba9501",
+"43fa42bb49b1"
+],
+"strike two called": [
+"24ffce45db45"
+],
+"swing and a miss": [
+"c32b63bc6dc6",
+"a5fa7014106a"
+],
+"swung on and driven to right field": [
+"8372a910e7b3"
+],
+"swung on and missed": [
+"75383258803a"
+],
+"take your base": [
+"0eff07a272cd"
+],
+"tapped on the ground": [
+"31120e81be06"
+],
+"taylor is aboard": [
+"340bcee5bcb1"
+],
+"taylor is out on strikes": [
+"97249620e6aa"
+],
+"that brings up the center fielder": [
+"cce5d8a4b51d"
+],
+"that brings up the designated hitter": [
+"5a7a7594b2af"
+],
+"that brings up the first baseman": [
+"2040fb9898d9"
+],
+"that brings up the second baseman": [
+"dbb62bcaed4e"
+],
+"that brings up the shortstop": [
+"0562fae6ab73"
+],
+"that one drops for a hit": [
+"dce411728311"
+],
+"that one gets away safe on the error": [
+"2027f63754f1"
+],
+"that one's ripped to right field": [
+"0afc81582ce5"
+],
+"that'll be a double": [
+"87f242e8c7c2"
+],
+"that's up out of the zone": [
+"b812efab0cc4"
+],
+"the admirals lead it": [
+"527596218aaf"
+],
+"the angels are coming to bat": [
+"9a429e9ed93d"
+],
+"the astros are coming to bat": [
+"3a1394d4bd23"
+],
+"the athletics lead it": [
+"c83fd2c9a795"
+],
+"the bunt did its job": [
+"efebe3084348"
+],
+"the bunt is down": [
+"03666583940d"
+],
+"the cannons are coming to bat": [
+"a7b09e7b25e4"
+],
+"the catch is made": [
+"1130ad8c7888"
+],
+"the cobras are coming to bat": [
+"23f977c42ef8"
+],
+"the cubs lead it": [
+"2100a0dafafd"
+],
+"the drones lead it": [
+"a9b6de2219bb"
+],
+"the falcons are coming to bat": [
+"89486ba28282"
+],
+"the falcons lead it": [
+"88ea089b0360"
+],
+"the foxes lead it two to one": [
+"08fc653dd727"
+],
+"the giants are coming to bat": [
+"a187413dd037"
+],
+"the guardians are coming to bat": [
+"c83c2ba21ece"
+],
+"the guardians lead it": [
+"51fcfc3fa7d7"
+],
+"the hammers lead it": [
+"2012d1a09368"
+],
+"the knights lead it": [
+"7ed51a40eb60"
+],
+"the launchers are coming to bat": [
+"04e23e77f55d"
+],
+"the nationals lead it": [
+"b29719a6f9a8"
+],
+"the oh one pitch": [
+"2b1da7d3ea15"
+],
+"the one oh pitch": [
+"267b2430abb1"
+],
+"the one two pitch": [
+"7c23f7180290"
+],
+"the orioles are coming to bat": [
+"7e0644ee896b"
+],
+"the orioles lead it": [
+"a68dca1d6e07"
+],
+"the padres are coming to bat": [
+"00bd38463782"
+],
+"the padres lead it": [
+"d64343946ca8"
+],
+"the pirates lead it": [
+"05d4b9af051f"
+],
+"the red sox are coming to bat": [
+"86990c40e047"
+],
+"the reds lead it": [
+"24f66b1ca8dc"
+],
+"the royals are coming to bat": [
+"da36859a6fbb"
+],
+"the runner is out at second": [
+"a3e224e8fcd0"
+],
+"the runner on second tags up and makes it to third": [
+"35e28dd699fb"
+],
+"the runner tags and makes it to second": [
+"e051adba5ddb"
+],
+"the runner tags and takes third": [
+"c1dfa2ce6292"
+],
+"the runner takes third on the play": [
+"b3894b4219d0"
+],
+"the runner's in there with a stolen base": [
+"c99f29498c16"
+],
+"the sacrifice is good": [
+"6d6590c841e9"
+],
+"the seventh inning stretch": [
+"8cfd70c2c019"
+],
+"the shift is off": [
+"d5e283e8877c"
+],
+"the shift is on": [
+"803435de57f9"
+],
+"the stars are coming to bat": [
+"cd9ce34270dc"
+],
+"the stompers lead it": [
+"c01ec13d017d"
+],
+"the three oh pitch": [
+"76273a2724c8"
+],
+"the three two pitch": [
+"5f2643e08e70"
+],
+"the throw gets ellis at first": [
+"23ddf377c089"
+],
+"the throw gets harper at first": [
+"201912c1e31b"
+],
+"the throw gets hernandez at first": [
+"0b74adca26e3"
+],
+"the throw gets hunter at first": [
+"3f77caa67b16"
+],
+"the throw gets lane at first": [
+"b966ce9c59f5"
+],
+"the throw gets nelson at first": [
+"5e2247f3e385"
+],
+"the throw gets thomas at first": [
+"f4aacfe597ce"
+],
+"the throw gets west at first": [
+"2f6a83e9381f"
+],
+"the throw gets white at first": [
+"066c714f0739"
+],
+"the throw gets williams at first": [
+"ed2e220bb0b4"
+],
+"the thunder are coming to bat": [
+"a5ff595a07bb"
+],
+"the two one pitch": [
+"c825189b34e9"
+],
+"the vipers are coming to bat": [
+"7086df89adea"
+],
+"the voyagers are coming to bat": [
+"eaa5dddf26fc"
+],
+"the whistlers are coming to bat": [
+"2220092c6c7a"
+],
+"the wigglers are coming to bat": [
+"d51e8111fee4"
+],
+"the wildcats are coming to bat": [
+"6901ace7b87f"
+],
+"then you hear from the tenants": [
+"83e4936f5f85"
+],
+"there goes the runner": [
+"d87e4ec4c30b"
+],
+"there's a change on the mound": [
+"e89403a217b4"
+],
+"there's a new pitcher coming in": [
+"6d3446cd3b21"
+],
+"there's a pinch runner at second": [
+"97efb1cda96a"
+],
+"there's a pinch runner at third": [
+"af61e52c6324"
+],
+"they can't make the play": [
+"ed677c9f25f8"
+],
+"they can't make the play that's an error": [
+"ad7f54a5111e"
+],
+"this framing business isn't it just fibbing": [
+"1bc03db2b177"
+],
+"thompson is aboard": [
+"df051751b78b"
+],
+"thompson is retired": [
+"ac2f12f60189"
+],
+"three to one": [
+"314913456ce1"
+],
+"tied at one": [
+"bdae8082af5f"
+],
+"tied at three": [
+"8d921359a65f"
+],
+"took it for a ball": [
+"ac898511f849"
+],
+"turner goes down on strikes": [
+"08a45f32e9fe"
+],
+"turner is next": [
+"c7f41688cd89"
+],
+"turner is retired": [
+"30787deece9e"
+],
+"two down": [
+"1a64826239db"
+],
+"two one": [
+"4695010f932e"
+],
+"two outs and the bases loaded": [
+"ade3097823be"
+],
+"two outs with runners at second and third": [
+"c117445ccc43"
+],
+"two runs are in": [
+"9038a12b9ae2"
+],
+"two to nothing": [
+"d0419b47d5fa"
+],
+"urban is aboard": [
+"64cc2c93f0c3"
+],
+"watson is aboard": [
+"2c5aeaedefd5"
+],
+"watson is retired": [
+"ed77885de8e7"
+],
+"we're at the end of the first": [
+"dd1b1820b114"
+],
+"we've got a pinch hitter": [
+"f201a284b976"
+],
+"we've got a pinch runner": [
+"d8e71e9f6ba2"
+],
+"welcome to the ballpark i'm walt brannigan with former catcher jim calder": [
+"e8d3300ef1ed"
+],
+"west is next": [
+"63393319452a"
+],
+"what did it earn": [
+"efe2ee84f31b"
+],
+"what's the ice for your drink": [
+"b1946fd813a8"
+],
+"white is aboard": [
+"91278e8dd44c"
+],
+"white is retired": [
+"6f95e11e841b"
+],
+"williams goes down on strikes": [
+"6a42ece0b270"
+],
+"with one out that brings up the center fielder": [
+"ef22553d6ade"
+],
+"with one out that brings up the right fielder": [
+"eeec7e67d2e7"
+],
+"with one out that brings up the third baseman": [
+"fb7103a4d63c"
+],
+"with two outs that brings up the center fielder": [
+"838a63e97b1d"
+],
+"with two outs that brings up the first baseman": [
+"19f3a4884d80"
+],
+"wright is retired": [
+"aec223db74a4"
+],
+"you're putting peanut shells in my bag": [
+"91e206a2a5d5"
+],
+"zavala is aboard": [
+"7d9b2c284858"
+]
+}
+},
 "clips": {
 "color": {
 "a few i'd get there eventually people sat down": "442c24ef39cc",
 "am i i'll pay for that": "20ba295882c2",
+"another one in the book walt": "441c9af3f08e",
 "anything left in the thermos": "a8465c9e2aaa",
 "are you mad": "5f9d538d5eb3",
 "ask me an easier one": "e705c6212c58",
@@ -17,16 +1094,20 @@
 "everybody heard that": "ec38e92d0d0b",
 "for two": "5c61f7fe393a",
 "full count i'd set up late hitters listen for you": "edaf0cbc0607",
+"give a big target hold it still": "5839126b7690",
 "good jump good route great catch": "e833c740e651",
 "good read no hesitation at all": "03a774eef53d",
 "good thing nobody asked me": "3ae53c4472b8",
 "good to be here walt i've got my scorecard i've got my peanuts i'm ready": "5c0461ca4abb",
 "ha take that": "46a980d27adb",
 "he bought a second notebook": "c7e203c646ac",
+"he tried to steal home and they cut him down": "3e24f81b9cf7",
 "he was moving the second it left the bat": "ad69af806d0a",
 "hear it i felt it in my teeth": "52a6970f5f7a",
+"hit by the pitch no argument he takes his base": "28fe160ee6d1",
 "how did he get to that one": "92c690f0ea05",
 "i begged skip once to leave a pitcher in he said wet dog knows the porch": "6ecd7b2b016e",
+"i caught a knuckleball once": "8c8069591e94",
 "i caught those nicely too": "97bded660289",
 "i had it in there": "fc5d99d2501a",
 "i had it missing": "f3ad511e06b6",
@@ -84,9 +1165,12 @@
 "so much for my eyes": "21df5cc87286",
 "soft hands by june lots of omelets": "706c857464f4",
 "thanks walt fresh chalk clean uniforms that won't last": "04850f8acfb2",
+"thanks walt i still duck when a foul ball comes straight back": "0856725074a1",
 "that call got away": "dbd0c7cee906",
+"that is a bold send and the throw won it": "d5ac81812884",
 "that looked good to me": "55e0d2360069",
 "that looked off to me": "9e6ccc1f553d",
+"that one caught him he'll take his base": "bdf65d5ab94f",
 "that one fooled everybody": "84cb92961256",
 "that one fools everybody": "73e9135b5b1d",
 "that was a ball all the way": "3e51908c47aa",
@@ -105,6 +1189,7 @@
 "that's what i had": "621e4e1b11d1",
 "that's why i sit up here": "1365dc90f7ab",
 "the pitcher owes him a steak dinner": "a142acc16ae5",
+"the rest i chased": "6f2655c47557",
 "the umpire beat us both": "891f7246af84",
 "they'd like that one back": "f7be0301803f",
 "those cost a pitcher dinner gus owes me nine": "4660327fc69c",
@@ -121,6 +1206,8 @@
 "worth it worth it": "1ab1c58f2168",
 "you can't teach that he just wanted it": "40838f1c4c88",
 "you don't make that move to stand still": "98f28629c602",
+"you don't see a play at the plate on a steal very often": "6cb21b46d6c1",
+"you hate to see that he's all right and he gets first": "57c41a5cb1a9",
 "you have": "844557bdba42",
 "you have to swing at that one": "891f98136503",
 "you mutter all the way back after those": "e11ff1959cd6",
@@ -570,6 +1657,7 @@
 "fooled on the four seamer": "435591b16fdd",
 "fooled on the heater": "d32d21d4db22",
 "fooled on the slider": "2c1bde1b195b",
+"for jim calder i'm walt brannigan we'll see you back at the park": "11a88bc21c0d",
 "for jim calder this is walt brannigan": "2cf3c051fe40",
 "ford is aboard": "5441b505912e",
 "ford is retired": "1ec64301f7ea",
@@ -789,6 +1877,8 @@
 "hit a long way to left field": "4a496f707aca",
 "hit a long way to right center": "1450903e6ac2",
 "hit a long way to right field": "f43020ff7958",
+"hit by the pitch": "44a090c7ea80",
+"hit by the pitch and that forces in a run": "13ae90cc0c76",
 "hit high hit deep": "f786a9bfc455",
 "hit in the air": "435aca023fd2",
 "hit in the air and hit well": "08daf83af993",
@@ -1034,6 +2124,7 @@
 "jensen is aboard": "4b985a17e708",
 "jensen is retired": "df50cfd21f5d",
 "jensen strikes out": "a03e8a09cef0",
+"jim how do you settle a nervous pitcher": "492f94499544",
 "johnson is aboard": "363f419eea93",
 "johnson is next": "12f88c668b28",
 "johnson is on with a base hit": "43e67de9e5e6",
@@ -1046,6 +2137,7 @@
 "just a little low": "2b4385aec284",
 "just misses": "6f3652e61d48",
 "just off the plate": "0e68da5ac805",
+"just once": "a636741e6e49",
 "just stayed alive on the breaking ball": "63a9f2e988cb",
 "just stayed alive on the curve": "2f34f4c0706b",
 "just stayed alive on the heater": "adc33a0a991c",
@@ -1197,7 +2289,9 @@
 "ortiz is retired": "89100840e582",
 "out at first": "191f30b5d44d",
 "out at first and a run scores": "def484c461ae",
+"out at home": "778dab91ff2e",
 "out at the bag": "e7f8831612ad",
+"out at the plate": "6dabd5f9ec26",
 "out of play": "1b771a5dc31e",
 "over to first in time": "2606c54e05a8",
 "owen is aboard": "cf7ca599e315",
@@ -1271,6 +2365,7 @@
 "runner on the move": "50c1a78b2958",
 "runners at first and second one out": "9170e7259ae7",
 "runners at first and second two outs": "8f91afb4a290",
+"safe": "3a56371634b3",
 "safe on the error": "cdd6d58cbce5",
 "safe that's a stolen base": "21a9370f8447",
 "sanchez": "d4863abd4310",
@@ -1355,6 +2450,7 @@
 "swung on and missed": "f0a13e952205",
 "swung right through it": "9a61473a7e6c",
 "take that who": "ac4b1fe06be1",
+"take your base": "4aa73269b58d",
 "tapped on the ground": "34b7cd376522",
 "taylor is aboard": "6208ff75fe4c",
 "taylor is on with a base hit": "83097e37c299",
@@ -1384,6 +2480,7 @@
 "that looked like a ball to me": "8a3dce8aef86",
 "that one drops for a hit": "41d6d01aff2f",
 "that one gets away safe on the error": "35565a0ea6f8",
+"that one got him": "d027e6cf61d9",
 "that one's driven to center field": "c87314d0842c",
 "that one's driven to left center": "4634e7572d2e",
 "that one's driven to left field": "968185606605",
@@ -1918,6 +3015,7 @@
 "they can't make the play that's an error": "205dac8d0330",
 "they didn't say": "4cf8810611cf",
 "they do not": "c18e3be0d846",
+"they get him at home": "4f17ae1cbe74",
 "they get the lead runner": "8cee6b6ef9c3",
 "they get the out at first": "8f1d7305e2de",
 "they got the runner": "401c5ca2599d",
@@ -2013,6 +3111,7 @@
 "we've got a pinch hitter": "629f9a2c8f24",
 "we've got a pinch hitter coming up": "6930ef10447d",
 "we've got a pinch runner": "5c8c2e82cabd",
+"welcome to the ballpark i'm walt brannigan with former catcher jim calder": "a05fde681259",
 "well i had to tell somebody": "9a8c3024f889",
 "west is aboard": "40fd1567b2ba",
 "west is next": "e2a8360821b3",
@@ -2126,6 +3225,7 @@
 "07cd6774634c",
 "07e6f1ca18c4",
 "084647667cc6",
+"0856725074a1",
 "085b05300125",
 "08665f0399b0",
 "088444141510",
@@ -2499,6 +3599,7 @@
 "48e793ed224f",
 "48f63c3c4c49",
 "4920da83c408",
+"492f94499544",
 "494f15a5c2d3",
 "495af32f6124",
 "49722bcbcee1",
@@ -2585,6 +3686,7 @@
 "57a4689b6a9a",
 "57ee44ff4b97",
 "58378a6f819c",
+"5839126b7690",
 "58755f6d3986",
 "58e9b184c795",
 "5903374e8cd8",
@@ -2721,6 +3823,7 @@
 "6e88ede546e8",
 "6ee9398dddec",
 "6eed07a4725c",
+"6f2655c47557",
 "6fa1ed8714eb",
 "6fa9d0a891e8",
 "6fc71d6ee5de",
@@ -2899,6 +4002,7 @@
 "8c5065e72525",
 "8c65ff4df3b0",
 "8c7da7133afe",
+"8c8069591e94",
 "8c9b678305fc",
 "8ccecae97b8b",
 "8d6bc0101de1",
@@ -3083,6 +4187,7 @@
 "a5962a9d3478",
 "a5bcb8775ff8",
 "a5e08c3cd00e",
+"a636741e6e49",
 "a662e30bd22f",
 "a686435e6475",
 "a6e6082213e6",

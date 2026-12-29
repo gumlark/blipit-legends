@@ -77,6 +77,8 @@ interface Move {
   carry?: boolean;
   /** Seconds to full speed; without it a short way is started faster than a long one. */
   ramp?: number;
+  /** Minimum seconds to ease into a planted stop, when the run allows it. */
+  brake?: number;
   /** Where the way came from and where it goes on to, so two moves in a row make one curve. */
   behind?: GroundPoint;
   onward?: GroundPoint;
@@ -103,6 +105,23 @@ const LEISURE = 1.5;
 const WALKING = 2.3;
 const gaitFor = (speed: number): MotionName =>
   speed < WALKING ? "walk" : speed < 5 ? "jog" : "run";
+
+/**
+ * Whether a run lasting `seconds` can set off still facing `carried`. A turn past `TURN_FIRST`
+ * has to happen on the spot first, and that needs a moment to spare. Without it the feet cross
+ * the way the body is still facing, further than an ankle turns.
+ */
+export const runKeepsFacing = (
+  carried: number,
+  heading: number,
+  seconds: number,
+  topSpeed: number,
+): boolean => {
+  const round = Math.abs(turnBy(0, heading - carried, 1));
+  if (round <= TURN_FIRST || topSpeed <= WALKING) return true;
+  const left = seconds - turnSeconds(round);
+  return left > LEISURE && (topSpeed * seconds) / left < HURRY;
+};
 
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
@@ -303,6 +322,11 @@ export class ActorDraft {
     return getMotionInfo(motion, this.params(motion)).duration;
   }
 
+  /** Seconds from the start of a motion to one of its markers. */
+  markerOf(motion: MotionName, marker: MotionMarker): number {
+    return getMotionInfo(motion, this.params(motion)).markers[marker] ?? 0;
+  }
+
   /** Small things people do while they wait, from `from` until `until`, then the resting pose. */
   idle(kind: IdleKind, seed: string, { from, until }: { from: number; until: number }): void {
     const [first] = this.track.segments.filter((s) => s.t0 <= from).slice(-1);
@@ -340,10 +364,17 @@ export class ActorDraft {
   }
 
   /** Plays a motion once, or its first `longest` seconds. Returns when it ends. */
-  play(motion: MotionName, t: number, then: MotionName = "stand", longest = Infinity): number {
-    const end = t + Math.min(longest, this.lasts(motion));
+  play(
+    motion: MotionName,
+    t: number,
+    then: MotionName = "stand",
+    { longest = Infinity, ...more }: { longest?: number } & Partial<MotionParams> = {},
+  ): number {
+    const { duration } = getMotionInfo(motion, { ...this.params(motion), ...more });
+    const end = t + Math.min(longest, duration);
     this.interrupt(t);
     this.push(motion, t, end, 0);
+    this.adjust(more);
     this.finish(motion, { t0: t, end }, then);
     return end;
   }
@@ -436,6 +467,7 @@ export class ActorDraft {
     from,
     carry,
     ramp,
+    brake,
     behind,
     onward,
     gait,
@@ -444,7 +476,7 @@ export class ActorDraft {
     watch,
   }: Move): void {
     const here = this.cut(t0);
-    const moved = travel([here.at, ...via], { t0, t1, from, carry, ramp, behind, onward });
+    const moved = travel([here.at, ...via], { t0, t1, from, carry, ramp, brake, behind, onward });
     if (!moved) {
       if (yaw !== undefined) this.face(t0, yaw);
       this.loop(then, t0);
@@ -458,7 +490,7 @@ export class ActorDraft {
     if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
       const set = this.face(t0, heading);
       this.loop("stand", t0);
-      this.go({ t0: set, t1, via, yaw, then, carry, ramp, behind, onward, gait });
+      this.go({ t0: set, t1, via, yaw, then, carry, ramp, brake, behind, onward, gait });
       return;
     }
     // Turn into the run over the first steps instead of snapping.

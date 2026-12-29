@@ -1,13 +1,18 @@
 import { FIRST } from "@blipit/scene3d/field/geometry";
 import { solePoint } from "@blipit/scene3d/motion/reach";
-import { handPoint, sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
 import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
+import { playThroughPitch } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
+import { TICKS } from "../timeline/recordedBall";
 import { distance, label, segmentAt } from "./games.testHelper";
 
 const hipsAt = (track: ActorTrack, t: number) => {
@@ -74,3 +79,47 @@ it.each(["L", "R"] as const)(
     expect(caught).toBeGreaterThan(2);
   },
 );
+
+it("keeps the covering pitcher in possession through the recorded force at first", async () => {
+  const game = startEngineGame(37, {}, await loadGameEngine());
+  const event = playThroughPitch(game, 254).findLast((e) => e.kind === "pitch");
+  if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing pitch 254");
+  const { steps } = event.recorded;
+  const out = steps.find((step) => step.type === "out")?.out;
+  const call = out?.call;
+  if (!call || call.kind !== "force" || call.bag !== 1) throw Error("Missing force at first");
+  const catchStep = steps.find((step) => step.type === "fielded" && step.by === call.by);
+  if (catchStep?.type !== "fielded") throw Error("Missing covering catch");
+  const script = buildPlayScript(event, {
+    stage: null,
+    pacing: "realistic",
+    movement: currentMovement(),
+  });
+  const pitcher = script.actors.find((a) => a.role === "P")!;
+  const batter = script.actors.find((a) => a.role === "batter")!;
+  expect(pitcher.playerId).toBe(call.by);
+  const caught = contactOf(script) + catchStep.tick / TICKS;
+  const force = contactOf(script) + call.contactTick / TICKS;
+  expect(force - caught).toBeGreaterThan(0.1);
+  const flight = script.ball.find((s) => s.kind === "flight" && Math.abs(s.t1 - caught) < 1e-6);
+  if (flight?.kind !== "flight") throw Error("Missing toss to pitcher");
+  expect(distance(handPoint(pitcher, caught, "glove"), flight.to)).toBeLessThan(0.05);
+  expect(distance(handPoint(pitcher, force, "glove"), sampleBall(script, force)!)).toBeLessThan(
+    0.05,
+  );
+
+  const planted = (t: number) => {
+    const { pose, root, scale } = sampleActor(pitcher, t);
+    return (["l", "r"] as const).some((side) => {
+      const [x, y, z] = toWorld(root, scale, solePoint(pose, side));
+      const edge = (Math.abs(x - MIDDLE) + Math.abs(z - FIRST[1])) / Math.SQRT2;
+      return edge <= HALF && Math.abs(y - 0.064) < 0.005;
+    });
+  };
+  expect(planted(force - 1 / TICKS)).toBe(false);
+  expect(planted(force)).toBe(true);
+  expect(planted(force + 2 / TICKS)).toBe(true);
+  for (let time = caught - 0.5; time < caught + 1; time += 1 / 60)
+    expect(distance(hipsAt(pitcher, time), hipsAt(batter, time))).toBeGreaterThan(0.6);
+  expect(planted(force)).toBe(true);
+}, 60000);

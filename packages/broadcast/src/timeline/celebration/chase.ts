@@ -1,11 +1,11 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { distance, FIRST, yawToward } from "@blipit/scene3d/field/geometry";
-import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import { touches } from "./crossPlate";
+import type { FieldEvent } from "./index";
 import { sulk } from "./losers";
 import { jump, takePlaces } from "./mob";
 import { breakUp, CUT, FLOOD, PILE, recut, roar, TEAM_SIZE } from "./pile";
@@ -46,19 +46,16 @@ const roundTo = (actor: ActorDraft, t: number, to: GroundPoint) => {
 };
 
 /** Any other hit or walk that wins it: they run him down wherever he is. */
-export const chaseHero = (
-  draft: ScriptDraft,
-  event: PitchEvent | StealEvent,
-  stage: Stage | null,
-): number => {
+export const chaseHero = (draft: ScriptDraft, event: FieldEvent, stage: Stage | null): number => {
   const team = event.battingTeam;
   const side = sideOf(team);
   const vary = quirks(event, "walk-off");
   const start = draft.revealAt + 0.3;
   const batter = draft.get("batter");
   const winner = draft.wonBy;
-  // Nobody runs after a hitter who made an out: then it is whoever came home on it.
-  const hero = winner && event.kind === "pitch" && event.outs > 0 ? draft.get(winner) : batter;
+  // There is no hit on a pickoff. Celebrate the runner who touched home.
+  const ranHome = event.kind === "pickoff" || (event.kind === "pitch" && event.outs > 0);
+  const hero = winner && ranHome ? draft.get(winner) : batter;
 
   // Nobody turns off before the base he has to touch for the run to count.
   const first = hero === batter ? touches(hero, FIRST, start) : null;

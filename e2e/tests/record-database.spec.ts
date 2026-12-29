@@ -87,21 +87,19 @@ test("record the app's database", async ({ page }) => {
   expect(existsSync(output), `${output} exists; old recordings are never replaced`).toBe(false);
 
   await page.addInitScript(() => {
-    localStorage.setItem("speed", localStorage.getItem("speed") ?? "0"); // Instant
     localStorage.setItem("_e2eNoInningPause", "1");
   });
 
   // A finished game, with its batting and pitching lines.
-  await startGameViaPlayBall(page, { seed: "safety-net-finished" });
-  await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 90_000 });
+  await startGameViaPlayBall(page, { seed: "safety-net-finished", pacing: "instant" });
+  await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 90_000 });
   await openSavesModal(page);
 
-  // An unfinished game with a save. Not instant, so it's still going when it's saved.
-  await page.evaluate(() => localStorage.setItem("speed", "150"));
-  await startGameViaPlayBall(page, { seed: "safety-net-unfinished" });
-  await waitForLogLines(page, 40);
+  // Switch the saved pace for this game so we can save it while still live.
+  await startGameViaPlayBall(page, { seed: "safety-net-unfinished", pacing: "fast" });
+  await waitForLogLines(page, 40, 165_000);
   await pauseGame(page);
-  await expect(page.getByTestId("game-over-banner")).not.toBeVisible();
+  await expect(page.getByTestId("bug-final")).not.toBeVisible();
   await saveAndSettle(page);
 
   // A mascot picked by hand, on a team with plain caps and sleeves and a jersey of its own.
@@ -129,7 +127,7 @@ test("record the app's database", async ({ page }) => {
 
   // The next league game has begun and has a save of its own.
   await page.getByTestId("watch-next-game-button").click();
-  await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
   await waitForLogLines(page, 10);
   await pauseGame(page);
   // A league game has no save button: it keeps itself.

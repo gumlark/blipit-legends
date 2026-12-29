@@ -22,6 +22,7 @@ import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRecord } from "@storage/types";
@@ -37,6 +38,13 @@ HTMLDialogElement.prototype.close = vi.fn();
 
 // A started game is kept there until it is saved.
 beforeEach(() => sessionStorage.clear());
+
+// The app harness stubs only chimes. Exercise the full field with captions
+// on a device without Web Audio instead of passing a partial mixer to it.
+beforeEach(() => {
+  vi.stubGlobal("AudioContext", undefined);
+});
+afterEach(() => vi.unstubAllGlobals());
 
 vi.mock("@feat/leagues/hooks/useSeasonGameSync", () => ({ useSeasonGameSync: vi.fn() }));
 
@@ -450,6 +458,47 @@ describe("GameInner — auto-save resume", () => {
       progressModule.markOtherGameStarted();
     });
 
+    it.each([true, false])(
+      "protects the active save when the dialog reopens mid-conversion (succeeded: %s)",
+      async (succeeded) => {
+        const user = userEvent.setup();
+        const conversion = Promise.withResolvers<SaveRecord | null>();
+        const flush = vi.fn<(id: string) => Promise<boolean>>().mockResolvedValue(true);
+        const open: GameEngine["open"] = async ({ id }) => {
+          const opened = gameAt(id, id === onNew.id ? 33 : 12);
+          if (opened.ok) opened.keeper.flush = () => flush(id);
+          return opened;
+        };
+        await resume([onNew, slot], open, { carryOver: () => conversion.promise });
+        expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+
+        const dialog = await screen.findByTestId<HTMLDialogElement>("saves-modal");
+        dialog.showModal = () => dialog.setAttribute("open", "");
+        dialog.close = () => dialog.removeAttribute("open");
+        const saves = screen.getByTestId("saves-button");
+        fireEvent.click(saves);
+        fireEvent.click(screen.getAllByTestId("load-save-button")[1]);
+        expect(dialog.open).toBe(false);
+        fireEvent.click(saves);
+        const save = screen.getByTestId("save-game-button");
+        save.focus();
+        await user.keyboard("{Enter} ");
+        fireEvent.click(save);
+        expect(flush).not.toHaveBeenCalled();
+        expect(save).toHaveAttribute("aria-disabled", "true");
+        expect(save).toHaveAccessibleDescription("Opening saved game…");
+
+        // Converting a snapshot can give its engine session a different ID.
+        const converted: SaveRecord = { ...slot, id: "converted", onEngine: true };
+        await act(async () => conversion.resolve(succeeded ? converted : null));
+        expect(screen.getByText(succeeded ? "pitch 12" : "pitch 33")).toBeInTheDocument();
+        expect(save).not.toHaveAttribute("aria-disabled", "true");
+        expect(save).toHaveFocus();
+        await user.keyboard("{Enter}");
+        expect(flush).toHaveBeenCalledExactlyOnceWith(succeeded ? converted.id : onNew.id);
+      },
+    );
+
     it("names a save that can't be opened while another game is played", async () => {
       HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
         this.setAttribute("open", "");
@@ -569,7 +618,7 @@ describe("GameInner — auto-save resume", () => {
 });
 
 describe("Game", () => {
-  it("shows the scoreboard once the game engine opens a save", async () => {
+  it("opens an engine save with one compact score and an expandable full score", async () => {
     const adapter = await import("@feat/gameplay/engineAdapter");
     const slot = { ...makeAutoSaveSlot(), onEngine: true } as SaveRecord;
     const engine = makeIdleEngine({
@@ -584,7 +633,15 @@ describe("Game", () => {
     });
     const load = vi.spyOn(adapter, "loadGameEngine").mockResolvedValueOnce(engine);
     const { container } = render(<Game pendingLoadSave={slot} />);
-    expect(await screen.findByTestId("scoreboard")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId("broadcast-scorebug", {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("scoreboard")).toBeNull();
+    const details = screen.getByTestId("game-details");
+    expect(details).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Stats and play-by-play"));
+    expect(details).toHaveAttribute("open");
+    expect(screen.getByTestId("score-table")).toBeVisible();
     expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "new");
     load.mockRestore();
   });
@@ -1654,6 +1711,7 @@ describe("GameInner — continuing a season game", () => {
   it("keeps the player's own team, whatever is stored while it is played", async () => {
     progressModule.writeSeasonGameProgress(kept);
     await renderGame({ pendingGameSetup: { ...seasonSetup, managedTeam: 1 } });
+    fireEvent.click(screen.getByRole("button", { name: "Manager" }));
     expect(screen.getByTestId("managed-team-name")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
 
@@ -1713,6 +1771,7 @@ describe("GameInner — continuing a season game", () => {
         </GameProviderWrapper>,
       );
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Manager" }));
     expect(await screen.findByTestId("managed-team-name")).toBeInTheDocument();
     window.dispatchEvent(new Event("pagehide"));
     expect(position).toHaveBeenLastCalledWith(
@@ -1723,6 +1782,7 @@ describe("GameInner — continuing a season game", () => {
 
   it("gives nobody a team in a watched game, also when Manager Mode is on in another tab", async () => {
     await renderGame({ pendingGameSetup: seasonSetup });
+    fireEvent.click(screen.getByRole("button", { name: "Simulation" }));
     localStorage.setItem("managerMode", "true");
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "managerMode" })));
     expect(screen.queryByTestId("manager-mode-toggle")).not.toBeInTheDocument();

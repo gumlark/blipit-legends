@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { advance, keepUp } from "@blipit/engine";
 import { scheduledTimeOfDay } from "@blipit/league";
 import { writePlayerRecords } from "@feat/customTeams/storage/customTeamPlayerDocs";
 import { storeEngineGameFile } from "@feat/engineGames/storage/engineSaves";
@@ -22,7 +23,7 @@ import type { BallgameDb } from "@storage/db";
 import { readStoredDocs, writeStoredDoc } from "@storage/storedDocs";
 import type { GameSaveSetup, SaveRecord, TeamRecord, TeamRoster } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
-import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
+import { makeEngineTeams, startEngineGame, WATCHING } from "@test/helpers/engine";
 import { simulateGame } from "@test/helpers/simulateGame";
 
 import clubs from "../../../../e2e/fixtures/fixture-teams.json";
@@ -35,6 +36,8 @@ import databaseBeforeNumbers from "../../../test/safetyNet/databases/2026-12-22-
 import newestDatabase from "../../../test/safetyNet/databases/2026-12-22b.json";
 import { carryOverAll, gameEngine } from ".";
 import { carryOverLeagueChoice } from "./carryOverSaves";
+import type { Session } from "./sessionType";
+import { show } from "./view";
 
 const disk = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@storage/db", async (importOriginal) => ({
@@ -133,6 +136,89 @@ afterEach(async () => {
   await db.close();
 });
 
+it.each(["exhibition", "league"])(
+  "restores the three-batter minimum in a new %s save",
+  async (kind) => {
+    const id = kind === "league" ? "sg_1" : "exhibition";
+    if (kind === "league") await addLeagueGame(id);
+    const fixture = startEngineGame(3, { gameInstanceId: id });
+    for (let i = 0; i < 100 && fixture.view().atBat === 0; i++) fixture.pitch();
+    expect(fixture.view().atBat).toBe(1);
+    expect(fixture.view().pitcherMinimumRemaining?.[1]).toBe(0);
+    const swap = (pitcherIdx: number) =>
+      ({
+        type: "make_substitution",
+        payload: { teamIdx: 1, kind: "pitcher", pitcherIdx },
+      }) as const;
+    expect(fixture.send(swap(1)).activePitcherIdx[1]).toBe(1);
+    const labels = {
+      name: kind,
+      seed: "3",
+      createdAt: 10,
+      setup: kind === "league" ? { ...setup, seasonGameId: id } : setup,
+    };
+    const keeper = gameEngine.begin(fixture.session(), labels, vi.fn())!;
+    await keeper.stop();
+    if (kind === "league") expect(await gameOf(id)).toMatchObject({ seasonGameId: id });
+    const opened = await gameEngine.open({ id }, vi.fn());
+    if (!opened.ok) throw new Error(opened.why);
+    try {
+      expect(opened.game.view.pitcherMinimumRemaining?.[1]).toBe(3);
+      expect(gameEngine.act(opened.game, swap(2)).game.view.activePitcherIdx[1]).toBe(1);
+      const next = gameEngine.act(opened.game, throwPitch(WATCHING));
+      expect(next.game.view.pitchKey).toBe(fixture.view().pitchKey + 1);
+    } finally {
+      await opened.keeper.stop();
+    }
+  },
+);
+
+it("retires an open engine shift once before showing the restored game", async () => {
+  const start = startEngineGame(3).session();
+  const asked = advance(start.running.game, {
+    orders: [
+      { do: "takeSeat", seat: { side: 1, role: "manager" } },
+      { do: "settings", side: 1, value: { shift: true } },
+    ],
+    until: "phase",
+  });
+  expect(asked.game.open?.kind).toBe("shift");
+  const running = keepUp(start.running, asked);
+  const old: Session = {
+    ...start,
+    running,
+    view: { ...show(start.view, running), pendingDecision: { kind: "defensive_shift" } },
+  };
+  const labels = { name: "Old rules", seed: "3", createdAt: 10, setup };
+  const keeper = gameEngine.begin(old, labels, vi.fn())!;
+  await keeper.stop();
+
+  for (let i = 0; i < 2; i++) {
+    const opened = await gameEngine.open({ id: keeper.id }, vi.fn());
+    if (!opened.ok) throw new Error(opened.why);
+    const game = opened.game as Session;
+    opened.keeper.keep(game, opened.labels);
+    await opened.keeper.stop();
+    expect(game.view).toMatchObject({
+      pendingDecision: null,
+      defensiveShift: false,
+      pitchKey: old.view.pitchKey,
+      decisionLog: old.view.decisionLog,
+    });
+    expect(game.running.game.open).toBeNull();
+    expect(game.running.book.next).toBe(running.book.next + 1);
+    expect(game.running.current.at(-1)).toMatchObject({
+      type: "decided",
+      kind: "shift",
+      by: "skip",
+      value: "normal",
+    });
+    const pitch = throwPitch({ ...WATCHING, managerMode: true, managedTeam: 1 });
+    const next = gameEngine.act(game, pitch);
+    expect(next.game.view.pitchKey).toBe(old.view.pitchKey + 1);
+  }
+});
+
 describe("snapshot conversion after an app update", () => {
   it("preserves the order of saved games", async () => {
     const state = stateAt(0.4);
@@ -182,6 +268,8 @@ describe("snapshot conversion after an app update", () => {
     expect((await SaveStore.listSaves())[0].name).toBe("Visitors vs Hosts · Final");
     const opened = await gameEngine.open({ id: "game_run" }, () => {});
     expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
+    if (!opened.ok) throw new Error("Expected a settled save");
+    expect(gameEngine.fieldPlan!(opened.game)).toBeUndefined();
   });
 
   const installTeams = async (count = 2) => {

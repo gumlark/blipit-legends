@@ -31,8 +31,9 @@ export const decisionFor = (view: State, question: Question): DecisionType | nul
       return { kind: "ibb" };
     case "pinchHitter":
       return pinchHitters(view, question);
+    // The keeper settles this obsolete question when an older game is opened.
     case "shift":
-      return { kind: "defensive_shift" };
+      return null;
     // Pitching and batting yourself isn't part of Manager Mode.
     case "pitch":
     case "swing":
@@ -64,8 +65,6 @@ export const replyTo = (
       return kind === "bunt" ? { value: "bunt" } : null;
     case "intentional_walk":
       return kind === "intentionalWalk" ? { value: "walk" } : null;
-    case "set_defensive_shift":
-      return kind === "shift" ? { value: action.payload ? "shift" : "normal" } : null;
     case "set_pinch_hitter_strategy":
       return kind === "pinchHitter" ? { value: { style: action.payload as Strategy } } : null;
     case "set_one_pitch_modifier": {

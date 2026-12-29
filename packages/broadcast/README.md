@@ -6,6 +6,14 @@ The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CR
 
 App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
 
+If the shared game display cannot load, the game waits and offers a retry. If the browser remembers
+the failed download, reconnect and reload the page. A saved legacy speed is carried into broadcast
+settings before changes made on the setup screen are saved.
+
+When the field temporarily presents Radio over a saved seat or player view, a Radio booth mute or
+unmute is remembered separately from that view's automatic silence. Returning to the saved view
+preserves its sound and announcer choices. Older settings need no reset.
+
 Fielders use their recorded throwing hand for their glove and movements, independently of their batting side. Without one, they throw from their batting side; switch hitters default to right.
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
@@ -57,9 +65,19 @@ Fans can wear replicas of any player's jersey. When the park opens, `Shirts.fanS
 
 ## Slides and possession
 
+When a pitcher takes a toss on the run and forces the batter at first in the same stride, the glove receives the ball at the fielding tick. The pitcher keeps running until the fractional contact tick, then slows beyond the bag. The engine owns both times and the call.
+
 A slide in the engine track specifies the motion and positions of the leading hand or foot. `timeline/baserunning.ts` lines up the animated pose with those points. Recorded steals and returns use the same clock. On a double, keep the hand or shoe at the recorded position through the tag attempt. An overslide can leave a gap before the runner reaches back.
 
 On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
+
+## TV drawing rate
+
+The director keeps its normal clock. With Low selected manually, fixed and directed TV cameras aim for 30 pictures per second. Between pictures, the loop collects elapsed time for camera motion and the stadium clock. The first picture of a play, cast loading, setting changes and resize events can draw earlier. Auto keeps its existing adaptive resolution and live drawing rate.
+
+A paused TV picture can stay on screen once the cast and lens have settled. A new camera, a changed play or time, changes in the park, a restored context, returning to the page or resuming play refresh it. Free camera, seats, player viewpoints, clips and Picture-in-Picture keep their own continuous updates.
+
+`src/hooks/useBroadcastLoop.test.ts` drives ten simulated seconds at 60, 90 and 120 Hz. An uninterrupted manual Low shot submits the opening picture and 300 more at each refresh rate. These tests count render calls. Battery use, heat, frame delivery and ball visibility need checks on physical devices.
 
 ## Validation
 

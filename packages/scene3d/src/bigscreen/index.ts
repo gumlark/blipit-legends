@@ -83,4 +83,18 @@ export const drawCommercial = (
   g: CanvasRenderingContext2D,
   sponsor: Sponsor,
   { time, beats, ...size }: CommercialFrame,
-): void => onStage(g, size, (stage) => COMMERCIALS[sponsor](stage, time, beats));
+): void =>
+  onStage(g, size, (stage) => {
+    COMMERCIALS[sponsor](stage, time, beats);
+    if (sponsor !== "gumlark" && sponsor !== "verticopolis") return;
+    // Opposite the tower wordmark, below the ballpark and the dialogue.
+    const width = sponsor === "gumlark" ? 236 : 306;
+    const left = stage.wide - width;
+    g.fillStyle = sponsor === "gumlark" ? "#23395b" : "#261c48";
+    g.fillRect(left, stage.high - 40, width, 40);
+    g.fillStyle = "#fff0dc";
+    g.font = "800 30px 'Liberation Sans', Arial, Helvetica, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(`${sponsor}.com`, left + width / 2, stage.high - 19, width - 22);
+  });

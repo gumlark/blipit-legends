@@ -2,6 +2,12 @@ import * as React from "react";
 
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { GameContext } from "@feat/gameplay/context/index";
+import {
+  PresentationProvider,
+  type PresentationSource,
+  usePresentationGate,
+} from "@feat/gameplay/context/presentation";
+import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { Hit } from "@shared/constants/hitTypes";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import * as loggerModule from "@shared/utils/logger";
@@ -40,6 +46,122 @@ const renderWithContext = (overrides = {}, activeTeam: 0 | 1 = 0) => {
     </GameContext.Provider>,
   );
 };
+
+describe("PlayerStatsPanel — live batter", () => {
+  it("keeps keyboard selection independent of the only at-bat row, even in career stats", async () => {
+    const lineup = (slot: number) => (
+      <GameContext.Provider
+        value={makeContextValue({ lineupOrder: TEST_LINEUP, batterIndex: [slot, 0] })}
+      >
+        <PlayerStatsPanel />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(lineup(0));
+    const first = screen.getByTestId("batter-row-1");
+    const next = screen.getByTestId("batter-row-2");
+    expect(first).toHaveAccessibleName(/Batter 1 At bat/);
+    first.focus();
+    fireEvent.keyDown(first, { key: "Enter" });
+    rerender(lineup(1));
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(next).toHaveAttribute("aria-selected", "false");
+    expect(next).toContainElement(screen.getByText("At bat"));
+    expect(screen.getByText("At bat").closest("[aria-live], [role=status]")).toBeNull();
+    await act(async () => {
+      screen.getByTestId("stats-mode-career").click();
+    });
+    expect(next).toHaveAccessibleName(/Batter 2 At bat/);
+    expect(first).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("identifies the pinch hitter only, never the player replaced in the same slot", () => {
+    renderWithContext({
+      lineupOrder: [["new"], []],
+      playerOverrides: [{ old: { nickname: "Adams" }, new: { nickname: "Baker" } }, {}],
+      slotHistory: [[["old", "new"]], []],
+    });
+    expect(screen.getByTestId("batter-row-1")).toHaveAccessibleName(/Baker At bat/);
+    expect(screen.getByTestId("former-batter-row-1")).not.toHaveTextContent("At bat");
+  });
+
+  it("follows the displayed half, including the break, even with identical opposing lineups", () => {
+    const Stats = ({ team }: { team: 0 | 1 }) => {
+      useTellGameMoment("playing");
+      return <PlayerStatsPanel activeTeam={team} />;
+    };
+    const half = (team: 0 | 1, atBat: 0 | 1, pitchKey: number) => (
+      <GameContext.Provider
+        value={makeContextValue({ atBat, pitchKey, lineupOrder: [TEST_LINEUP[0], TEST_LINEUP[0]] })}
+      >
+        <Stats team={team} />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(half(0, 0, 2));
+    expect(screen.getByText("At bat")).toBeVisible();
+    rerender(half(1, 1, 3));
+    expect(screen.queryByText("At bat")).toBeNull();
+    rerender(half(0, 1, 4));
+    expect(screen.queryByText("At bat")).toBeNull();
+    rerender(half(1, 1, 4));
+    expect(screen.getByText("At bat")).toBeVisible();
+  });
+
+  it.each([{ gameOver: true }, { outs: 3 }, { lineupOrder: [[], []] }, { batterIndex: [9, 0] }])(
+    "omits stale or unknown hitters for %j",
+    (overrides) => {
+      renderWithContext({ lineupOrder: TEST_LINEUP, ...overrides });
+      expect(screen.queryByText("At bat")).toBeNull();
+    },
+  );
+
+  it("waits for the broadcast, preserving the live hitter when paused and hiding it during replay", () => {
+    const ready = { settled: true, revealedSeq: 0 };
+    let shown: ReturnType<PresentationSource["snapshot"]> = ready;
+    let notify: () => void;
+    const source: PresentationSource = {
+      snapshot: () => shown,
+      subscribe: (listener) => {
+        notify = listener;
+        return () => {};
+      },
+    };
+    const show = (next: typeof shown) =>
+      act(() => {
+        shown = next;
+        notify();
+      });
+    const TV = () => {
+      const attach = usePresentationGate()!.attach;
+      React.useEffect(() => attach(source), [attach]);
+      return <PlayerStatsPanel />;
+    };
+    render(
+      <GameContext.Provider
+        value={makeContextValue({ lineupOrder: TEST_LINEUP, batterIndex: [1, 0] })}
+      >
+        <PresentationProvider active instant={false}>
+          <TV />
+        </PresentationProvider>
+      </GameContext.Provider>,
+    );
+    show({ ...ready, pregame: {} });
+    expect(screen.queryByText("At bat")).toBeNull();
+    show({
+      ...ready,
+      settled: false,
+      unfolding: true,
+      revealed: { before: { atBat: 0, batterIndex: [0, 0] } },
+    });
+    expect(screen.queryByText("At bat")).toBeNull();
+    show({ ...ready, settled: false });
+    expect(screen.getByTestId("batter-row-2")).toContainElement(screen.getByText("At bat"));
+    show({ ...ready, replaying: true });
+    expect(screen.queryByText("At bat")).toBeNull();
+    show(ready);
+    expect(screen.getByTestId("batter-row-2")).toContainElement(screen.getByText("At bat"));
+  });
+});
 
 describe("PlayerStatsPanel", () => {
   it("renders the Batting Stats heading", () => {

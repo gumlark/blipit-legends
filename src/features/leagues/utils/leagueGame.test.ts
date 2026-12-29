@@ -75,6 +75,33 @@ describe("loadLeagueGame", () => {
     playoff: null,
   };
 
+  it("loads earlier results for the crowd only when requested and keeps them out of game setup", async () => {
+    await addSeason();
+    const current = async () => {
+      const league = await loadLeagueGame(db, "sg_1", { withCrowd: true });
+      if (league.status !== "open") throw new Error("Game unavailable");
+      return league.attendance!;
+    };
+    const first = await current();
+    const next = {
+      seasonId: "s_1",
+      status: "completed" as const,
+      seriesId: "sg",
+      derivedSeed: "test",
+      homeSeasonTeamId: "st_home",
+      awaySeasonTeamId: "other",
+      boxscore: { homeScore: 3, awayScore: 0 },
+    };
+    await db.seasonGames.insert({ ...next, id: "before", gameDay: 1 });
+    const winning = await current();
+    expect(winning.share).toBeGreaterThan(first.share);
+    await db.seasonGames.insert({ ...next, id: "later", gameDay: 3 });
+    expect(await current()).toEqual(winning);
+    expect(await setUpLeagueGame(db, "sg_1", { managedTeam: null })).not.toHaveProperty(
+      "attendance",
+    );
+  });
+
   it("doesn't know a game that is not on this device", async () => {
     await addSeason();
     expect(await loadLeagueGame(db, "sg_elsewhere")).toEqual({ status: "unknown" });

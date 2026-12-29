@@ -2,6 +2,54 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.1.0
+
+- Pitchers can throw to a base before delivering a pitch. Runners can dive back, get tagged out or advance on a miss. A failed third pickoff attempt can award a base.
+- Follow each throw and ruling in the play-by-play or watch the replay, even when the pitcher throws over twice before the next pitch.
+- In batting stats, an At bat label shows who is hitting, even when you select another player to see their numbers.
+- Players use the dugout steps and clubhouse doors when changing sides. Watch the bench empty and teammates run out for a walk-off.
+- Pitchers face at least three batters or finish the half-inning. See how many batters remain before you can go to the bullpen.
+- TV can recap a pitch you missed during a reload. Outfielders take their last steps into the throw, and fielders give runners room after a play at the bag.
+- Fans reach for balls near their seats. League crowds reflect both teams and the playoff round. Low graphics skips more of the stands outside the picture.
+- Outfielders can finish a return throw after the runners stop. A bad throw can keep the ball live. This and the new pitching rule can change future plays in resumed games. Recorded plays stay as they were.
+- Watch catchers signal pitches and listen for hits by pitch and outs at the plate. Recorded commentary saves in the background for offline games.
+- Choose TV for the 3D picture or Radio to follow a live overhead field or listen without a picture. You can also listen to the Radio call while watching TV.
+- Identify players on the field or with the field key, follow the ball and runners at four speeds, replay a play, or skip ahead. The field shows recorded runner positions through an overslide and follows manual replays at Instant speed or with reduced motion.
+- Audio-only listeners can see why replay is unavailable and how to turn it on.
+- The score, controls, and menus stay in place when switching views. Manager controls remain reachable and captions visible on short screens; open Stats and play-by-play for the full line score.
+- Retry the game display if it cannot load. Radio keeps your saved speed and changing its sound or announcers no longer overwrites TV and seat preferences.
+- TV follows the ball through the catch on more outfield returns and throws to second, including on a narrow screen.
+- When you replay a single, double or error, the automatic camera keeps the runners in view as the outfielder throws the ball back.
+- Runners stopping upright at second plant a foot on the bag at the recorded time and slow to a stop beside it.
+- In dugout close-ups, you can see inside the helmets and the gloves have rounded palms.
+- After a throw gets past first, the automatic TV camera keeps the loose ball and advancing runners in view. A runner who stays upright on the way to third now plants a foot on the bag at the recorded touch.
+- Switching between TV and Radio waits for the current play and announces when a switch is queued.
+- Radio commentary mute choices are kept separately from automatically quiet TV viewpoints.
+- Hitters take their last step into the batter’s box at a distance that suits their height. Shorter and taller players finish in the right spot without a sudden change of speed.
+- The helmets, gloves and rolled towels in the dugouts look smoother in close-ups on Low and higher settings.
+- When you use the keyboard to go back to Live, focus returns to Replay so you can keep using the controls.
+- The starter audio download includes the short welcome and both announcers’ sign-offs.
+- The highlights can include a game-ending pickoff or a run that scores when a throw gets away.
+- TV gives you a clearer view of tags at third. Fielders leave diving runners room to get back up.
+- With two strikes, Manager Mode explains when to try a short swing for better contact. The buttons, notifications and Help use the same words.
+- New playoff games start each extra inning with the bases empty, whether you watch or simulate them. Regular-season games still put a runner on second.
+- With the updated audio pack, Walt can call a runner safe on a pickoff even when you’re offline.
+- The next half waits for a replay of the third out to finish. At Realistic speed, TV can follow a player off the field before cutting wide.
+- Pausing TV lets the picture rest once the camera settles. Choosing Low limits how often TV draws during play while keeping the game at your chosen speed.
+- You can change pitchers between innings. Once a returning pitcher starts play, they must finish facing the first batter or end the half-inning.
+- The pitcher's glove no longer jumps from chest to hip after the catcher's return throw.
+- The pitcher now plants both cleats on the mound while turning uphill after a return throw.
+- A batter can beat a close throw by touching the near edge of first base. TV follows the relay from second and shows the runner’s foot on the bag. Resuming a saved game keeps earlier results and applies the new timing to future plays.
+
+## 3.0.2
+
+- On a single to the outfield, the TV camera follows the throw back in and shows runners advancing. Batters who stay at first run straight through the bag instead of appearing to try for second.
+- Announcers recognize soft grounders that bounce almost immediately, even when the ball leaves the bat slightly upward.
+
+## 3.0.1
+
+- Manager Mode no longer asks about defensive shifts. If you saved while that question was open, play resumes with the normal alignment at the same count.
+
 ## 3.0.0
 
 - Bat speed and the point of contact now shape each hit. In the 3D broadcast, the ball follows its recorded spin and flight through bounces and wall rebounds.

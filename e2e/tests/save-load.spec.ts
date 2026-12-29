@@ -24,7 +24,7 @@ test.describe("Save / Load", () => {
   });
 
   test("can save and see the save appear in the list", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme1" });
+    await startGameViaPlayBall(page, { seed: "saveme1", pacing: "fast" });
     await waitForLogLines(page, 5);
     await saveCurrentGame(page);
     // Verify at least one save item is visible in the modal.
@@ -39,7 +39,7 @@ test.describe("Save / Load", () => {
   });
 
   test("loading a save restores the scoreboard", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme2" });
+    await startGameViaPlayBall(page, { seed: "saveme2", pacing: "fast" });
     await waitForLogLines(page, 5);
     await saveCurrentGame(page);
 
@@ -51,11 +51,11 @@ test.describe("Save / Load", () => {
     await loadFirstSave(page);
 
     // Scoreboard should be visible after load
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
   });
 
   test("a loaded game keeps its umpires", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme4" });
+    await startGameViaPlayBall(page, { seed: "saveme4", pacing: "fast" });
     await waitForLogLines(page, 3);
     const plateUmpire = page.getByTestId("plate-umpire");
     // Folded away, so not shown.
@@ -69,7 +69,7 @@ test.describe("Save / Load", () => {
   });
 
   test("autoplay continues after loading a save", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme3" });
+    await startGameViaPlayBall(page, { seed: "saveme3", pacing: "fast" });
     await waitForLogLines(page, 5);
     await saveCurrentGame(page);
     await page.getByRole("button", { name: /close/i }).click();
@@ -98,8 +98,8 @@ test.describe("Save / Load", () => {
   });
 
   test("a game that nobody saved by hand is kept, and goes on from the list", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "autosave" });
-    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
+    await startGameViaPlayBall(page, { seed: "autosave", pacing: "fast" });
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
     await page.goto("/saves");
     // As after closing the browser: only the database still knows the game.
     await page.evaluate(() => sessionStorage.clear());
@@ -109,13 +109,15 @@ test.describe("Save / Load", () => {
     await expect(saves).toHaveCount(1);
     await expect(saves).toContainText("· Inning 1");
     await saves.getByTestId("load-save-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
     // The database may be a pitch or two behind what the page had noted.
     await expect.poll(() => pitchNow(page)).toBeGreaterThan(5);
   });
 
   test("saved games remain local after reload and can still be loaded", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "local-save" });
+    await startGameViaPlayBall(page, { seed: "local-save", pacing: "fast" });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("game-details")).toBeAttached();
     await waitForLogLines(page, 5);
     await saveCurrentGame(page);
 
@@ -125,6 +127,6 @@ test.describe("Save / Load", () => {
     await expect(page.getByTestId("export-save-button")).toHaveCount(0);
 
     await page.getByTestId("load-save-button").first().click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
   });
 });

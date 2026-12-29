@@ -51,8 +51,9 @@ import {
   trackedKeys,
   untilPicked,
 } from "./recordedBall";
+import { roomAtBag } from "./roomAtBag";
 import { offsetBy } from "./route";
-import type { ScriptDraft } from "./scriptDraft";
+import { type ScriptDraft, THROW_SET } from "./scriptDraft";
 import { directionOf } from "./toward";
 import { type BallAtBag, type OutOnBases, runAsRecorded } from "./trackRunners";
 
@@ -100,6 +101,8 @@ const LETS_IT_COME = 0.14;
 const RUNS_ONTO = 5;
 /** Seconds in which someone who caught a throw on the run comes to a stop. */
 const SLOWS_DOWN = 0.7;
+/** A later putout needs a separate carry after the catch (see retire). */
+const ONE_STRIDE = 0.3;
 
 const HANDLED = new Set<RecordedStep["type"]>(["fielded", "misplayed", "ballOver"]);
 
@@ -504,8 +507,12 @@ export class Defense {
         if (!next) this.fliesOut();
         return;
       }
-      thrower.halt(release - 0.6);
-      thrower.face(release - 0.6, yawToward(thrower.where(release - 0.6).at, target), 0.3);
+      thrower.halt(release - THROW_SET);
+      thrower.face(
+        release - THROW_SET,
+        yawToward(thrower.where(release - THROW_SET).at, target),
+        0.3,
+      );
       thrower.sync({ motion: this.throwsWith(from), marker: "release", at: release });
       draft.passToHand(from, release);
       this.lastSeen = thrower.hand("throwing", release);
@@ -519,6 +526,40 @@ export class Defense {
   /** Out of the crouch, a catcher who has the pitch comes up throwing. */
   private throwsWith(role: DefensivePosition): MotionName {
     return role === "C" && !this.play.path && !this.first ? "catcher_throw" : "field_throw";
+  }
+
+  /** Take the last step of a charge through the pickup. Keep the glove where it met
+   * the ball and leave the final plant and delivery to the throwing motion. */
+  private gather(role: DefensivePosition, target: GroundPoint, release: number): void {
+    const first = this.first;
+    if (
+      !role.endsWith("F") ||
+      first?.role !== role ||
+      first.control !== first.t ||
+      (first.motion !== "field_ground" && first.motion !== "field_catch_high")
+    )
+      return;
+    // Let the glove close. Finish a tick before the thrower turns and sets.
+    const start = first.control + 0.08;
+    const set = release - THROW_SET;
+    const end = Math.min(set - 1 / TICKS, start + 0.44);
+    if (end - start < 0.28) return;
+    const way = this.wayFor(role);
+    const here = spotOn(way, first.control);
+    const after = spotOn(way, set);
+    const travel = distance(here, after);
+    if (travel < 0.18 || travel > 0.9 || travel > (end - start) * 2.4) return;
+    // A catch at rest, retreat or sideways chase does not carry into the throw.
+    const forward = yawToward(here, target);
+    const heading = yawToward(here, after);
+    if (Math.cos(heading - forward) < 0.7) return;
+    const actor = this.live.draft.get(role);
+    const { at } = actor.where(start);
+    const to = offsetBy(at, heading, 0, travel);
+    // A short move into the ready stance lets the footwork solver lift each
+    // cleat in turn. A jog this short would leave a foot in mid-stride.
+    actor.go({ t0: start, t1: end, via: [to], gait: "field_ready", then: "field_ready" });
+    actor.settleFacing(end, forward, end - start);
   }
 
   /** A non-force runner has only just beaten the throw. The sweep still follows the catch. */
@@ -610,6 +651,8 @@ export class Defense {
           next.tick - (s.retouch ?? s.contact) > TICKS / 2,
       );
     const third = bagSpot(2);
+    if (secured && !step.fromKnees && this.play.steps.find((s) => s.type === "threw") === step)
+      this.gather(from, engineSpot, release);
     const thrownFrom = draft.get(from).where(release).at;
     // The trailing hip travels outside the shoe's path on a hook. Leave
     // a step of clearance for the runner to turn and reach back.
@@ -648,15 +691,35 @@ export class Defense {
     const stance = point
       ? stanceForTag(catcher, { point, cover: spot, from: thrownFrom })
       : undefined;
+    let runUntil = arrive;
     if (onTheRun) {
-      // A covering pitcher tagging a runner up the line takes the throw
-      // short of the base. Running all the way to the bag before reaching
-      // back for the tag snaps the body a second time on release.
-      const receive = physicalTag?.tagPoint ? engineSpot : spot;
-      catcher.go({ t0: starts, t1: arrive, via: [receive], carry: true, gait: "run" });
-      catcher.coast(arrive, SLOWS_DOWN);
+      // A pitcher can catch the toss a stride before the force. Put the hips over
+      // the infield corner at the recorded plant, leaving the outside for the runner.
+      const force =
+        to === "P" &&
+        secured &&
+        bag === 0 &&
+        !swipe &&
+        !throwsOn &&
+        this.play.track.calls?.find(
+          (call) =>
+            call.by === next.by &&
+            call.kind === "force" &&
+            call.bag === 1 &&
+            call.contactTick >= next.tick &&
+            call.contactTick < next.tick + TICKS * ONE_STRIDE,
+        );
+      // A tag up the line still takes the throw short of the bag.
+      let receive = physicalTag?.tagPoint ? engineSpot : spot;
+      if (force) {
+        runUntil = this.clock(force.contactTick);
+        catcher.track.firstBaseTouch = runUntil;
+        receive = [FIRST[0] + 2 * bagInset(1), FIRST[1]];
+      }
+      catcher.go({ t0: starts, t1: runUntil, via: [receive], carry: true, gait: "run" });
+      catcher.coast(runUntil, SLOWS_DOWN);
       catcher.sync({ motion: "field_catch_run", marker: "catch", at: arrive, then: "jog" });
-      catcher.loop("stand", arrive + SLOWS_DOWN);
+      catcher.loop("stand", runUntil + SLOWS_DOWN);
     } else {
       const yaw = stance?.yaw ?? yawToward(spot, thrownFrom);
       const planted =
@@ -704,7 +767,7 @@ export class Defense {
     this.free.set(from, leaves + FREE.throw);
     const busy = turns ? lets - takes + FREE.throw : onTheRun ? SLOWS_DOWN : FREE.catch;
     // The fielder can react to a bobble without finishing a clean catch.
-    this.free.set(to, arrive + (secured ? busy : FREE.deflection));
+    this.free.set(to, runUntil + (secured ? busy : FREE.deflection));
     if (swipe && !onTheRun) {
       const { touch = 0.68, catch: gets = 0.36 } = getMotionInfo("field_tag").markers;
       const [x, z] = edgeOf(bag!);
@@ -733,7 +796,7 @@ export class Defense {
     const t = this.clock(out.call?.contactTick ?? out.tick);
     this.outs.push({ id: out.id, t, how: out.how, bag: out.at && ((out.at - 1) as Bag) });
     const { holder } = this;
-    if (!holder || t - holder.since < 0.3) return;
+    if (!holder || t - holder.since < ONE_STRIDE) return;
     const { draft } = this.live;
     const actor = draft.get(holder.role);
     const spot = out.at ? edgeOf((out.at - 1) as Bag) : spotOn(this.wayFor(holder.role), t);
@@ -829,6 +892,7 @@ export class Defense {
   goOn(): void {
     for (const role of DEFENSIVE_POSITIONS)
       follow(this.live.draft.get(role), this.wayFor(role), { from: this.free.get(role)! });
+    roomAtBag(this.live, this.free);
   }
 }
 

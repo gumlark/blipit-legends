@@ -31,7 +31,7 @@ import type {
 import { playerOf } from "../people";
 import { awardFirst } from "../referee";
 import { stealChance } from "./forecast";
-import { bringIn, changePitcher } from "./orders";
+import { bringIn, changePitcher, pitcherMinimumRemaining } from "./orders";
 import { AFTER_WALK, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
 import {
   batterId,
@@ -144,6 +144,7 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const side = batting(game);
       const team = game.now.teams[side];
       if (!team.settings.pinchHitter || !wantsPinchHitterAsked(game.now)) return null;
+      if (team.fielders.P === batterId(game) && pitcherMinimumRemaining(game, side)) return null;
       const bench = team.bench.map((id) => hitterNow(game, id));
       return { batter: batterId(game), bench: rankBench(bench, pitcherNow(game)) };
     },
@@ -301,7 +302,7 @@ export const newBatter = (work: Work): void => {
     if (value !== now.teams[off].strategy) emit(work, { type: "strategy", side: off, value });
     now.teams[off].strategy = value;
   }
-  if (isHeld(game, manager(def))) return;
+  if (isHeld(game, manager(def)) || pitcherMinimumRemaining(game, def)) return;
   const team = now.teams[def];
   const bullpen = team.bullpen.map((id) => playerOf(setup, def, id));
   const on = hookBrain(now, def, pitcherNow(game), bullpen, batterNow(game), {

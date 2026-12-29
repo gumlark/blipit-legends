@@ -23,7 +23,7 @@ export const getNotificationBody = (d: DecisionType): string => {
     case "count30":
       return "Count is 3-0. Take or swing?";
     case "count02":
-      return "Count is 0-2. Protect or swing?";
+      return "Two strikes (0-2). Try a shorter swing for better contact?";
     case "ibb":
       return "Intentional walk opportunity";
     case "ibb_or_steal":
@@ -37,8 +37,6 @@ export const getNotificationBody = (d: DecisionType): string => {
           : "";
       return `Pinch hitter opportunity${vs}${edge}`;
     }
-    case "defensive_shift":
-      return "Shift the infield? Helps against left-handed batters.";
     default:
       return "Manager decision needed";
   }
@@ -63,8 +61,8 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
       ];
     case "count02":
       return [
-        { action: "protect", title: "Protect" },
-        { action: "normal", title: "Normal" },
+        { action: "protect", title: "Short swing" },
+        { action: "normal", title: "Normal swing" },
       ];
     case "ibb":
       return [
@@ -87,11 +85,7 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
         { action: "skip", title: "Skip" },
       ];
     case "defensive_shift":
-      return [
-        { action: "shift_on", title: "Shift On" },
-        { action: "shift_off", title: "Normal" },
-        { action: "skip", title: "Skip" },
-      ];
+      return [];
     default:
       return [{ action: "skip", title: "Skip" }];
   }
@@ -104,6 +98,7 @@ export const showManagerNotification = (
   d: DecisionType,
   metadata: { gameInstanceId?: string; pitchKey: number },
 ): void => {
+  if (d.kind === "defensive_shift") return;
   const permission = typeof Notification !== "undefined" ? Notification.permission : "unavailable";
   appLog.log(`showManagerNotification — kind="${d.kind}" permission="${permission}"`);
 

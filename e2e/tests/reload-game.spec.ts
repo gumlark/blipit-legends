@@ -1,7 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { decisionPanel, loadScenario, openIn, type View } from "../utils/broadcastManager";
-import { createMixedManagedSeason, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  createMixedManagedSeason,
+  dismissUnseenPitch,
+  gameScore,
+  openClassicPanel,
+  resetAppState,
+  setFixturePacing,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 /** Where the page keeps the game when it goes away: a league game in one place, others in another. */
 const KEPT = `(() => {
@@ -22,9 +30,9 @@ const gameNow = (page: Page): Promise<Kept> =>
 
 const pitchNow = async (page: Page) => (await gameNow(page))?.snapshot.state.pitchKey ?? -1;
 
-/** Milliseconds before the next pitch at the slowest speed in Classic, and in 3D. */
+/** Scheduler delays for old recordings and for both current broadcast views. */
 const SLOW = 1200;
-const IN_3D = 60;
+const BROADCAST_DELAY = 60;
 
 /** After the first page, the next pitch is never thrown, so that the game stands still. */
 const standStillAfterReload = (page: Page) =>
@@ -34,7 +42,7 @@ const standStillAfterReload = (page: Page) =>
       localStorage.setItem("speed", "${SLOW}");
       const { setTimeout } = window;
       window.setTimeout = (run, delay, ...rest) =>
-        delay === ${SLOW} || delay === ${IN_3D} ? 0 : setTimeout(run, delay, ...rest);
+        delay === ${SLOW} || delay === ${BROADCAST_DELAY} ? 0 : setTimeout(run, delay, ...rest);
     }
   `);
 
@@ -46,9 +54,7 @@ const expectSameGameAfterReload = async (
   await Promise.all([page.waitForEvent("load"), reload()]);
   const before = await page.evaluate<Kept>("window.keptByLastPage");
   expect(before).not.toBeNull();
-  await expect(
-    page.getByTestId("scoreboard").or(page.getByTestId("broadcast-scorebug")),
-  ).toBeVisible({ timeout: 90_000 });
+  await expect(gameScore(page)).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => gameNow(page), { timeout: 30_000 }).toEqual(before);
   return before!;
 };
@@ -60,9 +66,10 @@ test.describe("Reloading a game", () => {
   }) => {
     await standStillAfterReload(page);
     await resetAppState(page);
-    await startGameViaPlayBall(page, { seed: "reload1", managedTeam: "0" });
+    await startGameViaPlayBall(page, { seed: "reload1", managedTeam: "0", pacing: "fast" });
+    await openClassicPanel(page);
     await page.getByTestId("manager-mode-toggle").uncheck();
-    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
 
     const { setup } = await expectSameGameAfterReload(page);
     expect(setup).toMatchObject({ managerMode: false });
@@ -71,10 +78,11 @@ test.describe("Reloading a game", () => {
   test("a league game goes on from the same pitch", async ({ page }) => {
     await standStillAfterReload(page);
     await resetAppState(page);
+    await setFixturePacing(page, "fast");
     await createMixedManagedSeason(page);
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
-    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
 
     await expectSameGameAfterReload(page);
   });
@@ -106,9 +114,8 @@ test.describe("Reloading a game", () => {
   }
 
   test("the notice of a new version waits for the end of the half-inning", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("speed", "150"));
     await resetAppState(page);
-    await startGameViaPlayBall(page, { seed: "reload2" });
+    await startGameViaPlayBall(page, { seed: "reload2", pacing: "fast" });
     await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
     const half = async () => {
       const { inning, atBat } = (await gameNow(page))!.snapshot.state;
@@ -117,7 +124,10 @@ test.describe("Reloading a game", () => {
 
     await page.goto("/game?_sw_update=1");
     await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
+    await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
     const opened = await half();
+    // A saved pitch ahead of the picture holds play until the viewer returns.
+    await dismissUnseenPitch(page);
     await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 60_000 });
     expect(await half()).not.toBe(opened);
     await expect(page.getByTestId("update-banner")).toContainText("goes on from the same pitch");
@@ -129,10 +139,11 @@ test.describe("Reloading a game", () => {
     // The player put it off, and comes back to it with the button in the game's controls.
     await page.goto("/?_sw_update=1");
     await page.getByRole("button", { name: "Later" }).click();
-    await startGameViaPlayBall(page, { seed: "reload3" });
-    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
+    await startGameViaPlayBall(page, { seed: "reload3", pacing: "fast" });
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
     await page.evaluate(() => history.replaceState(history.state, "", "/game?_sw_update=1"));
     await expectSameGameAfterReload(page);
+    await dismissUnseenPitch(page);
     await page.getByTestId("update-button").click();
     await expectSameGameAfterReload(page, () =>
       page.getByRole("button", { name: "Update now" }).click(),

@@ -56,6 +56,8 @@ Orders need no question. When they work depends on the order:
 - **At once:** `takeSeat` and `leaveSeat`. Also `field` and `run`, which need that player's seat and a live ball.
 - **At the next moment between two pitches:** `substitute`, `changePitcher`, `strategy`, `shift`, and `settings`. `strategy` needs the manager's seat, because the computer picks its own. A pitching change waits for the next half inning if someone has batted or run for the pitcher.
 
+A manager may replace a pitcher who finished the previous half before that pitcher returns to play. The engine has no warm-up event, so it treats starting the first pitch or pickoff as the return under [Rule 5.10(g)(2)](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=68). The pitcher must finish the first plate appearance, even after a pinch hitter comes in, or end the half. An intentional walk completes the plate appearance. The three-batter minimum still applies if more batters remain. Watching a replay or waiting on a manager decision does not commit the pitcher.
+
 An order that isn't possible comes back as a `refused` event with a reason, and the game goes on.
 
 ## The computer's manager

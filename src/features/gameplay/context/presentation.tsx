@@ -5,7 +5,7 @@ import { GameContext, useAuthoritativeGameContext, usePlayEvents } from "./index
 import { playLinesOf } from "./playLines";
 
 /**
- * Lets a view that takes real time to show a play (3D Broadcast) hold back what everything
+ * Lets a view that takes real time to show a play hold back what everything
  * else on the page displays, without touching the simulation. Saving, history and season sync
  * keep reading the authoritative state; only what the viewer sees waits.
  */
@@ -19,16 +19,25 @@ export interface PresentationSource {
     settled: boolean;
     /** Set while the teams are introduced: nothing is on its way that a change could miss. */
     pregame?: unknown;
+    replaying?: boolean;
+    unfolding?: boolean;
+    revealed?: { before: Pick<ContextValue, "atBat" | "batterIndex"> } | null;
   };
 }
 
 export interface PresentationGate {
+  /** The overhead field owns this presentation, including the radio calls. */
+  classic?: boolean;
   /** Everything simulated so far has been shown, so the next pitch may be thrown. */
   ready: boolean;
   /** The manager's changes count at once: no pitch is on the screen or on its way there. */
   open: boolean;
+  /** Replacing the picture now would discard a play or a replay still on the air. */
+  playing?: boolean;
   /** Outcomes are settled without being acted out. */
   instant: boolean;
+  /** No live batter during introductions, a replay or a play that is still clearing the bases. */
+  hideLiveBatter?: boolean;
   /** Someone needs the game to stand still between pitches. */
   held: boolean;
   /** Keeps the next pitch from being thrown until the returned function is called. */
@@ -39,7 +48,7 @@ export interface PresentationGate {
 
 const GateContext = React.createContext<PresentationGate | null>(null);
 
-/** Null in Classic, where outcomes are public as soon as they are simulated. */
+/** Null when playing without a presentation clock. */
 export const usePresentationGate = (): PresentationGate | null => React.useContext(GateContext);
 
 const noSubscription = (): (() => void) => () => {};
@@ -47,9 +56,10 @@ const NOTHING_SHOWN = null;
 
 export const PresentationProvider: React.FunctionComponent<{
   active: boolean;
+  classic?: boolean;
   instant: boolean;
   children: React.ReactNode;
-}> = ({ active, instant, children }) => {
+}> = ({ active, classic = false, instant, children }) => {
   const live = useAuthoritativeGameContext();
   const events = usePlayEvents();
   const [source, attach] = React.useState<PresentationSource | null>(null);
@@ -72,6 +82,9 @@ export const PresentationProvider: React.FunctionComponent<{
   const ready = shown !== null && !waiting && shown.settled;
 
   const open = ready || (shown !== null && !waiting && Boolean(shown.pregame));
+  // A paused Director can accept manager changes after the result while the
+  // runners are still in motion. Keep that picture through the last frame.
+  const playing = !!shown && (!open || !!shown.unfolding || !!shown.replaying);
 
   // Log lines have no event of their own; hold back whatever was added since the last reveal.
   const publicLog = React.useRef(live.log);
@@ -91,9 +104,24 @@ export const PresentationProvider: React.FunctionComponent<{
     };
   else if (active && !ready) value = { ...live, pendingDecision: null };
 
+  // A result may already be public while runners are still moving. Wait to name the
+  // next hitter, but keep the same batter marked between pitches and during a pause.
+  const before = shown?.unfolding ? shown.revealed?.before : undefined;
+  const hideLiveBatter =
+    !shown ||
+    Boolean(
+      shown.pregame ||
+      shown.replaying ||
+      (before &&
+        (before.atBat !== value.atBat ||
+          before.batterIndex[before.atBat] !== value.batterIndex[value.atBat])),
+    );
   const gate = React.useMemo(
-    () => (active ? { ready, open, instant, held, hold, attach } : null),
-    [active, ready, open, instant, held, hold],
+    () =>
+      active
+        ? { classic, ready, open, playing, instant, held, hold, attach, hideLiveBatter }
+        : null,
+    [active, classic, ready, open, playing, instant, held, hold, hideLiveBatter],
   );
 
   return (

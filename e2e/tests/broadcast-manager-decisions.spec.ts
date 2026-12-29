@@ -40,7 +40,7 @@ const CASES: Case[] = [
   {
     name: "0-2 count",
     scenario: { question: "0-2 count" },
-    answers: { "Protect (contact ↑)": null, "Normal swing": null, Skip: null },
+    answers: { "Short swing": null, "Normal swing": null, Skip: null },
   },
   {
     name: "intentional walk",
@@ -62,15 +62,6 @@ const CASES: Case[] = [
       Patient: /patient strategy/,
       Contact: /contact strategy/,
       Power: /power strategy/,
-    },
-  },
-  {
-    name: "defensive shift",
-    scenario: { question: "shift" },
-    answers: {
-      "Shift On": /Defensive shift on/,
-      "Normal Alignment": null,
-      Skip: null,
     },
   },
 ];

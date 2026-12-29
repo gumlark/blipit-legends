@@ -60,11 +60,6 @@ export const createManagerMoves = (): ManagerMoves => {
 
   const pitched = (event: PitchEvent) => {
     if (event.outcome === "intentional_walk") walkedOnPurpose = true;
-    else if (event.runs > 0) {
-      // Told or not, that chapter is over.
-      walkedOnPurpose = false;
-      reliever = null;
-    }
     if (event.result !== null) pinchHitter = null;
     if (event.result !== "sacrifice_bunt") return;
     for (const { playerId, from, to } of event.moves) {
@@ -86,7 +81,12 @@ export const createManagerMoves = (): ManagerMoves => {
       if (latest?.seq === event.seq) return;
       const story = event.kind === "pitch" && event.result !== null ? complete(event) : null;
       latest = { seq: event.seq, story };
-      if (event.kind === "pitch" || event.kind === "steal") {
+      if ("moves" in event) {
+        if (event.runs > 0) {
+          // A run can end the threat even between pitches.
+          walkedOnPurpose = false;
+          reliever = null;
+        }
         // Home or out, that runner's trip is over. The next one is a new story.
         for (const { playerId, to } of event.moves)
           if (playerId && typeof to !== "number") moved.delete(playerId);
@@ -101,7 +101,7 @@ export const createManagerMoves = (): ManagerMoves => {
         }
       }
       if (event.kind === "pitch") pitched(event);
-      if ((event.kind === "pitch" || event.kind === "steal") && event.endsHalf) newHalf();
+      if ("endsHalf" in event && event.endsHalf) newHalf();
     },
     story: () => latest?.story ?? null,
     storyTold() {

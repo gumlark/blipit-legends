@@ -99,8 +99,20 @@ export const pitchEvents = (play: Play, before: State, after: State): Unnumbered
   const { inning, atBat: battingTeam } = before;
   const endsHalf = inning !== after.inning || battingTeam !== after.atBat;
   const base = { inning, battingTeam, batterId: over.batter, pitcherId: over.pitcher };
-  const outcome = outcomeOf(play);
   const moves = movesIn(play, before);
+  const completed = {
+    before,
+    after,
+    moves,
+    outs: ruling.outs.length,
+    runs: ruling.runs.length,
+    endsHalf,
+    endsGame: after.gameOver,
+  };
+  if (over.pickoff) return [{ ...base, ...completed, kind: "pickoff", pickoff: over.pickoff }];
+
+  const outcome = outcomeOf(play);
+  if (!outcome) return [];
   const thrown = {
     ...base,
     kind: "pitch" as const,
@@ -118,19 +130,7 @@ export const pitchEvents = (play: Play, before: State, after: State): Unnumbered
   const hitterRan =
     ruling.batter === "strikeout" &&
     !ruling.outs.some(({ id, how }) => id === over.batter && how === "strikeout");
-  if (!steal || ruling.runs.length > 0 || hitterRan)
-    return [
-      {
-        ...thrown,
-        before,
-        after,
-        moves,
-        outs: ruling.outs.length,
-        runs: ruling.runs.length,
-        endsHalf,
-        endsGame: after.gameOver,
-      },
-    ];
+  if (!steal || ruling.runs.length > 0 || hitterRan) return [{ ...thrown, ...completed }];
 
   const pitchOuts = struckOut ? 1 : 0;
   const { batterIndex, pitchKey, atBatPitches, strikeoutLog, outLog, pitcherPitchCount } = after;

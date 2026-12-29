@@ -5,7 +5,7 @@ import type { State } from "@feat/gameplay/context/index";
 
 import type { BoothConductor } from "../booth/index";
 import type { BoothLine } from "../booth/types";
-import { commercialLines, sponsorOf } from "../booth/writer/commercials";
+import { commercialPool, sponsorOf } from "../booth/writer/commercials";
 import type { BroadcastSettings } from "../components/settings";
 import { effectiveVolume, isInPark } from "../components/settings";
 import type { PlayScript } from "../timeline/playScript";
@@ -64,9 +64,10 @@ export const useCommercialLine = (): CommercialLine => {
           (cue) => cue.kind === "booth" && cue.beat === "half_break",
         );
         if (!isBreak || !sponsor) return;
-        texts.current = commercialLines(sponsor).map(({ text }) => text);
-        const isRead =
-          reader === "booth" ? booth?.expects(seq, texts.current[0]) : reader === "loudspeakers";
+        const planned =
+          reader === "booth" && commercialPool(sponsor).find(([read]) => booth?.expects(seq, read));
+        texts.current = planned ? [...planned] : [];
+        const isRead = Boolean(planned) || reader === "loudspeakers";
         setReading({ half: halfOf(before), reader, line: isRead ? null : undefined });
       },
       onSaid: (said: BoothLine | null) => {

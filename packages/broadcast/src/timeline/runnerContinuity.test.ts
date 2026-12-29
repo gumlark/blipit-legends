@@ -63,7 +63,9 @@ it("runs through first on an ordinary groundout, then slows down", async () => {
 }, 45000);
 
 it.each([
-  [1, 234],
+  // Two out in the bottom of the sixth: the runner scores standing.
+  // With the near-edge force clock he is home four pitches earlier.
+  [1, 230],
   [145, 33],
 ])(
   "uses the recorded jump from third on the race home, %i/%i",

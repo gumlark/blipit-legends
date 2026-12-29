@@ -171,7 +171,7 @@ describe("DecisionButtons", () => {
   describe("count02", () => {
     const decision: DecisionType = { kind: "count02" };
 
-    it("renders Protect and Normal swing buttons", () => {
+    it("explains how a shorter swing helps with two strikes", () => {
       render(
         <DecisionButtons
           pendingDecision={decision}
@@ -180,8 +180,8 @@ describe("DecisionButtons", () => {
           onDispatch={noop}
         />,
       );
-      expect(screen.getByText(/count is 0-2/i)).toBeTruthy();
-      expect(screen.getByRole("button", { name: /protect/i })).toBeTruthy();
+      expect(screen.getByText(/two strikes .*0-2.*shorter swing for better contact/i)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Short swing" })).toBeTruthy();
       expect(screen.getByRole("button", { name: /normal swing/i })).toBeTruthy();
     });
 
@@ -195,7 +195,7 @@ describe("DecisionButtons", () => {
           onDispatch={onDispatch}
         />,
       );
-      await userEvent.click(screen.getByRole("button", { name: /protect/i }));
+      await userEvent.click(screen.getByRole("button", { name: "Short swing" }));
       expect(onDispatch).toHaveBeenCalledWith({
         type: "set_one_pitch_modifier",
         payload: "protect",
@@ -363,73 +363,16 @@ describe("DecisionButtons", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // defensive_shift
-  // ---------------------------------------------------------------------------
-  describe("defensive_shift", () => {
-    const decision: DecisionType = { kind: "defensive_shift" };
-
-    it("renders defensive shift prompt and Shift On / Normal Alignment buttons", () => {
-      render(
-        <DecisionButtons
-          pendingDecision={decision}
-          strategy="balanced"
-          onSkip={noop}
-          onDispatch={noop}
-        />,
-      );
-      expect(screen.getByText(/shift the infield/i)).toBeTruthy();
-      expect(screen.getByRole("button", { name: /shift on/i })).toBeTruthy();
-      expect(screen.getByRole("button", { name: /normal alignment/i })).toBeTruthy();
-      expect(screen.getByRole("button", { name: /skip/i })).toBeTruthy();
-    });
-
-    it("says who the shift helps against and how the next batters hit", () => {
-      render(
-        <DecisionButtons
-          pendingDecision={decision}
-          strategy="balanced"
-          dueUpSides="L, R, L"
-          onSkip={noop}
-          onDispatch={noop}
-        />,
-      );
-      expect(screen.getByText(/helps against lefties only.*due up: L, R, L/i)).toBeTruthy();
-    });
-
-    it("calls onDispatch with set_defensive_shift true on Shift On click", async () => {
-      const onDispatch = vi.fn();
-      render(
-        <DecisionButtons
-          pendingDecision={decision}
-          strategy="balanced"
-          onSkip={noop}
-          onDispatch={onDispatch}
-        />,
-      );
-      await userEvent.click(screen.getByRole("button", { name: /shift on/i }));
-      expect(onDispatch).toHaveBeenCalledWith({
-        type: "set_defensive_shift",
-        payload: true,
-      });
-    });
-
-    it("calls onDispatch with set_defensive_shift false on Normal Alignment click", async () => {
-      const onDispatch = vi.fn();
-      render(
-        <DecisionButtons
-          pendingDecision={decision}
-          strategy="balanced"
-          onSkip={noop}
-          onDispatch={onDispatch}
-        />,
-      );
-      await userEvent.click(screen.getByRole("button", { name: /normal alignment/i }));
-      expect(onDispatch).toHaveBeenCalledWith({
-        type: "set_defensive_shift",
-        payload: false,
-      });
-    });
+  it("offers no action for the retired shift question", () => {
+    render(
+      <DecisionButtons
+        pendingDecision={{ kind: "defensive_shift" }}
+        strategy="balanced"
+        onSkip={noop}
+        onDispatch={noop}
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
 

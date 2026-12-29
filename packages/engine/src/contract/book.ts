@@ -1,4 +1,4 @@
-import type { BatterResult } from "./game";
+import type { BatterResult, Pickoff } from "./game";
 import type { FieldSpot, PlayerId, Side } from "./people";
 import type { AskKind, DecidedBy, ManagerSettings, Strategy } from "./seats";
 
@@ -60,6 +60,7 @@ export interface PlayNote {
   pitcher: PlayerId;
   /** Null for a steal, a wild pitch and the like, with the batter still up. */
   result: BatterResult | null;
+  pickoff?: Pick<Pickoff, "runner" | "base" | "result">;
   fieldedBy: FieldSpot | null;
   outs: number;
   runs: number;

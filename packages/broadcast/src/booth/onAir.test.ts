@@ -13,11 +13,13 @@ const SEEDS = [1, 2, 3, 4, 5];
 /** At Fast, three events within two seconds can crowd one out. */
 const MISSED = 0.1;
 
-const withShifts = { ...DEFAULT_MANAGER_DECISION_VALUES, defensiveShiftEnabled: true };
 const games = (pacing: (typeof PACES)[number], style: "television" | "radio") =>
   SEEDS.flatMap((seed) => {
     const initial = makeNamedMatchup(seed);
-    return airGame(playGame(seed, initial, withShifts).events, initial, { pacing, style });
+    return airGame(playGame(seed, initial, DEFAULT_MANAGER_DECISION_VALUES).events, initial, {
+      pacing,
+      style,
+    });
   });
 /** Enough to find a beat that went wrong. */
 const inWords = ({ event, request, lines }: AiredBeat) =>
@@ -28,8 +30,9 @@ const isRun = (beat: AiredBeat): beat is AiredBeat & { event: PitchEvent } =>
 describe.each(PACES)("the booth on the air, at the %s pace", (pacing) => {
   const beats = games(pacing, pacing === "brisk" ? "radio" : "television");
 
-  it("announces every new pitcher, pinch-hitter and shift, and only once", () => {
-    const all = ["pitching_change", "pinch_hitter", "defensive_shift"].map((kind) =>
+  it("announces every new pitcher and pinch-hitter only once", () => {
+    expect(beats.some(({ event }) => event.kind === "defensive_shift")).toBe(false);
+    const all = ["pitching_change", "pinch_hitter"].map((kind) =>
       beats.filter(({ event }) => event.kind === kind),
     );
     for (const moves of all) expect(moves.length).toBeGreaterThan(3);

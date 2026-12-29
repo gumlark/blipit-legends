@@ -61,9 +61,11 @@ const setUp = (plays: Script[], slow?: Parameters<typeof createFakeEngine>[0]) =
     engine: fake.engine,
     onLine: (l) => captions.push(l?.text ?? null),
   });
-  const plan = (seq: number) =>
+  const plan = (seq: number, available = 8) =>
     booth.plan(
-      Object.keys(plays[seq - 1]).map((beat) => ({ beat, event: { seq } }) as BoothRequest),
+      Object.keys(plays[seq - 1]).map(
+        (beat) => ({ beat, available, event: { seq } }) as BoothRequest,
+      ),
     );
   return { ...fake, booth, captions, plan };
 };
@@ -139,6 +141,61 @@ describe("booth conductor", () => {
     await pass(8000);
     expect(said.length).toBeLessThan(9);
     expect(said).toContain("Call 19.");
+  });
+
+  it("lets a conversational answer breathe without delaying live calls or another cue", async () => {
+    const question = line("Just once?", 2);
+    const answer = { ...line("The rest I chased.", 2, "color"), reply: true };
+    const { booth, plan, said } = setUp([
+      {
+        between_pitches: [question, answer],
+        result: [line("Caught!", 10), { ...line("What a play!", 4, "color"), reply: true }],
+      },
+    ]);
+    plan(1);
+    booth.cue(1, "between_pitches");
+    await pass(1449);
+    expect(said).toEqual([question.text]);
+    await pass(1);
+    expect(said).toEqual([question.text, answer.text]);
+    await pass(1000);
+    booth.cue(1, "result");
+    await pass(260);
+    expect(said.at(-1)).toBe("Caught!");
+    await pass(1260);
+    expect(said.at(-1)).toBe("What a play!");
+  });
+
+  it("keeps the usual turn for a tight slot and for a timed reply", async () => {
+    const first = line("Just once?", 2);
+    const next = { ...line("The rest I chased.", 2, "color"), reply: true };
+    for (const [available, answer] of [
+      [2.4, next],
+      [8, { ...next, within: 1300 }],
+    ] as const) {
+      const { booth, plan, said } = setUp([{ between_pitches: [first, answer] }]);
+      plan(1, available);
+      booth.cue(1, "between_pitches");
+      await pass(1260);
+      expect(said).toEqual([first.text, next.text]);
+      booth.dispose();
+    }
+  });
+
+  it("drops the answer to a question that missed its deadline", async () => {
+    const { booth, plan, said } = setUp([
+      {
+        between_pitches: [
+          line("I caught a knuckleball once.", 2, "color"),
+          { ...line("Just once?", 2), within: 1200, reply: true },
+          { ...line("The rest I chased.", 2, "color"), reply: true },
+        ],
+      },
+    ]);
+    plan(1);
+    booth.cue(1, "between_pitches");
+    await pass(5000);
+    expect(said).toEqual(["I caught a knuckleball once."]);
   });
 
   it("lets a call cut into small talk", async () => {

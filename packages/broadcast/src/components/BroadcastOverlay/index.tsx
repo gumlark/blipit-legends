@@ -45,6 +45,7 @@ import { watchRow } from "../watchRow";
 import {
   BugSlot,
   Caption,
+  FieldSlot,
   FinalSlot,
   Frame,
   LowerSlot,
@@ -69,6 +70,8 @@ const spaceTagText = (unsaved: readonly Unsaved[]): string => {
 
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
+  field,
+  viewDock,
   teams,
   revealed,
   thrown,
@@ -87,6 +90,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   eyes = null,
   pictureProblem = null,
   alerts,
+  radioMutes,
   voice,
   manager,
   more = NO_EXTRAS,
@@ -154,6 +158,31 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     if (openings > 0) closeRef.current?.focus({ preventScroll: true });
   }, [openings]);
   const transportRef = React.useRef<HTMLDivElement>(null);
+  // Only a focused Live button asks for the keyboard back. The director can also
+  // end a replay on its own, or the viewer may have moved on before the swap.
+  const returnToReplay = React.useRef(false);
+  const leaveReplay = () => {
+    const bar = transportRef.current;
+    const live = bar?.querySelector('[data-testid="replay-bar"] button');
+    returnToReplay.current = !!live && live === live.ownerDocument.activeElement;
+    replay?.onExit();
+  };
+  const manualReplay = replay !== null;
+  React.useLayoutEffect(() => {
+    if (manualReplay || !returnToReplay.current) return;
+    returnToReplay.current = false;
+    const bar = transportRef.current;
+    if (!bar || bar.ownerDocument.activeElement !== bar.ownerDocument.body) return;
+    const button = bar.querySelector<HTMLButtonElement>(
+      'button[aria-label="Replay the last play"]',
+    );
+    const back =
+      button && !button.disabled
+        ? button
+        : bar.querySelector<HTMLButtonElement>('[data-testid="more-button"]');
+    back?.focus({ preventScroll: true });
+  }, [manualReplay]);
+
   const afterSubstitution = () => {
     // Paused, several changes in a row are likely. Otherwise the game goes on, with the decision
     // that waits in front.
@@ -161,7 +190,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     setOpenedOver(null);
     // On upright phones the panel would hide the new player, and the card that names them.
     const bar = transportRef.current;
-    if (bar && getComputedStyle(bar).visibility === "hidden") setPanel(null);
+    if (bar && getComputedStyle(bar).display === "none") setPanel(null);
   };
   const open = panel !== null;
   React.useEffect(() => {
@@ -193,10 +222,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     return () => inParkRef.current?.onCover(false);
   }, [choosingView]);
 
+  const onRadio = settings.watching === "radio";
   useShortcuts(settings.shortcuts, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
     n: highlights ? highlights.onNext : playback.onSkip,
-    r: highlights ? null : replay ? replay.onExit : playback.onReplay,
+    r: highlights || (onRadio && !field) ? null : replay ? replay.onExit : playback.onReplay,
     c: highlights
       ? null
       : settings.watching === "tv"
@@ -208,7 +238,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     escape: panel ? () => setPanel(null) : (highlights?.onExit ?? null),
   });
 
-  const onRadio = settings.watching === "radio";
   const { idle: controlsIdle, dismissed } = useIdleControls(overlayRef, {
     held:
       playback.paused ||
@@ -239,13 +268,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   };
   const extras = [
     ...more,
-    watchRow({
-      settings,
-      onChange: onSettingsChange,
-      pictureProblem,
-      onSeated: () => goOnTo("seat"),
-      onEyes: () => goOnTo("eyes"),
-    }),
+    ...(!onRadio && pictureProblem === null
+      ? [
+          watchRow({
+            settings,
+            onChange: onSettingsChange,
+            onSeated: () => goOnTo("seat"),
+            onEyes: () => goOnTo("eyes"),
+          }),
+        ]
+      : []),
   ];
   const titles: Record<PanelName, string> = {
     settings: "Broadcast settings",
@@ -281,13 +313,21 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             </SpaceTag>
           )}
         </BugSlot>
+        {field && (
+          <FieldSlot
+            $covered={deciding || panel !== null || showFinal}
+            inert={deciding || panel !== null || showFinal}
+          >
+            {field}
+          </FieldSlot>
+        )}
         <LowerSlot
           $covered={deciding || panel !== null}
           $clear={controlsIdle && !settings.captions}
         >
           {inPark && graphic && !replaying && <SeatCall graphic={graphic} />}
           {/* Television puts cards on the picture; inside the park there is only the park. */}
-          {graphic && !replaying && !autoReplay && !inPark && (
+          {graphic && !field && !replaying && !autoReplay && !inPark && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
           {past && (
@@ -309,7 +349,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           </FinalSlot>
         )}
-        <SideSlot $tall={inFront}>
+        <SideSlot>
           {managing && (
             <DecisionDock
               controls={controls}
@@ -331,7 +371,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   <Icon name="close" />
                 </IconButton>
               </PanelHeader>
-              {panel === "more" && <MorePanel items={extras} onClose={() => setPanel(null)} />}
+              {panel === "more" && (
+                <>
+                  {fullscreen.active && viewDock && <div ref={viewDock} />}
+                  <MorePanel items={extras} onClose={() => setPanel(null)} />
+                </>
+              )}
               {panel === "seat" && (
                 <SeatPicker
                   seat={settings.seat}
@@ -347,10 +392,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               )}
               {panel === "settings" && (
                 <SettingsPanel
+                  field={!!field}
                   settings={settings}
                   onChange={onSettingsChange}
                   picture={picture}
                   alerts={alerts}
+                  radioMutes={radioMutes}
                   voice={voice}
                   hasKeyboard={hasKeyboard}
                 />
@@ -361,8 +408,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             </Panel>
           )}
         </SideSlot>
-        {settings.captions && settings.watching !== "radio" && caption && !floating?.failed && (
-          <Caption $covered={inFront} data-testid="broadcast-caption">
+        {settings.captions && (!onRadio || !!field) && caption && !floating?.failed && (
+          <Caption data-testid={field ? "classic-caption" : "broadcast-caption"}>
             <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
           </Caption>
@@ -372,17 +419,20 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         )}
         <TransportSlot
           ref={transportRef}
+          onFocusCapture={() => {
+            returnToReplay.current = false;
+          }}
           $idle={controlsIdle}
-          $deciding={deciding}
           $covered={inFront}
           data-idle={controlsIdle}
         >
           {replay ? (
-            <ReplayBar replay={replay} />
+            <ReplayBar replay={{ ...replay, onExit: leaveReplay }} />
           ) : highlights ? (
             <HighlightsBar highlights={highlights} />
           ) : (
             <TransportBar
+              field={!!field}
               playback={playback}
               settings={settings}
               onSettingsChange={onSettingsChange}

@@ -1,5 +1,5 @@
 /** Ways through the team editor: its guide, a team's page and its players' screens. */
-import { expect, type Locator, type Page } from "@playwright/test";
+import { errors, expect, type Locator, type Page } from "@playwright/test";
 
 import { goAhead } from "./helpers.core";
 
@@ -49,97 +49,49 @@ export const editTeam = async (page: Page, name: string): Promise<void> => {
   await expect(page.getByTestId("team-step-name")).toBeVisible({ timeout: 15_000 });
 };
 
-/** Shows the lineup, bench and pitchers. A saved team has them on its page where they fit. */
-export const openRoster = async (page: Page): Promise<Locator> => {
-  const lineup = page.getByTestId("custom-team-lineup-section");
+/** Wait for the editor's own navigation, including a pending Back from a player. */
+const showSection = async (page: Page, section: RosterSection): Promise<Locator> => {
   const step = page.getByTestId("team-step-players");
-  const card = page.getByTestId("team-card-lineup");
-  const next = page.getByTestId("custom-team-next-step");
-  const done = page.getByTestId("custom-team-player-done");
+  await expect(step).toBeVisible({ timeout: 15_000 });
+  if (!(await step.getAttribute("aria-current"))) await step.click();
+  await expect(step).toHaveAttribute("aria-current", /^(step|page)$/);
 
-  // On a phone the roster is a card, and it is not there until the editor has painted.
-  const arrival = lineup.or(step).or(card).or(next).or(done);
-  await expect(arrival.first()).toBeVisible({ timeout: 15_000 });
-
-  const waitAFrame = async () =>
-    page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => resolve());
-        }),
-    );
-
-  if (await lineup.isVisible()) return lineup;
-
-  if (await done.isVisible()) {
-    await page.goBack();
-    await waitAFrame();
-    if (await lineup.isVisible()) return lineup;
+  // Narrow screens keep just one of the three lists mounted.
+  const list = page.getByTestId(`custom-team-${section}-section`);
+  const toggle = page.getByTestId(`roster-switch-${section}`);
+  await expect(list.or(toggle).first()).toBeVisible({ timeout: 15_000 });
+  if (!(await list.isVisible())) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
   }
-
-  if (await step.isVisible()) {
-    await step.click();
-  } else if (await card.isVisible()) {
-    await card.click();
-  } else {
-    for (let i = 0; i < 3 && !(await lineup.isVisible()); i++) {
-      if (await next.isVisible()) await next.click();
-      await waitAFrame();
-      if (await step.isVisible()) {
-        await step.click();
-        break;
-      }
-    }
-  }
-
-  if (!(await lineup.isVisible())) {
-    const url = new URL(page.url());
-    if (url.searchParams.has("player")) {
-      url.searchParams.delete("player");
-      url.searchParams.set("part", "players");
-      await page.goto(`${url.pathname}${url.search}`);
-    }
-  }
-
-  // The first 3D picture can hold the page up for seconds where there is no graphics card.
-  await expect(lineup).toBeVisible({ timeout: 15_000 });
-  return lineup;
+  await expect(list).toBeVisible({ timeout: 15_000 });
+  return list;
 };
+
+/** Shows the lineup, with the bench and pitchers beside it where they fit. */
+export const openRoster = (page: Page): Promise<Locator> => showSection(page, "lineup");
 
 /** Opens the screen of one player on the list that shows. */
 export const openPlayer = async (
   page: Page,
   { section = "lineup", at = 0 }: { section?: RosterSection; at?: number } = {},
 ): Promise<Locator> => {
-  await openRoster(page);
-  const screen = page.getByTestId("custom-team-player-screen");
-  for (let tries = 0; tries < 3; tries++) {
-    const sectionRoot = page.getByTestId(`custom-team-${section}-section`);
-    // A phone shows one part of the roster at a time.
-    if (!(await sectionRoot.isVisible())) {
-      const rosterSwitch = page.getByTestId(`roster-switch-${section}`);
-      if (await rosterSwitch.isVisible()) await rosterSwitch.click();
-    }
-    const row = sectionRoot.getByTestId("custom-team-open-player").nth(at);
-    await expect(row).toBeVisible({ timeout: 15_000 });
-    await row.scrollIntoViewIfNeeded();
-    const playerId = (await row.getAttribute("id"))?.replace("open-player-", "");
-    await row.click();
-    try {
-      if (playerId) {
-        await expect
-          .poll(() => new URL(page.url()).searchParams.get("player"), {
-            timeout: 2_500,
-          })
-          .toBe(playerId);
-      }
-      await expect(screen).toBeVisible({ timeout: 2_500 });
-      return screen;
-    } catch (error) {
-      if (tries === 2) throw error;
-      await openRoster(page);
-    }
+  const list = await showSection(page, section);
+  const row = list.getByTestId("custom-team-open-player").nth(at);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  const id = await row.getAttribute("id");
+  expect(id).toMatch(/^open-player-.+/);
+  const isPlayer = (url: URL) => `open-player-${url.searchParams.get("player")}` === id;
+
+  // WebKit can retry a detached button after navigation has already succeeded.
+  // Never navigate back or click the row again while the player's screen mounts.
+  try {
+    await row.click({ timeout: 15_000 });
+  } catch (error) {
+    if (!(error instanceof errors.TimeoutError) || !isPlayer(new URL(page.url()))) throw error;
   }
+  await expect(page).toHaveURL(isPlayer, { timeout: 15_000 });
+  const screen = page.getByTestId("custom-team-player-screen");
   await expect(screen).toBeVisible({ timeout: 15_000 });
   return screen;
 };

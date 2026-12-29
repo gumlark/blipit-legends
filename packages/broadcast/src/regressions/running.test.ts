@@ -55,8 +55,8 @@ it("runs without hanging in the air between steps", () => {
   expect(problems.slice(0, 10)).toEqual([]);
 }, 300_000);
 
-/** Reported: runners just stop at the base on a hit that gives them room to go on. */
-it("rounds first on every single to the outfield", async () => {
+/** A full-speed single needs a run-out, but the broadcast must not invent a bid for second. */
+it("runs through first when an outfield single records no attempt at second", async () => {
   const problems: string[] = [];
   let singles = 0;
   for (const script of await filmUntil(42, { wanted: ending("single"), count: 20 })) {
@@ -68,13 +68,20 @@ it("rounds first on every single to the outfield", async () => {
     // Beating out an infield single does mean running straight through.
     if (fielded?.kind !== "held" || !fielded.by.endsWith("F")) continue;
     singles++;
-    // Toward second is up and to the left of first; running straight through is up and right.
-    let along = 0;
-    for (let t = 0; t < script.duration; t += 0.05) {
+    let through = 0,
+      towardSecond = 0;
+    for (let t = contact; t < script.duration; t += 0.05) {
       const [x, z] = sampleRoot(batter, t).at;
-      if (z < FIRST[1]) along = Math.max(along, FIRST[0] - x);
+      if (z >= FIRST[1]) continue;
+      // Project onto the two perpendicular base paths. A runner can decelerate
+      // beyond the line while staying within one stride of its extension.
+      through = Math.max(through, (x - FIRST[0] - (z - FIRST[1])) / Math.SQRT2);
+      towardSecond = Math.max(towardSecond, (FIRST[0] - x + FIRST[1] - z) / Math.SQRT2);
     }
-    if (along < 3) problems.push(`${label(script, "batter", 0)}: ${along.toFixed(1)} m past`);
+    if (through < 3 || towardSecond > 1.5)
+      problems.push(
+        `${label(script, "batter", 0)}: ${through.toFixed(1)} m through, ${towardSecond.toFixed(1)} m toward second`,
+      );
   }
   expect(singles).toBeGreaterThan(8);
   expect(problems).toEqual([]);

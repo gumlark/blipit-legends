@@ -1,6 +1,7 @@
 import type { State } from "@feat/gameplay/context/index";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
+import { TICKS } from "../../timeline/recordedBall";
 import type { ClipLibrary } from "../recorded/library";
 import type {
   Announcer,
@@ -21,6 +22,7 @@ import { decision, managerStory, substitution } from "./dugout";
 import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
 import * as outs from "./outs";
+import { pickoffCall } from "./pickoffs";
 import * as plays from "./plays";
 import * as pregame from "./pregame";
 import * as setup from "./setup";
@@ -67,6 +69,8 @@ const withReaction = (booth: Booth, request: BoothRequest, call: BoothLine[]): B
 
 const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
   const { beat, event, presented } = request;
+  const pickoff = pickoffCall(booth, beat, event);
+  if (pickoff) return pickoff;
   switch (beat) {
     case "welcome":
       return setup.welcome(booth, presented);
@@ -90,7 +94,10 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
         presented,
         event.contact,
         request.ball,
-        event.recorded?.launch?.angle,
+        // A low liner can be caught. A short hop is down within the first words.
+        // The launch path is independent of the fielders and the ruling.
+        (event.recorded?.launch?.angle ?? -1) >= 0 &&
+          (event.recorded?.path?.lands ?? Infinity) > 0.45 * TICKS,
       );
     case "caught":
       return event.kind === "pitch"

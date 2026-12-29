@@ -101,6 +101,7 @@ const assemble = (
       quality,
       teams,
       identity,
+      attendance: options.attendance,
       neighbours,
       light: inStands,
     }),

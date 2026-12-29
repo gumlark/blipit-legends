@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { Situation } from "@blipit/engine";
+import { ClassicPlayback, useClassicControls } from "@feat/gameplay/components/Ball/Playback";
 import DecisionPanel from "@feat/gameplay/components/DecisionPanel";
 import * as notifications from "@feat/gameplay/components/DecisionPanel/notificationHelpers";
 import Diamond from "@feat/gameplay/components/Diamond";
@@ -40,7 +41,6 @@ vi.mock("@shared/hooks/useTeamWithRoster", () => ({ useTeamWithRoster: () => nul
 const EVERY_PROMPT: ManagerDecisionValues = {
   ...DEFAULT_MANAGER_DECISION_VALUES,
   stealMinOfferPct: 65,
-  defensiveShiftEnabled: true,
 };
 
 /** Start a session in a specific situation without waiting for it to occur naturally. */
@@ -82,6 +82,8 @@ const startScreens = (
     managedTeam = 0,
     decisionValues = EVERY_PROMPT,
   }) => {
+    // This assertion suite inspects the settled view immediately after each pitch.
+    useClassicControls(false, 0);
     game = useGameContext();
     isNew = useIsEngineGame();
     throwNext = usePitchDispatch({
@@ -104,7 +106,9 @@ const startScreens = (
   };
   const page = (now: Partial<Settings>) => (
     <GameProviderWrapper gameEngine={engine}>
-      <Screens {...now} />
+      <ClassicPlayback>
+        <Screens {...now} />
+      </ClassicPlayback>
     </GameProviderWrapper>
   );
   const { rerender } = render(page(settings));
@@ -219,7 +223,6 @@ describe("Manager Mode screens", () => {
       0,
       (now) => Object.assign(now, late, { outs: 1, bases: [null, onBase("A9"), null] }),
     ],
-    ["defensive_shift", 1, () => {}],
   ];
   /** What each button leaves in the decision log. */
   const LOGGED: Record<string, RegExp> = {
@@ -236,8 +239,6 @@ describe("Manager Mode screens", () => {
       ]),
     ),
     steal: /:steal:0:\d+$/,
-    shift_on: /:shift:on$/,
-    shift_off: /:shift:off$/,
   };
   it.each(KINDS)(
     "19 and 20, same: every notification button answers: %s",
@@ -246,7 +247,6 @@ describe("Manager Mode screens", () => {
         ...EVERY_PROMPT,
         stealEnabled: kind === "steal",
         pinchHitterEnabled: kind === "pinch_hitter",
-        defensiveShiftEnabled: kind === "defensive_shift",
       };
       const buttons = notifications.getNotificationActions({ kind } as DecisionType);
       expect(buttons.length).toBeGreaterThan(1);
@@ -278,8 +278,7 @@ describe("Manager Mode screens", () => {
   );
 
   it("a pinch runner keeps the steal on the panel, at a chance of their own", () => {
-    const decisionValues = { ...EVERY_PROMPT, defensiveShiftEnabled: false };
-    const screens = startScreens(1, { decisionValues }, (now) => (now.bases[0] = onBase("A9")));
+    const screens = startScreens(1, {}, (now) => (now.bases[0] = onBase("A9")));
     screens.pitch();
     const { pendingDecision } = screens.game();
     screens.dispatch({
@@ -319,20 +318,23 @@ describe("Manager Mode screens", () => {
     expect(["steal", "bunt"]).not.toContain(screens.game().pendingDecision?.kind);
   });
 
-  it("320#9: an occupied base is colored and an empty one is not", () => {
+  it("320#9: each occupied bag has one runner and the three bags stay white", () => {
     const screens = startScreens(3, { managerMode: false });
     const colors = () => {
-      const [mound] =
-        screen.getByTestId("field-view").firstElementChild!.firstElementChild!.children;
-      const bases = [...mound.parentElement!.children].slice(2, 5);
-      return bases.map((base) => getComputedStyle(base).backgroundColor);
+      return [...screen.getByTestId("field-view").querySelectorAll("[data-base]")].map((base) =>
+        base.getAttribute("fill"),
+      );
     };
     const empty = colors()[0];
     let seen = 0;
     for (let i = 0; i < 1500 && !screens.game().gameOver; i++) {
       screens.pitch();
       const { baseLayout, baseRunnerIds } = screens.game();
-      expect(colors().map((color) => color !== empty)).toEqual(baseLayout.map(Boolean));
+      expect(colors()).toEqual([empty, empty, empty]);
+      const runners = screen.getByTestId("field-view").querySelectorAll('[data-marker="runner"]');
+      expect(Array.from(runners, (marker) => marker.getAttribute("data-player-id"))).toEqual(
+        baseRunnerIds.filter(Boolean),
+      );
       expect(baseLayout.map(Boolean)).toEqual(baseRunnerIds?.map(Boolean));
       if (baseLayout.some(Boolean)) seen++;
     }

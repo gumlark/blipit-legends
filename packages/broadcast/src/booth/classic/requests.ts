@@ -30,6 +30,8 @@ const WORTH_TALK = 0.25;
 /** Who scored, and what that does to the score. */
 const SCORING_SECONDS = 8;
 const QUICK_SECONDS = 2.6;
+/** Keep the destination or score separate from the ruling. The pack lacks the short combined call. */
+const AWARD_SECONDS = 6;
 
 const ballOf = (event: PitchEvent): BattedDirection | undefined => {
   const ball = battedBallOf(event);
@@ -86,22 +88,26 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
     ...(ball && { ball }),
   });
   if (event.kind === "pinch_hitter") return quick ? [] : [at("result"), at("matchup")];
-  if (event.kind !== "pitch" && event.kind !== "steal") return quick ? [] : [at("result")];
+  if (event.kind !== "pitch" && event.kind !== "steal" && event.kind !== "pickoff")
+    return quick ? [] : [at("result")];
 
-  const isPlay = event.kind === "steal" || event.result !== null;
+  const isPlay = event.kind !== "pitch" || event.result !== null;
   if (quick && !isPlay) return [];
   const { endsGame, endsHalf, runs } = event;
+  const seconds = quick ? QUICK_SECONDS : runs > 0 ? SCORING_SECONDS : SECONDS.result;
+  const award = event.kind === "pickoff" && event.pickoff.result === "excessDisengagement";
+  const result = at("result", award ? Math.max(seconds, AWARD_SECONDS) : seconds);
   // Nobody pitches any more, so there is time for the score on every speed.
-  if (quick) return [at("result", QUICK_SECONDS), ...(endsGame ? [at("final")] : [])];
+  if (quick) return [result, ...(endsGame ? [at("final")] : [])];
 
   const introduces = event.kind === "pitch" && isPlay && !endsHalf && !endsGame;
   const calls = [
-    ...(event.kind === "steal" || isCalledOffTheBat(event) ? [at("contact")] : []),
+    ...(event.kind !== "pitch" || isCalledOffTheBat(event) ? [at("contact")] : []),
     {
-      ...at("result", runs > 0 ? SCORING_SECONDS : SECONDS.result),
+      ...result,
       outsFollow: introduces && after.baseLayout.some(Boolean),
     },
-    ...(hasReaction(event) ? [at("aftermath")] : []),
+    ...(event.kind !== "pickoff" && hasReaction(event) ? [at("aftermath")] : []),
   ];
   if (endsGame) return [...calls, at("final")];
   // The break ends with who comes to bat.

@@ -26,6 +26,47 @@ export interface SignSheet {
   house(sign: HouseSign): number;
 }
 
+/** Keep the artwork at its native aspect ratio. Use quieter colors behind the pitch. */
+const houseBoard = (
+  g: CanvasRenderingContext2D,
+  sign: HouseSign,
+  cell: [number, number, number, number],
+) => {
+  const [x, y, w, h] = cell;
+  const lark = sign === "gumlark" || sign === "gumlarkSide" || sign === "gumlarkPlate";
+  const tower = sign === "verticopolis" || sign === "verticopolisPlate";
+  if (!lark && !tower) return drawHouseSign(g, sign, cell);
+  const plate = sign === "gumlarkPlate" || sign === "verticopolisPlate";
+  g.save();
+  if (lark) {
+    // The drawing uses nearly the full height. Make a little room beneath it.
+    g.fillStyle = plate ? "#708cac" : sign === "gumlarkSide" ? "#d9cbb5" : "#fff0dc";
+    g.fillRect(x, y, w, h);
+    g.save();
+    g.translate(x + w * 0.1, y);
+    g.scale(0.8, 0.8);
+    g.translate(-x, -y);
+    drawHouseSign(g, sign, cell);
+    g.restore();
+  } else drawHouseSign(g, sign, cell);
+  // Keep the tower skyline clear of the caption on the outfield wall.
+  const inset = sign === "verticopolis" ? w * 0.29 : 0;
+  const width = w - inset;
+  g.fillStyle = lark ? "#23395b" : "#261c48";
+  g.fillRect(x + inset, y + h * 0.7, width, h * 0.3);
+  g.fillStyle = plate ? "#c6bddd" : "#fff0dc";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = `800 ${h * 0.255}px 'Liberation Sans', Arial, Helvetica, sans-serif`;
+  g.fillText(
+    lark ? "gumlark.com" : "verticopolis.com",
+    x + inset + width / 2,
+    y + h * 0.835,
+    width * 0.93,
+  );
+  g.restore();
+};
+
 export const createSignSheet = (design: ParkDesign, large: boolean): SignSheet => {
   const canvas = document.createElement("canvas");
   canvas.width = large ? 2048 : 1024;
@@ -42,9 +83,7 @@ export const createSignSheet = (design: ParkDesign, large: boolean): SignSheet =
     const corner = (i: number) =>
       [(i % SIGN_COLUMNS) * w, Math.floor(i / SIGN_COLUMNS) * h] as const;
     order.forEach(({ s }, i) => drawSponsor(g, s, [...corner(i), w, h]));
-    HOUSE_SIGNS.forEach((sign, i) =>
-      drawHouseSign(g, sign, [...corner(SPONSORS.length + i), w, h]),
-    );
+    HOUSE_SIGNS.forEach((sign, i) => houseBoard(g, sign, [...corner(SPONSORS.length + i), w, h]));
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;

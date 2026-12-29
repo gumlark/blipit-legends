@@ -1,8 +1,13 @@
-import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import type {
+  PickoffEvent,
+  PitchEvent,
+  PlayEvent,
+  StealEvent,
+} from "@feat/gameplay/context/playEvents";
 
 import { significanceOf } from "../timeline/significance";
 
-export type Highlight = PitchEvent | StealEvent;
+export type Highlight = PitchEvent | StealEvent | PickoffEvent;
 
 export interface BestPlays {
   plays: readonly Highlight[];
@@ -23,11 +28,12 @@ const WORTH_SHOWING = 0.33;
 const WORTH_KEEPING = 0.2;
 /** No more than this many of one kind, so a pitchers' duel is not eight strikeouts. */
 const MOST_ALIKE = 2;
-const PLENTIFUL = new Set(["strikeout", "steal", "walk", "double_play"]);
+const PLENTIFUL = new Set(["strikeout", "steal", "pickoff", "walk", "double_play"]);
 /** They can matter a lot and are still nothing to look at, unless somebody scores. */
 const PLAIN = new Set(["reached_on_error", "walk", "ground_out", "fielders_choice"]);
 
-const kindOf = (play: Highlight): string => (play.kind === "steal" ? "steal" : (play.result ?? ""));
+const kindOf = (play: Highlight): string =>
+  play.kind === "pitch" ? (play.result ?? "") : play.kind;
 
 const isPlain = (play: Highlight): boolean =>
   PLAIN.has(kindOf(play)) && play.runs === 0 && !play.endsGame;
@@ -44,7 +50,9 @@ const worthOf = (play: Highlight): number =>
   (play.runs > 0 && turnsGame(play) ? FOR_TURNING : 0);
 
 const isCandidate = (event: PlayEvent): event is Highlight =>
-  (event.kind === "steal" || (event.kind === "pitch" && event.result !== null)) &&
+  (event.kind === "steal" ||
+    (event.kind === "pickoff" && (event.outs > 0 || event.runs > 0)) ||
+    (event.kind === "pitch" && event.result !== null)) &&
   worthOf(event) >= WORTH_KEEPING &&
   !isPlain(event);
 
@@ -90,6 +98,9 @@ export const pickHighlights = (plays: readonly Highlight[]): Highlight[] => {
   const decisive = decider(plays);
   const ranked = [...plays].sort(byWorth);
   if (decisive) ranked.unshift(decisive);
+  // Even a high-scoring game must keep its final out.
+  const last = plays.at(-1);
+  if (last?.endsGame) ranked.unshift(last);
   for (const play of ranked) {
     if (picked.length === MOST) break;
     if (picked.length >= FEWEST && worthOf(play) < WORTH_SHOWING) break;

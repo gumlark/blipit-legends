@@ -39,8 +39,7 @@ export const openClassicBooth = async (
   output.connect(context.destination);
 
   const clips = forOneGame(recordings());
-  // Nobody asked for the whole set here, so only what is heard stays on the device.
-  const voice = createRecordedVoice(clips, () => output, { keep: false });
+  const voice = createRecordedVoice(clips, () => output);
   const booth = createClassicBooth({
     writer: createCommentaryWriter(createDeviceHistory(), clips),
     voice,
@@ -66,6 +65,7 @@ export const openClassicBooth = async (
   return {
     ...booth,
     setVolume(volume) {
+      voice.setVolume(volume);
       output.gain.setTargetAtTime(volume, context.currentTime, 0.02);
     },
     dispose() {

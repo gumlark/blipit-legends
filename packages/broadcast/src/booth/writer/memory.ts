@@ -41,7 +41,7 @@ export const createMemory = (): BoothMemory => {
         return;
       }
       if (event.kind !== "pitch") {
-        if (event.kind === "steal" && event.endsHalf) seen = 0;
+        if ("endsHalf" in event && event.endsHalf) seen = 0;
         return;
       }
       const pitching = (1 - event.battingTeam) as 0 | 1;

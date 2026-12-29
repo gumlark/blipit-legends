@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  loadFixture,
+  importDecision,
+  openClassicPanel,
   resetAppState,
   startGameViaPlayBall,
   waitForNewGameDialog,
@@ -41,9 +42,8 @@ test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" 
     const consoleMsgs: string[] = [];
     page.on("console", (msg) => consoleMsgs.push(msg.text()));
 
-    // Load a fixture with pendingDecision=defensive_shift and managerMode=true.
-    // The DecisionPanel mounts immediately on restore.
-    await loadFixture(page, "pending-decision.json");
+    // The 3–0 count gives the manager an immediate decision.
+    await importDecision(page, "3-0 count");
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
 
     // Notifications are only sent when the tab is hidden (document.hidden === true).
@@ -80,6 +80,7 @@ test.describe("Notifications smoke — permission badge", { tag: "@chromium-only
 
     // Enable manager mode via the UI toggle.  handleManagerModeChange fires
     // which explicitly calls setNotifPermission(Notification.permission).
+    await openClassicPanel(page);
     await page.getByTestId("manager-mode-toggle").check();
 
     // A notification state badge is rendered regardless of permission level:

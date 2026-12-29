@@ -31,27 +31,34 @@ const CALLS = [
 ];
 const banter = BANTER.slice(0, 40).flatMap((exchange) => exchange.lines);
 
+let alternates: RecordedManifest["alternates"];
 const manifest = (): RecordedManifest => {
   const clips: RecordedManifest["clips"] = { play_by_play: {}, color: {} };
   CALLS.forEach((text, i) => (clips.play_by_play[keyOf(text)] = `w${i}`));
   banter.forEach(({ speaker, text }, i) => (clips[speaker][keyOf(text)] = `b${i}`));
   clips.play_by_play["here's nash"] = "nash";
   clips.play_by_play["here's ortiz"] = "ortiz";
-  return { styles: ["television"], clips, names: ["nash", "ortiz"] };
+  if (alternates) clips.color["foul ball"] = "jim";
+  return { styles: ["television"], clips, names: ["nash", "ortiz"], alternates };
 };
 
 /** Just enough of Cache Storage. */
 let saved: Map<string, Response>;
 let fetched: string[];
 let online: boolean;
+let controlled: boolean;
+let writes: string[];
 let missing: Set<string>;
 /** Files that never arrive. */
 let stuck: Set<string>;
 
 beforeEach(() => {
+  alternates = undefined;
   saved = new Map();
   fetched = [];
   online = true;
+  controlled = false;
+  writes = [];
   missing = new Set();
   stuck = new Set();
   vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
@@ -59,7 +66,11 @@ beforeEach(() => {
     open: async (name: string) => {
       expect(name).toBe(BOOTH_CACHE);
       return {
-        put: async (url: string, response: Response) => void saved.set(url, response),
+        match: async (url: string) => saved.get(url),
+        put: async (url: string, response: Response) => {
+          writes.push(url);
+          saved.set(url, response);
+        },
         keys: async () => [...saved.keys()].map((url) => ({ url })),
         delete: async ({ url }: { url: string }) => saved.delete(url),
       };
@@ -74,7 +85,12 @@ beforeEach(() => {
     // Unknown addresses answer with the app's own page.
     if (missing.has(url))
       return new Response("<html>", { headers: { "content-type": "text/html" } });
-    return new Response(new Uint8Array(8), { headers: { "content-type": "audio/mpeg" } });
+    // Mirror CacheFirst on a visit controlled by the worker.
+    const cached = saved.get(absolute(url));
+    if (controlled && cached) return cached.clone();
+    const audio = new Response(url, { headers: { "content-type": "audio/mpeg" } });
+    if (controlled) saved.set(absolute(url), audio.clone());
+    return audio;
   });
   return () => {
     vi.unstubAllGlobals();
@@ -105,16 +121,19 @@ const speaker = () => {
   const param = { value: 1, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() };
   const context = {
     currentTime: 0,
-    decodeAudioData: async () => ({ duration: 1 }),
+    decodeAudioData: async (bytes: ArrayBuffer) => ({
+      duration: 1,
+      url: new TextDecoder().decode(bytes),
+    }),
     createGain: () => ({ gain: param, connect: vi.fn(), disconnect: vi.fn() }),
     createBufferSource: () => {
       const source = {
-        buffer: null,
+        buffer: null as { url: string } | null,
         onended: null as (() => void) | null,
         connect: vi.fn(),
         stop: vi.fn(),
         start: () => {
-          played();
+          played(source.buffer?.url);
           queueMicrotask(() => source.onended?.());
         },
       };
@@ -141,6 +160,249 @@ describe("the list of recordings", () => {
     const library = await open();
     expect(library.find("play_by_play", "Just misses. Yogi Vega steps in.")).toBeNull();
     expect(library.find("color", "Just misses.")).toBeNull();
+  });
+});
+
+describe("alternate takes", () => {
+  const mp3 = (stem: string) => HERE + stem + ".mp3";
+  const foul = (library: ClipLibrary, who: BoothLine["speaker"] = "play_by_play") => ({
+    ...said("Foul ball.", library.find(who, "Foul ball.")),
+    speaker: who,
+  });
+  beforeEach(() => {
+    alternates = {
+      play_by_play: { "foul ball": ["walt2", "walt3"], "one out": ["unused"] },
+      color: { "foul ball": ["jim2"] },
+    };
+  });
+
+  it("rotates separately for each announcer only after playback, keeping the writer and captions intact", async () => {
+    const library = await open();
+    const { played, output } = speaker();
+    const voice = createRecordedVoice(library, output, { keep: false });
+    const line = foul(library);
+    expect(fetched).toEqual([library.list]);
+    for (let i = 0; i < 4; i++) {
+      expect(foul(library)).toEqual(line);
+      await voice.prepare(line);
+      await voice.prepare(line);
+      expect(await voice.speak(line, never())).toBe(true);
+      expect(await voice.speak(foul(library, "color"), never())).toBe(true);
+    }
+    expect(played.mock.calls.flat()).toEqual(
+      ["w3", "jim", "walt2", "jim2", "walt3", "jim", "w3", "jim2"].map(mp3),
+    );
+    expect(line).toMatchObject({ text: "Foul ball.", clips: [mp3("w3")] });
+    voice.dispose();
+  });
+
+  it("keeps startup independent, prioritizes the starter and active roster, then completes every take", async () => {
+    vi.useFakeTimers();
+    const library = await open();
+    const voice = createRecordedVoice(library, speaker().output);
+    const ortiz = said("Here's Ortiz.", library.find("play_by_play", "Here's Ortiz."));
+    await voice.speak(ortiz, never());
+    for (let i = 0; i < 11; i++) await voice.speak(foul(library), never());
+    expect(new Set(fetched)).toEqual(
+      new Set([library.list, ...["ortiz", "w3", "walt2", "walt3"].map(mp3)]),
+    );
+    const starter = library.all().filter((url) => !library.isName(url));
+    await vi.advanceTimersByTimeAsync(400 * (starter.length + 1));
+    expect(saved.has(absolute(library.list))).toBe(true);
+    expect(saved.has(absolute(mp3("walt2")))).toBe(true);
+    expect(saved.has(absolute(mp3("walt3")))).toBe(true);
+    expect(starter.every((url) => saved.has(absolute(url)))).toBe(true);
+    expect(fetched).not.toContain(mp3("unused"));
+    expect(fetched).not.toContain(mp3("jim2"));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(saved.has(absolute(mp3("ortiz")))).toBe(true);
+    expect(saved.has(absolute(mp3("nash")))).toBe(false);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect([...saved.keys()].sort()).toEqual([...library.all(), library.list].map(absolute).sort());
+    voice.dispose();
+  });
+
+  it("shares a single quiet download across overlapping booths and pauses between files", async () => {
+    vi.useFakeTimers();
+    const library = await open();
+    const booths = [
+      createRecordedVoice(forOneGame(library), speaker().output),
+      createRecordedVoice(forOneGame(library), speaker().output),
+    ];
+    for (let i = 0; i < 12; i++)
+      await Promise.all(booths.map((voice) => voice.speak(foul(library), never())));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(fetched.filter((url) => url === mp3("w3"))).toHaveLength(1);
+    expect(fetched.filter((url) => url === mp3("walt2"))).toHaveLength(1);
+    const requests = fetched.length;
+    for (const voice of booths) voice.setPaused(true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetched.length).toBe(requests);
+    for (const voice of booths) voice.setPaused(false);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetched.filter((url) => url === mp3("w2"))).toHaveLength(1);
+    expect(fetched.filter((url) => url === mp3("unused"))).toHaveLength(1);
+    expect(saved.size).toBe(library.all().length + 1);
+    for (const voice of booths) voice.dispose();
+  });
+
+  it.each(["saveData", "low space", "storage denied"])(
+    "only fetches what is played with %s",
+    async (problem) => {
+      vi.useFakeTimers();
+      const library = await open();
+      const estimate = async () => ({ quota: 8_000_000, usage: 1_000_000 });
+      if (problem === "storage denied")
+        vi.spyOn(caches, "open").mockRejectedValue(new Error("No cache"));
+      else
+        vi.stubGlobal(
+          "navigator",
+          Object.create(
+            navigator,
+            problem === "saveData"
+              ? { connection: { value: { saveData: true } } }
+              : { storage: { value: { estimate } } },
+          ),
+        );
+      const voice = createRecordedVoice(library, speaker().output);
+      if (problem === "saveData") await voice.prepare(foul(library, "color"));
+      for (let i = 0; i < 12; i++) expect(await voice.speak(foul(library), never())).toBe(true);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(fetched).toEqual([library.list, ...["w3", "walt2", "walt3"].map(mp3)]);
+      voice.dispose();
+    },
+  );
+
+  it("stops background work offline and resumes without repeating saved files", async () => {
+    vi.useFakeTimers();
+    const library = await open();
+    const voice = createRecordedVoice(library, speaker().output);
+    for (let i = 0; i < 12; i++) await voice.speak(foul(library), never());
+    await vi.advanceTimersByTimeAsync(5000);
+    online = false;
+    const count = fetched.length;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetched.length).toBe(count);
+    online = true;
+    await voice.speak(foul(library), never());
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetched.filter((url) => url === mp3("w0"))).toHaveLength(1);
+    expect(saved.size).toBe(library.all().length + 1);
+    voice.dispose();
+  });
+
+  it.each([false, true])(
+    "retains heard bytes across offline reload and honors clearance, worker control %s",
+    async (worker) => {
+      vi.useFakeTimers();
+      controlled = worker;
+      const library = await open();
+      const voice = createRecordedVoice(library, speaker().output);
+      const extra = mp3("walt2");
+      const at = absolute(extra);
+      for (let i = 0; i < 2; i++) await voice.speak(foul(library), never());
+      await vi.advanceTimersByTimeAsync(0);
+      // Before the starter set is saved, including on the first visit without a worker.
+      expect(await saved.get(at)?.clone().text()).toBe(extra);
+      expect(writes.filter((url) => url === at)).toHaveLength(worker ? 0 : 1);
+      for (let i = 0; i < 10; i++) await voice.speak(foul(library), never());
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(fetched.filter((url) => url === extra)).toHaveLength(1);
+      expect(saved.has(absolute(library.list))).toBe(true);
+      voice.dispose();
+
+      controlled = true;
+      online = false;
+      const nextGame = async () => {
+        const later = await open();
+        expect(later.covers("television")).toBe(true);
+        const { played, output } = speaker();
+        const player = createRecordedVoice(later, output);
+        for (let i = 0; i < 2; i++) expect(await player.speak(foul(later), never())).toBe(true);
+        await vi.advanceTimersByTimeAsync(0);
+        player.dispose();
+        return played.mock.calls.flat();
+      };
+      expect(await nextGame()).toEqual([mp3("w3"), extra]);
+      saved.delete(at);
+      saved.delete(absolute(mp3("walt3")));
+      expect(await nextGame()).toEqual([mp3("w3"), mp3("w3")]);
+    },
+  );
+
+  it("plays on when the device refuses to cache a take", async () => {
+    const library = await open();
+    const { played, output } = speaker();
+    const voice = createRecordedVoice(library, output);
+    const cache = await caches.open(BOOTH_CACHE);
+    const denied = vi
+      .spyOn(cache, "put")
+      .mockRejectedValue(new DOMException("not allowed", "NotAllowedError"));
+    vi.spyOn(caches, "open").mockResolvedValue(cache);
+    for (let i = 0; i < 2; i++) expect(await voice.speak(foul(library), never())).toBe(true);
+    await vi.waitFor(() => expect(denied).toHaveBeenCalledTimes(1));
+    expect(played.mock.calls.flat()).toEqual(["w3", "walt2"].map(mp3));
+    expect(saved.size).toBe(0);
+    voice.dispose();
+  });
+
+  it("rejects unknown lines, duplicate takes and paths outside the booth", async () => {
+    alternates = {
+      play_by_play: { "foul ball": ["w3", "walt2", "walt2", "../outside"], missing: ["other"] },
+    };
+    const library = await open();
+    expect(library.alternates?.(mp3("w3"))).toEqual([mp3("walt2")]);
+    expect(library.all()).not.toContain(mp3("other"));
+  });
+
+  it("plays cached originals offline without trying unavailable alternates", async () => {
+    saved.set(absolute(mp3("w3")), new Response());
+    online = false;
+    const library = await open();
+    const { played, output } = speaker();
+    const voice = createRecordedVoice(library, output);
+    for (let i = 0; i < 3; i++) expect(await voice.speak(foul(library), never())).toBe(true);
+    expect(played.mock.calls.flat()).toEqual(Array(3).fill(mp3("w3")));
+    expect(fetched).toEqual([library.list, mp3("w3")]);
+    voice.dispose();
+  });
+
+  it.each(["missing", "stuck", "corrupt"])(
+    "falls back to the original within the call deadline if a take is %s",
+    async (problem) => {
+      vi.useFakeTimers();
+      const library = await open();
+      const { played, output } = speaker();
+      const node = output();
+      const voice = createRecordedVoice(library, () => node);
+      const line = { ...foul(library), within: 400 };
+      await voice.speak(line, never());
+      if (problem === "missing") missing.add(mp3("walt2"));
+      else if (problem === "stuck") stuck.add(mp3("walt2"));
+      else vi.spyOn(node.context, "decodeAudioData").mockRejectedValueOnce(new Error("bad audio"));
+      const second = voice.speak(line, never());
+      await vi.advanceTimersByTimeAsync(400);
+      expect(await second).toBe(true);
+      expect(fetched).toContain(mp3("walt2"));
+      expect(played.mock.calls.flat()).toEqual([mp3("w3"), mp3("w3")]);
+      voice.dispose();
+    },
+  );
+
+  it("never starts a cancelled alternate, or plays only part of a sentence", async () => {
+    const library = await open();
+    const { played, output } = speaker();
+    const voice = createRecordedVoice(library, output);
+    await voice.speak(foul(library), never());
+    const cancel = new AbortController();
+    const result = voice.speak(foul(library), cancel.signal);
+    cancel.abort();
+    expect(await result).toBe(false);
+    const words = "Foul ball. One out.";
+    const joined = said(words, library.find("play_by_play", words));
+    expect(await voice.speak(joined, never())).toBe(true);
+    expect(played.mock.calls.flat()).toEqual(["w3", "walt2", "w7"].map(mp3));
+    voice.dispose();
   });
 });
 
@@ -191,7 +453,7 @@ describe("a broadcast spoken from recordings", () => {
     expect(saved.size).toBe(1);
     await vi.advanceTimersByTimeAsync(120_000);
     const everything = [...recordings.all(), recordings.list]
-      .filter((url) => url !== lost && !recordings.isName(url))
+      .filter((url) => url !== lost)
       .map(absolute);
     expect([...saved.keys()].sort()).toEqual(everything.sort());
 
@@ -213,23 +475,6 @@ describe("a broadcast spoken from recordings", () => {
     await vi.advanceTimersByTimeAsync(120_000);
     expect(fetched.filter((url) => url.endsWith(".mp3"))).toHaveLength(1);
     voice.dispose();
-  });
-
-  it("saves the names that were said, and no others", async () => {
-    vi.useFakeTimers();
-    const recordings = forOneGame(await open());
-    const engine = createVoiceEngine({ output: speaker().output, recordings });
-    const say = (text: string) =>
-      engine.speak(said(text, recordings.find("play_by_play", text)), never());
-    for (let i = 0; i < 12; i++) await say("Foul ball.");
-    await vi.advanceTimersByTimeAsync(120_000);
-    const common = recordings.all().length - 2;
-    expect(saved.size).toBe(common + 1);
-    await say("Here's Nash.");
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(saved.has(absolute(`${HERE}nash.mp3`))).toBe(true);
-    expect(saved.has(absolute(`${HERE}ortiz.mp3`))).toBe(false);
-    engine.dispose();
   });
 
   it("does not forget a name that was said while it was saving", async () => {
@@ -306,7 +551,7 @@ describe("a broadcast spoken from recordings", () => {
     engine.setVolume(1);
     await engine.speak(line, never());
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(saved.size).toBe(recordings.all().length - 2 + 1);
+    expect(saved.size).toBe(recordings.all().length + 1);
     engine.dispose();
   });
 

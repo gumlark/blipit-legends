@@ -340,12 +340,9 @@ const runTo = (
   });
 };
 
-/** Slide when it is close; run through first on an infield ball; otherwise turn and look. */
-const finishFor = (
-  { bag }: { bag: Bag },
-  { close, plan }: { close: boolean; plan: BattedPlan },
-): Finish => {
-  if (bag === 0) return plan.fielder.endsWith("F") ? "round" : "through";
+/** Without a recorded advance, a single ends with a straight run through first. */
+const finishFor = ({ bag }: { bag: Bag }, close: boolean): Finish => {
+  if (bag === 0) return "through";
   if (close) return "slide";
   return bag === 3 ? "score" : "round";
 };
@@ -549,7 +546,7 @@ const advanceSafely = (
   for (const runner of safe) {
     const role = roleOf(runner.move);
     const ballAt = ball?.bag === runner.bag ? ball.t : undefined;
-    const finish = finishFor(runner, { close: runner === close, plan });
+    const finish = finishFor(runner, runner === close);
     // Coming off a lead there is no time to spare: whoever pulls up on the bag slows down into it.
     if (
       finish === "round" &&
@@ -761,7 +758,9 @@ export const playBall = (
     const { score } = event.after;
     const lost = event.endsGame && score[event.battingTeam] < score[1 - event.battingTeam];
     const sinks = lost && pacing !== "fast";
-    const goes = sinks ? batter.play("dejected", stop + 0.4, "stand", 2.6) : stop + 0.4;
+    const goes = sinks
+      ? batter.play("dejected", stop + 0.4, "stand", { longest: 2.6 })
+      : stop + 0.4;
     headIn(draft, "batter", { t: goes, team: event.battingTeam });
     const { at } = plan.fielded!;
     callCatch(draft, plan.fielder, {
