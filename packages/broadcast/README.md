@@ -168,6 +168,7 @@ For the sharpest picture, choose Ultra and Up to 125%. The extra detail stops at
 - `data-ready="true"` on the stage means that the scene is open and the clock may run. `data-picture="live"` means that the game can be seen.
 - The scene opens only when the graphics card has finished the rehearsal picture (`graphicsDone` in `@blipit/scene3d`). Drawing by itself only hands the work over.
 - Until the picture has all its files, the stadium sound fetches nothing but the crowd's hum (`holdClips`). Radio never waits.
+- Phones take the graphics away from pages in the background. `useLastingScene` starts the picture again on return, once. Until then a game that plays on unseen goes on as sound; any other waits. Graphics lost in plain view still end in Classic.
 
 ## TV drawing rate
 

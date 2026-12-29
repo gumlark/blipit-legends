@@ -2591,7 +2591,10 @@ The owner on 2026-12-29, when Practice joined the home page: the buttons should 
 The owner on 2026-12-29: the broadcast settings are far too long, worst on phones, and it is hard to find anything in them. They also asked whether cameras belong in a menu of their own.
 
 - **Done when:** A camera button sits on the picture's own bar on every size, with the ways to watch, the cameras and the automatic replays. The gear opens a short list that leads to pages, and each row shows its current value. Every setting of today is still there, a tester finds quality and resolution without help, and focus returns to the row it came from. The owner has seen real screenshots before it is merged.
-- **State:** Built on `claude/shorter-settings-1798562400`, paused for the release. Left: tests of the broadcast package, browser tests in Chrome and Safari's engine, an independent review and the screenshots.
+- **The same settings in batting practice:** Practice has the game's picture quality, resolution, motion and sound, and its pause screen looks like the game's settings. Both are built from the same parts: panel, header, rows, switches, sliders and pages. Each screen only says which rows it has. The shared parts hold no baseball words, so that other games can use them later. A change in one place counts in the other.
+- **Sound is easy to find:** One slider for all sound comes first, and the row for the single volumes right under it says what is inside. No sound option of 3.7.0 is gone.
+- **State:** Draft [#704](https://github.com/gumlark/blipit-legends/pull/704), with a preview. Left: practice's pause screen from the shared parts, new screenshots, tests in Chrome and Safari's engine, and an independent review.
+- **Order:** After #694, which changes the same pause screen.
 - **Depends on:** Nothing unfinished. **Owner:** Improve screens for new users
 
 ### Story 24.13: Show that a team is being saved
@@ -2607,7 +2610,7 @@ The owner on 2026-12-29, after saving a team on a slow device seemed to do nothi
 The owner on 2026-12-29 came back to batting practice on a phone, got the crash screen and asked for a way to get the crash data.
 
 - **Done when:** The crash screen has a report to copy, with the version, page, error, browser and the last steps before it. It holds no names and no IDs and is never sent by itself. It stays on the device for 30 days and is offered on the Contact page after a reload. The screen no longer guesses that saves are damaged, and has no button that erases anything.
-- **State:** Built and reviewed on `claude/crash-report-1798575912`, waits for a batch. The crash itself, a phone that takes the 3D picture away in the background, is fixed in PR 677.
+- **State:** On `master` with PR 684. The crash itself, a phone that takes the 3D picture away in the background, was fixed in PR 677.
 - **Owner:** Improve screens for new users
 
 ## Shipped without a story
@@ -3164,16 +3167,17 @@ The owner on 2026-12-29, on a preview of batting practice: the scene jumps betwe
 
 The owner on 2026-12-29 asked whether the length and direction of a swipe change power and angle, because the player always looks as if he swings the same way. They want the swipe to affect everything about the swing, and to end at the crack of the bat. They approved the design the same day, in steps: up and down first. Left and right (27.21) and hard swings (27.22) follow with the bat as a jointed body.
 
-- **Design:** The plan is in [#689](https://github.com/gumlark/blipit-legends/pull/689), folder `swipe-swing` beside this file. Its `stories.md` has the full list of eleven points, its `test-plan.md` the limits.
-- **Done when:** All eleven points hold. In short: the touch alone sets the timing. A move of less than 14 px is a tap, and a tap is today's swing. A longer swipe up or down makes the swing steeper or flatter, up to the limits. The hitter finishes high, level or low as asked, on a hit, a foul and a miss, right- and left-handed. Bat and ball are in the picture where the engine recorded them. The words say what you asked for and what came of it, and never claim that the ball obeyed when it didn't. The arrow keys and "My usual swing" give the same swings, and the swipe can be turned off. A swipe to the side counts only by its height, and nothing on screen promises more. A game without a shape gives the same events as before.
+- **Design:** The [game design](swipe-swing/gdd.md), the full list of [eleven points](swipe-swing/stories.md) and the [limits](swipe-swing/test-plan.md).
+- **First part:** The engine is asked once for each swing, at the crack ([#705](https://github.com/gumlark/blipit-legends/pull/705), on top of #694). What a tap or a flick does stays the same there. The second part is the smooth amounts and the three finishes, and the owner plays that one.
+- **Done when:** All eleven points hold. In short: the touch alone sets the timing. A move of less than 14 px is a tap, and a tap is today's swing. A longer swipe up or down makes the swing steeper or flatter, up to the limits. The hitter finishes high, level or low as asked, on a hit, a foul and a miss, right- and left-handed. Bat and ball are in the picture where the engine recorded them. The words say what you asked for and what came of it, and never claim that the ball obeyed when it didn't. The arrow keys give the same swings, and so does Tap (27.24), which also turns the swipe off. The words are Up, Straight and Down everywhere. A swipe to the side counts only by its height, and nothing on screen promises more. A game without a shape gives the same events as before.
 - **After it:** The owner's phone sets the sizes of the swipes before more is added.
-- **Depends on:** 27.14, 27.19. **Owner:** Plan live pitching and swinging
+- **Depends on:** 27.14, 27.19, 27.23. **Owner:** Plan live pitching and swinging
 
 ### Story 27.21: Swipe left or right to aim
 
 The second step of the swings shaped by a swipe. The owner decided on 2026-12-29 that it waits for the jointed bat.
 
-- **Done when:** The seven points in `swipe-swing/stories.md` ([#689](https://github.com/gumlark/blipit-legends/pull/689)) hold. In short: a swipe to the right sends more balls to the right of the screen, for right- and left-handed hitters. A swipe only to the side doesn't change how high the ball goes, within the limit. Height and side both count in a diagonal, and a swipe that is almost straight up doesn't aim. Android's back gesture never closes practice. Hips and chest show the side, the words name the side the ball went to, and the arrow keys do the same.
+- **Done when:** The seven points in the [stories of the plan](swipe-swing/stories.md) hold. In short: a swipe to the right sends more balls to the right of the screen, for right- and left-handed hitters. A swipe only to the side doesn't change how high the ball goes, within the limit. Height and side both count in a diagonal, and a swipe that is almost straight up doesn't aim. Android's back gesture never closes practice. Hips and chest show the side, the words name the side the ball went to, and the arrow keys do the same.
 - **Before building:** The amounts are measured again with the jointed bat.
 - **Depends on:** 27.20, 18.37, and a yes in 18.48. If 18.48 ends with a no, the owner decides again. **Owner:** Plan live pitching and swinging
 
@@ -3181,6 +3185,30 @@ The second step of the swings shaped by a swipe. The owner decided on 2026-12-29
 
 The third step of the swings shaped by a swipe. The owner decided on 2026-12-29 that it waits for the jointed bat.
 
-- **Done when:** The six points in `swipe-swing/stories.md` ([#689](https://github.com/gumlark/blipit-legends/pull/689)) hold. In short: a big, quick swipe swings harder by its length, up to a limit, and a long but slow one doesn't. The ball leaves faster when he gets it, and he gets it cleanly less often. The timing is as forgiving as before. The body shows it, on a miss too. Shift does the same as the swipe.
+- **Done when:** The six points in the [stories of the plan](swipe-swing/stories.md) hold. In short: a big, quick swipe swings harder by its length, up to a limit, and a long but slow one doesn't. The ball leaves faster when he gets it, and he gets it cleanly less often. The timing is as forgiving as before. The body shows it, on a miss too. Shift does the same as the swipe.
 - **Practice only:** Real games don't get it until always swinging hard stops paying off. In the first measurements it still paid a little too well at level 9.
 - **Depends on:** 27.20, 27.21, 18.37, and a yes in 18.48. If 18.48 ends with a no, the owner decides again. **Owner:** Plan live pitching and swinging
+
+### Story 27.23: Home runs to center, a catcher for the refill and your farthest hit
+
+From the owner's rounds of batting practice on 2026-12-29. They hit a home run to straight center and saw the ball go through the floor, missed their farthest hit on the screen, and wanted to know what was thrown and how hard they hit it.
+
+- **Done when:** A home run to straight center lands on the hill behind the fence or bounces off the big wall, in real games too, and ball, cone and camera are never below the drawn ground. When the basket is empty, a catcher throws the pitcher more balls. His arms don't jump after a foul, and the bat no longer sounds hollow. The farthest hit stands on the screen all the time, home runs included, fouls not. After the swing, never before it, one small panel says the kind of pitch and its speed, and after a hit how fast the ball left the bat. The pause screen says in plain words what a tap does: Up, Straight or Down.
+- **Pull request:** [#694](https://github.com/gumlark/blipit-legends/pull/694), which also holds #698, #699 and #703.
+- **Depends on:** 27.19. **Owner:** Plan live pitching and swinging
+
+### Story 27.24: Choose how you swing: Flick or Tap
+
+The owner on 2026-12-29 couldn't tell what "Every swing without a flick: Lift, Level, Low" meant, and asked for a switch between tap and flick that shows those choices, with explanations, only for tap.
+
+- **Done when:** "How you swing" in practice's settings has Flick and Tap, and is remembered. Flick is what you start with: one line says that a flick up or down does it, and a plain tap swings straight. With Tap you pick Up, Straight or Down, each with a short explanation (up for fly balls and home runs, straight for a normal swing, down for grounders and low liners), and a finger that slips changes nothing. The arrow keys work in both. A swing's time doesn't depend on the choice. The first hints and the words after a swing use the same three words.
+- **Pull request:** [#704](https://github.com/gumlark/blipit-legends/pull/704), together with 24.12, so that the pause screen changes only once.
+- **Depends on:** 27.23. **Owner:** Improve screens for new users, agreed with Plan live pitching and swinging
+
+### Story 27.25: Practice and 3D games come back after you switch apps
+
+The owner on 2026-12-29, on 3.7.0: after switching apps, practice had no picture, and going back and starting again lost the level and the results. Android takes the 3D graphics away from an app in the background. Practice starts its picture again by itself since #688.
+
+- **Done when:** A 3D game starts its picture again too, instead of falling back to Classic, with the same shared code. Practice in progress stays on the device for a few hours, also after the app was closed: level, pitches, results and the marks on the grass. The start page then offers "Go on" with the results so far, or "Start over". Practice still writes nothing to stats, teams or leagues. A browser test takes the graphics away and closes the page.
+- **State:** Built, in review. No pull request yet, and it comes after #694.
+- **Depends on:** 27.19. **Owner:** Make the 3D picture look real

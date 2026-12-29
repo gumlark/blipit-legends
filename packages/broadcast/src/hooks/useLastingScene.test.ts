@@ -1,10 +1,12 @@
-import { useBroadcastScene } from "@blipit/broadcast/hooks/useBroadcastScene";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { visitFailed } from "../analytics/visit";
+import { useBroadcastScene } from "./useBroadcastScene";
 import { useLastingScene } from "./useLastingScene";
 
-vi.mock("@blipit/broadcast/hooks/useBroadcastScene", () => ({ useBroadcastScene: vi.fn() }));
+vi.mock("../analytics/visit", () => ({ visitFailed: vi.fn() }));
+vi.mock("./useBroadcastScene", () => ({ useBroadcastScene: vi.fn() }));
 
 const attempts = () => vi.mocked(useBroadcastScene).mock.lastCall![0].attempt;
 let hidden = false;
@@ -16,6 +18,7 @@ const lookAway = (away: boolean) =>
 
 beforeEach(() => {
   hidden = false;
+  vi.mocked(visitFailed).mockClear();
   vi.useFakeTimers({ toFake: ["performance"] });
   vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
 });
@@ -31,7 +34,7 @@ const open = () => {
     rerender();
   };
   vi.mocked(useBroadcastScene).mockReturnValue({ phase: "loading" } as never);
-  const options = { onLost } as unknown as Parameters<typeof useLastingScene>[0];
+  const options = { onLost, identity: "park" } as unknown as Parameters<typeof useLastingScene>[0];
   const { result, rerender } = renderHook(() => useLastingScene(options));
   return { onLost, phase, result };
 };
@@ -45,9 +48,13 @@ describe("a picture that goes away", () => {
     expect(onLost).toHaveBeenCalledOnce();
     // Nobody sees it yet.
     expect(attempts()).toBe(0);
+    expect(result.current).toMatchObject({ isAway: true, wasShown: true });
     lookAway(false);
     expect(attempts()).toBe(1);
-    // No message that it failed.
+    phase("loading");
+    expect(result.current.isAway).toBe(false);
+    // No message that it failed, and no report.
+    expect(visitFailed).not.toHaveBeenCalled();
     expect(result.current.status.phase).toBe("loading");
   });
 
@@ -65,11 +72,36 @@ describe("a picture that goes away", () => {
     expect(onLost).toHaveBeenCalledTimes(2);
   });
 
+  it("still counts as shown when the player leaves again before it is back", () => {
+    const { phase, result } = open();
+    phase("ready");
+    lookAway(true);
+    phase("failed");
+    lookAway(false);
+    phase("loading");
+    lookAway(true);
+    phase("failed");
+    expect(result.current).toMatchObject({ isAway: true, wasShown: true });
+  });
+
+  it("says so at once when it went from a floating window", () => {
+    const { phase, result } = open();
+    phase("ready");
+    lookAway(true);
+    Object.assign(document, { pictureInPictureElement: document.createElement("video") });
+    phase("failed");
+    Object.assign(document, { pictureInPictureElement: null });
+    expect(result.current.status.phase).toBe("failed");
+    expect(visitFailed).toHaveBeenCalledOnce();
+  });
+
   it("starts again when the player leaves during the loading", () => {
-    const { phase } = open();
+    const { phase, result } = open();
     for (const attempt of [1, 2]) {
       lookAway(true);
       phase("failed");
+      // There was no picture to go on without.
+      expect(result.current).toMatchObject({ isAway: true, wasShown: false });
       lookAway(false);
       expect(attempts()).toBe(attempt);
       phase("loading");

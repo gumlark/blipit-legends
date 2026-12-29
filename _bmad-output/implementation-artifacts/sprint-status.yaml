@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T16:20:00.000Z"
+last_updated: "2026-12-29T22:45:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -254,9 +254,8 @@ development_status:
     description: "Story 12.29: Merged with PR 672 on 2026-12-29"
 
   12-30-every-pitcher-has-a-form-of-his-own:
-    status: review
-    priority: P2
-    description: "Story 12.30: Built and reviewed, in PR 684"
+    status: done
+    description: "Story 12.30: Merged with PR 684 on 2026-12-29, not released yet"
 
   12-31-runners-stay-on-their-base:
     status: done
@@ -288,9 +287,8 @@ development_status:
     description: "Story 12.32: Can start. Together with 14.28"
 
   12-33-nothing-goes-through-anything-else-in-3d:
-    status: review
-    priority: P1
-    description: "Story 12.33: Asked for by the owner on 2026-12-29. Built and reviewed, in PR 684"
+    status: done
+    description: "Story 12.33: Merged with PR 684 on 2026-12-29, not released yet"
 
   epic-12-retrospective:
     status: optional
@@ -427,9 +425,8 @@ development_status:
     description: "Story 13.30: Part of the owner's realism ask of 2026-12-29. After 13.29"
 
   13-31-dust-and-chalk-fly:
-    status: review
-    priority: P2
-    description: "Story 13.31: Part of the owner's realism ask of 2026-12-29. Built and reviewed, in PR 684"
+    status: done
+    description: "Story 13.31: Merged with PR 684 on 2026-12-29, not released yet"
 
   13-32-light-that-belongs-to-its-place:
     status: backlog
@@ -1717,7 +1714,7 @@ development_status:
   24-12-shorter-broadcast-settings-and-a-camera-button:
     status: in-progress
     priority: P2
-    description: "Story 24.12: The owner chose the camera button on 2026-12-29. Built on a branch, paused for the release"
+    description: "Story 24.12: The owner chose the camera button on 2026-12-29, and the same settings in batting practice. Draft PR 704"
 
   24-13-show-that-a-team-is-being-saved:
     status: in-progress
@@ -1725,9 +1722,8 @@ development_status:
     description: "Story 24.13: Asked for by the owner on 2026-12-29. Started on a branch, paused for the release"
 
   24-14-a-crash-report-you-can-copy:
-    status: review
-    priority: P2
-    description: "Story 24.14: Asked for by the owner on 2026-12-29. Built and reviewed, in PR 684"
+    status: done
+    description: "Story 24.14: Merged with PR 684 on 2026-12-29, not released yet"
 
   epic-24-retrospective:
     status: optional
@@ -2083,12 +2079,12 @@ development_status:
 
   27-19-no-cuts-between-practice-pitches-and-a-basket-of-balls:
     status: done
-    description: "Story 27.19: PR 688, released with 3.7.0"
+    description: "Story 27.19: Merged with PR 688 on 2026-12-29, after 3.7.0 was cut. Out with the next release"
 
   27-20-swipe-up-or-down-for-an-uppercut-or-a-chop:
-    status: ready-for-dev
+    status: in-progress
     priority: P2
-    description: "Story 27.20: The owner approved the design on 2026-12-29. Plan in PR 689, built on top of PR 688"
+    description: "Story 27.20: The owner approved the design on 2026-12-29. First part, one answer at the crack, in draft PR 705"
 
   27-21-swipe-left-or-right-to-aim:
     status: backlog
@@ -2099,6 +2095,21 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 27.22: LATER. Decided by the owner on 2026-12-29. After 27.21, 18.37 and a yes in 18.48. Practice only at first"
+
+  27-23-home-runs-to-center-a-catcher-for-the-refill-and-your-farthest-hit:
+    status: review
+    priority: P2
+    description: "Story 27.23: From the owner's rounds on 2026-12-29. Built and reviewed, in PR 694"
+
+  27-24-choose-how-you-swing-flick-or-tap:
+    status: in-progress
+    priority: P2
+    description: "Story 27.24: Asked for by the owner on 2026-12-29. In draft PR 704, together with 24.12"
+
+  27-25-practice-and-3d-games-come-back-after-you-switch-apps:
+    status: in-progress
+    priority: P2
+    description: "Story 27.25: From the owner's report on 2026-12-29. Built, in review, no pull request yet"
 
   epic-27-retrospective:
     status: optional

@@ -43,6 +43,7 @@
     "./highlights/useBestPlays": "./src/highlights/useBestPlays.ts",
     "./hooks/pictureLevel": "./src/hooks/pictureLevel.ts",
     "./hooks/useBroadcastScene": "./src/hooks/useBroadcastScene.ts",
+    "./hooks/useLastingScene": "./src/hooks/useLastingScene.ts",
     "./hooks/pageDeaths": "./src/hooks/pageDeaths.ts",
     "./hooks/useClassicRadio": "./src/hooks/useClassicRadio.ts",
     "./isTouch": "./src/isTouch.ts",
