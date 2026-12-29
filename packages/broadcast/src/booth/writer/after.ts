@@ -7,6 +7,7 @@ import * as closePitch from "./closePitch";
 import type { Booth } from "./context";
 import { color, PRIORITY } from "./context";
 import { managerStory } from "./dugout";
+import { hitReaction } from "./hits";
 import { spokenPlayer } from "./names";
 import { TAG_UP_REACTION } from "./phrases/advances";
 import { GREAT_PLAY_REACTION } from "./phrases/greatPlays";
@@ -32,7 +33,7 @@ const appetite = (booth: Booth, event: PitchEvent, significance: number): number
     sacrifice_fly: 0.6,
     sacrifice_bunt: 0.6,
   };
-  return Math.max(base, special[event.result] ?? 0, significance);
+  return Math.max(base, special[event.result] ?? 0, hitReaction(event) ? 0.8 : 0, significance);
 };
 
 const TALKED_ABOUT: Partial<Record<NonNullable<PitchEvent["result"]>, Moment>> = {
@@ -101,6 +102,13 @@ export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
 
   if (event.runs === 0 && isTagUp(event) && deck.roll("tagged") < 0.5) {
     const lines = say(TAG_UP_REACTION);
+    if (lines.length) return lines;
+  }
+
+  // A lead that changed is the bigger story.
+  const onHit = event.runs === 0 ? hitReaction(event) : null;
+  if (onHit) {
+    const lines = say(onHit);
     if (lines.length) return lines;
   }
 

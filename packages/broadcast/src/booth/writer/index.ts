@@ -58,7 +58,8 @@ const NEXT_SECONDS = 5;
 const withStory = (booth: Booth, next: () => BoothLine[]): BoothLine[] => {
   const story = managerStory(booth, NEXT_SECONDS);
   booth.available -= secondsFor(story);
-  return [...story, ...next()];
+  // What follows gives way, or Jim's half of the story would be the first to go.
+  return story.length ? [...story, ...fitToTime(next(), booth.available)] : next();
 };
 
 /** In the playoffs, how close the series is to its end comes before who bats. */
@@ -128,7 +129,9 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
       if (event.kind !== "pitch") return [];
       return withReaction(booth, request, plays.pitchResult(booth, event, request));
     case "aftermath":
-      return event.endsGame ? seriesWon(booth, event.after) : after.aftermath(booth, request);
+      return "endsGame" in event && event.endsGame
+        ? seriesWon(booth, event.after)
+        : after.aftermath(booth, request);
     case "breakdown":
       return closePitch.breakdown(booth, request);
     case "verdict":

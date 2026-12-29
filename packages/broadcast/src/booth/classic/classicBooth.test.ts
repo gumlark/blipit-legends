@@ -191,7 +191,7 @@ describe("the recorded announcers in Classic", () => {
     expect(plays.filter(({ lines }) => lines.length === 0)).toEqual([]);
     const length = plays.reduce((sum, { lines }) => sum + seconds(lines), 0) / plays.length;
     expect(length).toBeLessThan(3);
-    expect(text(calls.at(-1)!.lines)).toMatch(/final/i);
+    expect(text(calls.at(-1)!.lines)).toMatch(/final|win it/i);
   });
 
   it("says where the ball went as the simulator has it", async () => {

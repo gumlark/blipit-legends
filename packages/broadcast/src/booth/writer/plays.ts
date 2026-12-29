@@ -2,6 +2,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
+import { outOnHit } from "../../timeline/onHits";
 import { isThrownOutTagging } from "../../timeline/tagUps";
 import type { BoothLine, BoothRequest, Energy } from "../types";
 import {
@@ -19,6 +20,7 @@ import * as closePitch from "./closePitch";
 import type { BattedBall, Booth } from "./context";
 import { asItHappens, pbp, PRIORITY, reply } from "./context";
 import type { Deck } from "./deck";
+import { fallsIn, hasNewsOnHit, newsOnHit } from "./hits";
 import { positionWord, spokenPlayer } from "./names";
 import { afterTheOuts } from "./outs";
 import { CONTACT, FLIGHT_RADIO } from "./phrases/contact";
@@ -499,7 +501,8 @@ export const pitchResult = (
   // Leave room to say that a run came in, and for the score too when it ties the game or
   // changes the lead.
   const moved = hasAdvance(event);
-  const spare = event.result === "homerun" ? -TROT_SECONDS : moved ? ADVANCE_SECONDS : 0;
+  const news = hasNewsOnHit(event);
+  const spare = event.result === "homerun" ? -TROT_SECONDS : moved || news ? ADVANCE_SECONDS : 0;
   const room = !scoring ? spare : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
   const special = great
     ? deck.draw(GREAT_PLAY[great], tokens, {
@@ -515,11 +518,15 @@ export const pitchResult = (
     : afterTheOuts(booth, event, { tokens, maxSeconds: available - last });
   const isCalled = isCaught || rest !== undefined;
   const outcome = isCaught ? runnerToo(booth, event, available - room) : rest;
+  const between = isCalled ? null : fallsIn(booth, event, available - room);
+  const plain = () => drawOutcome(deck, event, tokens, available - room);
   let lines = pbp(
-    isCalled ? (outcome ?? null) : (special ?? drawOutcome(deck, event, tokens, available - room)),
-    energy,
+    isCalled ? (outcome ?? null) : (special ?? between ?? plain()),
+    between ? "excited" : energy,
     PRIORITY.call,
   );
+  // Only the single says what it was worth.
+  if (between && event.result !== "single") lines.push(...pbp(plain(), energy, PRIORITY.call));
   if (!lines.length && event.recorded?.call === "hitBatter") lines = sayHitByPitch(energy);
   // A third strike or a fourth ball that got away can also cost a runner at the plate.
   const cutDown = event.outcome === "in_play" ? undefined : outAtHome(event);
@@ -548,8 +555,16 @@ export const pitchResult = (
     if (event.endsGame)
       return [...lines, ...finalCall(booth, event, tokens, booth.available - secondsFor(lines))];
     // A tie or a new leader is worth running late for.
-    const news = swings(event) ? deck.draw(scoreBank(event), tokens, SHORT) : null;
-    return news && lines.length ? [{ ...lines[0], text: `${lines[0].text} ${news}` }] : lines;
+    const late = [
+      swings(event) ? deck.draw(scoreBank(event), tokens, SHORT) : null,
+      // So is an out on the bases.
+      ...(outOnHit(event) ? newsOnHit(booth, view, event, tokens, SHORT.maxSeconds) : []).map(
+        ({ text }) => text,
+      ),
+    ].filter(Boolean);
+    return late.length && lines.length
+      ? [{ ...lines[0], text: [lines[0].text, ...late].join(" ") }]
+      : lines;
   }
   if (walkOff) return [...lines, ...seriesWon(booth, event.after, available - secondsFor(lines))];
   if (event.runs > 0) {
@@ -557,6 +572,7 @@ export const pitchResult = (
     if (isRunAndOut(event)) lines.push(...outBehindTheRun(booth, tokens));
     lines.push(...scoringLines(booth, event, tokens, available - secondsFor(lines)));
   }
+  if (news) lines.push(...newsOnHit(booth, view, event, tokens, available - secondsFor(lines)));
   if (moved) {
     lines.push(...advanceLine(booth, view, event, tokens, available - secondsFor(lines)));
   }
