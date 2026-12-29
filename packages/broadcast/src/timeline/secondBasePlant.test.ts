@@ -8,7 +8,6 @@ import { addScaled } from "@blipit/scene3d/motion/vec";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { expect, it } from "vitest";
 
 import { recordedGame } from "@test/helpers/recordedGame";
@@ -100,9 +99,7 @@ it.each([
 ] as const)(
   "plants the standing runner on second in game %i, pitch %i",
   async (seed, pitch, role, result) => {
-    const event = recordedGame(seed, pitch, await loadGameEngine()).findLast(
-      (e) => e.kind === "pitch",
-    );
+    const event = (await recordedGame(seed, pitch)).findLast((e) => e.kind === "pitch");
     if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing recorded play");
     expect(event.result).toBe(result);
     // Change presentation only, preserving the recorded outcome and clock.

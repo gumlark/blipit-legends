@@ -1,4 +1,3 @@
-import * as random from "@blipit/engine/random";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { distance, FIRST, SECOND } from "@blipit/scene3d/field/geometry";
 import { jointsOf } from "@blipit/scene3d/motion";
@@ -15,9 +14,10 @@ import {
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { PerspectiveCamera, Vector3 } from "three";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
+import { recordedPlay } from "@test/helpers/recordedGame";
 
 import { Director } from "../director/Director";
 import { buildPlayScript } from "./buildScript";
@@ -104,22 +104,8 @@ const checkManualReturn = (event: ReturnType<typeof buildPlayScript>["event"], l
 };
 
 it("shows the forced runner on either outcome and follows the return after a drop in right", async () => {
-  const engine = await loadGameEngine();
-  const pitch = () => {
-    const game = startEngineGame(37, {}, engine);
-    game.arrange((now) => {
-      now.pitchNo = 122;
-      now.inning = 7;
-      now.batting = 0;
-      now.outs = 2;
-      now.bases[0] = {
-        id: now.teams[0].batting[5]!,
-        pitcher: now.teams[1].fielders.P,
-        earned: true,
-      };
-    });
-    game.pitch();
-    const event = game.events().findLast((e) => e.kind === "pitch");
+  const pitch = async (name: string) => {
+    const event = (await recordedPlay(name)).findLast((e) => e.kind === "pitch");
     if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("No tracked pitch");
     const script = buildPlayScript(event, {
       stage: null,
@@ -134,53 +120,26 @@ it("shows the forced runner on either outcome and follows the return after a dro
     expect(left(run!.t) - left(run!.t + 1)).toBeGreaterThan(4);
     return { event, script, run: run!, steps: event.recorded.steps };
   };
-  const caught = pitch();
+  const caught = await pitch("right-caught");
   expect(caught.event.endsHalf).toBe(true);
-  // Change only the right fielder's glove roll. The engine owns the flight,
-  // the force, the pickup and the decision to throw on the live ball.
-  const dice = random.diceFor;
-  const mistake = vi.spyOn(random, "diceFor").mockImplementation((seed, pitchNo) => {
-    const rolls = dice(seed, pitchNo);
-    return {
-      ...rolls,
-      chance: (...key) => (key[0] === "glove" && key[1] === "RF" ? 0 : rolls.chance(...key)),
-    };
-  });
-  try {
-    const { event, script, run, steps } = pitch();
-    expect(event.result).toBe("reached_on_error");
-    expect(run).toEqual(caught.run);
-    const runner = event.before.baseRunnerIds[0];
-    const second = steps.find((s) => s.type === "touched" && s.bag === 2 && s.runner === runner);
-    const drop = steps.find((s) => s.type === "misplayed");
-    if (second?.type !== "touched" || !drop) throw Error("Missing arrival or drop");
-    const after = script.shots[script.shots.indexOf(run) + 1]!;
-    expect(after).toMatchObject({ kind: "outfield_high", subject: "RF" });
-    expect(run.t).toBeLessThan(contactOf(script) + second.tick / TICKS);
-    expect(after.t).toBeLessThan(contactOf(script) + drop.tick / TICKS);
-    expect(checkReturn(script, "RF", "two-out error")).toBeGreaterThan(0);
-    checkManualReturn(event, "two-out error replay");
-  } finally {
-    mistake.mockRestore();
-  }
+  // The same fly, with only the right fielder's glove roll changed.
+  const { event, script, run, steps } = await pitch("right-dropped");
+  expect(event.result).toBe("reached_on_error");
+  expect(run).toEqual(caught.run);
+  const runner = event.before.baseRunnerIds[0];
+  const second = steps.find((s) => s.type === "touched" && s.bag === 2 && s.runner === runner);
+  const drop = steps.find((s) => s.type === "misplayed");
+  if (second?.type !== "touched" || !drop) throw Error("Missing arrival or drop");
+  const after = script.shots[script.shots.indexOf(run) + 1]!;
+  expect(after).toMatchObject({ kind: "outfield_high", subject: "RF" });
+  expect(run.t).toBeLessThan(contactOf(script) + second.tick / TICKS);
+  expect(after.t).toBeLessThan(contactOf(script) + drop.tick / TICKS);
+  expect(checkReturn(script, "RF", "two-out error")).toBeGreaterThan(0);
+  checkManualReturn(event, "two-out error replay");
 }, 60_000);
 
 it("keeps the scoring single to right in the manual replay", async () => {
-  const engine = await loadGameEngine();
-  const game = startEngineGame(37, {}, engine);
-  game.arrange((now) => {
-    now.pitchNo = 29;
-    now.inning = 7;
-    now.batting = 0;
-    now.outs = 2;
-    now.bases[1] = {
-      id: now.teams[0].batting[5]!,
-      pitcher: now.teams[1].fielders.P,
-      earned: true,
-    };
-  });
-  game.pitch();
-  const event = game.events().findLast((e) => e.kind === "pitch");
+  const event = (await recordedPlay("right-single")).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("No tracked pitch");
   expect(event.result).toBe("single");
   expect(event.runs).toBe(1);
@@ -195,25 +154,9 @@ it("keeps the scoring single to right in the manual replay", async () => {
 it.each(["RF", "CF"] as const)(
   "carries a charging %s pickup into the throw with alternating planted feet",
   async (role) => {
-    const game = startEngineGame(37, {}, await loadGameEngine());
     // A ground single to right, then a low fly caught on a charge in centre.
-    if (role === "RF") {
-      for (let i = 0; i < 30; i++) game.pitch();
-    } else {
-      game.arrange((now) => {
-        now.pitchNo = 263;
-        now.inning = 7;
-        now.outs = 1;
-        now.batting = 0;
-        now.bases[0] = {
-          id: now.teams[0].batting[5]!,
-          pitcher: now.teams[1].fielders.P,
-          earned: true,
-        };
-      });
-      game.pitch();
-    }
-    const event = game.events().findLast((e) => e.kind === "pitch");
+    const name = role === "RF" ? "right-charge" : "centre-charge";
+    const event = (await recordedPlay(name)).findLast((e) => e.kind === "pitch");
     if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing recorded pickup");
     const take = event.recorded.steps.find((s) => s.type === "fielded");
     const cast = event.recorded.steps.find((s) => s.type === "threw");
@@ -300,6 +243,8 @@ it("keeps the return throw and advancing runners in the TV picture, including po
     });
     const fielder = script.hit?.fielder;
     if (!fielder?.endsWith("F")) continue;
+    // A throw that races a runner to a bag gets a close shot of that bag instead.
+    if (script.shots.some((s) => s.kind === "infield_action" && s.size === "full")) continue;
     // The recorded runner holds at first. Check the run-out even after the camera cuts away.
     const track = event.recorded.track;
     const column = track.who.indexOf(event.batterId) * 2;

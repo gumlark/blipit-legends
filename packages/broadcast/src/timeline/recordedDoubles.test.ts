@@ -120,18 +120,18 @@ it("carries just one slide through the high attempt and the dropped ball", async
 }, 45000);
 
 it.each([
-  [3, 18, "P", 3.82, "live"],
-  [18, 121, "P", 4.08, "live"],
-  [5, 44, "SS", 1.88, "live"],
-  [4, 42, "1B", 0.4, "live"],
+  [3, 18, "P", 3.82],
+  [18, 121, "P", 4.08],
+  [5, 44, "SS", 1.88],
+  [4, 42, "1B", 0.4],
   // Preserve the original tag up the first-base line and the slide
   // before a throw to third. Their pursuit changed with leg drive.
-  [37, 81, "P", 4.08, "preBody"],
-  [17, 241, "1B", 0.4, "preBody"],
+  [37, 81, "P", 4.08],
+  [17, 241, "1B", 0.4],
 ] as const)(
   "keeps the rendered pursuit continuous in %i/%i for %s",
-  async (seed, pitch, role, when, source) => {
-    const event = await pitchAt(seed, pitch, source);
+  async (seed, pitch, role, when) => {
+    const event = await pitchAt(seed, pitch);
     const script = buildPlayScript(event, playback());
     const zero = contactOf(script);
     const actor = script.actors.find((a) => a.role === role)!;
@@ -196,16 +196,16 @@ it("gets to one knee without standing or moving back to the dive takeoff", async
 }, 45000);
 
 it.each([
-  [5, 288, "preBody", "slide"],
-  [15, 25, "preBody", "dive"],
-  [8, 221, "live", "dive"],
-  [9, 112, "live", "dive"],
-  [4, 215, "live", "dive"],
-  [26, 56, "live", "dive"],
+  [5, 288, "slide"],
+  [15, 25, "dive"],
+  [8, 221, "dive"],
+  [9, 112, "dive"],
+  [4, 215, "dive"],
+  [26, 56, "dive"],
 ] as const)(
   "supports the rise into a kneeling throw %i/%i",
-  async (seed, pitch, source, skid) => {
-    const event = await pitchAt(seed, pitch, source);
+  async (seed, pitch, skid) => {
+    const event = await pitchAt(seed, pitch);
     const pass = event.recorded!.steps.find((s) => s.type === "threw");
     if (!pass?.fromKnees) throw Error("No kneeling throw");
     const grab = event.recorded!.steps.find((s) => s.type === "fielded");
@@ -259,7 +259,7 @@ it.each([
 );
 
 const recordedSteal = async () => {
-  const event = recordedGame(38, 25, await loadGameEngine()).findLast((e) => e.kind === "steal");
+  const event = (await recordedGame(38, 25)).findLast((e) => e.kind === "steal");
   if (event?.kind !== "steal" || !event.recorded?.track) throw Error("No recorded steal");
   return { event, steps: event.recorded.steps, track: event.recorded.track };
 };
@@ -357,7 +357,7 @@ it("keeps an unfielded steal throw loose without a glove sound or tag", async ()
 
 it("slides over the inside corner of third, loses the bag and gets a foot back", async () => {
   // Preserve the original late throw and hook back to third.
-  const e = await pitchAt(113, 112, "preBody");
+  const e = await pitchAt(113, 112);
   const slide = e.recorded!.track!.slides!.find((s) => s.bag === 3)!;
   expect(slide.kind).toBe("hook");
   expect(slide.retouch!).toBeGreaterThan(slide.lost!);
@@ -389,21 +389,8 @@ it("slides over the inside corner of third, loses the bag and gets a foot back",
   expect(gap(Math.ceil(slide.retouch!))).toBeLessThan(reach + 0.008);
 }, 45000);
 
-// Freeze the pre-body physics inputs for old recordings without embedding
-// saved games. Only the pitch simulation uses this port. All replays, even
-// these edge cases, use the same live movement profile in playback().
-const preBodyEngine = async () => {
-  const { sweepSphereCapsule, tagArm } = await gamePhysics.loadGamePhysics();
-  const original = vi.spyOn(gamePhysics, "loadGamePhysics").mockResolvedValueOnce({
-    sweepSphereCapsule,
-    tagArm,
-  });
-  return loadGameEngine().finally(() => original.mockRestore());
-};
-
-const pitchAt = async (seed: number, pitch: number, source: "live" | "preBody" = "live") => {
-  const engine = source === "preBody" ? await preBodyEngine() : await loadGameEngine();
-  const event = recordedGame(seed, pitch, engine).findLast((e) => e.kind === "pitch");
+const pitchAt = async (seed: number, pitch: number) => {
+  const event = (await recordedGame(seed, pitch)).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track)
     throw new Error(`Missing pitch ${pitch} for seed ${seed}`);
   return event;

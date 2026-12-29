@@ -5,7 +5,6 @@ import { REFERENCE_HEIGHT } from "@blipit/scene3d/motion/physique";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
@@ -45,7 +44,7 @@ const checkWalk = (track: ActorTrack, from: number, until: number) => {
 };
 
 it("keeps the strikeout walk through the cut while the new hitter turns into the box", async () => {
-  const pitches = recordedGame(42, 12, await loadGameEngine()).filter((e) => e.kind === "pitch");
+  const pitches = (await recordedGame(42, 12)).filter((e) => e.kind === "pitch");
   const i = pitches.findIndex((p) => p.result === "strikeout" && !p.endsHalf);
   expect(i).toBeGreaterThanOrEqual(0);
   const options = { pacing: "realistic" as const, movement: currentMovement };
@@ -103,7 +102,7 @@ it("keeps the strikeout walk through the cut while the new hitter turns into the
 it.each(["L", "R"] as const)(
   "steps into the %s box at every height",
   async (side) => {
-    const pitches = recordedGame(42, 12, await loadGameEngine()).filter((e) => e.kind === "pitch");
+    const pitches = (await recordedGame(42, 12)).filter((e) => e.kind === "pitch");
     const index = pitches.findIndex((p) => p.result === "strikeout" && !p.endsHalf);
     expect(index).toBeGreaterThanOrEqual(0);
     const next = pitches[index + 1];
