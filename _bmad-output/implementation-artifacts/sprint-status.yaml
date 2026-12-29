@@ -254,9 +254,9 @@ development_status:
     description: "Story 12.29: Merged with PR 672 on 2026-12-29"
 
   12-30-every-pitcher-has-a-form-of-his-own:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 12.30: Built at 488fad8fd. The owner sees a clip of several pitchers side by side before it joins a batch"
+    description: "Story 12.30: Built and reviewed, in PR 684"
 
   12-31-runners-stay-on-their-base:
     status: done
@@ -288,9 +288,9 @@ development_status:
     description: "Story 12.32: Can start. Together with 14.28"
 
   12-33-nothing-goes-through-anything-else-in-3d:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 12.33: Asked for by the owner on 2026-12-29. After 12.30, by the same thread"
+    description: "Story 12.33: Asked for by the owner on 2026-12-29. Built and reviewed, in PR 684"
 
   epic-12-retrospective:
     status: optional
@@ -526,14 +526,14 @@ development_status:
     description: "Story 13.50: Asked for by the owner on 2026-12-29. After 13.26, in its own pull request, same thread"
 
   13-51-hair-that-follows-movement-gravity-and-wind:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 13.51: Step 1 of the one-world plan. Can be built now, reaches master after PR 677"
+    description: "Story 13.51: Step 1 of the one-world plan. PR 691, joins next after PR 684"
 
-  13-52-nets-flags-and-loose-cloth-as-soft-bodies:
+  13-52-flags-and-loose-cloth-as-soft-bodies:
     status: backlog
     priority: P3
-    description: "Story 13.52: LATER. Step 8 of the one-world plan, for the picture only. After 13.51"
+    description: "Story 13.52: LATER. Step 8 of the one-world plan, for the picture only. After 13.51. The net moved to 18.45"
 
   13-53-dirt-that-reacts-to-slides-and-hops:
     status: backlog
@@ -1029,19 +1029,19 @@ development_status:
     description: "Story 18.35: Approved by the owner on 2026-12-29. Soon after 18.34"
 
   18-36-try-rapier-for-moving-the-ball:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.36: A trial only, step 4 of the one-world plan. After 18.39 and 18.40. The owner sees it side by side"
+    description: "Story 18.36: The owner saw it side by side on 2026-12-29 and wants to go on. PR 693, into next"
 
   18-37-bat-meets-ball-in-the-shared-rapier-world:
     status: backlog
     priority: P2
-    description: "Story 18.37: Step 5 of the one-world plan. After 18.36 and 26.1. The new plays (18.42 to 18.44) build on it"
+    description: "Story 18.37: Step 5 of the one-world plan. After 18.36 and 26.1, next to the walls (18.45). Bats and gloves are next, said the owner on 2026-12-29"
 
   18-38-play-skipped-games-in-a-web-worker:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.38: The owner's idea of 2026-12-29. Can be built now, reaches master after PR 677. Watched games stay on the page"
+    description: "Story 18.38: The owner's idea of 2026-12-29. PR 697, into next. Reviewed. Watched games are 18.50"
 
   18-39-one-definition-for-every-ball-bat-and-surface:
     status: backlog
@@ -1049,39 +1049,39 @@ development_status:
     description: "Story 18.39: Asked for by the owner on 2026-12-29. Before 18.36, and the ground for 27.18"
 
   18-40-our-own-small-build-of-rapier:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.40: Decided by the owner on 2026-12-29. Before 18.36"
+    description: "Story 18.40: Decided by the owner on 2026-12-29. The build is in PR 693, its use everywhere in PR 700, both into next"
 
   18-41-rapier-moves-the-ball-in-games:
-    status: backlog
+    status: ready-for-dev
     priority: P2
-    description: "Story 18.41: LATER. Only after 18.36 and the owner's yes. A release of its own"
+    description: "Story 18.41: The owner said to go on, 2026-12-29. After PR 700. Built on next, a release of its own"
 
   18-42-a-ball-that-hits-a-base:
     status: backlog
     priority: P2
-    description: "Story 18.42: Chosen by the owner on 2026-12-29. After 18.37, the first of the three new plays"
+    description: "Story 18.42: Chosen by the owner on 2026-12-29. After 18.41, the first of the three new plays"
 
   18-43-a-comebacker-off-the-pitcher:
     status: backlog
     priority: P2
-    description: "Story 18.43: Chosen by the owner on 2026-12-29. After 18.42"
+    description: "Story 18.43: Chosen by the owner on 2026-12-29. After 18.46"
 
   18-44-a-throw-that-hits-a-runner:
     status: backlog
     priority: P2
     description: "Story 18.44: Chosen by the owner on 2026-12-29. After 18.43"
 
-  18-45-walls-and-fences-in-the-shared-world:
+  18-45-walls-fences-and-the-net-in-the-shared-world:
     status: backlog
-    priority: P3
-    description: "Story 18.45: LATER. Step 6 of the one-world plan, after the new plays"
+    priority: P2
+    description: "Story 18.45: Asked for by the owner on 2026-12-29 as part of the next work, with the net and the back fences. Right after 18.41 and 18.42"
 
   18-46-mitts-tags-slides-and-bodies-in-the-shared-world:
     status: backlog
-    priority: P3
-    description: "Story 18.46: LATER. Step 7 of the one-world plan, one kind of contact per release"
+    priority: P2
+    description: "Story 18.46: Step 7 of the one-world plan, moved up by the owner on 2026-12-29. After 18.45 and 18.37, one kind of contact per release"
 
   18-47-players-umpires-and-coaches-as-rapier-characters:
     status: backlog
@@ -1092,6 +1092,16 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 18.48: LATER. Research, asked for by the owner on 2026-12-29. One swing first, after 18.36"
+
+  18-49-balls-that-hit-helmets-masks-and-faces:
+    status: backlog
+    priority: P2
+    description: "Story 18.49: The owner's wish of 2026-12-29. After 18.46 and 18.43. No blood, no serious injuries"
+
+  18-50-work-out-watched-and-managed-games-in-the-worker:
+    status: backlog
+    priority: P2
+    description: "Story 18.50: Asked by the owner on 2026-12-29. After 18.38 and 18.41. Never works out a play before the manager has decided"
 
   epic-18-retrospective:
     status: optional
@@ -1717,7 +1727,7 @@ development_status:
   24-14-a-crash-report-you-can-copy:
     status: review
     priority: P2
-    description: "Story 24.14: Asked for by the owner on 2026-12-29. Built and reviewed, waits for a batch"
+    description: "Story 24.14: Asked for by the owner on 2026-12-29. Built and reviewed, in PR 684"
 
   epic-24-retrospective:
     status: optional
@@ -2072,9 +2082,8 @@ development_status:
     description: "Story 27.18: LATER. The owner's idea of 2026-12-29. After 18.39 and batting practice"
 
   27-19-no-cuts-between-practice-pitches-and-a-basket-of-balls:
-    status: review
-    priority: P2
-    description: "Story 27.19: Asked for by the owner on 2026-12-29. PR 688"
+    status: done
+    description: "Story 27.19: PR 688, released with 3.7.0"
 
   27-20-swipe-up-or-down-for-an-uppercut-or-a-chop:
     status: ready-for-dev
