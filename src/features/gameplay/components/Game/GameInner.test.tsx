@@ -327,7 +327,7 @@ describe("GameInner — auto-save resume", () => {
     });
 
     it.each([
-      ["home", "This game's save was deleted", /Save current game/],
+      ["home", "This game's save was deleted", /To keep the game, choose "Save current game"/],
       ["schedule", "This game is no longer saved", /finished in another tab/],
     ] as const)("says what to do when its save is gone (%s)", async (leadsTo, title, text) => {
       const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
