@@ -1452,6 +1452,14 @@ Approved by the owner on 2026-12-29 as the second step, soon after 18.34. Withou
 - **Done when:** Each pitcher has one best pitch, which is a little better than his others. The announcers and the play-by-play can name it when it gets an out. Until the team is saved, you can pick the set and the best pitch by hand, or roll them. Tests over thousands of games find no set that always wins, and a bigger set isn't simply better. Runs, strikeouts and walks per game stay within the current targets. Existing pitchers get a best pitch by a fixed rule only in new games and leagues, so nothing that is under way changes. Earlier saves still open.
 - **Order:** After 18.34. Hand-picking waits until the balance is proven. **Owner:** Switch to the new engine, with Let players customize faces and beards for the editor.
 
+### Story 18.36: Try Rapier for the ball's bounces and roll
+
+The owner asked on 2026-12-29 to try this once batting practice (27.14, PR 677) is in master. Rapier already works out contact with the bat, bodies, gloves and tags. The ball's flight, bounces and roll are our own code (`ball.ts`, `spinningPath.ts` and `environment.ts` in `packages/engine/src/physics`).
+
+- **Done when:** The same hits, from the same seeds, run through today's code and through Rapier: grounders, line drives, fly balls and balls off the wall, on grass, dirt and artificial turf, dry and wet. The owner sees them side by side in 3D. A short report says how they look, how far and how fast the ball goes, how many results change (hits, outs, extra bases), whether the same seed always gives the same game, and how long a skipped game takes. It ends with a recommendation.
+- **Not part of it:** Swapping anything. The trial stays out of the released game until the owner has seen it and decides. A swap would be a story of its own, with the balance measured again and earlier saves still opening. Three.js keeps drawing the picture.
+- **Order:** Right after PR 677 is in master. **Owner:** Switch to the new engine.
+
 ## Epic 19: Teams, saves, leagues and stats
 
 Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the new engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
