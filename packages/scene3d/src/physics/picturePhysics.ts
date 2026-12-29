@@ -17,6 +17,10 @@ const PATIENCE = 1.3;
 const USUAL = 0.04;
 /** How much one picture counts, so that a single slow one sends nobody away. */
 const COUNTS = 0.04;
+/** How much of a slow spell is forgotten in a picture that measures nothing, to try it again. */
+const FORGETS = 1 / 1600;
+/** Seconds after which a camera, or somebody who was let in, isn't expected any more. */
+const EXPECTED = 0.35;
 
 /** A lock that nobody ever sees. */
 const PRACTICE: HairSpec = {
@@ -39,6 +43,8 @@ export interface Mover {
   readonly spec: HairSpec;
   /** Seconds since the last picture. */
   readonly passed: number;
+  /** Acts as if its last picture was that many seconds ago, with the hair as it hung in it. */
+  catchUp(passed: number): void;
   /** Puts it where it was then. */
   put(bodies: HairBodies): void;
   /** Tells it where head and shirt are at that share of the way. */
@@ -54,6 +60,8 @@ export interface Mover {
 interface Crowd {
   world: World;
   members: Map<Mover, HairBodies>;
+  /** The moment that it was last at. */
+  at: number;
 }
 
 /**
@@ -67,6 +75,8 @@ export class PicturePhysics {
   private readonly blows = new Vector3();
   private readonly air = new Vector3();
   private readonly asked = new Set<Mover>();
+  /** Who may join from the next picture on, and the moment they were let in. */
+  private readonly expected = new Map<Mover, number>();
   /**
    * A camera that shows the same moment again may see somebody that the first one didn't. The world
    * of that moment has moved on by then, so they are in a second one.
@@ -77,8 +87,8 @@ export class PicturePhysics {
   private each = USUAL;
   private pass = 0;
 
-  /** Whether nobody has settled for this picture yet. That takes a while, so it is one at a time. */
-  free = true;
+  /** Whether nobody was let in for this picture yet. That takes a while, so it is one at a time. */
+  private free = true;
 
   constructor(private readonly budget = BUDGET) {}
 
@@ -88,11 +98,18 @@ export class PicturePhysics {
 
   /** Whether this device is quick enough for one more. */
   hasRoom(mover: Mover): boolean {
-    if (this.crowds.some((crowd) => crowd?.members.has(mover))) return true;
-    let links = linksOf(mover);
+    const all = new Set([mover, ...this.asked, ...this.expected.keys()]);
     for (const crowd of this.crowds)
-      for (const other of crowd?.members.keys() ?? []) links += linksOf(other);
-    return links * this.each <= this.budget;
+      for (const other of crowd?.members.keys() ?? []) all.add(other);
+    return [...all].reduce((sum, one) => sum + linksOf(one), 0) * this.each <= this.budget;
+  }
+
+  /** Whether this one can join from the next picture on. Only one can in every picture. */
+  letIn(mover: Mover): boolean {
+    if (!this.free || !this.hasRoom(mover)) return false;
+    this.free = false;
+    this.expected.set(mover, this.moment);
+    return true;
   }
 
   /**
@@ -136,9 +153,9 @@ export class PicturePhysics {
    * that worked.
    */
   settle(mover: Mover, air: Vector3): boolean {
-    this.free = false;
+    let world: World | null = null;
     try {
-      const world = newWorld(this.rapier!);
+      world = newWorld(this.rapier!);
       const bodies = new HairBodies(this.rapier!, world, mover.spec);
       mover.put(bodies);
       world.numSolverIterations = SETTLING.solved;
@@ -151,7 +168,7 @@ export class PicturePhysics {
       world.free();
       return true;
     } catch (error) {
-      this.fail(error);
+      this.fail(error, world);
       return false;
     }
   }
@@ -164,7 +181,9 @@ export class PicturePhysics {
     this.free = true;
     this.pass = time === this.moment ? this.pass + 1 : 0;
     this.moment = time;
+    this.forget(time);
     const { asked } = this;
+    if (asked.size === 0 && this.pass === 0) this.each += (USUAL - this.each) * FORGETS;
     if (!this.ready || (asked.size === 0 && !this.crowds[this.pass])) return this.none();
     try {
       const links = [...asked].reduce((sum, mover) => sum + linksOf(mover), 0);
@@ -189,6 +208,18 @@ export class PicturePhysics {
     last.leave();
   }
 
+  /** Lets go of whoever was expected and never came, and of cameras that stopped. */
+  private forget(time: number): void {
+    const late = (at: number) => time < at || time - at > EXPECTED;
+    for (const [mover, at] of this.expected)
+      if (this.asked.has(mover) || late(at)) this.expected.delete(mover);
+    this.crowds.forEach((crowd, i) => {
+      if (i <= this.pass || !crowd || !late(crowd.at)) return;
+      this.crowds[i] = undefined;
+      crowd.world.free();
+    });
+  }
+
   private none(): boolean {
     const left = [...this.asked];
     this.asked.clear();
@@ -198,7 +229,11 @@ export class PicturePhysics {
 
   private moveOn(time: number): boolean {
     const { asked, crowds, pass } = this;
-    const crowd = (crowds[pass] ??= { world: newWorld(this.rapier!), members: new Map() });
+    const crowd = (crowds[pass] ??= {
+      world: newWorld(this.rapier!),
+      members: new Map(),
+      at: time,
+    });
     const { world, members } = crowd;
     for (const mover of [...members.keys()]) if (!asked.has(mover)) this.drop(mover, [crowd]);
     if (asked.size === 0) {
@@ -206,11 +241,14 @@ export class PicturePhysics {
       world.free();
       return false;
     }
-    let passed = 0;
+    crowd.at = time;
+    // Whoever was in the last picture says how long ago it was, and nobody who was away longer.
+    const here = members.size > 0 ? members : asked;
+    const passed = Math.min(...[...here.keys()].map((mover) => mover.passed));
     for (const mover of asked) {
-      passed = Math.max(passed, mover.passed);
       if (members.has(mover)) continue;
       this.drop(mover, crowds);
+      if (Math.abs(mover.passed - passed) > 1e-6) mover.catchUp(passed);
       const bodies = new HairBodies(this.rapier!, world, mover.spec);
       members.set(mover, bodies);
       mover.put(bodies);
@@ -233,6 +271,7 @@ export class PicturePhysics {
   /** Takes somebody's hair out of the picture. They know themselves where it was. */
   leave(mover: Mover): void {
     this.asked.delete(mover);
+    this.expected.delete(mover);
     if (!this.broken) this.drop(mover, this.crowds);
   }
 
@@ -244,10 +283,17 @@ export class PicturePhysics {
   }
 
   /** Hair is never a reason to stop a game. */
-  private fail(error: unknown): void {
+  private fail(error: unknown, settling: World | null = null): void {
     this.broken = true;
-    // What broke can't be cleared away either.
+    for (const world of [settling, ...this.crowds.map((crowd) => crowd?.world)]) {
+      try {
+        world?.free();
+      } catch {
+        // What broke can't be cleared away either.
+      }
+    }
     this.crowds.length = 0;
+    this.expected.clear();
     console.warn("Hair goes on without physics.", error);
   }
 

@@ -308,10 +308,9 @@ export class HairSwing implements Mover {
 
   /** Once it is known how fast the head goes, physics takes over. Says whether it did. */
   private handOver(physics: PicturePhysics): boolean {
-    if (!physics.hasRoom(this)) return false;
+    if (!physics.letIn(this)) return false;
     // After that long everybody would see it jump, so it goes on from where it is.
     if (this.sinceCut > UNSEEN) return true;
-    if (!physics.free) return false;
     const goes = new Vector3().copy(this.goes);
     const settled = physics.settle(this, physics.airAt(this.time!, this.wind).sub(goes));
     this.wind.set(0, 0, 0);
@@ -393,6 +392,21 @@ export class HairSwing implements Mover {
     last.at.copy(posed.at);
     last.turn.copy(posed.turn);
     cloth.last.set(cloth.posed);
+  }
+
+  catchUp(passed: number): void {
+    const { last, now, posed, goes, cloth } = this;
+    now.at.copy(posed.at).addScaledVector(goes, -passed);
+    onward.copy(last.turn).invert().premultiply(posed.turn);
+    for (const { at, speed } of this.links) {
+      at.sub(last.at).applyQuaternion(onward).add(now.at);
+      speed.copy(goes);
+    }
+    last.at.copy(now.at);
+    last.turn.copy(posed.turn);
+    for (let i = 0; i < cloth.last.length; i++)
+      cloth.last[i] = cloth.posed[i] - (i % 6 < 3 ? goes.getComponent(i % 6) * passed : 0);
+    this.passed = passed;
   }
 
   put(bodies: HairBodies): void {

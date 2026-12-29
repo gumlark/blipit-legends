@@ -268,6 +268,102 @@ describe("the physics of the picture", () => {
     expect(people.map(({ swing }) => slow.hasRoom(swing))).toEqual([false, false]);
   });
 
+  it("tries somebody again some time after a slow spell", () => {
+    const tried = new PicturePhysics(3);
+    tried.use(RAPIER);
+    let [clock, took] = [0, 0.1];
+    vi.spyOn(performance, "now").mockImplementation(() => (clock += took));
+    const person = new Person(tried);
+    const asked = vi.spyOn(tried, "ask");
+    const play = (from: number, to: number) => {
+      asked.mockClear();
+      for (let i = from * 60; i < to * 60; i++) {
+        person.swing.update({ time: i / 60, pace: 0 });
+        tried.move(i / 60);
+      }
+      return asked.mock.calls.length;
+    };
+    expect(play(0, 2)).toBeGreaterThan(110);
+    took = 12;
+    play(2, 4);
+    took = 0.1;
+    expect(play(4, 5)).toBe(0);
+    play(5, 40);
+    expect(play(40, 41)).toBe(60);
+  });
+
+  it("keeps everybody else's time when somebody comes back into view", () => {
+    const alone = new PicturePhysics(Infinity);
+    alone.use(RAPIER);
+    const [runner, back, other] = [new Person(physics), new Person(physics), new Person(alone)];
+    let before = new Vector3();
+    for (let i = 0; i < 90; i++) {
+      for (const { object } of [runner, back, other]) {
+        object.position.z = i / 20;
+        object.rotation.y = Math.sin(i / 12) / 2;
+      }
+      // Out of view for a fifth of a second.
+      show(i / 60, ...(i > 60 && i < 73 ? [runner] : [runner, back]));
+      other.swing.update({ time: i / 60, pace: 6 });
+      alone.move(i / 60);
+      if (i < 4) continue;
+      expect(runner.tip().distanceTo(other.tip())).toBeLessThan(0.002);
+      if (i > 72) expect(back.tip().distanceTo(before)).toBeLessThan(0.03);
+      before = back.tip();
+    }
+    expect(back.tip().distanceTo(runner.tip())).toBeLessThan(0.05);
+  });
+
+  it("lets nobody in beyond its budget when Rapier arrives, and one a picture", () => {
+    const late = new PicturePhysics(3);
+    const people = Array.from({ length: 12 }, () => new Person(late));
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const asked = vi.spyOn(late, "ask");
+    const joined = (i: number) => {
+      asked.mockClear();
+      for (const { swing } of people) swing.update({ time: i / 60, pace: 0 });
+      late.move(i / 60);
+      return asked.mock.calls.length;
+    };
+    for (let i = 0; i < 30; i++) joined(i);
+    late.use(RAPIER);
+    // Twenty links each, at 0.04 ms: room for three.
+    expect([30, 31, 32, 33].map(joined)).toEqual([0, 1, 2, 3]);
+    expect(joined(34)).toBeLessThanOrEqual(4);
+  });
+
+  it("clears up after a second camera that stopped", () => {
+    const [both, late] = [new Person(physics), new Person(physics)];
+    for (let i = 0; i < 60; i++) {
+      show(i / 60, both);
+      if (i < 20) show(i / 60, both, late);
+    }
+    expect(made - freed).toBe(1);
+  });
+
+  it("leaves starting Rapier to what the game's engine starts it with", async () => {
+    let started = 0;
+    const init = async () => {
+      started++;
+      await RAPIER.init();
+    };
+    vi.resetModules();
+    vi.doMock("@dimforge/rapier3d-compat", () => ({ default: { ...RAPIER, init } }));
+    const { bringPhysics: bring } = await import("./loadRapier");
+    const { loadPhysics } = await import("@gumlark/blipit-physics");
+    const usePhysics = vi.fn();
+    await Promise.all([
+      bring({ usePhysics } as never),
+      bring({ usePhysics } as never),
+      loadPhysics(),
+    ]);
+    expect(usePhysics).toHaveBeenCalledTimes(2);
+    // A start of its own could replace the engine's.
+    expect(started).toBe(0);
+    vi.doUnmock("@dimforge/rapier3d-compat");
+    vi.resetModules();
+  });
+
   it("settles one at a time after a cut", () => {
     const people = [0, 1, 2].map(() => new Person(physics));
     show(0, ...people);
