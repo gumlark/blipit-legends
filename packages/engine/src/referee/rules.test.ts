@@ -170,6 +170,41 @@ describe("the scorer", () => {
     );
     expect(ruling.batter).toBe("sacrificeBunt");
   });
+  it.each(["force", "tag"] as const)(
+    "denies sacrifice credit when a %s at second retires a runner even if another advances",
+    (how) => {
+      const now = situation({ bases: [on("r1"), on("r2"), null] });
+      const ruling = rule(
+        play({
+          bunt: true,
+          outs: [
+            { id: "r1", how, credit: ["p", "ss"], at: 2, tick: 145 },
+            { id: "b", how: "force", credit: ["ss", "1b"], at: 1, tick: 190 },
+          ],
+          runners: [runner("r2", 2, 3), runner("r1", 1, 1, "out"), runner("b", 0, 0, "out")],
+        }),
+        now,
+      );
+      expect(ruling.batter).toBe("out");
+    },
+  );
+
+  it("keeps sacrifice credit when the lead runner is tagged trying for an extra base", () => {
+    const now = situation({ bases: [on("r1"), on("r2"), null] });
+    const ruling = rule(
+      play({
+        bunt: true,
+        outs: [
+          { id: "b", how: "force", credit: ["p", "1b"], at: 1, tick: 190 },
+          { id: "r2", how: "tag", credit: ["1b", "c"], at: 4, tick: 280 },
+        ],
+        runners: [runner("r2", 2, 3, "out"), runner("r1", 1, 2), runner("b", 0, 0, "out")],
+      }),
+      now,
+    );
+    expect(ruling.batter).toBe("sacrificeBunt");
+  });
+
   it("gives the batter a run batted in for a sacrifice bunt that scores one", () => {
     const now = situation({ bases: [null, null, on("r3")] });
     const ruling = rule(

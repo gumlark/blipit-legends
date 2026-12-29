@@ -73,6 +73,16 @@ export function FieldGuide({ state, seq, playing, deciding, children }: Props) {
   const preview = !!hint;
   const primary = show && show !== "key" ? show.spots[0] : undefined;
   const compact = Boolean(!embedded && screen && narrow && primary);
+  // Reading the bases or scrolling the current call is part of inspecting
+  // this play. Keep the selection while focus moves between those controls.
+  const inspecting = React.useCallback((target: EventTarget | null) => {
+    if (!(target instanceof Element)) return false;
+    const stage = zone.current?.closest('[data-testid="broadcast-overlay"]');
+    return (
+      !!stage?.contains(target) &&
+      !!target.closest('[data-testid="broadcast-scorebug"], [data-testid="classic-caption"]')
+    );
+  }, []);
 
   React.useLayoutEffect(() => {
     setEmbedded(!!zone.current?.closest('[data-testid="broadcast-overlay"]'));
@@ -132,10 +142,23 @@ export function FieldGuide({ state, seq, playing, deciding, children }: Props) {
       closeButton.current?.focus({ preventScroll: true });
     }
     const outside = (e: PointerEvent) => {
-      if (!zone.current?.contains(e.target as Node)) close();
+      if (!zone.current?.contains(e.target as Node) && !(primary && inspecting(e.target))) close();
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      if (primary && inspecting(e.target)) {
+        if (
+          e.target instanceof Element &&
+          e.target
+            .closest('[data-testid="broadcast-scorebug"]')
+            ?.querySelector('[aria-expanded="true"]')
+        )
+          return;
+        e.stopPropagation();
+        e.preventDefault();
+        close(true);
+        return;
+      }
       if (
         embedded &&
         (zone.current?.closest("[inert]") ||
@@ -156,7 +179,7 @@ export function FieldGuide({ state, seq, playing, deciding, children }: Props) {
       document.removeEventListener("keydown", escape, true);
       document.removeEventListener("pointerdown", outside, true);
     };
-  }, [show, preview, deciding, close, embedded]);
+  }, [show, preview, deciding, close, embedded, primary, inspecting]);
 
   React.useLayoutEffect(() => {
     // The shared stage reserves its own row for captions and controls.
@@ -279,7 +302,12 @@ export function FieldGuide({ state, seq, playing, deciding, children }: Props) {
         setShow(p.spots.length ? p : null);
       }}
       onBlur={(e) => {
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(false);
+        if (
+          e.relatedTarget &&
+          !e.currentTarget.contains(e.relatedTarget) &&
+          !(primary && inspecting(e.relatedTarget))
+        )
+          close(false);
       }}
     >
       <Selected.Provider value={primary?.target ?? hint?.target}>{children}</Selected.Provider>

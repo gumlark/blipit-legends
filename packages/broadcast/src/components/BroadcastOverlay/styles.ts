@@ -81,10 +81,9 @@ export const FieldSlot = styled.div<{ $covered: boolean }>`
   min-width: 0;
   min-height: 0;
   pointer-events: auto;
-  /* A wide field can start beside the score instead of below it. Reserve
-     the bug's actual width and center the park when both margins fit.
-     Squat stages already have a separate column for the score. */
-  @container ${STAGE_CONTAINER} (min-width: 540px) and (min-height: 281px) and (min-aspect-ratio: 4/3) {
+  /* Leave the score and the fullscreen control clear. Allow room for
+     player details at the right of the park before centering it. */
+  ${cq.besideScore} {
     ${({ $covered }) =>
       !$covered &&
       css`
@@ -92,7 +91,11 @@ export const FieldSlot = styled.div<{ $covered: boolean }>`
         grid-row: bug-start / lower-end;
         grid-column: 1 / -1;
         margin-inline-start: var(--score-room);
-        margin-inline-end: clamp(0px, 100cqw - var(--score-room) - 100cqh, var(--score-room));
+        margin-inline-end: clamp(
+          58px,
+          100cqw - var(--score-room) - 100cqh - 230px,
+          var(--score-room)
+        );
         ${cq.phone} {
           --score-room: calc(172px + ${({ theme }) => theme.spacing.sm});
         }
@@ -258,6 +261,47 @@ export const PanelHeader = styled.header`
 export const Caption = styled(BoothCaption)`
   grid-area: caption;
   justify-self: center;
+  min-height: 0;
+  max-height: 26cqh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  &[tabindex] {
+    pointer-events: auto;
+  }
+  ${focusRing}
+`;
+
+/** Reserve up to four lines even between calls. A long call scrolls inside
+ * this row rather than changing the scale of the play under the pointer. */
+export const CaptionLane = styled.div<{ $busy: boolean }>`
+  grid-area: caption;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  font-size: ${({ theme }) => theme.fontSizes.display};
+  line-height: 1.35;
+  height: min(calc(4lh + 2 * ${({ theme }) => theme.spacing.xs} + 3px), 26cqh);
+  ${cq.notNarrow} {
+    height: min(calc(2lh + 2 * ${({ theme }) => theme.spacing.xs} + 3px), 22cqh);
+  }
+  ${cq.narrow} {
+    /* The question or settings sheet replaces the park on narrow stages. */
+    ${({ $busy }) =>
+      $busy &&
+      css`
+        height: min(calc(2lh + 2 * ${({ theme }) => theme.spacing.xs} + 3px), 18cqh);
+        &:empty {
+          height: 0;
+        }
+      `}
+  }
+  ${Caption} {
+    grid-area: 1 / 1;
+    align-self: center;
+    max-height: 100%;
+    pointer-events: auto;
+  }
 `;
 
 /** Steps aside when nobody is using it, but stays reachable by touch, pointer and keyboard. */

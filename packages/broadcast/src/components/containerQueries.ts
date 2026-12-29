@@ -14,6 +14,8 @@ export const cq = {
   slim: `@container ${STAGE_CONTAINER} (max-width: 360px)`,
   /** Everything wider than a phone in portrait. */
   notNarrow: `@container ${STAGE_CONTAINER} (min-width: 641px)`,
+  /** The Radio field and the score occupy separate columns. */
+  besideScore: `@container ${STAGE_CONTAINER} (min-width: 540px) and (min-aspect-ratio: 4/3)`,
   /** Phone landscape and short embedded stages. */
   short: `@container ${STAGE_CONTAINER} (max-height: 430px)`,
   /** An upright phone in full screen: there is no page around the picture to say more in. */

@@ -1,7 +1,6 @@
 // Tells PostHog how the game is used, for the game (src/shared/utils/analytics.ts) and the help
-// pages. No cookies and no names. Each page load gets a random id that is forgotten when the page
-// closes; only a player who said yes to the question in src/features/recording/ keeps one. It
-// sends nothing for tests, previews and robots, nor for a browser that asks not to be tracked.
+// pages. A random id lives only in the tab. A date-only note counts returns independently of
+// recording. No cookies, names or saved games. Tests, previews and robots are excluded by default.
 // docs/analytics.md lists what it sends. It is a file of its own, copied as it is, so it must run
 // in every browser the game does.
 (() => {
@@ -12,10 +11,14 @@
   // Every event says which site it came from, so that only players' visits are counted.
   const HOST = location.hostname;
   const environment =
-    HOST === "blipit.net" ? "production" : HOST === "staging.blipit.net" ? "staging" : "preview";
+    HOST === "blipit.net" || HOST === "legends.blipit.net"
+      ? "production"
+      : HOST === "staging.blipit.net" || HOST === "staging.legends.blipit.net"
+        ? "staging"
+        : "preview";
   const DAY_MS = 24 * 60 * 60 * 1000;
   const ANSWER_KEY = "blipit:recordingAnswer";
-  // Then the question is asked again, whatever the answer was.
+  // Recording permission expires. A full opt-out lasts until the player changes it.
   const ANSWER_LASTS_MS = 180 * DAY_MS;
   const VISITOR = /^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 
@@ -44,11 +47,37 @@
   for (const name of ["_ga", "_ga_EBR970J2BS"])
     document.cookie = `${name}=; Max-Age=0; path=/; domain=${HOST}`;
 
+  const TAB = "blipit:visit";
+  const DATES = "blipit:visitDates";
+  // Older builds discard answers they don't recognize. Keep the full opt-out separate.
+  const OPT_OUT = "blipit:countingOff";
+  const optedOut = () => {
+    if (environment !== "production") return false;
+    try {
+      return localStorage.getItem(OPT_OUT) === "1";
+    } catch {
+      return false; // The in-memory choice still applies.
+    }
+  };
+  const mayRemember = environment === "production" && !isTest;
+  const forgetVisits = () => {
+    if (!mayRemember) return;
+    try {
+      localStorage.removeItem(DATES);
+    } catch {
+      /* Storage may be blocked. */
+    }
+    try {
+      sessionStorage.removeItem(TAB);
+    } catch {
+      /* Storage may be blocked. */
+    }
+  };
   const asksForPrivacy = () =>
     navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
-  if (asksForPrivacy()) return;
-  const canSend = () => navigator.onLine !== false && !asksForPrivacy();
-  const mayRemember = environment === "production" && !isTest;
+  if (asksForPrivacy()) return forgetVisits();
+  const canSend = () =>
+    navigator.onLine !== false && !asksForPrivacy() && report.answer !== "off" && !optedOut();
 
   // Astro supplies the topic at build time. Never derive a topic from the address bar.
   const { page: kindOfPage, route, version, sha } = document.currentScript.dataset;
@@ -202,35 +231,163 @@
         : "no",
   };
 
-  const keptAnswer = () => {
-    if (!mayRemember) return {};
+  const removeAnswer = () => {
     try {
-      const kept = JSON.parse(localStorage.getItem(ANSWER_KEY));
-      const age = Date.now() - kept?.at;
-      if (Number.isSafeInteger(kept?.at) && age >= 0 && age < ANSWER_LASTS_MS) {
-        if (kept.answer === "no") return { answer: "no" };
-        if (kept.answer === "yes" && typeof kept.visitor === "string" && VISITOR.test(kept.visitor))
-          return { answer: "yes", visitor: kept.visitor };
-      }
       localStorage.removeItem(ANSWER_KEY);
     } catch {
-      // No answer, or a browser that keeps nothing.
+      /* This page still honors the choice. */
     }
-    return {};
+  };
+  const saveAnswer = (answer, at) => {
+    try {
+      localStorage.setItem(ANSWER_KEY, JSON.stringify({ version: 2, answer, at }));
+    } catch {
+      removeAnswer();
+    }
+  };
+  const keptAnswer = () => {
+    if (!mayRemember) return;
+    if (optedOut()) return "off";
+    try {
+      const kept = JSON.parse(localStorage.getItem(ANSWER_KEY));
+      if (!kept) return;
+      if (kept.version === 2 && kept.answer === "off") return "off";
+      const age = Date.now() - kept.at;
+      const validYes =
+        kept.answer === "yes" &&
+        (kept.version === 2 ||
+          (kept.version === undefined &&
+            typeof kept.visitor === "string" &&
+            VISITOR.test(kept.visitor)));
+      if (
+        Number.isSafeInteger(kept.at) &&
+        age >= 0 &&
+        age < ANSWER_LASTS_MS &&
+        (kept.answer === "no" || validYes)
+      ) {
+        // Migrate the old answer without retaining its device id or extending consent.
+        if (kept.version !== 2 || "visitor" in kept) saveAnswer(kept.answer, kept.at);
+        return kept.answer;
+      }
+      removeAnswer();
+    } catch {
+      // Storage unavailable or corrupt. Never infer recording permission.
+    }
+  };
+
+  // Same fields as Verticopolis Web. Only fixed booleans and a Monday can leave storage.
+  const dateOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const monday = (ms) => dateOf(ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY_MS);
+  const validDate = (day) =>
+    typeof day === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    Number.isFinite(Date.parse(day)) &&
+    dateOf(Date.parse(day)) === day;
+  const validWeek = (week) =>
+    week === "earlier" || (validDate(week) && monday(Date.parse(week)) === week);
+  const read = (store, key) => {
+    try {
+      return JSON.parse(store.getItem(key));
+    } catch {
+      return null;
+    }
+  };
+  let playedBefore = false;
+  const countVisit = (now) => {
+    const today = dateOf(now);
+    const week = monday(now);
+    const note = read(localStorage, DATES);
+    const expiry = new Date(note?.made);
+    expiry.setUTCMonth(expiry.getUTCMonth() + 13);
+    const active =
+      validDate(note?.made) &&
+      note.made <= today &&
+      now < expiry.getTime() &&
+      validDate(note.day) &&
+      note.day >= note.made &&
+      note.day <= today &&
+      validWeek(note.first);
+    const returning = active || playedBefore;
+    const first = active ? note.first : returning ? "earlier" : week;
+    const facts = {
+      returning,
+      first_week: first,
+      new_day: !active || note.day !== today,
+      new_week: !active || monday(Date.parse(note.day)) !== week,
+    };
+    localStorage.setItem(
+      DATES,
+      JSON.stringify({ first, made: active ? note.made : today, day: today }),
+    );
+    return facts;
   };
 
   let began = Date.now();
   let nextFrom = arrivedFrom();
-  let visit = visitAround() ?? newVisit();
+  let visit = visitAround();
+  let tabId;
+  let facts;
+  const keepTab = () => {
+    if (!mayRemember || !canSend()) return;
+    try {
+      sessionStorage.setItem(TAB, JSON.stringify({ visit, tabId, began, facts }));
+    } catch {
+      /* In memory only. */
+    }
+  };
+  const startVisit = () => {
+    if (mayRemember && canSend()) {
+      try {
+        playedBefore = localStorage.getItem("ballgame:studioIntroSeen") === "1";
+        const tab = read(sessionStorage, TAB);
+        const saved = tab?.facts;
+        if (
+          typeof tab?.visit === "string" &&
+          VISITOR.test(tab.visit) &&
+          typeof tab.tabId === "string" &&
+          VISITOR.test(tab.tabId) &&
+          Number.isSafeInteger(tab.began) &&
+          began >= tab.began &&
+          began - tab.began < DAY_MS &&
+          (!visit || visit === tab.visit) &&
+          validWeek(saved?.first_week) &&
+          [saved.returning, saved.new_day, saved.new_week].every(
+            (value) => typeof value === "boolean",
+          )
+        ) {
+          visit = tab.visit;
+          tabId = tab.tabId;
+          began = tab.began;
+          const { returning, first_week, new_day, new_week } = saved;
+          facts = { returning, first_week, new_day, new_week };
+          return;
+        }
+      } catch {
+        /* A tab without storage gets a fresh visit. */
+      }
+    }
+    visit ??= newVisit();
+    tabId = visit;
+  };
   const report = (event, details, path) => {
     // Events can wait in the game's idle queue. Check again at the point of delivery.
     if (!canSend()) return;
     const page = pageOf(path);
     if (!page) return;
+    const session = report.visit;
+    if (mayRemember && !facts) {
+      try {
+        facts = countVisit(began);
+      } catch {
+        facts = {};
+      }
+      keepTab();
+    }
     const properties = {
       ...details,
       ...about,
-      $session_id: report.visit,
+      ...facts,
+      $session_id: session,
       $pathname: page,
       $current_url: `https://${about.$host}${page}`,
     };
@@ -241,7 +398,7 @@
     const body = JSON.stringify({
       api_key: PROJECT,
       event,
-      distinct_id: report.visitor ?? report.visit,
+      distinct_id: tabId,
       properties,
     });
     // Beacons still arrive when the page is being closed.
@@ -253,44 +410,65 @@
   /** The recorder names its visits itself; events then belong to the one being recorded. */
   report.follow = (next) => {
     visit = next;
-    began = Date.now();
+    keepTab();
   };
+  Object.defineProperty(report, "tabId", { get: () => tabId });
   Object.defineProperty(report, "visit", {
     get() {
       // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
-      if (Date.now() - began > DAY_MS) report.follow(newVisit());
+      if (Date.now() - began >= DAY_MS) {
+        playedBefore = true;
+        facts = undefined;
+        began = Date.now();
+        tabId = newVisit();
+        report.follow(tabId);
+        try {
+          report.onTabRollover?.(tabId);
+        } catch {
+          // A blocked recorder must not prevent the game from reporting the new visit.
+        }
+      }
       return visit;
     },
   });
-  const { answer, visitor } = keptAnswer();
-  report.answer = answer;
-  report.visitor = visitor;
-  /** The answer may have changed in another tab. */
-  report.readAnswer = () => {
-    const kept = keptAnswer();
-    if (report.answer === "yes" && kept.visitor !== report.visitor) report.follow(newVisit());
-    report.answer = kept.answer;
-    report.visitor = kept.visitor;
-  };
-  report.setAnswer = (answer) => {
-    if (!mayRemember || (answer !== "yes" && answer !== "no")) return;
+  const applyAnswer = (answer) => {
+    if (answer === report.answer) return;
+    if (answer === "off") forgetVisits();
+    if (answer === "off" || report.answer === "off") {
+      visit = newVisit();
+      tabId = visit;
+      began = Date.now();
+      facts = undefined;
+    }
     report.answer = answer;
-    report.visitor = answer === "yes" ? report.visit : undefined;
-    if (answer === "no") report.follow(newVisit());
-    try {
-      const kept = { answer, at: Date.now(), visitor: report.visitor };
-      localStorage.setItem(ANSWER_KEY, JSON.stringify(kept));
-    } catch {
-      // If a full store cannot save a new no, still try to revoke the earlier yes.
-      if (answer === "no") {
-        try {
-          localStorage.removeItem(ANSWER_KEY);
-        } catch {
-          // Storage is inaccessible. The no holds for this page.
-        }
+  };
+  report.readAnswer = () => applyAnswer(keptAnswer());
+  report.setAnswer = (answer) => {
+    if (!mayRemember || !["yes", "no", "off"].includes(answer)) return;
+    if (answer === "off") {
+      applyAnswer("off");
+      removeAnswer();
+      try {
+        localStorage.setItem(OPT_OUT, "1");
+      } catch {
+        saveAnswer("off", Date.now());
+      }
+      return;
+    }
+    // A stale recording prompt must not cancel another tab's opt-out.
+    if (report.answer !== "off" && optedOut()) return applyAnswer("off");
+    saveAnswer(answer, Date.now());
+    if (report.answer === "off") {
+      try {
+        localStorage.removeItem(OPT_OUT);
+      } catch {
+        return;
       }
     }
+    applyAnswer(answer);
   };
+  report.readAnswer();
+  startVisit();
   report.project = { token: PROJECT, server: SERVER };
   window.blipitReport = report;
 

@@ -6,17 +6,27 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { freemem } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { it } from "vitest";
+import { expect, it } from "vitest";
 
 import { measureResult } from "../../../scripts/physics/pickoffPairs";
 import type { Block, StudyLine } from "../../../scripts/physics/pickoffStudy";
+import {
+  captureMargins,
+  type MarginEvidence,
+  marginReport,
+} from "../../../scripts/physics/regulationMargins";
+
+const smoke = process.env.REGULATION_SMOKE === "1";
+const collectMargins = smoke || process.env.REGULATION_MARGINS === "1";
 
 // Capture the same games the ordinary balance report scores, with no second simulation.
 class PairTally extends SeasonTally {
   lineForGame?: StudyLine;
+  evidence?: MarginEvidence;
   override play(...args: Parameters<SeasonTally["play"]>) {
     const result = super.play(...args);
     const { game, book, closed } = result;
+    if (collectMargins) this.evidence = captureMargins(result);
     const batters = book.teams.flatMap((t) => Object.values(t.batters));
     this.lineForGame = {
       ...measureResult(args[0], result),
@@ -46,9 +56,34 @@ class PairReport extends BalanceReport {
   }
 }
 const directory = process.env.PICKOFF_STUDY_DIR;
+// Exercise the full scoring path with a single fixture and no block files.
+it.runIf(smoke)(
+  "reconciles the two sides of one margin comparison",
+  async () => {
+    const physics = await loadGamePhysics();
+    const fixture = majorsSchedule()(0);
+    for (const pickoffs of [false, true]) {
+      const setup = structuredClone(fixture);
+      setup.rules.pickoffs = pickoffs;
+      const report = new PairReport();
+      const line = report.run(setup, physics);
+      const result = marginReport([{ ...line, evidence: report.tally.evidence }]);
+      const group = line.inning > 9 ? result.extras : result.regulation;
+      const cell = line.oneRunGames
+        ? group.oneRun
+        : line.winsByFive
+          ? group.fivePlus
+          : group.twoToFour;
+      expect(cell).toMatchObject({ games: 1, unknown: 0 });
+      expect(cell.observed?.innings[8]?.halves).toBe(2);
+    }
+  },
+  120_000,
+);
+
 const revision = process.env.PICKOFF_REV;
 const size = 40;
-it.runIf(!!directory)(
+it.runIf(!!directory && !smoke)(
   "records paired full-league diagnostics in resumable blocks",
   async () => {
     if (!directory || !revision || !/^[0-9a-f]{40}$/.test(revision))
@@ -81,7 +116,14 @@ it.runIf(!!directory)(
         off.rules.pickoffs = true;
         if (!isDeepStrictEqual(off, on) || JSON.stringify(on) !== JSON.stringify(setup))
           throw Error("Changed fixture");
-        rows.push({ seed: g + 1, without: a, withPickoffs: b });
+        const row: Block["rows"][number] = { seed: g + 1, without: a, withPickoffs: b };
+        if (collectMargins) {
+          row.margins = {
+            without: without.tally.evidence,
+            withPickoffs: withPickoffs.tally.evidence,
+          };
+        }
+        rows.push(row);
         if (i % 5 === 4)
           process.stdout.write(
             "block " + index + " pairs " + (i + 1) + " elapsed " + (Date.now() - started) + "ms\n",

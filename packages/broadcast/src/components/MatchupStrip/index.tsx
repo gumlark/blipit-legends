@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { useGameContext } from "@feat/gameplay/context/index";
+import type { State } from "@feat/gameplay/context/index";
 
 import {
   battingLine,
@@ -10,35 +10,37 @@ import {
   fieldingTeam,
   pitcherEntry,
   pitchingLine,
-  playerName,
 } from "../gameFacts";
-import { Fact, Player, Role, Strip } from "./styles";
+import type { ScorebugView } from "../scorebugView";
+import { Fact, Player, Role } from "./styles";
 
-/** Who is batting and pitching, in the page below the picture where a phone has room. */
-const MatchupStrip: React.FunctionComponent = () => {
-  const state = useGameContext();
-  if (state.gameOver) return null;
-  const batterId = currentBatterId(state);
-  const pitcher = currentPitcher(state);
-  const defense = fieldingTeam(state);
-  const hitting = battingLine(battingStat(state, state.atBat, batterId));
-  const pitching = pitchingLine(pitcherEntry(state, defense, pitcher.id));
-  const count = state.pitcherPitchCount[defense];
+interface Props {
+  view: ScorebugView;
+  lineup: State;
+  totals: State;
+}
+
+/** The third out counts for the departing players even though the teams have switched sides. */
+const MatchupStrip: React.FunctionComponent<Props> = ({ view, lineup, totals }) => {
+  const hitting = battingLine(battingStat(totals, lineup.atBat, currentBatterId(lineup)));
+  const pitcher = pitcherEntry(totals, fieldingTeam(lineup), currentPitcher(lineup).id);
+  const pitching = pitchingLine(pitcher);
+  const count = view.pitchCount;
   return (
-    <Strip data-testid="broadcast-matchup">
+    <>
       <Player>
         <Role>At bat</Role>
-        <strong>{playerName(state, state.atBat, batterId)}</strong>
+        <strong>{view.batter}</strong>
         {hitting && <Fact>{hitting}</Fact>}
       </Player>
       <Player>
         <Role>Pitching</Role>
-        <strong>{pitcher.name}</strong>
+        <strong>{view.pitcher}</strong>
         <Fact>
           {[pitching, `${count} ${count === 1 ? "pitch" : "pitches"}`].filter(Boolean).join(", ")}
         </Fact>
       </Player>
-    </Strip>
+    </>
   );
 };
 

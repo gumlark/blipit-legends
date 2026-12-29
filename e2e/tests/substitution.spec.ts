@@ -9,7 +9,7 @@
  * 5. A pinch runner takes over the base, the lineup slot and nothing else
  * 6. On every screen size all controls can be reached while a decision waits, and then the stats
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   canReach,
@@ -116,8 +116,9 @@ test.describe("Manager Substitution Panel", () => {
     ).toHaveCount(0);
   });
 
-  test("controls and stats can be reached on phones, tablets and low windows", async ({ page }) => {
-    test.setTimeout(150_000);
+  // A slow WebKit resize used to exhaust one shared deadline at different controls.
+  // Keep consecutive resizes within each group and start from the same paused decision.
+  const pausedDecision = async (page: Page) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await loadFixture(
       page,
@@ -126,65 +127,92 @@ test.describe("Manager Substitution Panel", () => {
     );
     const decision = page.getByTestId("manager-decision-panel");
     await expect(decision).toBeVisible({ timeout: 15_000 });
-    // Or its ten seconds run out before a slow machine has tried every size.
+    // Pause before the ten-second decision expires.
     await playbackButton(page).click();
     await expect(decision).toContainText("timer paused");
     await openGameDetails(page);
     const panel = page.getByTestId("substitution-panel");
     const stats = page.getByTestId("log-panel");
     const scoreboard = page.getByTestId("broadcast-scorebug");
+    return { decision, panel, stats, scoreboard };
+  };
 
-    for (const [width, height] of [
-      [390, 664],
-      [375, 553],
-      [320, 568],
-      [390, 844],
-      [640, 360],
-      [852, 393],
-      [915, 412],
-      [932, 430],
-      [1000, 600],
-      [1000, 700],
-      [769, 761],
-      [1023, 768],
-      [820, 1180],
-    ]) {
-      await page.setViewportSize({ width, height });
-      const cut = await scoreboard.evaluate((el) => el.scrollHeight - el.clientHeight);
-      expect(cut, `scoreboard at ${width}x${height}`).toBeLessThanOrEqual(1);
-      if (width > 768) {
-        const shown = await stats.evaluate((el) => el.clientHeight);
-        expect(shown, `height of the stats at ${width}x${height}`).toBeGreaterThan(200);
-      }
-      // A phone shows the two sheets in turn. Exercise each one when it is on top.
-      for (const sheet of [decision, panel]) {
-        if (sheet === panel) {
-          await openClassicPanel(page);
-          await page.getByRole("button", { name: /^substitution$/i }).click();
+  for (const [group, sizes] of [
+    [
+      "portrait phones",
+      [
+        [390, 664],
+        [375, 553],
+        [320, 568],
+        [390, 844],
+      ],
+    ],
+    [
+      "landscape phones",
+      [
+        [640, 360],
+        [852, 393],
+        [915, 412],
+        [932, 430],
+      ],
+    ],
+    [
+      "tablets and low windows",
+      [
+        [1000, 600],
+        [1000, 700],
+        [769, 761],
+        [1023, 768],
+        [820, 1180],
+      ],
+    ],
+  ] as const) {
+    test(`controls and stats can be reached on ${group}`, async ({ page }) => {
+      test.setTimeout(150_000);
+      const { decision, panel, stats, scoreboard } = await pausedDecision(page);
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const cut = await scoreboard.evaluate((el) => el.scrollHeight - el.clientHeight);
+        expect(cut, `scoreboard at ${width}x${height}`).toBeLessThanOrEqual(1);
+        if (width > 768) {
+          const shown = await stats.evaluate((el) => el.clientHeight);
+          expect(shown, `height of the stats at ${width}x${height}`).toBeGreaterThan(200);
         }
-        await expect(sheet).toBeVisible();
-        // Measure the paused sheet in one browser round trip at each size.
-        const controls = sheet.locator("select, button");
-        const targets = await controls.evaluateAll((elements) =>
-          elements.map((el) => {
-            const { width, height } = el.getBoundingClientRect();
-            return { name: el.getAttribute("aria-label") ?? el.textContent, width, height };
-          }),
-        );
-        expect(targets.length).toBeGreaterThan(0);
-        for (const [index, target] of targets.entries()) {
-          const label = `${target.name} at ${width}x${height}`;
-          if (width <= 768) {
-            expect(target.width, `width of ${label}`).toBeGreaterThanOrEqual(44);
-            expect(target.height, `height of ${label}`).toBeGreaterThanOrEqual(44);
+        // A phone shows the two sheets in turn. Exercise each one when it is on top.
+        for (const sheet of [decision, panel]) {
+          if (sheet === panel) {
+            await openClassicPanel(page);
+            await page.getByRole("button", { name: /^substitution$/i }).click();
           }
-          expect(await canReach(controls.nth(index)), label).toBe(true);
+          await expect(sheet).toBeVisible();
+          // Measure the paused sheet in one browser round trip at each size.
+          const controls = sheet.locator("select, button");
+          const targets = await controls.evaluateAll((elements) =>
+            elements.map((el) => {
+              const { width, height } = el.getBoundingClientRect();
+              return { name: el.getAttribute("aria-label") ?? el.textContent, width, height };
+            }),
+          );
+          expect(targets.length).toBeGreaterThan(0);
+          for (const [index, target] of targets.entries()) {
+            const label = `${target.name} at ${width}x${height}`;
+            if (width <= 768) {
+              expect(target.width, `width of ${label}`).toBeGreaterThanOrEqual(44);
+              expect(target.height, `height of ${label}`).toBeGreaterThanOrEqual(44);
+            }
+            expect(await canReach(controls.nth(index)), label).toBe(true);
+          }
         }
+        await page.getByLabel("Close manager").click();
+        await expect(panel).toBeHidden();
       }
-      await page.getByLabel("Close manager").click();
-      await expect(panel).toBeHidden();
-    }
+    });
+  }
 
+  test("the last stats control remains reachable after a decision in low windows", async ({
+    page,
+  }) => {
+    const { decision, stats } = await pausedDecision(page);
     // On low windows nothing of the stats is cut off: the page scrolls to them instead.
     await decision.getByRole("button", { name: "Skip" }).click();
     await expect(decision).toBeHidden();
