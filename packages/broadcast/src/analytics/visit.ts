@@ -1,3 +1,5 @@
+import { setPicture } from "@shared/utils/reportLeaving";
+
 import type { BroadcastEvents, FailureReason, PictureReport } from "./events";
 import { track } from "./events";
 
@@ -36,6 +38,7 @@ const close = (): void => {
   picture = undefined;
   const start = openedAt;
   openedAt = null;
+  setPicture("none");
   if (!counted || start === null) return;
   counted = false;
   track("broadcast_closed", {
@@ -47,6 +50,7 @@ const close = (): void => {
 /** 3D was asked for; its code is about to download. Returns what to call when it is left. */
 export const openVisit = (): (() => void) => {
   close();
+  setPicture("loading");
   openedAt = performance.now();
   counted = false;
   finished = false;
@@ -66,6 +70,7 @@ export const visitDraws = (what: Readonly<PictureReport>): void => {
 export const visitReady = (): number => {
   loading = false;
   if (openedAt === null) return 0;
+  setPicture("shown");
   count();
   return (performance.now() - openedAt) / 1000;
 };
@@ -73,6 +78,7 @@ export const visitReady = (): number => {
 export const visitFailed = (reason: FailureReason): void => {
   loading = false;
   if (openedAt === null) return;
+  setPicture("failed");
   count();
   track("broadcast_failed", { reason, ...picture });
 };
