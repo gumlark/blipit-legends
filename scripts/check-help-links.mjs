@@ -29,6 +29,8 @@ const routes = new Set(
   ].map(([, route]) => `/${route}`),
 );
 routes.add("/");
+// A page of its own, beside the app: src/recover/index.html.
+routes.add("/recover/");
 
 const broken = [];
 const check = (from, href) => {

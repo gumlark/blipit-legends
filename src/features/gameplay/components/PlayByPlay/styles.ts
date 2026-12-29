@@ -1,39 +1,23 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const HeadingRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  text-transform: uppercase;
-  letter-spacing: ${({ theme }) => theme.letterSpacing.widest};
-  color: ${({ theme }) => theme.colors.textSubdued};
+import { SectionHeadingRow } from "../Game/detailHeadings";
+
+export const HeadingRow = styled(SectionHeadingRow)`
   margin-top: ${({ theme }) => theme.spacing.md};
-  margin-bottom: ${({ theme }) => theme.spacing.s6};
-  padding-bottom: ${({ theme }) => theme.spacing.xs};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.borderLog};
-  position: sticky;
-  top: 0;
-  background: ${({ theme }) => theme.colors.bgVoid};
-  z-index: 1;
 `;
 
 export const Toggle = styled.button`
-  position: relative;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   background: none;
-  border: none;
+  border: 1px solid currentColor;
+  border-radius: ${({ theme }) => theme.radii.sm};
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   font-size: ${({ theme }) => theme.fontSizes.label};
   cursor: pointer;
-  padding: 0 ${({ theme }) => theme.spacing.xxs};
-
-  /* A thumb's 44 px around one line of text. */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -${({ theme }) => theme.spacing.lg} 0;
-  }
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
 
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -83,7 +67,7 @@ export const Runs = styled.span`
 `;
 
 export const EmptyState = styled.div`
-  color: ${({ theme }) => theme.colors.textDisabled};
+  color: ${({ theme }) => theme.colors.textLight};
   font-size: ${({ theme }) => theme.fontSizes.label};
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s5};
 `;
@@ -101,7 +85,8 @@ export const Log = styled.div`
 `;
 
 export const GameSeed = styled.div`
-  color: ${({ theme }) => theme.colors.textHint};
+  overflow-wrap: anywhere;
+  color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.label};
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s5};
 `;

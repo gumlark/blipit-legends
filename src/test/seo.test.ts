@@ -8,6 +8,15 @@ const page = new DOMParser().parseFromString(read("src/index.html"), "text/html"
 const meta = (name: string) =>
   page.querySelector(`meta[name="${name}"], meta[property="${name}"]`)?.getAttribute("content");
 
+it("stamps the loaded document and keeps the hosted version lookup fresh", () => {
+  for (const key of ["commit", "channel", "deployment", "branch"])
+    expect(meta(`blipit-${key}`)).toBe(`%VITE_BUILD_${key.toUpperCase()}%`);
+  expect(JSON.parse(read("vercel.json")).headers).toContainEqual({
+    source: "/version.json",
+    headers: [{ key: "Cache-Control", value: "no-store" }],
+  });
+});
+
 it("describes the game in the same words everywhere on the home page", () => {
   const facts = JSON.parse(page.querySelector('script[type="application/ld+json"]')!.textContent!);
   const game = facts["@graph"].find(({ url, genre }: { url: string; genre?: string[] }) =>

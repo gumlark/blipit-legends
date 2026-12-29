@@ -1,8 +1,9 @@
 import type { ScoreboardFeed, TeamLook } from "@blipit/scene3d/renderer/types";
+import { showBefore } from "@blipit/scene3d/timeline/shows";
 import type { State } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 
-import { sponsorOf } from "../../booth/writer/commercials";
+import { gameOf, sponsorOf } from "../../booth/writer/commercials";
 import {
   battingLine,
   battingStat,
@@ -43,6 +44,7 @@ export const scoreboardFeed = (
     strikes: state.strikes,
     outs: state.outs,
     commercial: sponsorOf(state),
+    show: showBefore(gameOf(state), state.inning, state.atBat as 0 | 1),
     stats: {
       runs: [runs(0), runs(1)],
       hits: byTeam((team) => hits.filter((hit) => hit.team === team).length),

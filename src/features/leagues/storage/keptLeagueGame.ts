@@ -70,6 +70,16 @@ export type SavedLeagueGame =
   /** The player keeps what was played since the save. */
   | { status: "declined" };
 
+interface Position {
+  inning: number;
+  pitch: number;
+}
+
+interface OpenLeagueSaveOptions {
+  signal: AbortSignal;
+  confirmRewind: (current: Position, saved: Position) => Promise<boolean>;
+}
+
 /**
  * Lets a league game go on from a save that was made during it, so that its result counts. Asks
  * first when that loses something.
@@ -78,7 +88,7 @@ export type SavedLeagueGame =
  */
 export const continueLeagueGameFromSave = async (
   save: SaveRecord,
-  signal: AbortSignal,
+  { signal, confirmRewind }: OpenLeagueSaveOptions,
 ): Promise<SavedLeagueGame> => {
   const { seed, setup, stateSnapshot } = save;
   const id = leagueGameIdOfSave(save);
@@ -103,16 +113,24 @@ export const continueLeagueGameFromSave = async (
   };
   const kept = readSeasonGameProgress(id);
   if (kept && pitchOf(kept) > pitchOf(progress)) {
-    const goBack = window.confirm(
-      `You have played this league game further, up to inning ${kept.stateSnapshot.state.inning}. ` +
-        `Loading this save takes it back to inning ${stateSnapshot.state.inning}. Continue?`,
+    const goBack = await confirmRewind(
+      { inning: kept.stateSnapshot.state.inning, pitch: pitchOf(kept) },
+      { inning: stateSnapshot.state.inning, pitch: pitchOf(progress) },
     );
+    signal.throwIfAborted();
     if (!goBack) return { status: "declined" };
   }
   // A failed physics download must not rewind a season to the chosen save.
   const { loadGameEngine } = await import("@feat/gameplay/engineAdapter");
   if (!(await loadGameEngine()).requiresPhysics) throw new Error("Game physics is unavailable");
   const { carryOverLeagueChoice } = await import("@feat/gameplay/engineAdapter/carryOverSaves");
+  signal.throwIfAborted();
+  // Never discard more than the player agreed to if another tab played on meanwhile.
+  const latest = readSeasonGameProgress(id);
+  const approvedPitch = kept ? Math.max(pitchOf(kept), pitchOf(progress)) : pitchOf(progress);
+  if (latest && pitchOf(latest) > approvedPitch) {
+    throw new Error("League game progress changed while opening the save");
+  }
   if (!(await carryOverLeagueChoice(db, progress, signal)))
     throw new Error("The selected league save could not be opened");
   return { status: "continued", seasonGameId: id };

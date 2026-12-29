@@ -45,3 +45,32 @@ export const capsActs = (duration: number): CapsActs => {
     reveal,
   };
 };
+
+/** When each part of the clap-along starts, in seconds. */
+export interface ClapActs {
+  /** The organ and the hands begin; before this is the title card. */
+  start: number;
+  /** Time to thank everybody. */
+  thanks: number;
+}
+
+export const clapActs = (duration: number): ClapActs => ({
+  start: stretch(duration, 0.5, 1.4, 2.2),
+  thanks: duration - stretch(duration, 0.6, 1.2, 2),
+});
+
+/** When each part of the noise meter starts, in seconds. */
+export interface MeterActs {
+  /** The needle starts to climb; before this is the title card. */
+  start: number;
+  /** The needle has sagged, and the crowd is asked again. */
+  again: number;
+  /** The needle is as high as it goes. */
+  top: number;
+}
+
+export const meterActs = (duration: number): MeterActs => {
+  const start = stretch(duration, 0.5, 1.4, 2.4);
+  const top = duration - stretch(duration, 1, 2, 3.6);
+  return { start, again: start + (top - start) * 0.55, top };
+};
