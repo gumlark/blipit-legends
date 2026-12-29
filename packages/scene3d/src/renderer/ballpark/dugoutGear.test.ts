@@ -1,7 +1,9 @@
-import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { Color, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { battingHelmet, benchTowel, mitt, towel } from "./dugoutGear";
+import { STATIONS } from "../cameras/stations";
+import { battingHelmet, benchTowel, mitt, mittYaw, towel } from "./dugoutGear";
+import { DUGOUT, dugoutCentre, offsetPoint } from "./layout";
 import { MeshBuilder } from "./meshBuilder";
 
 describe("gear behind the batter", () => {
@@ -94,6 +96,74 @@ describe("gear behind the batter", () => {
     expect(geometry.index!.count / 3).toBeLessThanOrEqual(296);
     geometry.dispose();
     glove.material.dispose();
+  });
+
+  it.each([0, 1] as const)("shows the pocket from across the field in dugout %i", (team) => {
+    const shelf = offsetPoint(dugoutCentre(team), DUGOUT.back - 0.16);
+    const camera = new Vector3().fromArray(team === 0 ? STATIONS.low_first : STATIONS.low_third);
+    const origin = [shelf[0], 1.49, shelf[1]] as const;
+    const base = new Vector3(...origin);
+    for (const turn of [0, 0.5, 1]) {
+      const mesh = new MeshBuilder();
+      mitt(mesh, origin, mittYaw(origin, turn));
+      const geometry = mesh.build();
+      const glove = new Mesh(geometry, new MeshBasicMaterial());
+      const fromField = (height: number) => {
+        const target = base.clone().add(new Vector3(0, height, 0));
+        const direction = target.sub(camera).normalize();
+        return new Raycaster(camera, direction).intersectObject(glove)[0]!;
+      };
+      const heel = fromField(0.03);
+      const pocket = fromField(0.076);
+      expect(pocket.distance - heel.distance).toBeGreaterThan(0.075);
+      expect(pocket.face!.normal.dot(camera.clone().sub(base).normalize())).toBeGreaterThan(0);
+      geometry.dispose();
+      glove.material.dispose();
+    }
+  });
+
+  it("leaves openings beside the web and separates the thumb from the curled fingers", () => {
+    const mesh = new MeshBuilder();
+    mitt(mesh, [0, 0, 0], 0);
+    const geometry = mesh.build();
+    const glove = new Mesh(geometry, new MeshBasicMaterial());
+    const at = (x: number, y: number) =>
+      new Raycaster(new Vector3(x, y, 1), new Vector3(0, 0, -1)).intersectObject(glove)[0];
+    // Across the sloping web from the index finger to the thumb.
+    expect(at(0.008, 0.132)).toBeDefined();
+    expect(at(0.035, 0.116)).toBeUndefined();
+    expect(at(0.049, 0.108)).toBeDefined();
+    expect(at(0.064, 0.1)).toBeUndefined();
+    expect(at(0.102, 0.09)).toBeDefined();
+    expect(at(-0.105, 0.11)!.point.z - at(-0.049, 0.16)!.point.z).toBeGreaterThan(0.04);
+    geometry.dispose();
+    glove.material.dispose();
+  });
+
+  it("varies the leather while keeping the creases darker and the glove on the shelf", () => {
+    const hides = new Set<string>();
+    for (const tone of [0.1, 0.5, 0.9]) {
+      const mesh = new MeshBuilder();
+      mitt(mesh, [0, 0, 0], 0, tone);
+      const geometry = mesh.build();
+      geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox!;
+      expect(min.y).toBeCloseTo(0, 5);
+      expect(max.x - min.x).toBeGreaterThan(0.24);
+      expect(max.y).toBeLessThan(0.2);
+      const glove = new Mesh(geometry, new MeshBasicMaterial());
+      const colorAt = (height: number) => {
+        const ray = new Raycaster(new Vector3(0, height, 1), new Vector3(0, 0, -1));
+        const hit = ray.intersectObject(glove)[0]!;
+        return new Color().fromBufferAttribute(geometry.getAttribute("color"), hit.face!.a);
+      };
+      const hide = colorAt(0.02);
+      hides.add(hide.getHexString());
+      expect(colorAt(0.076).r).toBeLessThan(hide.r);
+      geometry.dispose();
+      glove.material.dispose();
+    }
+    expect(hides.size).toBe(3);
   });
 
   it("rounds the towel lip and keeps the coil visible above the recessed cloth", () => {
