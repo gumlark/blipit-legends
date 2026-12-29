@@ -1,6 +1,7 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { isAtFence, isFair, isOnDirt, isPastFence } from "@blipit/scene3d/field/surface";
+import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import type { BallSegment, Cue, SoundId } from "@blipit/scene3d/timeline/types";
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
@@ -14,6 +15,8 @@ const LOUDNESS = { from: 0.15, to: 0.75 } as const;
 const LIES = 0.15;
 /** Metres a second along the ground at which no ball stops by itself. */
 const STILL_FAST = 5;
+/** Metres from the wall beside the field: close enough to be stopped by it, and still on its dirt. */
+const BESIDE_WALL = { stops: 3, dirt: 4.6 } as const;
 /** Somebody up there mostly gets a hand on it first. */
 const IN_THE_SEATS = 0.6;
 /** Seconds after the crack from which on it is heard in full: a thud before that makes it hollow. */
@@ -49,9 +52,11 @@ const hits = (
   if (isAtFence(at, y) && turns(leg, next)) return { sound: "wall", speed: along };
   if (isDown) {
     // Only a wall stops a fast one that dead, in front of the seats beside the field.
-    if (next.kind === "dead" && !isFair(at) && along > STILL_FAST)
+    const toWall = isFair(at) ? Infinity : distanceToWall(x, z);
+    if (next.kind === "dead" && toWall < BESIDE_WALL.stops && along > STILL_FAST)
       return { sound: "wall", speed: along };
-    return { sound: isOnDirt(at) ? "dirt" : "grass", speed: Math.max(0, -dy) };
+    const isDirt = isOnDirt(at) || toWall < BESIDE_WALL.dirt;
+    return { sound: isDirt ? "dirt" : "grass", speed: Math.max(0, -dy) };
   }
   return next.kind === "dead" ? { sound: "seats", speed: Math.hypot(along, dy) } : null;
 };

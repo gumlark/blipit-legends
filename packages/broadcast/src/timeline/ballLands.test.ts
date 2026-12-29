@@ -1,5 +1,6 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { isOnDirt } from "@blipit/scene3d/field/surface";
+import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
@@ -13,6 +14,13 @@ const HIT = 10;
 const BAT: Vec3 = [0, 1, 0];
 const lies = (t0: number, at: Vec3): BallSegment => ({ t0, t1: 99, kind: "dead", at });
 const soundsOf = (...ball: BallSegment[]) => ballLands(ball, HIT);
+
+/** On the ground beside first base, so many metres in from the wall. */
+const onFoulSide = (metres: number): Vec3 => {
+  const x = Array.from({ length: 600 }, (_, i) => 15 + i / 20).find((far) => distanceToWall(far, 0) < metres)!; // prettier-ignore
+  return [x, 0.04, 0];
+};
+const further = ([x, y, z]: Vec3): Vec3 => [x + 2, y, z];
 
 describe("a ball that comes down", () => {
   it("thuds on the grass at every bounce, softer each time, and not while it rolls", () => {
@@ -60,12 +68,22 @@ describe("a ball that comes down", () => {
   });
 
   it("bangs off the wall beside the field when a fast foul stops there, not when it rolls out", () => {
-    const by: Vec3 = [30, 0.04, 4];
-    const rolls = (from: Vec3, t1: number) => ({ ...fly(11, t1, from, by), accel: [0, 0, 0] }) as BallSegment; // prettier-ignore
+    const by = onFoulSide(0.5);
+    const rolls = (from: Vec3, t1: number, to = by) => ({ ...fly(11, t1, from, to), accel: [0, 0, 0] }) as BallSegment; // prettier-ignore
     const first: Vec3 = [12, 0.04, 1];
     const to = (t: number) => soundsOf(fly(HIT, 11, BAT, first), rolls(first, t), lies(t, by));
     expect(to(12.2).map(({ sound }) => sound)).toEqual(["grass", "wall"]);
     expect(to(30)).toHaveLength(1);
+    // No wall anywhere near: it was only drawn up to there.
+    const open = onFoulSide(10);
+    expect(soundsOf(fly(HIT, 11, BAT, first), rolls(first, 11.6, open), lies(11.6, open))).toHaveLength(1); // prettier-ignore
+  });
+
+  it("knows the dirt along the wall beside the field", () => {
+    const [near, far] = [onFoulSide(3), onFoulSide(8)].map(
+      (at) => soundsOf(fly(HIT, 13, BAT, at), fly(13, 13.4, at, further(at)))[0]!.sound,
+    );
+    expect([near, far]).toEqual(["dirt", "grass"]);
   });
 
   it("knocks once beyond the fence, also when the ball goes on from there", () => {
