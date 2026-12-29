@@ -37,7 +37,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Decided:** Rapier decides everything it can, the ball's path included, with as few formulas of our own as possible. The owner sees both ways side by side before the ball is swapped (18.36, then 18.41).
 - **Replaces:** The first recommendation, in which Rapier only finds what the ball touches and our formulas move it. It rested on cost. A new measurement showed that the cost came from very small steps, and that 50 steps a second are enough once the ball may spin fast.
 - **Our own small build of Rapier (18.40):** Approved, because the JavaScript package doesn't pass on the switch for fast spin. Dropped again once it does. Turned down: many small steps instead, which made a skipped game several seconds slower.
-- **Which new plays, and in which order:** All three, together with bat on ball first: a ball off a base (18.42), a comebacker off the pitcher (18.43) and a throw that hits a runner (18.44). Then walls (18.45), then mitts, tags and bodies (18.46).
+- **The owner's answer to the trial (18.36):** They saw six balls side by side on 2026-12-29, liked the one off the wall best, and said to keep it coming. So the ball gets swapped (18.41).
+- **One shared branch, `next`:** The owner asked for it, because this work goes to the root of the game. All Rapier pull requests go into it, it has a preview, and nothing goes from it to `master` without the owner's word.
+- **The order after the ball:** A ball off a base (18.42), walls, fences and the net (18.45), then bats and gloves (18.37, 18.46), a comebacker (18.43), a throw that hits a runner (18.44), and balls off helmets, masks and faces (18.49). Then players as characters (18.47). **Replaces** the order of the same afternoon, in which bat on ball and all three new plays came before the walls. Reason: the owner asked for bases, fences and the net as part of the next work, and then bats and gloves.
+- **The net (18.45):** The owner wants the net of today's big-league parks, high and soft, so that it gives and the ball rolls down. **Settled by us:** a simple shape decides where the ball goes, and the soft net is for the picture. The trial showed that a soft body's answer changes with the length of a step, so it can't decide plays. It moved here from 13.52, which keeps flags and cloth.
+- **Heads and faces (18.49):** The owner wants the ball to be able to hit them. **Our reading:** without blood or serious injuries, since the game is for everybody. Injuries that keep a player out would need a yes of their own.
+- **What the trial left open:** Wind, how many steps the ground needs, and how far hard ground balls really roll. No published measurement was found, and three plays timed from video are too few. All three are in 18.41.
 - **Leagues in progress get the new physics,** as with earlier engine updates. Turned down: keeping old seasons on the old physics.
 - **Two worlds, not one** (a technical decision of the reviewers, explained to the owner, who had asked for one world)**:** The world that decides plays is apart from the picture's world for hair, nets and cloth. Otherwise hair could change an out, and a skipped game would have to work out hair.
 - **Every ball is one definition (18.39):** The owner wants a kickball or a bowling ball to be simple, for a funky home run derby one day (27.18). The general parts stay apart from the rules of baseball, so that they can move to the studio's shared packages when this is done. Nothing moves now.
@@ -49,8 +54,9 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 - **Asked:** Whether the physics can move to a worker. Then, separately: a simulation that is stopped should stop where it is, for one game, a week or up to the playoffs, instead of finishing the game in progress.
 - **Decided:** Whole skipped games run in one worker. A stopped game stays in the league at its inning and score. Going on later gives the same result as never stopping.
-- **Turned down:** Moving the physics of watched games as well. A swing needs its answer at once. It can become a story of its own if measuring shows that it helps.
+- **Turned down:** Moving the physics of watched games as well. A swing needs its answer at once. That became 18.50, with that limit.
 - **Order:** 19.46 is for later and comes after 18.38, because the worker decides how a game is stopped.
+- **Watched and managed games (18.50):** The owner asked how a live game can use the same worker, and saw the catch: the next play can't be worked out ahead when somebody manages or bats. **Decided:** the worker waits at every question to the manager. **Turned down:** working out both answers in advance, or working ahead and throwing it away, because a play that never happened could leak into a save or the picture. The moment of contact when you bat yourself stays on the page.
 
 ## Playing it yourself
 

@@ -1,6 +1,6 @@
 # Legends 3.x handoff for Claude
 
-Updated 2026-12-29, 4:15 PM Eastern (21:15 UTC). Start here. Why each story is the way it is, and what was turned down, is in [backlog-decisions.md](../_bmad-output/planning-artifacts/backlog-decisions.md). Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production is 3.6.0 (`c5ef65376`), live since about 20:19 UTC. Staging has everything on `master`, which also holds #683 and #677. Change this file in small documents-only pull requests. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
+Updated 2026-12-29, 5:20 PM Eastern (22:20 UTC). Start here. Why each story is the way it is, and what was turned down, is in [backlog-decisions.md](../_bmad-output/planning-artifacts/backlog-decisions.md). Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production is 3.7.0, live since about 22:10 UTC. Staging has everything on `master`. Change this file in small documents-only pull requests. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
 
 **[BMAD review map](../_bmad-output/planning-artifacts/3x-review.md) · [Story acceptance criteria](../_bmad-output/planning-artifacts/epics.md#epic-25-a-first-game-and-a-season-players-can-trust) · [Sprint status](../_bmad-output/implementation-artifacts/sprint-status.yaml) · [Source checkpoints](../_bmad-output/planning-artifacts/league-and-staging-qa.md#source-checkpoints-and-reproduction-protocol)**
 
@@ -38,15 +38,18 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then hair that looks finer and moves (13.38), then new hair and beards once for every player on a device and for the demo teams (21.26, for the next version), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 
-**Batting practice** (27.14) and the new home page (24.11) are in `master` (PR 677) and go out with the next release. Next come the scene without cuts and the basket of balls (27.19, PR 688), and on top of it a swipe up or down for an uppercut or a chop (27.20), whose design the owner has approved (PR 689). Aiming left and right (27.21) and hard swings (27.22) wait for the jointed bat in the Rapier world. Pitching practice (27.15) follows in a pull request of its own; batting doesn't wait for it. After that come the real games (27.1, 27.2, 27.4 to 27.7). Practice has pages of its own, so no real game changes, and it doesn't wait for 18.7. The owner chose the controls: tap as the ball arrives to bat ("Time it"), draw the pitch's line to throw ("Draw it").
+**Batting practice** (27.14) and the new home page (24.11) are live with 3.7.0 (PR 677), and so are the scene without cuts and the basket of balls (27.19, PR 688). Next comes a swipe up or down for an uppercut or a chop (27.20), whose design the owner has approved (PR 689). Aiming left and right (27.21) and hard swings (27.22) wait for the jointed bat in the Rapier world. Pitching practice (27.15) follows in a pull request of its own; batting doesn't wait for it. After that come the real games (27.1, 27.2, 27.4 to 27.7). Practice has pages of its own, so no real game changes, and it doesn't wait for 18.7. The owner chose the controls: tap as the ball arrives to bat ("Time it"), draw the pitch's line to throw ("Draw it").
 
-**One Rapier world** ([plan](../_bmad-output/planning-artifacts/one-physics-world/brief.md), PR 685, merged). The owner's direction of 2026-12-29: Rapier decides everything it can. Work may start now on branches stacked on the pull request that each step really needs, and reaches master after PR 684 and the follow-ups to batting practice. The owner is Switch to the new engine where nothing else is said. In this order:
+**One Rapier world** ([plan](../_bmad-output/planning-artifacts/one-physics-world/brief.md)). The owner's direction of 2026-12-29: Rapier decides everything it can. The owner saw the ball in Rapier next to today's and said to keep it coming. All of it goes into the shared branch `next` ([#695](https://github.com/gumlark/blipit-legends/pull/695), with a preview), and **nothing goes from `next` to `master` without the owner's word**. Start from `next`, and open pull requests against it. The owner is Switch to the new engine where nothing else is said. In this order:
 
-1. Hair that follows movement and wind (13.51, Let players customize faces and beards), and next to it skipped games in a worker (18.38).
-2. One definition for each thing (18.39), our own small build of Rapier (18.40), and the same game on every device (26.1).
-3. The trial of Rapier moving the ball (18.36). The owner sees it side by side before anything is swapped. If yes, the swap is a release of its own (18.41).
-4. Bat on ball in the shared world (18.37), then one new play per release: a ball off a base (18.42), a comebacker off the pitcher (18.43), a throw that hits a runner (18.44).
-5. Later: walls (18.45), mitts, tags and bodies (18.46), players as Rapier characters (18.47), nets and flags (13.52).
+1. Being built: the trial and our own build of Rapier (18.36, 18.40, [#693](https://github.com/gumlark/blipit-legends/pull/693)), one Rapier everywhere ([#700](https://github.com/gumlark/blipit-legends/pull/700)), skipped games in a worker (18.38, [#697](https://github.com/gumlark/blipit-legends/pull/697)), and hair that follows movement and wind (13.51, [#691](https://github.com/gumlark/blipit-legends/pull/691), Let players customize faces and beards; joins `next` after #684).
+2. Rapier moves the ball in games (18.41), with one definition for each thing (18.39) and the same game on every device (26.1).
+3. A ball off a base (18.42), then walls, back fences, the backstop and the high, soft net (18.45).
+4. Bats (18.37), then gloves, tags and bodies (18.46).
+5. A comebacker off the pitcher (18.43), a throw that hits a runner (18.44), balls off helmets, masks and faces (18.49).
+6. Players as Rapier characters (18.47), then flags and cloth (13.52).
+
+After step 2, next to the others: watched and managed games in the worker (18.50). It never works out a play before the manager has decided.
 
 For later or as research: jointed players (18.48), dirt that reacts (13.53), the fans' own world (13.54), a funky home run derby (27.18). The Rapier skill and its reviewer are in (22.29, PR 686), with corrections in PR 687.
 
@@ -70,13 +73,13 @@ Reviewed and tested work may merge to staging. Every release after 3.4.0 needs i
 
 ## Open pull requests
 
-Last looked at on GitHub at 21:05 UTC on 2026-12-29. In this order:
+Last looked at on GitHub at 22:15 UTC on 2026-12-29. Into `master`, in this order:
 
-1. [#684](https://github.com/gumlark/blipit-legends/pull/684), a draft, after the next release: each pitcher's own form, a livelier catcher, dust (13.31), richer nights, faces, and devices last used before March 17. A review of `b9567b1f8` found two causes of failing tests, in the way round the mats and in the moved bench seats. A new commit is awaited.
-2. [#688](https://github.com/gumlark/blipit-legends/pull/688), ready: practice without cuts between pitches (27.19).
-3. [#689](https://github.com/gumlark/blipit-legends/pull/689), a draft, documents only: the plan for swings shaped by a swipe (27.20 to 27.22).
+1. [#684](https://github.com/gumlark/blipit-legends/pull/684), ready and reviewed: each pitcher's own form (12.30), nobody runs through anybody (12.33), a livelier catcher, dust (13.31), richer nights, faces, a crash report to copy (24.14), and devices last used before March 17.
+2. Drafts for batting practice: [#698](https://github.com/gumlark/blipit-legends/pull/698) (the pitcher's arms after a foul), [#694](https://github.com/gumlark/blipit-legends/pull/694) (a catcher throws him more balls), [#699](https://github.com/gumlark/blipit-legends/pull/699) (the net no longer makes the bat sound hollow).
+3. Drafts: [#696](https://github.com/gumlark/blipit-legends/pull/696) (hair on the shirt far from the middle of the park), [#701](https://github.com/gumlark/blipit-legends/pull/701) (a release doesn't repeat checks), [#689](https://github.com/gumlark/blipit-legends/pull/689) (documents only, the plan for swings shaped by a swipe, 27.20 to 27.22).
 
-[#677](https://github.com/gumlark/blipit-legends/pull/677), batting practice and the new home page, merged at 20:59 UTC, and the backlog (#611) at 21:02 UTC. The next release is cut from there. Nothing with a change note merges between the cut and that release.
+Into `next`: #693, #700, #697, and #691 once #684 is in.
 
 [#683](https://github.com/gumlark/blipit-legends/pull/683) merged at 20:25 UTC with the grounds crew (13.24), the weather (13.26), more lines for Jim and faster hair. #685, #686 and #687, the one-world plan and the Rapier skill, are in too.
 
