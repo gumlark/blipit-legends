@@ -108,6 +108,14 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
+  worker: {
+    // Skipped games run in a worker. Named and split like the page's code, its physics comes out as
+    // the same file, so that a device downloads and keeps it once.
+    format: "es",
+    rollupOptions: {
+      output: { topLevelVar: true, chunkFileNames: (chunk) => chunkFileName(chunk, startup) },
+    },
+  },
   resolve: {
     alias: {
       "@storage": path.resolve(__dirname, "src/storage"),
