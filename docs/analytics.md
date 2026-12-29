@@ -160,7 +160,15 @@ Google Analytics was used until December 2026. Its old numbers are still there; 
 
 ## PostHog SDK migration
 
-[Story 22.24](../_bmad-output/planning-artifacts/epics.md#story-2224-send-legends-events-through-the-official-posthog-sdk) is P1. This section describes the planned migration and the evidence required to close it.
+[Story 22.24](../_bmad-output/planning-artifacts/epics.md#story-2224-send-legends-events-through-the-official-posthog-sdk) is P1. The release checks below remain open until verified on both production and staging hosts.
+
+### How delivery works
+
+The game and help site load one memory-only `posthog-js` client from `src/features/recording/client.ts`. The public visits script still decides which visits qualify and prepares the anonymous tab and date fields. It queues up to 100 events while the SDK loads. It has no network fallback. A blocked SDK can cost a visit, including a quick exit before load.
+
+The router and static help topics supply public route templates. Each accepted `$pageview` gets one `$pageleave` on route change or page hide. A restored page gets a fresh view. Exits retain the SDK pageview reference, duration and available scroll percentages. The filter replaces the previous path with the matching template. Document-level `$web_vitals` reports keep only numeric FCP, LCP, CLS and INP values against the initial view. Browser support and interactions determine which measurements are available.
+
+Recording uses this same client. Only a production player who agrees can load the recorder. The SDK adds its own proxy metadata. Tests use synthetic data and intercept delivery before checking the decoded events.
 
 ### Baseline on 3.2.0
 

@@ -6,7 +6,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { startRecorder, stopRecorder } from "./recorder";
 
 vi.mock("posthog-js/dist/posthog-recorder", () => ({}));
-vi.mock("posthog-js/dist/extension-bundles", () => ({ SessionReplayExtensions: {} }));
+vi.mock("posthog-js/dist/web-vitals", () => ({}));
+vi.mock("posthog-js/dist/extension-bundles", () => ({
+  SessionReplayExtensions: {},
+  AnalyticsExtensions: { webVitalsAutocapture: vi.fn() },
+}));
 vi.mock("posthog-js/dist/module.slim.no-external", () => ({
   default: {
     __loaded: false,
@@ -20,6 +24,7 @@ vi.mock("posthog-js/dist/module.slim.no-external", () => ({
 }));
 
 const reporter = {
+  environment: "production",
   answer: "yes",
   visit: "visit",
   tabId: "tab",
@@ -72,7 +77,7 @@ it("moves the recorder to the new tab and session without starting another recor
   expect(posthog.startSessionRecording).not.toHaveBeenCalled();
 });
 
-it("sends only recordings, with the route instead of the address", () => {
+it("blocks unsolicited captures and uses a template for recording URLs", () => {
   sendPageView("/teams/:teamId/edit");
   const send = settings().before_send as (event: object | null) => object | null;
   expect(send({ event: "$pageview", properties: {} })).toBeNull();

@@ -10,9 +10,17 @@ import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blip
 export type EventValue = string | number | boolean;
 export type EventParams = Record<string, EventValue>;
 
+export type VisitEvent = {
+  event: string;
+  distinct_id: string;
+  properties: Record<string, unknown> & { $session_id: string; $pathname: string };
+};
+
 /** What `public/visits.js` offers the game. */
 export interface Reporter {
   (name: string, params: object, page: string): void;
+  attach?: (capture: (event: VisitEvent) => void) => void;
+  onForget?: () => void;
   environment: "production" | "staging" | "preview";
   /** Test visits never load recording or Vercel Analytics. */
   isTest?: boolean;
@@ -75,13 +83,27 @@ const schedule = (): void => {
   else window.setTimeout(flush, 0);
 };
 
+/** Start the same SDK for a game or a static help page. Recorder code stays opt-in. */
+export const connectAnalytics = (): void => {
+  const report = window.blipitReport;
+  if (!report?.attach) return;
+  report.onForget = () => {
+    waiting = [];
+  };
+  window.addEventListener("pagehide", flush);
+  void import("@feat/recording/client")
+    .then(({ connect }) => connect(report))
+    .catch(() => undefined); // A blocked or missing chunk cannot stop play.
+};
+
 const allowed = ([, value]: [string, EventValue]): boolean =>
   typeof value === "string"
     ? CODE.test(value)
     : typeof value === "boolean" || Number.isFinite(value);
 
 const send = (name: string, params: EventParams): void => {
-  if (typeof window.blipitReport !== "function" || !navigator.onLine) return;
+  const report = window.blipitReport;
+  if (typeof report !== "function" || !navigator.onLine || report.canSend?.() === false) return;
   const count = sent.get(name) ?? 0;
   if (count >= MOST_PER_NAME) return;
   sent.set(name, count + 1);

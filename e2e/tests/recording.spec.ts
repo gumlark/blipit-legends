@@ -51,7 +51,14 @@ test(
       Object.defineProperty(navigator, "userAgent", { get: () => agent });
       const visit = "01a29f87-3900-7c18-a214-dc5db859a1be";
       const project = { token: "phc_test", server };
-      const reporter = { answer: "yes", tabId: visit, visit, project, follow() {} };
+      const reporter = {
+        environment: "production",
+        answer: "yes",
+        tabId: visit,
+        visit,
+        project,
+        follow() {},
+      };
       Object.assign(window, { blipitReport: Object.assign(() => {}, reporter) });
     }, SERVER);
 

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import type { Reporter } from "./analytics";
+import type { Reporter, VisitEvent } from "./analytics";
 
 const SOURCE = readFileSync(path.resolve(process.cwd(), "public/visits.js"), "utf8").replace(
   /const PROJECT = ".*";/,
@@ -14,22 +14,15 @@ const EDGE = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0 Safari/537.36 Edg/143.0
 
 const STAMP = { version: "1.2.0", sha: "abc1234" };
 
-interface Sent {
-  api_key: string;
-  event: string;
-  distinct_id: string;
-  properties: Record<string, unknown>;
-}
-
 /** Runs the file as a page of `url` would. */
 const visit = (
   url: string,
   navigator: object = {},
   referrer = "",
-  { parent = {}, load = "navigate", standalone = false, helpRoute = "/help/" } = {},
+  { parent = {}, load = "navigate", standalone = false, helpRoute = "/help/", connect = true } = {},
 ) => {
   const isHelp = new URL(url).pathname.startsWith("/help");
-  const sendBeacon = vi.fn((_server: string, _body: string) => true);
+  const capture = vi.fn<(item: VisitEvent) => void>();
   const page: {
     parent: object;
     matchMedia: unknown;
@@ -49,7 +42,6 @@ const visit = (
   };
   const browser = {
     userAgent: IPHONE,
-    sendBeacon,
     onLine: true,
     globalPrivacyControl: false,
     doNotTrack: "0",
@@ -69,8 +61,9 @@ const visit = (
     "localStorage",
     SOURCE,
   )(page, new URL(url), browser, document, { getEntriesByType: () => [{ type: load }] }, kept);
-  const sent = () => sendBeacon.mock.calls.map(([, body]) => JSON.parse(body) as Sent);
-  return { page, browser, sendBeacon, sent, cookies, kept };
+  if (connect) page.blipitReport?.attach?.(capture);
+  const sent = () => capture.mock.calls.map(([event]) => event);
+  return { page, browser, capture, sent, cookies, kept };
 };
 
 afterEach(() => {
@@ -90,10 +83,21 @@ it.each([
   ["Global Privacy Control", "https://blipit.net/help/?count=test", { globalPrivacyControl: true }],
   ["Do Not Track", "https://blipit.net/help/?count=test", { doNotTrack: "1" }],
 ])("reports nothing to either provider for %s from %s", (_why, url, navigator) => {
-  const { page, sendBeacon } = visit(url, navigator);
+  const { page, capture } = visit(url, navigator);
   expect(page.blipitReport).toBeUndefined();
-  expect(sendBeacon).not.toHaveBeenCalled();
+  expect(capture).not.toHaveBeenCalled();
   expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toBeNull();
+});
+
+it("discards help events when consent changes before the SDK loads", () => {
+  const { page, capture, sent } = visit("https://blipit.net/help/", {}, "", { connect: false });
+  const report = page.blipitReport!;
+  report.setAnswer("off");
+  report.setAnswer("no");
+  report.attach!(capture);
+  expect(sent()).toEqual([]);
+  report("$pageview", {}, "/help/");
+  expect(sent()).toHaveLength(1);
 });
 
 const ROBOT = { webdriver: true };
@@ -113,9 +117,9 @@ it.each([
   ["?count=off", `${LIVE}?count=off`, {}],
   ["?count=off on staging", `${STAGING}?count=off`, {}],
 ])("leaves %s out of PostHog and Vercel Analytics", (_what, url, navigator) => {
-  const { page, sendBeacon } = visit(url, navigator);
+  const { page, capture } = visit(url, navigator);
   expect(page.blipitReport).toBeUndefined();
-  expect(sendBeacon).not.toHaveBeenCalled();
+  expect(capture).not.toHaveBeenCalled();
   expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toBeNull();
 });
 
@@ -159,7 +163,7 @@ it("still follows ?count when the browser keeps nothing", () => {
 });
 
 it("sends what happened with the page, the kind of device and a random visit", () => {
-  const { page, sendBeacon, sent } = visit(
+  const { page, sent } = visit(
     "https://blipit.net/teams/ct_1/edit?utm_source=gumlark&utm_campaign=me@example.com",
     {},
     "https://www.example.com/private?name=x",
@@ -167,9 +171,12 @@ it("sends what happened with the page, the kind of device and a random visit", (
   expect(sent()).toEqual([]);
   page.blipitReport!("$pageview", {}, "/teams/:teamId/edit");
   page.blipitReport!("game_started", { view: "classic" }, "/teams/:teamId/edit");
-  expect(sendBeacon.mock.calls[0][0]).toBe("https://e.gumlark.com/i/v0/e/");
+  expect(page.blipitReport!.project).toEqual({
+    token: "phc_test",
+    server: "https://e.gumlark.com",
+  });
   const [, started] = sent();
-  expect(started).toMatchObject({ api_key: "phc_test", event: "game_started" });
+  expect(started).toMatchObject({ event: "game_started" });
   expect(started.distinct_id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-/);
   expect(started.properties).toEqual({
     view: "classic",
@@ -348,7 +355,7 @@ it.each([{ onLine: false }, { globalPrivacyControl: true }, { doNotTrack: "1" }]
 it("hands the recorder the new tab id before the first event at 24 hours", () => {
   vi.useFakeTimers();
   const began = Date.now();
-  const { page, sent, sendBeacon } = visit(HOME);
+  const { page, sent, capture } = visit(HOME);
   const report = page.blipitReport!;
   report.setAnswer("yes");
   const original = report.tabId;
@@ -369,7 +376,7 @@ it("hands the recorder the new tab id before the first event at 24 hours", () =>
   report("three", {}, "/");
   expect(report.tabId).not.toBe(original);
   expect(rollover).toHaveBeenCalledExactlyOnceWith(report.tabId);
-  expect(rollover.mock.invocationCallOrder[0]).toBeLessThan(sendBeacon.mock.invocationCallOrder[1]);
+  expect(rollover.mock.invocationCallOrder[0]).toBeLessThan(capture.mock.invocationCallOrder[1]);
   for (const event of sent().slice(1)) {
     expect(event).toMatchObject({
       distinct_id: report.tabId,

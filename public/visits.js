@@ -369,11 +369,19 @@
     visit ??= newVisit();
     tabId = visit;
   };
+  // The help document can report its page before its module has loaded.
+  // Keep only a short queue in memory and recheck permission when draining it.
+  let capture;
+  const pending = [];
   const report = (event, details, path) => {
     // Events can wait in the game's idle queue. Check again at the point of delivery.
     if (!canSend()) return;
     const page = pageOf(path);
     if (!page) return;
+    if (!capture) {
+      if (pending.length < 100) pending.push([event, details, page]);
+      return;
+    }
     const session = report.visit;
     if (mayRemember && !facts) {
       try {
@@ -395,14 +403,12 @@
       properties.came_from = nextFrom;
       nextFrom = "game"; // Only the game opens more than one page in a load.
     }
-    const body = JSON.stringify({
-      api_key: PROJECT,
-      event,
-      distinct_id: tabId,
-      properties,
-    });
-    // Beacons still arrive when the page is being closed.
-    navigator.sendBeacon(`${SERVER}/i/v0/e/`, body);
+    capture({ event, distinct_id: tabId, properties });
+  };
+  report.attach = (deliver) => {
+    if (capture) return;
+    capture = deliver;
+    for (const entry of pending.splice(0)) report(...entry);
   };
   report.environment = environment;
   report.isTest = isTest;
@@ -433,7 +439,11 @@
   });
   const applyAnswer = (answer) => {
     if (answer === report.answer) return;
-    if (answer === "off") forgetVisits();
+    if (answer === "off") {
+      pending.length = 0;
+      forgetVisits();
+      report.onForget?.();
+    }
     if (answer === "off" || report.answer === "off") {
       visit = newVisit();
       tabId = visit;
