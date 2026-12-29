@@ -71,6 +71,12 @@ The photo's own facial hair cannot be shaved away by these settings.
 
 Every model, picture and recorded movement is listed with its source and license in [assets.md](../../docs/broadcast/assets.md) and on the game's Credits page. License files are beside what they cover: `public/broadcast/characters/LICENSE-rocketbox.txt`, `public/broadcast/ballpark/LICENSE.txt` and `src/motion/recorded/LICENSES.md`. Record a new one there before you commit it.
 
+### How the clothes stay together
+
+The model files weight each piece of clothing on its own, so pieces that touch would pass through each other in a swing or on a bigger build. `sewTogether` (`renderer/characters/sewing.ts`) fixes that once, while the models load: the neckband, the undershirt and the arm inside the sleeve take the bone weights and build shapes of the shirt beside them. `withoutShoulders` leaves out the skin that a shirt always covers. A new part that lies on or under the shirt belongs there too.
+
+What changes a player's outline, in this order: the build shapes in the model files (`heavy`, `lean`, `power`), then the widths per limb in `frame.ts`, then the bones. `power` and `heavy` also lift the shirt at the neck. The physics bodies in the engine never change how clothes look. After changing any of these, run `bodyOutline.test.ts -u`: hands and bats keep clear of the outline it writes.
+
 ### Fan clothing
 
 The crowd mixes everyday clothes with replica jerseys, logo tees and pullovers. Fans of either team can wear both clubs’ original primary and accent colors plus white and gray. A single canvas texture holds the chest prints, logos and roster backs, with the two clubs in adjacent tiles. Missing artwork falls back to initials.

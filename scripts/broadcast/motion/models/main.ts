@@ -49,6 +49,8 @@ export interface Placed {
   spec?: Partial<CharacterSpec>;
   /** What the face shows, for close-ups. */
   face?: FaceCue;
+  /** Metres from the camera as the level of detail sees it; 4 when left out. */
+  detail?: number;
 }
 export interface Shot {
   actors: Placed[];
@@ -69,6 +71,7 @@ const sun = new DirectionalLight("#fff2dc", 3);
 sun.position.set(5, 9, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
 scene.add(sun);
 const ground = new Mesh(
@@ -129,7 +132,7 @@ const draw = (shot: Shot, width: number, height: number): void => {
     character.object.visible = true;
     character.object.position.set(placed.x ?? 0, 0, placed.z ?? 0);
     character.object.rotation.y = (placed.yaw ?? 0) + turned;
-    character.setDistance(4);
+    character.setDistance(placed.detail ?? 4);
     character.applyPose(solvePose(pose, REST_SKELETON));
     character.setBat(pose.batDir, placed.params?.side === "L" ? "r" : "l");
     if (placed.face) character.setFace?.(placed.face);

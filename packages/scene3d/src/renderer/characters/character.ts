@@ -37,6 +37,7 @@ import { createKitMaterial } from "./kitMaterial";
 import { fitMarks } from "./leagueMark";
 import { createOutfit } from "./outfit";
 import { CharacterRig, type Hold } from "./rig";
+import { withoutShoulders } from "./sewing";
 import { createSkinMaterial } from "./skinMaterial";
 import type { TeamMark } from "./teamMarks";
 import { trait } from "./traits";
@@ -138,7 +139,7 @@ export const createCharacter = (
     if (known) return known;
     const shared = assets.levels.get(level);
     if (!shared) return [];
-    const parts = new Map([...shared, ["head", face.heads.get(level)!]]);
+    const parts = new Map([...shared, ["head", withoutShoulders(face.heads.get(level)!, shared.get("collar"))]]); // prettier-ignore
     const lining = liningOf(parts, outfit.kit, identity.shapes);
     const hat = lining && { lining, gap: HAT_GAP[level], helmet: spec.head === "helmet" };
     const meshes = [
