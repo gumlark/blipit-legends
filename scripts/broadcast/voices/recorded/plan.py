@@ -78,7 +78,7 @@ JIM_GROUPS = (
         "Tie game, Walt. I'm checking who's left on the bench.",
     ),
     (
-        "When you're down that far, the dugout gets loud with every baserunner.",
+        "They came all the way back, Walt. That's a loud dugout.",
         "That last zero's the one you want to hang on to.",
         "Give me a start like that and I'll carry the bags.",
         "Thanks for the company, Walt. I enjoyed that.",

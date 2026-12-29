@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 
 from compact import reference_once, tiles
 from plan import scene
@@ -17,19 +17,30 @@ class CompactTests(unittest.TestCase):
         self.assertEqual(sum(end - start for start, end in chunks), 151936)
         self.assertEqual(list(tiles(4096)), [(0, 2048), (2048, 4096)])
 
-    def test_release_after_success_only(self):
-        core, release = Mock(), Mock()
-        original = core.get_audio_features
-        original.side_effect = [ValueError, "embedding"]
-        reference_once(core, release)
-        with self.assertRaises(ValueError):
-            core.get_audio_features()
-        release.assert_not_called()
-        self.assertEqual(core.get_audio_features(sample=True), "embedding")
-        release.assert_called_once_with()
-        with self.assertRaises(RuntimeError):
-            core.get_audio_features()
-        self.assertEqual(original.call_count, 2)
+    def test_reference_is_heard_first_and_used_once(self):
+        # A stand-in for torch keeps these checks free of third-party packages.
+        torch = MagicMock()
+        torch.equal.side_effect = lambda one, other: one == other
+        inputs = {"input_values": "jim", "padding_mask": "mask"}
+        with patch.dict("sys.modules", torch=torch):
+            core, release = Mock(), Mock()
+            original = core.get_audio_features
+            original.side_effect = ValueError
+            with self.assertRaises(ValueError):
+                reference_once(core, inputs, release)
+            release.assert_not_called()
+
+            original.side_effect = ["embedding"]
+            reference_once(core, inputs, release)
+            release.assert_called_once_with()
+            original.assert_called_with("jim", "mask", sample=True)
+            for args, sample in ((("walt", "mask"), True), (("jim", "other"), True), (("jim", "mask"), False)):
+                with self.assertRaises(RuntimeError):
+                    core.get_audio_features(*args, sample=sample)
+            self.assertEqual(core.get_audio_features("jim", "mask", sample=True), "embedding")
+            with self.assertRaises(RuntimeError):
+                core.get_audio_features("jim", "mask", sample=True)
+            self.assertEqual(original.call_count, 2)
 
     def test_pressure(self):
         self.assertIsNone(stop_reason(9500, 3109, 1500, 0, 42, 4096))

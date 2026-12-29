@@ -76,6 +76,7 @@ export const PITCHING_CHANGE_COLOR = [
   "The first pitch is a big one here. You want to get ahead.",
   "Nobody likes giving up the ball, but it's the right time to make a move.",
   'I always asked the new guy, "What feels good today?"',
+  "First thing I watch is how often the catcher has to move that mitt.",
 ];
 export const PINCH_HITTER = [
   "We've got a pinch-hitter. {inFull} will bat for {out}.",
@@ -175,8 +176,7 @@ export const STAR_PITCHER = [
 export const COMEBACK_FINAL = [
   "And {winner} trailed by {deficit} in this one. You just never know.",
 ];
-export const COMEBACK_THOUGHT =
-  "When you're down that far, the dugout gets loud with every baserunner.";
+export const COMEBACK_THOUGHT = "They came all the way back, Walt. That's a loud dugout.";
 export const CLOSE_THOUGHT = "One run, Walt. You'll be going through that scorebook all night.";
 export const SHUTOUT_THOUGHT = "That last zero's the one you want to hang on to.";
 export const START_THOUGHT = "Give me a start like that and I'll carry the bags.";

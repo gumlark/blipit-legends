@@ -39,7 +39,7 @@ export const breakFacts = (booth: Booth, presented: State): BreakFact[] => {
     ["tiring", (presented.pitcherPitchCount?.[next] ?? 0) >= MANY_PITCHES],
     ["tight", inning >= 7 && margin <= 1],
     ["oneSided", inning >= 5 && margin >= 6],
-    ["inOrder", runs === 0 && reached === 0 && booth.memory.retiredInARow(next) >= 3],
+    ["inOrder", reached === 0 && booth.memory.inOrder(next)],
     ["twoInnings", inning === 2 && next === 0],
     ["early", inning <= 2],
   ];

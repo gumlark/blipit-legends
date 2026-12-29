@@ -1,4 +1,4 @@
-import type { State } from "@feat/gameplay/context/index";
+import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { createPitcherLogEntry } from "@feat/gameplay/context/pitcherLog";
 import { describe, expect, it } from "vitest";
 
@@ -6,7 +6,9 @@ import type { ClipLibrary } from "../recorded/library";
 import { makeNamedMatchup } from "../testing/transcript";
 import type { BoothRequest, CommentaryStyle } from "../types";
 import { createCommentaryWriter } from "./index";
-import { SIGN_OFF } from "./phrases/breaks";
+import { HALF_IN_ORDER, PITCHING_CHANGE_COLOR, SIGN_OFF } from "./phrases/breaks";
+import { CREDITS } from "./phrases/commercials";
+import { BREAK_THOUGHT } from "./phrases/thoughts";
 import { secondsFor } from "./words";
 
 const initial = makeNamedMatchup(4);
@@ -15,6 +17,7 @@ const final: State = { ...initial, inning: 9, score: [4, 3], gameOver: true };
 const oneRun = "One run, Walt. You'll be going through that scorebook all night.";
 const zeros = "All those zeros. I'd settle for a run on a wild pitch.";
 const late = "Tie game, Walt. I'm checking who's left on the bench.";
+const quiet = "I loved innings like that. You get to the dugout and your water's still cold.";
 const mitt = "First thing I watch is how often the catcher has to move that mitt.";
 
 // A listener with only the listed Jim recordings. No complete exchanges or sponsor reads.
@@ -113,5 +116,125 @@ describe.each(["radio", "television"] as const)("%s Jim analysis", (style) => {
     for (const other of [say(25, final, []), say(25, { ...final, score: [5, 3] })]) {
       expect(other.every((line) => line.speaker === "play_by_play")).toBe(true);
     }
+  });
+
+  it("gives Jim his last thought before the sponsor when there is time for only one", () => {
+    const writer = createCommentaryWriter(undefined, {
+      covers: () => true,
+      find: (speaker: string, text: string) => [speaker + "/" + text],
+    } as ClipLibrary);
+    const credits: string[] = Object.values(CREDITS.postgame);
+    let [spoke, sponsored] = [0, 0];
+    for (let game = 1; game <= 60; game++) {
+      const before = makeNamedMatchup(game);
+      const presented: State = { ...before, inning: 9, score: [3, 4], gameOver: true };
+      const event: PlayEvent = {
+        kind: "session",
+        seq: 0,
+        before,
+        after: presented,
+        inning: 1,
+        battingTeam: 0,
+      };
+      for (const available of [14, 25]) {
+        writer.reset(before);
+        const lines = writer.write({
+          event,
+          beat: "final",
+          presented,
+          style,
+          significance: 0,
+          available,
+        });
+        const jim = lines.findIndex((line) => line.speaker === "color");
+        const credit = lines.findIndex((line) => credits.includes(line.text));
+        // Long names can leave time for neither, but never for the sponsor alone.
+        if (credit >= 0) expect(jim, `game ${game} in ${available} s`).toBeGreaterThan(0);
+        if (available === 25) expect(jim).toBeGreaterThan(0);
+        else if (jim > 0) spoke++;
+        expect(SIGN_OFF).toContain(lines.at(-1)!.text);
+        expect(secondsFor(lines)).toBeLessThanOrEqual(available);
+        if (credit >= 0) sponsored++;
+      }
+    }
+    expect(spoke).toBeGreaterThan(40);
+    expect(sponsored).toBeGreaterThan(0);
+  });
+
+  describe("after a half with nobody on in the log", () => {
+    /** What is said in the break after a half with this many batters, given Jim's recordings. */
+    const heardAfter = (batters: number, game: number, jim: (text: string) => boolean) => {
+      const start = { ...makeNamedMatchup(4), gameInstanceId: `quick-${game}` };
+      const writer = createCommentaryWriter(undefined, {
+        covers: () => true,
+        find: (speaker: string, text: string) =>
+          (speaker === "color" ? jim(text) : !/Gumlark|Verticopolis/.test(text))
+            ? [speaker + "/" + text]
+            : null,
+      } as ClipLibrary);
+      writer.reset(start);
+      const next: State = { ...start, inning: 1, atBat: 1 };
+      const base = { before: start, after: start, inning: 1, battingTeam: 0 as const };
+      const say = (event: object, beat: BoothRequest["beat"], presented: State) =>
+        writer.write({
+          event: { ...base, ...event } as PlayEvent,
+          beat,
+          presented,
+          style,
+          significance: 0,
+          available: beat === "half_break" ? 40 : 6,
+        });
+      say({ kind: "session", seq: 0 }, "welcome", start);
+      let last = {};
+      for (let batter = 1; batter <= batters; batter++) {
+        // The first of four reaches on an error, which leaves no trace in the play log.
+        const to = batter === 1 && batters === 4 ? 0 : "out";
+        last = {
+          kind: "pitch",
+          seq: batter,
+          batterId: start.lineupOrder[0][batter - 1],
+          pitcherId: start.rosterPitchers[1][0],
+          result: to === "out" ? "ground_out" : "reached_on_error",
+          moves: [{ from: "batter", to, playerId: start.lineupOrder[0][batter - 1] }],
+          runs: 0,
+          endsHalf: batter === batters,
+        };
+        say(last, "result", batter === batters ? next : start);
+      }
+      return say(last, "half_break", next).map((line) => line.text);
+    };
+    const games = Array.from({ length: 90 }, (_, i) => i);
+
+    it("enjoys a quick inning in about a third of games, and only with three batters", () => {
+      const remarks = (batters: number) =>
+        games.filter((game) => heardAfter(batters, game, (text) => text === quiet).includes(quiet))
+          .length;
+      const heard = remarks(3);
+      expect(heard).toBeGreaterThan(8);
+      expect(heard).toBeLessThan(45);
+      expect(remarks(4)).toBe(0);
+    });
+
+    it("says that they went in order only when they did, not after an error", () => {
+      const inOrder = [
+        ...HALF_IN_ORDER.map((line) => line.replace(/\{.*?\}/g, "").trim()),
+        ...BREAK_THOUGHT.inOrder,
+        "Three up, three down",
+        "When they go in order",
+      ];
+      const claims = (batters: number) =>
+        games
+          .flatMap((game) => heardAfter(batters, game, () => true))
+          .filter((text) => inOrder.some((words) => text.includes(words.replace(/\.$/, ""))));
+      expect(claims(3).length).toBeGreaterThan(30);
+      expect(claims(4)).toEqual([]);
+    });
+  });
+
+  it("speaks of the catcher's mitt with a pitcher, never after a batting order", () => {
+    const say = listen(style, [mitt]);
+    for (const beat of ["lineup_away", "lineup_home"] as const)
+      expect(say(beat, initial, 60).every((line) => line.speaker === "play_by_play")).toBe(true);
+    expect(PITCHING_CHANGE_COLOR).toContain(mitt);
   });
 });

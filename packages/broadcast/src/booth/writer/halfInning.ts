@@ -1,9 +1,11 @@
 import type { State } from "@feat/gameplay/context/index";
 
+import { fnv1a } from "@storage/hash";
+
 import type { BoothLine } from "../types";
 import { gameMoments } from "./banter/moments";
 import type { Moment } from "./banter/parse";
-import { commercial } from "./commercials";
+import { commercial, gameOf } from "./commercials";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
@@ -16,6 +18,10 @@ import { buildView } from "./view";
 import { plural, secondsFor } from "./words";
 
 /** The longer waits: between halves, and the seventh-inning stretch. */
+
+/** Three quick outs happen in nearly every game, so Jim remarks on them in one game of three. */
+const likesQuiet = (state: State): boolean =>
+  parseInt(fnv1a(`${gameOf(state)}|quiet inning`), 16) % 3 === 0;
 
 export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
   const { deck } = booth;
@@ -41,7 +47,7 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
     const id = order[(presented.batterIndex[next] + i) % Math.max(1, order.length)];
     return id ? spokenPlayer(presented, next, id) : null;
   });
-  const quiet = runs === 0 && reached.length === 0 && inning <= 9;
+  const quiet = reached.length === 0 && inning <= 9 && booth.memory.inOrder(next);
   const recap = runs > 0 ? BREAK.HALF_RUNS : quiet ? BREAK.HALF_IN_ORDER : BREAK.HALF_EMPTY;
   const coming = spokenTeam(presented.teamLabels[next]);
   const ahead: Tokens = {
@@ -88,7 +94,7 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
       ? [BREAK.TIED_BREAK]
       : []),
     ...(presented.inning > 4 && away + home === 0 ? [BREAK.SCORELESS_BREAK] : []),
-    ...(quiet && booth.memory.retiredInARow(next) >= 3 ? [BREAK.QUIET_BREAK] : []),
+    ...(quiet && likesQuiet(presented) ? [BREAK.QUIET_BREAK] : []),
   ].filter((line) => !deck.hasTold(line));
   const spare = booth.available - secondsFor([...summary, ...nextUp]) - 0.9;
   const thought = deck.draw(

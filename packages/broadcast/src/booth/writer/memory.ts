@@ -12,6 +12,11 @@ export interface BoothMemory {
   watched(event: PlayEvent): void;
   retiredInARow(pitchingTeam: 0 | 1): number;
   pitchesThisAtBat(): number;
+  /**
+   * The half of the last play took three batters and nobody reached. An error isn't in the play
+   * log, so who came up is counted here. False if any of that half was missed.
+   */
+  inOrder(pitchingTeam: 0 | 1): boolean;
   /** The manager's decision that the last play followed up on, until somebody has told it. */
   story(): ManagerStory | null;
   storyTold(): void;
@@ -23,18 +28,29 @@ export const createMemory = (): BoothMemory => {
   let lastSeq: number | null = null;
   let retired: [number, number] = [0, 0];
   let seen = 0;
+  let half = "";
+  /** Batters finished in this half. Null if any of it was missed. */
+  let batters: number | null = null;
   const moves = createManagerMoves();
 
   return {
     watched(event) {
       if (event.seq === lastSeq) return;
-      if (lastSeq !== null && event.seq !== lastSeq + 1) {
+      const missed = lastSeq !== null && event.seq !== lastSeq + 1;
+      if (missed) {
         retired = [0, 0];
         seen = 0;
         moves.forget();
       }
       lastSeq = event.seq;
       moves.watched(event);
+      const now = `${event.inning}:${event.battingTeam}`;
+      if (missed || event.kind === "session") {
+        const { playLog, outLog } = event.after;
+        const opening = !missed && playLog.length + outLog.length === 0;
+        batters = opening ? 0 : null;
+      } else if (now !== half) batters = 0;
+      half = now;
       if (event.kind === "session") {
         retired = [0, 0];
         seen = 0;
@@ -47,11 +63,13 @@ export const createMemory = (): BoothMemory => {
       const pitching = (1 - event.battingTeam) as 0 | 1;
       seen = event.result === null && !event.endsHalf ? seen + 1 : 0;
       if (event.result === null) return;
+      if (batters !== null) batters++;
       const batterRetired = event.moves.some((m) => m.from === "batter" && m.to === "out");
       retired[pitching] = batterRetired ? retired[pitching] + 1 : 0;
     },
     retiredInARow: (team) => retired[team],
     pitchesThisAtBat: () => seen,
+    inOrder: (team) => batters === 3 && retired[team] >= 3,
     story: moves.story,
     storyTold: moves.storyTold,
     logsComplete(state) {

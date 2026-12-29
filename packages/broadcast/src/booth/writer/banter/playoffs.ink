@@ -114,7 +114,7 @@ JIM: Everybody plans for the big bat. Nobody has a meeting about number eight.
 # topic:playoff_letters # slot:break # when:playoffs
 WALT: A young listener wrote in. How do you sleep before a playoff game?
 JIM: You don't, kid. You lie down and play it early.
-WALT: Who wins?
+WALT: Who wins that one?
 JIM: Depends how late it gets.
 -> DONE
 

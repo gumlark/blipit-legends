@@ -47,7 +47,12 @@ def fill(model, source, key):
     setattr(layer, attr, torch.nn.Parameter(data, requires_grad=False))
 
 
-def load(directory, mark):
+# All that the voice reference needs. Nothing here belongs to the language model.
+REFERENCE = ("model.audio_tower.", "model.multi_modal_projector.", "model.latent_")
+
+
+def load(directory, mark, reference):
+    """Load the audio parts, hear the reference, then load the rest over the memory it gave back."""
     import torch
     from safetensors import safe_open
     from transformers import AutoConfig, VibeVoiceForConditionalGeneration
@@ -62,12 +67,21 @@ def load(directory, mark):
     if len(index) != 1204 or set(index) != set(model.state_dict()) - {"lm_head.weight"}:
         raise ValueError("Expected the local BF16 VibeVoice 1.5B checkpoint with a tied head")
     seen = set()
-    for part in sorted(set(index.values())):
+    passes = [(first, part) for first in (True, False)
+              for part in sorted({p for k, p in index.items() if k.startswith(REFERENCE) == first})]
+    waiting = True
+    for first, part in passes:
+        if waiting and not first:
+            model.eval().requires_grad_(False)
+            reference(model)
+            waiting = False
         path = (directory / part).resolve()
         if path.parent != directory or path.suffix != ".safetensors":
             raise ValueError("Unexpected shard path")
         with safe_open(str(path), framework="pt", device="cpu", backend="pread") as source:
             for key in source.keys():
+                if key.startswith(REFERENCE) != first:
+                    continue
                 if key in seen or index[key] != part:
                     raise ValueError(key)
                 fill(model, source, key)
@@ -99,18 +113,23 @@ def load(directory, mark):
     return model
 
 
-def reference_once(core, release):
-    """Only the prompt uses audio input. Keep the decoder and semantic encoder alive."""
-    original = core.get_audio_features
+def reference_once(core, inputs, release):
+    """Hear the prompt's audio now and hand the result to the one request that needs it later."""
+    import torch
+
+    values, mask = inputs["input_values"], inputs["padding_mask"]
+    with torch.inference_mode():
+        result = core.get_audio_features(values, mask, sample=True)
+    release()
     consumed = False
 
-    def once(*args, **kwargs):
+    def once(input_values, padding_mask, sample=True):
         nonlocal consumed
         if consumed:
             raise RuntimeError("Second reference request requires a fresh scene")
-        result = original(*args, **kwargs)
+        if not sample or not torch.equal(input_values, values) or not torch.equal(padding_mask, mask):
+            raise RuntimeError("The model asked for another reference")
         consumed = True
-        release()
         return result
 
     core.get_audio_features = once
@@ -145,24 +164,29 @@ def render(item, directory):
             raise RuntimeError("Memory margin")
 
     mark("context")
-    model = load(directory, mark)
-    core = model.model
-    torch.manual_seed(item["seed"])
     inputs = processor.apply_chat_template(
         [conversation(item)], padding=True, return_dict=True, tokenize=True, add_generation_prompt=True
-    ).to(model.device, model.dtype)
+    ).to("cuda:0", torch.float32)
     mark("inputs")
-    frames = 0
 
-    def release():
+    def release(core):
         mark("reference complete")
         core.audio_tower.encoder = torch.nn.Identity()
-        if (core.audio_tower.device.type != "cuda" or not next(core.audio_tower.decoder.parameters()).is_cuda
-                or not next(core.semantic_tokenizer_encoder.parameters()).is_cuda):
-            raise RuntimeError("Decoder or semantic encoder moved off GPU")
         gc.collect()
         torch.cuda.empty_cache()
         mark("reference encoder released")
+
+    def reference(model):
+        # Loading draws no random numbers, so the sequence is the same as with one seeded call.
+        torch.manual_seed(item["seed"])
+        reference_once(model.model, inputs, lambda: release(model.model))
+
+    model = load(directory, mark, reference)
+    core = model.model
+    if (core.audio_tower.device.type != "cuda" or not next(core.audio_tower.decoder.parameters()).is_cuda
+            or not next(core.semantic_tokenizer_encoder.parameters()).is_cuda):
+        raise RuntimeError("Decoder or semantic encoder is not on the GPU")
+    frames = 0
 
     def frame(module, args, output):
         nonlocal frames
@@ -175,7 +199,6 @@ def render(item, directory):
         if frames in (1, 5) or frames % 40 == 0:
             mark(f"audio frame {frames}")
 
-    reference_once(core, release)
     core.semantic_tokenizer_encoder.register_forward_hook(frame)
     with torch.inference_mode():
         wave, = model.generate(**inputs, guidance_scale=item["cfg"], max_new_tokens=item["max"])
