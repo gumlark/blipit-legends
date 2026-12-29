@@ -262,7 +262,7 @@ export interface MotionParams {
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
   clear?: boolean;
-  /** `pitch_set`, `pitch_windup` and `pitch_stretch`: whose delivery it is. */
+  /** Everything a pitcher does from the sign to the throw: whose delivery it is. */
   form?: PitchingForm;
   /** `field_ground` and `field_backhand`: comes up facing the way he bent down, as somebody does who won't throw. */
   keeps?: boolean;
