@@ -110,3 +110,7 @@ These are separate appearance reports, pending reproduction. Use the same stagin
 - **25.35.** Tucks looked identical throughout the field. Review variation later, independent of the collar investigation.
 
 For 25.24 the current collar is a separate rolled part generated in `wardrobe.py`. The reduced detail levels use progressively fewer triangles. Test the generated collar against the jersey and undershirt after posing. Record the actual level, camera and light. A paused color island by itself does not identify a penetrating triangle.
+
+The user described 25.33 as a visible rear split or seam that made the two legs look like separate mannequin limbs moved by sticks, like a marionette. This describes an impression. No mesh seam or rigging fault has been established.
+
+**25.36.** Immediately before Turner’s first pitch in the bottom of the first, Jensen was looking **forward**. A triangular chunk of his left arm seemed absent in an Ultra close-up. No screenshot. Recreate the actual shot before diagnosing occlusion, clipping or missing geometry. Do not substitute 25.31’s upward-looking crouch.

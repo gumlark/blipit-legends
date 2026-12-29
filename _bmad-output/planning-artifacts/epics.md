@@ -2087,3 +2087,10 @@ P1 covers production trust, usability, investigations and regression evidence. A
 - **Dependencies:** Review after the fit investigation in 25.24. Preserve team uniform rules.
 - **Done when:** Compare tucks across the field. If visual repetition is confirmed, test subtle variations that keep the jersey tucked without clipping belts or obscuring numbers.
 - **Tests:** Compare multiple players at rest, running and batting. Repeat with different body shapes and identical uniform settings.
+
+### Story 25.36: Check the apparent missing part of Jensen’s left arm
+
+- **Owner:** Character rendering lead
+- **Dependencies:** Use the Ultra close-up immediately before Turner’s first pitch in the bottom of the first. Keep this forward-looking shot separate from the crouched look up in 25.31.
+- **Done when:** Identify which camera, mesh and detail level drew the arm. Document whether anything is actually missing, occluded or clipped. The brief view ended before capture.
+- **Tests:** Step into and out of the shot from both sides. Compare the posed arm and sleeve from a second camera. Check depth, near plane, culling, triangle winding, skinning, draw ranges, detail changes and possible foreground blockers one at a time.

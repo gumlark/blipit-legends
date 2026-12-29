@@ -1477,3 +1477,8 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 25.35: LATER: the user felt every player’s shirt was tucked in exactly the same way."
+
+  25-36-check-jensen-left-arm:
+    status: backlog
+    priority: P2
+    description: "Story 25.36: Inspect the apparent triangular gap in Jensen’s left arm before Turner’s first pitch."
