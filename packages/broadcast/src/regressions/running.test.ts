@@ -1,4 +1,4 @@
-import { FIRST } from "@blipit/scene3d/field/geometry";
+import { BASES, FIRST } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
@@ -43,8 +43,11 @@ it("runs without hanging in the air between steps", () => {
         runs++;
         let air = 0;
         for (let i = 0; i < 60; i++) {
-          const { foot_l, foot_r } = jointsOf(sampleActor(track, from + i / 60).pose);
-          if (Math.min(foot_l[1], foot_r[1]) > OFF_GROUND) air++;
+          const { pose, root } = sampleActor(track, from + i / 60);
+          const { foot_l, foot_r } = jointsOf(pose);
+          // A foot that crosses a bag stands on top of it.
+          const nearBag = BASES.some((bag) => distance(bag, root.at) < 0.8);
+          if (Math.min(foot_l[1], foot_r[1]) > OFF_GROUND + (nearBag ? 0.064 : 0)) air++;
         }
         if (air / 60 > MOST_AIR)
           problems.push(`${label(script, track.role, from)}: ${((air / 60) * 100).toFixed(0)}% up`);

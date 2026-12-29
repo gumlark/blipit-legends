@@ -154,7 +154,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const settled = event.kind === "pitch" && !event.result;
   if (settled) {
     if (draft.ball[draft.ball.length - 1].kind === "held" && pacing !== "fast")
-      over = returnToPitcher(draft, over + 0.3);
+      over = returnToPitcher(draft, event, over + 0.3);
   } else {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }

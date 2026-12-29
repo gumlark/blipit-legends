@@ -85,6 +85,8 @@ For 25.11, use a clean disposable profile and log build, teams, seed, mode, pace
 
 ## Device and accessibility matrix
 
+Record [reviewer scorecards](qa-scorecard.md) by story. Follow the [sustained-play procedure](mobile-performance.md) for heat, frame pacing and resource checks. See the [3.x review map](3x-review.md) for shared staging checks.
+
 Record each cell as passed, failed or untested. All cells below require fresh evidence. Attach the exact build, device, browser, result, artifacts and a named owner for each failure. A screenshot cannot establish speech quality or battery impact.
 
 - Keyboard and assistive technology. Desktop Chromium and WebKit, touch phone and tablet. Tab both ways, Escape, focus return, visible labels, errors, announcements, no keyboard trap. Run axe, measure text and control contrast, then listen with NVDA and VoiceOver.
@@ -93,4 +95,4 @@ Record each cell as passed, failed or untested. All cells below require fresh ev
 - Performance. On a lower-end phone and a desktop, record cold and warm first visible frames, frame-time distribution, quality shifts and recovery after orientation changes and loss of graphics. Separate emulated and hardware runs.
 - Continuity. Cross-check both exhibition and [complete season](league-and-staging-qa.md#complete-league-season) data after reload, cancellation, offline use and storage pressure. Keep synthetic profiles isolated.
 
-The later [QA ledger](league-and-staging-qa.md) extends this plan with 24.7 and 25.14–25.24. Build identification and trustworthy outcomes come first. Investigate visual reports now, then scope the fixes from evidence. Leave the experimental renderer selection independent.
+The later [QA ledger](league-and-staging-qa.md) extends this plan with 24.7 and 25.14–25.40. Build identification and trustworthy outcomes come first. Investigate visual reports now, then scope the fixes from evidence. Leave the experimental renderer selection independent.

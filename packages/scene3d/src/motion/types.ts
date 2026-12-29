@@ -59,6 +59,8 @@ export type MotionName =
   | "catcher_crouch"
   | "catcher_receive"
   | "catcher_throw"
+  | "catcher_toss_knee"
+  | "catcher_toss_crouch"
   | "umpire_ready"
   | "umpire_strike"
   | "umpire_strikeout"
@@ -241,7 +243,10 @@ export interface MotionParams {
   signs?: readonly { at: number; fingers: number; shown: number }[];
   /** `pitch_sign_nod`: seconds longer that the pitcher reads a row of signs. */
   reads?: number;
-  /** Height relative to the reference athlete, for leaning on a rail that is as high for everyone. */
+  /**
+   * Height relative to the reference athlete, for leaning on a rail that is as high for everyone. For
+   * `field_catch_run`, metres up at which the ball comes in.
+   */
   height?: number;
   /**
    * Where the bat meets, or the glove receives, the ball, in the actor's frame. What a jog or run
@@ -259,12 +264,32 @@ export interface MotionParams {
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
   clear?: boolean;
+  /** Everything a pitcher does from the sign to the throw: whose delivery it is. */
+  form?: PitchingForm;
   /** `field_ground` and `field_backhand`: comes up facing the way he bent down, as somebody does who won't throw. */
   keeps?: boolean;
   /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */
   turn?: number;
   /** `field_shuffle`: metres to cover, radians to turn on the way, and how long it may take. */
   slide?: { x: number; z: number; yaw: number; seconds: number };
+}
+
+/** How one pitcher throws, the same for every pitch he ever makes. */
+export interface PitchingForm {
+  /** From -1, sidearm, through 0, three-quarters, to 1, straight over the top. */
+  slot: number;
+  /** How high the front knee comes up, from 0, a slide step, to 1, up at the chest. */
+  kick: number;
+  /** How far he turns his back to the plate with the knee up, 0 to 1. */
+  coil: number;
+  /** How high glove and ball go before the kick, from 0, at the belt, to 1, over the head. */
+  hands: number;
+  /** How far the throw carries him over the front leg afterward, 0 to 1. */
+  follow: number;
+  /** Where the hands wait before the pitch: -1 at the belt, 0 before the chest, 1 under the chin. */
+  carries: number;
+  /** How straight the lifted leg is kicked out, from 0, the shin hanging, to 1. */
+  leg: number;
 }
 
 export type SampleMotion = (name: MotionName, t: number, params: MotionParams) => BodyPose;

@@ -59,6 +59,8 @@ export interface Shot {
   focus: Focus;
   /** Seconds since the previous picture; 0 when nothing should streak. */
   dt: number;
+  /** From 0 by day to 1 under the lights. */
+  night: number;
 }
 
 /**
@@ -158,6 +160,7 @@ export class PictureFinish {
           smeared: { value: this.smeared.texture },
           glow: { value: this.glow[0].texture },
           seed: { value: 0 },
+          night: { value: 0 },
           swing: this.swing.amount,
           before: this.swing.before,
         },
@@ -230,7 +233,7 @@ export class PictureFinish {
     renderer.setClearColor(this.kept, alpha);
   }
 
-  render({ scene, camera, focus, dt }: Shot): void {
+  render({ scene, camera, focus, dt, night }: Shot): void {
     const { renderer, programs } = this;
     this.fit();
     renderer.setRenderTarget(this.main);
@@ -258,6 +261,7 @@ export class PictureFinish {
     renderer.toneMapping = curve;
     this.seed = (this.seed + 7.13) % 97;
     programs.picture.uniforms.seed.value = this.seed;
+    programs.picture.uniforms.night.value = night;
     this.pass(programs.picture, null);
   }
 

@@ -46,6 +46,8 @@ export interface FootGoal {
   splay?: number;
   /** How far the foot carries no weight and just follows the shin, 0 to 1. */
   loose?: number;
+  /** How far this is a leg lifted high in front, so that its knee points up, 0 to 1. */
+  kicks?: number;
 }
 
 export interface BatGoal {
@@ -222,7 +224,11 @@ const kneeDirection = (torso: TorsoFrame, origin: Vec3, foot: FootGoal, side: Si
   const behind = smooth(clamp(-dot(leg, forward) / 0.6, 0, 1));
   const down = cross(leg, rotate(torso.pelvis, [1, 0, 0]));
   const spare = mix(outward, down, behind);
-  return bendDirection(hip, ankle, addScaled(add(forward, toe), outward, open), spare);
+  const usual = addScaled(add(forward, toe), outward, open);
+  // With the foot up in front as high as the hip, forward is along the leg: the knee points up. Only
+  // for a leg that is said to kick: bent over or lying back, planted feet are in front of him, too.
+  const raised = (foot.kicks ?? 0) * smooth(clamp((dot(leg, forward) - 0.55) / 0.35, 0, 1));
+  return bendDirection(hip, ankle, raised > 0 ? mix(usual, down, raised) : usual, spare);
 };
 
 /** Turn an authored frame into the solver's goals. */

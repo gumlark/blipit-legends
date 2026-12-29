@@ -60,6 +60,8 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   catcher_crouch: catching.catcherCrouch,
   catcher_receive: catching.catcherReceive,
   catcher_throw: catching.catcherThrow,
+  catcher_toss_knee: catching.catcherTossKnee,
+  catcher_toss_crouch: catching.catcherTossCrouch,
   umpire_ready: catching.umpireReady,
   umpire_strike: umpiring.umpireStrike,
   umpire_strikeout: umpiring.umpireStrikeout,
