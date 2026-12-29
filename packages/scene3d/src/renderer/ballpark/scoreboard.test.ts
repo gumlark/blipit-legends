@@ -187,5 +187,10 @@ it("claps on the screen with the organ, and not to a tune that is over", () => {
     board.keepTime(tune);
     board.keepTime(quiet);
   });
+  const cut = picture((board) => {
+    board.keepTime(tune);
+    board.keepTime(null);
+  });
+  expect(cut).toContain("THANK YOU!");
   expect(after).toBe(picture((board) => board.keepTime(tune)));
 });

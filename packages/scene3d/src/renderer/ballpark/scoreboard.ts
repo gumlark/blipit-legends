@@ -219,8 +219,11 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     },
     keepTime: (music) => {
       // Music without claps ends the clapping, but the beat so far is still how it went.
-      if (!music) tune = null;
-      else if (music.claps.length) tune = { at: now + music.startsIn, claps: music.claps };
+      if (!music && tune) {
+        // Cut short: one last clap, rather than a beat that nobody plays.
+        const { at, claps } = tune;
+        tune = { at, claps: [...claps.filter((clap) => at + clap < now), now - at] };
+      } else if (music?.claps.length) tune = { at: now + music.startsIn, claps: music.claps };
     },
     setPortrait: (id, taken) => {
       portrait = { id, picture: taken };

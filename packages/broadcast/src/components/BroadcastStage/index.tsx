@@ -419,7 +419,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     // Nobody needs help in a game that is over.
     if (wantsNoise && onScreen === shown)
       answerNoise(scene, sound.audio(), {
-        rally: onScreen.atBat === 1,
+        // A new hitter walks up to a song, which would cut a fanfare short.
+        rally: onScreen.atBat === 1 && onScreen.balls + onScreen.strikes > 0,
         unhurried: settings.pacing === "realistic",
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps

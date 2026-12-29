@@ -202,11 +202,15 @@ it.each([
 );
 
 it.each([
-  ["home", 1, 1],
-  ["visitors", 0, 0],
-] as const)("has a fanfare when the %s bat and the screen wants noise", async (_, atBat, times) => {
-  setScoreboard.mockReturnValueOnce(true);
-  await act(async () => render(stage({ ...context, atBat })));
-  expect(speakers.playCrowd).toHaveBeenCalledWith("applause", 0.9, 1);
-  expect(speakers.playOrgan).toHaveBeenCalledTimes(times);
-});
+  ["home", 1, 1, 1],
+  ["home, with a new hitter,", 1, 0, 0],
+  ["visitors", 0, 1, 0],
+] as const)(
+  "has a fanfare when the %s bat and the screen wants noise",
+  async (_, atBat, strikes, times) => {
+    setScoreboard.mockReturnValueOnce(true);
+    await act(async () => render(stage({ ...context, atBat, strikes })));
+    expect(speakers.playCrowd).toHaveBeenCalledWith("applause", 0.9, 1);
+    expect(speakers.playOrgan).toHaveBeenCalledTimes(times);
+  },
+);

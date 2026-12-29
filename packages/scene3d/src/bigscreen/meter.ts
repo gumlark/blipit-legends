@@ -91,7 +91,7 @@ export const drawMeter = (stage: Stage, time: number, duration: number): void =>
     color: colorOf(Math.floor(level * SEGMENTS)),
   });
   g.restore();
-  if (over >= 0) confetti(stage, over + 0.8);
+  if (over >= 0 && goal === 1) confetti(stage, over + 0.8);
 
   const words =
     time < acts.start
