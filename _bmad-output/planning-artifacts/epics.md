@@ -2646,7 +2646,7 @@ See [the circled front view in the staging screenshot index](league-and-staging-
 
 ## Epic 26: Two managers, two phones
 
-The owner on 2026-12-29 asked for "nfc or Bluetooth games against another person", then said "QR codes sounds awesome" and "Take it to a proper planning swarm". Five BMAD roles planned it in two rounds. For later: only 26.1 can start once 18.7 is in, and the rest waits for its result.
+The owner on 2026-12-29 asked for "nfc or Bluetooth games against another person", then said "QR codes sounds awesome" and "Take it to a proper planning swarm". Five BMAD roles planned it in two rounds. The owner said yes to the plan and its choices the same day ("Yes let's gooo"): a small server that only introduces two phones, throwing over to first in the first version, three innings with nine as an option, no career stats, and a start with the proof. 26.1 comes right after 18.7. The rest stays for later until it passes.
 
 - **Why a QR code:** Web pages can't link two phones by NFC (Chrome on Android only, and only for tags) or by Bluetooth (not in Safari). A direct WebRTC connection works in all current browsers, and a QR code can start it.
 - **How it works:** Both phones play the game from the same setup and seed, and swap only decisions. The phone that invited keeps one numbered list of them and alone declares that time is up. Both store the list. After each pitch they compare a fingerprint of the game, and on a mismatch the second phone loads the first one's position.
@@ -2671,7 +2671,7 @@ Today the app knows one managed team. `choices.ts` in `engineAdapter` sends the 
 With both seats held and nobody answering, 40 games had about 36 questions each, almost all for the team at bat. So these games use the fuller calls of 23.2 and the design of [#609](https://github.com/gumlark/blipit-legends/pull/609).
 
 - **Calls:** At bat: steal or hold, bunt, take, protect or normal, and a pinch hitter. In the field: intentional walk, new pitcher, new fielder. The engine needs orders for the ones that are only answers today.
-- **Done when:** Substitutions and walks show on both phones at once, and the other manager can respond. Then both choose signs at the same moment. A sign is sent sealed and opens only when both are in. There is a clock of about 12 seconds only for a new batter or a moved runner. Other pitches use the sign that was set during play, and Hold gives more time. When time runs out, take or protect stays, but a steal or a bunt never happens by itself. The other side sees only "Choosing" or "Ready". The picture, the announcers, the result card, the play-by-play and the fingerprint give nothing away. An untimed setting, a thumb on a small phone, a screen reader and a switch that hides your own signs are tested. A game can last three innings, and suggestions for late innings fit that length.
+- **Done when:** Substitutions and walks show on both phones at once, and the other manager can respond. Then both choose signs at the same moment. A sign is sent sealed and opens only when both are in. There is a clock of about 12 seconds only for a new batter or a moved runner. Other pitches use the sign that was set during play, and Hold gives more time. When time runs out, take or protect stays, but a steal or a bunt never happens by itself. The other side sees only "Choosing" or "Ready". The picture, the announcers, the result card, the play-by-play and the fingerprint give nothing away. An untimed setting, a thumb on a small phone, a screen reader and a switch that hides your own signs are tested. A game lasts three innings, or nine if the players choose that, and suggestions for late innings fit that length.
 - **Order:** Whichever comes first, this or 23.2, builds the calls for both. Not at the same time as #609.
 - **Depends on:** 26.2
 
@@ -2684,7 +2684,7 @@ Without it, the fielding manager mostly watches. In 100 three-inning games the c
 
 ### Story 26.5: Invite a friend with a QR code
 
-- **The owner decides first:** whether we may run a small server that only introduces the two phones.
+- **Decided on 2026-12-29:** We may run a small server that only introduces the two phones. A paid service for it needs its own yes from the owner.
 - **Done when:** One phone shows a QR code, a short code and a link. The friend opens it with the phone's camera and joins without an account, also without having played before. Someone who uses the installed app can type the code, because links open Safari on an iPhone. Both see the lineups and confirm. The server keeps two encrypted messages for at most ten minutes, deletes them after joining, and learns nothing about the game. A link preview doesn't use up the invitation. Different versions ask for an update before joining. If the phones can't reach each other, the page says so within 15 seconds and what to try. The privacy page covers it.
 - **Depends on:** 26.2
 
@@ -2716,6 +2716,6 @@ Without it, the fielding manager mostly watches. In 100 three-inning games the c
 
 ### Story 26.11: Friend games in stats and leagues
 
-- **The owner decides first:** whether these games ever count.
+- **Decided on 2026-12-29:** For now these games don't count. This story is for the day the owner wants to change that, or wants friends in one league.
 - **Done when:** Written once that is decided. League games need a rule for who may manage which team, and for cheating: a changed copy of the game could look ahead. Only a server that decides the results (23.14) prevents that.
 - **Depends on:** 26.7

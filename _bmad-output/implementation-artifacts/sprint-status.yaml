@@ -569,9 +569,8 @@ development_status:
     description: "Story 14.8: PRs 300, 368 and 372"
 
   14-9-3d-shows-the-new-game-facts:
-    status: in-progress
-    priority: P2
-    description: "Story 14.9: The ball goes where the engine says. The rest, umpires with a name and a face of their own, is in PR 663, a draft, reviewed"
+    status: done
+    description: "Story 14.9: PRs 663 and 669, on staging since 2026-12-29. The umpires have names and keep their faces"
 
   14-10-team-colors-in-3d:
     status: done
@@ -621,9 +620,8 @@ development_status:
     description: "Story 14.20: PR 522"
 
   14-21-a-sponsored-play-of-the-game:
-    status: review
-    priority: P2
-    description: "Story 14.21: Built and reviewed at 05304dff4 on claude/play-of-the-game-1798540000, with the merge thread. The owner sees a picture first"
+    status: done
+    description: "Story 14.21: PR 669, on staging since 2026-12-29. The owner approved the picture"
 
   14-22-promos-for-shows-that-do-not-exist:
     status: in-progress
@@ -635,9 +633,8 @@ development_status:
     description: "Story 14.23: PRs 573 and 580, release 2.0.0"
 
   14-24-the-weather-on-the-title-card-and-the-big-screen:
-    status: in-progress
-    priority: P2
-    description: "Story 14.24: PR 662, a draft, reviewed. The owner sees the pictures first"
+    status: done
+    description: "Story 14.24: PRs 662 and 669, on staging since 2026-12-29. The owner approved the pictures"
 
   14-25-more-to-hear-in-the-stadium-seat-between-innings:
     status: done
@@ -661,7 +658,7 @@ development_status:
   14-29-three-takes-of-every-line-and-more-of-jim:
     status: in-progress
     priority: P1
-    description: "Story 14.29: PR 646 merged on 2026-12-29. The owner listened on staging, so its takes may go into the next release. PR 664 has 34 more, not heard yet. The other takes by Jim follow, then Walt"
+    description: "Story 14.29: PR 646 merged on 2026-12-29. The owner listened on staging, so its takes may go into the next release. PR 664 (34 more takes, a pack of up to 38 MB) merged the same day, not heard yet. The other takes by Jim follow, then Walt"
 
   14-30-classic-reads-plays-only-with-voices-on-the-device:
     status: backlog
@@ -1064,9 +1061,8 @@ development_status:
     description: "LATER: each has its own condition. Story 19.8"
 
   19-9-teams-keep-their-history:
-    status: backlog
-    priority: P2
-    description: "Story 19.9: 19.11 is in, so it can start"
+    status: done
+    description: "Story 19.9: PR 669, on staging since 2026-12-29"
 
   19-10-finding-your-way-in-leagues:
     status: done
@@ -1096,9 +1092,8 @@ development_status:
     description: "Story 19.15: Even home games and ties are in (PRs 438 and 458). Rest and pitchers who bat after 18.9 and 18.12"
 
   19-16-season-health-in-usage-reports:
-    status: backlog
-    priority: P2
-    description: "Story 19.16: League started, finished and given up are reported. Left: a report when a season is stuck or does not add up"
+    status: done
+    description: "Story 19.16: PR 669, on staging since 2026-12-29"
 
   19-17-a-league-players-stats-one-tap-from-the-team:
     status: done
@@ -1206,9 +1201,8 @@ development_status:
     description: "Story 19.43: Merged with PR 661 on 2026-12-29. It also lets players who imported a team file before 2.1.0 make a backup again"
 
   19-44-league-crowds-follow-the-season:
-    status: review
-    priority: P2
-    description: "Story 19.44: Built at 4ce45f877, for the batch after PR 661. The crowds are reviewed, the phone header is not yet"
+    status: done
+    description: "Story 19.44: PR 669, on staging since 2026-12-29"
 
   19-45-postponed-games-and-doubleheaders:
     status: backlog
@@ -1794,8 +1788,8 @@ development_status:
 
   26-1-prove-that-two-phones-can-play-the-same-game:
     status: backlog
-    priority: P3
-    description: "LATER: first of its epic, after 18.7. Chrome, Firefox and Safari with physics, then real phones. Story 26.1"
+    priority: P2
+    description: "Right after 18.7. Chrome, Firefox and Safari with physics, then a real iPhone and Android phone. Story 26.1"
 
   26-2-two-people-s-seats-and-one-list-of-decisions:
     status: backlog
@@ -1815,7 +1809,7 @@ development_status:
   26-5-invite-a-friend-with-a-qr-code:
     status: backlog
     priority: P3
-    description: "LATER: after 26.2. The owner first decides about a small server. Story 26.5"
+    description: "LATER: after 26.2. The owner agreed to a small server on 2026-12-29. A paid one needs its own yes. Story 26.5"
 
   26-6-leave-come-back-and-finish:
     status: backlog
@@ -1845,7 +1839,7 @@ development_status:
   26-11-friend-games-in-stats-and-leagues:
     status: backlog
     priority: P3
-    description: "LATER: after 26.7. The owner first decides whether they count. Story 26.11"
+    description: "LATER: after 26.7. Friend games do not count for now (owner, 2026-12-29). Story 26.11"
 
   epic-26-retrospective:
     status: optional
