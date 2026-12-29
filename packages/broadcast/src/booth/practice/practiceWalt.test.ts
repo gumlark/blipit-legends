@@ -15,6 +15,8 @@ const library = {
 } as unknown as ClipLibrary;
 const sound = (state: AudioContextState) => () => ({ context: { state } }) as unknown as AudioNode;
 const LONG_ONE = { came: "homer", feet: 470 } as const;
+/** The only thing anybody recorded. */
+const ONE: Record<string, string[]> = { "That one should have packed a bag.": ["a.mp3"] };
 const settle = () => vi.waitFor(() => Promise.resolve());
 
 describe("createPracticeWalt", () => {
@@ -56,5 +58,18 @@ describe("createPracticeWalt", () => {
     walt.swung(LONG_ONE);
     await settle();
     expect(speak).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries words again that did not come in time, and never starts them late", async () => {
+    speak.mockResolvedValue(false);
+    const one = { ...library, find: (_: string, text: string) => ONE[text] ?? null };
+    const walt = createPracticeWalt({ seed: 1, output: sound("running"), library: one });
+    walt.swung(LONG_ONE);
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
+    expect(speak.mock.calls[0]![0].within).toBeLessThan(2000);
+    await settle();
+    walt.swung(LONG_ONE);
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledTimes(2));
+    expect(speak.mock.calls[1]![0].text).toBe(speak.mock.calls[0]![0].text);
   });
 });

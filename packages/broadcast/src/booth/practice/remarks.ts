@@ -26,11 +26,16 @@ type CanSay = (text: string) => boolean;
 
 export interface Remarks {
   welcome(): string | null;
-  /** Null for most swings: somebody who talks after every one is soon turned off. */
-  about(swing: PracticeSwing): string | null;
+  /**
+   * To be told of every swing, heard or not, or he counts wrong. The words are only picked if
+   * asked for: null for most swings, as somebody who talks after every one is soon turned off.
+   */
+  about(swing: PracticeSwing): () => string | null;
+  /** The recording didn't come in time, so these words are still to be used. */
+  unheard(text: string): void;
 }
 
-/** What Walt finds to say in one visit to the cage. He says nothing twice. */
+/** What Walt finds to say in one visit to the cage. Nothing is heard twice. */
 export const createRemarks = (seed: number | string, canSay: CanSay): Remarks => {
   const said = new Set<string>();
   let clock = 0;
@@ -70,11 +75,15 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
   return {
     welcome: () => draw("back"),
     about(swing) {
-      let text: string | null = null;
-      for (const moment of special(swing)) text ??= draw(moment);
-      text ??= ordinary(swing);
-      justSpoke = text !== null;
-      return text;
+      const moments = special(swing);
+      return () => {
+        let text: string | null = null;
+        for (const moment of moments) text ??= draw(moment);
+        text ??= ordinary(swing);
+        justSpoke = text !== null;
+        return text;
+      };
     },
+    unheard: (text) => void said.delete(text),
   };
 };
