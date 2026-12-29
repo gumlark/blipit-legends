@@ -3,8 +3,9 @@ import * as React from "react";
 import styled from "styled-components";
 
 const Link = styled.a`
-  display: inline-block;
-  padding: ${({ theme }) => theme.spacing.xs} 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: ${({ theme }) => theme.colors.textLink};
   font-weight: 600;
   text-decoration: underline;

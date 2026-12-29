@@ -98,6 +98,7 @@ const measure = (side: UniformPlayer["side"]) => {
   let glove = Infinity;
   let pants = -Infinity;
   let extent = 0;
+  let gloveSideways = 0;
   actor.traverseVisible((mesh) => {
     if (!(mesh instanceof Mesh)) return;
     const g = mesh.geometry;
@@ -113,11 +114,15 @@ const measure = (side: UniformPlayer["side"]) => {
       const outward = side === "R" ? point.x : -point.x;
       // Only the glove and its laces wear this dye.
       color.fromBufferAttribute(g.attributes.color, i);
-      if (color.getHex() === leather) glove = Math.min(glove, outward);
+      if (color.getHex() === leather) {
+        glove = Math.min(glove, outward);
+        const sideways = (Math.abs(point.x) * projection[0]) / (camera.position.z - point.z);
+        gloveSideways = Math.max(gloveSideways, sideways);
+      }
       if (g.attributes.sheet.getX(i) === SHEETS.kit.pants) pants = Math.max(pants, outward);
     }
   });
-  return { gap: glove - pants, extent };
+  return { gap: glove - pants, extent, gloveSideways };
 };
 
 it.each(builds)("fits the $height cm build with softness $softness", async (build) => {
@@ -146,3 +151,18 @@ it.each(builds)("fits the $height cm build with softness $softness", async (buil
     }
   }
 });
+
+it.each(["waist", "hands"] as const)(
+  "keeps the glove in an upright picture of the %s",
+  async (shot) => {
+    view.frameOn(shot);
+    view.turn(0);
+    view.resize(300, 450);
+    for (const build of builds)
+      for (const side of ["R", "L"] as const)
+        for (const holds of ["mitt", "glove"] as const) {
+          await view.dress(team, [{ ...player, side, holds, look: { ...player.look!, ...build } }]);
+          expect(measure(side).gloveSideways, `${build.height} ${side} ${holds}`).toBeLessThan(1);
+        }
+  },
+);

@@ -22,7 +22,8 @@ test.describe("Some rosters are short", { tag: "@league" }, () => {
     await expect(question).toBeHidden();
     await expect(page.getByTestId("create-season-button")).toBeEnabled();
     await page.goto("/leagues");
-    await expect(page.getByTestId("leagues-hub")).toBeVisible({ timeout: 15_000 });
+    // Only a hub that has loaded, and has no league, offers this.
+    await expect(page.getByTestId("hub-start-autogen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("hub-continue-card")).toHaveCount(0);
   });
 

@@ -105,7 +105,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
       <FieldHint>
         * Required
         {isEditMode &&
-          ". Names can change any time except during a season, and saved games keep the old ones."}
+          ". Names can change any time except during a season they play in. Saved games keep the old ones."}
       </FieldHint>
     </NameFields>
   );

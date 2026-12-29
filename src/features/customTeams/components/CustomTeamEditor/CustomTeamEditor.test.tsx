@@ -251,7 +251,7 @@ describe("CustomTeamEditor — edit mode", () => {
     const abbrevInput = screen.getByTestId("custom-team-abbreviation-input") as HTMLInputElement;
     expect(abbrevInput.value).toBe("EXE");
     expect(
-      screen.getByText(/Names can change any time except during a season/),
+      screen.getByText(/Names can change any time except during a season they play in/),
     ).toBeInTheDocument();
   });
 

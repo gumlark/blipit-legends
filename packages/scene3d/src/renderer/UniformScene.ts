@@ -65,10 +65,10 @@ export type UniformShot = "whole" | "waist" | "face" | "legs" | "hands";
 /** How high to look and how much height to show, in metres, for somebody of average height. */
 const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number }> = {
   whole: { at: 0.98, tall: 2.2, wide: 1.2 },
-  waist: { at: 1.42, tall: 1.15, wide: 0.9 },
+  waist: { at: 1.42, tall: 1.15, wide: 1.2 },
   face: { at: 1.695, tall: 0.44, wide: 0.34 },
   legs: { at: 0.42, tall: 1.05, wide: 0.7 },
-  hands: { at: 1.05, tall: 1.25, wide: 0.9 },
+  hands: { at: 1.05, tall: 1.25, wide: 1.2 },
 };
 const FIELD_OF_VIEW = 20;
 /** Metres of height in the picture for every metre of distance. */

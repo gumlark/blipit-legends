@@ -259,7 +259,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
 
       <InfoBanner data-testid="team-portability-notice">
         Your teams stay in this browser. You can’t move one team by itself, but a backup holds all
-        of your progress: teams, games, leagues, stats and settings. <BackupLink />
+        of your progress: teams, games, leagues, stats and settings. Restoring one replaces what you
+        have here, and you can switch back. <BackupLink />
       </InfoBanner>
 
       <div role="status">
