@@ -3,6 +3,8 @@ import { getMotionInfo, sampleMotion } from "@blipit/scene3d/motion";
 import { dot, normalize, sub } from "@blipit/scene3d/motion/vec";
 import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -24,14 +26,18 @@ const MOST = 75;
 
 it("turns the pocket to the ball on every dive in a game", async () => {
   const dives: { where: string; off: number }[] = [];
-  for (const seed of [1, 2, 4, 5].map((game) => game + OTHER_GAMES)) {
-    const game = startEngineGame(seed);
+  for (const seed of [5, 6, 7, 12].map((game) => game + OTHER_GAMES)) {
+    const game = startEngineGame(seed, {}, await loadGameEngine());
     const all = new Map<number, PlayEvent>();
     game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
     for (const event of all.values()) {
       if (event.kind !== "pitch" || event.outcome !== "in_play") continue;
       await takeTurn();
-      const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+      const script = buildPlayScript(event, {
+        stage: null,
+        pacing: "realistic",
+        movement: currentMovement,
+      });
       script.ball.forEach((part, i) => {
         if (part.kind !== "held" || script.ball[i - 1]?.kind !== "flight") return;
         const actor = script.actors.find(({ role }) => role === part.by)!;

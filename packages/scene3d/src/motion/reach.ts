@@ -220,3 +220,34 @@ export const applyReach = (
   const limit = lerp(Math.max(ARM_LIMIT, out), ARM_LIMIT, clamp(weight, 0, 1));
   return leanInto(withHand(pose, side, { ...eased, wrist }), side, { limit });
 };
+
+/**
+ * Turns the forearm until the pocket of the glove looks toward where the ball comes from, as far as
+ * a forearm goes. The ball stays where it is in the glove.
+ */
+export const openTo = (
+  pose: BodyPose,
+  toward: Vec3,
+  weight: number,
+  throws: "L" | "R" = "R",
+): BodyPose => {
+  const side: Side = throws === "R" ? "l" : "r";
+  const { wrist, dir, palm } = handOf(pose, side);
+  const wanted = reject(normalize(toward), dir);
+  // With the fingers at the ball, no turn of the forearm shows it the pocket.
+  const share = clamp((length(wanted) - 0.2) / 0.3, 0, 1) * clamp(weight, 0, 1);
+  if (share <= 0) return pose;
+  const facing = normalize(wanted);
+  const { turn } = wristOf(pose, side);
+  const needed = Math.atan2(dot(cross(palm, facing), dir), dot(palm, facing));
+  const most = Math.max(FOREARM_TURNS, Math.abs(turn));
+  // The other way round when this way is farther than an arm turns.
+  const other = needed - Math.sign(needed) * 2 * Math.PI;
+  const short = (by: number): number => Math.abs(by - (clamp(turn + by, -most, most) - turn));
+  const by = short(other) < short(needed) ? other : needed;
+  const twist = axisAngle(dir, (clamp(turn + by, -most, most) - turn) * share);
+  const held = handPoint(side, { wrist, dir, palm }, GLOVE_POCKET);
+  const turned = { wrist, dir, palm: rotate(twist, palm) };
+  const moved = sub(held, handPoint(side, turned, GLOVE_POCKET));
+  return withHand(pose, side, { ...turned, wrist: add(wrist, moved) });
+};
