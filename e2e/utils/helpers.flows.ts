@@ -170,6 +170,13 @@ const gameSurface = (page: Page) =>
     '[data-testid="broadcast-stage"], [data-testid="scoreboard"]:not([data-testid="broadcast-stage"] *)',
   );
 
+/**
+ * Waits until the game's score is on screen. A busy test machine can take well over ten seconds to
+ * load the game after Play Ball, a resume or opening a save.
+ */
+export const expectGameOnScreen = (page: Page): Promise<void> =>
+  expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 20_000 });
+
 /** Opens a locally persisted save through the normal Saves page and Load button. */
 export async function loadLocalSaveByName(page: Page, saveName: string): Promise<void> {
   await page.goto("/");

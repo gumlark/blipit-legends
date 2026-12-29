@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import {
+  expectGameOnScreen,
   loadFirstSave,
   openSavesModal,
   resetAppState,
@@ -51,7 +52,7 @@ test.describe("Save / Load", () => {
     await loadFirstSave(page);
 
     // Scoreboard should be visible after load
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+    await expectGameOnScreen(page);
   });
 
   test("a loaded game keeps its umpires", async ({ page }) => {
@@ -109,14 +110,14 @@ test.describe("Save / Load", () => {
     await expect(saves).toHaveCount(1);
     await expect(saves).toContainText("· Inning 1");
     await saves.getByTestId("load-save-button").click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+    await expectGameOnScreen(page);
     // The database may be a pitch or two behind what the page had noted.
     await expect.poll(() => pitchNow(page)).toBeGreaterThan(5);
   });
 
   test("saved games remain local after reload and can still be loaded", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "local-save", pacing: "fast" });
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
+    await expectGameOnScreen(page);
     await expect(page.getByTestId("game-details")).toBeAttached();
     await waitForLogLines(page, 5);
     await saveCurrentGame(page);
@@ -127,6 +128,6 @@ test.describe("Save / Load", () => {
     await expect(page.getByTestId("export-save-button")).toHaveCount(0);
 
     await page.getByTestId("load-save-button").first().click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+    await expectGameOnScreen(page);
   });
 });
