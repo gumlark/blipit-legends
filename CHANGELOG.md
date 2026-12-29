@@ -1,0 +1,198 @@
+# What's new
+
+Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
+
+## 3.4.1
+
+- Players who imported a team file in an older version can back up their progress again.
+- A .blipit backup file stays good after later updates, because BlipIt brings an older file up to date when you open it.
+- 3D keeps opening after a new version comes out, even before you update.
+
+## 3.4.0
+
+- Jim has new recordings for some of his calls and jokes with Walt.
+- The dugout shelves now hold the same leather gloves the fielders wear, with a mix of open pockets, folded fingers and cuffs facing out.
+
+## 3.3.0
+
+- You can make captions larger and reduce motion in Broadcast settings on TV and Radio.
+- In Manager Mode, you can call a sacrifice bunt between pitches and cancel it before the pitcher starts the next delivery.
+- Change 3D resolution in Broadcast settings under Picture. You can sharpen the field or lighten the load on your device without shrinking the score or captions.
+- The play-by-play identifies a missed bunt and keeps the bunt sign private when the batter takes the pitch.
+- A batter no longer gets sacrifice credit when a teammate is forced or tagged out at the next base on a bunt, even if another runner advances.
+- Batters square up with the barrel raised and bend their knees for low bunts. A foul bunt for strike three now shows the umpire's call and the batter leaving the box.
+- On TV, a batter rounding first after a throw gets away now steps on the bag at the recorded touch and keeps running toward second.
+- Incomplete game links now lead to saved games, Leagues or a new game. You can also go straight to Leagues when a result is missing.
+
+## 3.2.0
+
+- You can turn off visit counting and screen recording on the home screen. You can also allow anonymous visit counts without sharing a recording.
+- If you reopen Saves while loading a game, the Save button waits until that game is ready. This keeps you from saving the previous game by mistake.
+- If you try 3D for the first time while offline, you can switch to it after reconnecting without reloading your game.
+- On phones, the batter, pitcher and pitch count stay on screen with the third out until the scoreboard changes sides.
+- Keep the Radio field steady when captions change, runner names expand or you select a player.
+
+## 3.1.0
+
+- Pitchers can throw to a base before delivering a pitch. Runners can dive back, get tagged out or advance on a miss. A failed third pickoff attempt can award a base.
+- Follow each throw and ruling in the play-by-play or watch the replay, even when the pitcher throws over twice before the next pitch.
+- In batting stats, an At bat label shows who is hitting, even when you select another player to see their numbers.
+- Players use the dugout steps and clubhouse doors when changing sides. Watch the bench empty and teammates run out for a walk-off.
+- Pitchers face at least three batters or finish the half-inning. See how many batters remain before you can go to the bullpen.
+- TV can recap a pitch you missed during a reload. Outfielders take their last steps into the throw, and fielders give runners room after a play at the bag.
+- Fans reach for balls near their seats. League crowds reflect both teams and the playoff round. Low graphics skips more of the stands outside the picture.
+- Outfielders can finish a return throw after the runners stop. A bad throw can keep the ball live. This and the new pitching rule can change future plays in resumed games. Recorded plays stay as they were.
+- Watch catchers signal pitches and listen for hits by pitch and outs at the plate. Recorded commentary saves in the background for offline games.
+- Choose TV for the 3D picture or Radio to follow a live overhead field or listen without a picture. You can also listen to the Radio call while watching TV.
+- Identify players on the field or with the field key, follow the ball and runners at four speeds, replay a play, or skip ahead. The field shows recorded runner positions through an overslide and follows manual replays at Instant speed or with reduced motion.
+- Audio-only listeners can see why replay is unavailable and how to turn it on.
+- The score, controls, and menus stay in place when switching views. Manager controls remain reachable and captions visible on short screens; open Stats and play-by-play for the full line score.
+- Retry the game display if it cannot load. Radio keeps your saved speed and changing its sound or announcers no longer overwrites TV and seat preferences.
+- TV follows the ball through the catch on more outfield returns and throws to second, including on a narrow screen.
+- When you replay a single, double or error, the automatic camera keeps the runners in view as the outfielder throws the ball back.
+- Runners stopping upright at second plant a foot on the bag at the recorded time and slow to a stop beside it.
+- In dugout close-ups, you can see inside the helmets and the gloves have rounded palms.
+- After a throw gets past first, the automatic TV camera keeps the loose ball and advancing runners in view. A runner who stays upright on the way to third now plants a foot on the bag at the recorded touch.
+- Switching between TV and Radio waits for the current play and announces when a switch is queued.
+- Radio commentary mute choices are kept separately from automatically quiet TV viewpoints.
+- Hitters take their last step into the batter’s box at a distance that suits their height. Shorter and taller players finish in the right spot without a sudden change of speed.
+- The helmets, gloves and rolled towels in the dugouts look smoother in close-ups on Low and higher settings.
+- When you use the keyboard to go back to Live, focus returns to Replay so you can keep using the controls.
+- The starter audio download includes the short welcome and both announcers’ sign-offs.
+- The highlights can include a game-ending pickoff or a run that scores when a throw gets away.
+- TV gives you a clearer view of tags at third. Fielders leave diving runners room to get back up.
+- With two strikes, Manager Mode explains when to try a short swing for better contact. The buttons, notifications and Help use the same words.
+- New playoff games start each extra inning with the bases empty, whether you watch or simulate them. Regular-season games still put a runner on second.
+- With the updated audio pack, Walt can call a runner safe on a pickoff even when you’re offline.
+- The next half waits for a replay of the third out to finish. At Realistic speed, TV can follow a player off the field before cutting wide.
+- Pausing TV lets the picture rest once the camera settles. Choosing Low limits how often TV draws during play while keeping the game at your chosen speed.
+- You can change pitchers between innings. Once a returning pitcher starts play, they must finish facing the first batter or end the half-inning.
+- The pitcher's glove no longer jumps from chest to hip after the catcher's return throw.
+- The pitcher now plants both cleats on the mound while turning uphill after a return throw.
+- A batter can beat a close throw by touching the near edge of first base. TV follows the relay from second and shows the runner’s foot on the bag. Resuming a saved game keeps earlier results and applies the new timing to future plays.
+
+## 3.0.2
+
+- On a single to the outfield, the TV camera follows the throw back in and shows runners advancing. Batters who stay at first run straight through the bag instead of appearing to try for second.
+- Announcers recognize soft grounders that bounce almost immediately, even when the ball leaves the bat slightly upward.
+
+## 3.0.1
+
+- Manager Mode no longer asks about defensive shifts. If you saved while that question was open, play resumes with the normal alignment at the same count.
+
+## 3.0.0
+
+- Bat speed and the point of contact now shape each hit. In the 3D broadcast, the ball follows its recorded spin and flight through bounces and wall rebounds.
+- Watch a drive spin, bounce and kick off the wall in 3D. A short hop can glance off the glove and give a runner time to take another base.
+- Resume your saved games and leagues where you left off. Recorded results stay put, and the next pitch uses the new physics.
+- Computer hitters can misread a pitch even after tracking it, bringing strikeouts closer to major league rates.
+- A tag now depends on the path of the glove and which part of the runner it touches. Fielders tuck their trailing leg when sliding and stay closer to the ground through the throw.
+- Players shift their weight through running strides, sliding stops, fielding and throws. Watch the plant foot as they slow down and turn.
+- The original installed shortcut can check this device for changed progress before opening Legends at its new address. Your games stay available for review.
+- Home can help you copy saved games and leagues to the new Legends address. Check the new copy first and keep the original unless you choose to remove it.
+- Runners can slide past a bag and reach back for it. Fielders carry momentum through dives and can lose the ball on landing. Damp ground changes how far players slide.
+- Throws can take a short hop, glance off the glove or sail past. The fielder has to recover the ball before making a tag or a force play.
+- If a game cannot open, retry it or return to the schedule. Your save and the previous checkpoint stay available.
+- Runners hold second on a standing double. Watch for a late tag on a close slide, and follow the ball through short hops, wall rebounds and throws in 3D.
+- Batting helmets, mitts and towels on the dugout shelves are easier to recognize in close-ups.
+
+## 2.2.0
+
+- New games open in 3D with captions on when supported. Saved viewing and caption choices still take priority.
+- Back up your leagues, teams, games and settings together in a .blipit file from Settings, then restore them on another device without losing the progress already there.
+- Zoom in on a face, turn a player or reset the camera while editing a uniform or a player.
+- Choose teams and set up divisions in a shorter league setup. To repeat a season, open Advanced on the Teams step.
+- Set music and decision alerts separately. Each sound remembers its level when you mute it.
+- Both analytics services respect your browser's Do Not Track and Global Privacy Control settings. Usage reports leave out private details in links.
+- Low outfield catches keep their clearance above the grass, and a first baseman stretching for a throw keeps a foot on the bag.
+- Relievers get credit for preserving a lead even if a later pitcher loses it.
+
+## 2.1.0
+
+- Start a league from the new home screen or resume a game right where you left off. Each paused league game has its own score and inning.
+- Set up divisions side by side and open the schedule from the top of your season. Browse one day at a time or see the full season.
+- Use the new top bar to find teams, saves, career stats, help and sound settings. On a phone, tap More for the rest of the choices.
+- Find a team by city, name or abbreviation. Swap home and away teams or choose a random matchup for an exhibition.
+- Road jerseys use the team's color, and home jerseys are white. When a game starts, a road team that would match the home team changes color.
+- Fans mix everyday clothes with logo tees, sweaters and jerseys bearing the names and numbers of players from either team.
+
+## 2.0.1
+
+- One seed now decides a whole league season, playoffs included: start again with the same seed and the same teams, and you get the same season. Your own decisions as a manager can still change it, and leagues that are already running go on as they began.
+
+## 2.0.0
+
+- The game can no longer import or export games, teams, players or career history as files or text; existing data remains on this device.
+- The six joke commercials between innings now play on the ballpark's big screen, in time with the announcers.
+- Late in a game, Walt and Jim promote a show that doesn't exist: one of three on TV, and one of three on the radio.
+- On TV, a small card for the show slides into the corner of the picture while they talk about it.
+- **Fill them for me** and **Make the whole team for me** now make a team of 26, with five starting pitchers, eight relievers and a backup catcher.
+- Manage Teams shows which of your teams are short of players. **Fill to 26** brings in only the ones that are missing, and everyone you have now stays.
+- The Riverside Rockets and Lakewood Legends, the two teams a new player starts with, now have 26 players each, with a backup catcher and a full bullpen. If you never changed yours, they get the new players by themselves, after their season when they are in a league.
+- Both teams are now the same on every device: faces, builds, shirt numbers, fielding, colors and logo. A team you changed stays yours.
+- Fans in the stands now come in all builds, from slim to heavy.
+- The Blipit logo and the home team's logo are painted on the grass on either side of home plate in 3D Broadcast.
+- Teams made for a new league have 26 players: five starting pitchers, eight relievers and a bench of four with a backup catcher. Leagues you have already started stay as they are.
+- New players can have one of ten more faces, so a full team of 26 has no twins. Players you already have keep theirs.
+- Editing a player fits one screen on a phone: the player stays in view, with their info, face, body, gear and ratings on tabs below, and Next goes to the following player.
+- All 30 faces show at once, with the number of the teammate who already has one.
+- Every game now has its own time of day. A league's schedule says which games are played by day, at sunset or at night, and you pick the time before an exhibition game.
+- Before a new game in 3D, both teams loosen up on the grass: they play catch, stretch and run, and then the home side takes the field.
+- Before a new league or a league's next season starts, the game says which teams have fewer than 26 players. You can fill every roster at once, choose team by team, or play as is. Everyone you have now stays.
+- A league can no longer start with a team that has fewer than nine hitters or no pitcher.
+- Double plays are called as they happen, one out at a time, instead of after the play is over.
+- In a league game you can only manage your own team, not the one you play against.
+- Manager Mode no longer calls a team "Unknown Team" for a moment when a game opens.
+- Watching through a player's or umpire's eyes, the view always follows what they look at. You can no longer turn or zoom it, and the game tells you how to take a seat if you want to look around.
+- A player's view follows the hitter around the bases after a home run, sees throws come to their glove, and looks ahead on the walk to the dugout.
+- The turning ad behind home plate has its words in the middle of the board, and "Your ad could be here" moved from the left-field corner to the wall in right-center, where the TV picture shows it more often.
+- The ballpark's ribbon boards cheer for the home team by its name, as in "Let's go Hawks".
+- A runner who tags up on a fly ball gets a call as he leaves, a camera that follows him, and a crowd that cheers for the right side.
+- Two announcer lines that sounded cut off or robotic are gone until they are recorded again.
+- Runners move more naturally when starting a run during a sharp turn.
+
+## 1.4.0
+
+- Customize your players' faces, body shapes, and equipment in the team editor.
+- Extra facial hair controls are temporarily unavailable; some faces include facial hair.
+
+## 1.3.3
+
+- Fixed the shape of the brim on players' caps.
+
+## 1.3.2
+
+- Fielders can throw and wear their glove on the correct hands, independently of how they bat.
+
+## 1.3.1
+
+- Fixed how the save bar looks on manage team pages.
+
+## 1.3.0
+
+- Making a team is now a guide in three steps, and a saved team has one page with its look, lineup, bench and pitchers.
+- You see every player in 3D while you edit them, in your team's uniform.
+- You can rename a saved team, its city and its players.
+- Deleting something, or leaving with unsaved changes, asks in the game's own window.
+- The play-by-play reads more naturally, without long dashes in the middle of its lines.
+- In 3D, a runner who gets to second or third stays with the bag when the ball is coming, instead of running far past it.
+
+## 1.2.0
+
+- The ballpark in 3D has new signs on the outfield wall, beside the first-base dugout and behind home plate, where the sign changes each half inning.
+- Walt and Jim read joke commercials between innings, about two a game, on TV, on radio and over the ballpark's loudspeakers. They are never played at Fast.
+- In 3D, "Stats and play-by-play" starts with the score by inning, and the batting stats and box scores name who made errors.
+- The leagues page says what comes later.
+
+## 1.1.0
+
+- A new engine plays every new game: fielders and runners decide each play, so a runner can be thrown out going for an extra base. Games you already started finish as they began.
+- Run several leagues at once. The home page has a button for each, so you're back in your season with one press.
+- Two announcers with recorded voices, Walt and Jim, call Classic games.
+- Games are saved after every pitch, not every half-inning.
+- In 3D, you see exactly what the engine played. Runners sprint more naturally, fielders dive and leap, and close pitches get a replay with the strike zone.
+- Choose your team's jerseys: what is on the front, and where the stripes go.
+- Career stats go by league and season, and player pages look like baseball cards.
+- See what each strategy does before you choose it, now in reach of your thumb on a phone.
+- When your device is full, the game tells you what couldn't be saved and helps you make room.
+- When a new version is ready, a message says what is new. Update right away, or later with the Update button.
