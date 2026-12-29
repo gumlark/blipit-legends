@@ -1321,7 +1321,7 @@ development_status:
   21-19-choose-a-players-face-beard-and-features:
     status: in-progress
     priority: P2
-    description: "Story 21.19: Asked for by the owner on 2026-12-29. Started in Let players customize faces and beards. First part of 23.15"
+    description: "Story 21.19: Asked for by the owner on 2026-12-29. PR 668, a draft. First part of 23.15"
 
   21-20-gear-on-the-face-and-arms:
     status: backlog
