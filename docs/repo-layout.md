@@ -299,6 +299,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   ├── carryOver.ts        # Convert the previous save format
     │       │   ├── carryOverSaves.ts   # Coordinate conversion across tabs
     │       │   ├── headless.ts         # Simulate skipped league games
+    │       │   ├── simulation.ts       # Plays a session on, without the page or the database
     │       │   ├── keeper.ts           # Store and reopen game state
     │       │   ├── prompts.ts          # Translate manager questions and answers
     │       │   └── view.ts             # Build screen state from the game
