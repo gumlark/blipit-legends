@@ -62,14 +62,15 @@ it("builds the park for the time of day the game is played at, not the one in th
 
 describe("a phone that can't carry the picture that was chosen", () => {
   const lost: (() => void)[] = [];
-  const open = (createNext: () => Promise<BroadcastScene>) => {
-    const phone = Object.assign(new EventTarget(), { matches: true }) as unknown as MediaQueryList;
+  const open = (createNext: () => Promise<BroadcastScene>, touch = true) => {
+    const phone = Object.assign(new EventTarget(), { matches: touch }) as unknown as MediaQueryList;
     vi.spyOn(window, "matchMedia").mockReturnValue(phone);
     const made = () =>
       ({ dispose, setResolution: vi.fn(), setReducedMotion: vi.fn() }) as unknown as BroadcastScene;
     const dispose = vi.fn();
     const create = vi.spyOn(BroadcastScene, "create").mockImplementation(async (options) => {
       lost.push(options.onContextLost);
+      options.onProgress?.(0.65);
       return create.mock.calls.length === 1 ? made() : createNext();
     });
     const canvas = { current: document.body.appendChild(document.createElement("canvas")) };
@@ -128,16 +129,40 @@ describe("a phone that can't carry the picture that was chosen", () => {
     });
     await waitFor(() => expect(create).toHaveBeenCalled(), { timeout: 20_000 });
     vi.useFakeTimers();
+    const wait = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+    const phase = () => result.current.status.phase;
     // A slow connection may take all the time it needs.
-    act(() => progress(0.4));
-    await act(() => vi.advanceTimersByTimeAsync(300_000));
+    for (const share of [0.1, 0.2, 0.4]) {
+      act(() => progress(share));
+      await wait(200);
+    }
     act(() => progress(0.65));
-    await act(() => vi.advanceTimersByTimeAsync(50_000));
+    await wait(50);
     act(() => progress(0.8));
-    await act(() => vi.advanceTimersByTimeAsync(50_000));
+    await wait(50);
+    // Time in the background doesn't count, and coming back starts the minute over.
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await wait(600);
+    hidden.mockReturnValue(false);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await wait(59);
+    expect(phase()).toBe("loading");
+    await wait(2);
+    expect(phase()).toBe("failed");
+  }, 60_000);
+
+  it("lets a computer take its time", async () => {
+    const { result, create } = open(async () => ({}) as BroadcastScene, false);
+    create.mockImplementation((options) => {
+      options.onProgress!(0.8);
+      return new Promise(() => {});
+    });
+    await waitFor(() => expect(create).toHaveBeenCalled(), { timeout: 20_000 });
+    vi.useFakeTimers();
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
     expect(result.current.status.phase).toBe("loading");
-    await act(() => vi.advanceTimersByTimeAsync(11_000));
-    expect(result.current.status.phase).toBe("failed");
   }, 60_000);
 
   it("has a lighter one ready when the phone takes its graphics away", async () => {

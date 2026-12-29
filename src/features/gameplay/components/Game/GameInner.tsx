@@ -5,7 +5,12 @@ import { FieldScreen, useFullscreen } from "@blipit/broadcast/components/FieldDi
 import { presentationFor, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@blipit/broadcast/components/VoiceQuestion";
-import { allowPicture, comeBack, comebackShown } from "@blipit/broadcast/hooks/pageDeaths";
+import {
+  allowPicture,
+  comeBack,
+  comebackShown,
+  KEEPS_STOPPING,
+} from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
@@ -256,7 +261,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
   // A failed start may be a lost connection, so choosing 3D again tries again.
   const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(
-    comeback === "without" ? "3D keeps stopping on this device. Choose TV to try it again." : null,
+    comeback === "without" ? KEEPS_STOPPING : null,
   );
   const handleBroadcastUnavailable = React.useCallback((reason: string, needsUpdate?: boolean) => {
     setBroadcastFailure(reason);

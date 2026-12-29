@@ -38,10 +38,12 @@ const openPicture = async () => {
 };
 
 /** A page asks how to go on, shows its picture, and dies without a word after some seconds. */
-const pageDies = async (after = 5) => {
+const pageDies = async (after = 5, loading = 0) => {
   const comeback = await nextPage();
   if (comeback !== "without") {
-    await openPicture();
+    const picture = await openPicture();
+    vi.advanceTimersByTime(loading * 1000);
+    picture.update({ stage: "playing", loaded: 100 });
     vi.advanceTimersByTime(after * 1000);
   }
   // Its timers and listeners die with it.
@@ -126,6 +128,13 @@ test("a page that ends after a while was no trap: only Automatic learns from it"
   expect(settings()).toEqual({ quality: "auto", renderScale: 75 });
   const { autoQuality } = await import("./pictureLevel");
   expect(autoQuality()).toBe("low");
+});
+
+test("a slow phone that loads for a minute and then dies is trapped all the same", async () => {
+  choose({ quality: "high" });
+  await pageDies(3, 90);
+  expect(await pageDies(3, 90)).toBe("lighter");
+  expect(await nextPage()).toBe("without");
 });
 
 test("a picture that lasted starts the count again", async () => {

@@ -36,6 +36,8 @@ describe("broadcast settings", () => {
     expect(qualityOptions().map(({ value }) => value)).toContain("ultra");
     expect(open(true)).toMatchObject({ quality: "auto", renderScale: 100, captions: false });
     expect(qualityOptions().map(({ value }) => value)).toEqual(["auto", "low", "medium", "high"]);
+    ultra.renderScale = 75;
+    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 75 });
     vi.unstubAllGlobals();
   });
 

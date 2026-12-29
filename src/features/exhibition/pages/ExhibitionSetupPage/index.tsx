@@ -13,7 +13,7 @@ import {
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@blipit/broadcast/components/ViewSwitcher";
 import VoicePackSection from "@blipit/broadcast/components/VoicePackSection";
-import { allowPicture } from "@blipit/broadcast/hooks/pageDeaths";
+import { allowPicture, comeBack, KEEPS_STOPPING } from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import CountTip from "@feat/exhibition/components/CountTip";
 import GameSpeedField from "@feat/exhibition/components/GameSpeedField";
@@ -93,12 +93,16 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     if (teamValidationError) errorRef.current?.focus();
   }, [teamValidationError]);
 
-  const [view, setView] = useLocalStorage<GameView>("gameView", "broadcast");
+  // Then the game would open without 3D, so TV must be there to choose.
+  const [without, setWithout] = React.useState(() => comeBack() === "without");
+  const [storedView, setView] = useLocalStorage<GameView>("gameView", "broadcast");
+  const view = without ? "classic" : storedView;
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
 
   const handleViewChange = (chosen: GameView) => {
     setView(chosen);
     allowPicture();
+    setWithout(false);
     track("game_view_chosen", { view: chosen, place: "setup" });
   };
 
@@ -224,6 +228,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             <SectionLabel>Game view</SectionLabel>
             <ViewSwitcher
               view={view}
+              lastFailure={without ? KEEPS_STOPPING : null}
               onViewChange={handleViewChange}
               unavailableReason={broadcastProblem ? "WebGL 2 required." : null}
             />

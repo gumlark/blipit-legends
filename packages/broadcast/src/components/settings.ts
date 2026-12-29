@@ -115,7 +115,11 @@ export const qualityOptions = (): Option<QualityChoice>[] =>
 
 const forDevice = (settings: BroadcastSettings): BroadcastSettings =>
   settings.quality === "ultra" && isTouch()
-    ? { ...settings, quality: "auto", renderScale: 100 }
+    ? {
+        ...settings,
+        quality: "auto",
+        renderScale: settings.renderScale === 125 ? 100 : settings.renderScale,
+      }
     : settings;
 
 export const RESOLUTION_OPTIONS: Option<RenderScale>[] = [

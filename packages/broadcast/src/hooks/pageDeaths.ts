@@ -36,6 +36,8 @@ interface Memory {
 /** How to go on: with a lighter picture, without one, or as if nothing happened. */
 export type Comeback = "lighter" | "without" | null;
 
+export const KEEPS_STOPPING = "3D keeps stopping on this device. Choose TV to try it again.";
+
 const read = <T extends object>(key: string): Partial<T> => {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
@@ -157,7 +159,7 @@ export const pictureOpens = (quality: QualityLevel, resolution: RenderScale): Op
     if (document.hidden) return away();
     window.clearInterval(timer);
     timer = window.setInterval(() => {
-      shown += ALIVE_MS;
+      if (drawn.stage === "playing") shown += ALIVE_MS;
       mark();
       if (shown >= LASTED_MS && read<Memory>(PAGE_DEATHS_KEY).deaths) change({ deaths: 0 });
     }, ALIVE_MS);

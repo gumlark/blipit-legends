@@ -60,6 +60,8 @@ interface Options {
  * was seen waiting for Ultra without end.
  */
 const STUCK_MS = 60_000;
+/** While downloading: one big file on a poor connection takes its time. */
+const STALLED_MS = 5 * 60_000;
 
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
@@ -79,7 +81,6 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );
   const looksKey = JSON.stringify(looks);
-  const hasShown = React.useRef(false);
   const gaveUp = React.useRef(false);
   const picture = React.useRef<OpenPicture | null>(null);
   const reduced = React.useRef(reducedMotion);
@@ -109,11 +110,24 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
     let stuck: number | undefined;
+    const stopWaiting = () => {
+      window.clearTimeout(stuck);
+      document.removeEventListener("visibilitychange", wait);
+    };
+    /** Starts over with every step the loading takes, and when the viewer comes back to it. */
+    const wait = () => {
+      window.clearTimeout(stuck);
+      // Nothing loads on a page nobody sees.
+      if (!isTouch() || document.hidden) return;
+      const downloading = open3D.drawn.loaded < LOADED.files * 100;
+      const giveUp = () => fail(new NeverCame("3D picture never came"), !downloading);
+      stuck = window.setTimeout(giveUp, downloading ? STALLED_MS : STUCK_MS);
+    };
     const fail = (error: unknown, tooHeavy = false) => {
       // Losing the graphics while loading also ends the loading.
       if (abort.signal.aborted || failed) return;
       failed = gaveUp.current = true;
-      window.clearTimeout(stuck);
+      stopWaiting();
       open3D.end();
       appLog.error("[broadcast] 3D view unavailable:", error);
       trial.end();
@@ -152,7 +166,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         onProgress: (progress: number) => {
           if (abort.signal.aborted || failed) return;
           open3D.update({ loaded: Math.round(progress * 100) });
-          if (progress >= LOADED.files) watch();
+          wait();
           setStatus({ phase: "loading", progress });
         },
         onContextLost: () => {
@@ -162,26 +176,17 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       };
       return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
     };
-    const watch = () => {
-      if (!isTouch()) return;
-      window.clearTimeout(stuck);
-      stuck = window.setTimeout(() => {
-        // Nothing loads on a page nobody sees.
-        if (document.hidden) watch();
-        else fail(new NeverCame("3D picture never came"), true);
-      }, STUCK_MS);
-    };
-    if (hasShown.current) watch();
+    document.addEventListener("visibilitychange", wait);
+    wait();
     open().then(
       (created) => {
-        window.clearTimeout(stuck);
+        stopWaiting();
         if (abort.signal.aborted || failed) {
           created.dispose();
           return;
         }
         scene = created;
         open3D.update({ stage: "playing", loaded: 100 });
-        hasShown.current = true;
         setStatus({ phase: "ready", scene: created, canvas: surface });
       },
       (error) => fail(error),
@@ -189,7 +194,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     return () => {
       abort.abort();
       trial.end();
-      window.clearTimeout(stuck);
+      stopWaiting();
       open3D.end();
       scene?.dispose();
       restore();
