@@ -1,7 +1,11 @@
 # Broadcast display settings
 
-Design draft at `fd2c35869`. Prioritize reading the call and following the ball. Keep one
-Broadcast settings sheet with the same order on phones and desktop.
+Prioritize reading the call and following the ball. Keep one Broadcast settings sheet
+with the same order on phones and desktop.
+[#637](https://github.com/gumlark/blipit-legends/pull/637) covers captions and motion.
+[#638](https://github.com/gumlark/blipit-legends/pull/638) owns the picture controls and
+their tests. The proposed wording and checks below use its limits at `fb1c034c0`.
+Real-device performance and game timing still need verification.
 
 ## Player controls
 
@@ -11,20 +15,59 @@ Broadcast settings sheet with the same order on phones and desktop.
 - **P0 · Broadcast** — Add Motion (Follow device by default, Reduce). Explain “Steadier
   cameras and fewer animated effects.” Never override a device request for less motion.
   Keep the selected camera, ball flight, cuts, replay choices and timing.
-- **P1 · Picture** — Keep Graphics quality (Automatic by default with active level, Low,
-  Medium, High, Ultra). Drop “full resolution” from Ultra. Add the native 3D render scale
-  select from `feature/render-scale` below quality. Offer **100% of preset** by default,
-  75% of preset, 50% of preset and 125% of preset only within safe limits.
-- **P1 · More picture settings** — Group Live TV frame limit (**Default**, 30 fps,
-  60 fps) and Reset picture adjustments in a closed disclosure. Reset only scale and limit.
-  Hide Picture without a ready 3D scene. Retain choices. Radio needs no 3D download.
+- **P1 · Picture** — Keep Graphics quality and 3D resolution together, in that order.
+  Hide Picture without a ready 3D scene. Keep the choices when switching to Radio.
+  Radio needs no 3D download.
 
-Use labeled native controls, full-width rows on phones and 44 px targets (`theme.sizes.btnLg`).
-Keep the sheet vertically scrollable within available `dvh`. Tab follows reading order with
-`focusRing`. Enter or Space toggles the disclosure (`aria-expanded`, `aria-controls`).
-Escape dismisses an open picker first, then collapses More and focuses its button, then closes
-settings and restores the opener. Changes apply immediately without stealing focus. A manager
-decision takes priority and returns focus afterward. Keep drawing dimensions out of live regions.
+Use labeled native selects. Wrap labels above controls on narrow screens. Keep 44 px
+targets (`theme.sizes.btnLg`), visible focus (`focusRing`) and vertical scrolling within
+the available `dvh`. Apply changes immediately. A manager decision takes priority and
+returns focus afterward.
+
+## Picture on a phone or desktop
+
+Give each control a short explanation immediately below it. Link it with
+`aria-describedby` and keep the current selection visible when the picture changes.
+
+**Graphics quality** · Automatic (Medium) ▾
+
+> Choose how much detail to draw in shadows, the crowd and lighting effects.
+> Low uses fewer effects. Ultra shows the most detail on supported devices.
+
+Offer Automatic (default, showing the active preset), Low, Medium, High and Ultra.
+When Automatic has room to adapt, add “Automatic can lower sharpness if play stutters.”
+For a manual preset, hold resolution steady for the current window and display.
+
+**3D resolution** · 100% of preset ▾
+
+> 100% uses the selected preset’s starting width and height in pixels. This can differ
+> from your screen’s native resolution. Lower values may run more smoothly. Higher
+> values can sharpen the picture but take more work to draw. Text stays sharp.
+
+Offer 50%, 75%, 100% (default) and Up to 125%. Keep “of preset” visible beside the
+choices or in the hint. Recommend 75% first if play stutters. At 75% each dimension is
+three quarters as large, so the game draws about 56% as many pixels. For a soft picture,
+try 100% first, then Up to 125% if the device has room. Keep text and controls at UI resolution.
+
+### Show what is actually drawn
+
+Use one short readout under the resolution hint. Add a reason only when useful.
+These are example states, one visible at a time.
+
+- **At the requested size** — “Drawing 900 × 1800 pixels.”
+- **Automatic reduced the picture** — “Drawing 765 × 1530 pixels. Automatic reduced
+  sharpness to keep play smooth. Current limit 900 × 1800.”
+- **The boost hit a limit** — “Drawing 3840 × 2160 pixels. The 4K pixel budget limits
+  the boost.” Use “Your device limits the picture size” or “At the 3× pixel density
+  limit” when that is the actual constraint.
+- **Both conditions apply** — Show the actual size, the reduced state and the capped
+  maximum together. For example, “Drawing 3264 × 1836 pixels. Automatic reduced
+  sharpness. The 4K pixel budget limits the boost to 3840 × 2160.”
+
+Keep the requested percentage selected. Remove the reduction message on recovery.
+Omit promises of further reductions at the floor. If the drawing buffer is unavailable,
+hide stale numbers until a valid draw. Keep the readout available to screen readers
+on demand, outside live regions, without a new tab stop.
 
 ## Feasibility and safeguards
 
@@ -48,33 +91,46 @@ camera streaks. This still allows tracking and focus blur. Gate camera changes o
 
 **Resolution.** `hooks/useBroadcastScene.ts` starts Automatic at Low on a coarse pointer
 below six logical cores, Medium at six or more. Other devices start at Medium below eight,
-High otherwise. Only Automatic adapts. Manual presets rebuild the scene on change.
+High otherwise. Only Automatic adapts. Changing quality rebuilds the scene. Changes to
+scale, zoom, display or orientation must update the limits and redraw in place, even
+when paused.
 
-In `renderer/scene/BroadcastScene.ts`, starting pixels per CSS pixel are device pixel ratio
-(DPR) capped at 1.5, 2.25 or 2.5 for Low, Medium or High. Ultra clamps DPR to 1.5–3.
-Native matches device pixels. Scale each dimension once from the preset's starting size.
-Keep text and controls at UI resolution. Enforce tier and buffer limits. Show any clamp
-beside the canvas dimensions already polled by `QualityField`. On scale, zoom, display or
-orientation changes, recompute limits and invalidate in place, even paused.
+In `renderer/scene/BroadcastScene.ts`, distinguish four sizes for the same 3D viewport.
+Use the scene’s numbers so the UI and renderer agree.
 
-- Phone, 400 × 800 CSS pixels, DPR 3, Automatic Medium starts at 900 × 1800.
-  At 75% of preset show “Drawing 675 × 1350. Automatic can lower this if play stutters.”
-  At 50% of preset the ceiling is 450 × 900.
-- Desktop, 1280 × 720, DPR 1, High starts at 1280 × 720. At 125% of preset it draws
-  1600 × 900. Ultra already starts at 1920 × 1080.
+1. **Native** is the viewport in CSS pixels multiplied by the current device pixel ratio
+   (DPR). A 400 × 800 viewport at DPR 3 has 1200 × 2400 native pixels.
+2. **Preset start** caps DPR at 1.5, 2.25 or 2.5 for Low, Medium or High. Ultra clamps
+   DPR to 1.5–3. Respect the GPU’s viewport, texture and renderbuffer limits. That phone
+   at Medium starts at 900 × 1800. A 1280 × 720 desktop at DPR 1 starts at 1920 × 1080
+   on Ultra. Both examples are 100%.
+3. **Ceiling** scales each starting dimension once. At 75% the phone’s ceiling is
+   675 × 1350. A boost may exceed the preset start, up to the device limit, 3× density
+   and a budget of 8,294,400 pixels (3840 × 2160). This budget limits the boost only.
+   Preserve an already larger 100% baseline. At DPR 2, 1920 × 1080 on High already uses that
+   budget at 100%, so Up to 125% adds no pixels.
+4. **Drawing now** comes from WebGL `drawingBufferWidth` and `drawingBufferHeight` after
+   a draw. Pair these with the applied ceiling, active preset, limiting reason and
+   governor state for that same draw. Identify an Automatic reduction from the adaptive
+   ratio below its ceiling. Rounding, a manual scale below 100% and device limits alone
+   must never trigger it. Refresh `components/QualityField` on the next one-second poll
+   even when only the reason or ceiling changes.
 
-**Adaptation.** In **3D**, `scene/FrameGovernor.ts` uses 45-sample medians.
-Below 27 fps it cuts each dimension by 15%. Less than 6% improvement in frame time
-undoes the cut and stops further cuts.
-Six windows above 50 fps recover a step. Keep recovery within the selected ceiling.
-Use the smaller of that ceiling and today's floor (Low 1.2, Medium and High 1.5, each
-limited by DPR). At DPR 1 Automatic has no room to fall today. Allow a lower ratio there
-only by explicit choice. If floor equals ceiling, omit the stutter hint. Keep manual
-presets fixed. On graphics failure offer the existing fallback and retain preferences.
+**Adaptation.** In **3D**, `scene/FrameGovernor.ts` uses 45-sample medians. Below 27 fps
+it cuts each dimension by 15%. Less than 6% improvement in frame time undoes the cut
+and stops further cuts. Six windows above 50 fps recover a step. Low’s floor starts at
+1.2, Medium and High at 1.5, each limited by DPR. Scale that floor down at 50% or 75%,
+leave it unchanged for a boost and never exceed the ceiling. At DPR 1 with 100%,
+Automatic has no room to reduce. Keep the existing graphics failure fallback.
 
-**Frame limit.** Explain “Limits live TV drawing. Game speed stays the same.”
+## Future option outside #637 and #638
+
+**Live TV frame limit** (Default, 30 fps, 60 fps) belongs under More picture settings
+only after timing checks pass. Explain “Limits live TV drawing. Game speed stays the same.”
 `hooks/frameBudget.ts` targets 30 for manual Low. Automatic Low has no such cap.
 Default preserves current behavior. A 60 limit cannot raise manual Low above 30.
+Keep the disclosure closed by default. Enter or Space toggles it. Escape collapses it
+and restores focus to its button. Reset picture adjustments restores only scale and limit.
 Show the effective limit. Bypass the new limit for replays, clips, floating video,
 free camera, seats and eyes. Draw changes and resizes promptly.
 
@@ -103,17 +159,31 @@ lighting and contact work and adds a moving camera. Its `scripts/broadcast/webgp
 excludes crowd, picture finish, strike zone and live feed. Neither establishes a full-game
 performance win or warrants a backend selector.
 
-## Before shipping
+## Acceptance checks
 
-1. Extend `components/settings.test.ts` and `components/BroadcastOverlay/BroadcastOverlay.test.tsx`
-   for old preferences, reset, keyboard and focus. Check 320 px portrait, landscape
-   and desktop at 200% zoom with long calls, expanded scores and a manager prompt.
-   Check contrast, caption access and screen reader announcements at Fast. No moving targets or repeated size announcements.
-2. Extend `hooks/useBroadcastScene.test.ts`, `regressions/picture.test.ts` and **3D**
-   `scene/FrameGovernor.test.ts`. Compare identical seeded ticks at Default, 30 and 60.
-   Require matching plays, stats, cue times, listener poses, replay seeks and results.
-   Withhold any control that changes these. Cover paused changes, stalls, recovery and loss.
-3. Watch seed 37, pitch 254 muted on Low at 30 fps in both orientations. Follow throw,
-   glove, foot and runner before the call. Compare day, sunset and night, then repeat with
-   full stadium, overlays, replay and sound. Check real phone and desktop frame times and
-   memory before enabling higher scale. These checks remain pending.
+1. **Paused and live.** In `e2e/tests/broadcast-resolution.spec.ts`, change 100% → 75% →
+   125% → 100% on a paused picture, then repeat during play. Compare the readout with
+   the actual WebGL buffer after each draw. Keep the same canvas and camera. Pausing
+   holds the same play and time. Changing scale must never blank the field or advance it.
+2. **DPR and limits.** In `hooks/useBroadcastScene.test.ts` and `regressions/picture.test.ts`,
+   cover rotation, zoom and moving between DPR 1 and 2 without a CSS resize. Recompute
+   from the original preset. Exercise each cap, an already larger baseline and a lost
+   context. Keep the user’s percentage across reload, quality changes and Radio.
+3. **Live status.** Drive **3D** `scene/FrameGovernor.test.ts` through slow frames, recovery
+   and an ineffective cut. Check actual size and reason together in `QualityField`, including
+   a capped boost, equal floor and ceiling, and a reason change at identical dimensions.
+   A manual preset must never report an Automatic reduction.
+4. **Access.** At 320 px, sideways and desktop 200% zoom, reach both selects by touch
+   and Tab. Arrow keys change the focused select without game shortcuts. Keep focus through
+   updates. Escape dismisses an open picker first. Closing settings returns focus to the
+   opener. Check long calls, expanded scores, a manager decision and no repeated announcements.
+   In `components/settings.test.ts` and `components/BroadcastOverlay/BroadcastOverlay.test.tsx`,
+   cover old preferences, invalid values, reset and keyboard focus. Verify caption contrast
+   and screen reader access at Fast.
+5. **Timing and comfort.** Compare the same seeded ticks with and without scale changes.
+   Require matching director time, play order, audio cues, listener poses, replay seeks,
+   statistics and result. Repeat at Default, 30 and 60 before adding the frame limit.
+   Check seed 37, pitch 254 muted on Low at 30 fps in portrait and landscape. Follow the
+   throw, glove, foot and runner before the call. Compare day, sunset and night, then
+   repeat with a full stadium, sound, overlays and replay.
+   Measure frame times and memory on real phones and desktops before claiming a speed gain.
