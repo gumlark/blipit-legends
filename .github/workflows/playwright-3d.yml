@@ -51,9 +51,19 @@ env:
   YARN_ENABLE_HARDENED_MODE: "0"
 
 jobs:
+  # Before anything slow. See release-notes.yml.
+  note:
+    name: first
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.action != 'closed' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-notes.yml
+
   broadcast:
     name: 3D (${{ matrix.name }})
-    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
+    needs: [note]
+    # The note's job is skipped where there is no note to look for, which would skip this one too.
+    if: ${{ !cancelled() && !failure() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -143,7 +153,9 @@ jobs:
   # at once, so the other groups stay on Linux.
   picture:
     name: 3D (picture and controls)
-    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
+    needs: [note]
+    # The note's job is skipped where there is no note to look for, which would skip this one too.
+    if: ${{ !cancelled() && !failure() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed')) }}
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:

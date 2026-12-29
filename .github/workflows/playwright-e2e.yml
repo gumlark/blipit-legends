@@ -41,6 +41,19 @@ jobs:
         with:
           fetch-depth: 2
 
+      # First, so that no slow test starts for a pull request that still needs a push.
+      - name: Use Node.js
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Look for the note for the next release
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/release.ts check HEAD^1 "$BRANCH"
+
       - name: See what the pull request needs
         id: changes
         run: node scripts/what-to-check.mjs

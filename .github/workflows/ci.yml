@@ -37,6 +37,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      # First, so that no slow test starts for a pull request that still needs a push.
+      - name: Use Node.js
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Look for the note for the next release
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/release.ts check HEAD^1 "$BRANCH"
+
       - name: See what the pull request needs
         id: changes
         run: node scripts/what-to-check.mjs
@@ -67,6 +80,7 @@ jobs:
   # what is in each. Keep the parts about equally long: a pull request waits for the longest.
   unit:
     name: unit tests (${{ matrix.part }})
+    needs: [select-broadcast]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -127,6 +141,7 @@ jobs:
   # Keep the remaining package tests together: their setup costs more than splitting these checks.
   packages:
     name: package tests, types and build
+    needs: [select-broadcast]
     runs-on: ubuntu-latest
     permissions:
       contents: read
