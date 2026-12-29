@@ -203,9 +203,20 @@ it("keeps the loading picture up until the game has been drawn", async () => {
   expect(screen.getByRole("progressbar")).toBeVisible();
 
   const { onFirstPicture } = vi.mocked(useBroadcastLoop).mock.lastCall![0];
-  if (opened.phase === "ready") act(() => onFirstPicture!(opened.scene));
+  act(() => onFirstPicture!());
   expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   expect(picture).toHaveAttribute("data-picture", "live");
+
+  // A new picture, after a change of quality or a visit to Radio, starts out black again.
+  for (const between of [{ phase: "loading", progress: 0 }, { phase: "sound" }] as const) {
+    vi.mocked(useBroadcastScene).mockReturnValue(between);
+    await act(async () => rerender(stage()));
+    vi.mocked(useBroadcastScene).mockReturnValue(opened);
+    await act(async () => rerender(stage()));
+    expect(screen.getByRole("progressbar")).toBeVisible();
+    act(() => vi.mocked(useBroadcastLoop).mock.lastCall![0].onFirstPicture!());
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  }
 });
 
 it("lets the sounds load when there will be no picture", async () => {

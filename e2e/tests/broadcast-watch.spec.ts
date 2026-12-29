@@ -324,7 +324,7 @@ test(
     // That waits for the score, which comes with the picture.
     const started = startGameViaPlayBall(page);
     const loading = page.getByTestId("broadcast-loading");
-    await expect(loading).toContainText("Opening the ballpark…", { timeout: 60_000 });
+    await expect(loading).toContainText("Getting the broadcast ready…", { timeout: 60_000 });
     await expect(loading).toContainText("Setting up the cameras…", { timeout: 60_000 });
     // The graphics are not done, so there is nothing to see yet.
     await page.waitForTimeout(1500);
@@ -334,7 +334,11 @@ test(
     await started;
     await expect(stage(page)).toHaveAttribute("data-picture", "live", { timeout: 60_000 });
     await expect(loading).toHaveCount(0);
-    const words = ["Opening the ballpark…", "Setting up the cameras…"];
+    const words = [
+      "Getting the broadcast ready…",
+      "Opening the ballpark…",
+      "Setting up the cameras…",
+    ];
     const first = await opening(page);
     expect(first).toMatchObject({ gaps: 0, words });
     expect(first.sizes).toHaveLength(1);
@@ -346,7 +350,29 @@ test(
     await picker.getByRole("radio", { name: "TV (3D)" }).check({ force: true });
     await expect(loading).toBeVisible({ timeout: 60_000 });
     await expect(stage(page)).toHaveAttribute("data-picture", "live", { timeout: 60_000 });
-    expect(await opening(page)).toMatchObject({ gaps: 0, words: [...words, ...words] });
+    expect(await opening(page)).toMatchObject({ gaps: 0, words: [...words, ...words.slice(1)] });
+  },
+);
+
+test(
+  "the loading picture stands where the game will be on a sideways phone",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await enter3D(page, { watching: "tv" });
+    await watchOpening(page);
+    await page.route("**/assets/broadcast/**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    const started = startGameViaPlayBall(page);
+    await expect(page.getByTestId("broadcast-loading")).toBeVisible({ timeout: 60_000 });
+    await setBusy(page, false);
+    await started;
+    await expect(stage(page)).toHaveAttribute("data-picture", "live", { timeout: 60_000 });
+    const { gaps, sizes } = await opening(page);
+    expect(gaps).toBe(0);
+    expect(sizes).toHaveLength(1);
   },
 );
 

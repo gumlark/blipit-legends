@@ -137,10 +137,10 @@ it("holds the place of the picture while its code downloads, and again on a retr
     teams: ["away", "home"],
   } as unknown as React.ComponentProps<typeof BroadcastGate>;
   render(<BroadcastGate {...props} />);
-  expect(screen.getByRole("status")).toHaveTextContent("Opening the ballpark…");
+  expect(screen.getByRole("status")).toHaveTextContent("Getting the broadcast ready…");
   await act(async () => finish());
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-  expect(screen.getByRole("status")).toHaveTextContent("Opening the ballpark…");
+  expect(screen.getByRole("status")).toHaveTextContent("Getting the broadcast ready…");
   await act(async () => arrive({ default: () => <div>Game display ready</div> } as never));
   expect(screen.getByText("Game display ready")).toBeVisible();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();

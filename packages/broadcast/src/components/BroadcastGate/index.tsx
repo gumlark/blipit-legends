@@ -101,10 +101,17 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
     );
   if (!Loaded || !savedLooks) {
     if (!picture || refused) return null;
-    // As large as the stage, so nothing on the page moves when that takes over.
+    // As large as the stage, so nothing on the page moves when that takes over. The page around it
+    // is laid out by the stage's test id, for example on a sideways phone.
     return (
-      <StageFrame $fills={false} aria-label="3D broadcast" aria-busy="true">
-        <LoadingPicture words={loadingWords(0)} reducedMotion={reducedMotion} />
+      <StageFrame
+        $fills={false}
+        aria-label="3D broadcast"
+        aria-busy="true"
+        data-testid="broadcast-stage"
+        data-ready="false"
+      >
+        <LoadingPicture words={loadingWords(null)} reducedMotion={reducedMotion} />
       </StageFrame>
     );
   }

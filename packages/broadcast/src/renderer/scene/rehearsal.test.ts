@@ -124,7 +124,7 @@ it("draws a full-size picture behind the loading bar and leaves nothing of it on
   await open();
   expect(log).toEqual([
     ...["15%", "65%", "build offscreen", "80%"],
-    ...["size 800x450", "draw soft", "clear", "100%"],
+    ...["size 800x450", "draw soft", "clear", "95%"],
   ]);
 });
 
@@ -133,7 +133,7 @@ it("builds for the screen where the picture is drawn straight to it", async () =
   await open();
   expect(log).toEqual([
     ...["15%", "65%", "build", "80%"],
-    ...["size 800x450", "draw", "clear", "100%"],
+    ...["size 800x450", "draw", "clear", "95%"],
   ]);
 });
 
@@ -142,10 +142,10 @@ it("keeps the bar up until the graphics card has finished that picture", async (
   const opening = open();
   await vi.waitFor(() => expect(log).toContain("clear"));
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(log).not.toContain("100%");
+  expect(log).not.toContain("95%");
   busy = 0;
   await opening;
-  expect(log.at(-1)).toBe("100%");
+  expect(log.at(-1)).toBe("95%");
 });
 
 it("releases the park if the phone loses its context while checking resolution limits", async () => {

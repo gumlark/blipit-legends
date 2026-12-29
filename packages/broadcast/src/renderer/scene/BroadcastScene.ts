@@ -313,7 +313,7 @@ export class BroadcastScene {
         await opened.rehearse();
       });
       goOn();
-      onProgress?.(1);
+      onProgress?.(LOADED.drawn);
       return opened;
     } catch (error) {
       if (created) created.dispose();

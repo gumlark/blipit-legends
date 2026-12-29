@@ -223,10 +223,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
   // A new scene's canvas is black until the game has been drawn on it.
-  const [pictured, setPictured] = React.useState<BroadcastScene | null>(null);
-  const loaded = status.phase === "loading" ? status.progress : 1;
-  const covered =
-    status.phase === "loading" || (status.phase === "ready" && status.scene !== pictured);
+  // Not the scene itself, which would keep all of it in memory after a switch to Radio.
+  const [pictured, setPictured] = React.useState(false);
+  if (pictured && status.phase !== "ready") setPictured(false);
+  const loaded = status.phase === "loading" ? status.progress : LOADED.drawn;
+  const covered = status.phase === "loading" || (status.phase === "ready" && !pictured);
   // Close to 3 MB of voices and shouts would share the connection with the picture.
   const picturing = status.phase === "loading" && status.progress < LOADED.files;
   React.useEffect(() => sound.audio()?.holdClips(picturing), [sound, picturing]);
@@ -451,7 +452,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           syncReplay();
         }
       : undefined,
-    onFirstPicture: setPictured,
+    onFirstPicture: () => setPictured(true),
     onFrame: (scene) => {
       countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);

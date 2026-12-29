@@ -23,7 +23,7 @@ const onFrame = vi.fn();
 const onFirstPicture = vi.fn();
 let paused = false;
 let clip: object | null = null;
-let shown: { script: object; time: number } | null = null;
+let shown: { script: object; time: number; elapsed?: number } | null = null;
 const director = { advance, frame: () => shown, snapshot: () => ({ paused, clip }) };
 const scene = {
   measure: vi.fn(),
@@ -32,6 +32,7 @@ const scene = {
   manualLow: false,
   needsFrame: false,
   interactive: false,
+  settingUp: 0.25,
 };
 const status = { phase: "ready", scene, canvas: {} };
 
@@ -209,7 +210,7 @@ it("keeps Auto at display rate and avoids a burst after a late Low frame", () =>
 it("finishes the cast, holds a settled pause, then redraws only on changes and resume", () => {
   paused = true;
   const script = {};
-  shown = { script, time: 2 };
+  shown = { script, time: 2, elapsed: 2 };
   scene.prepare.mockReturnValueOnce(true);
   const { rerender, unmount } = start({ playsUnseen: true });
   const tick = () => {
@@ -235,9 +236,9 @@ it("finishes the cast, holds a settled pause, then redraws only on changes and r
   expect(scene.render).toHaveBeenLastCalledWith(shown, "auto", 0, 0);
   expect(advance).toHaveBeenCalledTimes(304);
   expect(scene.measure).not.toHaveBeenCalled();
-  shown = { script, time: 3 };
+  shown = { script, time: 3, elapsed: 3 };
   tick();
-  shown = { script: {}, time: 3 };
+  shown = { script: {}, time: 3, elapsed: 3 };
   tick();
   rerender("center_field");
   tick();
@@ -351,7 +352,6 @@ it("says once that the game can be seen, when the people in it have been built",
     drawFrame();
   }
   expect(onFirstPicture).toHaveBeenCalledTimes(1);
-  expect(onFirstPicture).toHaveBeenCalledWith(scene);
   unmount();
 });
 
@@ -367,4 +367,15 @@ it("shows what there is when building the people takes too long", () => {
   expect(onFirstPicture).toHaveBeenCalledTimes(1);
   unmount();
   scene.prepare.mockReturnValue(false);
+});
+
+it("does not hide a play that runs on while its people are built", () => {
+  // As after a change of quality in the middle of a play.
+  shown = { script: {}, time: 3, elapsed: 3 };
+  scene.prepare.mockReturnValueOnce(true).mockReturnValueOnce(true);
+  const { unmount } = start({});
+  now += 60;
+  drawFrame();
+  expect(onFirstPicture).toHaveBeenCalledTimes(1);
+  unmount();
 });

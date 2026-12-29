@@ -182,7 +182,7 @@ interface LoopOptions {
   onFieldFrame?: () => void;
   onFrame?: (scene: BroadcastScene) => void;
   /** The game can be seen for the first time in this scene. */
-  onFirstPicture?: (scene: BroadcastScene) => void;
+  onFirstPicture?: () => void;
 }
 
 /** Hidden tabs get no animation frames; a slow timer keeps the clock current instead. */
@@ -286,9 +286,13 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
-      if (pictured || (building && now - opened < LONGEST_WAIT * 1000)) return;
+      if (pictured) return;
+      // Only while the game waits too. Later in a play, drawing builds whoever is in view, and
+      // the game must not run on unseen.
+      const waiting = building && (shown?.elapsed ?? 0) < scene.settingUp;
+      if (waiting && now - opened < LONGEST_WAIT * 1000) return;
       pictured = true;
-      latest.current.onFirstPicture?.(scene);
+      latest.current.onFirstPicture?.();
     };
     const draw = (timestamp = performance.now()) => {
       try {
