@@ -143,10 +143,11 @@ export const winningLine = (
     const far = distance(actor.where(t0).at, head) > 30;
     return { actor, joined: fallIn(actor, fielders, i, { t0, pace: far ? 5.8 : 2.6 }) };
   });
+  const gaps: number[] = [];
   const cameOut = mates.map((actor, j) => {
     const to = placeIn(bench, j, bench.begins);
     const t = Math.max(from + 0.4, bench.begins - 5.5 + j * 0.35);
-    const joined = runOut(actor, { t, to, yaw: bench.heading, pace: 2.9 });
+    const joined = runOut(actor, { t, to, yaw: bench.heading, pace: 2.9, gaps });
     return { actor, joined };
   });
 

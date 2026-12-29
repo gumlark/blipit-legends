@@ -25,6 +25,7 @@ import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
 import {
   comesRound,
   follow,
+  insideTheFence,
   setOffFrom,
   slideApproach,
   spotOn,
@@ -221,7 +222,7 @@ export class Defense {
     for (const role of DEFENSIVE_POSITIONS) {
       const actor = draft.get(role);
       const { playerId } = actor.track;
-      const way = wayOf(play.track, playerId, contactAt);
+      const way = insideTheFence(wayOf(play.track, playerId, contactAt));
       // Whoever holds a runner stands clear of them, a step or two from where the engine has him.
       this.ways.set(role, role === "1B" ? setOffFrom(way, actor.where(contactAt).at) : way);
       this.free.set(role, contactAt + REACT);

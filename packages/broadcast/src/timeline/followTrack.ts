@@ -1,6 +1,11 @@
 import type { Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
-import { DEFENSIVE_POSITIONS, distance, yawToward } from "@blipit/scene3d/field/geometry";
+import {
+  DEFENSIVE_POSITIONS,
+  distance,
+  fenceDistance,
+  yawToward,
+} from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
@@ -39,6 +44,18 @@ export const wayOf = (track: Track, playerId: string | null, t0: number): Stop[]
     at: [row[2 * column] / 100, row[2 * column + 1] / 100],
   }));
 };
+
+/** Metres somebody's middle stays off the fence, so that an arm at his side is not in it. */
+const OFF_FENCE = 0.7;
+const offTheFence = ([x, z]: GroundPoint): GroundPoint => {
+  const angle = Math.atan2(x, -z);
+  const [far, most] = [Math.hypot(x, z), fenceDistance(angle) - OFF_FENCE];
+  if (Math.abs(angle) > Math.PI / 4 || far <= most) return [x, z];
+  return [(x * most) / far, (z * most) / far];
+};
+/** The engine only knows a point, which may follow a home run right to the fence and past it. */
+export const insideTheFence = (way: Stop[]): Stop[] =>
+  way.map(({ t, at }) => ({ t, at: offTheFence(at) }));
 
 /**
  * The same way for somebody the picture has a step or two from where the engine does. They take up
@@ -243,10 +260,10 @@ export const follow = (
     // Whoever is still on the move when the engine stopped looking needs a few steps to stop.
     const running = last && !spot && until === Infinity && stop === part.length - 1 && metres > 0.4;
     const on = running ? PULLS_UP.metres / metres : 0;
-    const stops: GroundPoint = [
+    const stops = offTheFence([
       end.at[0] + (end.at[0] - before[0]) * on,
       end.at[1] + (end.at[1] - before[1]) * on,
-    ];
+    ]);
     const spots = [...via.map(({ at }) => at), last && spot ? spot : stops];
     const t0 = Math.max(free, part[start].t);
     const here = actor.setsOffFrom(t0).at;
