@@ -23,7 +23,7 @@ import ClassicDecision from "./ClassicDecision";
 import ClassicTransport from "./ClassicTransport";
 import ManagerDecisionValuesPanel from "./ManagerDecisionValuesPanel";
 import ManagerModeControls from "./ManagerModeControls";
-import { Button, Controls, HelpButton } from "./styles";
+import { Button, Controls, HelpButton, SavedNote } from "./styles";
 import { useGameControls } from "./useGameControls";
 import VolumeControls from "./VolumeControls";
 
@@ -106,6 +106,8 @@ const GameControls: React.FunctionComponent<Props> = ({
   const presentation = usePresentationGate();
   const engineGame = useIsEngineGame();
   const { leadsTo, openSave } = useGamePlace();
+  // It belongs to its league: it keeps itself, and other games are opened elsewhere.
+  const inLeague = leadsTo !== "home";
   const [openingSave, startOpeningSave] = React.useTransition();
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
@@ -252,27 +254,31 @@ const GameControls: React.FunctionComponent<Props> = ({
               {LEAVING[leadsTo].afterGame}
             </Button>
           ))}
-        <React.Suspense
-          fallback={
-            header ? null : (
-              <Button $variant="saves" disabled aria-label="Open saves panel">
-                <Icon name="saves" /> Saves
-              </Button>
-            )
-          }
-        >
-          <SavesModal
-            strategy={strategy}
-            managedTeam={managerModeAllowed ? managedTeam : null}
-            managerMode={managerMode}
-            decisionValues={decisionValues}
-            openingSave={openingSave}
-            currentSaveId={currentSaveId}
-            onSaveIdChange={setCurrentSaveId}
-            onLoadSave={onLoadSave && handleLoadSave}
-            gameStarted={gameStarted}
-          />
-        </React.Suspense>
+        {inLeague ? (
+          !gameOver && <SavedNote data-testid="league-game-saved">Saved as you play</SavedNote>
+        ) : (
+          <React.Suspense
+            fallback={
+              header ? null : (
+                <Button $variant="saves" disabled aria-label="Open saves panel">
+                  <Icon name="saves" /> Saves
+                </Button>
+              )
+            }
+          >
+            <SavesModal
+              strategy={strategy}
+              managedTeam={managerModeAllowed ? managedTeam : null}
+              managerMode={managerMode}
+              decisionValues={decisionValues}
+              openingSave={openingSave}
+              currentSaveId={currentSaveId}
+              onSaveIdChange={setCurrentSaveId}
+              onLoadSave={onLoadSave && handleLoadSave}
+              gameStarted={gameStarted}
+            />
+          </React.Suspense>
+        )}
         <React.Suspense
           fallback={
             header ? null : (

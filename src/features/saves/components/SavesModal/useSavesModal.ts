@@ -5,7 +5,6 @@ import {
   resolveTeamLabel,
 } from "@feat/customTeams/adapters/customTeamAdapter";
 import { SaveNewGameContext, useIsEngineGame } from "@feat/gameplay/context/engine";
-import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State, Strategy } from "@feat/gameplay/context/index";
 import { useAuthoritativeGameContext } from "@feat/gameplay/context/index";
 import {
@@ -44,8 +43,6 @@ export interface SavesModalState {
   handleSave: () => void;
   /** Set when the last try to save the game on screen failed. */
   saveError: string | null;
-  /** True for a league game that is kept without being on the list. */
-  isKeptLeagueGame: boolean;
   handleLoad: (slot: SaveRecord) => void;
   handleDelete: (id: string) => void;
   /** Replaces any `ct_*` team ID fragment in a save name with the resolved display label. */
@@ -75,9 +72,6 @@ export const useSavesModal = ({
     ...gameStateRest
   } = useAuthoritativeGameContext();
   const isEngineGame = useIsEngineGame();
-  const { leadsTo } = useGamePlace();
-  /** It belongs to its schedule: it is on no list of saves and takes the place of none. */
-  const isKeptLeagueGame = isEngineGame && leadsTo === "schedule";
   const saveNewGame = React.useContext(SaveNewGameContext);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave } = useSaveStore();
@@ -242,7 +236,6 @@ export const useSavesModal = ({
     close,
     handleSave,
     saveError,
-    isKeptLeagueGame,
     handleLoad: (slot) => void handleLoadListed(slot),
     handleDelete,
     resolveSaveName,
