@@ -33,8 +33,12 @@ const column = (x: number, z: number) =>
 const row = (y: number, r: number) =>
   clampIndex(Math.floor((Math.asin(y / r) / Math.PI + 0.5) * UP), UP);
 
+/** What a hat looks like from inside. */
+export interface Lining {
+  reach(x: number, y: number, z: number): number;
+}
 /** Distance from the skull's middle to the lining of a hat, by direction. */
-export class HatLining {
+export class HatLining implements Lining {
   private readonly cells: number[][] = Array.from({ length: AROUND * UP }, () => []);
   private readonly corners: Float32Array;
 
@@ -108,12 +112,39 @@ export class HatLining {
   }
 }
 
+const FINE = { around: 256, up: 128 };
+/**
+ * Remembers how far away a hat is in every direction it was asked about, to about two millimetres
+ * along the hat. That is enough for hair, which asks tens of thousands of times.
+ */
+export const remembered = (hat: Lining): Lining => {
+  const { around, up } = FINE;
+  const known = new Float32Array(around * up).fill(NaN);
+  return {
+    reach: (x, y, z) => {
+      const flat = Math.hypot(x, z);
+      const across = Math.min(around - 1, Math.floor((Math.atan2(x, z) / Math.PI + 1) * 0.5 * around)); // prettier-ignore
+      const high = Math.min(up - 1, Math.floor((Math.atan2(y, flat) / Math.PI + 0.5) * up));
+      const cell = high * around + across;
+      if (Number.isNaN(known[cell])) {
+        const turn = (((across + 0.5) / around) * 2 - 1) * Math.PI;
+        const rise = ((high + 0.5) / up - 0.5) * Math.PI;
+        const wide = Math.cos(rise);
+        known[cell] = hat.reach(Math.sin(turn) * wide, Math.sin(rise), Math.cos(turn) * wide);
+      }
+      return known[cell];
+    },
+  };
+};
+
 /** Presses the scalp inside the hat, whatever the head's shape or level of detail. */
 export const tuckUnder = (
   position: Float32Array,
-  hat: HatLining,
+  hat: Lining,
   gap: number,
   lowestByEar = LOWEST,
+  /** Metres that hair may stand out again for every metre below the hat. */
+  looseness = LOOSEN,
 ): Float32Array => {
   const out = position.slice();
   for (let i = 0; i < out.length; i += 3) {
@@ -127,7 +158,7 @@ export const tuckUnder = (
     const r = Math.hypot(x, y, z);
     let limit = Infinity;
     const lifts = out[i + 2] < TEMPLE ? BACK_LOOK_UP : LOOK_UP;
-    const loosen = ear ? EAR_LOOSEN : LOOSEN;
+    const loosen = ear ? EAR_LOOSEN : looseness;
     for (const lift of lifts) {
       limit = Math.min(limit, hat.reach(x, y + lift, z) + Math.max(0, lift - 0.01) * loosen);
     }

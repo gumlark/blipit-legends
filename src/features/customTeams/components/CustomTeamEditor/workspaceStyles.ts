@@ -2,7 +2,7 @@ import { mq } from "@shared/utils/mediaQueries";
 import type * as React from "react";
 import styled, { css } from "styled-components";
 
-import { FacePicture } from "./controlStyles";
+import PlayerPicture from "./PlayerPicture";
 
 export { SrOnly } from "@blipit/broadcast/components/shared.styles";
 
@@ -134,7 +134,7 @@ const showWhole = ({ target }: React.FocusEvent) => {
  * The only part that scrolls up to a tablet. Its least height has to fit above the buttons on a
  * phone held sideways: they lie over whatever sticks out.
  */
-export const Scroller = styled.div.attrs({ onFocus: showWhole })`
+export const ScrollArea = styled.div.attrs({ onFocus: showWhole })`
   flex: 1 1 0;
   min-height: 64px;
   padding: 0 ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.xs};
@@ -142,8 +142,16 @@ export const Scroller = styled.div.attrs({ onFocus: showWhole })`
   overscroll-behavior: contain;
   /* What gets focus comes fully into view, with its outline. */
   scroll-padding: ${({ theme }) => theme.spacing.lg} 0;
+  /* On a short screen the footer still goes to the bottom. */
+  display: flex;
+  flex-direction: column;
+
+  > :first-child {
+    flex: none;
+  }
 
   ${mq.desktop} {
+    display: block;
     padding: 0;
     overflow: visible;
   }
@@ -407,7 +415,7 @@ export const RowDetail = styled(CardDetail)`
   }
 `;
 
-export const RowFace = styled(FacePicture)`
+export const RowFace = styled(PlayerPicture)`
   width: 44px;
   height: 38px;
 `;

@@ -6,7 +6,6 @@ import {
   enter3D,
   fastForward,
   loadDecision,
-  openGameDetails,
   skipIntroductions,
   SOFTWARE_3D,
   stage,
@@ -96,11 +95,31 @@ const pauseOn = (page: Page, kinds: string[]): Promise<unknown> =>
     }).observe(document, { subtree: true, childList: true, attributes: true });
   }, kinds);
 
+/**
+ * Waits for a kind of card `pauseOn` stops at. The time allowed is the page's own, because
+ * `fastForward` gets through less of a game on a slow machine, and a batter can foul off many pitches.
+ */
+const waitForCard = async (page: Page, kind: string): Promise<void> => {
+  await page.waitForFunction(
+    ([wanted, longest]) => {
+      const waiting = window as { cardDue?: number };
+      waiting.cardDue ??= performance.now() + longest;
+      const card = document.querySelector<HTMLElement>('[data-testid="broadcast-graphic"]');
+      if (card?.dataset.kind !== wanted && performance.now() < waiting.cardDue) return false;
+      delete waiting.cardDue;
+      return true;
+    },
+    [kind, 15 * 60_000] as const,
+    { polling: 100, timeout: 200_000 },
+  );
+  await expect(page.getByTestId("broadcast-graphic")).toHaveAttribute("data-kind", kind);
+};
+
 /** Looks at each kind of card `pauseOn` stops at, on every screen, and plays on. */
 const expectSlimCards = async (page: Page, kinds: string[]): Promise<void> => {
   const card = page.getByTestId("broadcast-graphic");
   for (const kind of kinds) {
-    await expect(card).toHaveAttribute("data-kind", kind, { timeout: 60_000 });
+    await waitForCard(page, kind);
     await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
     for (const [name, width, height] of SCREENS) {
       await test.step(`${kind}, ${name}`, async () => {
@@ -220,7 +239,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       // A wheel over the picture itself, where most swipes start.
       const box = (await stage(page).boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6);
-      const stats = page.getByTestId("log-panel").getByText("Stats and play-by-play").first();
+      const stats = page.locator("footer");
       // The question under the pointer can be taller than its place. Then it scrolls to its end
       // first, and the page with the next swipe.
       await expect(async () => {
@@ -301,7 +320,6 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await page.keyboard.press("Escape");
 
     // Held sideways and with the stats open, the page scrolls the whole decision away.
-    await openGameDetails(page);
     await page.mouse.move(200, 200);
     await page.mouse.wheel(0, 5000);
     await expect(stopped).toBeAttached();
@@ -456,7 +474,9 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   });
 
   test("the line score and due up are slim and readable in extra innings", async ({ page }) => {
-    await enter3D(page);
+    // Up to the third out, which takes several pitches.
+    test.setTimeout(270_000);
+    await enter3D(page, { pacing: "brisk" });
     await fastForward(page);
     await pauseOn(page, ["inning", "due"]);
     await loadDecision(page, undefined, {
@@ -600,23 +620,23 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await expect(batter).toHaveText(hitter.split(" ").pop()!);
 
       // The change counts from the very next pitch: this trip to the plate is the new hitter's.
-      await openGameDetails(page);
-      const line = page.getByTestId("log-panel").getByRole("row", { name: hitter });
-      await expect(line).toHaveText(/\d/, { timeout: 150_000 });
+      // The stats move to the other team when this trip ends the half-inning, so pick the
+      // hitter's team again for every look.
+      const details = page.getByTestId("log-panel");
+      const team = await details.getByRole("tab", { selected: true }).getAttribute("data-testid");
+      const line = details.getByRole("row", { name: hitter });
+      await expect(async () => {
+        // A plain click would not get past the picture in full screen.
+        await page.getByTestId(team!).dispatchEvent("click");
+        await expect(line).toHaveText(/\d/, { timeout: 1_000 });
+      }).toPass({ timeout: 150_000 });
     });
   }
 
-  test("everything under the picture is one closed line, and plays are read out", async ({
-    page,
-  }) => {
+  test("everything under the picture is open, and plays are read out", async ({ page }) => {
     await enter3D(page);
     await startGameIn3D(page);
     const details = page.getByTestId("game-details");
-    await expect(page.getByText("Stats and play-by-play")).toBeVisible();
-    await expect(page.getByTestId("player-stats-panel")).toBeHidden();
-    const height = (await details.locator("> summary").boundingBox())!.height;
-    expect(height).toBeGreaterThanOrEqual(44);
-    await openGameDetails(page);
     await expect(page.getByTestId("player-stats-panel")).toBeVisible();
     const score = details.getByRole("table", { name: "Runs by inning" });
     await expect(score.getByRole("columnheader", { name: "Errors" })).toBeVisible();
@@ -817,7 +837,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       }, hidden);
     const pitches = () => pitchCount(page);
 
-    await enter3D(page);
+    // Announcers would go on as sound: broadcast-watch.spec.ts.
+    await enter3D(page, { muted: { booth: true } });
     await startGameIn3D(page);
     await skipIntroductions(page);
     await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(0);

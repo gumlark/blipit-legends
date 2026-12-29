@@ -331,34 +331,10 @@ describe("PlayerStatsPanel", () => {
     renderWithContext({ lineupOrder, playerOverrides });
     expect(screen.getByText("Slugger")).toBeInTheDocument();
   });
-  it("collapses and hides the table when toggle is clicked", () => {
-    const playLog = [
-      {
-        inning: 1,
-        half: 0,
-        batterNum: 1,
-        playerId: "p_slot1",
-        team: 0,
-        event: Hit.Single,
-        runs: 0,
-      },
-    ];
-    renderWithContext({ playLog, lineupOrder: TEST_LINEUP });
-    fireEvent.click(screen.getByRole("button", { name: /hide batting stats/i }));
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  });
-
-  it("batting-stats-table data-testid is present when not collapsed", () => {
+  it("always shows the table, with nothing to fold it away", () => {
     renderWithContext();
     expect(screen.getByTestId("batting-stats-table")).toBeInTheDocument();
-  });
-
-  it("batting-stats-table data-testid is absent when collapsed", () => {
-    renderWithContext();
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: /hide batting stats/i }));
-    });
-    expect(screen.queryByTestId("batting-stats-table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /batting stats/i })).not.toBeInTheDocument();
   });
 
   it("has no Player Details until a batter is selected", () => {

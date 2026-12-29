@@ -11,6 +11,7 @@ import type {
   BallSegment,
   BattedDirection,
   Cue,
+  Fieldwork,
   PitchGrip,
   Shot,
   SoundId,
@@ -23,8 +24,10 @@ import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { handleBall } from "./ballInHand";
+import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
+import { backspin, throwCarry } from "./throwCarry";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
@@ -101,6 +104,9 @@ export class ScriptDraft {
   plateAt = 0;
   highlight: readonly [number, number] = [0, 0];
   hit: BattedDirection | null = null;
+  /** What the grounds crew is doing meanwhile. */
+  fieldwork: Fieldwork | undefined;
+  private readonly throws: ThrowSpan[] = [];
   /** The umpire's call that the picture stays for and until when; `beaten` is the runner's arrival. */
   call: { by: ActorRole; bag: 0 | 1 | 2 | 3; beaten: number; t: number; until: number } | null =
     null;
@@ -154,6 +160,11 @@ export class ScriptDraft {
     return ball;
   }
 
+  /** Remembers a throw that is already on its way, so that it goes over whoever stands in it. */
+  threw(span: ThrowSpan): void {
+    this.throws.push(span);
+  }
+
   hold(t0: number, by: ActorRole, hand: HandKind): void {
     this.gameBall.hold(t0, by, hand);
   }
@@ -202,7 +213,12 @@ export class ScriptDraft {
     stillComing = false,
     then = "stand",
     ball = this.gameBall,
-    path = (hand, glove) => [flight(release, arrive, hand, glove)],
+    path = (hand, glove) => [
+      {
+        ...flight(release, arrive, hand, glove, throwCarry(hand, glove, arrive - release)),
+        spin: backspin(hand, glove, arrive - release),
+      },
+    ],
     secured = true,
     gain = secured ? 0.7 : 0.35,
   }: Throw): Vec3 {
@@ -231,6 +247,7 @@ export class ScriptDraft {
     }
     this.passToHand(from, release, { ball });
     ball.fly(...path(thrower.hand("throwing", release), target));
+    if (ball === this.gameBall) this.threw({ from, to, t0: release, t1: arrive });
     if (secured) ball.hold(arrive, to, "glove");
     this.sound(arrive, "glove_catch", target, gain);
     return target;
@@ -288,11 +305,12 @@ export class ScriptDraft {
       significance: this.significance,
       highlight: this.highlight,
       actors,
-      ball,
+      ball: overHeads(ball, actors, this.throws),
       spareBalls,
       cues: [...this.cues].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
+      fieldwork: this.fieldwork,
     };
   }
 }

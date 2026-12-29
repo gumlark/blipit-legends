@@ -10,6 +10,7 @@ import { useLocalStorage } from "usehooks-ts";
 
 import type { AudioChannel } from "../audio/types";
 import type { CommentaryStyle, VoiceEngineKind } from "../booth/types";
+import { isTouch } from "../isTouch";
 import { SPEED_SLOW, SPEED_STEPS } from "./pacing";
 
 export type CameraChoice = "auto" | "free" | ShotKind;
@@ -104,6 +105,22 @@ export const QUALITY_OPTIONS: Option<QualityChoice>[] = [
   { value: "high", label: "High" },
   { value: "ultra", label: "Ultra" },
 ];
+
+/**
+ * Ultra takes more memory than a phone's browser gives a page, which then ends without a word.
+ * One saved before phones stopped offering it goes, with the resolution chosen for it.
+ */
+export const qualityOptions = (): Option<QualityChoice>[] =>
+  isTouch() ? QUALITY_OPTIONS.filter(({ value }) => value !== "ultra") : QUALITY_OPTIONS;
+
+const forDevice = (settings: BroadcastSettings): BroadcastSettings =>
+  settings.quality === "ultra" && isTouch()
+    ? {
+        ...settings,
+        quality: "auto",
+        renderScale: settings.renderScale === 125 ? 100 : settings.renderScale,
+      }
+    : settings;
 
 export const RESOLUTION_OPTIONS: Option<RenderScale>[] = [
   { value: 50, label: "50%" },
@@ -257,16 +274,15 @@ export const hearsShows = (settings: BroadcastSettings): boolean =>
   isInPark(settings.watching) && effectiveVolume(settings, "booth") === 0;
 
 /**
- * Radio can be followed without looking, as long as its voice may speak behind another app.
- * Browsers silence the device's own voice there, and at Instant pace nobody speaks at all. On the
- * radio any announcers will do, and even the park alone; in the park there is something to look at.
+ * Whether the game goes on as sound while nobody can see it: with announcers on television or on
+ * the radio, as long as their voice may speak behind another app. Browsers silence the device's own
+ * voice there, and at Instant pace nobody speaks at all. The radio alone also goes on without
+ * announcers, with the sound of the park; a seat in the park is for looking.
  */
-export const playsAsRadio = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean => {
+export const goesOnUnseen = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean => {
   const { watching, pacing } = settings;
   if (isInPark(watching) || pacing === "instant") return false;
-  const announcers = announcerChoice(settings);
-  if (watching === "radio" && announcers === "off") return true;
-  if (watching === "tv" && announcers !== "radio") return false;
+  if (announcerChoice(settings) === "off") return watching === "radio";
   return voice !== "device" && voice !== "silent";
 };
 
@@ -445,12 +461,15 @@ export const useBroadcastSettings = (): [
   );
   const [legacySpeed] = useLocalStorage<number>("speed", SPEED_SLOW);
   const settings = React.useMemo(
-    () => settingsWithLegacySpeed(stored, legacySpeed),
+    () => forDevice(settingsWithLegacySpeed(stored, legacySpeed)),
     [stored, legacySpeed],
   );
   const update = React.useCallback(
     (patch: Partial<BroadcastSettings>) =>
-      setStored((previous) => ({ ...settingsWithLegacySpeed(previous, legacySpeed), ...patch })),
+      setStored((previous) => ({
+        ...forDevice(settingsWithLegacySpeed(previous, legacySpeed)),
+        ...patch,
+      })),
     [legacySpeed, setStored],
   );
   return [settings, update];

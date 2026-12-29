@@ -63,7 +63,7 @@ const letter = (g: CanvasRenderingContext2D, options: BlockText) => {
 };
 
 export const createDecals = (spec: CharacterSpec, width: number): CanvasTexture | null => {
-  if (!spec.look || typeof document === "undefined") return null;
+  if (!spec.look || spec.kind === "crew" || typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = width / 2;

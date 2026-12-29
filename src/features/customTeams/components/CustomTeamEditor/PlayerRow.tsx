@@ -5,7 +5,6 @@ import { CSS } from "@dnd-kit/utilities";
 import Icon from "@shared/components/Icon";
 
 import type { EditorPlayer } from "./editorState";
-import { facePosition } from "./faceCatalog";
 import { positionName } from "./playerConstants";
 import { ChangedDot } from "./playerStyles";
 import { isOverCap, playerSummary } from "./playerSummary";
@@ -26,6 +25,8 @@ import {
 
 type Props = {
   player: EditorPlayer;
+  /** Team and player id, for their picture. */
+  person: string;
   /** Their place in the batting order. */
   order?: number;
   number?: number;
@@ -43,6 +44,7 @@ export const openButtonId = (playerId: string): string => `open-player-${playerI
 /** One line for each player. A tap opens the player; the handle moves them. */
 const PlayerRow: React.FunctionComponent<Props> = ({
   player,
+  person,
   order,
   number,
   needsFixing,
@@ -77,7 +79,7 @@ const PlayerRow: React.FunctionComponent<Props> = ({
         onClick={onOpen}
         data-testid="custom-team-open-player"
       >
-        {face && <RowFace $at={facePosition(face)} />}
+        {face && <RowFace person={person} face={face} />}
         <RowPosition>
           <span aria-hidden="true">{player.position || "–"}</span>
           <SrOnly>{positionName(player.position) || "No position"}, </SrOnly>

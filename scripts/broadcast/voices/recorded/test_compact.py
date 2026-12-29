@@ -89,6 +89,18 @@ class CompactTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     select(sheet, 1)
 
+    def test_words_that_sound_the_same_are_not_a_mistake(self):
+        # The sound libraries are only needed to cut, not to compare words.
+        with patch.dict("sys.modules", {name: MagicMock() for name in
+                                        ("librosa", "numpy", "parselmouth", "parselmouth.praat", "sherpa_onnx", "soundfile")}):
+            from cut import agrees, words_of
+        for text, heard in (("The infield will be thinking two here.", "the infield will be thinking too here"),
+                            ("Both of those dugouts are worn out.", "both of those dug outs are worn out"),
+                            ("Ninety feet away.", "90 feet away")):
+            self.assertEqual(words_of(text), words_of(heard))
+            self.assertTrue(agrees(text, " ".join(words_of(heard))))
+        self.assertNotEqual(words_of("Ninety feet away."), words_of("Nine feet away."))
+
 
 if __name__ == "__main__":
     unittest.main()

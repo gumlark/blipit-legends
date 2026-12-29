@@ -65,8 +65,10 @@ it("leaves nothing about a demo player to be drawn", () => {
 
 it("keeps the look, number, ratings and hands that the first 17 of each team had in 1.4", () => {
   const now = new Map(DEMO_TEAMS.flatMap((def) => everyone(demoRoster(def))).map((p) => [p.id, p]));
+  // Hair and beards came later.
   const facts = ({ name, handedness, jerseyNumber, look, batting, pitching }: TeamPlayer) => ({
-    ...{ name, handedness, jerseyNumber, look },
+    ...{ name, handedness, jerseyNumber },
+    look: { ...look, features: undefined, groomed: undefined },
     ratings: { ...(batting ?? pitching), fielding: undefined },
   });
   const old: PlayerRecord[] = oldDemoTeams().players;

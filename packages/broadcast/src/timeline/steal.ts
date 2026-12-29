@@ -156,6 +156,7 @@ export const playSteal = (
         catcher.hand("throwing", release),
       );
       draft.fly(...path);
+      draft.threw({ from: "C", t0: release, t1: release + seconds });
       draft.dead(release + seconds, path.at(-1)!.to);
     }
   } else {

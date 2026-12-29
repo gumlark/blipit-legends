@@ -30,9 +30,10 @@ vi.mock("three", async (original) => {
     target: unknown = null;
     getRenderTarget = () => this.target;
     setRenderTarget = (target: unknown) => (this.target = target);
-    compileAsync = async () => {
+    compile = () => {
       log.push(this.target === exposure ? "build offscreen" : "build");
       building();
+      return new Set();
     };
     initTexture = () => {};
     getContext = () => ({
@@ -48,6 +49,7 @@ vi.mock("three", async (original) => {
     render = () => log.push("draw");
     clear = () => log.push("clear");
     dispose = () => log.push("free renderer");
+    forceContextLoss = () => log.push("give back the graphics");
   }
   return { ...(await original<typeof import("three")>()), WebGLRenderer: Recorder };
 });
@@ -71,7 +73,10 @@ const park = {
   update: () => {},
   setReducedMotion: () => {},
   setScoreboard: () => false,
+  tendGround: () => {},
   turnSign: () => {},
+  setPlayed: () => {},
+  setWeather: () => {},
   openGate: () => {},
   watchBall: () => {},
   dispose: () => log.push("free park"),
@@ -84,11 +89,14 @@ interface Rehearsal {
   manualLow?: boolean;
 }
 
-const open = ({
-  signal = new AbortController().signal,
-  canvas = document.createElement("canvas"),
-  manualLow = false,
-}: Rehearsal = {}): Promise<BroadcastScene> => {
+const open = (
+  {
+    signal = new AbortController().signal,
+    canvas = document.createElement("canvas"),
+    manualLow = false,
+  }: Rehearsal = {},
+  parts?: Parameters<typeof BroadcastScene.create>[1],
+): Promise<BroadcastScene> => {
   Object.defineProperties(canvas, { clientWidth: { value: 800 }, clientHeight: { value: 450 } });
   return BroadcastScene.create(
     {
@@ -102,10 +110,11 @@ const open = ({
       baseUrl: "/",
       reducedMotion: false,
       signal,
-      onProgress: (fraction) => log.push(`${Math.round(fraction * 100)}%`),
+      onProgress: (fraction, downloading) =>
+        log.push(`${Math.round(fraction * 100)}%${downloading ? " downloading" : ""}`),
       onContextLost: contextLost,
     },
-    { loadCharacterLibrary: null, createBallpark: async () => park },
+    parts ?? { loadCharacterLibrary: null, createBallpark: async () => park },
   );
 };
 
@@ -123,7 +132,7 @@ beforeEach(() => {
 it("draws a full-size picture behind the loading bar and leaves nothing of it on screen", async () => {
   await open();
   expect(log).toEqual([
-    ...["15%", "65%", "build offscreen", "80%"],
+    ...["65%", "build offscreen", "80%"],
     ...["size 800x450", "draw soft", "clear", "95%"],
   ]);
 });
@@ -131,10 +140,7 @@ it("draws a full-size picture behind the loading bar and leaves nothing of it on
 it("builds for the screen where the picture is drawn straight to it", async () => {
   finished = false;
   await open();
-  expect(log).toEqual([
-    ...["15%", "65%", "build", "80%"],
-    ...["size 800x450", "draw", "clear", "95%"],
-  ]);
+  expect(log).toEqual([...["65%", "build", "80%"], ...["size 800x450", "draw", "clear", "95%"]]);
 });
 
 it("keeps the bar up until the graphics card has finished that picture", async () => {
@@ -152,7 +158,7 @@ it("releases the park if the phone loses its context while checking resolution l
   viewport = null;
   const canvas = document.createElement("canvas");
   await expect(open({ canvas })).rejects.toBeInstanceOf(GraphicsLost);
-  expect(log).toEqual(["15%", "65%", "free park", "free renderer"]);
+  expect(log).toEqual(["65%", "free park", "free renderer", "give back the graphics"]);
   canvas.dispatchEvent(new Event("webglcontextlost"));
   expect(contextLost).not.toHaveBeenCalled();
 });
@@ -179,6 +185,53 @@ it("does not draw for a viewer who left while shaders were being built", async (
   expect(log).toContain("build offscreen");
   expect(log).toContain("free finish");
   expect(log.some((entry) => entry.startsWith("draw"))).toBe(false);
+});
+
+it("frees players who arrive after the viewer left the park half built", async () => {
+  const freed = vi.fn();
+  let arrive = (_: CharacterLibrary): void => {};
+  const people = new Promise<CharacterLibrary>((resolve) => (arrive = resolve));
+  const left = new Error("left");
+  const opening = open(
+    {},
+    {
+      loadCharacterLibrary: () => people,
+      createBallpark: async ({ onProgress }) => {
+        onProgress?.(0.5);
+        throw left;
+      },
+    },
+  );
+  await expect(opening).rejects.toBe(left);
+  expect(log[0]).toBe("8% downloading");
+  expect(freed).not.toHaveBeenCalled();
+  arrive({ dispose: freed } as unknown as CharacterLibrary);
+  await vi.waitFor(() => expect(freed).toHaveBeenCalledOnce());
+});
+
+it("says that nothing is left to download as soon as the players and the park's files are in", async () => {
+  const library = { dispose: () => {} } as unknown as CharacterLibrary;
+  let peopleIn = (): void => {};
+  const opening = open(
+    {},
+    {
+      loadCharacterLibrary: ({ onProgress }) =>
+        new Promise((resolve) => {
+          peopleIn = () => {
+            onProgress?.(1);
+            resolve(library);
+          };
+        }),
+      createBallpark: async ({ onProgress }) => {
+        onProgress?.(0);
+        peopleIn();
+        onProgress?.(0.5);
+        throw new Error("enough");
+      },
+    },
+  );
+  await expect(opening).rejects.toThrow("enough");
+  expect(log.slice(0, 3)).toEqual(["0% downloading", "50%", "57%"]);
 });
 
 it("keeps the stand-ins, whose shaders the players share, until the scene closes", async () => {
@@ -231,7 +284,11 @@ it("holds the paused shot only after the actual TV lens settles", async () => {
     time: 1,
     replaying: false,
     script: {
-      event: { kind: "session", seq: 1, before: { inning: 1, atBat: 0 } },
+      event: {
+        kind: "session",
+        seq: 1,
+        before: { inning: 1, atBat: 0, outs: 0, teams: ["away", "home"] },
+      },
       actors: [],
       ball: [],
       spareBalls: [],

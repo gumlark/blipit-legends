@@ -28,7 +28,13 @@ export const Diagram = () => {
       playing={!!event}
       deciding={!!current.pendingDecision}
     >
-      <svg role="img" focusable="false" aria-label={label} viewBox={layout.viewBox.join(" ")}>
+      <svg
+        role="img"
+        focusable="false"
+        aria-label={label}
+        viewBox={layout.viewBox.join(" ")}
+        data-field-drawing
+      >
         <Park layout={layout} />
         <Players />
         <Ball />

@@ -155,6 +155,35 @@ it("saves player edits made locally in the team editor", async () => {
   expect((await CustomTeamStore.getCustomTeam(otters))?.roster.lineup[0]?.jerseyNumber).toBe(77);
 });
 
+it("opens a team with what was just saved, however long the list takes to be read again", async () => {
+  const otters = await makeTeam("Otters", true);
+  openAt(`/teams/${otters}/edit`);
+  await screen.findByTestId("roster-switch-lineup");
+  fireEvent.click(rowOf("Otters Player"));
+  fireEvent.change(await screen.findByTestId("custom-team-player-number-input"), {
+    target: { value: "77" },
+  });
+  fireEvent.click(screen.getByTestId("custom-team-player-done"));
+
+  const readTeams = CustomTeamStore.listCustomTeams.bind(CustomTeamStore);
+  let finishReading = () => {};
+  const isAllowed = new Promise<void>((resolve) => (finishReading = resolve));
+  const list = vi.spyOn(CustomTeamStore, "listCustomTeams").mockImplementation(async (options) => {
+    await isAllowed;
+    return readTeams(options);
+  });
+  onTestFinished(() => list.mockRestore());
+  fireEvent.click(screen.getByTestId("custom-team-save-button"));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Otters" }));
+  expect(await screen.findByText("Loading team…")).toBeVisible();
+  expect(screen.queryByTestId("custom-team-save-button")).toBeNull();
+
+  await act(async () => finishReading());
+  await screen.findByTestId("roster-switch-lineup");
+  fireEvent.click(rowOf("Otters Player"));
+  expect(await screen.findByTestId("custom-team-player-number-input")).toHaveValue("77");
+});
+
 it("offers to go on with a new team that isn't saved", async () => {
   openAt("/teams/new");
   fireEvent.change(await nameField(), { target: { value: "Herons" } });

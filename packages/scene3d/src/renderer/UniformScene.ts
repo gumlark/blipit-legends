@@ -60,19 +60,34 @@ const PLACES = {
   ],
 } as const;
 /** What one player's picture is about, like their face while a face is picked. */
-export type UniformShot = "whole" | "waist" | "face" | "legs" | "hands";
+export type UniformShot = "whole" | "waist" | "face" | "hair" | "legs" | "hands";
 
 /** How high to look and how much height to show, in metres, for somebody of average height. */
-const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number }> = {
+const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number; yaw?: number }> = {
   whole: { at: 0.98, tall: 2.2, wide: 1.2 },
   waist: { at: 1.42, tall: 1.15, wide: 1 },
   face: { at: 1.695, tall: 0.44, wide: 0.34 },
+  // From the side, for what grows below the cap behind him, with room for a long beard.
+  hair: { at: 1.62, tall: 0.6, wide: 0.5, yaw: 0.75 },
   legs: { at: 0.42, tall: 1.05, wide: 0.7 },
   hands: { at: 1.05, tall: 1.25, wide: 1 },
 };
 const FIELD_OF_VIEW = 20;
+/** Metres away, for the simpler models. */
+const MIDDLING = 14;
 /** Metres of height in the picture for every metre of distance. */
 const VIEW = 2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+/** Seconds, and the longest that hair misses while the picture stands still. */
+const FRAME = 1 / 60;
+const LONGEST = 1 / 15;
+/** Milliseconds after which nobody waits any longer for hair to come to rest. */
+const SWINGS_ON = 2500;
+/** A device that takes this many milliseconds for one picture shows no movement, only the end. */
+const TOO_SLOW = 200;
+/** Radians a second. Faster than a finger, but a tap on a button turns somebody, not a jump. */
+const TURNS = 9;
+/** A small picture of somebody's head: cap, beard and the hair behind the neck. */
+const PHOTO = { at: 1.665, tall: 0.44, yaw: 0.5, width: 176, height: 152 };
 const SKY = "#a9c3d6";
 const GRASS = "#5d8344";
 
@@ -101,6 +116,12 @@ const gloveAside = (pose: BodyPose, wears: keyof typeof GLOVE_ASIDE, throws: "L"
 export class UniformScene {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100);
+  /** For small pictures of players who aren't in the big one. */
+  private readonly studio = {
+    scene: new Scene(),
+    camera: new PerspectiveCamera(FIELD_OF_VIEW, PHOTO.width / PHOTO.height, 0.1, 100),
+  };
+  private isClosed = false;
   private readonly stands = [new Group(), new Group()] as const;
   private cast: Character[] = [];
   private places: readonly { x: number; yaw: number }[] = PLACES.pair;
@@ -109,6 +130,15 @@ export class UniformScene {
   private turned = 0;
   private shot: UniformShot | undefined;
   private frame = 0;
+  /** What time it is for hair, which stands still while nobody turns. */
+  private clock = 0;
+  private drawnAt = 0;
+  /** Until when hair may swing on. */
+  private restless = 0;
+  /** Whether the last picture was one of a movement. */
+  private isMoving = false;
+  /** How far they are on their way to `turned`. */
+  private shown = 0;
 
   private constructor(
     private readonly renderer: WebGLRenderer,
@@ -128,6 +158,11 @@ export class UniformScene {
     grass.rotation.x = -Math.PI / 2;
     grass.receiveShadow = true;
     this.scene.add(new HemisphereLight("#dfeaff", "#6a6048", 1.6), sun, grass, ...this.stands);
+    // Without shadows and with more light from below, or the cap's brim hides the eyes.
+    const lamp = new DirectionalLight("#fff2dc", 2.4);
+    lamp.position.set(1.5, 3, 6);
+    this.studio.scene.background = new Color(SKY);
+    this.studio.scene.add(new HemisphereLight("#dfeaff", "#8a8068", 2), lamp);
   }
 
   static async create(
@@ -195,19 +230,87 @@ export class UniformScene {
             side,
           );
       character.setDistance(4);
+      this.library.tend?.(Infinity);
       character.applyPose(solvePose(pose, REST_SKELETON));
       character.setBat(pose.batDir);
       this.stands[i].position.x = this.places[i].x;
       this.stands[i].add(character.object);
       return character;
     });
+    this.stand();
     this.aim();
     this.draw();
   }
 
+  /**
+   * A small picture of one player's head, with their own hair, in the team's cap. Null if their
+   * own face didn't load, or the scene was closed in the meantime.
+   */
+  async photograph(
+    { colors, abbreviation, logo }: UniformTeam,
+    { id, look }: UniformPlayer,
+  ): Promise<string | null> {
+    await this.library.welcome([{ id, look }]);
+    const { renderer, studio } = this;
+    const { width, height, at, tall, yaw } = PHOTO;
+    const canvas = renderer.domElement;
+    const ratio = renderer.getPixelRatio();
+    const print = document.createElement("canvas").getContext("2d");
+    if (this.isClosed || !print) return null;
+    const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
+    const character = this.library.create({
+      id,
+      kind: "player",
+      physique,
+      look: { ...colors, home: true, abbreviation, logo },
+      jerseyName: "",
+      jerseyNumber: "",
+      head: "cap",
+      glove: "none",
+      throws: "R",
+      catcherGear: false,
+    });
+    // Their own face didn't load, and nobody wants somebody else's.
+    if (character.outdated) {
+      character.dispose();
+      return null;
+    }
+    // Nobody may have worn this cap yet, and the photo is there to stay.
+    await this.library.logosDrawn?.();
+    if (this.isClosed) return null;
+    // At this size nobody sees single hairs, and those take long to grow.
+    character.setDistance(MIDDLING);
+    character.applyPose(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON)); // prettier-ignore
+    character.object.rotation.y = yaw;
+    for (const time of [0, FRAME]) character.swing?.({ time, pace: 0 });
+    studio.scene.add(character.object);
+    studio.camera.position.set(0, at * character.scale, (tall * character.scale) / VIEW);
+    studio.camera.lookAt(0, at * character.scale, 0);
+    // It is drawn in a corner of the big picture, which is drawn again before anybody sees it. On a
+    // phone the list hides the big picture, which has no size then.
+    if (canvas.width < width || canvas.height < height)
+      renderer.setSize(width / ratio, height / ratio, false);
+    renderer.setScissorTest(true);
+    for (const set of ["setViewport", "setScissor"] as const)
+      renderer[set](0, 0, width / ratio, height / ratio);
+    renderer.render(studio.scene, studio.camera);
+    print.canvas.width = width;
+    print.canvas.height = height;
+    print.drawImage(canvas, 0, canvas.height - height, width, height, 0, 0, width, height);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio);
+    renderer.render(this.scene, this.camera);
+    character.dispose();
+    this.library.rest?.();
+    return print.canvas.toDataURL("image/webp", 0.85);
+  }
+
   /** Turns everybody on the spot, in radians. */
   turn(angle: number): void {
+    if (angle === this.turned) return;
     this.turned = angle;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) this.stand();
+    else this.restless = performance.now() + SWINGS_ON;
     this.draw();
   }
 
@@ -215,6 +318,7 @@ export class UniformScene {
   frameOn(shot: UniformShot | undefined): void {
     if (shot === this.shot) return;
     this.shot = shot;
+    this.stand();
     this.aim();
     this.draw();
   }
@@ -263,16 +367,53 @@ export class UniformScene {
     camera.updateProjectionMatrix();
   }
 
+  private place(): void {
+    const aside = this.places.length === 1 && this.shot ? (SHOTS[this.shot].yaw ?? 0) : 0;
+    this.places.forEach(({ yaw }, i) => (this.stands[i].rotation.y = yaw + aside + this.shown));
+  }
+
+  /** Everybody stands there at once, with hair that hangs still. */
+  private stand(): void {
+    this.shown = this.turned;
+    this.restless = 0;
+    this.place();
+    // After a long gap hair starts anew.
+    for (const later of [1, FRAME]) this.swing(later);
+  }
+
+  /** Whether anybody's hair still moves. */
+  private swing(seconds: number): boolean {
+    this.clock += seconds;
+    const carry = { time: this.clock, pace: 0 };
+    return this.cast.map((character) => character.swing?.(carry)).includes(true);
+  }
+
+  /** Turns everybody further, and says whether there is more to come. */
+  private turnOn(now: number): boolean {
+    const passed = Math.min(LONGEST, Math.max(FRAME / 2, (now - this.drawnAt) / 1000));
+    const left = this.turned - this.shown;
+    this.shown += Math.sign(left) * Math.min(Math.abs(left), TURNS * passed);
+    this.place();
+    return this.swing(passed) || this.shown !== this.turned;
+  }
+
   private draw(): void {
     if (this.frame) return;
-    this.frame = requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
-      this.places.forEach(({ yaw }, i) => (this.stands[i].rotation.y = yaw + this.turned));
+      if (this.isMoving && now - this.drawnAt > TOO_SLOW) this.stand();
+      const moves = now < this.restless && this.turnOn(now);
+      this.isMoving = moves;
+      this.drawnAt = now;
+      // Too slow a device, or a tab that was out of sight.
+      if (!moves && this.shown !== this.turned) this.stand();
       this.renderer.render(this.scene, this.camera);
+      if (moves) this.draw();
     });
   }
 
   dispose(): void {
+    this.isClosed = true;
     this.asked++;
     cancelAnimationFrame(this.frame);
     this.library.dispose();

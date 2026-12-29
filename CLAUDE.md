@@ -36,9 +36,11 @@ yarn packages:check         # Type-check and test workspace packages
 yarn check:circular-deps    # Madge circular dependency analysis
 ```
 
-Pre-commit hooks (Husky + lint-staged) auto-run ESLint fix, Prettier, and Vitest on staged files.
+Pre-commit hooks (Husky + lint-staged) auto-run ESLint fix, Prettier, a type check and the quick related tests on staged files. They print the slow tests they leave to GitHub ([details](CONTRIBUTING.md#what-runs-on-every-commit)).
 
 A pull request that changes what players get needs a note in `.changes/`, and never edits the version. Merges go to staging, releases to blipit.net: "Versioning" in `CONTRIBUTING.md`.
+
+Keep releases small and frequent: "Small releases" in [`AGENTS.md`](AGENTS.md#small-releases). The owner decides when one goes live. Read it before you open or merge a pull request.
 
 ## Detailed Reference Docs
 

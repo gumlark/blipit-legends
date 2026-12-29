@@ -9,6 +9,7 @@ import { type Focus, focusFor } from "@blipit/scene3d/renderer/finish/focus";
 import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { CrewGear } from "@blipit/scene3d/renderer/scene/CrewGear";
 import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
 import { NEAR, nearPlaneOf } from "@blipit/scene3d/renderer/scene/nearPlane";
 import { PortraitCamera } from "@blipit/scene3d/renderer/scene/PortraitCamera";
@@ -23,6 +24,7 @@ import type {
   CharacterLibrary,
   CreateBallpark,
   LoadCharacterLibrary,
+  ParkWeather,
   QualityLevel,
   ScoreboardFeed,
   TeamLook,
@@ -50,6 +52,7 @@ import type { RenderScale } from "../../components/settings";
 import { GraphicsLost } from "../../downloadProblem";
 import { LOADED } from "../../loading";
 import { gateOpen } from "../../timeline/bullpen";
+import { groundCareAt } from "../../timeline/groundCare";
 import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
 import { ActorPool, SETTING_UP } from "./ActorPool";
@@ -78,10 +81,14 @@ export interface SceneOptions {
   renderScale?: RenderScale;
   /** Give up some sharpness when the device falls behind. Off when the viewer chose a level. */
   adaptive: boolean;
+  /** Learns from how smoothly this picture runs which level the next one gets. */
+  trial?: { sample: (seconds: number, eased: boolean) => void };
   timeOfDay: TimeOfDay;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
   attendance?: Attendance;
+  /** When the picture opens; see `setWeather`. */
+  weather?: ParkWeather | null;
   /** Who may appear for each side. */
   rosters?: readonly TeamRoster[];
   baseUrl: string;
@@ -93,7 +100,8 @@ export interface SceneOptions {
   /** How the players look, where that is saved. */
   playerLooks?: SavedPlayerLooks;
   signal: AbortSignal;
-  onProgress?: (fraction: number) => void;
+  /** `downloading` until nothing it waits for is left to download. */
+  onProgress?: (fraction: number, downloading: boolean) => void;
   onContextLost: () => void;
 }
 
@@ -136,6 +144,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
+  private readonly gear: CrewGear;
   private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -200,6 +209,7 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene, options.playerLooks);
+    this.gear = new CrewGear(scene);
     this.zone = new ZoneView(scene, {
       strike: theme.colors.bsoStrike,
       ball: theme.colors.bsoBall,
@@ -258,13 +268,19 @@ export class BroadcastScene {
     const scene = new Scene();
     let park: Ballpark | null = null;
     let library: CharacterLibrary | null = null;
+    let people: Promise<CharacterLibrary> | null = null;
     let created: BroadcastScene | null = null;
     try {
       const { looks: teams, timeOfDay, identity, baseUrl, rosters } = options;
       let arrived = 0;
-      let built = false;
-      const report = () => onProgress?.(arrived + (built ? LOADED.files - LOADED.people : 0));
-      const people = parts.loadCharacterLibrary
+      let built = 0;
+      let parkHere = false;
+      const report = () =>
+        onProgress?.(
+          arrived + built * (LOADED.files - LOADED.people),
+          !parkHere || arrived < LOADED.people,
+        );
+      people = parts.loadCharacterLibrary
         ? parts
             .loadCharacterLibrary({
               quality,
@@ -279,48 +295,59 @@ export class BroadcastScene {
             })
             // Missing character data should not cost the viewer the game.
             .catch(() => createSketchLibrary())
-        : createSketchLibrary();
+        : Promise.resolve(createSketchLibrary());
       [park, library] = await Promise.all([
-        parts
-          .createBallpark({
-            scene,
-            renderer,
-            quality,
-            timeOfDay,
-            teams,
-            identity,
-            attendance: options.attendance,
-            baseUrl,
-            drawFieldLogo,
-          })
-          .then((opened) => {
-            built = true;
+        parts.createBallpark({
+          scene,
+          renderer,
+          quality,
+          timeOfDay,
+          teams,
+          identity,
+          attendance: options.attendance,
+          weather: options.weather,
+          baseUrl,
+          drawFieldLogo,
+          signal,
+          onProgress: (f) => {
+            parkHere = true;
+            built = f;
             report();
-            return opened;
-          }),
+          },
+        }),
         people,
       ]);
       goOn();
       park.stockDugouts?.(library);
-      onProgress?.(LOADED.files);
+      onProgress?.(LOADED.files, false);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;
       await opened.actors.rehearse(async () => {
         const into = opened.finish?.exposure ?? null;
-        await warmUp(renderer, { scene, camera: opened.camera, into, signal });
+        const share = LOADED.ready - LOADED.files;
+        const onShaders = (f: number) => onProgress?.(LOADED.files + f * share, false);
+        await warmUp(renderer, {
+          scene,
+          camera: opened.camera,
+          into,
+          signal,
+          onProgress: onShaders,
+        });
         goOn();
-        onProgress?.(LOADED.ready);
+        onProgress?.(LOADED.ready, false);
         await opened.rehearse();
       });
       goOn();
-      onProgress?.(LOADED.drawn);
+      onProgress?.(LOADED.drawn, false);
       return opened;
     } catch (error) {
       if (created) created.dispose();
       else {
         park?.dispose();
-        library?.dispose();
+        // Still on their way when the park gave up first.
+        void people?.then((late) => late.dispose());
         renderer.dispose();
+        renderer.forceContextLoss();
       }
       throw error;
     } finally {
@@ -446,6 +473,12 @@ export class BroadcastScene {
     return this.park.setScoreboard(feed);
   }
 
+  /** The weather at the moment on screen, or null for a game without any. */
+  setWeather(weather: ParkWeather | null): void {
+    this.invalidate();
+    this.park.setWeather(weather);
+  }
+
   /** See `Ballpark.hearScreen`. */
   hearScreen(listener: Parameters<Ballpark["hearScreen"]>[0]): void {
     this.park.hearScreen(listener);
@@ -517,8 +550,11 @@ export class BroadcastScene {
     if (inside && frame) this.eyes.update(frame, dt);
     let filmed = false;
     if (frame) {
-      const { inning, atBat } = frame.script.event.before;
-      this.park.turnSign((inning - 1) * 2 + atBat);
+      const { inning, atBat, outs } = frame.script.event.before;
+      const half = (inning - 1) * 2 + atBat;
+      this.park.turnSign(half);
+      this.park.setPlayed(half + Math.min(outs, 2) / 3);
+      this.park.tendGround(groundCareAt(frame.script, frame.time));
       // A lens easing back to its subject can still be moving when pause is pressed.
       const before =
         dt === 0 && !this.interactive && !this.free ? this.camera.matrixWorld.clone() : null;
@@ -583,6 +619,7 @@ export class BroadcastScene {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
+    this.gear.update(script.actors, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
       const turned = () => sampleBallTurn(script, ball, time);
@@ -601,9 +638,14 @@ export class BroadcastScene {
     else this.renderer.render(scene, camera);
   }
 
-  /** Real frame durations in, resolution changes out. */
-  measure(seconds: number): void {
-    if (this.options.adaptive) this.governor.sample(seconds);
+  /**
+   * Real frame durations in, resolution changes out.
+   * `onScreen` is false for one that came late, from a timer.
+   */
+  measure(seconds: number, onScreen = true): void {
+    if (!this.options.adaptive) return;
+    this.governor.sample(seconds);
+    if (onScreen) this.options.trial?.sample(seconds, this.governor.ratio < this.pixelRatios.base);
   }
 
   stats(): { quality: QualityLevel; calls: number; triangles: number; ratio: number } {
@@ -622,10 +664,13 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
+    this.gear.dispose();
     this.zone.dispose();
     this.finish?.dispose();
     this.library.dispose();
     this.park.dispose();
     this.renderer.dispose();
+    // Or the graphics memory stays taken while the next picture asks for its own.
+    this.renderer.forceContextLoss();
   }
 }

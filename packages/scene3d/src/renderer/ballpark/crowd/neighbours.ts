@@ -25,7 +25,7 @@ type Kind = keyof typeof GUESTS;
 const CAPPED: ReadonlySet<number> = new Set([14, 16]);
 
 /** How many people may be recast; each is a drawing job of their own. */
-const ROOM: Record<QualityLevel, number> = { low: 20, medium: 36, high: 40, ultra: 40 };
+const ROOM: Record<QualityLevel, number> = { low: 36, medium: 44, high: 44, ultra: 44 };
 /** From this many metres nobody tells two faces apart. */
 const NEAR = 5;
 /** Someone behind the viewer counts as this much farther away. */
@@ -125,6 +125,7 @@ interface Neighbours {
   add(i: number, doing: Float32Array, from: number): void;
   flush(): void;
   show(visible: boolean): void;
+  setLight(share: number): void;
   dispose(): void;
 }
 
@@ -170,6 +171,7 @@ export const createNeighbours = (group: Group, o: NeighbourOptions): Neighbours 
     show: (visible) => {
       batches.group.visible = visible;
     },
+    setLight: batches.setLight,
     dispose: () => {
       group.remove(batches.group);
       batches.dispose();

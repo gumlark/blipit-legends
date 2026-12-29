@@ -9,20 +9,22 @@ import {
   type Mesh,
   type Object3D,
   PCFShadowMap,
-  type PerspectiveCamera,
+  PerspectiveCamera,
   PMREMGenerator,
   Raycaster,
-  type Scene,
+  Scene,
   type ShaderMaterial,
-  type Texture,
   Vector2,
   Vector3,
+  type WebGLCubeRenderTarget,
   type WebGLRenderer,
 } from "three";
 
 import { loadFilm } from "../finish/filmCurve";
+import { buildShaders } from "../scene/warmUp";
 import type { QualityLevel } from "../types";
-import type { Atmosphere } from "./sky";
+import { type BlendedLight, createBlendedLight } from "./blendedLight";
+import { type Atmosphere, ATMOSPHERES } from "./sky";
 
 const SHADOW_SIZE: Record<QualityLevel, number> = {
   low: 1024,
@@ -32,17 +34,44 @@ const SHADOW_SIZE: Record<QualityLevel, number> = {
 };
 const SHADOW_DEPTH = 220;
 const LOW_NIGHT = 1.7;
+/** How bright one time of the evening is next to the one before. */
+const DARKER = 0.5;
+const LAMPS = ATMOSPHERES.night;
+
+type SettleOptions = { signal?: AbortSignal; onProgress?: (fraction: number) => void };
 
 export interface Lighting {
   group: Group;
-  /** Takes the light from the finished park. Call once everything is in the scene. */
-  settle(park: Object3D): void;
+  /**
+   * Takes the light from the finished park, once for each of these. `show` changes the whole park
+   * to one of them, and at the end back to what it was. Call once everything is in the scene. What
+   * it draws with is built first, without holding up the page.
+   */
+  settle(
+    park: Object3D,
+    times: readonly Atmosphere[],
+    show: (a: Atmosphere) => void,
+    options: SettleOptions,
+  ): Promise<void>;
+  /** Changes to this light. Calls for no new shader, so it can be done during a game. */
+  light(a: Atmosphere): void;
+  /**
+   * Lights everything with the park as it was in one of the `times`, and so much of the next one.
+   */
+  surround(time: number, share: number): void;
   update(camera: Camera): void;
   dispose(): void;
 }
 
 /** Eye height near the middle of the infield, where the light on players is measured. */
 const MIDFIELD = new Vector3(0, 1.4, -12);
+
+/** No light from anywhere. */
+const darkness = (generator: PMREMGenerator) => {
+  const nothing = new Scene();
+  nothing.background = new Color("#000000");
+  return generator.fromScene(nothing);
+};
 
 /**
  * Photographs the finished park from the infield and lights everything with it: green from the
@@ -54,8 +83,10 @@ const environmentFrom = (
   scene: Scene,
   park: Object3D,
   sky: Mesh,
-): { texture: Texture; free(): void } => {
-  const generator = new PMREMGenerator(renderer);
+  generator: PMREMGenerator,
+  /** The park a little earlier, if there is a picture of that. */
+  earlier?: WebGLCubeRenderTarget,
+): WebGLCubeRenderTarget => {
   // Only the park counts, not whoever happens to be standing in it, and not the sun itself, which
   // already has a light of its own.
   const hidden = scene.children.filter((o) => o !== park && o.visible);
@@ -63,16 +94,28 @@ const environmentFrom = (
   const sun = (sky.material as ShaderMaterial).uniforms.disc!;
   sun.value = 0;
   const previous = scene.environment;
-  // Bounced once: the first picture lights the shaded stands that the second one records.
-  const first = generator.fromScene(scene, 0.02, 0.5, 600, { position: MIDFIELD });
+  // Nothing moves in between, so all six sides of a picture share one drawing of the shadows.
+  const redrawn = renderer.shadowMap.autoUpdate;
+  renderer.shadowMap.autoUpdate = false;
+  const take = () => {
+    renderer.shadowMap.needsUpdate = true;
+    return generator.fromScene(scene, 0.02, 0.5, 600, { position: MIDFIELD });
+  };
+  // Bounced once: the first picture lights the shaded stands that the second one records. One from
+  // earlier in the evening does for that too, and saves half the time.
+  // Lit by darkness instead of nothing, so that every picture is drawn with the same shaders.
+  const dark = earlier ? null : darkness(generator);
+  if (dark) scene.environment = dark.texture;
+  const first = earlier ?? take();
   scene.environment = first.texture;
-  const second = generator.fromScene(scene, 0.02, 0.5, 600, { position: MIDFIELD });
-  first.dispose();
+  const second = take();
+  if (!earlier) first.dispose();
+  dark?.dispose();
   scene.environment = previous;
+  renderer.shadowMap.autoUpdate = redrawn;
   sun.value = 1;
   hidden.forEach((o) => (o.visible = true));
-  generator.dispose();
-  return { texture: second.texture, free: () => second.dispose() };
+  return second;
 };
 
 export const createLighting = (
@@ -81,38 +124,43 @@ export const createLighting = (
   quality: QualityLevel,
   a: Atmosphere,
   sky: Mesh,
+  /** Whether it gets dark during the game. */
+  darkens = false,
 ): Lighting => {
   const group = new Group();
-  const key = new DirectionalLight(a.sunColor, a.sunPower);
+  const key = new DirectionalLight();
   key.castShadow = true;
   key.shadow.mapSize.setScalar(SHADOW_SIZE[quality]);
   // Bias is a fraction of the shadow camera's depth. The former 0.0004
   // displaced close shadows 8.8 cm along the light, clear of a whole shoe.
   key.shadow.bias = -0.012 / (SHADOW_DEPTH - 1);
   key.shadow.normalBias = quality === "low" ? 0.016 : 0.011;
-  // Wider than this, the few samples of a soft edge come apart into dots.
-  key.shadow.radius = a.floodlights > 0.8 ? 1.8 : 1;
   group.add(key, key.target);
   // Stands in for the park's own light until `settle`, and for the picture that takes it.
-  const early = new HemisphereLight(a.skyLight, a.ground, a.skyFill + 0.9);
+  const early = new HemisphereLight();
   group.add(early);
   // Sunlit ground lights faces from below, or eyes disappear under every brim.
-  group.add(new HemisphereLight("#000000", a.bounceColor, a.bounce));
-  const night = a.floodlights > 0.8;
-  // Low goes without the far banks below; more light from all around keeps its stands visible.
-  const ambient = a.environment * (night && quality === "low" ? LOW_NIGHT : 1);
-  if (night && quality !== "low") {
-    // Banks on the other side of the park fill in, as they do at a real night game.
-    const fill = new DirectionalLight("#eaf0ff", 1.5);
-    fill.position.set(0.4, 0.6, 0.75);
-    const back = new DirectionalLight("#eaf0ff", 0.55);
-    back.position.set(0.1, 0.7, -0.8);
-    group.add(fill, back);
-  }
+  const bounce = new HemisphereLight("#000000");
+  group.add(bounce);
+  // Banks on the other side of the park fill in, as they do at a real night game. A game that ends
+  // at night has them from the start, since another light would call for new shaders all over.
+  const fill = new DirectionalLight("#eaf0ff");
+  fill.position.set(0.4, 0.6, 0.75);
+  const back = new DirectionalLight("#eaf0ff");
+  back.position.set(0.1, 0.7, -0.8);
+  const night = a.floodlights > 0;
+  if ((night || darkens) && quality !== "low") group.add(fill, back);
+  const haze = new DirectionalLight(LAMPS.sunColor);
+  haze.position.copy(LAMPS.sun);
+  if (darkens) group.add(haze);
 
-  let environment: ReturnType<typeof environmentFrom> | null = null;
-  let settled: Object3D | null = null;
-  const before = {
+  let pictures: WebGLCubeRenderTarget[] = [];
+  let blended: BlendedLight | null = null;
+  let around: { time: number; share: number } = { time: 0, share: 0 };
+  /** Has its own shaders already, for the first pictures. */
+  let generator: PMREMGenerator | null = null;
+  let resettle: (() => void) | null = null;
+  const replaced = {
     environment: scene.environment,
     intensity: scene.environmentIntensity,
     fog: scene.fog,
@@ -124,33 +172,106 @@ export const createLighting = (
   renderer.shadowMap.type = PCFShadowMap;
   // Every light level here assumes this curve; without it the park looks grey and flat.
   loadFilm(renderer);
-  scene.environmentIntensity = ambient;
   const fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
   scene.fog = fog;
-  const settle = (park: Object3D): void => {
-    settled = park;
-    const old = environment;
-    const ours = !old || scene.environment === old.texture;
+  const toLight = new Matrix4();
+  const fromLight = new Matrix4();
+  const toSun = new Vector3();
+  let current = a;
+  const light = (now: Atmosphere): void => {
+    current = now;
+    key.color.set(now.sunColor);
+    key.intensity = now.sunPower;
+    // Wider than this, the few samples of a soft edge come apart into dots.
+    key.shadow.radius = 1 + 0.8 * now.night;
+    early.color.set(now.skyLight);
+    early.groundColor.set(now.ground);
+    early.intensity = now.skyFill + 0.9;
+    bounce.groundColor.set(now.bounceColor);
+    bounce.intensity = now.bounce;
+    fill.intensity = 1.5 * now.banks;
+    back.intensity = 0.55 * now.banks;
+    haze.intensity = now.haze;
+    fog.color.set(now.fogColor);
+    fog.density = now.fogDensity;
+    // Low goes without the far banks; more light from all around keeps its stands visible.
+    const more = quality === "low" ? 1 + (LOW_NIGHT - 1) * now.banks : 1;
+    scene.environmentIntensity = now.environment * more;
+    toSun.copy(now.sun);
+    toLight.lookAt(toSun, new Vector3(), new Vector3(0, 1, 0));
+    fromLight.copy(toLight).invert();
+  };
+  light(a);
+
+  const isOurs = (): boolean =>
+    scene.environment === blended?.texture ||
+    pictures.some(({ texture }) => texture === scene.environment);
+  const surround = (time: number, share: number): void => {
+    around = { time, share };
+    const [now, next] = [pictures[time], pictures[time + 1]];
+    if (!now) return;
+    if (!next) {
+      scene.environment = now.texture;
+      return;
+    }
+    blended ??= createBlendedLight(renderer, now);
+    blended.blend(now.texture, next.texture, share);
+    scene.environment = blended.texture;
+  };
+  const photograph = (
+    park: Object3D,
+    times: readonly Atmosphere[],
+    show: (a: Atmosphere) => void,
+  ): void => {
+    resettle = () => photograph(park, times, show);
+    const old = pictures;
+    const ours = !old.length || isOurs();
+    const [shown, before] = [scene.environment, current];
     early.visible = true;
-    scene.environmentIntensity = 1;
-    environment = environmentFrom(renderer, scene, park, sky);
+    pictures = [];
+    const tools = generator ?? new PMREMGenerator(renderer);
+    for (const time of times) {
+      show(time);
+      const earlier = pictures.at(-1);
+      scene.environmentIntensity = earlier ? DARKER : 1;
+      pictures.push(environmentFrom(renderer, scene, park, sky, tools, earlier));
+    }
+    tools.dispose();
+    generator = null;
     early.visible = false;
-    scene.environmentIntensity = ambient;
-    if (ours) scene.environment = environment.texture;
-    old?.free();
+    show(before);
+    scene.environment = shown;
+    if (ours) surround(around.time, around.share);
+    old.forEach((picture) => picture.dispose());
+  };
+  const settle: Lighting["settle"] = async (park, times, show, options) => {
+    generator = new PMREMGenerator(renderer);
+    const dark = darkness(generator);
+    const { environment } = scene;
+    const others = scene.children.filter((o) => o !== park && o.visible);
+    others.forEach((o) => (o.visible = false));
+    early.visible = true;
+    scene.environment = dark.texture;
+    // Runs up to its first wait at once, so the scene is as it was before anybody else sees it.
+    const camera = new PerspectiveCamera();
+    const built = buildShaders(renderer, { scene, camera, into: dark, ...options });
+    scene.environment = environment;
+    others.forEach((o) => (o.visible = true));
+    try {
+      await built;
+    } finally {
+      dark.dispose();
+    }
+    photograph(park, times, show);
   };
   // The browser may drop everything on the GPU; three.js refills it all except drawn textures.
-  const redraw = (): void => {
-    if (settled) settle(settled);
-  };
+  const redraw = (): void => resettle?.();
   renderer.domElement.addEventListener("webglcontextrestored", redraw);
 
   const ray = new Raycaster();
   const centre = new Vector3();
   const corner = new Vector2();
   const point = new Vector3();
-  const toLight = new Matrix4().lookAt(a.sun, new Vector3(), new Vector3(0, 1, 0));
-  const fromLight = toLight.clone().invert();
 
   /** Covers what the camera can see of the field, no more, so shadows stay sharp. */
   const update = (camera: Camera): void => {
@@ -184,7 +305,7 @@ export const createLighting = (
     );
     centre.applyMatrix4(toLight);
     key.target.position.copy(centre);
-    key.position.copy(centre).addScaledVector(a.sun, SHADOW_DEPTH / 2);
+    key.position.copy(centre).addScaledVector(toSun, SHADOW_DEPTH / 2);
     const lens = key.shadow.camera;
     if (lens.right !== radius) {
       lens.left = lens.bottom = -radius;
@@ -198,21 +319,25 @@ export const createLighting = (
   return {
     group,
     settle,
+    light,
+    surround,
     update,
     dispose: () => {
+      generator?.dispose();
       key.shadow.map?.dispose();
       key.dispose();
       renderer.domElement.removeEventListener("webglcontextrestored", redraw);
       // A replacement park may already be up; leave what it set alone.
-      if (!environment || scene.environment === environment.texture) {
-        scene.environment = before.environment;
-        scene.environmentIntensity = before.intensity;
-        renderer.shadowMap.enabled = before.shadows;
-        renderer.shadowMap.type = before.shadowType;
-        renderer.toneMapping = before.curve;
+      if (!pictures.length || isOurs()) {
+        scene.environment = replaced.environment;
+        scene.environmentIntensity = replaced.intensity;
+        renderer.shadowMap.enabled = replaced.shadows;
+        renderer.shadowMap.type = replaced.shadowType;
+        renderer.toneMapping = replaced.curve;
       }
-      if (scene.fog === fog) scene.fog = before.fog;
-      environment?.free();
+      if (scene.fog === fog) scene.fog = replaced.fog;
+      pictures.forEach((picture) => picture.dispose());
+      blended?.dispose();
     },
   };
 };

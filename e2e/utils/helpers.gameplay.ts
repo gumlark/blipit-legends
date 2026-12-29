@@ -94,26 +94,8 @@ export async function openBroadcastSpeed(page: Page): Promise<Locator> {
     .getByRole("combobox", { name: "Speed", exact: true });
 }
 
-/** All live displays fold their line score and stats. Old recordings can still show them inline. */
-export async function openGameDetails(page: Page): Promise<void> {
-  const details = page.getByTestId("game-details");
-  if ((await details.count()) === 0 || (await details.getAttribute("open")) !== null) return;
-  // The page's own click, as in 3D the picture's controls may be moving over the line.
-  await details.locator("> summary").dispatchEvent("click");
-  await expect(details).toHaveAttribute("open");
-}
-
-/** Fold the table again without scrolling the live picture out of view. */
-export async function closeGameDetails(page: Page): Promise<void> {
-  const details = page.getByTestId("game-details");
-  await expect(details).toHaveAttribute("open");
-  await details.locator("> summary").dispatchEvent("click");
-  await expect(details).not.toHaveAttribute("open");
-}
-
 /** Switches the play-by-play from a line for each play to every pitch. */
 export async function showEveryPitch(page: Page): Promise<void> {
-  await openGameDetails(page);
   const button = page.getByRole("button", { name: "Show every pitch" });
   if (await button.isVisible()) await button.click();
 }

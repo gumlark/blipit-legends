@@ -91,7 +91,7 @@ vi.setConfig({ testTimeout: 300_000 });
 describe("createCrowd", () => {
   it("keeps visible fans and walkers on Low through changes of lens, aspect and direction", () => {
     const seed = seedOf("crowd:x");
-    const people = seatCrowd(buildSeats(), seed, "low", teams);
+    const people = seatCrowd(buildSeats(), seed, "low", teams, undefined, false);
     const walkers = createWalkers(seed, 0.45);
     const crowd = open("low");
     const view = createView();
@@ -171,7 +171,7 @@ describe("createCrowd", () => {
   });
 
   it("draws everyone in the picture and nobody behind a camera that sits in the stands", () => {
-    const people = seatCrowd(buildSeats(), seedOf("crowd:x"), "high", teams);
+    const people = seatCrowd(buildSeats(), seedOf("crowd:x"), "high", teams, undefined, false);
     const crowd = open("high");
     crowd.update(5, followingToLeft);
     const drawn = drawnPeople(crowd);

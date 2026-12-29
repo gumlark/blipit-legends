@@ -21,12 +21,13 @@ vi.mock("three", async (original) => {
     toneMappingExposure = 1;
     shadowMap = {};
     info = { autoReset: true, reset: () => {}, render: { calls: 0, triangles: 0 } };
-    compileAsync = async () => {};
+    compile = () => new Set();
     initTexture = () => {};
     getRenderTarget = () => null;
     setRenderTarget = () => {};
     clear = () => {};
     dispose = () => {};
+    forceContextLoss = () => {};
     getContext = () => ({
       MAX_VIEWPORT_DIMS: 1,
       fenceSync: () => null,
@@ -52,6 +53,8 @@ vi.mock("@blipit/scene3d/renderer/finish/PictureFinish", () => ({
 
 /** The half innings that the board behind the plate was turned to. */
 const turned: number[] = [];
+/** How much of the game the park was told has been played. */
+const played: number[] = [];
 const park: Ballpark = {
   update: () => {},
   react: () => {},
@@ -60,7 +63,10 @@ const park: Ballpark = {
   setPortrait: () => {},
   setReducedMotion: () => {},
   openGate: () => {},
+  tendGround: () => {},
   turnSign: (half: number) => turned.push(half),
+  setWeather: () => {},
+  setPlayed: (halves: number) => played.push(halves),
   dispose: () => {},
 } as unknown as Ballpark;
 const look = { primary: "#123456", secondary: "#ffffff", home: true, abbreviation: "HOM" };
@@ -71,13 +77,19 @@ const open = (
   {
     looks = [look, look],
     createBallpark = async () => park,
-  }: { looks?: readonly [TeamLook, TeamLook]; createBallpark?: CreateBallpark } = {},
+    trial,
+  }: {
+    looks?: readonly [TeamLook, TeamLook];
+    createBallpark?: CreateBallpark;
+    trial?: { sample: (seconds: number, eased: boolean) => void };
+  } = {},
 ): Promise<BroadcastScene> =>
   BroadcastScene.create(
     {
       canvas: document.createElement("canvas"),
       quality,
       adaptive: true,
+      trial,
       shirtNumbers: {},
       timeOfDay: "day",
       looks,
@@ -117,6 +129,20 @@ it("never leaves a wiped canvas on screen when the size or sharpness changes", a
   expect(calls).toEqual([]);
   scene.render(NOTHING_YET, "auto", 1 / 60);
   expect(calls).toEqual(["wipe", "draw"]);
+  scene.dispose();
+});
+
+it("tells what it learns from how smoothly it runs, and whether that took fewer pixels", async () => {
+  const sample = vi.fn();
+  const scene = await open("medium", { trial: { sample } });
+  scene.resize(390, 700);
+  scene.measure(1 / 60);
+  expect(sample).toHaveBeenLastCalledWith(1 / 60, false);
+  scene.measure(1 / 60, false);
+  expect(sample).toHaveBeenCalledTimes(1);
+  struggle(scene);
+  scene.measure(1 / 60);
+  expect(sample).toHaveBeenLastCalledWith(1 / 60, true);
   scene.dispose();
 });
 
@@ -281,5 +307,24 @@ it("gives the board behind the plate the half inning of the play on screen, repl
     scene.render({ script, time: 1, replaying: false }, "auto", 1 / 60);
   scene.render({ script: top, time: 1, replaying: true }, "auto", 1 / 60);
   expect(turned).toEqual([0, 1, 2, 0]);
+  scene.dispose();
+});
+
+it("tells the park how far along the game was at the play on screen, replays included", async () => {
+  const scripts = filmGame(42);
+  const playAt = (inning: number, atBat: 0 | 1, outs: number) =>
+    scripts.find(
+      ({ event: { before } }) =>
+        before.inning === inning && before.atBat === atBat && before.outs === outs,
+    )!;
+  const [first, second] = [playAt(1, 1, 2), playAt(5, 0, 1)];
+  const scene = await open("medium");
+  played.length = 0;
+  scene.render({ script: first, time: 1, replaying: false }, "auto", 1 / 60);
+  scene.render({ script: second, time: 1, replaying: false }, "auto", 1 / 60);
+  // Not even the last moment of a play is any later than its first.
+  scene.render({ script: second, time: second.duration, replaying: false }, "auto", 1 / 60);
+  scene.render({ script: first, time: 1, replaying: true }, "auto", 1 / 60);
+  expect(played).toEqual([1 + 2 / 3, 8 + 1 / 3, 8 + 1 / 3, 1 + 2 / 3]);
   scene.dispose();
 });

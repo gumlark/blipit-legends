@@ -68,17 +68,35 @@ const lookAway = (state: State, vary: Cosmetic): Look => {
 /** Seconds to stay on one subject between pitches before considering another. */
 export const MIN_LOOK = 4;
 /** How worn out a pitcher is when the cameras start to stay with him. */
-const TIRED = 0.3;
+export const TIRED = 0.3;
 
 export type Occasion = "break" | "new_batter" | "between_pitches" | "stretch";
 
+/** Somebody of the grounds crew who drags the infield meanwhile, and from which second. */
+export interface Raking {
+  role: ActorRole;
+  from: number;
+}
+
+/** Turns to the grounds crew with the first picture that starts once the mats are on the dirt. */
+const withCrew = (looks: Look[], crew: Raking | null, each: number): Look[] => {
+  if (!crew) return looks;
+  // One picture comes before all of these.
+  const at = Math.min(looks.length, Math.max(0, Math.ceil(crew.from / each) - 1));
+  return [...looks.slice(0, at), look("runner", crew.role), ...looks.slice(at)];
+};
+
 /** Back from a break: where we are, how it looks tonight, then the two people it is about. */
-const coverBreak = (vary: Cosmetic, { room, away }: { room: number; away: boolean }): Look[] => {
+const coverBreak = (
+  vary: Cosmetic,
+  { room, away, crew, each }: { room: number; away: boolean; crew: Raking | null; each: number },
+): Look[] => {
   const opening = look(
     vary.pick(away ? ["skyline", "scoreboard"] : ["overview", "skyline", "scoreboard", "wide"]),
   );
   if (room < 3) return [opening];
-  const between = shuffle(vary, [crowdLook(vary), look("dugout"), closeOn("SS")], room - 3);
+  const usual = [crowdLook(vary), look("dugout"), closeOn("SS")];
+  const between = withCrew(shuffle(vary, usual, room - (crew ? 4 : 3)), crew, each);
   const batter: Look = { ...look("batter_close", "batter"), opens: true };
   return [opening, ...between, { ...look("pitcher_close", "P"), opens: true }, batter];
 };
@@ -112,12 +130,14 @@ export const coverWait = (
     seconds,
     vary,
     away = false,
+    crew: rakes = null,
   }: {
     occasion: Occasion;
     seconds: number;
     vary: Cosmetic;
     /** People are not where they were: start with a picture that has none of them in it. */
     away?: boolean;
+    crew?: Raking | null;
   },
 ): Look[] => {
   const crew = crewFor(state);
@@ -126,13 +146,15 @@ export const coverWait = (
   if (occasion === "stretch") {
     const middle = [crowdLook(vary), look("dugout"), crowdLook(vary), look("wide")];
     const others = [...middle, look("skyline"), look("scoreboard")];
-    const tour = apart(shuffle(vary, others, room - 2));
-    const whole = [look("overview"), ...tour, look("pitcher_close", "P")];
+    const tour = apart(shuffle(vary, others, room - (rakes ? 3 : 2)));
+    const between = withCrew(tour, rakes, seconds / room);
+    const whole = [look("overview"), ...between, look("pitcher_close", "P")];
     if (!away) return whole.slice(-room);
     if (room <= 1) return [look("skyline")];
     return [look("skyline"), ...whole.slice(-(room - 1))];
   }
-  if (occasion === "break") return coverBreak(vary, { room, away });
+  if (occasion === "break")
+    return coverBreak(vary, { room, away, crew: rakes, each: seconds / room });
 
   const size = isTense(state) ? "face" : "waist";
   const pitcher: Look = vary.chance(0.75)

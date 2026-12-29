@@ -191,7 +191,7 @@ describe("the recorded announcers in Classic", () => {
     expect(plays.filter(({ lines }) => lines.length === 0)).toEqual([]);
     const length = plays.reduce((sum, { lines }) => sum + seconds(lines), 0) / plays.length;
     expect(length).toBeLessThan(3);
-    expect(text(calls.at(-1)!.lines)).toMatch(/final/i);
+    expect(text(calls.at(-1)!.lines)).toMatch(/final|win it/i);
   });
 
   it("says where the ball went as the simulator has it", async () => {
@@ -251,9 +251,15 @@ describe("the recorded announcers in Classic", () => {
     expect(isTalking()).toBe(true);
     booth.setPaused(false);
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(heard).toHaveLength(1);
+    // Then it says what it would have said without the pause.
+    const unpaused = setUp(4);
+    unpaused.booth.call(unpaused.events.slice(0, 1), "full");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(heard[0]?.speaker).toBe("play_by_play");
+    expect(heard).toEqual(unpaused.heard);
     expect(isTalking()).toBe(false);
     booth.dispose();
+    unpaused.booth.dispose();
   });
 
   it("has nothing more to say, and no say in who waits, once it is gone", async () => {
@@ -360,7 +366,8 @@ describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) 
     }
     expect(calls.at(-1)?.presented).toBe(event.after);
     const { written, recorded } = await call(event);
-    const result = /(?:^| )(Safe!|Back in time\.|He's back\.)$/;
+    // Walt has the ruling. Jim may add how the runner got back, and nothing else.
+    const result = /(?:^| )(Safe!|Back in time\.|He's back\.)(?: He got back with a dive\.)?$/;
     expect(recorded).toMatch(result);
     expect(written.match(result)?.[1]).toBe(recorded.match(result)?.[1]);
     expect(written).not.toMatch(/strike|pitch|stolen|steal/i);

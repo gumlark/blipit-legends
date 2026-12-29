@@ -5,6 +5,12 @@ import { FieldScreen, useFullscreen } from "@blipit/broadcast/components/FieldDi
 import { presentationFor, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { GameView } from "@blipit/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@blipit/broadcast/components/VoiceQuestion";
+import {
+  allowPicture,
+  comeBack,
+  comebackShown,
+  KEEPS_STOPPING,
+} from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
@@ -17,10 +23,6 @@ import GameNote from "@feat/gameplay/components/GameNote";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PitchNoteCard from "@feat/gameplay/components/PitchNoteCard";
 import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
-import PlayByPlay from "@feat/gameplay/components/PlayByPlay";
-import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
-import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
-import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
 import { describeConditions, weatherForSeed } from "@feat/gameplay/context/ballInPlay";
 import { EngineContext, SaveNewGameContext, useIsEngineGame } from "@feat/gameplay/context/engine";
 import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
@@ -37,6 +39,7 @@ import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { canResume, findMatchedSave } from "@feat/gameplay/utils/gameToResume";
+import { focusIfLost } from "@feat/leagues/components/Playoffs/focusIfLost";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import {
@@ -64,8 +67,8 @@ import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { unsavedText, unsavedTitle } from "@feat/space/unsavedText";
 import { useUnsaved } from "@feat/space/useUnsaved";
-import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
+import PageFooter from "@shared/components/SiteFooter";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -80,8 +83,11 @@ import { generateGameInstanceId, generateSaveId } from "@storage/generateId";
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
+import GameDetails from "./GameDetails";
+import GameElsewhere from "./GameElsewhere";
 import MissedPitch from "./MissedPitch";
-import { FieldPanel, GameBody, GameDiv, LogPanel, StealClampNotice } from "./styles";
+import NoticeFooter from "./NoticeFooter";
+import { FieldPanel, GameBody, GameDiv, LogPanel, NoteActions, StealClampNotice } from "./styles";
 
 /**
  * Module-level flag: set to `true` the first time the steal-clamp toast fires
@@ -145,7 +151,23 @@ const keepAsLeagueCopy = (save: ResumableGame) => {
   });
 };
 
+/** Only for as long as it has the focus, so that a click on the game doesn't move it there. */
+const focusGame = (main: HTMLElement | null) => {
+  if (!main) return;
+  main.tabIndex = -1;
+  main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+  focusIfLost(main);
+  if (document.activeElement !== main) main.removeAttribute("tabindex");
+};
+
 type OpenFailure = NotOpened | "unreadable" | "other";
+
+/** The game is safe in another tab, and this one can ask for it. */
+const CAN_ASK: Partial<Record<OpenFailure, string>> = {
+  elsewhere: "Play here",
+  "unsaved elsewhere": "Try again",
+  taken: "Bring it back here",
+};
 
 const NOT_OPENED: Record<OpenFailure, { title: string; text: string }> = {
   unreadable: {
@@ -158,7 +180,15 @@ const NOT_OPENED: Record<OpenFailure, { title: string; text: string }> = {
   },
   elsewhere: {
     title: "This game is open in another tab",
-    text: "Play on there, or close it there and open the game here again.",
+    text: "That tab doesn't answer. Close it if you can find it: playing on in both can lose part of the game.",
+  },
+  "unsaved elsewhere": {
+    title: "This game is open in another tab",
+    text: "That tab couldn't save it in time, so it stays there for now. Try again, or play on there.",
+  },
+  taken: {
+    title: "This game moved to another tab",
+    text: "It was saved here and goes on there.",
   },
   newer: {
     title: "This game was saved by a newer version of the app",
@@ -235,7 +265,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   onGameOver,
 }) => {
   const { leadsTo, seasonGameId: routedGame } = useGamePlace();
-  const { dispatch, dispatchLog, teams, teamLabels, gameOver, gameInstanceId } = useGameContext();
+  const { dispatch, dispatchLog, gameOver, gameInstanceId } = useGameContext();
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
@@ -246,12 +276,17 @@ const GameInner: React.FunctionComponent<Props> = ({
     getDefaultDecisionValues(),
   );
 
+  // Before the settings are read: it changes them when the last page died under its picture.
+  const [comeback, setComeback] = React.useState(comeBack);
+  React.useEffect(comebackShown, []);
   const [storedView, setGameView] = useLocalStorage<GameView>("gameView", "broadcast");
   const [broadcastSettings] = useBroadcastSettings();
   // Why 3D is off for the rest of this session; the stored preference is left alone.
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
   // A failed start may be a lost connection, so choosing 3D again tries again.
-  const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
+  const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(
+    comeback === "without" ? KEEPS_STOPPING : null,
+  );
   const handleBroadcastUnavailable = React.useCallback((reason: string, needsUpdate?: boolean) => {
     setBroadcastFailure(reason);
     if (needsUpdate) wantUpdate(true);
@@ -262,6 +297,8 @@ const GameInner: React.FunctionComponent<Props> = ({
   const handleViewChange = React.useCallback(
     (view: GameView) => {
       setBroadcastFailure(null);
+      setComeback(null);
+      allowPicture();
       setGameView(view);
       track("game_view_chosen", { view, place: "game" });
     },
@@ -292,8 +329,6 @@ const GameInner: React.FunctionComponent<Props> = ({
   // The side the season gives the player in a league game, or null when it is only watched.
   // Undefined in every other game, where the player picks the side and may change it.
   const [leagueTeam, setLeagueTeam] = React.useState<0 | 1 | null | undefined>(undefined);
-  const [activeTeam, setActiveTeam] = React.useState<0 | 1>(0);
-  const [detailsOpen, setDetailsOpen] = useLocalStorage("gameDetailsOpen", false);
   // One-time dismissible toast shown when a loaded save's steal threshold is clamped.
   const [showStealClampToast, setShowStealClampToast] = React.useState(false);
 
@@ -360,6 +395,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     seasonGameIdRef,
     newGameKeeper.current,
     newGameKeeper.notSaved === null,
+    newGameKeeper.takenId,
   );
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(seasonGameIdRef, management, gameKey);
@@ -420,6 +456,8 @@ const GameInner: React.FunctionComponent<Props> = ({
     why: OpenFailure;
     name?: string;
     isLeagueGame: boolean;
+    /** What to open when the player wants it here after all. */
+    game?: ResumableGame;
   } | null>(null);
 
   // After a reload the last game continues. If that was a season game, no save replaces it.
@@ -489,7 +527,7 @@ const GameInner: React.FunctionComponent<Props> = ({
    * @returns Whether it is on screen.
    */
   const showSave = React.useCallback(
-    (save: ResumableGame): boolean | Promise<boolean> => {
+    (save: ResumableGame, insist = false): boolean | Promise<boolean> => {
       const turn = ++shownRef.current;
       const show = (game: ResumableGame, setup: GameSaveSetup, gameOver: boolean) => {
         setStrategy(setup.strategy);
@@ -523,14 +561,17 @@ const GameInner: React.FunctionComponent<Props> = ({
           return false;
         }
         // A game that is open in another tab is safe there.
-        if (why !== "elsewhere") reportSaveFailed("open", why === "no engine" ? "no_engine" : why);
-        setNotOpened({ why, name: game.name, isLeagueGame: Boolean(game.setup?.seasonGameId) });
+        if (why !== "elsewhere" && why !== "unsaved elsewhere" && why !== "taken") {
+          reportSaveFailed("open", why === "no engine" ? "no_engine" : why);
+        }
+        const isLeagueGame = Boolean(game.setup?.seasonGameId);
+        setNotOpened({ why, name: game.name, isLeagueGame, game });
         setNothingToContinue(true);
         return false;
       };
 
       const openWithEngine = (game: ResumableGame): Promise<boolean> =>
-        openNewGame(game, setAsideGameBeingSaved).then((opened) => {
+        openNewGame(game, setAsideGameBeingSaved, insist).then((opened) => {
           if (!opened) return false;
           if (!opened.ok) return showNotOpened(game, opened.why);
           // What is left there belongs to the game before.
@@ -601,6 +642,24 @@ const GameInner: React.FunctionComponent<Props> = ({
       onGameSessionStarted,
     ],
   );
+
+  const [isAsking, setIsAsking] = React.useState(false);
+  const bringHere = async (game: ResumableGame) => {
+    setIsAsking(true);
+    const isHere = await showSave(game, notOpened?.why === "elsewhere");
+    setIsAsking(false);
+    // The button that was pressed has gone.
+    if (isHere) requestAnimationFrame(() => focusGame(fieldRef.current));
+  };
+  const { taken } = newGameKeeper;
+  React.useEffect(() => {
+    if (!taken) return;
+    const { setup, name } = taken;
+    const game: ResumableGame = { ...taken, stateSnapshot: undefined, onEngine: true };
+    setGameActive(false);
+    setNothingToContinue(true);
+    setNotOpened({ why: "taken", name, isLeagueGame: Boolean(setup.seasonGameId), game });
+  }, [taken]);
 
   // Restore state from the RxDB save as soon as it is loaded and auto-activate the session.
   // Guard against double-dispatch if customTeams updates after the initial restore.
@@ -883,22 +942,12 @@ const GameInner: React.FunctionComponent<Props> = ({
     onConsumePendingLoad?.();
   }, [pendingLoadSave, customTeamsLoading, handleModalLoad, onConsumePendingLoad]);
 
+  const gameElsewhere = notOpened && CAN_ASK[notOpened.why] ? notOpened.game : undefined;
+  const leaveLabel = leadsTo === "home" ? "Back to Home" : LEAVING[leadsTo].afterGame;
   const noGame = nothingToContinue && !gameActive && !notOpened;
   const alsoUnsaved = unsaved.filter((kind) => kind !== "game" && kind !== "open");
 
-  const details = (
-    <>
-      <TeamTabBar
-        teams={teams}
-        teamLabels={teamLabels}
-        activeTeam={activeTeam}
-        onSelect={setActiveTeam}
-      />
-      <PlayerStatsPanel activeTeam={activeTeam} />
-      <PlayByPlay />
-      <UmpireCrew />
-    </>
-  );
+  const hasScreen = gameActive || (!gameEngine?.requiresPhysics && !notOpened);
 
   return (
     <PresentationProvider
@@ -908,28 +957,68 @@ const GameInner: React.FunctionComponent<Props> = ({
     >
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
       {gameActive && inBroadcast && gameInstanceId && <MissedPitch key={gameInstanceId} />}
-      {notOpened && (
+      {gameActive && comeback === "lighter" && (
+        <GameNote
+          variant="info"
+          title="3D stopped last time, so its picture is lighter now"
+          action={
+            <ActionBtn type="button" onClick={() => setComeback(null)}>
+              OK
+            </ActionBtn>
+          }
+        >
+          Your game is safe. Graphics quality and 3D resolution are in the broadcast settings.
+        </GameNote>
+      )}
+      {notOpened && gameElsewhere && !gameActive && (
+        <GameElsewhere
+          key={notOpened.why}
+          title={NOT_OPENED[notOpened.why].title}
+          leaveLabel={leaveLabel}
+          onLeave={onBackToHome}
+          askLabel={CAN_ASK[notOpened.why]!}
+          isAsking={isAsking}
+          onAsk={() => void bringHere(gameElsewhere)}
+        >
+          {notOpened.name && `${notOpened.name}. `}
+          {NOT_OPENED[notOpened.why].text}
+        </GameElsewhere>
+      )}
+      {notOpened && (gameActive || !gameElsewhere) && (
         <GameNote
           variant="warn"
           // With another game on screen, "this game" would be that one.
           title={gameActive ? `"${notOpened.name}" wasn't opened` : NOT_OPENED[notOpened.why].title}
           action={
-            gameActive ? (
-              <ActionBtn type="button" onClick={() => setNotOpened(null)}>
-                OK
-              </ActionBtn>
-            ) : (
-              onBackToHome && (
-                <ActionBtn type="button" onClick={onBackToHome}>
-                  {leadsTo === "home" ? "Back to Home" : LEAVING[leadsTo].afterGame}
+            <NoteActions>
+              {gameActive ? (
+                <ActionBtn type="button" onClick={() => setNotOpened(null)}>
+                  OK
                 </ActionBtn>
-              )
-            )
+              ) : (
+                onBackToHome && (
+                  <ActionBtn type="button" onClick={onBackToHome}>
+                    {leaveLabel}
+                  </ActionBtn>
+                )
+              )}
+              {gameElsewhere && (
+                <ActionBtn
+                  type="button"
+                  disabled={isAsking}
+                  onClick={() => void bringHere(gameElsewhere)}
+                >
+                  {isAsking ? "Opening\u2026" : CAN_ASK[notOpened.why]}
+                </ActionBtn>
+              )}
+            </NoteActions>
           }
         >
           {gameActive && `${NOT_OPENED[notOpened.why].title}. `}
           {NOT_OPENED[notOpened.why].text}
-          {notOpened.isLeagueGame && " No result was recorded. The game remains on the schedule."}
+          {notOpened.isLeagueGame &&
+            !gameElsewhere &&
+            " No result was recorded. The game remains on the schedule."}
         </GameNote>
       )}
       {unsaved.length > 0 && (
@@ -1004,7 +1093,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      {(gameActive || (!gameEngine?.requiresPhysics && !notOpened)) && (
+      {hasScreen && (
         <GameDiv
           ref={fieldRef}
           $broadcast={inBroadcast}
@@ -1030,13 +1119,14 @@ const GameInner: React.FunctionComponent<Props> = ({
                 managerModeAllowed={leagueTeam !== null}
                 leagueTeam={leagueTeam ?? undefined}
                 view={gameView}
+                audioOnly={gameView === "broadcast" && picture === "audio"}
                 onViewChange={handleViewChange}
                 broadcastProblem={broadcastProblem}
                 broadcastFailure={broadcastFailure}
                 onBroadcastUnavailable={handleBroadcastUnavailable}
               />
             </SaveNewGameContext.Provider>
-            <GameBody $single={inBroadcast}>
+            <GameBody $single={inBroadcast} data-game-body>
               {!inBroadcast && (
                 <FieldPanel>
                   <Diamond />
@@ -1045,24 +1135,16 @@ const GameInner: React.FunctionComponent<Props> = ({
               <LogPanel data-testid="log-panel">
                 {inBroadcast && <VoiceQuestion />}
                 <PitchNoteCard />
-                {inBroadcast ? (
-                  <Fold
-                    label="Stats and play-by-play"
-                    open={detailsOpen}
-                    onOpenChange={setDetailsOpen}
-                    data-testid="game-details"
-                  >
-                    <LineScore tableOnly />
-                    {details}
-                  </Fold>
-                ) : (
-                  details
-                )}
+                <GameDetails withScore={inBroadcast} />
+                {/* On phones these stats lie over the bottom of the page. */}
+                {!inBroadcast && <PageFooter newTab />}
               </LogPanel>
             </GameBody>
+            {inBroadcast && <PageFooter newTab />}
           </FieldScreen.Provider>
         </GameDiv>
       )}
+      {!hasScreen && <NoticeFooter />}
     </PresentationProvider>
   );
 };

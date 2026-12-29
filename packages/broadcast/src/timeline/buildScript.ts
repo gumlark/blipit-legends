@@ -15,6 +15,7 @@ import { crowdWaits } from "./crowdBefore";
 import { directBuildUp, directContact, directResult, showFeeling, talkUntil } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
 import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
+import { workInBreak } from "./groundsCrew";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
@@ -137,6 +138,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
     directResult(draft, event, pacing);
     fillPens(draft, event, pens(end));
     fillBench(draft, event, bench(end));
+    workInBreak(draft, assembly);
     return draft.finish(event, end);
   }
 
@@ -181,6 +183,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const duration = over + (settled ? 0.2 : 0);
   fillPens(draft, event, pens(duration));
   fillBench(draft, event, bench(duration));
+  workInBreak(draft, assembly);
   draft.quiet.push([relaxed, duration]);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.

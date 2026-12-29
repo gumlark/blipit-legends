@@ -2,7 +2,6 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import {
   loadFixture,
-  openGameDetails,
   resetAppState,
   saveCurrentGame,
   startGameViaPlayBall,
@@ -22,8 +21,7 @@ async function getActiveTabRbiTexts(statsPanel: Locator): Promise<string[]> {
 }
 
 /**
- * Clicks the home-team tab (on the global TeamTabBar in the log panel),
- * reads its RBI cells from the stats panel, then restores the away tab.
+ * Reads the RBI cells of the stats panel on both tabs of the global TeamTabBar.
  * Returns the combined [away…, home…] RBI text values.
  *
  * Uses the stable `data-testid` attributes on the global tab buttons
@@ -31,10 +29,10 @@ async function getActiveTabRbiTexts(statsPanel: Locator): Promise<string[]> {
  * above the stats panel in the log panel.
  */
 async function getBothTabsRbi(page: Page, statsPanel: Locator): Promise<string[]> {
+  await page.getByTestId("team-tab-away").click();
   const awayTexts = await getActiveTabRbiTexts(statsPanel);
   await page.getByTestId("team-tab-home").click();
   const homeTexts = await getActiveTabRbiTexts(statsPanel);
-  await page.getByTestId("team-tab-away").click();
   return [...awayTexts, ...homeTexts];
 }
 
@@ -45,7 +43,6 @@ test.describe("Player Stats Panel — structure", () => {
 
   test("batting stats table has RBI column header", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "statsrbi1" });
-    await openGameDetails(page);
     const statsPanel = page.getByTestId("player-stats-panel");
     await expect(statsPanel).toBeVisible({ timeout: 10_000 });
     // The RBI column header must appear in the thead
@@ -56,7 +53,6 @@ test.describe("Player Stats Panel — structure", () => {
     page,
   }) => {
     await startGameViaPlayBall(page, { seed: "statsorder1", pacing: "fast" });
-    await openGameDetails(page);
     const lines = page.getByTestId("play-lines").locator("> div");
     await expect.poll(() => lines.count(), { timeout: 60_000 }).toBeGreaterThan(3);
     await expect(lines.last()).toContainText(
@@ -75,7 +71,6 @@ test.describe("Player Stats Panel — structure", () => {
 
   test("stats table shows AB, H, BB, K and RBI columns", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "statsrbi2" });
-    await openGameDetails(page);
     const statsPanel = page.getByTestId("player-stats-panel");
     await expect(statsPanel).toBeVisible({ timeout: 10_000 });
     const headers = ["AB", "H", "BB", "K", "RBI"];
@@ -92,7 +87,6 @@ test.describe("Player Stats Panel — RBI values (desktop only)", { tag: "@deskt
     // wait for autoplay to reach a scoring play.
     await loadFixture(page, "mid-game-with-rbi.json");
 
-    await openGameDetails(page);
     const statsPanel = page.getByTestId("player-stats-panel");
     await expect(statsPanel).toBeVisible({ timeout: 10_000 });
 
@@ -105,7 +99,6 @@ test.describe("Player Stats Panel — RBI values (desktop only)", { tag: "@deskt
     // Load fixture that already has RBI values — no autoplay wait needed.
     await loadFixture(page, "mid-game-with-rbi.json");
 
-    await openGameDetails(page);
     const statsPanel = page.getByTestId("player-stats-panel");
     await expect(statsPanel).toBeVisible({ timeout: 10_000 });
 
@@ -124,7 +117,6 @@ test.describe("Player Stats Panel — RBI values (desktop only)", { tag: "@deskt
     await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 10_000 });
 
     // RBI values must still be non-zero after reload.
-    await openGameDetails(page);
     const rbiAfterLoad = await getBothTabsRbi(page, statsPanel);
     expect(rbiAfterLoad.some((t) => t !== "–" && t.trim() !== "")).toBe(true);
   });
@@ -136,7 +128,6 @@ test.describe("Player Stats Panel — RBI values (desktop only)", { tag: "@deskt
     await loadFixture(page, "sample-save.json");
 
     // Stats panel must be visible and show RBI column (empty playLog → all "–").
-    await openGameDetails(page);
     const statsPanel = page.getByTestId("player-stats-panel");
     await expect(statsPanel).toBeVisible({ timeout: 10_000 });
     await expect(statsPanel.getByRole("columnheader", { name: "RBI" })).toBeVisible();

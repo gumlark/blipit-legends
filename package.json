@@ -1,6 +1,6 @@
 {
   "name": "blipit-legends",
-  "version": "3.4.1",
+  "version": "3.6.0",
   "author": "Gumlark <hello@gumlark.com>",
   "license": "GPL-3.0-only",
   "packageManager": "yarn@4.19.0",
@@ -137,7 +137,7 @@
     "*.{ts,tsx}": [
       "eslint --fix",
       "prettier --write",
-      "vitest related --run --reporter=verbose"
+      "node scripts/commit-checks.mjs"
     ],
     "playwright.config.ts": [
       "prettier --write"

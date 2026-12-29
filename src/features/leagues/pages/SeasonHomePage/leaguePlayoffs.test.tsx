@@ -38,6 +38,9 @@ vi.mock("@feat/league/utils/settleSeason", async (importOriginal) => {
   };
 });
 
+/** Four whole games are played meanwhile, which takes GitHub's computers up to half a minute. */
+const SLOW_COMPUTER = 50_000;
+
 const SEASON = "s_1";
 const IDS = Array.from({ length: 16 }, (_, i) => `t${i}`);
 const { leagues, divisions } = drawDivisions(IDS, { masterSeed: "s", dhEnabled: true });
@@ -207,7 +210,7 @@ it("plays both leagues, and stops at the player's own games", async () => {
       expect(await statusOf("west-semi1", 1)).toBe("completed");
       expect(await statusOf("west-semi2", 1)).toBe("completed");
     },
-    { timeout: 20_000 },
+    { timeout: SLOW_COMPUTER },
   );
   await waitFor(() => expect(others).not.toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole("heading", { name: "The playoffs" })).toHaveFocus());
@@ -227,7 +230,7 @@ it("plays one day of the playoffs for someone who only watches", async () => {
         expect(await statusOf(`${league}-semi2`, 1)).toBe("completed");
       }
     },
-    { timeout: 20_000 },
+    { timeout: SLOW_COMPUTER },
   );
   const button = await screen.findByRole("button", { name: "Simulate today's games" });
   await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled", "true"));

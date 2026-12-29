@@ -39,7 +39,10 @@ test.describe("Preview controls", () => {
       const front = await canvas.screenshot();
       await surface.press("ArrowRight");
       await expect(surface).not.toHaveAttribute("data-turn", "0");
-      await expect.poll(async () => (await canvas.screenshot()).equals(front)).toBe(false);
+      // Without a graphics card, one picture of the whole team takes a second or more.
+      await expect
+        .poll(async () => (await canvas.screenshot()).equals(front), { timeout: 20_000 })
+        .toBe(false);
       await surface.press("+");
       await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
       await surface.press("Home");
@@ -133,6 +136,10 @@ test.describe("Preview controls", () => {
       await face.click();
       await expect(model).toHaveAttribute("data-shot", "face");
       await face.press("ArrowRight");
+      const hair = page.getByTestId("player-tab-hair");
+      await expect(hair).toBeFocused();
+      await expect(model).toHaveAttribute("data-shot", "hair");
+      await hair.press("ArrowRight");
       await expect(page.getByTestId("player-tab-body")).toBeFocused();
       await expect(model).toHaveAttribute("data-shot", "whole");
       await button("Zoom in on face").click();

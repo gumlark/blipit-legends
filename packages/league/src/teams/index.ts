@@ -45,6 +45,17 @@ export {
   type PlayerFace,
   trait,
 } from "./faces";
+export {
+  BEARD_STYLES,
+  type BeardStyle,
+  FACE_SIZES,
+  type FaceSize,
+  HAIR_STYLES,
+  type HairStyle,
+  parseFeatures,
+  type PlayerFeatures,
+  USUAL_HAIR_LENGTH,
+} from "./features";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
 export { fillRoster, newcomersFrom } from "./fillRoster";
 export { buildPlayerSig, buildTeamFingerprint } from "./fingerprints";
@@ -67,6 +78,7 @@ export {
   type GenerateLeagueTeamsOptions,
   type RosterMinimums,
 } from "./generateLeagueTeams";
+export { groom, hasChosenHair } from "./groom";
 export { JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf, parseTeamJersey } from "./jerseys";
 export { automaticStripes, stripesAt } from "./jerseyStripes";
 export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";

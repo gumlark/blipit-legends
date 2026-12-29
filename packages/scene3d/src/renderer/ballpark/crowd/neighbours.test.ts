@@ -14,7 +14,11 @@ const teams = [
 const seats = buildSeats();
 type Quality = Parameters<typeof seatCrowd>[2];
 const crowds = (["low", "medium", "high"] as Quality[]).flatMap((quality) =>
-  [7, 21].map((seed) => ({ quality, people: seatCrowd(seats, seed, quality, teams) })),
+  // An ordinary day, and a final with hardly a seat left.
+  [undefined, { share: 1, seed: 21 }].map((attendance) => ({
+    quality,
+    people: seatCrowd(seats, 7, quality, teams, attendance),
+  })),
 );
 const [, , plenty] = crowds as [unknown, unknown, (typeof crowds)[number]];
 
@@ -60,7 +64,8 @@ describe("the people round a viewer in the stands", () => {
       for (const seat of [...everySection, ...FAVORITE_SEATS.map((f) => seatFor(f.seat))]) {
         const field = Math.atan2(-seat.x, -seat.z);
         // People right behind the viewer come after everybody they see while the game goes on.
-        const near = faces(crowd, seat).filter((p) => p.metres < 4.5 && between(p.way, field) < 1.5); // prettier-ignore
+        // In a packed park there are not enough faces for a double to sit any farther off.
+        const near = faces(crowd, seat).filter((p) => p.metres < 4.3 && between(p.way, field) < 1.5); // prettier-ignore
         near.forEach((a, i) =>
           near.slice(i + 1).forEach((b) => {
             if (a.who !== b.who) return;

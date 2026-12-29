@@ -16,7 +16,7 @@ const kindFor = (role: ActorRole): IdleKind => {
   if (role === "LF" || role === "CF" || role === "RF") return "outfielder";
   if (role === "ump_plate") return "umpire_plate";
   if (role.startsWith("ump_")) return "umpire_base";
-  if (role.startsWith("coach_")) return "coach";
+  if (role.startsWith("coach_") || role.startsWith("crew_")) return "coach";
   if (role.startsWith("bench_") || role.startsWith("pen_")) return "dugout";
   if (["C", "1B", "2B", "3B", "SS"].includes(role)) return "infielder";
   return "runner";

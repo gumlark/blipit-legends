@@ -10,10 +10,11 @@ import {
   chooseWatching,
   DEFAULT_BROADCAST_SETTINGS,
   effectiveVolume,
+  goesOnUnseen,
   nextCamera,
-  playsAsRadio,
   type Presentation,
   presentationFor,
+  qualityOptions,
   sanitizeBroadcastSettings,
   settingsForPresentation,
   settingsPatchForPresentation,
@@ -23,6 +24,22 @@ import {
 
 describe("broadcast settings", () => {
   beforeEach(() => localStorage.clear());
+
+  it("takes Ultra, and the resolution chosen for it, off a phone", () => {
+    const ultra = { quality: "ultra", renderScale: 125, captions: false };
+    const open = (touch: boolean) => {
+      localStorage.setItem("broadcastSettings", JSON.stringify(ultra));
+      vi.stubGlobal("matchMedia", () => ({ matches: touch }));
+      return renderHook(useBroadcastSettings).result.current[0];
+    };
+    expect(open(false)).toMatchObject(ultra);
+    expect(qualityOptions().map(({ value }) => value)).toContain("ultra");
+    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 100, captions: false });
+    expect(qualityOptions().map(({ value }) => value)).toEqual(["auto", "low", "medium", "high"]);
+    ultra.renderScale = 75;
+    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 75 });
+    vi.unstubAllGlobals();
+  });
 
   it("keeps the preset when older or invalid settings have no usable 3D resolution", () => {
     for (const renderScale of [undefined, null, "75", 0, 101, Infinity, -50]) {
@@ -108,25 +125,28 @@ describe("broadcast settings", () => {
     expect(localStorage.getItem("speed")).toBe("150");
   });
 
-  it("goes on unseen only for radio with a voice that may speak in the background", () => {
-    const radio: BroadcastSettings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "radio" };
-    expect(playsAsRadio(radio, "neural")).toBe(true);
-    expect(playsAsRadio(radio, "device")).toBe(false);
-    expect(playsAsRadio(radio, "silent")).toBe(false);
-    expect(playsAsRadio({ ...radio, pacing: "instant" }, "neural")).toBe(false);
-    expect(playsAsRadio(DEFAULT_BROADCAST_SETTINGS, "neural")).toBe(false);
-    const off = { ...radio, ...chooseAnnouncers(radio, "off") };
-    expect(playsAsRadio(off, "neural")).toBe(false);
-  });
+  it.each(["television", "radio"] as const)(
+    "goes on unseen on TV with the %s announcers, if their voice may speak in the background",
+    (commentary) => {
+      const tv: BroadcastSettings = { ...DEFAULT_BROADCAST_SETTINGS, commentary };
+      expect(tv.watching).toBe("tv");
+      expect(goesOnUnseen(tv, "neural")).toBe(true);
+      expect(goesOnUnseen(tv, "device")).toBe(false);
+      expect(goesOnUnseen(tv, "silent")).toBe(false);
+      expect(goesOnUnseen({ ...tv, pacing: "instant" }, "neural")).toBe(false);
+      const off = { ...tv, ...chooseAnnouncers(tv, "off") };
+      expect(goesOnUnseen(off, "neural")).toBe(false);
+    },
+  );
 
   it("goes on behind another app on the radio, whoever talks, but never from a seat", () => {
     const radio = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const };
-    expect(playsAsRadio(radio, "neural")).toBe(true);
-    expect(playsAsRadio(radio, "device")).toBe(false);
+    expect(goesOnUnseen(radio, "neural")).toBe(true);
+    expect(goesOnUnseen(radio, "device")).toBe(false);
     const parkOnly = { ...radio, ...chooseAnnouncers(radio, "off") };
-    expect(playsAsRadio(parkOnly, "silent")).toBe(true);
+    expect(goesOnUnseen(parkOnly, "silent")).toBe(true);
     const seat = { ...radio, commentary: "radio" as const, watching: "seat" as const };
-    expect(playsAsRadio(seat, "neural")).toBe(false);
+    expect(goesOnUnseen(seat, "neural")).toBe(false);
   });
 });
 

@@ -98,9 +98,13 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Cameras perfectly still, too many cuts                  | `regressions/telecast`                                           |
 | Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                                    |
 | "FINAL/10" touches the score on phones                  | `e2e/tests/broadcast.spec.ts`                                    |
+| The pop-out stops opening by itself after radio         | `e2e/tests/broadcast-watch`, `lockScreen/useLockScreen`          |
+| Radio's field drawn over a decision on a phone          | `e2e/tests/broadcast-watch`                                      |
+| The pop-out and the page both show the picture          | `e2e/tests/broadcast-watch`                                      |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                                     |
 | Radio stops with the phone locked or in another app     | `lockScreen/useLockScreen`                                       |
 | The same in a continued game, before anybody has spoken | `recorded/recorded`, `e2e/tests/broadcast-watch`                 |
+| Leaving stops the TV announcers but not radio's         | `components/settings`, `e2e/tests/broadcast-watch`               |
 | Second score cut off in the phone's player              | `lockScreen/lockScreenText`                                      |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                              |
 | Nobody in the bullpen; new pitcher out of nowhere       | `regressions/bullpen`                                            |

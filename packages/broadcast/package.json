@@ -30,6 +30,7 @@
     "./components/shared.styles": "./src/components/shared.styles.ts",
     "./components/useOutOfSight": "./src/components/useOutOfSight.ts",
     "./highlights/useBestPlays": "./src/highlights/useBestPlays.ts",
+    "./hooks/pageDeaths": "./src/hooks/pageDeaths.ts",
     "./hooks/useClassicRadio": "./src/hooks/useClassicRadio.ts",
     "./offline/cacheNames": "./src/offline/cacheNames.ts",
     "./offline/isPage": "./src/offline/isPage.ts",

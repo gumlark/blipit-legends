@@ -112,7 +112,7 @@ For QA, record the hostname, UTC time and the four `blipit-*` meta tags in the l
 
 - `build.commit` is the full commit used to build the app, including the wrapper on production. `build.deployment` identifies the individual Vercel deployment when available.
 - `build.branch` identifies the hosting ref for master, production and numbered previews. `build.channel` distinguishes staging on master from production, PR preview, local and unknown builds. An alias can be moved. Check the loaded identity before reporting a result.
-- The existing top-level `version`, `sha` and `releases` remain release fields. In particular a production commit named `Live: abc1234` still reports `abc1234` as the release source. Staging may share that version while running a newer commit.
+- The existing top-level `version`, `sha` and `releases` remain release fields. In particular a production commit named `Live: abc1234` still reports `abc1234` as the release source. A preview reports the pull request's own commit there and its number in `pullRequest`, and the home page says both. Staging may share that version while running a newer commit.
 
 ## Versioning
 
@@ -124,29 +124,62 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 
 **Every pull request that changes what players get** adds a note in `.changes/` with a level and a line for players, and leaves the version alone. [.changes/README.md](.changes/README.md) shows how, and `yarn release:check` tells whether one is missing.
 
+**Release small and often.** Each release holds a few changes, so that a fault is easy to find and players aren't handed fifty changes at once: "Small releases" in [`AGENTS.md`](AGENTS.md#small-releases). The owner decides when one goes live.
+
 **To release** what is on `master`:
 
 1. Try it on staging.
-2. On a new branch from `master`, run `yarn release`. It takes any number of notes, so one release can hold several batches. It raises the version by the highest level among the waiting notes, moves their lines into `CHANGELOG.md` and deletes them. For a milestone, name the version: `yarn release 2.0.0`.
+2. Run the Cut release workflow (Actions, "Run workflow", on `master`). It makes the branch and opens the pull request; close and reopen that to start its checks. By hand: on a new branch from `master`, run `yarn release`. It takes any number of notes, so one release can hold several batches. It raises the version by the highest level among the waiting notes, moves their lines into `CHANGELOG.md` and deletes them. For a milestone, name the version: `yarn release 2.0.0`.
 3. Read the new lines and put the three that matter most to players first, because the update notice shows only those. Name the branch `release/<version>`, commit and open the pull request. Nothing else goes into it.
-4. Merge it. The Release workflow tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
+4. Merge it. The Release workflow waits until the required checks have passed on the merged commit, which the pull request's checks never saw. Then nobody is asked again: it tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
 
-**Players who come back after a release** start in the version saved on their device, and get the new one when they choose "Update now" or close every BlipIt window. So that 3D still opens for them, a build for `blipit.net` or staging copies the 3D code of the 20 builds before it from the site it replaces (`scripts/broadcast/keepOldCode.ts`). `/broadcast/older.json` lists what is kept, and the download for offline play doesn't include it. If the site can't be read, the build goes on without the old code and its log on Vercel says "Earlier 3D code". Models and sounds keep their names, so an old version gets the new ones: don't change such a file in a way that the last releases can't read; give it a new name.
+**Players who come back after a release** start in the version saved on their device, and get the new one when they choose "Update now" or close every BlipIt window. So that 3D still opens for them, a build for `blipit.net` copies the 3D code of the 20 builds before it from the site it replaces (`scripts/broadcast/keepOldCode.ts`). Staging asks for a sign-in, so its builds hand that code on in Vercel's build cache instead; a build without the cache starts over. `/broadcast/older.json` lists what is kept, and the download for offline play doesn't include it. If the site can't be read, the build goes on without the old code and its log on Vercel says "Earlier 3D code". Models and sounds keep their names, so an old version gets the new ones: don't change such a file in a way that the last releases can't read; give it a new name.
 
-Have one release open at a time. If a pull request with a note is merged before it, merge `master` into the release and run `yarn release` again: it adds the new lines to the same release. Once the release is merged, the workflow refuses to put it live while a note is waiting; the way out is the same, on a new `release/` branch.
+Have one release open at a time. Cut release stops when the number is out already, when its branch exists, when another release is under way, or when a hotfix isn't back on `master` yet. A hotfix is urgent, so only the first two stop it. If a pull request with a note is merged before it, merge `master` into the release and run `yarn release` again: it adds the new lines to the same release. Once the release is merged, the workflow refuses to put it live while a note is waiting; the way out is the same, on a new `release/` branch.
 
 Don't revert a release pull request, since its number is used. Revert the change that caused the trouble and release that.
 
-**To release a single fix** while `master` holds work that isn't ready:
+**To release a single fix (a hotfix)** while `master` holds work that isn't ready. Do it when players are hurt now and the fix can stand alone. Otherwise use a normal release.
 
-1. Start a branch `release/<version>` from the tag that is live, bring in the fix and its note, and run `yarn release`. It takes a number after the newest release, even when an older one was put back.
-2. Open a pull request to `master`, and wait for its checks.
-3. Run the Release workflow on that branch (Actions, Release, "Run workflow"). It goes live without the rest.
-4. Merge the pull request, so that `master` has the fix, the version and the changelog too. If the fix was on `master` already, delete its note there in the same pull request, or players read it twice. The workflow sees the tag and changes nothing. The next release is refused until this is merged, because it would take the fix away again.
+1. Merge the fix and its note to `master` first, like any change. The note's level is `patch`.
+2. Run Cut release on `master` and name the commits in "fixes", the oldest first. It puts only those on what is live, makes `release/<version>` and starts the checks on that very commit. Its summary lists what it took, what players will read and a link to the whole difference. It refuses a commit that isn't on `master`, a merge commit, and anything that changes how saves are stored.
+3. Someone who didn't write the fix reviews that commit, and opens a save from the live version in it.
+4. Run Release on `master` with the branch's name. It goes live once the checks have passed.
+5. Release opens the pull request `release/<version>-back`. Close and reopen it to start its checks, then merge it. It brings the version and the changelog, and deletes the notes that players have read. The next release is refused until then.
 
-**To put an older release back**, run the Release workflow with its tag, such as `v1.2.0`. Don't when a release since then changed how saves are stored (a schema `version` in `src/storage`): older code can't open newer saves. Release a fix instead.
+A second hotfix can go live before the first is back, but its way back fails until the first one's is merged; then run that job again. A normal release that was open meanwhile has to take `master` in after that merge.
+
+Cut release stops when a commit doesn't fit what is live, and names the files. Then a person or a thread does step 2:
+
+- On a branch from the live tag, `git cherry-pick -x` each commit and solve the conflict without weakening a test.
+- If the live release is 3.4.1 or older, its checks can't be started on a branch. Take `.github` and `scripts/ci` from `master` in a commit of their own.
+- Run `yarn release`, commit exactly as `Release <version>`, and push it as `release/<version>`.
+- Start CI, Lint and Playwright E2E on it (Actions, "Run workflow").
+
+Do the same when GitHub doesn't let the workflow push, which can happen when `master`'s workflows have changed since the live release.
+
+**To put an older release back**, run Release on `master` with its tag, such as `v1.2.0`. It goes live right away. It refuses when a release since then changed how saves are stored (a schema `version`), because older code can't open newer saves. Release a fix instead.
+
+**The owner decides** when players get something, by starting Cut release or by asking for that very release. No other approval comes after it, so a tool that works with the owner's account never starts Cut release or Release, and never merges a release pull request, without being asked for that one. GitHub can't enforce this. Always run Release from `master`, and never commit to `production` by hand.
 
 A released number is never used again. Open and installed copies of the game stay on an old release for days, so compare analytics by `version`, never by date.
+
+### What runs on every commit
+
+The commit hook (Husky and lint-staged) works on the files you staged:
+
+1. ESLint and Prettier, which fix what they can.
+2. A type check of the app and of every package that can notice the change. TypeScript remembers the last run in `.cache/types`, so it takes seconds after the first time.
+3. The unit tests that import a changed file, directly or not, in the app and in those packages.
+
+Test files that take GitHub 20 seconds or more, such as those that play whole games, don't run on a commit. The hook prints their names. GitHub runs them on the pull request, in checks that block a merge. To run one yourself:
+
+```bash
+yarn test src/recover/restoreSeason.test.ts                          # in the app
+yarn workspace @blipit/scene3d test src/timeline/poseBlend.test.ts  # in a package
+```
+
+`scripts/slow-unit-tests.json` and `scripts/long-unit-tests.json` list them with their seconds on GitHub. Add a new slow file to the first one; the second also [splits CI's long tests](docs/e2e-testing.md#ci). A file that is in neither runs on every commit. The hook is `scripts/commit-checks.mjs`.
 
 ---
 

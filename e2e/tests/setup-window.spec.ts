@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { importTeamsFixture, preferClassic, resetAppState } from "../utils/helpers";
+import { importTeamsFixture, preferClassic, pressPlayBall, resetAppState } from "../utils/helpers";
 
 // Not tagged @league: those run in Chrome only, and it was Safari that shrank this window.
 test("the season setup shows its choices, and doesn't shrink to a strip", async ({ page }) => {
@@ -49,7 +49,7 @@ for (const { role, half, speed } of [
     await page.getByTestId("seed-input").fill("roleandspeed");
     await page.getByRole("radio", { name: role }).check();
     await page.getByRole("radio", { name: speed }).check();
-    await page.getByTestId("play-ball-button").click();
+    await pressPlayBall(page);
     const panel = page.getByTestId("manager-decision-panel");
     const situation = page
       .getByRole("region", { name: "Scoreboard" })
@@ -68,7 +68,8 @@ for (const { role, half, speed } of [
       await expect(panel).toBeVisible({ timeout: 75_000 });
       await expect(situation).toHaveText(new RegExp(`^${half} of the`));
       await panel.getByRole("button", { name: "Skip" }).click();
-      await expect(panel).toBeHidden();
+      // A question goes away by itself after 10 seconds, so a longer wait would prove nothing.
+      await expect(panel).toBeHidden({ timeout: 5_000 });
     }
     await expectSpeed(page, speed.toLowerCase());
   });

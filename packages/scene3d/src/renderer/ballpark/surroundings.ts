@@ -33,6 +33,8 @@ import { between, pick } from "./variety";
 export interface Surroundings {
   group: Group;
   setTrees(shown: boolean): void;
+  /** Lamps, windows and what they leave dark. Calls for no new shader. */
+  light(a: Atmosphere): void;
   update(camera: Camera): void;
   dispose(): void;
 }
@@ -84,13 +86,11 @@ const towers = (metal: MeshBuilder, design: ParkDesign): { at: Point; aim: Point
   });
 };
 
-const lampBanks = (banks: { at: Point; aim: Point }[], metal: MeshBuilder, power: number) => {
+const lampBanks = (banks: { at: Point; aim: Point }[], metal: MeshBuilder) => {
   const columns = 9;
   const rows = 5;
   const lamp = new PlaneGeometry(0.85, 0.85);
-  const off = new Color("#cfd4d6");
-  const on = new Color("#fff9ec").multiplyScalar(1 + power * 5);
-  const material = new MeshBasicMaterial({ color: off.lerp(on, power), fog: false });
+  const material = new MeshBasicMaterial({ fog: false });
   const lamps = new InstancedMesh(lamp, material, banks.length * columns * rows);
   const matrix = new Matrix4();
   const up = new Vector3(0, 1, 0);
@@ -120,6 +120,9 @@ const lampBanks = (banks: { at: Point; aim: Point }[], metal: MeshBuilder, power
   return lamps;
 };
 
+const lampColor = (power: number): Color =>
+  new Color("#cfd4d6").lerp(new Color("#fff9ec").multiplyScalar(1 + power * 5), power);
+
 const glowTexture = (): CanvasTexture => {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
@@ -136,7 +139,7 @@ const glowTexture = (): CanvasTexture => {
   return new CanvasTexture(canvas);
 };
 
-const halos = (banks: { at: Point }[], power: number) => {
+const halos = (banks: { at: Point }[]) => {
   const geometry = new BufferGeometry();
   const at = new Float32Array(banks.flatMap((b) => [...b.at]));
   geometry.setAttribute("position", new BufferAttribute(at, 3));
@@ -146,7 +149,6 @@ const halos = (banks: { at: Point }[], power: number) => {
     size: 42,
     sizeAttenuation: true,
     transparent: true,
-    opacity: 0.75 * power,
     blending: AdditiveBlending,
     depthWrite: false,
     fog: false,
@@ -158,7 +160,12 @@ const halos = (banks: { at: Point }[], power: number) => {
 const leaning = (t: number): number => Math.PI * (t * 2 - 1) * (0.45 + 0.55 * Math.abs(t * 2 - 1));
 
 /** Buildings with photographed fronts, thicker and taller to one side of center field. */
-const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number): Mesh => {
+const city = (
+  design: ParkDesign,
+  lit: { value: number },
+  facades: Texture,
+  count: number,
+): Mesh<BufferGeometry, MeshStandardMaterial> => {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
@@ -207,11 +214,9 @@ const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number
   geometry.setAttribute("kind", new BufferAttribute(new Float32Array(kinds), 1));
   geometry.setIndex(index);
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-  // At night a building is its windows; the floodlights do not reach the walls.
-  if (a.floodlights > 0.8) material.color.setScalar(0.3);
   material.defines = { ...material.defines, USE_UV: "" };
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.lit = { value: a.floodlights };
+    shader.uniforms.lit = lit;
     shader.uniforms.facades = { value: facades };
     shader.uniforms.grid = {
       value: FACADES.map((f) => new Vector3(f.bays, f.floors, f.centre)),
@@ -289,12 +294,9 @@ const trees = (
   design: ParkDesign,
   detail: Texture,
   count: number,
-  night: boolean,
-): InstancedMesh => {
+): InstancedMesh<BufferGeometry, MeshStandardMaterial> => {
   const geometry = crown(design.seed);
   const material = new MeshStandardMaterial({ roughness: 1 });
-  // The floodlights point at the field and hardly reach what stands behind them.
-  if (night) material.color.setScalar(0.13);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detail };
     shader.vertexShader = shader.vertexShader
@@ -355,17 +357,16 @@ export const createSurroundings = (
   amount: number,
 ): Surroundings => {
   batterEye(builders.painted, builders.masonry);
-  const night = a.floodlights > 0.8;
   const banks = towers(builders.metal, design);
-  const lamps = lampBanks(banks, builders.metal, a.floodlights);
-  const skyline = city(design, a, photos.facades, Math.round(130 * amount));
-  const wood = trees(design, detail, Math.round(230 * amount), night);
+  const lamps = lampBanks(banks, builders.metal);
+  const windows = { value: 0 };
+  const skyline = city(design, windows, photos.facades, Math.round(130 * amount));
+  const wood = trees(design, detail, Math.round(230 * amount));
   const land = new Mesh(
     // Farther than any camera sees, in pieces: two enormous triangles are clipped so coarsely that
     // from some angles they came out in front of the field.
     new PlaneGeometry(2400, 2400, 24, 24).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
     new MeshStandardMaterial({
-      color: night ? "#0a0b0a" : "#3f4636",
       roughness: 1,
       // So large and so close under the field that it could win over the grass from some seats.
       // Drawn right after the sky and leaving no depth, it can never cover anything.
@@ -376,27 +377,40 @@ export const createSurroundings = (
   land.renderOrder = -9;
   const group = new Group();
   group.add(land, skyline, wood, lamps);
-  const halo = a.floodlights > 0 ? halos(banks, a.floodlights) : null;
-  if (halo) group.add(halo.points);
+  const halo = halos(banks);
+  group.add(halo.points);
+  const light = ({ floodlights, night, murk }: Atmosphere): void => {
+    lamps.material.color.copy(lampColor(floodlights));
+    halo.points.visible = floodlights > 0;
+    halo.points.material.opacity = (0.75 + 0.25 * murk) * floodlights;
+    // At night a building is its windows; the floodlights do not reach the walls. They hardly
+    // reach the trees and the land behind them either.
+    // Windows light up while there is still some light in the sky.
+    windows.value = Math.sqrt(night);
+    skyline.material.color.setScalar(1 - 0.7 * night);
+    wood.material.color.setScalar(1 - 0.87 * night);
+    land.material.color.set("#3f4636").lerp(new Color("#0a0b0a"), night);
+  };
+  light(a);
   return {
     group,
+    light,
     /** Trees are most of what there is to draw out here, and hardly show in a small picture. */
     setTrees: (shown: boolean): void => {
       wood.visible = shown;
     },
     /** Points ignore the lens, so grow the glow by hand when a long lens fills the frame. */
     update: (camera: Camera): void => {
-      if (!halo) return;
-      (halo.points.material as PointsMaterial).size = 17 * camera.projectionMatrix.elements[5]!;
+      halo.points.material.size = 17 * camera.projectionMatrix.elements[5]!;
     },
     dispose: () => {
-      for (const mesh of [land, skyline, wood, lamps, ...(halo ? [halo.points] : [])]) {
+      for (const mesh of [land, skyline, wood, lamps, halo.points]) {
         mesh.geometry.dispose();
         (mesh.material as MeshStandardMaterial).dispose();
       }
       wood.dispose();
       lamps.dispose();
-      halo?.map.dispose();
+      halo.map.dispose();
     },
   };
 };

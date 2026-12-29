@@ -5,6 +5,7 @@ import { createBallpark } from "@blipit/scene3d/renderer/ballpark";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import type {
   Ballpark,
+  ParkWeather,
   QualityLevel,
   ScoreboardFeed,
   TimeOfDay,
@@ -72,8 +73,21 @@ let park: Ballpark | undefined;
 let clock = 0;
 let feed: ScoreboardFeed = { away: "Harborview Herons", home: "Oakmont Badgers", score: [3, 4], inning: 7, half: 1, balls: 2, strikes: 1, outs: 1, stats: { runs: [[0, 2, 0, 0, 1, 0, 0], [1, 0, 0, 3, 0, 0, 0]], hits: [7, 9], homers: [0, 1], strikeouts: [6, 8], batter: { id: "a", name: "Marcus Delgado", today: "2-for-3, HR, 2 RBI" }, pitcher: { name: "Theo Vance", pitches: 84, strikeouts: 6 }, scoringPosition: false, final: false } }; // prettier-ignore
 
+/** Waits for the graphics card, which until then may only have been told what to do. */
+const drawn = (): void => {
+  const gl = renderer.getContext();
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+};
+
 const api = {
-  async open(quality: QualityLevel, timeOfDay: TimeOfDay, identity: string): Promise<number> {
+  async open(
+    quality: QualityLevel,
+    timeOfDay: TimeOfDay,
+    identity: string,
+    /** How full the park is, as in a league game. Left out for an exhibition. */
+    share?: number,
+    weather?: ParkWeather,
+  ): Promise<number> {
     const start = performance.now();
     park = await createBallpark({
       scene,
@@ -81,10 +95,13 @@ const api = {
       quality,
       timeOfDay,
       identity,
+      weather,
+      attendance: share === undefined ? undefined : { share, seed: 9 },
       baseUrl: "/",
       teams: [look("#1f4e8c", "#f2b632", "HAR", false), look("#a3262e", "#f4efe4", "OAK", true)],
     });
     park.setScoreboard(feed);
+    drawn();
     return performance.now() - start;
   },
   /** Drops a ball into the seats nearest to a spot, so many seconds from now. */
@@ -92,6 +109,10 @@ const api = {
     const at = handsNear(x, z);
     if (at) park?.watchBall(at, { at, seconds });
     return at;
+  },
+  /** Moves the evening on, in half innings. Only a sunset game has one. */
+  played(halves: number): void {
+    park?.setPlayed(halves);
   },
   /** Changes the score or count, as `ScoreboardFeed` or part of it. */
   score(change: Partial<ScoreboardFeed>): void {
@@ -120,7 +141,7 @@ const api = {
     renderer.info.autoReset = false;
     renderer.info.reset();
     renderer.render(scene, camera);
-    renderer.getContext().finish();
+    drawn();
     const { calls, triangles } = renderer.info.render;
     return {
       calls,

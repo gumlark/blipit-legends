@@ -386,7 +386,7 @@ JIM: I paid for that.
 
 === booth_ice_knee ===
 # topic:knees # slot:pitch # when:any
-WALT: What's the ice for, your drink?
+WALT: What's the ice for? Your drink?
 JIM: Left knee. Right one had it first.
 -> DONE
 

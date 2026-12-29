@@ -30,6 +30,15 @@ import {
 import { createDecals, decalInks } from "./decals";
 import { EasedHold } from "./easedHold";
 import { EXPRESSIONS, LivingFace } from "./expression";
+import { atOnce, type Barber } from "./features/growing";
+import { growHair, type Hair, type HairJob } from "./features/hair";
+import { PULLS } from "./features/hairdresser";
+import { createBeardMaterial, hairMaterial } from "./features/hairMaterial";
+import { HairSwing } from "./features/hairSwing";
+import type { PaintedFaces } from "./features/paintedFaces";
+import { reshapeHead } from "./features/reshape";
+import { Shirt } from "./features/shirt";
+import { withCleanNape, withoutHair } from "./features/skull";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
 import type { Identity } from "./identity";
@@ -41,7 +50,7 @@ import { withoutShoulders } from "./sewing";
 import { createSkinMaterial } from "./skinMaterial";
 import type { TeamMark } from "./teamMarks";
 import { trait } from "./traits";
-import { HAT_GAP } from "./tuck";
+import { HAT_GAP, remembered } from "./tuck";
 
 /** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
 const REACH: Record<QualityLevel, Record<Level, number>> = {
@@ -65,6 +74,8 @@ const REACHABLE = 1.9;
 const UP = new Vector3(0, 1, 0);
 /** Between the eyes, from the head joint. */
 const EYES = new Vector3(0, 1.7, 0.103).sub(new Vector3(...skeletonRest.bones.head.position));
+
+const CLEAN = [0, 0, 0] as const;
 
 /** Both hands on the handle are closer together than this. */
 const TWO_HANDED = 0.24;
@@ -96,7 +107,19 @@ export const chooseLevel = (
 
 export const createCharacter = (
   assets: CharacterAssets,
-  { spec, identity, team }: { spec: CharacterSpec; identity: Identity; team: TeamMark | null },
+  {
+    spec,
+    identity,
+    team,
+    painted,
+    barber,
+  }: {
+    spec: CharacterSpec;
+    identity: Identity;
+    team: TeamMark | null;
+    painted: PaintedFaces;
+    barber: Barber;
+  },
   quality: QualityLevel,
 ): Character => {
   const outfit = createOutfit(spec, identity);
@@ -109,7 +132,23 @@ export const createCharacter = (
   const soiled = { amount: dirt, seed: trait(spec.id, "dirt") };
   const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
   const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks, team);
-  const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
+  const maps = painted.wear(face, identity);
+  // A chosen beard is on the painted face already.
+  const beard = identity.features?.beard ? CLEAN : identity.beard;
+  const skin = createSkinMaterial({
+    textures: assets.textures,
+    face: maps,
+    identity: { ...identity, beard },
+    hat: spec.head,
+  });
+  const { features } = identity;
+  const headAt = (level: Level) => {
+    if (!features?.hair) {
+      const head = reshapeHead(face.heads, level, features);
+      return features?.hairColor ? withCleanNape(head) : head;
+    }
+    return withoutHair(reshapeHead(face.cropped ?? face.heads, level, features));
+  };
 
   const object = new Group();
   object.name = `character-${spec.id}`;
@@ -120,12 +159,17 @@ export const createCharacter = (
   let current: Level | null = null;
   let disposed = false;
   let headless = false;
+  const hairs = new Map<Level, SkinnedMesh[]>();
+  /** Every level's hair hangs on the same links, so that it moves on when they change. */
+  const swings: Partial<Record<keyof Hair, HairSwing>> = {};
+  /** Takes back what the barber was asked for. */
+  let cancel: (() => void) | null = null;
   const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
-  const wear = (geometry: BufferGeometry, material: MeshStandardMaterial) => {
+  const wear = (geometry: BufferGeometry, material: MeshStandardMaterial, bones = rig.skeleton) => {
     const mesh = new SkinnedMesh(geometry, material);
     // The skeleton's inverse matrices were taken in this same space.
-    mesh.bind(rig.skeleton, new Matrix4());
+    mesh.bind(bones, new Matrix4());
     mesh.boundingSphere = bounds;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -134,30 +178,81 @@ export const createCharacter = (
     object.add(mesh);
     return mesh;
   };
+  let measured: Shirt | null = null;
+  /** What long hair lies on. One model is enough, however close anybody comes. */
+  const shirt = (): Shirt => {
+    if (measured) return measured;
+    const parts = assets.levels.get("near") ?? assets.levels.get("mid")!;
+    const cloth = outfit.kit.filter(({ part }) => part === "jersey" || part === "collar");
+    const worn = assemble(parts, cloth, outfit, identity.shapes, true);
+    return (measured = new Shirt(worn, rig.skeleton));
+  };
+  const beardLook = features?.beard ? createBeardMaterial() : null;
+  const wearHair = (level: Level, grown: Hair) => {
+    const worn = (["beard", "hair"] as const).flatMap((kind) => {
+      const piece = grown[kind];
+      if (!piece) return [];
+      const swing = (swings[kind] ??= new HairSwing(piece.chains, rig.skeleton, object, piece.chains && shirt())); // prettier-ignore
+      const look = (kind === "beard" && beardLook?.material) || hairMaterial();
+      const mesh = wear(piece.geometry, look, swing.skeleton);
+      // Single hairs would only cast stripes on each other.
+      mesh.castShadow = false;
+      return [mesh];
+    });
+    hairs.set(level, worn);
+  };
   const dress = (level: Level): SkinnedMesh[] => {
     const known = levels.get(level);
     if (known) return known;
     const shared = assets.levels.get(level);
     if (!shared) return [];
-    const parts = new Map([...shared, ["head", withoutShoulders(face.heads.get(level)!, shared.get("collar"))]]); // prettier-ignore
+    const parts = new Map([...shared, ["head", withoutShoulders(headAt(level), shared.get("collar"))]]); // prettier-ignore
     const lining = liningOf(parts, outfit.kit, identity.shapes);
     const hat = lining && { lining, gap: HAT_GAP[level], helmet: spec.head === "helmet" };
     const meshes = [
       wear(assemble(parts, outfit.kit, outfit, identity.shapes, true), kit),
       wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat, EXPRESSIONS), skin),
     ];
+    if (features) {
+      const job: HairJob = {
+        skin: meshes[1].geometry,
+        features,
+        hairColor: identity.hair,
+        level,
+        quality,
+        hat: hat && { ...hat, lining: remembered(hat.lining), open: spec.head === "cap" },
+        get shirt() {
+          return shirt();
+        },
+      };
+      if (level !== "near") wearHair(level, atOnce(growHair(job)));
+      else
+        cancel = barber.cut(growHair(job), (grown) => {
+          cancel = null;
+          wearHair(level, grown);
+          showLevel();
+        });
+    }
     levels.set(level, meshes);
     return meshes;
+  };
+  const showLevel = () => {
+    for (const [level, meshes] of levels)
+      for (const mesh of meshes) mesh.visible = level === current;
+    // Until all the single hairs are there, simpler hair does for a close look too.
+    const shown = current && !hairs.has(current) ? "mid" : current;
+    // Hair that hangs on somebody's back would stretch into a view through their own eyes.
+    for (const [level, meshes] of hairs)
+      for (const mesh of meshes) mesh.visible = level === shown && !headless;
   };
   const setDistance = (metres: number) => {
     if (disposed) return;
     const next = chooseLevel(metres, current, quality);
     if (next === current) return;
     current = next;
-    const shown = dress(next);
-    for (const meshes of levels.values()) {
-      for (const mesh of meshes) mesh.visible = meshes === shown;
-    }
+    if (features && next === "near") dress("mid");
+    dress(next);
+    showLevel();
   };
   setDistance(REACH[quality].near + 1);
 
@@ -245,7 +340,8 @@ export const createCharacter = (
       bounds.center.fromArray(pose.pelvisPosition);
     },
     setFace: (cue) => {
-      const influences = current && levels.get(current)?.[1]?.morphTargetInfluences;
+      const [, skinned] = (current && levels.get(current)) || [];
+      const influences = skinned?.morphTargetInfluences;
       if (!influences?.length) return;
       let gaze: [yaw: number, pitch: number] | null = null;
       if (cue.lookAt) {
@@ -256,9 +352,11 @@ export const createCharacter = (
       }
       living.update(cue, gaze);
       if (cue.habit?.act && !mouth)
-        mouth = new MouthProps(spec.id, object, head, lipsOf(face.heads.get("near")!));
+        mouth = new MouthProps(spec.id, object, head, lipsOf(headAt("near")));
       mouth?.update(cue);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
+      // A beard goes along with the jaw.
+      if (beardLook) beardLook.pulls.value = PULLS.map((name) => living.values[name]);
     },
     setBat: (direction, held, carry) => {
       if (!direction) {
@@ -302,12 +400,22 @@ export const createCharacter = (
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },
+    swing: (carry, gradually) => {
+      const beard = swings.beard?.update(carry, gradually) ?? false;
+      return (swings.hair?.update(carry, gradually) ?? false) || beard;
+    },
+    hangHair: (carry) => {
+      swings.beard?.hang(carry);
+      swings.hair?.hang(carry);
+    },
     setBall: (hand, share, grip) => rig.holdBall(hand, share, grip),
     setDirt: ({ worn, hip, chest }) => {
       dirt.value.set(worn, hip, chest);
     },
     setHeadless: (wanted) => {
+      if (wanted === headless) return;
       headless = wanted;
+      showLevel();
     },
     setDistance: (metres) => {
       // Whoever is close enough for a face gets one right after this.
@@ -318,13 +426,20 @@ export const createCharacter = (
       if (disposed) return;
       disposed = true;
       object.removeFromParent();
-      for (const meshes of levels.values()) meshes.forEach((m) => m.geometry.dispose());
-      levels.clear();
+      cancel?.();
+      for (const worn of [levels, hairs]) {
+        for (const meshes of worn.values()) meshes.forEach((m) => m.geometry.dispose());
+        worn.clear();
+      }
       bat?.geometry.dispose();
       mouth?.dispose();
       kit.dispose();
       skin.dispose();
+      beardLook?.material.dispose();
+      maps.release();
       decals?.dispose();
+      swings.beard?.dispose();
+      swings.hair?.dispose();
       rig.dispose();
     },
   };

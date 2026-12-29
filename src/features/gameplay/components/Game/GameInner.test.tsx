@@ -21,7 +21,7 @@ import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -337,8 +337,8 @@ describe("GameInner — auto-save resume", () => {
         saves: [onNew],
       });
       let tell = (_: boolean) => {};
-      const open = (async ({ id }, tells) => {
-        tell = tells;
+      const open = (async ({ id }, { onSaving }) => {
+        tell = onSaving;
         const opened = gameAt(id, 33);
         return { ...opened, keeper: { ...makeIdleKeeper(id), isGone: () => true } } as OpenedGame;
       }) as GameEngine["open"];
@@ -416,6 +416,7 @@ describe("GameInner — auto-save resume", () => {
 
     it.each([
       ["elsewhere", "This game is open in another tab"],
+      ["unsaved elsewhere", "This game is open in another tab"],
       ["newer", "This game was saved by a newer version of the app"],
       ["damaged", "This game can't be opened"],
     ] as const)("says why it can't be opened (%s)", async (why, title) => {
@@ -424,8 +425,39 @@ describe("GameInner — auto-save resume", () => {
       expect(await screen.findByText(title)).toBeInTheDocument();
       const failed = ["save_failed", { action: "open", reason: why }];
       expect(vi.mocked(analytics.sendEvent).mock.calls).toEqual(
-        why === "elsewhere" ? [] : [failed],
+        why.endsWith("elsewhere") ? [] : [failed],
       );
+    });
+
+    it("takes a game from a tab that doesn't answer when the player says so", async () => {
+      const open = vi.fn<GameEngine["open"]>(async ({ id }, { insist }) =>
+        insist ? gameAt(id, 33) : { ok: false, why: "elsewhere" },
+      );
+      await resume([onNew], open);
+      const play = await screen.findByRole("button", { name: "Play here" });
+      await act(async () => play.click());
+      expect(screen.getByText("pitch 33")).toBeInTheDocument();
+      expect(screen.queryByText("This game is open in another tab")).not.toBeInTheDocument();
+    });
+
+    it("stops when another tab gets the game, and can bring it back", async () => {
+      let lose = () => {};
+      const open = vi.fn<GameEngine["open"]>(async ({ id }, { onTaken }) => {
+        lose = onTaken;
+        return gameAt(id, 33);
+      });
+      await resume([onNew], open);
+      expect(await screen.findByTestId("log-panel")).toBeInTheDocument();
+      act(() => lose());
+      expect(screen.getByText("This game moved to another tab")).toBeInTheDocument();
+      expect(screen.queryByText(/No result was recorded/)).not.toBeInTheDocument();
+      const back = screen.getByRole("button", { name: "Bring it back here" });
+      await act(async () => back.click());
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(open.mock.lastCall![0]).toMatchObject({ id: onNew.id });
+      expect(open.mock.lastCall![1].insist).toBe(false);
+      expect(screen.queryByText("This game moved to another tab")).not.toBeInTheDocument();
+      expect(screen.getByTestId("log-panel")).toBeInTheDocument();
     });
 
     it("tries the routed league game without losing this tab's other game on failure", async () => {
@@ -656,7 +688,7 @@ describe("GameInner — auto-save resume", () => {
 });
 
 describe("Game", () => {
-  it("opens an engine save with one compact score and an expandable full score", async () => {
+  it("opens an engine save with one compact score and the full score below it", async () => {
     const adapter = await import("@feat/gameplay/engineAdapter");
     const slot = { ...makeAutoSaveSlot(), onEngine: true } as SaveRecord;
     const engine = makeIdleEngine({
@@ -676,10 +708,8 @@ describe("Game", () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId("scoreboard")).toBeNull();
     const details = screen.getByTestId("game-details");
-    expect(details).not.toHaveAttribute("open");
-    fireEvent.click(screen.getByText("Stats and play-by-play"));
-    expect(details).toHaveAttribute("open");
-    expect(screen.getByTestId("score-table")).toBeVisible();
+    expect(within(details).getByTestId("score-table")).toBeVisible();
+    expect(within(details).getByTestId("batting-stats-table")).toBeVisible();
     expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "new");
     load.mockRestore();
   });
@@ -1182,8 +1212,8 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
   });
 
   it("asks before a reload only while an engine session can't be saved", async () => {
-    let tell: Parameters<GameEngine["begin"]>[2] = () => {};
-    const begin: GameEngine["begin"] = ({ view }, _labels, onSaving) => {
+    let tell = (_: boolean) => {};
+    const begin: GameEngine["begin"] = ({ view }, _labels, { onSaving }) => {
       tell = onSaving;
       return makeIdleKeeper(view.gameInstanceId);
     };

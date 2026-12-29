@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import UniformModel from "@blipit/broadcast/components/UniformModel";
+import UniformModel, { type PhotoAlbum } from "@blipit/broadcast/components/UniformModel";
 import { canRun3D } from "@blipit/broadcast/support";
 import { throwingHand } from "@blipit/broadcast/timeline/cast";
 import { surnameOf } from "@blipit/league";
@@ -10,15 +10,15 @@ import { TEAM_COLOR_OPTIONS, teamColorsOf } from "@shared/utils/teamColors";
 
 import type { PlayerLook } from "@storage/types";
 
-import { FacePicture } from "./controlStyles";
 import {
   type EditorBatterPlayer,
   type EditorPlayer,
   type EditorState,
   logoChoiceOf,
 } from "./editorState";
-import { facePosition } from "./faceCatalog";
 import { positionName } from "./playerConstants";
+import { hasPhoto, keepPhoto, takePhotos } from "./playerPhotos";
+import PlayerPicture from "./PlayerPicture";
 import { PlayerDrawing, StillFace } from "./playerStyles";
 import { GenerateBtn } from "./styles";
 import UniformPreview, { lettersOf } from "./UniformPreview";
@@ -94,9 +94,14 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     };
   };
   const pair = pairFrom(state.lineup);
-  const showsBat = withBat || player?.position === "DH";
+  // A helmet and a catcher's mask cover what grows, so hair is always picked under a cap.
+  const inCap = shot === "hair";
   const players = player
-    ? [uniformed(player, showsBat)]
+    ? [
+        inCap
+          ? { ...uniformed(player), holds: "glove" as const, side: armOf(player) }
+          : uniformed(player, withBat),
+      ]
     : pair && [uniformed(pair[0]), uniformed(pair[1], true)];
   const uniform = site === "both" ? "home and road uniforms" : site + " uniform";
   const label = player
@@ -104,6 +109,20 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     : `${site === "both" ? "Players" : "Player"} in the ${uniform}, ${colorName(colors.primary)} and ${colorName(colors.secondary)}`;
   const shows3D = canShow3D && wants3D;
   const face = player && looks.get(player.id)?.face;
+  // Everybody's photo needs everybody's face, which is more than they were told 3D would load.
+  const hasPhotos = shows3D && !defer3D;
+  React.useEffect(() => {
+    takePhotos(hasPhotos);
+    return () => takePhotos(false);
+  }, [hasPhotos]);
+  const photoOf = ({ look }: UniformPlayer) => JSON.stringify([look, colors, abbreviation, team]);
+  const everybody = [...state.lineup, ...state.bench, ...state.pitchers];
+  const album: PhotoAlbum = {
+    players: (player ? [player] : everybody).map((one) => uniformed(one)),
+    has: (one) => hasPhoto(one.id, photoOf(one)),
+    keep: (one, url) => keepPhoto(one.id, { of: photoOf(one), url }),
+    fail: () => takePhotos(false),
+  };
   const uniforms = (
     <UniformPreview team={team} colors={colors} abbreviation={abbreviation} selected={site} />
   );
@@ -112,7 +131,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
       {face ? (
         <PlayerDrawing>
           <StillFace>
-            <FacePicture $at={facePosition(face)} />
+            <PlayerPicture person={`${teamId}:${player.id}`} face={face} />
           </StillFace>
           {uniforms}
         </PlayerDrawing>
@@ -152,6 +171,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           shot={player && shot}
           site={site}
           focusOnLoad={defer3D}
+          album={hasPhotos ? album : undefined}
           viewKey={player ? `${player.id}:${tab}:${withBat}` : teamId}
           onInspectHome={() => setTeamSite("home")}
         >

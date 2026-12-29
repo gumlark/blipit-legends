@@ -1,5 +1,6 @@
 import type { State } from "@feat/gameplay/context/index";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
+import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
 
 import { TICKS } from "../../timeline/recordedBall";
 import type { ClipLibrary } from "../recorded/library";
@@ -21,11 +22,14 @@ import { createDeck } from "./deck";
 import { decision, managerStory, substitution } from "./dugout";
 import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
+import { catchMade, contact } from "./offTheBat";
 import * as outs from "./outs";
 import { pickoffCall } from "./pickoffs";
-import * as plays from "./plays";
+import { pitchResult } from "./plays";
 import * as pregame from "./pregame";
+import { outsAway, seriesFinal, seriesMoments, seriesWelcome, seriesWon } from "./series";
 import * as setup from "./setup";
+import { runnerGoes, stealResult } from "./steals";
 import { estimateSeconds, secondsFor } from "./words";
 import { final } from "./wrapup";
 
@@ -56,7 +60,19 @@ const NEXT_SECONDS = 5;
 const withStory = (booth: Booth, next: () => BoothLine[]): BoothLine[] => {
   const story = managerStory(booth, NEXT_SECONDS);
   booth.available -= secondsFor(story);
-  return [...story, ...next()];
+  // What follows gives way, or Jim's half of the story would be the first to go.
+  return story.length ? [...story, ...fitToTime(next(), booth.available)] : next();
+};
+
+/** In the playoffs, how close the series is to its end comes before who bats. */
+const withStakes = (
+  booth: Booth,
+  presented: State,
+  next: (booth: Booth, presented: State) => BoothLine[],
+): BoothLine[] => {
+  const stakes = outsAway(booth, presented);
+  booth.available -= secondsFor(stakes);
+  return [...stakes, ...next(booth, presented)];
 };
 
 /** A run gets the whole wait to itself, so Jim follows on directly if there is time left. */
@@ -73,7 +89,7 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
   if (pickoff) return pickoff;
   switch (beat) {
     case "welcome":
-      return setup.welcome(booth, presented);
+      return setup.welcome(booth, presented, seriesWelcome);
     case "starters":
       return pregame.starters(booth, presented);
     case "lineup_away":
@@ -81,15 +97,15 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
     case "lineup_home":
       return pregame.lineup(booth, presented, 1);
     case "matchup":
-      return withStory(booth, () => setup.matchup(booth, presented));
+      return withStory(booth, () => withStakes(booth, presented, setup.matchup));
     case "between_pitches":
       return setup.betweenPitches(booth, presented);
     case "windup":
       return setup.windup(booth, presented);
     case "contact":
-      if (event.kind === "steal") return plays.runnerGoes(booth);
+      if (event.kind === "steal") return runnerGoes(booth);
       if (event.kind !== "pitch" || !event.contact) return [];
-      return plays.contact(
+      return contact(
         booth,
         presented,
         event.contact,
@@ -100,9 +116,7 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
           (event.recorded?.path?.lands ?? Infinity) > 0.45 * TICKS,
       );
     case "caught":
-      return event.kind === "pitch"
-        ? plays.catchMade(booth, event, request.ball, request.tagging)
-        : [];
+      return event.kind === "pitch" ? catchMade(booth, event, request.ball, request.tagging) : [];
     case "first_out":
       return event.kind === "pitch" ? outs.firstOut(booth, event) : [];
     case "second_out":
@@ -111,11 +125,13 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
       // For anything but a play, the news is the move itself.
       if (isSubstitution(event)) return substitution(booth, event);
       if (event.kind === "defensive_shift") return decision(booth, event, presented);
-      if (event.kind === "steal") return plays.stealResult(booth, event);
+      if (event.kind === "steal") return stealResult(booth, event);
       if (event.kind !== "pitch") return [];
-      return withReaction(booth, request, plays.pitchResult(booth, event, request));
+      return withReaction(booth, request, pitchResult(booth, event, request));
     case "aftermath":
-      return after.aftermath(booth, request);
+      return "endsGame" in event && event.endsGame
+        ? seriesWon(booth, event.after)
+        : after.aftermath(booth, request);
     case "breakdown":
       return closePitch.breakdown(booth, request);
     case "verdict":
@@ -125,11 +141,11 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
     case "decision":
       return decision(booth, event, presented);
     case "half_break":
-      return withStory(booth, () => halfBreak(booth, presented));
+      return withStory(booth, () => withStakes(booth, presented, halfBreak));
     case "stretch":
       return stretch(booth);
     case "final":
-      return final(booth, presented);
+      return seriesFinal(booth, presented, () => final(booth, presented));
   }
 };
 
@@ -171,6 +187,8 @@ const seedOf = (state: State | null): string =>
 export const createCommentaryWriter = (
   history: BanterHistory = createHistory(),
   recordings?: ClipLibrary,
+  /** Read when a game begins. */
+  seriesNow: () => SeriesPlace | undefined = () => undefined,
 ): CommentaryWriter => {
   /** The recorded two stay for the whole game: a missing line is better than another voice. */
   let staysRecorded = false;
@@ -190,13 +208,17 @@ export const createCommentaryWriter = (
     const clips = recorded()?.find(line.speaker, line.text);
     return clips ? { ...line, clips } : line;
   };
-  const converse = (state: State | null) => {
+  const converse = (state: State | null, series?: SeriesPlace) => {
     history.open(seedOf(state));
-    return createBanterDirector(createDeck(`${seedOf(state)}:banter`), history, sayableBy);
+    return createBanterDirector(createDeck(`${seedOf(state)}:banter`), history, {
+      sayable: sayableBy,
+      occasion: seriesMoments(series),
+    });
   };
-  const fresh = (state: State | null): Booth => ({
+  const fresh = (state: State | null, series = seriesNow()): Booth => ({
     deck: createDeck(seedOf(state), repertoire),
-    banter: converse(state),
+    banter: converse(state, series),
+    series,
     memory: createMemory(),
     style: "television" as CommentaryStyle,
     recorded: repertoire.active,
