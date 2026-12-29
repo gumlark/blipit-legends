@@ -323,6 +323,11 @@ function buildStore(getDbFn: GetDb) {
       return (await getLockedTeamIds(await getDbFn())).has(id);
     },
 
+    /** The teams that are in a season now. */
+    async listLockedTeamIds(): Promise<Set<string>> {
+      return getLockedTeamIds(await getDbFn());
+    },
+
     /** The saved looks of these players, by player id, whatever team they are on now. */
     async listPlayerLooks(ids: readonly string[]): Promise<Record<string, PlayerLook>> {
       const db = await getDbFn();

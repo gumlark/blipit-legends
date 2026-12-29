@@ -7,6 +7,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { getDb } from "@storage/db";
+import type { SeasonRecord } from "@storage/types";
 import { makePlayer } from "@test/helpers/customTeams";
 import { rowOf, setScreen } from "@test/helpers/teamEditor";
 
@@ -64,6 +66,32 @@ it("keeps two teams apart when the browser's history goes from one to the other"
   expect((await nameField()).value).toBe("Otters");
   await act(() => router.navigate(`/teams/${bears}/edit?part=name`));
   expect((await nameField()).value).toBe("Bears");
+});
+
+it("shows on the list which teams are in a season and which ones the game made", async () => {
+  const [otters] = [await makeTeam("Otters"), await makeTeam("Bears")];
+  const db = await getDb();
+  await CustomTeamStore.createCustomTeam({
+    name: "Rockets",
+    roster: { lineup: [makePlayer({ id: "p_rockets", name: "Rocket Player" })], pitchers: [] },
+    autogen: { version: 1, theme: "classic", parity: "balanced", baseSeed: "s" },
+  });
+  const season = await db.seasons.insert({
+    id: "s_lock",
+    name: "Spring",
+    status: "active",
+    leagues: [{ id: "l", name: "L", teamIds: [otters] }],
+  } as unknown as SeasonRecord);
+  openAt("/teams");
+  const locked = within(await cardOf("Otters"));
+  expect(await locked.findByText(/In a season. Its names and players can’t change/)).toBeVisible();
+  expect(locked.queryByText("Auto")).toBeNull();
+  expect(locked.queryByTestId("custom-team-fill-button")).toBeNull();
+  const free = within(await cardOf("Bears"));
+  expect(free.queryByTestId("custom-team-locked")).toBeNull();
+  expect(free.getByTestId("custom-team-fill-button")).toBeVisible();
+  expect(within(await cardOf("Rockets")).getByText("Auto")).toBeVisible();
+  await season.remove();
 });
 
 it("shows on the list which work isn't saved yet, and goes back to that team", async () => {

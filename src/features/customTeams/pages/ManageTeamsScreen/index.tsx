@@ -3,6 +3,7 @@ import * as React from "react";
 import { SrOnly } from "@blipit/broadcast/components/shared.styles";
 import { rosterSize } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import { useLockedTeams } from "@feat/customTeams/hooks/useLockedTeams";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { fillTeam } from "@feat/customTeams/storage/fillTeam";
@@ -58,6 +59,7 @@ type Props = {
 
 const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGame }) => {
   const { teams, loading, deleteTeam, refresh } = useCustomTeams();
+  const lockedIds = useLockedTeams(teams);
   const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
@@ -341,6 +343,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             <TeamListItem
               key={team.id}
               team={team}
+              isLocked={lockedIds.has(team.id)}
               onCareerStats={navigateToTeamCareerStats}
               onEdit={(id) => navigate(`/teams/${id}/edit`)}
               deleteError={deleteError?.teamId === team.id ? deleteError.message : undefined}

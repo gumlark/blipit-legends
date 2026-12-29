@@ -2,17 +2,17 @@ import * as React from "react";
 
 import { scheduledTimeOfDay } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
-import { useLiveRxQuery } from "rxdb/plugins/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
 import SeasonSchedulePage from "./index";
 
-vi.mock("rxdb/plugins/react", () => ({ useLiveRxQuery: vi.fn() }));
+vi.mock("@feat/leagues/hooks/useStoredRecords", () => ({ useStoredRecords: vi.fn() }));
 vi.mock("@feat/league/storage/leagueStore", () => ({ simulateGame: vi.fn() }));
 vi.mock("@feat/teamLogos/hooks/useSavedTeams", () => ({ useSavedTeams: () => new Map() }));
 vi.mock("@feat/teamLogos/components/TeamLogo", () => ({
@@ -66,10 +66,7 @@ const openSchedule = (
     derivedSeed: "1",
     ...gameOverrides,
   };
-  vi.mocked(useLiveRxQuery).mockReturnValue({
-    results: [{ toJSON: () => game }],
-    loading: false,
-  } as unknown as ReturnType<typeof useLiveRxQuery>);
+  vi.mocked(useStoredRecords).mockReturnValue({ records: [game], loading: false, error: null });
   const page = () => (
     <MemoryRouter>
       <SeasonSchedulePage />
@@ -80,15 +77,24 @@ const openSchedule = (
   expect(screen.getByTestId("game-row-sg_1")).toBeInTheDocument();
   /** What the database does once the game has a result. */
   return (result: Record<string, unknown>) => {
-    vi.mocked(useLiveRxQuery).mockReturnValue({
-      results: [{ toJSON: () => ({ ...game, ...result }) }],
+    vi.mocked(useStoredRecords).mockReturnValue({
+      records: [{ ...game, ...result }],
       loading: false,
-    } as unknown as ReturnType<typeof useLiveRxQuery>);
+      error: null,
+    });
     rerender(page());
   };
 };
 
 describe("SeasonSchedulePage", () => {
+  it("doesn't say that there are no games before it has looked", () => {
+    season = { id: "s_1", name: "Spring", status: "active", currentGameDay: 0 };
+    vi.mocked(useStoredRecords).mockReturnValue({ records: [], loading: true, error: null });
+    render(<SeasonSchedulePage />, { wrapper: MemoryRouter });
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.queryByText("No games scheduled")).toBeNull();
+  });
+
   it("offers today's games of an active season", () => {
     openSchedule("active");
     expect(screen.getByTestId("watch-game-sg_1")).toBeEnabled();

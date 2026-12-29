@@ -8,6 +8,7 @@ import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import {
@@ -29,7 +30,6 @@ import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import { TIME_OF_DAY_LABELS } from "@shared/utils/timeOfDay";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { useLiveRxQuery } from "rxdb/plugins/react";
 
 import type { LeagueGameLocationState } from "@storage/types";
 
@@ -80,14 +80,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     [seasonId],
   );
 
-  const { results: gameResults, loading: gamesLoading } = useLiveRxQuery<SeasonGameRecord>({
-    collection: "seasonGames",
-    query: gamesQuery,
-  });
-
-  const games = React.useMemo(
-    () => gameResults.map((d) => d.toJSON() as unknown as SeasonGameRecord),
-    [gameResults],
+  const { records: games, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
+    "seasonGames",
+    gamesQuery,
   );
 
   const teamNamesById = React.useMemo(
