@@ -23,6 +23,18 @@ const ui = (props: Partial<Props>) => (
 );
 
 describe("the radio screen", () => {
+  it("enlarges the speaker and held transcript without repeating the call", () => {
+    const { rerender } = render(ui({ caption: words }));
+    const call = screen.getByTestId("radio-line");
+    const speaker = call.previousElementSibling!;
+    const standard = getComputedStyle(call).fontSize;
+    rerender(ui({ caption: null, larger: true }));
+    expect(screen.getByTestId("radio-line")).toBe(call);
+    expect(call).toHaveTextContent(words.text);
+    expect(getComputedStyle(call).fontSize).not.toBe(standard);
+    expect(speaker).toHaveStyle({ fontSize: theme.fontSizes.display });
+  });
+
   it("keeps the last words up through a pause in the talk", () => {
     const { rerender } = render(ui({ caption: words }));
     rerender(ui({ caption: null }));

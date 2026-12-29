@@ -18,6 +18,17 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
 
+## Caption size and motion
+
+In Broadcast settings, Commentary lets you preview Standard or Larger captions. The Radio
+field keeps its space for calls. Long calls scroll with touch or the keyboard. Audio-only
+Radio also enlarges the transcript, including the last call held between speakers.
+
+Motion under Broadcast follows the device by default. Reduce uses the same presentation
+path as the device preference, including steady cameras, fewer transitions and the Radio
+field without animated movement. Both choices live in `broadcastSettings` on this device.
+They leave the game's speed, replay choices and sound controls alone.
+
 ## What is in it
 
 | Folder            | Purpose                                           |
@@ -43,6 +54,10 @@ picture so they do not obscure the face. The drawing and retry control remain th
 cannot load.
 
 ## Outs called as they are made
+
+The phone matchup follows the scorebug through a change of sides. While the third out is on
+screen, both show the departing players with the last play included in their totals. Pausing or
+replaying that play holds both displays together.
 
 The booth has its say at the `result` cue, when the last umpire has made his call. Some plays are
 told in parts instead, each as it happens:
@@ -70,6 +85,12 @@ When a pitcher takes a toss on the run and forces the batter at first in the sam
 A slide in the engine track specifies the motion and positions of the leading hand or foot. `timeline/baserunning.ts` lines up the animated pose with those points. Recorded steals and returns use the same clock. On a double, keep the hand or shoe at the recorded position through the tag attempt. An overslide can leave a gap before the runner reaches back.
 
 On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
+
+## 3D resolution
+
+In **Broadcast settings → Picture**, **Graphics quality** controls detail such as shadows and spectators. **3D resolution** changes the width and height drawn for that preset. It leaves the score, captions and controls at the same size. Try 75% or 50% to draw fewer pixels. At 100%, the picture starts at the selected preset’s pixel dimensions. Those can differ from the screen’s native resolution. Automatic quality can still reduce resolution if frames slow down.
+
+For the sharpest picture, choose Ultra and Up to 125%. The extra detail stops at three pixels per CSS pixel, the device limit or a 3840 × 2160 pixel budget. An already larger preset keeps its normal size. While open, the panel checks the actual drawing buffer once a second. It reports a reduction by Automatic separately from a device or boost limit, even when the displayed dimensions stay the same. The preference stays on this device and applies between games.
 
 ## TV drawing rate
 

@@ -63,7 +63,7 @@ it("records after a yes, and stops when the player changes their mind", async ()
   render(<RecordingQuestion />);
   startRecordingIfAllowed();
   expect(recorder.startRecorder).not.toHaveBeenCalled();
-  click("OK");
+  click("Allow recording");
   await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalledWith(window.blipitReport));
   expect(screen.getByRole("button", { name: /Screen recording is on/ })).toHaveFocus();
   click(/Screen recording is on/);
@@ -72,6 +72,21 @@ it("records after a yes, and stops when the player changes their mind", async ()
   await waitFor(() => expect(recorder.stopRecorder).toHaveBeenCalled());
   expect(window.blipitReport!.setAnswer).toHaveBeenLastCalledWith("no");
   expect(screen.getByRole("button", { name: /Screen recording is off/ })).toBeInTheDocument();
+});
+
+it("keeps counting separate from recording and lets players stop both", async () => {
+  render(<RecordingQuestion />);
+  startRecordingIfAllowed();
+  click("No thanks");
+  expect(window.blipitReport!.answer).toBe("no");
+  click(/Screen recording is off/);
+  click("Don’t count me");
+  expect(window.blipitReport!.answer).toBe("off");
+  click(/Counting and recording are off/);
+  click("Count visits only");
+  expect(window.blipitReport!.answer).toBe("no");
+  await Promise.resolve();
+  expect(recorder.startRecorder).not.toHaveBeenCalled();
 });
 
 it("doesn't ask again after a no, nor record", async () => {

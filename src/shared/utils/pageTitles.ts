@@ -13,6 +13,7 @@ const GAME = "BlipIt Baseball Legends";
 export const PAGE_TITLES: Record<string, string> = {
   "/game": "Exhibition Game",
   "/game/league/:seasonGameId": "League Game",
+  "/game/*": "Game Not Found",
   "/exhibition/new": "New Exhibition Game",
   "/teams": "Manage Teams",
   "/teams/new": "Create a Team",

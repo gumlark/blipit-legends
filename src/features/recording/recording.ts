@@ -2,7 +2,7 @@ import type { Reporter } from "@shared/utils/analytics";
 
 import { QUESTION_IS_ON } from "./switch";
 
-type Answer = "yes" | "no";
+type Answer = NonNullable<Reporter["answer"]>;
 
 /** There is nobody to ask outside the live site, or when the browser asks not to be tracked. */
 const reporterToAsk = (): Reporter | undefined => {
@@ -47,12 +47,14 @@ export const answerQuestion = (answer: Answer): void => {
 /** Records a player who said yes before, and follows an answer given in another tab. */
 export const startRecordingIfAllowed = (): void => {
   const lookAgain = () => {
-    const visitor = reporterToAsk()?.visitor;
     const before = currentAnswer();
     reporterToAsk()?.readAnswer();
-    if (currentAnswer() !== before || reporterToAsk()?.visitor !== visitor) follow();
+    if (currentAnswer() !== before) follow();
   };
-  window.addEventListener("storage", lookAgain);
+  window.addEventListener("storage", (event) => {
+    if (!event.key || event.key === "blipit:recordingAnswer" || event.key === "blipit:countingOff")
+      lookAgain();
+  });
   window.addEventListener("online", follow);
   window.addEventListener("offline", follow);
   // A page that comes back as it was left has missed those messages.

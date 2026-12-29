@@ -112,7 +112,7 @@ export const playGotAway = (
   const from = delivery.ballAt(caught);
   if (swung && event.recorded) {
     const end = swingAsRecorded(draft, delivery, event.recorded);
-    batter.play("bat_recover", end);
+    batter.play(event.recorded.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", end);
   } else
     batter.sync({ motion: "bat_take", marker: "contact", at: delivery.cross, then: "bat_stance" });
 

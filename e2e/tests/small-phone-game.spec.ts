@@ -1,10 +1,69 @@
 import { expect, test } from "@playwright/test";
 
-import { openClassicPanel, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  importDecision,
+  openClassicPanel,
+  parkGeometry,
+  pauseGame,
+  preferClassic,
+  resetAppState,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 /** New users with small phones saw a game without its field: the controls had taken all the room. */
 test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
+
+  test("a long runner name clears the decision and More in landscape", async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    const surname = "Featherstonehaugh-Villanueva";
+    await importDecision(page, "pinch hitter", {
+      prepareTeams: () => preferClassic(page),
+      editState: (state) => {
+        const [away] = state.playerOverrides as Record<string, { nickname: string }>[];
+        away.vis_b0.nickname = `A. ${surname}`;
+      },
+    });
+    const stage = page.getByTestId("broadcast-stage");
+    const question = stage.getByRole("group", { name: "Manager decision" });
+    await expect(question).toBeVisible({ timeout: 30_000 });
+    await pauseGame(page);
+    const bases = stage.getByRole("button", { name: "Show runner names" });
+    await bases.tap();
+    const names = stage.getByTestId("bug-runners");
+    await expect(names).toContainText(surname);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const runnerBottom = async () => {
+      await expect(names).toBeInViewport({ ratio: 1 });
+      const runner = names.getByText(surname, { exact: true });
+      await expect(runner).toBeInViewport({ ratio: 1 });
+      expect(await runner.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const bounds = (await names.boundingBox())!;
+      return bounds.y + bounds.height;
+    };
+    expect(await runnerBottom()).toBeLessThanOrEqual((await question.boundingBox())!.y);
+    const more = stage.getByRole("button", { name: "More", exact: true });
+    await more.press("Enter");
+    const close = stage.getByRole("button", { name: "Close more" });
+    await expect(close).toBeFocused();
+    await expect(question).toBeHidden();
+    await expect(close).toBeInViewport({ ratio: 1 });
+    // canReach centers the control by scrolling the page, moving the top
+    // of the scoreboard out of view. Check the actual unscrolled layout.
+    const closeOnTop = () =>
+      close.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      });
+    await expect.poll(closeOnTop).toBe(true);
+    expect(await runnerBottom()).toBeLessThanOrEqual((await close.boundingBox())!.y);
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await expect(question).toBeVisible();
+    await bases.press("Escape");
+    await expect(bases).toBeFocused();
+    await expect(names).toBeHidden();
+  });
 
   test("a Radio introduction leaves the count, field and playback controls visible", async ({
     page,
@@ -44,6 +103,15 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     expect(controls.y + controls.height).toBeLessThanOrEqual((await fold.boundingBox())!.y);
     await expect(diagram.locator('[data-detail="home"]')).toBeInViewport({ ratio: 1 });
 
+    const geometry = () => parkGeometry(diagram);
+    const duringCall = await geometry();
+    await toolbar.getByRole("button", { name: /^pause/i }).press("Enter");
+    await toolbar.getByRole("button", { name: "Broadcast settings" }).tap();
+    await page.getByRole("checkbox", { name: "Captions", exact: true }).uncheck();
+    await page.getByRole("button", { name: "Close broadcast settings" }).tap();
+    await expect(caption).toBeHidden();
+    await expect.poll(geometry).toEqual(duringCall);
+
     const key = diagram.getByRole("button", { name: "Field key" });
     await expect(key).toBeInViewport({ ratio: 1 });
     await key.tap();
@@ -52,6 +120,15 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     await page.keyboard.press("Escape");
     await expect(guide).toBeHidden();
     await expect(key).toBeFocused();
+
+    await key.press("Enter");
+    await guide.getByRole("combobox").selectOption({ index: 1 });
+    await guide.getByRole("button", { name: "Show on field" }).press("Enter");
+    await expect(diagram.locator("[data-selected]")).toHaveCount(1);
+    expect(await geometry()).toEqual(duringCall);
+    await page.keyboard.press("Escape");
+    await expect(key).toBeFocused();
+    expect(await geometry()).toEqual(duringCall);
 
     // At the equivalent of 200% zoom on a 1280 × 830 window, the stats
     // must scroll after the controls, clear of home plate.

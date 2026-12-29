@@ -8,6 +8,7 @@ import { describeCount, describeSituation } from "../scorebugView";
 import { SrOnly } from "../shared.styles";
 import type { TeamPair } from "../teamInk";
 import { inkOn } from "../teamInk";
+import { useReadingArea } from "../useReadingArea";
 import BaseDiamond from "./BaseDiamond";
 import {
   Abbreviation,
@@ -36,6 +37,8 @@ import {
 } from "./styles";
 
 type Props = {
+  field?: boolean;
+  covered?: boolean;
   view: ScorebugView;
   teams: TeamPair;
   teamNames: readonly [string, string];
@@ -46,19 +49,43 @@ type Props = {
 const BASE_LABELS = ["1st", "2nd", "3rd"] as const;
 
 /** The persistent score graphic: always on screen in 3D Broadcast. */
-const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames, pitch }) => {
+const Scorebug: React.FunctionComponent<Props> = ({
+  view,
+  teams,
+  teamNames,
+  pitch,
+  field,
+  covered,
+}) => {
   const [showRunners, setShowRunners] = React.useState(false);
+  const bases = React.useRef<HTMLButtonElement>(null);
   const runners = view.bases.flatMap(({ occupied, runner }, i) =>
     occupied ? [{ base: BASE_LABELS[i], name: runner ?? "Runner" }] : [],
   );
   const hasRunners = runners.length > 0;
+  const list = useReadingArea<HTMLUListElement>(
+    field && showRunners && hasRunners && !view.final
+      ? runners.map(({ base, name }) => base + name).join("|")
+      : null,
+  );
 
   return (
-    <Bug aria-label="Scoreboard" data-testid="broadcast-scorebug">
+    <Bug
+      aria-label="Scoreboard"
+      data-testid="broadcast-scorebug"
+      $field={field}
+      onKeyDown={(event) => {
+        if (!field || !showRunners || event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        setShowRunners(false);
+        bases.current?.focus({ preventScroll: true });
+      }}
+    >
       <SrOnly>{describeSituation(view, teamNames)}</SrOnly>
       <SrOnly role="status">{view.final ? "Final" : describeCount(view)}</SrOnly>
       <Situation>
-        <Teams aria-hidden="true">
+        <Teams aria-hidden="true" $field={field}>
           {([0, 1] as const).map((team) => (
             <TeamRow
               key={team}
@@ -89,6 +116,7 @@ const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames, pitc
               </Inning>
             </Cell>
             <BasesButton
+              ref={bases}
               type="button"
               onClick={() => setShowRunners((shown) => !shown)}
               disabled={!hasRunners}
@@ -130,7 +158,13 @@ const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames, pitc
         </PitchLine>
       )}
       {!view.final && hasRunners && (
-        <Runners $open={showRunners} data-testid="bug-runners">
+        <Runners
+          ref={list}
+          $open={showRunners}
+          $field={field}
+          $covered={covered}
+          data-testid="bug-runners"
+        >
           {runners.map(({ base, name }) => (
             <Runner key={base} title={name}>
               <Role>{base}</Role>

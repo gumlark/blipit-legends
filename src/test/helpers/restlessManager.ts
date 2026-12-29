@@ -84,7 +84,11 @@ const showsIn = (
           throwOver.endsGame ||
           game.session().running.game.now.order === "bunt"
         );
-      return lines.includes("Batter squares to bunt...");
+      return (
+        after.decisionLog.includes(`${before.pitchKey}:bunt`) &&
+        (lines.includes("Batter squares to bunt...") ||
+          game.session().notes.some((note) => note.pitchKey === before.pitchKey && !note.swing))
+      );
     case "intentional_walk":
       return lines.some((line) => line.endsWith("manager issues an intentional walk."));
     case "set_one_pitch_modifier":

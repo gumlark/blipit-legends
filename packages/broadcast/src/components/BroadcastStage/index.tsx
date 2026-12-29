@@ -40,7 +40,7 @@ import { type SavedLooks, teamLooks } from "../../renderer/scene/teamLooks";
 import Binoculars from "../Binoculars/index";
 import BroadcastOverlay from "../BroadcastOverlay/index";
 import { highlightsRow } from "../highlightsRow";
-import MatchupStrip from "../MatchupStrip/index";
+import { Strip } from "../MatchupStrip/styles";
 import type { AlertControls, HighlightControls, ManagerControls, ReplayControls } from "../props";
 import RadioScreen from "../RadioScreen/index";
 import ReplayWipe from "../ReplayWipe/index";
@@ -126,8 +126,10 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       setSettings(showField ? settingsPatchForPresentation(saved, "field", patch) : patch),
     [saved, setSettings, showField],
   );
-  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const deviceReducesMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reducedMotion = deviceReducesMotion || settings.motion === "reduce";
   const stageRef = React.useRef<HTMLElement>(null);
+  const [matchupDock, setMatchupDock] = React.useState<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const fullscreen = useFullscreen(stageRef);
 
@@ -506,6 +508,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             caption={sound.caption}
             state={shown.gameOver ? "over" : paused ? "paused" : "live"}
             tooFast={settings.pacing === "instant"}
+            larger={settings.captionSize === "larger"}
             reducedMotion={reducedMotion}
             game={shown.teamLabels ?? shown.teams}
             pregame={introducing}
@@ -515,6 +518,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         {status.phase === "ready" && seated && <Binoculars view={status.scene.seat} />}
         {ready && (
           <BroadcastOverlay
+            matchupDock={matchupDock}
             viewDock={viewDock}
             field={field}
             teams={looks}
@@ -567,7 +571,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               status.phase === "ready"
                 ? {
                     autoLevel: autoQuality(),
-                    size: () => ({ width: status.canvas.width, height: status.canvas.height }),
+                    size: () => status.scene.drawingSize(),
                     onResetView: () => status.scene.resetFreeView(),
                   }
                 : null
@@ -602,7 +606,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           />
         )}
       </StageFrame>
-      {ready && <MatchupStrip />}
+      {ready && !shown.gameOver && <Strip ref={setMatchupDock} data-testid="broadcast-matchup" />}
     </>
   );
 };

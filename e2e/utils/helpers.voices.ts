@@ -7,11 +7,18 @@ import { createHash } from "crypto";
  * is the real thing: the booth, the download, Cache Storage, the voice worker and the mixer.
  */
 
+/** A source can end because the game paused or went away, as well as by playing to the end. */
+export interface Recording {
+  file: string;
+  end?: "stopped" | "finished";
+}
+
 export interface Spoken {
   text: string;
   /** The browser's own speech, a clip from the studio voices, or one recorded ahead of time. */
   by: "device" | "studio" | "recorded";
   at: number;
+  recording?: Recording;
 }
 
 interface VoiceLog {
@@ -124,40 +131,56 @@ export const installVoices = async (
     Object.defineProperty(window, "SpeechSynthesisUtterance", { value: Utterance });
     document.addEventListener("visibilitychange", () => document.hidden && drop(), true);
 
-    const recordings = new WeakSet<ArrayBuffer>();
-    const recorded = new WeakSet<AudioBuffer>();
+    // Follow the file through the copy made for decoding. A fetch alone may be a preload.
+    const recordings = new WeakMap<ArrayBuffer, string>();
+    const recorded = new WeakMap<AudioBuffer, string>();
     const { arrayBuffer } = Response.prototype;
     Response.prototype.arrayBuffer = async function () {
       const file = await arrayBuffer.call(this);
-      if (/\/broadcast\/booth\/.*\.mp3$/.test(this.url)) recordings.add(file);
+      const name = /\/broadcast\/booth\/([^/]+)\.mp3$/.exec(this.url)?.[1];
+      if (name) recordings.set(file, name);
       return file;
     };
     const { slice } = ArrayBuffer.prototype;
     ArrayBuffer.prototype.slice = function (...range) {
       const copy = slice.apply(this, range);
-      if (recordings.has(this)) recordings.add(copy);
+      const name = recordings.get(this);
+      if (name) recordings.set(copy, name);
       return copy;
     };
     const decode = BaseAudioContext.prototype.decodeAudioData;
     BaseAudioContext.prototype.decodeAudioData = async function (file, ...rest) {
-      const known = recordings.has(file);
+      const known = recordings.get(file);
       const sound = await decode.call(this, file, ...rest);
-      if (known) recorded.add(sound);
+      if (known) recorded.set(sound, known);
       return sound;
     };
 
     // Studio clips are the only sound made at the voice model's own rate.
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.buffer?.sampleRate === 24_000 && this.context.state === "running") {
+      start.apply(this, args);
+      if (!this.buffer || this.context.state !== "running") return;
+      const file = recorded.get(this.buffer);
+      if (file) {
+        if (args[1]) return;
+        const recording: Recording = { file };
+        log.spoken.push({ text: "", by: "recorded", at: performance.now(), recording });
+        // A pause or an abort also fires "ended". Neither finishes the take.
+        const stop = this.stop.bind(this);
+        this.stop = (when) => {
+          stop(when);
+          recording.end = "stopped";
+        };
+        this.addEventListener("ended", () => {
+          recording.end ??= "finished";
+        });
+      } else if (this.buffer.sampleRate === 24_000) {
         clips.add(this);
         this.addEventListener("ended", () => clips.delete(this));
         // One that starts partway in is the same clip going on after a pause.
         if (!args[1]) log.spoken.push({ text: "", by: "studio", at: performance.now() });
       }
-      if (this.buffer && recorded.has(this.buffer) && this.context.state === "running" && !args[1])
-        log.spoken.push({ text: "", by: "recorded", at: performance.now() });
-      return start.apply(this, args);
     };
   }, msPerWord);
 };
