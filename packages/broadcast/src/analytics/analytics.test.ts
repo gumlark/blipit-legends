@@ -3,6 +3,7 @@ import * as React from "react";
 import type { TimeOfDay } from "@blipit/league";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
+import * as leaving from "@shared/utils/reportLeaving";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -232,6 +233,15 @@ describe("a visit to 3D", () => {
     play(view.result.current, 5);
     view.unmount();
     expect(reports("broadcast_performance")).toMatchObject([{ watch_seconds: 20 }]);
+  });
+
+  it("knows what became of the picture, for whoever leaves the page", () => {
+    const setPicture = vi.spyOn(leaving, "setPicture");
+    leave = openVisit();
+    visitReady();
+    visitFailed("graphics_lost");
+    leave();
+    expect(setPicture.mock.calls.flat().slice(-4)).toEqual(["loading", "shown", "failed", "none"]);
   });
 
   it("closes a visit that was given up on before the 3D code arrived", () => {
