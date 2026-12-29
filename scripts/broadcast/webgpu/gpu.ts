@@ -4,7 +4,7 @@ import { exp, max, mix, pow, step, vec3 } from "three/tsl";
 
 import { midfield, type Capture } from "./lighting";
 
-export { sewnBall } from "./sewnBall";
+export { sewnBall } from "@blipit/scene3d/renderer/scene/sewnBall";
 
 // The r188 node library does not use ShaderChunk.CustomToneMapping. Apply
 // finish/filmCurve's linear-light power and highlight knee before sRGB output.

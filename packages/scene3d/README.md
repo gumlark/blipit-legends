@@ -77,6 +77,17 @@ The crowd mixes everyday clothes with replica jerseys, logo tees and pullovers. 
 
 On Low, every visible seating section uses the distant seat model. Zooming across the close-up threshold keeps the existing seat buffers until the set of visible sections changes.
 
+## Comparing renderers
+
+The [first-base pilot](../../scripts/broadcast/webgpu/README.md) compares WebGL 2 with the
+Three.js node renderer at the same recorded tick. Both use `ballpark/parkLights.ts` for the
+sun, shadow camera, night banks and quality settings. Each scene owns its light rig.
+
+`BallView(scene)` keeps the game's WebGL ball. The pilot passes a mesh with its own geometry
+and the node material from `scene/sewnBall.ts`. Import that module only inside the experimental
+graphics path. BallView owns the supplied mesh, updates its spin and brightness and disposes it.
+The scene tests check those inputs. Compare the stitches and shadows in the browser separately.
+
 ## Sliding and getting up
 
 `field_slide` uses the bent-leg slide with a separate glove reach. The path can have two keys at the same time when a motion ends. The first anchors the outgoing pose at takeoff and the second places the next pose at the end of the skid. Turning the first key can swing the player metres away from the ball. Check the hips in world coordinates on both sides of the transition.

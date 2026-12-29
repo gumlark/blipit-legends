@@ -1,4 +1,4 @@
-import type { BufferGeometry, MeshStandardMaterial, PerspectiveCamera, Scene } from "three";
+import type { BufferGeometry, PerspectiveCamera, Scene } from "three";
 import { Mesh } from "three";
 
 import type { Vec3 } from "../../field/geometry";
@@ -7,7 +7,7 @@ import { groundHeight } from "../../field/ground";
 import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
 import { movesByItself } from "../finish/moving";
-import type { Smear } from "./baseball";
+import type { BallMaterial } from "./baseball";
 import { baseballMaterial, baseballShape } from "./baseball";
 import { shadowBall } from "./contactSources";
 
@@ -69,10 +69,14 @@ interface BallMoment {
 }
 
 export class BallView {
-  private readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
-
-  constructor(private readonly scene: Scene) {
-    this.mesh = new Mesh(baseballShape(), movesByItself(baseballMaterial()));
+  /** A supplied mesh belongs to this view and is disposed with it. */
+  constructor(
+    private readonly scene: Scene,
+    private readonly mesh: Mesh<BufferGeometry, BallMaterial> = new Mesh(
+      baseballShape(),
+      movesByItself(baseballMaterial()),
+    ),
+  ) {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     shadowBall(this.mesh);
     scene.add(this.mesh);
@@ -101,7 +105,7 @@ export class BallView {
     // From so far away that it is drawn larger than it is, its seams are a hint of pink.
     const seen = wanted < 1 ? turned?.() : undefined;
     if (seen) this.mesh.quaternion.set(...seen.turn);
-    const smear = (material.userData.smear as Smear).value;
+    const smear = material.userData.smear.value;
     smear.set(...(seen?.axis ?? [0, 0, 0])).multiplyScalar((seen?.spin ?? 0) * rate * SHUTTER);
     smear.applyQuaternion(this.mesh.quaternion.clone().conjugate());
   }
