@@ -114,6 +114,10 @@ export default defineConfig(({ mode }) => ({
   },
   define: {
     "process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV ?? mode),
+    __WEBGPU_TV_PREVIEW__: JSON.stringify(
+      process.env.VERCEL_ENV === "preview" &&
+        process.env.VERCEL_GIT_COMMIT_REF === "preview/pr-633",
+    ),
     __IS_VERCEL_BUILD__: JSON.stringify(process.env.VERCEL === "1"),
   },
   plugins: [

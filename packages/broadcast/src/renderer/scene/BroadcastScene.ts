@@ -50,6 +50,7 @@ import { GraphicsLost } from "../../downloadProblem";
 import { gateOpen } from "../../timeline/bullpen";
 import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
+import type { PreviewTV } from "../previewTV";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import type { Laundry } from "./dirt";
 import { LooseBat } from "./LooseBat";
@@ -58,6 +59,7 @@ import { type SavedNumbers, Shirts } from "./shirts";
 export interface SceneParts {
   loadCharacterLibrary: LoadCharacterLibrary | null;
   createBallpark: CreateBallpark;
+  preview?: PreviewTV;
 }
 
 export interface SceneOptions {
@@ -115,7 +117,7 @@ const FEED_IS_SMALLER = 4;
 
 /** As many as people ever warm up with at once: pitcher, infield, outfield and four in the bullpens. */
 const SPARE_BALLS = 7;
-/** Owns the WebGL context and everything in it. React never touches three.js objects. */
+/** Owns the graphics context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, NEAR, 900);
   private readonly scene = new Scene();
@@ -123,7 +125,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
-  private readonly zone: ZoneView;
+  private readonly zone: ZoneView | null;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
@@ -161,23 +163,29 @@ export class BroadcastScene {
   };
 
   private constructor(
-    private readonly renderer: WebGLRenderer,
+    private readonly renderer: WebGLRenderer | PreviewTV["renderer"],
     private readonly park: Ballpark,
     private readonly library: CharacterLibrary,
     private readonly options: SceneOptions,
     scene: Scene,
+    private readonly preview?: PreviewTV,
   ) {
     this.scene = scene;
-    this.finish = PictureFinish.create(renderer, options.quality);
+    this.finish = !("isWebGPURenderer" in renderer)
+      ? PictureFinish.create(renderer, options.quality)
+      : null;
     // One picture takes several passes; count them together.
     renderer.info.autoReset = false;
-    this.ball = new BallView(scene);
-    this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
+    const ball = () => (preview ? preview.ball(scene) : new BallView(scene));
+    this.ball = ball();
+    this.spares = Array.from({ length: SPARE_BALLS }, ball);
     this.bat = new LooseBat(scene, options.playerLooks);
-    this.zone = new ZoneView(scene, {
-      strike: theme.colors.bsoStrike,
-      ball: theme.colors.bsoBall,
-    });
+    this.zone = preview
+      ? null
+      : new ZoneView(scene, {
+          strike: theme.colors.bsoStrike,
+          ball: theme.colors.bsoBall,
+        });
     this.actors = new ActorPool(
       scene,
       library,
@@ -208,15 +216,20 @@ export class BroadcastScene {
 
   static async create(options: SceneOptions, parts: SceneParts): Promise<BroadcastScene> {
     const { canvas, quality, onProgress, signal } = options;
-    const renderer = new WebGLRenderer({
-      canvas,
-      // Finished pictures arrive with smooth edges already; only the plain path needs its own.
-      antialias: quality === "low",
-      powerPreference: "high-performance",
-    });
-    loadFilm(renderer);
-    renderer.shadowMap.enabled = quality !== "low";
-    renderer.shadowMap.type = PCFSoftShadowMap;
+    const { preview } = parts;
+    const renderer =
+      preview?.renderer ??
+      new WebGLRenderer({
+        canvas,
+        // Finished pictures arrive with smooth edges already; only the plain path needs its own.
+        antialias: quality === "low",
+        powerPreference: "high-performance",
+      });
+    if (!("isWebGPURenderer" in renderer)) {
+      loadFilm(renderer);
+      renderer.shadowMap.enabled = quality !== "low";
+      renderer.shadowMap.type = PCFSoftShadowMap;
+    }
     let lost = false;
     // Loading takes seconds, and a phone short of memory takes the graphics away just then.
     const noticeLoss = (event: Event) => {
@@ -235,42 +248,52 @@ export class BroadcastScene {
     let created: BroadcastScene | null = null;
     try {
       const { looks: teams, timeOfDay, identity, baseUrl, rosters } = options;
-      const people = parts.loadCharacterLibrary
-        ? parts
-            .loadCharacterLibrary({
-              quality,
-              rosters,
-              baseUrl,
-              signal,
-              drawLogos: drawUniformLogos,
-              onProgress: (f) => onProgress?.(f * 0.6),
-            })
-            // Missing character data should not cost the viewer the game.
-            .catch(() => createSketchLibrary())
-        : createSketchLibrary();
-      [park, library] = await Promise.all([
-        parts.createBallpark({
-          scene,
-          renderer,
-          quality,
-          timeOfDay,
-          teams,
-          identity,
-          attendance: options.attendance,
-          baseUrl,
-          drawFieldLogo,
-        }),
-        people,
-      ]);
+      const cast = {
+        quality,
+        rosters,
+        baseUrl,
+        signal,
+        drawLogos: drawUniformLogos,
+        onProgress: (f: number) => onProgress?.(f * 0.6),
+      };
+      if (preview) {
+        // A missing skinned cast or an incompatible shader retries the full GL scene.
+        // Acquire in order so a late completion cannot leak the other resource.
+        library = await preview.players(cast);
+        goOn();
+        park = await preview.park(scene, options);
+      } else {
+        if ("isWebGPURenderer" in renderer) throw new GraphicsLost("Missing WebGL context");
+        const people = parts.loadCharacterLibrary
+          ? parts.loadCharacterLibrary(cast).catch(() => createSketchLibrary())
+          : createSketchLibrary();
+        [park, library] = await Promise.all([
+          parts.createBallpark({
+            scene,
+            renderer,
+            quality,
+            timeOfDay,
+            teams,
+            identity,
+            attendance: options.attendance,
+            baseUrl,
+            drawFieldLogo,
+          }),
+          people,
+        ]);
+      }
       goOn();
       onProgress?.(0.9);
-      const opened = new BroadcastScene(renderer, park, library, options, scene);
+      const opened = new BroadcastScene(renderer, park, library, options, scene, preview);
       created = opened;
       await opened.actors.rehearse(async () => {
         const into = opened.finish?.exposure ?? null;
-        await warmUp(renderer, { scene, camera: opened.camera, into, signal });
+        if (!("isWebGPURenderer" in renderer))
+          await warmUp(renderer, { scene, camera: opened.camera, into, signal });
+        else await renderer.compileAsync(scene, opened.camera);
         goOn();
         opened.rehearse();
+        if (preview) await preview.verify();
       });
       goOn();
       onProgress?.(1);
@@ -280,7 +303,8 @@ export class BroadcastScene {
       else {
         park?.dispose();
         library?.dispose();
-        renderer.dispose();
+        if (preview) preview.dispose();
+        else void renderer.dispose();
       }
       throw error;
     } finally {
@@ -300,8 +324,10 @@ export class BroadcastScene {
     // A soft background takes a pass of its own, so ask for one.
     this.draw({ metres: this.rig.metres, blur: 1 }, 0);
     // The stand-ins are not part of the show.
-    this.renderer.setRenderTarget(null);
-    this.renderer.clear();
+    if (!("isWebGPURenderer" in this.renderer)) {
+      this.renderer.setRenderTarget(null);
+      this.renderer.clear();
+    }
   }
 
   private handleLost = (event: Event): void => {
@@ -383,7 +409,8 @@ export class BroadcastScene {
     }
     this.park.keepClear(seat && [seat.x, seat.y, seat.z]);
     const { renderer, scene, park } = this;
-    if (seat) this.feed ??= new LiveFeed({ renderer, scene, park, quality: this.options.quality });
+    if (seat && !("isWebGPURenderer" in renderer))
+      this.feed ??= new LiveFeed({ renderer, scene, park, quality: this.options.quality });
     else {
       this.feed?.dispose();
       this.feed = null;
@@ -457,16 +484,17 @@ export class BroadcastScene {
     // Nor does it streak, and neither for viewers who asked for less motion.
     const own = this.free !== null || seated || inside;
     // Shadows one frame late go unnoticed, and make room for the picture on the big screen.
-    this.renderer.shadowMap.autoUpdate = !filmed;
+    if (!("isWebGPURenderer" in this.renderer)) this.renderer.shadowMap.autoUpdate = !filmed;
     const awake =
       seated || inside ? this.blink.light(frame?.script ?? null, performance.now() / 1000) : 1;
     this.renderer.toneMappingExposure = awake;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.toneMappingExposure = 1;
-    this.renderer.shadowMap.autoUpdate = true;
+    if (!("isWebGPURenderer" in this.renderer)) this.renderer.shadowMap.autoUpdate = true;
     const watching = { mode: seated || inside ? null : shot, calm: this.calm };
     const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);
-    if (show) this.zone.draw(this.renderer, this.camera, show);
+    if (show && !("isWebGPURenderer" in this.renderer))
+      this.zone?.draw(this.renderer, this.camera, show);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
@@ -506,7 +534,9 @@ export class BroadcastScene {
   }
 
   stats(): { quality: QualityLevel; calls: number; triangles: number; ratio: number } {
-    const { calls, triangles } = this.renderer.info.render;
+    const info = this.renderer.info.render;
+    const { triangles } = info;
+    const calls = "drawCalls" in info ? info.drawCalls : info.calls;
     return { quality: this.options.quality, calls, triangles, ratio: this.governor.ratio };
   }
 
@@ -521,10 +551,11 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
-    this.zone.dispose();
+    this.zone?.dispose();
     this.finish?.dispose();
     this.library.dispose();
     this.park.dispose();
-    this.renderer.dispose();
+    if (this.preview) this.preview.dispose();
+    else void this.renderer.dispose();
   }
 }

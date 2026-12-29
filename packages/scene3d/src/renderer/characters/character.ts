@@ -4,7 +4,7 @@ import {
   MathUtils,
   Matrix4,
   Mesh,
-  type MeshStandardMaterial,
+  type Material,
   Quaternion,
   SkinnedMesh,
   Sphere,
@@ -93,10 +93,17 @@ export const chooseLevel = (
   return within("near") ? "near" : within("mid") ? "mid" : "far";
 };
 
+/** An alternative drawing path can dress the same rigs, including late LODs and bats. */
+export interface CharacterMaterials {
+  kit: (...args: Parameters<typeof createKitMaterial>) => Material;
+  skin: (...args: Parameters<typeof createSkinMaterial>) => Material;
+}
+
 export const createCharacter = (
   assets: CharacterAssets,
   { spec, identity, team }: { spec: CharacterSpec; identity: Identity; team: TeamMark | null },
   quality: QualityLevel,
+  materials?: CharacterMaterials,
 ): Character => {
   const outfit = createOutfit(spec, identity);
   const face = assets.faces.get(identity.face);
@@ -107,8 +114,20 @@ export const createCharacter = (
   const dirt = { value: new Vector3() };
   const soiled = { amount: dirt, seed: trait(spec.id, "dirt") };
   const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
-  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks, team);
-  const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
+  const kit = (materials?.kit ?? createKitMaterial)(
+    assets.textures,
+    lettering,
+    outfit.trimming,
+    soiled,
+    marks,
+    team,
+  );
+  const skin = (materials?.skin ?? createSkinMaterial)({
+    textures: assets.textures,
+    face,
+    identity,
+    hat: spec.head,
+  });
 
   const object = new Group();
   object.name = `character-${spec.id}`;
@@ -121,7 +140,7 @@ export const createCharacter = (
   let headless = false;
   const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
-  const wear = (geometry: BufferGeometry, material: MeshStandardMaterial) => {
+  const wear = (geometry: BufferGeometry, material: Material) => {
     const mesh = new SkinnedMesh(geometry, material);
     // The skeleton's inverse matrices were taken in this same space.
     mesh.bind(rig.skeleton, new Matrix4());

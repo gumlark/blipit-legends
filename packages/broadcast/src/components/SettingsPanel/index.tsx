@@ -189,6 +189,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       {picture && (
         <Group>
           <GroupTitle>Picture</GroupTitle>
+          {picture.backend && <div>Renderer · {picture.backend}</div>}
           <QualityField
             quality={settings.quality}
             picture={picture}

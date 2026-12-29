@@ -1,5 +1,17 @@
 # `@blipit/broadcast`
 
+### Renderer trial
+
+Only a Vercel preview of `preview/pr-633` can request WebGPU in TV Game → Exhibition.
+Use the normal game seed and open Settings → Picture after loading to see the active renderer.
+Radio, league games, seat and player views retain their existing paths. A rejected adapter,
+failed rehearsal or lost device retries WebGL 2 with a fresh canvas. The existing Director,
+play scripts, camera choices, replays, sound, controls and game gate stay mounted.
+
+This is a draft. The simplified label stays until the stadium, materials, strike zone and
+finishing passes have been compared on hardware. A successful shader submission alone
+does not establish visual parity. No renderer choice goes into saves or browser storage.
+
 The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
 
 The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CRLF and LF before it strips comments, so a checkout can use either line ending.

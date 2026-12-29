@@ -567,6 +567,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               status.phase === "ready"
                 ? {
                     autoLevel: autoQuality(),
+                    backend: status.backend,
                     size: () => ({ width: status.canvas.width, height: status.canvas.height }),
                     onResetView: () => status.scene.resetFreeView(),
                   }

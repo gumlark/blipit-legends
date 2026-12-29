@@ -1,5 +1,10 @@
 # `@blipit/scene3d`
 
+The optional TV renderer trial reuses the park geometry, illumination, skeletons, equipment
+and ball motion. Its material factories are selected per cast so ordinary WebGL scenes keep
+their own materials. The broadcast package owns device selection and recovery. Scene code
+receives the same camera and timeline samples regardless of backend and never advances play.
+
 Everything that draws a ballgame in 3D: the player models, their skeleton and movements, the ballpark and its crowd, the cameras and the big screen. The app uses it for 3D Broadcast and for the players in the team editor, one at a time or two for the uniforms (`src/renderer/UniformScene.ts`).
 
 It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `packages/broadcast/src/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.

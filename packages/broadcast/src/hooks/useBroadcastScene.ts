@@ -18,11 +18,20 @@ import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
 
+// Defined only by the build. A query string or saved preference cannot opt a release in.
+declare const __WEBGPU_TV_PREVIEW__: boolean;
+
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
-  | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
+  | {
+      phase: "ready";
+      scene: BroadcastScene;
+      canvas: HTMLCanvasElement;
+      backend?: string;
+      recover?: () => void;
+    }
   | { phase: "failed"; reason: string };
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
@@ -62,7 +71,13 @@ interface Options {
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
-  const { attendance } = useGamePlace();
+  const { attendance, leadsTo, seasonGameId } = useGamePlace();
+  const preview = typeof __WEBGPU_TV_PREVIEW__ !== "undefined" && __WEBGPU_TV_PREVIEW__;
+  const trial = preview && leadsTo === "home" && !seasonGameId && settings.watching === "tv";
+  const [fallback, setFallback] = React.useState(false);
+  // Stay on the supported path after loss, including across quality changes.
+  const gpu =
+    trial && !fallback && window.isSecureContext && !!("gpu" in navigator && navigator.gpu);
   const state = React.useRef(options.state);
   state.current = options.state;
   const shirtNumbers = React.useRef(options.shirtNumbers);
@@ -95,6 +110,14 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
+    const recover = () => {
+      if (abort.signal.aborted || failed) return;
+      failed = true;
+      abort.abort();
+      // Recreate only the picture. The Director and game gate outlive this effect.
+      setStatus({ phase: "loading", progress: 0 });
+      setFallback(true);
+    };
     const fail = (error: unknown) => {
       // Losing the graphics while loading also ends the loading.
       if (abort.signal.aborted || failed) return;
@@ -129,22 +152,64 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
         onContextLost: () => fail(new GraphicsLost("WebGL context lost")),
       };
+      if (typeof __WEBGPU_TV_PREVIEW__ !== "undefined" && __WEBGPU_TV_PREVIEW__ && gpu) {
+        const { openPreview } = await import("../renderer/previewTV");
+        const native = await openPreview(options, recover);
+        if (abort.signal.aborted) {
+          native.dispose();
+          abort.signal.throwIfAborted();
+        }
+        return BroadcastScene.create(options, {
+          createBallpark,
+          loadCharacterLibrary,
+          preview: native,
+        });
+      }
       return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
     };
-    open().then((created) => {
-      if (abort.signal.aborted) {
-        created.dispose();
-        return;
-      }
-      scene = created;
-      setStatus({ phase: "ready", scene: created, canvas: surface });
-    }, fail);
+    const watchdog = gpu ? window.setTimeout(recover, 45_000) : undefined;
+    open().then(
+      (created) => {
+        window.clearTimeout(watchdog);
+        if (abort.signal.aborted) {
+          created.dispose();
+          return;
+        }
+        scene = created;
+        // GPU readiness includes a submitted rehearsal with the live park and cast.
+        const backend = gpu ? "WebGPU · simplified TV" : trial ? "WebGL 2 · fallback" : "WebGL 2";
+        setStatus({
+          phase: "ready",
+          scene: created,
+          canvas: surface,
+          ...(preview && { backend, recover: gpu ? recover : undefined }),
+        });
+      },
+      (error: unknown) => {
+        window.clearTimeout(watchdog);
+        if (gpu) recover();
+        else fail(error);
+      },
+    );
     return () => {
+      window.clearTimeout(watchdog);
       abort.abort();
       scene?.dispose();
       restore();
     };
-  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry]);
+  }, [
+    canvas,
+    pictured,
+    quality,
+    timeOfDay,
+    looksKey,
+    identity,
+    attendance,
+    laundry,
+    gpu,
+    trial,
+    preview,
+  ]);
 
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);
@@ -261,7 +326,13 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       }
       // Deliberate pauses, caps and background frames say nothing about the device.
       if (!document.hidden && !still && !scene.manualLow) scene.measure(seconds);
-      scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
+      try {
+        scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
+      } catch (error) {
+        if (!status.recover) throw error;
+        status.recover();
+        return;
+      }
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
     };
