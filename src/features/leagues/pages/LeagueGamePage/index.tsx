@@ -25,7 +25,6 @@ import { getDb } from "@storage/db";
 import type {
   AppShellOutletContext,
   ExhibitionGameSetup,
-  GameLocationState,
   LeagueGameLocationState,
 } from "@storage/types";
 
@@ -134,12 +133,8 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       seasonGameId,
       attendance,
       series,
-      openSave: (save) => {
-        const state: GameLocationState = { pendingLoadSave: save, pendingGameSetup: null };
-        navigate("/game", { state });
-      },
     }),
-    [navigate, leadsTo, seasonGameId, attendance, series],
+    [leadsTo, seasonGameId, attendance, series],
   );
 
   if (view.name === "loading") return <AppLoadingFallback label="Loading game…" />;

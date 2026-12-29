@@ -250,6 +250,13 @@ export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
 export const isInPark = (watching: Watching): boolean => watching === "seat" || watching === "eyes";
 
 /**
+ * Whether the big screen's shows are heard as well as seen: only in the park, and only when no
+ * announcers are talking through the break.
+ */
+export const hearsShows = (settings: BroadcastSettings): boolean =>
+  isInPark(settings.watching) && effectiveVolume(settings, "booth") === 0;
+
+/**
  * Radio can be followed without looking, as long as its voice may speak behind another app.
  * Browsers silence the device's own voice there, and at Instant pace nobody speaks at all. On the
  * radio any announcers will do, and even the park alone; in the park there is something to look at.

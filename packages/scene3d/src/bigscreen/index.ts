@@ -1,6 +1,7 @@
-import { pick, seedOf } from "../renderer/ballpark/variety";
 import type { Sponsor } from "../timeline/commercials";
+import type { ShowKind } from "../timeline/shows";
 import { drawCaps } from "./caps";
+import { drawClap } from "./clap";
 import { drawBrightwater } from "./commercials/brightwater";
 import { drawGumlark } from "./commercials/gumlark";
 import { drawKestrel } from "./commercials/kestrel";
@@ -10,18 +11,23 @@ import { drawWhistlestop } from "./commercials/whistlestop";
 import { drawYourAdHere } from "./commercials/yourAdHere";
 import { drawDerby } from "./derby";
 import { clamp } from "./ease";
-import type { ShowFrame, ShowKind } from "./types";
+import { drawMeter } from "./meter";
+import type { ShowFrame, Stage } from "./types";
 
+export { callsIn, type ScreenCall } from "./calls";
 export type { Beats } from "./commercials/types";
-export type { ShowFrame, ShowKind } from "./types";
+export type { ShowFrame } from "./types";
 
 /** The narrowest and shortest layouts the shows are drawn for. */
 const LOW = 432;
 const NARROW = 760;
 
-/** Which show a seed gets: the derby about two times in three. */
-export const showFor = (seed: string): ShowKind =>
-  pick(seedOf(seed), 0, 30) < 2 / 3 ? "derby" : "caps";
+const SHOWS: Record<ShowKind, (stage: Stage, time: number, duration: number) => void> = {
+  derby: drawDerby,
+  caps: drawCaps,
+  clap: drawClap,
+  meter: drawMeter,
+};
 
 /** Lays a stage of the shows' own units over the whole canvas and draws on it. */
 const onStage = (
@@ -45,9 +51,7 @@ export const drawShow = (g: CanvasRenderingContext2D, frame: ShowFrame): void =>
   const duration = clamp(frame.duration, 4, 60);
   const time = clamp(frame.time, 0, duration);
   onStage(g, frame, (canvas) => {
-    const stage = { ...canvas, frame };
-    if (showFor(frame.seed) === "derby") drawDerby(stage, time, duration);
-    else drawCaps(stage, time, duration);
+    SHOWS[frame.show]({ ...canvas, frame }, time, duration);
   });
 };
 

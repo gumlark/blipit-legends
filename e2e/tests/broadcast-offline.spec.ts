@@ -269,8 +269,19 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
       await expect(page.getByTestId("field-view")).toBeVisible();
       await waitForLogLines(page, 3);
       cut = false;
+      // Trying again shows that something is coming, however slow it is.
+      await context.route("**/broadcast/characters/**", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await route.continue();
+      });
+      await page.getByRole("radio", { name: /3D/ }).click({ force: true });
+      await expect(page.getByTestId("broadcast-loading")).toBeVisible({ timeout: 60_000 });
       await choose3D(page);
       await picture(page);
+      await expect(page.getByTestId("broadcast-stage")).toHaveAttribute("data-picture", "live", {
+        timeout: 60_000,
+      });
+      await expect(page.getByTestId("broadcast-loading")).toHaveCount(0);
     });
   }
 

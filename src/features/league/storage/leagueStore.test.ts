@@ -10,7 +10,9 @@ import "fake-indexeddb/auto";
 import {
   divisionsOf,
   FINAL_FORMAT,
+  finalSeriesOf,
   FOUR_TEAM_FORMAT,
+  seasonLineOf,
   seasonsOfSameLeague,
   TWO_LEAGUE_FORMAT,
 } from "@blipit/league";
@@ -22,6 +24,7 @@ import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
 
 import { autogenVersionFor } from "../autogen/generateLeagueTeams";
+import { settleSeason } from "../utils/settleSeason";
 import { makeLeagueStore } from "./leagueStore";
 import type { SeasonRecord } from "./types";
 
@@ -423,20 +426,77 @@ describe("playNextSeason", () => {
     await doc!.patch({ status, completedAt: 5 });
   };
 
-  /** A finished first season with a managed team. */
-  const playFirstSeason = async () => {
+  const startFirstSeason = async (userCustomTeamId: string) => {
     for (const id of TEAM_IDS) {
       await insertTeam(db, id, `Team ${id}`);
       await insertTeamPlayerFixtures(db, id);
     }
-    const first = await store.createSeason({
+    return store.createSeason({
       ...makeSeasonInput(TEAM_IDS),
       name: "Coast League",
-      userCustomTeamId: TEAM_IDS[3],
+      userCustomTeamId,
     });
+  };
+
+  /** A finished first season with a managed team. */
+  const playFirstSeason = async () => {
+    const first = await startFirstSeason(TEAM_IDS[3]);
     await endSeason(first.id);
     return first;
   };
+
+  it.each([
+    ["wins the final", TEAM_IDS[1]],
+    ["misses the final", TEAM_IDS[2]],
+  ])("keeps the same team in season 2 when it %s after a tie for second", async (_, followed) => {
+    const first = await startFirstSeason(followed);
+    const teams = await store.getSeasonTeams(first.id);
+    const order = TEAM_IDS.map((id) => teams.find((team) => team.customTeamId === id)!.id);
+    const [leader, champion, third] = order;
+    // Second and third draw both meetings and finish 10–2–2. Run differential decides second.
+    const runs = (team: string) => order.length - order.indexOf(team);
+    const regular = await store.getSeasonGames(first.id);
+    await db.seasonGames.bulkUpsert(
+      regular.map((game) => {
+        const { homeSeasonTeamId: home, awaySeasonTeamId: away } = game;
+        const draw = [home, away].includes(champion) && [home, away].includes(third);
+        return {
+          ...game,
+          status: "completed" as const,
+          boxscore: { homeScore: runs(home), awayScore: draw ? runs(home) : runs(away) },
+        };
+      }),
+    );
+    await settleSeason(db, first.id);
+    const final = finalSeriesOf(await store.getSeasonGames(first.id), first);
+    expect(final).toMatchObject({ higherSeed: leader, lowerSeed: champion });
+    const [awayWin, homeWin] = final!.games;
+    await store.recordResult({
+      seasonGameId: awayWin.id,
+      boxscore: { homeScore: 4, awayScore: 5 },
+    });
+    expect(await settleSeason(db, first.id)).toBe(false);
+    await expect(store.playNextSeason(first.id)).rejects.toThrow("Finish that season first");
+    await store.recordResult({
+      seasonGameId: homeWin.id,
+      boxscore: { homeScore: 5, awayScore: 2 },
+    });
+    expect(await settleSeason(db, first.id)).toBe(true);
+
+    const second = await store.playNextSeason(first.id);
+    expect(seasonLineOf(second)).toEqual({ firstSeasonId: first.id, number: 2 });
+    expect(second.userCustomTeamId).toBe(followed);
+    expect(second.championTeamId ?? null).toBeNull();
+    expect(finalSeriesOf(await store.getSeasonGames(second.id), second)).toBeNull();
+    const nextTeams = await store.getSeasonTeams(second.id);
+    const nextTeam = nextTeams.find((team) => team.customTeamId === followed);
+    expect(nextTeam).toMatchObject({ wins: 0, losses: 0, ties: 0, runDifferential: 0 });
+    expect((await db.seasons.findOne(first.id).exec())?.championTeamId).toBe(champion);
+    const previous = await store.getSeasonTeams(first.id);
+    for (const id of [champion, third]) {
+      expect(previous.find((t) => t.id === id)).toMatchObject({ wins: 10, losses: 2, ties: 2 });
+    }
+  });
 
   it("starts a new season with the same teams, managed team and length", async () => {
     const first = await playFirstSeason();

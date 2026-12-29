@@ -135,6 +135,8 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   field_creep: betweenField.fieldCreep,
   field_punch: betweenField.fieldPunch,
   field_outs: betweenField.fieldOuts,
+  field_shrug: betweenField.fieldShrug,
+  field_my_bad: betweenField.fieldMyBad,
   field_catch_chest: betweenField.fieldCatchChest,
   idle_cap: betweenField.idleCap,
   idle_hips: betweenField.idleHips,

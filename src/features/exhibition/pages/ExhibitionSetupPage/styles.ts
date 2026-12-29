@@ -67,5 +67,10 @@ export const CompactGroup = styled(FieldGroup)`
       flex: 1 1 12rem;
       min-width: 0;
     }
+
+    > p + div + p {
+      flex: 1 0 100%;
+      margin: 0;
+    }
   }
 `;
