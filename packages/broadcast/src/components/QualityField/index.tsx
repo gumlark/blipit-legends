@@ -87,8 +87,8 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         </SelectBox>
       </PictureField>
       <Note id={qualityHint}>
-        Low turns off shadows. Ultra shows the most crowd detail. Automatic picks a preset and
-        adjusts resolution for smoother play.
+        Low keeps things simple for older phones. Ultra shows the most crowd detail. Automatic picks
+        a preset, learns from how smoothly it runs and adjusts resolution for smoother play.
       </Note>
       <PictureField>
         3D resolution

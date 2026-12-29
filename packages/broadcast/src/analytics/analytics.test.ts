@@ -242,6 +242,23 @@ describe("a visit to 3D", () => {
     expect(reports("broadcast_closed")).toEqual([{ visit_seconds: 5, finished: "no" }]);
   });
 
+  it("says once when the page was put away before the picture appeared, and not after", () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const putAway = () => document.dispatchEvent(new Event("visibilitychange"));
+    leave = openVisit();
+    vi.advanceTimersByTime(15_000);
+    putAway();
+    putAway();
+    expect(reports("broadcast_left_loading")).toEqual([{ seconds: 15 }]);
+
+    hidden.mockReturnValue(false);
+    leave = openVisit();
+    visitReady();
+    hidden.mockReturnValue(true);
+    putAway();
+    expect(reports("broadcast_left_loading")).toHaveLength(1);
+  });
+
   it("counts time in the pop-out window without judging its frames", () => {
     const status = ready();
     const view = watch({ status, popOut: true });

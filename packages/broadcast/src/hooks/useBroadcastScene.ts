@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { TimeOfDay } from "@blipit/league";
-import type { QualityLevel, TeamLook } from "@blipit/scene3d/renderer/types";
+import type { TeamLook } from "@blipit/scene3d/renderer/types";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
@@ -17,6 +17,7 @@ import { rostersOf } from "../renderer/scene/rosters";
 import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
+import { PictureTrial } from "./pictureLevel";
 
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
@@ -24,14 +25,6 @@ export type SceneStatus =
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
   | { phase: "failed"; reason: string; needsUpdate?: boolean };
-
-/** Conservative on phones: heat and battery matter more than the last bit of detail. */
-export const autoQuality = (): QualityLevel => {
-  const cores = navigator.hardwareConcurrency || 4;
-  const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-  if (touch) return cores >= 6 ? "medium" : "low";
-  return cores >= 8 ? "high" : "medium";
-};
 
 /** The picture's code is on the page, so nothing needs to be fetched for it any more. */
 let arrived = false;
@@ -89,6 +82,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     if (!host) return;
     const abort = new AbortController();
     let scene: BroadcastScene | null = null;
+    const trial = new PictureTrial(quality);
     // A canvas keeps its first context for life, so every scene gets a fresh one.
     const surface = document.createElement("canvas");
     surface.setAttribute("aria-hidden", "true");
@@ -102,6 +96,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       if (abort.signal.aborted || failed) return;
       failed = true;
       appLog.error("[broadcast] 3D view unavailable:", error);
+      trial.end();
       const code = failureReason(error);
       visitFailed(code);
       setStatus({
@@ -119,8 +114,9 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       for (const side of [0, 1] as const) looks[side].fanShirts = shirts.fanShirts(game, side);
       const options = {
         canvas: surface,
-        quality: quality === "auto" ? autoQuality() : quality,
+        quality: trial.level,
         adaptive: quality === "auto",
+        trial,
         renderScale: scale.current,
         timeOfDay,
         looks,
@@ -135,7 +131,10 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         signal: abort.signal,
         onProgress: (progress: number) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
-        onContextLost: () => fail(new GraphicsLost("WebGL context lost")),
+        onContextLost: () => {
+          trial.lost();
+          fail(new GraphicsLost("WebGL context lost"));
+        },
       };
       return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
     };
@@ -145,10 +144,12 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         return;
       }
       scene = created;
+      trial.ready();
       setStatus({ phase: "ready", scene: created, canvas: surface });
     }, fail);
     return () => {
       abort.abort();
+      trial.end();
       scene?.dispose();
       restore();
     };

@@ -814,7 +814,7 @@ describe("controls", () => {
     expect(
       quality.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(quality).toHaveAccessibleDescription(/shadows.*Automatic picks a preset/);
+    expect(quality).toHaveAccessibleDescription(/older phones.*Automatic picks a preset/);
     expect(resolution).toHaveValue("100");
     expect(resolution).toHaveAccessibleDescription(/100%.*selected quality.*native resolution/);
     expect(resolution).toHaveAccessibleDescription(/selected quality.*Text stays sharp/);

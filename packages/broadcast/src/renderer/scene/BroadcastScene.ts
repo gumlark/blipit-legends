@@ -78,6 +78,8 @@ export interface SceneOptions {
   renderScale?: RenderScale;
   /** Give up some sharpness when the device falls behind. Off when the viewer chose a level. */
   adaptive: boolean;
+  /** Learns from how smoothly this picture runs which level the next one gets. */
+  trial?: { sample: (seconds: number, eased: boolean) => void };
   timeOfDay: TimeOfDay;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
@@ -603,7 +605,9 @@ export class BroadcastScene {
 
   /** Real frame durations in, resolution changes out. */
   measure(seconds: number): void {
-    if (this.options.adaptive) this.governor.sample(seconds);
+    if (!this.options.adaptive) return;
+    this.governor.sample(seconds);
+    this.options.trial?.sample(seconds, this.governor.ratio < this.pixelRatios.base);
   }
 
   stats(): { quality: QualityLevel; calls: number; triangles: number; ratio: number } {

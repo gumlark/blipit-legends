@@ -42,6 +42,10 @@ export type BroadcastEvents = {
     time_of_day: TimeOfDay;
   };
   broadcast_failed: { reason: FailureReason };
+  /** Sent when 3D is next opened: last time the page ended in front of the viewer, unannounced. */
+  broadcast_page_died: { quality: QualityLevel; stage: "loading" | "playing" };
+  /** The page was closed or put away before the picture appeared. At most once per visit. */
+  broadcast_left_loading: { seconds: number };
   /** How smoothly it ran since the previous report, measured only while it could be seen. */
   broadcast_performance: {
     quality: QualityLevel;

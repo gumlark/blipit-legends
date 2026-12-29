@@ -89,9 +89,21 @@ Combine the device query in `components/BroadcastStage` with Reduce. Reuse card,
 Radio behavior plus `BroadcastScene.setReducedMotion` for the rig, seat, eyes, crowd and
 camera streaks. This still allows tracking and focus blur. Gate camera changes on audio parity.
 
-**Resolution.** `hooks/useBroadcastScene.ts` starts Automatic at Low on a coarse pointer
+**Resolution.** `hooks/pictureLevel.ts` starts Automatic at Low on a coarse pointer
 below six logical cores, Medium at six or more. Other devices start at Medium below eight,
-High otherwise. Only Automatic adapts. Changing quality rebuilds the scene. Changes to
+High otherwise. Then it goes by what the device showed, from the next time 3D opens and
+never in the middle of a game:
+
+- Browsers on iPhones and iPads report 4 cores for anything below 8, so every iPhone starts
+  at Low. After a full minute there at 50 fps or more, at full resolution, it gets Medium.
+- A minute below 27 fps, after `FrameGovernor` has done what it can, bars that level for 30
+  days, on every device. So do lost graphics in front of the viewer and a page that died, on
+  phones and tablets only.
+- What was learned is in `localStorage`, under `broadcastPictureLevel`. Its `open` entry is
+  there only while the picture is in front of the viewer; if it is still there when 3D is
+  next opened, the page died.
+
+Only Automatic adapts. Changing quality rebuilds the scene. Changes to
 scale, zoom, display or orientation must update the limits and redraw in place, even
 when paused.
 

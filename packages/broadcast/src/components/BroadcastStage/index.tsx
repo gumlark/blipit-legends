@@ -25,9 +25,10 @@ import { useFloatingWindow } from "../../floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "../../highlights/bestPlays";
 import { buildReel } from "../../highlights/buildReel";
 import { scorebugThen } from "../../highlights/describe";
+import { autoQuality } from "../../hooks/pictureLevel";
 import { radioMix } from "../../hooks/radioMix";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
-import { autoQuality, useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
+import { useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import { useFreshPlays } from "../../hooks/useFreshPlays";
 import { useHeldBack } from "../../hooks/useHeldBack";
@@ -600,7 +601,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             picture={
               status.phase === "ready"
                 ? {
-                    autoLevel: autoQuality(),
+                    // What was learned during this game counts for the next picture.
+                    autoLevel:
+                      settings.quality === "auto" ? status.scene.stats().quality : autoQuality(),
                     size: () => status.scene.drawingSize(),
                     onResetView: () => status.scene.resetFreeView(),
                   }

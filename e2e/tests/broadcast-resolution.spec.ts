@@ -1,6 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { SOFTWARE_3D, stage, startGameViaPlayBall, waitForPicture } from "../utils/helpers";
+import {
+  enter3D,
+  SOFTWARE_3D,
+  stage,
+  startGameViaPlayBall,
+  waitForPicture,
+} from "../utils/helpers";
 
 test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
@@ -46,7 +52,9 @@ for (const phone of [false, true]) {
       const control = panel.getByRole("combobox", { name: "3D resolution" });
       await expect(control).toHaveValue("100");
       await expect(control).toHaveAccessibleDescription(/100%.*preset.*native resolution/);
-      await expect(panel.getByLabel("Graphics quality")).toHaveAccessibleDescription(/shadows/);
+      await expect(panel.getByLabel("Graphics quality")).toHaveAccessibleDescription(
+        /older phones/,
+      );
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeInViewport();
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -111,3 +119,33 @@ for (const phone of [false, true]) {
     });
   });
 }
+
+test.describe("a phone on Automatic", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("draws a lighter picture after the page died under a richer one @desktop-only", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 });
+    });
+    await enter3D(page, { quality: "auto" });
+    const open = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem("broadcastPictureLevel") ?? "{}").open);
+    await startGameViaPlayBall(page);
+    await waitForPicture(page);
+    const playing = { level: "medium", stage: "playing" };
+    expect(await open()).toEqual(playing);
+
+    await page.goto("/");
+    expect(await open()).toBeUndefined();
+
+    // What a page that ran out of memory leaves behind.
+    await page.evaluate((open) => {
+      localStorage.setItem("broadcastPictureLevel", JSON.stringify({ open }));
+    }, playing);
+    await page.goBack();
+    await waitForPicture(page);
+    expect(await open()).toEqual({ level: "low", stage: "playing" });
+  });
+});

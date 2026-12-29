@@ -38,7 +38,6 @@ vi.mock("../../hooks/useBroadcastSound", () => ({
   })),
 }));
 vi.mock("../../hooks/useBroadcastScene", () => ({
-  autoQuality: () => "low",
   useBroadcastLoop: vi.fn(),
   useBroadcastScene: vi.fn(),
 }));
@@ -83,6 +82,7 @@ beforeEach(() => {
       hearScreen,
       resize: vi.fn(),
       drawingSize: () => null,
+      stats: () => ({ quality: "low" }),
       react: vi.fn(),
       keepTime: vi.fn(),
     },

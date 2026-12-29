@@ -8,6 +8,7 @@ let openedAt: number | null = null;
 let timer: number | undefined;
 let counted = false;
 let finished = false;
+let loading = false;
 
 /** Something worth reporting happened, so this is a visit however short it was. */
 const count = (): void => {
@@ -16,8 +17,18 @@ const count = (): void => {
   counted = true;
 };
 
+/** A slow download and a page that died look the same from outside, so say which one it was. */
+const leftWhileLoading = (): void => {
+  if (!loading || !document.hidden || openedAt === null) return;
+  loading = false;
+  count();
+  track("broadcast_left_loading", { seconds: Math.round((performance.now() - openedAt) / 1000) });
+};
+
 const close = (): void => {
   window.clearTimeout(timer);
+  document.removeEventListener("visibilitychange", leftWhileLoading);
+  loading = false;
   const start = openedAt;
   openedAt = null;
   if (!counted || start === null) return;
@@ -34,18 +45,22 @@ export const openVisit = (): (() => void) => {
   openedAt = performance.now();
   counted = false;
   finished = false;
+  loading = true;
+  document.addEventListener("visibilitychange", leftWhileLoading);
   timer = window.setTimeout(count, COUNTS_AFTER_MS);
   return close;
 };
 
 /** The picture appeared. Returns the seconds since 3D was asked for. */
 export const visitReady = (): number => {
+  loading = false;
   if (openedAt === null) return 0;
   count();
   return (performance.now() - openedAt) / 1000;
 };
 
 export const visitFailed = (reason: FailureReason): void => {
+  loading = false;
   if (openedAt === null) return;
   count();
   track("broadcast_failed", { reason });
