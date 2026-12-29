@@ -58,7 +58,7 @@ describe("a new release", () => {
     version: "1.2.0",
     isHotfix: false,
     released: ["1.0.0", "1.1.0"],
-    branches: ["release/1.1.0-back"],
+    branches: ["release/1.1.0", "release/1.1.0-back"],
     changelog: `# Changelog\n\n${told("1.1.0", "1.0.0")}`,
   };
 

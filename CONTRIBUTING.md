@@ -145,6 +145,8 @@ Don't revert a release pull request, since its number is used. Revert the change
 4. Run Release on `master` with the branch's name. It goes live once the checks have passed and the owner has approved.
 5. Release opens the pull request `release/<version>-back`. Close and reopen it to start its checks, then merge it. It brings the version and the changelog, and deletes the notes that players have read. The next release is refused until then.
 
+A second hotfix can go live before the first is back, but its way back fails until the first one's is merged; then run that job again. A normal release that was open meanwhile has to take `master` in after that merge.
+
 Cut release stops when a commit doesn't fit what is live, and names the files. Then a person or a thread does step 2:
 
 - On a branch from the live tag, `git cherry-pick -x` each commit and solve the conflict without weakening a test.

@@ -245,14 +245,18 @@ export const problemsCutting = (cut: Cut): string[] => {
   const own = `release/${version}`;
   if (released.includes(version))
     problems.push(`${version} is out already, and a number is never used again.`);
-  if (branches.includes(own))
+  else if (branches.includes(own))
     problems.push(`${own} exists already. Go on with it, or close its pull request and delete it.`);
   if (isHotfix) return problems;
   if (newest && !releaseLines(changelog, newest))
     problems.push(
       `${newest} is out, but master doesn't have it yet. Merge the pull request of ${backBranch(newest)} first.`,
     );
-  const others = branches.filter((name) => name !== own && VERSION.test(name.slice(8)));
+  // A hotfix has no pull request, so nothing deletes its branch once it is out.
+  const others = branches.filter((name) => {
+    const other = name.slice("release/".length);
+    return name !== own && VERSION.test(other) && !released.includes(other);
+  });
   if (others.length > 0)
     problems.push(`Another release is under way: ${others.join()}. Finish it or delete it first.`);
   return problems;
