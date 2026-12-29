@@ -3,8 +3,8 @@ import { RUBBER } from "./geometry";
 import { groundHeight } from "./ground";
 import { openSide } from "./practiceNets";
 
-/** Metres. A wire basket on legs, as high as a hand that hangs, so that nobody bends for a ball. */
-export const BASKET = { half: 0.17, floor: 0.7, rim: 0.94, holds: 24 } as const;
+/** Metres. A wire basket on legs, low enough to be seen under the rail of the screen, and high enough for a hand. */
+export const BASKET = { half: 0.19, floor: 0.46, rim: 0.72, holds: 24 } as const;
 
 /** A ball in it or beside it, with its turn as a quaternion. */
 export interface LooseBall {

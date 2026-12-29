@@ -104,7 +104,7 @@ const addBasket = (steel: MeshBuilder, arm: "L" | "R"): void => {
   });
 };
 
-const BALL = 0.0366;
+const BALL = 0.0368;
 const createBalls = () => {
   const geometry = new IcosahedronGeometry(BALL, 2);
   const paint = new MeshStandardMaterial({ color: "#efeae0", roughness: 0.6 });
@@ -218,7 +218,7 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   const { cones, mark, dispose } = createCones();
   const pile = createBalls();
   const timing = createTimingFrame();
-  group.add(frame, sheet, cones, pile.balls, timing.group);
+  group.add(frame, sheet, cones, timing.group, pile.balls);
   return {
     group,
     mark,

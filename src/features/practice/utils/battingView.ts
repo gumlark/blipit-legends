@@ -1,12 +1,13 @@
 import type { CameraView } from "@blipit/broadcast/renderer/scene/BroadcastScene";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 
 /** Which side of the plate the hitter stands on; a right-handed one on the lower side of x. */
 export const standsOf = ({ actors }: PlayScript): 1 | -1 => {
   const batter = actors.find(({ role }) => role === "batter");
-  return batter && sampleRoot(batter, 0).at[0] < 0 ? -1 : 1;
+  // Where they stand right now may still be on the way to the box.
+  const side = batter?.segments.find(({ params }) => params?.side)?.params?.side;
+  return side === "L" ? 1 : -1;
 };
 
 /** Behind the plate and a little to the open side of the hitter, who stays in the picture. */
@@ -72,5 +73,32 @@ export const lookAfter = (
     to: minus(flown, times(way, -1)),
     fov: view.fov + (CHASES - view.fov) * share(FLIES),
     shift: (view.shift ?? 0) * (1 - share(FLIES)),
+  };
+};
+
+/** Seconds that the camera takes from a ball it followed back to the plate. */
+export const RETURNS = 1.6;
+/** Metres that it goes up on the way at most, over the pitcher and his screen. */
+const RISES = 7;
+
+/** On the way back to the hitter, `since` seconds after it left. It starts and stops gently. */
+export const comeBack = (from: CameraView, still: CameraView, since: number): CameraView => {
+  const share = Math.min(1, since / RETURNS);
+  if (share === 1) return still;
+  const k = share * share * share * (share * (share * 6 - 15) + 10);
+  const [x, y, z] = mix(from.at, still.at, k);
+  const metres = lengthOf(minus(from.at, still.at));
+  const rise = Math.min(RISES, metres * 0.2) * Math.sin(Math.PI * k) ** 2;
+  // As far ahead as each other, so that the picture turns as evenly as it moves.
+  const ahead = ({ at, to }: CameraView) => {
+    const way = minus(to, at);
+    return times(way, 1 / lengthOf(way));
+  };
+  const way = mix(ahead(from), ahead(still), k);
+  return {
+    at: [x, y + rise, z],
+    to: [x + way[0], y + rise + way[1], z + way[2]],
+    fov: from.fov + (still.fov - from.fov) * k,
+    shift: (from.shift ?? 0) + ((still.shift ?? 0) - (from.shift ?? 0)) * k,
   };
 };

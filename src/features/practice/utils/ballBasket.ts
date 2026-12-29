@@ -22,8 +22,11 @@ export interface BallBasket {
 const STEP = 1 / 120;
 /** Seconds of falling at most before the first picture. */
 const SETTLES = 3;
-const RADIUS = 0.0366;
-const MASS = 0.145;
+/** Its surface is multiplied by that of what it touches, so every surface has its own share. */
+const BASEBALL = { radius: 0.0368, mass: 0.145, friction: 1, bounce: 0.55 } as const;
+const GRASS = { friction: 0.4, bounce: 0.73 } as const;
+/** Nobody has measured one. These look right. */
+const WIRE = { friction: 0.3, bounce: 0.5 } as const;
 const GRAVITY = 9.81;
 const WALL = 0.02;
 /** From one ball thrown in to the next, and how long each is in the air, in seconds. */
@@ -41,15 +44,20 @@ export const createBasket = (
   const { half, floor, rim, holds } = BASKET;
   const world = new rapier.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = STEP;
-  const wall = (size: Vec3, at: Vec3) =>
+  const wall = (
+    size: Vec3,
+    at: Vec3,
+    { friction, bounce }: { friction: number; bounce: number } = WIRE,
+  ) =>
     world.createCollider(
       rapier.ColliderDesc.cuboid(...size)
         .setTranslation(...at)
-        .setFriction(0.6),
+        .setFriction(friction)
+        .setRestitution(bounce),
     );
   const [tall, middle] = [(rim - floor) / 2, ground + (floor + rim) / 2];
   wall([half + WALL, WALL, half + WALL], [x, ground + floor - WALL, z]);
-  wall([5, 0.1, 25], [x, ground - 0.1, z]);
+  wall([5, 0.1, 25], [x, ground - 0.1, z], GRASS);
   for (const side of [-1, 1]) {
     wall([WALL, tall, half + WALL], [x + side * (half + WALL), middle, z]);
     wall([half + WALL, tall, WALL], [x, middle, z + side * (half + WALL)]);
@@ -65,11 +73,19 @@ export const createBasket = (
         .setTranslation(...at)
         .setLinvel(...speed)
         .setAngvel({ x: bodies.length % 5, y: 2, z: bodies.length % 3 })
-        .setAngularDamping(1.5)
         .setCcdEnabled(true),
     );
-    const shape = rapier.ColliderDesc.ball(RADIUS).setMass(MASS).setRestitution(0.25);
-    world.createCollider(shape.setFriction(0.6), body);
+    const { radius, mass, friction, bounce } = BASEBALL;
+    const { Multiply } = rapier.CoefficientCombineRule;
+    world.createCollider(
+      rapier.ColliderDesc.ball(radius)
+        .setMass(mass)
+        .setFriction(friction)
+        .setFrictionCombineRule(Multiply)
+        .setRestitution(bounce)
+        .setRestitutionCombineRule(Multiply),
+      body,
+    );
     bodies.push(body);
     isStill = false;
   };

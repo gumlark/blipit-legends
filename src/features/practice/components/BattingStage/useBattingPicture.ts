@@ -8,7 +8,7 @@ import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 
 import { type BallBasket, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
-import { battingView, lookAfter, standsOf } from "../../utils/battingView";
+import { battingView, comeBack, lookAfter, RETURNS, standsOf } from "../../utils/battingView";
 
 /** Longer than this between two pictures and the pitch waited for the device. */
 const LONGEST_FRAME = 0.1;
@@ -76,6 +76,8 @@ export const useBattingPicture = (options: Options) => {
     };
     let drawnFor: BallBasket | null = null;
     let looking: ReturnType<typeof battingView> | null = null;
+    /** From where the camera is on its way back, and for how long. */
+    let returning: { from: ReturnType<typeof battingView>; since: number } | null = null;
 
     const helpWith = (script: PlayScript): ZoneHelp | null => {
       const { box: hasBox, timing, isFaint } = latest.current.help;
@@ -100,6 +102,12 @@ export const useBattingPicture = (options: Options) => {
       const follows =
         latest.current.follows && hitAt !== null && !round.picture.stop && time > hitAt;
       const ball = follows ? sampleBall(script, time) : null;
+      if (!ball && returning) {
+        returning.since += seconds;
+        const { from, since } = returning;
+        if (since >= RETURNS) returning = null;
+        return (looking = comeBack(from, still, since));
+      }
       if (!ball) return (looking = still);
       return (looking = lookAfter(looking ?? still, { ball, seconds, since: time - hitAt! }));
     };
@@ -123,6 +131,7 @@ export const useBattingPicture = (options: Options) => {
         rest = round.isOver ? rest + seconds : 0;
         if (rest > BETWEEN) {
           rest = 0;
+          if (looking && latest.current.follows) returning = { from: looking, since: 0 };
           round.next();
           tells = round.time + STAYS;
           if (basket.current?.left === 0) basket.current.refill();

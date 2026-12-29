@@ -92,7 +92,7 @@ describe("from one pitch to the next", () => {
 
   it("doesn't take long, and goes on without a pitcher from before", () => {
     const { begins, pitch } = followOn(letGo(2), { script: letGo(1).script, time: 11 });
-    expect(pitch.release - begins).toBeLessThan(3.8);
+    expect(pitch.release - begins).toBeLessThan(4.1);
     const first = followOn(letGo(1), null);
     expect(first.pitch.release - first.begins).toBeCloseTo(2);
     expect(sampleActor(actorOf(first.pitch, "P"), first.begins).root.at[1]).toBeCloseTo(-18.44, 1);

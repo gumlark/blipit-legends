@@ -16,7 +16,7 @@ it("holds a pile of balls that lie on each other and don't run into each other",
   expect(basket.balls.every(isIn)).toBe(true);
   const heights = basket.balls.map(({ at }) => at[1] - ground);
   expect(Math.max(...heights)).toBeLessThan(BASKET.rim);
-  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.05);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.04);
   for (const [i, a] of basket.balls.entries())
     for (const b of basket.balls.slice(i + 1))
       expect(Math.hypot(...a.at.map((v, n) => v - b.at[n]!))).toBeGreaterThan(0.068);

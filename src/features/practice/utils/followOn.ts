@@ -3,7 +3,7 @@ import { BASKET, basketSpot } from "@blipit/scene3d/field/ballBasket";
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { RUBBER } from "@blipit/scene3d/field/geometry";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
-import { getMotionExit, getMotionInfo } from "@blipit/scene3d/motion";
+import { BLEND_SECONDS, getMotionExit, getMotionInfo } from "@blipit/scene3d/motion";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type {
   ActorRole,
@@ -37,7 +37,7 @@ const IN_GLOVE = 1.95;
 const WINDUP = 2;
 const STANDS_IN = 2.7;
 /** Seconds for the steps back up the mound, and before them. */
-const STEPS_BACK = 1.3;
+const STEPS_BACK = 1.6;
 const PAUSES = 0.1;
 /** Seconds that a hand needs into the basket and out again, each. */
 const REACHES = 0.5;
@@ -48,21 +48,29 @@ const actorOf = ({ actors }: PlayScript, role: ActorRole) =>
   actors.find((track) => track.role === role);
 
 /** What somebody was doing, by the clock of the next pitch. Only the end of it is still needed. */
-const endOf = (track: ActorTrack, { time, begins }: { time: number; begins: number }) => {
-  const by = begins - time;
+const endOf = (
+  track: ActorTrack,
+  { left, begins, stays = 0 }: { left: number; begins: number; stays?: number },
+) => {
+  // Rounded, so that the end of a movement and the step it leaves stay at the same moment.
+  const on = (t: number) => (Math.abs(t) < 1e5 ? Math.round((t + begins - left) * 1e6) / 1e6 : t);
+  const time = left + stays;
   const until = <T extends { t: number }>(keys: T[]) =>
-    keys.filter(({ t }) => t <= time && t > time - 3).map((key) => ({ ...key, t: key.t + by }));
+    keys.filter(({ t }) => t <= time && t > time - 3).map((key) => ({ ...key, t: on(key.t) }));
   const { at, yaw } = sampleRoot(track, time);
+  const { at: was, yaw: faced } = sampleRoot(track, time - 3);
+  const first = { at: was, yaw: faced };
   return {
-    here: { t: begins, at, yaw },
-    path: until(track.path),
+    here: { t: begins + stays, at, yaw },
+    // Where it began too: a step at the very first key would not be seen as one.
+    path: [{ ...first, t: begins - left + time - 3 }, ...until(track.path)],
     segments: track.segments
       .filter(({ t0, t1 }) => t0 < time && t1 > time - 3)
-      .map((segment) => ({ ...segment, t0: segment.t0 + by, t1: segment.t1 + by })),
+      .map((segment) => ({ ...segment, t0: on(segment.t0), t1: on(segment.t1) })),
     reaches: until(track.reaches),
     ballInHand: (track.ballInHand ?? [])
       .filter(([from]) => from < time)
-      .map(([from, to, grip]) => [from + by, Math.min(to + by, begins), grip] as const),
+      .map(([from, to, grip]) => [on(from), Math.min(on(to), begins + stays), grip] as const),
   };
 };
 
@@ -118,7 +126,7 @@ const pitcherAgain = (
   const takes = release - TAKES;
   const [x, y, z] = basketSpot(arm);
   const reach = { t: takes, hand: "throwing", target: [x, y + BASKET.rim, z] as Vec3, ease: REACHES } as const; // prettier-ignore
-  const from = last && { ...last.here, t: begins + PAUSES };
+  const from = last?.here;
   const back = from && stepsTo(next, { from, to: RUBBER, yaw: toBasket });
   const stand = { motion: "stand", offset: 0, params } as const;
   const set = next.segments.findLast(({ motion }) => motion === "pitch_set");
@@ -126,7 +134,7 @@ const pitcherAgain = (
   return {
     ...next,
     path: [
-      ...(last && back ? [...last.path, last.here, { ...last.here, t: from.t }, ...back.path] : []),
+      ...(last && back ? [...last.path, last.here, ...back.path] : []),
       { t: back?.end ?? begins, at: RUBBER, yaw: toBasket },
       { t: takes + 0.1, at: RUBBER, yaw: toBasket },
       { t: release - IN_GLOVE + 0.1, at: RUBBER, yaw: 0 },
@@ -195,19 +203,22 @@ const ballFrom = (
 export const followOn = (pitch: LivePitch, left: LeftAt | null, waits = 0): Follows => {
   const { release, script } = pitch;
   const takes = release - TAKES;
-  const lastOf = (role: ActorRole, begins: number) => {
+  const lastOf = (role: ActorRole, begins: number, stays = 0) => {
     const before = left && actorOf(left.script, role);
     const now = actorOf(script, role);
     const isSame = before?.playerId === now?.playerId && before?.throws === now?.throws;
-    return before && isSame ? endOf(before, { time: left.time, begins }) : null;
+    return before && isSame ? endOf(before, { left: left.time, begins, stays }) : null;
   };
   const isSamePitcher = lastOf("P", 0) !== null;
+  // Somebody who taps early leaves him in the middle of his follow-through, which he finishes first.
+  const thrown = left && actorOf(left.script, "P")?.segments.findLast(({ motion }) => motion === "pitch_windup"); // prettier-ignore
+  const pauses = Math.max(PAUSES, thrown ? thrown.t1 + BLEND_SECONDS - left.time : 0);
   // The first one of all has his ball already, so that nobody waits for the start.
   if (!left) return { pitch, begins: Math.max(0, release - WINDUP), takes: 0 };
-  const begins = takes - waits - (isSamePitcher ? STEPS_BACK + PAUSES : REACHES);
+  const begins = takes - waits - (isSamePitcher ? STEPS_BACK + pauses : REACHES);
   const actors = script.actors.map((track) => {
     if (track.role === "P")
-      return pitcherAgain(track, { last: lastOf("P", begins), begins, release });
+      return pitcherAgain(track, { last: lastOf("P", begins, pauses), begins, release });
     const last = track.role === "batter" ? lastOf("batter", begins) : null;
     return last ? batterAgain(track, { last, release }) : track;
   });
