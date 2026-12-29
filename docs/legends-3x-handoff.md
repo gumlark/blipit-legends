@@ -62,9 +62,13 @@ Legends keeps host mapping, route templates, names and ID redaction, baseball ev
 
 ### Audio follow-up outside #643
 
-[Draft #646](https://github.com/gumlark/blipit-legends/pull/646) targets master. The audio lead synced `codex/radio-jim-three-takes` with 18ceaddd9 at [3b11ef146](https://github.com/gumlark/blipit-legends/pull/646/commits/3b11ef1467e305ccfc5aafe31b146a8ee3b642f0), keeping both README sections. GitHub reports a clean merge. The 12-file change adds 18 Jim scripts, six each before, during and after games, plus the [resumable recording plan](https://github.com/gumlark/blipit-legends/blob/3b11ef1467e305ccfc5aafe31b146a8ee3b642f0/scripts/broadcast/voices/recorded/README.md). The lead reports 111 Vitest checks across seven files and 15 Python checks passed on that head. Check hosted CI separately. Regenerate the catalog after Jim’s three passes to avoid duplicate work. Keep raw audio outside Git.
+[Draft #646](https://github.com/gumlark/blipit-legends/pull/646) targets master. The audio lead synced `codex/radio-jim-three-takes` with 18ceaddd9 at [3b11ef146](https://github.com/gumlark/blipit-legends/pull/646/commits/3b11ef1467e305ccfc5aafe31b146a8ee3b642f0), keeping both README sections. The draft was mergeable at that head. The 12-file change adds 18 Jim scripts, six each before, during and after games, plus the [resumable recording plan](https://github.com/gumlark/blipit-legends/blob/3b11ef1467e305ccfc5aafe31b146a8ee3b642f0/scripts/broadcast/voices/recorded/README.md). The lead reports 111 Vitest checks across seven files and 15 Python checks passed on that head. The latest [description check](https://github.com/gumlark/blipit-legends/actions/runs/52448589616/job/162248828349) passed after two failures. [Hosted CI](https://github.com/gumlark/blipit-legends/actions/runs/52448485578) was running at 04:30 UTC. Verify the final result. Regenerate the catalog after Jim’s three passes to avoid duplicate work. Keep raw audio outside Git.
 
 The first guarded one-scene VibeVoice trial stopped after 70 seconds. Available Windows commit fell from 7,792 to 4,754 MiB in one allocation, crossing the 5 GiB floor while physical memory stayed above 9 GiB. The process exited, memory recovered and no WAV was saved. The allocation site is unconfirmed. Check loading, precision conversion and the first generation step in `scripts/broadcast/voices/recorded/batch.py`. Account for sudden allocations when setting the launch margin. Verify a single usable scene, peak memory and elapsed time before planning a longer run. Do not promise overnight completion from this attempt.
+
+**Startup check on Dec 29, 04:30 UTC.** The initial test had no worker log. A standard-library check verified both output streams and the 2,048 MiB process limit. The logged follow-up stopped before CUDA initialization. After library imports and processor setup, free RAM was 10,945 MiB against 11,500 required. Windows commit headroom was 13,640 MiB against 14,400 required. Free GPU memory met its threshold at 10,542 MiB. No model weights were loaded. This identifies the follow-up stop only. The earlier 70-second drop remains unexplained.
+
+**Next safe step.** See [#646 testing and risks](https://github.com/gumlark/blipit-legends/pull/646#risks). Account for startup costs when checking available memory before launch. The observed shortfalls of 555 MiB RAM and 760 MiB commit apply only to reaching the next check. They do not establish safe capacity to load or record. Keep the limits and reserve the PC exclusively before any further test. Leave Claude and other applications alone.
 
 #### Jim and Walt on air
 
@@ -81,7 +85,9 @@ In a 283-event Realistic simulation (seed 4, 7–0), five of 18 proposed lines w
 
 #### Recording queue
 
-Zero new recordings so far. Three total performances per line require 3,873 more takes from this base, including 3,572 for Walt, 247 for existing Jim lines and 54 for the new ones. The owner requested an overnight attempt, Radio first. Keep generation paused until a lower-peak plan and an exclusive slot are agreed. Verify the offline starter and optional audio budgets before scaling.
+No new recordings have been accepted on 3b11ef146. Three total performances per line require 3,873 more takes, including 3,572 for Walt, 247 for existing Jim lines and 54 for the new ones. Prioritize Radio. Keep generation paused until a lower-peak plan and an exclusive slot are agreed. Verify the offline starter and optional audio budgets before scaling.
+
+For each batch, review the cuts and import approved recordings with `scripts/broadcast/voices/recorded/import_reviewed.py`. Check the dry run and hashes before `--apply`. Run `test_recorded.py`, the broadcast package’s recorded booth tests and a playback check. Avoid `publish.py`, which rebuilds the folder. Push the accepted MP3s and matching `public/broadcast/booth/manifest.json` together in one commit to #646. Update the draft’s remaining counts, tests and blockers, then record the checkpoint here.
 
 ## Physics investigation
 
