@@ -42,7 +42,9 @@ export type ActorRole =
   | "ump_plate"
   | "ump_first"
   | "ump_second"
-  | "ump_third";
+  | "ump_third"
+  /** The grounds crew, who belong to neither side. */
+  | `crew_${number}`;
 
 export interface PathKey {
   t: number;
@@ -104,6 +106,8 @@ export interface ActorTrack {
     head: "cap" | "helmet" | "mask";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
+    /** What somebody of the grounds crew works with. */
+    tool?: "mat" | "hose" | "cart" | "stencil";
     /** Bat is in hand until this time; undefined = never holds one. */
     batUntil?: number;
   };
@@ -313,6 +317,17 @@ export type PlayFacts = { seq: number; battingTeam: 0 | 1 } & (
   | { kind: "pitching_change" | "pinch_hitter" | "pinch_runner"; outId: string }
 );
 
+/**
+ * What the grounds crew is doing: getting the infield ready before the game, or dragging it in a
+ * break. A stretch leaves time to go farther round. `since` is when they set off, in the script's
+ * time, and may be long before it; `half` is the one they are getting the field ready for.
+ */
+export interface Fieldwork {
+  kind: "setup" | "drag" | "stretch";
+  since: number;
+  half: number;
+}
+
 export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   event: Event;
   /** Seconds at natural speed. */
@@ -333,6 +348,7 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
+  fieldwork?: Fieldwork;
   /** From a seat: somebody is not where the last play left them, so time has passed in between. */
   skips?: boolean;
   /** Only before the first pitch: what is up on the screen from when on. */

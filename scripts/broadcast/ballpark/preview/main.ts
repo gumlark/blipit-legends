@@ -5,6 +5,7 @@ import { createBallpark } from "@blipit/scene3d/renderer/ballpark";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import type {
   Ballpark,
+  ParkWeather,
   QualityLevel,
   ScoreboardFeed,
   TimeOfDay,
@@ -85,6 +86,7 @@ const api = {
     identity: string,
     /** How full the park is, as in a league game. Left out for an exhibition. */
     share?: number,
+    weather?: ParkWeather,
   ): Promise<number> {
     const start = performance.now();
     park = await createBallpark({
@@ -93,6 +95,7 @@ const api = {
       quality,
       timeOfDay,
       identity,
+      weather,
       attendance: share === undefined ? undefined : { share, seed: 9 },
       baseUrl: "/",
       teams: [look("#1f4e8c", "#f2b632", "HAR", false), look("#a3262e", "#f4efe4", "OAK", true)],

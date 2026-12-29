@@ -23,6 +23,20 @@ This repository is `gumlark/blipit-legends`. All agent-routing guidance, custom 
 | PM knowledge map                                                | [`docs/agent/pm-agent-knowledge-map.md`](docs/agent/pm-agent-knowledge-map.md)        |
 | Copilot surface notes (PR vs CLI vs cloud-agent)                | [`docs/copilot-bmad-review.md`](docs/copilot-bmad-review.md)                          |
 
+## Small releases
+
+Players get improvements in small steps, often, not in one large release. This holds for every agent, whatever tool it runs in.
+
+- One topic per pull request, small enough to review in one sitting. Split a large story into pieces that each work on their own.
+- Keep `master` fit to release at any time. Merge unfinished work only while players can't reach it: behind a switch that is off, or not connected to a screen yet. Say in the pull request what is still hidden, and take the switch out once the work is done.
+- As soon as something useful to players is on staging and works there, offer the owner a release. Don't wait for the next piece. Before merging more, look at the notes in `.changes/`: if they fill more than one short screen, a release comes first.
+- A batch exists to save checks, not to collect features. Merge it when its first pieces are ready, and leave out what isn't.
+- Work that changes how saves are stored gets a release to itself where possible, because an older version can't be put back after it.
+
+Agents offer a release and, when the owner wants it, prepare it. Only the owner decides that it goes live. Nobody is asked again after a release pull request is merged: it goes live once the checks have passed. So starting Cut release, merging a release pull request, running the Release workflow or moving `production` needs the owner's yes for that very release.
+
+A release is cut from `master` by the "Cut release" workflow on GitHub. Never raise the version in a feature pull request. The few cases for `yarn release` by hand are under "Versioning" in [`CONTRIBUTING.md`](CONTRIBUTING.md#versioning).
+
 ## Drafts and GitHub's checks
 
 GitHub runs a limited number of jobs at once, shared by several repositories.

@@ -64,7 +64,13 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       const identity = createIdentity(spec, own ? look : borrow(look));
       const character = createCharacter(
         assets,
-        { spec, identity, team: teamMarks.of(spec.look), painted, barber },
+        {
+          spec,
+          identity,
+          team: teamMarks.of(spec.kind === "crew" ? null : spec.look),
+          painted,
+          barber,
+        },
         options.quality,
       );
       if (!own) character.outdated = () => assets.faces.has(look.face);

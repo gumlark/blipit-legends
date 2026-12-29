@@ -9,6 +9,7 @@ import { type Focus, focusFor } from "@blipit/scene3d/renderer/finish/focus";
 import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { CrewGear } from "@blipit/scene3d/renderer/scene/CrewGear";
 import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
 import { NEAR, nearPlaneOf } from "@blipit/scene3d/renderer/scene/nearPlane";
 import { PortraitCamera } from "@blipit/scene3d/renderer/scene/PortraitCamera";
@@ -23,6 +24,7 @@ import type {
   CharacterLibrary,
   CreateBallpark,
   LoadCharacterLibrary,
+  ParkWeather,
   QualityLevel,
   ScoreboardFeed,
   TeamLook,
@@ -50,6 +52,7 @@ import type { RenderScale } from "../../components/settings";
 import { GraphicsLost } from "../../downloadProblem";
 import { LOADED } from "../../loading";
 import { gateOpen } from "../../timeline/bullpen";
+import { groundCareAt } from "../../timeline/groundCare";
 import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
 import { ActorPool, SETTING_UP } from "./ActorPool";
@@ -84,6 +87,8 @@ export interface SceneOptions {
   looks: readonly [TeamLook, TeamLook];
   identity: string;
   attendance?: Attendance;
+  /** When the picture opens; see `setWeather`. */
+  weather?: ParkWeather | null;
   /** Who may appear for each side. */
   rosters?: readonly TeamRoster[];
   baseUrl: string;
@@ -139,6 +144,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
+  private readonly gear: CrewGear;
   private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -203,6 +209,7 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene, options.playerLooks);
+    this.gear = new CrewGear(scene);
     this.zone = new ZoneView(scene, {
       strike: theme.colors.bsoStrike,
       ball: theme.colors.bsoBall,
@@ -298,6 +305,7 @@ export class BroadcastScene {
           teams,
           identity,
           attendance: options.attendance,
+          weather: options.weather,
           baseUrl,
           drawFieldLogo,
           signal,
@@ -465,6 +473,12 @@ export class BroadcastScene {
     return this.park.setScoreboard(feed);
   }
 
+  /** The weather at the moment on screen, or null for a game without any. */
+  setWeather(weather: ParkWeather | null): void {
+    this.invalidate();
+    this.park.setWeather(weather);
+  }
+
   /** See `Ballpark.hearScreen`. */
   hearScreen(listener: Parameters<Ballpark["hearScreen"]>[0]): void {
     this.park.hearScreen(listener);
@@ -540,6 +554,7 @@ export class BroadcastScene {
       const half = (inning - 1) * 2 + atBat;
       this.park.turnSign(half);
       this.park.setPlayed(half + Math.min(outs, 2) / 3);
+      this.park.tendGround(groundCareAt(frame.script, frame.time));
       // A lens easing back to its subject can still be moving when pause is pressed.
       const before =
         dt === 0 && !this.interactive && !this.free ? this.camera.matrixWorld.clone() : null;
@@ -604,6 +619,7 @@ export class BroadcastScene {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
+    this.gear.update(script.actors, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
       const turned = () => sampleBallTurn(script, ball, time);
@@ -648,6 +664,7 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
+    this.gear.dispose();
     this.zone.dispose();
     this.finish?.dispose();
     this.library.dispose();

@@ -29,6 +29,7 @@ const { holdClips, speakers } = vi.hoisted(() => {
   };
   return { holdClips, speakers };
 });
+const setWeather = vi.hoisted(() => vi.fn());
 const played = vi.hoisted(() => ({ events: [] as PlayEvent[] }));
 const setScoreboard = vi.hoisted(() => vi.fn((_: object) => false));
 
@@ -88,6 +89,7 @@ beforeEach(() => {
   const scene = {
     ...{
       setScoreboard,
+      setWeather,
       hearScreen,
       resize: vi.fn(),
       drawingSize: () => null,
@@ -176,6 +178,17 @@ it("leaves the TV booth and PA at the saved levels with Radio muted", async () =
   const { settings } = vi.mocked(useBroadcastSound).mock.lastCall![0];
   expect(settings.volumes).toEqual(DEFAULT_BROADCAST_SETTINGS.volumes);
   expect(settings.muted).toEqual(DEFAULT_BROADCAST_SETTINGS.muted);
+});
+
+it("shows the weather of the moment, and none in a game from before there was any", async () => {
+  const windy = { temperatureF: 58, windMph: 14, windTowardDeg: 90 };
+  const { rerender } = await act(async () => render(stage({ ...context, weather: windy })));
+  expect(setWeather).toHaveBeenLastCalledWith(windy);
+  const turned = { ...windy, windTowardDeg: 180 };
+  await act(async () => rerender(stage({ ...context, weather: turned })));
+  expect(setWeather).toHaveBeenLastCalledWith(turned);
+  await act(async () => rerender(stage({ ...context, weather: null })));
+  expect(setWeather).toHaveBeenLastCalledWith(null);
 });
 
 it("tells the big screen how far the commercial has been read, line by line", async () => {

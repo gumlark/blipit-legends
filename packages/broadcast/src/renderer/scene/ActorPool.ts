@@ -28,6 +28,17 @@ import { Shirts } from "./shirts";
 interface Entry {
   character: Character;
   usedAt: number;
+  hair: Hanging;
+}
+
+/** Two cameras may ask for somebody at one moment. If he is close to either, his hair swings. */
+interface Hanging {
+  /** The moment that this is about, and the last one at which it swung. */
+  at: number;
+  swung: number;
+  /** How far away he was when his hair hung still, or null if it swung: now, and a moment ago. */
+  still: number | null;
+  before: number | null;
 }
 
 /** Enough for both sides, runners, umpires and a reliever, with headgear variants kept warm. */
@@ -38,6 +49,15 @@ const TENDING = 3;
 export const SETTING_UP = 0.25;
 /** Metres, through the reference lens, within which a face is large enough to read. */
 const FACES_WITHIN = 16;
+/**
+ * Metres, through the same lens, within which hair swings. Further away it moves a pixel or two,
+ * and costs as much as close by.
+ */
+export const HAIR_WITHIN = 24;
+/** Stops it from starting and stopping all the time on somebody at just that distance. */
+const STICKINESS = 1.12;
+/** Between two pictures nobody comes closer by a larger share than this, except in a cut. */
+const NO_CUT = 1.2;
 /** Half-angle tangent of the 50° lens that detail distances are measured with. */
 const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
@@ -88,14 +108,18 @@ export class ActorPool {
   private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
     const { team, playerId, equipment, throws } = track;
     const own = playerId ?? track.role;
-    const id = team === null ? `ump:${own}` : personId(script.event.before, team, own);
+    const grounds = track.role.startsWith("crew_");
+    const id =
+      team === null
+        ? `${grounds ? "crew" : "ump"}:${own}`
+        : personId(script.event.before, team, own);
     const staff = track.role.startsWith("coach_") || isPenCatcher(track.role);
     return {
       id,
       physique: track.physique,
-      ...(team === null && { crew: crewOf(script) }),
-      kind: team === null ? "umpire" : staff ? "coach" : "player",
-      look: team === null ? null : this.looks[team],
+      ...(team === null && !grounds && { crew: crewOf(script) }),
+      kind: grounds ? "crew" : team === null ? "umpire" : staff ? "coach" : "player",
+      look: grounds ? this.looks[1] : team === null ? null : this.looks[team],
       ...this.shirts.wornBy(track, script),
       head: equipment.head,
       earFlap: equipment.earFlap,
@@ -111,7 +135,8 @@ export class ActorPool {
     if (!entry) {
       // New people count as just used: otherwise the first to go would be whoever was built last.
       const character = this.library.create(this.specFor(track, script));
-      entry = { character, usedAt: this.frameNumber };
+      const hair = { at: NaN, swung: NaN, still: Infinity, before: Infinity };
+      entry = { character, usedAt: this.frameNumber, hair };
       entry.character.object.name = `actor:${key}`;
       this.root.add(entry.character.object);
       this.entries.set(key, entry);
@@ -204,7 +229,7 @@ export class ActorPool {
       entry.usedAt = this.frameNumber;
       entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
-      const distance = this.place(entry.character, track, { time, opens }, camera, smaller);
+      const distance = this.place(entry, track, { time, opens }, camera, smaller);
       if (distance < FACES_WITHIN && track !== own?.track)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
       if (own?.unseen && track === own.track) entry.character.object.visible = false;
@@ -217,12 +242,13 @@ export class ActorPool {
 
   /** Returns how far away the person appears to be; infinitely far when out of the picture. */
   private place(
-    character: Character,
+    entry: Entry,
     track: ActorTrack,
     { time, opens }: { time: number; opens: boolean },
     camera: PerspectiveCamera,
     smaller: number,
   ): number {
+    const { character, hair } = entry;
     const { object } = character;
     // Posing a body is the costly part, so nobody far outside the picture gets that far.
     const [near, far] = sampleRoot(track, time).at;
@@ -248,7 +274,17 @@ export class ActorPool {
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
-    character.swing?.(carry);
+    if (hair.at !== time) [hair.at, hair.before] = [time, hair.still];
+    const { before } = hair;
+    if (distance < HAIR_WITHIN * (before === null ? STICKINESS : 1)) {
+      const hung = before !== null && hair.swung !== time;
+      character.swing?.(carry, hung && before < distance * NO_CUT);
+      hair.swung = time;
+      hair.still = null;
+    } else if (hair.swung !== time) {
+      character.hangHair?.(carry);
+      hair.still = distance;
+    }
     character.setBall?.(track.throws === "R" ? "r" : "l", onBall, grip);
     return distance;
   }

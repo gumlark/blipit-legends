@@ -101,6 +101,59 @@ describe("hair that swings", () => {
     expect(placeOf(swing.skeleton.bones[TIP]).distanceTo(new Vector3(4 + end[0], end[1], 2 + end[2]))).toBeLessThan(1e-6); // prettier-ignore
   });
 
+  it("comes down within half a second once nobody asks it to swing", () => {
+    walkTo(0, 0);
+    const still = tip();
+    for (let time = 1 / 60; time < 1; time += 1 / 60) walkTo(time, 6.5);
+    pose("stand", 1);
+    person.updateMatrixWorld(true);
+    const blown = tip();
+    expect(blown.distanceTo(still)).toBeGreaterThan(0.03);
+    let before = blown;
+    for (let time = 1; time < 1.5; time += 1 / 60) {
+      swing.hang({ time, pace: 0 });
+      const now = tip();
+      expect(now.distanceTo(before)).toBeLessThan(0.02);
+      before = now;
+    }
+    swing.hang({ time: 0.2, pace: 0 });
+    expect(tip().distanceTo(before)).toBe(0);
+    const bone = swing.skeleton.bones[TIP];
+    const fresh = new HairSwing(LONG, rig.skeleton, person).skeleton.bones[TIP];
+    bone.matrix.elements.forEach((value, i) => expect(value).toBeCloseTo(fresh.matrix.elements[i]));
+  });
+
+  it("swings as ever if a camera far away asks first at every moment", () => {
+    const other = new HairSwing(LONG, rig.skeleton, person);
+    for (let time = 0; time < 1; time += 1 / 60) {
+      other.hang({ time, pace: 6.5 });
+      walkTo(time, 6.5);
+      other.update({ time, pace: 6.5 });
+    }
+    expect(other.skeleton.bones[TIP].matrix.elements).toEqual(
+      swing.skeleton.bones[TIP].matrix.elements,
+    );
+  });
+
+  it("goes on from where it hung still, without a jump, once somebody is close enough", () => {
+    walkTo(0, 0);
+    // Beyond that distance nobody asks it to swing, and it goes along with the head.
+    person.position.z = 6.5 * 5;
+    pose("run", 5);
+    let before = tip();
+    const still = before.clone();
+    for (let picture = 0; picture < 60; picture++) {
+      const time = 5 + picture / 60;
+      person.position.z = 6.5 * time;
+      pose("run", 5);
+      swing.update({ time, pace: 6.5 }, picture === 0);
+      const now = tip();
+      expect(now.distanceTo(before)).toBeLessThan(picture === 0 ? 1e-6 : 0.012);
+      before = now;
+    }
+    expect(before.z).toBeLessThan(still.z - 0.01);
+  });
+
   it("shares every corner out between its nearest links", () => {
     for (const [chain, down] of [
       [0, 0],
