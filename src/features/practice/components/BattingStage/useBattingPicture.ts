@@ -23,7 +23,7 @@ interface Options {
   help: { box: boolean; timing: boolean; isFaint: boolean };
   onNext: () => void;
   onSeen: (seconds: number) => void;
-  onHeard: (script: PlayScript, heard: { from: number; to: number }) => void;
+  onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
 }
 
 const batterOf = (script: PlayScript) => script.actors.find(({ role }) => role === "batter")!;
@@ -83,7 +83,7 @@ export const useBattingPicture = (options: Options) => {
       if (!waits) {
         const from = round.time;
         round.advance(seconds);
-        onHeard(round.picture.script, { from, to: round.time });
+        onHeard(round.picture.script, { from, to: round.time, rate: round.rate });
         for (const cue of round.picture.script.cues)
           if (cue.kind === "crowd" && cue.t > from && cue.t <= round.time)
             scene.react(cue.reaction, cue.intensity, cue.favors);

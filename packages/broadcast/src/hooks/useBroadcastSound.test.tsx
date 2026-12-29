@@ -87,7 +87,7 @@ it("waits for the reveal even if an earlier result cue has the same name", async
 
 it("lets the hiss of a pitch end when the ball gets there, at any speed and even if late", async () => {
   const create = stadium.createStadiumAudio;
-  const played = vi.fn();
+  const played = vi.fn(() => null);
   const spy = vi
     .spyOn(stadium, "createStadiumAudio")
     .mockImplementation((options) => ({ ...create(options), playSound: played }));
@@ -101,6 +101,7 @@ it("lets the hiss of a pitch end when the ball gets there, at any speed and even
       musicMaster: 1,
       paused: false,
       state: makeState,
+      onMusic: () => {},
     }),
   );
   try {

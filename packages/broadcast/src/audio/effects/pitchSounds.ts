@@ -1,39 +1,26 @@
 import { addNoise, finish, silence } from "./dsp";
 
-/** From the hand to the plate, about, for a hiss that nobody gave a length. */
-const USUAL_FLIGHT = 0.45;
+/** Seconds from the hand to the plate, about, for a hiss that nobody gave a length. */
+export const USUAL_FLIGHT = 0.45;
 /** The ball is past, and the sound of it with it. */
-const PASSES = 0.05;
-/** How many times nearer the ball is as it goes by the plate than when it left the hand. */
-const COMES_NEARER = 9;
-/** The seams flutter: beats a second, and how deep they cut into the hiss. */
+export const PASSES = 0.05;
+/** The seams flutter: beats a second, a whole number so that it can go round, and how deep they cut. */
 const SEAMS = { hz: 74, depth: 0.28 };
+/** Air rushing past sounds of nothing below this. */
+const LOWEST = 650;
 
-/**
- * Air rushing past the ball. Nearly nothing at first, it swells as the ball comes closer, gets
- * brighter, and is loudest at `seconds`, as the ball goes by the plate.
- */
-export const hiss = (
-  rate: number,
-  noise: () => number,
-  seconds: number = USUAL_FLIGHT,
-): Float32Array => {
-  const out = silence(seconds + PASSES, rate);
-  const seams = SEAMS.hz * (0.9 + noise() * 0.2);
-  const smoothLow = 1 - Math.exp((-2 * Math.PI * 650) / rate);
-  let dull = 0;
+/** A second of air rushing past the ball, to go round and round. `startIncoming` gives it a shape. */
+export const air = (rate: number, noise: () => number): Float32Array => {
+  const out = silence(1, rate);
+  const smooth = 1 - Math.exp((-2 * Math.PI * LOWEST) / rate);
   let deep = 0;
   for (let i = 0; i < out.length; i++) {
-    const t = i / rate;
-    const along = Math.min(1, t / seconds);
-    const near = 1 / (COMES_NEARER - (COMES_NEARER - 1) * along);
-    const gone = Math.max(0, (t - seconds) / PASSES);
-    const smoothHigh = 1 - Math.exp((-2 * Math.PI * (1500 + 3300 * near)) / rate);
-    dull += (noise() * 2 - 1 - dull) * smoothHigh;
-    deep += (dull - deep) * smoothLow;
-    const flutter = 1 - SEAMS.depth * (0.5 + 0.5 * Math.sin(2 * Math.PI * seams * t));
-    out[i] = (dull - deep) * flutter * near * Math.min(1, t / 0.03) * (1 - gone) ** 2;
+    const any = noise() * 2 - 1;
+    deep += (any - deep) * smooth;
+    const flutter = 0.5 + 0.5 * Math.sin((2 * Math.PI * SEAMS.hz * i) / rate);
+    out[i] = (any - deep) * (1 - SEAMS.depth * flutter);
   }
+  // Its last few milliseconds are closed, which is lost in the flutter as it goes round.
   return finish(out, rate, 0.45);
 };
 

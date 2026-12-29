@@ -3,9 +3,9 @@ import type { SoundId } from "@blipit/scene3d/timeline/types";
 import { createNoise } from "../variety";
 import type { Mode } from "./dsp";
 import { addModes, addNoise, finish, silence } from "./dsp";
-import { effort, hiss } from "./pitchSounds";
+import { air, effort } from "./pitchSounds";
 
-type Recipe = (rate: number, noise: () => number, seconds?: number) => Float32Array;
+type Recipe = (rate: number, noise: () => number) => Float32Array;
 
 /** Slightly different wood, leather and dirt each time. */
 const vary = (modes: readonly Mode[], noise: () => number, amount = 0.05): Mode[] =>
@@ -245,19 +245,12 @@ const RECIPES: Record<SoundId, Recipe> = {
     return finish(out, rate, 0.45);
   },
   pitch_effort: effort,
-  pitch_hiss: hiss,
+  pitch_hiss: air,
 };
 
 export const TAKES = 4;
 export const SOUND_IDS = Object.keys(RECIPES) as SoundId[];
 
-/**
- * One take of a field sound as raw samples. Same arguments, same sound. `seconds` counts for those
- * that last as long as what makes them.
- */
-export const renderFieldSound = (
-  sound: SoundId,
-  take: number,
-  rate: number,
-  seconds?: number,
-): Float32Array => RECIPES[sound](rate, createNoise(`${sound}|${take}`), seconds);
+/** One take of a field sound as raw samples. Same arguments, same sound. */
+export const renderFieldSound = (sound: SoundId, take: number, rate: number): Float32Array =>
+  RECIPES[sound](rate, createNoise(`${sound}|${take}`));
