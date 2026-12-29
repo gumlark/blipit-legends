@@ -9,12 +9,13 @@ import { usePracticeSound } from "./usePracticeSound";
 const PLATE = [0, 0.9, 0] as const;
 const lasts = vi.fn();
 const playSound = vi.fn(() => ({ lasts }));
+const playCrowd = vi.fn();
 let clock = 0;
 
 beforeEach(() => {
   vi.spyOn(performance, "now").mockImplementation(() => clock * 1000);
   vi.spyOn(stadium, "createStadiumAudio").mockReturnValue({
-    ...{ playSound, unlock: () => Promise.resolve(), dispose: () => {} },
+    ...{ playSound, playCrowd, unlock: () => Promise.resolve(), dispose: () => {} },
     ...{ setVolume: () => {}, setExcitement: () => {}, setPaused: () => {} },
   } as unknown as StadiumAudio);
 });
@@ -64,5 +65,16 @@ it("ends the swish at the crack, and lets that of a miss go on", () => {
   result.current.onHeard(hears("bat_solid"), step);
   expect(lasts).toHaveBeenCalledExactlyOnceWith(0);
   expect(playSound).toHaveBeenLastCalledWith("bat_solid", PLATE, 1, undefined);
+  unmount();
+});
+
+it("gets a cheer for a home run, a hand for a long one, and nothing for a short one", () => {
+  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false));
+  result.current.onLanded({ feet: 240, isGone: false });
+  expect(playCrowd).not.toHaveBeenCalled();
+  result.current.onLanded({ feet: 350, isGone: false });
+  expect(playCrowd).toHaveBeenLastCalledWith("applause", expect.any(Number), 1);
+  result.current.onLanded({ feet: 401, isGone: true });
+  expect(playCrowd).toHaveBeenLastCalledWith("cheer", expect.any(Number), 1);
   unmount();
 });

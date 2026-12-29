@@ -1,3 +1,4 @@
+import { ballLands, isLanding } from "@blipit/broadcast/timeline/ballLands";
 import { buildPlayScript } from "@blipit/broadcast/timeline/buildScript";
 import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
@@ -89,6 +90,14 @@ const netSound = ({ t, at, isFrame }: Stop, since = Infinity): Cue => {
   const clear = Math.min(1, Math.max(0.4, since / CLEAR_OF_CRACK));
   return { ...rustle, t, gain: (isFrame ? 0.6 : 0.4) * clear };
 };
+
+/** Metres in which what is heard at the plate loses half of its loudness. */
+const HALF_AS_LOUD = 130;
+/** The park is quiet, and the hitter hears the ball come down from where he stands. */
+const fromAfar = <C extends Cue & { kind: "sound" }>(cue: C): C => ({
+  ...cue,
+  gain: cue.gain / (1 + Math.hypot(cue.at[0], cue.at[2]) / HALF_AS_LOUD),
+});
 
 /** The bat is heard at the tap itself. The clock may stand still then, waiting for the finger. */
 const isSwish = (cue: Cue): boolean => cue.kind === "sound" && cue.sound === "bat_miss";
@@ -210,9 +219,10 @@ export const showSwing = (
       ? { ...cue, t: Math.max(cue.t, cracks) }
       : cue;
   // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
-  const isHeard = (cue: Cue) => cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue));
+  const isHeard = (cue: Cue) =>
+    cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue) && !isLanding(cue));
   const cues = isHit
-    ? script.cues.filter(isHeard).map(soundsNow)
+    ? [...script.cues.filter(isHeard).map(soundsNow), ...ballLands(ball, meets).map(fromAfar)]
     : goesBy(script, { plate: pitch.plate, stop });
   return {
     ...pitch,

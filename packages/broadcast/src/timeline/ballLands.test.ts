@@ -1,0 +1,79 @@
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { isOnDirt } from "@blipit/scene3d/field/surface";
+import type { BallSegment } from "@blipit/scene3d/timeline/types";
+import { describe, expect, it } from "vitest";
+
+import { ballLands } from "./ballLands";
+
+const G: Vec3 = [0, -9.8, 0];
+const fly = (t0: number, t1: number, from: Vec3, to: Vec3): BallSegment => ({
+  ...{ t0, t1, from, to, kind: "flight", accel: G },
+});
+const HIT = 10;
+const BAT: Vec3 = [0, 1, 0];
+const lies = (t0: number, at: Vec3): BallSegment => ({ t0, t1: 99, kind: "dead", at });
+const soundsOf = (...ball: BallSegment[]) => ballLands(ball, HIT);
+
+describe("a ball that comes down", () => {
+  it("thuds on the grass at every bounce, softer each time, and not while it rolls", () => {
+    const [one, two, end]: Vec3[] = [[0, 0.04, -80], [0, 0.04, -90], [0, 0.04, -94]]; // prettier-ignore
+    const heard = soundsOf(
+      fly(HIT, 14, BAT, one),
+      fly(14, 15, one, two),
+      { ...fly(15, 17, two, end), accel: [0, 0, 0] } as BallSegment,
+      lies(17, end),
+    );
+    expect(heard.map(({ sound, t }) => [sound, t])).toEqual([["grass", 14], ["grass", 15]]); // prettier-ignore
+    expect(heard[1]!.gain).toBeLessThan(heard[0]!.gain);
+    expect(heard[0]!.gain).toBeLessThanOrEqual(0.75);
+  });
+
+  it("knows the dirt of the infield, the lanes, the mound and the warning track", () => {
+    for (const at of [[0, -1], [0, -18], [10, -10], [12, -34], [0, -120], [19.4, -19.4]] as const) // prettier-ignore
+      expect(isOnDirt(at), `${at}`).toBe(true);
+    for (const at of [
+      [0, -26],
+      [0, -60],
+      [6, -14],
+      [40, -80],
+      [30, 0],
+    ] as const)
+      expect(isOnDirt(at), `${at}`).toBe(false);
+    const at: Vec3 = [12, 0.04, -34];
+    expect(soundsOf(fly(HIT, 12, BAT, at), lies(12, at))).toMatchObject([{ sound: "dirt" }]);
+  });
+
+  it("stays behind the crack when it hits the dirt in front of the plate", () => {
+    const at: Vec3 = [0, 0.04, -2];
+    const chop = (t: number) => ({ ...fly(HIT, t, BAT, at), accel: [0, -200, 0] }) as BallSegment;
+    const [soon] = soundsOf(chop(HIT + 0.08), lies(HIT + 0.08, at));
+    expect(soon!.gain).toBeLessThan(0.2);
+  });
+
+  it("bangs off the wall, and clatters in the seats", () => {
+    const wall: Vec3 = [0, 1.5, -121.5];
+    const back: Vec3 = [0, 0.04, -118.5];
+    const heard = soundsOf(fly(HIT, 14, BAT, wall), fly(14, 14.6, wall, back), lies(14.6, back));
+    expect(heard.map(({ sound }) => sound)).toEqual(["wall", "dirt"]);
+    const seat: Vec3 = [0, 6, -130];
+    expect(soundsOf(fly(HIT, 15, BAT, seat), lies(15, seat))).toMatchObject([{ sound: "seats" }]);
+  });
+
+  it("is silent in a glove, behind the wall and on the way through the air", () => {
+    const high: Vec3 = [0, 20, -50];
+    const glove: Vec3 = [0, 2, -90];
+    const held: BallSegment = { t0: 14, t1: 99, kind: "held", by: "CF", hand: "glove" };
+    const on = { ...fly(12, 14, high, glove), continuation: true } as BallSegment;
+    expect(soundsOf(fly(HIT, 12, BAT, high), on, held)).toEqual([]);
+    const gone: Vec3 = [0, -1.5, -128];
+    expect(soundsOf(fly(HIT, 15, BAT, gone), lies(15, gone))).toEqual([]);
+  });
+
+  it("ends when somebody has the ball: a throw that bounces is not a hit", () => {
+    const at: Vec3 = [0, 0.04, -60];
+    const held: BallSegment = { t0: 13, t1: 14, kind: "held", by: "CF", hand: "glove" };
+    const thrown = fly(14, 15, [0, 2, -60], [0, 0.04, -40]);
+    const heard = soundsOf(fly(HIT, 12, BAT, at), fly(12, 13, at, [0, 0.5, -65]), held, thrown, lies(15, [0, 0.04, -40])); // prettier-ignore
+    expect(heard).toHaveLength(1);
+  });
+});
