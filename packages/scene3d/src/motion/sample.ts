@@ -95,7 +95,13 @@ const heightOf = ([, y]: Vec3): ClipContext["level"] =>
   y < 0.5 ? "shins" : y < 0.68 ? "knees" : "chest";
 
 type ClipName = Exclude<MotionName, LocomotionName>;
-const PITCHES = new Set<ClipName>(["pitch_set", "pitch_windup", "pitch_stretch"]);
+const PITCHES = new Set<ClipName>([
+  "pitch_sign_nod",
+  "pitch_sign_shake",
+  "pitch_set",
+  "pitch_windup",
+  "pitch_stretch",
+]);
 /** Those that otherwise come up ready to throw. */
 const KEEPS = new Set<ClipName>(["field_ground", "field_backhand"]);
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {

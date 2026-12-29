@@ -26,6 +26,8 @@ const EXTREMES: Partial<PitchingForm>[] = [
   { slot: 1 },
   { slot: 1, hands: 1, kick: 1, coil: 1, follow: 1 },
   { slot: 0, kick: 1, leg: 1, carries: 1, coil: 1 },
+  { slot: 0, kick: 0.75, coil: 0 },
+  { slot: 0, kick: 0.75, coil: 1 },
   { slot: 0.5, kick: 0, leg: 1, carries: -1, hands: 1 },
   { slot: -1, hands: 1, kick: 0, coil: 1, follow: 0 },
 ];
@@ -58,6 +60,18 @@ describe.each(DELIVERIES)("%s in a pitcher's own form", (name) => {
     };
     expect(highest(0.35)).toBeGreaterThan(highest(0) + 0.08);
     expect(highest(1)).toBeGreaterThan(highest(0.35) + 0.15);
+  });
+
+  it.each(EXTREMES)("never has a knee or a foot jump: %o", (form) => {
+    for (const style of PEOPLE) {
+      let last: ReturnType<typeof momentOf>["joints"] | null = null;
+      for (let t = 0; t < duration; t += 1 / 60) {
+        const { joints } = momentOf(name, t, params(form, style));
+        for (const joint of ["calf_l", "calf_r", "foot_l", "foot_r"] as const)
+          if (last) expect(Math.hypot(...sub(joints[joint], last[joint]))).toBeLessThan(0.17);
+        last = joints;
+      }
+    }
   });
 
   it.each(EXTREMES)("moves smoothly, with no hand through the head: %o", (form) => {
@@ -110,4 +124,11 @@ it("waits with the hands where he always has them, and starts from there", () =>
     expect(height(-1, name)).toBeLessThan(height(0, name) - 0.12);
   }
   expect(Math.abs(height(1, "pitch_set") - height(1, "pitch_windup"))).toBeLessThan(0.04);
+  // And comes set there after the sign.
+  const nod = momentOf(
+    "pitch_sign_nod",
+    getMotionInfo("pitch_sign_nod").duration,
+    params({ carries: 1 }, 0.1),
+  );
+  expect(Math.abs(nod.joints.hand_l[1] - height(1, "pitch_set"))).toBeLessThan(0.04);
 });

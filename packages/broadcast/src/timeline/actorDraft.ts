@@ -125,7 +125,13 @@ export const runKeepsFacing = (
 };
 
 /** Thrown in the pitcher's own way. */
-const DELIVERIES = new Set<MotionName>(["pitch_set", "pitch_windup", "pitch_stretch"]);
+const DELIVERIES = new Set<MotionName>([
+  "pitch_sign_nod",
+  "pitch_sign_shake",
+  "pitch_set",
+  "pitch_windup",
+  "pitch_stretch",
+]);
 
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
