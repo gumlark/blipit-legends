@@ -8,6 +8,8 @@
 
 `neighbours.bin`, `neighbours-faces.webp` and `neighbours-cloth.webp` hold seventeen more people in the same form, at the nearest level of detail only. They sit near a viewer in the stands, so that no face is seen twice there, and are downloaded when somebody takes a seat. See `crowd/neighbours.ts`.
 
+`flat.webp` holds a picture of each of the first seventeen, in five poses and from five sides, for seats too far away to need a body. It is made from the files above by `flat/bake.mjs`; run that after every change to them.
+
 The command and pinned versions are at the top of `build.py`. The source files are not in the repository.
 
 | File           | Role                                                                               |
