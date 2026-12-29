@@ -51,3 +51,18 @@ it("lets the hiss end with the ball, also when a swing speeds the picture up aga
   expect(playSound).toHaveBeenCalledOnce();
   unmount();
 });
+
+it("ends the swish at the crack, and lets that of a miss go on", () => {
+  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false));
+  const hears = (sound: string) =>
+    ({ cues: [{ t: 2, kind: "sound", sound, at: PLATE, gain: 1 }] }) as unknown as PlayScript;
+  const step = { from: 1.99, to: 2.01, rate: 1 };
+  result.current.onSwing();
+  expect(playSound).toHaveBeenLastCalledWith("bat_miss", PLATE, 1);
+  result.current.onHeard(hears("net"), step);
+  expect(lasts).not.toHaveBeenCalled();
+  result.current.onHeard(hears("bat_solid"), step);
+  expect(lasts).toHaveBeenCalledExactlyOnceWith(0);
+  expect(playSound).toHaveBeenLastCalledWith("bat_solid", PLATE, 1, undefined);
+  unmount();
+});

@@ -1,4 +1,5 @@
 import type { Vec3 } from "../../field/geometry";
+import { groundHeight } from "../../field/ground";
 import { flightSpanAt } from "../../timeline/flightSpan";
 import type { PlayScript } from "../../timeline/types";
 import { handsNear } from "../ballpark/stands";
@@ -55,5 +56,8 @@ export const comingDown = (
 /** The ball has come down among people or behind something, so it should not hang in the air. */
 export const outOfSight = ({ ball }: Pick<PlayScript, "ball">, time: number): boolean => {
   const last = ball.findLast(({ t0 }) => t0 <= time);
-  return last?.kind === "dead" && last.at[1] > OFF_THE_GROUND;
+  if (last?.kind !== "dead") return false;
+  const [x, y, z] = last.at;
+  // On the grass behind center field it lies there for everybody to see.
+  return y - groundHeight(x, z) > OFF_THE_GROUND;
 };

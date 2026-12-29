@@ -7,7 +7,7 @@ const COMES_NEARER = 9;
 /** The highest pitch left of the rushing air, far away and close by. Higher ones hurt the ears. */
 const TONE = { far: 1300, near: 3400 };
 /** Makes up for what the filter takes away. */
-const MAKEUP = 1.6;
+const MAKEUP = 1.3;
 /** Straight pieces that the swell is drawn with. */
 const PIECES = 8;
 
@@ -55,7 +55,8 @@ export const startIncoming = (
       const at = since + (left * i) / PIECES;
       const near = nearAt(along + ((1 - along) * i) / PIECES);
       const how = i === 0 ? "setValueAtTime" : "linearRampToValueAtTime";
-      swell.gain[how](i === 0 && along === 0 ? 0 : near, at);
+      // Hardly to be noticed until it is close.
+      swell.gain[how](i === 0 && along === 0 ? 0 : near ** 2, at);
       tone.frequency[how](TONE.far + (TONE.near - TONE.far) * near, at);
     }
     swell.gain.linearRampToValueAtTime(0, plan.there + PASSES);

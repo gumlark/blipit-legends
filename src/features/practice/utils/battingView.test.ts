@@ -1,8 +1,12 @@
 import type { CameraView } from "@blipit/broadcast/renderer/scene/BroadcastScene";
-import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { fenceDistance, type Vec3 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
+import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
+import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import { expect, it } from "vitest";
 
-import { battingView, comeBack, RETURNS } from "./battingView";
+import { battingView, comeBack, lookAfter, RETURNS } from "./battingView";
 
 const FRAME = 1 / 60;
 const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -36,4 +40,29 @@ it("flies over the pitcher and his screen on the way back", () => {
     const [, y, z] = comeBack(from, still, since).at;
     if (z > -20 && z < -15) expect(y).toBeGreaterThan(3);
   }
+});
+
+it("stays over the ground, the grass behind center and the seats, wherever the ball goes", () => {
+  for (let angle = -0.75; angle <= 0.76; angle += 0.15)
+    for (const past of [-20, 7, 13, 40]) {
+      const metres = fenceDistance(angle) + past;
+      const to: Vec3 = [Math.sin(angle) * metres, 0.04, -Math.cos(angle) * metres];
+      const leg = flight(0, 5, [0, 1, 0], to);
+      let view = battingView(0.5, 1);
+      let was = view.at;
+      let caught: Vec3 | null = null;
+      for (let since = FRAME; since < 6.5; since += FRAME) {
+        const next = flightPosition(leg, since);
+        // Somebody in the seats catches it.
+        const seat = distanceToWall(next[0], next[2]) < 0 ? handsNear(next[0], next[2]) : null;
+        if (!caught && seat && next[1] <= seat[1]) caught = [...seat];
+        view = lookAfter(view, { ball: caught ?? next, seconds: FRAME, since });
+        const [x, y, z] = view.at;
+        const words = `${angle.toFixed(2)} ${past} ${since.toFixed(2)}`;
+        const hands = distanceToWall(x, z) < 0 ? handsNear(x, z) : null;
+        expect(y, words).toBeGreaterThan((hands?.[1] ?? groundHeight(x, z)) + 0.9);
+        expect(apart(view.at, was), words).toBeLessThan(1.6);
+        was = view.at;
+      }
+    }
 });

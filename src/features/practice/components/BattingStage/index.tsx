@@ -20,7 +20,7 @@ import type { PracticeGames } from "../../hooks/usePractice";
 import { usePracticeReport } from "../../hooks/usePracticeReport";
 import { useBattingSettings, useButtonSide } from "../../hooks/usePracticeSettings";
 import { usePracticeSound } from "../../hooks/usePracticeSound";
-import { type BallBasket, REFILL_SECONDS } from "../../utils/ballBasket";
+import type { BallBasket } from "../../utils/ballBasket";
 import { BattingRound, type Outcome } from "../../utils/battingRound";
 import { standsOf } from "../../utils/battingView";
 import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../../utils/ladder";
@@ -29,8 +29,8 @@ import { armOf } from "../../utils/livePitch";
 import { inOneUniform } from "../../utils/matchup";
 import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
-import { boardOf, NOTHING, withResult, withSwing } from "../../utils/tally";
-import { flicked, type Height, isSolid, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
+import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
+import { flicked, type Height, hitWords, isSolid, pitchWords, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
 import Swipe, { type SwipeLine } from "../Swipe";
@@ -155,7 +155,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
         },
         slower: () => SLOWER[latest.current.settings.level]!,
         forgiving: () => forgivingAt(latest.current.settings.level),
-        waits: () => (basket.current?.left === 0 ? REFILL_SECONDS : 0),
+        isEmpty: () => basket.current?.left === 0,
         onSettled: (settled) => latest.current.onSettled(settled),
         onShown: (shown, landing) => latest.current.onShown(shown, landing),
       }),
@@ -187,7 +187,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     swung(shown);
     const at = landing && coneSpot(landing);
     if (at && status.phase === "ready") {
-      const mark = { at, isLongest: landing.feet > tally.longest };
+      const mark = { at, isLongest: isFarthest(tally, shown.event, landing) };
       marks.current.push(mark);
       status.scene.markPractice(mark.at, mark.isLongest);
     }
@@ -404,12 +404,15 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
         <Tool type="button" onClick={onLeave} data-testid="practice-leave">
           <Icon name="back" size={20} /> Players
         </Tool>
-        {!isAway && (
+        {(!isAway || tally.longest > 0) && (
           <Tally data-testid="practice-tally">
-            Level {settings.level + 1} of {LEVELS}
-            <span>{SPEED_WORDS[speed]}</span>
+            {!isAway && `Level ${settings.level + 1} of ${LEVELS}`}
+            {!isAway && <span>{SPEED_WORDS[speed]}</span>}
+            {tally.longest > 0 && (
+              <span data-testid="practice-farthest">Farthest: {tally.longest} ft</span>
+            )}
             {/* Sideways the park's own scoreboard is in the picture. */}
-            {!isWide && tally.swings > 0 && (
+            {!isAway && !isWide && tally.swings > 0 && (
               <span>
                 {tally.touched} of {tally.swings} hit
               </span>
@@ -442,10 +445,12 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
               <small>
                 {isShown ? resultWords(outcome.event, outcome.stopped) : readAs(outcome.height)}
               </small>
+              {isShown && <small>{hitWords(outcome.event)}</small>}
               {isShown && !news && whyNot(outcome.event) && <small>{whyNot(outcome.event)}</small>}
               {isShown && news && <small data-testid="practice-news">{news}</small>}
             </>
           )}
+          {outcome && <small data-testid="practice-pitch">{pitchWords(outcome.event)}</small>}
         </Said>
         {off !== null && (
           <>
