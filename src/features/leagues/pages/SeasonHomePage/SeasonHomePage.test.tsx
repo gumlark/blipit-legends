@@ -17,11 +17,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import SeasonHomePage from "./index";
 
-vi.mock("rxdb/plugins/react", () => ({
-  useLiveRxQuery: () => ({
-    results: games.map((game) => ({ toJSON: () => game })),
-    loading: false,
-  }),
+vi.mock("@feat/leagues/hooks/useStoredRecords", () => ({
+  useStoredRecords: () => ({ records: games, error: null, loading: false }),
 }));
 vi.mock("@feat/leagues/context/SeasonContext", () => ({
   SeasonContextProvider: ({ children }: React.PropsWithChildren) => children,
@@ -49,6 +46,11 @@ const makeTeam = (id: string, name: string) => ({
 });
 let seasonTeams = [makeTeam("mine", "Mine")];
 let games: Record<string, unknown>[] = [];
+const makeOwnGame = (id: string, gameDay: number, overrides: Record<string, unknown> = {}) => ({
+  ...{ id, gameDay, status: "scheduled", derivedSeed: `seed-${id}` },
+  ...{ homeSeasonTeamId: "mine", awaySeasonTeamId: "other" },
+  ...overrides,
+});
 let season: Record<string, unknown> = {};
 
 const openSeason = (
@@ -82,7 +84,7 @@ describe("SeasonHomePage", () => {
     games = [];
     vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
     vi.mocked(keptLeagueGame).mockReturnValue(null);
-    vi.mocked(advanceSeason).mockResolvedValue({ nextGameId: "sg_1" } as never);
+    vi.mocked(advanceSeason).mockResolvedValue({ nextGameId: "sg_1", gamesSimulated: 1 } as never);
     vi.mocked(simulateGame).mockResolvedValue({ status: "completed" } as never);
   });
 
@@ -116,10 +118,14 @@ describe("SeasonHomePage", () => {
     expect(screen.getByTestId("simulate-day-button")).toBeEnabled();
   });
 
-  it("offers the player's next game, and asks before simulating it", async () => {
+  it("offers the player's next game right away, and asks before simulating it", async () => {
+    seasonTeams = [makeTeam("mine", "Mine"), makeTeam("other", "Others")];
+    games = [makeOwnGame("sg_2", 1), makeOwnGame("sg_1", 0)];
     openSeason("ct_mine");
-    await click("simulate-day-button");
+    expect(advanceSeason).not.toHaveBeenCalled();
     expect(screen.getByTestId("next-game-ready-msg")).toHaveTextContent("Your next game is ready!");
+    expect(screen.getByTestId("next-game-matchup")).toHaveTextContent(/Others.*at.*Mine/);
+    expect(screen.getByTestId("next-game-matchup")).toHaveAttribute("data-game-id", "sg_1");
     expect(screen.getByTestId("play-next-game-button")).toHaveTextContent("Play");
 
     vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
@@ -142,26 +148,99 @@ describe("SeasonHomePage", () => {
     ["watch", "watch-next-game-button"],
   ] as const)("continues a next game that was left (%s)", async (choice, button) => {
     vi.mocked(keptLeagueGame).mockReturnValue({ inning: 5, score: [2, 1], choice });
+    games = [makeOwnGame("sg_1", 0)];
     openSeason("ct_mine");
-    await click("simulate-day-button");
     expect(screen.getByTestId("next-game-ready-msg")).toHaveTextContent("waits in inning 5");
     expect(screen.getByTestId(button)).toHaveTextContent("Continue");
     expect(screen.getAllByText(/Continue/)).toHaveLength(1);
   });
 
-  it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
-    vi.stubGlobal("confirm", () => true);
+  it("puts the next game before the standings, and the standings first without a team", () => {
+    const isBefore = (a: HTMLElement, b: HTMLElement) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    games = [makeOwnGame("sg_1", 0)];
+    openSeason("ct_mine");
+    expect(isBefore(screen.getByTestId("next-game"), screen.getByRole("table"))).toBe(true);
+    cleanup();
+    openSeason(null);
+    const button = screen.getByTestId("simulate-day-button");
+    expect(isBefore(screen.getByRole("table"), button)).toBe(true);
+  });
+
+  it("names a game on a later day, which can't be played yet", async () => {
+    games = [makeOwnGame("sg_0", 0, { status: "completed" }), makeOwnGame("sg_1", 2)];
+    openSeason("ct_mine", 1, { currentGameDay: 1 });
+    expect(screen.getByRole("region", { name: /Your next game/ })).toHaveTextContent("Day 3");
+    expect(screen.getByTestId("next-game-ready-msg")).toHaveTextContent("Other games come first.");
+    expect(screen.queryByTestId("play-next-game-button")).toBeNull();
+    expect(screen.getByTestId("simulate-day-button")).toHaveAccessibleDescription(
+      "Simulate other games until your team plays next.",
+    );
+    await click("simulate-day-button");
+    expect(advanceSeason).toHaveBeenCalledExactlyOnceWith({
+      seasonId: "s_1",
+      userSeasonTeamId: "mine",
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says so when the games before the player's could not be played", async () => {
+    vi.mocked(advanceSeason).mockResolvedValue({ nextGameId: "sg_1", gamesSimulated: 0 } as never);
+    games = [makeOwnGame("sg_1", 2)];
+    openSeason("ct_mine", 1, { currentGameDay: 1 });
+    await click("simulate-day-button");
+    expect(screen.getByRole("alert")).toHaveTextContent("could not be played");
+  });
+
+  it("has no complaint when the player's game is already next", async () => {
+    vi.mocked(advanceSeason).mockResolvedValue({ nextGameId: "sg_1", gamesSimulated: 0 } as never);
+    games = [makeOwnGame("sg_1", 0)];
     openSeason("ct_mine");
     await click("simulate-day-button");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
+  });
+
+  it("says when the player's team has played all its games", () => {
+    games = [makeOwnGame("sg_1", 0, { status: "completed" })];
+    openSeason("ct_mine", 1, { currentGameDay: 1 });
+    expect(screen.getByTestId("next-game-ready-msg")).toHaveTextContent("played all its games");
+    expect(screen.queryByTestId("next-game-matchup")).toBeNull();
+    expect(screen.getByTestId("simulate-day-button")).toHaveAccessibleDescription(
+      "Simulate the games that are left for other teams.",
+    );
+  });
+
+  it("has no next game for somebody who only watches", () => {
+    games = [makeOwnGame("sg_1", 0)];
+    openSeason(null);
+    expect(screen.queryByTestId("next-game")).toBeNull();
+    expect(screen.getByRole("button", { name: "Simulate Next Day" })).toHaveAccessibleDescription(
+      "Simulate every game of the day.",
+    );
+  });
+
+  it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
+    vi.stubGlobal("confirm", () => true);
+    games = [makeOwnGame("sg_1", 0)];
+    openSeason("ct_mine");
     vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
     await click("play-to-end-button");
     expect(playAhead).not.toHaveBeenCalled();
     expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
 
     vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
-    vi.mocked(playAhead).mockResolvedValue({ gamesSimulated: 4 });
+    let finish = () => {};
+    vi.mocked(playAhead).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ gamesSimulated: 4 });
+      }),
+    );
     await click("play-to-end-button");
-    expect(screen.queryByTestId("play-next-game-button")).not.toBeInTheDocument();
+    expect(playAhead).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("next-game")).toBeNull();
+    await act(async () => finish());
+    expect(screen.getByTestId("next-game")).toBeVisible();
     vi.unstubAllGlobals();
   });
 

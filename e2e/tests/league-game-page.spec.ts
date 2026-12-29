@@ -150,7 +150,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     const left = await pitchesKept(page);
     await page.getByTestId("back-to-home-button").click();
     await page.getByRole("button", { name: "Back to season" }).click();
-    await page.getByTestId("simulate-day-button").click();
+    // Without pressing anything first.
     await expect(page.getByTestId("next-game-ready-msg")).toContainText("waits in inning");
     await expect(page.getByTestId("play-next-game-button")).toContainText("Continue");
 
