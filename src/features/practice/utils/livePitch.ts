@@ -1,0 +1,254 @@
+import { buildPlayScript } from "@blipit/broadcast/timeline/buildScript";
+import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
+import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
+import { battedKeys, legsThrough } from "@blipit/broadcast/timeline/recordedBall";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { sampleBall } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole, ActorSegment, ActorTrack, BallSegment, Cue } from "@blipit/scene3d/timeline/types"; // prettier-ignore
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
+
+import { intoTheNet, type Stop } from "./intoTheNet";
+import { touchedIt } from "./words";
+
+/** The picture of a pitch, with the moments in it that a batter goes by, in seconds. */
+export interface LivePitch {
+  script: PlayScript;
+  release: number;
+  /** When the ball gets to where the bat can meet it. */
+  plate: number;
+  /** Where the ball flew into the screen or the cage, if it did. */
+  stop: Stop | null;
+}
+
+const NEVER = [Infinity, Infinity] as const;
+/**
+ * Only the pitcher and the hitter are out for practice. Nobody catches what is hit, so nobody may
+ * stand where it comes down, and a catcher would be between the batter's camera and the ball.
+ */
+const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter";
+
+/** Seconds that a ball which nobody catches still flies on, into the net behind the cage. */
+const TO_THE_NET = 0.35;
+const GRAVITY: Vec3 = [0, -9.8, 0];
+const ON_THE_GROUND = 0.04;
+
+/** Without a catcher the ball goes on past the plate, as fast as it came. */
+const pastThePlate = (script: PlayScript): BallSegment[] => {
+  const caught = script.ball.findIndex((segment) => segment.kind === "held" && segment.by === "C");
+  const last = script.ball[caught - 1];
+  if (last?.kind !== "flight") return script.ball;
+  const t0 = script.ball[caught]!.t0;
+  const from = last.to;
+  const [x, y, z] = sampleBall(script, t0 - 0.01)!;
+  const on = TO_THE_NET / 0.01;
+  const to: Vec3 = [
+    from[0] + (from[0] - x) * on,
+    Math.max(ON_THE_GROUND, from[1] + (from[1] - y) * on - 4.9 * TO_THE_NET ** 2),
+    from[2] + (from[2] - z) * on,
+  ];
+  const t1 = t0 + TO_THE_NET;
+  return [
+    ...script.ball.slice(0, caught),
+    { t0, t1, kind: "flight", from, to, accel: GRAVITY, continuation: true },
+    { t0: t1, t1: script.duration, kind: "dead", at: to },
+  ];
+};
+
+const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
+  const script = buildPlayScript(event, {
+    movement: currentMovement,
+    stage: null,
+    pacing: "brisk",
+    saved,
+  });
+  return {
+    ...script,
+    ball: touchedIt(event) ? script.ball : pastThePlate(script),
+    actors: script.actors.map((track) =>
+      isAbsent(track.role) ? { ...track, visible: NEVER } : track,
+    ),
+  };
+};
+
+const netSound = ({ t, at, isFrame }: Stop): Cue => {
+  const thud = { kind: "sound", sound: "net", at } as const;
+  return { ...thud, t, gain: isFrame ? 1 : 0.7 };
+};
+
+/** The bat is heard at the tap itself. The clock may stand still then, waiting for the finger. */
+const isSwish = (cue: Cue): boolean => cue.kind === "sound" && cue.sound === "bat_miss";
+
+/** Nobody catches a pitch that gets by: instead of the mitt, the net behind the plate is heard. */
+const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: Stop | null }) => [
+  ...cues.filter((cue) => cue.kind !== "sound" || (cue.t < plate && !isSwish(cue))),
+  ...(stop ? [netSound(stop)] : []),
+];
+
+const armOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "P")?.throws ?? "R";
+
+/** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
+export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): LivePitch => {
+  const script = scriptOf(taken, saved);
+  const plate = script.thrownAt!;
+  const { ball, stop } = intoTheNet(script, { after: plate + 0.001, arm: armOf(script) });
+  const release = plate - taken.recorded!.flight.arrives;
+  const cues = goesBy(script, { plate, stop });
+  return { script: { ...script, ball, cues }, plate, release, stop };
+};
+
+/** From here on a hitter who loads up and one who swings do something different. */
+const COMMITS = 0.46;
+
+/**
+ * Nobody knew that a swing was coming until `now`. So the hitter loads up as for any pitch, and the
+ * bat then has only the time left until it meets the ball. That is quick, as swings are.
+ */
+const swingFrom = (
+  track: ActorTrack,
+  { now, watched }: { now: number; watched: ActorTrack },
+): ActorTrack => {
+  const swing = track.segments.find(({ motion }) => motion === "bat_swing");
+  const load = watched.segments.find(({ motion }) => motion === "bat_take");
+  if (!swing || !load) return track;
+  const contact = getMotionInfo(swing.motion, swing.params).markers.contact!;
+  const meets = swing.t0 - swing.offset + contact;
+  const starts = Math.max(now, load.t0);
+  const loaded = Math.min(COMMITS, load.offset + (starts - load.t0));
+  // Loaded up and still waiting: the bat stays where it is.
+  const waits = load.t0 + loaded - load.offset;
+  const until = Math.max(meets, starts + 0.001);
+  const quick: ActorSegment[] = [
+    { ...swing, t0: load.t0, t1: waits, offset: load.offset },
+    { ...swing, t0: waits, t1: starts, offset: loaded, rate: 0 },
+    {
+      ...swing,
+      t0: starts,
+      t1: until,
+      offset: loaded,
+      rate: (contact - loaded) / (until - starts),
+    },
+    { ...swing, t0: until, offset: contact },
+  ];
+  return {
+    ...track,
+    segments: [
+      ...watched.segments.filter(({ t0 }) => t0 < load.t0).map((s) => ({ ...s, t1: Math.min(s.t1, load.t0) })), // prettier-ignore
+      ...quick.filter(({ t0, t1 }) => t1 > t0),
+      ...track.segments.filter(({ t0 }) => t0 > swing.t0),
+    ],
+  };
+};
+
+const FOLLOW_THROUGH = 0.53;
+/** Somebody who practices doesn't run. The hitter comes back into the box and gets ready again. */
+const staysIn = (track: ActorTrack, meets: number): ActorTrack => {
+  const swing = track.segments.findLast(({ motion }) => motion === "bat_swing");
+  const here = track.path.findLast(({ t }) => t <= meets);
+  if (!swing || !here) return track;
+  const { side, style } = swing.params ?? {};
+  const params = { side, style };
+  const done = meets + FOLLOW_THROUGH;
+  const ready = done + getMotionInfo("bat_recover", params).duration;
+  return {
+    ...track,
+    path: [...track.path.filter(({ t }) => t <= meets), { ...here, t: meets + 0.001 }],
+    segments: [
+      ...track.segments.filter(({ t0 }) => t0 < swing.t0),
+      { ...swing, t1: done },
+      { t0: done, t1: ready, motion: "bat_recover", offset: 0, params },
+      { t0: ready, t1: 1e6, motion: "bat_rest", offset: 0, params },
+    ],
+    // The bat stays in the hands. In a game it is dropped on the way to first.
+    equipment: { ...track.equipment, batUntil: Infinity },
+  };
+};
+
+/** Seconds after the bat met the ball in which a sound is still that of the bat. */
+const CRACK = 0.15;
+
+/** A foul lies where it stops. In a game somebody throws the catcher a ball then. */
+const untilPickedUp = (script: PlayScript): BallSegment[] => {
+  const { ball, thrownAt } = script;
+  const next = ball.findIndex(({ kind, t0 }) => kind === "held" && t0 > thrownAt!);
+  const last = ball[next - 1];
+  if (!last || last.kind === "held") return ball;
+  const at = last.kind === "dead" ? last.at : last.to;
+  const lies: BallSegment = { t0: last.t1, t1: script.duration + 60, kind: "dead", at };
+  return [...ball.slice(0, next), lies];
+};
+
+/** The ball as if there were nobody in the field: it lands, hops and rolls until it lies still. */
+const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
+  const { path, launch } = event.recorded!;
+  // One that leaves the park comes down where the script has it, in the seats.
+  if (event.result === "homerun") return script.ball;
+  if (event.outcome !== "in_play" || !path) return untilPickedUp(script);
+  const first = script.ball.findIndex(
+    ({ kind, t0 }) => kind === "flight" && t0 >= script.thrownAt! - 0.001,
+  );
+  const hit = script.ball[first];
+  if (hit?.kind !== "flight") return script.ball;
+  const legs = legsThrough(battedKeys(path, { t0: hit.t0, from: hit.from, launch }));
+  const { t1, to } = legs.at(-1)!;
+  return [
+    ...script.ball.slice(0, first),
+    ...legs,
+    { t0: t1, t1: script.duration + 60, kind: "dead", at: to },
+  ];
+};
+
+/** When the bat meets the ball in the picture. The engine decides that, and it helps a beginner. */
+const meetsIn = ({ actors }: PlayScript): number | null => {
+  const batter = actors.find(({ role }) => role === "batter");
+  const swing = batter?.segments.find(({ motion }) => motion === "bat_swing");
+  if (!swing) return null;
+  return swing.t0 - swing.offset + getMotionInfo(swing.motion, swing.params).markers.contact!;
+};
+
+/**
+ * The same pitch from the moment at which somebody swung at it. A bat that misses is over the plate
+ * when it `swings`, and one that hits is there with the ball.
+ */
+export const showSwing = (
+  pitch: LivePitch,
+  swung: PitchEvent,
+  {
+    now,
+    heard = now,
+    swings,
+    saved = {},
+  }: { now: number; heard?: number; swings: number; saved?: SavedPlayerLooks },
+): LivePitch & { meets: number } => {
+  const script = scriptOf(swung, saved);
+  const watched = pitch.script.actors.find(({ role }) => role === "batter")!;
+  const isHit = touchedIt(swung);
+  const meets = (isHit ? meetsIn(script) : null) ?? swings;
+  const after = isHit ? meets + 0.001 : pitch.plate + 0.001;
+  const flown = { ...script, ball: untouched(script, swung) };
+  const { ball, stop } = intoTheNet(flown, { after, arm: armOf(script) });
+  const batter = script.actors.find(({ role }) => role === "batter")!;
+  const hitter = staysIn(swingFrom(batter, { now, watched }), meets);
+  // A bat that gets there late is heard then, and not at a moment that has already gone by.
+  const soundsNow = (cue: Cue): Cue =>
+    cue.kind === "sound" && cue.sound.startsWith("bat_")
+      ? { ...cue, t: Math.max(cue.t, meets, heard + 0.001) }
+      : cue;
+  // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
+  const isHeard = (cue: Cue) => cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue));
+  const cues = isHit
+    ? script.cues.filter(isHeard).map(soundsNow)
+    : goesBy(script, { plate: pitch.plate, stop });
+  return {
+    ...pitch,
+    meets,
+    stop,
+    script: {
+      ...script,
+      ball,
+      cues: isHit && stop ? [...cues.filter(({ t }) => t < stop.t), netSound(stop)] : cues,
+      actors: pitch.script.actors.map((track) => (track.role === "batter" ? hitter : track)),
+    },
+  };
+};

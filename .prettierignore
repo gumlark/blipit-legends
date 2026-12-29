@@ -1,0 +1,7 @@
+dist
+node_modules
+.parcel-cache
+yarn.lock
+public/help
+help-site/.astro
+src/test/plays/*.json

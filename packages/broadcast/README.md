@@ -1,0 +1,168 @@
+# `@blipit/broadcast`
+
+The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
+
+The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CRLF and LF before it strips comments, so a checkout can use either line ending.
+
+App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
+
+If the shared game display cannot load, the game waits and offers a retry. If the browser remembers
+the failed download, reconnect and reload the page. A saved legacy speed is carried into broadcast
+settings before changes made on the setup screen are saved.
+
+When the field temporarily presents Radio over a saved seat or player view, a Radio booth mute or
+unmute is remembered separately from that view's automatic silence. Returning to the saved view
+preserves its sound and announcer choices. Older settings need no reset.
+
+Fielders use their recorded throwing hand for their glove and movements, independently of their batting side. Without one, they throw from their batting side; switch hitters default to right.
+
+A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
+
+## Practice
+
+`src/features/practice` draws live pitches without the director. It gives `BroadcastScene.render` a `view`
+of its own, says with `helpHitter` how near the pitch is, and puts the cage and the screen on the field with
+`setUpPractice`. A page that does this keeps its own clock.
+
+## Caption size and motion
+
+In Broadcast settings, Commentary lets you preview Standard or Larger captions. The Radio
+field keeps its space for calls. Long calls scroll with touch or the keyboard. Audio-only
+Radio also enlarges the transcript, including the last call held between speakers.
+
+Motion under Broadcast follows the device by default. Reduce uses the same presentation
+path as the device preference, including steady cameras, fewer transitions and the Radio
+field without animated movement. Both choices live in `broadcastSettings` on this device.
+They leave the game's speed, replay choices and sound controls alone.
+
+## What is in it
+
+| Folder            | Purpose                                           |
+| ----------------- | ------------------------------------------------- |
+| `src/timeline`    | Build and sample play scripts from game events    |
+| `src/director`    | Clock/queue orchestration and replay decisions    |
+| `src/booth`       | Announcer writing, recorded lines, speech engines |
+| `src/audio`       | Crowd, effects, organ, mixer                      |
+| `src/components`  | Broadcast UI components and settings UI           |
+| `src/hooks`       | React hooks binding scene/audio/director          |
+| `src/regressions` | End-to-end broadcast behavior regression tests    |
+
+## Jim's commentary in Radio and TV
+
+Walt leads the broadcast. Jim can comment on the starters and a complete batting order,
+react at a break, or offer a thought before the sign-off. A short clock keeps the essential
+calls first. The writer uses only the score on air and checks for a recording in recorded mode.
+
+To resume voice work, start with the scripts in `src/booth/writer/phrases`. Each row has six new lines.
+
+| When        | Where to look                                                                           |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Before play | `opening.ts` welcome replies and `pregame.ts` starter and lineup replies                |
+| During play | `breaks.ts` scoreless, quiet and tied breaks, pitching change, pinch hitter and stretch |
+| After play  | `breaks.ts` comeback, one-run final, shutout, starting pitcher and two farewells        |
+
+Check [the recording guide](../../scripts/broadcast/voices/recorded/README.md) before making takes.
+The manifest counts installed performances. A writer test with a simulated recording only checks
+selection and timing. Run `src/booth/writer/analysis.test.ts` for both styles, then check real
+playback with the installed pack, an older pack and a cold offline start. Let a live pitch
+interrupt a reply and check that speech and captions agree when switching views.
+
+## Rules
+
+- Never decide gameplay outcomes; only present what the engine already decided.
+- Keep deterministic behavior across pause/seek/replay.
+- Keep imports explicit and bounded; no hidden randomness.
+
+The uniform preview offers a face-zoom toggle when enabled for a single-player editor. Its turn
+controls remain available in either view. An optional equipment action appears only when the 3D
+preview is ready; changing the held item preserves the chosen zoom. Both controls sit outside the
+picture so they do not obscure the face. The drawing and retry control remain the fallback when 3D
+cannot load.
+
+## What became of a manager's decision
+
+In a managed game, `CallResult` sits under the scorebug and says how the last steal or intentional walk decision turned out. It reads the game state that waits for the picture, so it never gives a play away.
+
+## Outs called as they are made
+
+The phone matchup follows the scorebug through a change of sides. While the third out is on
+screen, both show the departing players with the last play included in their totals. Pausing or
+replaying that play holds both displays together.
+
+The booth has its say at the `result` cue, when the last umpire has made his call. Some plays are
+told in parts instead, each as it happens:
+
+- `caught`: a fly ball is caught and a runner is still on his way. The runner follows at `result`.
+- `first_out`, then `second_out`: a ground ball with fewer than two outs. Each cue comes as the ball
+  reaches the glove, and the rest follows at `result`.
+
+The first out sounds the same whether or not a second follows. `first_out` is cued on both
+(`timeline/outCalls.ts`), its words are chosen without looking at the outcome
+(`booth/writer/outs.ts`), and the time that the contact call gets leaves these cues out. Keep it that
+way, or the call gives the play away. First outs have to be short: the second is about 1.4 seconds
+later. When it comes sooner than 1.2 seconds, one call at `second_out` tells of both. At the fastest
+speed everything is told at `result`.
+
+A line in `booth/writer/phrases/outs.ts` that has no recording is never picked while the recorded
+announcers are on. Once its clip is in the manifest it is used without another change.
+
+Fans can wear replicas of any player's jersey. When the park opens, `Shirts.fanShirts` supplies each roster's surnames and numbers using the same assignments as the players on the field. A road uniform change leaves fan merchandise in the original club colors.
+
+## Slides and possession
+
+When a pitcher takes a toss on the run and forces the batter at first in the same stride, the glove receives the ball at the fielding tick. The pitcher keeps running until the fractional contact tick, then slows beyond the bag. The engine owns both times and the call.
+
+A slide in the engine track specifies the motion and positions of the leading hand or foot. `timeline/baserunning.ts` lines up the animated pose with those points. Recorded steals and returns use the same clock. On a double, keep the hand or shoe at the recorded position through the tag attempt. An overslide can leave a gap before the runner reaches back.
+
+The engine puts whoever covers a bag on the middle of it, where the runner goes too. `timeline/outOfTheWay.ts` lets a fielder without a throw to take end the same run beside it. Only what happens before a catch can move anybody before that catch. A first baseman holds a runner at the bag, hops off it with the pitch, and `setOffFrom` in `timeline/followTrack.ts` joins him to the engine's track from there.
+
+Nobody throws out of a crouch: `throwTo` has the thrower up (`upBy` in `timeline/actorDraft.ts`) by the release, and the catcher tosses the ball back only once on his feet. A first baseman comes round to the throw over the last strides (`comesRound` in `timeline/followTrack.ts`), and from close by steps over to the bag sideways. He does the same for a throw that will get away from him (`expects` in `timeline/trackPlay.ts`), so his way to the bag gives nothing away. An infielder who takes the ball to a bag himself is told so with `keepsBall`, so he comes up square instead of setting up for a throw.
+
+On a dive the glove goes wherever the ball is, so `openGloves` (`timeline/openGloves.ts`) works out once, for the moment of the catch, how far the forearm turns to show the ball the pocket (`ReachConstraint.opens`).
+
+When a ball in the air comes down between two fielders who both came for it, and neither touched it, `timeline/mixUp.ts` has them sort it out after the play: a shrug from the one who left it, and a hand on the chest from the one who picked it up. They first make room for each other's hands and turn so that the camera behind home plate sees both. It takes the place of the hitter's close-up, and is left out at Brisk and Fast, after an error, and on the last play of a half inning.
+
+On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
+
+## The grounds crew at work
+
+`timeline/groundsRoutes.ts` holds three fixed plans, each on a clock of its own: getting the field ready before a game (drag, water, chalk), dragging round the corners in an ordinary break, and dragging as far as second base in the seventh-inning stretch. `timeline/groundsCrew.ts` puts a plan in the script that opens the next half, or in the warm-up before a game.
+
+- They set off a few seconds into a break, when the sides have mostly changed over, and never make anybody wait. The last of them is gone before the pitcher comes set. Where a break is too short for that, they stay in and the dirt is simply raked. The same goes for every break at Brisk and Fast.
+- Players and umpires have the way. The hose and the cart step aside (`keepApart` with `movable`). Whoever pulls a mat has more to keep clear: `timeline/clearMats.ts` looks for the cheapest way round everybody for him, the ropes and the mat at once, and tries setting off a little sooner or later if that is easier. It runs as a break begins, so keep it quick.
+- Before a game the dirt starts without any chalk. Two carts lay the foul lines toward home and a third the runner's lane. For each batter's box somebody lays a stencil down, walks round it with a can of chalk and lifts it off. The catcher's box is done before anybody tunes in, because the stencils would overlap. The plate umpire waits on the grass until both batter's boxes are done.
+- Chalk is only ever where somebody has laid it: `groundCare.ts` works it out from where the cart or the person is, and `groundsCrew.test.ts` checks that it is within an arm's length of the hand. Don't switch a whole line on at once.
+- Everybody goes through the dugout steps in turn. Check the times in `loosenUp.test.ts` when a job gets longer.
+- `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.test.ts` checks a whole game with it.
+- `timeline/groundCare.ts` works out what the dirt looks like from the inning, the outs and the plan alone. A reopened game and a replay get the same field, with nothing saved.
+- The crew has roles `crew_0` to `crew_9` and no team. Other jobs, such as pulling a tarp, can be further plans of the same kind.
+
+## 3D resolution
+
+In **Broadcast settings → Picture**, **Graphics quality** controls detail such as shadows and spectators. **3D resolution** changes the width and height drawn for that preset. It leaves the score, captions and controls at the same size. Try 75% or 50% to draw fewer pixels. At 100%, the picture starts at the selected preset’s pixel dimensions. Those can differ from the screen’s native resolution. Automatic quality can still reduce resolution if frames slow down.
+
+For the sharpest picture, choose Ultra and Up to 125%. The extra detail stops at three pixels per CSS pixel, the device limit or a 3840 × 2160 pixel budget. An already larger preset keeps its normal size. While open, the panel checks the actual drawing buffer once a second. It reports a reduction by Automatic separately from a device or boost limit, even when the displayed dimensions stay the same. The preference stays on this device and applies between games.
+
+## Opening the picture
+
+`LoadingPicture` holds the place of the picture from the moment TV is chosen until the game has been drawn. `BroadcastGate` shows it while the code downloads, `BroadcastStage` from then on, in the same size, so nothing on the page moves. `src/loading.ts` has the points on the bar and the words that go with them; each is read out once.
+
+- `data-ready="true"` on the stage means that the scene is open and the clock may run. `data-picture="live"` means that the game can be seen.
+- The scene opens only when the graphics card has finished the rehearsal picture (`graphicsDone` in `@blipit/scene3d`). Drawing by itself only hands the work over.
+- Until the picture has all its files, the stadium sound fetches nothing but the crowd's hum (`holdClips`). Radio never waits.
+
+## TV drawing rate
+
+The director keeps its normal clock. With Low selected manually, fixed and directed TV cameras aim for 30 pictures per second. Between pictures, the loop collects elapsed time for camera motion and the stadium clock. The first picture of a play, cast loading, setting changes and resize events can draw earlier. Auto keeps its existing adaptive resolution and live drawing rate.
+
+A paused TV picture can stay on screen once the cast and lens have settled. A new camera, a changed play or time, changes in the park, a restored context, returning to the page or resuming play refresh it. Free camera, seats, player viewpoints, clips and Picture-in-Picture keep their own continuous updates.
+
+`src/hooks/useBroadcastLoop.test.ts` drives ten simulated seconds at 60, 90 and 120 Hz. An uninterrupted manual Low shot submits the opening picture and 300 more at each refresh rate. These tests count render calls. Battery use, heat, frame delivery and ball visibility need checks on physical devices.
+
+## Validation
+
+```bash
+cd packages/broadcast
+yarn typecheck
+yarn test
+```
