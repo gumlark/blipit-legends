@@ -188,13 +188,11 @@ async function initDb(
     closeDuplicates: true,
   });
   try {
-    await convertEarlyStats(db);
-    await restartUnfinishedUpgrades(
-      db,
-      Object.fromEntries(
-        Object.entries(COLLECTION_CONFIGS).map(([key, { schema }]) => [key, schema.version]),
-      ),
+    const versions = Object.fromEntries(
+      Object.entries(COLLECTION_CONFIGS).map(([key, { schema }]) => [key, schema.version]),
     );
+    await convertEarlyStats(db, versions);
+    await restartUnfinishedUpgrades(db, versions);
     await db.addCollections(withoutAutoMigrate(COLLECTION_CONFIGS));
     await upgradeCollections(db);
     if (rawCopy) return db;

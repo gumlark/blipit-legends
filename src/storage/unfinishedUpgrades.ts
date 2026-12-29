@@ -31,10 +31,12 @@ const isSubset = (ids: Set<string>, of: Set<string>) => [...ids].every((id) => o
  * @throws An error with `NEWER_DATA_CODE` when records would be hidden from this app version.
  */
 export async function restartUnfinishedUpgrades(
-  { internalStore }: { internalStore: unknown },
+  { internalStore, name }: { internalStore: unknown; name: string },
   versionByCollection: Record<string, number>,
 ): Promise<void> {
   const store = internalStore as InternalStore;
+  const rawName = (collection: string, version: number) =>
+    getRawDatabaseName(collection, version, name);
   const stored = await getAllCollectionDocuments(store);
 
   for (const [collection, version] of Object.entries(versionByCollection)) {
@@ -43,7 +45,7 @@ export async function restartUnfinishedUpgrades(
       .sort((a, b) => a.data.version - b.data.version);
     if (versions.every(({ data }) => data.version === version)) continue;
 
-    const idsOf = (v: number) => readRawRecordIds(getRawDatabaseName(collection, v));
+    const idsOf = (v: number) => readRawRecordIds(rawName(collection, v));
     const forget = (previous: (typeof versions)[number]) =>
       writeSingle(
         store,
@@ -75,18 +77,15 @@ export async function restartUnfinishedUpgrades(
 
     // Progress first: without it the upgrade starts over, whatever happens next.
     await clearRawDatabase(
-      getRawDatabaseName(
-        `rx-migration-state-meta-${collection}-${source.data.version}`,
-        source.data.version,
-      ),
+      rawName(`rx-migration-state-meta-${collection}-${source.data.version}`, source.data.version),
     );
     for (const copy of older) {
       if (!isSubset(await idsOf(copy.data.version), sourceIds)) continue;
-      await clearRawDatabase(getRawDatabaseName(collection, copy.data.version));
+      await clearRawDatabase(rawName(collection, copy.data.version));
       await forget(copy);
     }
     if (isSubset(current, sourceIds)) {
-      await clearRawDatabase(getRawDatabaseName(collection, version));
+      await clearRawDatabase(rawName(collection, version));
     }
 
     const statusId = getPrimaryKeyOfInternalDocument(

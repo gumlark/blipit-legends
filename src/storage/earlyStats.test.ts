@@ -1,12 +1,13 @@
 /** Opens a database that was made with the layouts of March 17, 2026, in the real Dexie storage. */
 import "fake-indexeddb/auto";
 
-import { createRxDatabase, type RxJsonSchema } from "rxdb";
+import { createRxDatabase, getAllCollectionDocuments, type RxJsonSchema } from "rxdb";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import marchSchemas from "../test/safetyNet/databases/2026-03-17-schemas.json";
 import { _resetDbSingletonForTests, getDb } from "./db";
+import { convertEarlyStats } from "./earlyStats";
 import * as raw from "./rawIndexedDb";
 
 type Schema = RxJsonSchema<Record<string, unknown>>;
@@ -56,6 +57,12 @@ const makeMarchDatabase = async () => {
   await pitcherGameStats.insert({
     ...{ ...inGame, ...counts, id: "g_1:ct_1:p_2", pitcherKey: "p_2", pitcherId: "p_2" },
   });
+  // One that was deleted must stay deleted.
+  const removed = await batterGameStats.insert({
+    ...{ ...inGame, id: "g_0:ct_1:p_1", playerKey: "p_1", playerId: "p_1" },
+    ...{ role: "batter", batting },
+  });
+  await removed.remove();
   await db.close();
 };
 
@@ -64,11 +71,13 @@ const expectEverything = async () => {
   expect((await db.teams.findOne("ct_1").exec())?.name).toBe("Gulls");
   expect(await db.completedGames.count().exec()).toBe(1);
   // By player, which needs an index that this database didn't have.
+  expect(await db.batterGameStats.count().exec()).toBe(1);
   const [batter] = await db.batterGameStats
     .find({ selector: { playerId: "p_1" }, sort: [{ createdAt: "asc" }] })
     .exec();
   expect(batter.toJSON()).toEqual({
-    ...{ ...inGame, id: "g_1:ct_1:p_1", playerId: "p_1", role: "batter", batting },
+    ...{ ...inGame, id: "g_1:ct_1:p_1", playerId: "p_1", role: "batter" },
+    batting: { ...batting, sacFlies: 0 },
   });
   const [pitcher] = await db.pitcherGameStats
     .find({ selector: { playerId: "p_2" }, sort: [{ createdAt: "asc" }] })
@@ -115,4 +124,21 @@ it("changes no record when one can't be converted", async () => {
   const before = await raw.readRawBackup();
   await expect(raw.changeRawRecords(name, () => ({ no: "key" }))).rejects.toThrow();
   expect((await raw.readRawBackup()).databases).toEqual(before.databases);
+});
+
+it("leaves the old layout on record for an upgrade to a higher version", async () => {
+  const forgotten = async (version: number) => {
+    const db = await createRxDatabase({
+      name: "ballgame",
+      storage: getRxStorageDexie(),
+      multiInstance: false,
+    });
+    await convertEarlyStats(db, { batterGameStats: version, pitcherGameStats: version });
+    const names = (await getAllCollectionDocuments(db.internalStore)).map(({ data }) => data.name);
+    await db.close();
+    return !names.includes("batterGameStats") && !names.includes("pitcherGameStats");
+  };
+  expect(await forgotten(1)).toBe(false);
+  expect(await forgotten(0)).toBe(true);
+  await expectEverything();
 });

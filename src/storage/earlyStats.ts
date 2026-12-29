@@ -17,7 +17,11 @@ type StatRow = Record<string, unknown>;
 const EARLY_LAYOUTS: Record<string, { field: string; convert: (row: StatRow) => StatRow }> = {
   batterGameStats: {
     field: "playerKey",
-    convert: ({ playerKey: _, ...row }) => row,
+    convert: ({ playerKey: _, ...row }) => ({
+      ...row,
+      // Imported records could be without it, and career totals add it up.
+      batting: { sacFlies: 0, ...(row.batting as object) },
+    }),
   },
   pitcherGameStats: {
     field: "pitcherKey",
@@ -35,18 +39,21 @@ const EARLY_LAYOUTS: Record<string, { field: string; convert: (row: StatRow) => 
  * The records change all at once or not at all, and the old layout is forgotten only after that,
  * so this can be cut short anywhere and starts over the next time. Call it before the collections
  * are added.
+ *
+ * Once a collection has a higher version, its old layout stays on record: RxDB's own upgrade needs
+ * it to find the records, and removes it.
  */
-export async function convertEarlyStats({
-  internalStore,
-}: {
-  internalStore: unknown;
-}): Promise<void> {
+export async function convertEarlyStats(
+  { internalStore, name: database }: { internalStore: unknown; name: string },
+  versionByCollection: Record<string, number>,
+): Promise<void> {
   const store = internalStore as InternalStore;
   for (const previous of await getAllCollectionDocuments(store)) {
     const { name, version, schema } = previous.data;
     const early = Object.hasOwn(EARLY_LAYOUTS, name) ? EARLY_LAYOUTS[name] : undefined;
     if (!early || version !== 0 || !(early.field in schema.properties)) continue;
-    await changeRawRecords(getRawDatabaseName(name, version), early.convert);
+    await changeRawRecords(getRawDatabaseName(name, version, database), early.convert);
+    if (versionByCollection[name] !== version) continue;
     await writeSingle(
       store,
       { previous, document: { ...previous, _deleted: true } },

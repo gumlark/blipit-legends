@@ -9,7 +9,8 @@ import { databaseName } from "./progressProfile";
  * old and the new version exist.
  */
 
-const NAME_PREFIX = `rxdb-dexie-${databaseName()}--`;
+const prefixOf = (database: string) => `rxdb-dexie-${database}--`;
+const NAME_PREFIX = prefixOf(databaseName());
 
 const toPromise = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -20,12 +21,16 @@ const toPromise = <T>(request: IDBRequest<T>): Promise<T> =>
 const finished = (tx: IDBTransaction): Promise<void> =>
   new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    // An error always ends in an abort, and only then does the transaction know its error.
     tx.onabort = () => reject(tx.error);
   });
 
-export const getRawDatabaseName = (collection: string, version: number): string =>
-  `${NAME_PREFIX}${version}--${collection}`;
+/** `database` is the RxDB database's own name, for one that may not be the player's current one. */
+export const getRawDatabaseName = (
+  collection: string,
+  version: number,
+  database?: string,
+): string => `${database ? prefixOf(database) : NAME_PREFIX}${version}--${collection}`;
 
 const INTERNAL_DATABASE = getRawDatabaseName("_rxdb_internal", 0);
 
