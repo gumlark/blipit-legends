@@ -5,12 +5,12 @@ import {
   FieldGroup,
   FieldHint,
   FieldLabel,
-  FormSection,
   NumberError,
   TeamInfoGrid,
   TeamInfoSecondRow,
   TextInput,
 } from "./styles";
+import { TeamNames } from "./workspaceStyles";
 
 type Props = {
   state: EditorState;
@@ -43,7 +43,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
   const shortError = tried && (shortLength < 2 || shortLength > 3) && "Use 2 or 3 letters.";
 
   return (
-    <FormSection as="fieldset" disabled={isLocked}>
+    <TeamNames disabled={isLocked}>
       <TeamInfoGrid>
         <FieldGroup>
           <FieldLabel htmlFor="ct-name">Team Name *</FieldLabel>
@@ -110,13 +110,11 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
           </FieldGroup>
         </TeamInfoSecondRow>
       </TeamInfoGrid>
-      <FieldHint>* Required</FieldHint>
-      {isEditMode && (
-        <FieldHint>
-          You can rename the team and its players at any time, except during a season they play in.
-          Games already saved keep the old names.
-        </FieldHint>
-      )}
-    </FormSection>
+      <FieldHint>
+        * Required
+        {isEditMode &&
+          ". Names can change any time except during a season, and saved games keep the old ones."}
+      </FieldHint>
+    </TeamNames>
   );
 };
