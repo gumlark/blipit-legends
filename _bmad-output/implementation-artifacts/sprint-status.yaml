@@ -890,6 +890,16 @@ development_status:
     priority: P3
     description: "Story 18.33: Approved by the owner on 2026-12-29. After 18.31"
 
+  18-34-see-a-pitchers-pitches-and-roll-them-again:
+    status: backlog
+    priority: P2
+    description: "Story 18.34: Approved by the owner on 2026-12-29. After 18.7"
+
+  18-35-a-best-pitch-and-picking-pitches-by-hand:
+    status: backlog
+    priority: P2
+    description: "Story 18.35: Approved by the owner on 2026-12-29. Soon after 18.34"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"

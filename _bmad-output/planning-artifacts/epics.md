@@ -1251,6 +1251,21 @@ Approved by the owner on 2026-12-29.
 - **Done when:** If the rain doesn't stop, the umpires can make a game final once five innings are played and a team leads, or four and a half if the home team leads. Otherwise the game goes on after the delay. The umpires decide, never the player. Playoff games are always finished. The box score, standings, career stats, announcers and highlights treat the game as final and say that it was shortened.
 - **Order:** After 18.31. **Owner:** Switch to the new engine, with Improve leagues, stats and saves for the league side.
 
+### Story 18.34: See a pitcher's pitches, and roll them again
+
+Approved by the owner on 2026-12-29, who said that "certain pitchers can't do certain things". Five BMAD roles agreed on this first step. Today every pitcher throws three to six of seven pitches (18.24), but the set follows from his name (`packages/engine/src/people/arsenal.ts`). So a new name silently gives him other pitches, nothing is stored, and no screen shows them.
+
+- **Done when:** Each pitcher's pitches, and how often he throws each, are stored with him. Every existing pitcher keeps exactly what he has, and games with the same seed give the same results as before, checked over whole games. A new name, an export, an import and a backup don't change them. The team editor shows them in plain words, each with a short explanation, and so does the player's page. You can roll the dice for a new set until the team is saved. Then it is locked like the main ratings. The set always has three to six pitches, with at least one fastball, sinker or cutter. Each game and league keeps the set that it started with. Teams from before this, and imported ones without a stored set, get the one from their name.
+- **Leave room for:** the quality in 18.35, so that saved players need only one migration.
+- **Order:** After 18.7. **Owner:** Switch to the new engine, with Let players customize faces and beards for the editor.
+
+### Story 18.35: A best pitch, and picking pitches by hand
+
+Approved by the owner on 2026-12-29 as the second step, soon after 18.34. Without it, rolling again may feel as if it doesn't matter, because all of a pitcher's pitches are equally good.
+
+- **Done when:** Each pitcher has one best pitch, which is a little better than his others. The announcers and the play-by-play can name it when it gets an out. Until the team is saved, you can pick the set and the best pitch by hand, or roll them. Tests over thousands of games find no set that always wins, and a bigger set isn't simply better. Runs, strikeouts and walks per game stay within the current targets. Existing pitchers get a best pitch by a fixed rule only in new games and leagues, so nothing that is under way changes. Earlier saves still open.
+- **Order:** After 18.34. Hand-picking waits until the balance is proven. **Owner:** Switch to the new engine, with Let players customize faces and beards for the editor.
+
 ## Epic 19: Teams, saves, leagues and stats
 
 Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the new engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
