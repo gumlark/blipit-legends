@@ -164,6 +164,8 @@ export default defineConfig(({ mode }) => ({
           "assets/broadcast/**",
           // Only for players who say yes to being recorded, and useless offline.
           "assets/recording/**",
+          // The help's copy of the PostHog client, which has nothing to send offline.
+          "help/_astro/client.*.js",
           "**/*.worker-*.js",
           "broadcast/**",
           // Pagefind also writes ready-made search boxes, which the help does not use.
