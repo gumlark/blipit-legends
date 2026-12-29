@@ -542,6 +542,11 @@ development_status:
     priority: P3
     description: "Story 13.54: LATER. The owner's idea of 2026-12-29, for the picture only"
 
+  13-55-distances-on-the-outfield-wall:
+    status: ready-for-dev
+    priority: P2
+    description: "Story 13.55: Asked for by the owner on 2026-12-29. After 25.41"
+
   epic-13-retrospective:
     status: optional
     description: "Epic 13 retrospective"
@@ -1100,6 +1105,11 @@ development_status:
     priority: P2
     description: "Story 18.50: Asked by the owner on 2026-12-29. After 18.38 and 18.41. Never works out a play before the manager has decided"
 
+  18-51-offer-our-rapier-change-to-its-makers:
+    status: in-progress
+    priority: P2
+    description: "Story 18.51: The owner's idea of 2026-12-29. Written, waits for the owner to read the text"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"
@@ -1576,6 +1586,16 @@ development_status:
     status: done
     description: "Story 22.29: Merged with PR 686 on 2026-12-29, corrections with PR 687"
 
+  22-30-every-new-feature-ships-with-its-usage-reports:
+    status: ready-for-dev
+    priority: P2
+    description: "Story 22.30: Asked for by the owner on 2026-12-29. After the next release"
+
+  22-31-offer-an-update-sooner:
+    status: ready-for-dev
+    priority: P2
+    description: "Story 22.31: The owner's question of 2026-12-29. Find the reason first, after the next release"
+
   epic-22-retrospective:
     status: optional
     description: "Epic 22 retrospective"
@@ -1921,6 +1941,11 @@ development_status:
     status: done
     description: "Story 25.40: PR 659, on staging since 2026-12-29. No muscle or support was missing. See How the clothes stay together in packages/scene3d/README.md"
 
+  25-41-a-pitchers-legs-turn-into-lines-from-the-side:
+    status: in-progress
+    priority: P1
+    description: "Story 25.41: Reported by the owner with a video on 2026-12-29. The cause is being looked for"
+
   epic-26:
     status: backlog
     description: "Two managers, two phones. Planned on 2026-12-29"
@@ -2115,6 +2140,16 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 27.26: LATER. Asked for by the owner on 2026-12-29. After Walt's lines for practice"
+
+  27-27-practice-as-one-session-instead-of-a-game-for-each-pitch:
+    status: backlog
+    priority: P3
+    description: "Story 27.27: LATER. Our own proposal, not asked for by the owner. After the Rapier world's ball is in master"
+
+  27-28-hear-the-ball-land-and-the-people-at-practice:
+    status: in-progress
+    priority: P2
+    description: "Story 27.28: Asked for by the owner on 2026-12-29. Built and reviewed, in draft PR 706"
 
   epic-27-retrospective:
     status: optional

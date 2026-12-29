@@ -708,6 +708,14 @@ The owner's idea of 2026-12-29, for later. For the picture only, and apart from 
 - **Done when:** A foul ball or a home run that lands in the seats is handed from the deciding world to the fans' world. There it bounces between seats and hands, and people near it duck, reach or go after it. Nothing goes back: the ruling and the score are the same with the fans' world on and off. Only people near the ball are in it, and it sleeps the rest of the time. Phones may keep today's reaction.
 - **Depends on:** 13.51 for the picture world, 18.45 for the shapes of the stands. **Owner:** Make the 3D picture look real
 
+### Story 13.55: Distances on the outfield wall
+
+The owner on 2026-12-29: left, right and center have no numbers on them, as in a real ballpark.
+
+- **Done when:** The wall shows its distance from home plate in feet, at both foul lines, in center and probably in the gaps. Each number is the fence's true distance in the engine, so it agrees with the distance shown for a hit. A test compares the two. Numbers don't cover signs or pads, center has a good place for its number on or beside the dark wall, and they can be read from behind the plate, by day and at night. Games and batting practice both have them. The owner has seen a picture from behind the plate and one on a phone before it goes in.
+- **Order:** After 27.25 and 25.41, in a small pull request of its own. The parks all have the same shape today; with 23.5 each park shows its own numbers.
+- **Depends on:** Nothing unfinished. **Owner:** Make the 3D picture look real
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
@@ -1524,7 +1532,7 @@ The owner asked for it on 2026-12-29: another ball should be simple. Today sizes
 Decided by the owner on 2026-12-29. Rapier cuts a ball's spin to an eighth of a turn per step. The Rust engine has a switch for that, and the JavaScript package 0.21.0 doesn't pass it on.
 
 - **Done when:** A script that anybody can repeat builds release 0.21.0 with the switch, with the same deterministic setting as the published package. With the switch off, both give the same bytes. The switch is on for the ball only, because fast turning breaks Rapier's own check for fast contacts for things that aren't round. The app, the worker and the picture use this one build, `@gumlark/blipit-physics` included, and none is shipped twice. The license stays with it, and changed files are marked, as Apache 2.0 asks. Download size and time are written down.
-- **Dropped again:** Once the JavaScript package has the switch.
+- **Dropped again:** Once the JavaScript package has the switch (18.51 offers it to its makers).
 - **Depends on:** Nothing unfinished. **Owner:** Switch to the new engine
 
 ### Story 18.41: Rapier moves the ball in games
@@ -1613,6 +1621,15 @@ The owner asked on 2026-12-29 how a live game can use the worker of the skipped 
 - **Measure first:** Slow pictures while a play is worked out, with Rapier moving the ball, on a computer, an Android phone and an iPhone. It is built only if that shows a gain.
 - **Done when:** The same seed and the same choices give the same game with and without the worker. Manager Mode keeps all it can do: every question comes in time and every answer counts. Speed changes, pausing, leaving the page, a second tab, saving and reopening work as before. Only what the page needs is sent, since the whole state of a game is about 700 KB. If the worker fails in the middle of a game, the page goes on from the last step without losing a pitch. It works offline and right after an update.
 - **Depends on:** 18.38, 18.41. **Owner:** Switch to the new engine
+
+### Story 18.51: Offer our Rapier change to its makers
+
+The owner on 2026-12-29 asked whether our change to Rapier (18.40) should go to its makers. If they take it, we no longer need a build of our own.
+
+- **Found so far:** The JavaScript package doesn't have it, and nobody has asked for it there. Its makers take code written with AI if a person has checked it.
+- **Done when:** The smallest general change is written with a test that passes in their package, and a short description that stands on its own. It says nothing about our plans. The owner has read the exact text and said yes before anything is opened outside our repositories. Their answer is written here. Once a published package has the switch, our own build goes, with a check that games stay the same.
+- **State:** The change and its test are written. The text goes to the owner after #700. The owner agreed to a fork made from their own computer.
+- **Depends on:** 18.40. **Owner:** Switch to the new engine
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2379,6 +2396,24 @@ Asked for by the owner on 2026-12-29: read all of Rapier's documentation, and ma
 - **Pull request:** [#686](https://github.com/gumlark/blipit-legends/pull/686), corrections in [#687](https://github.com/gumlark/blipit-legends/pull/687)
 - **Owner:** Switch to the new engine
 
+### Story 22.30: Every new feature ships with its usage reports
+
+The owner on 2026-12-29 asked whether batting practice has proper usage reports, and if not, to make it a rule for new features. Practice reports three things so far: that it was opened, how somebody swings, and how much was played.
+
+- **The rule:** `AGENTS.md` says that a new feature ships with its reports, listed in `docs/analytics.md`, and with a chart. Reports hold totals and fixed words only, never who, and follow the player's privacy choices.
+- **Practice now:** Check that 3.7.0's reports really arrive, and give practice its own row of charts.
+- **Practice's gaps:** List what isn't reported yet and give it to the threads that build there, for their next pull requests. Candidates: a 3D picture that was lost or failed, Flick or Tap, swipes up and down, distances, refills of the basket, and changed settings.
+- **Done when:** The rule is in, the chart row shows real numbers, and each gap is either reported or written down with a reason why not.
+- **Order:** After the next release. **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search, with Plan live pitching and swinging and Improve screens for new users for the gaps
+
+### Story 22.31: Offer an update sooner
+
+The owner on 2026-12-29 wondered why the installed app on a phone takes about a minute to get an update.
+
+- **First, find out:** When the app looks for a new version, how much it loads before the message appears, and how much of that hasn't changed since the last version. Then say what would make it quicker.
+- **Done when:** The answer is written here with measurements from a phone, and the owner has chosen what to build, if anything. An update still works offline afterwards and never interrupts a game.
+- **Order:** After the next release. **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
@@ -2926,6 +2961,15 @@ See [the circled front view in the staging screenshot index](league-and-staging-
 - **Done when:** Record which geometry changes with the belly, muscle, leg shaping and joint controls. Distinguish animation bones from physics proxies and visible anatomy. Recommend a change only after matched comparisons.
 - **Tests:** Vary one influence at a time on a frozen skeleton. Compare bent and straight poses, normals, contact, contour and draw cost, then test motion without altering game outcomes.
 
+### Story 25.41: A pitcher's legs turn into lines from the side
+
+The owner on 2026-12-29, with a video of batting practice in 3.7.0 on an Android phone: seen from the side, the pitcher's legs turn into lines. From the front they look right. In the video the shin and knee of the raised leg are only a line or two wide, though the shoe has the right size, and in the walk back the lower legs are too thin as well.
+
+- **Not known yet:** The cause. A guess to check first: the simplest model for far players has too few points around the leg, or a step that shapes or smooths the pants makes it flat.
+- **Done when:** It is reproduced with a phone's quality and resolution at the mound's distance. It is known which model level has it, since which version, and whether real games have it too. The cause is fixed, not hidden by another camera or level. A test sets a lowest width for thigh, knee and shin seen from every side, on every level and in the poses of a pitch and a walk. The owner sees a picture from before and after.
+- **See also:** 25.33, 25.36 and 25.40, about the shape of legs and pants.
+- **Depends on:** Nothing unfinished. **Owner:** Make the 3D picture look real
+
 ## Epic 26: Two managers, two phones
 
 The owner on 2026-12-29 asked for "nfc or Bluetooth games against another person", then said "QR codes sounds awesome" and "Take it to a proper planning swarm". Five BMAD roles planned it in two rounds. The owner said yes to the plan and its choices the same day ("Yes let's gooo"): a small server that only introduces two phones, throwing over to first in the first version, three innings with nine as an option, no career stats, and a start with the proof. 26.1 comes right after 18.7. The rest stays for later until it passes.
@@ -3201,7 +3245,7 @@ From the owner's rounds of batting practice on 2026-12-29. They hit a home run t
 
 The owner on 2026-12-29 couldn't tell what "Every swing without a flick: Lift, Level, Low" meant, and asked for a switch between tap and flick that shows those choices, with explanations, only for tap.
 
-- **Done when:** "How you swing" in practice's settings has Flick and Tap, and is remembered. Flick is what you start with: one line says that a flick up or down does it, and a plain tap swings straight. With Tap you pick Up, Straight or Down, each with a short explanation (up for fly balls and home runs, straight for a normal swing, down for grounders and low liners), and a finger that slips changes nothing. The arrow keys work in both. A swing's time doesn't depend on the choice. The first hints and the words after a swing use the same three words.
+- **Done when:** "How you swing" in practice's settings has Flick and Tap, and is remembered. Flick is what you start with: one line says that a flick up or down does it, and a plain tap swings straight. With Tap you pick Up, Straight or Down, each with a short explanation (up for fly balls and home runs, straight for a normal swing, down for grounders and low liners), and a finger that slips changes nothing. No swipe line shows with Tap, because nothing is read from the swipe. The arrow keys work in both. A swing's time doesn't depend on the choice. The first hints and the words after a swing use the same three words.
 - **Pull request:** [#704](https://github.com/gumlark/blipit-legends/pull/704), together with 24.12, so that the pause screen changes only once.
 - **Depends on:** 27.23. **Owner:** Improve screens for new users, agreed with Plan live pitching and swinging
 
@@ -3220,3 +3264,20 @@ Asked for by the owner on 2026-12-29, as a follow-up once Walt's lines for pract
 - **Done when:** After a great hit the picture shows it once more, with the cameras of the automatic replays in 3D games, and Walt has a line over it. The replay shows exactly the hit that was played. A tap, a click or a key skips it at once, and that touch never counts as a swing. It doesn't slow the next pitch down for somebody who skips it, and it can be turned off. With less motion turned on in the device's settings, it doesn't start by itself. Without Walt's voice on the device the replay still works.
 - **Open, for the owner:** Which hits count as great. Ideas: a new farthest hit, a ball over the big wall in center, a ball off the wall. It has to stay rare enough to be special.
 - **Depends on:** 27.23, and Walt's recorded lines for practice. The derby gets it once 27.18 is built. **Owner:** Plan live pitching and swinging, with Improve sound and announcers
+
+### Story 27.27: Practice as one session instead of a game for each pitch
+
+Our own proposal of 2026-12-29. The owner hasn't been asked yet. Today each practice pitch is a tiny game of its own, and the picture joins them, which is where the jumps between pitches came from (27.19).
+
+- **What it would do:** Pitcher, batter, balls and basket live in one session that goes on from pitch to pitch, so there is nothing left to join.
+- **Done when:** No position jumps from one pitch to the next, without the code that joins them today. Hits come out as before for the same swing. Practice that goes on later (27.25) still works.
+- **Before building:** The owner's yes, and a look at whether anything still jumps by then.
+- **Depends on:** 18.41 in `master`. **Owner:** Plan live pitching and swinging, with Switch to the new engine
+
+### Story 27.28: Hear the ball land and the people at practice
+
+The owner on 2026-12-29 asked why the fans at batting practice make no noise, and missed the sound of a hit ball coming down.
+
+- **Done when:** Every bounce on grass, dirt, wall and seats makes a sound, louder the harder it hits, in games and in practice. A caught or rolling ball and a throw stay silent, and a bounce right after the crack doesn't make the bat sound hollow. The people at practice can be heard, more quietly than in a game, with a hand for long hits and a cheer for home runs. The player's volumes count for all of it. The owner has listened.
+- **Pull request:** [#706](https://github.com/gumlark/blipit-legends/pull/706), a draft for after the next release.
+- **Depends on:** 27.23. **Owner:** Improve sound and announcers

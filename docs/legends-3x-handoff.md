@@ -53,7 +53,7 @@ After step 2, next to the others: watched and managed games in the worker (18.50
 
 For later or as research: jointed players (18.48), dirt that reacts (13.53), the fans' own world (13.54), a funky home run derby (27.18). The Rapier skill and its reviewer are in (22.29, PR 686), with corrections in PR 687.
 
-**Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17), fewer Home buttons (24.10). **Also started:** a window while a team is saved (24.13).
+**Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17), fewer Home buttons (24.10). **Also started:** a window while a team is saved (24.13), the pitcher's thin legs from the side (25.41, first), then distances on the wall (13.55), and louder people at practice (27.28, [#706](https://github.com/gumlark/blipit-legends/pull/706)). **After the release:** usage reports with every new feature (22.30), and why an update takes a minute (22.31). **Later:** replays of great hits with Walt (27.26).
 
 **Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7. And batting and pitching yourself in the big moments, first against the computer (Epic 27, which replaces 23.1); 27.2, measuring real thumbs on real phones, can start any time.
 

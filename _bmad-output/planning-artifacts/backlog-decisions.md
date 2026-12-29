@@ -28,6 +28,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 | Documents and code in one pull request                            | Separate pull requests. Plans and stories belong in the BMAD folder, not in `docs/`                                                                                                             | Keeping the physics plan in `docs/`                                          |
 | Rename `master` to `main` (22.26)                                 | Prepared so that everything works with either name. Done only after the release and with the owner's go                                                                                         | Renaming in the middle of a release                                          |
 | A study of five big-league seasons (18.28)                        | The study goes on, with video. Pull request #613 was closed, because its script and tests were already in `master`                                                                              | More balance runs before the study says what to change                       |
+| Does batting practice have proper usage reports? (22.30)          | It has three, with gaps. The owner made it a rule: a new feature ships with its reports and a chart. Totals and fixed words only, never who                                                     |                                                                              |
+| The installed app takes about a minute to get an update (22.31)   | Find the reason with measurements first, then choose what to build                                                                                                                              |                                                                              |
 
 ## Physics
 
@@ -42,6 +44,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **The order after the ball:** A ball off a base (18.42), walls, fences and the net (18.45), then bats and gloves (18.37, 18.46), a comebacker (18.43), a throw that hits a runner (18.44), and balls off helmets, masks and faces (18.49). Then players as characters (18.47). **Replaces** the order of the same afternoon, in which bat on ball and all three new plays came before the walls. Reason: the owner asked for bases, fences and the net as part of the next work, and then bats and gloves.
 - **The net (18.45):** The owner wants the net of today's big-league parks, high and soft, so that it gives and the ball rolls down. **Settled by us:** a simple shape decides where the ball goes, and the soft net is for the picture. The trial showed that a soft body's answer changes with the length of a step, so it can't decide plays. It moved here from 13.52, which keeps flags and cloth.
 - **Heads and faces (18.49):** The owner wants the ball to be able to hit them. **Our reading:** without blood or serious injuries, since the game is for everybody. Injuries that keep a player out would need a yes of their own.
+- **Our change to Rapier (18.51):** The owner asked whether it should go to Rapier's makers. **Decided:** yes, prepared here first, and nothing is opened before the owner has read the exact text. It spares us a build of our own. It comes after the work on `next`.
 - **What the trial left open:** Wind, how many steps the ground needs, and how far hard ground balls really roll. No published measurement was found, and three plays timed from video are too few. All three are in 18.41.
 - **Leagues in progress get the new physics,** as with earlier engine updates. Turned down: keeping old seasons on the old physics.
 - **Two worlds, not one** (a technical decision of the reviewers, explained to the owner, who had asked for one world)**:** The world that decides plays is apart from the picture's world for hair, nets and cloth. Otherwise hair could change an out, and a skipped game would have to work out hair.
@@ -98,7 +101,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Turned down:** A shorter time window for hard swings, because timing must never get harder. A power meter. Holding longer for power. The other reasons are in its [decision log](swipe-swing/decision-log.md).
 - **Still open:** Whether a hard swing needs an added price once the bat has real weight. Until always swinging hard stops paying off, it stays in practice.
 
-### After playing 3.7.0 (27.23 to 27.26, 24.12)
+### After playing 3.7.0 (27.23 to 27.28, 24.12)
 
 - **Asked, on the evening of 2026-12-29:** Why a ball that lands on the field goes through the floor. The farthest hit on the screen. What was thrown and how fast, and how hard it was hit. The game's picture settings in practice too, in the same design. What "Lift, Level, Low" means. And practice that is still there after switching apps.
 - **The ball through the floor (27.23):** It was a real home run. Behind the fence in straight center lies a hill in front of the big wall, and ball, cone and camera didn't know about it, in real games either. It is fixed in today's code and doesn't wait for the Rapier world.
@@ -106,6 +109,9 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Flick or Tap (27.24):** The owner asked for the switch, with the three choices and their explanations only for Tap. **Settled by us:** Flick is what you start with, and the words are Up, Straight and Down everywhere. **Replaces** "Lift, Level and Low" in the pause menu, and "My usual swing" and "Swipe shapes my swing" in the plan for the swipe. "Level" was also the word for the difficulty.
 - **One set of parts for settings (24.12):** The owner confirmed that practice and games use the same parts. **Turned down:** A copy for practice, and putting the new settings inside practice's old pause screen, which looked older than the game's.
 - **Replays of great hits (27.26):** The owner wants them later, "when we have Walt especially", in practice and in the derby. **Our reading:** built on the replay cameras of real games, skipped with a tap, and never in the way of the next pitch. **Still open:** which hits count as great.
+- **No swipe line with Tap (27.24):** The owner's question, and right: with Tap nothing is read from the swipe, so a line would promise something.
+- **Sound (27.28):** People were there, but too quiet to notice. They get louder, still below a real game.
+- **One session instead of a game for each pitch (27.27):** Only proposed by us, not yet put to the owner.
 - **Practice that goes on (27.25):** **Settled by us:** It is kept for a few hours on the device only, and still counts for nothing.
 
 ### High scores (27.16) and the funky derby (27.18)
@@ -161,6 +167,11 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Decided:** The hair of 13.38 is good enough as the first version, and later versions improve it. All players on a device get new hair and beards once, and the demo teams get varied hair (21.26). Single-strand hair comes only on devices with WebGPU (13.49).
 - **How it moves (13.51):** Links with springs in one picture world. **Turned down:** Making today's hair simply faster or its springs weaker, because it then folds up in a run. Soft ropes, which cost about twice as much. A world for each head, which was slower and kept hair from touching a shoulder.
 - **After it, one by one:** Gear, age, tattoos, the cap, a stance and a walk-up song (21.20 to 21.25).
+
+### The ballpark and the pitcher's legs (13.55, 25.41)
+
+- **Asked, on the evening of 2026-12-29:** Distances on the wall in left, center and right, as in a real ballpark. And why the pitcher's legs turn into lines from the side.
+- **Decided:** The numbers are the engine's true distances, because the game already says how far a hit went and the two must agree. Pictures go to the owner first. **Order:** The legs come first, because that is a fault in the live version.
 
 ### Clipping (12.33)
 
