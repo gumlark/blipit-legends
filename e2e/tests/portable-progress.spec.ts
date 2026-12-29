@@ -229,6 +229,6 @@ test(
     expect([await card.innerText(), await standings.innerText()]).toEqual(before);
     await page.getByTestId("play-next-game-button").click();
     await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
-  expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left);
+    expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left);
   },
 );
