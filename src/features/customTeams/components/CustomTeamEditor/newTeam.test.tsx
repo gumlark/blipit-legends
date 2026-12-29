@@ -170,6 +170,18 @@ describe("the form of a new team", () => {
   beforeEach(() => createTeam.mockReset().mockResolvedValue("ct_1"));
   const open = (onCancel = vi.fn()) => renderEditor({ onCancel });
 
+  it("has no border of the browser's around the team's names", () => {
+    open();
+    const names = screen.getByTestId("custom-team-name-input").closest("fieldset")!;
+    const { borderStyle, padding, margin, minWidth } = getComputedStyle(names);
+    expect({ borderStyle, padding, margin, minWidth }).toEqual({
+      borderStyle: "none",
+      padding: "0px",
+      margin: "0px",
+      minWidth: "0",
+    });
+  });
+
   it("lists everything that is wrong at once", () => {
     open();
     openPart("players");
