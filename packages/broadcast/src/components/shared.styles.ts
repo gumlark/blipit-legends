@@ -99,8 +99,14 @@ export const QuietButton = styled(TextButton)`
 export const SelectBox = styled.select`
   min-height: ${({ theme }) => theme.sizes.btnLg};
   min-width: 0;
-  padding: 0 ${({ theme }) => theme.spacing.sm};
-  background: ${({ theme }) => theme.colors.bgInput};
+  padding: 0 28px 0 ${({ theme }) => theme.spacing.sm};
+  /* Some browsers paint a light box of their own behind the light text, so the arrow is ours. */
+  appearance: none;
+  color-scheme: dark;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 14px center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 9px center / 6px 6px no-repeat,
+    ${({ theme }) => theme.colors.bgInput};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   border-radius: ${({ theme }) => theme.radii.lg};
   color: ${({ theme }) => theme.colors.textPrimary};

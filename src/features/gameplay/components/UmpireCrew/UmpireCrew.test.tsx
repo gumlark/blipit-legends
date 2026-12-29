@@ -25,7 +25,9 @@ describe("UmpireCrew", () => {
 
   it("starts folded into one line", () => {
     renderCrew(umpiresForSeed("abc"));
-    expect(screen.getByTestId("umpire-crew")).not.toHaveAttribute("open");
+    const crew = screen.getByTestId("umpire-crew");
+    expect(crew).not.toHaveAttribute("open");
+    expect(crew.querySelector("summary")).toHaveTextContent("Umpires");
   });
 
   it("renders nothing for a save made before umpires existed", () => {

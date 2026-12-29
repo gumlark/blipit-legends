@@ -38,6 +38,18 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
   const musicListeners = new Set<Parameters<StadiumAudio["onMusic"]>[0]>();
 
   let startedAt = -Infinity;
+  /** What the clips wait for while something else needs the connection. */
+  let hold: { over: Promise<void>; end: () => void } | null = null;
+  const holdClips = (held: boolean): void => {
+    if (!held) {
+      hold?.end();
+      hold = null;
+    } else if (!hold) {
+      let end = () => {};
+      const over = new Promise<void>((resolve) => (end = resolve));
+      hold = { over, end };
+    }
+  };
 
   const resume = (): Promise<void> => {
     startedAt = performance.now();
@@ -85,11 +97,12 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
       if (disposed) return;
       if (!ctx) open();
       if (!ctx || !engine) return;
-      void engine.load();
+      void engine.load(() => hold?.over);
       await resume();
       // The gesture unlocks the context even when the broadcast itself is paused.
       if (paused && !disposed) await settle(ctx.suspend());
     },
+    holdClips,
     setVolume: (channel, volume) => {
       volumes.set(channel, volume);
       engine?.setVolume(channel, volume);
@@ -134,6 +147,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
       if (playing) playing.playCommercial(lines, options);
       else options.onLine?.(null);
     },
+    playClapAlong: (seconds) => live()?.playClapAlong(seconds),
     fadeOrgan: (seconds) => engine?.fadeOrgan(seconds),
     onMusic: (hear) => {
       musicListeners.add(hear);

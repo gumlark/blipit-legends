@@ -3,6 +3,14 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
+import {
+  createMixedManagedSeason,
+  gameScore,
+  pitchesKept,
+  resetAppState,
+  setFixturePacing,
+} from "../utils/helpers";
+
 // Exercise the real origins in a fresh browser context. All requests, including
 // cross-origin ones, resolve to the local build or are aborted before the network.
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
@@ -145,6 +153,21 @@ test("a .blipit file restores on its own and leaves the previous profile availab
     buffer: file,
   });
   await expect(page.getByRole("heading", { name: "Check your backup" })).toBeFocused();
+  // What is here now can go in a file first, without losing the place.
+  await page.getByRole("button", { name: "Save current progress first" }).press("Enter");
+  const keep = page.getByRole("link", { name: "Download current progress" });
+  await expect(keep).toBeFocused();
+  const saving = page.waitForEvent("download");
+  await keep.click();
+  const current = await saving;
+  expect(current.suggestedFilename()).toMatch(/-before-restore[.]blipit$/);
+  const { data } = await decodeFile(readFileSync(await current.path()), {
+    game: "legends",
+    kind: "progress",
+    schemaVersion: 1,
+  });
+  await current.delete();
+  expect((data as { prefs: { local: object } }).prefs.local).toMatchObject({ speed: "8" });
   await page.getByRole("button", { name: "Use this copy" }).press("Enter");
   // Restoring reopens every collection and reads it back before changing profiles.
   await expect(page.getByRole("status")).toContainText("saved and verified", { timeout: 30_000 });
@@ -155,3 +178,57 @@ test("a .blipit file restores on its own and leaves the previous profile availab
   await expect(page.getByRole("status")).toContainText("Earlier progress selected");
   expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("8");
 });
+
+test(
+  "a season and its half-played game go on after everything was cleared",
+  {
+    tag: ["@league", "@desktop-only"],
+  },
+  async ({ page, context }) => {
+    test.setTimeout(180_000);
+    await resetAppState(page);
+    await setFixturePacing(page, "fast");
+    await page.evaluate(() => localStorage.setItem("gameView", '"classic"'));
+    await createMixedManagedSeason(page, { name: "Moved House" });
+    const season = page.url();
+    await page.getByTestId("simulate-day-button").click();
+    await page.getByTestId("play-next-game-button").click();
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(5);
+    await page.getByTestId("back-to-home-button").click();
+    await page.getByRole("button", { name: "Back to season" }).click();
+    const waiting = page.getByTestId("next-game-ready-msg");
+    await expect(waiting).toContainText("waits in inning");
+    const card = page.getByTestId("next-game");
+    const standings = page.getByRole("table", { name: "Standings" });
+    const before = [await card.innerText(), await standings.innerText()];
+    const left = await pitchesKept(page);
+
+    await page.goto("/recover/");
+    await page.getByRole("button", { name: "Prepare backup" }).click();
+    const ready = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download backup" }).click();
+    const download = await ready;
+    const buffer = readFileSync(await download.path());
+    await download.delete();
+
+    const devtools = await context.newCDPSession(page);
+    const { origin } = new URL(page.url());
+    await devtools.send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
+    await page.goto(season);
+    await expect(page.getByText("Season not found")).toBeVisible();
+
+    await page.goto("/recover/");
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({ name: "game.blipit", mimeType: "application/octet-stream", buffer });
+    await page.getByRole("button", { name: "Use this copy" }).click();
+    await expect(page.getByRole("status")).toContainText("saved and verified", { timeout: 30_000 });
+    await page.goto(season);
+    await expect(waiting).toContainText("waits in inning");
+    expect([await card.innerText(), await standings.innerText()]).toEqual(before);
+    await page.getByTestId("play-next-game-button").click();
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
+    expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left);
+  },
+);

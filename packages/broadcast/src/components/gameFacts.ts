@@ -87,6 +87,4 @@ export const ordinal = (n: number): string => {
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 };
 
-/** The simulator advances the inning before ending a game that finishes on the third out. */
-export const finalInning = (state: State): number =>
-  state.gameOver && state.atBat === 0 ? state.inning - 1 : state.inning;
+export { finalInning } from "../finalInning";

@@ -113,7 +113,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
       : "";
   const managedStory =
     managed?.record.id === record.id
-      ? "You managed them all the way."
+      ? "Your team won the title."
       : managed && managedPlace >= 0 && managed.record.id !== beaten
         ? `Your team, ${nameOf(managed.record.id)}, came ${ordinal(managedPlace + 1)}${finalSeries ? " in the regular season" : ""} at ${formatRecord(standings[managedPlace])}${lossStory}.`
         : null;

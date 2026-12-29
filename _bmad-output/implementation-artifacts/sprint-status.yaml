@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T06:20:00.000Z"
+last_updated: "2026-12-29T12:10:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -339,9 +339,8 @@ development_status:
     description: "Story 13.10: 12.13 and 13.6 are in, so it can start"
 
   13-11-the-crowd-never-gives-a-play-away:
-    status: review
-    priority: P1
-    description: "Story 13.11: In PR 653, which waits for the owner to allow merging"
+    status: done
+    description: "Story 13.11: PR 653, on staging since 2026-12-29"
 
   13-12-fans-you-can-sit-next-to:
     status: done
@@ -496,14 +495,13 @@ development_status:
     description: "Story 14.23: PRs 573 and 580, release 2.0.0"
 
   14-24-the-weather-on-the-title-card-and-the-big-screen:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 14.24: Can start. The owner sees pictures first"
+    description: "Story 14.24: PR 662, a draft, reviewed. The owner sees the pictures first"
 
   14-25-more-to-hear-in-the-stadium-seat-between-innings:
-    status: review
-    priority: P2
-    description: "Story 14.25: PR 659, the fifth batch for staging. Checks passed. Nobody has heard how loud the new shows are"
+    status: done
+    description: "Story 14.25: PR 659, on staging since 2026-12-29. Nobody has heard how loud the new shows are"
 
   14-26-a-call-for-a-runner-who-goes-from-first-to-third:
     status: in-progress
@@ -513,7 +511,7 @@ development_status:
   14-27-a-reaction-when-a-ball-drops-between-two-fielders:
     status: in-progress
     priority: P2
-    description: "Story 14.27: The call is in PR 654. The fielders react in the picture in PR 659"
+    description: "Story 14.27: The call is in PR 654. The fielders react in the picture since PR 659, on staging"
 
   14-28-playoff-and-finals-games-sound-like-it:
     status: in-progress
@@ -789,9 +787,8 @@ development_status:
     description: "Story 18.15: PR 474"
 
   18-16-tell-sound-announcers-and-score-when-a-play-is-shown:
-    status: review
-    priority: P1
-    description: "Story 18.16: In PR 653, which waits for the owner to allow merging"
+    status: done
+    description: "Story 18.16: PR 653, on staging since 2026-12-29"
 
   18-18-the-new-engine-becomes-the-default:
     status: done
@@ -809,7 +806,7 @@ development_status:
   18-21-checked-swings-foul-tips-and-kinds-of-fouls:
     status: review
     priority: P2
-    description: "Story 18.21: Reviewed at 2da203fa7 with 18.26, 18.27 and its announcer lines, ready for a batch once the last broadcast tests pass. Then 18.7 can merge"
+    description: "Story 18.21: In PR 661, the sixth batch for staging. Reviewed. Then 18.7 can follow"
 
   18-22-the-owner-watches-a-full-game-on-the-new-engine:
     status: done
@@ -831,12 +828,12 @@ development_status:
   18-26-a-green-light-at-three-balls-and-no-strikes:
     status: review
     priority: P1
-    description: "Story 18.26: Reviewed at 2da203fa7 together with 18.21, ready for a batch"
+    description: "Story 18.26: In PR 661, the sixth batch for staging. Reviewed"
 
   18-27-replay-the-plays-the-owner-reported-on-december-27:
     status: review
     priority: P1
-    description: "Story 18.27: Results are in the story. The fielding fixes were reviewed at 2da203fa7 with 18.21 and 18.26, ready for a batch"
+    description: "Story 18.27: Results are in the story. The fielding fixes are in PR 661, the sixth batch for staging. Reviewed"
 
   18-28-study-five-big-league-seasons-with-video:
     status: backlog
@@ -897,7 +894,7 @@ development_status:
   19-10-finding-your-way-in-leagues:
     status: review
     priority: P2
-    description: "Story 19.10: Built at b130786fd and 4c35906ab, in 0c73bbc26 with the merge thread. Shows which teams are in a season and which the game made"
+    description: "Story 19.10: In PR 661, the sixth batch for staging. Shows which teams are in a season and which the game made"
 
   19-11-league-package:
     status: done
@@ -909,9 +906,8 @@ development_status:
     description: "Story 19.12: Being started. Merges after 18.15 and 18.7"
 
   19-13-backup-and-restore:
-    status: review
-    priority: P1
-    description: "Story 19.13: In PR 656, which waits for the owner to allow merging"
+    status: done
+    description: "Story 19.13: PR 656, on staging since 2026-12-29"
 
   19-14-share-one-team-game-or-season:
     status: backlog
@@ -1026,14 +1022,13 @@ development_status:
     description: "Story 19.38: PR 504"
 
   19-42-a-league-game-has-no-saves-to-choose-from:
-    status: review
-    priority: P1
-    description: "Story 19.42: In PR 656, which waits for the owner to allow merging"
+    status: done
+    description: "Story 19.42: PR 656, on staging since 2026-12-29"
 
   19-43-open-backups-from-older-versions:
     status: review
     priority: P1
-    description: "Story 19.43: Built at af60f9692 and b68c54621, in 0c73bbc26 with the merge thread. It also lets players who imported a team file before 2.1.0 make a backup again, which fails in 3.4.0"
+    description: "Story 19.43: In PR 661, the sixth batch for staging. It also lets players who imported a team file before 2.1.0 make a backup again, which fails in 3.4.0"
 
   epic-19-retrospective:
     status: optional
@@ -1135,9 +1130,8 @@ development_status:
     description: "Story 21.17: PR 525, release 1.3.0"
 
   21-18-the-help-tells-the-truth-about-backups:
-    status: review
-    priority: P1
-    description: "Story 21.18: In PR 653, which waits for the owner to allow merging"
+    status: done
+    description: "Story 21.18: PR 653, on staging since 2026-12-29"
 
   epic-21-retrospective:
     status: optional
@@ -1222,7 +1216,7 @@ development_status:
   22-17-releases-with-a-number:
     status: in-progress
     priority: P2
-    description: "Story 22.17: Sixteen releases since 1.1.0, up to 3.3.0. Left: putting an older one back once"
+    description: "Story 22.17: Releases since 1.1.0, up to 3.4.0. Left: putting an older one back once"
 
   22-18-know-where-visits-come-from-and-how-long-they-last:
     status: done
@@ -1360,9 +1354,8 @@ development_status:
     description: "Story 24.6: PR 525, release 1.3.0"
 
   24-7-one-standard-for-windows-and-buttons:
-    status: review
-    priority: P1
-    description: "Story 24.7: PR 658, the fourth batch for staging. Checks passed. The game asks in its own window instead of the browser's, reviewed at 64a6ec1dc"
+    status: done
+    description: "Story 24.7: PR 658, on staging since 2026-12-29. The game asks in its own window instead of the browser's"
 
   epic-24-retrospective:
     status: optional
@@ -1373,14 +1366,12 @@ development_status:
     description: "A first game and a season players can trust. See first-run-qa.md and league-and-staging-qa.md."
 
   25-1-choose-a-role-and-game-speed:
-    status: review
-    priority: P1
-    description: "Story 25.1: PR 658, the fourth batch for staging. Checks passed. Follow-up: the Announcers menu in deferred-work.md"
+    status: done
+    description: "Story 25.1: PR 658, on staging since 2026-12-29. Follow-up: the Announcers menu in deferred-work.md"
 
   25-2-explain-advance-season:
-    status: review
-    priority: P1
-    description: "Story 25.2: In PR 656, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.2: PR 656, on staging since 2026-12-29"
 
   25-3-show-required-team-fields-early:
     status: backlog
@@ -1393,9 +1384,8 @@ development_status:
     description: "Story 25.4: Check comprehension with a real first-time player and retest obstacles."
 
   25-5-measure-first-visible-tv-frame:
-    status: review
-    priority: P1
-    description: "Story 25.5: PR 659, the fifth batch for staging. Checks passed. One loading screen until the game is drawn. Real phones and graphics cards are not measured"
+    status: done
+    description: "Story 25.5: PR 659, on staging since 2026-12-29. One loading screen until the game is drawn. Real phones and graphics cards are not measured, see 25.13"
 
   25-6-make-queued-view-switches-clear:
     status: backlog
@@ -1405,7 +1395,7 @@ development_status:
   25-7-explain-local-teams-and-backup:
     status: in-progress
     priority: P1
-    description: "Story 25.7: Most of it is in PR 653: Help, Saves and Manage Teams explain the backup file and link to it"
+    description: "Story 25.7: Most of it is on staging since 2026-12-29 (PR 653): Help, Saves and Manage Teams explain the backup file and link to it"
 
   25-8-specify-safe-team-import:
     status: backlog
@@ -1413,9 +1403,8 @@ development_status:
     description: "Story 25.8: Design additive team files and compatibility tests under 19.14."
 
   25-9-explain-manager-consequences:
-    status: review
-    priority: P1
-    description: "Story 25.9: PR 659, the fifth batch for staging. Checks passed. Whether players understand it is checked in 25.4"
+    status: done
+    description: "Story 25.9: PR 659, on staging since 2026-12-29. Whether players understand it is checked in 25.4"
 
   25-10-test-reasons-to-return:
     status: backlog
@@ -1428,9 +1417,8 @@ development_status:
     description: "Story 25.11: Add repeatable exhibition, stats, recovery and highlight checks."
 
   25-12-regress-one-complete-season:
-    status: review
-    priority: P1
-    description: "Story 25.12: In PR 656, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.12: PR 656, on staging since 2026-12-29"
 
   25-13-qualify-access-sound-and-performance:
     status: backlog
@@ -1438,34 +1426,28 @@ development_status:
     description: "Story 25.13: Collect human audio, accessibility, mobile and lower-end device evidence."
 
   25-14-protect-final-after-speed-change:
-    status: review
-    priority: P1
-    description: "Story 25.14: In PR 656, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.14: PR 656, on staging since 2026-12-29"
 
   25-15-tell-the-truth-about-the-champion:
-    status: review
-    priority: P1
-    description: "Story 25.15: In PR 656, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.15: PR 656, on staging since 2026-12-29"
 
   25-16-identify-the-deployed-build:
-    status: review
-    priority: P2
-    description: "Story 25.16: In PR 652, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.16: PR 652, on staging since 2026-12-29"
 
   25-17-protect-saved-editor-changes:
-    status: review
-    priority: P2
-    description: "Story 25.17: In PR 653, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.17: PR 653, on staging since 2026-12-29"
 
   25-18-align-team-name-fields:
-    status: review
-    priority: P1
-    description: "Story 25.18: In PR 653, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.18: PR 653, on staging since 2026-12-29"
 
   25-19-fit-editor-models-and-gloves:
-    status: review
-    priority: P1
-    description: "Story 25.19: In PR 653, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.19: PR 653, on staging since 2026-12-29"
 
   25-20-inspect-player-and-umpire-motion:
     status: in-progress
@@ -1478,9 +1460,8 @@ development_status:
     description: "Story 25.21: Investigate floating or merging spectators after a foul."
 
   25-22-make-pitch-history-discoverable:
-    status: review
-    priority: P2
-    description: "Story 25.22: In PR 653, which waits for the owner to allow merging"
+    status: done
+    description: "Story 25.22: PR 653, on staging since 2026-12-29"
 
   25-23-make-pitch-results-accessible:
     status: in-progress
@@ -1488,9 +1469,8 @@ development_status:
     description: "Story 25.23: Evaluate the pitch badge alongside captions, audio and screen readers."
 
   25-24-inspect-jersey-collar-in-motion:
-    status: review
-    priority: P2
-    description: "Story 25.24: In PR 659, the fifth batch for staging. Checks passed. The collar had bone weights and build shapes of its own, so the shirt came through it. The squared shoulders come from the pose of the swing"
+    status: done
+    description: "Story 25.24: PR 659, on staging since 2026-12-29. The collar had bone weights and build shapes of its own, so the shirt came through it"
 
   25-25-explain-picture-quality-and-scale:
     status: in-progress
@@ -1537,9 +1517,8 @@ development_status:
     description: "Story 25.32: The pitcher’s motion looked odd. The runner’s movement looked fine in this comparison."
 
   25-33-compare-leg-silhouettes:
-    status: review
-    priority: P2
-    description: "Story 25.33: In PR 659, the fifth batch for staging. Checks passed. Thighs were drawn too thin at the top, in plain pants and pinstripes alike"
+    status: done
+    description: "Story 25.33: PR 659, on staging since 2026-12-29. Thighs were drawn too thin at the top"
 
   25-34-review-helmeted-faces:
     status: backlog
@@ -1552,9 +1531,8 @@ development_status:
     description: "Story 25.35: LATER: the user felt every player’s shirt was tucked in exactly the same way."
 
   25-36-check-jensen-left-arm:
-    status: review
-    priority: P2
-    description: "Story 25.36: In PR 659, the fifth batch for staging. Checks passed. The triangle is open air between body, cuff and forearm. Bits of skin at the end of the sleeve were real"
+    status: done
+    description: "Story 25.36: PR 659, on staging since 2026-12-29. The triangle is open air between body, cuff and forearm. Bits of skin at the end of the sleeve were real"
 
   25-37-trace-young-walkup:
     status: backlog
@@ -1572,6 +1550,5 @@ development_status:
     description: "Story 25.39: Check for shoulder loss and a brief spread-arm pose immediately after throwing back."
 
   25-40-test-garment-and-rig-contributions:
-    status: review
-    priority: P1
-    description: "Story 25.40: In PR 659, the fifth batch for staging. Checks passed. No muscle or support was missing. See How the clothes stay together in packages/scene3d/README.md"
+    status: done
+    description: "Story 25.40: PR 659, on staging since 2026-12-29. No muscle or support was missing. See How the clothes stay together in packages/scene3d/README.md"
