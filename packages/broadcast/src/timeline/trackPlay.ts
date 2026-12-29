@@ -15,7 +15,7 @@ import type { MotionName } from "@blipit/scene3d/motion/types";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
@@ -23,8 +23,11 @@ import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
 import {
+  brakeAtFence,
   comesRound,
   follow,
+  insideTheFence,
+  leaveItTo,
   setOffFrom,
   slideApproach,
   spotOn,
@@ -101,6 +104,10 @@ const TURNS = 1.1;
 /** Metres up from which a glove has to leave the ground, and below which it is held low. */
 const LEAPS = 2.45;
 const LOW = 0.95;
+/** Metres up to which a ball is taken in front of the chest; above it the glove goes over the head. */
+const CHEST = 1.6;
+/** Catches out of which an outfielder steps into the throw. */
+const GATHERS_FROM = new Set<MotionName>(["field_ground", "field_catch_high", "field_catch_chest"]);
 /** Seconds after a catch and after a throw at which someone is free to go somewhere else. */
 const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
 /** Seconds from a catch until they set off to a bag with the ball themselves. */
@@ -178,8 +185,8 @@ const takesWith = (
 ): MotionName => {
   if (height > LEAPS || (effort === "leap" && height > 2)) return "field_leap";
   if (effort === "dive" && height < 1.6) return gloveSide ? "field_dive" : "field_backhand";
-  if (inAir && height > LOW) return effort === "running" ? "field_catch_run" : "field_catch_high";
-  if (height > LOW) return "field_catch_high";
+  if (inAir && height > LOW && effort === "running") return "field_catch_run";
+  if (height > LOW) return height < CHEST ? "field_catch_chest" : "field_catch_high";
   return gloveSide ? "field_ground" : "field_backhand";
 };
 
@@ -217,7 +224,7 @@ export class Defense {
     for (const role of DEFENSIVE_POSITIONS) {
       const actor = draft.get(role);
       const { playerId } = actor.track;
-      const way = wayOf(play.track, playerId, contactAt);
+      const way = insideTheFence(wayOf(play.track, playerId, contactAt));
       // Whoever holds a runner stands clear of them, a step or two from where the engine has him.
       this.ways.set(role, role === "1B" ? setOffFrom(way, actor.where(contactAt).at) : way);
       this.free.set(role, contactAt + REACT);
@@ -329,7 +336,7 @@ export class Defense {
         ? "field_slide"
         : "field_dive"
       : drops
-        ? "field_catch_high"
+        ? takesWith({ inAir, effort: "routine" }, { height: at[1], gloveSide })
         : usual;
     const there = way.find(({ at: spot, t: when }) => when >= t || distance(spot, stands) < 0.5)!.t;
     pursue(draft, role, {
@@ -575,7 +582,8 @@ export class Defense {
       !role.endsWith("F") ||
       first?.role !== role ||
       first.control !== first.t ||
-      (first.motion !== "field_ground" && first.motion !== "field_catch_high")
+      !first.motion ||
+      !GATHERS_FROM.has(first.motion)
     )
       return;
     // Let the glove close. Finish a tick before the thrower turns and sets.
@@ -1036,6 +1044,51 @@ export class Defense {
     return Math.max(gone, contactAt);
   }
 
+  /** No outfielder ends up in the fence, or in another one who went after the same ball. */
+  private stopAtFence(): void {
+    const { draft } = this.live;
+    const out = (["LF", "CF", "RF"] as const).map((role) => ({ role, actor: draft.get(role) }));
+    const endsAt = ({ track: { path } }: ActorDraft): GroundPoint => path[path.length - 1].at;
+    const gets = (actor: ActorDraft): number =>
+      actor.track.path.find(({ at }) => distance(at, endsAt(actor)) < 2)!.t;
+    for (const { role, actor } of out) {
+      const { ball } = draft;
+      const throws = ball.flatMap((leg, i) =>
+        leg.kind === "flight" && holds(ball[i - 1], role) ? [i] : [],
+      );
+      const stood = throws.map((i) => actor.where(ball[i].t0).at);
+      brakeAtFence(actor, this.first?.role === role ? this.first.t : -Infinity);
+      // The ball still leaves his hand, and is back on its way by the time somebody has it.
+      throws.forEach((first, n) => {
+        const { t0 } = ball[first];
+        const { at } = actor.where(t0);
+        const by = [at[0] - stood[n][0], at[1] - stood[n][1]];
+        const next = ball.findIndex(({ kind }, i) => i > first && kind !== "flight");
+        const legs = ball.slice(first, next < 0 ? undefined : next);
+        const lands = legs[legs.length - 1].t1;
+        const moved = ([x, y, z]: Vec3, t: number): Vec3 => {
+          const left = (lands - t) / (lands - t0);
+          return [x + by[0] * left, y, z + by[1] * left];
+        };
+        for (const leg of legs) {
+          if (leg.kind !== "flight") continue;
+          leg.from = moved(leg.from, leg.t0);
+          leg.to = moved(leg.to, leg.t1);
+        }
+      });
+    }
+    // Whoever has the ball at some time has his own way.
+    const had = (role: ActorRole): boolean => draft.ball.some((leg) => holds(leg, role));
+    for (const { role, actor } of out)
+      for (const { role: mate, actor: other } of out) {
+        if (role === mate || had(role)) continue;
+        const late = gets(actor) - gets(other) || (role > mate ? 1 : -1);
+        if (late < 0 && !had(mate)) continue;
+        if (distance(endsAt(actor), endsAt(other)) < 1.6)
+          leaveItTo(actor, other, this.live.contactAt);
+      }
+  }
+
   /** Everybody goes on where the engine sent them once their own part is played. */
   goOn(): void {
     for (const role of DEFENSIVE_POSITIONS)
@@ -1050,8 +1103,12 @@ export class Defense {
       awaits: this.awaits,
     });
     roomAtBag(this.live, this.free);
+    this.stopAtFence();
   }
 }
+
+const holds = (leg: BallSegment | undefined, role: ActorRole): boolean =>
+  leg?.kind === "held" && leg.by === role;
 
 /** Everything from contact to the ball being dead, as the engine recorded it. */
 export const playAsRecorded = (

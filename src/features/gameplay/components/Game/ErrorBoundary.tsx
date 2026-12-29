@@ -1,6 +1,9 @@
 import * as React from "react";
 
-import { ErrorScreen } from "@gumlark/blipit-components/game/ErrorScreen";
+import CrashScreen from "@feat/gameplay/components/CrashScreen";
+import { openRoute } from "@shared/utils/analytics";
+import { describeCrash, errorInWords, keepCrash } from "@shared/utils/crashReport";
+import { releaseOnline } from "@shared/utils/release";
 import { reportError } from "@shared/utils/reportErrors";
 import {
   buildIssueUrl,
@@ -9,36 +12,19 @@ import {
   describeReport,
 } from "@shared/utils/reportLinks";
 
-const GAME_LS_KEYS = [
-  "speed",
-  "announcementVolume",
-  "alertVolume",
-  "musicVolume",
-  "musicVolumeBeforeMute",
-  "alertVolumeBeforeMute",
-  "announcementVolumeBeforeMute",
-  "managerMode",
-  "strategy",
-  "managedTeam",
-];
-
-const clearGameStorage = () => {
+/** Not everything that gets thrown is an error, or can be turned into text. */
+const wordsOf = (err: unknown): string => {
   try {
-    GAME_LS_KEYS.forEach((k) => localStorage.removeItem(k));
+    return String(err instanceof Error ? err.message : err);
   } catch {
-    // ignore
-  }
-  try {
-    indexedDB.deleteDatabase("ballgame");
-  } catch {
-    // ignore
+    return "";
   }
 };
 
 /** Returns true when the error is a dynamic-import / chunk-load failure. */
 export function isChunkLoadError(err: unknown): boolean {
   if (err == null) return false;
-  const msg = err instanceof Error ? err.message : String(err);
+  const msg = wordsOf(err);
   const name = err instanceof Error ? (err.name ?? "") : "";
   return (
     name === "ChunkLoadError" ||
@@ -52,36 +38,42 @@ export function isChunkLoadError(err: unknown): boolean {
 
 interface State {
   hasError: boolean;
-  message: string;
+  error: string;
+  report: string | null;
+  /** The report is still there after a reload. */
+  isKept: boolean;
   isChunkLoad: boolean;
 }
 
 export class ErrorBoundary extends React.Component<React.PropsWithChildren, State> {
-  state: State = { hasError: false, message: "", isChunkLoad: false };
+  state: State = { hasError: false, error: "", report: null, isKept: false, isChunkLoad: false };
 
-  static getDerivedStateFromError(err: unknown): State {
-    return {
-      hasError: true,
-      // Some code sets a message that is not text.
-      message: String(err instanceof Error ? err.message : err),
-      isChunkLoad: isChunkLoadError(err),
-    };
+  static getDerivedStateFromError(err: unknown): Partial<State> {
+    return { hasError: true, error: errorInWords(err), isChunkLoad: isChunkLoadError(err) };
   }
 
-  componentDidCatch(err: unknown): void {
-    reportError(err, true);
+  componentDidCatch(err: unknown, { componentStack }: React.ErrorInfo): void {
+    // An error in here would leave an empty page.
+    try {
+      reportError(err, true);
+      const { at, report } = describeCrash(err, componentStack);
+      this.setState({ report, isKept: keepCrash({ at, report }) });
+    } catch {
+      // The page still shows, with a shorter report.
+    }
   }
-
-  handleReset = () => {
-    clearGameStorage();
-    window.location.reload();
-  };
 
   handleReload = () => {
     window.location.reload();
   };
 
-  handleHardReload = async () => {
+  handleHome = () => {
+    window.location.assign("/");
+  };
+
+  /** Says whether it could: offline, the copy on this device is the only one. */
+  handleHardReload = async (): Promise<boolean> => {
+    if (!(await releaseOnline())) return false;
     try {
       if ("serviceWorker" in navigator) {
         const registrations = await navigator.serviceWorker.getRegistrations();
@@ -99,27 +91,28 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
       // ignore cache errors
     }
     window.location.reload();
+    return true;
   };
 
   render() {
     if (!this.state.hasError) return this.props.children;
 
-    const { message, isChunkLoad } = this.state;
+    const { error, report, isKept, isChunkLoad } = this.state;
     // Direct links: the contact page is a separate download, which may be what failed.
-    const details = describeReport({ source: "error-boundary", error: message });
-    const issueUrl = buildIssueUrl("bug_report.yml", details);
-    const emailUrl = buildReportEmailUrl(details);
+    const details = describeReport({ source: "error-boundary", page: openRoute(), error });
 
     return (
-      <ErrorScreen
-        message={message}
+      <CrashScreen
+        error={error}
+        report={report ?? details}
+        isKept={isKept}
         isChunkLoad={isChunkLoad}
         contactEmail={CONTACT_EMAIL}
-        issueUrl={issueUrl}
-        emailUrl={emailUrl}
+        issueUrl={buildIssueUrl("bug_report.yml", details)}
+        emailUrl={buildReportEmailUrl(details)}
         onReload={this.handleReload}
-        onHardReload={this.handleHardReload}
-        onReset={this.handleReset}
+        onHome={this.handleHome}
+        onDownloadAgain={this.handleHardReload}
       />
     );
   }

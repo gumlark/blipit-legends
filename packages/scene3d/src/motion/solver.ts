@@ -107,7 +107,7 @@ export const bendDirection = (root: Vec3, goal: Vec3, pole: Vec3, spare: Vec3): 
 };
 
 /** Elbows and knees fold until flesh meets flesh, not until the bones overlap. */
-const MAX_FOLD = 0.24;
+export const MAX_FOLD = 0.24;
 
 /** Position of the middle joint of a two-bone limb whose end reaches for `goal`. */
 export const solveJoint = (

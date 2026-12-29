@@ -38,10 +38,11 @@ export const pileAtPlate = (
     const over = past ?? crossPlate(actor, scored, { side }).past;
     actor.loop("celebrate", walkOn(actor, over, { at, yaw: yawToward(at, [-6, -6]) }) + 0.3);
   });
+  const gaps: number[] = [];
   mates.forEach((mate, i) => {
     const to = waitingSpot(first.length + i, count, middle);
     const t = draft.revealAt + 0.7 + i * 0.28 + vary.range(0, 0.4);
-    const arrives = runOut(mate, { t, to, yaw: yawToward(to, [-6, -6]), pace: FLOOD });
+    const arrives = runOut(mate, { t, to, yaw: yawToward(to, [-6, -6]), pace: FLOOD, gaps });
     mate.loop(vary.chance(0.3) ? "hop" : "celebrate", arrives + 0.3);
   });
   clearPlate(draft, [-side * 7, 6]);

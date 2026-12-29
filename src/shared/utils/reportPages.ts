@@ -1,6 +1,7 @@
 import type { createBrowserRouter } from "react-router";
 
 import { sendPageView } from "./analytics";
+import { noteForCrash } from "./crashReport";
 
 type Router = Pick<ReturnType<typeof createBrowserRouter>, "state" | "subscribe">;
 
@@ -14,6 +15,7 @@ export const reportPages = (router: Router): void => {
     if (!initialized || navigation.state !== "idle" || location.pathname === shown) return;
     shown = location.pathname;
     const page = `/${matches.flatMap(({ route }) => route.path ?? []).join("/")}`;
+    noteForCrash(`page ${page}`);
     if (!ONLY_FORWARDS.includes(page)) sendPageView(page);
   };
   report(router.state);

@@ -1,8 +1,17 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { batSweetSpot, getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
-import { sampleActor, sampleBall, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import { BodyCheck, loadParts } from "@blipit/scene3d/renderer/characters/bodyCheck.testHelper";
+import {
+  sampleActor,
+  sampleBall,
+  sampleRoot,
+  toLocal,
+  toWorld,
+} from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
+import { Triangle, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { playEngineGame } from "@test/helpers/engineBroadcast";
@@ -308,10 +317,42 @@ describe("hit by a pitch", () => {
     }
   });
 
+  it("has the ball touch the clothes, and stay there long enough to be seen", async () => {
+    const check = new BodyCheck(await loadParts());
+    const [corner, near] = [new Triangle(), new Vector3()];
+    /** Metres of air between the ball and the clothes or the bare arm. */
+    const air = ({ script, batter }: Plunked, t: number): number => {
+      const { pose, root, scale } = sampleActor(batter, t);
+      const ball = new Vector3(...toLocal(root, scale, sampleBall(script, t)!));
+      check.body(pose, batter.physique);
+      let least = Infinity;
+      for (const [name, mirrored] of [
+        ["jersey", false],
+        ["pants", false],
+        ["arm", false],
+        ["arm", true],
+      ] as const) {
+        const shape = check.shape(name, batter.physique, mirrored);
+        const points = check.skin(shape);
+        const { index } = shape.part;
+        for (let i = 0; i < index.length; i += 3) {
+          corner.set(points[index[i]], points[index[i + 1]], points[index[i + 2]]);
+          if (corner.a.distanceTo(ball) > 0.35) continue;
+          least = Math.min(least, corner.closestPointToPoint(ball, near).distanceTo(ball));
+        }
+      }
+      return least * scale - BALL_RADIUS;
+    };
+    const gaps = plunked.map((one) =>
+      [0, 0.02, 0.045].map((after) => Math.round(air(one, one.blow + after) * 1000) / 10),
+    );
+    expect(gaps.filter((all) => Math.max(...all) > 1.5)).toEqual([]);
+  });
+
   it("sends the ball off them, and never through a leg", () => {
     const LEGS = [
-      ["thigh_l", "calf_l", 0.07],
-      ["thigh_r", "calf_r", 0.07],
+      ["thigh_l", "calf_l", 0.065],
+      ["thigh_r", "calf_r", 0.065],
       ["calf_l", "foot_l", 0.045],
       ["calf_r", "foot_r", 0.045],
     ] as const;

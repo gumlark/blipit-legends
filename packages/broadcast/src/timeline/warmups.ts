@@ -11,12 +11,13 @@ import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { flight } from "@blipit/scene3d/timeline/ballistics";
-import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { type Cosmetic, personOf } from "@blipit/scene3d/timeline/cosmetic";
 import { toLocal } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
 
 import type { BallDraft } from "./ballDraft";
 import { spotAt } from "./keepApart";
+import { deliveryOf } from "./pitchingForm";
 import type { ScriptDraft } from "./scriptDraft";
 
 /**
@@ -133,8 +134,10 @@ const LOB = 1;
 /** From the ball coming back until the pitcher comes set again. */
 const BREATH = 0.7;
 const SET = 0.5;
-const windupLead = (): number => getMotionInfo("pitch_windup").markers.release ?? 1.65;
-const pitchEvery = (): number => PITCH_SECONDS + RETURN_AFTER + LOB + BREATH + SET + windupLead();
+const windupLead = (pitcher: string): number =>
+  getMotionInfo(deliveryOf(pitcher)).markers.release ?? 1.65;
+const pitchEvery = (pitcher: string): number =>
+  PITCH_SECONDS + RETURN_AFTER + LOB + BREATH + SET + windupLead(pitcher);
 
 const warmupPitch = (
   draft: ScriptDraft,
@@ -142,12 +145,13 @@ const warmupPitch = (
   { posts, vary, ball }: Pick<WarmupOptions, "posts" | "vary"> & { ball: BallDraft },
 ): number => {
   const pitcher = draft.get("P");
-  const start = release - windupLead();
+  const person = personOf(pitcher.track);
+  const start = release - windupLead(person);
   pitcher.loop("pitch_set", start - SET);
   const catcher = draft.get("C");
   // Not before they have turned round again after the last throw.
   catcher.loop("catcher_crouch", Math.max(catcher.idleFrom, catcher.arrival, start - 0.6));
-  pitcher.sync({ motion: "pitch_windup", marker: "release", at: release, then: "stand" });
+  pitcher.sync({ motion: deliveryOf(person), marker: "release", at: release, then: "stand" });
   const caught = release + PITCH_SECONDS;
   const mitt: Vec3 = [vary.range(-0.2, 0.2), vary.range(0.5, 0.95), 1.15];
   ball.hold(start - SET, "P", "throwing");
@@ -413,7 +417,7 @@ const rollGrounders = (
   if (!ball || team === null) return moments;
   // Onto the bench where nobody ever sits, over the rail where nobody ever leans (`PLACES` in
   // bench.ts). The two dugouts are at different angles from first base.
-  const { at } = benchSpot(team, { seat: team === 1 ? -3.2 : -0.85, standing: false });
+  const { at } = benchSpot(team, { seat: team === 1 ? -3.35 : -0.85, standing: false });
   putAway(draft, ball, { by: "1B", to: [at[0], 0.9, at[1]], release: free + TURN });
   settle(draft, "1B", spotOf(posts, "1B"), free + TURN + 0.8);
   return moments;
@@ -517,6 +521,7 @@ const planReleases = (
     crossing,
   }: { opening: number; last: number; count: number } & Pick<WarmupOptions, "crossing">,
 ): number[] => {
+  const person = personOf(draft.get("P").track);
   // The coaches are not on the field yet when this is planned.
   const clear = (release: number): boolean =>
     (crossing === null || Math.abs(release + PITCH_SECONDS / 2 - crossing) > STEPS_CLEAR) &&
@@ -525,7 +530,7 @@ const planReleases = (
     for (const later of SHIFTS)
       for (const sooner of SHIFTS) {
         const [a, b] = [opening + later, last - sooner];
-        if (b - a < (n - 1) * pitchEvery()) continue;
+        if (b - a < (n - 1) * pitchEvery(person)) continue;
         const releases =
           n > 1 ? Array.from({ length: n }, (_, i) => a + (i * (b - a)) / (n - 1)) : [b];
         if (releases.every(clear)) return releases;
@@ -542,13 +547,14 @@ export const warmUp = (
   const until = ready - CLEARED_BEFORE;
   const moments = longToss(draft, { until, posts });
   const [pitcher, catcher] = [draft.get("P"), draft.get("C")];
-  const lead = windupLead();
+  const person = personOf(pitcher.track);
+  const lead = windupLead(person);
   const opening = Math.max(pitcher.idleFrom, catcher.idleFrom) + 0.4 + SET + lead;
   const armedBy = ready - armedBefore();
 
   const lastFor = ({ seconds, turning }: Ending): number => armedBy - turning - seconds;
   const pitchesFor = (ending: Ending): number =>
-    1 + Math.floor((lastFor(ending) - opening) / pitchEvery());
+    1 + Math.floor((lastFor(ending) - opening) / pitchEvery(person));
   const there = (role: DefensivePosition) => draft.get(role).idleFrom;
   const fits = (ending: Ending): boolean => {
     const leaves = lastFor(ending) - COVER_BEFORE;

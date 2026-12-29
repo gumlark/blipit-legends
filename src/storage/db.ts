@@ -42,6 +42,7 @@ import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 addRxPlugin(RxDBMigrationSchemaPlugin);
 
 import { watchOpening, watchWrites } from "./deviceSpace";
+import { addEarlyRecords, setEarlyRecordsAside } from "./earlyDatabase";
 import { convertEarlyStats } from "./earlyStats";
 import { databaseName, validName } from "./progressProfile";
 import type {
@@ -191,10 +192,12 @@ async function initDb(
     const versions = Object.fromEntries(
       Object.entries(COLLECTION_CONFIGS).map(([key, { schema }]) => [key, schema.version]),
     );
+    await setEarlyRecordsAside(db);
     await convertEarlyStats(db, versions);
     await restartUnfinishedUpgrades(db, versions);
     await db.addCollections(withoutAutoMigrate(COLLECTION_CONFIGS));
     await upgradeCollections(db);
+    await addEarlyRecords(db, COLLECTION_CONFIGS);
     if (rawCopy) return db;
     await restoreHiddenTeams(db);
     await giveShirtNumbers(db);

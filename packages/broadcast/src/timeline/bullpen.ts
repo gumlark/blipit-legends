@@ -54,13 +54,13 @@ const PLACES: readonly { along: number; rest: Rest }[] = [
   { along: -3.1, rest: "rail_lean" },
   { along: 3.6, rest: "sit_bench" },
   { along: 1.9, rest: "rail_lean" },
-  { along: -2.6, rest: "sit_bench" },
+  { along: -2.55, rest: "sit_bench" },
   { along: -1.5, rest: "sit_bench" },
 ];
 const RELIEVERS = 4;
 /** Fewer relievers than this would leave the bullpen looking deserted. */
 const COMPANY = 3;
-const LOOSE = 0.12;
+const LOOSE = 0.04;
 /** Along the pen, a pitcher farther than this is on the mound. */
 const LANE_FROM = 5;
 /** Along the pen, there is nobody beyond this. */

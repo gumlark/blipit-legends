@@ -82,6 +82,18 @@ it.each(["low", "medium", "high", "ultra"] as const)(
   },
 );
 
+it("says how much of the night it is, for the picture's own finish", () => {
+  const renderer = {
+    domElement: document.createElement("canvas"),
+    shadowMap: {},
+  } as unknown as WebGLRenderer;
+  const { sunset, night } = ATMOSPHERES;
+  const lighting = createLighting(new Scene(), renderer, "high", sunset, new Mesh(), true);
+  expect(lighting.night).toBe(0);
+  lighting.light(night);
+  expect(lighting.night).toBe(1);
+});
+
 describe("the light taken from the finished park", () => {
   afterEach(() => {
     log.drawn.length = log.built.length = log.seen.length = 0;

@@ -80,6 +80,8 @@ interface Throw {
 const TRANSFER = 0.8;
 /** Time to face the receiver, plant and make the delivery after gathering the ball. */
 export const THROW_SET = 0.6;
+/** Lobbed back by a catcher who stays down for it, and afterwards. */
+const FROM_DOWN_THERE = new Set<MotionName>(["catcher_toss_knee", "catcher_toss_crouch"]);
 /** By this long before the release the hands have long parted. */
 const LET_GO = 0.2;
 
@@ -234,7 +236,14 @@ export class ScriptDraft {
       then,
       stillComing,
     });
-    if (throwMotion) {
+    if (throwMotion && FROM_DOWN_THERE.has(throwMotion)) {
+      thrower.sync({
+        motion: throwMotion,
+        marker: "release",
+        at: release,
+        then: "catcher_crouch",
+      });
+    } else if (throwMotion) {
       thrower.upBy(release - (getMotionInfo(throwMotion).markers.release ?? 0));
       const start = Math.max(0, release - (unhurried ? 1.3 : THROW_SET));
       thrower.halt(start);

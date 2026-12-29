@@ -1,9 +1,16 @@
 import { hand } from "../arms";
 import { pin } from "../clip";
-import { rise as eased } from "../recorded/fielding";
+import {
+  mixMoment,
+  playTake,
+  recordedEvents,
+  recordedMoment,
+  rise as eased,
+  throwingWrist,
+} from "../recorded/fielding";
 import type { Keys } from "../tracks";
 import type { AuthoredClip, ClipBuilder } from "./shared";
-import { heldReady, key, still, stillArm } from "./shared";
+import { gatherL, gatherR, heldReady, key, still, stillArm } from "./shared";
 import { throwArms, throwBody } from "./throwing";
 
 /**
@@ -136,6 +143,95 @@ const upAndThrow = (): AuthoredClip => {
     ],
   };
 };
+
+/** One knee in the dirt, the trunk up over it, as most catchers lob it back. */
+const KNELT = {
+  pelvis: [0, 0.45, -0.2],
+  hips: [-14, 4, 0],
+  chest: [-4, 6, 0],
+  footL: CROUCH.footL,
+  footR: [-0.3, 0, -0.64, -12, 60, 0],
+};
+/** Or without leaving the crouch: a little higher, and straighter over the thighs. */
+const SQUATTED = {
+  pelvis: [0, 0.5, -0.26],
+  hips: [-10, 14, 0],
+  chest: [-4, 6, 0],
+  footL: CROUCH.footL,
+  footR: CROUCH.footR,
+};
+/** On its way to the mitt the bare hand goes round the right knee, not through it. */
+const clearOfTheKnee = pin("r", [-0.42, 0.52, 0.2], { elbow: [0.9, 0, -0.5], turn: 12, flex: 15 });
+/** Seconds until the ball is out of the mitt and the recorded toss begins, and until he is down again. */
+const LOBS_FROM = 0.5;
+const LOB_ENDS = 1.75;
+
+/** An easy one back to the pitcher from down there: the arm and the shoulders do it all. */
+const lobbedFrom = ({ footL, footR, ...low }: typeof KNELT): AuthoredClip => {
+  const goes = footR !== CROUCH.footR;
+  // The foot is off the dirt on its way back, and again on its way up.
+  const half = footR.map((v, i) => (i === 1 && goes ? 0.05 : (v + CROUCH.footR[i]) / 2));
+  const { release: recorded } = recordedEvents("toss");
+  const release = LOBS_FROM + recorded * 1.15;
+  const still0 = recordedMoment("toss", 0);
+  const gathered = { ...still0, ...low, armL: gatherL, armR: gatherR };
+  const down = LOB_ENDS + 0.1;
+  const played = playTake({
+    take: "toss",
+    pace: [
+      [0, 0],
+      [LOBS_FROM - 0.1, 0],
+      [release, recorded],
+      [down, 1.1],
+    ],
+    from: 0.34,
+    to: LOB_ENDS - 0.25,
+    shape: (moment, t) => {
+      // His hips stay over the feet; what the recorded man does with his trunk goes on top.
+      const moved = (a: readonly number[], b: readonly number[], base: readonly number[]) =>
+        a.map((v, i) => base[i] + v - b[i]);
+      const thrown = {
+        ...moment,
+        pelvis: low.pelvis,
+        hips: moved(moment.hips, still0.hips, low.hips).map((v, i) => (v + low.hips[i]) / 2),
+        chest: moved(moment.chest, still0.chest, low.chest),
+        armR: throwingWrist(moment.armR, t - release, 0.2),
+      };
+      return mixMoment(thrown, gathered, { body: 1 - eased(t, 0.34, LOBS_FROM + 0.16) });
+    },
+  });
+  return {
+    ...played,
+    duration: LOB_ENDS,
+    loop: false,
+    markers: { release },
+    pelvis: [key(0, CROUCH.pelvis), ...played.pelvis, key(LOB_ENDS - 0.03, CROUCH.pelvis)],
+    hips: [key(0, CROUCH.hips), ...played.hips, key(LOB_ENDS - 0.03, CROUCH.hips)],
+    chest: [key(0, CROUCH.chest), ...played.chest, key(LOB_ENDS - 0.03, CROUCH.chest)],
+    look: still(CROUCH.look),
+    armL: [[0, mittOut], ...played.armL, [LOB_ENDS - 0.03, mittOut]],
+    armR: [[0, bareSafe], [0.16, clearOfTheKnee], ...played.armR, [LOB_ENDS - 0.03, bareSafe]],
+    footL: still(footL),
+    footR: [
+      key(0, CROUCH.footR),
+      key(0.05, CROUCH.footR),
+      key(0.2, half),
+      key(0.36, footR),
+      key(LOB_ENDS - 0.36, footR),
+      key(LOB_ENDS - 0.2, half),
+      key(LOB_ENDS - 0.03, CROUCH.footR),
+    ],
+    gripR: [
+      [0, 0.4],
+      [release - 0.01, 0.45],
+      [release + 0.03, 0.2],
+      [LOB_ENDS, 0.4],
+    ],
+  };
+};
+
+export const catcherTossKnee: ClipBuilder = () => lobbedFrom(KNELT);
+export const catcherTossCrouch: ClipBuilder = () => lobbedFrom(SQUATTED);
 
 /** Plate umpire's slot stance, hands near the knees, head level over the catcher. */
 export const SLOT = {
