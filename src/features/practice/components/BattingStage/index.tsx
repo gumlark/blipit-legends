@@ -199,7 +199,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const isBatting = status.phase === "ready" && !paused;
   React.useLayoutEffect(() => {
     if (!isBatting) return;
-    setGameMoment("play");
+    setGameMoment("practice");
     return () => setGameMoment(null);
   }, [isBatting]);
 
@@ -238,6 +238,12 @@ const BattingStage: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     if (isCovered) setPaused(true);
   }, [isCovered]);
+  // The button that was pressed is gone by now. The keyboard goes on at the picture.
+  const isPlaying = isBatting && !isCovered;
+  React.useEffect(() => {
+    const isLost = document.activeElement === document.body || !document.activeElement;
+    if (isPlaying && isLost) stage.current?.focus({ preventScroll: true });
+  }, [isPlaying]);
   const keys = React.useRef({ swing, paused, setPaused });
   keys.current = { swing, paused, setPaused };
   React.useEffect(() => {
@@ -248,6 +254,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
         if (/^Arrow(Up|Down)$/.test(code)) held.current = null;
         return;
       }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       // The header and the footer are used as anywhere else.
       const isElsewhere = target instanceof Element && target.closest("header, footer") !== null;
       if (isElsewhere) return;
@@ -331,6 +338,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     <Stage
       ref={stage}
       $fills={fullscreen.active}
+      tabIndex={-1}
       aria-label="Batting practice"
       data-testid="batting-stage"
       data-ready={status.phase === "ready"}
@@ -457,6 +465,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
           settings={settings}
           update={update}
           hasKeyboard={hasKeyboard}
+          takesFocus={!isCovered}
           height={height}
           onHeight={setHeight}
           onResume={() => setPaused(false)}

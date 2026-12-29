@@ -27,6 +27,9 @@ export const Choices = styled.div`
   gap: ${({ theme }) => theme.spacing.xs};
   max-height: 300px;
   overflow: auto;
+  ${mq.phoneLandscape} {
+    max-height: 180px;
+  }
   /* Room for the outline of the one that has the focus. */
   margin-inline: -3px;
   padding: 3px;

@@ -1,10 +1,11 @@
 import "fake-indexeddb/auto";
 
 import { useBroadcastScene } from "@blipit/broadcast/hooks/useBroadcastScene";
+import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { theme } from "@shared/theme";
 import { getGameMoment } from "@shared/utils/gameMoment";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { ThemeProvider } from "styled-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -162,6 +163,10 @@ describe("choosing the players", () => {
     haveTeams({ teams: [makeTeam({ roster: { ...rosterOf("x"), pitchers: [] } })] });
     open();
     expect(screen.queryByTestId("start-practice")).not.toBeInTheDocument();
+    cleanup();
+    haveTeams({ teams: [makeTeam({ roster: rosterOf("y", 13, 8) })] });
+    open();
+    expect(screen.queryByTestId("start-practice")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Manage teams" }));
     expect(screen.getByText("elsewhere")).toBeInTheDocument();
     haveTeams({ teams: [], failed: true });
@@ -213,13 +218,37 @@ describe("batting", () => {
 
   it("holds the notice of a new version until the player pauses or leaves", async () => {
     await start();
-    expect(getGameMoment()).toBe("play");
+    expect(getGameMoment()).toBe("practice");
+    fireEvent.keyDown(window, { code: "KeyP", ctrlKey: true });
+    expect(getGameMoment()).toBe("practice");
     fireEvent.keyDown(window, { code: "KeyP" });
     expect(getGameMoment()).toBeNull();
+    expect(screen.getByRole("button", { name: "Go on" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Go on" }));
-    expect(getGameMoment()).toBe("play");
+    expect(getGameMoment()).toBe("practice");
+    expect(screen.getByTestId("batting-stage")).toHaveFocus();
     fireEvent.click(screen.getByTestId("practice-leave"));
     await waitFor(() => expect(getGameMoment()).toBeNull());
+  });
+
+  it("pauses under the header's menu and leaves the focus there", async () => {
+    const page = (isOpen: boolean) => (
+      <ThemeProvider theme={theme}>
+        <HeaderPanelOpen value={isOpen}>
+          <button type="button">In the menu</button>
+          <RouterProvider router={router} />
+        </HeaderPanelOpen>
+      </ThemeProvider>
+    );
+    const router = createMemoryRouter([{ path: "/", element: <BattingPracticePage /> }]);
+    const { rerender } = render(page(false));
+    fireEvent.click(screen.getByTestId("start-practice"));
+    await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
+    const inMenu = screen.getByRole("button", { name: "In the menu" });
+    act(() => inMenu.focus());
+    rerender(page(true));
+    expect(screen.getByRole("button", { name: "Go on" })).toBeInTheDocument();
+    expect(inMenu).toHaveFocus();
   });
 
   it("stands still while paused, and goes on", async () => {

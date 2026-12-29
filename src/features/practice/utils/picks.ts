@@ -8,6 +8,9 @@ export interface Hitter {
   batterId: string;
 }
 
+/** The game engine plays with full lineups only. */
+export const canPractice = ({ roster }: TeamWithRoster): boolean => roster.lineup.length >= 9;
+
 export const battersOf = ({ roster }: TeamWithRoster): TeamPlayer[] => [
   ...roster.lineup,
   ...(roster.bench ?? []),

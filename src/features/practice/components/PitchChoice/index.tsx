@@ -15,12 +15,20 @@ interface Props {
 /** One small button for which pitches come, which opens the others. */
 const PitchChoice: React.FunctionComponent<Props> = ({ kinds, value, onChange }) => {
   const [isOpen, setOpen] = React.useState(false);
+  /** The choice that was pressed is gone, so the keyboard goes back to where it opened. */
+  const [wasOpen, setWasOpen] = React.useState(false);
   const families = familiesOf(kinds);
   const family = families.includes(value) ? value : "mix";
   const { label } = FAMILIES.find((each) => each.value === family)!;
   if (!isOpen)
     return (
-      <Tool type="button" data-tool aria-expanded={false} onClick={() => setOpen(true)}>
+      <Tool
+        type="button"
+        data-tool
+        autoFocus={wasOpen}
+        aria-expanded={false}
+        onClick={() => setOpen(true)}
+      >
         Pitches: {label.toLowerCase()}
       </Tool>
     );
@@ -35,6 +43,7 @@ const PitchChoice: React.FunctionComponent<Props> = ({ kinds, value, onChange })
           onClick={() => {
             onChange(each.value);
             setOpen(false);
+            setWasOpen(true);
           }}
         >
           {each.label}

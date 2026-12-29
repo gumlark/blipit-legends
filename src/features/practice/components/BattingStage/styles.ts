@@ -21,6 +21,7 @@ export const Stage = styled.section<{ $fills: boolean }>`
     display: none;
   }
   color: ${({ theme }) => theme.colors.textBody};
+  outline: none;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;

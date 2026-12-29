@@ -20,6 +20,8 @@ const BatterList: React.FunctionComponent<Props> = ({ batters, chosen, onChoose 
     const box = list.current;
     const one = box?.querySelector<HTMLElement>("[data-chosen=true]");
     if (!box || !one) return;
+    const top = one.offsetTop - box.scrollTop;
+    if (top >= 0 && top + one.offsetHeight <= box.clientHeight) return;
     box.scrollTop = one.offsetTop - (box.clientHeight - one.offsetHeight) / 2;
   }, [batters, chosen]);
   return (

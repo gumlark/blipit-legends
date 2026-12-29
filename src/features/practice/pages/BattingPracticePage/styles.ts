@@ -92,6 +92,7 @@ export const InReach = styled.div`
   box-shadow: 0 ${({ theme }) => theme.spacing.lg} 0 ${({ theme }) => theme.colors.bgGame};
 
   button {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
     margin: 0;
   }
 `;

@@ -29,6 +29,25 @@ describe("the seam of a baseball", () => {
   });
 });
 
+describe("a ball the camera follows", () => {
+  it("stays easier to see far away than any other", () => {
+    const scene = new Scene();
+    const view = new BallView(scene);
+    const camera = new PerspectiveCamera(30, 1, 0.1, 500);
+    const ball: BallSegment[] = [
+      { t0: 0, t1: 4, kind: "flight", from: [0, 1, 0], to: [0, 30, -90], accel: [0, -9.8, 0] },
+    ];
+    const sizeOf = (isFollowed: boolean) => {
+      view.follow(isFollowed);
+      view.update([0, 30, -90], { ball, time: 2 }, camera);
+      return scene.children[0]!.scale.x;
+    };
+    const usual = sizeOf(false);
+    expect(sizeOf(true)).toBeGreaterThan(usual * 1.5);
+    expect(sizeOf(false)).toBe(usual);
+  });
+});
+
 describe("the ball that is drawn", () => {
   const shape = baseballShape();
   const [at, seam] = [shape.getAttribute("position"), shape.getAttribute("seam")];

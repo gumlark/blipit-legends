@@ -28,6 +28,8 @@ interface Props {
   settings: BattingSettings;
   update: (patch: Partial<BattingSettings>) => void;
   hasKeyboard: boolean;
+  /** Not when the header's menu paused it: that closes when the focus goes elsewhere. */
+  takesFocus: boolean;
   height: Height;
   onHeight: (height: Height) => void;
   onResume: () => void;
@@ -35,13 +37,13 @@ interface Props {
 }
 
 const PauseMenu: React.FunctionComponent<Props> = (props) => {
-  const { settings, update, hasKeyboard, height, onHeight, onResume, onLeave } = props;
+  const { settings, update, hasKeyboard, takesFocus, height, onHeight, onResume, onLeave } = props;
   const switches = SWITCHES.filter(({ key }) => hasKeyboard || key !== "keys");
   const [side, setSide] = useButtonSide();
   return (
     <Paused data-tool>
       Paused
-      <Tool type="button" autoFocus onClick={onResume}>
+      <Tool type="button" autoFocus={takesFocus} onClick={onResume}>
         <Icon name="play" size={20} /> Go on
       </Tool>
       <Panel>

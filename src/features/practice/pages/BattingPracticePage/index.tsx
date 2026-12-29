@@ -22,7 +22,7 @@ import LevelPicker from "../../components/LevelPicker";
 import TeamPicker from "../../components/TeamPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
-import { battersOf, type Hitter, hitterFrom } from "../../utils/picks";
+import { battersOf, canPractice, type Hitter, hitterFrom } from "../../utils/picks";
 import { Head, InReach, Levels, PlayPage, Setup, Waiting } from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
@@ -67,7 +67,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
   const [playing, setPlaying] = React.useState<Hitter | null>(null);
   const [problem] = React.useState(broadcastSupport);
   const teams = React.useMemo(
-    () => saved.filter((team) => validateCustomTeamForGame(team) === null),
+    () => saved.filter((team) => validateCustomTeamForGame(team) === null && canPractice(team)),
     [saved],
   );
   const hitter = hitterFrom(teams, settings.picked);
@@ -102,7 +102,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
           panel
           icon={<Icon name="teams" size={40} />}
           title="No team is ready to play"
-          body="Practice needs a team with batters and a pitcher."
+          body="Practice needs a team with nine batters in the lineup and a pitcher."
           actionLabel="Manage teams"
           onAction={() => navigate("/teams")}
         />
