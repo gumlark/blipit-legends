@@ -21,6 +21,8 @@ Start with the [3.0 player guide](whats-new-3.0.md) or the [follow-up plan](what
 
 **Game engine design** — [requirements](../_bmad-output/planning-artifacts/new-engine/prd.md) and [decision log](../_bmad-output/planning-artifacts/new-engine/decision-log.md)
 
+**One physics world** (planned) — [brief](../_bmad-output/planning-artifacts/one-physics-world/brief.md) and [architecture](../_bmad-output/planning-artifacts/one-physics-world/architecture.md)
+
 **League Mode planning artifacts** (details from May 2026; order and rules are in the [league PRD](../_bmad-output/planning-artifacts/league-module/prd.md), which wins where they differ):  
 [`_bmad-output/planning-artifacts/league-mode-distillate/`](../_bmad-output/planning-artifacts/league-mode-distillate/)
 
