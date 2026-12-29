@@ -6,6 +6,7 @@ import {
   dismissUnseenPitch,
   gameScore,
   openClassicPanel,
+  playbackButton,
   resetAppState,
   setFixturePacing,
   startGameViaPlayBall,
@@ -188,4 +189,33 @@ test.describe("Reloading a game", () => {
     await expect(page.getByTestId("update-banner")).toHaveCount(0);
     await skip.click();
   });
+});
+
+test("a paused game is still paused after a reload, and the next game is not", async ({ page }) => {
+  await resetAppState(page);
+  await startGameViaPlayBall(page, { seed: "paused-reload" });
+  await playbackButton(page).click();
+  await expect(playbackButton(page)).toHaveAccessibleName(/^(Resume|Play)/);
+  const pitch = await pitchNow(page);
+  await page.reload();
+  await expect(gameScore(page)).toBeVisible({ timeout: 90_000 });
+  await expect(playbackButton(page)).toHaveAccessibleName(/^(Resume|Play)/);
+  await page.waitForTimeout(3_000);
+  expect(await pitchNow(page)).toBe(pitch);
+
+  await playbackButton(page).click();
+  await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(pitch);
+  await playbackButton(page).click();
+  await startGameViaPlayBall(page, { seed: "after-a-pause" });
+  await expect(playbackButton(page)).toHaveAccessibleName(/^Pause/);
+});
+
+test("a first file that can't load leaves a message and a way to try again", async ({ page }) => {
+  await page.route(/\/assets\/index-[^/]*\.js/, (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Legends could not open.");
+  await page.unroute(/\/assets\/index-[^/]*\.js/);
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("could not open")).toHaveCount(0);
 });

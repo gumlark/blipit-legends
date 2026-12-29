@@ -32,6 +32,7 @@ import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { useLocalStorage } from "usehooks-ts";
 
 import { SPEED_FAST, SPEED_SLOW, SPEED_STEPS } from "./constants";
+import { usePausedByUser } from "./keptPause";
 
 const VALID_STRATEGIES: Strategy[] = ["balanced", "aggressive", "patient", "contact", "power"];
 // Keep the old delay values for save preferences and legacy speech. They never
@@ -96,10 +97,7 @@ export const useGameControls = ({
     "managerDecisionValues",
     getDefaultDecisionValues(),
   );
-  // paused is session-only — no persistence needed. useState is guaranteed
-  // reactive; useLocalStorage was unreliable here due to useSyncExternalStore
-  // emitter timing in usehooks-ts v3.
-  const [pausedByUser, setPaused] = React.useState(false);
+  const [pausedByUser, setPaused] = usePausedByUser();
   // Kept apart, so that coming back never undoes a pause the user chose.
   const away = useAway() && !playsUnseen;
   const browsing = React.useContext(HeaderPanelOpen);
@@ -135,7 +133,7 @@ export const useGameControls = ({
   // Reset pause when the game ends so the next game always starts playing.
   React.useEffect(() => {
     if (gameOver) setPaused(false);
-  }, [gameOver]);
+  }, [gameOver, setPaused]);
 
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);
