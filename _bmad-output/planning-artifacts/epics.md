@@ -301,6 +301,16 @@ Every win gets the same celebration today, also the last game of a playoff serie
 - **Done when:** After the last out of a series, the winners pour out of the dugout and celebrate longer than after an ordinary win, and longest after the final. The announcers say what was won. Nothing starts before the result is shown, and one press skips it. The owner has seen a clip of a series and of a final.
 - **Depends on:** 14.28, which tells 3D and the booth that a game is a playoff game
 
+### Story 12.33: Nothing goes through anything else in 3D
+
+The owner asked on 2026-12-29 for a live 3D picture without clipping and other things that shouldn't happen. Single faults are fixed as they are reported, but nothing looks for all of them.
+
+- **Find:** Play whole games in 3D with today's engine and its physics, on many seeds, and list every moment when players, ball, bat, glove, bases or walls go through each other. Each entry has the seed, the event, the time, who or what touches, how deep and how long, and whether a TV camera or a seat sees it.
+- **Leave out what is right:** a tag, a slide into the bag, a ball in the glove or a catch against the wall is contact, and so is a celebration.
+- **Fix:** The worst kinds first, by how visible and how frequent they are. The reports about how a body or its clothes look stay in Epic 25.
+- **Done when:** The list and the count for each kind are written down, before and after. The worst kinds are gone or have a reason. A smaller version of the check runs with the tests, and fails when a kind that was fixed comes back. The owner has seen a clip from a game that wasn't used for the fixes.
+- **Order:** After 12.30, which changes the pitchers' bodies.
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.
@@ -674,7 +684,7 @@ The owner wants less repetition and more banter. Eleven other takes by Jim and t
 
 - **In parts:** Jim first, radio before TV, then Walt. Jim also needs more chances to speak, before the game, in breaks and after it.
 - **Also to record:** the two lines taken out in 2.0.0 because they sounded cut off or robotic ("And the side is retired." and "Base hit" with the direction), the show promos (14.22), and the short sponsor credits.
-- **Done when:** Every line has three natural takes by the same voice, each listened to in full. The starter stays under 5 MB, the originals under 18 MB and the other takes under 36 MB. Jim's share of the talk is measured over several games, for radio and TV apart, and Walt never misses a play for it.
+- **Done when:** Every line has three natural takes by the same voice, each listened to in full. The starter stays under 5 MB, the originals under 38 MB (18 MB until the follow-up to PR 646; the owner agreed to the larger download on 2026-12-29) and the other takes under 36 MB. Jim's share of the talk is measured over several games, for radio and TV apart, and Walt never misses a play for it.
 - **Pull request:** [#646](https://github.com/gumlark/blipit-legends/pull/646)
 
 ### Story 14.30: Classic reads plays only with voices on the device
@@ -686,7 +696,7 @@ In Classic, the browser may read a line with an online voice, which sends the wo
 
 ### Story 14.31: Choose which written lines get recorded
 
-276 complete lines and 1,123 lines of banter are written but have no recording. A broadcast with recorded voices never uses them, so players hear less than what is written. The original pack has about 322 KB left of its 18 MB, room for roughly 27 clips. Counted for [#646](https://github.com/gumlark/blipit-legends/pull/646) on 2026-12-29.
+276 complete lines and 1,123 lines of banter are written but have no recording. A broadcast with recorded voices never uses them, so players hear less than what is written. The original pack has about 322 KB left of its 18 MB, room for roughly 27 clips. Counted for [#646](https://github.com/gumlark/blipit-legends/pull/646) on 2026-12-29. On 2026-12-29 the owner agreed to raise that limit to 38 MB, in a follow-up to PR 646.
 
 - **Choose:** Rank the lines by how often a game would use them and how much repetition they save. Fill the room that is left with the best ones. A bigger limit is the owner's decision.
 - **Done when:** The chosen lines are listed for the recording work of 14.29. Every other line is kept for later with a reason or removed. A count shows how many written lines have no recording, so the gap can't grow unseen.
@@ -1170,6 +1180,15 @@ Asked for by the owner on 2026-12-29. The numbers of 2022 to 2026 are in ([five 
 - **Look at:** double plays and the turn at second, runners who try for an extra base, and the last innings of close games and of one-sided ones, in all five seasons.
 - **Done when:** Each difference has real footage with its source and date, our own play with its seed and version, what was seen in both, and how sure we are. Footage is used only as its license or terms allow. Where no usable footage exists for a season, the report says so. The findings name what 18.12 should change, and nothing in the game changes here.
 - **Order:** After 18.27 and 18.26. It starts no balance runs.
+
+### Story 18.29: The catcher asks the base umpire about a checked swing
+
+Asked for by the owner on 2026-12-29, as a follow-up to 18.21. In the major leagues, the catcher or the manager may ask the plate umpire to check with a base umpire when a checked swing was called a ball, and the base umpire's answer counts.
+
+- **Done when:** When the plate umpire calls a ball on a checked swing, the catcher can ask. The first-base umpire answers for a right-handed batter and the third-base umpire for a left-handed one. The answer decides the pitch, including strike three and what runners did meanwhile. The record says who asked, whom, and what was answered. Only a ball can be asked about, never a strike. The share of strikes barely changes, measured before and after. Earlier saves still open.
+- **Picture:** The catcher points, the umpire signals safe or out, and the count waits for it. Owner: Make 3D players move naturally.
+- **Sound:** The announcers have lines for the question and for both answers. Owner: Improve sound and announcers.
+- **Order:** After 18.21 and 18.7.
 
 ## Epic 19: Teams, saves, leagues and stats
 

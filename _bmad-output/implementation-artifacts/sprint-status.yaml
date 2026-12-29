@@ -288,6 +288,11 @@ development_status:
     priority: P2
     description: "Story 12.32: Can start. Together with 14.28"
 
+  12-33-nothing-goes-through-anything-else-in-3d:
+    status: backlog
+    priority: P1
+    description: "Story 12.33: Asked for by the owner on 2026-12-29. After 12.30, by the same thread"
+
   epic-12-retrospective:
     status: optional
     description: "Epic 12 retrospective"
@@ -531,7 +536,7 @@ development_status:
   14-31-choose-which-written-lines-get-recorded:
     status: backlog
     priority: P2
-    description: "Story 14.31: After PR 646. 276 lines and 1,123 of banter have no recording, with room for about 27 clips"
+    description: "Story 14.31: After PR 646. 276 lines and 1,123 of banter have no recording. The original pack may grow from 18 to 38 MB (owner, 2026-12-29), in a follow-up to PR 646"
 
   epic-14-retrospective:
     status: optional
@@ -599,7 +604,7 @@ development_status:
   15-13-compare-webgpu-renderers-with-todays:
     status: in-progress
     priority: P2
-    description: "Story 15.13: PRs 630, 633 and 635, drafts. No previews until both pass"
+    description: "Story 15.13: PRs 630, 633 and 635, drafts. Both renderers play a real game's first minute. Left: full games, device loss, measurements and an independent review. No previews until both pass"
 
   epic-15-retrospective:
     status: optional
@@ -839,6 +844,11 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 18.28: Asked for by the owner. Starts after 18.27 and 18.26, and replaces PR 613"
+
+  18-29-the-catcher-asks-about-a-checked-swing:
+    status: backlog
+    priority: P2
+    description: "Story 18.29: Asked for by the owner on 2026-12-29. After 18.21 and 18.7"
 
   epic-18-retrospective:
     status: optional
