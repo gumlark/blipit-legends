@@ -36,10 +36,15 @@ export const Words = styled.div`
     margin: 0 0 ${({ theme }) => theme.spacing.xs};
     font-size: ${({ theme }) => theme.fontSizes.body};
     color: ${({ theme }) => theme.colors.textPrimary};
+    outline: none;
   }
 
   p {
     margin: 0;
+  }
+
+  a {
+    color: ${({ theme }) => theme.colors.textLink};
   }
 `;
 
@@ -92,13 +97,13 @@ export const Answer = styled.button`
   }
 `;
 
-export const PrivacyButton = styled.button`
+export const ChangeButton = styled.button`
   min-height: ${({ theme }) => theme.sizes.btnXl};
-  padding: 0;
+  padding: 0 ${({ theme }) => theme.spacing.md};
   background: none;
   border: none;
   color: ${({ theme }) => theme.colors.textLink};
-  font-size: ${({ theme }) => theme.fontSizes.body};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
   font-family: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
