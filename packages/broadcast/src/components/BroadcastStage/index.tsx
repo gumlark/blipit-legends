@@ -33,6 +33,7 @@ import { useFreshPlays } from "../../hooks/useFreshPlays";
 import { useHeldBack } from "../../hooks/useHeldBack";
 import { usePitchingPlans } from "../../hooks/usePitchingPlans";
 import { useStandIn } from "../../hooks/useStandIn";
+import { LOADED, loadingWords } from "../../loading";
 import { lockScreenText } from "../../lockScreen/lockScreenText";
 import { useLockScreen } from "../../lockScreen/useLockScreen";
 import { saveOffline } from "../../offline/offlineCopy";
@@ -42,6 +43,7 @@ import { type SavedLooks, teamLooks } from "../../renderer/scene/teamLooks";
 import Binoculars from "../Binoculars/index";
 import BroadcastOverlay from "../BroadcastOverlay/index";
 import { highlightsRow } from "../highlightsRow";
+import LoadingPicture from "../LoadingPicture/index";
 import { Strip } from "../MatchupStrip/styles";
 import type { AlertControls, HighlightControls, ManagerControls, ReplayControls } from "../props";
 import RadioScreen from "../RadioScreen/index";
@@ -60,7 +62,7 @@ import { useFullscreen } from "../useFullscreen";
 import { usePlaysUnseen } from "../usePlaysUnseen";
 import { scoreboardFeed } from "./boardStats";
 import { excitementOf } from "./excitement";
-import { Loading, StageFrame } from "./styles";
+import { StageFrame } from "./styles";
 
 export interface BroadcastStageProps {
   /** Overhead projection of this stage's timeline, including manual replays. */
@@ -224,6 +226,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     playerLooks,
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
+  // A new scene's canvas is black until the game has been drawn on it.
+  // Not the scene itself, which would keep all of it in memory after a switch to Radio.
+  const [pictured, setPictured] = React.useState(false);
+  if (pictured && status.phase !== "ready") setPictured(false);
+  const loaded = status.phase === "loading" ? status.progress : LOADED.drawn;
+  const covered = status.phase === "loading" || (status.phase === "ready" && !pictured);
+  // Close to 3 MB of voices and shouts would share the connection with the picture.
+  const picturing = status.phase === "loading" && status.progress < LOADED.files;
+  React.useEffect(() => sound.audio()?.holdClips(picturing), [sound, picturing]);
 
   // The simulator may only continue once there is a picture to show it in, or the radio is on.
   const onRadio = status.phase === "sound";
@@ -439,6 +450,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           syncReplay();
         }
       : undefined,
+    onFirstPicture: () => setPictured(true),
     onFrame: (scene) => {
       countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);
@@ -493,13 +505,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         aria-label={onRadio ? "Radio broadcast" : "3D broadcast"}
         data-testid="broadcast-stage"
         data-ready={ready}
+        data-picture={status.phase === "ready" && !covered ? "live" : undefined}
       >
         <canvas ref={canvasRef} hidden />
-        {status.phase === "loading" && (
-          <Loading role="status">
-            <p>Opening the ballpark…</p>
-            <progress max={1} value={status.progress || undefined} />
-          </Loading>
+        {covered && (
+          <LoadingPicture
+            words={loadingWords(loaded)}
+            progress={loaded}
+            reducedMotion={reducedMotion}
+          />
         )}
         {audioOnly && (
           <RadioScreen

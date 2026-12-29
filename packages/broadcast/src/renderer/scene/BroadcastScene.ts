@@ -13,7 +13,7 @@ import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
 import { NEAR, nearPlaneOf } from "@blipit/scene3d/renderer/scene/nearPlane";
 import { PortraitCamera } from "@blipit/scene3d/renderer/scene/PortraitCamera";
 import { createSketchLibrary } from "@blipit/scene3d/renderer/scene/sketchCharacters";
-import { warmUp } from "@blipit/scene3d/renderer/scene/warmUp";
+import { graphicsDone, warmUp } from "@blipit/scene3d/renderer/scene/warmUp";
 import { Blink } from "@blipit/scene3d/renderer/seat/blink";
 import { LiveFeed } from "@blipit/scene3d/renderer/seat/LiveFeed";
 import { SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
@@ -48,6 +48,7 @@ import type { CrowdMusic } from "../../audio/types";
 import { closeLookOf } from "../../closePitch/closeLook";
 import type { RenderScale } from "../../components/settings";
 import { GraphicsLost } from "../../downloadProblem";
+import { LOADED } from "../../loading";
 import { gateOpen } from "../../timeline/bullpen";
 import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
@@ -260,6 +261,9 @@ export class BroadcastScene {
     let created: BroadcastScene | null = null;
     try {
       const { looks: teams, timeOfDay, identity, baseUrl, rosters } = options;
+      let arrived = 0;
+      let built = false;
+      const report = () => onProgress?.(arrived + (built ? LOADED.files - LOADED.people : 0));
       const people = parts.loadCharacterLibrary
         ? parts
             .loadCharacterLibrary({
@@ -268,38 +272,48 @@ export class BroadcastScene {
               baseUrl,
               signal,
               drawLogos: drawUniformLogos,
-              onProgress: (f) => onProgress?.(f * 0.6),
+              onProgress: (f) => {
+                arrived = f * LOADED.people;
+                report();
+              },
             })
             // Missing character data should not cost the viewer the game.
             .catch(() => createSketchLibrary())
         : createSketchLibrary();
       [park, library] = await Promise.all([
-        parts.createBallpark({
-          scene,
-          renderer,
-          quality,
-          timeOfDay,
-          teams,
-          identity,
-          attendance: options.attendance,
-          baseUrl,
-          drawFieldLogo,
-        }),
+        parts
+          .createBallpark({
+            scene,
+            renderer,
+            quality,
+            timeOfDay,
+            teams,
+            identity,
+            attendance: options.attendance,
+            baseUrl,
+            drawFieldLogo,
+          })
+          .then((opened) => {
+            built = true;
+            report();
+            return opened;
+          }),
         people,
       ]);
       goOn();
       park.stockDugouts?.(library);
-      onProgress?.(0.9);
+      onProgress?.(LOADED.files);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;
       await opened.actors.rehearse(async () => {
         const into = opened.finish?.exposure ?? null;
         await warmUp(renderer, { scene, camera: opened.camera, into, signal });
         goOn();
-        opened.rehearse();
+        onProgress?.(LOADED.ready);
+        await opened.rehearse();
       });
       goOn();
-      onProgress?.(1);
+      onProgress?.(LOADED.drawn);
       return opened;
     } catch (error) {
       if (created) created.dispose();
@@ -318,7 +332,7 @@ export class BroadcastScene {
    * Draws one picture behind the loading bar. Shadows, the finish and geometry only get ready by
    * being drawn, and doing it now keeps that work out of the first picture of the game.
    */
-  private rehearse(): void {
+  private async rehearse(): Promise<void> {
     const { clientWidth, clientHeight } = this.options.canvas;
     this.resize(clientWidth, clientHeight);
     this.applySize();
@@ -328,6 +342,8 @@ export class BroadcastScene {
     // The stand-ins are not part of the show.
     this.renderer.setRenderTarget(null);
     this.renderer.clear();
+    // Drawing only hands the work over; the graphics card may need seconds more for it.
+    await graphicsDone(this.renderer, this.options.signal);
   }
 
   private handleLost = (event: Event): void => {
