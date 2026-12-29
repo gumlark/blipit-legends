@@ -224,7 +224,7 @@ const GameControls: React.FunctionComponent<Props> = ({
 
   return (
     <>
-      <Controls>
+      <Controls id="blipit-controls">
         {showBack && (
           <Button
             $variant="home"
