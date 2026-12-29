@@ -12,7 +12,7 @@ Keep the current production and staging addresses available. Rehearse opt-in tra
 
 The versioned Legends envelope carries all 13 app collections, their schema versions and selected game preferences. This includes the active engine's games and events, rosters, seasons, career records, broadcast preferences, the current tab's pending games and drafts. Other tabs' session storage cannot be read. Downloaded voice packs and media, browser permissions and analytics identifiers stay behind. Original single-game exports remain separate.
 
-The checksum catches accidental damage. Open only trusted files. A valid checksum cannot prove provenance. Collection validators check row schemas, IDs and versions. Gameplay-specific nested payloads still belong to the game readers. The current release accepts matching schema versions only, with a 128 MiB limit. Keep a file in a private location.
+The checksum catches accidental damage. Open only trusted files. A valid checksum cannot prove provenance. Collection validators check row schemas, IDs and versions. Gameplay-specific nested payloads still belong to the game readers. A file with older schema versions is upgraded when it is opened, with the same `migrationStrategies` as the database, and then checked like any other. So those steps must work on a record alone, without the collection. A file from a newer version is refused, with the advice to update. The limit is 128 MiB. `src/recover/olderFiles.test.ts` opens every recorded old database as a file, and a real file from 3.4.0. Keep a file in a private location.
 
 ## Moving between addresses
 

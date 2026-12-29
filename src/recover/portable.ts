@@ -20,21 +20,74 @@ type Key = keyof typeof COLLECTION_CONFIGS;
 type Row = { id: string };
 type Tables = Record<Key, { version: number; records: Row[] }>;
 type Data = { tables: Tables; prefs: Preferences };
+type Upgrade = (row: Record<string, unknown>) => unknown;
 const keys = Object.keys(COLLECTION_CONFIGS) as Key[];
+/** In every file since the first (2.2.0). A collection added later is missing in older files:
+ * leave it out of this list, and they open with it empty. */
+const inEveryFile: Key[] = [
+  "saves",
+  "events",
+  "teams",
+  "players",
+  "completedGames",
+  "batterGameStats",
+  "pitcherGameStats",
+  "seasons",
+  "seasonTeams",
+  "seasonGames",
+  "seasonPlayerState",
+  "engineGames",
+  "engineEvents",
+];
 const validators = new Map<Key, (value: unknown) => boolean>();
 const ajv = createAjv({ strict: false });
 const collection = (db: BallgameDb, key: Key) =>
   db.collections[key] as unknown as RxCollection<Row>;
 
+const NEWER =
+  "This backup was made by a newer version of Legends. Update the game, then try again.";
+
+/** Brings the records of an older file to today's layout, with the same steps as the database. */
+async function upgrade(data: Data): Promise<Data> {
+  const { tables } = data ?? {};
+  if (!tables || inEveryFile.some((key) => !tables[key]))
+    throw new Error("This backup is incomplete.");
+  if (Object.keys(tables).some((key) => !keys.includes(key as Key))) throw new Error(NEWER);
+  const upgraded = {} as Tables;
+  for (const key of keys) {
+    const { schema, ...config } = COLLECTION_CONFIGS[key];
+    const table = tables[key] ?? { version: schema.version, records: [] };
+    const { version } = table;
+    if (!Number.isInteger(version) || version < 0 || !Array.isArray(table.records))
+      throw new Error("This backup is damaged.");
+    if (version > schema.version) throw new Error(NEWER);
+    if (version === schema.version) {
+      upgraded[key] = table;
+      continue;
+    }
+    const steps = (config as { migrationStrategies?: Record<number, Upgrade> }).migrationStrategies;
+    const records: Row[] = [];
+    for (const old of table.records) {
+      // The steps may change the record they get. The file itself stays as it is.
+      let row: unknown = structuredClone(old);
+      for (let next = version + 1; row && next <= schema.version; next++) {
+        const step = steps?.[next];
+        if (!step) throw new Error("This backup is too old for this version of Legends.");
+        row = await step(row as Record<string, unknown>);
+      }
+      // As in the database, a step that returns nothing drops the record, and undefined is no value.
+      if (row) records.push(JSON.parse(JSON.stringify(row)) as Row);
+    }
+    upgraded[key] = { version: schema.version, records: records.sort(compare) };
+  }
+  return { ...data, tables: upgraded };
+}
+
 function validate(data: Data) {
   validatePreferences(data?.prefs);
-  if (!data.tables || Object.keys(data.tables).length !== keys.length)
-    throw new Error("This backup is incomplete.");
   for (const key of keys) {
     const table = data.tables[key];
     const schema = COLLECTION_CONFIGS[key].schema;
-    if (table?.version !== schema.version || !Array.isArray(table.records))
-      throw new Error("This backup requires a different version of Legends.");
     let valid = validators.get(key);
     if (!valid) {
       valid = ajv.compile({ ...schema, additionalProperties: false });
@@ -49,11 +102,21 @@ function validate(data: Data) {
   }
 }
 const compare = (a: Row, b: Row) => (a.id < b.id ? -1 : a.id === b.id ? 0 : 1);
+/**
+ * Leaves out what the layout doesn't name, which the game doesn't read either. Teams imported from a
+ * file by an older version have two such fields, and with them no backup could be made.
+ */
+function known(key: Key, row: Row): Row {
+  const { properties } = COLLECTION_CONFIGS[key].schema;
+  if (Object.keys(row).every((field) => field in properties)) return row;
+  return Object.fromEntries(Object.entries(row).filter(([field]) => field in properties)) as Row;
+}
+
 async function read(db: BallgameDb): Promise<Tables> {
   const tables = {} as Tables;
   for (const key of keys) {
     const c = collection(db, key);
-    const records = (await c.find().exec()).map((doc) => doc.toJSON()).sort(compare);
+    const records = (await c.find().exec()).map((doc) => known(key, doc.toJSON())).sort(compare);
     tables[key] = { version: c.schema.version, records };
   }
   return tables;
@@ -94,9 +157,10 @@ export const review = async (file: string) => checkProgress(await decodeBackup(f
 export const reviewFile = async (file: ArrayBuffer) => checkProgress(await decodeFile(file, stamp));
 
 async function checkProgress({ data, created }: { data: unknown; created: string }) {
-  const progress = data as Data;
+  const progress = await upgrade(data as Data);
   validate(progress);
-  const bytes = new TextEncoder().encode(canonical(progress));
+  // Of the records as they came, so that a file stays the same copy after a later upgrade.
+  const bytes = new TextEncoder().encode(canonical(data));
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   const fingerprint = Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join(
     "",
