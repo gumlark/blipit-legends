@@ -268,7 +268,7 @@ export const addUmpires = (
     const yaw = plate ? Math.PI : yawToward(at, [0, -14]);
     const was = stage?.umpires?.find((umpire) => umpire.role === role);
     const start = 0.3;
-    const waits = plate && boxed !== undefined;
+    const waits = plate && boxed !== undefined && boxed > 0;
     const away = was ? distance(was.at, at) : 0;
     // Where nothing hides it they walk on after a short scene, and the next one takes over.
     const deadline = Math.max(start + 0.1, ready - 0.6, edits ? 0 : start + away / AMBLE);
