@@ -137,6 +137,10 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   padding-bottom: calc(${({ theme }) => theme.spacing.xxl} + ${NOTICE});
   margin: 0 auto;
 
+  &:focus {
+    outline: none;
+  }
+
   ${mq.tablet} {
     height: ${({ theme }) => theme.sizes.page};
     /* Scrolls when the controls, the field and the stats do not fit at once. */
@@ -391,4 +395,14 @@ export const LooseFooter = styled.div`
   position: sticky;
   top: 100dvh;
   padding: 0 ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.sizes.bottomRoom};
+`;
+
+/** Two buttons beside a note: next to each other, or below each other on a phone. */
+export const NoteActions = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.sm};
+
+  ${mq.mobile} {
+    flex-direction: column;
+  }
 `;

@@ -27,6 +27,11 @@ export interface EngineGameBody {
   app: Partial<EngineGameApp>;
   /** The events didn't match the box score, so they weren't deleted when the game was settled. */
   eventsKept?: true;
+  /**
+   * How often a tab has taken the game from one that didn't answer. A tab that opened it at a lower
+   * number has lost it and may not store it any more. Left out as long as that never happened.
+   */
+  turn?: number;
 }
 
 /** One saved session from the first pitch to the final result. */
