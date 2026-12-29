@@ -1,0 +1,72 @@
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { handPoint } from "@blipit/scene3d/timeline/sampling";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
+import { expect, it } from "vitest";
+
+import { startEngineGame } from "@test/helpers/engine";
+import { takeTurn } from "@test/helpers/takeTurn";
+
+import { buildPlayScript } from "./buildScript";
+import { formOf, neverWindsUp } from "./pitchingForm";
+
+const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
+const PITCHERS = Array.from({ length: 400 }, (_, i) => `pitcher-${i}`);
+const share = (which: (id: string) => boolean): number =>
+  PITCHERS.filter(which).length / PITCHERS.length;
+
+it("gives a league pitchers who throw in different ways, most of them in the usual one", () => {
+  const forms = new Set(PITCHERS.map((id) => JSON.stringify(formOf(id))));
+  expect(forms.size).toBe(PITCHERS.length);
+  expect(share((id) => Math.abs(formOf(id).slot) < 0.5)).toBeGreaterThan(0.5);
+  for (const rare of [
+    (id: string) => formOf(id).slot < -0.7,
+    (id: string) => formOf(id).slot > 0.7,
+    (id: string) => formOf(id).coil > 0.6,
+    (id: string) => formOf(id).kick > 0.8,
+  ]) {
+    expect(share(rare)).toBeGreaterThan(0.01);
+    expect(share(rare)).toBeLessThan(0.25);
+  }
+  expect(share((id) => formOf(id).hands > 0)).toBeGreaterThan(0.2);
+  expect(share(neverWindsUp)).toBeGreaterThan(0.15);
+  expect(share(neverWindsUp)).toBeLessThan(0.35);
+});
+
+it("has every pitcher throw all his pitches alike, from where the engine lets go of the ball", async () => {
+  const game = startEngineGame(6 + OTHER_GAMES, {}, await loadGameEngine());
+  const all = new Map<number, PlayEvent>();
+  for (let i = 0; i < 120; i++) {
+    game.pitch();
+    game.events().forEach((event) => all.set(event.seq, event));
+  }
+  const kinds = new Set<string>();
+  const forms = new Map<string, Set<string>>();
+  const gaps: number[] = [];
+  for (const event of all.values()) {
+    const release = event.kind === "pitch" ? event.recorded?.flight.release : undefined;
+    if (event.kind !== "pitch" || !release) continue;
+    await takeTurn();
+    const script = buildPlayScript(event, {
+      stage: null,
+      pacing: "realistic",
+      movement: currentMovement,
+    });
+    const pitcher = script.actors.find(({ role }) => role === "P")!;
+    const pitch = pitcher.segments.find(({ motion }) => /^pitch_(?:windup|stretch)$/.test(motion))!;
+    const { form } = pitch.params;
+    expect(form).toEqual(formOf(pitcher.playerId!));
+    const seen = forms.get(pitcher.playerId!) ?? new Set();
+    forms.set(pitcher.playerId!, seen.add(JSON.stringify(form)));
+    kinds.add(event.recorded!.flight.kind);
+    const t = pitch.t0 - pitch.offset + getMotionInfo(pitch.motion).markers.release!;
+    // Without the last reach for the exact spot.
+    const hand = handPoint({ ...pitcher, reaches: [] }, t, "throwing");
+    gaps.push(Math.abs(hand[1] - release[1]));
+  }
+  expect(kinds.size).toBeGreaterThan(2);
+  expect(forms.size).toBeGreaterThan(1);
+  expect([...forms.values()].every((seen) => seen.size === 1)).toBe(true);
+  expect(Math.max(...gaps)).toBeLessThan(0.3);
+}, 60_000);

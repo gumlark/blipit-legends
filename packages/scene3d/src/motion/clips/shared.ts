@@ -3,7 +3,7 @@ import { hand } from "../arms";
 import type { ArmKey, Clip } from "../clip";
 import { RECORDED_STAND } from "../recorded/people";
 import type { Keys } from "../tracks";
-import type { MotionParams } from "../types";
+import type { MotionParams, PitchingForm } from "../types";
 
 /** Where a swing sends the ball. */
 export interface SwingAim {
@@ -26,6 +26,8 @@ export interface ClipContext {
   running?: boolean;
   clear?: boolean;
   turn?: number;
+  /** `pitch_windup` and `pitch_stretch`: whose delivery it is. */
+  form?: PitchingForm;
   /** `field_ground` and `field_backhand`: stays square to where the ball came from instead of setting up to throw. */
   keeps?: boolean;
   /** `catcher_receive`: how high the pitch comes in. */
