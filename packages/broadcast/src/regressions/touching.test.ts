@@ -1,6 +1,6 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { fenceDistance } from "@blipit/scene3d/field/geometry";
-import { sampleRoot, turnBy } from "@blipit/scene3d/timeline/sampling";
+import { handPoint, sampleRoot, turnBy } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
@@ -28,6 +28,7 @@ let parties = 0;
 const againstFence: string[] = [];
 let atFence = 0;
 const whipsRound: string[] = [];
+const doublesBack: string[] = [];
 
 /** Metres in front of the fence, less than nothing behind it. */
 const toFence = ([x, z]: GroundPoint): number => {
@@ -35,7 +36,40 @@ const toFence = ([x, z]: GroundPoint): number => {
   return Math.abs(angle) < Math.PI / 4 ? fenceDistance(angle) - Math.hypot(x, z) : Infinity;
 };
 
-const watchFence = ({ actors, event, duration }: PlayScript): void => {
+const besideHand: string[] = [];
+const oneSpot: string[] = [];
+
+const watchFence = ({ actors, event, duration, ball }: PlayScript): void => {
+  const out = actors.filter(({ role }) => /^[LCR]F$/.test(role));
+  for (const track of out) {
+    for (const [i, leg] of ball.entries()) {
+      const before = ball[i - 1];
+      if (leg.kind !== "flight" || before?.kind !== "held" || before.by !== track.role) continue;
+      const off = Math.min(
+        ...(["glove", "throwing"] as const).map((hand) =>
+          Math.hypot(...handPoint(track, leg.t0, hand).map((v, n) => v - leg.from[n])),
+        ),
+      );
+      if (off > 0.15) besideHand.push(`#${event.seq} ${track.role}: ${off.toFixed(2)} m`);
+      const next = ball[i + 1];
+      if (next?.kind !== "flight") continue;
+      // And it doesn't make up for that in its first moments.
+      const [begins, goesOn] = [leg, next].map(
+        ({ from, to, t0, t1 }) => Math.hypot(to[0] - from[0], to[2] - from[2]) / (t1 - t0),
+      );
+      if (Math.abs(begins - goesOn) > 4 && leg.t1 - leg.t0 < 0.1)
+        besideHand.push(
+          `#${event.seq} ${track.role}: ${begins.toFixed(1)}, ${goesOn.toFixed(1)} m/s`,
+        );
+    }
+    for (const mate of out) {
+      if (mate.role <= track.role) continue;
+      const [a, b] = [track, mate].map((one) => sampleRoot(one, duration - 0.1).at);
+      const apart = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (apart < 0.8)
+        oneSpot.push(`#${event.seq} ${track.role}+${mate.role}: ${apart.toFixed(2)} m`);
+    }
+  }
   for (const { role, path } of actors) {
     if (!/^[LCR]F$/.test(role)) continue;
     const near = path.filter(({ t }) => t < duration).map(({ at }) => toFence(at));
@@ -50,10 +84,26 @@ const watchTurns = ({ actors, event, duration, revealAt }: PlayScript): void => 
     if (track.team === null || /^(bench|pen)_/.test(track.role)) continue;
     const until = Math.min(duration, track.visible[1]);
     let last = sampleRoot(track, Math.max(revealAt, track.visible[0])).yaw;
+    let turned = -1;
     for (let t = Math.max(revealAt, track.visible[0]) + 1 / 30; t < until; t += 1 / 30) {
       const { yaw } = sampleRoot(track, t);
       const by = Math.abs(turnBy(0, yaw - last, 1)) * (180 / Math.PI);
-      if (by > 60)
+      // Back the way he came within a moment, and both at a walk or faster. The pitcher does go
+      // to his catcher and back.
+      const [a, b, c] = [t - 0.3, t, t + 0.3].map((at) => sampleRoot(track, at).at);
+      const [x, z, u, v] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+      const paces = Math.hypot(x, z) * Math.hypot(u, v);
+      if (
+        track.role.startsWith("mate_") &&
+        t > turned + 1 &&
+        t - 0.3 > revealAt &&
+        paces > 0.09 &&
+        x * u + z * v < -0.5 * paces
+      ) {
+        doublesBack.push(`#${event.seq} ${track.role} at ${t.toFixed(1)}`);
+        turned = t;
+      }
+      if (by > 25)
         whipsRound.push(`#${event.seq} ${track.role} at ${t.toFixed(1)}: ${by.toFixed(0)}°`);
       last = yaw;
     }
@@ -77,7 +127,13 @@ beforeAll(async () => {
       if (i === 0) continue;
       const look = { pacing: "realistic", movement: currentMovement } as const;
       if ("outcome" in event && event.outcome === "in_play")
-        watchFence(buildPlayScript(event, { stage: null, ...look }));
+        // With the warm-ups of a new half inning in it, which move people about before the pitch.
+        watchFence(
+          buildPlayScript(event, {
+            stage: stageAfter(buildPlayScript(all[i - 1], { stage: null, ...look })),
+            ...look,
+          }),
+        );
       if (!party && i % EVERY !== 0) continue;
       await takeTurn();
       const stage = stageAfter(buildPlayScript(all[i - 1], { stage: null, ...look }));
@@ -105,6 +161,18 @@ it("nobody runs into the outfield fence, not even after a home run", () => {
 it("outfielders stop in front of the fence when they go after a ball", () => {
   expect(atFence).toBeGreaterThan(3);
   expect(againstFence).toEqual([]);
+});
+
+it("the ball leaves an outfielder's hand near the fence, not the air beside him", () => {
+  expect(besideHand).toEqual([]);
+});
+
+it("two outfielders after the same ball don't end up in each other", () => {
+  expect(oneSpot).toEqual([]);
+});
+
+it("nobody walks to and fro in the handshakes after a win", () => {
+  expect(doublesBack).toEqual([]);
 });
 
 it("nobody whips round while making room for the others", () => {
