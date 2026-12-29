@@ -56,6 +56,7 @@ export async function restartUnfinishedUpgrades(
       if (!isSubset(await idsOf(data.version), current)) {
         throw Object.assign(new Error(`${collection} was saved by a newer version of the app`), {
           code: NEWER_DATA_CODE,
+          parameters: { collection },
         });
       }
     }

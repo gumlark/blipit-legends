@@ -84,6 +84,27 @@ export const readRawRecordIds = async (name: string): Promise<Set<string>> => {
   return new Set((ids ?? []).map(String));
 };
 
+/**
+ * Replaces every record of a collection by what `change` makes of it: all of them, or none if
+ * anything goes wrong. It may not change the primary key.
+ */
+export const changeRawRecords = async (
+  name: string,
+  change: (record: Record<string, unknown>) => Record<string, unknown>,
+): Promise<void> => {
+  await withDatabase(name, "readwrite", async (tx) => {
+    const done = finished(tx);
+    const request = tx.objectStore("docs").openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      cursor.update(change(cursor.value));
+      cursor.continue();
+    };
+    await done;
+  });
+};
+
 /** Empties a database but leaves it in place, because RxDB may have it open. */
 export const clearRawDatabase = async (name: string): Promise<void> => {
   await withDatabase(name, "readwrite", async (tx) => {
