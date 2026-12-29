@@ -18,6 +18,18 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
 
+## What is in it
+
+| Folder            | Purpose                                           |
+| ----------------- | ------------------------------------------------- |
+| `src/timeline`    | Build and sample play scripts from game events    |
+| `src/director`    | Clock/queue orchestration and replay decisions    |
+| `src/booth`       | Announcer writing, recorded lines, speech engines |
+| `src/audio`       | Crowd, effects, organ, mixer                      |
+| `src/components`  | Broadcast UI components and settings UI           |
+| `src/hooks`       | React hooks binding scene/audio/director          |
+| `src/regressions` | End-to-end broadcast behavior regression tests    |
+
 ## Jim's commentary in Radio and TV
 
 Walt leads the broadcast. Jim can comment on the starters and a complete batting order,
@@ -37,18 +49,6 @@ The manifest counts installed performances. A writer test with a simulated recor
 selection and timing. Run `src/booth/writer/analysis.test.ts` for both styles, then check real
 playback with the installed pack, an older pack and a cold offline start. Let a live pitch
 interrupt a reply and check that speech and captions agree when switching views.
-
-## What is in it
-
-| Folder            | Purpose                                           |
-| ----------------- | ------------------------------------------------- |
-| `src/timeline`    | Build and sample play scripts from game events    |
-| `src/director`    | Clock/queue orchestration and replay decisions    |
-| `src/booth`       | Announcer writing, recorded lines, speech engines |
-| `src/audio`       | Crowd, effects, organ, mixer                      |
-| `src/components`  | Broadcast UI components and settings UI           |
-| `src/hooks`       | React hooks binding scene/audio/director          |
-| `src/regressions` | End-to-end broadcast behavior regression tests    |
 
 ## Rules
 
