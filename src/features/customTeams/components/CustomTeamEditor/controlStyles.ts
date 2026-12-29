@@ -81,3 +81,45 @@ export const WornBy = styled.span`
   line-height: 15px;
   pointer-events: none;
 `;
+
+/** More choices than fit side by side, so they wrap. */
+export const Picks = styled.div`
+  display: flex;
+  flex: 1 1 200px;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.s6};
+`;
+
+export const Pick = styled.label`
+  position: relative;
+  flex: 1 1 auto;
+  min-width: ${({ theme }) => theme.sizes.btnLg};
+
+  > input {
+    ${covering}
+  }
+
+  > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    padding: 0 ${({ theme }) => theme.spacing.s10};
+    color: ${({ theme }) => theme.colors.textLink};
+    border: 1px solid ${({ theme }) => theme.colors.borderForm};
+    border-radius: ${({ theme }) => theme.radii.lg};
+    font-size: ${({ theme }) => theme.fontSizes.md};
+  }
+
+  > :checked ~ span {
+    color: ${({ theme }) => theme.colors.textPrimary};
+    background: ${({ theme }) => theme.colors.borderCard};
+    border-color: ${({ theme }) => theme.colors.accentPrimary};
+    box-shadow: inset 0 0 0 1px ${({ theme }) => theme.colors.accentPrimary};
+    font-weight: 600;
+  }
+
+  > :focus-visible ~ span {
+    ${ring}
+  }
+`;

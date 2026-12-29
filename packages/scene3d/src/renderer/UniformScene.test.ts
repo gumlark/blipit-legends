@@ -104,4 +104,29 @@ describe("UniformScene shots", () => {
     expect(camera.position.y).toBeCloseTo(1.5);
     scene.dispose();
   });
+
+  it("shows hair from the side, with room for a long beard, and turns back afterwards", async () => {
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => (draw(), 0));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const abort = new AbortController();
+    const canvas = document.createElement("canvas");
+    const scene = await UniformScene.create(canvas, "/", abort.signal, vi.fn());
+    const inside = scene as unknown as { camera: PerspectiveCamera; stands: Group[] };
+    const team = {
+      colors: { primary: "#000000", secondary: "#ffffff" },
+      abbreviation: "ABC",
+      logo: { id: "team", name: "Team", city: "City" },
+    };
+    scene.resize(400, 600);
+    await scene.dress(team, [SAMPLE_PLAYERS[0]]);
+    scene.frameOn("face");
+    const facing = inside.stands[0].rotation.y;
+    const near = inside.camera.position.z;
+    scene.frameOn("hair");
+    expect(inside.stands[0].rotation.y - facing).toBeGreaterThan(0.5);
+    expect(inside.camera.position.z).toBeGreaterThan(near);
+    scene.frameOn("face");
+    expect(inside.stands[0].rotation.y).toBeCloseTo(facing);
+    scene.dispose();
+  });
 });

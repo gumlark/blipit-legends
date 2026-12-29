@@ -4,8 +4,9 @@ import {
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
-  type Material,
   Mesh,
+  type MeshLambertMaterial,
+  type MeshStandardMaterial,
   Sphere,
   type Texture,
   Vector3,
@@ -40,7 +41,10 @@ interface BatchOptions {
 
 export const createBatches = () => {
   const group = new Group();
-  const owned: { geometry: InstancedBufferGeometry; material: Material }[] = [];
+  const owned: {
+    geometry: InstancedBufferGeometry;
+    material: MeshLambertMaterial | MeshStandardMaterial;
+  }[] = [];
   const add = (o: BatchOptions): Batch => {
     const source = o.library.bodies[o.body]!.levels[o.level]!;
     const geometry = new InstancedBufferGeometry();
@@ -93,6 +97,9 @@ export const createBatches = () => {
   return {
     group,
     add,
+    setLight: (share: number): void => {
+      for (const { material } of owned) material.color.setScalar(share);
+    },
     dispose: (): void => {
       for (const { geometry, material } of owned) {
         geometry.dispose();

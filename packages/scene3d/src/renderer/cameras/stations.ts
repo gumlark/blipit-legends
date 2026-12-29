@@ -17,6 +17,8 @@ export const STATIONS = {
    * every pitch looks lobbed. Any lower, the umpire at second gets in the way.
    */
   low_center: [-11, 5.5, -113],
+  /** Past the pitcher's other shoulder, where no screening mitt hides a catcher's signs. */
+  right_center: [9, 8, -113],
   /** Press level behind home plate: follows every ball in play. Looks over the backstop net. */
   high_home: [0, 17.5, 35.4],
   /** Upper deck front, up either line. */
@@ -58,4 +60,5 @@ export const CAMERAS: Partial<Record<ShotKind, readonly Station[]>> = {
   crowd: [...SIDES, "tight_center", "high_home"],
   holding_runner: ["low_third"],
   throwing_line: SIDES,
+  signs: ["right_center", "tight_center"],
 };

@@ -88,6 +88,7 @@ describe("GameControls", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -265,6 +266,7 @@ describe("GameControls", () => {
         },
       ] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),

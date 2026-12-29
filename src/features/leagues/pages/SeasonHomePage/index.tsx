@@ -23,6 +23,7 @@ import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import { problemText } from "@feat/space/problemText";
 import { useConfirmation } from "@shared/components/ConfirmWindow/useConfirmation";
+import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -331,11 +332,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       {season.status === "active" && !hasPlayoffsBegun && (
         <SimulateSection>
-          {gamesError !== null && (
-            <SimulateError>
-              The games of this season could not be read. Reload the page.
-            </SimulateError>
-          )}
+          {gamesError !== null && <CouldNotRead what="The games of this season" />}
           {hasOwnGames && !playingAhead && (
             <NextGame
               ref={nextGameRef}

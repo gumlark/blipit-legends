@@ -420,7 +420,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   test("the opening title and lineups are slim and readable on every screen", async ({ page }) => {
     await enter3D(page);
     await fastForward(page);
-    await pauseOn(page, ["title", "lineup"]);
+    await pauseOn(page, ["title", "lineup", "umpire"]);
     // Names of ordinary length, on a game with no pitch thrown yet.
     const surnames = "Walsh Santos Martinez O'Brien Montgomery Nguyen Fernandez McCoy Flores".split(
       " ",
@@ -441,10 +441,18 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
           pitcherPitchCount: [0, 0],
           playLog: [],
           playerOverrides: [named(away), named(home)],
+          umpires: Object.fromEntries(
+            ["plate", "first", "second", "third"].map((post) => [
+              post,
+              { id: post, name: "Barnaby Coldwell-Pike", missRate: 70, zone: "average" },
+            ]),
+          ),
+          // The most that the weather can say.
+          weather: { temperatureF: 98, windMph: 15, windTowardDeg: 20, wetness: 0.5 },
         });
       },
     });
-    await expectSlimCards(page, ["title", "lineup"]);
+    await expectSlimCards(page, ["title", "lineup", "umpire"]);
   });
 
   test("the line score and due up are slim and readable in extra innings", async ({ page }) => {

@@ -10,7 +10,7 @@ type Looks = ConstructorParameters<typeof ActorPool>[2];
 
 /** What the pitchers of a game are told about the ball in their hand, by the arm they throw with. */
 it("closes the throwing hand on a ball, and only while there is one", () => {
-  const told = new Map<string, { hand: "l" | "r"; share: number }>();
+  const told = new Map<string, { hand: "l" | "r"; share: number; grip?: string }>();
   const library = {
     create: ({ id }: CharacterSpec) =>
       ({
@@ -18,7 +18,8 @@ it("closes the throwing hand on a ball, and only while there is one", () => {
         scale: 1,
         applyPose: () => {},
         setBat: () => {},
-        setBall: (hand: "l" | "r", share: number) => told.set(id, { hand, share }),
+        setBall: (hand: "l" | "r", share: number, grip?: string) =>
+          told.set(id, { hand, share, grip }),
         setDistance: () => {},
         dispose: () => {},
       }) as unknown as Character,
@@ -42,7 +43,11 @@ it("closes the throwing hand on a ball, and only while there is one", () => {
       pool.update(alone, t, camera);
       return [...told.values()][0];
     };
-    expect(shareAt((from + to) / 2)).toEqual({ hand: pitcher.throws.toLowerCase(), share: 1 });
+    expect(shareAt((from + to) / 2)).toEqual({
+      hand: pitcher.throws.toLowerCase(),
+      share: 1,
+      grip: pitcher.ballInHand![0][2],
+    });
     const after = pitcher.ballInHand!.at(-1)![1] + 0.3;
     if (after < Math.min(script.duration, pitcher.visible[1])) expect(shareAt(after).share).toBe(0);
     pool.dispose();

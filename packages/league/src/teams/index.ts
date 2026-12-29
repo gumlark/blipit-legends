@@ -45,6 +45,16 @@ export {
   type PlayerFace,
   trait,
 } from "./faces";
+export {
+  BEARD_STYLES,
+  type BeardStyle,
+  FACE_SIZES,
+  type FaceSize,
+  HAIR_STYLES,
+  type HairStyle,
+  parseFeatures,
+  type PlayerFeatures,
+} from "./features";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
 export { fillRoster, newcomersFrom } from "./fillRoster";
 export { buildPlayerSig, buildTeamFingerprint } from "./fingerprints";

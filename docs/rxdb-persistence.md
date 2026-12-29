@@ -145,6 +145,12 @@ CustomTeamStore.updateCustomTeam(id: string, updates: UpdateCustomTeamInput, ctx
   // Throws CustomTeamGoneError when the team was deleted, for example in another tab.
   // With roster.seenIds, players who joined since the caller read the team stay on it.
 CustomTeamStore.deleteCustomTeam(id: string, options?: { cascade?: boolean }): Promise<void>
+  // Throws CustomTeamLockedError during a season, and CustomTeamHasHistoryError once a season, a
+  // finished game or a saved game refers to the team.
+CustomTeamStore.setTeamHidden(id: string, isHidden: boolean): Promise<void>
+  // For those: sets metadata.archived and leaves updatedAt alone, since an edit makes a generated
+  // team the user's own.
+CustomTeamStore.listTeamsWithHistory(ids: readonly string[]): Promise<Set<string>>
 CustomTeamStore.listCustomTeams(filter?: { includeArchived?: boolean; withRoster?: boolean }): Promise<TeamWithRoster[]>
 CustomTeamStore.exportPlayer(teamId: string, playerId: string): Promise<string>
   // Returns signed portable JSON bundle (type: "customPlayer", formatVersion: 1)
@@ -169,6 +175,7 @@ How a player looks in 3D is drawn once and saved with the player: face, complexi
 - `writePlayerRecords()` gives a look to everyone on a roster who has none, whatever way they joined. A look that comes with a player, as in an imported file, is kept. Nothing else replaces a saved one.
 - A newcomer keeps their look even if a teammate has the same face.
 - `fillLooks()` does the same at startup for players from before looks were saved. They keep the look that 3D drew for them until then. On teams with more players than there are faces, that depended on who pitched, so a few of them may change once. It leaves `updatedAt` alone, and a failure only means trying again at the next load.
+- `features` holds the hair, beard, colors and sizes somebody chose in the editor. It is optional and needed no new schema version, because `look` allows more properties. A tab that still runs an older version drops it when it saves that player.
 - Exports carry it. An imported player without a look, or with one that can't be read, gets a new one.
 - A season's `rosterSnapshot` leaves it out. 3D reads the players of the saved team in league games too, and `CustomTeamStore.listPlayerLooks()` finds those who are in a loaded game but have left the team.
 - Face names are saved, so a face in `PLAYER_FACES` must never be renamed or used for another face. If one is removed, its players are given a new look. New faces go at the end of the list. `fillLooks()` draws from the faces there were before any were added, so older players keep theirs.

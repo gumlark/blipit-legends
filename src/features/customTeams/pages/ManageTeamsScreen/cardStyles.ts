@@ -20,3 +20,14 @@ export const LockNote = styled.p`
     flex: none;
   }
 `;
+
+export const HiddenHeading = styled.h2`
+  margin: ${({ theme }) => theme.spacing.xl} 0 ${({ theme }) => theme.spacing.s6};
+  font-size: ${({ theme }) => theme.fontSizes.lg};
+`;
+
+export const HiddenNote = styled.p`
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
+  color: ${({ theme }) => theme.colors.textSecondaryLink};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+`;

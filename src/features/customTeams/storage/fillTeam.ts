@@ -6,6 +6,7 @@ import type { TeamPlayer, TeamRoster } from "@storage/types";
 import { demoRoster } from "../generation/demoRoster";
 import { DEMO_TEAMS } from "../generation/demoTeams";
 import type { makeCustomTeamStore } from "./customTeamStore";
+import { CustomTeamGoneError } from "./errors";
 import { updateDemoTeam } from "./updateDemoTeams";
 
 type Store = Pick<
@@ -47,7 +48,7 @@ async function withDemoPitchers(store: Store, id: string, roster: TeamRoster): P
  */
 export async function fillTeam(store: Store, id: string): Promise<number> {
   const team = await store.getCustomTeam(id);
-  if (!team) throw new Error("This team no longer exists.");
+  if (!team) throw new CustomTeamGoneError(id);
   const before = rosterSize(team.roster);
   if (await updateDemoTeam(store, id)) {
     return rosterSize((await store.getCustomTeam(id))!.roster) - before;

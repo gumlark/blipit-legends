@@ -235,7 +235,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   onGameOver,
 }) => {
   const { leadsTo, seasonGameId: routedGame } = useGamePlace();
-  const { dispatch, dispatchLog, teams, gameOver, gameInstanceId } = useGameContext();
+  const { dispatch, dispatchLog, teams, teamLabels, gameOver, gameInstanceId } = useGameContext();
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
@@ -283,7 +283,9 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Custom team docs for resolving display names when restoring legacy saves.
   // Used directly in restore callbacks and effects; no ref needed since
   // resolveRestoreLabels returns existing labels unchanged for new saves.
-  const { teams: customTeams, loading: customTeamsLoading } = useCustomTeams();
+  const { teams: customTeams, loading: customTeamsLoading } = useCustomTeams({
+    includeHidden: true,
+  });
 
   const [gameKey, setGameKey] = React.useState(0);
   const [gameActive, setGameActive] = React.useState(false);
@@ -886,7 +888,12 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   const details = (
     <>
-      <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
+      <TeamTabBar
+        teams={teams}
+        teamLabels={teamLabels}
+        activeTeam={activeTeam}
+        onSelect={setActiveTeam}
+      />
       <PlayerStatsPanel activeTeam={activeTeam} />
       <PlayByPlay />
       <UmpireCrew />

@@ -3,6 +3,8 @@
  *
  *   node scripts/broadcast/ballpark/preview/shoot.mjs --out /tmp/park --time day --quality high pitch wide
  *
+ * `--played 0,4,8` takes each picture again at these half innings of a game that starts at sunset.
+ *
  * Runs on software rendering when no GPU is present, so its timings say nothing about real devices.
  */
 import { publicFiles } from "@blipit/scene3d/publicFiles";
@@ -44,8 +46,10 @@ const { values, positionals } = parseArgs({
     time: { type: "string", default: "day" },
     quality: { type: "string", default: "high" },
     identity: { type: "string", default: "Oakmont Badgers" },
+    share: { type: "string" },
     size: { type: "string", default: "1280x720" },
     at: { type: "string", default: "10" },
+    played: { type: "string", default: "0" },
     react: { type: "string" },
     film: { type: "string" },
     part: { type: "string", default: "1/1" },
@@ -86,8 +90,8 @@ try {
   await page.goto(`${server.resolvedUrls.local[0]}?w=${w}&h=${h}${values.film ? "&empty" : ""}`);
   await page.waitForFunction(() => window.preview, undefined, { timeout: 60000 });
   const ready = await page.evaluate(
-    ([q, t, i]) => window.preview.open(q, t, i),
-    [values.quality, values.time, values.identity],
+    ([q, t, i, s]) => window.preview.open(q, t, i, s),
+    [values.quality, values.time, values.identity, values.share ? Number(values.share) : undefined],
   );
   console.log(`built in ${Math.round(ready)} ms`);
   mkdirSync(values.out, { recursive: true });
@@ -140,20 +144,25 @@ try {
     console.log(`frames ${first} to ${last - 1} of ${frames.length}`);
   }
   const wanted = positionals.length ? positionals : Object.keys(VIEWS);
-  for (const name of values.film ? [] : wanted) {
-    const stats = await page.evaluate((f) => window.preview.frame(f), {
-      ...VIEWS[name],
-      time,
-      reactions,
-    });
-    const image = await page.evaluate(() =>
-      document.querySelector("canvas").toDataURL("image/jpeg", 0.92),
-    );
-    const file = path.join(values.out, `${name}-${values.time}-${values.quality}.jpg`);
-    writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
-    console.log(file, JSON.stringify(stats));
-    if (values.weigh) {
-      console.log((await page.evaluate(() => window.preview.heaviest())).join("\n"));
+  const moments = values.played.split(",").map(Number);
+  for (const played of values.film ? [] : moments) {
+    await page.evaluate((halves) => window.preview.played(halves), played);
+    const when = moments.length > 1 ? `-${played}` : "";
+    for (const name of values.film ? [] : wanted) {
+      const stats = await page.evaluate((f) => window.preview.frame(f), {
+        ...VIEWS[name],
+        time,
+        reactions,
+      });
+      const image = await page.evaluate(() =>
+        document.querySelector("canvas").toDataURL("image/jpeg", 0.92),
+      );
+      const file = path.join(values.out, `${name}-${values.time}${when}-${values.quality}.jpg`);
+      writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
+      console.log(file, JSON.stringify(stats));
+      if (values.weigh) {
+        console.log((await page.evaluate(() => window.preview.heaviest())).join("\n"));
+      }
     }
   }
   console.log("after dispose", JSON.stringify(await page.evaluate(() => window.preview.close())));

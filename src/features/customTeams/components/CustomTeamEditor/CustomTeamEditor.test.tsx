@@ -30,6 +30,7 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
     loading: false,
+    failed: false,
     createTeam: vi.fn().mockResolvedValue("ct_new"),
     updateTeam: vi.fn().mockResolvedValue(undefined),
     deleteTeam: vi.fn(),
@@ -261,6 +262,7 @@ describe("CustomTeamEditor — edit mode", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [],
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: mockUpdate,
       deleteTeam: vi.fn(),
@@ -333,6 +335,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [],
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam,
       deleteTeam: vi.fn(),

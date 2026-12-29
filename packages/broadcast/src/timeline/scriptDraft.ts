@@ -11,6 +11,7 @@ import type {
   BallSegment,
   BattedDirection,
   Cue,
+  PitchGrip,
   Shot,
   SoundId,
 } from "@blipit/scene3d/timeline/types";
@@ -22,8 +23,10 @@ import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { handleBall } from "./ballInHand";
+import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
+import { backspin, throwCarry } from "./throwCarry";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
@@ -100,6 +103,7 @@ export class ScriptDraft {
   plateAt = 0;
   highlight: readonly [number, number] = [0, 0];
   hit: BattedDirection | null = null;
+  private readonly throws: ThrowSpan[] = [];
   /** The umpire's call that the picture stays for and until when; `beaten` is the runner's arrival. */
   call: { by: ActorRole; bag: 0 | 1 | 2 | 3; beaten: number; t: number; until: number } | null =
     null;
@@ -107,7 +111,7 @@ export class ScriptDraft {
   readonly quiet: Span[] = [];
 
   constructor(
-    private readonly state: State,
+    readonly state: State,
     private readonly saved?: SavedPlayerLooks,
     private readonly movement?: MovementSource,
   ) {}
@@ -153,6 +157,11 @@ export class ScriptDraft {
     return ball;
   }
 
+  /** Remembers a throw that is already on its way, so that it goes over whoever stands in it. */
+  threw(span: ThrowSpan): void {
+    this.throws.push(span);
+  }
+
   hold(t0: number, by: ActorRole, hand: HandKind): void {
     this.gameBall.hold(t0, by, hand);
   }
@@ -161,17 +170,21 @@ export class ScriptDraft {
   passToHand(
     by: ActorRole,
     release: number,
-    { earliest = release - TRANSFER, ball = this.gameBall } = {},
+    {
+      earliest = release - TRANSFER,
+      ball = this.gameBall,
+      grip,
+    }: { earliest?: number; ball?: BallDraft; grip?: PitchGrip } = {},
   ): void {
     const last = ball.segments[ball.segments.length - 1];
     const has = last?.kind === "held" && last.by === by;
     const from = Math.max(0, earliest, has ? last.t0 : 0);
-    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing");
+    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing", grip);
     const until = Math.max(from, release - LET_GO);
     // The renderer blends both hands over HAND_CHANGE. Centre that
     // interval on the exchange, while the ball is still in the pocket.
     const meet = this.get(by).handsMeet(from, until);
-    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing");
+    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing", grip);
   }
 
   fly(...segments: BallSegment[]): void {
@@ -197,7 +210,12 @@ export class ScriptDraft {
     stillComing = false,
     then = "stand",
     ball = this.gameBall,
-    path = (hand, glove) => [flight(release, arrive, hand, glove)],
+    path = (hand, glove) => [
+      {
+        ...flight(release, arrive, hand, glove, throwCarry(hand, glove, arrive - release)),
+        spin: backspin(hand, glove, arrive - release),
+      },
+    ],
     secured = true,
     gain = secured ? 0.7 : 0.35,
   }: Throw): Vec3 {
@@ -226,6 +244,7 @@ export class ScriptDraft {
     }
     this.passToHand(from, release, { ball });
     ball.fly(...path(thrower.hand("throwing", release), target));
+    if (ball === this.gameBall) this.threw({ from, to, t0: release, t1: arrive });
     if (secured) ball.hold(arrive, to, "glove");
     this.sound(arrive, "glove_catch", target, gain);
     return target;
@@ -283,7 +302,7 @@ export class ScriptDraft {
       significance: this.significance,
       highlight: this.highlight,
       actors,
-      ball,
+      ball: overHeads(ball, actors, this.throws),
       spareBalls,
       cues: [...this.cues].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),

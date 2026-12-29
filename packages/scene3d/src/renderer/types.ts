@@ -16,7 +16,7 @@ import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
 import type { Sponsor } from "../timeline/commercials";
 import type { ShowKind } from "../timeline/shows";
-import type { CrowdReaction, Pacing } from "../timeline/types";
+import type { CrowdReaction, Pacing, PitchGrip } from "../timeline/types";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
 
@@ -40,6 +40,8 @@ export interface TeamLook {
 export interface CharacterSpec {
   /** Stable identity. Without a saved look, everything comes from this and who the teammates are. */
   id: string;
+  /** For an umpire: everybody in the same crew. They all look different. */
+  crew?: readonly string[];
   /** Only here while things are made ready; not worth fetching a face for. */
   passing?: boolean;
   kind: "player" | "umpire" | "coach";
@@ -118,7 +120,7 @@ export interface Character {
     carry?: BatCarry,
   ): void;
   /** Lays the fingers of a hand on a ball, as far as `share` says. Call after `setBat`. */
-  setBall?(hand: "l" | "r", share: number): void;
+  setBall?(hand: "l" | "r", share: number, grip?: PitchGrip): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */
@@ -232,10 +234,24 @@ export interface ScoreboardFeed {
    * first is still to come. Left out when nobody reads it, and the screen keeps its own time.
    */
   commercialLine?: 0 | 1 | 2 | null;
+  /** True until the teams have been introduced, before anyone bats. */
+  opening?: boolean;
+  /** Left out for a game that has none, from before games had weather. */
+  weather?: BoardWeather;
   /** What the big screen puts on in the break before this half, if anything. Set all half long. */
   show?: ShowKind | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
+}
+
+/** What the game is played in, in words for people. */
+export interface BoardWeather {
+  degrees: number;
+  /** Such as "Warm". */
+  feel: string;
+  /** Such as "wind blowing out to left". */
+  wind: string;
+  damp: boolean;
 }
 
 /** What the stadium screen says beyond the score. Pairs are [away, home]. */
@@ -274,6 +290,11 @@ export interface Ballpark {
    * half of the play on screen, so that a replay has the sign the play had.
    */
   turnSign(half: number): void;
+  /**
+   * How much of the game has been played at the moment on screen, in half innings, with each out as
+   * a third of one. A game that starts at sunset gets darker with it. Cheap enough for any frame.
+   */
+  setPlayed(halves: number): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

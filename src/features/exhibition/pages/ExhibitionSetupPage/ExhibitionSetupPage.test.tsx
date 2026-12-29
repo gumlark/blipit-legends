@@ -25,6 +25,7 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
     loading: false,
+    failed: false,
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
     deleteTeam: vi.fn(),
@@ -75,6 +76,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -361,6 +363,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [mockTeam("ct_away", "Away Team"), mockTeam("ct_home", "Home Team")] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -437,6 +440,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [makeTeam("ct_away", "Away"), makeTeam("ct_home", "Home")] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -464,6 +468,7 @@ describe("ExhibitionSetupPage", () => {
         },
       ] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -562,6 +567,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [makeValidTeam("ct_away", "Away Team"), makeValidTeam("ct_home", "Home Team")] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -613,6 +619,7 @@ describe("ExhibitionSetupPage", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [makeValidTeam("ct_away", "Away Team"), makeValidTeam("ct_home", "Home Team")] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -670,6 +677,7 @@ describe("ExhibitionSetupPage", () => {
         makeTeamRpOnly("ct_home", "Home Team"),
       ] as any,
       loading: false,
+      failed: false,
       createTeam: vi.fn(),
       updateTeam: vi.fn(),
       deleteTeam: vi.fn(),
@@ -707,5 +715,24 @@ describe("ExhibitionSetupPage", () => {
     // getSeed is no longer called on mount (replaced by generateFreshSeed)
     const { getSeed } = rngModule as any;
     expect(getSeed).not.toHaveBeenCalled();
+  });
+
+  it("says that the teams could not be read, instead of asking for new ones", async () => {
+    const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
+    vi.mocked(useCustomTeams).mockReturnValue({
+      teams: [],
+      loading: false,
+      failed: true,
+      createTeam: vi.fn(),
+      updateTeam: vi.fn(),
+      deleteTeam: vi.fn(),
+      refresh: vi.fn(),
+    });
+    renderPage();
+    expect(screen.getByTestId("could-not-read")).toHaveTextContent("Your teams could not be read");
+    expect(screen.queryByText(/No custom teams yet/)).toBeNull();
+    await userEvent.click(screen.getByTestId("play-ball-button"));
+    expect(screen.getByText("Your teams could not be read. Try again first.")).toBeVisible();
+    expect(mockOnStartGame).not.toHaveBeenCalled();
   });
 });

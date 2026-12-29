@@ -13,6 +13,14 @@ export class CustomTeamLockedError extends Error {
   }
 }
 
+/** Thrown when a team that has played is to be erased. It can be hidden instead. */
+export class CustomTeamHasHistoryError extends Error {
+  constructor(readonly teamId: string) {
+    super("This team has played, so it can’t be deleted. You can hide it instead.");
+    this.name = "CustomTeamHasHistoryError";
+  }
+}
+
 /** Thrown when a team to change is no longer there, for example because another tab deleted it. */
 export class CustomTeamGoneError extends Error {
   constructor(readonly teamId: string) {

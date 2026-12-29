@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import { keepDraft } from "@feat/customTeams/components/CustomTeamEditor/keptDraft";
+import { canPlay } from "@feat/customTeams/shortRoster";
 import {
   _resetLockCacheForTests,
   CustomTeamStore,
@@ -36,7 +37,8 @@ const idOf = (name: string) => `ct_${name.toLowerCase()}`;
 /** A league of eight whose first season is over. A name in `short` has that many pitchers. */
 const finishLeague = async (short: Record<string, TeamRoster> = {}) => {
   for (const name of NAMES) {
-    const roster = short[name] ?? rosterOf(idOf(name));
+    // A team that can't play lost its players after the season: none starts without them.
+    const roster = short[name] && canPlay(short[name]) ? short[name] : rosterOf(idOf(name));
     await CustomTeamStore.createCustomTeam({ name, roster }, { id: idOf(name) });
   }
   first = await createSeason({
@@ -46,6 +48,8 @@ const finishLeague = async (short: Record<string, TeamRoster> = {}) => {
   const season = await db.seasons.findOne(first.id).exec();
   await season!.patch({ status: "complete" });
   _resetLockCacheForTests();
+  for (const [name, roster] of Object.entries(short))
+    if (!canPlay(roster)) await CustomTeamStore.updateCustomTeam(idOf(name), { roster });
 };
 
 const tired = (name: string) => ({ [name]: rosterOf(idOf(name), 4) });

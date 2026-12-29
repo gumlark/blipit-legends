@@ -49,9 +49,19 @@ const windPhrase = ({ windMph, windTowardDeg }: Weather): string => {
   return `${strength} blowing across to ${angle > 0 ? "right" : "left"}`;
 };
 
+/** The weather in the same words as everywhere else, for a place that sets them apart. */
+export const weatherParts = (weather: Weather) => ({
+  degrees: weather.temperatureF,
+  feel: temperatureWord(weather.temperatureF),
+  wind: windPhrase(weather),
+  damp: Boolean(weather.wetness),
+});
+
 /** For example "Warm, 82 degrees, wind blowing out to left." */
-export const describeWeather = (weather: Weather): string =>
-  `${temperatureWord(weather.temperatureF)}, ${weather.temperatureF} degrees, ${windPhrase(weather)}.${weather.wetness ? " The field is damp." : ""}`;
+export const describeWeather = (weather: Weather): string => {
+  const { degrees, feel, wind, damp } = weatherParts(weather);
+  return `${feel}, ${degrees} degrees, ${wind}.${damp ? " The field is damp." : ""}`;
+};
 
 /** For example "Night game. Warm, 82 degrees, wind blowing out to left." */
 export const describeConditions = (weather: Weather, timeOfDay?: TimeOfDay): string => {

@@ -55,7 +55,7 @@ afterEach(async () => {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Inserts a minimal custom team doc so the store can look it up during enrollment. */
+/** Inserts a minimal team that can play: nine hitters and a pitcher. */
 async function insertTeam(db: BallgameDb, id: string, name: string): Promise<void> {
   await db.teams.insert({
     id,
@@ -66,25 +66,26 @@ async function insertTeam(db: BallgameDb, id: string, name: string): Promise<voi
     updatedAt: new Date().toISOString(),
     metadata: {},
   });
+  await insertTeamPlayerFixtures(db, id);
 }
 
 async function insertTeamPlayerFixtures(db: BallgameDb, teamId: string): Promise<void> {
   const now = new Date().toISOString();
   await db.players.bulkInsert([
-    {
-      id: `${teamId}_lineup_1`,
+    ...Array.from({ length: 9 }, (_, i) => ({
+      id: `${teamId}_lineup_${i + 1}`,
       teamId,
-      section: "lineup",
-      orderIndex: 0,
+      section: "lineup" as const,
+      orderIndex: i,
       name: `${teamId} Batter`,
-      role: "batter",
+      role: "batter" as const,
       position: "CF",
-      handedness: "R",
+      handedness: "R" as const,
       batting: { contact: 50, power: 50, speed: 50, stamina: 50 },
       createdAt: now,
       updatedAt: now,
       schemaVersion: 1,
-    },
+    })),
     {
       id: `${teamId}_pitcher_1`,
       teamId,
@@ -187,7 +188,6 @@ describe("createSeason", () => {
     for (let i = 0; i < 8; i++) {
       const id = `ct_snap${String(i).padStart(3, "0")}`;
       await insertTeam(db, id, `Snapshot Team ${i}`);
-      await insertTeamPlayerFixtures(db, id);
       teamIds.push(id);
     }
 
@@ -204,7 +204,7 @@ describe("createSeason", () => {
       expect(Array.isArray(snap.lineup)).toBe(true);
       expect(Array.isArray(snap.bench)).toBe(true);
       expect(Array.isArray(snap.pitchers)).toBe(true);
-      expect(snap.lineup).toHaveLength(1);
+      expect(snap.lineup).toHaveLength(9);
       expect(snap.pitchers).toHaveLength(1);
     }
 
@@ -212,6 +212,43 @@ describe("createSeason", () => {
       .find({ selector: { seasonId: season.id } })
       .exec();
     expect(pitcherStates).toHaveLength(8);
+  });
+});
+
+describe("the teams a season starts with", () => {
+  const TEAM_IDS = Array.from({ length: 8 }, (_, i) => `ct_fit${i}`);
+
+  beforeEach(async () => {
+    for (const id of TEAM_IDS) await insertTeam(db, id, `Team ${id}`);
+  });
+
+  const expectRefusal = async (teamIds: string[], reason: string) => {
+    await expect(store.createSeason(makeSeasonInput(teamIds))).rejects.toThrow(reason);
+    expect(await db.seasons.find().exec()).toEqual([]);
+    expect(await db.seasonTeams.find().exec()).toEqual([]);
+    const teams = await db.teams.find().exec();
+    expect(teams.flatMap(({ activeLeagueIds = [] }) => activeLeagueIds)).toEqual([]);
+  };
+
+  it("refuses a team that is in it twice, by name", () =>
+    expectRefusal(
+      [...TEAM_IDS.slice(0, 7), TEAM_IDS[0]],
+      "The Team ct_fit0 are in this season twice",
+    ));
+
+  it("refuses teams with fewer than nine hitters or without a pitcher, by name", async () => {
+    await db.players.findOne("ct_fit2_lineup_9").remove();
+    await db.players.findOne("ct_fit5_pitcher_1").remove();
+    await expectRefusal(TEAM_IDS, "Too few players to start: Team ct_fit2, Team ct_fit5.");
+  });
+
+  it("brings a hidden team back on the lists", async () => {
+    const team = await db.teams.findOne(TEAM_IDS[3]).exec();
+    await team!.patch({ metadata: { archived: true } });
+    const season = await store.createSeason(makeSeasonInput(TEAM_IDS));
+    const played = (await db.teams.findOne(TEAM_IDS[3]).exec())!.toJSON();
+    expect(played.metadata.archived).toBe(false);
+    expect(played.activeLeagueIds).toEqual([season.id]);
   });
 });
 
@@ -227,7 +264,6 @@ describe("a season of two leagues with divisions", () => {
   const insertTeams = async () => {
     for (const id of TEAM_IDS) {
       await insertTeam(db, id, `Team ${id}`);
-      await insertTeamPlayerFixtures(db, id);
     }
   };
 
@@ -429,7 +465,6 @@ describe("playNextSeason", () => {
   const startFirstSeason = async (userCustomTeamId: string) => {
     for (const id of TEAM_IDS) {
       await insertTeam(db, id, `Team ${id}`);
-      await insertTeamPlayerFixtures(db, id);
     }
     return store.createSeason({
       ...makeSeasonInput(TEAM_IDS),
