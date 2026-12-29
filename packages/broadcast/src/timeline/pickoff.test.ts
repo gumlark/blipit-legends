@@ -256,17 +256,24 @@ it("follows the scoring runner when an awarded base ends the game", () => {
   expect(script.shots.some((s) => s.kind === "gathering" && s.subject === "batter")).toBe(false);
 });
 
+/** The first game with two throws over in a row, before the same pitch. */
+const twoInARow = () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const game = startEngineGame(seed);
+    let last: ReturnType<typeof attempt> | null = null;
+    while (!game.view().gameOver) {
+      game.pitch();
+      const event = game.events().at(-1)!;
+      if (event.kind !== "pickoff") last = null;
+      else if (last && event.seq === last.seq + 1) return [last, event];
+      else last = event;
+    }
+  }
+  throw Error("No game with two throws over in a row");
+};
+
 it("replays the right throw at the same count and clears a skipped one", () => {
-  const game = startEngineGame(3);
-  for (let i = 0; i < 160 && game.session().running.game.now.pitchNo < 132; i++) game.pitch();
-  const next = () => {
-    game.pitch();
-    const event = game.events().at(-1)!;
-    if (event.kind !== "pickoff") throw Error("Expected consecutive pickoffs");
-    return event;
-  };
-  const first = next(),
-    second = next();
+  const [first, second] = twoInARow();
   expect(second.before.pitchKey).toBe(first.before.pitchKey);
   expect(second.seq).toBe(first.seq + 1);
   const director = new Director("realistic");
