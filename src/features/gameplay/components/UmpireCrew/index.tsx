@@ -2,9 +2,8 @@ import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { GameUmpires } from "@feat/gameplay/umpires/types";
-import Fold from "@shared/components/Fold";
 
-import { List, Person, Spot } from "./styles";
+import { CrewFold, List, Person, Spot } from "./styles";
 
 const SPOTS: { spot: keyof GameUmpires; label: string }[] = [
   { spot: "plate", label: "Plate" },
@@ -22,7 +21,7 @@ const UmpireCrew: React.FunctionComponent = () => {
   if (!umpires) return null;
 
   return (
-    <Fold label="Umpires" data-testid="umpire-crew">
+    <CrewFold label="Umpires" data-testid="umpire-crew">
       <List>
         {SPOTS.map(({ spot, label }) => (
           <React.Fragment key={spot}>
@@ -31,7 +30,7 @@ const UmpireCrew: React.FunctionComponent = () => {
           </React.Fragment>
         ))}
       </List>
-    </Fold>
+    </CrewFold>
   );
 };
 
