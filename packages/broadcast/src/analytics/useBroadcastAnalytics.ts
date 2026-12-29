@@ -21,6 +21,8 @@ interface Options {
   settings: BroadcastSettings;
   timeOfDay: TimeOfDay;
   status: SceneStatus;
+  /** The picture is gone until the viewer comes back, which is no loading time. */
+  isAway?: boolean;
   fullScreen: boolean;
   popOut: boolean;
   paused: boolean;
@@ -76,7 +78,7 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
     });
   }, [meter, scene]);
 
-  const { phase } = status;
+  const phase = options.isAway ? "away" : status.phase;
   const [progress] = React.useState({ loaded: false });
   React.useEffect(() => {
     if (phase === "sound") progress.loaded = false;

@@ -33,10 +33,11 @@ import { scorebugThen } from "../../highlights/describe";
 import { autoQuality } from "../../hooks/pictureLevel";
 import { radioMix } from "../../hooks/radioMix";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
-import { useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
+import { type SceneStatus, useBroadcastLoop } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import { useFreshPlays } from "../../hooks/useFreshPlays";
 import { useHeldBack } from "../../hooks/useHeldBack";
+import { useLastingScene } from "../../hooks/useLastingScene";
 import { usePitchingPlans } from "../../hooks/usePitchingPlans";
 import { useStandIn } from "../../hooks/useStandIn";
 import { LOADED, loadingWords } from "../../loading";
@@ -104,6 +105,7 @@ export interface BroadcastStageProps {
 
 const REPLAY_REFRESH_MS = 100;
 const SAVE_DELAY_MS = 10_000;
+const SOUND_ONLY: SceneStatus = { phase: "sound" };
 /** The viewer asked their browser to use less data. */
 const saverMode = (): boolean =>
   (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
@@ -225,7 +227,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const looks = teamLooks(live, savedLooks);
   const timeOfDay = timeOfDayOf(live, settings);
-  const status = useBroadcastScene({
+  const { status, isAway, wasShown } = useLastingScene({
     canvas: canvasRef,
     settings,
     timeOfDay,
@@ -246,9 +248,6 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   if (pictured && status.phase !== "ready") setPictured(false);
   const loaded = status.phase === "loading" ? status.progress : LOADED.drawn;
   const covered = status.phase === "loading" || (status.phase === "ready" && !pictured);
-  // Close to 3 MB of voices and shouts would share the connection with the picture.
-  const picturing = status.phase === "loading" && status.progress < LOADED.files;
-  React.useEffect(() => sound.audio()?.holdClips(picturing), [sound, picturing]);
 
   // The simulator may only continue once there is a picture to show it in, or the radio is on.
   const onRadio = status.phase === "sound";
@@ -259,7 +258,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     reducedMotion,
     settings.pacing,
   );
-  const ready = status.phase === "ready" || onRadio;
+  const byEar = goesOnUnseen(mix, sound.voice);
+  const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
+  const playsUnseen = usePlaysUnseen(byEar, silentAfterGame);
+  // Phones take the picture away in the background. Whoever listens there hears the game go on.
+  const isHeardOnly = isAway && wasShown && playsUnseen;
+  const ready = status.phase === "ready" || onRadio || isHeardOnly;
+  // Close to 3 MB of voices and shouts would share the connection with the picture.
+  const picturing = !isHeardOnly && status.phase === "loading" && status.progress < LOADED.files;
+  React.useEffect(() => sound.audio()?.holdClips(picturing), [sound, picturing]);
   const park = JSON.stringify([identity, looks]);
   const introduce = React.useCallback(() => {
     const { current: state } = liveRef;
@@ -323,9 +330,6 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const earlier = reel ?? playOfTheGame;
   const past = earlier && scorebugThen(earlier.script.event as Highlight, earlier.revealed);
   const onScreen = earlier ? earlier.script.event[earlier.revealed ? "after" : "before"] : shown;
-  const byEar = goesOnUnseen(mix, sound.voice);
-  const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
-  const playsUnseen = usePlaysUnseen(byEar, silentAfterGame);
   React.useEffect(() => {
     onPlaysUnseenChange(playsUnseen);
     return () => onPlaysUnseenChange(false);
@@ -393,6 +397,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     settings,
     timeOfDay,
     status,
+    isAway,
     fullScreen: fullscreen.active,
     popOut: floating.active,
     paused,
@@ -510,7 +515,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   };
   useBroadcastLoop({
     director,
-    status,
+    status: isHeardOnly ? SOUND_ONLY : status,
     camera: settings.camera,
     floating: floating.active,
     playsUnseen,

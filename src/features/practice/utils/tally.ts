@@ -4,7 +4,7 @@ import type { Outcome } from "./battingRound";
 import type { Landing } from "./landing";
 import { resultWords } from "./words";
 
-/** What was done since practice began. Nothing of it is kept. */
+/** What was done since practice began. It is no part of anybody's stats. */
 export interface Tally {
   swings: number;
   touched: number;
@@ -17,13 +17,14 @@ export interface Tally {
 export const NOTHING: Tally = { swings: 0, touched: 0, homers: 0, longest: 0, last: null };
 
 const MPH = 2.23694;
+const PENDING = "Watch it";
 
 /** The bat met the ball or missed it. A ball that was hit keeps its secret until `withResult`. */
 export const withSwing = (tally: Tally, { event, touched, stopped }: Outcome): Tally => ({
   ...tally,
   swings: tally.swings + 1,
   touched: tally.touched + (touched ? 1 : 0),
-  last: { words: touched ? "Watch it" : resultWords(event, stopped), feet: null, mph: null },
+  last: { words: touched ? PENDING : resultWords(event, stopped), feet: null, mph: null },
 });
 
 /** Farther than any before it. A foul doesn't count. */
@@ -52,6 +53,10 @@ export const withResult = (
     },
   };
 };
+
+/** For a hit that nobody will see come down any more. */
+export const withoutPending = (tally: Tally): Tally =>
+  tally.last?.words === PENDING ? { ...tally, last: null } : tally;
 
 export const boardOf = ({ swings, touched, homers, longest, last }: Tally): PracticeBoard => ({
   title: "Batting practice",

@@ -3,18 +3,16 @@ import * as React from "react";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { useFullscreen } from "@blipit/broadcast/components/useFullscreen";
+import { useLastingScene } from "@blipit/broadcast/hooks/useLastingScene";
 import { isTouch } from "@blipit/broadcast/isTouch";
 import { loadingWords } from "@blipit/broadcast/loading";
 import { Laundry } from "@blipit/broadcast/renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
-import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import Icon from "@shared/components/Icon";
 import { setGameMoment } from "@shared/utils/gameMoment";
 import { generateFreshSeed } from "@shared/utils/rng";
 import { useMediaQuery } from "usehooks-ts";
-
-import type { TeamWithRoster } from "@storage/types";
 
 import type { PracticeGames } from "../../hooks/usePractice";
 import { usePracticeReport } from "../../hooks/usePracticeReport";
@@ -27,8 +25,10 @@ import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../
 import { coneSpot, type Landing } from "../../utils/landing";
 import { armOf } from "../../utils/livePitch";
 import { inOneUniform } from "../../utils/matchup";
+import type { Hitter } from "../../utils/picks";
 import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
+import { keepProgress, type Landmark, type Progress } from "../../utils/progress";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
 import { flicked, type Height, hitWords, isSolid, pitchWords, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
@@ -52,13 +52,14 @@ import {
   TopBar,
 } from "./styles";
 import { useBattingPicture } from "./useBattingPicture";
-import { useLastingScene } from "./useLastingScene";
 
 interface Props {
   games: PracticeGames;
   looks: SavedLooks;
-  /** Whose ballpark it is, and who throws. */
-  team: TeamWithRoster;
+  /** The batter's team, whose ballpark it is and whose pitchers throw. */
+  hitter: Hitter;
+  /** What to go on with. */
+  progress: Progress | null;
   onLeave: () => void;
 }
 
@@ -76,8 +77,14 @@ const LESSONS = lessonFor(true).length;
 const TURN = 10;
 /** Seconds early or late at either end of the bar. */
 const BAR = 0.035;
-const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, team, onLeave }) => {
-  const identity = team.id;
+const BattingStage: React.FunctionComponent<Props> = ({
+  games,
+  looks: saved,
+  hitter,
+  progress,
+  onLeave,
+}) => {
+  const identity = hitter.team.id;
   const [settings, update] = useBattingSettings();
   const [side] = useButtonSide();
   const [touches] = React.useState(isTouch);
@@ -88,13 +95,13 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const [outcome, setOutcome] = React.useState<Outcome | null>(null);
   /** A ball that was hit has shown what comes of it. */
   const [isShown, setShown] = React.useState(false);
-  const [tally, setTally] = React.useState(NOTHING);
+  const [tally, setTally] = React.useState(progress?.tally ?? NOTHING);
   const [thrown, setThrown] = React.useState(1);
   const stage = React.useRef<HTMLElement>(null);
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const swipe = React.useRef<SwipeLine>(null);
   /** The swings at this level, true for a ball that was hit well. */
-  const swings = React.useRef<boolean[]>([]);
+  const swings = React.useRef(progress?.level === settings.level ? progress.swings : []);
   /** What there is to say about the level. It goes with the next pitch. */
   const [news, setNews] = React.useState<string | null>(null);
   const [offer, setOffer] = React.useState<"later" | "now" | "over">("later");
@@ -104,10 +111,14 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const speed = speedOf(settings.level);
   const report = usePracticeReport("batting", speed);
 
+  const rung = `${settings.level} ${settings.climbs}`;
+  const swungAt = React.useRef(rung);
   React.useEffect(() => {
+    if (swungAt.current === rung) return;
+    swungAt.current = rung;
     swings.current = [];
     setOffer("later");
-  }, [settings.level, settings.climbs]);
+  }, [rung]);
   const swung = (settled: Outcome) => {
     const { level, climbs } = settings;
     swings.current.push(isSolid(settled.event));
@@ -181,7 +192,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     shirtNumbers: Object.fromEntries(Object.entries(saved).map(([id, l]) => [id, l.numbers])),
     playerLooks,
   });
-  const marks = React.useRef<{ at: Vec3; isLongest: boolean }[]>([]);
+  const marks = React.useRef<Landmark[]>(progress?.marks ?? []);
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
     swung(shown);
@@ -194,6 +205,12 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     setTally((before) => withResult(before, shown, landing));
   };
   latest.current = { settings, onSettled, onShown };
+  // After every swing, since nobody is told before a phone closes the page.
+  React.useEffect(() => {
+    if (tally.swings === 0) return;
+    const { current: hits } = marks;
+    keepProgress(hitter, { tally, marks: hits, swings: swings.current, level: settings.level });
+  }, [hitter, tally, settings.level]);
   const [arm, setArm] = React.useState(() => armOf(round.picture.script));
   React.useEffect(() => {
     if (status.phase !== "ready") return;
@@ -506,7 +523,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
       )}
       {paused && !hasFailed && (
         <PauseMenu
-          team={team}
+          team={hitter.team}
           settings={settings}
           update={update}
           hasKeyboard={hasKeyboard}
