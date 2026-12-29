@@ -1,36 +1,29 @@
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
-import { fellBetween, firstToThird, outOnHit, throwToThird } from "../../timeline/onHits";
+import { fellBetween, firstToThird, outOnHit, throwToThird, whereOut } from "../../timeline/onHits";
 import type { BoothLine } from "../types";
 import type { Booth } from "./context";
 import { pbp, PRIORITY } from "./context";
 import { spokenPlayer } from "./names";
 import { FELL_BETWEEN, FIRST_TO_THIRD, HIT_REACTION, OUT_ON_HIT } from "./phrases/hits";
 import type { Tokens } from "./tokens";
+import { flag } from "./tokens";
 import type { BoothView } from "./view";
 
-type Bag = "second" | "third" | "home";
-const NEXT: Partial<Record<NonNullable<PitchEvent["result"]>, Bag>> = {
-  single: "second",
-  double: "third",
-  triple: "home",
-};
-const BAGS: Record<number, Bag> = { 1: "second", 2: "third", 3: "home" };
-/** The engine numbers the bags from one, and the plate is the fourth. */
-const THROWN_TO: Record<number, Bag> = { 2: "second", 3: "third", 4: "home" };
+const BAGS = ["first", "second", "third", "home"] as const;
 
 /** Is there something to say about the runners on this hit, besides who scored? */
 export const hasNewsOnHit = (event: PitchEvent): boolean =>
-  !event.endsGame && Boolean(outOnHit(event) || firstToThird(event));
+  // Where a runner got to means nothing once the game is over. An out may be what ended it.
+  Boolean(outOnHit(event) || (!event.endsGame && firstToThird(event)));
 
-/** Where he was thrown out, or null when only the tag is known. */
-const goingFor = (event: PitchEvent, { from, outAt }: RunnerMove): Bag | null => {
-  if (outAt !== undefined) return BAGS[outAt] ?? null;
-  const next = from === "batter" ? NEXT[event.result!] : undefined;
-  const thrown = event.recorded?.steps.some(
-    (step) => step.type === "threw" && typeof step.to === "number" && THROWN_TO[step.to] === next,
-  );
-  return next && thrown ? next : null;
+const outBank = (event: PitchEvent, out: RunnerMove): readonly string[] => {
+  const at = whereOut(event, out);
+  if (at === "between") return OUT_ON_HIT.between;
+  const bag = at === null ? "first" : BAGS[at];
+  // Nobody stretches a hit into first, so this was somebody who went back.
+  if (bag === "first") return OUT_ON_HIT.anywhere;
+  return OUT_ON_HIT[out.from === "batter" ? "stretching" : "runner"][bag];
 };
 
 /** The out on the bases, or the runner who took two of them on a single. */
@@ -44,12 +37,8 @@ export const newsOnHit = (
   if (!hasNewsOnHit(event)) return [];
   const out = outOnHit(event);
   if (out) {
-    const bag = goingFor(event, out);
-    const bank = bag && OUT_ON_HIT[out.from === "batter" ? "stretching" : "runner"][bag];
     // An out has to be told, even when it runs a little late.
-    const text = bank
-      ? deck.draw(bank, tokens, { maxSeconds })
-      : deck.draw(OUT_ON_HIT.anywhere, tokens, { maxSeconds });
+    const text = deck.draw(outBank(event, out), tokens, { maxSeconds });
     return pbp(text, "excited", PRIORITY.call);
   }
   const id = firstToThird(event)!.playerId;
@@ -71,9 +60,12 @@ export const fallsIn = ({ deck }: Booth, event: PitchEvent, maxSeconds: number):
   return deck.draw(bank, {}, { maxSeconds, strict: true });
 };
 
-/** What Jim makes of it, the oddest first. */
-export const hitReaction = (event: PitchEvent): readonly string[] | null => {
-  if (fellBetween(event)) return HIT_REACTION.fellBetween;
-  if (outOnHit(event)) return HIT_REACTION.thrownOut;
-  return firstToThird(event) ? HIT_REACTION.firstToThird : null;
+/** What Jim makes of it, the oddest first, and what has to be true for some of it. */
+export const hitReaction = (
+  event: PitchEvent,
+): { bank: readonly string[]; tokens: Tokens } | null => {
+  const tokens = { ifFlyScores: flag(!event.endsHalf && event.after.outs < 2) };
+  if (fellBetween(event)) return { bank: HIT_REACTION.fellBetween, tokens };
+  if (outOnHit(event)) return { bank: HIT_REACTION.thrownOut, tokens };
+  return firstToThird(event) ? { bank: HIT_REACTION.firstToThird, tokens } : null;
 };

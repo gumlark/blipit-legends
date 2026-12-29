@@ -8,7 +8,7 @@ import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { SIGN_OFF } from "./phrases/breaks";
 import * as SERIES from "./phrases/series";
-import { fill } from "./tokens";
+import { fill, flag } from "./tokens";
 import { secondsFor, spell } from "./words";
 
 /** What the two of them say only in the playoffs. Everywhere else these give nothing back. */
@@ -48,21 +48,31 @@ const sayable = (booth: Booth, text: string | null): string | null =>
 export const seriesWelcome = (booth: Booth): BoothLine[] => {
   const { deck, series } = booth;
   if (!series) return [];
-  const hello = deck.draw(SERIES.WELCOME[series.round], {}, { maxSeconds: booth.available });
-  if (!hello) return [];
-  const game = sayable(booth, fill(SERIES.GAME[series.round], { number: spell(series.number) }));
-  const score = sayable(booth, standing(series.wins));
   const last = isLastGame(series);
   const stakes = clinches(series, 0) ?? clinches(series, 1);
   const side = last ? "both" : clinches(series, 0) ? "away" : "home";
+  const prize = pbp(stakes && deck.draw(SERIES.STAKES[stakes][side], {}), "engaged", PRIORITY.run);
+  const game = pbp(
+    sayable(booth, fill(SERIES.GAME[series.round], { number: spell(series.number) })),
+    "engaged",
+    PRIORITY.score,
+  );
+  // On a short clock the greeting makes room for what this game is about.
+  const hello = deck.draw(
+    SERIES.WELCOME[series.round],
+    { ifLastGame: flag(last) },
+    { maxSeconds: booth.available - secondsFor(prize.length ? prize : game) - 0.5 },
+  );
+  if (!hello) return [];
   const answers = [
     ...(last ? SERIES.WELCOME_REPLY_LAST_GAME : []),
     ...(series.round === "final" ? SERIES.WELCOME_REPLY_FINAL : []),
   ];
   return [
     ...pbp(hello, "engaged", PRIORITY.call),
-    ...pbp([game, score].filter(Boolean).join(" ") || null, "engaged", PRIORITY.score),
-    ...pbp(stakes && deck.draw(SERIES.STAKES[stakes][side], {}), "engaged", PRIORITY.setup),
+    ...game,
+    ...pbp(sayable(booth, standing(series.wins)), "engaged", PRIORITY.setup),
+    ...prize,
     ...color(
       deck.draw(answers.length ? answers : SERIES.WELCOME_REPLY, {}, { by: "color" }),
       "engaged",
@@ -132,11 +142,17 @@ const goesOn = (booth: Booth, series: SeriesPlace, winner: 0 | 1): BoothLine[] =
   ];
 };
 
-const party = ({ deck }: Booth, prize: "title" | "series"): BoothLine[] => {
-  const said = deck.draw(SERIES.AFTERWARDS[prize], {});
+const party = ({ deck }: Booth, series: SeriesPlace, prize: "title" | "series"): BoothLine[] => {
+  const said = deck.draw(SERIES.AFTERWARDS[prize], { ifLastGame: flag(isLastGame(series)) });
   const jim = deck.draw(SERIES.AFTERWARDS_COLOR[prize], {}, { by: "color" });
   const [agrees, hushes] = SERIES.AFTERWARDS_REPLY[prize];
-  const answer = jim && deck.draw([jim === SERIES.LET_THEM_HAVE_IT ? hushes : agrees], {});
+  const fits =
+    jim === SERIES.LET_THEM_HAVE_IT
+      ? hushes
+      : jim === SERIES.MUSTARD
+        ? SERIES.MUSTARD_REPLY
+        : agrees;
+  const answer = jim && deck.draw([fits], {});
   return [
     ...pbp(said, "excited", PRIORITY.run),
     ...color(jim, "engaged", PRIORITY.score),
@@ -151,7 +167,7 @@ export const seriesFinal = (booth: Booth, state: State, usual: () => BoothLine[]
   const winner = winnerOf(state);
   const prize = clinches(series, winner);
   const ours = prize
-    ? [...seriesWon(booth, state), ...party(booth, prize)]
+    ? [...seriesWon(booth, state), ...party(booth, series, prize)]
     : goesOn(booth, series, winner);
   booth.available -= secondsFor(ours);
   const [score, ...rest] = usual();

@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { TWO_LEAGUE_FORMAT } from "@blipit/league";
 import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,6 +10,7 @@ import { createTestDb } from "@test/helpers/db";
 import { makeRosterSnapshot } from "@test/helpers/league";
 
 import { loadLeagueGame, setUpLeagueGame } from "./leagueGame";
+import { seriesRound } from "./playoffNames";
 
 let db: BallgameDb;
 
@@ -136,6 +138,46 @@ describe("loadLeagueGame", () => {
       });
     },
   );
+
+  it.each([
+    // The higher seed hosts games one, two, six and seven, so the teams swap sides in between.
+    { number: 2, home: "st_home", away: "st_away", wins: [0, 1] },
+    { number: 3, home: "st_away", away: "st_home", wins: [2, 0] },
+  ])("counts the series for the sides of game $number", async ({ number, home, away, wins }) => {
+    const id = (n: number) => `s_1:final:${n}`;
+    await addSeason(
+      { playoffFormat: TWO_LEAGUE_FORMAT },
+      { id: id(number), homeSeasonTeamId: home, awaySeasonTeamId: away },
+    );
+    for (let n = 1; n < number; n++)
+      await db.seasonGames.insert({
+        id: id(n),
+        seasonId: "s_1",
+        status: "completed",
+        seriesId: "final",
+        derivedSeed: "test",
+        homeSeasonTeamId: "st_home",
+        awaySeasonTeamId: "st_away",
+        gameDay: 0,
+        boxscore: { homeScore: 4, awayScore: 1 },
+      });
+    const league = await loadLeagueGame(db, id(number));
+    expect(league.status !== "unknown" && league.playoff?.series).toEqual({
+      round: "final",
+      number,
+      bestOf: 7,
+      wins,
+    });
+  });
+
+  it.each([
+    ["semi2", "semifinal"],
+    ["west-semi1", "semifinal"],
+    ["east-final", "league_final"],
+    ["final", "final"],
+  ] as const)("knows the round of %s as a %s", (round, name) => {
+    expect(seriesRound(round)).toBe(name);
+  });
 
   it("does not open an unplayed game of a season that ended", async () => {
     await addSeason({ status: "abandoned" });

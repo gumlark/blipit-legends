@@ -42,12 +42,10 @@ export const OUT_ON_HIT = {
       "Out at the plate!",
     ],
   },
-  /** Tagged between bags, where nobody can say which one it was about. */
-  anywhere: [
-    "But they get an out on the bases!",
-    "And an out!",
-    "But somebody is caught between bases! Out!",
-  ],
+  /** Tagged far from every bag. */
+  between: ["But somebody is caught between bases! Out!", "Caught between bases!"],
+  /** Nobody can say where. */
+  anywhere: ["But they get an out on the bases!", "And an out on the bases!"],
 };
 
 /** Two fielders went for it, and neither had it. The single says so itself. */
@@ -66,7 +64,7 @@ export const HIT_REACTION = {
   firstToThird: [
     "First to third. That doesn't show up in the box score, but it wins games.",
     "You make that turn thinking about third, not second.",
-    "Now a fly ball might do it. That's what the extra base buys you.",
+    "{ifFlyScores}Now a fly ball might do it. That's what the extra base buys you.",
     "I needed two hits to get that far, Walt.",
   ],
   thrownOut: [

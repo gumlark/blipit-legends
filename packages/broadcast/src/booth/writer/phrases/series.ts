@@ -9,13 +9,15 @@ type Round = SeriesPlace["round"];
 const PLAYOFFS = [
   "Welcome to the playoffs, everybody. I'm Walt Brannigan, alongside Jim Calder.",
   "It's playoff baseball. I'm Walt Brannigan, with former catcher Jim Calder.",
+  "Playoff baseball. Walt Brannigan and Jim Calder.",
 ];
 export const WELCOME: Record<Round, string[]> = {
   semifinal: PLAYOFFS,
   league_final: PLAYOFFS,
   final: [
     "Welcome to the final, everybody. I'm Walt Brannigan, alongside Jim Calder.",
-    "It has all come down to this. I'm Walt Brannigan, with former catcher Jim Calder.",
+    "This is the final. Walt Brannigan and Jim Calder.",
+    "{ifLastGame}It has all come down to this. I'm Walt Brannigan, with former catcher Jim Calder.",
   ],
 };
 export const GAME: Record<Round, string> = {
@@ -33,7 +35,7 @@ export const STAKES = {
   title: {
     both: ["Whoever wins this one wins the championship."],
     away: ["One more win, and the visitors are the champions."],
-    home: ["One more win, and the home team are the champions."],
+    home: ["One more win, and the home team wins the championship."],
   },
   series: {
     both: ["The winner moves on. The other team goes home."],
@@ -91,7 +93,7 @@ export const AFTERWARDS = {
   ],
   series: [
     "Look at them go. They get to keep playing.",
-    "What a series. Neither side ever let up.",
+    "{ifLastGame}What a series. Neither side ever let up.",
   ],
 };
 export const AFTERWARDS_COLOR = {
@@ -111,6 +113,8 @@ export const AFTERWARDS_REPLY = {
   title: ["You said it, Jim.", "I wouldn't dare."],
   series: ["You said it, Jim."],
 };
+export const MUSTARD = AFTERWARDS_COLOR.title[1];
+export const MUSTARD_REPLY = "Sure it is, Jim.";
 /** The answer that only fits one remark. */
 export const LET_THEM_HAVE_IT = AFTERWARDS_COLOR.title[3];
 

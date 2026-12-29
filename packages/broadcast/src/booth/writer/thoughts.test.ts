@@ -54,6 +54,8 @@ describe("Jim's thoughts by himself", () => {
         if (facts.includes("oneRun")) expect(runs).toBe(1);
         if (facts.includes("inOrder") || facts.includes("stranded")) expect(runs).toBe(0);
         expect(facts.includes("early")).toBe(inning <= 2);
+        expect(facts.includes("twoInnings")).toBe(inning === 2 && team === 1);
+        if (facts.includes("oneRun")) expect(inning).toBeLessThan(8);
         if (facts.includes("tight"))
           expect(Math.abs(state.score[0] - state.score[1])).toBeLessThan(2);
       });
@@ -69,6 +71,15 @@ describe("Jim's thoughts by himself", () => {
     expect(ended([5, 2])).toEqual([]);
     const said = finalThought(boothOf(), { ...base, score: [4, 3], inning: 9 }, 8);
     expect(FINAL_THOUGHT.oneRun).toContain(said[0].text);
+  });
+
+  it("leaves the game alone once it has won a series", () => {
+    const state: State = { ...games[0].at(-1)!.after, score: [9, 0], inning: 9 };
+    const series = { round: "final", number: 4, bestOf: 7, wins: [3, 0] } as const;
+    expect(finalThought({ ...boothOf(), series }, state, 8)).toEqual([]);
+    expect(
+      finalThought({ ...boothOf(), series: { ...series, wins: [2, 1] } }, state, 8),
+    ).toHaveLength(1);
   });
 
   it("stays quiet when there is no time", () => {

@@ -1,3 +1,5 @@
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { BASES, distance, HOME } from "@blipit/scene3d/field/geometry";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 /** What happens around a base hit, besides the hit: runners who try for more, and a ball nobody took. */
@@ -22,6 +24,32 @@ export const throwToThird = ({ recorded }: PitchEvent): boolean =>
 /** Somebody who was out on the bases on a hit. The batter keeps the hit all the same. */
 export const outOnHit = (event: PitchEvent): RunnerMove | undefined =>
   isHit(event) ? event.moves.find(({ to }) => to === "out") : undefined;
+
+/** Metres from a base within which a tag is made at that base. */
+const AT_THE_BAG = 3;
+
+/**
+ * Where a runner was out: 0 to 2 for the bases, 3 for the plate, "between" when the picture shows
+ * the tag far from all of them, and null when nobody knows. A tag has no base to its name in the
+ * engine, so the runner's own track tells.
+ */
+export const whereOut = (
+  { recorded }: PitchEvent,
+  { playerId, outAt }: RunnerMove,
+): 0 | 1 | 2 | 3 | "between" | null => {
+  if (outAt !== undefined) return outAt;
+  const step = recorded?.steps.find((s) => s.type === "out" && s.out.id === playerId);
+  const track = recorded?.track;
+  if (step?.type !== "out" || !track || playerId === null) return null;
+  const i = track.who.indexOf(playerId);
+  // The last out can come just after the last sample.
+  const sample = Math.round((step.out.tick - track.from) / track.every);
+  const row = track.rows[Math.min(sample, track.rows.length - 1)];
+  if (i < 0 || !row) return null;
+  const at: GroundPoint = [row[2 * i] / 100, row[2 * i + 1] / 100];
+  const bag = [...BASES, HOME].findIndex((base) => distance(at, base) <= AT_THE_BAG);
+  return bag < 0 ? "between" : (bag as 0 | 1 | 2 | 3);
+};
 
 /** Metres from the spot at which a fielder could still think it was his ball. */
 const CLOSE = 8;

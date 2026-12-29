@@ -108,7 +108,7 @@ export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
   // A lead that changed is the bigger story.
   const onHit = event.runs === 0 ? hitReaction(event) : null;
   if (onHit) {
-    const lines = say(onHit);
+    const lines = say(onHit.bank, onHit.tokens);
     if (lines.length) return lines;
   }
 

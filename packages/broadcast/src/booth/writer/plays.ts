@@ -501,8 +501,11 @@ export const pitchResult = (
   // Leave room to say that a run came in, and for the score too when it ties the game or
   // changes the lead.
   const moved = hasAdvance(event);
-  const news = hasNewsOnHit(event);
-  const spare = event.result === "homerun" ? -TROT_SECONDS : moved || news ? ADVANCE_SECONDS : 0;
+  const news = !walkOff && hasNewsOnHit(event);
+  // An out on the bases can be the last one, and then who won has to be heard as well.
+  const ending = event.endsGame ? LAST_OUT_SECONDS : 0;
+  const spare =
+    event.result === "homerun" ? -TROT_SECONDS : moved || news ? ADVANCE_SECONDS + ending : 0;
   const room = !scoring ? spare : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
   const special = great
     ? deck.draw(GREAT_PLAY[great], tokens, {
@@ -552,8 +555,10 @@ export const pitchResult = (
       const words = [...lines.map(({ text }) => text), deck.draw(bank, tokens)];
       lines = pbp(words.filter(Boolean).join(" "), energy, PRIORITY.call);
     }
-    if (event.endsGame)
+    if (event.endsGame) {
+      if (news) lines.push(...newsOnHit(booth, view, event, tokens, SHORT.maxSeconds));
       return [...lines, ...finalCall(booth, event, tokens, booth.available - secondsFor(lines))];
+    }
     // A tie or a new leader is worth running late for.
     const late = [
       swings(event) ? deck.draw(scoreBank(event), tokens, SHORT) : null,
@@ -572,7 +577,10 @@ export const pitchResult = (
     if (isRunAndOut(event)) lines.push(...outBehindTheRun(booth, tokens));
     lines.push(...scoringLines(booth, event, tokens, available - secondsFor(lines)));
   }
-  if (news) lines.push(...newsOnHit(booth, view, event, tokens, available - secondsFor(lines)));
+  if (news) {
+    const left = available - ending - secondsFor(lines);
+    lines.push(...newsOnHit(booth, view, event, tokens, left));
+  }
   if (moved) {
     lines.push(...advanceLine(booth, view, event, tokens, available - secondsFor(lines)));
   }

@@ -1,4 +1,5 @@
 import type { State } from "@feat/gameplay/context/index";
+import { clinches } from "@feat/gameplay/context/seriesPlace";
 
 import type { BoothLine } from "../types";
 import type { Booth } from "./context";
@@ -31,12 +32,14 @@ export const breakFacts = (booth: Booth, presented: State): BreakFact[] => {
     ["bigInning", runs >= 4],
     // Two left on is a chance; one is an ordinary inning.
     ["stranded", runs === 0 && reached >= 2],
-    ["oneRun", runs === 1],
+    // "Ask me again in the ninth" needs a game that may still be close by then.
+    ["oneRun", runs === 1 && inning <= 7 && margin <= 3],
     ["strikeouts", (log?.strikeoutsRecorded ?? 0) >= MANY_STRIKEOUTS],
     ["tiring", (presented.pitcherPitchCount?.[next] ?? 0) >= MANY_PITCHES],
     ["tight", inning >= 7 && margin <= 1],
     ["oneSided", inning >= 5 && margin >= 6],
     ["inOrder", runs === 0 && reached === 0 && booth.memory.retiredInARow(next) >= 3],
+    ["twoInnings", inning === 2 && next === 0],
     ["early", inning <= 2],
   ];
   return facts.flatMap(([fact, holds]) => (holds ? [fact] : []));
@@ -75,9 +78,13 @@ export const breakThought = (booth: Booth, presented: State, maxSeconds: number)
     maxSeconds,
   );
 
-export const finalThought = (booth: Booth, state: State, maxSeconds: number): BoothLine[] =>
-  oneOf(
+/** Nothing after a series was won: that is all anybody will talk about. */
+export const finalThought = (booth: Booth, state: State, maxSeconds: number): BoothLine[] => {
+  const winner = state.score[0] > state.score[1] ? 0 : 1;
+  if (booth.series && clinches(booth.series, winner)) return [];
+  return oneOf(
     booth,
     finalFacts(state).map((fact) => FINAL_THOUGHT[fact]),
     maxSeconds,
   );
+};

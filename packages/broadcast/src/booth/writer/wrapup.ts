@@ -102,8 +102,15 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
   const thanks =
     call && goodbye && state.gameOver ? credit(booth, state, "postgame", lines, close) : [];
   let farewell = close;
+  // Now and then he adds a thought about the game to the one about its star.
+  const jimSpoke = lines.some((line) => line.speaker === "color");
+  if (call && goodbye && state.gameOver && jimSpoke && deck.roll("last thought") < 0.6) {
+    const spent = secondsFor([...lines, ...thanks, ...close]) + 0.9;
+    // A sponsor read may have its own deadline, so he leaves that one alone.
+    if (!thanks.length) lines.push(...finalThought(booth, state, booth.available - spent));
+  }
   // When Jim couldn't name a star or the comeback, let him explain one fact he can say.
-  if (call && goodbye && state.gameOver && !lines.some((line) => line.speaker === "color")) {
+  if (call && goodbye && state.gameOver && !jimSpoke) {
     const thoughts = [
       ...(deficit >= 3 ? [BREAK.COMEBACK_THOUGHT] : []),
       ...(Math.abs(away - home) === 1 ? [BREAK.CLOSE_THOUGHT] : []),

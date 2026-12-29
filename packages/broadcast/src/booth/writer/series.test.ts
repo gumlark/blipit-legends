@@ -73,6 +73,27 @@ describe("the playoffs on the air", () => {
     expect(last).toContain("The winner moves on.");
   });
 
+  it("keeps what the game is about in a short opening", () => {
+    const [played] = games;
+    const short = (part: Partial<SeriesPlace>) =>
+      said(hear(played, place(part), 8 / 9), "welcome").join(" ");
+    expect(short({})).toContain("This is game one of the semifinal.");
+    for (const round of ["league_final", "final"] as const) {
+      expect(short({ round, bestOf: 7, number: 5, wins: [3, 1] })).toContain("One more win");
+      expect(short({ round, bestOf: 7, number: 7, wins: [3, 3] })).toMatch(/moves on|Whoever wins/);
+    }
+  });
+
+  it("does not call a sweep close, or the first game of a final the last", () => {
+    const heard = (part: Partial<SeriesPlace>) =>
+      games.flatMap((g) => said(hear(g, place({ round: "final", bestOf: 7, ...part }), 1.4)));
+    for (const winner of [0, 1] as const) {
+      const wins: [number, number] = winner === 0 ? [3, 0] : [0, 3];
+      expect(heard({ round: "semifinal", number: 4, wins }).join(" ")).not.toContain("let up");
+    }
+    expect(heard({ number: 1 }).join(" ")).not.toContain("come down to this");
+  });
+
   it("talks about the playoffs, and about the final only in the final", () => {
     const semis = games.map((g) => said(hear(g, place())));
     for (const lines of semis) {

@@ -12,7 +12,7 @@ JIM: Not till this is over. Dot's already complained.
 
 === playoffs_socks ===
 # topic:playoff_socks # slot:pitch # when:playoffs
-JIM: Same socks since the playoffs began.
+JIM: Playoff socks. I don't wash them.
 WALT: I wondered about that. So did the elevator.
 -> DONE
 
@@ -60,7 +60,7 @@ JIM: Everybody. Win, and nothing hurts.
 
 === playoffs_signs ===
 # topic:playoff_ball # slot:break # when:playoffs
-JIM: They've seen each other plenty now. Everybody knows everybody's best pitch.
+JIM: They've read every report there is. Everybody knows everybody's best pitch.
 WALT: So what do you do?
 JIM: You throw it anyway. You just throw it better.
 -> DONE

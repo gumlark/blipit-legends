@@ -50,8 +50,8 @@ export const BREAK_THOUGHT = {
   early: [
     "The first time through, everybody's just collecting notes.",
     "I'm watching the strike zone early. You want to know it before you need it.",
-    "You learn a lot in two innings. Mostly about what you can't throw.",
   ],
+  twoInnings: ["You learn a lot in two innings. Mostly about what you can't throw."],
 } as const;
 
 /** Jim, after the last out and before Walt says goodnight. */
