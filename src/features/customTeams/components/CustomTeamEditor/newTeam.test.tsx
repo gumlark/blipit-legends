@@ -173,11 +173,10 @@ describe("the form of a new team", () => {
   it("has no border of the browser's around the team's names", () => {
     open();
     const names = screen.getByTestId("custom-team-name-input").closest("fieldset")!;
-    const { borderStyle, padding, margin, minWidth } = getComputedStyle(names);
-    expect({ borderStyle, padding, margin, minWidth }).toEqual({
+    const { borderStyle, padding, minWidth } = getComputedStyle(names);
+    expect({ borderStyle, padding, minWidth }).toEqual({
       borderStyle: "none",
       padding: "0px",
-      margin: "0px",
       minWidth: "0",
     });
   });

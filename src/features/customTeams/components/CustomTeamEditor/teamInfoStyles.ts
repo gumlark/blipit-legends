@@ -6,7 +6,7 @@ import { FieldGroup, FieldLabel, TeamInfoSecondRow } from "./styles";
 /** Browsers draw a border around a fieldset unless told not to. */
 export const NameFields = styled.fieldset`
   min-width: 0;
-  margin: 0;
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
   padding: 0;
   border: none;
   overflow-wrap: anywhere;

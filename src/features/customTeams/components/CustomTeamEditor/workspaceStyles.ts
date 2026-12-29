@@ -1,4 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
+import type * as React from "react";
 import styled, { css } from "styled-components";
 
 import { FacePicture } from "./controlStyles";
@@ -36,7 +37,7 @@ export const Workspace = styled.div<{ $layout: Layout }>`
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 0;
+  min-height: auto;
 
   ${mq.twoColumns} {
     ${({ $layout }) =>
@@ -107,7 +108,8 @@ export const Main = styled.div`
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
+  /* At least the scroller's own least, so that the bar never lies over it. */
+  min-height: auto;
   ${clearOfTheBars}
 
   ${mq.desktop} {
@@ -116,13 +118,20 @@ export const Main = styled.div`
   }
 `;
 
+/** Chromium leaves a field where it is when half of it shows, so the rest stays under a bar. */
+const showWhole = ({ target }: React.FocusEvent) => {
+  if (target.matches(":focus-visible")) target.scrollIntoView?.({ block: "nearest" });
+};
+
 /** The only part that scrolls up to a tablet. Very small screens scroll everything instead. */
-export const Scroller = styled.div`
+export const Scroller = styled.div.attrs({ onFocus: showWhole })`
   flex: 1 1 0;
   min-height: 140px;
   padding: 0 ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.xs};
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* What gets focus comes fully into view, with its outline. */
+  scroll-padding: ${({ theme }) => theme.spacing.lg} 0;
 
   ${mq.desktop} {
     padding: 0;

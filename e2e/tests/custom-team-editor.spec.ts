@@ -324,33 +324,44 @@ for (const [name, viewport] of [
 test.describe("The team editor on a phone", () => {
   test.use({ viewport: { width: 393, height: 659 } });
 
-  test("what has focus is never under the bars", async ({ page }) => {
-    await openWholeNewTeam(page);
-    await openPlayer(page);
-    await page.getByTestId("custom-team-player-name-input").focus();
-    for (let i = 0; i < 14; i++) {
-      await page.keyboard.press("Tab");
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => {
-              const element = document.activeElement as HTMLElement;
-              if (!element.closest("[data-testid=custom-team-player-screen]")) return "";
-              const done = document.querySelector("[data-testid=custom-team-player-done]") as
-                | HTMLElement
-                | undefined;
-              if (!done) return "";
-              const { top, height } = element.getBoundingClientRect();
-              const doneTop = done.getBoundingClientRect().top;
-              return top + height / 2 < doneTop
-                ? ""
-                : element.id || element.getAttribute("data-testid") || element.tagName;
-            }),
-          { timeout: 3_000 },
-        )
-        .toBe("");
-    }
-  });
+  for (const [width, height] of [
+    [393, 659],
+    [667, 375],
+    [1024, 600],
+    [1280, 680],
+  ])
+    test(`what has focus is never under the bars at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openWholeNewTeam(page);
+      const under = () =>
+        page.evaluate(() => {
+          const element = document.activeElement!;
+          if (element === document.body) return "";
+          const { left, top, width, height } = element.getBoundingClientRect();
+          // The top and the bottom edge, just inside: whatever is drawn there has to be the field.
+          const covered = [top + 3, top + height - 3].some((y) => {
+            const front = document.elementFromPoint(left + width / 2, y);
+            return !front || !(element.contains(front) || front.contains(element));
+          });
+          return covered
+            ? element.id || element.getAttribute("data-testid") || element.textContent
+            : "";
+        });
+      const walk = async (steps: number) => {
+        for (const key of ["Tab", "Shift+Tab"])
+          for (let i = 0; i < steps; i++) {
+            await page.keyboard.press(key);
+            await expect.poll(under, { timeout: 3_000 }).toBe("");
+          }
+      };
+      await page.getByTestId("team-step-players").click();
+      await walk(40);
+      await openPlayer(page);
+      for (const tab of ["info", "ratings"]) {
+        await page.getByTestId(`player-tab-${tab}`).click();
+        await walk(10);
+      }
+    });
 
   test("the preview toolbar sits below the picture, clear of the face", async ({
     page,

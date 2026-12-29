@@ -17,6 +17,7 @@ import {
 
 import { armShift, REST_SKELETON, sampleMotion, shiftArms, solvePose } from "../motion";
 import { REFERENCE_HEIGHT, shapeOf } from "../motion/physique";
+import type { BodyPose } from "../motion/types";
 import { loadCharacterLibrary } from "./characters";
 import { Casting } from "./characters/casting";
 import type { Character, CharacterLibrary, DrawLogos, TeamLook } from "./types";
@@ -79,6 +80,20 @@ const facesOf = (players: readonly UniformPlayer[]): string[] => {
   const casting = new Casting();
   for (const { id, look } of players) if (look) casting.remember(id, look);
   return players.map(({ id }) => casting.lookOf({ id, kind: "player" }).face);
+};
+
+/** How much farther out the gloved hand hangs than in a game, metres. */
+const GLOVE_ASIDE = 0.13;
+
+/**
+ * A glove at rest leans on the thigh and sinks into loose pants, which shows when somebody stands
+ * alone and turns. Here the arm hangs a little away from the body.
+ */
+const gloveAside = (pose: BodyPose, throws: "L" | "R"): BodyPose => {
+  const [x, y, z] = throws === "R" ? pose.handL : pose.handR;
+  return throws === "R"
+    ? { ...pose, handL: [x + GLOVE_ASIDE, y, z] }
+    : { ...pose, handR: [x - GLOVE_ASIDE, y, z] };
 };
 
 /** One player at home, or two in a team's home and road uniforms. Draws only when something changed, to spare the battery. */
@@ -173,7 +188,10 @@ export class UniformScene {
       // The editor samples a recording directly, outside the live actor's clearance pass.
       const pose = bats
         ? rest
-        : shiftArms(rest, armShift(rest, { build: physique, glove, throws: side }));
+        : gloveAside(
+            shiftArms(rest, armShift(rest, { build: physique, glove, throws: side })),
+            side,
+          );
       character.setDistance(4);
       character.applyPose(solvePose(pose, REST_SKELETON));
       character.setBat(pose.batDir);
