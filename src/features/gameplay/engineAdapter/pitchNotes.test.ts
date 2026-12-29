@@ -26,7 +26,14 @@ describe("notes about pitches", () => {
 
   it("tells a swing exactly where the call needs one", () => {
     for (const { swing, result, offTheBat } of notes) {
-      const swung = ["swingingStrike", "foul", "inPlay"].includes(result);
+      const checked = swing && !swing.bunt ? swing.checked : undefined;
+      if (checked) {
+        // He started to swing, so the card says so even when it wasn't one.
+        expect(["ball", "calledStrike", "hitBatter"].includes(result)).toBe(checked === "held");
+        expect(offTheBat).toBeNull();
+        continue;
+      }
+      const swung = ["swingingStrike", "foulTip", "foul", "inPlay"].includes(result);
       expect(swing !== null, result).toBe(swung);
       if (result === "inPlay") expect(offTheBat).not.toBeNull();
       if (!swung) expect(offTheBat).toBeNull();
@@ -47,7 +54,8 @@ describe("notes about pitches", () => {
       return Math.hypot((aim.y - crossed.y) / 0.525, (aim.x - crossed.x) / 1.1, lateMs / 40);
     };
     const strikes = notes.filter(
-      ({ swing, crossed: { x, y } }) => swing && Math.abs(x) < 1 && Math.abs(y) < 1,
+      ({ swing, crossed: { x, y } }) =>
+        swing && !("checked" in swing) && Math.abs(x) < 1 && Math.abs(y) < 1,
     );
     const missed = strikes.filter(({ result }) => result === "swingingStrike").map(offBy);
     const touched = strikes.filter(({ result }) => result !== "swingingStrike").map(offBy);

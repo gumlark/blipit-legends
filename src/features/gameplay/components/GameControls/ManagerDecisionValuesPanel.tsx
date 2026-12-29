@@ -1,5 +1,11 @@
 import * as React from "react";
 
+import {
+  ANSWER_TIMES,
+  setChoosingTime,
+  useAnswerTime,
+} from "@feat/gameplay/components/DecisionPanel/answerTime";
+import { DECISION_TIMEOUT_SEC } from "@feat/gameplay/components/DecisionPanel/constants";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import {
   DEFAULT_MANAGER_DECISION_VALUES,
@@ -11,6 +17,7 @@ import Icon from "@shared/components/Icon";
 import TouchTooltip from "@shared/components/TouchTooltip";
 
 import {
+  AnswerTimes,
   DecisionPanelClose,
   DecisionPanelFooter,
   DecisionPanelSection,
@@ -89,6 +96,11 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     onOpenChange?.(open);
   }, [open, onOpenChange]);
+  React.useEffect(() => {
+    if (!open) return;
+    setChoosingTime(true);
+    return () => setChoosingTime(false);
+  }, [open]);
   // The panel can also go away while open, with the side panel it sits in.
   const goneRef = React.useRef<(() => void) | null>(null);
   goneRef.current = open ? () => onOpenChange?.(false) : null;
@@ -141,7 +153,9 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
     setConfirmReset(true);
   };
 
-  const atDefaults = isAtDefaults(values);
+  const [answerTime, setAnswerTime] = useAnswerTime();
+  const answerTimeName = React.useId();
+  const atDefaults = isAtDefaults(values) && (spectatorMode || answerTime === DECISION_TIMEOUT_SEC);
   const stealDisabled = !values.stealEnabled;
   const toggleLabel = spectatorMode ? "Simulation Style" : "Decision Tuning";
   const panelTitle = spectatorMode ? "AI Simulation Style" : "Manager & AI Decision Values";
@@ -221,6 +235,21 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
               </>
             ) : (
               <>
+                <AnswerTimes>
+                  <legend>Time to answer a question</legend>
+                  {ANSWER_TIMES.map(({ seconds, label }) => (
+                    <label key={seconds}>
+                      <input
+                        type="radio"
+                        name={answerTimeName}
+                        checked={answerTime === seconds}
+                        onChange={() => setAnswerTime(seconds)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </AnswerTimes>
+
                 {/* ── Steal ──────────────────────────────────────────────── */}
                 <DecisionPanelSection>
                   {/* Master switch lives at the top of its dependent-sliders section
@@ -422,6 +451,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                     type="button"
                     onClick={() => {
                       onReset();
+                      if (!spectatorMode) setAnswerTime(DECISION_TIMEOUT_SEC);
                       setConfirmReset(false);
                     }}
                     data-testid="manager-decision-tuning-reset-confirm"

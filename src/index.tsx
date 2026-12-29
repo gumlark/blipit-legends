@@ -1,6 +1,9 @@
 import { installIdentity } from "./shared/utils/installation";
 import { PROFILE_LOCK, undoInterruptedSwitch } from "./storage/progressProfile";
 
+/** In index.html, which can say it even when this file fails to load. */
+declare function sayItCouldNotOpen(): void;
+
 async function start() {
   undoInterruptedSwitch();
   await import("./startGame");
@@ -22,13 +25,4 @@ async function boot() {
   });
 }
 installIdentity();
-void boot().catch(() => {
-  const root = document.getElementById("game")!;
-  root.textContent =
-    "Legends could not open. Reload to try again. Your progress has not been cleared.";
-  const retry = document.createElement("button");
-  retry.type = "button";
-  retry.textContent = "Reload";
-  retry.onclick = () => window.location.reload();
-  root.append(retry);
-});
+void boot().catch(() => sayItCouldNotOpen());

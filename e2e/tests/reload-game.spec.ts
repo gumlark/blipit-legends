@@ -6,6 +6,7 @@ import {
   dismissUnseenPitch,
   gameScore,
   openClassicPanel,
+  playbackButton,
   resetAppState,
   setFixturePacing,
   startGameViaPlayBall,
@@ -219,4 +220,66 @@ test.describe("Reloading a game", () => {
     await expect(page.getByTestId("update-banner")).toHaveCount(0);
     await skip.click();
   });
+});
+
+test("a paused game is still paused after a reload, and the next game is not", async ({ page }) => {
+  test.setTimeout(150_000);
+  await openIn(page, "classic");
+  await resetAppState(page);
+  await startGameViaPlayBall(page, { seed: "paused-reload" });
+  await playbackButton(page).click();
+  await expect(playbackButton(page)).toHaveAccessibleName(/^(Resume|Play)/);
+  const pitch = await pitchNow(page);
+  await page.reload();
+  await expect(gameScore(page)).toBeVisible({ timeout: 90_000 });
+  await expect(playbackButton(page)).toHaveAccessibleName(/^(Resume|Play)/);
+  await page.waitForTimeout(3_000);
+  expect(await pitchNow(page)).toBe(pitch);
+
+  await playbackButton(page).click();
+  await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(pitch);
+  await playbackButton(page).click();
+  await startGameViaPlayBall(page, { seed: "after-a-pause" });
+  await expect(playbackButton(page)).toHaveAccessibleName(/^Pause/);
+});
+
+test("Help pauses a game only while it is open, also through a reload", async ({ page }) => {
+  await resetAppState(page);
+  await startGameViaPlayBall(page, { seed: "help-reload" });
+  await page
+    .getByRole("button", { name: /How to play/ })
+    .first()
+    .click();
+  await expect(page.getByTestId("instructions-modal")).toBeVisible();
+  await page.reload();
+  await expect(gameScore(page)).toBeVisible({ timeout: 90_000 });
+  await expect(playbackButton(page)).toHaveAccessibleName(/^Pause/);
+});
+
+for (const [name, file] of [
+  ["first file", /\/assets\/index-[^/]*\.js/],
+  ["later file", /\/assets\/startGame-[^/]*\.js/],
+  ["stylesheet", /\/assets\/startGame-[^/]*\.css/],
+] as const)
+  test(`a ${name} that can't load leaves a message and a way to try again`, async ({ page }) => {
+    await page.route(file, (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByRole("alert")).toContainText("Legends could not open.");
+    await page.unroute(file);
+    await page.getByRole("button", { name: "Reload" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("could not open")).toHaveCount(0);
+  });
+
+test("somebody else's broken module says nothing about the game", async ({ page }) => {
+  await page.route("https://extension.example/**", (route) => route.abort());
+  await page.route("**/", async (route) => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const theirs = '<script type="module" src="https://extension.example/a.js"></script>';
+    await route.fulfill({ response, body: html.replace("</body>", `${theirs}</body>`) });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("could not open")).toHaveCount(0);
 });

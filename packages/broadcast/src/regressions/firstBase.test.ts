@@ -3,12 +3,11 @@ import { solePoint } from "@blipit/scene3d/motion/reach";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
 import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
-import { playThroughPitch } from "@test/helpers/recordedGame";
+import { recordedGame } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
@@ -81,8 +80,7 @@ it.each(["L", "R"] as const)(
 );
 
 it("keeps the covering pitcher in possession through the recorded force at first", async () => {
-  const game = startEngineGame(37, {}, await loadGameEngine());
-  const event = playThroughPitch(game, 254).findLast((e) => e.kind === "pitch");
+  const event = (await recordedGame(37, 254)).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing pitch 254");
   const { steps } = event.recorded;
   const out = steps.find((step) => step.type === "out")?.out;

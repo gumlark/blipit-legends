@@ -2,6 +2,7 @@ import type {
   BallPath,
   BatterResult,
   Call,
+  CheckedSwing,
   Effort,
   FieldSkid,
   Game,
@@ -91,6 +92,10 @@ export type EventBody =
       count: { balls: number; strikes: number };
       /** False when the umpire missed a taken pitch. */
       correct: boolean;
+      /** Only when the batter tried to hold up. */
+      check?: CheckedSwing;
+      /** Off the bat straight into the catcher's glove, and held: a strike like any miss, and live. */
+      tip?: true;
     }
   | { type: "contact"; batter: PlayerId; launch: Launch }
   | { type: "going"; runner: PlayerId; to: Bag }

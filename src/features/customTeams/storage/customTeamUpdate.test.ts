@@ -7,6 +7,7 @@ import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
 
 import { makeCustomTeamStore } from "./customTeamStore";
+import { CustomTeamGoneError } from "./errors";
 
 const makeInput = (overrides: Partial<CreateCustomTeamInput> = {}): CreateCustomTeamInput => ({
   name: "Test Team",
@@ -49,7 +50,7 @@ describe("updateCustomTeam", () => {
 
   it("throws when team not found", async () => {
     await expect(store.updateCustomTeam("ghost", { name: "x" })).rejects.toThrow(
-      "Custom team not found: ghost",
+      CustomTeamGoneError,
     );
   });
 

@@ -23,8 +23,14 @@ const doing = (script: PlayScript, motion: string) =>
     actor.segments.filter((one) => one.motion === motion).map(({ t0 }) => ({ actor, t0 })),
   );
 
+const dropped = (): PlayScript[] =>
+  scripts.filter(({ event }) => "result" in event && event.result === "reached_on_error");
+const enough = (): boolean =>
+  dropped().length > 0 && scripts.filter((script) => doing(script, ASKS).length > 0).length >= 4;
+
 beforeAll(async () => {
-  for (const seed of [5, 12, 25, 26]) {
+  // Rare, and the engine's next version plays every game differently: on until there are enough.
+  for (let seed = 5; seed < 65 && !enough(); seed++) {
     const game = startEngineGame(seed);
     const all = new Map<number, PlayEvent>();
     game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
@@ -34,7 +40,7 @@ beforeAll(async () => {
         scripts.push(buildPlayScript(event, { stage: null, pacing: "realistic" }));
     }
   }
-}, 120_000);
+}, 240_000);
 
 it("has the one who left it ask, and the other answer, each on camera", () => {
   const mixUps = scripts.filter((script) => doing(script, ASKS).length > 0);
@@ -76,11 +82,8 @@ it("leaves room for their hands, and shows both from the front", () => {
 });
 
 it("never happens on a ball that somebody caught, or dropped", () => {
-  const dropped = scripts.filter(
-    ({ event }) => "result" in event && event.result === "reached_on_error",
-  );
   // Reported in review: a fielder showed up the teammate who had it fall out of the glove.
-  expect(dropped.length).toBeGreaterThan(0);
+  expect(dropped().length).toBeGreaterThan(0);
   for (const script of scripts) {
     const { event } = script;
     if (event.kind !== "pitch" || !/fly|line_out|pop|error/.test(event.result ?? "")) continue;

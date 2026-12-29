@@ -281,7 +281,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         ? teamId
         : await createTeam(editorStateToCreateInput(looked), { id: teamId });
       if (saveChanges) {
-        const updates = updatesFor(looked, saveChanges);
+        const updates = updatesFor(looked, saveChanges, savedState);
         if (Object.keys(updates).length > 0) await updateTeam(teamId, updates);
       }
       forget();

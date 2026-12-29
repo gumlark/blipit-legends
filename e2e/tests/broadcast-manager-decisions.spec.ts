@@ -35,12 +35,12 @@ const CASES: Case[] = [
   {
     name: "3-0 count",
     scenario: { question: "3-0 count" },
-    answers: { "Take (walk odds ↑)": null, "Swing away": null, Skip: null },
+    answers: { Skip: null, "Take the pitch": null, "Green light": null },
   },
   {
     name: "0-2 count",
     scenario: { question: "0-2 count" },
-    answers: { "Short swing": null, "Normal swing": null, Skip: null },
+    answers: { Skip: null, "Short swing": null, "Normal swing": null },
   },
   {
     name: "intentional walk",
@@ -97,5 +97,20 @@ test.describe("3D manager decisions match Classic", { tag: "@desktop-only" }, ()
         expect(broadcast).toEqual(classic);
       });
     }
+  }
+
+  for (const view of ["classic", "broadcast"] as const) {
+    test(`the 3-0 choices fit a small phone in ${view}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
+      const page = await context.newPage();
+      await openIn(page, view);
+      await loadScenario(page, { question: "3-0 count" });
+      const panel = decisionPanel(page);
+      await expect(panel).toBeVisible({ timeout: 30_000 });
+      await expect(panel).toContainText("He decides, and usually lets it go.");
+      for (const name of ["Skip", "Take the pitch", "Green light"])
+        await expect(panel.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+      await context.close();
+    });
   }
 });

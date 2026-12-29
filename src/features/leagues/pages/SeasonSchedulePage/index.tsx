@@ -8,6 +8,7 @@ import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import {
@@ -29,7 +30,6 @@ import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import { TIME_OF_DAY_LABELS } from "@shared/utils/timeOfDay";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { useLiveRxQuery } from "rxdb/plugins/react";
 
 import type { LeagueGameLocationState } from "@storage/types";
 
@@ -73,22 +73,18 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { seasonId } = useParams<{ seasonId: string }>();
-  const { season, seasonTeams, loading } = useSeasonContext();
+  const { season, seasonTeams, loading, error: seasonError } = useSeasonContext();
 
   const gamesQuery = React.useMemo(
     () => ({ selector: { seasonId: seasonId ?? "" }, sort: [{ gameDay: "asc" as const }] }),
     [seasonId],
   );
 
-  const { results: gameResults, loading: gamesLoading } = useLiveRxQuery<SeasonGameRecord>({
-    collection: "seasonGames",
-    query: gamesQuery,
-  });
-
-  const games = React.useMemo(
-    () => gameResults.map((d) => d.toJSON() as unknown as SeasonGameRecord),
-    [gameResults],
-  );
+  const {
+    records: games,
+    loading: gamesLoading,
+    error: gamesError,
+  } = useStoredRecords<SeasonGameRecord>("seasonGames", gamesQuery);
 
   const teamNamesById = React.useMemo(
     () => new Map(seasonTeams.map((team) => [team.id, seasonTeamNames(team)])),
@@ -176,7 +172,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     return [...map.entries()].sort(([a], [b]) => a - b);
   }, [games]);
 
-  const { pageRef, rememberSpot } = useReturnToSpot(season ? games.length : 0);
+  const { pageRef, rememberSpot } = useReturnToSpot(season && !loading ? games.length : 0);
 
   const handleOpenBoxScore = (event: React.MouseEvent, gameId: string) => {
     // The second tap of a double tap would open the page twice, and Back would seem stuck.
@@ -199,6 +195,24 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         </PageHeader>
         <PageTitle>Schedule</PageTitle>
         <EmptyState title="Loading…" body="Loading schedule data." />
+      </PageContainer>
+    );
+  }
+
+  if (seasonError !== null || gamesError !== null) {
+    return (
+      <PageContainer data-testid="season-schedule">
+        <PageHeader>
+          <BackBtn
+            type="button"
+            onClick={() => navigate(`/leagues/${seasonId}`)}
+            aria-label="Back to season"
+          >
+            ← Season
+          </BackBtn>
+        </PageHeader>
+        <PageTitle>Schedule</PageTitle>
+        <EmptyState title="The schedule could not be read" body="Reload the page to try again." />
       </PageContainer>
     );
   }

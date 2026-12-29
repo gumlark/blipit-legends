@@ -1,7 +1,7 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { DEFENSIVE_POSITIONS, distance } from "@blipit/scene3d/field/geometry";
 import { isLocomotion } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack, PathKey } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, ActorTrack, PathKey } from "@blipit/scene3d/timeline/types";
 
 import type { ActorDraft } from "./actorDraft";
 import type { Bag } from "./fielding";
@@ -80,11 +80,14 @@ export const outOfTheWay = (
     since,
     until,
     caught = Infinity,
+    awaits = [],
   }: {
     since: number;
     until: number;
     /** When the ball is caught. Nobody makes room before that for what the runners do after it. */
     caught?: number;
+    /** Throws somebody waits for that get away: until then they wait as for any other. */
+    awaits?: { role: ActorRole; t: number }[];
   },
 ): void => {
   const actors = [...draft.actors.values()];
@@ -112,7 +115,12 @@ export const outOfTheWay = (
     const actor = draft.actors.get(role);
     if (!actor) continue;
     const { track } = actor;
-    const busy = busyWith(draft, actor);
+    const busy = [
+      ...busyWith(draft, actor),
+      ...awaits
+        .filter((one) => one.role === role)
+        .map(({ t }): Span => [t - HANDS_FULL[0], t + HANDS_FULL[1]]),
+    ];
     for (const stay of staysOf(track, until)) {
       const { span, came } = stay;
       if (came[0] < since || came[1] - came[0] < LEAST) continue;

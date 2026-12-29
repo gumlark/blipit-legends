@@ -407,11 +407,12 @@ export const swingAsRecorded = (
 /** Metres a second over a throw back to the mound from farther away than the plate. */
 const THROWN_BACK = 28;
 
-/** Whoever has it, mostly the catcher, lobs it back. */
-export const returnToPitcher = (draft: ScriptDraft, release: number): number => {
+/** Whoever has it, mostly the catcher, gets up and lobs it back. */
+export const returnToPitcher = (draft: ScriptDraft, soonest: number): number => {
   const last = draft.ball[draft.ball.length - 1];
   const from = last.kind === "held" ? last.by : "C";
-  if (from === "P") return release;
+  if (from === "P") return soonest;
+  const release = Math.max(soonest, draft.get(from).soonestStanding("field_toss", "release"));
   const metres = distance(draft.get(from).where(release).at, draft.get("P").where(release).at);
   const arrive = release + Math.max(1, metres / THROWN_BACK);
   draft.get("P").loop("stand", Math.max(0, release - 1));

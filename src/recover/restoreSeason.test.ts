@@ -112,7 +112,7 @@ it("changes nothing for a file that is damaged or from a newer version", async (
   const newer = data as { tables: { seasonGames: { version: number } } };
   newer.tables.seasonGames.version++;
   await expect(reviewFile(buffer(await encodeFile({ ...stamp, data: newer })))).rejects.toThrow(
-    /different version of Legends/,
+    /newer version of Legends/,
   );
   await expectUnchanged();
 }, 60_000);
