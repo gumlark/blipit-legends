@@ -795,6 +795,72 @@ describe("controls", () => {
     expect(props.onSettingsChange).not.toHaveBeenCalled();
   });
 
+  it("places 3D resolution after graphics quality and describes it without repeated announcements", () => {
+    const { props } = setup();
+    const preset = { width: 800, height: 450 };
+    props.picture!.size = () => ({
+      ...preset,
+      preset,
+      ceiling: preset,
+      reduced: false,
+      limit: null,
+    });
+    press("Broadcast settings");
+    const panel = within(screen.getByTestId("broadcast-settings"));
+    const quality = panel.getByRole("combobox", { name: "Graphics quality" });
+    const resolution = panel.getByRole("combobox", { name: "3D resolution" });
+    expect(
+      quality.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(quality).toHaveAccessibleDescription(/shadows.*Automatic picks a preset/);
+    expect(resolution).toHaveValue("100");
+    expect(resolution).toHaveAccessibleDescription(/100%.*selected quality.*native resolution/);
+    expect(resolution).toHaveAccessibleDescription(/selected quality.*Text stays sharp/);
+    const size = panel.getByTestId("broadcast-picture-size");
+    expect(size).toHaveTextContent("800 × 450");
+    expect(size.closest('[aria-live], [role="status"]')).toBeNull();
+    fireEvent.change(resolution, { target: { value: "75" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ renderScale: 75 });
+    fireEvent.change(quality, { target: { value: "ultra" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ quality: "ultra" });
+  });
+
+  it("refreshes the cause of a size limit at the same dimensions without moving focus", () => {
+    const { props } = setup();
+    const preset = { width: 1000, height: 500 };
+    const actual = { width: 800, height: 400 };
+    const size = vi.fn<NonNullable<typeof props.picture>["size"]>(() => ({
+      ...actual,
+      preset,
+      ceiling: preset,
+      reduced: true,
+      limit: null,
+    }));
+    props.picture!.size = size;
+    expect(size).not.toHaveBeenCalled();
+    press("Broadcast settings");
+    const readout = screen.getByTestId("broadcast-picture-size");
+    const control = screen.getByRole("combobox", { name: "3D resolution" });
+    control.focus();
+    expect(readout).toHaveTextContent("Automatic lowered resolution from 1000 × 500");
+    size.mockReturnValue({ ...actual, preset, ceiling: preset, reduced: false, limit: "device" });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(readout).toHaveTextContent("Drawing 800 × 400 pixels.");
+    expect(readout).toHaveTextContent("device limits");
+    expect(readout).toHaveTextContent("100% starts at 1000 × 500.");
+    expect(readout).not.toHaveTextContent("Automatic");
+    expect(control).toHaveFocus();
+    size.mockReturnValue(null);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByTestId("broadcast-picture-size")).toBeNull();
+    expect(control).toHaveFocus();
+    press("Close broadcast settings");
+    size.mockClear();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(size).not.toHaveBeenCalled();
+    expect(props.playback.onPausedChange).not.toHaveBeenCalled();
+  });
+
   it("changes sound, picture and commentary, and closes with Escape", () => {
     const { props } = setup();
     press("Broadcast settings");
