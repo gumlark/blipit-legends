@@ -78,12 +78,16 @@ Also open on GitHub without a pull request: `wip/622-measured-break` ([`35ec6557
 
 ### Still only on the PC
 
-Codex listed what is left there. It is an index, not proof of what shipped. Leave every folder as it is until its owner has picked it up.
+Codex listed what is left there. It is an index, not proof of what shipped. Leave every folder as it is until its owner has picked it up, and delete no branch.
 
 - **WebGPU** (15.13, Build and compare WebGPU renderers): `feature/webgpu-broadcast-next` at 591228966, 18 commits, `wip/kiss3d-renderer-pilot` at 33ef9d794, and the newer trial branches of that thread.
 - **`agent-engine-cutover-rebase`** (18.7, Switch to the new engine): six changed files in the game screen, its context and the league simulation, not committed. No copy was found on GitHub.
 - **`fix/inning-continuity`** (Make 3D players move naturally): 42 changed or new files, not committed. All but three match versions already on GitHub. Those three are `ballConstants.test.ts` and `motion.ts` of the Classic ball, and `session.ts` of the engine adapter.
-- **Older branches:** about 40 more tips were not found on GitHub. Most look like steps of batches that merged. Nobody has checked them one by one. Worth a look first: `codex/live-tv-recovery-01a2bf3c` (91ea429f1) for the 3D picture, `research/regulation-margins` (ef4523509) for 18.28, and `wip/629-runner-clearance` (b7494fe01) for movement.
+- **Older branches:** 63 more hold commits that are in no pushed branch. For 55 of them every ordinary commit has an identical patch on GitHub. Changes made by hand inside merge commits were not compared. What differs, all low priority, and a missing line may simply have been rewritten later:
+  - `local/legends-pre-gh-rebase-89eeae10a`: 74 lines that are not on master, 55 of them in `dugoutGear.ts`. Owner: Make 3D players move naturally.
+  - `wip/620-field-browser` (33 lines) and `wip/620-third-out-matchup` (18 lines), mostly tests. Owner: Improve screens for new users.
+  - A dependency update from December 24, possibly outdated. Owner: Run releases, analytics and search, to compare with master.
+  - `batch/radio-field-and-matchup`, `codex/legends-analytics-choices` and `agent-engine-cutover`: one or two lines each. Owners: Improve screens for new users, Run releases, analytics and search, and Switch to the new engine.
 - **Recordings:** raw sessions and cuts that nobody approved stay private and out of Git.
 
 ## Deployment record
