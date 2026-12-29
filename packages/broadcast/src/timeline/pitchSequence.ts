@@ -348,8 +348,11 @@ export const swingAsRecorded = (
   const hands = Math.sign(batter.where(delivery.cross).at[0]);
   const motion = swing.swing === "bunt" ? "bat_bunt" : "bat_swing";
   if (wasHit(recorded)) {
+    // A bunt has no measured full swing. The outgoing spray and loft are
+    // consequences of contact, not instructions for the pre-contact square.
+    if (motion === "bat_bunt") return swingAt(draft, delivery, { motion });
     const bat = recorded.launch?.bat;
-    if (bat && motion === "bat_swing") {
+    if (bat) {
       const at = delivery.cross;
       const { root } = batter.frame(at);
       const local = ([x, y, z]: Vec3): Vec3 => [

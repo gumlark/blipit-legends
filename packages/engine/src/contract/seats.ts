@@ -135,6 +135,8 @@ export type Order =
   | { do: "changePitcher"; side: Side; in: PlayerId }
   | { do: "strategy"; side: Side; value: Strategy }
   | { do: "shift"; side: Side; on: boolean }
+  /** Bound to a single between-pitch decision, including throws with no pitch. */
+  | { do: "buntSign"; side: Side; batter: PlayerId; event: number; on: boolean }
   | { do: "settings"; side: Side; value: Partial<ManagerSettings> }
   /** A person sits down in a seat, or leaves it to the computer. Allowed at any moment. */
   | { do: "takeSeat"; seat: Seat }
