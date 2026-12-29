@@ -1,6 +1,7 @@
 // This file must stay independent of the game. Both entry points use it before opening RxDB.
 export const PROFILE_LOCK = "blipit-legends-progress";
 const KEY = "blipit:legends:profiles";
+// Backup files name these keys. Keep a key that the game stops using, or older files won't open.
 const localKeys = new Set([
   "ballgame:demoSeedDone",
   "ballgame:demoRosters",
