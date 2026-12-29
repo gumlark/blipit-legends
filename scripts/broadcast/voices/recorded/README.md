@@ -70,6 +70,68 @@ preserves originals and enforces the download limits. Run `python "$rec/test_rec
 broadcast package's recorded booth tests. The older `publish.py` rebuilds the entire folder and
 must stay out of an additive pass.
 
+## Single-scene recording on Windows
+
+Start with Jim and review Radio first. Keep the original Walt recordings. Use the existing local
+Transformers version of VibeVoice 1.5B (three BF16 safetensors shards, 1,204 tensors), its processor,
+PyTorch with CUDA, safetensors with `pread` support, the cutting tools above and an NVIDIA GPU.
+The reference run used Transformers 5.27.1 and an RTX 3060 with 12 GiB. Do not run recognition,
+other models or a browser test at the same time. This is an offline production tool.
+
+From the repository root in PowerShell, point `$model` at the local checkpoint, `$models` at
+the directory containing `pk` and `$scratch` at a fresh absolute folder outside the repository
+on the scratch drive. Use the existing recording environment. The first two commands below
+test the tools without loading a model.
+
+```powershell
+$rec = "scripts/broadcast/voices/recorded"
+python -B "$rec/test_recorded.py"
+python -B "$rec/test_compact.py"
+python -B "$rec/plan.py" "$scratch" --seed 3629080 --jim-only
+$sheet = "$scratch/takes.json"
+$scenes = Get-Content -Raw -LiteralPath $sheet | ConvertFrom-Json
+$number = 2
+$scenes[$number - 1] | ConvertTo-Json -Depth 6
+```
+
+Check the words and pending private reviews before recording. The example selects scene **2**
+on the initial Jim sheet, the five pregame comments starting with the lineup joke, seed 3629081.
+Use a new seed range for retakes. A regenerated sheet can change scene numbers. The Jim-only
+mode fills new lines first, then other Jim lines. It excludes Walt and counts each installed
+new line once even though it also appears in the manifest. Do not combine it with a separate
+catalog run. Only installed approvals count, so reconcile pending cuts before regenerating.
+
+```powershell
+python -B "$rec/render_one.py" "$sheet" "$model" --scene $number
+if ($LASTEXITCODE -ne 0) { throw "Inspect the scene log before continuing" }
+$one = [IO.Path]::ChangeExtension($scenes[$number - 1].out, ".json")
+$env:EAR_THREADS = "1"
+$env:OMP_NUM_THREADS = "1"
+$env:MKL_NUM_THREADS = "1"
+$env:TEMP = $env:TMP = $scratch
+$env:NUMBA_CACHE_DIR = "$scratch/numba"
+python -B "$rec/cut.py" "$one" "$scratch/clips" "$models" --report "$scratch/report.json"
+```
+
+`render_one.py` reserves the shared Windows worker for one scene, sets offline cache paths in
+the child and captures both output streams beside the WAV. It refuses to overwrite a previous
+scene. On interruption, preserve the log and use a fresh directory after investigating the
+cause. Never loop on a memory stop. The CUDA worker in `compact.py` reads one tensor at a
+time and shares the final FP32 embedding with the output head. Only language blocks use BF16.
+The reference encoder runs once. Its GPU allocation is released before decoding, while the
+acoustic decoder and semantic encoder stay on the GPU. Each scene needs a fresh worker.
+
+The monitor logs MiB. Launch requires 9,000 free RAM, 11,700 free Windows commit and 9,770 free
+GPU memory. Torch can reserve at most 9,290 MiB and leaves a margin for the driver. The parent
+stops the child below 2,650 RAM or commit, below 770 GPU, or after two seconds below 3,150 RAM
+or 2,900 commit. Additional checks run before weight allocation and at each logged stage.
+The run is limited to eight minutes and a small diagnostic log. Sampling cannot guarantee a
+peak limit. Keep other heavy work paused and inspect the log before continuing.
+
+Listen to each cut alone and in context. Confirm the exact wording and speaker, trailing
+consonants, pace and fit before using the additive importer above. Keep guards and uncertain
+readings out. Commit each approved MP3 with its matching manifest entry in one checkpoint.
+
 ## What works
 
 - The feeling comes from the voice clip and the words before it, more than from the "!". Use the calm clips for routine plays and talk, the `-big` clips for hits, homers and close plays, and write each take as one scene that builds.

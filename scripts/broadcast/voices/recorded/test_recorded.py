@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from batch import conversation, groups
 from import_reviewed import add_reviewed
-from plan import BOOTH, JIM_GROUPS, LEADS, TAIL, jim_analysis, sheet
+from plan import BOOTH, JIM_GROUPS, LEADS, TAIL, jim_analysis, jim_only, sheet
 from publish import key_of
 
 
@@ -220,6 +220,21 @@ class RecordingTests(unittest.TestCase):
         self.manifest["alternates"]["color"][keys[1]] = ["walt"]
         with self.assertRaises(ValueError):
             jim_analysis(self.manifest, self.source, 100)
+
+    def test_jim_only_does_not_replan_new_lines_in_the_catalog(self):
+        key = key_of(JIM_GROUPS[0][0])
+        self.manifest["clips"]["play_by_play"]["walt only"] = "walt"
+        self.manifest["clips"]["color"][key] = "mitt"
+        self.manifest["alternates"] = {"color": {key: ["second"]}}
+        rows = jim_only(self.manifest, self.source, 99)
+        counts = Counter((role, key_of(line)) for row in rows for role, line in row["lines"][1:-1])
+        self.assertEqual(counts["1", key], 1)
+        self.assertEqual(counts["1", "just once"], 2)
+        self.assertEqual(sum(counts.values()), 17 * 3 + 1 + 2)
+        self.assertTrue(all(r == "1" for r, _ in counts))
+        self.assertEqual(len(rows), len({row["seed"] for row in rows}))
+        self.assertEqual(len(rows), len({row["out"] for row in rows}))
+        self.assertEqual(rows[-1]["seed"], 112)
 
     def test_plans_one_guarded_scene(self):
         takes = sheet(self.manifest, Path("scratch"), 13)

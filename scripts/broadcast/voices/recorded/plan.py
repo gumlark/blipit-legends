@@ -179,6 +179,24 @@ def sheet(manifest, out, seed, lines=9, *, remaining_takes=False):
     return result
 
 
+def jim_only(manifest, out, seed):
+    """Prioritize new analysis, then fill Jim's other lines without double-counting."""
+    from publish import key_of
+
+    rows = jim_analysis(manifest, out, seed)
+    analysis = {key_of(line) for group in JIM_GROUPS for line in group}
+    # jim_analysis already validated the complete manifest before filtering.
+    def other(bank):
+        return {"color": {text: value for text, value in bank.get("color", {}).items()
+                          if key_of(text) not in analysis}}
+
+    existing = dict(manifest, clips=other(manifest["clips"]),
+                    alternates=other(manifest.get("alternates", {})))
+    # Reserve every original slot, even if one or more scenes were already installed.
+    rows.extend(sheet(existing, out, seed + 3 * len(JIM_GROUPS), remaining_takes=True))
+    return rows
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
@@ -186,6 +204,8 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--remaining-takes", action="store_true",
                       help="plan the performances still needed for three takes of each line")
+    mode.add_argument("--jim-only", action="store_true",
+                      help="plan all missing Jim takes, new analysis first, with no Walt scenes")
     mode.add_argument("--jim-analysis", action="store_true",
                       help="plan up to three readings of Jim's 18 new comments")
     mode.add_argument("--sponsor-passes", type=int, choices=range(1, 5),
@@ -195,7 +215,9 @@ if __name__ == "__main__":
         rows = sponsors(args.out, args.seed, args.sponsor_passes)
     else:
         manifest = json.loads((BOOTH / "manifest.json").read_text(encoding="utf8"))
-        if args.jim_analysis:
+        if args.jim_only:
+            rows = jim_only(manifest, args.out, args.seed)
+        elif args.jim_analysis:
             rows = jim_analysis(manifest, args.out, args.seed)
         else:
             rows = sheet(manifest, args.out, args.seed, remaining_takes=args.remaining_takes)
