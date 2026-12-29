@@ -233,6 +233,7 @@ function App() {
     void run(async () => {
       if (picked.size > maxFileBytes) throw new Error("Choose a file no larger than 128 MiB.");
       setViaTab(false);
+      setDownload("");
       setPending(await reviewFile(await picked.arrayBuffer()));
       setStatus("Review your backup before using it.");
     });
@@ -301,6 +302,7 @@ function App() {
         <p role="status">Checking this device for progress…</p>
       </main>
     );
+  const filename = "BlipIt-Legends-" + new Date().toISOString().slice(0, 10);
   return (
     <main>
       <img width={58} height={54} src="/images/logo-mark.svg" alt="" />
@@ -461,7 +463,7 @@ function App() {
               download
                 ? {
                     href: download,
-                    filename: "BlipIt-Legends-" + new Date().toISOString().slice(0, 10) + extension,
+                    filename: filename + extension,
                   }
                 : null
             }
@@ -471,8 +473,26 @@ function App() {
                     label: "Baseball Legends · Full progress",
                     created: new Date(pending.created).toLocaleString(),
                     summary: pending.summary,
-                    warning:
-                      "Only open a backup you trust. This copy will become active. Your current progress stays separate and you can switch back here.",
+                    warning: (
+                      <>
+                        Only open a backup you trust. This copy will become active. Your current
+                        progress stays separate and you can switch back here. You can also save a
+                        file of it first.
+                        {download ? (
+                          <a
+                            ref={downloadLink}
+                            href={download}
+                            download={filename + "-before-restore" + extension}
+                          >
+                            Download current progress
+                          </a>
+                        ) : (
+                          <button type="button" aria-disabled={busy} onClick={save}>
+                            Save current progress first
+                          </button>
+                        )}
+                      </>
+                    ),
                   }
                 : null
             }
