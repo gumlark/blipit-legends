@@ -1,18 +1,29 @@
 import * as React from "react";
 
-import { type PanelName, TransportBar as SharedTransport } from "@gumlark/blipit-tv";
+import { type PanelName as SharedPanel, TransportBar as SharedTransport } from "@gumlark/blipit-tv";
 
+import CameraIcon from "../CameraIcon";
 import Icon from "../Icon";
 import type { PlaybackControls } from "../props";
 import type { BroadcastSettings } from "../settings";
 import { CAMERA_OPTIONS, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
-import { AudioBarLayout, Bar, ManagerLabel, QuickSelects, ReplayHint, SkipLabel } from "./styles";
+import {
+  AudioBarLayout,
+  Bar,
+  CameraLabel,
+  ManagerLabel,
+  QuickSelects,
+  ReplayHint,
+  SkipLabel,
+} from "./styles";
 
-export type { PanelName } from "@gumlark/blipit-tv";
+export type PanelName = SharedPanel | "camera";
 
 type Props = {
   field?: boolean;
+  /** False while this device can't show 3D, so there are no cameras. */
+  hasPicture?: boolean;
   playback: PlaybackControls;
   settings: BroadcastSettings;
   onSettingsChange: (patch: Partial<BroadcastSettings>) => void;
@@ -23,7 +34,42 @@ type Props = {
   onTogglePanel: (panel: PanelName) => void;
 };
 
-const slots = { Bar, Icon, IconButton, SelectBox, ManagerLabel, QuickSelects, SkipLabel };
+/** Null where there is no picture to take from anywhere else. */
+const CameraContext = React.createContext<{ open: boolean; onToggle: () => void } | null>(null);
+
+/** The library's bar has no camera button. Ours stands before Manager, which every layout has. */
+function BarButton(props: React.ComponentPropsWithoutRef<"button">) {
+  const camera = React.useContext(CameraContext);
+  const name = props["aria-label"];
+  return (
+    <>
+      {camera && (name === "Manager" || name === "Simulation") && (
+        <IconButton
+          type="button"
+          onClick={camera.onToggle}
+          aria-expanded={camera.open}
+          aria-label="Camera"
+          title="Camera"
+          data-testid="camera-button"
+        >
+          <CameraIcon />
+          <CameraLabel>Camera</CameraLabel>
+        </IconButton>
+      )}
+      <IconButton {...props} />
+    </>
+  );
+}
+
+const slots = {
+  Bar,
+  Icon,
+  IconButton: BarButton,
+  SelectBox,
+  ManagerLabel,
+  QuickSelects,
+  SkipLabel,
+};
 const replayHint = "Replay is unavailable in audio-only mode. Turn on Show field or choose TV.";
 const ReplayHintId = React.createContext<string | undefined>(undefined);
 
@@ -48,19 +94,32 @@ function AudioButton(props: React.ComponentPropsWithoutRef<"button">) {
 }
 const audioSlots = { ...slots, Bar: AudioBar, IconButton: AudioButton };
 
-const TransportBar: React.FunctionComponent<Props> = ({ field, ...props }) => {
-  const audioOnly = props.settings.watching === "radio" && !field;
+const TransportBar: React.FunctionComponent<Props> = ({
+  field,
+  hasPicture = true,
+  openPanel,
+  ...props
+}) => {
+  const onRadio = props.settings.watching === "radio";
+  const audioOnly = onRadio && !field;
+  const camera = {
+    open: openPanel === "camera",
+    onToggle: () => props.onTogglePanel("camera"),
+  };
   return (
-    <SharedTransport<BroadcastSettings["pacing"], BroadcastSettings["camera"]>
-      {...props}
-      playback={audioOnly ? { ...props.playback, onReplay: null } : props.playback}
-      // Use the same six-button layout for every screen. The library's seat
-      // layout keeps Replay in place and leaves Camera in the TV settings.
-      settings={{ ...props.settings, watching: "seat" }}
-      slots={audioOnly ? audioSlots : slots}
-      pacingOptions={PACING_OPTIONS}
-      cameraOptions={CAMERA_OPTIONS}
-    />
+    <CameraContext.Provider value={onRadio || !hasPicture ? null : camera}>
+      <SharedTransport<BroadcastSettings["pacing"], BroadcastSettings["camera"]>
+        {...props}
+        openPanel={openPanel === "camera" ? null : openPanel}
+        playback={audioOnly ? { ...props.playback, onReplay: null } : props.playback}
+        // The same buttons on every screen: the library's seat layout keeps Replay
+        // in place and leaves out its own list of cameras.
+        settings={{ ...props.settings, watching: "seat" }}
+        slots={audioOnly ? audioSlots : slots}
+        pacingOptions={PACING_OPTIONS}
+        cameraOptions={CAMERA_OPTIONS}
+      />
+    </CameraContext.Provider>
   );
 };
 export default TransportBar;

@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   enter3D,
+  openSettingsPage,
   SOFTWARE_3D,
   stage,
   startGameViaPlayBall,
@@ -49,9 +50,10 @@ for (const phone of [false, true]) {
       if (phone) await settings.tap();
       else await settings.click();
       const panel = page.getByTestId("broadcast-settings");
+      await openSettingsPage(page, "Picture quality");
       const control = panel.getByRole("combobox", { name: "3D resolution" });
       await expect(control).toHaveValue("100");
-      await expect(control).toHaveAccessibleDescription(/100%.*preset.*native resolution/);
+      await expect(control).toHaveAccessibleDescription(/runs smoother.*looks sharper/);
       await expect(panel.getByLabel("Graphics quality")).toHaveAccessibleDescription(
         /older phones/,
       );

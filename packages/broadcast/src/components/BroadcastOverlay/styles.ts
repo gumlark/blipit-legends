@@ -1,6 +1,7 @@
 import styled, { css } from "styled-components";
 
 import { cq, STAGE_CONTAINER } from "../containerQueries";
+import { bottomSheet, PanelFrame } from "../panel/styles";
 import { BoothCaption, focusRing, panelSurface } from "../shared.styles";
 
 /** Covers the stage without taking its pointer events, so the camera stays draggable. */
@@ -225,14 +226,8 @@ export const SideSlot = styled.div`
  * On small stages a new decision takes the whole slot, and the panel returns afterwards. Opening
  * the panel while the decision waits puts it in front instead.
  */
-export const Panel = styled.section<{ $yields: boolean; $low: boolean }>`
-  ${panelSurface}
+export const Panel = styled(PanelFrame)<{ $yields: boolean; $low: boolean }>`
   pointer-events: auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md};
-  border-radius: ${({ theme }) => theme.radii.xl};
 
   /* Whoever picks a seat needs to see the view from it above the panel. */
   ${cq.narrow} {
@@ -241,20 +236,11 @@ export const Panel = styled.section<{ $yields: boolean; $low: boolean }>`
   ${cq.phone} {
     display: ${({ $yields }) => ($yields ? "none" : "block")};
   }
-`;
-
-export const PanelHeader = styled.header`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: ${({ theme }) => theme.colors.bgSurface};
-  margin: 0 -${({ theme }) => theme.spacing.md};
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.xs} 0
-    ${({ theme }) => theme.spacing.md};
-
-  h2 {
-    margin: 0;
-    font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
+  /* On an upright phone, at the bottom of the window and over the page (see useSheet.ts). */
+  &:popover-open {
+    ${bottomSheet}
+    position: fixed;
+    max-height: 75dvh;
   }
 `;
 

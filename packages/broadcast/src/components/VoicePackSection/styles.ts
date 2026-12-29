@@ -9,13 +9,6 @@ export const Status = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.md};
 `;
 
-export const Note = styled.p`
-  margin: ${({ theme }) => theme.spacing.sm} 0;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.base};
-  line-height: 1.4;
-`;
-
 export const Progress = styled.progress`
   width: 100%;
   accent-color: ${({ theme }) => theme.colors.accentPrimary};

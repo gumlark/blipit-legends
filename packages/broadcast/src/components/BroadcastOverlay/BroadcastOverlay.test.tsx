@@ -107,6 +107,11 @@ const setup = (
 };
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+/** A second page of the settings, by its row on the first. */
+const openPage = (row: RegExp) => {
+  press("Broadcast settings");
+  press(row);
+};
 const graphicKind = () => screen.queryByTestId("broadcast-graphic")?.dataset.kind ?? null;
 
 beforeEach(() => {
@@ -150,11 +155,9 @@ describe("scorebug", () => {
   it("previews caption size and changes motion independently in Radio", () => {
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const };
     const { props, update } = setup({}, { settings, picture: null });
-    press("Broadcast settings");
+    openPage(/^Captions and voices/);
     const size = screen.getByRole("combobox", { name: "Caption size" });
-    const motion = screen.getByRole("combobox", { name: "Motion" });
     expect(size).toHaveValue("standard");
-    expect(motion).toHaveValue("device");
     size.focus();
     fireEvent.change(size, { target: { value: "larger" } });
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ captionSize: "larger" });
@@ -163,9 +166,13 @@ describe("scorebug", () => {
     expect(screen.getByText(/Two outs\. Runner on second\./)).toHaveStyle({
       fontSize: theme.fontSizes.dialogTitle,
     });
+    press("Back to all settings");
+    expect(screen.queryByRole("button", { name: /^Picture quality/ })).toBeNull();
+    press(/^Motion/);
+    const motion = screen.getByRole("combobox", { name: "Motion" });
+    expect(motion).toHaveValue("device");
     fireEvent.change(motion, { target: { value: "reduce" } });
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ motion: "reduce" });
-    expect(screen.queryByLabelText("Graphics quality")).toBeNull();
   });
 
   it.each(["tv", "radio"] as const)("rechecks a held %s call when the font changes", (watching) => {
@@ -761,7 +768,7 @@ describe("controls", () => {
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
     fireEvent.keyDown(screen.getByLabelText("Broadcast speed"), { key: "k" });
     press("Broadcast settings");
-    fireEvent.keyDown(screen.getByLabelText("Camera"), { key: "k" });
+    fireEvent.keyDown(screen.getByLabelText("Announcers"), { key: "k" });
     press("Close broadcast settings");
     update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, shortcuts: false } });
     fireEvent.keyDown(document.body, { key: "k" });
@@ -779,9 +786,15 @@ describe("controls", () => {
         radioMutes: { announcements, music },
       },
     );
-    press("Broadcast settings");
+    openPage(/^All volumes/);
     const panel = within(screen.getByTestId("broadcast-settings"));
-    for (const label of ["Commentary", "PA announcer", "Stadium music", "Crowd", "Field sounds"]) {
+    for (const label of [
+      "Commentary",
+      "Stadium announcer",
+      "Stadium music",
+      "Crowd",
+      "Field sounds",
+    ]) {
       const slider = panel.getByLabelText(`${label} volume`);
       expect(slider).toBeDisabled();
       expect(slider).toHaveValue("0");
@@ -792,7 +805,7 @@ describe("controls", () => {
     expect(music).not.toHaveBeenCalled();
     update({}, { radioMutes: { music } });
     expect(panel.getByLabelText("Commentary volume")).toHaveValue("100");
-    expect(panel.getByLabelText("PA announcer volume")).toHaveValue("60");
+    expect(panel.getByLabelText("Stadium announcer volume")).toHaveValue("60");
     expect(panel.getByLabelText("Crowd volume")).toBeEnabled();
     press("Unmute music");
     expect(music).toHaveBeenCalledOnce();
@@ -809,17 +822,16 @@ describe("controls", () => {
       reduced: false,
       limit: null,
     });
-    press("Broadcast settings");
+    openPage(/^Picture quality/);
     const panel = within(screen.getByTestId("broadcast-settings"));
     const quality = panel.getByRole("combobox", { name: "Graphics quality" });
     const resolution = panel.getByRole("combobox", { name: "3D resolution" });
     expect(
       quality.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(quality).toHaveAccessibleDescription(/older phones.*Automatic picks a preset/);
+    expect(quality).toHaveAccessibleDescription(/Automatic picks what runs smoothly.*older phones/);
     expect(resolution).toHaveValue("100");
-    expect(resolution).toHaveAccessibleDescription(/100%.*selected quality.*native resolution/);
-    expect(resolution).toHaveAccessibleDescription(/selected quality.*Text stays sharp/);
+    expect(resolution).toHaveAccessibleDescription(/Lower runs smoother.*Text stays sharp/);
     const size = panel.getByTestId("broadcast-picture-size");
     expect(size).toHaveTextContent("800 × 450");
     expect(size.closest('[aria-live], [role="status"]')).toBeNull();
@@ -842,7 +854,7 @@ describe("controls", () => {
     }));
     props.picture!.size = size;
     expect(size).not.toHaveBeenCalled();
-    press("Broadcast settings");
+    openPage(/^Picture quality/);
     const readout = screen.getByTestId("broadcast-picture-size");
     const control = screen.getByRole("combobox", { name: "3D resolution" });
     control.focus();
@@ -867,7 +879,7 @@ describe("controls", () => {
 
   it("changes sound, picture and commentary, and closes with Escape", () => {
     const { props } = setup();
-    press("Broadcast settings");
+    openPage(/^All volumes/);
     const panel = within(screen.getByTestId("broadcast-settings"));
     fireEvent.change(panel.getByLabelText("Crowd volume"), { target: { value: "35" } });
     expect(props.onSettingsChange).toHaveBeenLastCalledWith(
@@ -877,15 +889,82 @@ describe("controls", () => {
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({
       muted: { ...DEFAULT_BROADCAST_SETTINGS.muted, booth: true },
     });
+    press("Back to all settings");
     fireEvent.change(panel.getByLabelText("Announcers"), { target: { value: "radio" } });
     expect(props.onSettingsChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ commentary: "radio" }),
     );
+    press(/^Captions and voices/);
     expect(panel.getByLabelText("Captions")).toBeChecked();
     fireEvent.click(panel.getByLabelText("Captions"));
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ captions: false });
     fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeVisible();
+    fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByTestId("broadcast-settings")).toBeNull();
+  });
+
+  it("mutes everything at once and gives it back, with nobody switched off", () => {
+    const { props, update } = setup();
+    press("Broadcast settings");
+    press("Mute all sound");
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ soundOff: true });
+    update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.4, soundOff: true } });
+    expect(screen.getByLabelText("Sound volume")).toHaveValue("0");
+    expect(screen.getByLabelText("Announcers")).toHaveValue("television");
+    press("Mute all sound");
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ sound: 0.4, soundOff: false });
+    fireEvent.change(screen.getByLabelText("Sound volume"), { target: { value: "25" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ sound: 0.25, soundOff: false });
+  });
+
+  it("says on each row what is chosen behind it", () => {
+    const muted = { ...DEFAULT_BROADCAST_SETTINGS.muted, crowd: true };
+    setup(
+      {},
+      {
+        settings: {
+          ...DEFAULT_BROADCAST_SETTINGS,
+          captions: false,
+          muted,
+          quality: "low",
+          renderScale: 75,
+          motion: "reduce",
+        },
+      },
+    );
+    press("Broadcast settings");
+    const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(rows).toEqual([
+      "All volumesCrowd, announcers, music. 1 off",
+      "Captions and voicesOff",
+      "Picture qualityLow, 75%",
+      expect.stringMatching(/^Motion.*Reduce$/),
+    ]);
+  });
+
+  it("moves focus to the way back, then to the row it came from, and starts at the first page", () => {
+    setup();
+    openPage(/^All volumes/);
+    expect(screen.getByRole("region", { name: "All volumes" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Back to all settings" })).toHaveFocus();
+    press("Back to all settings");
+    expect(screen.getByRole("button", { name: /^All volumes/ })).toHaveFocus();
+    press(/^All volumes/);
+    press("Close broadcast settings");
+    expect(screen.getByRole("button", { name: "Broadcast settings" })).toBeVisible();
+    press("Broadcast settings");
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Close broadcast settings" })).toHaveFocus();
+  });
+
+  it("leaves the cameras and the picture's page when the picture goes for Radio", () => {
+    const radio = { settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const }, picture: null }; // prettier-ignore
+    const { update } = setup();
+    press("Camera");
+    expect(screen.getByRole("region", { name: "Camera" })).toBeVisible();
+    update({}, radio);
+    expect(screen.queryByRole("region", { name: "Camera" })).not.toBeInTheDocument();
   });
 
   it("turns the announcers off without losing the choice of radio", () => {
@@ -904,7 +983,7 @@ describe("controls", () => {
       .spyOn(window, "matchMedia")
       .mockReturnValue(touchOnly as unknown as MediaQueryList);
     setup();
-    press("Broadcast settings");
+    openPage(/^Motion/);
     expect(screen.queryByLabelText("Keyboard shortcuts")).toBeNull();
     fireEvent.keyDown(document.body, { key: "x" });
     expect(screen.getByLabelText("Keyboard shortcuts")).toBeChecked();
@@ -950,22 +1029,11 @@ describe("extras", () => {
   });
 
   const action = (onPress: (() => void) | null): MoreItem => ({
-    kind: "action",
     id: "photo",
     icon: "expand",
     label: "Take a photo",
     note: "Pauses the game",
     onPress,
-  });
-
-  it("always offers ways to watch, after everything else", () => {
-    setup({}, { more: [action(vi.fn())] });
-    press("More");
-    const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
-    expect(rows).toEqual([
-      expect.stringContaining("Take a photo"),
-      expect.stringContaining("Watch from"),
-    ]);
   });
 
   it("closes the list, then does what was asked", () => {
@@ -983,41 +1051,58 @@ describe("extras", () => {
     expect(screen.getByRole("button", { name: /Take a photo/ })).toBeDisabled();
   });
 
-  const watchFrom = (value: string) =>
-    fireEvent.change(screen.getByRole("combobox", { name: "Watch from" }), { target: { value } });
+  const watchFrom = (name: string) => {
+    press("Camera");
+    press(name);
+  };
 
-  it("stays open while a choice is changed", () => {
-    const onSettingsChange = vi.fn();
-    setup({}, { onSettingsChange, settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "seat" } });
-    press("More");
-    expect(screen.queryByRole("option", { name: "Radio" })).toBeNull();
-    watchFrom("tv");
-    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ watching: "tv" }));
-    expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
+  it("changes the camera and stays open", () => {
+    const { props } = setup();
+    press("Camera");
+    const cameras = within(screen.getByRole("group", { name: "Camera" }));
+    expect(cameras.getByRole("button", { pressed: true })).toHaveTextContent("Follow the action");
+    press("Overhead");
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ camera: "overview" });
+    expect(screen.getByRole("region", { name: "Camera" })).toBeVisible();
   });
 
-  it("leaves TV viewpoints out of the Radio menu", () => {
-    setup(
+  it("goes back from a seat to the TV cameras, with no way to Radio", () => {
+    const onSettingsChange = vi.fn();
+    setup({}, { onSettingsChange, settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "seat" } });
+    press("Camera");
+    expect(screen.queryByRole("group", { name: "Camera" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Radio" })).toBeNull();
+    press("TV cameras");
+    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ watching: "tv" }));
+    expect(screen.getByTestId("broadcast-cameras")).toBeInTheDocument();
+  });
+
+  it("leads from the park to another seat", () => {
+    setup({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "seat" } });
+    watchFrom("Choose another seat");
+    expect(screen.getByRole("region", { name: "Seat map" })).toBeVisible();
+  });
+
+  it("has no camera button on the radio or without a picture", () => {
+    const { update } = setup(
       {},
-      { more: [action(vi.fn())], settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" } },
+      { settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" } },
     );
-    press("More");
-    expect(screen.queryByRole("combobox", { name: "Watch from" })).toBeNull();
-    expect(screen.getByRole("button", { name: /Take a photo/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Camera" })).toBeNull();
+    update({}, { settings: DEFAULT_BROADCAST_SETTINGS, pictureProblem: "This device can't." });
+    expect(screen.queryByRole("button", { name: "Camera" })).toBeNull();
   });
 
   it("goes on to the seats when a seat is chosen", () => {
     setup();
-    press("More");
-    watchFrom("seat");
+    watchFrom("A seat");
     expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close seat map" })).toHaveFocus();
   });
 
   it("goes on to the people when a player or umpire is chosen", () => {
     setup();
-    press("More");
-    watchFrom("eyes");
+    watchFrom("A player");
     expect(screen.getByTestId("eyes-picker")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close whose eyes" })).toHaveFocus();
   });
@@ -1368,7 +1453,7 @@ describe("a replay the broadcast shows by itself", () => {
 
   it("can be turned off in the settings", () => {
     const { props } = setup();
-    press(/settings/i);
+    press("Camera");
     fireEvent.click(screen.getByLabelText("Show replays automatically"));
     expect(props.onSettingsChange).toHaveBeenCalledWith({ replays: false });
   });

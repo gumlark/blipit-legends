@@ -44,6 +44,7 @@ const write = vi.fn(({ style }: BoothRequest): BoothLine[] => [
 vi.mock("@feat/gameplay/context/index", () => ({ useAuthoritativeGameContext: () => live }));
 vi.mock("@feat/gameplay/utils/announce", () => ({
   setAnnouncementsSuppressed: (value: boolean) => suppress(value),
+  setChimeShare: vi.fn(),
 }));
 vi.mock("../components/settings", async (original) => ({
   ...(await original<object>()),

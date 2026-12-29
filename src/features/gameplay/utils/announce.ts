@@ -6,6 +6,7 @@ export {
   playDecisionChime,
   playVictoryFanfare,
   setAlertVolume,
+  setChimeShare,
   setMusicVolume,
   stopTune,
 } from "./audio";

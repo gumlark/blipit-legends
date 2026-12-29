@@ -1,23 +1,27 @@
 import * as React from "react";
 
+import type { AudioChannel } from "../../audio/types";
 import AnnouncerField from "../AnnouncerField";
 import Icon from "../Icon";
 import OfflineSection from "../OfflineSection";
+import { PageList, SelectField, SwitchField, VolumeField } from "../panel/fields";
+import { Channel, Keys, Note } from "../panel/styles";
 import type { AlertControls, PictureControls, RadioMutes, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings, Watching } from "../settings";
 import {
-  CAMERA_OPTIONS,
   CAPTION_SIZES,
   CHANNELS,
-  effectiveVolume,
+  channelVolume,
+  labelOf,
   MOTION_OPTIONS,
+  overallVolume,
   PACING_OPTIONS,
+  QUALITY_OPTIONS,
 } from "../settings";
-import { BoothCaption, IconButton, SelectBox } from "../shared.styles";
+import { MotionField, SoundField, withVolume } from "../settingsFields";
+import { BoothCaption, IconButton } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
-import { Note } from "../VoicePackSection/styles";
-import { Channel, Check, Field, Group, GroupTitle, Keys } from "./styles";
 
 const SHORTCUT_HELP = [
   ["K", "Pause or play"],
@@ -48,9 +52,20 @@ type Props = {
   voice: VoiceControls;
   /** Shortcuts are only worth mentioning to someone who can press a key. */
   hasKeyboard: boolean;
+  /** Null on the first page. */
+  page: SettingsPage | null;
+  onPage: (page: SettingsPage) => void;
 };
 
-type ChoiceKey = "pacing" | "camera" | "captionSize" | "motion";
+export type SettingsPage = "captions" | "volumes" | "picture" | "motion";
+
+/** Titles of the second pages, and their rows on the first. */
+export const settingsPages = (hasKeyboard: boolean): Record<SettingsPage, string> => ({
+  captions: "Captions and voices",
+  volumes: "All volumes",
+  picture: "Picture quality",
+  motion: hasKeyboard ? "Motion and shortcuts" : "Motion",
+});
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
   field = false,
@@ -61,83 +76,40 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   radioMutes,
   voice,
   hasKeyboard,
+  page,
+  onPage,
 }) => {
-  const motionHint = React.useId();
   const announcements = radioMutes?.announcements;
   const music = radioMutes?.music;
   const silent = !!announcements && !!music;
-  const choice = (
-    key: ChoiceKey,
-    label: string,
-    options: readonly { value: string; label: string }[],
-  ) => (
-    <Field>
-      {label}
-      <SelectBox
-        value={settings[key]}
-        aria-describedby={key === "motion" ? motionHint : undefined}
-        onChange={(e) => onChange({ [key]: e.target.value })}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </SelectBox>
-    </Field>
-  );
-  const toggle = (key: "captions" | "shortcuts" | "replays", label: string) => (
-    <Check>
-      {label}
-      <input
-        type="checkbox"
-        checked={settings[key]}
-        onChange={(e) => onChange({ [key]: e.target.checked })}
-      />
-    </Check>
-  );
-
-  return (
-    <div data-testid="broadcast-settings">
-      <Group>
-        <GroupTitle>Commentary</GroupTitle>
-        {announcements ? (
-          <Note>Unmute Commentary under Sound to restore announcements and PA.</Note>
-        ) : (
-          <AnnouncerField settings={settings} onChange={onChange} />
-        )}
-        {toggle("captions", "Captions")}
-        {choice("captionSize", "Caption size", CAPTION_SIZES)}
+  if (page === "captions")
+    return (
+      <div data-testid="broadcast-settings">
+        <SwitchField
+          label="Captions"
+          checked={settings.captions}
+          onChange={(captions) => onChange({ captions })}
+        />
+        <SelectField
+          label="Caption size"
+          value={settings.captionSize}
+          options={CAPTION_SIZES}
+          onChange={(captionSize) => onChange({ captionSize })}
+        />
         <BoothCaption $larger={settings.captionSize === "larger"}>
           <strong>Sample call</strong>Two outs. Runner on second.
         </BoothCaption>
         <VoicePackSection
-          voice={{ ...voice, muted: !!announcements || effectiveVolume(settings, "booth") === 0 }}
+          voice={{ ...voice, muted: !!announcements || channelVolume(settings, "booth") === 0 }}
         />
-      </Group>
-      <Group>
-        <GroupTitle>Broadcast</GroupTitle>
-        {choice("pacing", "Speed", PACING_OPTIONS)}
-        {choice("motion", "Motion", MOTION_OPTIONS)}
-        <Note id={motionHint}>Choose Reduce for steadier cameras and fewer animated effects.</Note>
-        {settings.watching === "tv" && choice("camera", "Camera", CAMERA_OPTIONS)}
-        {settings.watching === "tv" && toggle("replays", "Show replays automatically")}
-        {hasKeyboard && (
-          <>
-            {toggle("shortcuts", "Keyboard shortcuts")}
-            <Keys>
-              {shortcutHelp(settings.watching, field).map(([key, action]) => (
-                <div key={key}>
-                  <dt>{key}</dt>
-                  <dd>{action}</dd>
-                </div>
-              ))}
-            </Keys>
-          </>
+      </div>
+    );
+  if (page === "volumes")
+    return (
+      <div data-testid="broadcast-settings">
+        {overallVolume(settings) === 0 && (
+          <Note>All sound is off. Turn Sound up on the page before to hear these.</Note>
         )}
-      </Group>
-      <Group>
-        <GroupTitle>Sound</GroupTitle>
         {silent && <Note>Unmute Commentary or Stadium music to hear the crowd and field.</Note>}
         {CHANNELS.map(({ value: channel, label }) => {
           const restore =
@@ -145,42 +117,24 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
           const blocked = silent || !!restore || (channel === "pa" && !!announcements);
           const muted = blocked || settings.muted[channel];
           return (
-            <Channel key={channel}>
-              <span>{label}</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                disabled={blocked}
-                value={muted ? 0 : Math.round(settings.volumes[channel] * 100)}
-                onChange={(e) => {
-                  const volume = Number(e.target.value) / 100;
-                  onChange({
-                    volumes: { ...settings.volumes, [channel]: volume },
-                    muted: { ...settings.muted, [channel]: false },
-                  });
-                }}
-                aria-label={`${label} volume`}
-              />
-              <IconButton
-                type="button"
-                disabled={blocked && !restore}
-                aria-pressed={restore ? undefined : muted}
-                aria-label={
-                  restore
-                    ? channel === "booth"
-                      ? "Unmute announcements and PA"
-                      : "Unmute music"
-                    : `Mute ${label.toLowerCase()}`
-                }
-                onClick={
-                  restore ?? (() => onChange({ muted: { ...settings.muted, [channel]: !muted } }))
-                }
-              >
-                <Icon name={muted ? "mute" : "sound"} />
-              </IconButton>
-            </Channel>
+            <VolumeField
+              key={channel}
+              label={label}
+              volume={muted ? 0 : settings.volumes[channel]}
+              disabled={blocked}
+              onVolume={(volume) => onChange(withVolume(settings, channel, volume))}
+              mute={{
+                label: restore
+                  ? channel === "booth"
+                    ? "Unmute announcements and PA"
+                    : "Unmute music"
+                  : `Mute ${label.toLowerCase()}`,
+                pressed: restore ? undefined : muted,
+                disabled: blocked && !restore,
+                onClick:
+                  restore ?? (() => onChange({ muted: { ...settings.muted, [channel]: !muted } })),
+              }}
+            />
           );
         })}
         <Channel>
@@ -203,14 +157,70 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
             <Icon name={alerts.volume === 0 ? "mute" : "sound"} />
           </IconButton>
         </Channel>
-      </Group>
-      {picture && (
-        <Group>
-          <GroupTitle>Picture</GroupTitle>
-          <QualityField settings={settings} picture={picture} onChange={onChange} />
-          <OfflineSection />
-        </Group>
+      </div>
+    );
+  if (page === "picture" && picture)
+    return (
+      <div data-testid="broadcast-settings">
+        <QualityField settings={settings} picture={picture} onChange={onChange} />
+        <OfflineSection />
+      </div>
+    );
+  if (page === "motion")
+    return (
+      <div data-testid="broadcast-settings">
+        <MotionField settings={settings} onChange={onChange} />
+        {hasKeyboard && (
+          <>
+            <SwitchField
+              label="Keyboard shortcuts"
+              checked={settings.shortcuts}
+              onChange={(shortcuts) => onChange({ shortcuts })}
+            />
+            <Keys>
+              {shortcutHelp(settings.watching, field).map(([key, action]) => (
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </Keys>
+          </>
+        )}
+      </div>
+    );
+
+  const isOff = (channel: AudioChannel) =>
+    channelVolume(settings, channel) === 0 ||
+    silent ||
+    (channel === "music" ? !!music : (channel === "booth" || channel === "pa") && !!announcements);
+  const off = CHANNELS.filter(({ value }) => isOff(value)).length + (alerts.volume === 0 ? 1 : 0);
+  const now: Record<SettingsPage, string> = {
+    volumes: `Crowd, announcers, music${off > 0 ? `. ${off} off` : ""}`,
+    captions: settings.captions ? `On, ${settings.captionSize} size` : "Off",
+    picture: `${labelOf(QUALITY_OPTIONS, settings.quality)}, ${settings.renderScale}%`,
+    motion: labelOf(MOTION_OPTIONS, settings.motion),
+  };
+  const titles = settingsPages(hasKeyboard);
+  const pages = (["volumes", "captions", "picture", "motion"] as const)
+    .filter((name) => name !== "picture" || picture)
+    .map((name) => ({ name, title: titles[name], now: now[name] }));
+  return (
+    <div data-testid="broadcast-settings">
+      <SoundField settings={settings} onChange={onChange} />
+      <PageList pages={pages.filter(({ name }) => name === "volumes")} onPage={onPage} />
+      <SelectField
+        label="Speed"
+        value={settings.pacing}
+        options={PACING_OPTIONS}
+        onChange={(pacing) => onChange({ pacing })}
+      />
+      {announcements ? (
+        <Note>Unmute Commentary under All volumes to hear the announcers again.</Note>
+      ) : (
+        <AnnouncerField settings={settings} onChange={onChange} />
       )}
+      <PageList pages={pages.filter(({ name }) => name !== "volumes")} onPage={onPage} />
     </div>
   );
 };
