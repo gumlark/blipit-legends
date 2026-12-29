@@ -3,8 +3,8 @@ export const LOADED = {
   people: 0.5,
   /** Nothing the picture waits for is left to download. */
   files: 0.65,
-  shaders: 0.8,
-  textures: 0.85,
+  /** Shaders and textures. What is left is drawing it all once. */
+  ready: 0.8,
 } as const;
 
 /** What the viewer reads meanwhile. Each is announced once, so keep them few. */

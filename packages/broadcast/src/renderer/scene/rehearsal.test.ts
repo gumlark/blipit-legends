@@ -123,7 +123,7 @@ beforeEach(() => {
 it("draws a full-size picture behind the loading bar and leaves nothing of it on screen", async () => {
   await open();
   expect(log).toEqual([
-    ...["15%", "65%", "build offscreen", "80%", "85%"],
+    ...["15%", "65%", "build offscreen", "80%"],
     ...["size 800x450", "draw soft", "clear", "100%"],
   ]);
 });
@@ -132,7 +132,7 @@ it("builds for the screen where the picture is drawn straight to it", async () =
   finished = false;
   await open();
   expect(log).toEqual([
-    ...["15%", "65%", "build", "80%", "85%"],
+    ...["15%", "65%", "build", "80%"],
     ...["size 800x450", "draw", "clear", "100%"],
   ]);
 });

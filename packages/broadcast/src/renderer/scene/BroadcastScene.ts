@@ -307,15 +307,9 @@ export class BroadcastScene {
       created = opened;
       await opened.actors.rehearse(async () => {
         const into = opened.finish?.exposure ?? null;
-        await warmUp(renderer, {
-          scene,
-          camera: opened.camera,
-          into,
-          signal,
-          onShaders: () => onProgress?.(LOADED.shaders),
-        });
+        await warmUp(renderer, { scene, camera: opened.camera, into, signal });
         goOn();
-        onProgress?.(LOADED.textures);
+        onProgress?.(LOADED.ready);
         await opened.rehearse();
       });
       goOn();

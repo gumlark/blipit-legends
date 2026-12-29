@@ -22,8 +22,6 @@ interface WarmUpOptions {
   /** What the scene is drawn into during play; null for straight to the screen. */
   into: WebGLRenderTarget | null;
   signal: AbortSignal;
-  /** The shaders are built, and the textures come next. */
-  onShaders?: () => void;
 }
 
 /**
@@ -32,7 +30,7 @@ interface WarmUpOptions {
  */
 export const warmUp = async (
   renderer: WebGLRenderer,
-  { scene, camera, into, signal, onShaders }: WarmUpOptions,
+  { scene, camera, into, signal }: WarmUpOptions,
 ): Promise<void> => {
   // Shaders differ between the screen and an offscreen picture, so build the ones play will use.
   const before = renderer.getRenderTarget();
@@ -40,9 +38,6 @@ export const warmUp = async (
   const compiled = renderer.compileAsync(scene, camera);
   renderer.setRenderTarget(before);
   await compiled;
-  // The park has just been photographed for its lighting, which may still be under way.
-  await graphicsDone(renderer, signal);
-  onShaders?.();
   let since = performance.now();
   for (const texture of texturesOf(scene)) {
     signal.throwIfAborted();

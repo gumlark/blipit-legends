@@ -31,7 +31,6 @@ const fakeRenderer = () => {
       whileBuilding.push(target);
     },
     initTexture: () => {},
-    getContext: () => graphics(),
   };
   return {
     renderer: renderer as unknown as WebGLRenderer,
