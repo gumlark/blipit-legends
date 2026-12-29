@@ -18,6 +18,17 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
 
+## Caption size and motion
+
+In Broadcast settings, Commentary lets you preview Standard or Larger captions. The Radio
+field keeps its space for calls. Long calls scroll with touch or the keyboard. Audio-only
+Radio also enlarges the transcript, including the last call held between speakers.
+
+Motion under Broadcast follows the device by default. Reduce uses the same presentation
+path as the device preference, including steady cameras, fewer transitions and the Radio
+field without animated movement. Both choices live in `broadcastSettings` on this device.
+They leave the game's speed, replay choices and sound controls alone.
+
 ## What is in it
 
 | Folder            | Purpose                                           |

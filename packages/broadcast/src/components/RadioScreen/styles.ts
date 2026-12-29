@@ -1,6 +1,8 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css, keyframes } from "styled-components";
 
+import { focusRing } from "../shared.styles";
+
 /** Sits behind the ordinary overlay, clear of the scorebug above and the controls below. */
 export const Set = styled.div<{ $introducing: boolean }>`
   position: absolute;
@@ -88,17 +90,21 @@ export const Bars = styled.div<{ $moving: boolean }>`
   }
 `;
 
-export const Speaker = styled.strong`
-  font-size: ${({ theme }) => theme.fontSizes.md};
+export const Speaker = styled.strong<{ $larger: boolean }>`
+  font-size: ${({ theme, $larger }) => $larger ? theme.fontSizes.display : theme.fontSizes.md};
 `;
 
-export const Line = styled.p`
-  max-width: 30em;
+export const Line = styled.p<{ $larger: boolean }>`
+  max-width: min(100%, 30em);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  ${focusRing}
   margin: 0;
-  font-size: ${({ theme }) => theme.fontSizes.display};
+  font-size: ${({ theme, $larger }) => $larger ? theme.fontSizes.dialogTitle : theme.fontSizes.display};
   line-height: 1.45;
 
   ${mq.desktop} {
-    font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
+    font-size: ${({ theme, $larger }) => $larger ? theme.fontSizes.h3 : theme.fontSizes.dialogTitle};
   }
 `;

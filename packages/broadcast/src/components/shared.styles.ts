@@ -10,13 +10,13 @@ export const panelSurface = css`
 `;
 
 /** The booth has the same type and contrast over either picture. */
-export const BoothCaption = styled.p`
+export const BoothCaption = styled.p<{ $larger?: boolean }>`
   ${panelSurface}
   max-width: 60ch;
   margin: 0;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
   border-radius: ${({ theme }) => theme.radii.md};
-  font-size: ${({ theme }) => theme.fontSizes.display};
+  font-size: ${({ theme, $larger }) => $larger ? theme.fontSizes.dialogTitle : theme.fontSizes.display};
   line-height: 1.35;
 
   strong {

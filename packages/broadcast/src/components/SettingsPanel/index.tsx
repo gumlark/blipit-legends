@@ -6,8 +6,8 @@ import OfflineSection from "../OfflineSection";
 import type { AlertControls, PictureControls, RadioMutes, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings, Watching } from "../settings";
-import { CAMERA_OPTIONS, CHANNELS, effectiveVolume, PACING_OPTIONS } from "../settings";
-import { IconButton, SelectBox } from "../shared.styles";
+import { CAMERA_OPTIONS, CAPTION_SIZES, CHANNELS, effectiveVolume, MOTION_OPTIONS, PACING_OPTIONS } from "../settings";
+import { BoothCaption, IconButton, SelectBox } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
 import { Note } from "../VoicePackSection/styles";
 import { Channel, Check, Field, Group, GroupTitle, Keys } from "./styles";
@@ -43,7 +43,7 @@ type Props = {
   hasKeyboard: boolean;
 };
 
-type ChoiceKey = "pacing" | "camera";
+type ChoiceKey = "pacing" | "camera" | "captionSize" | "motion";
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
   field = false,
@@ -95,6 +95,8 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
           <AnnouncerField settings={settings} onChange={onChange} />
         )}
         {toggle("captions", "Captions")}
+        {choice("captionSize", "Caption size", CAPTION_SIZES)}
+        <BoothCaption $larger={settings.captionSize === "larger"}>Sample call: Two outs. Runner on second.</BoothCaption>
         <VoicePackSection
           voice={{ ...voice, muted: !!announcements || effectiveVolume(settings, "booth") === 0 }}
         />
@@ -102,6 +104,8 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       <Group>
         <GroupTitle>Broadcast</GroupTitle>
         {choice("pacing", "Speed", PACING_OPTIONS)}
+        {choice("motion", "Motion", MOTION_OPTIONS)}
+        <Note>Reduce keeps cameras steadier and limits animated effects.</Note>
         {settings.watching === "tv" && choice("camera", "Camera", CAMERA_OPTIONS)}
         {settings.watching === "tv" && toggle("replays", "Show replays automatically")}
         {hasKeyboard && (
