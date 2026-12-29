@@ -207,10 +207,19 @@ test(
     await expect.poll(() => matching("$pageview").length).toBe(1);
     expect(snapshots).toHaveLength(0);
     await page.getByRole("button", { name: "Allow recording" }).click();
-    // Wait for the asynchronous recorder to take its first masked snapshot on the home page.
-    await expect.poll(() => snapshots.length, { timeout: 15000 }).toBeGreaterThan(0);
+    // The SDK holds the first batch until activity *after* the lazy recorder starts.
+    // Stay on the home page while it starts, then verify delivery before navigating.
+    await expect
+      .poll(
+        async () => {
+          await page.mouse.move(1, 1);
+          await page.getByTestId("home-manage-teams-button").hover();
+          return snapshots.length;
+        },
+        { timeout: 15000 },
+      )
+      .toBeGreaterThan(0);
     expect(matching("$pageview")).toHaveLength(1);
-    await page.getByTestId("home-manage-teams-button").hover();
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
     const name = page.getByRole("textbox", { name: /Team Name/ });
