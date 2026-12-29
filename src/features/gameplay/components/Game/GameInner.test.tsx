@@ -21,7 +21,7 @@ import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -688,7 +688,7 @@ describe("GameInner — auto-save resume", () => {
 });
 
 describe("Game", () => {
-  it("opens an engine save with one compact score and an expandable full score", async () => {
+  it("opens an engine save with one compact score and the full score below it", async () => {
     const adapter = await import("@feat/gameplay/engineAdapter");
     const slot = { ...makeAutoSaveSlot(), onEngine: true } as SaveRecord;
     const engine = makeIdleEngine({
@@ -708,10 +708,8 @@ describe("Game", () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId("scoreboard")).toBeNull();
     const details = screen.getByTestId("game-details");
-    expect(details).not.toHaveAttribute("open");
-    fireEvent.click(screen.getByText("Stats and play-by-play"));
-    expect(details).toHaveAttribute("open");
-    expect(screen.getByTestId("score-table")).toBeVisible();
+    expect(within(details).getByTestId("score-table")).toBeVisible();
+    expect(within(details).getByTestId("batting-stats-table")).toBeVisible();
     expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "new");
     load.mockRestore();
   });

@@ -8,6 +8,7 @@ vi.mock("@blipit/scene3d/renderer/UniformScene", () => ({ UniformScene: { create
 const create = vi.mocked(UniformScene.create);
 const scene = {
   dress: vi.fn(),
+  photograph: vi.fn(),
   turn: vi.fn(),
   zoom: vi.fn(),
   frameOn: vi.fn(),
@@ -183,5 +184,59 @@ describe("UniformModel", () => {
     finish(scene as unknown as UniformScene);
     await waitFor(() => expect(scene.dispose).toHaveBeenCalledTimes(1));
     expect(scene.dress).not.toHaveBeenCalled();
+  });
+
+  describe("album", () => {
+    const jones = { ...smith, id: "b", lastName: "Jones" };
+    const photos = new Map<string, string | null>();
+    const album = {
+      players: [smith, jones],
+      has: ({ id }: { id: string }) => photos.has(id),
+      keep: vi.fn(({ id }: { id: string }, photo: string | null) => void photos.set(id, photo)),
+      fail: vi.fn(),
+    };
+    beforeEach(() => photos.clear());
+
+    it("takes a photo of everybody who has none, one after another", async () => {
+      photos.set("a", "data:old");
+      scene.photograph.mockResolvedValue("data:new");
+      const { rerender } = render(<UniformModel label={label} {...team} album={album} />);
+      await waitFor(() => expect(photos.get("b")).toBe("data:new"), { timeout: 4000 });
+      expect(scene.photograph).toHaveBeenCalledTimes(1);
+      expect(scene.photograph).toHaveBeenCalledWith(team, jones);
+
+      const brown = { ...smith, id: "c", lastName: "Brown" };
+      const more = { ...album, players: [smith, jones, brown] };
+      rerender(<UniformModel label={label} {...team} album={more} />);
+      await waitFor(() => expect(photos.get("c")).toBe("data:new"), { timeout: 4000 });
+      expect(scene.photograph).toHaveBeenCalledTimes(2);
+    });
+
+    it("waits while a window asks something", async () => {
+      scene.photograph.mockResolvedValue("data:new");
+      const question = document.body.appendChild(document.createElement("dialog"));
+      question.setAttribute("open", "");
+      const looks = vi.spyOn(document, "querySelector");
+      render(<UniformModel label={label} {...team} album={album} />);
+      await waitFor(() => expect(looks.mock.calls.length).toBeGreaterThan(3), { timeout: 4000 });
+      expect(scene.photograph).not.toHaveBeenCalled();
+      question.remove();
+      await waitFor(() => expect(photos.get("b")).toBe("data:new"), { timeout: 4000 });
+      looks.mockRestore();
+    });
+
+    it("goes on after one that can't be taken", async () => {
+      scene.photograph.mockRejectedValueOnce(new Error("offline")).mockResolvedValue("data:new");
+      render(<UniformModel label={label} {...team} album={album} />);
+      await waitFor(() => expect(photos.get("b")).toBe("data:new"), { timeout: 4000 });
+      expect(photos.get("a")).toBeNull();
+    });
+
+    it("says that there won't be any when the players can't load", async () => {
+      create.mockRejectedValue(new Error("offline"));
+      render(<UniformModel label={label} {...team} album={album} />);
+      await waitFor(() => expect(album.fail).toHaveBeenCalled());
+      expect(scene.photograph).not.toHaveBeenCalled();
+    });
   });
 });

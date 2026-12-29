@@ -21,7 +21,7 @@ vi.mock("three", async (original) => {
     toneMappingExposure = 1;
     shadowMap = {};
     info = { autoReset: true, reset: () => {}, render: { calls: 0, triangles: 0 } };
-    compileAsync = async () => {};
+    compile = () => new Set();
     initTexture = () => {};
     getRenderTarget = () => null;
     setRenderTarget = () => {};

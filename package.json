@@ -137,7 +137,7 @@
     "*.{ts,tsx}": [
       "eslint --fix",
       "prettier --write",
-      "vitest related --run --reporter=verbose"
+      "node scripts/commit-checks.mjs"
     ],
     "playwright.config.ts": [
       "prettier --write"

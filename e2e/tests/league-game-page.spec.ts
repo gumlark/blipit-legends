@@ -4,7 +4,6 @@ import {
   createMixedManagedSeason,
   gameScore,
   openClassicPanel,
-  openGameDetails,
   pitchesKept,
   resetAppState,
   seedSaveData,
@@ -232,7 +231,6 @@ test.describe("League game page", { tag: "@league" }, () => {
     await page.evaluate(() => localStorage.setItem("_e2eNoInningPause", "1"));
     await openNextGame(page, "watch");
     await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 90_000 });
-    await openGameDetails(page);
     // Runs, hits and errors end each team's line.
     const runs = (await page.getByTestId("score-table").getByRole("row").allInnerTexts())
       .map((row) => row.trim().split(/\s+/).slice(-3))

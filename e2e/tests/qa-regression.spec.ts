@@ -14,7 +14,6 @@ import {
   expectNoRawIdsVisible,
   gameScore,
   loadFixture,
-  openGameDetails,
   openSavesModal,
   resetAppState,
   saveCurrentGame,
@@ -309,7 +308,6 @@ test.describe("New game after finished game — no end-of-game state replay", ()
     // Scoreboard must reflect a fresh start: both teams' run totals in the R column are 0.
     await expect(page.getByTestId("bug-score-0")).toHaveText("0");
     await expect(page.getByTestId("bug-score-1")).toHaveText("0");
-    await openGameDetails(page);
     // The R column precedes hits and errors.
     const rows = page.getByTestId("score-table").locator("tbody tr");
     const awayRunsText = (await rows.nth(0).locator("td:nth-last-child(3)").textContent())?.trim();

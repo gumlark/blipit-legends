@@ -26,8 +26,7 @@ import { BackBtn, LoadingState, PageContainer, PageHeader, PageTitle, StorageNot
  */
 const SavesPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
-  const { onLoadSave, onSaveDeleted, hasActiveSession, onResumeCurrent } =
-    useOutletContext<AppShellOutletContext>();
+  const { onLoadSave, onSaveDeleted } = useOutletContext<AppShellOutletContext>();
   const [saves, setSaves] = React.useState<SaveRecord[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [teams, setTeams] = React.useState<TeamRecord[]>([]);
@@ -69,24 +68,15 @@ const SavesPage: React.FunctionComponent = () => {
         >
           ← Back to Home
         </BackBtn>
-        {hasActiveSession && (
-          <BackBtn
-            type="button"
-            onClick={onResumeCurrent}
-            data-testid="saves-page-back-to-game-button"
-            aria-label="Back to Game"
-          >
-            ← Back to Game
-          </BackBtn>
-        )}
       </PageHeader>
 
       <PageTitle>
         <Icon name="saves" /> Saves
       </PageTitle>
       <StorageNote role="note" data-testid="saves-page-storage-note">
-        Saves stay in this browser. A backup keeps a copy of all your progress in one file.{" "}
-        <BackupLink />
+        Saves stay in this browser. A backup keeps all of your progress in one .blipit file.{" "}
+        <BackupLink /> You can&apos;t export a single save yet. Sharing one team, game or season is
+        planned.
       </StorageNote>
 
       {loading ? (

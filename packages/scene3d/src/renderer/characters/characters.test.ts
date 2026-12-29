@@ -1,4 +1,4 @@
-import type { JerseyStripes } from "@blipit/league";
+import type { JerseyStripes, PlayerFeatures } from "@blipit/league";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
@@ -797,6 +797,27 @@ describe("loading", () => {
     (meshes[1].material as MeshStandardMaterial).onBeforeCompile(shader as never, null as never);
     expect((shader.uniforms.beard.value as Vector3).toArray()).toEqual(look.beard);
     character.dispose();
+    some.dispose();
+  });
+
+  it("gives a stand-in hair and a beard, so that theirs are ready before anybody comes in", async () => {
+    const some = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      faces: ["sports-male-02"],
+    });
+    const keysOf = (id: string, features?: PlayerFeatures) => {
+      const { meshes } = visible(some, { ...player, id, passing: true, features });
+      return meshes.map(({ material }) =>
+        (material as MeshStandardMaterial).customProgramCacheKey(),
+      );
+    };
+    const own = keysOf("nobody");
+    // The hair from further away comes first, so the order is another one.
+    expect(own.join()).not.toMatch(/-hair|-beard/);
+    expect(keysOf("rehearsal:cap", { hair: "buzz", beard: "short" }).sort()).toEqual(
+      [...own, "broadcast-character-beard", "broadcast-character-hair"].sort(),
+    );
     some.dispose();
   });
 

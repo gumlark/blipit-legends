@@ -1,7 +1,8 @@
-import { BEARD_STYLES, drawKit, HAIR_STYLES, PLAYER_FACES } from "@blipit/league";
+import { drawKit, groom, PLAYER_FACES } from "@blipit/league";
 
 import type { PlayerLook } from "@storage/types";
 
+import { ownHairColor, skinLight } from "./faceCatalog";
 import { HAIR_COLORS, OWN_FACE, withFeatures } from "./featureChoices";
 import type { LookPart } from "./playerParts";
 
@@ -25,18 +26,43 @@ const randomFace = (own: string, taken: readonly string[], random: () => number)
   ).face;
 };
 
-/** Players' natural colors. Gray is for whoever picks it. */
-const NATURAL = HAIR_COLORS.filter(({ label }) => label !== "Gray");
+type Shares = Readonly<Record<string, number>>;
 
-const randomHair = (look: PlayerLook, random: () => number): PlayerLook =>
-  withFeatures(look, {
-    hair: pick(HAIR_STYLES, random),
-    hairLength: Math.round(random() * 20) / 20,
-    hairColor: pick(NATURAL, random).value,
-    // Every other player is clean-shaven or nearly so.
-    beard: random() < 0.4 ? "shaved" : pick(BEARD_STYLES, random),
-    beardColor: undefined,
-  });
+/**
+ * Which colors go with somebody's skin and with the hair they were photographed with, by how often
+ * they come up. The rest of the time they keep the color in the photograph.
+ */
+const DARK_SKIN: Shares = { Black: 0.25, "Dark brown": 0.05 };
+const BLACK_HAIR: Shares = { Black: 0.2, "Dark brown": 0.2 };
+const BROWN_HAIR: Shares = { "Dark brown": 0.2, Brown: 0.2, Blond: 0.06, Red: 0.04 };
+const LIGHT_HAIR: Shares = { Blond: 0.35, Brown: 0.1, Red: 0.05 };
+const GRAY_HAIR: Shares = { Gray: 0.25, "Dark brown": 0.1 };
+/** Some players do color their hair. */
+const DYED = 0.02;
+
+const colorsOf = ({ face, tint }: PlayerLook): Shares => {
+  const isCoiled = PLAYER_FACES.some((one) => one.face === face && one.coiled);
+  if (isCoiled || skinLight(face, tint) < 0.27) return DARK_SKIN;
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(ownHairColor(face).slice(at, at + 2), 16));
+  if (r > 80 && r - b < 24) return GRAY_HAIR;
+  if (g < 34) return BLACK_HAIR;
+  return g < 80 ? BROWN_HAIR : LIGHT_HAIR;
+};
+
+const randomColor = (look: PlayerLook, random: () => number): string | undefined => {
+  if (random() < DYED) return pick(HAIR_COLORS, random).value;
+  let left = random();
+  const [label] = Object.entries(colorsOf(look)).find(([, share]) => (left -= share) < 0) ?? [];
+  return HAIR_COLORS.find((color) => color.label === label)?.value;
+};
+
+const randomHair = (look: PlayerLook, random: () => number): PlayerLook => {
+  // Cuts and beards come up as often as they do for players who are made up.
+  const bare = { ...look, features: undefined, groomed: undefined };
+  const { hair, hairLength, beard } = groom(`roll:${random()}`, bare).features!;
+  const hairColor = randomColor(look, random);
+  return withFeatures(look, { hair, hairLength, hairColor, beard, beardColor: undefined });
+};
 
 /** One part of a look, rolled. Only for looks, which no game's dice depend on. */
 export const rolled = (

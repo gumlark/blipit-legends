@@ -41,8 +41,10 @@ export const createBallpark: CreateBallpark = async (options) => {
   const dispose = (): void => {
     while (undo.length) undo.pop()!();
   };
+  options.signal?.throwIfAborted();
+  options.onProgress?.(0);
   try {
-    return assemble(options, { library, photos, logos }, sharp, undo, dispose);
+    return await assemble(options, { library, photos, logos }, sharp, undo, dispose);
   } catch (error) {
     // Half a park would leak GPU memory and leave the scene lit for a stadium that is not there.
     dispose();
@@ -50,13 +52,13 @@ export const createBallpark: CreateBallpark = async (options) => {
   }
 };
 
-const assemble = (
+const assemble = async (
   options: Parameters<CreateBallpark>[0],
   { library, photos, logos }: { library: CrowdLibrary; photos: Photos; logos: Texture },
   anisotropy: number,
   undo: (() => void)[],
   dispose: () => void,
-): Ballpark => {
+): Promise<Ballpark> => {
   /** Remembers how to undo each piece as soon as it exists. */
   const own = <T extends { dispose(): void }>(part: T): T => {
     undo.push(() => part.dispose());
@@ -163,7 +165,7 @@ const assemble = (
     rooms.value = 0.1 + now.floodlights * 1.1;
   };
   light(atmosphere);
-  lighting.settle(root, darkens ? EVENING : [atmosphere], light);
+  await lighting.settle(root, darkens ? EVENING : [atmosphere], light, options);
 
   let evening = 0;
   const setPlayed = (played: number): void => {

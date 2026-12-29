@@ -6,14 +6,17 @@ import type { TeamWithRoster } from "@storage/types";
 import { historyReducer, startHistory } from "./editorHistory";
 import type { EditorAction } from "./editorState";
 import { initEditorState } from "./editorState";
-import { forgetDraft, keepDraft, readDraft } from "./keptDraft";
+import { forgetDraft, keepDraft, readDraft, withSavedHair } from "./keptDraft";
 import { draftText } from "./teamChanges";
 
 /** The team as it is being edited, kept in the tab until it is saved or thrown away. */
 export const useTeamDraft = (team: TeamWithRoster | undefined) => {
   const editedId = team?.id;
-  const [kept, setKept] = React.useState(() => readDraft(editedId, team?.updatedAt));
   const [savedState] = React.useState(() => initEditorState(team));
+  const [kept, setKept] = React.useState(() => {
+    const draft = readDraft(editedId, team?.updatedAt);
+    return draft && { ...draft, state: withSavedHair(draft.state, savedState) };
+  });
   const [history, change] = React.useReducer(
     historyReducer,
     kept?.state ?? savedState,

@@ -70,3 +70,8 @@ html {
     overflow-x: hidden;
   }
 }
+
+// A game page with nothing but a notice still has its footer at the bottom of the window.
+#game:has([data-loose-footer]) {
+  min-height: 100dvh;
+}
