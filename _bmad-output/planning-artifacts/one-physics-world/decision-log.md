@@ -12,6 +12,9 @@ status: planned, nothing swapped yet
 - **New plays:** all three (a ball off a base, a comebacker off the pitcher, a throw that hits a runner), together with bat on ball first. Walls follow, then mitts and the rest.
 - **Leagues in progress get the new physics,** as with every engine update so far.
 - **Rapier decides everything it can,** with walls, poles and other fixed things as hard bodies and grass tried as a soft one. Players move as Rapier characters if a trial supports it.
+- **Our own small build of Rapier** with the switch that lets a ball spin fast. It is pinned to the commit of release 0.21.0, made by a script that anybody can repeat, and dropped once the JavaScript package has the switch.
+- **Things are defined once and used many times,** so that another ball needs no new code.
+- **Players as jointed bodies are to be tried,** first with one swing, and dirt reacts to what hits it.
 - **Before the ball swaps to Rapier, the owner sees both side by side.**
 
 ## The discussion: for and against
