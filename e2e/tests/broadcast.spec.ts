@@ -447,6 +447,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
               { id: post, name: "Barnaby Coldwell-Pike", missRate: 70, zone: "average" },
             ]),
           ),
+          // The most that the weather can say.
+          weather: { temperatureF: 98, windMph: 15, windTowardDeg: 20, wetness: 0.5 },
         });
       },
     });

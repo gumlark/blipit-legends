@@ -234,10 +234,24 @@ export interface ScoreboardFeed {
    * first is still to come. Left out when nobody reads it, and the screen keeps its own time.
    */
   commercialLine?: 0 | 1 | 2 | null;
+  /** True until the teams have been introduced, before anyone bats. */
+  opening?: boolean;
+  /** Left out for a game that has none, from before games had weather. */
+  weather?: BoardWeather;
   /** What the big screen puts on in the break before this half, if anything. Set all half long. */
   show?: ShowKind | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
+}
+
+/** What the game is played in, in words for people. */
+export interface BoardWeather {
+  degrees: number;
+  /** Such as "Warm". */
+  feel: string;
+  /** Such as "wind blowing out to left". */
+  wind: string;
+  damp: boolean;
 }
 
 /** What the stadium screen says beyond the score. Pairs are [away, home]. */
