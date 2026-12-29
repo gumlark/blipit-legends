@@ -353,7 +353,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     playsUnseen,
     floating: floating.active,
     // From the choice itself: the picture only follows it a moment later. A game that waits out
-    // of sight had its chance to open the window.
+    // of sight, such as behind another app, is not playing anything until the viewer is back.
     floatsOnLeaving:
       floating.canOpenItself &&
       !shown.gameOver &&
@@ -384,7 +384,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => {
     if (isFloating || !broughtBack.current) return;
     broughtBack.current = false;
-    stageRef.current?.querySelector<HTMLElement>("[data-pop-out]")?.focus();
+    stageRef.current?.querySelector<HTMLElement>("[data-pop-out]")?.focus({ preventScroll: true });
   }, [isFloating]);
   const [fieldPicture] = React.useState(createFieldPicture);
   const last = events[events.length - 1];

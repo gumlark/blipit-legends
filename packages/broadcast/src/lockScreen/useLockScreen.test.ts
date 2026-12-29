@@ -117,6 +117,16 @@ describe("useLockScreen", () => {
     expect(first).toMatchObject({ paused: true, unloaded: true });
   });
 
+  it("stops the recording while the game waits out of sight, and has it back afterwards", async () => {
+    const { audio, change } = listen({ floatsOnLeaving: true });
+    await change({ playsUnseen: false });
+    await change({ floatsOnLeaving: false, paused: true });
+    expect(audio()).toMatchObject({ paused: true, unloaded: true });
+    await change({ floatsOnLeaving: true, paused: false });
+    expect(audio()).toMatchObject({ paused: false, unloaded: false });
+    expect(FakeAudio.all).toHaveLength(2);
+  });
+
   it("starts no recording only because the window might open", () => {
     listen({ playsUnseen: false, floatsOnLeaving: true });
     expect(FakeAudio.all).toHaveLength(0);

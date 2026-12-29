@@ -30,9 +30,9 @@ export const useLockScreen = (options: Options): void => {
   const { playsUnseen, floating, floatsOnLeaving = false, paused, onPausedChange, text } = options;
   // Once the silent recording has played, Chrome takes its end for the end of all sound here, and
   // no longer opens the window. So it goes on for as long as the window might be wanted.
-  const recording = React.useRef(false);
-  recording.current = playsUnseen || (recording.current && floatsOnLeaving);
-  const playsOn = recording.current;
+  const played = React.useRef(false);
+  played.current ||= playsUnseen;
+  const playsOn = playsUnseen || (played.current && floatsOnLeaving);
   const active = playsOn || floating;
   const latest = React.useRef(onPausedChange);
   latest.current = onPausedChange;
