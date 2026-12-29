@@ -3,9 +3,9 @@ import { fnv1a } from "@storage/hash";
 import type { PracticeMoment } from "../writer/phrases/practice";
 import { PRACTICE } from "../writer/phrases/practice";
 
-/** What everybody has seen come of a swing. */
+/** What everybody has seen come of a swing. Nobody catches a ball in practice: every one lands. */
 export interface PracticeSwing {
-  came: "miss" | "foul" | "grounder" | "popUp" | "caught" | "hit" | "homer";
+  came: "miss" | "foul" | "grounder" | "popUp" | "hit" | "homer";
   /** How far it went, for a fair ball. */
   feet?: number | null;
   /** The pitches come in faster from here on. */

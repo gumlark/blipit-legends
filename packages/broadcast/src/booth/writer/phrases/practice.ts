@@ -48,12 +48,6 @@ export const PRACTICE = {
     "Plenty of height. Not much else.",
     "That one's going to come down with snow on it.",
   ],
-  /** A fly ball or a line drive that a fielder had. */
-  caught: [
-    "That's an out in any league, and a few backyards.",
-    "Right at somebody. They stand there on purpose.",
-    "Good idea. Wrong neighborhood.",
-  ],
   foul: [
     "Got a piece of it.",
     "Foul ball.",
