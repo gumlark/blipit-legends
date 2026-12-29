@@ -23,6 +23,10 @@ vi.mock("three", async (importOriginal) => {
   return { ...three, PMREMGenerator };
 });
 
+vi.mock("./blendedLight", () => ({
+  createBlendedLight: () => ({ texture: new Texture(), blend: () => {}, dispose: () => {} }),
+}));
+
 const lightsAt = (time: keyof typeof ATMOSPHERES) => {
   const renderer = {
     domElement: document.createElement("canvas"),
@@ -109,7 +113,7 @@ describe("the light taken from the finished park", () => {
   /** Without light from around in one of them, every shader of the park was built twice. */
   it("is drawn both times the way its shaders were built", async () => {
     const { scene, park, player, lighting } = open();
-    const settling = lighting.settle(park, {});
+    const settling = lighting.settle(park, [ATMOSPHERES.day], () => {}, {});
     expect(log.built).toEqual([expect.any(Texture)]);
     expect(log.seen).toEqual([false]);
     expect(player.visible).toBe(true);
@@ -121,10 +125,22 @@ describe("the light taken from the finished park", () => {
     expect(scene.environment).toBeInstanceOf(Texture);
   });
 
+  it("is taken again as it gets dark, with the same tools and shaders", async () => {
+    const { park, lighting } = open();
+    const { day, sunset, night } = ATMOSPHERES;
+    const shown: unknown[] = [];
+    await lighting.settle(park, [sunset, night], (now) => shown.push(now), {});
+    expect(shown).toEqual([sunset, night, day]);
+    expect(log.built).toHaveLength(1);
+    expect(log.drawn).toEqual(Array.from({ length: 3 }, () => expect.any(Texture)));
+    expect(freed).toHaveBeenCalledOnce();
+  });
+
   it("frees its tools when the viewer leaves before it is taken", async () => {
     const { park, lighting } = open([{ isReady: () => false }]);
     const leave = new AbortController();
-    const settling = lighting.settle(park, { signal: leave.signal });
+    const { signal } = leave;
+    const settling = lighting.settle(park, [ATMOSPHERES.day], () => {}, { signal });
     leave.abort();
     await expect(settling).rejects.toThrow();
     expect(log.drawn).toEqual([]);

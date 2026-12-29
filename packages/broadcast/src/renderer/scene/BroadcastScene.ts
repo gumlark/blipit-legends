@@ -536,8 +536,10 @@ export class BroadcastScene {
     if (inside && frame) this.eyes.update(frame, dt);
     let filmed = false;
     if (frame) {
-      const { inning, atBat } = frame.script.event.before;
-      this.park.turnSign((inning - 1) * 2 + atBat);
+      const { inning, atBat, outs } = frame.script.event.before;
+      const half = (inning - 1) * 2 + atBat;
+      this.park.turnSign(half);
+      this.park.setPlayed(half + Math.min(outs, 2) / 3);
       // A lens easing back to its subject can still be moving when pause is pressed.
       const before =
         dt === 0 && !this.interactive && !this.free ? this.camera.matrixWorld.clone() : null;

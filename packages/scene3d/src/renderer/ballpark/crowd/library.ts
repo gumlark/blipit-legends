@@ -8,6 +8,9 @@ import {
   InterleavedBufferAttribute,
   NearestFilter,
   RGBAFormat,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
 } from "three";
 
 import { addBuilds } from "./builds";
@@ -60,6 +63,8 @@ export interface CrowdLibrary {
   bodies: Body[];
   /** One layer per body: photographs, with recolourable cloth or strands of hair in alpha. */
   faces: DataArrayTexture;
+  /** Everybody from every side, for those too far away to need a body. See `flatSheet.ts`. */
+  flat: Texture | null;
   /** One row per body and pose; three texels per bone. */
   matrices: DataTexture;
   poseCount: number;
@@ -72,6 +77,7 @@ const MAGIC = 0x43504c42; // "BLPC"
 export const parseCrowd = async (
   buffer: ArrayBuffer,
   faces: DataArrayTexture,
+  flat: Texture | null = null,
 ): Promise<CrowdLibrary> => {
   const view = new DataView(buffer);
   if (buffer.byteLength < 8 || view.getUint32(0, true) !== MAGIC) {
@@ -127,6 +133,7 @@ export const parseCrowd = async (
     header,
     bodies,
     faces,
+    flat,
     matrices,
     poseCount: header.poses.length,
     pose: (name) => {
@@ -137,6 +144,7 @@ export const parseCrowd = async (
     dispose: () => {
       matrices.dispose();
       faces.dispose();
+      flat?.dispose();
       bodies.forEach((b) => b.levels.forEach((g) => g.dispose()));
     },
   };
@@ -145,7 +153,7 @@ export const parseCrowd = async (
 const load = async (
   baseUrl: string,
   anisotropy: number,
-  { file, prefix }: { file: string; prefix?: string },
+  { file, prefix, flat }: { file: string; prefix?: string; flat?: string },
 ): Promise<CrowdLibrary> => {
   const root = `${baseUrl.replace(/\/$/, "")}/broadcast/ballpark/`;
   const read = async (): Promise<ArrayBuffer> => {
@@ -156,12 +164,20 @@ const load = async (
     if (status !== 200) throw new Error(`Crowd file unavailable (${status})`);
     return response.arrayBuffer();
   };
-  const [buffer, faces] = await Promise.all([read(), loadFaces(root, anisotropy, prefix)]);
-  return parseCrowd(buffer, faces);
+  // Without the far-off people there are only fewer of them.
+  const pictures = async (): Promise<Texture | null> =>
+    flat ? new TextureLoader().loadAsync(`${root}${flat}`).catch(() => null) : null;
+  const [buffer, faces, sheet] = await Promise.all([
+    read(),
+    loadFaces(root, anisotropy, prefix),
+    pictures(),
+  ]);
+  if (sheet) sheet.colorSpace = SRGBColorSpace;
+  return parseCrowd(buffer, faces, sheet);
 };
 
 export const loadCrowd = (baseUrl: string, anisotropy: number): Promise<CrowdLibrary> =>
-  load(baseUrl, anisotropy, { file: "crowd.bin" });
+  load(baseUrl, anisotropy, { file: "crowd.bin", flat: "flat.webp" });
 
 /** The people who only sit near a viewer in the stands, at the nearest level of detail alone. */
 export const loadNeighbours = (baseUrl: string, anisotropy: number): Promise<CrowdLibrary> =>

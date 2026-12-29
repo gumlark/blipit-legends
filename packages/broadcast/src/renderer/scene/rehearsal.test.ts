@@ -74,6 +74,7 @@ const park = {
   setReducedMotion: () => {},
   setScoreboard: () => false,
   turnSign: () => {},
+  setPlayed: () => {},
   openGate: () => {},
   watchBall: () => {},
   dispose: () => log.push("free park"),

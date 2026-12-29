@@ -53,6 +53,8 @@ vi.mock("@blipit/scene3d/renderer/finish/PictureFinish", () => ({
 
 /** The half innings that the board behind the plate was turned to. */
 const turned: number[] = [];
+/** How much of the game the park was told has been played. */
+const played: number[] = [];
 const park: Ballpark = {
   update: () => {},
   react: () => {},
@@ -62,6 +64,7 @@ const park: Ballpark = {
   setReducedMotion: () => {},
   openGate: () => {},
   turnSign: (half: number) => turned.push(half),
+  setPlayed: (halves: number) => played.push(halves),
   dispose: () => {},
 } as unknown as Ballpark;
 const look = { primary: "#123456", secondary: "#ffffff", home: true, abbreviation: "HOM" };
@@ -302,5 +305,24 @@ it("gives the board behind the plate the half inning of the play on screen, repl
     scene.render({ script, time: 1, replaying: false }, "auto", 1 / 60);
   scene.render({ script: top, time: 1, replaying: true }, "auto", 1 / 60);
   expect(turned).toEqual([0, 1, 2, 0]);
+  scene.dispose();
+});
+
+it("tells the park how far along the game was at the play on screen, replays included", async () => {
+  const scripts = filmGame(42);
+  const playAt = (inning: number, atBat: 0 | 1, outs: number) =>
+    scripts.find(
+      ({ event: { before } }) =>
+        before.inning === inning && before.atBat === atBat && before.outs === outs,
+    )!;
+  const [first, second] = [playAt(1, 1, 2), playAt(5, 0, 1)];
+  const scene = await open("medium");
+  played.length = 0;
+  scene.render({ script: first, time: 1, replaying: false }, "auto", 1 / 60);
+  scene.render({ script: second, time: 1, replaying: false }, "auto", 1 / 60);
+  // Not even the last moment of a play is any later than its first.
+  scene.render({ script: second, time: second.duration, replaying: false }, "auto", 1 / 60);
+  scene.render({ script: first, time: 1, replaying: true }, "auto", 1 / 60);
+  expect(played).toEqual([1 + 2 / 3, 8 + 1 / 3, 8 + 1 / 3, 1 + 2 / 3]);
   scene.dispose();
 });
