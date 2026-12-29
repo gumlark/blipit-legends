@@ -31,8 +31,6 @@ test("a crash can be reported, also after a reload", async ({ page }) => {
   });
   expect(violations).toEqual([]);
 
-  await screen.getByRole("button", { name: /^Erase my data/ }).click();
-  await page.getByRole("button", { name: "Keep my data" }).click();
   await screen.getByRole("button", { name: "Go to the home page" }).click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
 

@@ -63,8 +63,8 @@ describe("isChunkLoadError", () => {
   });
 });
 
-const deleteRawDatabases = vi.hoisted(() => vi.fn());
-vi.mock("@storage/rawIndexedDb", () => ({ deleteRawDatabases }));
+const releaseOnline = vi.hoisted(() => vi.fn());
+vi.mock("@shared/utils/release", async (load) => ({ ...(await load<object>()), releaseOnline }));
 
 const reload = vi.fn();
 const assign = vi.fn();
@@ -113,14 +113,19 @@ describe("ErrorBoundary", () => {
     expect(screen.getByText(/this usually happens after an update/i)).toBeVisible();
   });
 
-  it("still shows when the error's message is not text", () => {
-    const ThrowNumber = () => {
-      throw Object.assign(new Error(), { message: 5 });
+  it.each([
+    ["a message that is not text", Object.assign(new Error(), { message: 5 })],
+    ["a message without words", Object.assign(new Error(), { message: Symbol("x") })],
+    ["something without words", Object.create(null)],
+    ["nothing", null],
+  ])("still shows for %s", (_, thrown) => {
+    const Odd = () => {
+      throw thrown;
     };
     render(
       <ThemeProvider theme={theme}>
         <ErrorBoundary>
-          <ThrowNumber />
+          <Odd />
         </ErrorBoundary>
       </ThemeProvider>,
     );
@@ -172,41 +177,34 @@ describe("ErrorBoundary", () => {
     const serviceWorker = { getRegistrations: async () => [{ unregister }] };
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: serviceWorker });
     vi.stubGlobal("caches", { keys: async () => ["one", "two"], delete: deleteCache });
+    releaseOnline.mockResolvedValue({});
     crash("x is not a function");
     press("Download the game again");
     await waitFor(() => expect(reload).toHaveBeenCalled());
     expect(unregister).toHaveBeenCalled();
     expect(deleteCache).toHaveBeenCalledTimes(2);
-    expect(deleteRawDatabases).not.toHaveBeenCalled();
   });
 
-  describe("erasing everything", () => {
-    it("asks first, and does nothing when the player keeps the data", () => {
-      crash("x is not a function");
-      press(/^Erase my data/);
-      expect(screen.getByRole("alertdialog")).toHaveTextContent("permanently deletes every team");
-      press("Keep my data");
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-      expect(deleteRawDatabases).not.toHaveBeenCalled();
-    });
+  it("keeps the game's only copy while the site can't be reached", async () => {
+    const deleteCache = vi.fn();
+    vi.stubGlobal("caches", { keys: async () => ["one"], delete: deleteCache });
+    releaseOnline.mockResolvedValue(null);
+    crash("x is not a function");
+    press("Download the game again");
+    expect(await screen.findByText(/can't be reached right now/)).toBeVisible();
+    expect(deleteCache).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
 
-    it("erases after the question, and starts over", async () => {
-      localStorage.setItem("managerMode", "true");
-      crash("x is not a function");
-      press(/^Erase my data/);
-      press("Erase everything");
-      await waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
-      expect(deleteRawDatabases).toHaveBeenCalledOnce();
-      expect(localStorage.getItem("managerMode")).toBeNull();
+  it("promises the Contact page only when the report could be kept", () => {
+    const { unmount } = crash("x is not a function");
+    expect(screen.getByText(/on the Contact page/)).toBeVisible();
+    unmount();
+    const setItem = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
     });
-
-    it("says so when it fails", async () => {
-      deleteRawDatabases.mockRejectedValueOnce(new Error("blocked"));
-      crash("x is not a function");
-      press(/^Erase my data/);
-      press("Erase everything");
-      expect(await screen.findByText(/Not everything could be erased/)).toBeVisible();
-      expect(assign).not.toHaveBeenCalled();
-    });
+    crash("x is not a function");
+    expect(screen.queryByText(/on the Contact page/)).toBeNull();
+    setItem.mockRestore();
   });
 });
