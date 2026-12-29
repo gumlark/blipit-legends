@@ -75,7 +75,7 @@ Every model, picture and recorded movement is listed with its source and license
 
 The model files weight each piece of clothing on its own, so pieces that touch would pass through each other in a swing or on a bigger build. `sewTogether` (`renderer/characters/sewing.ts`) fixes that once, while the models load: the neckband, the undershirt and the arm inside the sleeve take the bone weights and build shapes of the shirt beside them. A bigger build hardly widens the shirt's opening, because the neck doesn't grow with it. `withoutShoulders` leaves out the skin that a shirt always covers. A new part that lies on or under the shirt belongs there too.
 
-What changes a player's outline, in this order: the build shapes in the model files (`heavy`, `lean`, `power`), then the widths per limb in `frame.ts`, then the bones. The physics bodies in the engine never change how clothes look. After changing any of these, run `bodyOutline.test.ts -u`: hands and bats keep clear of the outline it writes.
+What changes a player's outline, in this order: the build shapes in the model files (`heavy`, `lean`, `power`), then the widths per limb in `frame.ts`, then the bones. The physics bodies in the engine never change how clothes look. After changing any of these, run `characters/bodyOutline.test.ts -u`: hands and bats keep clear of the outline it writes.
 
 ### Fan clothing
 
