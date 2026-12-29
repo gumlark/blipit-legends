@@ -21,6 +21,12 @@ const PageChange: React.FunctionComponent = () => {
     if (shown.current === pathname) return;
     setTitle("");
     let looks = 0;
+    let hasActed = false;
+    const act = () => {
+      hasActed = true;
+    };
+    document.addEventListener("pointerdown", act, true);
+    document.addEventListener("keydown", act, true);
     const settled = setInterval(() => {
       looks++;
       const isLost = !document.activeElement || document.activeElement === document.body;
@@ -30,8 +36,9 @@ const PageChange: React.FunctionComponent = () => {
       if (isLost && !heading && !inGame && looks < MAX_LOOKS) return;
       clearInterval(settled);
       shown.current = pathname;
-      // In a game, a manager question takes the focus only while nothing else has it.
-      if (!isLost || !heading || inGame) {
+      // In a game, a manager question takes the focus only while nothing else has it. And whatever
+      // somebody pressed on the new page already may be about to move the focus itself.
+      if (!isLost || !heading || inGame || hasActed) {
         setTitle(document.title);
         return;
       }
@@ -40,7 +47,11 @@ const PageChange: React.FunctionComponent = () => {
       heading.style.outline = "none";
       heading.focus({ preventScroll: true });
     }, SETTLE_MS);
-    return () => clearInterval(settled);
+    return () => {
+      clearInterval(settled);
+      document.removeEventListener("pointerdown", act, true);
+      document.removeEventListener("keydown", act, true);
+    };
   }, [pathname]);
   return <SrOnly aria-live="polite">{title}</SrOnly>;
 };
