@@ -5,7 +5,7 @@ import type { PlayEvent } from "@feat/gameplay/context/index";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
+import { gameBeforePickoffs, startEngineGame } from "@test/helpers/engine";
 
 import { TICKS_PER_SECOND } from "./constants";
 import { project } from "./project";
@@ -131,10 +131,12 @@ it("keeps the same hitter through first, the turn, the throw back and the call a
 }, 45000);
 
 it("keeps the runner on the recorded return to first without another pitch", () => {
-  const game = startEngineGame(1);
-  for (let i = 0; i < 51; i++) game.pitch();
+  const game = gameBeforePickoffs(
+    ([{ pickoff }]) => pickoff.base === 1 && pickoff.result === "return",
+  );
+  game.pitch();
   const event = game.events().at(-1)!;
-  if (event.kind !== "pickoff") throw Error("Expected the full-count pickoff");
+  if (event.kind !== "pickoff") throw Error("Expected a pickoff");
   const { pickoff } = event;
   expect(pickoff).toMatchObject({ base: 1, result: "return" });
   const { at, script, release } = live(event);

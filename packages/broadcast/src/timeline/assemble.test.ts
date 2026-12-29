@@ -13,7 +13,6 @@ import {
   turnBy,
 } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
@@ -87,9 +86,7 @@ const plantedDrift = (pitcher: ActorTrack, until: number): number => {
 };
 
 it("turns before walking back up the mound and plants both feet before taking the sign", async () => {
-  const [first, next] = recordedGame(42, 2, await loadGameEngine()).filter(
-    (e) => e.kind === "pitch",
-  );
+  const [first, next] = (await recordedGame(42, 12)).filter((e) => e.kind === "pitch");
   const options = { pacing: "realistic" as const, movement: currentMovement };
   const stage = stageAfter(buildPlayScript(first, { ...options, stage: null }));
   const script = buildPlayScript(next, { ...options, stage });
@@ -130,9 +127,7 @@ it.each([
 ] as const)(
   "keeps the return catch through the turn to walk back (%s, %i cm)",
   async (side, heightCm) => {
-    const [first, next] = recordedGame(42, 2, await loadGameEngine()).filter(
-      (e) => e.kind === "pitch",
-    );
+    const [first, next] = (await recordedGame(42, 12)).filter((e) => e.kind === "pitch");
     const id = first.pitcherId!;
     const show = (pitch: typeof first, stage: ReturnType<typeof stageAfter> | null) =>
       buildPlayScript(
