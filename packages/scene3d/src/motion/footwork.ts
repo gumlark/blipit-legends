@@ -157,11 +157,37 @@ const pairsOf = (work: Footwork): number =>
     Math.max(1, Math.floor((work.seconds ?? Infinity) / QUICKEST)),
   );
 
-/** A foot already in the air lands first; one that ends in the air leaves last; else the inside. */
-const leftGoesFirst = ({ before, after, turn }: Footwork): boolean => {
+/** Farther to one side than this, metres, and the foot on that side has to go first. */
+const SIDEWAYS = 0.2;
+/** Metres both feet have to go to the left, as the hips face at the start. */
+const leftward = ({ before, after, turn, travel = STILL }: Footwork): number => {
+  const [x, z] = [0, 2].map(
+    (axis) =>
+      (["l", "r"] as const).reduce(
+        (sum, side) =>
+          sum +
+          spin(placedFoot(after, side).ball, turn)[axis] -
+          placedFoot(before, side).ball[axis],
+        0,
+      ) /
+        2 +
+      travel[axis / 2],
+  );
+  const facing = before.pelvisRot[0];
+  return x * Math.cos(facing) - z * Math.sin(facing);
+};
+
+/**
+ * A foot already in the air lands first. Then the foot on the side they are going to, or the legs
+ * would cross; then one that ends in the air leaves last; else the inside.
+ */
+const leftGoesFirst = (work: Footwork): boolean => {
+  const { before, after, turn } = work;
   const height = (pose: BodyPose) => solePoint(pose, "l")[1] - solePoint(pose, "r")[1];
   const [was, will] = [height(before), height(after)];
   if (Math.abs(was) > AIRBORNE) return was > 0;
+  const aside = leftward(work);
+  if (!work.running && Math.abs(turn) < ALIGNED && Math.abs(aside) > SIDEWAYS) return aside > 0;
   if (Math.abs(will) > AIRBORNE) return will < 0;
   return turn + wrap(after.pelvisRot[0] - before.pelvisRot[0]) >= 0;
 };
