@@ -404,6 +404,10 @@ export const createCharacter = (
       const beard = swings.beard?.update(carry, gradually) ?? false;
       return (swings.hair?.update(carry, gradually) ?? false) || beard;
     },
+    hangHair: (carry) => {
+      swings.beard?.hang(carry);
+      swings.hair?.hang(carry);
+    },
     setBall: (hand, share, grip) => rig.holdBall(hand, share, grip),
     setDirt: ({ worn, hip, chest }) => {
       dirt.value.set(worn, hip, chest);

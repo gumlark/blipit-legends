@@ -86,6 +86,8 @@ const STEP = 1 / 90;
 /** After a longer gap or a jump, hair hangs as if nothing had happened. */
 const GAP = 0.35;
 const JUMP = 1.2;
+/** Seconds in which hair that isn't asked to swing any more comes to hang; longer than a gap. */
+const DROPS = 0.4;
 /** Coarser steps do for hair that nobody saw fall. */
 const SETTLING = { steps: 45, step: 1 / 45 };
 /** Metres a second, about the head. */
@@ -105,6 +107,8 @@ const CALM = 8;
 
 interface Link {
   bone: Bone;
+  /** The bone while the hair hangs still. */
+  hangs: Matrix4;
   rest: Vector3;
   long: number;
   /** Per second squared. */
@@ -160,6 +164,8 @@ export class HairSwing {
   private fresh = true;
   /** It hung still and goes on from there, instead of starting anew. */
   private takenUp = false;
+  /** When it was let down, as the time of a picture; null while it swings. */
+  private let: { from: number; at: number } | "hangs" | null = "hangs";
   private readonly sway: Sway;
   private readonly off: number;
   private readonly ahead: boolean;
@@ -194,6 +200,7 @@ export class HairSwing {
         const down = links.length > 2 ? i / (links.length - 2) : 1;
         return {
           bone,
+          hangs: bone.matrix.clone(),
           rest: new Vector3(...rest),
           long: new Vector3(...rest).distanceTo(point.set(...links[i])),
           shape: sway.shape[0] + (sway.shape[1] - sway.shape[0]) * down,
@@ -216,6 +223,7 @@ export class HairSwing {
    */
   update(carry: BatCarry, gradually = false): boolean {
     if (this.chains.length === 0) return false;
+    this.let = null;
     const { last, now, posed } = this;
     this.object.updateWorldMatrix(true, false);
     this.head.updateWorldMatrix(true, false);
@@ -270,6 +278,23 @@ export class HairSwing {
     last.turn.copy(posed.turn);
     this.pose();
     return this.chains.some(({ links }) => links.some(({ speed }) => speed.length() > RESTS));
+  }
+
+  /** Lets the hair down for as long as nobody looks closely. That costs next to nothing. */
+  hang({ time }: BatCarry): void {
+    if (this.let === "hangs") return;
+    // A replay goes back in time.
+    const { from, at } = this.let && time >= this.let.at ? this.let : { from: time, at: time };
+    const left = DROPS - (at - from);
+    const share = left > time - at ? (time - at) / left : 1;
+    for (const { links } of this.chains)
+      for (const { bone, hangs } of links) {
+        bone.matrix.elements.forEach((value, i, all) => {
+          all[i] = value + (hangs.elements[i] - value) * share;
+        });
+        bone.matrixWorldNeedsUpdate = true;
+      }
+    this.let = share === 1 ? "hangs" : { from, at: time };
   }
 
   private place(rest: Vector3, out: Vector3): Vector3 {
