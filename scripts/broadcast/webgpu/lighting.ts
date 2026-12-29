@@ -33,7 +33,7 @@ export function environment(scene: Scene, capture: Capture) {
     last = undefined;
   }
   return {
-    settle(light: Light) {
+    settle(light: Light, ambient: number) {
       if (last === light) return;
       clear();
       const a = ATMOSPHERES[light];
@@ -68,7 +68,7 @@ export function environment(scene: Scene, capture: Capture) {
       } finally {
         scene.remove(dome);
         scene.environment = current?.texture ?? null;
-        scene.environmentIntensity = a.environment;
+        scene.environmentIntensity = ambient;
         first?.dispose();
       }
     },

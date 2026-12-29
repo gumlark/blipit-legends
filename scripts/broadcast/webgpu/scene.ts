@@ -1,6 +1,8 @@
 import { teamLooks } from "../../../packages/broadcast/src/renderer/scene/teamLooks";
 import { BAG_HALF, FIRST } from "@blipit/scene3d/field/geometry";
 import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
+import { createParkLights } from "@blipit/scene3d/renderer/ballpark/parkLights";
+import type { QualityLevel } from "@blipit/scene3d/renderer/types";
 import { ATMOSPHERES } from "@blipit/scene3d/renderer/ballpark/sky";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import people from "../../../packages/scene3d/src/renderer/characters/people.json";
@@ -10,9 +12,7 @@ import {
   BoxGeometry,
   CircleGeometry,
   Color,
-  DirectionalLight,
   DoubleSide,
-  HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -73,18 +73,6 @@ function dress(mesh: SkinnedMesh) {
   geometry.addGroup(start, index.count - start, material);
 }
 
-// Three writes backend-specific render targets and camera coordinates onto shadows.
-function createKey() {
-  const key = new DirectionalLight();
-  key.castShadow = true;
-  key.shadow.mapSize.setScalar(2048);
-  Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 30 });
-  key.shadow.camera.updateProjectionMatrix();
-  key.shadow.bias = -0.0001;
-  key.shadow.normalBias = 0.003;
-  return key;
-}
-
 export async function loadAssets() {
   const loader = new TextureLoader();
   const [library, grassPhoto, dirtPhoto] = await Promise.all([
@@ -104,7 +92,6 @@ export function createScene(
   sewnBall?: typeof import("./sewnBall").sewnBall,
 ) {
   const scene = new Scene();
-  const key = createKey();
   const { library, grassPhoto, dirtPhoto } = assets;
   const grass = grassPhoto.clone(),
     dirt = dirtPhoto.clone();
@@ -174,15 +161,19 @@ export function createScene(
   }
   turf.receiveShadow = clay.receiveShadow = bag.receiveShadow = true;
   bag.castShadow = true;
-  const sky = new HemisphereLight();
-  const bounce = new HemisphereLight(0);
-  const fill = new DirectionalLight("#eaf0ff", 1.5);
-  const back = new DirectionalLight("#eaf0ff", 0.55);
-  fill.position.set(0.4, 0.6, 0.75);
-  back.position.set(0.1, 0.7, -0.8);
-  scene.add(turf, clay, bag, sky, bounce, fill, back, key, key.target);
+  scene.add(turf, clay, bag);
   const probe = environment(scene, capture);
+  let rig: ReturnType<typeof createParkLights> | undefined;
   let settled: string | undefined;
+  function clearLighting() {
+    probe.clear();
+    settled = undefined;
+    if (rig) {
+      scene.remove(rig.group);
+      rig.key.dispose();
+      rig = undefined;
+    }
+  }
   const shade = contacts(scene);
   const landing = sample(fixture, "bounce", 0).ball;
   // A camera-external shade card puts the recorded bounce on a hard shadow boundary.
@@ -195,13 +186,10 @@ export function createScene(
   scene.add(card);
   return {
     scene,
-    resetLight() {
-      probe.clear();
-      settled = undefined;
-    },
+    resetLight: clearLighting,
     dispose() {
+      clearLighting();
       probe.dispose();
-      key.shadow.dispose();
       shade.dispose();
       ballView.dispose();
       for (const player of players) player.dispose();
@@ -219,6 +207,7 @@ export function createScene(
       moment: Moment,
       offset: number,
       close: boolean,
+      quality: QualityLevel,
     ) {
       const { poses, ...facts } = sample(fixture, moment, offset);
       const hop = moment === "bounce";
@@ -233,32 +222,28 @@ export function createScene(
       }
       const a = ATMOSPHERES[light];
 
-      key.target.position.set(x, 0, z);
-      key.position.copy(key.target.position).addScaledVector(a.sun, 15);
-      if (settled !== light) {
+      camera.updateMatrixWorld();
+      const lighting = light + "/" + quality;
+      if (!rig || settled !== lighting) {
+        clearLighting();
+        rig = createParkLights(quality, a);
+        scene.add(rig.group);
         scene.background = new Color(a.horizon);
         scene.fog = new FogExp2(a.fogColor, a.fogDensity);
-        key.shadow.radius = a.floodlights > 0.8 ? 1.8 : 1;
-        key.color.set(a.sunColor);
-        key.intensity = a.sunPower;
-        sky.color.set(a.skyLight);
-        sky.groundColor.set(a.ground);
-        sky.intensity = a.skyFill + 0.9;
-        bounce.groundColor.set(a.bounceColor);
-        bounce.intensity = a.bounce;
-        fill.visible = back.visible = light === "night";
         card.visible = ball.visible = false;
         for (const player of players) player.object.visible = false;
         shade.hide();
-        sky.visible = true;
-        key.castShadow = false;
+        rig.update(camera);
+        rig.key.castShadow = false;
         try {
-          probe.settle(light);
-          settled = light;
+          probe.settle(light, rig.ambient);
+          settled = lighting;
         } finally {
-          key.castShadow = true;
-          sky.visible = false;
+          rig.key.castShadow = true;
+          rig.early.visible = false;
         }
+      } else {
+        rig.update(camera);
       }
       card.visible = hop;
       if (hop) {
@@ -283,6 +268,8 @@ export function createScene(
         ...facts,
         displayedBall: ball.position.toArray(),
         ballScale: ball.scale.x,
+        shadowSize: rig.key.shadow.mapSize.x,
+        shadowSpanM: rig.key.shadow.camera.right * 2,
         glow: ball.material.emissiveIntensity,
         rotation: ball.quaternion.toArray(),
         shutter: ball.material.userData.smear.value.toArray(),

@@ -1,4 +1,5 @@
 import { loadFilm } from "@blipit/scene3d/renderer/finish/filmCurve";
+import type { QualityLevel } from "@blipit/scene3d/renderer/types";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import {
   PMREMGenerator,
@@ -97,12 +98,14 @@ async function main() {
     const moment = select("moment").value as Moment;
     const light = select("light").value as "day" | "night";
     const close = select("lens").value === "detail";
-    const facts = surface.scene.frame(surface.camera, light, moment, offset, close);
+    const quality = select("quality").value as QualityLevel;
+    const facts = surface.scene.frame(surface.camera, light, moment, offset, close, quality);
     surface.renderer.render(surface.scene.scene, surface.camera);
     return {
       ...facts,
       moment,
       lens: select("lens").value,
+      quality,
       light,
       width,
       height,
@@ -233,7 +236,7 @@ async function main() {
     }
   };
   mode.onchange = () => void action(() => choose(mode.value));
-  for (const name of ["moment", "light", "offset", "lens"])
+  for (const name of ["moment", "light", "offset", "lens", "quality"])
     select(name).onchange = () => void action(async () => show(active));
   document.querySelector<HTMLButtonElement>("#run")!.onclick = () => void action(measure);
   document.querySelector<HTMLButtonElement>("#save")!.onclick = () =>
@@ -241,7 +244,8 @@ async function main() {
       const frame = draw(active);
       const link = document.createElement("a");
       link.download =
-        [frame.backend, frame.light, frame.moment, frame.lens, frame.seq, frame.tick].join("-") + ".png";
+        [frame.backend, frame.light, frame.quality, frame.moment, frame.lens, frame.seq, frame.tick]
+          .join("-") + ".png";
       link.href = active.renderer.domElement.toDataURL("image/png");
       link.click();
     });
