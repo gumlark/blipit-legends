@@ -11,9 +11,10 @@ import {
 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 
+import type { Lens } from "./camera.mjs";
 import { comparison, sequence, timing, validate } from "./comparison.mjs";
 import { type Moment, record, sample } from "./fixture";
-import { midfield, type Capture } from "./lighting";
+import { midfield, type Capture, type Light } from "./lighting";
 import { loadAssets, createScene, height, width } from "./scene";
 
 const controls = document.querySelector("fieldset")!;
@@ -84,7 +85,10 @@ async function main() {
     const { initialize, sewnBall, contactNodes } = await import("./gpu");
     const { renderer, backend, adapter, capture } = await initialize(mode, lost);
     try {
-      const scene = createScene(fixture, assets, capture, { ball: sewnBall, contact: contactNodes });
+      const scene = createScene(fixture, assets, capture, {
+        ball: sewnBall,
+        contact: contactNodes,
+      });
       return surface(renderer, backend, scene, adapter);
     } catch (error) {
       void renderer.dispose().catch(console.warn);
@@ -98,8 +102,8 @@ async function main() {
   let requested = "legacy";
   const settings = () => ({
     moment: select("moment").value as Moment,
-    light: select("light").value as "day" | "night",
-    lens: select("lens").value,
+    light: select("light").value as Light,
+    lens: select("lens").value as Lens,
     quality: select("quality").value as QualityLevel,
   });
   function render(surface: Surface, shot: ReturnType<typeof settings>, offset: number) {
@@ -108,7 +112,7 @@ async function main() {
       shot.light,
       shot.moment,
       offset,
-      shot.lens === "detail",
+      shot.lens,
       shot.quality,
     );
     surface.renderer.render(surface.scene.scene, surface.camera);
@@ -225,6 +229,18 @@ async function main() {
     choose.baselineRestored();
     syncControls();
   });
+  const replay = async () => {
+    const id = ++run;
+    const target = active;
+    const shot = settings();
+    status.textContent = "Reviewing one slow-motion pass · " + target.backend;
+    for (const offset of sequence.slice(0, 45)) {
+      await nextFrame();
+      if (id !== run) return;
+      render(target, shot, offset);
+    }
+    if (id === run) show(target);
+  };
   const measure = async () => {
     const id = ++run;
     const target = active;
@@ -274,14 +290,22 @@ async function main() {
   };
   for (const name of ["moment", "light", "offset", "lens", "quality"])
     select(name).onchange = () => void action(async () => show(active));
+  document.querySelector<HTMLButtonElement>("#replay")!.onclick = () => void action(replay);
   document.querySelector<HTMLButtonElement>("#run")!.onclick = () => void action(measure);
   document.querySelector<HTMLButtonElement>("#save")!.onclick = () =>
     void action(async () => {
       const frame = draw(active);
       const link = document.createElement("a");
       link.download =
-        [frame.backend, frame.light, frame.quality, frame.moment, frame.lens, frame.seq, frame.tick]
-          .join("-") + ".png";
+        [
+          frame.backend,
+          frame.light,
+          frame.quality,
+          frame.moment,
+          frame.lens,
+          frame.seq,
+          frame.tick,
+        ].join("-") + ".png";
       link.href = active.renderer.domElement.toDataURL("image/png");
       link.click();
     });

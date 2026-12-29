@@ -7,6 +7,6 @@
     "checkJs": true,
     "resolveJsonModule": true
   },
-  "include": ["*.ts", "comparison.mjs", "contact.mjs", "../../../src/**/*.d.ts"],
+  "include": ["*.ts", "camera.mjs", "comparison.mjs", "contact.mjs", "../../../src/**/*.d.ts"],
   "exclude": []
 }

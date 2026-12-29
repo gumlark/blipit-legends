@@ -67,7 +67,7 @@ const flatGeometry = (): BufferGeometry => {
   return new ShapeGeometry(outline).rotateX(-Math.PI / 2);
 };
 
-const moundGeometry = (): BufferGeometry => {
+export const moundGeometry = (): BufferGeometry => {
   const positions: number[] = [0, groundHeight(0, MOUND_CENTRE_Z), MOUND_CENTRE_Z];
   const index: number[] = [];
   for (let r = 1; r <= RINGS; r++) {
@@ -182,7 +182,7 @@ vDirt = dirt;
 };
 
 /** First, second, third, home and the pitching rubber. */
-const basesGeometry = (): BufferGeometry => {
+export const basesGeometry = (): BufferGeometry => {
   const b = new MeshBuilder();
   const white = "#e9e6df";
   BASES.forEach(([x, z], i) => {

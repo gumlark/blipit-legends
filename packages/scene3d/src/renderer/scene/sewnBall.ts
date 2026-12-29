@@ -17,8 +17,8 @@ import {
   min,
   mix,
   normalGeometry,
-  normalViewGeometry,
   normalize,
+  normalViewGeometry,
   positionView,
   positionViewDirection,
   sign,
@@ -57,7 +57,10 @@ function bumped(height: Scalar, felt: Scalar) {
   const r1 = cross(dy, n);
   const r2 = cross(n, dx);
   const det = dot(dx, r1);
-  const slope = r1.mul(dFdx(height)).add(r2.mul(dFdy(height))).mul(sign(det));
+  const slope = r1
+    .mul(dFdx(height))
+    .add(r2.mul(dFdy(height)))
+    .mul(sign(det));
   const raised = normalize(n.mul(max(abs(det), 1e-16)).sub(slope));
   return normalize(mix(n, raised, felt));
 }
@@ -84,9 +87,12 @@ export function sewnBall() {
   const side = abs(seam.y);
   const along = fract(seam.x.add(side.mul(5.5))).sub(0.5);
   const stitch = within(-0.24, 0.24, along, max(width.x, 0.12));
-  const thread = mix(stitch, 0.48, smoothstep(0.5, 1.2, width.x))
-    .mul(within(0.012, 0.118, side, width.y));
-  const grainShade = smoothstep(-0.1, 0.5, grain(cover.mul(1.7))).mul(0.025).oneMinus();
+  const thread = mix(stitch, 0.48, smoothstep(0.5, 1.2, width.x)).mul(
+    within(0.012, 0.118, side, width.y),
+  );
+  const grainShade = smoothstep(-0.1, 0.5, grain(cover.mul(1.7)))
+    .mul(0.025)
+    .oneMinus();
   const groove = within(-0.012, 0.012, seam.y, max(width.y, 0.012));
   const dirt = within(-0.14, 0.14, seam.y, max(width.y, 0.05));
   const base = materialColor

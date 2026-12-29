@@ -11,7 +11,7 @@ import {
   Vector3,
 } from "three";
 
-export type Light = "day" | "night";
+export type Light = "day" | "sunset" | "night";
 type Probe = { texture: Texture; dispose(): void };
 export type Capture = (scene: Scene) => Probe;
 
@@ -51,7 +51,7 @@ export function environment(scene: Scene, capture: Capture) {
           glow
             .clone()
             .multiplyScalar(
-              light === "day" ? 0.16 * sun ** 6 + 0.35 * sun ** 60 : 0.5 * Math.exp(-7 * y),
+              light !== "night" ? 0.16 * sun ** 6 + 0.35 * sun ** 60 : 0.5 * Math.exp(-7 * y),
             ),
         );
         colors.setXYZ(i, c.r, c.g, c.b);

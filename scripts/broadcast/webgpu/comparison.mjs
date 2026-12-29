@@ -84,7 +84,7 @@ export function comparison(baseline, open, show, wait = () => {}) {
 }
 
 // Same physical tolerances as packages/broadcast/src/regressions/firstBase.test.ts.
-/** @typedef {{incoming?:boolean, gloveGapM?:number, clearanceM?:number, soles?: {edgeM:number, aboveBagM:number}[]}} Contact */
+/** @typedef {{launchGapM?:number, incoming?:boolean, gloveGapM?:number, clearanceM?:number, soles?: {edgeM:number, aboveBagM:number}[]}} Contact */
 /** @param {(moment: "catch" | "force" | "bounce", offset:number) => Contact} read */
 export function validate(read) {
   const caught = read("catch", 0);
