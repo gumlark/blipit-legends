@@ -26,12 +26,28 @@ const things = Object.values(parts).map((part) => new Mesh(part.build(), materia
 
 it("places gloves along both lower shelves without stacking them", () => {
   expect(new Set(gloves.map((g) => Math.sign(g.base[0]))).size).toBe(2);
-  for (const [i, { base, tilt }] of gloves.entries()) {
+  for (const side of [-1, 1]) {
+    const poses = gloves.filter((g) => Math.sign(g.base[0]) === side).map((g) => g.pose);
+    expect(new Set(poses).size).toBeGreaterThan(1);
+  }
+  for (const [i, { base }] of gloves.entries()) {
     expect(base[1]).toBe(1.49);
-    expect(tilt).toBeGreaterThanOrEqual(0.84);
-    expect(tilt).toBeLessThanOrEqual(0.93);
     for (const other of gloves.slice(i + 1))
       expect(new Vector3(...other.base).distanceTo(new Vector3(...base))).toBeGreaterThan(0.31);
+  }
+});
+
+it("keeps the adjacent Oakmont gloves distinct and visible from the booth shelf camera", () => {
+  const eye = new Vector3(23.17, 1.86, 2.85);
+  const pair = gloves.filter(
+    ({ base }) => new Vector3(...base).distanceTo(new Vector3(24.78, 1.61, 4.41)) < 0.3,
+  );
+  expect(pair).toHaveLength(2);
+  expect(pair[0]!.pose).not.toBe(pair[1]!.pose);
+  for (const { base } of pair) {
+    const aim = new Vector3(...base).add(new Vector3(0, 0.08, 0));
+    const ray = new Raycaster(eye, aim.clone().sub(eye).normalize(), 0, eye.distanceTo(aim));
+    expect(ray.intersectObjects(things, false)).toEqual([]);
   }
 });
 

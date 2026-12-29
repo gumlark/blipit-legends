@@ -20,6 +20,21 @@ export function shelfContact(mesh: MeshBuilder, base: Point, radius: number) {
     mesh.quad(at(0, 0.002, 0), point(i + 2), point(i + 1), point(i), "#817d73");
 }
 
+/** Soft contact under the heel and finger pads, fading into the painted board. */
+export function gloveContact(mesh: MeshBuilder, base: Point, yaw: number) {
+  const at = local(base, yaw);
+  const point = (i: number) =>
+    at(0.152 * Math.cos((i * Math.PI) / 6), 0.001, 0.14 * Math.sin((i * Math.PI) / 6));
+  const board = "#d8d5cc";
+  for (let i = 0; i < 12; i += 2)
+    mesh.quad(at(0, 0.001, 0), point(i + 2), point(i + 1), point(i), [
+      "#44382e",
+      board,
+      board,
+      board,
+    ]);
+}
+
 export function benchTowel(mesh: MeshBuilder, base: Point, yaw: number, trim: string) {
   const at = local(base, yaw);
   const fold = (i: number, t: number) =>

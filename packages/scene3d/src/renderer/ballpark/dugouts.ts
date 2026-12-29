@@ -2,7 +2,7 @@ import { PEN, penEnds, penMoundHeight, penPoint, penYaw } from "../../field/bull
 import type { ShelfGlove, TeamLook } from "../types";
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
-import { battingHelmet, benchTowel, shelfContact, towel } from "./dugoutGear";
+import { battingHelmet, benchTowel, gloveContact, shelfContact, towel } from "./dugoutGear";
 import { BULLPEN, DUGOUT, dugoutCentre, offsetPoint, stops, wallAt } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { rowPath } from "./stands";
@@ -43,8 +43,10 @@ const stow = (mid: number, back: number, yaw: number, look: TeamLook, parts: Par
       shelfContact(painted, base, 0.127);
       battingHelmet(painted, base, facing(spot) + (turn - 0.5) * 1.35, look.primary);
     } else {
-      // Keep the long axis along the board, including at the ends of the dugout.
-      parts.gloves?.push({ base, yaw, tilt: 0.84 + turn * 0.09, tone: p(i + 70) });
+      // Stagger adjacent gloves, even when two share the same leather.
+      const pose = choose(["pocket", "wrist", "fingers"] as const, (p(74) + i / 3) % 1);
+      parts.gloves?.push({ base, yaw, pose, tone: p(i + 70) });
+      if (parts.gloves) gloveContact(painted, base, yaw);
     }
     if (p(i + 20) < 0.28) {
       shelfContact(painted, at(spot, shelf, 1.84), 0.138);

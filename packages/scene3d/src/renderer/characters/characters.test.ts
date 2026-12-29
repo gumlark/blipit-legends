@@ -108,9 +108,9 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
-describe("dugout fielding gloves", () => {
+describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, %s out", (pose) => {
   it.each(["ultra", "high", "medium", "low"] as const)(
-    "lays the player model on its side at %s",
+    "rests the player model on both shelves at %s",
     (quality) => {
       const model = assets.levels
         .get(quality === "low" || quality === "medium" ? "mid" : "near")!
@@ -122,13 +122,13 @@ describe("dugout fielding gloves", () => {
         return {
           base: [x, 1.49, z] as const,
           yaw: Math.atan2(-wall.nx, -wall.nz),
-          tilt: team ? 0.84 : 0.93,
+          pose,
           tone: team * 0.8,
         };
       });
       const mesh = shelfGloves(assets, quality, places)!;
       const { geometry, material } = mesh;
-      const { position, color, uv } = geometry.attributes;
+      const { position, color, trim, uv } = geometry.attributes;
       expect(material.normalMap).toBe(assets.textures.kitNormal);
       expect(geometry.index!.count).toBe(model.index.length * places.length);
       expect(geometry.hasAttribute("skinWeight")).toBe(false);
@@ -139,6 +139,10 @@ describe("dugout fielding gloves", () => {
         const bounds = new Box3();
         const support = new Box3();
         const first = team * model.count;
+        const hide = color.array.slice(3 * first, 3 * (first + model.count));
+        const reds = hide.filter((_, i) => i % 3 === 0);
+        expect(Math.min(...reds)).toBeLessThan(Math.max(...reds) * 0.4);
+        expect(trim.getX(first)).not.toEqual(color.getX(first));
         expect(uv.array.slice(2 * first, 2 * (first + model.count))).toEqual(model.uv);
         for (let i = first; i < first + model.count; i++) {
           const point = new Vector3()
@@ -150,9 +154,11 @@ describe("dugout fielding gloves", () => {
         }
         expect(bounds.min.y).toBeCloseTo(0, 5);
         expect(support.max.x - support.min.x).toBeGreaterThan(0.06);
+        expect(support.max.z - support.min.z).toBeGreaterThan(0.06);
         // A cubby has 32 cm of depth and 31 cm between the boards.
         expect(Math.max(-bounds.min.z, bounds.max.z)).toBeLessThan(0.16);
-        expect(bounds.max.y).toBeLessThan(0.31);
+        // Empty gloves sit well below the neighbouring 22 cm helmet crowns.
+        expect(bounds.max.y).toBeLessThan(0.18);
         expect(Math.max(-bounds.min.x, bounds.max.x)).toBeLessThan(0.155);
         expect(bounds.max.x - bounds.min.x).toBeGreaterThan(bounds.max.y);
         const camera = new Vector3().fromArray(
@@ -174,14 +180,15 @@ describe("dugout fielding gloves", () => {
       material.dispose();
     },
   );
-  it("skips a missing equipment model without changing the player library", () => {
-    expect(
-      shelfGloves({ ...assets, levels: new Map() }, "high", [
-        { base: [0, 0, 0], yaw: 0, tilt: 0.84, tone: 0 },
-      ]),
-    ).toBeNull();
-    expect(library.shelfGloves?.([])).toBeNull();
-  });
+});
+
+it("skips a missing equipment model without changing the player library", () => {
+  expect(
+    shelfGloves({ ...assets, levels: new Map() }, "high", [
+      { base: [0, 0, 0], yaw: 0, pose: "pocket", tone: 0 },
+    ]),
+  ).toBeNull();
+  expect(library.shelfGloves?.([])).toBeNull();
 });
 
 describe("shipped models", () => {

@@ -133,7 +133,7 @@ export interface Character {
 export interface ShelfGlove {
   base: readonly [number, number, number];
   yaw: number;
-  tilt: number;
+  pose: "pocket" | "fingers" | "wrist";
   tone: number;
 }
 

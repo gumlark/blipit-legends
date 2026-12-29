@@ -1,10 +1,26 @@
-import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { Color, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { battingHelmet, benchTowel, towel } from "./dugoutGear";
+import { battingHelmet, benchTowel, gloveContact, towel } from "./dugoutGear";
 import { MeshBuilder } from "./meshBuilder";
 
 describe("gear behind the batter", () => {
+  it("fades the contact shadow into the board without a raised rim", () => {
+    const mesh = new MeshBuilder();
+    gloveContact(mesh, [0, 1.49, 0], Math.PI / 4);
+    const geometry = mesh.build();
+    const { position, color, normal } = geometry.attributes;
+    expect(geometry.index!.count / 3).toBe(12);
+    for (let i = 0; i < position.count; i++) {
+      expect(position.getY(i)).toBeCloseTo(1.491, 5);
+      expect(normal.getY(i)).toBeCloseTo(1);
+      const distance = Math.hypot(position.getX(i), position.getZ(i));
+      const paint = new Color().fromBufferAttribute(color, i);
+      if (distance === 0) expect(paint.r).toBeLessThan(0.1);
+      else expect(paint.getHex()).toBe(0xd8d5cc);
+    }
+    geometry.dispose();
+  });
   it("faces the cloth up over the bench and out toward the field below the fold", () => {
     const mesh = new MeshBuilder();
     benchTowel(mesh, [0, 0, 0], 0, "#387489");
