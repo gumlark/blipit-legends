@@ -1,28 +1,40 @@
 import { expect, test } from "@playwright/test";
 
-import { disableAnimations, parkGeometry, pauseGame, skipIntroductions } from "../../utils/helpers";
+import { disableAnimations, loadFixture, parkGeometry, pauseGame } from "../../utils/helpers";
 
-test("Radio scorebug keeps the same park when showing the first runner", async ({ page }) => {
-  // Use the stock clubs, including their real first baserunner. Pause on
-  // occupancy rather than guessing how far playback got after a timeout.
-  await page.addInitScript(() => {
-    localStorage.setItem("gameView", JSON.stringify("classic"));
-    localStorage.setItem("announcementVolume", "0");
-    localStorage.setItem("broadcastSettings", JSON.stringify({ pacing: "fast", captions: false }));
-  });
-  await page.goto("/");
+test("Radio scorebug keeps the park fixed with Turner on first and Jones on second", async ({
+  page,
+}) => {
+  // Use the same saved half-inning as the layout suite. Loading it through
+  // the app exercises the real engine's conversion of the older save.
+  await loadFixture(page, "pr-regression-inning8-save.json", "pr-regression-teams.json");
   await disableAnimations(page);
-  await page.getByTestId("home-new-game-button").click();
-  await page.getByTestId("seed-input").fill("37");
-  await page.getByTestId("play-ball-button").click();
-  await skipIntroductions(page);
-  const bug = page.getByTestId("broadcast-scorebug");
-  const toggle = bug.getByRole("button", { name: "Show runner names" });
-  await expect(toggle).toBeEnabled({ timeout: 60_000 });
   await pauseGame(page);
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const stage = page.locator('[data-engine="new"]').getByTestId("broadcast-stage");
+  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
+  const bug = stage.getByTestId("broadcast-scorebug");
+  const field = stage.getByTestId("field-view");
+  const toggle = bug.getByRole("button", { name: "Show runner names" });
+  await expect(bug.getByTestId("bug-inning")).toHaveText("8");
+  await expect(bug.getByTestId("bug-score-0")).toHaveText("3");
+  await expect(bug.getByTestId("bug-score-1")).toHaveText("4");
+  await expect(bug.getByTestId("bug-count")).toHaveText("0-0");
+  await expect(bug.getByTestId("bug-outs")).toHaveAttribute("data-outs", "1");
+  const runners = "Yogi Turner on first, Carlos Jones on second";
+  await expect(bug).toContainText(runners);
   await expect(bug.getByTestId("bug-base-1")).toHaveAttribute("data-occupied", "true");
-  const field = page.getByTestId("field-view");
+  await expect(bug.getByTestId("bug-base-2")).toHaveAttribute("data-occupied", "true");
+  await expect(bug.getByTestId("bug-base-3")).toHaveAttribute("data-occupied", "false");
+  await expect(field.locator('[data-marker="runner"]')).toHaveCount(2);
+  await expect(field.getByRole("img", { name: runners })).toBeVisible();
+  for (const base of ["first", "second"]) {
+    await expect(field.locator(`[data-marker="runner"][data-on-base="${base}"]`)).toBeVisible();
+  }
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page
+    .locator("main")
+    .first()
+    .evaluate((main) => main.scrollTo(0, 0));
   const parked = await parkGeometry(field);
   const names = bug.getByTestId("bug-runners");
   await expect(names).toBeHidden();
@@ -30,7 +42,7 @@ test("Radio scorebug keeps the same park when showing the first runner", async (
 
   if (test.info().project.use.hasTouch) await toggle.tap();
   else await toggle.press("Enter");
-  await expect(names).toContainText("Santos");
+  await expect(names.getByRole("listitem")).toHaveText([/^1st\s*Turner$/, /^2nd\s*Jones$/]);
   await expect(names).toBeInViewport({ ratio: 1 });
   expect(await parkGeometry(field)).toEqual(parked);
   // The names extend outside the scoreboard's own bounding box.
