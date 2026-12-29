@@ -1,5 +1,5 @@
 import { Group, PerspectiveCamera } from "three";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_PLAYERS, UniformScene } from "./UniformScene";
 
@@ -19,6 +19,7 @@ vi.mock("three", async (importOriginal) => {
 });
 
 const dressed = vi.hoisted(() => vi.fn());
+const swing = vi.hoisted(() => vi.fn((_carry: { time: number; pace: number }) => false));
 vi.mock("./characters", () => ({
   loadCharacterLibrary: vi.fn(async () => ({
     welcome: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock("./characters", () => ({
         setDistance: vi.fn(),
         applyPose: vi.fn(),
         setBat: vi.fn(),
+        swing,
         dispose: vi.fn(),
       };
     },
@@ -127,6 +129,98 @@ describe("UniformScene shots", () => {
     expect(inside.camera.position.z).toBeGreaterThan(near);
     scene.frameOn("face");
     expect(inside.stands[0].rotation.y).toBeCloseTo(facing);
+    scene.dispose();
+  });
+});
+
+describe("UniformScene turns", () => {
+  const team = {
+    colors: { primary: "#000000", secondary: "#ffffff" },
+    abbreviation: "ABC",
+    logo: { id: "team", name: "Team", city: "City" },
+  };
+  let frames: ((now: number) => void)[];
+  let now: number;
+  /** Draws one picture, and says whether there was one to draw. */
+  const next = (passed = 16): boolean => {
+    now += passed;
+    const [draw] = frames.splice(0, 1);
+    draw?.(now);
+    return !!draw;
+  };
+  const open = async () => {
+    const abort = new AbortController();
+    const canvas = document.createElement("canvas");
+    const scene = await UniformScene.create(canvas, "/", abort.signal, vi.fn());
+    await scene.dress(team, [SAMPLE_PLAYERS[0]]);
+    const [stand] = (scene as unknown as { stands: Group[] }).stands;
+    next();
+    swing.mockClear();
+    return { scene, stand, from: stand.rotation.y };
+  };
+
+  beforeEach(() => {
+    frames = [];
+    now = 1000;
+    vi.stubGlobal("requestAnimationFrame", (draw: (now: number) => void) => frames.push(draw));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    swing.mockReset().mockReturnValue(false);
+  });
+
+  it("lets hair swing on after a turn, and draws nothing more once it rests", async () => {
+    const { scene, stand, from } = await open();
+    expect(next()).toBe(false);
+    swing.mockReturnValue(true);
+    scene.turn(0.1);
+    for (let i = 0; i < 40; i++) expect(next()).toBe(true);
+    expect(stand.rotation.y).toBeCloseTo(from + 0.1);
+    const times = swing.mock.calls.map(([{ time }]) => time);
+    times.slice(1).forEach((time, i) => expect(time - times[i]).toBeCloseTo(0.016, 5));
+    swing.mockReturnValue(false);
+    next();
+    expect(next()).toBe(false);
+    // Long after, hair goes on from where it was, without a jump in time.
+    now += 60_000;
+    swing.mockClear();
+    scene.turn(0.2);
+    next();
+    expect(swing.mock.calls[0][0].time - times.at(-1)!).toBeLessThan(0.1);
+    scene.dispose();
+  });
+
+  it("turns somebody quickly for a tap on a button, but not in one jump", async () => {
+    const { scene, stand, from } = await open();
+    scene.turn(Math.PI / 4);
+    next();
+    expect(stand.rotation.y - from).toBeGreaterThan(0);
+    expect(stand.rotation.y - from).toBeLessThan(0.7);
+    for (let i = 0; i < 12; i++) next();
+    expect(stand.rotation.y).toBeCloseTo(from + Math.PI / 4);
+    expect(next()).toBe(false);
+    scene.dispose();
+  });
+
+  it("gives up on hair that never rests, and still ends up facing the right way", async () => {
+    const { scene, stand, from } = await open();
+    swing.mockReturnValue(true);
+    scene.turn(3);
+    next(5000);
+    expect(stand.rotation.y).toBeCloseTo(from + 3);
+    expect(next()).toBe(false);
+    scene.dispose();
+  });
+
+  it("turns at once for whoever wants less motion", async () => {
+    const { scene, stand, from } = await open();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    scene.turn(1);
+    next();
+    expect(stand.rotation.y).toBeCloseTo(from + 1);
+    expect(next()).toBe(false);
     scene.dispose();
   });
 });

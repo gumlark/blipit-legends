@@ -1,4 +1,4 @@
-import type { PlayerLook, TeamRecord } from "@blipit/league";
+import type { PlayerFeatures, PlayerLook, TeamRecord } from "@blipit/league";
 import type {
   BufferGeometry,
   Camera,
@@ -44,6 +44,8 @@ export interface CharacterSpec {
   crew?: readonly string[];
   /** Only here while things are made ready; not worth fetching a face for. */
   passing?: boolean;
+  /** Hair and beard to make ready with them, in place of what is saved with a player. */
+  features?: PlayerFeatures;
   kind: "player" | "umpire" | "coach";
   /** Size and build; an average athlete when left out. */
   physique?: Physique;
@@ -121,6 +123,11 @@ export interface Character {
   ): void;
   /** Lays the fingers of a hand on a ball, as far as `share` says. Call after `setBat`. */
   setBall?(hand: "l" | "r", share: number, grip?: PitchGrip): void;
+  /**
+   * Lets long hair and beards swing on to this moment. Call once the pose and place are set.
+   * Says whether they still move.
+   */
+  swing?(carry: BatCarry): boolean;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */
@@ -147,6 +154,11 @@ export interface CharacterLibrary {
   create(spec: CharacterSpec): Character;
   /** Gets people ready who weren't in the rosters: their saved looks, if any, and their faces. */
   welcome(people: readonly { id: string; look?: PlayerLook }[]): Promise<void>;
+  /**
+   * Goes on with work that takes longer than one picture, for that many milliseconds. Nobody has
+   * their single hairs before. Returns whether there is more to do.
+   */
+  tend?(milliseconds: number): boolean;
   /** Change caps, gloves and gear without rebuilding the body. */
   dispose(): void;
 }

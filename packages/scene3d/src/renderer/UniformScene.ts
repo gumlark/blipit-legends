@@ -75,6 +75,13 @@ const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number; yaw?:
 const FIELD_OF_VIEW = 20;
 /** Metres of height in the picture for every metre of distance. */
 const VIEW = 2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+/** Seconds, and the longest that hair misses while the picture stands still. */
+const FRAME = 1 / 60;
+const LONGEST = 1 / 15;
+/** Milliseconds after which nobody waits any longer for hair to come to rest. */
+const SWINGS_ON = 2500;
+/** Radians a second. Faster than a finger, but a tap on a button turns somebody, not a jump. */
+const TURNS = 9;
 const SKY = "#a9c3d6";
 const GRASS = "#5d8344";
 
@@ -111,6 +118,13 @@ export class UniformScene {
   private turned = 0;
   private shot: UniformShot | undefined;
   private frame = 0;
+  /** What time it is for hair, which stands still while nobody turns. */
+  private clock = 0;
+  private drawnAt = 0;
+  /** Until when hair may swing on. */
+  private restless = 0;
+  /** How far they are on their way to `turned`. */
+  private shown = 0;
 
   private constructor(
     private readonly renderer: WebGLRenderer,
@@ -197,19 +211,24 @@ export class UniformScene {
             side,
           );
       character.setDistance(4);
+      this.library.tend?.(Infinity);
       character.applyPose(solvePose(pose, REST_SKELETON));
       character.setBat(pose.batDir);
       this.stands[i].position.x = this.places[i].x;
       this.stands[i].add(character.object);
       return character;
     });
+    this.stand();
     this.aim();
     this.draw();
   }
 
   /** Turns everybody on the spot, in radians. */
   turn(angle: number): void {
+    if (angle === this.turned) return;
     this.turned = angle;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) this.stand();
+    else this.restless = performance.now() + SWINGS_ON;
     this.draw();
   }
 
@@ -217,6 +236,7 @@ export class UniformScene {
   frameOn(shot: UniformShot | undefined): void {
     if (shot === this.shot) return;
     this.shot = shot;
+    this.stand();
     this.aim();
     this.draw();
   }
@@ -265,13 +285,46 @@ export class UniformScene {
     camera.updateProjectionMatrix();
   }
 
+  private place(): void {
+    const aside = this.places.length === 1 && this.shot ? (SHOTS[this.shot].yaw ?? 0) : 0;
+    this.places.forEach(({ yaw }, i) => (this.stands[i].rotation.y = yaw + aside + this.shown));
+  }
+
+  /** Everybody stands there at once, with hair that hangs still. */
+  private stand(): void {
+    this.shown = this.turned;
+    this.restless = 0;
+    this.place();
+    // After a long gap hair starts anew.
+    for (const later of [1, FRAME]) this.swing(later);
+  }
+
+  /** Whether anybody's hair still moves. */
+  private swing(seconds: number): boolean {
+    this.clock += seconds;
+    const carry = { time: this.clock, pace: 0 };
+    return this.cast.map((character) => character.swing?.(carry)).includes(true);
+  }
+
+  /** Turns everybody further, and says whether there is more to come. */
+  private turnOn(now: number): boolean {
+    const passed = Math.min(LONGEST, Math.max(FRAME / 2, (now - this.drawnAt) / 1000));
+    const left = this.turned - this.shown;
+    this.shown += Math.sign(left) * Math.min(Math.abs(left), TURNS * passed);
+    this.place();
+    return this.swing(passed) || this.shown !== this.turned;
+  }
+
   private draw(): void {
     if (this.frame) return;
-    this.frame = requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
-      const aside = this.places.length === 1 && this.shot ? (SHOTS[this.shot].yaw ?? 0) : 0;
-      this.places.forEach(({ yaw }, i) => (this.stands[i].rotation.y = yaw + aside + this.turned));
+      const moves = now < this.restless && this.turnOn(now);
+      this.drawnAt = now;
+      // Too slow a device, or a tab that was out of sight.
+      if (!moves && this.shown !== this.turned) this.stand();
       this.renderer.render(this.scene, this.camera);
+      if (moves) this.draw();
     });
   }
 

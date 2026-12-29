@@ -2,6 +2,7 @@ import type { Character, LoadCharacterLibrary } from "../types";
 import { disposeAssets, loadCharacterAssets } from "./assets";
 import { Casting, type Look, VETERAN_FACES } from "./casting";
 import { createCharacter } from "./character";
+import { Barber } from "./features/growing";
 import { disposeHair } from "./features/hairMaterial";
 import { PaintedFaces } from "./features/paintedFaces";
 import { createIdentity } from "./identity";
@@ -25,6 +26,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
   const assets = await loadCharacterAssets({ ...options, faces: first });
   const cast = new Set<Character>();
   const painted = new PaintedFaces();
+  const barber = new Barber();
   const teamMarks = new TeamMarks(options);
   let open = true;
 
@@ -54,13 +56,14 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
   return {
     shelfGloves: (places) => shelfGloves(assets, options.quality, places),
     create: (spec) => {
-      const look = casting.lookOf(spec);
+      const known = casting.lookOf(spec);
+      const look = spec.features ? { ...known, features: spec.features } : known;
       const own = assets.faces.has(look.face);
       if (!own && !spec.passing) void fetchLater([look.face]);
       const identity = createIdentity(spec, own ? look : borrow(look));
       const character = createCharacter(
         assets,
-        { spec, identity, team: teamMarks.of(spec.look), painted },
+        { spec, identity, team: teamMarks.of(spec.look), painted, barber },
         options.quality,
       );
       if (!own) character.outdated = () => assets.faces.has(look.face);
@@ -72,6 +75,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       };
       return character;
     },
+    tend: (milliseconds) => barber.tend(milliseconds),
     welcome: async (people) => {
       for (const { id, look } of people) if (look) casting.remember(id, look);
       await assets.fetchFaces(facesOf(people.map(({ id }) => id)));
