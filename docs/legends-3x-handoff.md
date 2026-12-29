@@ -48,7 +48,7 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 4. Bat on ball in the shared world (18.37), then one new play per release: a ball off a base (18.42), a comebacker off the pitcher (18.43), a throw that hits a runner (18.44).
 5. Later: walls (18.45), mitts, tags and bodies (18.46), players as Rapier characters (18.47), nets and flags (13.52).
 
-For later or as research: jointed players (18.48), dirt that reacts (13.53), the fans' own world (13.54), a funky home run derby (27.18). The Rapier skill and its reviewer are in PR 686 (22.29).
+For later or as research: jointed players (18.48), dirt that reacts (13.53), the fans' own world (13.54), a funky home run derby (27.18). The Rapier skill and its reviewer are in (22.29, PR 686), with corrections in PR 687.
 
 **Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17), fewer Home buttons (24.10).
 

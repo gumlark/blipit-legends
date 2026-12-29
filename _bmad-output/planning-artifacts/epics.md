@@ -1513,7 +1513,7 @@ The owner asked on 2026-12-29 whether Rapier's work can move to a worker. Today 
 
 The owner asked for it on 2026-12-29: another ball should be simple. Today sizes, weights, bounce and friction sit in the code that uses them.
 
-- **Done when:** A ball, a bat, a base, a wall, grass and dirt are each defined once, with their physical values, and any number of them can be made from that, in one world or in several. Bounce and friction of ball and surface are multiplied, and a test fails if a new surface forgets to ask Rapier for that, because Rapier averages them by default. The definitions know nothing about baseball's rules. With the baseball's definition, games come out as before. A kickball or a bowling ball needs only another definition and a 3D model, and no change to the code for bat, walls or ground.
+- **Done when:** A ball, a bat, a base, a wall, grass and dirt are each defined once, with their physical values, and any number of them can be made from that, in one world or in several. Bounce and friction of ball and surface are multiplied, and a test fails if a new surface forgets to ask Rapier for that, because Rapier averages them by default. The world, the definitions, the air and the making of bodies sit in a package of their own that knows nothing about baseball, and the rules of the game build on it. It can move to the studio's shared packages later (owner, 2026-12-29); nothing moves now. With the baseball's definition, games come out as before. A kickball or a bowling ball needs only another definition and a 3D model, and no change to the code for bat, walls or ground.
 - **To settle in 18.36:** A bounce that gets weaker with speed, which one number can't describe.
 - **Depends on:** Nothing unfinished. **Owner:** Switch to the new engine
 
@@ -1531,7 +1531,7 @@ The step that swaps, if the trial (18.36) goes well and the owner says yes to wh
 
 - **Done when:** Rapier moves pitches, hits and throws, and the formulas it replaces are gone. Fielders and runners judge the ball by the same path, and a new touch changes it for all of them. 10,000 games against the old code show no shift that wasn't expected, before leagues in progress move over. `ENGINE_VERSION` goes up. A skipped game takes no longer than the owner accepted. It is a release of its own, and the old code stays for one release as the way back.
 - **If the answer is no:** Rapier still finds every touch, and this story is closed.
-- **Depends on:** 18.36 and the owner's yes, 26.1, 18.37. **Owner:** Switch to the new engine
+- **Depends on:** 18.36 and the owner's yes, 26.1. It comes before 18.37, and whichever is built first makes the world that lasts a game. **Owner:** Switch to the new engine
 
 ### Story 18.42: A ball that hits a base
 
@@ -1581,6 +1581,7 @@ The owner's wish of 2026-12-29. Rapier's character controller moves one body at 
 
 A question, not a promise. The owner asked for it on 2026-12-29: bodies made of joints with limits and motors, which follow today's movements.
 
+- **Clothing belongs to it:** A jersey and trousers rest on simple bone and muscle shapes made from the player's own size, instead of on guessed distances. One player first, because of phones.
 - **Done when:** One batter's swing is shown next to today's. A short report says whether it looks at least as natural, what it costs with everybody on the field, whether it is stable at 50 steps a second, whether skipped games need it, and whether it is equal on every device. An earlier measurement: 13 such bodies took about 0.3 s for a play of 6 seconds, far too much for skipped games.
 - **Depends on:** 18.36. **Owner:** Make 3D players move naturally, with Switch to the new engine
 
@@ -2336,7 +2337,7 @@ The game works without a connection, but what happens then is never counted.
 Asked for by the owner on 2026-12-29: read all of Rapier's documentation, and make a skill and a persona that uses it.
 
 - **Done when:** `.agents/skills/blipit-rapier-physics` says how Rapier 0.21.0 works, where it surprises and what we measured, each fact marked as documented or measured. Joss, the physics engineer, is one of the reviewers and uses it. An independent review has checked the facts against Rapier's own source.
-- **Pull request:** [#686](https://github.com/gumlark/blipit-legends/pull/686)
+- **Pull request:** [#686](https://github.com/gumlark/blipit-legends/pull/686), corrections in [#687](https://github.com/gumlark/blipit-legends/pull/687)
 - **Owner:** Switch to the new engine
 
 ## Epic 23: Later, once the current work is in

@@ -1567,7 +1567,7 @@ development_status:
   22-29-a-rapier-skill-and-a-physics-engineer-among-the-reviewers:
     status: in-progress
     priority: P2
-    description: "Story 22.29: Asked for by the owner on 2026-12-29. PR 686, reviewed at 5004c2e7e: four corrections first"
+    description: "Story 22.29: Asked for by the owner on 2026-12-29. PR 686 is merged. Corrections in PR 687, reviewed at 09f65c2fe: approved"
 
   epic-22-retrospective:
     status: optional
