@@ -1,4 +1,4 @@
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 
 import { focusRing } from "../shared.styles";
 
@@ -8,7 +8,7 @@ export const List = styled.ul`
   list-style: none;
 `;
 
-const row = css`
+export const ActionRow = styled.button`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
@@ -19,10 +19,6 @@ const row = css`
   svg {
     flex-shrink: 0;
   }
-`;
-
-export const ActionRow = styled.button`
-  ${row}
   background: transparent;
   border: 0;
   border-radius: ${({ theme }) => theme.radii.lg};
@@ -39,14 +35,6 @@ export const ActionRow = styled.button`
     cursor: default;
   }
   ${focusRing}
-`;
-
-export const ChoiceRow = styled.div`
-  ${row}
-
-  select {
-    max-width: 50%;
-  }
 `;
 
 export const Words = styled.span`

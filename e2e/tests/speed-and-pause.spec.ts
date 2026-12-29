@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import {
   openBroadcastSpeed,
   openClassicPanel,
+  openSettingsPage,
   pauseGame,
   playbackButton,
   resetAppState,
@@ -160,6 +161,7 @@ test.describe("Leaving the page", { tag: "@desktop-only" }, () => {
     await installVoices(page);
     await startGameViaPlayBall(page, { seed: "hidden-tab", pacing: "fast" });
     await openClassicPanel(page, "Broadcast settings");
+    await openSettingsPage(page, "Volumes");
     await page.getByRole("button", { name: "Unmute announcements and PA" }).click();
     await page.getByRole("button", { name: "Close broadcast settings" }).click();
     await expect

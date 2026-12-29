@@ -304,8 +304,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             </SeedHint>
             <SeedHint>
               Before a game, Settings at the top of the page (under More on a small screen) has the
-              volume and your backup. During a game, the gear opens Broadcast settings, with speed
-              and sound, and picture quality on TV.
+              volume and your backup. During a game, the gear under the picture has speed, sound and
+              announcers, and picture quality on TV. Camera is beside it.
             </SeedHint>
           </FieldGroup>
           <FieldGroup>

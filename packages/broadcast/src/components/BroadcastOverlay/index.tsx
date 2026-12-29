@@ -8,10 +8,12 @@ import { useUnsaved } from "@feat/space/useUnsaved";
 
 import type { Unsaved } from "@storage/deviceSpace";
 
+import { usePanelReport } from "../../analytics/usePanelReport";
 import { ANNOUNCERS } from "../../booth/index";
 import type { Highlight } from "../../highlights/bestPlays";
 import { describeHighlight, scorebugThen } from "../../highlights/describe";
 import CallResult from "../CallResult";
+import CameraPanel from "../CameraPanel";
 import EyesBar from "../EyesBar";
 import { eyesName, nextEyes } from "../eyesOptions";
 import EyesPicker from "../EyesPicker";
@@ -34,7 +36,8 @@ import SeatBar from "../SeatBar";
 import SeatCall from "../SeatCall";
 import SeatPicker from "../SeatPicker";
 import { chooseWatching, nextCamera } from "../settings";
-import SettingsPanel from "../SettingsPanel";
+import type { SettingsPage } from "../SettingsPanel";
+import SettingsPanel, { settingsPages } from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
 import SponsorStrip from "../SponsorStrip";
 import StationLogo from "../StationLogo";
@@ -44,9 +47,9 @@ import { useDocumentHidden } from "../useDocumentHidden";
 import { useHasKeyboard } from "../useHasKeyboard";
 import { useIdleControls } from "../useIdleControls";
 import { useReadingArea } from "../useReadingArea";
+import { useSheet } from "../useSheet";
 import { useShortcuts } from "../useShortcuts";
 import ViewActions from "../ViewActions";
-import { watchRow } from "../watchRow";
 import {
   BugSlot,
   Caption,
@@ -150,12 +153,31 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     !replayComing &&
     !expectsPlayOfTheGame &&
     hiddenFinal !== gameKey;
-  const fieldCovered = deciding || panel !== null || showFinal;
+  /** On an upright phone these stand at the bottom of the window, below most of the picture. */
+  const asSheet = panel === "settings" || panel === "camera";
 
   const hasKeyboard = useHasKeyboard();
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const openerRef = React.useRef<Element | null>(null);
   const panelRef = React.useRef<HTMLElement>(null);
+  const isSheet = useSheet(panelRef, overlayRef, asSheet);
+  const fieldCovered = deciding || (panel !== null && !isSheet) || showFinal;
+  usePanelReport(asSheet ? panel : null, settings);
+  /** The second page of the settings that is open. */
+  const [page, setPage] = React.useState<SettingsPage | null>(null);
+  const backRef = React.useRef<HTMLButtonElement>(null);
+  const lastPage = React.useRef(page);
+  React.useLayoutEffect(() => {
+    const left = lastPage.current;
+    lastPage.current = page;
+    // What was pressed is gone, so focus goes to the way back, or back to the row it came from.
+    if (page) backRef.current?.focus({ preventScroll: true });
+    else if (left)
+      panelRef.current
+        ?.querySelector<HTMLElement>(`[data-page="${left}"]`)
+        ?.focus({ preventScroll: true });
+    if (page && panelRef.current) panelRef.current.scrollTop = 0;
+  }, [page]);
   // Opened while this decision waits, so on small stages the panel goes in front of it.
   // Known by its pitch: a substitution changes the decision's candidates, not which one it is.
   const decisionKey = `${state.pitchKey}-${state.pendingDecision?.kind}`;
@@ -168,6 +190,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     if (opening) {
       openerRef.current = document.activeElement;
       setOpenings((count) => count + 1);
+      lastPage.current = null;
+      setPage(null);
     }
     setPanel(panel === name && !covered ? null : name);
     setOpenedOver(deciding ? decisionKey : null);
@@ -255,7 +279,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           ? () => onSettingsChange({ eyes: nextEyes(state, eyes.choice) })
           : seat && (() => seat.onLook(seat.attention() === "play" ? "screen" : "play")),
     f: fullscreen.onToggle,
-    escape: panel ? () => setPanel(null) : (highlights?.onExit ?? null),
+    escape:
+      panel === "settings" && page
+        ? () => setPage(null)
+        : panel
+          ? () => setPanel(null)
+          : (highlights?.onExit ?? null),
   });
 
   const { idle: controlsIdle, dismissed } = useIdleControls(overlayRef, {
@@ -280,33 +309,23 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     picture !== null &&
     !(deciding || panel !== null || showFinal || replaying || autoReplay);
 
-  /** From the list of ways to watch straight on to where from. */
+  /** From the camera menu straight on to where from. */
   const goOnTo = (name: PanelName) => {
     setPanel(name);
     // The list with the focus in it goes away.
     setOpenings((count) => count + 1);
   };
-  const extras = [
-    ...more,
-    ...(!onRadio && pictureProblem === null
-      ? [
-          watchRow({
-            settings,
-            onChange: onSettingsChange,
-            onSeated: () => goOnTo("seat"),
-            onEyes: () => goOnTo("eyes"),
-          }),
-        ]
-      : []),
-  ];
   const titles: Record<PanelName, string> = {
-    settings: "Broadcast settings",
+    settings: page ? settingsPages(hasKeyboard)[page] : "Settings",
+    camera: "Camera",
     seat: "Seat map",
     eyes: "Whose eyes",
     manager: controls ? "Manager" : "Simulation",
     more: "More",
   };
   const panelTitle = panel ? titles[panel] : "";
+  // The site has settings of its own, and a second page closes the whole panel.
+  const panelName = panel === "settings" ? "broadcast settings" : panelTitle.toLowerCase();
 
   const speaking = settings.captions && caption && !floating?.failed;
   const callRef = useReadingArea<HTMLParagraphElement>(
@@ -419,14 +438,31 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           )}
           {panel && (
-            <Panel ref={panelRef} $yields={!inFront} $low={choosingView} aria-label={panelTitle}>
-              <PanelHeader>
+            <Panel
+              ref={panelRef}
+              popover={isSheet ? "manual" : undefined}
+              $yields={!inFront}
+              $low={choosingView}
+              aria-label={panelTitle}
+            >
+              <PanelHeader $stays={asSheet}>
+                {panel === "settings" && page && (
+                  <IconButton
+                    ref={backRef}
+                    type="button"
+                    data-back
+                    onClick={() => setPage(null)}
+                    aria-label="Back to all settings"
+                  >
+                    <Icon name="back" />
+                  </IconButton>
+                )}
                 <h2>{panelTitle}</h2>
                 <IconButton
                   ref={closeRef}
                   type="button"
                   onClick={() => setPanel(null)}
-                  aria-label={`Close ${panelTitle.toLowerCase()}`}
+                  aria-label={`Close ${panelName}`}
                 >
                   <Icon name="close" />
                 </IconButton>
@@ -434,7 +470,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               {panel === "more" && (
                 <>
                   {fullscreen.active && viewDock && <div ref={viewDock} />}
-                  <MorePanel items={extras} onClose={() => setPanel(null)} />
+                  <MorePanel items={more} onClose={() => setPanel(null)} />
                 </>
               )}
               {panel === "seat" && (
@@ -460,7 +496,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   radioMutes={radioMutes}
                   voice={voice}
                   hasKeyboard={hasKeyboard}
+                  page={page}
+                  onPage={setPage}
                 />
+              )}
+              {panel === "camera" && (
+                <CameraPanel settings={settings} onChange={onSettingsChange} onPick={goOnTo} />
               )}
               {panel === "manager" && (
                 <ManagerPanel manager={manager} onSubstituted={afterSubstitution} />
@@ -497,6 +538,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               playback={playback}
               settings={settings}
               onSettingsChange={onSettingsChange}
+              hasPicture={pictureProblem === null}
               canManage={controls !== null}
               gameOver={state.gameOver}
               openPanel={panel}
