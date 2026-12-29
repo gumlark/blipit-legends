@@ -665,6 +665,10 @@ From the owner's question on 2026-12-29 whether perfect hair has to wait for Web
 - **Done when:** On devices with WebGPU, a player in a close-up has tens of thousands of single hairs, in his beard and eyebrows too. They move on the graphics card, let light through and shade each other. Without WebGPU, and in wide shots, the hair of 13.38 stays, and the change between the two can't be seen. The frame rate holds on the WebGPU devices that are chosen, and memory is measured.
 - **Order:** After 13.38 and the trial of 13.39 to 13.41, once the WebGPU picture (PR 633) is chosen and merged. **Owner:** Let players customize faces and beards.
 
+## Epic 14: Broadcast presentation and ways to watch
+
+Everything around the play: graphics, announcers, breaks and where you watch from.
+
 ### Story 14.1: Opening, line score, due up and career graphics
 
 Title card, lineups, line score, due up and career numbers.
