@@ -30,7 +30,7 @@ export interface Place {
 }
 
 export interface Settings {
-  /** Steps a second. */
+  /** Steps a second in the air. */
   hz: number;
   /** Lets the ball spin freely. Only in our own build. */
   freeSpin: boolean;
@@ -53,6 +53,13 @@ export interface Path {
 const GAS = 101325 / 287.05;
 const LONGEST = 24;
 const MIN_HOP = 0.7;
+/** A ball slides while its underside is faster than this share of its own speed. */
+const SLIDES = 0.1;
+/**
+ * Steps a second for a ball that rolls or slides. It turns by more than a radian in a longer step,
+ * and then Rapier lets it sink into the ground and roll at the wrong speed.
+ */
+const ROLL_HZ = 200;
 
 /** Air on a spinning ball: drag with the square of its speed, and lift across its spin. */
 export const airOn = (ball: Ball, celsius: number) => {
@@ -92,7 +99,6 @@ export const fly = (R: Rapier, hit: Hit, place: Place, settings: Settings): Path
   const { hz, freeSpin, ground, damping = 0 } = settings;
   const { radius, mass } = ball;
   const world = new R.World({ x: 0, y: -9.81, z: 0 });
-  world.timestep = 1 / hz;
   const rule = R.CoefficientCombineRule.Multiply;
   const made = (shape: Rapier, surface: Surface) =>
     shape
@@ -130,21 +136,33 @@ export const fly = (R: Rapier, hit: Hit, place: Place, settings: Settings): Path
   const path: Path = { points: [[0, 0, hit.height, 0]], hops: [], steps: 0 };
   let surface = place.surfaceAt(0, 0);
   let [at, velocity] = [body.translation() as Vector, body.linvel() as Vector];
-  const every = hz / 50;
-  while (path.steps < LONGEST * hz) {
+  let time = 0;
+  /** Steps left of this 50th of a second, and how many a second they are. */
+  let left = 0;
+  let rate = hz;
+  while (time < LONGEST) {
+    if (left === 0) {
+      rate = at.y < radius + 0.05 && Math.abs(velocity.y) < 1 ? Math.max(hz, ROLL_HZ) : hz;
+      left = rate / 50;
+      world.timestep = 1 / rate;
+    }
     // Between two steps gravity alone can lift or drop a rolling ball by this much.
-    const down = at.y < radius + 0.004 + 9.81 / (hz * hz);
-    const rolling = down && Math.abs(velocity.y) < 0.15 + 9.81 / hz;
-    const next = place.surfaceAt(at.x + velocity.x / hz, at.z + velocity.z / hz);
+    const down = at.y < radius + 0.004 + 9.81 / (rate * rate);
+    const rolling = down && Math.abs(velocity.y) < 0.15 + 9.81 / rate;
+    const next = place.surfaceAt(at.x + velocity.x / rate, at.z + velocity.z / rate);
     if (next !== surface) {
       surface = next;
       floor.setRestitution(surface.bounce);
       floor.setFriction(surface.grip);
     }
-    const push = air(velocity, body.angvel());
+    const turn = body.angvel() as Vector;
+    const push = air(velocity, turn);
     const flat = Math.sqrt(velocity.x ** 2 + velocity.z ** 2);
-    if (rolling && ground === "formulas" && flat > 0) {
-      const brake = Math.min(surface.roll ?? 0, flat * hz) / flat;
+    // How fast the bottom of the ball still slides over the ground. Until it grips, friction brakes it.
+    const slip = Math.hypot(velocity.x + turn.z * radius, velocity.z - turn.x * radius);
+    if (rolling && ground === "formulas" && flat > 0 && slip < SLIDES * flat) {
+      // Pushed at its centre, a rolling ball keeps 2 parts in 7 of the push for its spin.
+      const brake = Math.min(1.4 * (surface.roll ?? 0), flat * rate) / flat;
       push.x -= brake * velocity.x;
       push.z -= brake * velocity.z;
     }
@@ -156,7 +174,8 @@ export const fly = (R: Rapier, hit: Hit, place: Place, settings: Settings): Path
     const before = velocity;
     at = body.translation();
     velocity = body.linvel();
-    const time = path.steps / hz;
+    time += 1 / rate;
+    left--;
     if (before.y < -MIN_HOP && velocity.y > before.y + 1 && at.y < radius + 0.3) {
       path.hops.push({ time, x: at.x, z: at.z });
       if (ground === "formulas") {
@@ -171,11 +190,11 @@ export const fly = (R: Rapier, hit: Hit, place: Place, settings: Settings): Path
         body.setAngvel({ x: spin.x * share, y: spin.y, z: spin.z * share }, true);
       }
     }
-    if (path.steps % every === 0) path.points.push([time, at.x, at.y, at.z]);
+    if (left === 0) path.points.push([time, at.x, at.y, at.z]);
     if (path.hops.length > 0 && at.y < radius + 0.01 && Math.hypot(velocity.x, velocity.z) < 0.1)
       break;
   }
-  path.points.push([path.steps / hz, at.x, at.y, at.z]);
+  path.points.push([time, at.x, at.y, at.z]);
   world.free();
   return path;
 };

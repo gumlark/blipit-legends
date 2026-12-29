@@ -22,12 +22,14 @@ Build Rapier first, see `../rapier-build/README.md`. Then:
 
 On a cloud computer with Node 24, 671 balls from ten games, 459 of them without a home run, a ball over the fence or a foul out of play:
 
-- **Speed.** 8 ms a ball at 50 steps a second, 13 at 100, 25 at 200 and 94 at 800. Today's code takes 0.4 ms. With about 67 balls in a game, that adds about half a second to a skipped game that takes about as long today. Most of a path is worked out for nothing, since fielders pick the ball up long before it stops.
-- **Steps.** 50 a second land within half a meter of 800, once the ball may spin freely.
+- **Speed.** 14 ms a ball with 50 steps a second in the air and 200 on the ground; 78 ms with 800 all the way. Today's code takes 0.4 ms. With about 67 balls in a game, that adds almost a second to a skipped game that takes about half a second today. Much of a path is worked out for nothing, since fielders pick the ball up long before it stops.
+- **Steps in the air.** 50 a second land within half a meter of 800, once the ball may spin freely.
+- **Steps on the ground.** A rolling ball turns by several radians in a 50th of a second. Rapier then lets it sink into the ground by up to 3 cm and settle at the wrong speed. With 200 steps a second it ends its slide within 5% of the right speed.
 - **In the air** both agree: landing within 0.7 m and 0.03 s for the usual ball of each kind.
-- **On the ground** the usual ball stops within 2.5 m of today's. Hard, low ground balls differ most: 5 in 100 stop at least 23 m shorter, because Rapier lets a ball slide until it grips, while our code sets it rolling at once for free.
-- **Bounce, friction and damping alone aren't enough.** A ball can't lose more than about a third of its speed on hard ground, but real grass takes more than half. Balls then stop 7 to 15 m too far.
+- **On the ground** the usual ground ball stops 2.5 m shorter than today's, others within 1 m. 5 in 100 ground balls stop at least 18 m shorter, because Rapier lets a ball slide until it grips, while our code sets it rolling at once for free.
+- **Against real games.** No published measurement of how far a baseball rolls was found, only of a single hop. Three hard, low hits were timed by frame in a video of a real season, with the fielder's place estimated within about 6 m: 116 mph, 3.45 s to 79 m; 118 mph, 3.35 s to 87 m; 117 mph, 2.65 s to 82 m. For such hits today's path needs 2.0 to 2.6 s, Rapier's 2.4 to 3.3 s. Three plays are few, but today's ground balls are more likely too fast than Rapier's too slow.
+- **Bounce, friction and damping alone aren't enough.** A ball can't lose more than about a third of its speed on hard ground, but real grass takes more than half. Balls then stop 7 to 15 m farther than today's.
 - **Soft grass** can take the measured share, but the result changes with the length of a step up to 4,000 a second, and one hop costs 4 to 90 ms or more. Good for a close-up, not for deciding a play.
 - **So:** Rapier for the flight, touches, bounce, friction and spin, and one property of each surface for the speed that yielding ground takes.
 
-No measured roll of a baseball on grass was found, so 4.2 m/s each second stays a guess in both.
+How fast a rolling ball slows down, 4.2 m/s each second, stays a guess in both.
