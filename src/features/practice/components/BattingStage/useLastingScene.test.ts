@@ -87,6 +87,17 @@ describe("a picture that goes away", () => {
     expect(result.current.status.phase).toBe("failed");
   });
 
+  it("asks also when the next try fails before anybody sees it loading", () => {
+    const { phase, result } = open();
+    lookAway(true);
+    lookAway(false);
+    phase("failed");
+    expect(result.current.status.phase).toBe("loading");
+    phase("failed");
+    expect(attempts()).toBe(1);
+    expect(result.current.status.phase).toBe("failed");
+  });
+
   it("leaves it to the player when it went in plain view, or never came", () => {
     const { onLost, phase, result } = open();
     phase("failed");
