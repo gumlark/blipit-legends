@@ -1,0 +1,53 @@
+import * as stadium from "@blipit/broadcast/audio";
+import type { StadiumAudio } from "@blipit/broadcast/audio/types";
+import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
+import { renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { usePracticeSound } from "./usePracticeSound";
+
+const PLATE = [0, 0.9, 0] as const;
+const lasts = vi.fn();
+const playSound = vi.fn(() => ({ lasts }));
+let clock = 0;
+
+beforeEach(() => {
+  vi.spyOn(performance, "now").mockImplementation(() => clock * 1000);
+  vi.spyOn(stadium, "createStadiumAudio").mockReturnValue({
+    ...{ playSound, unlock: () => Promise.resolve(), dispose: () => {} },
+    ...{ setVolume: () => {}, setExcitement: () => {}, setPaused: () => {} },
+  } as unknown as StadiumAudio);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  lasts.mockClear();
+  playSound.mockClear();
+});
+
+const comesIn = (seconds: number) =>
+  ({
+    cues: [{ t: 2, kind: "sound", sound: "pitch_hiss", at: PLATE, gain: 0.5, seconds }],
+  }) as unknown as PlayScript;
+
+it("lets the hiss end with the ball, also when a swing speeds the picture up again", () => {
+  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false));
+  const hear = (at: number, from: number, to: number, rate: number, seconds = 0.4) => {
+    clock = at;
+    result.current.onHeard(comesIn(seconds), { from, to, rate });
+  };
+  hear(10, 1.95, 2, 0.25);
+  expect(playSound).toHaveBeenCalledExactlyOnceWith("pitch_hiss", PLATE, 0.5, expect.closeTo(1.6));
+  hear(10.4, 2, 2.1, 0.25);
+  expect(lasts).not.toHaveBeenCalled();
+  hear(10.44, 2.1, 2.11, 1);
+  expect(lasts).toHaveBeenCalledExactlyOnceWith(expect.closeTo(0.29));
+  hear(10.54, 2.11, 2.21, 1);
+  expect(lasts).toHaveBeenCalledOnce();
+  // The bat meets the ball before that.
+  hear(10.6, 2.21, 2.27, 1, 0.25);
+  expect(lasts).toHaveBeenLastCalledWith(0);
+  hear(11, 2.27, 2.7, 1);
+  expect(lasts).toHaveBeenCalledTimes(2);
+  expect(playSound).toHaveBeenCalledOnce();
+  unmount();
+});
