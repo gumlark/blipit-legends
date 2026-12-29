@@ -114,6 +114,7 @@ describe("batting practice", () => {
     let open = 0;
     for (let i = 0; i < 12; i++, round.next()) {
       swingAt(round, 0);
+      run(round, () => !round.isSwinging);
       const { hitAt } = round;
       if (hitAt === null || round.picture.stop) continue;
       open++;
