@@ -8,6 +8,7 @@ import {
   importTeamsFixture,
   openClassicPanel,
   resetAppState,
+  waitForStored,
 } from "../utils/helpers";
 import { answerQuestion } from "../utils/helpers.questions";
 
@@ -310,6 +311,9 @@ test.describe("League QA — abandon season", () => {
       await page.getByTestId("simulate-day-button").click();
       await page.getByTestId("play-next-game-button").click();
       await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
+      // The score shows a moment before the game is stored. When the own game comes first that
+      // day, no other was simulated, and only the stored game tells home which league was played.
+      await waitForStored(page, "engineGames", 1);
       await page.goto("/");
       await expect(page.getByTestId("home-league-row").first()).toContainText("Coast League");
     },
