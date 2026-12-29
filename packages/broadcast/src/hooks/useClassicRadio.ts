@@ -42,7 +42,7 @@ export function useClassicRadio({ paused, announcementVolume, musicVolume }: Opt
   const listener = React.useMemo<DirectorListener>(
     () => ({
       onScript: (script) => latest.current.onScript(script),
-      onCue: (cue, script, late) => latest.current.onCue(cue, script, late),
+      onCue: (...cue) => latest.current.onCue(...cue),
       onTalk: (beat, script) => latest.current.onTalk(beat, script),
       onRevised: (script, time) => latest.current.onRevised(script, time),
       readsLineups: (state) => latest.current.readsLineups(state),

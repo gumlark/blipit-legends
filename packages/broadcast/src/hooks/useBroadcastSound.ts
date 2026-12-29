@@ -46,12 +46,15 @@ const STALE = {
   booth: 1.5,
 } as const;
 
+/** What is left of a lasting sound that is only a click. */
+const TOO_SHORT = 0.1;
+
 export interface BroadcastSound {
   /** `breakdown` is the close pitch as it will be shown again, if it will. */
   onScript: (script: PlayScript, breakdown?: Clip | null) => void;
   /** The announcers speak up during a clip. */
   onTalk: (beat: BoothBeat, script: PlayScript) => void;
-  onCue: (cue: Cue, script: PlayScript, late: number) => void;
+  onCue: (cue: Cue, script: PlayScript, late: number, rate?: number) => void;
   /** Whether the batting orders of this game will be heard. */
   readsLineups: (state: State) => boolean;
   /** Writes again what is still to be said after `time`. */
@@ -306,13 +309,17 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, []);
 
   const onCue = React.useCallback(
-    (cue: Cue, script: PlayScript, late: number) => {
+    (cue: Cue, script: PlayScript, late: number, rate = 1) => {
       const audio = audioRef.current;
       if (!audio || cue.kind === "reveal" || late > STALE[cue.kind]) return;
       switch (cue.kind) {
-        case "sound":
-          audio.playSound(cue.sound, cue.at, cue.gain);
+        case "sound": {
+          // One that starts late still has to be over when the ball gets there.
+          const left = cue.seconds && (cue.seconds - late) / rate;
+          if (left !== undefined && left < TOO_SHORT) break;
+          audio.playSound(cue.sound, cue.at, cue.gain, left);
           break;
+        }
         case "umpire":
           audio.playUmpire(cue.call);
           break;

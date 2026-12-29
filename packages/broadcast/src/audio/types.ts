@@ -39,7 +39,8 @@ export interface StadiumAudio {
   setOnAir(onAir: boolean): void;
   /** Baseline crowd energy 0–1 from the game situation. */
   setExcitement(level: number): void;
-  playSound(sound: SoundId, at: Vec3 | null, gain: number): void;
+  /** `seconds` is how long it goes on, for a sound that lasts as long as what makes it. */
+  playSound(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): void;
   playUmpire(call: UmpireCall): void;
   /** A fielder shouting to the others. Nothing is heard if they have no recording of it. */
   playPlayer(call: PlayerCall, by: ActorRole, at: Vec3): void;
