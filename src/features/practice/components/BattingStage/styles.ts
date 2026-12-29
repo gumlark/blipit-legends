@@ -91,11 +91,11 @@ export const Tally = styled.p`
   }
 `;
 
-export const Controls = styled.div<{ $swapped: boolean }>`
+export const Controls = styled.div<{ $isLeft: boolean }>`
   position: absolute;
   inset: auto ${EDGE} max(14px, env(safe-area-inset-bottom));
   display: flex;
-  flex-direction: ${({ $swapped }) => ($swapped ? "row-reverse" : "row")};
+  flex-direction: ${({ $isLeft }) => ($isLeft ? "row-reverse" : "row")};
   align-items: flex-end;
   justify-content: space-between;
   pointer-events: none;
@@ -105,15 +105,25 @@ export const Controls = styled.div<{ $swapped: boolean }>`
   }
 `;
 
-export const Choices = styled.div`
-  display: grid;
-  grid-template-columns: 96px 96px;
-  grid-auto-rows: minmax(50px, auto);
-  gap: ${({ theme }) => theme.spacing.sm};
+/** Names the keys in one quiet line in the middle. */
+export const KeyLine = styled.p`
+  position: absolute;
+  inset: auto 0 0;
+  width: max-content;
+  max-width: 50%;
+  margin: 0 auto;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+  background: ${({ theme }) => theme.colors.overlayDark};
+  border-radius: ${({ theme }) => theme.radii.card};
+  font: 500 ${({ theme }) => theme.fontSizes.base} ${({ theme }) => theme.fonts.sans};
+  text-align: center;
+
+  && {
+    pointer-events: none;
+  }
 `;
 
 export const Heights = styled.div`
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(3, minmax(56px, 1fr));
   grid-auto-rows: minmax(48px, auto);
@@ -142,7 +152,8 @@ export const Choice = styled.button`
 `;
 
 /** The picture shows through. Its colors change at once: fading over 3D made pictures drop. */
-export const SwingButton = styled.button`
+export const SwingButton = styled.button<{ $isOff: boolean }>`
+  margin-inline-start: auto;
   width: 104px;
   height: 104px;
   background: color-mix(in srgb, ${({ theme }) => theme.colors.bgVoid} 38%, transparent);
@@ -163,6 +174,19 @@ export const SwingButton = styled.button`
     outline: 3px solid ${({ theme }) => theme.colors.accentBright};
     outline-offset: 3px;
   }
+
+  ${({ $isOff }) =>
+    $isOff &&
+    css`
+      /* Still there for screen readers and for whoever gets to it with Tab. */
+      &:not(:focus-visible) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    `}
 `;
 
 /** Sideways it moves to the side that the hitter leaves free, off the pitcher and the ball. */
@@ -270,11 +294,4 @@ export const Paused = styled.div`
   small {
     font: ${({ theme }) => theme.fontSizes.base} ${({ theme }) => theme.fonts.sans};
   }
-`;
-
-export const Switches = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: ${({ theme }) => theme.spacing.sm};
 `;

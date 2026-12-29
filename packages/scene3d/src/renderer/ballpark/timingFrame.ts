@@ -19,7 +19,7 @@ export interface ZoneHelp {
   isStill: boolean;
 }
 
-const COLORS = { box: "#f6efdf", fill: "#ffb52e", now: "#ffe08a", edge: "#07100d" } as const;
+const COLORS = { box: "#f6efdf", fill: "#2dff9a", now: "#2dff9a", edge: "#07100d" } as const;
 /** Metres. It gets thicker as well, for those who can't tell the colors apart. */
 const LINE = { box: 0.009, fill: 0.018, faint: 0.012, now: 0.03 } as const;
 const EDGE = 0.008;

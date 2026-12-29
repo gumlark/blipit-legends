@@ -1,33 +1,36 @@
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
 import type { Picked } from "../hooks/usePracticeSettings";
-import type { Matchup } from "./matchup";
+
+/** Who goes to practice. The game picks the pitchers. */
+export interface Hitter {
+  team: TeamWithRoster;
+  batterId: string;
+}
 
 export const battersOf = ({ roster }: TeamWithRoster): TeamPlayer[] => [
   ...roster.lineup,
   ...(roster.bench ?? []),
 ];
-export const pitchersOf = ({ roster }: TeamWithRoster): TeamPlayer[] => roster.pitchers;
+
+/** The team's pitchers in the order they throw, right and left by turns for as long as it can be. */
+export const pitchersInTurn = ({ roster }: TeamWithRoster): TeamPlayer[] => {
+  const waiting = [...roster.pitchers];
+  const turn: TeamPlayer[] = [];
+  while (waiting.length > 0) {
+    const last = turn.at(-1);
+    const next = waiting.findIndex(({ handedness }) => handedness !== last?.handedness);
+    turn.push(...waiting.splice(Math.max(0, next), 1));
+  }
+  return turn;
+};
 
 const orFirst = <T extends { id: string }>(all: readonly T[], id?: string): T =>
   all.find((one) => one.id === id) ?? all[0]!;
 
 /** Last time's picks, with somebody else for whoever is gone. Null without any team. */
-export const matchupFrom = (teams: readonly TeamWithRoster[], picked: Picked): Matchup | null => {
+export const hitterFrom = (teams: readonly TeamWithRoster[], picked: Picked): Hitter | null => {
   if (teams.length === 0) return null;
   const team = orFirst(teams, picked.teamId);
-  const pitcherTeam = teams.find(({ id }) => id === picked.pitcherTeamId) ?? team;
-  return {
-    team,
-    batterId: orFirst(battersOf(team), picked.batterId).id,
-    pitcherTeam,
-    pitcherId: orFirst(pitchersOf(pitcherTeam), picked.pitcherId).id,
-  };
+  return { team, batterId: orFirst(battersOf(team), picked.batterId).id };
 };
-
-export const picksOf = (matchup: Matchup): Required<Picked> => ({
-  teamId: matchup.team.id,
-  batterId: matchup.batterId,
-  pitcherTeamId: matchup.pitcherTeam.id,
-  pitcherId: matchup.pitcherId,
-});

@@ -16,21 +16,21 @@ import { useNavigate } from "react-router";
 
 import BattingStage from "../../components/BattingStage";
 import ComingSoon from "../../components/ComingSoon";
+import LevelPicker from "../../components/LevelPicker";
 import PlayerPicker from "../../components/PlayerPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
-import type { Matchup } from "../../utils/matchup";
-import { battersOf, matchupFrom, picksOf, pitchersOf } from "../../utils/picks";
+import { battersOf, type Hitter, hitterFrom } from "../../utils/picks";
 import { Pair, PlayPage, Waiting } from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
 
-const Practice: React.FunctionComponent<{ matchup: Matchup; onLeave: () => void }> = ({
-  matchup,
+const Practice: React.FunctionComponent<{ hitter: Hitter; onLeave: () => void }> = ({
+  hitter,
   onLeave,
 }) => {
-  const { loaded, looks } = usePractice(matchup);
+  const { loaded, looks } = usePractice(hitter);
   if (loaded.phase === "failed")
     return (
       <Waiting role="alert">
@@ -48,7 +48,12 @@ const Practice: React.FunctionComponent<{ matchup: Matchup; onLeave: () => void 
     );
   return (
     <GamePlaceProvider value={PLACE}>
-      <BattingStage game={loaded.game} looks={looks} identity={matchup.team.id} onLeave={onLeave} />
+      <BattingStage
+        games={loaded.games}
+        looks={looks}
+        identity={hitter.team.id}
+        onLeave={onLeave}
+      />
     </GamePlaceProvider>
   );
 };
@@ -57,43 +62,38 @@ const BattingPracticePage: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const { teams: saved, loading, failed } = useCustomTeams();
   const [settings, update] = useBattingSettings();
-  const [playing, setPlaying] = React.useState<Matchup | null>(null);
+  const [playing, setPlaying] = React.useState<Hitter | null>(null);
   const [problem] = React.useState(broadcastSupport);
   const teams = React.useMemo(
     () => saved.filter((team) => validateCustomTeamForGame(team) === null),
     [saved],
   );
-  const matchup = matchupFrom(teams, settings.picked);
+  const hitter = hitterFrom(teams, settings.picked);
 
   if (playing)
     return (
       <PlayPage data-practice-page>
-        <Practice matchup={playing} onLeave={() => setPlaying(null)} />
+        <Practice hitter={playing} onLeave={() => setPlaying(null)} />
         <PageFooter />
       </PlayPage>
     );
 
-  const pick = (patch: Partial<ReturnType<typeof picksOf>>) => {
-    if (matchup) update({ picked: { ...picksOf(matchup), ...patch } });
-  };
-
   return (
     <PageContainer data-testid="batting-practice-page">
       <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/")} aria-label="Back to Home">
-          ← Back to Home
+        <BackBtn type="button" onClick={() => navigate("/practice")} aria-label="Back to Practice">
+          ← Back to Practice
         </BackBtn>
       </PageHeader>
       <PageTitle>
         <Icon name="ball" /> Batting practice
       </PageTitle>
       <p>
-        Choose your team, who bats and who pitches. Your own players are in the field. The pitches
-        start slow and speed up as you hit more of them. Nothing here counts in anybody&apos;s
-        stats.
+        Choose your team and who bats. The team&apos;s own pitchers take turns throwing. The pitches
+        start slow and get faster with every level. Nothing here counts in anybody&apos;s stats.
       </p>
       {failed && teams.length === 0 && <CouldNotRead what="Your teams" />}
-      {!failed && !loading && !matchup && (
+      {!failed && !loading && !hitter && (
         <EmptyState
           panel
           icon={<Icon name="teams" size={40} />}
@@ -103,31 +103,20 @@ const BattingPracticePage: React.FunctionComponent = () => {
           onAction={() => navigate("/teams")}
         />
       )}
-      {matchup && (
+      {hitter && (
         <>
           <Pair>
             <PlayerPicker
-              role="Batter"
-              teamLabel="Your team"
               teams={teams}
-              team={matchup.team}
-              players={battersOf(matchup.team)}
-              playerId={matchup.batterId}
-              onTeam={(teamId) =>
-                pick({ teamId, batterId: "", pitcherTeamId: teamId, pitcherId: "" })
-              }
-              onPlayer={(batterId) => pick({ batterId })}
+              team={hitter.team}
+              players={battersOf(hitter.team)}
+              playerId={hitter.batterId}
+              onTeam={(teamId) => update({ picked: { teamId } })}
+              onPlayer={(batterId) => update({ picked: { teamId: hitter.team.id, batterId } })}
             />
-            <PlayerPicker
-              role="Pitcher"
-              teamLabel="Pitcher comes from"
-              teams={[matchup.team, ...teams.filter(({ id }) => id !== matchup.team.id)]}
-              team={matchup.pitcherTeam}
-              players={pitchersOf(matchup.pitcherTeam)}
-              playerId={matchup.pitcherId}
-              onTeam={(pitcherTeamId) => pick({ pitcherTeamId, pitcherId: "" })}
-              onPlayer={(pitcherId) => pick({ pitcherId })}
-            />
+            <section>
+              <LevelPicker settings={settings} update={update} />
+            </section>
           </Pair>
           {problem && (
             <TeamValidationError role="alert">
@@ -137,7 +126,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
           <PlayBallButton
             type="button"
             disabled={problem !== null}
-            onClick={() => setPlaying(matchup)}
+            onClick={() => setPlaying(hitter)}
             data-testid="start-practice"
           >
             Start batting

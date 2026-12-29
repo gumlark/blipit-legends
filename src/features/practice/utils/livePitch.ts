@@ -1,6 +1,7 @@
 import { buildPlayScript } from "@blipit/broadcast/timeline/buildScript";
 import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
+import { battedKeys, legsThrough } from "@blipit/broadcast/timeline/recordedBall";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
@@ -23,11 +24,10 @@ export interface LivePitch {
 
 const NEVER = [Infinity, Infinity] as const;
 /**
- * Only the pitcher, the hitter and the fielders are out for practice. The catcher would stand
- * between the batter's camera and the ball.
+ * Only the pitcher and the hitter are out for practice. Nobody catches what is hit, so nobody may
+ * stand where it comes down, and a catcher would be between the batter's camera and the ball.
  */
-const isAbsent = (role: ActorRole): boolean =>
-  role === "C" || role === "on_deck" || /^(ump|coach|pen)_/.test(role);
+const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter";
 
 /** Seconds that a ball which nobody catches still flies on, into the net behind the cage. */
 const TO_THE_NET = 0.35;
@@ -148,7 +148,28 @@ const staysIn = (track: ActorTrack, meets: number): ActorTrack => {
     equipment: { ...track.equipment, batUntil: undefined },
   };
 };
-const isHeard = (cue: Cue): boolean => cue.kind !== "sound" || cue.sound !== "bat_drop";
+
+/** Seconds after the bat met the ball in which a sound is still that of the bat. */
+const CRACK = 0.15;
+
+/** The ball as if there were nobody in the field: it lands, hops and rolls until it lies still. */
+const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
+  const { path, launch } = event.recorded!;
+  // One that leaves the park comes down where the script has it, in the seats.
+  if (event.outcome !== "in_play" || !path || event.result === "homerun") return script.ball;
+  const first = script.ball.findIndex(
+    ({ kind, t0 }) => kind === "flight" && t0 >= script.thrownAt! - 0.001,
+  );
+  const hit = script.ball[first];
+  if (hit?.kind !== "flight") return script.ball;
+  const legs = legsThrough(battedKeys(path, { t0: hit.t0, from: hit.from, launch }));
+  const { t1, to } = legs.at(-1)!;
+  return [
+    ...script.ball.slice(0, first),
+    ...legs,
+    { t0: t1, t1: script.duration + 60, kind: "dead", at: to },
+  ];
+};
 
 const netSound = ({ t, at, isFrame }: Stop): Cue => {
   const thud = { kind: "sound", sound: "backstop", at } as const;
@@ -178,11 +199,12 @@ export const showSwing = (
   const watched = pitch.script.actors.find(({ role }) => role === "batter")!;
   const isHit = touchedIt(swung);
   const after = isHit ? meets + 0.001 : pitch.plate + 0.001;
-  const { ball, stop } = intoTheNet(script, { after, arm: armOf(script) });
+  const flown = { ...script, ball: untouched(script, swung) };
+  const { ball, stop } = intoTheNet(flown, { after, arm: armOf(script) });
   const batter = script.actors.find(({ role }) => role === "batter")!;
   const hitter = staysIn(swingFrom(batter, { now, watched }), meets);
-  // Nobody goes after a ball that the net has stopped.
-  const others = isHit && stop ? pitch.script : script;
+  // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
+  const isHeard = ({ kind, t }: Cue) => kind === "crowd" || t <= meets + CRACK;
   const cues = isHit ? script.cues.filter(isHeard) : [...script.cues, swishOf(heard, meets)];
   return {
     ...pitch,
@@ -191,7 +213,7 @@ export const showSwing = (
       ...script,
       ball,
       cues: isHit && stop ? [...cues.filter(({ t }) => t < stop.t), netSound(stop)] : cues,
-      actors: others.actors.map((track) => (track.role === "batter" ? hitter : track)),
+      actors: pitch.script.actors.map((track) => (track.role === "batter" ? hitter : track)),
     },
   };
 };

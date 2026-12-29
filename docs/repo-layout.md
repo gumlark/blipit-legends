@@ -136,7 +136,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   ├── components/CustomTeamMatchup/
     │   │   │   └── index.tsx       # Custom team matchup selector (home/away + managed-team tabs)
     │   │   └── styles.ts           # Shared styled components for exhibition (CustomTeamMatchup tab styles)
-    │   ├── practice/               # /practice/batting: batting practice in 3D, one live pitch at a time; nothing is saved
+    │   ├── practice/               # /practice and /practice/batting: batting practice in 3D, one live pitch at a time; nothing is saved
     │   │   ├── components/  hooks/  pages/
     │   │   └── utils/              # The round, its speeds and pitches, and the picture of a live pitch
     │   ├── recording/              # Asks to record the screen, and records; see docs/analytics.md

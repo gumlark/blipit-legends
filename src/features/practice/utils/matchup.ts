@@ -17,8 +17,6 @@ export interface Matchup {
   /** A team practices with itself: its own pitcher, and its own players in the field. */
   team: TeamWithRoster;
   batterId: string;
-  /** Usually the same team. A pitcher of another one joins the practice, in the team's uniform. */
-  pitcherTeam: TeamWithRoster;
   pitcherId: string;
 }
 
@@ -41,12 +39,11 @@ const twinOf = (team: TeamWithRoster): TeamWithRoster => {
   };
 };
 
-/** The team in the field. Somebody else plays for the one who bats, and a guest may pitch. */
-const inTheField = ({ team, batterId, pitcherTeam, pitcherId }: Matchup): TeamWithRoster => {
+/** The team in the field. Somebody else plays for the one who bats, and the chosen one pitches. */
+const inTheField = ({ team, batterId, pitcherId }: Matchup): TeamWithRoster => {
   const { lineup, bench = [], pitchers } = team.roster;
   const [sub, ...rest] = bench;
   const plays = lineup.some(({ id }) => id === batterId);
-  const pitcher = pitcherTeam.roster.pitchers.find(({ id }) => id === pitcherId);
   return twinOf({
     ...team,
     roster: {
@@ -55,9 +52,7 @@ const inTheField = ({ team, batterId, pitcherTeam, pitcherId }: Matchup): TeamWi
         sub && one.id === batterId ? { ...sub, position: one.position } : one,
       ),
       bench: sub && plays ? rest : bench.filter(({ id }) => id !== batterId),
-      pitchers: pitcher
-        ? [pitcher, ...pitchers.filter(({ id }) => id !== pitcherId)]
-        : [...pitchers],
+      pitchers: [...pitchers].sort((a, b) => +(b.id === pitcherId) - +(a.id === pitcherId)),
     },
   });
 };
@@ -107,25 +102,17 @@ export const stateFor = (matchup: Matchup): State => {
   });
 };
 
-/** Everybody wears the team's home uniform, a guest too. */
+/** Everybody wears the team's home uniform. */
 export const inOneUniform = ([, home]: Uniforms): Uniforms => [home, home];
 type Uniforms = readonly [TeamLook, TeamLook];
 
-/** What is saved about the team's looks and the guest's, found under both ids of everybody. */
-export const looksOfBoth = (
-  saved: SavedLooks,
-  { team, pitcherTeam }: Pick<Matchup, "team" | "pitcherTeam">,
-): SavedLooks => {
+/** What is saved about the team's looks, found under both ids of everybody. */
+export const looksOfBoth = (saved: SavedLooks, team: TeamWithRoster): SavedLooks => {
   const again = <T>(byId: Readonly<Record<string, T>> = {}) => ({
     ...byId,
     ...Object.fromEntries(Object.entries(byId).map(([id, value]) => [otherId(id), value])),
   });
   const own = saved[team.id] ?? {};
-  const guest = saved[pitcherTeam.id] ?? {};
-  const look = {
-    ...own,
-    numbers: again({ ...guest.numbers, ...own.numbers }),
-    players: again({ ...guest.players, ...own.players }),
-  };
+  const look = { ...own, numbers: again(own.numbers), players: again(own.players) };
   return again({ [team.id]: look });
 };

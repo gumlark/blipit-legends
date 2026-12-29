@@ -9,10 +9,6 @@ import { teamColorsOf } from "@shared/utils/teamColors";
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
 interface Props {
-  /** What this player does, such as "Batter". */
-  role: "Batter" | "Pitcher";
-  /** What the choice of a team means here. */
-  teamLabel: string;
   teams: readonly TeamWithRoster[];
   team: TeamWithRoster;
   players: readonly TeamPlayer[];
@@ -22,22 +18,18 @@ interface Props {
 }
 
 const SIDES = { R: "right", L: "left", S: "both sides" } as const;
-const describe = (role: Props["role"], { name, position, handedness }: TeamPlayer): string => {
-  if (role === "Pitcher") return `${name}, throws ${SIDES[handedness]}`;
-  return `${name}, ${position}, bats ${SIDES[handedness]}`;
-};
 
+/** The team, and who of it goes to bat. */
 const PlayerPicker: React.FunctionComponent<Props> = (props) => {
-  const { role, teamLabel, teams, team, players, playerId, onTeam, onPlayer } = props;
+  const { teams, team, players, playerId, onTeam, onPlayer } = props;
   const id = React.useId();
-  const word = role.toLowerCase();
   return (
     <Club $stripe={teamColorsOf(team).primary}>
-      <FieldLabel htmlFor={`${id}-team`}>{teamLabel}</FieldLabel>
+      <FieldLabel htmlFor={`${id}-team`}>Team</FieldLabel>
       <TeamLogo team={team} size={64} />
       <Select
         id={`${id}-team`}
-        data-testid={`practice-${word}-team`}
+        data-testid="practice-team"
         value={team.id}
         onChange={(event) => onTeam(event.target.value)}
       >
@@ -47,16 +39,16 @@ const PlayerPicker: React.FunctionComponent<Props> = (props) => {
           </option>
         ))}
       </Select>
-      <FieldLabel htmlFor={`${id}-player`}>{role}</FieldLabel>
+      <FieldLabel htmlFor={`${id}-player`}>Batter</FieldLabel>
       <Select
         id={`${id}-player`}
-        data-testid={`practice-${word}`}
+        data-testid="practice-batter"
         value={playerId}
         onChange={(event) => onPlayer(event.target.value)}
       >
-        {players.map((player) => (
-          <option key={player.id} value={player.id}>
-            {describe(role, player)}
+        {players.map(({ id: each, name, position, handedness }) => (
+          <option key={each} value={each}>
+            {name}, {position}, bats {SIDES[handedness]}
           </option>
         ))}
       </Select>

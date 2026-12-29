@@ -10,13 +10,13 @@ import { isFamily } from "../utils/pitches";
 export interface Picked {
   teamId?: string;
   batterId?: string;
-  pitcherTeamId?: string;
-  pitcherId?: string;
 }
 
 export interface BattingSettings {
   /** How far up the ladder of speeds this player has come. */
   level: number;
+  /** Good hits bring the next level. Otherwise it stays until somebody changes it. */
+  climbs: boolean;
   family: Family;
   /** The first lesson is over, or was skipped. */
   taught: boolean;
@@ -25,15 +25,22 @@ export interface BattingSettings {
   box: boolean;
   /** The outline of the zone fills up until it is time to swing. */
   timing: boolean;
+  /** The way of the finger is drawn. */
+  swipe: boolean;
+  /** The keys are named at the bottom, for whoever has some. */
+  keys: boolean;
 }
 
 const NEW: BattingSettings = {
   level: 0,
+  climbs: true,
   family: "mix",
   taught: false,
   picked: {},
   box: true,
   timing: true,
+  swipe: true,
+  keys: true,
 };
 
 /** Kept on this device only, and apart from everything about real games. */
@@ -48,11 +55,14 @@ export const useBattingSettings = (): [
   const settings = React.useMemo(
     (): BattingSettings => ({
       level: levelOf(stored?.level),
+      climbs: stored?.climbs !== false,
       family: isFamily(stored?.family) ? stored.family : NEW.family,
       taught: stored?.taught === true,
       picked: stored?.picked ?? NEW.picked,
       box: stored?.box !== false,
       timing: stored?.timing !== false,
+      swipe: stored?.swipe !== false,
+      keys: stored?.keys !== false,
     }),
     [stored],
   );
@@ -63,9 +73,11 @@ export const useBattingSettings = (): [
   return [settings, update];
 };
 
-/** Which hand has the main button. The same for batting and pitching. */
-export const useSwappedSides = (): [swapped: boolean, swap: () => void] => {
-  const [stored, setStored] = useLocalStorage<boolean>("practiceSwappedSides", false);
-  const swap = React.useCallback(() => setStored((before) => before !== true), [setStored]);
-  return [stored === true, swap];
+export type ButtonSide = "off" | "left" | "right";
+const SIDES: readonly unknown[] = ["off", "left", "right"] satisfies ButtonSide[];
+
+/** Where the button for swinging is. Most people tap the picture and need none. */
+export const useButtonSide = (): [ButtonSide, (side: ButtonSide) => void] => {
+  const [stored, setStored] = useLocalStorage<ButtonSide>("practiceButton", "off");
+  return [SIDES.includes(stored) ? stored : "off", setStored];
 };

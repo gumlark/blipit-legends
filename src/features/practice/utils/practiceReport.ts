@@ -28,7 +28,7 @@ export class PracticeReport {
     this.seconds += seconds;
   }
 
-  controlled(control: Control, side: "left" | "right"): void {
+  controlled(control: Control, side: "off" | "left" | "right"): void {
     if (this.told) return;
     this.told = true;
     sendEvent("practice_controls", { mode: this.mode, control, side });

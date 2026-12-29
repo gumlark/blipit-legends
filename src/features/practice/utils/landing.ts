@@ -1,5 +1,6 @@
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 
 /** Where a hit ball came down. */
@@ -11,29 +12,28 @@ export interface Landing {
 }
 
 const FEET = 3.28084;
-/** Metres. A ball that touches the ground nearer than this goes on as a grounder. */
-const GROUNDER = 25;
-/** Seconds after which nobody waits for a rolling ball any more. */
-const LONGEST = 6;
 
 const endOf = (segment: BallSegment): Vec3 | null =>
   segment.kind === "flight" || segment.kind === "roll" ? segment.to : null;
 const away = ([x, , z]: Vec3): number => Math.hypot(x, z);
 
-/**
- * The first place where the ball touched the ground, a seat or a glove. A grounder counts as far as
- * it got before somebody had it.
- */
+/** The first place where the ball touched the ground or a seat. */
 export const landingOf = ({ ball }: PlayScript, hitAt: number): Landing | null => {
   const flown = ball.filter(({ t0 }) => t0 >= hitAt - 0.01);
-  let last: { t: number; at: Vec3 } | null = null;
   for (const [i, segment] of flown.entries()) {
     const at = endOf(segment);
-    if (!at || segment.t0 > hitAt + LONGEST) break;
-    last = { t: segment.t1, at };
+    if (!at) return null;
     const next = flown[i + 1];
     const goesOn = next?.kind === "flight" && next.continuation === true;
-    if (!goesOn && away(at) >= GROUNDER) break;
+    if (!goesOn) return { t: segment.t1, at, feet: Math.round(away(at) * FEET) };
   }
-  return last && { ...last, feet: Math.round(away(last.at) * FEET) };
+  return null;
+};
+
+/** Metres that a ball lying on the ground is off it, with some to spare. */
+const LIES = 0.15;
+/** The spot on the grass or the dirt for a cone. Null for a ball that came down in the seats. */
+export const coneSpot = ({ at: [x, y, z] }: Landing): Vec3 | null => {
+  const ground = groundHeight(x, z);
+  return y - ground < LIES ? [x, ground, z] : null;
 };

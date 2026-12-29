@@ -35,7 +35,7 @@ const scene = {
   render: vi.fn(),
   resize: vi.fn(),
   setUpPractice: vi.fn(),
-  setScoreboard: vi.fn(),
+  setScoreboard: vi.fn((_: any) => {}),
   markPractice: vi.fn(),
   helpHitter: vi.fn((_: unknown) => {}),
   pushNet: vi.fn(),
@@ -57,7 +57,11 @@ const play = (seconds: number) =>
       frames.splice(0).forEach((frame) => frame(clock));
     }
   });
-const tally = () => screen.getByTestId("practice-tally").textContent;
+/** What the big screen says. */
+const swings = () =>
+  scene.setScoreboard.mock.lastCall![0].practice.totals.find(
+    ({ label }: { label: string }) => label === "Swings",
+  ).value;
 
 const open = () => {
   const router = createMemoryRouter(
@@ -77,6 +81,7 @@ const start = async () => {
   open();
   fireEvent.click(screen.getByTestId("start-practice"));
   await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
+  await waitFor(() => expect(scene.setScoreboard).toHaveBeenCalled());
 };
 
 beforeEach(() => {
@@ -92,17 +97,19 @@ beforeEach(() => {
 });
 
 describe("choosing the players", () => {
-  it("takes any two and remembers them", () => {
+  it("takes one team and its batter and remembers them", () => {
     open();
     const batters = screen.getByTestId<HTMLSelectElement>("practice-batter");
     fireEvent.change(batters, { target: { value: batters.options[3]!.value } });
-    fireEvent.change(screen.getByTestId("practice-pitcher-team"), { target: { value: "ct_b" } });
-    const { picked } = JSON.parse(localStorage.getItem("battingPractice")!);
-    expect(picked).toMatchObject({
-      teamId: "ct_a",
-      batterId: batters.options[3]!.value,
-      pitcherTeamId: "ct_b",
+    fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "3" } });
+    fireEvent.change(screen.getByTestId("practice-climbs"), { target: { value: "stay" } });
+    const saved = JSON.parse(localStorage.getItem("battingPractice")!);
+    expect(saved).toMatchObject({
+      picked: { teamId: "ct_a", batterId: batters.options[3]!.value },
+      ...{ level: 3, climbs: false },
     });
+    fireEvent.change(screen.getByTestId("practice-team"), { target: { value: "ct_b" } });
+    expect(screen.getByTestId<HTMLSelectElement>("practice-batter").value).toContain("ct_b");
   });
 
   it("closes the note about real games for good", () => {
@@ -138,21 +145,21 @@ describe("batting", () => {
     play(2.2);
     fireEvent.pointerDown(screen.getByTestId("swing-button"), { button: 0, pointerType: "touch" });
     play(0.6);
-    expect(tally()).toMatch(/of 1 hit/);
+    expect(swings()).toBe("1");
     expect(screen.getByTestId("practice-result")).toHaveTextContent(/early|late|perfect|feet/i);
     expect(sendEvent).toHaveBeenCalledWith("practice_controls", {
-      ...{ mode: "batting", control: "touch", side: "right" },
+      ...{ mode: "batting", control: "touch", side: "off" },
     });
     play(4);
     expect(screen.getByTestId("practice-result")).toBeEmptyDOMElement();
     fireEvent.keyDown(window, { code: "ArrowUp" });
     play(1.4);
-    for (let i = 0; i < 40 && /of 1 /.test(tally()!); i++) {
+    for (let i = 0; i < 40 && swings() === "1"; i++) {
       fireEvent.keyDown(window, { code: "Space" });
       play(0.2);
     }
     fireEvent.keyUp(window, { code: "ArrowUp" });
-    expect(tally()).toMatch(/of 2 hit/);
+    expect(swings()).toBe("2");
     expect(scene.setUpPractice).toHaveBeenCalled();
   });
 
@@ -160,7 +167,7 @@ describe("batting", () => {
     await start();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     fireEvent.click(screen.getByRole("button", { name: "Left" }));
-    expect(localStorage.getItem("practiceSwappedSides")).toBe("true");
+    expect(localStorage.getItem("practiceButton")).toBe('"left"');
     const controls = screen.getByTestId("swing-button").parentElement!;
     expect(getComputedStyle(controls).flexDirection).toBe("row-reverse");
   });
@@ -181,16 +188,17 @@ describe("batting", () => {
   it("changes which pitches come and how to swing, without swinging", async () => {
     await start();
     play(2.2);
-    const choices = within(screen.getByRole("group", { name: "Choices for batting" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pitches: mix" }));
+    const choices = within(screen.getByRole("group", { name: "Which pitches come" }));
     fireEvent.pointerDown(choices.getByRole("button", { name: "Fastballs" }), { button: 0 });
     fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
-    expect(choices.getByRole("button", { name: "Fastballs" })).toHaveAttribute("aria-pressed", "true"); // prettier-ignore
+    expect(screen.getByRole("button", { name: "Pitches: fastballs" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     fireEvent.click(screen.getByRole("button", { name: "Lift" }));
     expect(screen.getByRole("button", { name: "Lift" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Go on" }));
     play(3);
-    expect(tally()).toMatch(/0 of 0/);
+    expect(swings()).toBe("0");
   });
 
   it("turns the timing help and the strike zone box off, and remembers it", async () => {

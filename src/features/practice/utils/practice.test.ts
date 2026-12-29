@@ -4,7 +4,7 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { battingView, lookAfter } from "./battingView";
-import { climb, FIRST_RUNG, levelOf, SLOWER, speedOf } from "./ladder";
+import { hasClimbed, levelOf, SLOWER, speedOf } from "./ladder";
 import { chooseCall, familiesOf, isFamily } from "./pitches";
 import { PracticeReport } from "./practiceReport";
 import { resultWords, timingWords } from "./words";
@@ -13,18 +13,22 @@ const sendEvent = vi.hoisted(() => vi.fn());
 vi.mock("@shared/utils/analytics", () => ({ sendEvent }));
 
 describe("the speeds", () => {
-  it("climb after two that touch the ball in a row, and fall after two misses", () => {
-    const once = climb(FIRST_RUNG, true);
-    expect(once.level).toBe(0);
-    expect(climb(once, true)).toEqual({ level: 1, run: 0 });
-    expect(climb(climb(once, false), true).level).toBe(0);
-    expect(climb(climb({ level: 3, run: 0 }, false), false).level).toBe(2);
+  it("go up after three good hits in a row, or five of the last eight, and never down", () => {
+    const [o, x] = [true, false];
+    expect(
+      [
+        [o, o],
+        [o, o, x, o],
+        [x, x, x, x, x, x],
+      ].some(hasClimbed),
+    ).toBe(false);
+    expect(hasClimbed([x, o, o, o])).toBe(true);
+    expect(hasClimbed([o, o, x, o, x, o, x, o])).toBe(true);
+    expect(hasClimbed([o, o, x, x, x, x, o, x, o, o])).toBe(false);
   });
 
   it("stay between the slowest and a real game's", () => {
     const last = SLOWER.length - 1;
-    expect(climb({ level: last, run: 1 }, true).level).toBe(last);
-    expect(climb({ level: 0, run: -1 }, false).level).toBe(0);
     expect([0, 3, 6, last].map(speedOf)).toEqual(["slow", "medium", "fast", "real"]);
     expect([levelOf("4"), levelOf(99), levelOf(4)]).toEqual([0, last, 4]);
   });

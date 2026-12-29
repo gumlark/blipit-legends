@@ -87,15 +87,6 @@ const HomeScreen: React.FunctionComponent<Props> = ({
           onClick={onOpenLeagues}
           testId="home-leagues-button"
         />
-        {onPractice && (
-          <Shortcut
-            name="Practice"
-            icon={<Icon name="ball" size={26} />}
-            detail="Take some swings"
-            onClick={onPractice}
-            testId="home-practice-button"
-          />
-        )}
         <Shortcut
           name="Teams"
           icon={<Icon name="teams" size={26} />}
@@ -117,6 +108,15 @@ const HomeScreen: React.FunctionComponent<Props> = ({
           onClick={onCareerStats ?? onStatsIntro}
           testId={onCareerStats ? "home-career-stats-button" : "home-stats-intro"}
         />
+        {onPractice && (
+          <Shortcut
+            name="Practice"
+            icon={<Icon name="ball" size={26} />}
+            detail="Batting, and pitching soon"
+            onClick={onPractice}
+            testId="home-practice-button"
+          />
+        )}
       </Shortcuts>
       <InstalledAppOffer />
       <StudioFooter

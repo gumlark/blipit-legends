@@ -19,7 +19,7 @@ beforeAll(async () => {
 const newRound = (forgiving = { timing: 1, read: 1 }, slower = 3.5) => {
   const outcomes: Outcome[] = [];
   const round = new BattingRound({
-    game,
+    game: () => game,
     choose: () => ({ kind: game.kinds[0]!, target: { x: 0, y: 0 } }),
     slower: () => slower,
     forgiving: () => forgiving,
@@ -47,7 +47,7 @@ describe("batting practice", () => {
     const settled: number[] = [];
     let round: BattingRound | null = null;
     round = new BattingRound({
-      game,
+      game: () => game,
       choose: () => ({ kind: game.kinds[0]!, target: { x: 0, y: 0 } }),
       slower: () => 3.5,
       forgiving: () => forgivingAt(0),

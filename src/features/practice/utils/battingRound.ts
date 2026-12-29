@@ -22,7 +22,7 @@ const LAG = { touch: 0.05, other: 0.035 } as const;
 /** How long after the ball has passed a swing still counts as a late one. */
 const TOO_LATE = 0.13;
 /** Seconds that the picture stays on, counted from the plate, the bat or where the ball came down. */
-const LINGERS = { missed: 0.9, foul: 1.6, landed: 1.4 } as const;
+const LINGERS = { missed: 0.9, foul: 1.6, landed: 1.8 } as const;
 /** Seconds after the bat got there from which another tap asks for the next pitch. */
 const ENOUGH_SEEN = 0.6;
 /** Seconds, for whoever watches, that a finger has to say up or down. The bat waits at the ball. */
@@ -39,14 +39,17 @@ export interface Outcome {
   /** Seconds early (below zero) or late that count, in a real game's time; null without a swing. */
   off: number | null;
   touched: boolean;
+  /** What the finger or the key asked for. */
+  height: Height;
   /** What stopped a ball that was hit. */
   stopped: Stop["by"] | null;
 }
 
 interface Options {
-  game: PracticeGame;
+  /** Who throws this pitch. */
+  game: (number: number) => PracticeGame;
   saved?: SavedPlayerLooks;
-  choose: (number: number) => PitchCall;
+  choose: (number: number, kinds: PracticeGame["kinds"]) => PitchCall;
   /** How many times slower the next pitch comes in. */
   slower: () => number;
   /** How much the bat makes up for. */
@@ -72,6 +75,7 @@ interface Tap {
 interface Swung {
   event: PitchEvent;
   off: number;
+  height: Height;
   meets: number;
   /** When it was tapped, in the script's time and in that of the ball's flight. */
   now: number;
@@ -86,6 +90,8 @@ interface Swung {
 export class BattingRound {
   time = 0;
   number = 0;
+  /** The pitcher on the mound. */
+  game!: PracticeGame;
   private pitch!: PracticePitch;
   private live!: LivePitch;
   private watched!: PitchEvent;
@@ -161,7 +167,8 @@ export class BattingRound {
   next(): void {
     const { game, choose, saved, slower } = this.options;
     this.number += 1;
-    this.pitch = game.pitch(this.number, choose(this.number));
+    this.game = game(this.number);
+    this.pitch = this.game.pitch(this.number, choose(this.number, this.game.kinds));
     this.watched = this.pitch.answer({ swing: false });
     this.live = showPitch(this.watched, saved);
     this.slow = slower();
@@ -197,8 +204,8 @@ export class BattingRound {
   private get outcome(): Outcome {
     const { swung, watched, isHit: touched, stopped } = this;
     return swung
-      ? { event: swung.event, off: swung.off, touched, stopped }
-      : { event: watched, off: null, touched, stopped };
+      ? { event: swung.event, off: swung.off, height: swung.height, touched, stopped }
+      : { event: watched, off: null, height: "level", touched, stopped };
   }
 
   private show(): void {
@@ -258,7 +265,7 @@ export class BattingRound {
     const meets = before.release + at;
     const { saved } = this.options;
     this.live = showSwing(before, event, { now, heard: this.time, meets, saved });
-    this.swung = { event, off, meets, now, at, before, undecided };
+    this.swung = { event, off, height, meets, now, at, before, undecided };
     this.landing =
       event.outcome === "in_play" && !this.live.stop ? landingOf(this.live.script, meets) : null;
     if (!this.isHit) return;
