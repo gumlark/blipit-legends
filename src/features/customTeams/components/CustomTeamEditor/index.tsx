@@ -6,8 +6,10 @@ import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { problemText } from "@feat/space/problemText";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
 import Icon from "@shared/components/Icon";
+import WorkingWindow from "@shared/components/WorkingWindow";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useMediaQuery } from "@shared/hooks/useMediaQuery";
+import { afterPaint } from "@shared/utils/afterPaint";
 import { sendEvent } from "@shared/utils/analytics";
 import { mq } from "@shared/utils/mediaQueries";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
@@ -268,6 +270,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     isSaved.current = true;
     setIsSaving(true);
     try {
+      await afterPaint();
       const toSave = await resolveKeptMascot();
       // Players in drafts of earlier versions get new ids now, so the look they were shown with goes along.
       const withLook = <T extends EditorPlayer>(player: T): T => ({
@@ -556,6 +559,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
             shot={view.shot}
             withBat={view.withBat}
             tab={view.tab}
+            isPaused={askingToLock || isSaving}
           />
         </Picture>
         {isDesktop && (
@@ -830,6 +834,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           positions and looks still can.
         </ConfirmWindow>
       )}
+      {isSaving && <WorkingWindow isNext={isNew}>Saving your team…</WorkingWindow>}
       {askingToLeave && (
         <ConfirmWindow
           title={team ? "Discard your changes?" : "Discard this team?"}

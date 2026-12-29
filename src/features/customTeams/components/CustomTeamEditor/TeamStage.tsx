@@ -36,6 +36,8 @@ type Props = {
   /** Shows them with a bat, whatever they play. */
   withBat?: boolean;
   tab?: string;
+  /** Holds back a picture that hasn't started yet, while a team is being saved. */
+  isPaused?: boolean;
 };
 
 /** People who asked their browser to save data get the 2 MB of 3D only when they want it. */
@@ -70,6 +72,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
   shot = "waist",
   withBat = false,
   tab,
+  isPaused = false,
 }) => {
   const [canShow3D] = React.useState(canRun3D);
   const [defer3D] = React.useState(savesData);
@@ -170,6 +173,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           site={site}
           focusOnLoad={defer3D}
           album={album}
+          paused={isPaused}
           viewKey={player ? `${player.id}:${tab}:${withBat}` : teamId}
           onInspectHome={() => setTeamSite("home")}
         >

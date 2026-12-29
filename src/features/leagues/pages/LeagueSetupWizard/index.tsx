@@ -23,6 +23,8 @@ import { problemText } from "@feat/space/problemText";
 import { AdvancedSeed, WizardActions } from "@gumlark/blipit-components/game/Wizard/Page";
 import { Steps } from "@gumlark/blipit-components/game/Wizard/Steps";
 import Icon from "@shared/components/Icon";
+import WorkingWindow from "@shared/components/WorkingWindow";
+import { afterPaint } from "@shared/utils/afterPaint";
 import { appLog } from "@shared/utils/logger";
 import {
   useBeforeUnload,
@@ -472,6 +474,8 @@ function LeagueSetupWizardInner({
   );
 
   const [creating, setCreating] = React.useState(false);
+  /** The heavy part, once nothing is left to ask. */
+  const [working, setWorking] = React.useState(false);
   const [createError, setCreateError] = React.useState<{
     message: string;
     teamsChanged: boolean;
@@ -507,9 +511,14 @@ function LeagueSetupWizardInner({
     saving.current = true;
     setCreateError(null);
     setCreating(true);
+    const showWorking = () => {
+      setWorking(true);
+      return afterPaint();
+    };
     try {
       let season;
       if (state.teamMode === "allAutogen") {
+        await showWorking();
         season = await quickStart({
           masterSeed: state.masterSeed,
           seasonName: seasonNameOr(state.seasonName, defaultName),
@@ -552,6 +561,7 @@ function LeagueSetupWizardInner({
           return;
         }
 
+        await showWorking();
         const recipe = seasonTeamsRecipe(state);
         if (recipe) {
           const generated = generateSeasonTeams(recipe);
@@ -587,6 +597,7 @@ function LeagueSetupWizardInner({
       if (saving.current) {
         saving.current = false;
         setCreating(false);
+        setWorking(false);
       }
     }
   }, [state, defaultName, navigate, askAboutRosters]);
@@ -691,6 +702,7 @@ function LeagueSetupWizardInner({
         )}
       </SetupPage>
       {question}
+      {working && <WorkingWindow>Creating your league…</WorkingWindow>}
     </>
   );
 }

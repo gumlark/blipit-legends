@@ -49,6 +49,8 @@ type Props = UniformTeam & {
   /** Focus the preview after an explicit load request, never on initial page entry. */
   focusOnLoad?: boolean;
   album?: PhotoAlbum;
+  /** Holds back a start that hasn't begun, while the page has something more urgent to do. */
+  paused?: boolean;
   /** A drawing to look at while the players load, or if they can't. */
   children?: React.ReactNode;
 };

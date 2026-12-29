@@ -18,6 +18,13 @@ How every question, window and pair of buttons in the game works, so that a play
 - Something the player asked for opens a window. Something they didn't ask for is a bar at the bottom of the screen that doesn't stop them.
 - One at a time.
 
+## While something is saved
+
+- Work that can take a moment on a slow device says what it does, in `WorkingWindow` (`src/shared/components/WorkingWindow`): **Saving your team…**. It has no buttons, and nothing behind it can be pressed twice.
+- Render it, wait for `afterPaint` (`src/shared/utils/afterPaint.ts`), and only then start the work. Otherwise a busy page draws it when the work is over.
+- Quick work ends before the window shows. After a question was answered it takes that window's place right away (`isNext`).
+- When the work fails, the window goes, everything entered stays, and the page says what went wrong.
+
 ## Touch and pointer
 
 - Every button is at least 44 by 44 pixels, with at least 8 pixels between two of them.
