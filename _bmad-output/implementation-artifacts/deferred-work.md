@@ -136,6 +136,18 @@ From the game review of story 16.18:
 
 - Shaved under the catcher's mask, two of the 30 faces (the 15th and the 18th by name) show angular darker patches on the back of the head.
 - A photograph's own hair in another color has a bright rim along the neckline.
+- In the team editor, the first small player picture after a color change can show the plain letter on the cap, and keeps it: `photograph` in `packages/scene3d/src/renderer/UniformScene.ts` doesn't wait for the home logo. Seen with Road chosen. Fix before the next release.
+- "Show in 3D (about 2 MB)" is too low since the small pictures fetch the faces of the whole team, about 3.6 MB. Fix before the next release.
+- The team editor's 3D picture can flash green for a moment when its size changes. Older than PR 668.
+
+## Grounds crew (review of PR 671, 2026-12-29)
+
+- Planning a way round everybody takes 70 to 155 ms more in an ordinary break, all at once, on a fast machine. Time it on a real phone before a release.
+
+## The check before each commit (review of PR 668, 2026-12-29)
+
+- It leaves out about 20 test files that take under 20 seconds, because they are in `long-unit-tests.json`. GitHub runs them.
+- A slow test isn't run even when that test file itself is in the commit.
 
 ## Play of the game
 

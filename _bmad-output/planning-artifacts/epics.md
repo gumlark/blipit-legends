@@ -489,6 +489,7 @@ Approved by the owner on 2026-12-29, who added that the crew is also needed befo
 
 - **Done when:** Before the first pitch, a crew drags and waters the infield, chalks the lines and sets the bases. During a game, it drags the infield in the breaks where big-league crews do. Public sources settle which breaks, starting from the third, sixth and seventh innings. The dirt looks raked afterwards, footprints and slide marks where they dragged are gone, and a reopened game shows the same field. Nobody walks through players, umpires or the crew, everybody is off the field before the next pitch, and the break doesn't get longer. Skipping it and Fast speed work. The owner has seen a clip.
 - **Not a rule:** The ball bounces as before. Only the picture changes.
+- **Later, not in PR 671:** the crew sets the bases before the game, and the third-base line is chalked in view as well as the first-base line.
 - **Shares the ground with:** 13.26. **Owner:** Add a grounds crew in 3D.
 
 ### Story 13.25: A sunset game turns into a night game
