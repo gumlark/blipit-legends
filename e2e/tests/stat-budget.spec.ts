@@ -1,14 +1,7 @@
 /** The points a player can spend on stats, in the team editor. */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { openPlayer, openWholeNewTeam, pressSave, resetAppState, saveTeam } from "../utils/helpers";
-
-/** Spends far more points on the player who is open than the limit allows. */
-const maxOut = async (page: Page) => {
-  await page.getByTestId("player-tab-ratings").click();
-  for (const stat of ["Contact", "Power", "Speed"])
-    await page.getByRole("slider", { name: stat }).fill("100");
-};
+import { editTeam, openPlayer, openWholeNewTeam, resetAppState, saveTeam } from "../utils/helpers";
 
 test.beforeEach(async ({ page }) => {
   await resetAppState(page);
@@ -40,20 +33,71 @@ test("hitters and pitchers show their own stats and what they add up to", async 
   await expect(pitcher.getByText("Contact")).toBeHidden();
 });
 
-test("a player over the limit blocks the save, by name, and the message opens them", async ({
+test("a named cap error opens the hitter and saving at the limit locks only main ratings", async ({
   page,
 }) => {
-  await openWholeNewTeam(page, "Over Cap Team");
-  await openPlayer(page);
-  await page.getByTestId("custom-team-player-name-input").fill("Homer Simpson");
-  await maxOut(page);
-  await pressSave(page);
+  const team = "Testville QA Comets";
+  await openWholeNewTeam(page, team);
+  const hitter = await openPlayer(page);
+  const name = hitter.getByTestId("custom-team-player-name-input");
+  const ratings = page.getByRole("tab", { name: /^Ratings/ });
+  const slider = (label: string) => hitter.getByRole("slider", { name: label, exact: true });
+  // Check each save's result before the normal helper would accept a confirmation.
+  const submit = async () => {
+    await page.getByTestId("custom-team-player-done").click();
+    await page.getByTestId("custom-team-save-button").click();
+  };
+  await name.fill("Dylan Baker");
+  await ratings.click();
+  await slider("Contact").fill("43");
+  await slider("Power").fill("50");
+  await slider("Speed").fill("50");
+  await slider("Fielding").fill("60");
+  await slider("Stamina").fill("65");
+  await expect(hitter.getByText(/Total: .* = 173 \/ 180/)).toBeVisible();
+  await slider("Contact").fill("51");
+  await expect(hitter.getByText(/181 \/ 180 \(1 over cap\)/)).toBeVisible();
+  await submit();
 
   const problems = page.getByTestId("custom-team-editor-error-summary");
   await expect(problems).toBeFocused();
-  await expect(problems).toContainText(/over the stat cap/i);
-  await expect(problems).toContainText(/\d+ \/ 180/);
-  await problems.getByRole("button", { name: /Homer Simpson/ }).click();
-  await expect(page.getByRole("heading", { name: "Homer Simpson" })).toBeVisible();
-  await expect(page.getByTestId("player-tab-ratings")).toHaveAttribute("aria-selected", "true");
+  await expect(problems).toContainText("Dylan Baker is over the stat cap (181 / 180)");
+  await problems.getByRole("button", { name: /Dylan Baker/ }).click();
+  await expect(page.getByRole("heading", { name: "Dylan Baker" })).toBeVisible();
+  await expect(ratings).toHaveAttribute("aria-selected", "true");
+  await hitter.getByRole("button", { name: "Contact down" }).click();
+  await expect(hitter.getByText(/Total: .* = 180 \/ 180/)).toBeVisible();
+  await expect(problems).toBeHidden();
+
+  await submit();
+  const lock = page.getByRole("alertdialog", { name: "Save and lock the ratings?" });
+  await expect(lock).toContainText(/Contact, power, speed .* can’t change/);
+  await expect(lock).toContainText("Names, positions and looks still can.");
+  await lock.getByRole("button", { name: "Save Team" }).press("Enter");
+
+  const reopen = async (expectedName: string) => {
+    await expect(page.getByTestId("team-saved-message")).toBeVisible({ timeout: 15_000 });
+    await page.reload();
+    await editTeam(page, team);
+    await openPlayer(page);
+    await expect(name).toHaveValue(expectedName);
+    await ratings.click();
+    for (const stat of ["Contact", "Power", "Speed"]) {
+      const locked = hitter.getByTestId(`locked-${stat.toLowerCase()}`);
+      await expect(locked).toHaveText(`${stat}50`);
+      await expect(slider(stat)).toHaveCount(0);
+    }
+  };
+
+  await reopen("Dylan Baker");
+  await expect(slider("Fielding")).toHaveValue("60");
+  await expect(slider("Stamina")).toHaveValue("65");
+  await slider("Fielding").fill("58");
+  await slider("Stamina").fill("72");
+  await page.getByRole("tab", { name: /^Info/ }).click();
+  await name.fill("Dylan QA Baker");
+  await submit();
+  await reopen("Dylan QA Baker");
+  await expect(slider("Fielding")).toHaveValue("58");
+  await expect(slider("Stamina")).toHaveValue("72");
 });
