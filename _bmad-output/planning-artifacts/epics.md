@@ -2729,7 +2729,7 @@ Without it, the fielding manager mostly watches. In 100 three-inning games the c
 
 ## Epic 27: Play it yourself
 
-You bat and pitch in the big moments, and the computer plays the rest. The player's ratings still decide how well it goes. Your timing and your choices decide the rest. First against the computer, later against a friend on a second phone (Epic 26). Reviewed on 2026-12-29 in two party mode rounds with eight roles. 27.1, 27.2 and 27.4 to 27.7 together are the small first version: batting only.
+You bat and pitch in the big moments, and the computer plays the rest. The player's ratings still decide how well it goes. Your timing and your choices decide the rest. First against the computer, later against a friend on a second phone (Epic 26). Reviewed on 2026-12-29 in two party mode rounds with eight roles. **Order, chosen by the owner on 2026-12-29:** 27.14 and 27.15 come first and are released together, with a small note "Coming soon: bat and pitch in real games". After that, 27.1, 27.2 and 27.4 to 27.7 are the small first version in real games: batting only.
 
 **Rules for every story here**
 
@@ -2842,13 +2842,13 @@ The engine already has orders for both. Every game with this either slows down o
 Asked for by the owner on 2026-12-29: a place to get better at batting before it counts. It has a page of its own, so nothing in a real game changes. It also builds the first half of 27.1, a pitch that is shown before its result is known.
 
 - **What it does:** Choose who bats and who pitches, from any team including your own. Choose which pitches come, or a mix. Pitches start slow to look at and speed up as you make contact, and slow down again after misses. After each swing a mark says how early or late it was in plain words. A lesson of three pitches opens it the first time and can be skipped.
-- **Done when:** Time it works with a finger, a mouse and the keyboard, on a phone upright and sideways and on a desktop. Left-handed controls swap sides. The real engine decides every hit. The picture before a swing is the same whatever follows. A person whose taps scatter by 80 ms makes contact on at least half of their swings at the starting speed. Nothing is written to stats, saves or leagues. Leaving and coming back keeps the speed reached on this device. The setting is a quiet park with a batting cage and a screen in front of the mound.
+- **Done when:** Time it works with a finger, a mouse and the keyboard, on a phone upright and sideways and on a desktop. Left-handed controls swap sides. The real engine decides every hit. The picture before a swing is the same whatever follows. A person whose taps scatter by 80 ms makes contact on at least half of their swings at the starting speed. Nothing is written to stats, saves or leagues. A button on the practice screen itself swaps the sides, and the choice is kept on this device. Leaving and coming back keeps the speed reached on this device. The setting is a quiet park with a batting cage and a screen in front of the mound.
 - **Depends on:** Nothing unfinished. Games already use the new engine, and practice adds a page beside them.
 - **Owner:** Play it yourself, with movement for the cage and screens for the menu entry
 
 ### Story 27.15: Pitching practice
 
 - **What it does:** Choose who pitches, and with or without a hitter in the box, from any team including your own. Draw it, with targets to hit in the zone. After each pitch you see where you aimed, where it went and how close your line was to the pitch's shape. Targets get smaller as you hit them. A lesson of three pitches opens it the first time and can be skipped.
-- **Done when:** Draw it works with a finger and a mouse, and with hold and release on the keyboard, in the same three layouts as 27.14. Only pitches this pitcher throws are offered. Nothing is written to stats, saves or leagues. The setting is the bullpen.
-- **Depends on:** 27.14
+- **Done when:** Draw it works with a finger and a mouse, and with hold and release on the keyboard, in the same three layouts as 27.14. Only pitches this pitcher throws are offered. Nothing is written to stats, saves or leagues. The setting is the bullpen. Both practice pages carry a note that real games come next, with no date, easy to dismiss. Counts, never names, show how much each mode is played, and are listed in `docs/analytics.md`.
+- **Depends on:** 27.14, and is released together with it
 - **Owner:** Play it yourself, with movement for the bullpen

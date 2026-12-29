@@ -1922,12 +1922,12 @@ development_status:
   27-14-batting-practice:
     status: in-progress
     priority: P1
-    description: "Asked for by the owner on 2026-12-29, being built on claude/project-thread-lcmqxf. Story 27.14"
+    description: "Asked for by the owner on 2026-12-29, being built on claude/project-thread-lcmqxf. Released together with 27.15. Story 27.14"
 
   27-15-pitching-practice:
     status: backlog
     priority: P1
-    description: "After 27.14, same thread. Story 27.15"
+    description: "After 27.14, same branch, and released together with it. Story 27.15"
 
   epic-27-retrospective:
     status: optional
