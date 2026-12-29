@@ -84,6 +84,8 @@ Those had only a ball for the skull. Jointed links with simple shapes for head, 
 | 2 full heads and 16 with one chain | 0.81 | 1.17            |
 | 18 full heads                      | 2.53 | 3.29            |
 
+All heads in one world against a world for each head, in a later run: 0.72 against 1.03 for 2 full heads and 16 with one chain, 2.32 against 3.08 for 18 full heads.
+
 A soft net of 20 by 20 points took 1.2 ms, one of 40 by 40 4.2 ms. How the hair looks wasn't judged.
 
 ## The engine in a worker

@@ -31,7 +31,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Against:** extra bodies can change solver results and step cost, so hair could change an out. Skipped games would have to work out hair to get the same score. A weak phone couldn't show less without playing a different game.
 
-**Outcome:** keep the picture apart from the world that decides, with shared shape definitions. (Since then, hair gets one small world for each head.) The game architect had the draft changed: the picture's world gets only what soft things can touch, not a copy of the park.
+**Outcome:** keep the picture apart from the world that decides, with shared shape definitions. (Later, one world for each head was considered for hair and dropped: it cost about 40% more, and hair could never touch another player.) The game architect had the draft changed: the picture's world gets only what soft things can touch, not a copy of the park.
 
 ## Hair
 
