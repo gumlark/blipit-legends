@@ -1,5 +1,5 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
-import { BASES, HOME } from "../field/geometry";
+import { BAG_HALF, BASES, HOME } from "../field/geometry";
 import { groundHeight } from "../field/ground";
 import type { ArmShift, Footfall, Touch } from "../motion";
 import {
@@ -26,7 +26,7 @@ import {
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
 import { openBy, palmPoint, solePoint } from "../motion/reach";
-import { boneLength, boneOffset, REST_SKELETON, type Side } from "../motion/skeleton";
+import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
 import type { Quat } from "../motion/types";
@@ -1260,6 +1260,37 @@ const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
   return { ...pose, [ankle]: add(pose[ankle], sub([point[0], point[1] + lift, point[2]], sole)) };
 };
 
+/** Metres outside the edge of a bag at which a foot starts to come up, and inside at which it is on. */
+const BAG_EDGE = [-0.02, 0.03] as const;
+/** Feet that slide into a bag push against it. */
+const LOW_IN = /^(?:slide_|field_dive|field_layout|field_slide)/;
+/** Whoever stands or walks on a bag has their feet on top of it, not in it. */
+const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
+  const bag = BAGS.slice(0, 3).find(
+    ([x, z]) => Math.hypot(root.at[0] - x, root.at[1] - z) < BAG_HALF + 1,
+  );
+  if (!bag || LOW_IN.test(track.segments[segmentIndex(track.segments, t)].motion)) return pose;
+  const scale = track.physique.height;
+  let raised = pose;
+  for (const side of SIDES) {
+    const ankle = side === "l" ? "footL" : "footR";
+    const sole = toWorld(root, scale, solePoint(pose, side));
+    const heel = toWorld(root, scale, pose[ankle]);
+    // A bag lies square to the base paths.
+    const inside = Math.max(
+      ...[sole, heel].map(([x, , z]) => {
+        const [dx, dz] = [x - bag[0], z - bag[1]];
+        return BAG_HALF - Math.max(Math.abs(dx + dz), Math.abs(dx - dz)) / Math.SQRT2;
+      }),
+    );
+    const [from, to] = BAG_EDGE;
+    const top = BAG_TOP * smooth(clamp01((inside - from) / (to - from)));
+    const under = top - (sole[1] - groundHeight(...root.at));
+    if (top && under > 0) raised = { ...raised, [ankle]: add(pose[ankle], [0, under / scale, 0]) };
+  }
+  return raised;
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
@@ -1333,6 +1364,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
+  pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
