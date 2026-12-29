@@ -160,6 +160,18 @@ const measureLobs = (script: PlayScript, track: ActorTrack): void => {
   }
 };
 
+/** Metres the catcher's hips jump from the last picture of one play to the first of the next. */
+const seams: { where: string; jump: number }[] = [];
+const measureSeam = (script: PlayScript, before: PlayScript | null): void => {
+  const [then, now] = [before, script].map((one) => one?.actors.find(({ role }) => role === "C"));
+  if (!before || !then || !now || then.playerId !== now.playerId) return;
+  const hips = (track: ActorTrack, t: number): number => sampleActor(track, t).pose.pelvis[1];
+  seams.push({
+    where: label(script, "C", 0),
+    jump: Math.abs(hips(now, 0) - hips(then, before.duration)),
+  });
+};
+
 /** Infielders who take the ball to a bag themselves, and then step off it. */
 const measureUnassisted = (script: PlayScript, track: ActorTrack): void => {
   const got = script.ball.find((part) => part.kind === "held" && part.t0 > (script.thrownAt ?? 0));
@@ -203,8 +215,11 @@ const measure = async (
 };
 
 beforeAll(async () => {
-  for (const seed of [6, 37].map((game) => game + OTHER_GAMES))
+  for (const seed of [6, 37].map((game) => game + OTHER_GAMES)) {
+    let before: PlayScript | null = null;
     await measure(seed, (script, event, stage) => {
+      measureSeam(script, before);
+      before = script;
       measureApart(script, event, stage);
       script.actors.forEach((track) => {
         measureThrows(script, track);
@@ -213,6 +228,7 @@ beforeAll(async () => {
         measureUnassisted(script, track);
       });
     });
+  }
   // Balls taken to the bag are rare: a few games more, and on until there are enough.
   for (let game = 1; game < 5 || (game < 20 && unassisted.length < 4); game++)
     await measure(game + OTHER_GAMES, (script) =>
@@ -241,6 +257,11 @@ it("has the catcher lob it back from down there more often than not, in his own 
     expect(new Set(down.filter(({ who }) => who === catcher).map((lob) => lob.motion)).size).toBe(
       1,
     );
+});
+
+it("finds the catcher as the last play left him", () => {
+  expect(seams.length).toBeGreaterThan(300);
+  expect(seams.filter(({ jump }) => jump > 0.1)).toEqual([]);
 });
 
 it("has the catcher get up no faster than legs can push", () => {
