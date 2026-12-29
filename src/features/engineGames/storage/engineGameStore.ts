@@ -16,7 +16,7 @@ import {
   writeBook,
 } from "@blipit/engine";
 import { appLog } from "@shared/utils/logger";
-import { deepEqual } from "rxdb";
+import { deepEqual, type RxDocumentData } from "rxdb";
 
 import { type BallgameDb, getDb } from "@storage/db";
 import {
@@ -51,6 +51,10 @@ export interface EngineGameFixture {
 
 const halfId = (gameId: string, inning: number, batting: number): string =>
   `${gameId}:${inning}:${batting}`;
+
+/** Changes with every write of a stored document. */
+const revisionOf = (stored: object | undefined): string | undefined =>
+  (stored as Partial<RxDocumentData<object>> | undefined)?._rev;
 
 /** Why `game` may not replace what is stored, or null when it may. */
 const reasonNotTo = (
@@ -136,6 +140,28 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   };
 
   /**
+   * Stores a half inning for the tab that has the game.
+   * @returns False when another tab has taken it. That tab's own events are never written over.
+   */
+  const keepHalf = async (
+    { inning, batting, events }: ClosedHalf,
+    gameId: string,
+    isTaken: () => Promise<boolean>,
+  ): Promise<boolean> => {
+    const { engineEvents } = await getDbFn();
+    const id = halfId(gameId, inning, batting);
+    for (;;) {
+      // Read before asking whose game it is: whatever a tab that takes it later writes, changes it.
+      const [before] = await readStoredDocs(engineEvents, [id]);
+      if (await isTaken()) return false;
+      const isWritten = await writeStoredDoc(engineEvents, id, (now) =>
+        revisionOf(now) === revisionOf(before) ? { id, gameId, inning, batting, events } : null,
+      );
+      if (isWritten) return true;
+    }
+  };
+
+  /**
    * Stores where a game stands now, with the half innings that ended since the last time and
    * what changed in `app`. `turn` is the record's own from when the game was opened.
    */
@@ -145,22 +171,19 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
     turn = 0,
   ): Promise<KeepResult> => {
     const { gameId } = running.game.setup;
-    const { engineGames, engineEvents } = await getDbFn();
+    const { engineGames } = await getDbFn();
     const game = saveGame(running);
     const refused = reasonNotTo(await read(gameId), game, turn);
     if (refused) return { stored: false, why: refused };
 
     const unstored: ClosedHalf[] = [];
-    for (const [i, half] of running.closed.entries()) {
-      // Another tab can have taken the game while the one before was written.
-      const now = i > 0 ? reasonNotTo(await read(gameId), game, turn) : null;
-      if (now === "taken") return { stored: false, why: now };
-      const { inning, batting, events } = half;
-      const id = halfId(gameId, inning, batting);
+    const isTaken = async () => reasonNotTo(await read(gameId), game, turn) === "taken";
+    for (const half of running.closed) {
       try {
-        await writeStoredDoc(engineEvents, id, () => ({ id, gameId, inning, batting, events }));
+        if (!(await keepHalf(half, gameId, isTaken))) return { stored: false, why: "taken" };
       } catch (err) {
         // A page of history can go missing, but never the game.
+        const id = halfId(gameId, half.inning, half.batting);
         appLog.warn(`[engineGameStore] could not store the events of ${id}:`, err);
         unstored.push(half);
       }
