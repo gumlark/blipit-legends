@@ -1,5 +1,6 @@
 import { startVisits } from "@blipit/analytics";
 import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blipit-core/analytics";
+import type { BeforeSend } from "@vercel/analytics";
 
 /**
  * Sends events to PostHog through the shared SDK, which leaves out tests, previews and robots.
@@ -54,7 +55,7 @@ export const connectAnalytics = (): void => {
   const config = window.blipitVisitConfig;
   if (config) {
     try {
-      window.webAnalyticsBeforeSend = startVisits(window, config);
+      window.webAnalyticsBeforeSend = startVisits(window, config) satisfies BeforeSend;
     } catch {
       return;
     }
