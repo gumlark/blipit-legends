@@ -148,28 +148,34 @@
       </ul>
       <p><a href="https://gumlark.com/?utm_source=blipit">A Gumlark game</a></p>
     </noscript>
-    <!-- index.tsx says so when anything after it can't load. This is for index.tsx itself. -->
+    <!-- Also used by index.tsx, for what can fail after it. The styles come with what didn't load. -->
     <script>
+      function sayItCouldNotOpen() {
+        var game = document.getElementById("game");
+        var note = document.createElement("div");
+        note.setAttribute("role", "alert");
+        note.style.cssText =
+          "position:fixed;inset:0;padding:24px;background:#08221f;color:#fff;font:18px/1.5 system-ui,sans-serif";
+        note.textContent =
+          "Legends could not open. Check your connection and reload to try again. Your progress has not been cleared.";
+        var retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Reload";
+        retry.style.cssText =
+          "display:block;min-height:44px;margin-top:16px;padding:0 24px;font:inherit";
+        retry.onclick = function () {
+          location.reload();
+        };
+        note.append(retry);
+        game.replaceChildren(note);
+      }
       addEventListener(
         "error",
         function (event) {
-          var game = document.getElementById("game");
-          if (!event.target || event.target.type !== "module" || game.firstChild) return;
-          game.setAttribute("role", "alert");
-          // The styles come with what didn't load.
-          document.body.style.cssText =
-            "margin:0;padding:24px;background:#08221f;color:#fff;font:18px/1.5 system-ui,sans-serif";
-          game.textContent =
-            "Legends could not open. Check your connection and reload to try again. Your progress has not been cleared. ";
-          var retry = document.createElement("button");
-          retry.type = "button";
-          retry.textContent = "Reload";
-          retry.style.cssText =
-            "display:block;min-height:44px;margin-top:16px;padding:0 24px;font:inherit";
-          retry.onclick = function () {
-            location.reload();
-          };
-          game.append(retry);
+          var file = event.target;
+          // A browser extension can add a module of its own, which says nothing about the game.
+          var isOurs = file && file.type === "module" && file.src.indexOf(location.origin) === 0;
+          if (isOurs && !document.getElementById("game").firstChild) sayItCouldNotOpen();
         },
         true,
       );

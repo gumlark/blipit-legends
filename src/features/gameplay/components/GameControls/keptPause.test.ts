@@ -1,12 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { usePausedByUser } from "./keptPause";
 
-const openedAt = (path: string) =>
-  vi
-    .spyOn(performance, "getEntriesByType")
-    .mockReturnValue([{ name: `http://localhost${path}` } as PerformanceEntry]);
+const goTo = (path: string, key: string) => window.history.replaceState({ key }, "", path);
 
 /** What is left when the page goes away at once, without anything being unmounted. */
 const pauseAndReload = () => {
@@ -20,10 +17,8 @@ const pauseAndReload = () => {
 describe("usePausedByUser", () => {
   beforeEach(() => {
     sessionStorage.clear();
-    window.history.replaceState(null, "", "/game");
-    openedAt("/game");
+    goTo("/game", "first");
   });
-  afterEach(() => vi.restoreAllMocks());
 
   it("starts running, and stays paused through a reload", () => {
     expect(renderHook(usePausedByUser).result.current[0]).toBe(false);
@@ -43,11 +38,10 @@ describe("usePausedByUser", () => {
 
   it("does not pause a game that was started since, or another one", () => {
     pauseAndReload();
-    openedAt("/exhibition/new");
+    goTo("/game", "second");
     expect(renderHook(usePausedByUser).result.current[0]).toBe(false);
     pauseAndReload();
-    openedAt("/game/league/1");
-    window.history.replaceState(null, "", "/game/league/1");
+    goTo("/game/league/1", "second");
     expect(renderHook(usePausedByUser).result.current[0]).toBe(false);
   });
 });

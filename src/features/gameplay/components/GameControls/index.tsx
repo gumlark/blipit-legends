@@ -73,8 +73,9 @@ const GameControls: React.FunctionComponent<Props> = ({
     speed,
     setSpeed,
     paused,
-    pausedByUser,
     setPaused,
+    setHelpOpen,
+    setCovered,
     announcementVolume,
     alertVolume,
     musicVolume,
@@ -131,49 +132,27 @@ const GameControls: React.FunctionComponent<Props> = ({
       : teamLabels[side];
   const resolvedTeamLabels: [string, string] = [nameOf(0), nameOf(1)];
 
-  // Auto-pause the simulation while the Decision Tuning bottom-sheet is open
-  // on mobile (where it covers the field and the pause button), then restore
-  // the prior pause state on close. On desktop the panel is small and inline,
-  // so we leave the sim running.
-  const pausedBeforePanelRef = React.useRef<boolean | null>(null);
+  // Auto-pause the simulation while the Decision Tuning bottom-sheet is open on mobile, where it
+  // covers the field and the pause button. On desktop the panel is small and inline, so we leave
+  // the sim running. The width may be another by the time it closes.
   const handleDecisionPanelOpenChange = React.useCallback(
     (open: boolean) => {
       const isMobile =
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 768px)").matches;
-      if (open) {
-        if (isMobile && pausedBeforePanelRef.current === null) {
-          pausedBeforePanelRef.current = paused;
-          if (!paused) setPaused(true);
-        }
-      } else if (pausedBeforePanelRef.current !== null) {
-        // Whatever the width is by now: the phone may have been turned while the panel was open.
-        const prior = pausedBeforePanelRef.current;
-        pausedBeforePanelRef.current = null;
-        if (paused !== prior) setPaused(prior);
-      }
+      if (!open) setCovered(false);
+      else if (isMobile) setCovered(true);
     },
-    [paused, setPaused],
+    [setCovered],
   );
 
-  const handlePauseClick = () => {
-    // A choice made while the panel is open wins over what closing it would restore.
-    pausedBeforePanelRef.current = null;
-    setPaused(!paused);
+  const handlePausedChange = (next: boolean) => {
+    // A choice made while the panel is open wins over the panel.
+    setCovered(false);
+    setPaused(next);
   };
-
-  // The help covers the game on every screen size, so pause until it closes. That also holds the
-  // countdown of a pending decision.
-  const pausedBeforeHelpRef = React.useRef(false);
-  const handleHelpOpenChange = (open: boolean) => {
-    if (open) {
-      pausedBeforeHelpRef.current = pausedByUser;
-      setPaused(true);
-    } else {
-      setPaused(pausedBeforeHelpRef.current);
-    }
-  };
+  const handlePauseClick = () => handlePausedChange(!paused);
 
   const inBroadcast = view === "broadcast" || engineGame;
   const bestPlays = useBestPlays();
@@ -284,7 +263,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         >
           <InstructionsModal
             openAt={pendingDecision && managerMode ? decisionHelp(pendingDecision.kind) : undefined}
-            onOpenChange={handleHelpOpenChange}
+            onOpenChange={setHelpOpen}
           />
         </React.Suspense>
         <UpdateButton />
@@ -346,7 +325,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             onToggleMute: handleToggleAlertMute,
           }}
           paused={paused}
-          onPausedChange={setPaused}
+          onPausedChange={handlePausedChange}
           onPlaysUnseenChange={setPlaysUnseen}
           onNewGame={onNewGame}
           isCommitting={isCommitting}

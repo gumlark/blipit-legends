@@ -101,7 +101,11 @@ export const useGameControls = ({
   // Kept apart, so that coming back never undoes a pause the user chose.
   const away = useAway() && !playsUnseen;
   const browsing = React.useContext(HeaderPanelOpen);
-  const paused = pausedByUser || away || browsing;
+  // What covers the game stops it, and the countdown of a decision too. It is gone after a reload,
+  // so it is no pause of the user's: the help on every screen, Decision Tuning on a phone.
+  const [helpOpen, setHelpOpen] = React.useState(false);
+  const [covered, setCovered] = React.useState(false);
+  const paused = pausedByUser || helpOpen || covered || away || browsing;
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
 
   // Sanitize values read from localStorage — invalid entries are coerced to safe defaults
@@ -259,8 +263,9 @@ export const useGameControls = ({
     speed: safeSpeed,
     setSpeed,
     paused,
-    pausedByUser,
     setPaused,
+    setHelpOpen,
+    setCovered,
     ...volume,
     managerMode: safeManagerMode,
     setManagerMode,

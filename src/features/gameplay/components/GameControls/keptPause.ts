@@ -2,13 +2,15 @@ import * as React from "react";
 
 const KEY = "pausedAt";
 
-/** Whether the page was opened again at the address where its game was paused. */
+/** One visit to one address. A reload is the same visit; the next game at that address isn't. */
+const visit = (): string => {
+  const state = history.state as { key?: string } | null;
+  return `${location.pathname} ${state?.key ?? ""}`;
+};
+
 const wasPaused = (): boolean => {
   try {
-    const at = sessionStorage.getItem(KEY);
-    // A game started since the page opened is another one, although it has the same address.
-    const [opened] = performance.getEntriesByType("navigation");
-    return at !== null && at === location.pathname && new URL(opened.name).pathname === at;
+    return sessionStorage.getItem(KEY) === visit();
   } catch {
     return false;
   }
@@ -16,7 +18,7 @@ const wasPaused = (): boolean => {
 
 const keep = (paused: boolean): void => {
   try {
-    if (paused) sessionStorage.setItem(KEY, location.pathname);
+    if (paused) sessionStorage.setItem(KEY, visit());
     else sessionStorage.removeItem(KEY);
   } catch {
     // Without storage a reload starts the game again, as it does for a new one.
