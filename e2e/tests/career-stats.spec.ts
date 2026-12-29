@@ -4,8 +4,6 @@ import {
   clickWithRetry,
   importHistoryFixture,
   importTeamsFixture,
-  loadFixture,
-  pauseGame,
   playerRow,
   playerRowButton,
   resetAppState,
@@ -17,8 +15,8 @@ import {
  * Two describe blocks:
  *  1. Smoke — navigation + empty-state, with some tests seeding history
  *     directly as needed.
- *  2. Seeded history — imports `career-stats-history.json` fixture via the
- *     SavesModal and verifies that batting/pitching tables render real rows.
+ *  2. Seeded history — imports `career-stats-history.json` into the initialized
+ *     database and verifies that batting/pitching tables render real rows.
  *
  * The fixture contains:
  *   - 1 completed game  (teamId = "e2e_home_team")
@@ -61,8 +59,6 @@ test.describe("Career Stats smoke", () => {
 
   test("Career Stats page has Batting and Pitching tab buttons", async ({ page }) => {
     // Seed one completed-history team so the stats tabs are rendered.
-    await loadFixture(page, "sample-save.json");
-    await pauseGame(page);
     await importHistoryFixture(page, "career-stats-history.json");
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
@@ -72,13 +68,11 @@ test.describe("Career Stats smoke", () => {
   });
 
   test("Career Stats page — clicking Pitching tab does not crash", async ({ page }) => {
-    await loadFixture(page, "sample-save.json");
-    await pauseGame(page);
     await importHistoryFixture(page, "career-stats-history.json");
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("career-stats-team-select")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("career-stats-pitching-tab").click({ force: true });
+    await page.getByTestId("career-stats-pitching-tab").click();
     await expect(page.getByTestId("career-stats-page")).toBeVisible();
   });
 
@@ -117,20 +111,12 @@ test.describe("Career Stats smoke", () => {
 // ── 2. Seeded history ───────────────────────────────────────────────────────
 
 test.describe("Career Stats with seeded history", () => {
-  /**
-   * Seed helper: starts a game (to get SavesModal access), imports the
-   * career-stats-history.json fixture, then navigates to /stats and selects
-   * the seeded team from the dropdown.
-   */
-  async function seedAndOpen(page: Page) {
-    // Use loadFixture (loads a pre-built save snapshot) instead of
-    // startGameViaPlayBall to avoid the Play Ball → /game navigation
-    // timing-out on slow CI tablet/mobile WebKit runners.
-    // loadFixture still enters a game session (saves-button visible) so
-    // importHistoryFixture can open the SavesModal as needed.
-    await loadFixture(page, "sample-save.json");
-    await pauseGame(page);
+  test.beforeEach(async ({ page }) => {
+    await resetAppState(page);
     await importHistoryFixture(page, "career-stats-history.json");
+  });
+
+  async function openSeededStats(page: Page) {
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
     // The seeded team ID is "e2e_home_team" (non-custom → appears as raw ID in selector).
@@ -159,9 +145,6 @@ test.describe("Career Stats with seeded history", () => {
   test("Career Stats button navigates to Career Stats page when history exists", async ({
     page,
   }) => {
-    await loadFixture(page, "sample-save.json");
-    await pauseGame(page);
-    await importHistoryFixture(page, "career-stats-history.json");
     await page.goto("/");
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("home-career-stats-button")).toBeVisible({ timeout: 10_000 });
@@ -171,7 +154,7 @@ test.describe("Career Stats with seeded history", () => {
   });
 
   test("batting tab shows seeded batter rows", async ({ page }) => {
-    await seedAndOpen(page);
+    await openSeededStats(page);
     // Default tab is Batting.
     await expect(page.getByTestId("career-stats-batting-tab")).toBeVisible();
     // Wait for the table to appear (stats load asynchronously).
@@ -181,7 +164,7 @@ test.describe("Career Stats with seeded history", () => {
   });
 
   test("batting tab shows correct counting stats for J. Slugger", async ({ page }) => {
-    await seedAndOpen(page);
+    await openSeededStats(page);
     await expect(playerRowButton(page, "J. Slugger")).toBeVisible({ timeout: 10_000 });
     // J. Slugger: 4 AB, 2 H, 1 HR, 2 RBI — check at least the HR column value.
     // The page renders a table row; we verify the row contains expected numbers.
@@ -191,7 +174,7 @@ test.describe("Career Stats with seeded history", () => {
   });
 
   test("pitching tab shows seeded pitcher rows with ERA/WHIP/SV/HLD", async ({ page }) => {
-    await seedAndOpen(page);
+    await openSeededStats(page);
     await openPitchingTabAndWaitForRows(page);
     // All three seeded pitchers should appear.
     // A. Ace is both the K leader card and in the pitching table; use exact role to target table row.
@@ -209,7 +192,7 @@ test.describe("Career Stats with seeded history", () => {
   });
 
   test("pitching tab shows IP and ERA correctly for A. Ace", async ({ page }) => {
-    await seedAndOpen(page);
+    await openSeededStats(page);
     await openPitchingTabAndWaitForRows(page);
     await expect(playerRowButton(page, "A. Ace")).toBeVisible({ timeout: 30_000 });
     // A. Ace: outsPitched=18 → IP=6.0; earnedRuns=3 → ERA=(3*27)/18=4.50
@@ -219,7 +202,7 @@ test.describe("Career Stats with seeded history", () => {
   });
 
   test("clicking a batter row navigates to /stats/:teamId/players/:playerId", async ({ page }) => {
-    await seedAndOpen(page);
+    await openSeededStats(page);
     // Use exact role to click the table-row PlayerLink, not the HR/RBI leader cards.
     const sluggerButton = playerRowButton(page, "J. Slugger");
     await expect(sluggerButton).toBeVisible({ timeout: 10_000 });
@@ -230,7 +213,7 @@ test.describe("Career Stats with seeded history", () => {
   });
 
   test("player career page shows batting game log for J. Slugger", async ({ page }) => {
-    await seedAndOpen(page);
+    await openSeededStats(page);
     // Use exact role to click the table-row PlayerLink, not the HR/RBI leader cards.
     const sluggerButton = playerRowButton(page, "J. Slugger");
     await expect(sluggerButton).toBeVisible({ timeout: 10_000 });
@@ -244,7 +227,7 @@ test.describe("Career Stats with seeded history", () => {
   });
 
   test("player career page shows pitching game log for C. Closer (SV=1)", async ({ page }) => {
-    await seedAndOpen(page);
+    await openSeededStats(page);
     await openPitchingTabAndWaitForRows(page);
     await expect(playerRowButton(page, "C. Closer")).toBeVisible({ timeout: 30_000 });
     await clickWithRetry(() => playerRowButton(page, "C. Closer"));
@@ -265,7 +248,7 @@ test.describe("Career Stats with seeded history", () => {
 
   test("Prev/Next navigation works when a team context is provided", async ({ page }) => {
     // Seed history first so player career data exists.
-    await seedAndOpen(page);
+    await openSeededStats(page);
     // Import a custom team that maps the fixture player IDs (e2e_batter_slugger,
     // e2e_batter_contact) to a real custom team roster for roster-context navigation.
     await importTeamsFixture(page, "career-stats-e2e-team.json");

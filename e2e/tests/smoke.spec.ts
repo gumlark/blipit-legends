@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import {
   assertFieldAndLogVisible,
   fastForward,
+  introButton,
   loadFixture,
   resetAppState,
   showEveryPitch,
@@ -77,12 +78,13 @@ test.describe("Smoke", () => {
   test("autoplay begins immediately after Play Ball — no manual input required", async ({
     page,
   }) => {
-    // Click Play Ball without pre-seeding localStorage for autoPlay.
-    // The app default is autoPlay=true, so this exercises the "out of the box"
-    // experience: game starts → pitches happen → log grows, all without any click.
+    // Realistic introductions last 52 seconds or 92 with spoken lineups. Let them
+    // finish on their own before starting the usual three-entry play clock.
+    const introTimeout = 110_000;
+    test.setTimeout(test.info().timeout + introTimeout);
     await startGameViaPlayBall(page, { seed: "abc123" });
-
-    // Leave the pace unset. The first pitch and a new batter take longer at Realistic.
+    await expect(introButton(page)).toBeAttached();
+    await expect(introButton(page)).toHaveCount(0, { timeout: introTimeout });
     await waitForLogLines(page, 3);
   });
 

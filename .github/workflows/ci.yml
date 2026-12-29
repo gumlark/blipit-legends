@@ -259,17 +259,11 @@ jobs:
     if: needs.select-broadcast.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # One slot per part across this repository's runs, not per PR. Keep workflow-level
-    # stale-commit cancellation separate; queue: max must not cancel another PR's job.
-    # Up to 100 pending jobs per slot; overflow is cancelled, never treated as success.
-    concurrency:
-      group: ready-ci-broadcast-${{ matrix.part }}
-      queue: max
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      # Preserve single-PR parallelism; the shared slots above provide cross-PR protection.
+      # Bound this run without making other refs wait for the same part.
       max-parallel: 13
       matrix:
         part:
@@ -350,7 +344,7 @@ jobs:
   build:
     needs: [unit, packages, select-broadcast, broadcast, broadcast-coverage, engine-coverage-merge]
     # cancelled() refers to the workflow, not needs.*.result. An isolated dependency
-    # cancellation (including slot overflow) still runs this gate and fails its shell checks.
+    # cancellation still runs this gate and fails its shell checks.
     # This explicit status function overrides the implicit success() guard and keeps full-run
     # supersession cancellable rather than holding up its replacement.
     if: ${{ !cancelled() }}
