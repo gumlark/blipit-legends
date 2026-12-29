@@ -145,6 +145,8 @@ export const createCharacter = (
   let current: Level | null = null;
   let disposed = false;
   let headless = false;
+  /** Hair that hangs on somebody's back would stretch into a view through their own eyes. */
+  const hairs = new Set<SkinnedMesh>();
   const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
   const wear = (geometry: BufferGeometry, material: MeshStandardMaterial) => {
@@ -176,20 +178,24 @@ export const createCharacter = (
       const mesh = wear(hair, hairMaterial(layOf(features)));
       // Its layers would only cast stripes on each other.
       mesh.castShadow = false;
+      hairs.add(mesh);
       meshes.push(mesh);
     }
     levels.set(level, meshes);
     return meshes;
+  };
+  const showLevel = () => {
+    const shown = current && levels.get(current);
+    for (const meshes of levels.values())
+      for (const mesh of meshes) mesh.visible = meshes === shown && !(headless && hairs.has(mesh));
   };
   const setDistance = (metres: number) => {
     if (disposed) return;
     const next = chooseLevel(metres, current, quality);
     if (next === current) return;
     current = next;
-    const shown = dress(next);
-    for (const meshes of levels.values()) {
-      for (const mesh of meshes) mesh.visible = meshes === shown;
-    }
+    dress(next);
+    showLevel();
   };
   setDistance(REACH[quality].near + 1);
 
@@ -342,7 +348,9 @@ export const createCharacter = (
       dirt.value.set(worn, hip, chest);
     },
     setHeadless: (wanted) => {
+      if (wanted === headless) return;
       headless = wanted;
+      showLevel();
     },
     setDistance: (metres) => {
       // Whoever is close enough for a face gets one right after this.

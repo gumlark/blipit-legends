@@ -1,10 +1,10 @@
+import { BEARD_STYLES, drawKit, HAIR_STYLES, type PlayerFeatures } from "@blipit/league";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-
-import { BEARD_STYLES, HAIR_STYLES, type PlayerFeatures } from "@blipit/league";
-import { type BufferGeometry, Texture, TextureLoader } from "three";
+import { type BufferGeometry, type SkinnedMesh, Texture, TextureLoader } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { loadCharacterLibrary } from "..";
 import { assemble, liningOf, SHEETS } from "../assemble";
 import {
   type CharacterAssets,
@@ -12,9 +12,11 @@ import {
   loadCharacterAssets,
   type PartGeometry,
 } from "../assets";
+import { createIdentity } from "../identity";
 import { HAT_GAP, SKULL } from "../tuck";
 import { needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./facePaint";
 import { growHair, type HairJob } from "./hair";
+import { PaintedFaces } from "./paintedFaces";
 import { reshapeHead } from "./reshape";
 import { skullRadius, withoutHair } from "./skull";
 import { strandsOf } from "./strands";
@@ -208,5 +210,99 @@ describe("the painted picture of a face", () => {
 
   it("reads colors as they are written", () => {
     expect(rgbOf("#0a10ff")).toEqual([10, 16, 255]);
+  });
+});
+
+describe("somebody with chosen features", () => {
+  const look = (features?: PlayerFeatures) => ({
+    face: LONG_HAIRED,
+    tint: 1,
+    beard: { goatee: 0, full: 0, scruff: 0 },
+    height: 185,
+    bulk: 0,
+    softness: 0,
+    ...drawKit("ann"),
+    ...(features && { features }),
+  });
+
+  it("wears hair as one more mesh, but not in a view through their own eyes", async () => {
+    const library = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      faces: [LONG_HAIRED],
+    });
+    const shown = async (id: string, features?: PlayerFeatures) => {
+      await library.welcome([{ id, look: look(features) }]);
+      const person = library.create({
+        id,
+        kind: "player",
+        look: { primary: "#14305e", secondary: "#c8102e", home: true, abbreviation: "HAW" },
+        jerseyName: "Rivera",
+        jerseyNumber: "27",
+        head: "cap",
+        glove: "none",
+        throws: "R",
+        catcherGear: false,
+      });
+      person.setDistance(2);
+      const count = () =>
+        person.object.children.filter((o) => (o as SkinnedMesh).isSkinnedMesh && o.visible).length;
+      return { person, count };
+    };
+    expect((await shown("t:plain")).count()).toBe(2);
+    expect((await shown("t:sizes", { jaw: 1 })).count()).toBe(2);
+
+    const { person, count } = await shown("t:long", {
+      hair: "straight",
+      hairLength: 1,
+      beard: "full",
+    });
+    expect(count()).toBe(3);
+    person.setFace!({ time: 1, intensity: 1, mood: "shouting", lookAt: null });
+    const [, skin, hair] = person.object.children.filter(
+      (o) => (o as SkinnedMesh).isSkinnedMesh && o.visible,
+    ) as SkinnedMesh[];
+    expect(hair.morphTargetInfluences).toEqual(skin.morphTargetInfluences);
+    expect(hair.morphTargetInfluences!.some((share) => share > 0)).toBe(true);
+    person.setHeadless!(true);
+    expect(count()).toBe(2);
+    person.setDistance(40);
+    expect(count()).toBe(2);
+    person.setHeadless!(false);
+    expect(count()).toBe(3);
+    library.dispose();
+  });
+
+  it("shares painted pictures, and only throws away what it painted", () => {
+    const canvas = () => {
+      const size = 64;
+      const pixels = () => ({ data: new Uint8ClampedArray(size * size * 4).fill(150) });
+      const context = { drawImage: vi.fn(), getImageData: pixels, createImageData: pixels, putImageData: vi.fn() }; // prettier-ignore
+      return { width: size, height: size, getContext: () => context };
+    };
+    vi.stubGlobal("document", { createElement: canvas });
+    const photo = { color: new Texture({ width: 64 }), normal: new Texture({ width: 64 }) };
+    const spec = { id: "ann", kind: "player" } as const;
+    const wearing = (features?: PlayerFeatures) =>
+      createIdentity(spec, { face: LONG_HAIRED, tint: 1, beard: [0, 0, 0], features });
+    const painted = new PaintedFaces();
+    expect(painted.wear(photo, wearing()).color).toBe(photo.color);
+    expect(painted.wear(photo, wearing({ lips: 1 })).color).toBe(photo.color);
+
+    const eyes = painted.wear(photo, wearing({ eyeColor: "#4d7a3a" }));
+    expect(eyes.color).not.toBe(photo.color);
+    expect(eyes.normal).toBe(photo.normal);
+    // A slider that only moves the skin paints nothing new.
+    expect(painted.wear(photo, wearing({ eyeColor: "#4d7a3a", jaw: 0.3 })).color).toBe(eyes.color);
+
+    const [gone, kept] = [vi.fn(), vi.fn()];
+    eyes.color.addEventListener("dispose", gone);
+    photo.normal.addEventListener("dispose", kept);
+    eyes.release();
+    eyes.release();
+    expect(gone).not.toHaveBeenCalled();
+    painted.dispose();
+    expect(gone).toHaveBeenCalledOnce();
+    expect(kept).not.toHaveBeenCalled();
   });
 });

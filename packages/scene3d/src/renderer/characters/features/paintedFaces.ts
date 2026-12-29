@@ -16,7 +16,8 @@ interface Painted extends Maps {
 const IDLE = 6;
 
 const pixelsOf = (texture: Texture): Pixels | null => {
-  const image = texture.image as HTMLImageElement;
+  const image = texture.image as HTMLImageElement | null;
+  if (!image) return null;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = image.width;
   const context = canvas.getContext("2d", { willReadFrequently: true });

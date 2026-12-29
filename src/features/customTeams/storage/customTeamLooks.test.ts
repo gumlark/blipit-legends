@@ -100,7 +100,12 @@ describe("looks of saved players", () => {
   it("saves an edited look and carries its measurements through a team export", async () => {
     const id = await create(["Ann", "Bo"]);
     const [ann, bo] = await lineupOf(id);
-    const features = { beard: "long", hair: "curly", hairLength: 0.4, eyeColor: "#4d7a3a" } as const;
+    const features = {
+      beard: "long",
+      hair: "curly",
+      hairLength: 0.4,
+      eyeColor: "#4d7a3a",
+    } as const;
     const measures = { height: 190, heightForGame: true, weightKg: 92, tint: 0.75 };
     const look = { ...ann.look!, ...measures, features };
     await store.updateCustomTeam(id, { roster: { lineup: [{ ...ann, look }, bo] } });
