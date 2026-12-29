@@ -294,6 +294,13 @@ The owner on 2026-12-22 about the run: "Much better than before, but still doesn
 - **Done when:** Starts are low and quick, arms pump without straightening, elbows stay well below the shoulders, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: the surge at the end of a steal, and the turn at first.
 - **Pull request:** [#509](https://github.com/maniator/blipit-legends/pull/509)
 
+### Story 12.32: A series win is celebrated like one
+
+Every win gets the same celebration today, also the last game of a playoff series or the final. The owner asked for a real one, from the players and the announcers.
+
+- **Done when:** After the last out of a series, the winners pour out of the dugout and celebrate longer than after an ordinary win, and longest after the final. The announcers say what was won. Nothing starts before the result is shown, and one press skips it. The owner has seen a clip of a series and of a final.
+- **Depends on:** 14.28, which tells 3D and the booth that a game is a playoff game
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.
@@ -451,6 +458,12 @@ The owner on 2026-12-22 asked for animated ads on the big screen, to go with the
 
 - **Done when:** Each commercial has a picture of about ten seconds on the big screen, in time with the words. It gives way to replays, the score and the game. The owner has seen one from a stadium seat with sound first.
 - **Depends on:** 14.20
+
+### Story 13.22: The team's logo beside the cheer on the ribbon boards
+
+The ribbon boards cheer for the home team by name since 2.0.0. The owner also wanted its logo there. It is only painted on the grass so far.
+
+- **Done when:** The home team's logo stands beside its name in the cheer, readable from the TV cameras and from a seat, by day and at night. A team without a logo keeps the words alone.
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -634,6 +647,43 @@ From the owner's wish of 2026-12-22 for a livelier park between innings.
 - **Done when:** From a stadium seat, breaks have more shows and the park calls for noise at big moments. The owner has heard a clip first. It stops when the game goes on.
 - **Depends on:** 14.20
 
+### Story 14.26: A call for a runner who goes from first to third
+
+The announcers say nothing when a runner takes an extra base on a hit. `packages/broadcast/src/booth/writer/advances.ts` only speaks of runners who advance on an out.
+
+- **Done when:** Walt calls a runner who goes from first to third, or scores from first, on a hit, on TV and radio. He never says it before the runner is safe. Not every time on TV. The lines are recorded, and a runner who is thrown out gets the call for that.
+- **Depends on:** the draft [#646](https://github.com/gumlark/blipit-legends/pull/646)
+
+### Story 14.27: A reaction when a ball drops between two fielders
+
+When two fielders let a ball drop between them, nobody reacts: no call, no groan from the crowd, no gesture.
+
+- **Done when:** The announcers name what happened and who was near. The two fielders look at each other or show it in some way. The crowd reacts for the right side. It happens only when the engine's own record shows two fielders who could have reached the ball, checked by a test over whole games.
+- **Depends on:** the draft [#646](https://github.com/gumlark/blipit-legends/pull/646)
+
+### Story 14.28: Playoff and finals games sound like it
+
+The owner on 2026-12-24 asked for stories, banter and talk that are kept for the playoffs and the finals. Today the booth isn't told that a game is a playoff game.
+
+- **Done when:** The booth knows the round, the state of the series and what a win would mean. The opening, the breaks and the farewell use it, on TV and radio, with lines that are never heard in the regular season. Every fact is true for that series, checked by a test over whole playoffs. No result is given away.
+- **Depends on:** the draft [#646](https://github.com/gumlark/blipit-legends/pull/646)
+
+### Story 14.29: Three takes of every line, and more of Jim
+
+The owner wants less repetition and more banter. Eleven other takes by Jim and their rotation are in ([#623](https://github.com/gumlark/blipit-legends/pull/623)).
+
+- **In parts:** Jim first, radio before TV, then Walt. Jim also needs more chances to speak, before the game, in breaks and after it.
+- **Also to record:** the two lines taken out in 2.0.0 because they sounded cut off or robotic ("And the side is retired." and "Base hit" with the direction), the show promos (14.22), and the short sponsor credits.
+- **Done when:** Every line has three natural takes by the same voice, each listened to in full. The starter stays under 5 MB, the originals under 18 MB and the other takes under 36 MB. Jim's share of the talk is measured over several games, for radio and TV apart, and Walt never misses a play for it.
+- **Pull request:** [#646](https://github.com/gumlark/blipit-legends/pull/646)
+
+### Story 14.30: Classic reads plays only with voices on the device
+
+In Classic, the browser may read a line with an online voice, which sends the words to the company behind it. BlipIt's hockey game uses only voices that are on the device.
+
+- **The owner decides first:** a device without a voice of its own would then stay silent for lines that aren't recorded.
+- **Done when:** Only voices with `localService` are used, in Classic and in 3D, and the captions still show every line. Tell the studio when it is live.
+
 ## Epic 15: 3D that is fast, stable and tested
 
 3D starts quickly, never gets stuck and works on the devices people own.
@@ -720,6 +770,19 @@ Every screen, Classic included, at 360x640, 640x360, 390x844 and tablet size. Th
 ### Story 15.11: Keyboard, contrast and reduced motion in 3D (A11Y-1)
 
 - **Done when:** A managed half inning can be played with the keyboard alone, focus is never lost when a panel closes, text over the picture has 4.5:1 contrast by day and at night, and reduced motion has a browser test.
+
+### Story 15.12: See whether Wasm threads make anything faster
+
+The owner asked for a look at Wasm threads, also with several games in other tabs. The physics already run in WebAssembly, without threads.
+
+- **Done when:** A short report says what threads would speed up, measured on a computer and a phone, and what they cost: the page has to be isolated from other sites, which can break analytics, recordings and installed copies. Several open tabs are part of it. Then the owner decides.
+- **Depends on:** 15.13
+
+### Story 15.13: Compare WebGPU renderers with today's
+
+Two trials draw the same game: Three.js with WebGPU ([#633](https://github.com/gumlark/blipit-legends/pull/633)) and Kiss3d in Rust ([#635](https://github.com/gumlark/blipit-legends/pull/635)). Both build on [#630](https://github.com/gumlark/blipit-legends/pull/630). The game keeps using WebGL 2.
+
+- **Done when:** A matched comparison of one whole game on the owner's PC gives frame times, picture, load time and size for all three, with a lost graphics device tried for real. WebGL 2 stays as the fallback. The owner picks from the results, and the comparison code goes away.
 
 ## Epic 16: Regular game fixes
 
@@ -1074,6 +1137,31 @@ The owner on 2026-12-22: "Ya a rundown would be cool too." Today a runner who is
 - **Done when:** A rundown can have several throws back and forth, ends in an out, a safe return or an error, and is about as common as in the majors. The play-by-play and the scorer's numbers name every fielder who threw. 3D draws it as the engine recorded it, with the movement work. 18.12's ranges still hold.
 - **Depends on:** 18.7 and 18.12
 
+### Story 18.26: Swing at three balls and no strikes means what it says
+
+The owner told a batter to swing at 3-0, and he let the pitch go. It works as written, but surprises. In `packages/engine/src/brains/plate.ts` the sign only makes him readier to swing at a good pitch: by the formula about 9 in 10 down the middle, half of them three quarters of the way to the edge, and 2 in 10 on the edge.
+
+- **The owner decides first:** he swings at any strike he sees and lets a clear ball go, or the sign keeps its meaning and is called "Green light", as in a real dugout: he swings if it's his pitch. In the ranking of 2026-12-29 four of five roles wanted the first, and the baseball manager wanted the second.
+- **Done when:** The button and the batter agree, a test plays 1,000 such pitches in each part of the zone, and the manager is told when the batter lets one go on purpose. Walks and strikeouts stay in the ranges of 18.12.
+
+### Story 18.27: Replay the plays the owner reported on December 27
+
+Three reports from the owner's own games were never replayed. A test with a made-up play ([#622](https://github.com/gumlark/blipit-legends/pull/622)) is no proof for them.
+
+1. Seed `1ye35ly`: the runner on first stayed there on an error with two outs.
+2. The same game: the right fielder held the ball while a run scored. Since 3.1.0, outfielders throw while they move.
+3. A double when the center fielder just missed the ball. No seed was sent.
+
+- **Done when:** The first two are replayed with the owner's team file, on the version they were played on and on `master`, and what happened is written down: the engine's record and the picture apart. What is still wrong gets a fix and a test. The third is searched for in many games, and either found or closed with the reason.
+
+### Story 18.28: Study five big-league seasons, with video
+
+Asked for by the owner on 2026-12-29. The numbers of 2022 to 2026 are in ([five seasons of baseball](../../docs/mlb-balance-followup.md)): our games have too many double plays and one-run finishes, and too few wins by five or more. Numbers don't show why. This story watches real plays and ours side by side, with the [video review skill](../../.agents/skills/blipit-video-review/SKILL.md). It replaces pull request [#613](https://github.com/gumlark/blipit-legends/pull/613), whose script and tests are on `master`.
+
+- **Look at:** double plays and the turn at second, runners who try for an extra base, and the last innings of close games and of one-sided ones, in all five seasons.
+- **Done when:** Each difference has real footage with its source and date, our own play with its seed and version, what was seen in both, and how sure we are. Footage is used only as its license or terms allow. Where no usable footage exists for a season, the report says so. The findings name what 18.12 should change, and nothing in the game changes here.
+- **Order:** After 18.27 and 18.26. It starts no balance runs.
+
 ## Epic 19: Teams, saves, leagues and stats
 
 Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the new engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
@@ -1170,9 +1258,8 @@ Everything saved goes through `@blipit/storage` (LG-21, LG-N2). Loading all team
 
 ### Story 19.13: Backup and restore
 
-LG-17, LG-18 and the engine's FR-34. A restore replaces everything on the device.
+LG-17, LG-18 and the engine's FR-34. Since 2.2.0, Settings backs everything up in one `.blipit` file ([#587](https://github.com/gumlark/blipit-legends/pull/587)). A restore opens a checked copy beside the old data, and you can switch back.
 
-- **Depends on:** 19.12
 - **Done when:** Back up mid-season, clear, restore, and the season ends the same as one never moved. Before a restore, you are offered a file of what is there now. A damaged or newer file changes nothing, and a restore cut short leaves the old data or the new, never a mix.
 
 ### Story 19.14: Share one team, game or season
@@ -1365,6 +1452,12 @@ The owner on 2026-12-22, about the career stats page: "it should be broken down 
 - **Later:** a portrait on the card, once players have a permanent look (12.23), and "led the league in" on it.
 - **Pull request:** [#504](https://github.com/maniator/blipit-legends/pull/504)
 
+### Story 19.42: A league game has no saves to choose from
+
+The owner said that league games shouldn't have saves. Saving by hand is gone from them, and the window says that the game is saved as you play. But Saves still opens in a league game and lists other games (`src/features/saves/components/SavesModal/index.tsx`).
+
+- **Done when:** A league game shows no Saves button and no list of other games. It still says that it is saved, and leaving and coming back keeps the count. Exhibition games keep their saves.
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.
@@ -1516,6 +1609,12 @@ Agreed with the owner on 2026-12-22.
 
 - **Done when:** The play-by-play and the other sentences that players read have no long dashes. A dash that stands for "nothing" in a stats table can stay.
 
+### Story 21.18: The help tells the truth about backups
+
+The help page on saves still has a section "No backups or transfers yet", though Settings can back everything up in one file since 2.2.0.
+
+- **Done when:** The section explains the backup and the restore as they work today, a search for "backup" finds it, and nothing else in the help says that it can't be done. Goes with 25.7.
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.
@@ -1657,6 +1756,7 @@ One privacy text for all of the studio's games, with a small window in each game
 
 - **Done when:** The home screen and the help open a short privacy window with a "Don't count me" switch and a link to the studio's policy. Language and country are reported only from then on. The owner has seen pictures of it on phone and desktop before it goes live.
 - **Depends on:** 22.18 and 22.17
+- **Proposed by the studio on 2026-12-29, in this order:** link "Privacy" and "What we collect" to `https://gumlark.com/privacy` from the home screen and the help. Then take the old privacy text out of `help-site/src/content/docs/saves.mdx`. The studio's page has to cover the choice not to be counted first. Tell the studio when the link is live.
 
 ### Story 22.19: Know what managers, leagues and teams do, and leave tests out
 
@@ -1852,6 +1952,22 @@ The browser's own question boxes, and buttons that swap sides from screen to scr
 
 - **Done when:** `docs/windows-and-buttons.md` holds the rules shared with the studio's other games, and deleting a team or save and leaving the team editor with unsaved changes ask in the game's own window, which follows them.
 - **Left:** The [Codex dialog design swarm](league-and-staging-qa.md#dialog-design-swarm) owns the remaining seven prompts. Preserve warnings, cancellation, focus, keyboard behavior and safe rechecks. Include league batches, playoff games, existing progress, the oldest save and league rewind.
+
+## Shipped without a story
+
+Between 2026-12-23 and 2026-12-28 these went live without a story of their own. The [changelog](../../CHANGELOG.md) has the details.
+
+| What                                                                                         | Pull requests           | Release |
+| -------------------------------------------------------------------------------------------- | ----------------------- | ------- |
+| Teams of 26, and a league that needs full rosters                                            | 577                     | 2.0.0   |
+| No import and export of single teams and games                                               | 577                     | 2.0.0   |
+| Only your own team can be managed in a league                                                | 573                     | 2.0.0   |
+| Tag-ups, double plays called as they happen, "Let's go" with the team's name                 | 579                     | 2.0.0   |
+| One seed decides a whole season                                                              | 564                     | 2.0.1   |
+| New home screen, a menu on every page, road jerseys in the team's color                      | 583, 584                | 2.1.0   |
+| Bat, ball, glove, tag and slide contact by physics                                           | 591, 598, 599, 600, 601 | 3.0.0   |
+| Pickoffs, the three-batter rule, fans who reach for balls, league crowds, radio with a field | 618, 619, 621           | 3.1.0   |
+| Larger captions, less motion, 3D resolution, a bunt between pitches                          | 632, 637, 638           | 3.3.0   |
 
 ## Epic 25: A first game and a season players can trust
 
