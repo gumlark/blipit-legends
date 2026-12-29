@@ -56,9 +56,9 @@ export const SPEED_WORDS = {
 
 export type Height = "lift" | "level" | "low";
 export const HEIGHTS: readonly { value: Height; label: string }[] = [
-  { value: "lift", label: "Lift" },
-  { value: "level", label: "Level" },
-  { value: "low", label: "Low" },
+  { value: "lift", label: "Up" },
+  { value: "level", label: "Straight" },
+  { value: "low", label: "Down" },
 ];
 /**
  * Lifting a ball means getting a little under it. These are small on purpose: the bat is not much

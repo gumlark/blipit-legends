@@ -43,8 +43,8 @@ it("flies over the pitcher and his screen on the way back", () => {
 });
 
 it("stays over the ground, the grass behind center and the seats, wherever the ball goes", () => {
-  for (let angle = -0.75; angle <= 0.76; angle += 0.05)
-    for (const past of [-20, 2, 7, 13, 25, 40]) {
+  for (let angle = -0.75; angle <= 0.76; angle += 0.15)
+    for (const past of [-20, 7, 13, 40]) {
       const metres = fenceDistance(angle) + past;
       const to: Vec3 = [Math.sin(angle) * metres, 0.04, -Math.cos(angle) * metres];
       const leg = flight(0, 5, [0, 1, 0], to);

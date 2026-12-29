@@ -364,8 +364,8 @@ describe("batting", () => {
     fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
     expect(screen.getByRole("button", { name: "Pitches: fastballs" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    fireEvent.click(screen.getByRole("button", { name: "Lift" }));
-    expect(screen.getByRole("button", { name: "Lift" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Up" }));
+    expect(screen.getByRole("button", { name: "Up" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Go on" }));
     play(3);
     expect(swings()).toBe("0");

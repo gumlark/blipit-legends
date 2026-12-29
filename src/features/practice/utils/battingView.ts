@@ -80,10 +80,10 @@ const GROUND_ENDS = 13;
 
 /** The lowest that the camera may be somewhere, or null behind the stands, where it can't go. */
 const lowest = ([x, , z]: Vec3): number | null => {
-  const isBehindWall = distanceToWall(x, z) < 0;
-  const hands = isBehindWall ? handsNear(x, z) : null;
+  const inside = distanceToWall(x, z);
+  const hands = inside < 0 ? handsNear(x, z) : null;
   if (hands) return hands[1] + OVER_HANDS;
-  return distanceToWall(x, z) < -GROUND_ENDS ? null : groundHeight(x, z) + OVER_GROUND;
+  return inside < -GROUND_ENDS ? null : groundHeight(x, z) + OVER_GROUND;
 };
 
 /** Over the ground, the grass and the seats, and never behind the stands. */
