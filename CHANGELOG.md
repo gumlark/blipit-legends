@@ -2,6 +2,98 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.5.0
+
+- In 3D, a game that starts at sunset gets darker inning by inning, the stadium lights come on, and it ends at night.
+- With the TV announcers a 3D game now goes on when you leave the page or lock your phone, as it already did with the radio announcers. It still pauses when your device's own voice makes the calls. To stop it, pause the game first or press pause on the lock screen.
+- Make your players look the way you want. The new Hair tab in the team editor has six hair styles, eight beards, and any length and color. The Face tab now also changes eyes, eyebrows, nose, mouth and jaw.
+- Batters can now start a swing and hold up. The plate umpire rules on it, or asks the umpire at first or third when it is close.
+- A foul tip that the catcher holds is a strike, even the third one. Runners who are stealing keep going.
+- The play-by-play says where each foul ball went: straight back, down a base line, into the seats, up in the air or into the dirt.
+- Fielders make slightly fewer errors, as in the majors.
+- Jim has more to say after hits and strikeouts and with runners on base.
+- Manager Mode can explain what a steal and an intentional walk risk, right beside the question.
+- After a steal or intentional walk question, the game says what you decided and how it turned out.
+- The menus for announcers, picture quality and camera seats are readable on tablets that drew them white.
+- Manage Teams shows a lock on a team that is playing in a season, and marks teams that the game made with Auto.
+- When a league schedule can't be read, the page says so instead of saying that there are no games.
+- In 3D, a big game now looks like one: the stands fill up on every picture quality, and the fans far away cheer along.
+- You can choose how long the game waits for your answer to a manager question: 10 seconds, 30 seconds or no limit. It is in Decision Tuning.
+- The pinch-hitter question says contact, power and matchup in words instead of codes, also for the batter you would replace.
+- A team that was changed in another tab can be saved and deleted again, and players added there stay.
+- The buttons around the batting stats are big enough for a finger.
+- Opening Decision Tuning stops the clock of the question that is waiting.
+- Screen readers hear what the manager is asked, and each new page.
+- Opening a game in a new tab moves it there. The other tab saves it, stops, and offers to bring it back.
+- Starting a different game in another tab pauses the one you were watching.
+- In 3D, Automatic picture quality now learns from your device: iPhones and iPads that run smoothly get a sharper, richer picture from the next game on, and a device that stutters gets a lighter one.
+- In 3D, pitchers hold each pitch with its own grip: fastball, sinker, cutter, slider, curveball, changeup and splitter.
+- After the final out of a game in 3D, the winners' biggest play comes back once as the "Play of the game". Press anywhere to skip it.
+- Walt and Jim know a playoff game from an ordinary one. They have their own opening, stories and talk for the playoffs and the finals, and a big call when a series is won.
+- Walt now calls a runner who goes from first to third on a hit, and a runner thrown out trying for an extra base.
+- When a ball drops between two fielders who were both going for it, Walt and Jim notice.
+- Jim has more to say on his own between innings and after the game, about what just happened.
+- Choose the game speed on the New Exhibition Game screen, and see what each speed and each role means before you start.
+- New fans get a short tip about the count there, which stays away once dismissed.
+- Your league's season page shows your next game as soon as you open it, or the one you left partway with its score and inning.
+- Now and then the 3D broadcast shows the catcher's signs up close before the pitch.
+- More happens on the big screen between innings: a clap-along with the organ and a noise meter that the crowd pushes up, next to the race and the ball under the cap.
+- The big screen calls for noise more often when the home team needs it, mostly from the seventh inning on, and the organ joins in on a rally.
+- On a checked swing that is too close to call, Walt says that first or third base was asked and what the answer was, and Jim has his say about it.
+- A team that has played can be hidden and brought back in Manage Teams, but no longer deleted, so its results and stats always keep their team.
+- A new league made from the same seed leaves the teams that you changed alone and makes new ones instead.
+- A season doesn't start with a team that is in it twice or has too few players, and says which team it is.
+- Throws in 3D fly like real ones: lower, faster out of the hand and slowing down on the way. When they arrive hasn't changed.
+- An outfielder's easy throw back to the pitcher no longer sails up over the stands, and a throw that skips just in front of a fielder no longer jumps up into the glove.
+- The plate umpire is named on the screen before the first pitch, and umpires look the same in every game they work. Some have a new first name.
+- The title card and the big screen in the park show the weather that the game is played in.
+- Jim has new lines about the lineup, pitching changes and the final score in Radio and TV broadcasts.
+- With three balls and no strikes, "Swing" is now "Green light": the batter may swing, but only if he likes the pitch. Each choice says what it does, "Skip" too.
+- The play-by-play tells you when a batter with the green light lets a pitch go.
+- The choices with two strikes, a bunt and an intentional walk now say what they mean too.
+- Outfielders no longer stand and hold a ball they have run down before they throw it in.
+- Outfielders play a little deeper, as in the majors. Fewer drives go over their heads, so there are fewer doubles, and runners take more extra bases on singles.
+- Outfielders cut off more balls in the gap. Before, about once every five games, one rolled past an outfielder who was only a step away.
+- In 3D, when a fly ball drops between two fielders, one holds out his hands and the other owns up to it.
+- In 3D, jersey collars and sleeves stay in place when players swing and throw, and strong players no longer lose their collar at the back.
+- Players' legs look fuller in their pants.
+- When the game can't open what is saved on your device, the team, exhibition, league and career stats pages say so and let you try again. They used to look empty or keep loading.
+- During a game, the stats keep a team's name when that team is no longer saved on your device.
+- The crowd no longer cheers before you see how a play ends.
+- The stands get loud before the pitches that matter, such as two strikes with a runner in scoring position or the last outs of a close game, instead of before most of them.
+- A hard line drive toward the fence now makes the crowd gasp, whether or not it gets caught.
+- In 3D, a fielder who dives now opens the glove to the ball instead of catching it with the back of the glove turned to it.
+- In 3D, the glove also opens to a ground ball that a fielder dives for.
+- If you last played between March 17 and 20, 2026, BlipIt opens again with your teams, saves and stats. Since December 21 it could only say that your data couldn't be upgraded.
+- Help, Saves and Manage Teams now explain how to back up all your progress in one file, and how to restore it or move to another device.
+- In the team editor, tall players fit in the picture from cap to shoes, and the resting glove stays clear of the leg.
+- Play-by-play says so when the first pitches are hidden, and shows the game seed above the list.
+- On short screens the team editor's buttons no longer cover the player you move to with the keyboard.
+- Opening a game in 3D shows its loading screen sooner, keeps it up until the game can be seen, and gets there faster on a slow connection.
+- When you move a game to another tab, an old tab that wakes up later can't spoil the play-by-play of the half-inning you're in.
+- When the visitors win, Walt no longer counts an inning too many.
+- Jim has 13 new lines about matchups, close calls and big moments, and three of his calls sound better.
+- Crowds at league games are now about as big as in the major leagues and follow the season: big for a team's first home game, smaller on ordinary days, and growing toward the end for teams that win.
+- On a phone, a league game shows Leagues at the top of the screen, so your league is one tap away.
+- League games no longer show the list of saves: they save themselves as you play, and you continue them from the schedule.
+- Changing the speed after the final out no longer brings back the ninth inning.
+- The champion's card no longer says that you managed every game when some were simulated.
+- When a phone can't carry the 3D picture you chose, the game no longer reloads over and over. It comes back with a lighter picture, or without 3D if that stops too.
+- Phones and tablets no longer offer Ultra, which needs more memory than their browsers give a page. If you had chosen it, 3D goes back to Automatic at 100%.
+- If 3D can't open because BlipIt has a new version, the game now says so and offers the update right away.
+- In 3D, the catcher and everybody else now stand up for every throw, also when they only toss the ball back to the pitcher.
+- In 3D, a first baseman turns to the throw on the way to the bag instead of spinning on it, comes to the bag for a bad throw as for a good one, and no longer crosses his legs when he takes a grounder there himself or steps aside.
+- A paused game stays paused when the page is reloaded.
+- When the game cannot load, the page says so and offers a Reload button instead of staying empty.
+- BlipIt asks in a window of its own, instead of the browser's pop-up, before it simulates over a game you left, plays a week or the rest of a season, simulates your playoff games, or replaces a save. If your games changed in another tab while you were asked, nothing is replaced.
+- Pressing a button in the Saves window with the keyboard no longer closes the window.
+- Before you restore a backup, you can save a file of the progress already on the device.
+- In 3D, runners and fielders no longer stand in the same place at a base, and the first baseman holds a runner at the bag.
+- On a slow or busy device, Save current game now waits and says "Saving…" instead of saying at once that the game couldn't be saved.
+- The Name tab of the team editor no longer has a white line around it, its fields line up, and it needs less scrolling on a phone.
+- Anonymous reports can identify unresponsive buttons and slow parts of the game by preset names. Screen recording still requires permission.
+- Anonymous reports now include when you leave a page and how quickly it responds. Screen recording still needs your permission.
+
 ## 3.4.1
 
 - Players who imported a team file in an older version can back up their progress again.
