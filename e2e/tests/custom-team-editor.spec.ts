@@ -167,19 +167,22 @@ test.describe("A saved team's page", () => {
 });
 
 test.describe("A player's screen", () => {
-  test("appearance controls fit and do not offer beard sliders", async ({ page }) => {
+  test("appearance controls fit", async ({ page }) => {
     await openWholeNewTeam(page);
     const player = await openPlayer(page);
-
-    for (const name of ["Goatee", "Full beard", "Scruff"]) {
-      await expect(player.getByLabel(name, { exact: true })).toHaveCount(0);
-    }
 
     await page.getByTestId("player-tab-face").click();
     const faces = player.getByTestId("face-grid");
     const chosen = faces.getByRole("radio").nth(2);
     await chosen.check();
     await expect(chosen).toBeChecked();
+    await expect(player.getByRole("slider", { name: "Jaw" })).toBeAttached();
+    await expectNoSidewaysScroll(page);
+
+    await page.getByTestId("player-tab-hair").click();
+    for (const name of ["Hair", "Beard"])
+      await expect(player.getByRole("radiogroup", { name, exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page);
 
     await page.getByTestId("player-tab-body").click();
     await expect(player.getByTestId("player-height")).toBeVisible();
@@ -245,6 +248,45 @@ test.describe("A player's screen", () => {
     await page.getByTestId("player-tab-body").click();
     await expect(savedPlayer.getByLabel("Build")).toHaveValue(chosenBuild);
     await expect(savedPlayer.getByTestId("player-height")).toHaveText(chosenHeight);
+  });
+
+  test("keeps the hair, beard, eyes and nose that were chosen after a reload", async ({ page }) => {
+    await openWholeNewTeam(page, "Bearded Team");
+    const player = await openPlayer(page);
+    const beards = player.getByRole("radiogroup", { name: "Beard", exact: true });
+    const styles = player.getByRole("radiogroup", { name: "Hair", exact: true });
+
+    await page.getByTestId("player-tab-hair").click();
+    await expect(beards.getByLabel("Own")).toBeChecked();
+    await expect(player.getByLabel("Length")).toHaveCount(0);
+    await styles.getByLabel("Dreadlocks").check();
+    await player.getByLabel("Length").fill("0.8");
+    // The arrow keys go from one choice to the next, as in every list of radio buttons.
+    await beards.getByLabel("Full").check();
+    await page.keyboard.press("ArrowRight");
+    await expect(beards.getByLabel("Long")).toBeChecked();
+    await player.getByRole("group", { name: "Beard color" }).getByLabel("Red").check();
+
+    await page.getByTestId("player-tab-face").click();
+    await player.getByRole("group", { name: "Eye color" }).getByLabel("Green").check();
+    await player.getByLabel("Nose width").fill("0.5");
+    await saveTeam(page);
+
+    await page.reload();
+    await editTeam(page, "Bearded Team");
+    await openPlayer(page);
+    await page.getByTestId("player-tab-hair").click();
+    await expect(styles.getByLabel("Dreadlocks")).toBeChecked();
+    await expect(player.getByLabel("Length")).toHaveValue("0.8");
+    await expect(beards.getByLabel("Long")).toBeChecked();
+    await expect(
+      player.getByRole("group", { name: "Beard color" }).getByLabel("Red"),
+    ).toBeChecked();
+    await page.getByTestId("player-tab-face").click();
+    await expect(
+      player.getByRole("group", { name: "Eye color" }).getByLabel("Green"),
+    ).toBeChecked();
+    await expect(player.getByLabel("Nose width")).toHaveValue("0.5");
   });
 
   test("offers every position, and readable words for how they bat and throw", async ({ page }) => {

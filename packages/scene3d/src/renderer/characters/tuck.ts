@@ -114,6 +114,8 @@ export const tuckUnder = (
   hat: HatLining,
   gap: number,
   lowestByEar = LOWEST,
+  /** Metres that hair may stand out again for every metre below the hat. */
+  looseness = LOOSEN,
 ): Float32Array => {
   const out = position.slice();
   for (let i = 0; i < out.length; i += 3) {
@@ -127,7 +129,7 @@ export const tuckUnder = (
     const r = Math.hypot(x, y, z);
     let limit = Infinity;
     const lifts = out[i + 2] < TEMPLE ? BACK_LOOK_UP : LOOK_UP;
-    const loosen = ear ? EAR_LOOSEN : LOOSEN;
+    const loosen = ear ? EAR_LOOSEN : looseness;
     for (const lift of lifts) {
       limit = Math.min(limit, hat.reach(x, y + lift, z) + Math.max(0, lift - 0.01) * loosen);
     }

@@ -30,13 +30,19 @@ const isLeadoff = (view: BoothView): boolean => {
   );
 };
 
-export const welcome = (booth: Booth, state: State): BoothLine[] => {
+export const welcome = (
+  booth: Booth,
+  state: State,
+  special: (booth: Booth) => BoothLine[] = () => [],
+): BoothLine[] => {
   const view = buildView(state);
   const tokens = viewTokens(view);
   const fit = { maxSeconds: booth.available };
   const underway = state.inning > 1 || state.outs > 0 || state.atBat === 1 || view.pitches > 0;
   // A loaded game carries on as if nobody had left: no greeting, just the next batter or pitch.
   if (underway) return state.balls + state.strikes === 0 ? matchup(booth, state) : [];
+  const occasion = special(booth);
+  if (occasion.length) return occasion;
   // A broadcast has to say hello, so the greeting outranks the clock.
   const hello = pbp(booth.deck.draw(OPEN.WELCOME, tokens, fit), "engaged", PRIORITY.call);
   const chat = reply(

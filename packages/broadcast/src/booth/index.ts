@@ -1,4 +1,5 @@
 import type { State } from "@feat/gameplay/context/index";
+import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
 
 import { recordings } from "./recorded/index";
 import type { GameRecordings } from "./recorded/oneVoice";
@@ -46,8 +47,10 @@ export const commercialClips = async (state: State): Promise<string[] | null> =>
 };
 
 export { canReadLineups } from "./writer/index";
-export const createCommentaryWriter = (clips: GameRecordings): CommentaryWriter =>
-  createWriter(createDeviceHistory(), clips);
+export const createCommentaryWriter = (
+  clips: GameRecordings,
+  series?: () => SeriesPlace | undefined,
+): CommentaryWriter => createWriter(createDeviceHistory(), clips, series);
 
 export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine =>
   createEngine(options);

@@ -4,6 +4,7 @@ import {
   type PlayoffSeries,
   playoffSeriesOf,
 } from "@blipit/league";
+import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { readStored } from "@feat/league/utils/seasonLock";
 
@@ -13,7 +14,7 @@ import type { ExhibitionGameSetup, SeasonRecord } from "@storage/types";
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
 import { gameAttendance } from "./gameAttendance";
 import { loadSeasonTeamRoster } from "./loadSeasonTeamRoster";
-import { playoffGameName } from "./playoffNames";
+import { playoffGameName, seriesRound } from "./playoffNames";
 import { seasonTeamName } from "./seasonTeam";
 import { seriesStanding } from "./seriesStanding";
 import { seasonPitching, type StarterChoice, starterChoices } from "./starterChoices";
@@ -25,6 +26,8 @@ export interface PlayoffPlace extends PlayoffGame {
   bestOf: PlayoffSeries["bestOf"];
   /** How its series stands. */
   story: string;
+  /** The same for whoever calls or shows the game. */
+  series: SeriesPlace;
 }
 
 interface Matchup {
@@ -94,6 +97,12 @@ const playoffPlaceOf = (
     name: playoffGameName(season, playoffGame),
     bestOf: series.bestOf,
     story,
+    series: {
+      round: seriesRound(playoffGame.round),
+      number: playoffGame.number,
+      bestOf: series.bestOf,
+      wins: [series.wins[away.id], series.wins[home.id]],
+    },
   };
 };
 

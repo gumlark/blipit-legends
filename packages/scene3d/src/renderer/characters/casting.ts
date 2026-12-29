@@ -1,4 +1,4 @@
-import type { PlayerKit, PlayerLook } from "@blipit/league";
+import type { PlayerFeatures, PlayerKit, PlayerLook } from "@blipit/league";
 import { BULLPEN_USE, chooseFace, facesAsBefore, finishFace } from "@blipit/league";
 
 import type { CharacterSpec, TeamRoster } from "../types";
@@ -13,6 +13,8 @@ export interface Look {
   tint: number;
   /** How much of each beard in `beards.webp` he wears: goatee, full beard, scruff. */
   beard: readonly [goatee: number, full: number, scruff: number];
+  /** What somebody chose to change about the face and hair. */
+  features?: PlayerFeatures;
   /** Saved with a player. Without it, it comes from their id. */
   kit?: PlayerKit;
 }
@@ -54,12 +56,12 @@ export class Casting {
   }
 
   /** From now on this person looks as saved. */
-  remember(id: string, { face, tint, beard, ...kit }: PlayerLook): void {
+  remember(id: string, { face, tint, beard, features, ...kit }: PlayerLook): void {
     const before = this.looks.get(id);
     const used = this.usedOn(teamOf(id));
     if (before)
       used.set(before.face, used.get(before.face)! - (this.farOff.has(id) ? BULLPEN_USE : 1));
-    this.keep(id, { face, tint, beard: [beard.goatee, beard.full, beard.scruff], kit });
+    this.keep(id, { face, tint, beard: [beard.goatee, beard.full, beard.scruff], features, kit });
   }
 
   private usedOn(team: string): Map<string, number> {

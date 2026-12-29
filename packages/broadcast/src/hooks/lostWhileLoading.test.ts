@@ -26,7 +26,7 @@ it("reports graphics lost while loading once, though loading fails as well", asy
   const host = document.body.appendChild(document.createElement("canvas"));
   const options = {
     canvas: { current: host },
-    settings: { watching: "tv", quality: "low" },
+    settings: { watching: "tv", quality: "low", renderScale: 100 },
     timeOfDay: "day",
     looks: teamLooks(makeState()),
     identity: "park",
@@ -43,7 +43,10 @@ it("reports graphics lost while loading once, though loading fails as well", asy
   expect(result.current).toMatchObject({ needsUpdate: false });
   await Promise.resolve();
   expect(vi.mocked(sendEvent).mock.calls.filter(([name]) => name === "broadcast_failed")).toEqual([
-    ["broadcast_failed", { reason: "graphics_lost" }],
+    [
+      "broadcast_failed",
+      { reason: "graphics_lost", quality: "low", resolution: 100, loaded: 0, stage: "loading" },
+    ],
   ]);
   unmount();
   host.remove();

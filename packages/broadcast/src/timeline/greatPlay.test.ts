@@ -14,7 +14,10 @@ import { buildPlayScript } from "./buildScript";
 import { DIVES } from "./handling";
 
 const GAMES = 6;
-const greatCalls = Object.values(GREAT_PLAY).flat();
+/** As they are said: what a line needs before it may be used, such as `{ifRocket}`, is not heard. */
+const greatCalls = Object.values(GREAT_PLAY)
+  .flat()
+  .map((words) => words.replace(/\{if\w+\}/g, ""));
 /** Lines with a name in them are left out: they are not written the way they are said. */
 const wordsOf = (lines: BoothLine[]) => lines.map(({ text }) => text).join(" ");
 /** That the inning or the game is over. */
@@ -125,7 +128,9 @@ describe("great plays, over whole games", () => {
         greatCalls.filter((words) => lines.some(({ text }) => text.includes(words))),
       ),
     );
-    expect(used.size).toBeGreaterThanOrEqual(Math.min(calls.length, greatCalls.length) * 0.5);
+    // A catch and the runner tagging up after it are two beats of one play.
+    const plays = new Set(calls.map(({ event }) => event)).size;
+    expect(used.size).toBeGreaterThanOrEqual(Math.min(plays, greatCalls.length) * 0.5);
   });
 
   it("still close the inning and the game", () => {
