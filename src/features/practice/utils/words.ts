@@ -1,4 +1,6 @@
+import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import { milesPerHour } from "@feat/gameplay/engineAdapter/play";
 
 import { ON_TIME } from "./ladder";
 
@@ -46,6 +48,14 @@ export const resultWords = (
     ? "Good eye, that was a ball"
     : "That one was a strike";
 };
+
+/** What was thrown, for after it went by or was swung at. */
+export const pitchWords = ({ recorded }: PitchEvent): string =>
+  recorded ? `${pitchName(recorded.flight.kind)}, ${milesPerHour(recorded.flight.speed)} mph` : "";
+
+/** How fast it came off the bat, fouls too. */
+export const hitWords = ({ recorded }: PitchEvent): string =>
+  recorded?.launch ? `${milesPerHour(recorded.launch.speed)} mph off the bat` : "";
 
 export const SPEED_WORDS = {
   slow: "Slow pitches",

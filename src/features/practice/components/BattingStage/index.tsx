@@ -30,7 +30,7 @@ import { inOneUniform } from "../../utils/matchup";
 import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
-import { flicked, type Height, isSolid, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
+import { flicked, type Height, hitWords, isSolid, pitchWords, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
 import Swipe, { type SwipeLine } from "../Swipe";
@@ -445,10 +445,12 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
               <small>
                 {isShown ? resultWords(outcome.event, outcome.stopped) : readAs(outcome.height)}
               </small>
+              {isShown && <small>{hitWords(outcome.event)}</small>}
               {isShown && !news && whyNot(outcome.event) && <small>{whyNot(outcome.event)}</small>}
               {isShown && news && <small data-testid="practice-news">{news}</small>}
             </>
           )}
+          {outcome && <small data-testid="practice-pitch">{pitchWords(outcome.event)}</small>}
         </Said>
         {off !== null && (
           <>
