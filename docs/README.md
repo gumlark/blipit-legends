@@ -2,7 +2,7 @@
 
 Start with the [3.0 player guide](whats-new-3.0.md) or the [follow-up plan](whats-next.md).
 
-- [Simulation and saves](architecture.md#the-engine-plugged-in) covers watched and skipped games. See also [portable progress](portable-progress.md) and the proposed [threading plan](wasm-threading.md).
+- [Simulation and saves](architecture.md#the-engine-plugged-in) covers watched and skipped games. See also [portable progress](portable-progress.md) the proposed [threading plan](wasm-threading.md) and the plan for [one physics world](one-physics-world/README.md).
 - [Baseball review procedure](baseball-realism-review.md) links the research and video tools. Compare [pitching](realism-pitch.md), [weather](realism-conditions.md), [movement](realism-body-rig.md), [close plays](realism-bases.md), [umpires](realism-umpires.md) and [MLB game balance](realism-game-balance.md).
 
 | Document                                         | What it covers                                                                                                                                                                                         |
