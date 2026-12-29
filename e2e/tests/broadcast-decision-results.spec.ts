@@ -70,7 +70,11 @@ test.describe(
         "Yes, walk them",
         /^Your call: intentional walk\. The batter is on first/,
       ],
-      ["intentional walk", "Skip", /^Your call: pitch to the batter\. (The batter|The pitch hit|A runner was thrown out)/],
+      [
+        "intentional walk",
+        "Skip",
+        /^Your call: pitch to the batter\. (The batter|The pitch hit|A runner was thrown out)/,
+      ],
     ];
     for (const [question, answer, told] of ANSWERS)
       test(`${question}, ${answer}: one result, and reading the risks changes nothing`, async ({
