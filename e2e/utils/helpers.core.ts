@@ -290,10 +290,11 @@ export async function goAhead(page: Page): Promise<void> {
   await expect(button).toBeVisible();
   // The picture behind the window keeps moving, so an ordinary click waits until it gives up.
   // The window also ignores the tap that opened it. Either way, try until the window is gone.
+  // Without a graphics card one 3D picture can hold the page for longer than a second.
   await expect(async () => {
     if (await button.isVisible()) {
-      await button.click({ force: true, timeout: 1_000 }).catch(() => undefined);
+      await button.click({ force: true, timeout: 5_000 }).catch(() => undefined);
     }
     await expect(button).toHaveCount(0, { timeout: 2_000 });
-  }).toPass({ timeout: 15_000 });
+  }).toPass({ timeout: 30_000 });
 }

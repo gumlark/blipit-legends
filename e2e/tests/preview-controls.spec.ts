@@ -39,7 +39,10 @@ test.describe("Preview controls", () => {
       const front = await canvas.screenshot();
       await surface.press("ArrowRight");
       await expect(surface).not.toHaveAttribute("data-turn", "0");
-      await expect.poll(async () => (await canvas.screenshot()).equals(front)).toBe(false);
+      // Without a graphics card, one picture of the whole team takes a second or more.
+      await expect
+        .poll(async () => (await canvas.screenshot()).equals(front), { timeout: 20_000 })
+        .toBe(false);
       await surface.press("+");
       await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
       await surface.press("Home");

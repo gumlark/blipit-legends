@@ -226,6 +226,17 @@ describe("UniformScene turns", () => {
     scene.dispose();
   });
 
+  it("shows only the end of a turn where every picture takes long", async () => {
+    const { scene, stand, from } = await open();
+    swing.mockReturnValue(true);
+    scene.turn(3);
+    expect(next()).toBe(true);
+    next(400);
+    expect(stand.rotation.y).toBeCloseTo(from + 3);
+    expect(next()).toBe(false);
+    scene.dispose();
+  });
+
   it("turns at once for whoever wants less motion", async () => {
     const { scene, stand, from } = await open();
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
