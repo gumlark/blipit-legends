@@ -15,7 +15,7 @@ import type { MotionName } from "@blipit/scene3d/motion/types";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
@@ -27,6 +27,7 @@ import {
   comesRound,
   follow,
   insideTheFence,
+  leaveItTo,
   setOffFrom,
   slideApproach,
   spotOn,
@@ -1043,6 +1044,51 @@ export class Defense {
     return Math.max(gone, contactAt);
   }
 
+  /** No outfielder ends up in the fence, or in another one who went after the same ball. */
+  private stopAtFence(): void {
+    const { draft } = this.live;
+    const out = (["LF", "CF", "RF"] as const).map((role) => ({ role, actor: draft.get(role) }));
+    const endsAt = ({ track: { path } }: ActorDraft): GroundPoint => path[path.length - 1].at;
+    const gets = (actor: ActorDraft): number =>
+      actor.track.path.find(({ at }) => distance(at, endsAt(actor)) < 2)!.t;
+    for (const { role, actor } of out) {
+      const { ball } = draft;
+      const throws = ball.flatMap((leg, i) =>
+        leg.kind === "flight" && holds(ball[i - 1], role) ? [i] : [],
+      );
+      const stood = throws.map((i) => actor.where(ball[i].t0).at);
+      brakeAtFence(actor, this.first?.role === role ? this.first.t : -Infinity);
+      // The ball still leaves his hand, and is back on its way by the time somebody has it.
+      throws.forEach((first, n) => {
+        const { t0 } = ball[first];
+        const { at } = actor.where(t0);
+        const by = [at[0] - stood[n][0], at[1] - stood[n][1]];
+        const next = ball.findIndex(({ kind }, i) => i > first && kind !== "flight");
+        const legs = ball.slice(first, next < 0 ? undefined : next);
+        const lands = legs[legs.length - 1].t1;
+        const moved = ([x, y, z]: Vec3, t: number): Vec3 => {
+          const left = (lands - t) / (lands - t0);
+          return [x + by[0] * left, y, z + by[1] * left];
+        };
+        for (const leg of legs) {
+          if (leg.kind !== "flight") continue;
+          leg.from = moved(leg.from, leg.t0);
+          leg.to = moved(leg.to, leg.t1);
+        }
+      });
+    }
+    // Whoever has the ball at some time has his own way.
+    const had = (role: ActorRole): boolean => draft.ball.some((leg) => holds(leg, role));
+    for (const { role, actor } of out)
+      for (const { role: mate, actor: other } of out) {
+        if (role === mate || had(role)) continue;
+        const late = gets(actor) - gets(other) || (role > mate ? 1 : -1);
+        if (late < 0 && !had(mate)) continue;
+        if (distance(endsAt(actor), endsAt(other)) < 1.6)
+          leaveItTo(actor, other, this.live.contactAt);
+      }
+  }
+
   /** Everybody goes on where the engine sent them once their own part is played. */
   goOn(): void {
     for (const role of DEFENSIVE_POSITIONS)
@@ -1057,10 +1103,12 @@ export class Defense {
       awaits: this.awaits,
     });
     roomAtBag(this.live, this.free);
-    for (const role of ["LF", "CF", "RF"] as const)
-      brakeAtFence(draft.get(role), this.first?.role === role ? this.first.t : -Infinity);
+    this.stopAtFence();
   }
 }
+
+const holds = (leg: BallSegment | undefined, role: ActorRole): boolean =>
+  leg?.kind === "held" && leg.by === role;
 
 /** Everything from contact to the ball being dead, as the engine recorded it. */
 export const playAsRecorded = (
