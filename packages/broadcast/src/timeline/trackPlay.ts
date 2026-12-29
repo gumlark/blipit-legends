@@ -528,8 +528,7 @@ export class Defense {
       // A missed glove never changes the direction of a throw. Carry the
       // original flight through the miss until recovery or the end of play.
       if (wild) this.loosePath = step.path;
-      if (wild && to && to !== from && step.to === 1)
-        this.expects(to, { arrive: this.clock(next.tick), release, from });
+      if (wild && step.to === 1) this.expects(from, { release, arrive: this.clock(next.tick) });
       const target = typeof step.to === "number" ? bagSpot((step.to - 1) as Bag) : HOME;
       const thrower = draft.get(from);
       const turning = this.pivots?.role === from ? this.pivots : null;
@@ -662,13 +661,19 @@ export class Defense {
     actor.face(run.t1, yaw, Math.max(QUICK_STEP, until - run.t1));
   }
 
-  /** A first baseman cannot know yet that a throw will get away: he comes for it all the same. */
+  /** Whoever covers first cannot know yet that a throw will get away: he comes for it all the same. */
   private expects(
-    role: DefensivePosition,
-    { arrive, release, from }: { arrive: number; release: number; from: DefensivePosition },
+    from: DefensivePosition,
+    { release, arrive }: { release: number; arrive: number },
   ): void {
+    const bagAt = bagSpot(0);
+    const far = (one: DefensivePosition): number =>
+      distance(bagAt, spotOn(this.wayFor(one), arrive));
+    const [role] = DEFENSIVE_POSITIONS.filter((one) => one !== from).sort(
+      (x, y) => far(x) - far(y),
+    );
+    if (far(role) >= COVERS) return;
     const way = this.wayFor(role);
-    if (distance(bagSpot(0), spotOn(way, arrive)) >= COVERS) return;
     const actor = this.live.draft.get(role);
     const lead = getMotionInfo("field_stretch_first").markers.catch ?? 0.5;
     const [starts, until] = [this.free.get(role)!, arrive - lead - 0.05];

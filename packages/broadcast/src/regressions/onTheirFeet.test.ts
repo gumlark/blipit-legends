@@ -82,26 +82,35 @@ const measureTurns = (script: PlayScript, track: ActorTrack): void => {
 const apart: { where: string; metres: number }[] = [];
 const measureApart = (script: PlayScript, event: PlayEvent, stage: Stage | null): void => {
   if (event.kind !== "pitch" || event.result !== "ground_out" || !event.recorded?.track) return;
-  const missed = structuredClone(event);
-  const { steps } = missed.recorded!;
+  const { steps } = event.recorded;
   const thrown = steps.findIndex((step) => step.type === "threw" && step.to === 1);
   const at = steps.findIndex((step, i) => i > thrown && step.type === "fielded");
-  const caught = steps[at];
-  if (thrown < 0 || caught?.type !== "fielded") return;
-  const { n, pitchNo, by, effort, tick } = caught;
-  steps[at] = { type: "misplayed", n, pitchNo, by, how: "drop", effort, tick, untouched: true };
-  const other = buildPlayScript(missed, { stage, pacing: "realistic" });
-  const [one, two] = [script, other].map(({ actors }) => actors.find(({ role }) => role === "1B")!);
+  const [throwing, caught] = [steps[thrown], steps[at]];
   const held = script.ball.find(
     (part) => part.kind === "held" && part.by === "1B" && part.t0 > script.thrownAt! + 0.3,
   );
-  if (!held) return;
-  // From the reach on the ball itself is seen to go wide.
-  const { catch: reach = 0 } = getMotionInfo("field_stretch_first").markers;
-  const metres = moments(script.thrownAt!, held.t0 - reach - 0.1).map((t) =>
-    distance(sampleRoot(one, t).at, sampleRoot(two, t).at),
-  );
-  apart.push({ where: label(script, "1B", held.t0), metres: Math.max(...metres) });
+  if (throwing?.type !== "threw" || caught?.type !== "fielded" || !held) return;
+  const { n, pitchNo, by, effort, tick } = caught;
+  const missed = { type: "misplayed", n, pitchNo, effort, tick } as const;
+  // Past his glove, or thrown away, which the engine puts down to the thrower.
+  for (const instead of [
+    { ...missed, by, how: "drop", untouched: true } as const,
+    { ...missed, by: throwing.by, how: "throw" } as const,
+  ]) {
+    const twin = structuredClone(event);
+    twin.recorded!.steps[at] = instead;
+    const other = buildPlayScript(twin, { stage, pacing: "realistic" });
+    const [one, two] = [script, other].map(
+      ({ actors }) => actors.find(({ role }) => role === "1B")!,
+    );
+    // From the reach on the ball itself is seen to go wide.
+    const { catch: reach = 0 } = getMotionInfo("field_stretch_first").markers;
+    const metres = moments(script.thrownAt!, held.t0 - reach - 0.1).map((t) =>
+      distance(sampleRoot(one, t).at, sampleRoot(two, t).at),
+    );
+    const where = `${label(script, "1B", held.t0)} ${instead.how}`;
+    apart.push({ where, metres: Math.max(...metres) });
+  }
 };
 
 const measureThrows = (script: PlayScript, track: ActorTrack): void =>
@@ -208,10 +217,10 @@ it("has the first baseman come round to the throw on the way in, not by spinning
   expect(turns.length).toBeGreaterThan(10);
   expect(turns.filter(({ onBag }) => onBag > 120)).toEqual([]);
   expect(turns.filter(({ fastest }) => fastest > 400)).toEqual([]);
-  expect(turns.filter(({ crossed }) => crossed > 0.4)).toEqual([]);
+  expect(turns.filter(({ crossed }) => crossed > 0.25)).toEqual([]);
 });
 
 it("has the first baseman come for a throw the same way whether he will catch it or not", () => {
-  expect(apart.length).toBeGreaterThan(10);
-  expect(apart.filter(({ metres }) => metres > 0.15)).toEqual([]);
+  expect(apart.length).toBeGreaterThan(20);
+  expect(apart.filter(({ metres }) => metres > 0.05)).toEqual([]);
 });
