@@ -1,4 +1,5 @@
 import type { Reporter, VisitEvent } from "@shared/utils/analytics";
+import { Blob as NodeBlob } from "node:buffer";
 import { gunzipSync } from "node:zlib";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -12,6 +13,9 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   const server = "https://proxy.test";
   const beacon = vi.fn((_url: string, _body: Blob) => true);
   const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
+  // In vmForks, happy-dom stringifies the SDK's cross-realm ArrayBuffer as
+  // "[object ArrayBuffer]". Node's Blob preserves the actual compressed bytes.
+  vi.stubGlobal("Blob", NodeBlob);
   vi.stubGlobal("fetch", fetch);
   vi.stubGlobal("XMLHttpRequest", undefined);
   vi.stubGlobal("navigator", {
@@ -72,9 +76,12 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
       expect(new URL(url).origin).toBe(server);
       const bytes = Buffer.from(await body.arrayBuffer());
       const text = bytes[0] === 0x1f ? gunzipSync(bytes).toString() : bytes.toString();
-      const parsed = JSON.parse(text.startsWith("{") ? text : atob(text));
-      if (parsed.batch) expect(parsed.batch).toHaveLength(1);
-      return parsed.batch?.[0] ?? parsed;
+      const encoded = text.startsWith("data=") ? new URLSearchParams(text).get("data")! : text;
+      const json = /^[[{]/.test(text) ? text : Buffer.from(encoded, "base64").toString();
+      const parsed = JSON.parse(json);
+      const batch = Array.isArray(parsed) ? parsed : (parsed.batch ?? [parsed]);
+      expect(batch).toHaveLength(1);
+      return batch[0];
     }),
   );
   expect(events.map((e) => [e.event, e.properties.$pathname])).toEqual([
