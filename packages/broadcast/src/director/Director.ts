@@ -353,7 +353,7 @@ export class Director {
     const keys = Object.keys(next) as (keyof DirectorSnapshot)[];
     if (keys.every((key) => next[key] === this.current[key])) return;
     this.current = next;
-    this.subscribers.forEach((notify) => notify());
+    this.subscribers.forEach((notify) => attempt("telling a view", notify));
   }
 
   enqueue(events: readonly PlayEvent[]): void {
