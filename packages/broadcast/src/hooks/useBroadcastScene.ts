@@ -117,6 +117,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         return;
       }
       failed = true;
+      abort.abort();
+      setStatus({ phase: "loading", progress: 0 });
       appLog.error("[broadcast] Kiss3d unavailable, restoring WebGL2", error);
       setFallback(true);
     };
@@ -168,7 +170,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           phase: "ready",
           scene: created,
           canvas: surface,
-          recover,
+          recover: preview && !fallback ? recover : undefined,
           renderer: preview
             ? fallback
               ? "WebGL2 · Kiss3d unavailable"
