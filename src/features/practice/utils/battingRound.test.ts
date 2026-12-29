@@ -366,6 +366,28 @@ describe("batting practice", () => {
     expect(nearest).toBeLessThan(0.35);
   });
 
+  it("doesn't throw the pitcher back when somebody hits it late", () => {
+    const { round } = newRound(forgivingAt(0));
+    const frame = 1 / 60;
+    run(round, () => round.time >= round.picture.plate + 0.06);
+    const hands = () => {
+      const track = round.picture.script.actors.find(({ role }) => role === "P")!;
+      const { root, scale, pose } = sampleActor(track, round.time);
+      return [pose.handR, pose.handL].map((hand) => toWorld(root, scale, hand));
+    };
+    round.swing({ since: 0, mayFlick: true, isTouch: true });
+    let [was, clock] = [hands(), round.time];
+    let wentBack = 0;
+    for (let t = 0; t < 0.5; t += frame) {
+      round.advance(frame);
+      const is = hands();
+      is.forEach((hand, i) => expect(Math.hypot(...hand.map((v, k) => v - was[i]![k]!))).toBeLessThan(0.13)); // prettier-ignore
+      wentBack = Math.max(wentBack, clock - round.time);
+      [was, clock] = [is, round.time];
+    }
+    expect(wentBack).toBeGreaterThan(0.01);
+  });
+
   it("keeps the hitter in the box with the bat, whatever comes of it", () => {
     const { round } = newRound();
     for (let i = 0; i < 6; i++) {

@@ -10,7 +10,7 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
 import { besideCage } from "./catcherThrows";
-import { CRAWLS, type Downswing, goesThrough, staysReady } from "./downswing";
+import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
 import { touchedIt } from "./words";
 
@@ -227,7 +227,9 @@ export const showSwing = (
         isHit && stop
           ? [...cues.filter(({ t }) => t < stop.t), netSound(stop, stop.t - meets)]
           : cues,
-      actors: pitch.script.actors.map((track) => (track.role === "batter" ? hitter : track)),
+      actors: pitch.script.actors.map((track) =>
+        track.role === "batter" ? hitter : goesOn(track, back),
+      ),
     },
   };
 };

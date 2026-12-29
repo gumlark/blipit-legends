@@ -44,6 +44,19 @@ export const staysReady = (track: ActorTrack, until: number): ActorTrack => {
   };
 };
 
+/** Whoever has nothing to do with the bat goes on from where he is when the clock goes back. */
+export const goesOn = (track: ActorTrack, back: number): ActorTrack => {
+  if (back === 0) return track;
+  const sooner = <T extends { t: number }>(keys: T[]) => keys.map((key) => ({ ...key, t: key.t - back })); // prettier-ignore
+  return {
+    ...track,
+    path: sooner(track.path),
+    reaches: sooner(track.reaches),
+    segments: track.segments.map((s) => ({ ...s, t0: s.t0 - back, t1: s.t1 - back })),
+    ballInHand: track.ballInHand?.map(([from, to, grip]) => [from - back, to - back, grip]),
+  };
+};
+
 const contactOf = ({ params }: Pick<ActorSegment, "params">) =>
   getMotionInfo("bat_swing", params).markers.contact!;
 
