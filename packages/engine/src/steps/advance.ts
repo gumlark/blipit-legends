@@ -3,6 +3,7 @@ import type { Advance, Answer, Game, Order, PlayerId, Setup, StopAt } from "../c
 import { playerOf, sheetProblem, startingTeam } from "../people";
 import { type BatPhysics, isUmpire } from "../physics";
 import { afterPlay } from "../referee";
+import { checkBunt } from "./bunt";
 import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
 import { tryPickoff } from "./pickoff";
@@ -165,6 +166,7 @@ const finishPlay = (work: Work): void => {
     if (!(again && phase.pitch?.call === "foul")) now.going = null;
     now.asked = now.asked.filter((mark) => mark !== AFTER_WALK);
   }
+  checkBunt(game);
   emit(work, {
     type: "playOver",
     batting: now.batting,

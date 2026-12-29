@@ -1,10 +1,13 @@
 import * as React from "react";
 
+import { EngineContext, EngineGameContext } from "@feat/gameplay/context/engine";
 import { GameContext } from "@feat/gameplay/context/index";
+import * as presentation from "@feat/gameplay/context/presentation";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { makeIdleEngine, someNewGame } from "@test/helpers/engine";
 import { makeContextValue } from "@test/testHelpers";
 
 vi.mock("@shared/hooks/useTeamWithRoster", () => ({
@@ -44,6 +47,60 @@ describe("ManagerModeControls", () => {
     onManagedTeamChange: noop,
     onRequestNotifPermission: noop,
   };
+
+  it("holds the next pitch, hides future information and returns focus after calling off a bunt", async () => {
+    const user = userEvent.setup();
+    const release = vi.fn();
+    const hold = vi.fn(() => release);
+    const gate = vi.spyOn(presentation, "usePresentationGate");
+    const dispatch = vi.fn();
+    const buntSign = vi.fn((_game: unknown, side: number) => ({
+      active: dispatch.mock.calls.length === 1,
+      detail: "Bunt for Casey next pitch",
+      action: { type: "engine_bunt_sign", payload: { side } },
+    }));
+    const ui = (managerMode: boolean) => (
+      <GameContext.Provider value={{ ...makeContextValue(), dispatch }}>
+        <EngineContext.Provider value={makeIdleEngine({ buntSign })}>
+          <EngineGameContext.Provider value={someNewGame}>
+            <ManagerModeControls {...defaultProps} managerMode={managerMode} gameStarted />
+          </EngineGameContext.Provider>
+        </EngineContext.Provider>
+      </GameContext.Provider>
+    );
+    const ready = { ready: true, open: true, held: true, instant: false, attach: noop, hold };
+    try {
+      gate.mockReturnValue({ ...ready, ready: false, open: false, playing: true });
+      const { rerender } = render(ui(false));
+      expect(screen.queryByRole("button", { name: "Bunt" })).toBeNull();
+      rerender(ui(true));
+      const opener = screen.getByRole("button", { name: "Bunt" });
+      opener.focus();
+      await user.keyboard("{Enter}");
+      expect(hold).toHaveBeenCalledTimes(1);
+      expect(buntSign).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Call bunt" })).toBeDisabled();
+      gate.mockReturnValue(ready);
+      rerender(ui(true));
+      expect(screen.getByRole("status")).toHaveTextContent(/Casey next pitch/);
+      await user.tab();
+      await user.keyboard(" ");
+      expect(dispatch).toHaveBeenCalledWith({ type: "engine_bunt_sign", payload: { side: 0 } });
+      rerender(ui(true));
+      expect(screen.getByRole("button", { name: "Cancel bunt" })).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(dispatch).toHaveBeenCalledTimes(2);
+      rerender(ui(true));
+      await user.keyboard("{Escape}");
+      expect(opener).toHaveFocus();
+      expect(release).toHaveBeenCalledTimes(1);
+      await user.click(opener);
+      rerender(ui(false));
+      expect(release).toHaveBeenCalledTimes(2);
+    } finally {
+      gate.mockRestore();
+    }
+  });
 
   it("renders Manager Mode checkbox", () => {
     renderWithContext(<ManagerModeControls {...defaultProps} />);
