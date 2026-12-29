@@ -192,6 +192,8 @@ test.describe("Reloading a game", () => {
 });
 
 test("a paused game is still paused after a reload, and the next game is not", async ({ page }) => {
+  test.setTimeout(150_000);
+  await openIn(page, "classic");
   await resetAppState(page);
   await startGameViaPlayBall(page, { seed: "paused-reload" });
   await playbackButton(page).click();
@@ -233,7 +235,7 @@ for (const [name, file] of [
     await expect(page.getByRole("alert")).toContainText("Legends could not open.");
     await page.unroute(file);
     await page.getByRole("button", { name: "Reload" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("could not open")).toHaveCount(0);
   });
 

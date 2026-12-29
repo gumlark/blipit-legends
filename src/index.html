@@ -162,9 +162,29 @@
         retry.type = "button";
         retry.textContent = "Reload";
         retry.style.cssText =
-          "display:block;min-height:44px;margin-top:16px;padding:0 24px;font:inherit";
+          "display:block;min-height:44px;margin-top:16px;padding:0 24px;border:0;border-radius:8px;background:#fff;color:#08221f;font:inherit";
         retry.onclick = function () {
-          location.reload();
+          retry.disabled = true;
+          retry.textContent = "Reloading…";
+          // Safari remembers a file that failed and doesn't ask for it again on a plain reload.
+          var files = performance.getEntriesByType("resource").map(function (entry) {
+            return entry.name;
+          });
+          document.querySelectorAll("link[href], script[src]").forEach(function (tag) {
+            files.push(tag.href || tag.src);
+          });
+          var ours = Array.from(new Set(files)).filter(function (file) {
+            return file.indexOf(location.origin) === 0 && /\.js$/.test(file);
+          });
+          var asked = ours.map(function (file) {
+            return fetch(file, { cache: "reload" }).catch(function () {});
+          });
+          var longEnough = new Promise(function (done) {
+            setTimeout(done, 8000);
+          });
+          Promise.race([Promise.all(asked), longEnough]).then(function () {
+            location.reload();
+          });
         };
         note.append(retry);
         game.replaceChildren(note);
