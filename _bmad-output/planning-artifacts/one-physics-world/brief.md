@@ -65,7 +65,7 @@ With both ground formulas gone and a damping of 0.6 instead, grounders stopped w
 1. **Can Rapier move the ball too?** That is the direction to prove. Decided after step 4, by speed, by distance from real balls and by side-by-side clips.
 2. **Which real phones are the test devices?** No iPhone is available yet. Work starts with Safari's engine (WebKit) on a computer, which isn't the same as a real iPhone, and the question comes back before step 3 ships. Nothing has been measured on a phone yet.
 3. **How far does a ball really roll on grass?** Our 4.2 m/s² has no source. Without measured rolls, step 4 can't say which code is closer.
-4. **Can a crash in the picture's world break the deciding one?** Both would share one WASM instance.
+4. **Can a crash in the picture's world break the deciding one?** Both would share one WASM instance. In a first test, using a removed body broke only the world it came from. Other kinds of crash are untested.
 5. **Can the build ship Rapier once** for the page and the worker? It should, but nobody has tried it.
 
 ## Not doing

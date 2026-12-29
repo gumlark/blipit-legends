@@ -23,7 +23,18 @@ What is built, step by step. Why, and what a player gets, is in the [brief](brie
 | Hair                                                                                               | Jointed links, picture only                             | In the shared picture world, so it can touch a shoulder or a wall                                                                                  |
 | Nets, flags, cloth                                                                                 | Soft, picture only                                      | Awake only when hit or near                                                                                                                        |
 
+**One definition for each kind of thing (a requirement).** Ball, bat, base, wall, grass and dirt are each defined once, with their physical values. Any number of them can be made from that definition, in one world or in several.
+
+- A ball's definition holds its size, weight, bounce, friction, whether it is hard or soft, and how the air pushes it. A wet ball is the same definition with other numbers.
+- A surface's definition holds the share of bounce and grip that it leaves to a ball. Rapier multiplies the two, so neither has to know the other.
+- **The test:** a kickball or a bowling ball in place of the baseball takes only another definition and a 3D model, and no change to the code for bat, walls or ground. The trial in step 4 tries both. No such mode is planned.
+- Definitions, air and the making of bodies know nothing about baseball's rules, and stay apart from them so that they could be shared.
+
 **Casts.** Rapier's ray and shape casts replace our own hit tests one by one: ball against bat, glove, wall and tag, feet on the ground, and a clear line for a throw. Rapier already sweeps a fast ball against fixed things by itself, and against moving ones with continuous collision detection switched on. A cast moves in a straight line, so a turning bat has to be cut into short pieces of its swing, as today.
+
+**Jointed players, a research question after step 4.** Bodies made of joints with limits and motors, with today's animations as the target that the motors follow. The first try is one batter's swing next to today's. To find out: does it look at least as natural, what does it cost with everybody on the field, does it stay stable at 50 steps a second, does a skipped game need it at all, and is it equal on every device. The JavaScript package has motors on the joints, but no inverse kinematics for them, which Rust has. An earlier measurement: 13 jointed bodies cost about 280 to 300 ms for 6 seconds at 100 steps a second, far too much for a skipped game.
+
+**Dirt that reacts.** Where and how hard a slide, a dive or a hop meets the dirt drives the dust and the marks, starting from the dust that slides already raise. No grains are simulated, and it is picture only.
 
 **Characters, to be worked out in step 7:** who decides a deliberate collision, a slide into a base and a climb at the wall, what it costs with everybody on the field in a skipped game, and whether it can replace the current rule that keeps players from passing through each other.
 
@@ -45,7 +56,7 @@ What is built, step by step. Why, and what a player gets, is in the [brief](brie
 
 **1. Hair.** Splits story 13.51, so that hair no longer waits for 18.37. Jointed links on ball joints with bend springs and drag relative to the air; 2 or 3 heads near the camera get their 5 chains, others one chain, same bones and strands, detail changes only at a cut and starts from the other's pose. Fixed step 1/60 s, at most four catch-up steps.
 
-- Rapier's JavaScript offers springs (motors) on ball joints but no angle limits, and 0.21.0 hands them back without those methods: `Object.setPrototypeOf(joint, RAPIER.SphericalImpulseJoint.prototype)` worked in the measurement. If springs don't stop the folding, apply our own bending torque.
+- Rapier's JavaScript offers springs (motors) on ball joints but no public angle limits, and 0.21.0 hands them back without those methods: `Object.setPrototypeOf(joint, RAPIER.SphericalImpulseJoint.prototype)` worked in the measurement. Limits work through the inner joint set, `joint.rawSet.jointSetLimits`: a link limited to 0.3 radians stopped there.
 
 **2. Worker (18.38).** Two pull requests. a) Cut imports, no change in behavior: `session.ts` pulls in RxDB through `carryOverSaves` and `keeper`; `context/engine.ts` pulls in React; split `setUpGame` from the old loop. b) Worker, fallback and build together.
 
@@ -60,7 +71,7 @@ Two changes that are already under way fit here: smarter baserunning (engine rev
 **4. Trial (18.36, reshaped).** Flight, hops and roll, 1,000 launches from real games. Three versions: candidate A; Rapier's contact with our response (B); today's code. A runs with our two ground formulas, with each one alone and with neither, using friction, bounciness and damping per surface instead.
 
 - Speed: fixed steps at 100, 200, 400 and 800 Hz, and large steps in the air with finer ones near a touch. Continuous collision detection on. Count pitches and throws too.
-- Find a way to roll that the spin limit doesn't spoil, with a build that has the switch among the candidates, and try running ahead for the fielders.
+- Find a way to roll that the spin limit doesn't spoil, with our own small build that has the switch, and try running ahead for the fielders.
 - Grass three ways: today's two formulas, bounciness, friction and damping per surface, and a small soft patch under the ball. Compare speed, equal results on every device, and distance from real balls.
 
 **5. Bat on ball and the new plays (18.37, split).** Bat on ball moves into the shared world first, then a ball off a base, a comebacker off the pitcher and a throw that hits a runner, one per release. They need the shapes of bases and bodies. Each new play has its own rate, ruling and scoring, a visible cause and a line from the booth. Collisions between players come later.
