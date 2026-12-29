@@ -9,11 +9,12 @@ import {
   type ButtonSide,
   useButtonSide,
 } from "../../hooks/usePracticeSettings";
-import { type Height, HEIGHTS } from "../../utils/words";
+import { HEIGHTS } from "../../utils/words";
 import { Choice, Heights, Paused, Tool } from "../BattingStage/styles";
 import LevelPicker from "../LevelPicker";
 import PitcherPicker from "../PitcherPicker";
-import { Keys, Panel, Switches } from "./styles";
+import PictureAndSound from "./PictureAndSound";
+import { Aim, Aims, Keys, Panel, Switches, Ways } from "./styles";
 
 const SWITCHES = [
   { key: "timing", label: "Timing help" },
@@ -26,34 +27,40 @@ const SIDES: readonly { value: ButtonSide; label: string }[] = [
   { value: "left", label: "Left" },
   { value: "right", label: "Right" },
 ];
+const WAYS = [
+  { flicks: true, label: "Flick" },
+  { flicks: false, label: "Tap" },
+] as const;
 
 interface Props {
+  /** The picture and sound settings of the 3D game. */
+  shared: Omit<React.ComponentProps<typeof PictureAndSound>, "onBack">;
   team: TeamWithRoster;
   settings: BattingSettings;
   update: (patch: Partial<BattingSettings>) => void;
   hasKeyboard: boolean;
   /** Not when the header's menu paused it: that closes when the focus goes elsewhere. */
   takesFocus: boolean;
-  height: Height;
-  onHeight: (height: Height) => void;
   onResume: () => void;
   onLeave: () => void;
 }
 
 const PauseMenu: React.FunctionComponent<Props> = (props) => {
-  const { team, settings, update, hasKeyboard, takesFocus, height, onHeight, onResume, onLeave } =
-    props;
-  const switches = SWITCHES.filter(({ key }) => hasKeyboard || key !== "keys");
+  const { shared, team, settings, update, hasKeyboard, takesFocus, onResume, onLeave } = props;
+  const isShown = { timing: true, box: true, swipe: settings.flicks, keys: hasKeyboard };
+  const switches = SWITCHES.filter(({ key }) => isShown[key]);
   const [side, setSide] = useButtonSide();
-  const hint = React.useId();
-  const taps = hasKeyboard ? "When you just click or press Space" : "When you just tap";
-  const steers = hasKeyboard
-    ? "Or choose for one swing: hold ↑ or ↓, or flick up or down."
-    : "Or choose for one swing: flick up or down as you tap.";
+  const [isShared, setIsShared] = React.useState(false);
+  // The button that opened the page takes the focus back.
+  const wasShared = React.useRef(false);
+  if (isShared) {
+    wasShared.current = true;
+    return <PictureAndSound {...shared} onBack={() => setIsShared(false)} />;
+  }
   return (
     <Paused data-tool>
       Paused
-      <Tool type="button" autoFocus={takesFocus} onClick={onResume}>
+      <Tool type="button" autoFocus={takesFocus && !wasShared.current} onClick={onResume}>
         <Icon name="play" size={20} /> Go on
       </Tool>
       <Panel>
@@ -67,6 +74,39 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
           </LevelPicker>
         </section>
         <section>
+          <small>How you swing</small>
+          <Ways role="group" aria-label="How you swing">
+            {WAYS.map(({ flicks, label }) => (
+              <Choice
+                key={label}
+                type="button"
+                aria-pressed={flicks === settings.flicks}
+                onClick={() => update({ flicks })}
+              >
+                {label}
+              </Choice>
+            ))}
+          </Ways>
+          {settings.flicks ? (
+            <small>
+              Flick up as you swing for fly balls, or down for grounders. A plain tap swings
+              straight.
+            </small>
+          ) : (
+            <Aims role="group" aria-label="Every tap swings">
+              {HEIGHTS.map(({ value, label, gives }) => (
+                <Aim
+                  key={value}
+                  type="button"
+                  aria-pressed={value === settings.height}
+                  onClick={() => update({ height: value })}
+                >
+                  {label}
+                  <span>{gives}</span>
+                </Aim>
+              ))}
+            </Aims>
+          )}
           <small>Swing button</small>
           <Heights role="group" aria-label="Swing button">
             {SIDES.map(({ value, label }) => (
@@ -80,20 +120,6 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
               </Choice>
             ))}
           </Heights>
-          <small>{taps}, hit it</small>
-          <Heights role="group" aria-label={`${taps}, hit it`} aria-describedby={hint}>
-            {HEIGHTS.map(({ value, label }) => (
-              <Choice
-                key={value}
-                type="button"
-                aria-pressed={value === height}
-                onClick={() => onHeight(value)}
-              >
-                {label}
-              </Choice>
-            ))}
-          </Heights>
-          <small id={hint}>{steers}</small>
         </section>
       </Panel>
       <Switches role="group" aria-label="What is shown">
@@ -114,11 +140,14 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
           <dt>Space</dt>
           <dd>Swing, or the next pitch after a hit</dd>
           <dt>Hold ↑ or ↓</dt>
-          <dd>Hit it up, or keep it down</dd>
+          <dd>Swing up or down</dd>
           <dt>P</dt>
           <dd>Pause and go on</dd>
         </Keys>
       )}
+      <Tool type="button" autoFocus={wasShared.current} onClick={() => setIsShared(true)}>
+        <Icon name="settings" size={20} /> Picture and sound
+      </Tool>
       <Tool type="button" onClick={onLeave}>
         Choose another player
       </Tool>

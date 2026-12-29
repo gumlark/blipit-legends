@@ -12,7 +12,7 @@ import { Note } from "../VoicePackSection/styles";
 
 type Props = {
   settings: Pick<BroadcastSettings, "quality" | "renderScale">;
-  picture: PictureControls;
+  picture: Pick<PictureControls, "autoLevel" | "size">;
   onChange: (patch: Partial<BroadcastSettings>) => void;
 };
 

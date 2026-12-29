@@ -12,10 +12,10 @@ import {
   channelVolume,
   labelOf,
   MOTION_OPTIONS,
-  overallVolume,
   PACING_OPTIONS,
   QUALITY_OPTIONS,
 } from "../settings";
+import { MotionField, SoundField, VolumeField, withVolume } from "../settingsFields";
 import { BoothCaption, IconButton, SelectBox } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
 import { Note } from "../VoicePackSection/styles";
@@ -65,7 +65,7 @@ export const settingsPages = (hasKeyboard: boolean): Record<SettingsPage, string
   motion: hasKeyboard ? "Motion and shortcuts" : "Motion",
 });
 
-type ChoiceKey = "pacing" | "captionSize" | "motion";
+type ChoiceKey = "pacing" | "captionSize";
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
   field = false,
@@ -79,7 +79,6 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   page,
   onPage,
 }) => {
-  const motionHint = React.useId();
   const announcements = radioMutes?.announcements;
   const music = radioMutes?.music;
   const silent = !!announcements && !!music;
@@ -90,11 +89,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   ) => (
     <Field>
       {label}
-      <SelectBox
-        value={settings[key]}
-        aria-describedby={key === "motion" ? motionHint : undefined}
-        onChange={(e) => onChange({ [key]: e.target.value })}
-      >
+      <SelectBox value={settings[key]} onChange={(e) => onChange({ [key]: e.target.value })}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -137,42 +132,24 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
           const blocked = silent || !!restore || (channel === "pa" && !!announcements);
           const muted = blocked || settings.muted[channel];
           return (
-            <Channel key={channel}>
-              <span>{label}</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                disabled={blocked}
-                value={muted ? 0 : Math.round(settings.volumes[channel] * 100)}
-                onChange={(e) => {
-                  const volume = Number(e.target.value) / 100;
-                  onChange({
-                    volumes: { ...settings.volumes, [channel]: volume },
-                    muted: { ...settings.muted, [channel]: false },
-                  });
-                }}
-                aria-label={`${label} volume`}
-              />
-              <IconButton
-                type="button"
-                disabled={blocked && !restore}
-                aria-pressed={restore ? undefined : muted}
-                aria-label={
-                  restore
-                    ? channel === "booth"
-                      ? "Unmute announcements and PA"
-                      : "Unmute music"
-                    : `Mute ${label.toLowerCase()}`
-                }
-                onClick={
-                  restore ?? (() => onChange({ muted: { ...settings.muted, [channel]: !muted } }))
-                }
-              >
-                <Icon name={muted ? "mute" : "sound"} />
-              </IconButton>
-            </Channel>
+            <VolumeField
+              key={channel}
+              label={label}
+              volume={muted ? 0 : settings.volumes[channel]}
+              disabled={blocked}
+              onVolume={(volume) => onChange(withVolume(settings, channel, volume))}
+              mute={{
+                label: restore
+                  ? channel === "booth"
+                    ? "Unmute announcements and PA"
+                    : "Unmute music"
+                  : `Mute ${label.toLowerCase()}`,
+                pressed: restore ? undefined : muted,
+                disabled: blocked && !restore,
+                onClick:
+                  restore ?? (() => onChange({ muted: { ...settings.muted, [channel]: !muted } })),
+              }}
+            />
           );
         })}
         <Channel>
@@ -207,8 +184,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   if (page === "motion")
     return (
       <div data-testid="broadcast-settings">
-        {choice("motion", "Motion", MOTION_OPTIONS)}
-        <Note id={motionHint}>Choose Reduce for steadier cameras and fewer animated effects.</Note>
+        <MotionField settings={settings} onChange={onChange} />
         {hasKeyboard && (
           <>
             {toggle("shortcuts", "Keyboard shortcuts")}
@@ -225,7 +201,6 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       </div>
     );
 
-  const overall = overallVolume(settings);
   const quiet =
     alerts.volume === 0 || CHANNELS.some(({ value }) => channelVolume(settings, value) === 0);
   const now: Record<SettingsPage, string> = {
@@ -240,30 +215,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   );
   return (
     <div data-testid="broadcast-settings">
-      <Channel>
-        <span>Sound</span>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={Math.round(overall * 100)}
-          onChange={(e) => onChange({ sound: Number(e.target.value) / 100, soundOff: false })}
-          aria-label="Sound volume"
-        />
-        <IconButton
-          type="button"
-          aria-pressed={overall === 0}
-          aria-label="Mute all sound"
-          onClick={() =>
-            onChange(
-              overall === 0 ? { sound: settings.sound || 1, soundOff: false } : { soundOff: true },
-            )
-          }
-        >
-          <Icon name={overall === 0 ? "mute" : "sound"} />
-        </IconButton>
-      </Channel>
+      <SoundField settings={settings} onChange={onChange} />
       {choice("pacing", "Speed", PACING_OPTIONS)}
       {announcements ? (
         <Note>Unmute Commentary under Volumes to hear the announcers again.</Note>

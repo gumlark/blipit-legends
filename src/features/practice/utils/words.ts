@@ -65,10 +65,10 @@ export const SPEED_WORDS = {
 } as const;
 
 export type Height = "lift" | "level" | "low";
-export const HEIGHTS: readonly { value: Height; label: string }[] = [
-  { value: "lift", label: "Up" },
-  { value: "level", label: "Straight" },
-  { value: "low", label: "Down" },
+export const HEIGHTS: readonly { value: Height; label: string; gives: string }[] = [
+  { value: "lift", label: "Up", gives: "Fly balls and home runs" },
+  { value: "level", label: "Straight", gives: "A normal swing" },
+  { value: "low", label: "Down", gives: "Grounders and low line drives" },
 ];
 /**
  * Lifting a ball means getting a little under it. These are small on purpose: the bat is not much
@@ -86,7 +86,7 @@ export const whyNot = (event: PitchEvent): string => {
 
 /** How a swing was read, for a player to see that the flick got through. */
 export const readAs = (height: Height): string =>
-  ({ lift: "Lifted", level: "", low: "Kept low" })[height];
+  ({ lift: "Swung up", level: "", low: "Swung down" })[height];
 
 /** What a flick of the finger, `up` pixels long, asks for. A shorter one is still a tap. */
 export const flicked = (up: number): Height | null =>
