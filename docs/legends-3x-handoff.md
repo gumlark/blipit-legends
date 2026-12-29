@@ -34,9 +34,9 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 **Realism without WebGPU,** thread "Make the 3D picture look real", one at a time after the fuller stands (13.23) and thrown balls (12.29, 13.27). The order from five researchers: the better picture on iPhones (15.14), faces (25.30, 25.34), dust (13.31), shade in its place (13.32), cloth (13.30), night shadows (13.33). Grass and dirt (13.29), contact shadows (13.28) and the smaller ones (13.34 to 13.37) fit in where the ground and the light are free, since 13.24 to 13.26 are changing both. The second television test (13.10) should come early, because this order comes from code and older pictures.
 
-**Realism with WebGPU:** 13.40, 13.39 and 13.41 are the trial in #633, in that order. 13.42 to 13.49 wait for it to pass.
+**Realism with WebGPU:** 13.40, 13.39 and 13.41 are the trial in #633, in that order. 13.42 to 13.49 wait for it to pass; the owner has said yes to single-strand hair (13.49).
 
-Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then hair that looks finer and moves (13.38), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
+Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then hair that looks finer and moves (13.38), then new hair and beards once for every player on a device and for the demo teams (21.26, for the next version), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 
 **Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7.
 

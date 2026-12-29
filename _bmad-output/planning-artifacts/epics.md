@@ -660,14 +660,10 @@ From the ranked list of five researchers, 2026-12-29.
 
 ### Story 13.49: Single-strand hair for close-ups
 
-From the owner's question on 2026-12-29 whether perfect hair has to wait for WebGPU.
+From the owner's question on 2026-12-29 whether perfect hair has to wait for WebGPU. Approved by the owner the same day, for devices that support WebGPU.
 
-- **Done when:** In close-ups on strong computers, a player's hair and beard are tens of thousands of single hairs that catch the light and move with him. Everyone else keeps the hair of 13.38, and the change between the two can't be seen. Frame rate and memory are measured.
-- **Order:** Later, after 13.38 and the trial of 13.39 to 13.41, and only if the WebGPU picture is chosen. **Owner:** Build and compare WebGPU renderers, with Let players customize faces and beards.
-
-## Epic 14: Broadcast presentation and ways to watch
-
-Everything around the play: graphics, announcers, breaks and where you watch from.
+- **Done when:** On devices with WebGPU, a player in a close-up has tens of thousands of single hairs, in his beard and eyebrows too. They move on the graphics card, let light through and shade each other. Without WebGPU, and in wide shots, the hair of 13.38 stays, and the change between the two can't be seen. The frame rate holds on the WebGPU devices that are chosen, and memory is measured.
+- **Order:** After 13.38 and the trial of 13.39 to 13.41, once the WebGPU picture (PR 633) is chosen and merged. **Owner:** Let players customize faces and beards.
 
 ### Story 14.1: Opening, line score, due up and career graphics
 
@@ -1926,12 +1922,20 @@ The owner on 2026-12-29 asked for more features to set on players' faces, "such 
 - **Watch out for:** A saved look counts as missing if a field is missing, so everything new goes into one optional part of the look, and nobody's look is redrawn. Face names are saved data and are never renamed.
 - **Checked with it:** 25.30 and 25.34, faces that look flat. **Owner:** Let players customize faces and beards.
 
+### Story 21.26: New hair and beards for everyone, once
+
+The owner on 2026-12-29 asked that the next version gives the demo teams hair and beards, and rerolls the hair of all players on all teams on a device, one time.
+
+- **Done when:** The first time the new version opens on a device, every saved player gets new hair and a new beard from the choices of 21.19, and it never happens again there. Hair that somebody chose by hand stays. The demo teams have varied hair and beards. Nothing else about a player changes: not the rest of his look, his stats, ratings, saved games or seasons. Older backups still open. It is safe with two tabs open and when the app closes halfway. Tested on a database from before.
+- **Changes an earlier rule:** A saved look otherwise never changes by itself (12.23). This is the one exception, by the owner's wish.
+- **Order:** After 13.38, before 21.20. **Owner:** Let players customize faces and beards.
+
 ### Story 21.20: Gear on the face and arms
 
 One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 
 - **Done when:** You can give a player eye black, sunglasses, a necklace, wristbands and one or two arm sleeves. Nothing goes through the face, cap, helmet, hands or sleeves while the player moves. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
-- **Order:** After 21.19 and 13.38. **Owner:** Let players customize faces and beards.
+- **Order:** After 21.26. **Owner:** Let players customize faces and beards.
 
 ### Story 21.21: Age, freckles and scars
 
