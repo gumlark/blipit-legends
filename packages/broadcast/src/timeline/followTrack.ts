@@ -57,6 +57,29 @@ const offTheFence = ([x, z]: GroundPoint): GroundPoint => {
 export const insideTheFence = (way: Stop[]): Stop[] =>
   way.map(({ t, at }) => ({ t, at: offTheFence(at) }));
 
+/** Metres in front of the fence in which somebody who runs at it brakes. */
+const BRAKES = 0.8;
+/** Seconds after a catch until he brakes over all of that. */
+const BRAKES_IN = 0.3;
+/**
+ * A catch on the run carries somebody on, and a ball against the fence is picked up in front of it.
+ * Whoever would come too near slows down before the fence and is stopped by it, but not before
+ * `caught`, or the glove would not get to the ball.
+ */
+export const brakeAtFence = (actor: ActorDraft, caught: number): void => {
+  actor.track.path = actor.track.path.map((key) => {
+    const [x, z] = key.at;
+    const angle = Math.atan2(x, -z);
+    if (Math.abs(angle) > Math.PI / 4) return key;
+    const far = Math.hypot(x, z);
+    const room = Math.max(0.01, BRAKES * Math.min(1, (key.t - caught) / BRAKES_IN));
+    const over = far - (fenceDistance(angle) - OFF_FENCE - room);
+    if (over <= 0) return key;
+    const k = (far - over + room * (1 - Math.exp(-over / room))) / far;
+    return { ...key, at: [x * k, z * k] };
+  });
+};
+
 /**
  * The same way for somebody the picture has a step or two from where the engine does. They take up
  * the difference as they go, rather than run to where the engine had them first.

@@ -23,6 +23,7 @@ import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
 import {
+  brakeAtFence,
   comesRound,
   follow,
   insideTheFence,
@@ -1056,6 +1057,8 @@ export class Defense {
       awaits: this.awaits,
     });
     roomAtBag(this.live, this.free);
+    for (const role of ["LF", "CF", "RF"] as const)
+      brakeAtFence(draft.get(role), this.first?.role === role ? this.first.t : -Infinity);
   }
 }
 
