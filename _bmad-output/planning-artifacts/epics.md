@@ -1906,6 +1906,15 @@ Approved by the owner on 2026-12-29, who asked whether a rained-out game could b
 - **Not part of it:** Tired catchers and fielders. A game that has started is never postponed: 18.31 and 18.33 cover it.
 - **Order:** After 18.33. **Owner:** Improve leagues, stats and saves.
 
+### Story 19.46: Stop a simulation right where it is
+
+The owner's wish of 2026-12-29, for later: when you stop a simulation, the games should stop wherever they are, instead of waiting for the one in progress to finish. Today Stop shows "Stopping after this game…" and lets that game play to its end (`SkipAhead.tsx` and `playDay.ts`).
+
+- **What helps already:** A league can hold a half-played game. One that you watch and leave is kept with its inning, score and place in the season (16.14, `EngineGameStore`), and is never simulated over without asking. Only a simulated game keeps nothing before its last out: `in_progress` in the schedule is just a mark that it is being played, and is cleared on the next visit.
+- **Done when:** Stop answers at once, also on a slow phone. The game under way stays in the league at its inning and score, and the schedule shows both. From there you can simulate on, watch it, or manage it if it is your team's. Going on by simulation gives the same result as if it had never been stopped. Its result, stats, standings and pitchers' rest count only once it is final, and only once. Finished games stay finished. Simulating the league again first finishes that game, without a question, because nobody has touched it since. A game that you watched or managed still asks first. A reload, a second tab, a full device and a season that is ended meanwhile lose nothing else.
+- **To settle first:** Games played by several workers at once would leave several games half-played. One worker is the plan today (18.38).
+- **Depends on:** 18.38. **Owner:** Improve leagues, stats and saves, with Switch to the new engine for the worker
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.
