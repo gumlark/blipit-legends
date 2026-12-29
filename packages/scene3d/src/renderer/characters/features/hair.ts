@@ -25,6 +25,7 @@ import {
 } from "./hairRoots";
 import type { Chains } from "./hairSwing";
 import { hangDreads, hangLoose, tieTail } from "./longHair";
+import { ScalpMap } from "./scalpMap";
 
 export type { HairJob } from "./hairRoots";
 
@@ -52,7 +53,7 @@ const falls = ({ hair, hairLength = USUAL_HAIR_LENGTH }: PlayerFeatures): boolea
   (hair === "straight" || hair === "curly") && hairLength > HANGS;
 
 /** Metres; the skull is about a ball of this size. */
-const ROUND = 0.095;
+const ROUND = 0.16;
 
 function* growScalp(hair: Hairdresser, job: HairJob, color: Color): Growing<void> {
   const { skin, features, level, hat } = job;
@@ -85,9 +86,10 @@ function* growScalp(hair: Hairdresser, job: HairJob, color: Color): Growing<void
   const { share, wider } = amount(job);
   /** Few hairs show behind the ears under others that hang there. */
   const hidden = falls(features) ? 0.8 : 0;
-  const planned = scatter(plots, cut.count * share, random).filter(
+  const planned = scatter(plots, cut.count * share, random, hairZone).filter(
     ({ at }) => at[2] > MIDDLE[2] - 0.03 || !random.chance(hidden),
   );
+  const scalp = new ScalpMap(plots);
   const steps = curls ? (level === "near" ? 8 : 4) : 3;
   yield;
   const pathOf = (root: Root) => {
@@ -127,6 +129,8 @@ function* growScalp(hair: Hairdresser, job: HairJob, color: Color): Growing<void
       looseness,
     );
     for (const { root, side, path } of seen) {
+      // Clipped hair stands up, so it can't end up inside.
+      if (lies > off) scalp.lift(path);
       const { n, hold, shade } = root;
       hair.strand({
         points: path,

@@ -82,7 +82,7 @@ export function* growBeard(job: HairJob, color: Color): Growing<Grown | null> {
       hat: null,
       hold: (root) => swung(root, height),
     });
-  const roots = scatter(plots, COUNT[beard]! * share, random);
+  const roots = scatter(plots, COUNT[beard]! * share, random, BEARDS[beard]);
   for (const [k, root] of roots.entries()) {
     if (k % PAUSE === 0) yield;
     const { at, n, thick, shade, i } = root;

@@ -2,6 +2,7 @@ import {
   BEARD_STYLES,
   drawKit,
   HAIR_STYLES,
+  PLAYER_FACES,
   type PlayerFeatures,
   USUAL_HAIR_LENGTH,
 } from "@blipit/league";
@@ -11,6 +12,7 @@ import {
   type BufferGeometry,
   Group,
   type Material,
+  Ray,
   type SkinnedMesh,
   Texture,
   TextureLoader,
@@ -40,6 +42,7 @@ import { growHair, type HairJob, type HairPiece } from "./hair";
 import { PULLS } from "./hairdresser";
 import { FALLS } from "./hairFall";
 import { HAIR_BONES, HairSwing } from "./hairSwing";
+import { LENDERS } from "./lentHead";
 import { PaintedFaces } from "./paintedFaces";
 import { reshapeHead } from "./reshape";
 import { Shirt } from "./shirt";
@@ -126,6 +129,65 @@ describe("hair", () => {
     const shaved = withoutHair(head);
     expect(furthestBack(shaved)).toBeGreaterThan(furthestBack(head) + 0.01);
     expect(SKULL[2] - skullRadius(180, 0)).toBeLessThan(furthestBack(shaved) + 0.01);
+  });
+
+  it("leaves no hole in anybody's head when their own hair comes off", async () => {
+    const { faces } = await loadCharacterAssets({ quality: "high", baseUrl: "/" });
+    expect(faces.size).toBeGreaterThanOrEqual(PLAYER_FACES.length);
+    const [ray, hit] = [new Ray(), new Vector3()];
+    /** Whether somebody who looks at the head from there sees the near side of it. */
+    const isClosed = ({ position, index }: PartGeometry, around: number, height: number) => {
+      const a = (around * Math.PI) / 180;
+      const out = new Vector3(Math.sin(a), 0, Math.cos(a));
+      const middle = new Vector3(SKULL[0], height, 0.03);
+      ray.set(middle.clone().addScaledVector(out, 0.4), out.clone().negate());
+      const corner = (i: number) => new Vector3().fromArray(position, i * 3);
+      for (let t = 0; t < index.length; t += 3) {
+        const [p, q, r] = [corner(index[t]), corner(index[t + 1]), corner(index[t + 2])];
+        const lands = ray.intersectTriangle(p, q, r, true, hit);
+        if (lands && hit.sub(middle).dot(out) > 0.01) return true;
+      }
+      return false;
+    };
+    const holesIn = (head: PartGeometry): string[] => {
+      const holes: string[] = [];
+      for (let around = 110; around <= 250; around += 10)
+        // Up to the lower edge of a cap. Two of the photographed men end under it.
+        for (let height = 1.6; height < 1.73; height += 0.02)
+          if (!isClosed(head, around, height)) holes.push(`${around} ${height.toFixed(2)}`);
+      return holes;
+    };
+    for (const [name, face] of faces)
+      for (const [level, head] of face.cropped ?? face.heads)
+        expect(holesIn(withoutHair(head)), `${name} ${level}`).toEqual([]);
+    // The check sees the hole of somebody whose head is nothing but hair.
+    const hollow = faces.get("sports-male-03")!.heads.get("near")!;
+    expect(holesIn(withoutHair(hollow)).length).toBeGreaterThan(10);
+  });
+
+  it("keeps the face of somebody who borrows a cropped head", async () => {
+    const [[owner, lender]] = Object.entries(LENDERS);
+    const { faces } = await loadCharacterAssets({
+      ...{ quality: "high", baseUrl: "/", faces: [owner, lender] },
+    });
+    const { heads: own, cropped } = faces.get(owner)!;
+    /** The furthest that the profile of the face, from brow to chin, is from the owner's. */
+    const off = (head: PartGeometry) => {
+      const profile = ({ position, count }: PartGeometry, y: number) => {
+        let ahead = 0;
+        for (let i = 0; i < count; i++)
+          if (Math.abs(position[i * 3]) < 0.012 && Math.abs(position[i * 3 + 1] - y) < 0.004)
+            ahead = Math.max(ahead, position[i * 3 + 2]);
+        return ahead;
+      };
+      const heights = Array.from({ length: 14 }, (_, i) => 1.62 + i * 0.01);
+      const near = own.get("near")!;
+      return heights.reduce((sum, y) => sum + Math.abs(profile(head, y) - profile(near, y)), 0);
+    };
+    expect(off(cropped!.get("near")!)).toBeLessThan(
+      0.5 * off(faces.get(lender)!.heads.get("near")!),
+    );
+    expect(faces.get(lender)!.cropped).toBeUndefined();
   });
 
   it("grows for every style at every distance, with fewer corners further away", () => {
@@ -318,6 +380,34 @@ describe("the painted picture of a face", () => {
     expect(at(full, 0.5, 0.52)[0]).toBeLessThan(120);
     expect(at(full, 0.5, 0.8)).toEqual(SKIN);
     expect(original.data).toEqual(photo().data);
+  });
+
+  it("colors what is hair, and not the dark skin or the shadows beside it", () => {
+    const [brown, shadow, hair] = [[92, 58, 44], [66, 41, 31], [22, 17, 16]]; // prettier-ignore
+    const dark = photo();
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++) {
+        const [away, v] = [Math.abs((x + 0.5) / SIZE - 0.5), 1 - (y + 0.5) / SIZE];
+        const isHair = v > 0.8 || (away > 0.2 && v > 0.62);
+        const color = isHair ? hair : away > 0.3 && v < 0.57 ? shadow : brown;
+        dark.data.set(color, (y * SIZE + x) * 4);
+      }
+    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
+    const red = paintFace(dark, { ...job, features: { hairColor: "#c03010" } });
+    const redness = ([r, , b]: number[]) => r - b;
+    expect(redness(at(red, 0.9, 0.75))).toBeGreaterThan(70);
+    for (const v of [0.45, 0.5, 0.55]) expect(redness(at(red, 0.9, v))).toBeLessThan(55);
+    expect(at(red, 0.5, 0.7)).toEqual(brown);
+  });
+
+  it("paints skin over a collar on the photograph of the neck", () => {
+    const collared = photo();
+    for (let y = Math.ceil(SIZE * 0.48); y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++)
+        if (Math.abs(x / SIZE - 0.5) > 0.3) collared.data.set([20, 30, 60], (y * SIZE + x) * 4);
+    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
+    const dyed = paintFace(collared, { ...job, features: { hairColor: "#b98f52" } });
+    for (const u of [0.02, 0.1, 0.9]) expect(at(dyed, u, 0.51)[0]).toBeGreaterThan(170);
   });
 
   it("gives the beard its own color, or that of the hair", () => {

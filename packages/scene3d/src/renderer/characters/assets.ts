@@ -4,6 +4,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import type { QualityLevel } from "../types";
+import { LENDERS, lendHead, TOPLESS, withinPhoto } from "./features/lentHead";
 import { easeHips } from "./hips";
 import people from "./people.json";
 import { sewTogether } from "./sewing";
@@ -40,6 +41,8 @@ export interface CharacterTextures {
 /** One photographed person: a head at every level, and its textures. */
 export interface Face {
   heads: ReadonlyMap<Level, PartGeometry>;
+  /** To wear other hair on, where the head has none under its own. */
+  cropped?: ReadonlyMap<Level, PartGeometry>;
   color: Texture;
   normal: Texture;
 }
@@ -93,6 +96,20 @@ export const readPart = (mesh: Mesh): PartGeometry => {
     shapes,
   };
 };
+
+/** The back of some necks was saved facing inward, which leaves a dark patch above the collar. */
+const faceOutward = (heads: Face["heads"]): Face["heads"] => {
+  for (const { count, position, normal } of heads.values())
+    for (let i = 0; i < count; i++) {
+      const [x, y, z] = [0, 1, 2].map((k) => position[i * 3 + k]);
+      if (y > NAPE.below || z > NAPE.middle) continue;
+      if (normal[i * 3] * x + normal[i * 3 + 2] * (z - NAPE.middle) > 0) continue;
+      for (let k = 0; k < 3; k++) normal[i * 3 + k] *= -1;
+    }
+  return heads;
+};
+/** Metres from the ground and the middle of the body. */
+const NAPE = { below: 1.6, middle: 0.03 };
 
 const fetchBytes = async (url: string, signal?: AbortSignal): Promise<ArrayBuffer> => {
   const response = await fetch(url, { signal });
@@ -172,7 +189,7 @@ export const loadCharacterAssets = async (options: {
   const first = [...new Set(options.faces ?? people.map(({ face }) => face))];
   const root = `${baseUrl.replace(/\/$/, "")}/broadcast/characters`;
   const names = Object.keys(TEXTURES) as (keyof CharacterTextures)[];
-  const total = LEVELS.length * MODELS.length + names.length + first.length * 3;
+  const total = LEVELS.length * MODELS.length + names.length + first.length * 3 + first.filter((name) => LENDERS[name]).length; // prettier-ignore
   let done = 0;
   let opening = true;
   const track = async <T>(work: Promise<T>): Promise<T> => {
@@ -198,8 +215,18 @@ export const loadCharacterAssets = async (options: {
   const loadFace = async (name: string): Promise<void> => {
     const maps = [texture(`faces/${name}`, true), texture(`faces/${name}-normal`)];
     try {
-      const [parts, color, normal] = await Promise.all([model(`faces/${name}`), ...maps] as const);
-      faces.set(name, { heads: parts as ReadonlyMap<Level, PartGeometry>, color, normal });
+      const headsOf = async (who: string) =>
+        faceOutward((await model(`faces/${who}`)) as Face["heads"]);
+      const lender = LENDERS[name];
+      const [heads, lent, color, normal] = await Promise.all([
+        headsOf(name),
+        lender ? headsOf(lender) : undefined,
+        ...maps,
+      ] as const);
+      const fitted = lent && lendHead(heads, lent);
+      const cropped = fitted && name === TOPLESS ? withinPhoto(fitted) : fitted;
+      const worn = cropped && name === TOPLESS ? cropped : heads;
+      faces.set(name, { heads: worn, cropped, color, normal });
     } catch (error) {
       void Promise.allSettled(maps).then(disposeArrived);
       throw error;

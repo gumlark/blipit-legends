@@ -12,6 +12,7 @@ import { installOldDemoTeams } from "@test/helpers/demoTeams";
 
 import { _resetLockCacheForTests, makeCustomTeamStore } from "./customTeamStore";
 import { CustomTeamLockedError } from "./errors";
+import { fillLooks } from "./fillLooks";
 import { fillTeam } from "./fillTeam";
 
 const LEGENDS = DEMO_TEAMS.find(({ demoId }) => demoId === "ct_demo_lak")!;
@@ -58,6 +59,8 @@ it.each([
   ["demo", oldDemoTeam],
 ])("fills an old %s team to 26 and leaves every stored player as it was", async (_kind, make) => {
   const id = await make();
+  // Opening the app gives players from before looks were saved theirs, with hair.
+  await fillLooks(db.players);
   const before = await stored(id);
   const joined = await fillTeam(store, id);
   expect(joined).toBe(26 - before.length);

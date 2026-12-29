@@ -147,6 +147,18 @@ describe("fillLooks", () => {
     expect(await fillLooks(db.players)).toBe(0);
   });
 
+  it("keeps what a newer version of the game saved in a look", async () => {
+    await db.players.bulkInsert(team("ct_a"));
+    await fillLooks(db.players);
+    const { groomed: _, ...look } = (await readAll())[0].look!;
+    const newer = { ...look, tattoos: ["left arm"], features: { jaw: 1, scars: 2 } };
+    await db.players.bulkInsert([player("ct_c", 1, { look: newer })]);
+    await fillLooks(db.players);
+    const { look: after } = (await readAll()).find(({ teamId }) => teamId === "ct_c")!;
+    expect(after).toMatchObject(newer);
+    expect(after).toMatchObject({ groomed: true, features: { hair: expect.any(String) } });
+  });
+
   it("goes on where it was stopped, with the same result", async () => {
     await db.players.bulkInsert(team("ct_a"));
     const before = await saveOldLooks();

@@ -38,7 +38,7 @@ import { HairSwing } from "./features/hairSwing";
 import type { PaintedFaces } from "./features/paintedFaces";
 import { reshapeHead } from "./features/reshape";
 import { Shirt } from "./features/shirt";
-import { withoutHair } from "./features/skull";
+import { withCleanNape, withoutHair } from "./features/skull";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
 import type { Identity } from "./identity";
@@ -143,8 +143,11 @@ export const createCharacter = (
   });
   const { features } = identity;
   const headAt = (level: Level) => {
-    const head = reshapeHead(face.heads, level, features);
-    return features?.hair ? withoutHair(head) : head;
+    if (!features?.hair) {
+      const head = reshapeHead(face.heads, level, features);
+      return features?.hairColor ? withCleanNape(head) : head;
+    }
+    return withoutHair(reshapeHead(face.cropped ?? face.heads, level, features));
   };
 
   const object = new Group();

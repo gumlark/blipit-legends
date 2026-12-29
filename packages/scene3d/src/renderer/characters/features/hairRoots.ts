@@ -111,7 +111,7 @@ export interface Root {
   shade: number;
   hold: Hold;
 }
-interface Fur {
+export interface Fur {
   /** How thick it grows at a place on the face map, 0 to 1. */
   grows: (x: number, v: number) => number;
   /** Nothing grows above this, where a hat hides it. */
@@ -151,8 +151,15 @@ export const plot = (skin: BufferGeometry, { grows, below = Infinity }: Fur): Ro
   return triangles;
 };
 
+/** Skin with less than this has no hair that stands out. */
+const BARE = 0.12;
 /** Places for single hairs, as many as asked for, evenly spread over where they grow. */
-export const scatter = (plots: Root[][], count: number, random: Cosmetic): Root[] => {
+export const scatter = (
+  plots: Root[][],
+  count: number,
+  random: Cosmetic,
+  grows: Fur["grows"],
+): Root[] => {
   const sizes = plots.map(
     ([a, b, c]) =>
       Math.hypot(...cross(add(b.at, a.at, -1), add(c.at, a.at, -1))) *
@@ -174,13 +181,18 @@ export const scatter = (plots: Root[][], count: number, random: Cosmetic): Root[
         mix((c) => of(c)[2]),
       ];
       const nearest = corners[shares.indexOf(Math.max(...shares))];
+      const [x, v] = [mix((c) => c.x), mix((c) => c.v)];
+      // A triangle that reaches from the hairline down the neck is bare for most of its length.
+      const thick = Math.min(
+        mix((c) => c.thick),
+        grows(x, v),
+      );
+      if (thick < BARE) continue;
       roots.push({
         ...nearest,
         at: mixed(({ at }) => at),
         n: unit(mixed(({ n }) => n)),
-        x: mix(({ x }) => x),
-        v: mix(({ v }) => v),
-        thick: mix(({ thick }) => thick),
+        ...{ x, v, thick },
         shade: mix(({ shade }) => shade),
       });
     }

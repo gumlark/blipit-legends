@@ -71,6 +71,12 @@ export const skinColor = (face: string, tint: number): string => {
   return `rgb(${tone.map((light) => onScreen(light * tint)).join(", ")})`;
 };
 
+/** How light a face's skin is, from 0 to 1. */
+export const skinLight = (face: string, tint: number): number => {
+  const { tone } = people.find((one) => one.face === face) ?? people[0];
+  return tint * (0.3 * tone[0] + 0.59 * tone[1] + 0.11 * tone[2]);
+};
+
 const hex = (light: number): string => onScreen(light).toString(16).padStart(2, "0");
 
 /** The color of the hair in the picture of a face. */

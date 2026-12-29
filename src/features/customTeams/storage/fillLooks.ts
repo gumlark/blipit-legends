@@ -13,6 +13,13 @@ const withDemoHair = (player: PlayerRecord, look: PlayerLook): PlayerLook => {
   return { ...look, features: { ...saved?.features, ...demo.features } };
 };
 
+/** Adds what is new, so that whatever else is saved in a look stays, also from a newer version. */
+const withHair = (player: PlayerRecord, look: PlayerLook): PlayerLook => {
+  const { features, groomed } = withDemoHair(player, look);
+  const base = parseLook(player.look) ? player.look! : look;
+  return { ...base, features: { ...base.features, ...features }, groomed };
+};
+
 /**
  * Gives every player who has none a look, and saves it with them. Players from before looks were
  * saved get the one that 3D drew for them until then. Then everybody gets hair and a beard, once:
@@ -49,7 +56,7 @@ export async function fillLooks(players: RxCollection<PlayerRecord>): Promise<nu
     const looks = playerLooks(teamId, roster, { seenBefore: true });
     return without.map((previous) => ({
       previous,
-      document: { ...previous, look: withDemoHair(previous, looks.get(previous.id)!) },
+      document: { ...previous, look: withHair(previous, looks.get(previous.id)!) },
     }));
   });
   if (writes.length === 0) return 0;
