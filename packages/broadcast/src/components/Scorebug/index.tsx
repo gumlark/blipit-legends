@@ -38,6 +38,7 @@ import {
 
 type Props = {
   field?: boolean;
+  covered?: boolean;
   view: ScorebugView;
   teams: TeamPair;
   teamNames: readonly [string, string];
@@ -48,7 +49,14 @@ type Props = {
 const BASE_LABELS = ["1st", "2nd", "3rd"] as const;
 
 /** The persistent score graphic: always on screen in 3D Broadcast. */
-const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames, pitch, field }) => {
+const Scorebug: React.FunctionComponent<Props> = ({
+  view,
+  teams,
+  teamNames,
+  pitch,
+  field,
+  covered,
+}) => {
   const [showRunners, setShowRunners] = React.useState(false);
   const bases = React.useRef<HTMLButtonElement>(null);
   const runners = view.bases.flatMap(({ occupied, runner }, i) =>
@@ -150,7 +158,13 @@ const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames, pitc
         </PitchLine>
       )}
       {!view.final && hasRunners && (
-        <Runners ref={list} $open={showRunners} $field={field} data-testid="bug-runners">
+        <Runners
+          ref={list}
+          $open={showRunners}
+          $field={field}
+          $covered={covered}
+          data-testid="bug-runners"
+        >
           {runners.map(({ base, name }) => (
             <Runner key={base} title={name}>
               <Role>{base}</Role>

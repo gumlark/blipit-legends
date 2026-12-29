@@ -256,7 +256,13 @@ export const PitchLine = styled.p`
   }
 `;
 
-export const Runners = styled.ul<{ $open: boolean; $field?: boolean }>`
+const besideCount = css`
+  inset: 0 auto auto calc(100% + 5px);
+  width: min(100%, 100cqw - 100% - 70px);
+  max-height: 100%;
+`;
+
+export const Runners = styled.ul<{ $open: boolean; $field?: boolean; $covered?: boolean }>`
   display: ${({ $open }) => ($open ? "grid" : "none")};
   margin: 0;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
@@ -270,16 +276,13 @@ export const Runners = styled.ul<{ $open: boolean; $field?: boolean }>`
   /* In Radio keep the count's footprint fixed. On phones use the gap
      between the count and the fullscreen button, on wide stages the
      space below the count in its own column. */
-  ${({ $field }) =>
+  ${({ $field, $covered }) =>
     $field &&
     css`
       ${panelSurface}
       position: absolute;
-      inset-block-start: 0;
-      inset-inline-start: calc(100% + 5px);
-      width: min(100%, 100cqw - 100% - 70px);
+      ${besideCount}
       box-sizing: border-box;
-      max-height: 100%;
       overflow: auto;
       border-radius: ${({ theme }) => theme.radii.md};
       padding: 1px ${({ theme }) => theme.spacing.xs};
@@ -299,6 +302,11 @@ export const Runners = styled.ul<{ $open: boolean; $field?: boolean }>`
         inset: calc(100% + 5px) auto auto 0;
         width: 100%;
         max-height: min(100%, 22cqh);
+      }
+      /* A narrow decision or menu takes the entire row below the count,
+         including the field's usual left margin on a sideways phone. */
+      ${cq.narrow} {
+        ${$covered && besideCount}
       }
     `}
 `;

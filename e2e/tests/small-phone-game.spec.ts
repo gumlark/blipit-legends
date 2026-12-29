@@ -1,8 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  canReach,
+  importDecision,
   openClassicPanel,
   parkGeometry,
+  pauseGame,
+  preferClassic,
   resetAppState,
   startGameViaPlayBall,
 } from "../utils/helpers";
@@ -10,6 +14,48 @@ import {
 /** New users with small phones saw a game without its field: the controls had taken all the room. */
 test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
+
+  test("a long runner name clears the decision and More in landscape", async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    const surname = "Featherstonehaugh-Villanueva";
+    await importDecision(page, "pinch hitter", {
+      prepareTeams: () => preferClassic(page),
+      editState: (state) => {
+        const [away] = state.playerOverrides as Record<string, { nickname: string }>[];
+        away.vis_b0.nickname = `A. ${surname}`;
+      },
+    });
+    const stage = page.getByTestId("broadcast-stage");
+    const question = stage.getByRole("group", { name: "Manager decision" });
+    await expect(question).toBeVisible({ timeout: 30_000 });
+    await pauseGame(page);
+    const bases = stage.getByRole("button", { name: "Show runner names" });
+    await bases.tap();
+    const names = stage.getByTestId("bug-runners");
+    await expect(names).toContainText(surname);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const runnerBottom = async () => {
+      await expect(names).toBeInViewport({ ratio: 1 });
+      const runner = names.getByText(surname, { exact: true });
+      await expect(runner).toBeInViewport({ ratio: 1 });
+      expect(await runner.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const bounds = (await names.boundingBox())!;
+      return bounds.y + bounds.height;
+    };
+    expect(await runnerBottom()).toBeLessThanOrEqual((await question.boundingBox())!.y);
+    const more = stage.getByRole("button", { name: "More", exact: true });
+    await more.press("Enter");
+    const close = stage.getByRole("button", { name: "Close more" });
+    await expect(close).toBeFocused();
+    expect(await canReach(close)).toBe(true);
+    expect(await runnerBottom()).toBeLessThanOrEqual((await close.boundingBox())!.y);
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await expect(question).toBeVisible();
+    await bases.press("Escape");
+    await expect(bases).toBeFocused();
+    await expect(names).toBeHidden();
+  });
 
   test("a Radio introduction leaves the count, field and playback controls visible", async ({
     page,

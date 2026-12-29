@@ -182,6 +182,29 @@ describe("scorebug", () => {
     expect(button).toHaveFocus();
   });
 
+  it("keeps expanded runners through a decision and restores focus after More", () => {
+    setup(
+      { baseLayout: [0, 1, 0], pendingDecision: { kind: "bunt" } },
+      { field: <button>Field key</button> },
+    );
+    const bases = screen.getByRole("button", { name: "Show runner names" });
+    fireEvent.click(bases);
+    const names = screen.getByTestId("bug-runners");
+    const more = screen.getByRole("button", { name: "More" });
+    more.focus();
+    fireEvent.click(more);
+    const close = screen.getByRole("button", { name: "Close more" });
+    expect(close).toHaveFocus();
+    expect(names).toBeVisible();
+    fireEvent.keyDown(close, { key: "Escape" });
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("group", { name: "Manager decision" })).toBeVisible();
+    expect(bases).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(names, { key: "Escape" });
+    expect(bases).toHaveFocus();
+    expect(bases).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("shares the bug, captions and transport with the field and offers replay only with a picture", () => {
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
     const { props, update } = setup(

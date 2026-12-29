@@ -138,6 +138,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
   const showFinal =
     state.gameOver && !graphic && !replaying && !autoReplay && hiddenFinal !== gameKey;
+  const fieldCovered = deciding || panel !== null || showFinal;
 
   const hasKeyboard = useHasKeyboard();
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -324,6 +325,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         <BugSlot>
           <Scorebug
             field={!!field}
+            covered={fieldCovered}
             view={view}
             teams={teams}
             teamNames={state.teamLabels}
@@ -343,10 +345,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           )}
         </BugSlot>
         {field && (
-          <FieldSlot
-            $covered={deciding || panel !== null || showFinal}
-            inert={deciding || panel !== null || showFinal}
-          >
+          <FieldSlot $covered={fieldCovered} inert={fieldCovered}>
             {field}
           </FieldSlot>
         )}
