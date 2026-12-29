@@ -354,7 +354,8 @@ test.describe("The team editor on a phone", () => {
         for (const key of ["Tab", "Shift+Tab"])
           for (let i = 0; i < steps; i++) {
             await page.keyboard.press(key);
-            await expect.poll(under, { timeout: 3_000 }).toBe("");
+            // The first 3D picture can stop the page for seconds without a graphics card.
+            await expect.poll(under, { timeout: 15_000 }).toBe("");
           }
       };
       await page.getByTestId("team-step-look").click();
