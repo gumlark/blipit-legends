@@ -604,10 +604,11 @@ export class BroadcastScene {
   }
 
   /** Real frame durations in, resolution changes out. */
-  measure(seconds: number): void {
+  /** `onScreen` is false for a frame drawn for the pop-out window, or late from a timer. */
+  measure(seconds: number, onScreen = true): void {
     if (!this.options.adaptive) return;
     this.governor.sample(seconds);
-    this.options.trial?.sample(seconds, this.governor.ratio < this.pixelRatios.base);
+    if (onScreen) this.options.trial?.sample(seconds, this.governor.ratio < this.pixelRatios.base);
   }
 
   stats(): { quality: QualityLevel; calls: number; triangles: number; ratio: number } {

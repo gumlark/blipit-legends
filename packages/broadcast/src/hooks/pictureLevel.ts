@@ -10,7 +10,9 @@ type AutoLevel = (typeof LEVELS)[number];
 
 export const PICTURE_LEVEL_KEY = "broadcastPictureLevel";
 /** A bad evening, or a browser that has since been updated, must not count for ever. */
-const REMEMBERED_MS = 30 * 24 * 60 * 60 * 1000;
+const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+/** A phone that earned a level and then failed at it would only earn it, and fail, again. */
+const EARNED_MONTHS = 6;
 
 /** What this device has shown about itself. */
 interface Learned {
@@ -69,17 +71,27 @@ export const autoQuality = (): QualityLevel => {
 
 const refuse = (level: QualityLevel): void => {
   if (level !== "medium" && level !== "high") return;
-  write({ refused: { level, until: Date.now() + REMEMBERED_MS } });
+  const { refused: before } = read();
+  // A lower level that was too much still is, whatever has been tried by hand since.
+  if (level === "high" && before?.level === "medium" && before.until > Date.now()) return;
+  const months = level === "medium" && hidesItsCores() ? EARNED_MONTHS : 1;
+  write({ refused: { level, until: Date.now() + months * MONTH_MS } });
 };
 
 /** Below this the picture stutters, as in FrameGovernor, which has tried fewer pixels by then. */
 const STUTTERS = 27;
 const SMOOTH = 50;
+/** A phone that ran smoothly on Low must not get a richer picture and lose that. */
+const STAYS_SMOOTH = 45;
 /** The start is busy with things that never come back. */
 const SETTLES = 10;
 const WINDOW = 30;
 /** Windows in a row that decide it. */
 const ENOUGH = 2;
+/** A gap longer than this, in seconds, is a tab switch or a sleep, not a slow picture. */
+const ASLEEP = 1;
+/** Graphics a phone took away in the background are only missed on the way back. */
+const BACK_FOR_MS = 5000;
 
 /**
  * Watches one picture on Automatic, from the moment it starts loading. The level never changes
@@ -92,6 +104,10 @@ export class PictureTrial {
   private good = 0;
   private bad = 0;
   private stage: "loading" | "playing" = "loading";
+  private inFrontSince = -Infinity;
+  private over = false;
+  /** Slower than this is too slow. */
+  private readonly least: number;
   /** Only what Automatic chose is judged. A page that dies is worth knowing at any level. */
   private readonly automatic: boolean;
   /** What to draw. */
@@ -107,6 +123,7 @@ export class PictureTrial {
     this.automatic = choice === "auto";
     // Only now, since how the last picture ended has a say in it.
     this.level = choice === "auto" ? autoQuality() : choice;
+    this.least = this.level === "medium" && hidesItsCores() ? STAYS_SMOOTH : STUTTERS;
     this.mark();
     document.addEventListener("visibilitychange", this.onVisibility);
     window.addEventListener("pagehide", this.unmark);
@@ -120,13 +137,13 @@ export class PictureTrial {
 
   /** The graphics went away. In the background phones do that to every page. */
   lost(): void {
-    if (this.automatic && !document.hidden && isTouch()) refuse(this.level);
+    if (!this.automatic || this.over || !isTouch() || document.hidden) return;
+    if (performance.now() - this.inFrontSince > BACK_FOR_MS) refuse(this.level);
   }
 
-  /** One frame while the game could be seen. `eased` is a picture with fewer pixels than planned. */
+  /** One frame drawn in time for the screen. `eased` is a picture with fewer pixels than planned. */
   sample(seconds: number, eased: boolean): void {
-    // Gaps this long are tab switches or loading, not rendering cost.
-    if (!this.automatic || seconds > 0.4) return;
+    if (!this.automatic || seconds > ASLEEP) return;
     if (this.skipped < SETTLES) {
       this.skipped += seconds;
       return;
@@ -137,12 +154,13 @@ export class PictureTrial {
     const rate = this.frames / this.seconds;
     this.seconds = this.frames = 0;
     this.good = rate >= SMOOTH && !eased ? this.good + 1 : 0;
-    this.bad = rate < STUTTERS ? this.bad + 1 : 0;
+    this.bad = rate < this.least ? this.bad + 1 : 0;
     if (this.good === ENOUGH && this.level === "low" && hidesItsCores()) write({ proven: true });
     if (this.bad === ENOUGH) refuse(this.level);
   }
 
   end(): void {
+    this.over = true;
     document.removeEventListener("visibilitychange", this.onVisibility);
     window.removeEventListener("pagehide", this.unmark);
     this.unmark();
@@ -155,5 +173,9 @@ export class PictureTrial {
   /** Left, closed or put away: whatever ends the page from here on is not the picture's doing. */
   private readonly unmark = (): void => write({ open: undefined });
 
-  private readonly onVisibility = (): void => (document.hidden ? this.unmark() : this.mark());
+  private readonly onVisibility = (): void => {
+    if (document.hidden) return this.unmark();
+    this.inFrontSince = performance.now();
+    this.mark();
+  };
 }

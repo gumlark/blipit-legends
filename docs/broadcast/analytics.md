@@ -34,7 +34,7 @@ Add up `watch_seconds` for time spent: it survives a closed page, `visit_seconds
 Reading them right:
 
 - For how many people finish a game, compare `broadcast_game_finished` with `broadcast_opened`. `broadcast_closed` is missing for everyone who just closed the tab. With `pace` instant, finished does not mean watched.
-- `broadcast_page_died` mostly means a phone ran out of memory. Two windows with 3D side by side, or a computer that lost power, cause a false one.
+- `broadcast_page_died` mostly means a phone ran out of memory. Two windows with 3D side by side, or a computer that lost power, cause a false one. It is only sent if the same device opens 3D again, so also look for `broadcast_opened` with no ready, failed, left_loading or closed after it: that page probably died too.
 - The offline copy saves itself 10 seconds after 3D opens, and again after an update. It says whether downloads work, not whether people want them.
 - `load_seconds` and `visit_seconds` include time in another tab. Look at the middle value, not the average.
 - A device that was once far too slow for the voices is not tried again, so it reports `broadcast_voices_failed` only once.

@@ -132,7 +132,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         onProgress: (progress: number) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
         onContextLost: () => {
-          trial.lost();
+          if (!abort.signal.aborted) trial.lost();
           fail(new GraphicsLost("WebGL context lost"));
         },
       };
@@ -256,7 +256,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let broken = false;
     let pictured = false;
     const opened = last;
-    const show = (timestamp: number) => {
+    const show = (timestamp: number, onTime: boolean) => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.elapsed ?? 0) < scene.settingUp;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
@@ -288,7 +288,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         return;
       }
       // Deliberate pauses, caps and background frames say nothing about the device.
-      if (!document.hidden && !still && !scene.manualLow) scene.measure(seconds);
+      if (!document.hidden && !still && !scene.manualLow)
+        scene.measure(seconds, onTime && !floating);
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
@@ -300,9 +301,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       pictured = true;
       latest.current.onFirstPicture?.();
     };
-    const draw = (timestamp = performance.now()) => {
+    const draw = (timestamp = performance.now(), onTime = false) => {
       try {
-        show(timestamp);
+        show(timestamp, onTime);
         // A skipped picture is still a clock tick. Don't let the worker tick it again.
         visited = performance.now();
       } catch (error) {
@@ -314,7 +315,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     };
     const loop = (timestamp: number) => {
       frame = requestAnimationFrame(loop);
-      if (!document.hidden || latest.current.floating) draw(timestamp);
+      if (!document.hidden || latest.current.floating) draw(timestamp, true);
     };
     frame = requestAnimationFrame(loop);
     overdue.current = () => {

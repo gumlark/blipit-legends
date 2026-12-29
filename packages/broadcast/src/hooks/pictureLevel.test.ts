@@ -103,6 +103,38 @@ test("an iPhone that can't carry the better picture goes back to Low and stays t
   expect(autoQuality()).toBe("low");
 });
 
+test("an iPhone that loses its smoothness with the better picture goes back for half a year", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  device(IPHONE);
+  watch(60).end();
+  watch(55).end();
+  expect(autoQuality()).toBe("medium");
+  watch(30).end();
+  expect(autoQuality()).toBe("low");
+  vi.setSystemTime(Date.now() + 150 * DAY);
+  expect(autoQuality()).toBe("low");
+});
+
+test("what Automatic learned outlives a try by hand", () => {
+  device({ cores: 8, touch: true });
+  watch(20).end();
+  new PictureTrial("high");
+  putAway(false);
+  // That page died.
+  new PictureTrial("auto").end();
+  expect(autoQuality()).toBe("low");
+});
+
+test("two pictures a second is slow too, and a replaced picture teaches nothing", () => {
+  device({ cores: 8, touch: true });
+  const old = watch(60);
+  old.end();
+  old.lost();
+  expect(autoQuality()).toBe("medium");
+  watch(2).end();
+  expect(autoQuality()).toBe("low");
+});
+
 test("a level the player chose is not judged", () => {
   device({ cores: 8 });
   const trial = new PictureTrial("high");
@@ -155,11 +187,17 @@ test.each([
 
 test("graphics lost in front of the viewer count on a phone, in the background not", () => {
   device({ cores: 8, touch: true });
+  let now = 100_000;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
   const trial = new PictureTrial("auto");
   putAway(true);
   trial.lost();
   expect(autoQuality()).toBe("medium");
   putAway(false);
+  // Taken in the background, noticed on the way back.
+  trial.lost();
+  expect(autoQuality()).toBe("medium");
+  now += 10_000;
   trial.lost();
   expect(autoQuality()).toBe("low");
   trial.end();
