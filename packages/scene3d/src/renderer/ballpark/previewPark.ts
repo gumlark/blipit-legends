@@ -11,6 +11,7 @@ import { createParkLights } from "./parkLights";
 import { fieldNodes } from "./previewNodes";
 import { environment, midfield } from "./probe";
 import { ATMOSPHERES } from "./sky";
+import { stadiumNodes } from "./stadiumNodes";
 
 type Options = Omit<Parameters<CreateBallpark>[0], "renderer" | "scene">;
 
@@ -79,6 +80,7 @@ export function previewPark(scene: Scene, renderer: WebGPURenderer, options: Opt
       seat: seatNodes,
       spectator: spectatorNodes,
       contact: contactNodes,
+      stadium: stadiumNodes,
     },
   });
 }

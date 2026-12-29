@@ -19,7 +19,7 @@ import { createScoreboard } from "./scoreboard";
 import { createSeats } from "./seats";
 import { createSignSheet } from "./signs";
 import { ATMOSPHERES, createSky } from "./sky";
-import { createSurroundings } from "./surroundings";
+import { createSurroundings, type SurroundingMaterials } from "./surroundings";
 
 const DETAIL_SIZE: Record<QualityLevel, number> = { low: 256, medium: 512, high: 512, ultra: 1024 };
 
@@ -36,6 +36,10 @@ type Options = Supported | (Omit<Supported, "renderer"> & {
     seat: () => NonNullable<Parameters<typeof createSeats>[3]>;
     spectator: NonNullable<Parameters<typeof createCrowd>[0]["material"]>;
     contact: () => Material;
+    stadium: SurroundingMaterials & {
+      surface: NonNullable<Parameters<typeof createSurfaces>[2]>;
+      glass: (lit: number) => Material;
+    };
   };
 });
 
@@ -136,12 +140,12 @@ const assemble = (
     }),
   );
   const around = own(
-    createSurroundings(design, atmosphere, detail, photos, builders, quality === "low" ? 0.55 : 1),
+    createSurroundings(design, atmosphere, detail, photos, builders, quality === "low" ? 0.55 : 1, drawing?.stadium),
   );
 
-  const surfaces = createSurfaces(detail, photos.concrete);
+  const surfaces = createSurfaces(detail, photos.concrete, drawing?.stadium.surface);
   Object.values(surfaces).forEach(own);
-  const glow = own(createGlass(0.1 + atmosphere.floodlights * 1.1));
+  const glow = own((drawing?.stadium.glass ?? createGlass)(0.1 + atmosphere.floodlights * 1.1));
   const structures = (["masonry", "painted", "metal"] as const).map((kind) => {
     const mesh = new Mesh(own(builders[kind].build()), surfaces[kind]);
     mesh.receiveShadow = true;

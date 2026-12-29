@@ -4,13 +4,14 @@ import {
   DoubleSide,
   InterleavedBuffer,
   InterleavedBufferAttribute,
-  type Texture,
   Vector4,
 } from "three";
 import {
   abs,
   attribute,
+  cameraPosition,
   clamp,
+  cross,
   dFdx,
   dFdy,
   dot,
@@ -23,7 +24,10 @@ import {
   min,
   mix,
   normalMap,
+  normalViewGeometry,
+  normalize,
   positionLocal,
+  positionView,
   sign,
   smoothstep,
   step,
@@ -36,7 +40,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { MeshStandardNodeMaterial } from "three/webgpu";
+import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 
 import { FIRST, RUBBER_DISTANCE } from "../../field/geometry";
 import { MOUND_CENTRE_Z, MOUND_RADIUS } from "../../field/ground";
@@ -45,7 +49,7 @@ import { DECAL_RECTS } from "../characters/assemble";
 import type { CharacterMaterials } from "../characters/character";
 import { DECAL_TILES } from "../characters/decals";
 import { FIRST_OF_TEAM, MARK_FRAMES, PLACEMENTS, TEAM_TILES } from "../characters/leagueMark";
-import type { GroundPictures } from "./ground";
+import type { FieldMaterial } from "./ground";
 
 // The native device can expose just eight vertex buffers. Keep the five
 // geometry and skinning streams intact. Interleave the static dyes and bind
@@ -181,7 +185,13 @@ export const playerNodes: CharacterMaterials = {
 
 // Subset of groundShader's signed distances in metres. Keep the chalk, bags,
 // foul lines and dirt fixed in field space through zooms and camera cuts.
-export function fieldNodes({grass,clay,logos}: GroundPictures, wall: { texture: Texture; frame: Vector4 }, bullpen: boolean) {
+export const fieldNodes: FieldMaterial = (
+  detail,
+  { grass, clay, logos },
+  wall,
+  { mowing },
+  { bumps, bullpen },
+) => {
   const field = new MeshStandardNodeMaterial({ roughness: 1 });
   const p = positionLocal.xz;
   const a = p.x.sub(p.y).mul(Math.SQRT1_2);
@@ -193,21 +203,71 @@ export function fieldNodes({grass,clay,logos}: GroundPictures, wall: { texture: 
     min(length(vec2(a.sub(path), b)), length(vec2(a, b.sub(path)))),
     length(vec2(a, b).sub(path)),
   );
-  const inner = max(square, corners.negate().add(13 * ft));
-  const arc = length(p.add(vec2(0, RUBBER_DISTANCE))).sub(95 * ft);
-  const outer = max(arc, min(a, b).negate().sub(2.3));
+  const px = max(length(fwidth(p)).mul(0.7), 0.004);
+  const near = texture(detail, p.mul(0.42));
+  const mid = texture(detail, p.mul(0.083).add(0.31));
+  const ragged = near.g.sub(0.5).mul(0.16).add(mid.b.sub(0.5).mul(0.22));
+  const inner = max(square, corners.negate().add(13 * ft)).add(ragged.mul(0.6));
+  const arc = length(p.add(vec2(0, RUBBER_DISTANCE))).sub(95 * ft).add(ragged);
+  const outer = max(arc, min(a, b).negate().sub(2.3).add(ragged.mul(0.5)));
   const cut = max(max(outer, inner.negate()), max(a, b).negate().add(21));
-  const lane = max(max(abs(min(a, b)).sub(3.2 * ft), max(a, b).sub(21)), max(a, b).negate());
-  const home = length(p).sub(13 * ft);
-  const mound = length(p.sub(vec2(0, MOUND_CENTRE_Z))).sub(MOUND_RADIUS);
+  const lane = (x: Node<"float">, y: Node<"float">) =>
+    max(max(abs(y).sub(3.2 * ft), x.sub(21)), x.negate());
+  const lanes = min(lane(a, b), lane(b, a)).add(ragged.mul(0.4));
+  const home = length(p).sub(13 * ft).add(ragged.mul(0.6));
+  const mound = length(p.sub(vec2(0, MOUND_CENTRE_Z))).sub(MOUND_RADIUS).add(ragged.mul(0.4));
   const distance = bullpen
-    ? varying(attribute("dirt", "float"))
-    : min(min(home, mound), min(lane, cut));
-  const earth = smoothstep(-0.04, 0.04, distance).oneMinus();
-  const turf = texture(grass, p.mul(0.62)).rgb.mul(vec3(0.16, 0.336, 0.052));
-  const soil = texture(clay, p.mul(0.55)).rgb.mul(vec3(0.68, 0.364, 0.2));
+    ? varying(attribute("dirt", "float")).add(ragged.mul(0.5))
+    : min(min(home, mound), min(lanes, cut));
+  const edgeSoftness = min(px, 0.05).add(0.03);
+  const earth = smoothstep(edgeSoftness.negate(), edgeSoftness, distance).oneMinus();
+
+  // A pass of the mower reflects the sky most when seen along the cut.
+  const view = normalize(cameraPosition.xz.sub(p).add(0.0001));
+  const soft = px.add(0.05);
+  const sway = mid.b.sub(0.5).mul(0.14).add(near.b.sub(0.5).mul(0.1));
+  const stripe = (x: Node<"float">, width = 4.6) => {
+    const band = abs(x.div(width * 2).fract().sub(0.5)).mul(width * 2).sub(width * 0.5);
+    return smoothstep(soft.negate(), soft, band).mul(2).sub(1);
+  };
+  let outfield = stripe(p.x.add(sway)).mul(view.y);
+  if (mowing === "checker") {
+    outfield = outfield.add(stripe(p.y.add(sway)).mul(abs(view.x).mul(0.55).add(0.45))).mul(0.8);
+  } else if (mowing === "diamond") {
+    outfield = stripe(b.add(sway)).mul(view.x.sub(view.y))
+      .sub(stripe(a.add(sway)).mul(view.x.add(view.y))).mul(Math.SQRT1_2);
+  }
+  const short = stripe(p.x.add(sway.mul(0.7)), 1.9).mul(view.y);
+  const lie = mix(short, outfield, smoothstep(-0.05, 0.05, inner));
+  const turn = (c: number, s: number) =>
+    vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c)));
+  const blades = texture(grass, turn(0.8, 0.6).mul(0.62)).rgb.mul(4);
+  const tufts = texture(grass, turn(0.28, -0.96).mul(0.115)).rgb.mul(4);
+  const turf = vec3(0.04, 0.084, 0.013).mul(mix(vec3(1), blades, 0.85))
+    .mul(mix(vec3(1), tufts, 0.4)).mul(vec3(0.33, 0.27, 0.36).mul(lie).add(1));
+  const grit = texture(clay, turn(0.6, 0.8).mul(0.55)).rgb.mul(4);
+  const soil = mix(vec3(0.128, 0.064, 0.034), vec3(0.212, 0.118, 0.067), near.g)
+    .mul(mid.g.mul(0.14).add(0.93)).mul(grit);
+  const frame = uniform(wall.frame);
+  const fence = bullpen ? float(9) : texture(wall.texture, p.sub(frame.xy).mul(frame.zw)).r;
+  const track = smoothstep(4.52, 4.68, fence.add(ragged.mul(0.7))).oneMinus();
+  const bare = max(earth, track);
+  field.roughnessNode = mix(0.93, 0.97, bare);
+  if (bumps) {
+    const blade = dot(blades, vec3(0.3, 0.6, 0.1)).mul(0.4);
+    const bump = mix(min(blade, 0.8).mul(0.8), min(grit.g, 1.6).mul(0.16).add(near.g.mul(0.3)), bare);
+    const sx = dFdx(positionView);
+    const sy = dFdy(positionView);
+    const normal = normalViewGeometry;
+    const r1 = cross(sy, normal);
+    const r2 = cross(normal, sx);
+    const det = dot(sx, r1);
+    const fade = smoothstep(0.004, 0.03, length(fwidth(p))).oneMinus();
+    const slope = r1.mul(dFdx(bump)).add(r2.mul(dFdy(bump))).mul(sign(det)).mul(0.012).mul(fade);
+    field.normalNode = normalize(normal.mul(abs(det)).sub(slope));
+  }
   if (bullpen) {
-    field.colorNode = mix(turf,soil,earth);
+    field.colorNode = mix(turf, soil, earth);
     return field;
   }
   const side = sign(p.x);
@@ -215,10 +275,8 @@ export function fieldNodes({grass,clay,logos}: GroundPictures, wall: { texture: 
   const logo = texture(logos,local.add(vec2(side.mul(0.5).add(1),0.5)).mul(vec2(0.5,1)));
   const inside = step(abs(local),vec2(0.5));
   const marked = mix(turf,logo.rgb.mul(0.72),inside.x.mul(inside.y).mul(logo.a).mul(0.8));
-  const frame = uniform(wall.frame);
-  const fence = texture(wall.texture,p.sub(frame.xy).mul(frame.zw)).r;
-  const track = smoothstep(4.52,4.68,fence).oneMinus();
-  const base = mix(marked,soil,max(earth,track));
+  const cinder = mix(vec3(0.11, 0.049, 0.027), vec3(0.185, 0.086, 0.047), near.g).mul(grit);
+  const base = mix(mix(marked, cinder, track), soil, earth);
   const edge = min(a, b);
   const width = max(0.005, fwidth(edge).mul(0.5));
   const band = smoothstep(width.negate(), width, abs(edge.sub(0.051)).sub(0.051)).oneMinus();
@@ -231,4 +289,4 @@ export function fieldNodes({grass,clay,logos}: GroundPictures, wall: { texture: 
   const chalk = max(foul,max(boxLine,laneLine));
   field.colorNode = mix(base,vec3(0.8,0.79,0.76),chalk);
   return field;
-}
+};

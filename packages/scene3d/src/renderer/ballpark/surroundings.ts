@@ -8,6 +8,7 @@ import {
   Group,
   IcosahedronGeometry,
   InstancedMesh,
+  type Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -29,6 +30,11 @@ import { rowPath } from "./stands";
 import { between, pick } from "./variety";
 
 /** Batter's eye, light towers, trees, hills and the city beyond. */
+
+export interface SurroundingMaterials {
+  city: (facades: Texture, power: number) => Material;
+  trees: (detail: Texture, night: boolean) => Material;
+}
 
 export interface Surroundings {
   group: Group;
@@ -158,7 +164,13 @@ const halos = (banks: { at: Point }[], power: number) => {
 const leaning = (t: number): number => Math.PI * (t * 2 - 1) * (0.45 + 0.55 * Math.abs(t * 2 - 1));
 
 /** Buildings with photographed fronts, thicker and taller to one side of center field. */
-const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number): Mesh => {
+const city = (
+  design: ParkDesign,
+  a: Atmosphere,
+  facades: Texture,
+  count: number,
+  drawing?: SurroundingMaterials,
+): Mesh => {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
@@ -206,6 +218,7 @@ const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number
   geometry.setAttribute("color", new BufferAttribute(new Float32Array(tints), 3));
   geometry.setAttribute("kind", new BufferAttribute(new Float32Array(kinds), 1));
   geometry.setIndex(index);
+  if (drawing) return new Mesh(geometry, drawing.city(facades, a.floodlights));
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   // At night a building is its windows; the floodlights do not reach the walls.
   if (a.floodlights > 0.8) material.color.setScalar(0.3);
@@ -285,13 +298,7 @@ const crown = (seed: number): BufferGeometry => {
   return geometry;
 };
 
-const trees = (
-  design: ParkDesign,
-  detail: Texture,
-  count: number,
-  night: boolean,
-): InstancedMesh => {
-  const geometry = crown(design.seed);
+const treeMaterial = (detail: Texture, night: boolean) => {
   const material = new MeshStandardMaterial({ roughness: 1 });
   // The floodlights point at the field and hardly reach what stands behind them.
   if (night) material.color.setScalar(0.13);
@@ -319,6 +326,18 @@ const trees = (
         diffuseColor.rgb *= (0.05 + 1.9 * leaf * leaf) * (0.25 + 1.1 * clump);`,
       );
   };
+  return material;
+};
+
+const trees = (
+  design: ParkDesign,
+  detail: Texture,
+  count: number,
+  night: boolean,
+  drawing?: SurroundingMaterials,
+): InstancedMesh => {
+  const geometry = crown(design.seed);
+  const material = (drawing?.trees ?? treeMaterial)(detail, night);
   const mesh = new InstancedMesh(geometry, material, count);
   const matrix = new Matrix4();
   const color = new Color();
@@ -353,13 +372,14 @@ export const createSurroundings = (
   photos: Pick<Photos, "facades">,
   builders: { masonry: MeshBuilder; painted: MeshBuilder; metal: MeshBuilder },
   amount: number,
+  drawing?: SurroundingMaterials,
 ): Surroundings => {
   batterEye(builders.painted, builders.masonry);
   const night = a.floodlights > 0.8;
   const banks = towers(builders.metal, design);
   const lamps = lampBanks(banks, builders.metal, a.floodlights);
-  const skyline = city(design, a, photos.facades, Math.round(130 * amount));
-  const wood = trees(design, detail, Math.round(230 * amount), night);
+  const skyline = city(design, a, photos.facades, Math.round(130 * amount), drawing);
+  const wood = trees(design, detail, Math.round(230 * amount), night, drawing);
   const land = new Mesh(
     // Farther than any camera sees, in pieces: two enormous triangles are clipped so coarsely that
     // from some angles they came out in front of the field.

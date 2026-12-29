@@ -208,16 +208,18 @@ export interface Ground {
   dispose(): void;
 }
 
+export type FieldMaterial = (...args: Parameters<typeof groundMaterial>) => Material;
+
 export const createGround = (
   detail: Texture,
   pictures: GroundPictures,
   design: ParkDesign,
   bumps: boolean,
-  surface?: (pictures: GroundPictures, wall: ReturnType<typeof createWallMap>, bullpen: boolean) => Material,
+  surface: FieldMaterial = groundMaterial,
 ): Ground => {
   const wall = createWallMap();
   const [material, pens] = [false, true].map((bullpen) =>
-    surface ? surface(pictures, wall, bullpen) : groundMaterial(detail, pictures, wall, design, { bumps, bullpen }),
+    surface(detail, pictures, wall, design, { bumps, bullpen }),
   );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();
