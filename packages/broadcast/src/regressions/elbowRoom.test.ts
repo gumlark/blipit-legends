@@ -1,4 +1,4 @@
-import { FIRST } from "@blipit/scene3d/field/geometry";
+import { BASES, FIRST } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
@@ -37,7 +37,10 @@ interface Meeting {
   seconds: number;
 }
 
-const GAMES = [6, 37];
+const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
+const GAMES = [6, 37].map((seed) => seed + OTHER_GAMES);
+/** Games in which infielders take the ball to a bag themselves; once just after the engine's out. */
+const UNASSISTED = [13, 2].map((seed) => seed + OTHER_GAMES);
 const meetings: Meeting[] = [];
 /** Degrees the first baseman who held a runner turns on his way after a hit. */
 const turns: { where: string; degrees: number }[] = [];
@@ -57,18 +60,43 @@ const meet = (script: PlayScript, runner: ActorTrack, fielder: ActorTrack): Meet
   return seconds ? [{ where, seconds }] : [];
 };
 
+/** Metres from the bag at which whoever took the ball there himself steps off again. */
+const steppingOff: { where: string; metres: number }[] = [];
+const measureSteppingOff = (script: PlayScript): void =>
+  script.actors.forEach((track) => {
+    const { t0: got = Infinity } =
+      script.ball.find((part) => part.kind === "held" && part.t0 > (script.thrownAt ?? 0)) ?? {};
+    const off = track.segments.find(({ motion, t0 }) => motion === "field_shuffle" && t0 > got);
+    const caught = script.ball.findLast(({ kind, t0 }) => kind === "held" && t0 < (off?.t0 ?? 0));
+    if (!off || caught?.t0 !== got || caught.kind !== "held" || caught.by !== track.role) return;
+    const { at } = sampleRoot(track, off.t0);
+    const metres = Math.min(...BASES.map((bag) => distance(bag, at)));
+    steppingOff.push({ where: label(script, track.role, off.t0), metres });
+  });
+
+const showGame = async (
+  seed: number,
+  look: (script: PlayScript, event: PlayEvent) => void,
+): Promise<void> => {
+  const game = startEngineGame(seed);
+  const all = new Map<number, PlayEvent>();
+  game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
+  let stage: Stage | null = null;
+  for (const event of [...all.values()].sort((a, b) => a.seq - b.seq)) {
+    await takeTurn();
+    const script = buildPlayScript(event, { stage, pacing: "realistic" });
+    stage = stageAfter(script);
+    measureSteppingOff(script);
+    look(script, event);
+  }
+};
+
 beforeAll(async () => {
+  for (const seed of UNASSISTED) await showGame(seed, () => undefined);
   for (const seed of GAMES) {
-    const game = startEngineGame(seed);
-    const all = new Map<number, PlayEvent>();
-    game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
-    let stage: Stage | null = null;
-    for (const event of [...all.values()].sort((a, b) => a.seq - b.seq)) {
-      await takeTurn();
-      const script = buildPlayScript(event, { stage, pacing: "realistic" });
-      stage = stageAfter(script);
+    await showGame(seed, (script, event) => {
       // A pickoff is a tag from start to finish.
-      if (event.kind === "pickoff") continue;
+      if (event.kind === "pickoff") return;
       const runners = script.actors.filter(({ role }) => RUNNERS.test(role));
       const fielders = script.actors.filter(({ role }) => FIELDERS.test(role));
       meetings.push(...runners.flatMap((r) => fielders.flatMap((f) => meet(script, r, f))));
@@ -76,7 +104,7 @@ beforeAll(async () => {
       const [runner, first] = ["runner_1", "1B"].map((who) =>
         script.actors.find(({ role }) => role === who),
       );
-      if (event.kind !== "pitch" || !holdsRunner(event.before) || !runner || !first) continue;
+      if (event.kind !== "pitch" || !holdsRunner(event.before) || !runner || !first) return;
       const t = (script.thrownAt ?? 0) - 1.4;
       const at = sampleRoot(first, t).at;
       holding.push({
@@ -84,7 +112,7 @@ beforeAll(async () => {
         toRunner: distance(at, sampleRoot(runner, t).at),
         toBag: distance(at, FIRST),
       });
-      if (!script.hit) continue;
+      if (!script.hit) return;
       const contact = script.thrownAt!;
       let degrees = 0;
       for (let s = contact + 0.2; s < contact + 1.6; s += STEP) {
@@ -92,7 +120,7 @@ beforeAll(async () => {
         degrees += (Math.atan2(Math.sin(to - from), Math.cos(to - from)) * 180) / Math.PI;
       }
       turns.push({ where: label(script, "1B", contact), degrees: Math.abs(degrees) });
-    }
+    });
   }
 }, 300_000);
 
@@ -113,4 +141,9 @@ it("a first baseman who holds a runner does so at the bag, not beside the lead",
 it("and goes from there to the play without spinning round", () => {
   expect(turns.length).toBeGreaterThan(8);
   expect(turns.filter(({ degrees }) => degrees > 230)).toEqual([]);
+});
+
+it("whoever takes the ball to a bag himself gets there before he steps off", () => {
+  expect(steppingOff.length).toBeGreaterThan(3);
+  expect(steppingOff.filter(({ metres }) => metres > 0.9)).toEqual([]);
 });

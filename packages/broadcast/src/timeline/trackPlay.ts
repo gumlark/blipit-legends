@@ -811,9 +811,10 @@ export class Defense {
     const spot = out.at ? edgeOf((out.at - 1) as Bag) : spotOn(this.wayFor(holder.role), t);
     const from = this.free.get(holder.role)!;
     const metres = distance(actor.setsOffFrom(from).at, spot);
-    if (metres > 0.4 && t > from + 0.15)
-      actor.go({ t0: from, t1: Math.max(t, from + metres / 8), via: [spot] });
-    const done = Math.max(t + 0.1, from);
+    const there = Math.max(t, from + metres / 8);
+    if (metres > 0.4 && t > from + 0.15) actor.go({ t0: from, t1: there, via: [spot] });
+    // On screen a hard run to the bag can end just after the engine's out.
+    const done = Math.max(t + 0.1, from, actor.arrival);
     this.free.set(holder.role, done);
     if (!out.at) return;
     const bag = (out.at - 1) as Bag;
