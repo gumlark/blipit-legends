@@ -1,12 +1,12 @@
 import type { BattedDirection, BoothBeat } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
-import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import { significanceOf } from "../../timeline/significance";
 import { directionOf } from "../../timeline/toward";
 import type { BoothRequest } from "../types";
 import { sponsorOf } from "../writer/commercials";
+import { struckBall } from "../writer/struck";
 
 /** `quick` is for the Fast speed: only the call of a play, and only a short one. */
 export type ClassicPace = "full" | "quick";
@@ -34,9 +34,9 @@ const QUICK_SECONDS = 2.6;
 const AWARD_SECONDS = 6;
 
 const ballOf = (event: PitchEvent): BattedDirection | undefined => {
-  const ball = battedBallOf(event);
+  const ball = struckBall(event);
   return ball
-    ? { toward: directionOf((ball.angle * Math.PI) / 180), fielder: ball.fielder?.position ?? null }
+    ? { toward: directionOf((ball.angle * Math.PI) / 180), fielder: ball.fielder }
     : undefined;
 };
 

@@ -5,6 +5,8 @@ import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
 import type { TeamWithRoster } from "@storage/types";
+import type { PlayedGame } from "@test/helpers/broadcast";
+import { playGame } from "@test/helpers/broadcast";
 import { makeState } from "@test/helpers/gameplay";
 
 import { RATE } from "../../director/Director";
@@ -42,6 +44,37 @@ export const makeNamedMatchup = (seed: number): State => {
       ),
     ),
   });
+};
+
+/**
+ * A saved game (`SAVED_SEEDS`) as if these two clubs had played it: the same plays, with their
+ * players in the same places. So what the booth says of a game doesn't change with the engine.
+ */
+export const playNamed = (
+  seed: number,
+  initial: State = makeNamedMatchup(seed),
+): PlayedGame & { initial: State } => {
+  const { events, ...rest } = playGame(seed);
+  const { before } = events[0];
+  const renamed = new Map<string, string>();
+  for (const side of [0, 1])
+    for (const list of ["lineupOrder", "rosterBench", "rosterPitchers"] as const)
+      before[list][side].forEach((id, i) => renamed.set(id, initial[list][side][i] ?? id));
+  const game = JSON.parse(
+    JSON.stringify({ events, ...rest }).replace(/"([\w-]+)"/g, (whole, id: string) =>
+      renamed.has(id) ? JSON.stringify(renamed.get(id)) : whole,
+    ),
+  ) as PlayedGame;
+  const { gameInstanceId, teams, teamLabels, playerOverrides, handednessByTeam } = initial;
+  const { rosterBench, rosterPitchers } = initial;
+  const clubs = { gameInstanceId, teams, teamLabels, playerOverrides, handednessByTeam };
+  const dressed = (state: State): State => ({ ...state, ...clubs, rosterBench, rosterPitchers });
+  const played = game.events.map((event) => ({
+    ...event,
+    before: dressed(event.before),
+    after: dressed(event.after),
+  })) as PlayEvent[];
+  return { ...game, events: played, final: dressed(game.final), initial: played[0].before };
 };
 
 export interface SpokenBeat {

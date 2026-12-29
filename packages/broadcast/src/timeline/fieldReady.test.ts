@@ -6,6 +6,7 @@ import { expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { newFaults } from "../regressions/knownFaults.testHelper";
 import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
 import type { Stage } from "./stage";
@@ -65,9 +66,8 @@ it.each(["realistic", "brisk", "fast"] as const)(
       }
     }
     expect(pitches).toBeGreaterThan(500);
-    // Among hundreds of pitches, one fielder may still take a last step within reach of their spot.
     const lastSteps = problems.filter((problem) => problem.endsWith("is still moving"));
     expect(problems.filter((problem) => !lastSteps.includes(problem)).slice(0, 15)).toEqual([]);
-    expect(lastSteps.length, lastSteps.join()).toBeLessThan(3);
+    expect(newFaults(`still moving at the pitch, ${pacing}`, lastSteps)).toEqual([]);
   },
 );

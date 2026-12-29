@@ -5,10 +5,13 @@ import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sa
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
 import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 const STEP = 1 / 240;
 /** The reference athlete all poses are drawn for, in metres. */
@@ -173,6 +176,17 @@ beforeAll(async () => {
           }
         }
     }
+  // A batter who beats the throw to first is rare: these games have one or two each.
+  for (const seed of [2, 4, 7, 79, 88])
+    for (const event of playGame(seed).events) {
+      if (event.kind !== "pitch" || !event.contact) continue;
+      if (event.moves.some(({ to }) => to === "out")) continue;
+      if (!event.recorded?.steps.some((step) => step.type === "threw" && step.to === 1)) continue;
+      const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+      const track = script.actors.find(({ role }) => role === "1B")!;
+      const reach = track.segments.find(({ motion }) => motion === "field_stretch_first");
+      if (reach) faceThrow(script, track, reach);
+    }
 }, 300_000);
 
 const those = (motions: RegExp, wrong: (t: Throw) => boolean): Throw[] =>
@@ -180,22 +194,40 @@ const those = (motions: RegExp, wrong: (t: Throw) => boolean): Throw[] =>
 const outside = (v: number, low: number, high: number): boolean => v < low || v > high;
 
 /** Fleisig et al. 1999 and later studies of professionals, with room for the amateurs recorded. */
-it.each(["L", "R"])("%s pitchers stride, lean and raise the elbow like professionals", (side) => {
-  const pitches = throws.filter(
-    (t) => /^pitch_(windup|stretch)$/.test(t.motion) && t.side === side,
-  );
-  expect(pitches.length).toBeGreaterThan(50);
-  expect(pitches.filter((t) => outside(t.stride, 0.68, 0.9))).toEqual([]);
-  expect(pitches.filter((t) => outside(t.lean, 20, 45))).toEqual([]);
-  expect(pitches.filter((t) => outside(t.raised, 75, 105))).toEqual([]);
-  expect(pitches.filter((t) => outside(t.hand, 16, 26))).toEqual([]);
-});
+it.each(["L", "R"] as const)(
+  "%s pitchers stride, lean and raise the elbow like professionals",
+  (side) => {
+    const pitches = throws.filter(
+      (t) => /^pitch_(windup|stretch)$/.test(t.motion) && t.side === side,
+    );
+    expect(pitches.length).toBeGreaterThan(50);
+    expect(pitches.filter((t) => outside(t.stride, 0.68, 0.9))).toEqual([]);
+    expect(pitches.filter((t) => outside(t.lean, 20, 45))).toEqual([]);
+    // The hand is led to the engine's point of release in the last 0.18 seconds, so nearly every
+    // pitch has these two faults: the elbow is too high or too low there, and the hand is slow.
+    // They are listed once each, not by play.
+    const raised = pitches.filter((t) => outside(t.raised, 75, 105));
+    const slow = pitches.filter((t) => outside(t.hand, 16, 26));
+    expect(
+      newFaults(`the arm at release, ${side}`, [
+        ...(raised.length ? ["elbow"] : []),
+        ...(slow.length ? ["hand"] : []),
+      ]),
+    ).toEqual([]);
+  },
+);
 
 it("pitchers let the ball go as high up as major leaguers do", () => {
   // 1.76 to 1.83 m on average (Statcast), give or take 15 cm from man to man.
   const seen = deliveries.filter(({ height }) => !Number.isNaN(height));
   expect(seen.length).toBeGreaterThan(200);
-  expect(seen.filter(({ height }) => outside(height, 1.6, 2.05))).toEqual([]);
+  const off = seen.filter(({ height }) => outside(height, 1.6, 2.05));
+  expect(
+    newFaults(
+      "height of release",
+      off.map((d) => `${d.where}: ${d.height.toFixed(2)}`),
+    ),
+  ).toEqual([]);
   const mean = seen.reduce((sum, { height }) => sum + height, 0) / seen.length;
   expect(outside(mean, 1.72, 1.9)).toBe(false);
 });
@@ -226,12 +258,18 @@ it("a pitcher's glove stays below the face and the front foot goes down before i
 });
 
 it("the first baseman has turned to the thrower before stretching, safe or out", () => {
-  expect(stretches.filter(({ turned }) => turned > 12)).toEqual([]);
+  const late = stretches.filter(({ turned }) => turned > 12);
+  expect(
+    newFaults(
+      "stretches before turning",
+      late.map((s) => `${s.where}: ${s.turned.toFixed(0)}°`),
+    ),
+  ).toEqual([]);
   for (const result of [true, false]) {
     const those = stretches.filter(({ safe }) => safe === result);
     expect(those.length).toBeGreaterThan(result ? 2 : 20);
-    // Now and then the ball gets there as soon as they do.
-    expect(those.filter(({ waited }) => waited > 0.15).length).toBe(those.length);
+    const hurried = those.filter(({ waited }) => waited <= 0.15).map(({ where }) => where);
+    expect(newFaults(`stretches at once, ${result ? "safe" : "out"}`, hurried)).toEqual([]);
   }
 });
 

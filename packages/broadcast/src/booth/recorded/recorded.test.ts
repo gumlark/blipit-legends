@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
 import { BOOTH_CACHE } from "../../offline/cacheNames";
-import { makeNamedMatchup, narrate } from "../testing/transcript";
+import { narrate, playNamed } from "../testing/transcript";
 import type { BoothLine } from "../types";
 import { createVoiceEngine } from "../voice/index";
 import type { VoicePack } from "../voice/pack";
@@ -484,8 +482,8 @@ describe("alternate takes", () => {
 describe("a broadcast spoken from recordings", () => {
   it("never chooses a line that was not recorded, for either announcer", async () => {
     const library = await open();
-    const initial = makeNamedMatchup(4);
-    const beats = narrate(playGame(4, initial).events, initial, { library });
+    const { events, initial } = playNamed(4);
+    const beats = narrate(events, initial, { library });
     const lines = beats.flatMap((b) => b.lines);
     expect(lines.length).toBeGreaterThan(100);
     expect(lines.filter((l) => !l.clips?.length)).toEqual([]);
@@ -494,8 +492,8 @@ describe("a broadcast spoken from recordings", () => {
 
   it("still names the players where this style has no recordings", async () => {
     const library = await open();
-    const initial = makeNamedMatchup(4);
-    const beats = narrate(playGame(4, initial).events, initial, { library, style: "radio" });
+    const { events, initial } = playNamed(4);
+    const beats = narrate(events, initial, { library, style: "radio" });
     expect(beats.flatMap((b) => b.lines).every((l) => !l.clips)).toBe(true);
   });
 
@@ -638,8 +636,7 @@ describe("a broadcast spoken from recordings", () => {
 
   it("never hands the game to another voice when the connection drops half way", async () => {
     const library = await open();
-    const initial = makeNamedMatchup(4);
-    const { events } = playGame(4, initial);
+    const { events, initial } = playNamed(4);
     const writer = createCommentaryWriter(undefined, library);
     writer.reset(initial);
     const write = (event: (typeof events)[number]) =>

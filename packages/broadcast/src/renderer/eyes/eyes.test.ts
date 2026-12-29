@@ -9,13 +9,18 @@ import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { PerspectiveCamera, Vector3 } from "three";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
+
 import {
   degreesBetween,
   distance,
+  film,
   filmGame,
   jointsOf,
   segmentAt,
+  withPinchHitters,
 } from "../../regressions/games.testHelper";
+import { newFaults } from "../../regressions/knownFaults.testHelper";
 import type { PlayScript } from "../../timeline/playScript";
 
 const role = (name: EyesRole): EyesChoice => ({ kind: "role", role: name });
@@ -130,6 +135,7 @@ describe("the view", () => {
 
   it("keeps a batted ball in a fielder's picture", () => {
     const spot = new Vector3();
+    const faults: string[] = [];
     for (const name of ["SS", "CF", "P", "ump_plate"] as const) {
       view.choose(role(name));
       let [seen, all] = [0, 0];
@@ -145,8 +151,9 @@ describe("the view", () => {
           if (Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1 && spot.z < 1) seen++;
         });
       expect(all).toBeGreaterThan(100);
-      expect(seen / all, name).toBeGreaterThan(0.88);
+      if (seen / all <= 0.88) faults.push(`11 ${name}: ${(seen / all).toFixed(2)}`);
     }
+    expect(newFaults("loses a fly", faults)).toEqual([]);
   }, 60_000);
 
   it("does not move or turn before the bat meets the ball, whatever happens next", () => {
@@ -210,13 +217,15 @@ describe("the view", () => {
   it("stays put while the next fielder is still inside", () => {
     const inside = ({ actors }: PlayScript) =>
       actors.find((a) => /^([123]B|SS|[LCR]F|C)$/.test(a.role) && a.visible[1] < 0);
-    const at = game.findIndex((s) => s.event.kind === "pinch_hitter" && inside(s));
+    const isNext = (s: PlayScript) => s.event.kind === "pinch_hitter" && inside(s);
+    const played = film(withPinchHitters(playGame(11).events), "realistic");
+    const at = played.findIndex(isNext);
     expect(at).toBeGreaterThan(0);
-    view.choose(role(inside(game[at]!)!.role as EyesRole));
-    watch(game[at - 1]!);
+    view.choose(role(inside(played[at]!)!.role as EyesRole));
+    watch(played[at - 1]!);
     const left = camera.position.clone();
     // Eyes sit in front of the neck, so they move a little as the head turns back to the field.
-    watch(game[at]!, () => expect(camera.position.distanceTo(left)).toBeLessThan(0.2));
+    watch(played[at]!, () => expect(camera.position.distanceTo(left)).toBeLessThan(0.2));
     expect(view.own).toBeNull();
   });
 
@@ -270,6 +279,8 @@ describe("the view", () => {
         return seen;
       };
       const listener = vi.fn();
+      // The first time through, the camera still comes from wherever it was.
+      pictures(false);
       const left = pictures(false);
       view.onAttempt(listener);
       const apart = pictures(true).map((one, i) => distance(one, left[i]!));

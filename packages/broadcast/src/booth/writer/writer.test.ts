@@ -3,11 +3,12 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { PlayedGame } from "@test/helpers/broadcast";
-import { makeMatchupState, playGame } from "@test/helpers/broadcast";
+import { playGame } from "@test/helpers/broadcast";
+import { SAVED_SEEDS } from "@test/helpers/savedGames";
 
 import type { ClipLibrary } from "../recorded/library";
 import type { SpokenBeat } from "../testing/transcript";
-import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
+import { asScript, narrate, playNamed } from "../testing/transcript";
 import type { BoothRequest } from "../types";
 import { hasAdvance } from "./advances";
 import { BANTER } from "./banter/index";
@@ -21,8 +22,6 @@ import { fill } from "./tokens";
 import { countWords, scoreWords } from "./tokens";
 import { estimateSeconds, spell } from "./words";
 
-const SEEDS = Array.from({ length: 16 }, (_, i) => i + 1);
-
 interface Aired {
   initial: State;
   game: PlayedGame;
@@ -32,10 +31,10 @@ interface Aired {
 let aired: Aired[] = [];
 
 beforeAll(() => {
-  aired = SEEDS.map((seed) => {
+  aired = SAVED_SEEDS.map((seed, i) => {
     // Every fourth game uses stock rosters, which have positions but no player names.
-    const initial = seed % 4 === 0 ? makeMatchupState() : makeNamedMatchup(seed);
-    const game = playGame(seed, initial);
+    const game = i % 4 === 3 ? playGame(seed) : playNamed(seed);
+    const initial = game.events[0].before;
     return {
       initial,
       game,

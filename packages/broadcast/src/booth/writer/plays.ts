@@ -1,6 +1,5 @@
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
-import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import { isThrownOutTagging } from "../../timeline/tagUps";
 import type { BoothLine, BoothRequest, Energy } from "../types";
@@ -27,6 +26,7 @@ import * as PITCH from "./phrases/pitches";
 import * as RES from "./phrases/results";
 import type { Whereabouts } from "./pitchSpot";
 import { whereabouts } from "./pitchSpot";
+import { struckBall } from "./struck";
 import type { Tokens } from "./tokens";
 import { countWords, flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
@@ -350,7 +350,7 @@ const pitchTokens = (
     ifInside: flag(spot === "inside"),
     ifOutside: flag(spot === "outside"),
     ifNoRuns: flag(event.runs === 0),
-    ifRocket: flag((battedBallOf(event)?.exitVelocity ?? 0) >= ROCKET_MPH),
+    ifRocket: flag((struckBall(event)?.mph ?? 0) >= ROCKET_MPH),
     ifSecond: flag(event.moves.some((m) => m.outAt === 1)),
     ifEmpty: flag(!event.before.baseLayout.some(Boolean)),
     ifMiddle: flag(spot === "middle"),

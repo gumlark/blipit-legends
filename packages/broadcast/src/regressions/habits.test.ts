@@ -234,7 +234,8 @@ it("shows a tired pitcher only when the game says he is tired", () => {
 
 /** How long the news takes depends on the result, so a face timed by it would give it away. */
 it("has a tired pitcher look the same as he throws, whatever comes of the pitch", () => {
-  const drops = game.flatMap((script) => {
+  const games = [...game, ...filmGame(3), ...filmGame(9), ...filmGame(42)];
+  const drops = games.flatMap((script) => {
     const worn = weariness(script.event.before);
     const track = script.actors.find(({ role }) => role === "P");
     const throws = track && deliveryOf(track);
@@ -248,7 +249,7 @@ it("has a tired pitcher look the same as he throws, whatever comes of the pitch"
   // Someone who has just run in or covered a base is out of breath as well, so not every time.
   drops.sort((a, b) => a - b);
   expect(drops[drops.length >> 1]).toBeLessThan(0.45);
-});
+}, 300_000);
 
 it("shows a manager a tired pitcher when the camera is on him", async () => {
   const seen: boolean[] = [];

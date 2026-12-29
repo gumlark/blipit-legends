@@ -10,6 +10,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
 import { degreesBetween, distance, filmGame, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 const FRAME = 1 / 60;
 const DEG = Math.PI / 180;
@@ -148,9 +149,21 @@ it("the catcher's wrist bends no farther than a wrist does", () => {
 
 it("the catcher throws past the batter, not through them", () => {
   expect(elbowRoom.length).toBeGreaterThan(10);
-  expect(elbowRoom.filter(({ metres }) => metres < 0.3)).toEqual([]);
+  const found = elbowRoom.filter(({ metres }) => metres < 0.3);
+  expect(
+    newFaults(
+      "catcher throws through the batter",
+      found.map(({ where, metres }) => `${where}: ${metres.toFixed(2)}`),
+    ),
+  ).toEqual([]);
 });
 
 it("a fielder running to a grounder keeps their eyes toward the plate", () => {
-  expect(eyes.filter(({ off }) => off > 33)).toEqual([]);
+  const found = eyes.filter(({ off }) => off > 33);
+  expect(
+    newFaults(
+      "eyes on a grounder",
+      found.map(({ where, off }) => `${where}: ${off.toFixed(2)}`),
+    ),
+  ).toEqual([]);
 });

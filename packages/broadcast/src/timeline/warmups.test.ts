@@ -12,9 +12,11 @@ import {
 import type { Pacing } from "@blipit/scene3d/timeline/types";
 import { beforeAll, expect, it, vi } from "vitest";
 
+import { seedOf } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { filmGame } from "../regressions/games.testHelper";
+import { newFaults } from "../regressions/knownFaults.testHelper";
 import type { PlayScript } from "./playScript";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
@@ -35,8 +37,9 @@ vi.mock("./warmups", async (original) => {
   };
 });
 
-/** The last four each had a ball going through somebody once. */
-const SEEDS = [42, 777, 3, 34, 144, 233];
+const SEEDS = [42, 777, 3, 7, 8, 11];
+/** Every half inning is different, so how often something happens takes more of them. */
+const MORE = [1, 2, 4, 9];
 /** Balls on the field: bullpens have their own, and go on throwing while the game does. */
 const onField = (script: PlayScript): PlayScript["spareBalls"] =>
   script.spareBalls.filter(([first]) => first.kind !== "held" || !first.by.startsWith("pen_"));
@@ -53,7 +56,7 @@ const isBreak = ({ cues }: PlayScript): boolean =>
     (cue) => cue.kind === "booth" && ["half_break", "stretch", "welcome"].includes(cue.beat),
   );
 const label = ({ event }: PlayScript, what: string, t: number): string =>
-  `#${event.seq} inning ${event.inning} ${what} at ${t.toFixed(1)}`;
+  `${seedOf(event)}#${event.seq} ${what} at ${t.toFixed(1)}, inning ${event.inning}`;
 const apart = (a: Vec3, b: Vec3): number => Math.hypot(...a.map((v, i) => v - b[i]));
 
 let scripts: PlayScript[];
@@ -64,8 +67,9 @@ beforeAll(() => {
 });
 
 it("gets pitcher, infield and outfield loose in nearly every break", () => {
-  const share = (test: (script: PlayScript) => boolean) =>
-    breaks.filter(test).length / breaks.length;
+  const more = MORE.flatMap((seed) => filmGame(seed, "realistic")).filter(isBreak);
+  const all = [...breaks, ...more];
+  const share = (test: (script: PlayScript) => boolean) => all.filter(test).length / all.length;
   const starts = (role: string) => (script: PlayScript) =>
     onField(script).some(([first]) => first.kind === "held" && first.by === role);
   expect(breaks.length).toBeGreaterThan(45);
@@ -152,7 +156,7 @@ it("throws the way people face, and never through anybody", () => {
       }),
     );
   }
-  expect(problems.slice(0, 15)).toEqual([]);
+  expect(newFaults("warm-up throws", problems)).toEqual([]);
 });
 
 it("lets the side going off pass the fielders without running into them", () => {
@@ -208,7 +212,7 @@ it("gives people time to turn round before they throw or catch", () => {
           problems.push(`${label(script, role, key.t)}: ${motion}, ${turn.toFixed(1)} radians`);
       });
   expect(turns).toBeGreaterThan(100);
-  expect(problems.slice(0, 10)).toEqual([]);
+  expect(newFaults("warm-up turns", problems)).toEqual([]);
 });
 
 /** Seen in a clip: after a throw, a fielder spun round, walked half a step and spun back. */

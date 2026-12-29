@@ -3,8 +3,9 @@ import { jointPositions } from "@blipit/scene3d/motion/solver";
 import type { BodyPose } from "@blipit/scene3d/motion/types";
 import type { ActorSegment, ActorTrack, Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
+import type { SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 
-import { playGame, playUntil } from "@test/helpers/broadcast";
+import { playGame, playUntil, seedOf } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../timeline/buildScript";
@@ -13,7 +14,7 @@ import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
 
 /** Every play of a complete game, each picked up where the one before left off. */
-const film = (events: PlayEvent[], pacing: Exclude<Pacing, "instant">): PlayScript[] => {
+export const film = (events: PlayEvent[], pacing: Exclude<Pacing, "instant">): PlayScript[] => {
   let stage: Stage | null = null;
   return events.map((event) => {
     const script = buildPlayScript(event, { stage, pacing });
@@ -41,6 +42,34 @@ export const filmUntil = async (
   return scripts;
 };
 
+/** The next hitter is replaced before the first pitch of every other half inning. */
+export const withPinchHitters = (events: PlayEvent[]): PlayEvent[] =>
+  events.flatMap((event, i): PlayEvent[] => {
+    const { before, battingTeam: team } = event;
+    if (events[i - 1]?.battingTeam === team || event.inning % 2 || event.kind !== "pitch")
+      return [event];
+    const slot = before.batterIndex[team];
+    const outId = before.lineupOrder[team][slot];
+    const inId = before.rosterBench[team][0];
+    if (!inId || !outId) return [event];
+    const lineupOrder = before.lineupOrder.map((order, side) =>
+      side === team ? order.map((id, n) => (n === slot ? inId : id)) : order,
+    ) as typeof before.lineupOrder;
+    const change: SubstitutionEvent = {
+      kind: "pinch_hitter",
+      seq: event.seq - 0.5,
+      before,
+      after: { ...before, lineupOrder },
+      inning: event.inning,
+      battingTeam: team,
+      team,
+      inId,
+      outId,
+    } as SubstitutionEvent;
+    // The game goes on with the first hitter, so only what comes before the next pitch is judged.
+    return [change, { ...event, before: { ...before, lineupOrder } }];
+  });
+
 /** Plays that ended this way. */
 export const ending =
   (result: string) =>
@@ -58,9 +87,9 @@ export const segmentAt = ({ segments }: ActorTrack, t: number): ActorSegment =>
 export const jointsOf = (pose: BodyPose): ReturnType<typeof jointPositions> =>
   jointPositions(solvePose(pose, REST_SKELETON), REST_SKELETON);
 
-/** Names a moment so that it can be found again. */
+/** Names a moment so that it can be found again: the seed, the play, who and when. */
 export const label = ({ event }: PlayScript, who: string, t: number): string =>
-  `#${event.seq} ${who} at ${t.toFixed(1)}`;
+  `${seedOf(event) ?? ""}#${event.seq} ${who} at ${t.toFixed(1)}`;
 
 /** Signed difference between two headings, in degrees. */
 export const degreesBetween = (a: number, b: number): number =>

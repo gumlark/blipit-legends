@@ -4,10 +4,10 @@ import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, Pacing, Shot } from "@blipit/scene3d/timeline/types";
-import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import { breakdownClip } from "../closePitch/breakdown";
 import { isSlide } from "../timeline/baserunning";
+import { CAUGHT } from "../timeline/greatPlay";
 import type { PlayScript } from "../timeline/playScript";
 import type { Clip } from "./Director";
 
@@ -185,7 +185,7 @@ const clipsOf = (script: PlayScript): Clip[] => {
   if (event.outs > 0) {
     const robbed = robbery(script);
     // Stopping a grounder is only half of a double play, or of an out that matters.
-    const caught = event.outs === 1 && battedBallOf(event)?.caught;
+    const caught = event.outs === 1 && CAUGHT.has(event.result);
     if (robbed && (caught || script.significance < BIG_OUT)) return [robbed];
     return robbed ? [robbed, theOut(script)] : [theOut(script)];
   }

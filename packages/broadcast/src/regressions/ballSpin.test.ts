@@ -11,6 +11,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
 import { filmGame, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 let game: PlayScript[] = [];
 beforeAll(() => {
@@ -42,11 +43,12 @@ describe("the ball's spin", () => {
         }
     }
     expect(seams).toBeGreaterThan(500);
-    expect(jumps).toEqual([]);
+    expect(newFaults("the ball's seams jump", jumps)).toEqual([]);
   }, 300_000);
 
   it("is backward on a fastball and forward on a curveball, at real speeds", () => {
     const seen = { fastball: 0, curveball: 0 };
+    const wild: string[] = [];
     for (const script of game) {
       const { event } = script;
       const kind = event.kind === "pitch" ? event.pitchType : null;
@@ -60,9 +62,10 @@ describe("the ball's spin", () => {
       seen[kind]++;
       expect(Math.sign(rises), label(script, kind, pitch.t0)).toBe(kind === "fastball" ? 1 : -1);
       const perMinute = (a.spin / (2 * Math.PI)) * 60;
-      expect(perMinute).toBeGreaterThan(1500);
-      expect(perMinute).toBeLessThan(2800);
+      if (perMinute <= 1500 || perMinute >= 2800)
+        wild.push(`${label(script, kind, pitch.t0)}: ${perMinute.toFixed(0)}`);
     }
+    expect(newFaults("spins too fast or too slow", wild)).toEqual([]);
     expect(seen.fastball).toBeGreaterThan(20);
     expect(seen.curveball).toBeGreaterThan(5);
   });

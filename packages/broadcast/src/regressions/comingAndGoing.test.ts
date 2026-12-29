@@ -2,7 +2,7 @@ import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { bodyAt, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PitchEvent, PlayEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it, vi } from "vitest";
 
@@ -14,7 +14,8 @@ import { behindRail, isBelow } from "../timeline/dugoutWay";
 import type { PlayScript } from "../timeline/playScript";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
-import { distance, label } from "./games.testHelper";
+import { distance, label, withPinchHitters } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 vi.setConfig({ testTimeout: 600_000 });
 
@@ -84,34 +85,6 @@ const roundTheBreaks = (events: PlayEvent[]): PlayEvent[] =>
       events[i - 1]?.battingTeam !== event.battingTeam ||
       events[i - 2]?.battingTeam !== event.battingTeam,
   );
-
-/** The next hitter is replaced before the first pitch of every other half inning. */
-const withPinchHitters = (events: PlayEvent[]): PlayEvent[] =>
-  events.flatMap((event, i): PlayEvent[] => {
-    const { before, battingTeam: team } = event;
-    if (events[i - 1]?.battingTeam === team || event.inning % 2 || event.kind !== "pitch")
-      return [event];
-    const slot = before.batterIndex[team];
-    const outId = before.lineupOrder[team][slot];
-    const inId = before.rosterBench[team][0];
-    if (!inId || !outId) return [event];
-    const lineupOrder = before.lineupOrder.map((order, side) =>
-      side === team ? order.map((id, n) => (n === slot ? inId : id)) : order,
-    ) as typeof before.lineupOrder;
-    const change: SubstitutionEvent = {
-      kind: "pinch_hitter",
-      seq: event.seq - 0.5,
-      before,
-      after: { ...before, lineupOrder },
-      inning: event.inning,
-      battingTeam: team,
-      team,
-      inId,
-      outId,
-    } as SubstitutionEvent;
-    // The game goes on with the first hitter, so only what comes before the next pitch is judged.
-    return [change, { ...event, before: { ...before, lineupOrder } }];
-  });
 
 interface Watching {
   pacing: "realistic" | "brisk" | "fast";
@@ -210,8 +183,9 @@ const lateInnings = (seed: number): PlayEvent[] => {
 
 /** Found in extra innings: teammates popped up in the dugout to celebrate, and losers vanished in it. */
 it.each(PACES)("nor in extra innings and a walk-off, from a seat, %s", async (pacing) => {
-  const events = lateInnings(52);
-  expect(await oddities(events, { pacing, fromStands: true })).toEqual([]);
+  const events = lateInnings(79);
+  const found = await oddities(events, { pacing, fromStands: true });
+  expect(newFaults(`walk-off from a seat, ${pacing}`, found)).toEqual([]);
 });
 
 /** Found in review: an intentional walk took the coaches along, and a whole break followed it. */

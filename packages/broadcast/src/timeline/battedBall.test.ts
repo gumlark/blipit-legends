@@ -25,10 +25,28 @@ const origin: Parameters<typeof planBattedBall>[1] = {
 
 let template: PitchEvent;
 
+/** A hard single, for whatever a test doesn't say about its ball. */
+const STRUCK: RecordedBall = {
+  pitchKey: 1,
+  contact: "line_drive",
+  exitVelocity: 95,
+  launchAngle: 14,
+  angle: 0,
+  distance: 220,
+  hangTime: 1.8,
+  outcome: "hit",
+  fielder: null,
+  effort: "routine",
+  caught: false,
+  fieldedAt: null,
+  missedDive: null,
+  error: null,
+  moves: [],
+  plays: [],
+};
+
 beforeAll(() => {
-  template = playGame(11).events.find(
-    (e): e is PitchEvent => e.kind === "pitch" && e.after.lastBattedBall !== null && !!e.contact,
-  )!;
+  template = playGame(11).events.find((e): e is PitchEvent => e.kind === "pitch" && !!e.contact)!;
 });
 
 /** The same play drawn several ways, since distance and pace vary. */
@@ -36,8 +54,8 @@ const draw = (
   { result, contact }: Pick<PitchEvent, "result" | "contact">,
   { position, ...ball }: Partial<RecordedBall> & { position: DefensivePosition },
 ): BattedPlan[] => {
-  const lastBattedBall = {
-    ...template.after.lastBattedBall!,
+  const lastBattedBall: RecordedBall = {
+    ...STRUCK,
     ...ball,
     fielder: { position, playerId: "f1" },
   };

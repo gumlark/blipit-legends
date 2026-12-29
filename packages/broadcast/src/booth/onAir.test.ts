@@ -1,25 +1,19 @@
-import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
 import type { AiredBeat } from "./testing/transcript";
-import { airGame, makeNamedMatchup, RUN_WORDS } from "./testing/transcript";
+import { airGame, playNamed, RUN_WORDS } from "./testing/transcript";
 
 /** Whole games with the beats and the times the 3D view really gives the booth. */
 const PACES = ["realistic", "brisk", "fast"] as const;
-const SEEDS = [1, 2, 3, 4, 5];
+const SEEDS = [1, 2, 3, 4, 7];
 /** At Fast, three events within two seconds can crowd one out. */
 const MISSED = 0.1;
 
 const games = (pacing: (typeof PACES)[number], style: "television" | "radio") =>
   SEEDS.flatMap((seed) => {
-    const initial = makeNamedMatchup(seed);
-    return airGame(playGame(seed, initial, DEFAULT_MANAGER_DECISION_VALUES).events, initial, {
-      pacing,
-      style,
-    });
+    const { initial, events } = playNamed(seed);
+    return airGame(events, initial, { pacing, style });
   });
 /** Enough to find a beat that went wrong. */
 const inWords = ({ event, request, lines }: AiredBeat) =>

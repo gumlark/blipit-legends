@@ -4,16 +4,17 @@ import { STATIONS } from "@blipit/scene3d/renderer/cameras/stations";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { Shot } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
-import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { playUntil } from "@test/helpers/broadcast";
+import { playGame, playUntil } from "@test/helpers/broadcast";
+import { SAVED_SEEDS } from "@test/helpers/savedGames";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { ending, filmGame } from "../regressions/games.testHelper";
 import { isSlide } from "../timeline/baserunning";
 import { buildPlayScript } from "../timeline/buildScript";
+import { CAUGHT } from "../timeline/greatPlay";
 import type { PlayScript } from "../timeline/playScript";
 import type { DirectorListener } from "./Director";
 import { Director, REPLAY_COMES_IN } from "./Director";
@@ -164,18 +165,14 @@ describe("Plays shown again by themselves", () => {
     };
     const tries = ({ actors }: PlayScript) =>
       actors.some(({ segments }) => segments.some(({ motion }) => EFFORT.test(motion)));
-    const isTry = (event: PlayEvent): boolean => {
-      const effort = event.kind === "pitch" && event.result && battedBallOf(event)?.effort;
-      return effort === "dive" || effort === "leap";
-    };
     const robbed: { script: PlayScript; hero: NonNullable<ReturnType<typeof heroOf>> }[] = [];
     const inVain: PlayScript[] = [];
     beforeAll(async () => {
-      for (const events of playUntil(1, { wanted: isTry, count: 24 })) {
-        await takeTurn();
-        for (const event of events) {
-          if (event.kind !== "pitch" || !event.result || event.endsGame) continue;
-          if (!isTry(event) && event.outs > 0) continue;
+      for (const seed of [...SAVED_SEEDS, ...Array.from({ length: 40 }, (_, i) => 100 + i)]) {
+        if (robbed.length > 9 && inVain.length > 0) return;
+        for (const event of playGame(seed).events) {
+          await takeTurn();
+          if (event.kind !== "pitch" || !event.result || event.endsGame || !event.contact) continue;
           const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
           const hero = event.outs > 0 ? heroOf(script) : null;
           if (hero) robbed.push({ script, hero });
@@ -213,7 +210,7 @@ describe("Plays shown again by themselves", () => {
 
     it("go on to the outs when stopping the ball was only half of it", () => {
       const stopped = robbed.filter(({ script: { event } }) => {
-        return !(event.kind === "pitch" && event.outs === 1 && battedBallOf(event)?.caught);
+        return !(event.kind === "pitch" && event.outs === 1 && CAUGHT.has(event.result));
       });
       expect(stopped.length).toBeGreaterThan(0);
       for (const { script } of stopped) {

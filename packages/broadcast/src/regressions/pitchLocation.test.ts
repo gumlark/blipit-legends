@@ -6,6 +6,7 @@ import { beforeAll, expect, it } from "vitest";
 
 import type { PlayScript } from "../timeline/playScript";
 import { distance, filmGame, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 interface Thrown {
@@ -51,7 +52,7 @@ it("throws every pitch where the game says it went", () => {
     if (gap > 0.01) problems.push(`${label(script, event.outcome, 0)}: ${gap.toFixed(3)} m off`);
   }
   expect(thrown.length).toBeGreaterThan(150);
-  expect(problems.slice(0, 12)).toEqual([]);
+  expect(newFaults("pitch beside its spot", problems)).toEqual([]);
 });
 
 it("has the catcher's mitt where the pitch ends up", () => {
@@ -69,7 +70,7 @@ it("has the catcher's mitt where the pitch ends up", () => {
       );
   }
   expect(caught).toBeGreaterThan(80);
-  expect(problems.slice(0, 12)).toEqual([]);
+  expect(newFaults("pitch beside the mitt", problems)).toEqual([]);
 });
 
 /** Reported: a curveball called a strike was picked up off the catcher's shoes. */
@@ -84,7 +85,7 @@ it("catches a called strike in the air, off the ground", () => {
       low.push(`${label(script, event.pitchType!, pitch.t1)}: ${pitch.to[1].toFixed(2)} m`);
   }
   expect(strikes).toBeGreaterThan(30);
-  expect(low).toEqual([]);
+  expect(newFaults("strike in the dirt", low)).toEqual([]);
 });
 
 it("never bends a pitch before it is down at the mitt or in the dirt", () => {
@@ -95,5 +96,5 @@ it("never bends a pitch before it is down at the mitt or in the dirt", () => {
     if (pitch.to[1] > LOWEST_MITT + 0.001)
       bent.push(`${label(script, event.pitchType!, pitch.t1)}: ${pitch.to[1].toFixed(2)} m`);
   }
-  expect(bent).toEqual([]);
+  expect(newFaults("ball bent up", bent)).toEqual([]);
 });

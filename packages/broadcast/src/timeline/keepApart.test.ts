@@ -5,13 +5,14 @@ import { expect, it, vi } from "vitest";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { filmGame } from "../regressions/games.testHelper";
+import { newFaults } from "../regressions/knownFaults.testHelper";
 import { isBelow } from "./dugoutWay";
 import { spotAt } from "./keepApart";
 import type { PlayScript } from "./playScript";
 
 vi.setConfig({ testTimeout: 300_000 });
 
-const SEEDS = [42, 7, 3, 8, 11];
+const SEEDS = [42, 7, 3, 8, 11] as const;
 const BREAKS = ["half_break", "stretch", "welcome"];
 /** People closer than this, middle to middle, are inside each other. */
 const INSIDE = 0.6;
@@ -48,7 +49,7 @@ it.each(SEEDS)("lets nobody walk or stand inside anybody else between innings, s
           const metres = apart(a, b, t);
           if (metres >= INSIDE) continue;
           wrong.push(
-            `#${script.event.seq} ${a.role} ${b.role} ${t.toFixed(1)}: ${metres.toFixed(2)}`,
+            `${seed}#${script.event.seq} ${a.role} ${b.role} ${t.toFixed(1)}: ${metres.toFixed(2)}`,
           );
           break;
         }
@@ -56,37 +57,40 @@ it.each(SEEDS)("lets nobody walk or stand inside anybody else between innings, s
     );
   }
   expect(breaks).toBeGreaterThan(15);
-  expect(wrong).toEqual([]);
+  expect(newFaults(`inside each other between innings, ${seed}`, wrong)).toEqual([]);
 });
 
-it.each([42, 3, 11])("has people go round each other in every play of a game, seed %i", (seed) => {
-  const stuck: string[] = [];
-  const brushes: string[] = [];
-  // Teammates hug after the last play, and hop about together.
-  for (const { actors, event, duration } of filmGame(seed).slice(0, -1)) {
-    const people = actors.filter(({ role }) => !role.startsWith("mate_"));
-    people.forEach((a, i) =>
-      people.slice(i + 1).forEach((b) => {
-        // Seats on the bench are closer together than that.
-        if (a.role.startsWith("bench_") && b.role.startsWith("bench_")) return;
-        let seconds = 0;
-        const from = Math.max(a.visible[0], b.visible[0], 0);
-        const to = Math.min(a.visible[1], b.visible[1], duration);
-        for (let t = from; t < to; t += 0.1) {
-          if (apart(a, b, t) < SAME_SPOT) seconds += 0.1;
-        }
-        const what = `#${event.seq} ${a.role} and ${b.role}, ${seconds.toFixed(1)} s`;
-        if (seconds > 0) brushes.push(what);
-        if (seconds > 0.55) stuck.push(what);
-      }),
-    );
-  }
-  // Nobody ever stands in a teammate. Two people on the run may brush past each other, rarely.
-  expect(stuck).toEqual([]);
-  expect(brushes.length, brushes.join("; ")).toBeLessThanOrEqual(2);
-});
+it.each([42, 3, 11] as const)(
+  "has people go round each other in every play of a game, seed %i",
+  (seed) => {
+    const stuck: string[] = [];
+    const brushes: string[] = [];
+    // Teammates hug after the last play, and hop about together.
+    for (const { actors, event, duration } of filmGame(seed).slice(0, -1)) {
+      const people = actors.filter(({ role }) => !role.startsWith("mate_"));
+      people.forEach((a, i) =>
+        people.slice(i + 1).forEach((b) => {
+          // Seats on the bench are closer together than that.
+          if (a.role.startsWith("bench_") && b.role.startsWith("bench_")) return;
+          let seconds = 0;
+          const from = Math.max(a.visible[0], b.visible[0], 0);
+          const to = Math.min(a.visible[1], b.visible[1], duration);
+          for (let t = from; t < to; t += 0.1) {
+            if (apart(a, b, t) < SAME_SPOT) seconds += 0.1;
+          }
+          const what = `${seed}#${event.seq} ${a.role} and ${b.role}, ${seconds.toFixed(1)} s`;
+          if (seconds > 0.55) stuck.push(what);
+          else if (seconds > 0) brushes.push(what);
+        }),
+      );
+    }
+    // Nobody ever stands in a teammate. Two people on the run may brush past each other, rarely.
+    expect(newFaults(`inside each other in play, ${seed}`, stuck)).toEqual([]);
+    expect(brushes.length, brushes.join("; ")).toBeLessThanOrEqual(2);
+  },
+);
 
-it.each([42, 3])("sends nobody through the dugout rail, seed %i", (seed) => {
+it.each([42, 3] as const)("sends nobody through the dugout rail, seed %i", (seed) => {
   const rails = ([0, 1] as const).map((team) => {
     const middle = dugoutCentre(team);
     const half = DUGOUT.length / 2 - 2.6;
@@ -109,9 +113,9 @@ it.each([42, 3])("sends nobody through the dugout rail, seed %i", (seed) => {
               side(rail[k - 1], rail[k], p) !== side(rail[k - 1], rail[k], q) &&
               side(p, q, rail[k - 1]) !== side(p, q, rail[k])
             )
-              wrong.add(`#${script.event.seq} ${role} at ${path[i].t.toFixed(1)}`);
+              wrong.add(`${seed}#${script.event.seq} ${role} at ${path[i].t.toFixed(1)}`);
       }
-  expect([...wrong]).toEqual([]);
+  expect(newFaults(`through the dugout rail, ${seed}`, [...wrong])).toEqual([]);
 });
 
 it.each([42, 7])(

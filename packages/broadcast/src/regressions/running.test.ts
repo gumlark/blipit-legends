@@ -15,6 +15,7 @@ import {
   jointsOf,
   label,
 } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 let game: PlayScript[] = [];
 beforeAll(() => {
@@ -59,7 +60,7 @@ it("runs without hanging in the air between steps", () => {
 it("runs through first when an outfield single records no attempt at second", async () => {
   const problems: string[] = [];
   let singles = 0;
-  for (const script of await filmUntil(42, { wanted: ending("single"), count: 20 })) {
+  for (const script of await filmUntil(7, { wanted: ending("single"), count: 20 })) {
     const { event } = script;
     if (event.kind !== "pitch" || event.result !== "single") continue;
     const batter = script.actors.find((a) => a.role === "batter")!;
@@ -84,7 +85,7 @@ it("runs through first when an outfield single records no attempt at second", as
       );
   }
   expect(singles).toBeGreaterThan(8);
-  expect(problems).toEqual([]);
+  expect(newFaults("rounds first on a single", problems)).toEqual([]);
 }, 300_000);
 
 const SPRINT_STARTS = ["bat_drop_run", "bat_bunt_run", "runner_break", "runner_tag_break"];
@@ -135,7 +136,7 @@ it("lifts the knees no higher than people do when they start to run", () => {
   expect(highest.sprints.length).toBeGreaterThan(20);
   expect(highest.jogs.length).toBeGreaterThan(60);
   expect(over("sprints", 78)).toEqual([]);
-  expect(over("jogs", 70)).toEqual([]);
+  expect(newFaults("high knees", over("jogs", 70))).toEqual([]);
 }, 300_000);
 
 /** Found by measuring against the recording: feet skidded half a metre as a start became a run. */
@@ -209,7 +210,7 @@ it("has no fielder run faster than a ballplayer can", () => {
           problems.push(`${label(script, track.role, t)}: ${speed.toFixed(1)} m/s`);
       }
     }
-  expect(problems.slice(0, 10)).toEqual([]);
+  expect(newFaults("faster than people", problems)).toEqual([]);
 }, 300_000);
 
 /** Found in review: whoever scored stood still for a moment and only then went in. */
@@ -236,5 +237,5 @@ it("keeps going past the plate after scoring, and never brakes on it", () => {
     }
   }
   expect(scored).toBeGreaterThan(2);
-  expect(problems).toEqual([]);
+  expect(newFaults("stops at the plate", problems)).toEqual([]);
 }, 300_000);

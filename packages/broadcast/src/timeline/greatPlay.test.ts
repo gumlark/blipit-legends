@@ -3,17 +3,18 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { SAVED_SEEDS } from "@test/helpers/savedGames";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { AiredBeat } from "../booth/testing/transcript";
-import { airGame, makeNamedMatchup } from "../booth/testing/transcript";
+import { airGame, playNamed } from "../booth/testing/transcript";
 import type { BoothLine } from "../booth/types";
 import { hasAdvance } from "../booth/writer/advances";
 import { CHASE, GREAT_PLAY } from "../booth/writer/phrases/greatPlays";
 import { buildPlayScript } from "./buildScript";
 import { DIVES } from "./handling";
 
-const GAMES = 6;
+const GAMES = [1, 2, 3, 4, 7, 8];
 const greatCalls = Object.values(GREAT_PLAY).flat();
 /** Lines with a name in them are left out: they are not written the way they are said. */
 const wordsOf = (lines: BoothLine[]) => lines.map(({ text }) => text).join(" ");
@@ -27,10 +28,9 @@ describe("great plays, over whole games", () => {
   const lateCues: string[] = [];
   const aired: AiredBeat[] = [];
   beforeAll(async () => {
-    for (let seed = 1; seed <= GAMES; seed++) {
+    for (const seed of GAMES) {
       await takeTurn();
-      const initial = makeNamedMatchup(seed);
-      const { events } = playGame(seed, initial);
+      const { initial, events } = playNamed(seed);
       aired.push(...airGame(events, initial));
       for (const event of events) {
         if (event.kind !== "pitch" || !event.contact) continue;
@@ -50,8 +50,8 @@ describe("great plays, over whole games", () => {
 
   it("stand out: a few a game, and most outs are routine", () => {
     const great = outs.filter((out) => out.great);
-    expect(great.length / GAMES).toBeGreaterThan(2);
-    expect(great.length / GAMES).toBeLessThan(9);
+    expect(great.length / GAMES.length).toBeGreaterThan(2);
+    expect(great.length / GAMES.length).toBeLessThan(9);
     expect(great.length / outs.length).toBeLessThan(0.35);
   });
 
@@ -129,7 +129,15 @@ describe("great plays, over whole games", () => {
   });
 
   it("still close the inning and the game", () => {
-    const last = aired.filter(
+    // Few innings end on a great play, so this takes the third outs of all the saved games.
+    const thirdOuts = SAVED_SEEDS.flatMap((seed) => {
+      const { events } = playGame(seed);
+      const ending = events.filter(
+        (event) => event.kind === "pitch" && event.outs && event.endsHalf,
+      );
+      return airGame(ending, events[0].before);
+    });
+    const last = thirdOuts.filter(
       ({ beat, request, event }) =>
         beat === "result" &&
         request.ball?.great &&
@@ -140,7 +148,7 @@ describe("great plays, over whole games", () => {
     expect(last.length).toBeGreaterThan(3);
     const closed = last.filter(({ heard }) => CLOSES.test(wordsOf(heard)));
     expect(closed.length / last.length).toBeGreaterThan(0.8);
-  });
+  }, 300_000);
 
   it("are called to the end before anybody talks about them", () => {
     const calls = aired.filter(({ beat, request }) => beat === "result" && request.ball?.great);

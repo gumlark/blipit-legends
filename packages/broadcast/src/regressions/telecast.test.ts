@@ -2,6 +2,7 @@ import { groundHeight } from "@blipit/scene3d/field/ground";
 import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { flightSpanAt } from "@blipit/scene3d/timeline/flightSpan";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { Quaternion } from "three";
@@ -14,7 +15,8 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { isSlide } from "../timeline/baserunning";
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
-import { ending, filmGame } from "./games.testHelper";
+import { ending, filmGame, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 /**
  * Whether the picture is put together like a baseball telecast. The numbers come from
@@ -62,11 +64,12 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
   it("follows balls that stay up alike, whether they are caught, drop in or leave the park", () => {
     const seen = new Map<string, Set<string>>();
     const looks = new Set<string>();
+    const early: string[] = [];
     for (const script of pitches) {
       const { event, shots, ball, hit, revealAt } = script;
       if (event.kind !== "pitch" || !event.result || !hit?.fielder?.endsWith("F")) continue;
       const contact = contactOf(script);
-      const flight = ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contact - 0.01)!;
+      const flight = flightSpanAt(ball, contact + 0.01)!;
       const down = Math.min(flight.t1, revealAt) - contact;
       if (down < 3.75) continue;
       const cut = shots
@@ -79,12 +82,14 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
       // On the way there, a look at a runner who waits on the bag. Only bases and outs decide that.
       if (cut.some((shot) => shot.includes(" runner "))) {
         const [, second, third] = event.before.baseLayout;
-        expect(event.before.outs < 2 && Boolean(second || third), `#${event.seq}`).toBe(true);
+        if (event.before.outs === 2 || !(second || third))
+          early.push(label(script, "looks at a runner who has to go", contact));
         looks.add(key.replace(/runner_\d/, "runner"));
         continue;
       }
       seen.set(key, (seen.get(key) ?? new Set()).add(event.result));
     }
+    expect(newFaults(`looks away from a fly, ${seed}`, early)).toEqual([]);
     expect([...seen.keys()]).toHaveLength(1);
     expect([...seen.values()][0].size).toBeGreaterThan(1);
     expect(looks.size).toBeLessThan(2);
@@ -263,12 +268,12 @@ describe("plays at a base, over several games", () => {
         const { root, scale, pose } = sampleActor(last.actor, time);
         const { x, y } = new Vector3(...toWorld(root, scale, pose.pelvis)).project(camera);
         if (Math.max(Math.abs(x), Math.abs(y)) < 0.9) continue;
-        missed.push(`#${event.seq} ${last.actor.role} at ${time.toFixed(1)}`);
+        missed.push(label(script, last.actor.role, time));
         break;
       }
     }
     expect(slides).toBeGreaterThan(0);
-    expect(missed).toEqual([]);
+    expect(newFaults("slide out of the picture", missed)).toEqual([]);
   });
 
   it.each(SCREENS)("never turns round to a base in a single frame (%s)", (_, aspect) => {

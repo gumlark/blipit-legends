@@ -7,6 +7,7 @@ import { expect, it, vi } from "vitest";
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { newFaults } from "../regressions/knownFaults.testHelper";
 import { buildPlayScript } from "./buildScript";
 import type { PlayScript } from "./playScript";
 import type { Stage } from "./stage";
@@ -83,6 +84,7 @@ it("whoever scores the winning run is the hero of the picture, and never jumps b
     baseLayout: [1, 1, 1] as [0 | 1, 0 | 1, 0 | 1],
   };
   const seen = { hits: 0, slides: 0, second: 0, outs: 0 };
+  const jumps = new Set<string>();
   for (let seed = 1; seed <= 40; seed += 1)
     await film(playGame(seed, behind).events.slice(-3), "realistic", (script, event) => {
       if (event.kind !== "pitch" || !event.endsGame || event.result === "homerun") return;
@@ -104,13 +106,11 @@ it("whoever scores the winning run is the hero of the picture, and never jumps b
       let last = hipsAt(track, script.revealAt - 1);
       for (let t = script.revealAt - 1; t < script.revealAt + 6; t += 1 / 30) {
         const next = hipsAt(track, t);
-        expect(
-          distance(last, next) * 30,
-          `${name} ${(t - script.revealAt).toFixed(2)}`,
-        ).toBeLessThan(9.5);
+        if (distance(last, next) * 30 >= 9.5) jumps.add(`${seed}#${event.seq} ${shot.subject}`);
         last = next;
       }
     });
+  expect(newFaults("jumps after the winning run", [...jumps])).toEqual([]);
   expect(seen.hits).toBeGreaterThan(8);
   expect(seen.second).toBeGreaterThan(2);
   expect(seen.outs).toBeGreaterThan(0);

@@ -293,7 +293,8 @@ describe("scorebug", () => {
     const { update } = setup(pitch.before, { thrown: measured });
     expect(screen.getByTestId("bug-pitch")).toHaveTextContent("Last pitch: 84 mph Changeup");
     expect(graphicKind()).not.toBe("play");
-    update(pitch.before, { thrown: pitch });
+    const atBatPitches = pitch.after.atBatPitches!.map((one) => ({ ...one, reading: undefined }));
+    update(pitch.before, { thrown: { ...pitch, after: { ...pitch.after, atBatPitches } } });
     expect(screen.queryByTestId("bug-pitch")).not.toBeInTheDocument();
   });
 

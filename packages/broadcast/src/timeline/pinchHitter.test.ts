@@ -3,7 +3,7 @@ import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { expect, it } from "vitest";
 
-import { actAfter, playGame } from "@test/helpers/broadcast";
+import { actAfter, playLive } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
@@ -33,7 +33,7 @@ it.each(["realistic", "brisk", "fast"] as const)(
     let stayed = 0;
     // As many games as it takes to see somebody still inside.
     const plays = function* () {
-      for (let seed = 42; seed < 72 && !stayed; seed++) yield* playGame(seed).events;
+      for (let seed = 42; seed < 72 && !stayed; seed++) yield* playLive(seed).events;
     };
     for (const last of plays()) {
       const event = replaceFirst(last);
@@ -56,7 +56,7 @@ it.each(["realistic", "brisk", "fast"] as const)(
 it("a hitter replaced on the way in from the field goes straight on", () => {
   let seen = 0;
   for (let seed = 42; seed < 72 && seen < 5; seed++)
-    for (const last of playGame(seed).events) {
+    for (const last of playLive(seed).events) {
       const event = replaceFirst(last);
       if (event?.kind !== "pinch_hitter") continue;
       const stage = stageAfter(buildPlayScript(last, { stage: null, pacing: "realistic" }));
@@ -89,7 +89,7 @@ it("hitters sent up at Fast pass everybody with room to spare, also three in a r
   let chains = 0;
   for (const seed of [1, 4, 5]) {
     let stage: Stage | null = null;
-    playGame(seed).events.forEach((last, i) => {
+    playLive(seed).events.forEach((last, i) => {
       const script = buildPlayScript(last, { stage, pacing: "fast" });
       stage = stageAfter(script);
       if (last.kind === "pinch_hitter")
@@ -117,4 +117,4 @@ it("hitters sent up at Fast pass everybody with room to spare, also three in a r
     });
   }
   expect(chains).toBeGreaterThan(10);
-}, 60_000);
+}, 300_000);

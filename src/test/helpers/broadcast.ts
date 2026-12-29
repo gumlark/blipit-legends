@@ -1,11 +1,15 @@
+import { openSaved } from "@blipit/engine";
 import { goOn, type NewGame, throwPitch } from "@feat/gameplay/context/engine";
 import type { GameAction, PlayEvent, State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { carryOver } from "@feat/gameplay/engineAdapter/carryOver";
+import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { generateRoster } from "@shared/utils/roster";
 
 import { makeState } from "./gameplay";
+import { savedGame } from "./savedGames";
 
 const RELIEVERS = 3;
 
@@ -39,7 +43,9 @@ export interface PlayedGame {
 }
 
 /** Set to run the broadcast tests on other games than usual: this is added to every seed. */
-const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
+export const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
+
+type SetupArgs = [initial?: State, decisionValues?: typeof DEFAULT_MANAGER_DECISION_VALUES];
 
 /** With the physics that real games have. */
 const gameEngine = await loadGameEngine();
@@ -66,21 +72,39 @@ const actOn = (newGame: NewGame, action: GameAction, firstSeq: number) => {
 };
 
 /**
- * What the engine reports when somebody does this right after an event of a played game. Null when
- * nothing comes of it, or when the engine had already gone on by then.
+ * What the engine reports when somebody does this right after an event of a game from `playLive`.
+ * Null when nothing comes of it, or when the engine had already gone on by then.
  */
 export const actAfter = (event: PlayEvent, action: GameAction): PlayEvent | null => {
   const at = gameAfter.get(event);
   return (at && actOn(at.newGame, action, at.nextSeq).events.at(-1)) ?? null;
 };
 
+/** A game from its first pitch, or from wherever `initial` says it has got to. */
+const begin = (initial: State, seed: number): NewGame => {
+  const { inning, atBat, baseLayout } = initial;
+  if (inning === 1 && atBat === 0 && !baseLayout.some(Boolean))
+    return gameEngine.start(initial, seed);
+  // The engine takes it over as it does a save of a game that somebody left there.
+  const carried = carryOver({ ...initial, pitchKey: initial.pitchKey || 1 }, "late", seed);
+  const opened = carried && openSaved(JSON.parse(JSON.stringify(carried.game)));
+  if (!opened?.ok) throw new Error("No game can go on from there");
+  const session: Session = {
+    running: opened.running,
+    view: carried!.view,
+    closed: [],
+    notes: [],
+  };
+  return session;
+};
+
 /** Plays a whole game in which the computer manages both teams. */
-export const playGame = (
+export const playLive = (
   seed: number,
   initial: State = makeMatchupState(),
   decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
 ): PlayedGame => {
-  let newGame = gameEngine.start(initial, seed + OTHER_GAMES);
+  let newGame = begin(initial, seed + OTHER_GAMES);
   const pitch = throwPitch({
     managerMode: false,
     managedTeam: 0,
@@ -97,6 +121,25 @@ export const playGame = (
   }
   return { events, final: newGame.view, log };
 };
+
+const seeds = new WeakMap<PlayEvent, number>();
+const numbered = (seed: number, game: PlayedGame): PlayedGame => {
+  for (const event of game.events) seeds.set(event, seed);
+  return game;
+};
+
+/** The seed of the game that `playGame` took an event from, to name a play by. */
+export const seedOf = (event: PlayEvent): number | undefined => seeds.get(event);
+
+/**
+ * The same, but a game that is saved in src/test/games stays as it was recorded. An engine change
+ * plays every seed differently, and then a test of the picture would be about other plays.
+ */
+export const playGame = (seed: number, ...setup: SetupArgs): PlayedGame =>
+  numbered(
+    seed,
+    (setup.length === 0 && !OTHER_GAMES && savedGame(seed)) || playLive(seed, ...setup),
+  );
 
 /** More games than this without a kind of play means that it no longer happens. */
 const MOST_GAMES = 30;

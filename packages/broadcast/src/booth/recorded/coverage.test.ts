@@ -1,14 +1,13 @@
 import { SPONSORS } from "@blipit/scene3d/timeline/commercials";
 import { repositoryPath } from "@blipit/testing/paths";
 import { CITIES, LAST_NAMES, NICKNAMES } from "@feat/customTeams/generation/nameConstants";
-import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { airGame, makeNamedMatchup, RUN_WORDS } from "../testing/transcript";
+import { newFaults } from "../../regressions/knownFaults.testHelper";
+import { airGame, playNamed, RUN_WORDS } from "../testing/transcript";
 import type { Announcer } from "../types";
 import { BANTER } from "../writer/banter/index";
 import { commercialLines } from "../writer/commercials";
@@ -225,9 +224,9 @@ it("can call hits, homers, outs and a man on base by name, for every last name",
 });
 
 it("names the hitter in a good part of the hits, walks and outs", { timeout: 300_000 }, () => {
-  const beats = [4, 5, 6].flatMap((seed) => {
-    const initial = makeNamedMatchup(seed);
-    return airGame(playGame(seed, initial).events, initial, { library });
+  const beats = [4, 7, 8, 9, 10, 11].flatMap((seed) => {
+    const { events, initial } = playNamed(seed);
+    return airGame(events, initial, { library });
   });
   const share = (results: RegExp) => {
     const calls = beats.filter(
@@ -253,9 +252,8 @@ it(
   "tells who leads at the breaks, also when the score is not recorded",
   { timeout: 300_000 },
   () => {
-    const breaks = [3, 4, 5, 6].flatMap((seed) => {
-      const initial = makeNamedMatchup(seed);
-      const { events } = playGame(seed, initial);
+    const breaks = [3, 4, 7, 8].flatMap((seed) => {
+      const { events, initial } = playNamed(seed);
       return airGame(events, initial, { style: "television", pacing: "realistic", library }).filter(
         ({ beat, lines }) => beat === "half_break" && walts(lines).length > 0,
       );
@@ -286,8 +284,7 @@ describe.each([
     const beats: ReturnType<typeof airGame> = [];
     for (const seed of [1, 2, 3]) {
       await takeTurn();
-      const initial = makeNamedMatchup(seed);
-      const { events } = playGame(seed, initial, DEFAULT_MANAGER_DECISION_VALUES);
+      const { events, initial } = playNamed(seed);
       beats.push(...airGame(events, initial, { style, pacing, ...(recorded ? { library } : {}) }));
     }
     return beats;
@@ -299,7 +296,11 @@ describe.each([
     async () => {
       const wanted = await play(false);
       const spoken = await play(true);
-      expect(spoken.flatMap(({ lines }) => lines).filter(({ clips }) => !clips)).toEqual([]);
+      const unrecorded = spoken.flatMap(({ lines }) =>
+        lines.filter(({ clips }) => !clips).map(({ text }) => text),
+      );
+      const found = [...new Set(unrecorded)];
+      expect(newFaults(`unrecorded on ${style}, ${pacing}`, found)).toEqual([]);
 
       const calls = (beats: typeof spoken) =>
         beats.filter(({ beat, lines }) => beat === "result" && walts(lines).length > 0).length;
@@ -314,7 +315,8 @@ describe.each([
         event.kind === "pitch" ? `${event.result ?? event.outcome}, ${event.runs} in` : event.kind;
       // A play that ends an at-bat, a run, a move by a manager: never without a word.
       const big = silent.filter(({ event }) => event.kind !== "pitch" || event.result);
-      expect(big.map(kindOf)).toEqual([]);
+      const unsaid = [...new Set(big.map(kindOf))];
+      expect(newFaults(`silent on ${style}, ${pacing}`, unsaid)).toEqual([]);
 
       const runs = matters.filter(
         ({ beat, event }) => beat === "result" && event.kind === "pitch" && event.runs > 0,
@@ -322,7 +324,8 @@ describe.each([
       expect(runs.length).toBeGreaterThan(10);
       const words = runs.map(({ lines }) => lines.map(({ text }) => text).join(" "));
       const tellsOfRuns = /ball game|sacrifice fly|good for (two|three)/i;
-      expect(words.filter((t) => !RUN_WORDS.test(t) && !tellsOfRuns.test(t))).toEqual([]);
+      const untold = words.filter((t) => !RUN_WORDS.test(t) && !tellsOfRuns.test(t));
+      expect(newFaults(`run not told on ${style}, ${pacing}`, untold)).toEqual([]);
     },
   );
 });

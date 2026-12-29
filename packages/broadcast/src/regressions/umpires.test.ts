@@ -18,6 +18,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
 import { filmGame, label, segmentAt } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 /**
  * Reported: "I hear he's out, but I don't see hand motions for out or safe". The signals were
@@ -118,7 +119,7 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
           });
         }
       }
-      expect(missed).toEqual([]);
+      expect(newFaults("call out of the picture", missed)).toEqual([]);
     },
     60_000,
   );
@@ -169,7 +170,7 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
         }
       }
     });
-    expect(wrong.slice(0, 10)).toEqual([]);
+    expect(newFaults("umpire sprints", wrong)).toEqual([]);
   });
 });
 

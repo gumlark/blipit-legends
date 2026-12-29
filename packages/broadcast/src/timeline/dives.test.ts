@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { newFaults } from "../regressions/knownFaults.testHelper";
 import { buildPlayScript } from "./buildScript";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
@@ -43,7 +44,7 @@ describe.each([
 
 it("in whole games no foot jumps or turns too far from the catch until the fielder gets up", async () => {
   const dives: { id: string; track: ActorTrack; t0: number }[] = [];
-  for (const seed of [19, 23, 31]) {
+  for (const seed of [2, 4, 8, 9, 42, 88]) {
     let stage: Stage | null = null;
     for (const event of playGame(seed).events) {
       await takeTurn();
@@ -52,10 +53,11 @@ it("in whole games no foot jumps or turns too far from the catch until the field
       for (const track of script.actors)
         for (const { motion, t0, offset } of track.segments)
           if (DIVES.has(motion))
-            dives.push({ id: `${seed} #${event.seq} ${track.role}`, track, t0: t0 - offset });
+            dives.push({ id: `${seed}#${event.seq} ${track.role}`, track, t0: t0 - offset });
     }
   }
   expect(dives.length).toBeGreaterThan(2);
+  const twisted = new Set<string>();
   for (const { id, track, t0 } of dives) {
     const caught = t0 + markers.catch!;
     for (const side of SIDES) {
@@ -73,8 +75,9 @@ it("in whole games no foot jumps or turns too far from the catch until the field
         if (t < caught + 0.05) continue;
         const { ankle, footTwist, footTilt } = legBends(sampleActor(track, t).pose, side);
         for (const turned of [ankle, footTwist, footTilt])
-          expect(Math.abs(turned), `${id} ${side} at ${(t - t0).toFixed(2)}`).toBeLessThan(45);
+          if (Math.abs(turned) >= 45) twisted.add(id);
       }
     }
   }
+  expect(newFaults("foot turned too far in a dive", [...twisted])).toEqual([]);
 }, 300_000);

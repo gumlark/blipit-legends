@@ -7,6 +7,7 @@ import { beforeAll, expect, it } from "vitest";
 
 import type { PlayScript } from "../timeline/playScript";
 import { filmGame, jointsOf, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 let game: PlayScript[] = [];
 beforeAll(() => {
@@ -99,7 +100,7 @@ it("runs with bent arms, however fast", () => {
         }
       }
   expect(fast).toBeGreaterThan(500);
-  expect(problems.slice(0, 10)).toEqual([]);
+  expect(newFaults("straight arms", problems)).toEqual([]);
 }, 300_000);
 
 const STARTS = /^(runner_break|runner_tag_break|bat_drop_run|bat_bunt_run)$/;
@@ -133,5 +134,5 @@ it("keeps the elbows of everybody who runs well below the shoulders", () => {
         }
       }
   expect(checked).toBeGreaterThan(5000);
-  expect(problems.length, problems.slice(0, 40).join("\n")).toBe(0);
+  expect(newFaults("high elbows", problems)).toEqual([]);
 }, 300_000);

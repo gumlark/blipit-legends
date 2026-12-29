@@ -4,7 +4,7 @@ import type { PickoffEvent, StealEvent } from "@feat/gameplay/context/playEvents
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeBall, playGame } from "@test/helpers/broadcast";
+import { makeBall } from "@test/helpers/broadcast";
 import { startEngineGame } from "@test/helpers/engine";
 
 import type { RecordedVoice } from "../recorded/engine";
@@ -12,7 +12,7 @@ import { createRecordedVoice } from "../recorded/engine";
 import type { ClipLibrary } from "../recorded/library";
 import { createClipLibrary, sentencesOf } from "../recorded/library";
 import { forOneGame } from "../recorded/oneVoice";
-import { makeNamedMatchup } from "../testing/transcript";
+import { playNamed } from "../testing/transcript";
 import type { BoothLine } from "../types";
 import { createHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
@@ -82,8 +82,8 @@ const setUpBooth = () => {
 };
 
 const setUp = (seed: number) => {
-  const initial = makeNamedMatchup(seed);
-  return { ...setUpBooth(), initial, events: playGame(seed, initial).events };
+  const { initial, events } = playNamed(seed);
+  return { ...setUpBooth(), initial, events };
 };
 
 /** Everything said about each event of a game, when the next one always waits for the last word. */
@@ -199,7 +199,7 @@ describe("the recorded announcers in Classic", () => {
       const side = lines
         .map(({ text }) => /to (?:the )?(left|right)(?: field| side|-center)/.exec(text)?.[1])
         .find(Boolean);
-      const angle = event.kind === "pitch" && event.contact && event.after.lastBattedBall?.angle;
+      const angle = event.kind === "pitch" && event.contact && event.recorded?.launch?.spray;
       return typeof angle === "number" && side ? [{ side, angle }] : [];
     });
     expect(told.length).toBeGreaterThan(5);

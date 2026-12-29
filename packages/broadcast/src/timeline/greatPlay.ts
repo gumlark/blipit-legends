@@ -23,7 +23,13 @@ export const GREATNESS: Record<GreatPlay, number> = {
   snag: 0.4,
 };
 
-const CAUGHT = new Set<PitchEvent["result"]>(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
+/** Outs made by catching the ball in the air. */
+export const CAUGHT = new Set<PitchEvent["result"]>([
+  "fly_out",
+  "line_out",
+  "pop_out",
+  "sacrifice_fly",
+]);
 
 /** Who takes the ball, and how: worked out by the picture, or recorded by the engine. */
 type Taken = Pick<BattedPlan, "fielder"> & {

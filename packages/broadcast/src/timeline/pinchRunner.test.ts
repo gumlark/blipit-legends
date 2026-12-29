@@ -4,7 +4,7 @@ import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PinchRunnerEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
-import { actAfter, playGame } from "@test/helpers/broadcast";
+import { actAfter, playLive } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { besideBag } from "./baserunning";
@@ -40,7 +40,7 @@ interface Change {
 /** A few pinch runners for each base and each side, after different plays. */
 const changes: Change[] = [];
 for (const seed of [2, 5, 42]) {
-  const { events } = playGame(seed);
+  const { events } = playLive(seed);
   events.forEach((before, i) => {
     for (const base of [0, 1, 2] as const) {
       const event = runFor(before, base);

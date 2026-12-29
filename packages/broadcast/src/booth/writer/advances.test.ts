@@ -5,12 +5,12 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { PlayedGame } from "@test/helpers/broadcast";
-import { playGame } from "@test/helpers/broadcast";
+import { SAVED_SEEDS } from "@test/helpers/savedGames";
 
 import { isTagUp } from "../../timeline/tagUps";
 import type { ClipLibrary } from "../recorded/library";
 import { createClipLibrary } from "../recorded/library";
-import { makeNamedMatchup } from "../testing/transcript";
+import { makeNamedMatchup, playNamed } from "../testing/transcript";
 import { hasAdvance, outOnFly } from "./advances";
 import { createCommentaryWriter } from "./index";
 import { RUNNER_ARRIVES, RUNNER_GOES } from "./phrases/advances";
@@ -19,7 +19,7 @@ import { GREAT_PLAY } from "./phrases/greatPlays";
 const initial = makeNamedMatchup(4);
 let games: PlayedGame[];
 beforeAll(() => {
-  games = Array.from({ length: 24 }, (_, i) => playGame(i + 1, initial));
+  games = SAVED_SEEDS.map((seed) => playNamed(seed, initial));
 });
 
 const eachPlay = () =>

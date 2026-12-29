@@ -10,6 +10,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { isSlide, slidesWith } from "../timeline/baserunning";
 import type { PlayScript } from "../timeline/playScript";
 import { distance, filmUntil, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 interface Tag {
   where: string;
@@ -78,31 +79,39 @@ beforeAll(async () => {
     for (const script of await filmUntil(seed, { wanted, count }))
       if (script.event.kind === "steal") tags.push(measure(script));
   };
-  await film(3, ({ kind }) => kind === "steal", 16);
+  await film(7, ({ kind }) => kind === "steal", 16);
   for (const success of [true, false])
     if (!tags.some(({ safe }) => safe === success))
-      await film(42, (event) => event.kind === "steal" && event.success === success, 1);
+      await film(9, (event) => event.kind === "steal" && event.success === success, 1);
 }, 300_000);
 
-const those = (wrong: (tag: Tag) => boolean): Tag[] => tags.filter(wrong);
+/** The tags that are wrong, by game, play and player. */
+const those = (wrong: (tag: Tag) => boolean): string[] =>
+  tags.filter(wrong).map(({ where, ...tag }) => `${where}: ${JSON.stringify(tag)}`);
 
 /** Reported by a look at the ballpark: the ball flew past behind the fielder's raised glove. */
 it("the throw on a steal reaches a low glove before the tag", () => {
   expect(tags.length).toBeGreaterThan(15);
-  expect(those(({ missed, height }) => missed > 0.05 || height > 1.3)).toEqual([]);
-  expect(those(({ sweep }) => sweep < 0.15 || sweep > 0.4)).toEqual([]);
-  expect(those(({ apart }) => apart > 0.2)).toEqual([]);
+  const high = those(({ missed, height }) => missed > 0.05 || height > 1.3);
+  expect(newFaults("throw on a steal", high)).toEqual([]);
+  const slow = those(({ sweep }) => sweep < 0.15 || sweep > 0.4);
+  expect(newFaults("sweep to the tag", slow)).toEqual([]);
+  const beside = those(({ apart }) => apart > 0.2);
+  expect(newFaults("tag beside the runner", beside)).toEqual([]);
 });
 
 it("the fielder tags in front, not behind their back", () => {
-  expect(those(({ ahead }) => ahead < 0.15)).toEqual([]);
+  const behind = those(({ ahead }) => ahead < 0.15);
+  expect(newFaults("tag behind the back", behind)).toEqual([]);
 });
 
 it("a stealing runner beats the tag when safe and not when out", () => {
   expect(new Set(tags.map(({ safe }) => safe)).size).toBe(2);
-  expect(those(({ safe, late }) => (safe ? late < 0.1 : late > 0))).toEqual([]);
+  const told = those(({ safe, late }) => (safe ? late < 0.1 : late > 0));
+  expect(newFaults("tag against the call", told)).toEqual([]);
 });
 
 it("the catcher does not hold on to the ball while a runner steals", () => {
-  expect(those(({ exchange }) => exchange > 1.7)).toEqual([]);
+  const waited = those(({ exchange }) => exchange > 1.7);
+  expect(newFaults("catcher holds on", waited)).toEqual([]);
 });

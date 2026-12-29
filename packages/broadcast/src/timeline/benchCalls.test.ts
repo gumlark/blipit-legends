@@ -18,11 +18,11 @@ describe("what the home bench shouts", () => {
         .map(({ t }) => ({ t, script, event: script.event })),
     );
   beforeAll(async () => {
-    scripts = await filmUntil(61, {
+    scripts = await filmUntil(7, {
       count: 12,
       wanted: (event) => event.kind === "pitch" && event.contact === "pop_up",
     });
-  }, 120_000);
+  }, 300_000);
 
   it("is at most one line per play, and nothing in most plays", () => {
     const counts = scripts.map((script) => saidIn(script).length);

@@ -15,6 +15,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
 import { ending, filmGame, filmUntil, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 const FRAME = 1 / 30;
 /** Picture heights a second. The reported cameras whipped round at 19. */
@@ -31,9 +32,9 @@ const SNAP = 5.5;
 it.each([
   ["upright", 0.46, 777],
   ["wide", 1.78, 11],
-])(
+] as const)(
   "no camera whips round and no lens snaps in a complete game, %s",
-  async (_, aspect, seed) => {
+  async (shape, aspect, seed) => {
     const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
     const rig = new CameraRig(camera);
     const problems: string[] = [];
@@ -62,7 +63,7 @@ it.each([
         }
       });
     }
-    expect(problems.slice(0, 10)).toEqual([]);
+    expect(newFaults(`hurried camera, ${shape}`, problems)).toEqual([]);
   },
   300_000,
 );

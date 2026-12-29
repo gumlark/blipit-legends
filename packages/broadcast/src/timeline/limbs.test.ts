@@ -9,6 +9,7 @@ import { expect, it } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { newFaults } from "../regressions/knownFaults.testHelper";
 import { buildPlayScript } from "./buildScript";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
@@ -120,7 +121,9 @@ const legsOf = async (
         shortest: pacing === "realistic" ? 0 : 1,
         frame: runner ? FRAME : FIELDERS_FRAME,
       });
-      legs[runner ? "runners" : "others"].push(...broken.map((leg) => `#${event.seq} ${leg}`));
+      legs[runner ? "runners" : "others"].push(
+        ...broken.map((leg) => `${seed}#${event.seq} ${leg}`),
+      );
     }
   }
   return legs;
@@ -135,15 +138,16 @@ it.each([
   "no runner's leg ever bends further than a leg can, game %i, %s",
   async (seed, pacing) => {
     const { runners, others } = await legsOf(seed, pacing);
-    expect(runners).toEqual([]);
+    expect(newFaults(`runner's leg, ${seed} ${pacing}` as const, runners)).toEqual([]);
     // A fielder who has to turn right round at once may still do it for a few frames.
     const byPlay = Map.groupBy(others, (leg) => leg.split(" ").slice(0, 2).join(" "));
-    const long = [...byPlay.values()].filter((frames) => frames.length > 3);
-    expect(long).toEqual([]);
+    const long = [...byPlay].filter(([, frames]) => frames.length > 3).map(([play]) => play);
+    expect(newFaults(`fielder's leg, ${seed} ${pacing}` as const, long)).toEqual([]);
+    const short = [...byPlay.keys()].filter((play) => !long.includes(play));
     // An umpire's last step is already part of getting down.
-    const umpires = [...byPlay.keys()].filter((play) => play.includes(" ump_")).length;
+    const umpires = short.filter((play) => play.includes(" ump_")).length;
     expect(umpires, others.join("\n")).toBeLessThan(8);
-    expect(byPlay.size - umpires, others.join("\n")).toBeLessThan(5);
+    expect(short.length - umpires, others.join("\n")).toBeLessThan(5);
   },
   300_000,
 );

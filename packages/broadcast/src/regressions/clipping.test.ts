@@ -13,6 +13,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
 import { distance, filmGame, jointsOf, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 /** Thickness of the bat at the barrel, as a radius. */
 const BARREL = 0.031;
@@ -68,7 +69,7 @@ it("the ball meets the outside of the bat and leaves it", async () => {
     if (sunk / 240 >= 1 / 60) inside.push(label(script, swing.motion, struck.t0));
   }
   expect(hits).toBeGreaterThan(50);
-  expect(apart.length, apart.join()).toBeLessThan(2);
+  expect(newFaults("ball beside the bat", apart)).toEqual([]);
   // On a few hits in a hundred the ball may dip into the bat for a single picture.
   expect(inside.length / hits, inside.join()).toBeLessThan(0.05);
 }, 300_000);

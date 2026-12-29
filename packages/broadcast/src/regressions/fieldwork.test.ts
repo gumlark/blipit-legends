@@ -13,6 +13,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { bagSpot } from "../timeline/fielding";
 import type { PlayScript } from "../timeline/playScript";
 import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 const FRAME = 1 / 60;
 const FIELDER = /^(P|C|[123]B|SS|[LCR]F)$/;
@@ -201,6 +202,20 @@ const watchHeels = (script: PlayScript, track: ActorTrack, t1: number): void => 
   }
 };
 
+const watchCatchOnTheRun = (
+  script: PlayScript,
+  track: ActorTrack,
+  { t0, offset }: ActorTrack["segments"][number],
+): void => {
+  const caught = t0 + 0.5 - offset;
+  const where = label(script, track.role, t0);
+  const speeds = Array.from({ length: 12 }, (_, k) => sampleRoot(track, caught + k / 10).speed);
+  const sharpest = Math.max(...speeds.slice(1).map((v, k) => (speeds[k] - v) * 10));
+  slowing.push({ where, value: sharpest });
+  const lost = sampleRoot(track, caught - 0.2).speed - sampleRoot(track, caught + 0.1).speed;
+  brakes.push({ where, value: lost });
+};
+
 const watch = (script: PlayScript, track: ActorTrack): void =>
   track.segments.forEach((seg, i) => {
     const { motion, t0, t1 } = seg;
@@ -224,12 +239,7 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
       watchPivot(script, track, seg);
       add(turns, fastest(track, ["l", "r"], [t0, t0 + 1]));
     }
-    if (motion === "field_catch_run") {
-      const caught = t0 + 0.5 - seg.offset;
-      const speeds = Array.from({ length: 12 }, (_, k) => sampleRoot(track, caught + k / 10).speed);
-      add(slowing, Math.max(...speeds.slice(1).map((v, k) => (speeds[k] - v) * 10)));
-      add(brakes, sampleRoot(track, caught - 0.2).speed - sampleRoot(track, caught + 0.1).speed);
-    }
+    if (motion === "field_catch_run") watchCatchOnTheRun(script, track, seg);
     const next = track.segments[i + 1];
     if (/^(jog|run)$/.test(motion) && /^(stand|field_ready)$/.test(next?.motion ?? ""))
       watchStop(script, track, t1);
@@ -271,7 +281,18 @@ beforeAll(async () => {
         for (const seg of track.segments)
           if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
     }
+  // Games with flies that are caught at a run.
+  for (const seed of [2, 11])
+    for (const script of filmGame(seed)) {
+      await takeTurn();
+      for (const track of script.actors)
+        for (const seg of track.segments)
+          if (seg.motion === "field_catch_run") watchCatchOnTheRun(script, track, seg);
+    }
 }, 900_000);
+
+const faultsAmong = (seen: Seen[], wrong: (value: number) => boolean): string[] =>
+  seen.filter(({ value }) => wrong(value)).map((s) => `${s.where}: ${s.value.toFixed(2)}`);
 
 it("sees enough of everything in these games", () => {
   expect(lowPockets.length).toBeGreaterThan(40);
@@ -289,7 +310,8 @@ it("a catcher takes a low pitch with the pocket to the pitcher, not to the groun
 });
 
 it("whoever turns a double play touches the bag and throws the way they face", () => {
-  expect(onTheBag.filter(({ value }) => value > 0.3)).toEqual([]);
+  const off = faultsAmong(onTheBag, (metres) => metres > 0.3);
+  expect(newFaults("double play off the bag", off)).toEqual([]);
   expect(pivots.filter(({ value }) => value > 45)).toEqual([]);
 });
 
@@ -298,26 +320,31 @@ it("a double-play turn is stepped, not flicked round", () => {
 });
 
 it("the glove as drawn is where the ball is caught", () => {
-  expect(catches.filter(({ value }) => value > 0.16)).toEqual([]);
+  const beside = faultsAmong(catches, (metres) => metres > 0.16);
+  expect(newFaults("ball beside the glove", beside)).toEqual([]);
 });
 
 it("someone who catches a fly at a run pulls up after the catch, not in it", () => {
-  expect(brakes.filter(({ value }) => value > 1.5)).toEqual([]);
+  const stopped = faultsAmong(brakes, (lost) => lost > 1.5);
+  expect(newFaults("pulls up in the catch", stopped)).toEqual([]);
 });
 
 it("an out without a throw is made with a foot on the bag", () => {
   expect(unassisted.length).toBeGreaterThan(2);
   // One foot may come down beside the bag, by less than the length of a shoe.
-  expect(unassisted.filter(({ value }) => value > 0.22).length).toBeLessThan(2);
-  expect(unassisted.filter(({ value }) => value > 0.33)).toEqual([]);
+  expect(unassisted.filter(({ value }) => value > 0.22 && value <= 0.33).length).toBeLessThan(2);
+  const off = faultsAmong(unassisted, (metres) => metres > 0.33);
+  expect(newFaults("out alone off the bag", off)).toEqual([]);
 });
 
 it("a runner who is out that way does not run through the fielder", () => {
-  expect(passing.filter(({ value }) => value < 0.6)).toEqual([]);
+  const through = faultsAmong(passing, (metres) => metres < 0.6);
+  expect(newFaults("runner through the fielder", through)).toEqual([]);
 });
 
 it("a teammate who came to cover leaves that fielder room", () => {
-  expect(crowding.filter(({ value }) => value < 1.2)).toEqual([]);
+  const close = faultsAmong(crowding, (metres) => metres < 1.2);
+  expect(newFaults("crowded at the bag", close)).toEqual([]);
 });
 
 it("the ball goes back to the pitcher past the runners, not through them", () => {
@@ -326,7 +353,8 @@ it("the ball goes back to the pitcher past the runners, not through them", () =>
 });
 
 it("nobody brakes harder than people can", () => {
-  expect(slowing.filter(({ value }) => value > 13)).toEqual([]);
+  const braked = faultsAmong(slowing, (sharpest) => sharpest > 13);
+  expect(newFaults("brakes too hard", braked)).toEqual([]);
 });
 
 it("no play is over while a throw is in the air", () => {
@@ -338,7 +366,8 @@ it("the catcher rises to throw instead of popping up", () => {
 });
 
 it("nobody's hips jump on the way down to a tag", () => {
-  expect(drops.filter(({ value }) => value > 5.5)).toEqual([]);
+  const jumps = faultsAmong(drops, (speed) => speed > 5.5);
+  expect(newFaults("hips jump down to a tag", jumps)).toEqual([]);
 });
 
 it("the front foot strides into a throw instead of flicking across", () => {

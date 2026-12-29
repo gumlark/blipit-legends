@@ -1,6 +1,7 @@
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
 import { addUmpires, assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
@@ -34,6 +35,7 @@ import { playAsRecorded, recordedPlayOf } from "./trackPlay";
 import { makeRoom, standDown, watchPlay } from "./watching";
 
 export interface BuildOptions {
+  /** How bodies move. Left out, it is what the loaded physics worked out, if there is any. */
   movement?: MovementSource;
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
   stage: Stage | null;
@@ -70,7 +72,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const { stage, pacing, fromStands = false } = options;
   const pens = (seconds: number) => ({ stage, seconds, fromStands });
   const bench = (seconds: number) => ({ stage, seconds });
-  const draft = new ScriptDraft(event.before, options.saved, options.movement);
+  const draft = new ScriptDraft(event.before, options.saved, options.movement ?? currentMovement);
   draft.significance = significanceOf(event);
   draft.fromStands = fromStands;
 

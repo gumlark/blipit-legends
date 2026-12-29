@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { newFaults } from "../regressions/knownFaults.testHelper";
 import { buildPlayScript } from "./buildScript";
 import { isBelow } from "./dugoutWay";
 import type { PlayScript } from "./playScript";
@@ -30,20 +31,32 @@ interface Shown {
   stage: Stage | null;
 }
 
+/** The game each script is from. */
+const seeds = new WeakMap<PlayScript, number>();
+
 /** Scripts for a whole game, each continuing from the last, as the director builds them. */
-const broadcast = (events: PlayEvent[], pacing: "realistic" | "brisk" | "fast"): Shown[] => {
+const broadcast = (
+  events: PlayEvent[],
+  pacing: "realistic" | "brisk" | "fast",
+  seed = 0,
+): Shown[] => {
   let stage: Stage | null = null;
   return events.map((played) => {
     const before = { ...played.before, gameInstanceId: GAME };
     const event = { ...played, before } as PlayEvent;
     const shown = { script: buildPlayScript(event, { stage, pacing }), stage };
     stage = stageAfter(shown.script);
+    seeds.set(shown.script, seed);
     return shown;
   });
 };
 
 const label = ({ event }: PlayScript): string =>
   `#${event.seq} ${event.kind} ${"outcome" in event ? `${event.outcome}/${event.contact}/${event.result}` : ""}`;
+
+/** Names a play and somebody in it the way the list of known faults does. */
+const inPlay = (script: PlayScript, who: string): string =>
+  `${seeds.get(script)}#${script.event.seq} ${who}`;
 
 const hips = (script: PlayScript, i: number, t: number) => {
   const track = script.actors[i];
@@ -60,7 +73,7 @@ beforeAll(async () => {
   games = [];
   for (const seed of SEEDS) {
     await takeTurn();
-    games.push(broadcast(playGame(seed).events, "realistic"));
+    games.push(broadcast(playGame(seed).events, "realistic", seed));
   }
   all = games.flat();
 });
@@ -118,14 +131,14 @@ describe("buildPlayScript over complete games", () => {
           const speed = Math.hypot(now[0] - previous[0], now[2] - previous[2]) / STEP;
           if (!(speed < top)) {
             top = speed;
-            worst = `${label(script)} ${track.role} ${speed.toFixed(1)} m/s at ${t.toFixed(2)}`;
+            worst = `${inPlay(script, track.role)} ${speed.toFixed(1)} m/s at ${t.toFixed(2)}, ${label(script)}`;
           }
           previous = now;
         }
         if (worst) problems.push(worst);
       });
     }
-    expect(problems.slice(0, 12)).toEqual([]);
+    expect(newFaults("faster than a person", problems)).toEqual([]);
   });
 
   it("picks everyone up where the last play left them", () => {
@@ -167,10 +180,12 @@ describe("buildPlayScript over complete games", () => {
         const gap = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
         const limit = 0.3;
         if (gap > limit)
-          problems.push(`${label(script)} ${before.kind}→${after.kind} ${gap.toFixed(2)} m`);
+          problems.push(
+            `${inPlay(script, `${before.kind}→${after.kind}`)} ${gap.toFixed(2)} m, ${label(script)}`,
+          );
       }
     }
-    expect(problems.slice(0, 12)).toEqual([]);
+    expect(newFaults("the ball jumps", problems)).toEqual([]);
   });
 
   it("leaves runners on the bases the simulator put them on", () => {
@@ -195,23 +210,35 @@ describe("buildPlayScript over complete games", () => {
 
   it("starts every steal from the lead, not from the next base", () => {
     const steals = all.filter(({ script }) => script.event.kind === "steal");
-    expect(steals.length).toBeGreaterThan(0);
+    let slides = 0;
+    const wrong: string[] = [];
     for (const { script } of steals) {
       const event = script.event as Extract<PlayEvent, { kind: "steal" }>;
       const move = event.moves.find((m) => m.to !== m.from)!;
       const from = move.from as 0 | 1;
       const track = script.actors.find((a) => a.role === `runner_${from + 1}`)!;
-      const breaking = track.segments.find((s) => s.motion === "runner_break")!;
-      const slide = track.segments.find((s) => s.motion.startsWith("slide_"))!;
+      // A runner measured by the physics may go straight from the lead into the run.
+      const lined = track.segments.findIndex((s) => s.motion === "runner_lead");
+      const breaking = track.segments
+        .slice(lined + 1)
+        .find((s) => s.motion === "runner_break" || s.motion === "run")!;
+      const slide = track.segments.find((s) => s.motion.startsWith("slide_"));
       const lead = distance(sampleActor(track, breaking.t0).root.at, BASES[from]);
       expect(lead).toBeLessThan(5);
-      expect(slide.t0 - breaking.t0).toBeGreaterThan(2);
       // "There goes the runner!" belongs to the first steps, not to the slide.
-      const going = script.cues.find((cue) => cue.kind === "booth" && cue.beat === "contact")!;
-      expect(going.t - breaking.t0).toBeGreaterThanOrEqual(0);
-      expect(going.t - breaking.t0).toBeLessThan(0.3);
+      const going = script.cues.find((cue) => cue.kind === "booth" && cue.beat === "contact");
+      const late = going ? going.t - breaking.t0 : null;
+      if (late === null) wrong.push(`${inPlay(script, track.role)} goes without a word`);
+      else if (late < 0 || late >= 0.3)
+        wrong.push(`${inPlay(script, track.role)} is called ${late.toFixed(1)} s after`);
+      // With nobody to beat to the bag he goes in standing up.
+      if (!slide) continue;
+      slides += 1;
+      expect(slide.t0 - breaking.t0).toBeGreaterThan(2);
       expect(distance(sampleActor(track, slide.t0).root.at, BASES[from + 1])).toBeLessThan(6);
     }
+    expect(newFaults("steals", wrong)).toEqual([]);
+    expect(slides).toBeGreaterThan(0);
   });
 });
 

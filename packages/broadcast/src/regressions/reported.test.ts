@@ -1,18 +1,28 @@
 import { FIRST } from "@blipit/scene3d/field/geometry";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
-import { distance, ending, filmGame, filmUntil, isShown, label } from "./games.testHelper";
+import {
+  distance,
+  ending,
+  film,
+  filmGame,
+  filmUntil,
+  isShown,
+  label,
+  withPinchHitters,
+} from "./games.testHelper";
+import { newFaults } from "./knownFaults.testHelper";
 
 /** Reported: empty dugouts, also behind a pinch hitter walking out. */
 it("shows teammates in the dugout a pinch hitter comes out of", async () => {
-  const scripts = await filmUntil(42, { wanted: ({ kind }) => kind === "pinch_hitter", count: 6 });
+  const scripts = film(withPinchHitters(playGame(42).events), "realistic");
   const visits = scripts
     .filter(({ event }) => event.kind === "pinch_hitter")
     .flatMap((script) =>
@@ -33,14 +43,13 @@ it("shows teammates in the dugout a pinch hitter comes out of", async () => {
 
 /** Found in review: he got up out of a teammate who had already taken his seat. */
 it.each([
-  [42, "realistic", 24],
-  [1, "realistic", 9],
-  [1, "brisk", 9],
+  [[42, 88, 777], "realistic"],
+  [[1], "realistic"],
+  [[1], "brisk"],
 ] as const)(
-  "lets a pinch hitter out past everybody, games from %i, %s",
-  async (seed, pacing, count) => {
-    const wanted = ({ kind }: PlayEvent) => kind === "pinch_hitter";
-    const scripts = await filmUntil(seed, { wanted, count }, pacing);
+  "lets a pinch hitter out past everybody, games %j, %s",
+  async (games, pacing) => {
+    const scripts = games.flatMap((seed) => film(withPinchHitters(playGame(seed).events), pacing));
     const problems = new Set<string>();
     let seated = 0;
     for (const [i, script] of scripts.entries()) {
@@ -62,8 +71,9 @@ it.each([
           )
             problems.add(label(script, other.role, t));
     }
-    if (count > 20) expect(seated).toBeGreaterThan(2);
-    expect([...problems]).toEqual([]);
+    if (games.length > 1) expect(seated).toBeGreaterThan(2);
+    const found = [...problems];
+    expect(newFaults(`through a pinch hitter, ${games.length} at ${pacing}`, found)).toEqual([]);
   },
   300_000,
 );
@@ -127,7 +137,7 @@ it.each([
       }
     }
     expect(hits).toBeGreaterThan(20);
-    expect(problems).toEqual([]);
+    expect(newFaults("nobody in the picture", problems)).toEqual([]);
   },
   300_000,
 );
