@@ -41,7 +41,7 @@ The gear opens a short first page: one level for all sound, speed, announcers, a
 
 The parts of such a panel are in `components/panel`: the heading with its ways back and out, rows (`SelectField`, `SwitchField`, `VolumeField`, `SegmentField`, `ChoiceField`, `PageList`), the card itself and `usePages`, which keeps the focus right between pages. They know nothing about baseball or the broadcast. Batting practice builds its pause menu from them, with the picture and sound rows of `components/settingsFields.tsx` and `QualityField`. Add a new kind of row there, not in one of the panels.
 
-**Camera** has where the picture is taken from: the TV cameras, a seat, or somebody's eyes. It has buttons, so that arrow keys never change a running game. Radio has no picture, and no Camera button.
+**Camera** has where the picture is taken from: the TV cameras, a seat, or somebody's eyes. The three ways stay on top at one place, and only what is below them changes. It has buttons, so that arrow keys never change a running game. Radio has no picture, and no Camera button.
 
 On a stage up to 640 px wide both open as a sheet at the bottom of the screen (`components/useSheet.ts`), at most three quarters of its height, so that the play stays in view. Escape goes one page back, then closes.
 

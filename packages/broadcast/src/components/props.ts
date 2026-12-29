@@ -63,7 +63,7 @@ export interface PictureControls {
 
 /** Watching from the stands. */
 export interface SeatControls {
-  /** The seat map is open, which on a narrow stage covers the lower half of the picture. */
+  /** The camera menu is open, which on a narrow stage covers the lower half of the picture. */
   onCover: (covered: boolean) => void;
   onLook: (at: "play" | "screen") => void;
   attention: () => Attention;
@@ -72,7 +72,7 @@ export interface SeatControls {
 
 /** Watching through the eyes of a player or an umpire. */
 export interface EyesControls {
-  /** The list of people is open, which on a narrow stage covers the lower half of the picture. */
+  /** The camera menu is open, which on a narrow stage covers the lower half of the picture. */
   onCover: (covered: boolean) => void;
   /** Whose eyes these are now, after any substitution. */
   choice: EyesChoice;

@@ -1,10 +1,14 @@
 import * as React from "react";
 
+import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
+import type { State } from "@feat/gameplay/context/index";
+
+import EyesPicker from "../EyesPicker";
 import { ChoiceField, SegmentField, SwitchField } from "../panel/fields";
-import { Note } from "../panel/styles";
+import SeatPicker from "../SeatPicker";
 import type { BroadcastSettings, Watching } from "../settings";
 import { CAMERA_OPTIONS, chooseWatching } from "../settings";
-import { QuietButton } from "../shared.styles";
+import { Ways } from "./styles";
 
 /** Radio is not among them: the switch above the picture is the only way to it. */
 const WAYS: { value: Watching; label: string }[] = [
@@ -13,37 +17,37 @@ const WAYS: { value: Watching; label: string }[] = [
   { value: "eyes", label: "A player" },
 ];
 
-const IN_PARK = {
-  seat: { note: "Look around from a seat in the park.", again: "Choose another seat" },
-  eyes: { note: "Follow the play through their eyes.", again: "Choose another player or umpire" },
-} as const;
-
 type Props = {
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
-  /** On to which seat, or whose eyes. */
-  onPick: (where: "seat" | "eyes") => void;
+  state: State;
+  /** Whose eyes these are now, after any substitution. */
+  eyes: EyesChoice | null;
 };
 
-/** Where the picture is taken from. Buttons, so that arrow keys never change a running game. */
-const CameraPanel: React.FunctionComponent<Props> = ({ settings, onChange, onPick }) => {
+/**
+ * Where the picture is taken from. The three ways stay on top, and what each has to choose stands
+ * below them. Buttons, so that arrow keys never change a running game.
+ */
+const CameraPanel: React.FunctionComponent<Props> = ({ settings, onChange, state, eyes }) => {
   const { watching, camera } = settings;
-  const choose = (way: Watching) => {
-    onChange(chooseWatching(settings, way));
-    if (way === "seat" || way === "eyes") onPick(way);
-  };
-  const inPark = watching === "seat" || watching === "eyes" ? watching : null;
   return (
     <div data-testid="broadcast-cameras">
-      <SegmentField label="Watch from" value={watching} options={WAYS} onChange={choose} />
-      {inPark ? (
-        <>
-          <Note>{IN_PARK[inPark].note}</Note>
-          <QuietButton type="button" onClick={() => onPick(inPark)}>
-            {IN_PARK[inPark].again}
-          </QuietButton>
-        </>
-      ) : (
+      <Ways>
+        <SegmentField
+          label="Watch from"
+          value={watching}
+          options={WAYS}
+          onChange={(way) => onChange(chooseWatching(settings, way))}
+        />
+      </Ways>
+      {watching === "seat" && (
+        <SeatPicker seat={settings.seat} onChoose={(seat) => onChange({ seat })} />
+      )}
+      {watching === "eyes" && (
+        <EyesPicker state={state} eyes={eyes} onChoose={(chosen) => onChange({ eyes: chosen })} />
+      )}
+      {watching === "tv" && (
         <>
           <ChoiceField
             label="Camera"
