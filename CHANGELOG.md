@@ -5,14 +5,14 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 ## 3.7.0
 
 - Take batting practice in 3D with your own team, under Practice on the home page. See each batter in 3D as you pick one, and choose whether the pitcher throws right-handed or left-handed, there or from the pause screen. Tap anywhere, click or press Space when the outline of the strike zone is full. Flick up to lift the ball, or down to keep it low.
+- The home page is new. Start a League, Exhibition and Practice are in the picture, and your leagues, teams, saves and career stats are in one list below it.
+- A grounds crew gets the field ready before a 3D game: they drag the infield, water it, chalk both foul lines, and fill in the batter's boxes by hand through a stencil.
 - Every ball lands by itself. The camera follows it, a cone marks where it came down, and the big screen keeps your longest hit and home runs.
 - There are nine levels. Three good hits in a row, or five out of eight, bring faster pitches, or you choose the level yourself. You can ask for fastballs, breaking balls or changeups, and the pause screen adds a Swing button or turns off the timing help, the strike zone box, your swipe and the keys on screen. Nothing in practice counts in anybody's stats.
-- A grounds crew gets the field ready before a 3D game: they drag the infield, water it, chalk both foul lines, and fill in the batter's boxes by hand through a stencil.
+- You can hear the pitcher let go of the ball, and the ball hiss as it comes in. The harder the pitch, the louder and shorter the hiss.
+- Pick up where you left off, on the home page, shows the game you played last with its score and inning. Other games you left and the next game of each league are one tap away too.
 - They drag the infield again between innings, usually twice a game. Every ballpark has its own routine, and at some the crew comes out during the seventh-inning stretch.
 - The infield dirt gets marked up as a game goes on, and looks raked again where the crew has been.
-- You can hear the pitcher let go of the ball, and the ball hiss as it comes in. The harder the pitch, the louder and shorter the hiss.
-- The home page is new. Start a League, Exhibition and Practice are in the picture, and your leagues, teams, saves and career stats are in one list below it.
-- Pick up where you left off, on the home page, shows the game you played last with its score and inning. Other games you left and the next game of each league are one tap away too.
 - In 3D, the picture shows the game's weather: flags fly with the wind, a damp field is darker under a cloudy sky, and hot and cold days look different.
 - Walt and Jim now talk about pinch-hitters, bunts, steals, walks and new pitchers when they decide a run or an inning, and about checked swings. Jim also has 33 more lines of his own.
 - Jim has 48 new lines about pressure, baserunning and the bench. Three of Walt's questions now sound like questions, so Jim's answers make sense.
