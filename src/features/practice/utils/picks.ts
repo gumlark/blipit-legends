@@ -15,20 +15,19 @@ const orFirst = <T extends { id: string }>(all: readonly T[], id?: string): T =>
 /** Last time's picks, with somebody else for whoever is gone. Null without any team. */
 export const matchupFrom = (teams: readonly TeamWithRoster[], picked: Picked): Matchup | null => {
   if (teams.length === 0) return null;
-  const batting = orFirst(teams, picked.battingId);
-  const known = teams.find(({ id }) => id === picked.pitchingId);
-  const pitching = known ?? teams.find(({ id }) => id !== batting.id) ?? batting;
+  const team = orFirst(teams, picked.teamId);
+  const pitcherTeam = teams.find(({ id }) => id === picked.pitcherTeamId) ?? team;
   return {
-    batting,
-    batterId: orFirst(battersOf(batting), picked.batterId).id,
-    pitching,
-    pitcherId: orFirst(pitchersOf(pitching), picked.pitcherId).id,
+    team,
+    batterId: orFirst(battersOf(team), picked.batterId).id,
+    pitcherTeam,
+    pitcherId: orFirst(pitchersOf(pitcherTeam), picked.pitcherId).id,
   };
 };
 
 export const picksOf = (matchup: Matchup): Required<Picked> => ({
-  battingId: matchup.batting.id,
+  teamId: matchup.team.id,
   batterId: matchup.batterId,
-  pitchingId: matchup.pitching.id,
+  pitcherTeamId: matchup.pitcherTeam.id,
   pitcherId: matchup.pitcherId,
 });

@@ -1,9 +1,11 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import type { NetHit } from "@blipit/scene3d/field/practiceNets";
 import {
   createPracticeGear,
   type PracticeGear,
 } from "@blipit/scene3d/renderer/ballpark/practiceGear";
 import type { Seat } from "@blipit/scene3d/renderer/ballpark/stands";
+import type { ZoneHelp } from "@blipit/scene3d/renderer/ballpark/timingFrame";
 import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { FreeCamera } from "@blipit/scene3d/renderer/cameras/FreeCamera";
@@ -518,6 +520,22 @@ export class BroadcastScene {
     this.gear = arm && createPracticeGear(arm);
     if (this.gear) this.scene.add(this.gear.group);
     this.invalidate();
+  }
+
+  /** Leaves a cone where a practice ball came down; the longest one stands out. */
+  markPractice(at: Vec3, isLongest: boolean): void {
+    this.gear?.mark(at, isLongest);
+    this.invalidate();
+  }
+
+  /** The strike zone, and a frame that closes in on it when it is time to swing. */
+  helpHitter(help: ZoneHelp | null): void {
+    this.gear?.help(help);
+  }
+
+  /** The net of the cage or the pitcher's screen, `since` seconds after a ball flew into it. */
+  pushNet(hit: Pick<NetHit, "at" | "way"> | null, since: number): void {
+    this.gear?.push(hit, since);
   }
 
   /** Free view back to where it starts, behind home plate. Does nothing in other views. */

@@ -13,9 +13,9 @@ type Loaded = { phase: "loading" } | { phase: "failed" } | { phase: "ready"; gam
 
 /** The two players on a field of their own. Nothing of it is saved. */
 export const usePractice = ({
-  batting,
+  team,
   batterId,
-  pitching,
+  pitcherTeam,
   pitcherId,
 }: Matchup): { loaded: Loaded; looks: SavedLooks | null } => {
   const [loaded, setLoaded] = React.useState<Loaded>({ phase: "loading" });
@@ -24,7 +24,7 @@ export const usePractice = ({
     setLoaded({ phase: "loading" });
     loadGamePhysics()
       .then((physics) => {
-        const teams = stateFor({ batting, batterId, pitching, pitcherId });
+        const teams = stateFor({ team, batterId, pitcherTeam, pitcherId });
         const game = practiceGame(teams, generateFreshSeed(), physics);
         if (wanted) setLoaded({ phase: "ready", game });
       })
@@ -35,8 +35,11 @@ export const usePractice = ({
     return () => {
       wanted = false;
     };
-  }, [batting, batterId, pitching, pitcherId]);
-  const saved = useSavedLooks([batting.id, pitching.id]);
-  const looks = React.useMemo(() => saved && looksOfBoth(saved), [saved]);
+  }, [team, batterId, pitcherTeam, pitcherId]);
+  const saved = useSavedLooks([team.id, pitcherTeam.id]);
+  const looks = React.useMemo(
+    () => saved && looksOfBoth(saved, { team, pitcherTeam }),
+    [saved, team, pitcherTeam],
+  );
   return { loaded, looks };
 };

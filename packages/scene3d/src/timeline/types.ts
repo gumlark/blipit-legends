@@ -153,6 +153,7 @@ export type SoundId =
   | "bat_weak"
   | "bat_foul"
   | "bat_bunt"
+  | "bat_miss"
   | "glove_pop"
   | "glove_catch"
   | "backstop"

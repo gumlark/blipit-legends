@@ -242,6 +242,18 @@ export interface ScoreboardFeed {
   show?: ShowKind | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
+  /** In practice this is all that the screen and the board under it show. */
+  practice?: PracticeBoard;
+}
+
+export interface PracticeBoard {
+  /** Such as "Batting practice". */
+  title: string;
+  /** What the last ball did. */
+  big: { label: string; value: string };
+  small?: string;
+  /** Numbers since practice began, four at most. */
+  totals: readonly { label: string; value: string }[];
 }
 
 /** What the game is played in, in words for people. */

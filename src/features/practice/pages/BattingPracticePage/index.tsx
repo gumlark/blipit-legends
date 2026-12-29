@@ -51,7 +51,7 @@ const Practice: React.FunctionComponent<{ matchup: Matchup; onLeave: () => void 
     );
   return (
     <GamePlaceProvider value={PLACE}>
-      <BattingStage game={loaded.game} looks={looks} onLeave={onLeave} />
+      <BattingStage game={loaded.game} looks={looks} identity={matchup.team.id} onLeave={onLeave} />
     </GamePlaceProvider>
   );
 };
@@ -85,8 +85,9 @@ const BattingPracticePage: React.FunctionComponent = () => {
         <Icon name="ball" /> Batting practice
       </PageTitle>
       <p>
-        Choose who bats and who pitches. The pitches start slow and speed up as you hit more of
-        them. Nothing here counts in anybody&apos;s stats.
+        Choose your team, who bats and who pitches. Your own players are in the field. The pitches
+        start slow and speed up as you hit more of them. Nothing here counts in anybody&apos;s
+        stats.
       </p>
       {failed && teams.length === 0 && <CouldNotRead what="Your teams" />}
       {!failed && !loading && !matchup && (
@@ -104,20 +105,24 @@ const BattingPracticePage: React.FunctionComponent = () => {
           <Pair>
             <PlayerPicker
               role="Batter"
+              teamLabel="Your team"
               teams={teams}
-              team={matchup.batting}
-              players={battersOf(matchup.batting)}
+              team={matchup.team}
+              players={battersOf(matchup.team)}
               playerId={matchup.batterId}
-              onTeam={(battingId) => pick({ battingId, batterId: "" })}
+              onTeam={(teamId) =>
+                pick({ teamId, batterId: "", pitcherTeamId: teamId, pitcherId: "" })
+              }
               onPlayer={(batterId) => pick({ batterId })}
             />
             <PlayerPicker
               role="Pitcher"
-              teams={teams}
-              team={matchup.pitching}
-              players={pitchersOf(matchup.pitching)}
+              teamLabel="Pitcher comes from"
+              teams={[matchup.team, ...teams.filter(({ id }) => id !== matchup.team.id)]}
+              team={matchup.pitcherTeam}
+              players={pitchersOf(matchup.pitcherTeam)}
               playerId={matchup.pitcherId}
-              onTeam={(pitchingId) => pick({ pitchingId, pitcherId: "" })}
+              onTeam={(pitcherTeamId) => pick({ pitcherTeamId, pitcherId: "" })}
               onPlayer={(pitcherId) => pick({ pitcherId })}
             />
           </Pair>

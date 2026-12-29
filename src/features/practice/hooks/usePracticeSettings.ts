@@ -8,9 +8,9 @@ import { isFamily } from "../utils/pitches";
 
 /** Who was picked last, by id. Any of them may be gone by now. */
 export interface Picked {
-  battingId?: string;
+  teamId?: string;
   batterId?: string;
-  pitchingId?: string;
+  pitcherTeamId?: string;
   pitcherId?: string;
 }
 
@@ -21,9 +21,20 @@ export interface BattingSettings {
   /** The first lesson is over, or was skipped. */
   taught: boolean;
   picked: Picked;
+  /** The strike zone is drawn. */
+  box: boolean;
+  /** A frame closes in on the zone when it is time to swing. */
+  timing: boolean;
 }
 
-const NEW: BattingSettings = { level: 0, family: "mix", taught: false, picked: {} };
+const NEW: BattingSettings = {
+  level: 0,
+  family: "mix",
+  taught: false,
+  picked: {},
+  box: true,
+  timing: true,
+};
 
 /** Kept on this device only, and apart from everything about real games. */
 export const useBattingSettings = (): [
@@ -40,6 +51,8 @@ export const useBattingSettings = (): [
       family: isFamily(stored?.family) ? stored.family : NEW.family,
       taught: stored?.taught === true,
       picked: stored?.picked ?? NEW.picked,
+      box: stored?.box !== false,
+      timing: stored?.timing !== false,
     }),
     [stored],
   );

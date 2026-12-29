@@ -1,11 +1,20 @@
-import { Group, Mesh, MeshStandardMaterial } from "three";
+import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial } from "three"; // prettier-ignore
 
+import type { Vec3 } from "../../field/geometry";
+import { CAGE, NET, type NetHit, openSide, pushedBy, SCREEN } from "../../field/practiceNets";
 import { meshTexture, sheer } from "./fences";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import { createTimingFrame, type ZoneHelp } from "./timingFrame";
 
 /** What is rolled onto the field for batting practice. */
 export interface PracticeGear {
   group: Group;
+  /** Leaves a cone where a ball came down. The longest one stands out until a longer one. */
+  mark(at: Vec3, isLongest: boolean): void;
+  /** Pushes the net out where a ball flew into it, `since` seconds ago. */
+  push(hit: Pick<NetHit, "at" | "way"> | null, since: number): void;
+  /** Shows the strike zone and when to swing, or neither. */
+  help(help: ZoneHelp | null): void;
   dispose(): void;
 }
 
@@ -13,12 +22,32 @@ const STEEL = "#1d2a2b";
 const PADDING = "#0f3d3a";
 const TUBE = 0.06;
 
-/** Metres. The cage stands round the plate, open toward the field, and is high enough for a pop-up. */
-const CAGE = { half: 2.75, height: 3.1, mouth: -1.5, back: 6.2 } as const;
-/** In front of where the pitcher's stride ends. */
-const SCREEN = { z: -15.6, half: 1.15, height: 2.1, low: 1.15 } as const;
 /** Mesh squares to a metre of net. */
 const CELLS = 5;
+
+/** Metres. Net is drawn in pieces about this big, so that it can bulge. */
+const PIECE = 0.3;
+
+/** A sheet of net between two lines, `low` and `high`, which are as long as each other. */
+const hang = (net: MeshBuilder, low: readonly [Point, Point], high: readonly [Point, Point]) => {
+  const reach = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const along = (a: Point, b: Point, k: number): Point => [
+    a[0] + (b[0] - a[0]) * k,
+    a[1] + (b[1] - a[1]) * k,
+    a[2] + (b[2] - a[2]) * k,
+  ];
+  // Whole squares of mesh, so that the pieces meet without a seam.
+  const tall = Math.round(reach(low[0], high[0]) * CELLS);
+  const rows = Math.max(1, Math.round(tall / (PIECE * CELLS)));
+  const columns = Math.ceil(reach(...low) / PIECE);
+  const line = (row: number): Point[] =>
+    Array.from({ length: columns + 1 }, (_, i) =>
+      along(along(low[0], high[0], row / rows), along(low[1], high[1], row / rows), i / columns),
+    );
+  const squares = Math.round(tall / rows);
+  for (let row = 0; row < rows; row++)
+    net.strip(line(row), line(row + 1), "#ffffff", [CELLS, squares]);
+};
 
 const addCage = (steel: MeshBuilder, net: MeshBuilder): void => {
   const { half, height, mouth, back } = CAGE;
@@ -28,40 +57,93 @@ const addCage = (steel: MeshBuilder, net: MeshBuilder): void => {
       steel.beam(corner(x, 0, z), corner(x, height, z), TUBE, STEEL);
     for (const y of [0.05, height])
       steel.beam(corner(x, y, mouth), corner(x, y, back), TUBE, STEEL);
-    net.strip(
-      [corner(x, 0, mouth), corner(x, 0, back)],
-      [corner(x, height, mouth), corner(x, height, back)],
-      "#ffffff",
-      [CELLS, height * CELLS],
-    );
+    hang(net, [corner(x, 0, mouth), corner(x, 0, back)], [corner(x, height, mouth), corner(x, height, back)]); // prettier-ignore
   }
   for (const z of [mouth, back]) steel.beam(corner(-1, height, z), corner(1, height, z), TUBE, STEEL); // prettier-ignore
   steel.beam(corner(-1, 0.05, back), corner(1, 0.05, back), TUBE, STEEL);
-  net.strip(
-    [corner(-1, 0, back), corner(1, 0, back)],
-    [corner(-1, height, back), corner(1, height, back)],
-    "#ffffff",
-    [CELLS, height * CELLS],
-  );
-  net.strip(
-    [corner(-1, height, mouth), corner(-1, height, back)],
-    [corner(1, height, mouth), corner(1, height, back)],
-    "#ffffff",
-    [CELLS, 2 * half * CELLS],
-  );
+  hang(net, [corner(-1, 0, back), corner(1, 0, back)], [corner(-1, height, back), corner(1, height, back)]); // prettier-ignore
+  hang(net, [corner(-1, height, mouth), corner(-1, height, back)], [corner(1, height, mouth), corner(1, height, back)]); // prettier-ignore
 };
 
 /** Shaped like an L, with the corner cut out on the side the pitcher throws from. */
 const addScreen = (steel: MeshBuilder, net: MeshBuilder, arm: "L" | "R"): void => {
   const { z, half, height, low } = SCREEN;
-  // Toward the plate, a right-hander's arm comes over on the side of third base.
-  const open = arm === "R" ? -1 : 1;
+  const open = openSide(arm);
   const at = (x: number, y: number): Point => [x * open, y, z];
   const outline = [at(-half, 0), at(-half, height), at(0, height), at(0, low), at(half, low), at(half, 0)]; // prettier-ignore
   outline.forEach((from, i) => steel.beam(from, outline[(i + 1) % outline.length]!, 0.09, PADDING));
   for (const x of [-half, half]) steel.beam([x, 0.04, z - 0.6], [x, 0.04, z + 0.6], TUBE, STEEL);
-  net.strip([at(-half, 0), at(half, 0)], [at(-half, low), at(half, low)], "#ffffff", [CELLS, low * CELLS]); // prettier-ignore
-  net.strip([at(-half, low), at(0, low)], [at(-half, height), at(0, height)], "#ffffff", [CELLS, (height - low) * CELLS]); // prettier-ignore
+  hang(net, [at(-half, 0), at(half, 0)], [at(-half, low), at(half, low)]);
+  hang(net, [at(-half, low), at(0, low)], [at(-half, height), at(0, height)]);
+};
+
+/** Metres around a ball in which the net goes with it. */
+const BULGE = 0.45;
+
+/** Moves the corners of the net's pieces out and back. */
+const createBulge = (geometry: BufferGeometry) => {
+  const position = geometry.getAttribute("position") as BufferAttribute;
+  const still = Float32Array.from(position.array);
+  let isStill = true;
+  return (hit: Pick<NetHit, "at" | "way"> | null, since: number): void => {
+    const depth = hit && since < NET.still ? pushedBy(since) : 0;
+    if (!hit || depth === 0) {
+      if (isStill) return;
+      position.array.set(still);
+      position.needsUpdate = true;
+      isStill = true;
+      return;
+    }
+    const { at, way } = hit;
+    const axis = way.findIndex((v) => v !== 0) as 0 | 1 | 2;
+    for (let i = 0; i < still.length; i += 3) {
+      const off = [0, 1, 2].map((n) => still[i + n]! - at[n]!);
+      const away = Math.hypot(...off);
+      if (away > BULGE * 3 || Math.abs(off[axis]!) > 0.02) continue;
+      position.array[i + axis] =
+        still[i + axis]! + way[axis] * depth * Math.exp(-((away / BULGE) ** 2));
+    }
+    position.needsUpdate = true;
+    isStill = false;
+  };
+};
+
+const CONE = { radius: 0.24, height: 0.5, longest: 2 } as const;
+/** The oldest cones make way. */
+const MOST_CONES = 60;
+
+const createCones = () => {
+  const geometry = new ConeGeometry(CONE.radius, CONE.height, 12);
+  geometry.translate(0, CONE.height / 2, 0);
+  const paint = new MeshStandardMaterial({ roughness: 0.7 });
+  const cones = new InstancedMesh(geometry, paint, MOST_CONES + 1);
+  cones.count = 0;
+  // They are all over the field, and the box that decides whether to draw them is made once.
+  cones.frustumCulled = false;
+  const plain = new Color("#f4efe4");
+  const put = (index: number, at: Vec3, size: number, color: Color) => {
+    cones.setMatrixAt(index, new Matrix4().makeScale(size, size, size).setPosition(...at));
+    cones.setColorAt(index, color);
+  };
+  let marked = 0;
+  // The first is for the longest, and has no size before there is one.
+  put(0, [0, 0, 0], 0, new Color("#f2762e"));
+  return {
+    cones,
+    mark: (at: Vec3, isLongest: boolean) => {
+      if (isLongest) put(0, at, CONE.longest, new Color("#f2762e"));
+      put(1 + (marked % MOST_CONES), at, 1, plain);
+      marked += 1;
+      cones.count = 1 + Math.min(marked, MOST_CONES);
+      cones.instanceMatrix.needsUpdate = true;
+      if (cones.instanceColor) cones.instanceColor.needsUpdate = true;
+    },
+    dispose: () => {
+      cones.dispose();
+      geometry.dispose();
+      paint.dispose();
+    },
+  };
 };
 
 export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
@@ -77,10 +159,17 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   const sheet = new Mesh(net.build(), netting);
   sheet.renderOrder = 5;
   const group = new Group();
-  group.add(frame, sheet);
+  const { cones, mark, dispose } = createCones();
+  const timing = createTimingFrame();
+  group.add(frame, sheet, cones, timing.group);
   return {
     group,
+    mark,
+    help: timing.help,
+    push: createBulge(sheet.geometry),
     dispose: () => {
+      dispose();
+      timing.dispose();
       group.removeFromParent();
       frame.geometry.dispose();
       sheet.geometry.dispose();

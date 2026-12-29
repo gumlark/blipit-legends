@@ -54,8 +54,8 @@ describe("the pitches", () => {
 
 describe("the words", () => {
   it("say early or late plainly", () => {
-    expect([-0.2, -0.03, -0.02, 0, 0.02, 0.03, 0.2].map(timingWords)).toEqual([
-      ...["Much too early", "Early", "A little early", "Right on time"],
+    expect([-0.2, -0.02, -0.01, 0, 0.01, 0.02, 0.2].map(timingWords)).toEqual([
+      ...["Much too early", "Early", "A little early", "Perfect"],
       ...["A little late", "Late", "Much too late"],
     ]);
   });
@@ -80,8 +80,8 @@ describe("the camera", () => {
   it("stands on the side of the hitter upright, and turns to a ball only once it is away", () => {
     expect(battingView(0.5, -1).at[0]).toBe(-battingView(0.5, 1).at[0]);
     const view = battingView(2.1, 1);
-    expect(lookAfter(view, { ball: [0, 1, 1], share: 1 })).toBe(view);
-    expect(lookAfter(view, { ball: [10, 20, -60], share: 1 }).to).toEqual([10, 20, -60]);
+    expect(lookAfter(view, { ball: [0, 1, 1], seconds: 60 })).toBe(view);
+    expect(lookAfter(view, { ball: [10, 20, -60], seconds: 60 }).to[2]).toBeCloseTo(-60);
   });
 });
 

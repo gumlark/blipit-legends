@@ -117,6 +117,21 @@ const RECIPES: Record<SoundId, Recipe> = {
     addModes(out, rate, { at: 0, modes: vary(HANDLE, noise).slice(1), gain: 0.5 });
     return finish(out, rate, 0.5);
   },
+  /** Only air. It is loudest as the barrel comes round, a moment after the bat starts. */
+  bat_miss: (rate, noise) => {
+    const out = silence(0.32, rate);
+    const swish = { at: 0, attack: 0.07, decay: 0.16 };
+    addNoise(out, rate, noise, { ...swish, low: 250, high: 1100, gain: 0.8 });
+    addNoise(out, rate, noise, {
+      ...swish,
+      at: 0.02,
+      attack: 0.05,
+      low: 900,
+      high: 3200,
+      gain: 0.5,
+    });
+    return finish(out, rate, 0.6);
+  },
   glove_pop: (rate, noise) => {
     const out = silence(0.3, rate);
     addNoise(out, rate, noise, {

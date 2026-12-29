@@ -11,6 +11,8 @@ import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 interface Props {
   /** What this player does, such as "Batter". */
   role: "Batter" | "Pitcher";
+  /** What the choice of a team means here. */
+  teamLabel: string;
   teams: readonly TeamWithRoster[];
   team: TeamWithRoster;
   players: readonly TeamPlayer[];
@@ -26,12 +28,12 @@ const describe = (role: Props["role"], { name, position, handedness }: TeamPlaye
 };
 
 const PlayerPicker: React.FunctionComponent<Props> = (props) => {
-  const { role, teams, team, players, playerId, onTeam, onPlayer } = props;
+  const { role, teamLabel, teams, team, players, playerId, onTeam, onPlayer } = props;
   const id = React.useId();
   const word = role.toLowerCase();
   return (
     <Club $stripe={teamColorsOf(team).primary}>
-      <FieldLabel htmlFor={`${id}-team`}>{role}&apos;s team</FieldLabel>
+      <FieldLabel htmlFor={`${id}-team`}>{teamLabel}</FieldLabel>
       <TeamLogo team={team} size={64} />
       <Select
         id={`${id}-team`}

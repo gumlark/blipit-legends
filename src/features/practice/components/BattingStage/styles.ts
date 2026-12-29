@@ -22,15 +22,6 @@ export const Stage = styled.section`
   }
 `;
 
-/** Moved from script on every picture, so that it stays where the plate is. */
-export const Zone = styled.div`
-  position: absolute;
-  inset: 0 auto auto 0;
-  border: 2px solid ${({ theme }) => theme.colors.brandCream};
-  opacity: 0.75;
-  pointer-events: none;
-`;
-
 const EDGE = "max(12px, env(safe-area-inset-left), env(safe-area-inset-right))";
 
 export const TopBar = styled.div`
@@ -123,7 +114,7 @@ export const Heights = styled.div`
 
 export const Choice = styled.button`
   padding: ${({ theme }) => theme.spacing.xs};
-  background: ${({ theme }) => theme.colors.overlayDark};
+  background: color-mix(in srgb, ${({ theme }) => theme.colors.bgVoid} 55%, transparent);
   color: ${({ theme }) => theme.colors.textBody};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   border-radius: ${({ theme }) => theme.radii.card};
@@ -142,20 +133,22 @@ export const Choice = styled.button`
   }
 `;
 
+/** The picture shows through. Its colors change at once: fading over 3D made pictures drop. */
 export const SwingButton = styled.button`
-  width: 124px;
-  height: 124px;
-  background: ${({ theme }) => theme.colors.btnActionBg};
-  color: ${({ theme }) => theme.colors.textPrimary};
+  width: 104px;
+  height: 104px;
+  background: color-mix(in srgb, ${({ theme }) => theme.colors.bgVoid} 38%, transparent);
+  color: ${({ theme }) => theme.colors.brandCream};
   border: 3px solid ${({ theme }) => theme.colors.brandCream};
   border-radius: ${({ theme }) => theme.radii.full};
-  font: 700 ${({ theme }) => theme.fontSizes.h1} ${({ theme }) => theme.fonts.heading};
-  opacity: 0.92;
+  box-shadow: 0 0 0 1px ${({ theme }) => theme.colors.bgVoid};
+  font: 700 ${({ theme }) => theme.fontSizes.h2} ${({ theme }) => theme.fonts.heading};
+  text-shadow: 0 1px 4px ${({ theme }) => theme.colors.bgVoid};
   cursor: pointer;
   touch-action: none;
 
   &:active {
-    transform: scale(0.95);
+    background: ${({ theme }) => theme.colors.btnActionBg};
   }
 
   &:focus-visible {
@@ -262,4 +255,11 @@ export const Paused = styled.div`
   gap: ${({ theme }) => theme.spacing.md};
   background: ${({ theme }) => theme.colors.overlayMedDark};
   font: 700 ${({ theme }) => theme.fontSizes.h1} ${({ theme }) => theme.fonts.heading};
+`;
+
+export const Switches = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing.sm};
 `;

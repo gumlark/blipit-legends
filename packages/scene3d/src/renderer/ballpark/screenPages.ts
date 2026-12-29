@@ -1,6 +1,6 @@
 import { drawCommercial, drawShow } from "../../bigscreen";
 import { inkOn } from "../ink";
-import type { BoardWeather, ScoreboardFeed, TeamLook } from "../types";
+import type { BoardWeather, PracticeBoard, ScoreboardFeed, TeamLook } from "../types";
 import { shade } from "./bowl";
 import type { Page, Shout } from "./screenShow";
 
@@ -157,6 +157,33 @@ const welcomePage = (g: Ink, { feed, teams, park }: PageContext): void => {
   });
 };
 
+/** Practice has a team and its numbers, and nothing of a game. */
+const practicePage = (g: Ink, { teams }: PageContext, { title, big, small }: PracticeBoard) => {
+  const [, home] = teams;
+  backdrop(g, home.primary, 0, SCREEN.width);
+  g.fillStyle = home.secondary;
+  g.fillRect(0, 118, SCREEN.width, 8);
+  write(g, nameOf(home), 40, 62, { size: 60, room: 440 });
+  write(g, title.toUpperCase(), 984, 62, { size: 44, room: 470, align: "right", color: "#ffe08a" });
+  const head = { size: 40, align: "center", color: "#d7dcd9", weight: 700 } as const;
+  write(g, big.label.toUpperCase(), 512, 186, { ...head, room: 940 });
+  write(g, big.value.toUpperCase(), 512, 320, { size: 190, room: 940, align: "center" });
+  if (small) write(g, small.toUpperCase(), 512, 474, { ...head, size: 60, room: 940, color: "#ffe08a" }); // prettier-ignore
+};
+
+const nameOf = ({ logo, abbreviation }: TeamLook): string =>
+  (logo?.name.trim() || abbreviation).toUpperCase();
+
+/** The strip under the screen: up to four numbers side by side. */
+const practiceStrip = (g: Ink, { totals }: PracticeBoard): void => {
+  const each = STRIP.width / Math.max(1, totals.length);
+  totals.forEach(({ label, value }, i) => {
+    const x = each * (i + 0.5);
+    write(g, label.toUpperCase(), x, 36, { size: 28, room: each - 20, align: "center", color: "#8fa79b", weight: 700 }); // prettier-ignore
+    write(g, value.toUpperCase(), x, 92, { size: 62, room: each - 20, align: "center", color: "#ffe08a" }); // prettier-ignore
+  });
+};
+
 /** Slanted bars sweeping across, behind words that beat. */
 const party = (g: Ink, { teams, t }: PageContext, lines: readonly string[], beat: number): void => {
   const [, home] = teams;
@@ -217,6 +244,7 @@ export const isLively = (page: Page): boolean =>
   ["shout", "noise", "show", "commercial"].includes(page.kind);
 
 export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
+  if (context.feed.practice) return practicePage(g, context, context.feed.practice);
   switch (page.kind) {
     case "welcome":
       return welcomePage(g, context);
@@ -276,6 +304,7 @@ export const drawStrip = (g: Ink, feed: ScoreboardFeed, teams: Teams, between: b
   const { stats, inning, half } = feed;
   g.fillStyle = "#07100d";
   g.fillRect(0, 0, STRIP.width, STRIP.height);
+  if (feed.practice) return practiceStrip(g, feed.practice);
   const first = Math.max(1, inning - INNINGS + 1);
   const column = (i: number): number => 200 + i * 48;
   const head = { size: 26, color: "#8fa79b", align: "center", weight: 700 } as const;

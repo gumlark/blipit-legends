@@ -35,7 +35,10 @@ const scene = {
   render: vi.fn(),
   resize: vi.fn(),
   setUpPractice: vi.fn(),
-  whereIs: ([x, y]: number[]) => [0.5 + x! / 4, 1 - y! / 4],
+  setScoreboard: vi.fn(),
+  markPractice: vi.fn(),
+  helpHitter: vi.fn((_: unknown) => {}),
+  pushNet: vi.fn(),
 };
 const teams = [
   makeTeam({ id: "ct_a", name: "Aces", city: "Alden", roster: rosterOf("ct_a") }),
@@ -93,12 +96,12 @@ describe("choosing the players", () => {
     open();
     const batters = screen.getByTestId<HTMLSelectElement>("practice-batter");
     fireEvent.change(batters, { target: { value: batters.options[3]!.value } });
-    fireEvent.change(screen.getByTestId("practice-pitcher-team"), { target: { value: "ct_a" } });
+    fireEvent.change(screen.getByTestId("practice-pitcher-team"), { target: { value: "ct_b" } });
     const { picked } = JSON.parse(localStorage.getItem("battingPractice")!);
     expect(picked).toMatchObject({
-      battingId: "ct_a",
+      teamId: "ct_a",
       batterId: batters.options[3]!.value,
-      pitchingId: "ct_a",
+      pitcherTeamId: "ct_b",
     });
   });
 
@@ -136,7 +139,7 @@ describe("batting", () => {
     fireEvent.pointerDown(screen.getByTestId("swing-button"), { button: 0, pointerType: "touch" });
     play(0.6);
     expect(tally()).toMatch(/of 1 hit/);
-    expect(screen.getByTestId("practice-result")).toHaveTextContent(/early|late|on time/i);
+    expect(screen.getByTestId("practice-result")).toHaveTextContent(/early|late|perfect|feet/i);
     expect(sendEvent).toHaveBeenCalledWith("practice_controls", {
       ...{ mode: "batting", control: "touch", side: "right" },
     });
@@ -185,6 +188,28 @@ describe("batting", () => {
     expect(choices.getByRole("button", { name: "Lift" })).toHaveAttribute("aria-pressed", "true");
     play(3);
     expect(tally()).toMatch(/0 of 0/);
+  });
+
+  it("turns the timing help and the strike zone box off, and remembers it", async () => {
+    await start();
+    play(0.2);
+    expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: true }]);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    for (const name of [/Strike zone box/, /Timing help/])
+      fireEvent.click(screen.getByRole("switch", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    play(2.4);
+    expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: false, ahead: null }]);
+    expect(JSON.parse(localStorage.getItem("battingPractice")!)).toMatchObject({
+      ...{ box: false, timing: false },
+    });
+  });
+
+  it("puts practice on the scoreboard and nothing of a game", async () => {
+    await start();
+    expect(scene.setScoreboard).toHaveBeenCalledWith(
+      expect.objectContaining({ practice: expect.objectContaining({ title: "Batting practice" }) }),
+    );
   });
 
   it("reports what was played on the way back to the players", async () => {

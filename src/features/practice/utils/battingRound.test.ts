@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
+import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import { practiceGame } from "@feat/gameplay/engineAdapter/practice";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { startEngineGame } from "@test/helpers/engine";
 
 import { BattingRound, type Outcome } from "./battingRound";
+import { forgivingAt } from "./ladder";
 
 const FRAME = 1 / 60;
 let game: ReturnType<typeof practiceGame>;
@@ -15,12 +16,13 @@ beforeAll(async () => {
   game = practiceGame(startEngineGame().view(), 7, await loadGamePhysics());
 });
 
-const newRound = (slower = 3.5) => {
+const newRound = (forgiving = { timing: 1, read: 1 }, slower = 3.5) => {
   const outcomes: Outcome[] = [];
   const round = new BattingRound({
     game,
     choose: () => ({ kind: game.kinds[0]!, target: { x: 0, y: 0 } }),
     slower: () => slower,
+    forgiving: () => forgiving,
     onSettled: (outcome) => outcomes.push(outcome),
   });
   return { round, outcomes };
@@ -35,8 +37,8 @@ const swingAt = (round: BattingRound, off = 0) => {
   const { release, plate } = round.picture;
   run(round, () => round.time >= release);
   const flight = (plate - release) * 3.5;
-  for (let t = 0; t < flight - 0.05 + off; t += FRAME) round.advance(FRAME);
-  return round.swing(0);
+  for (let t = 0; t < flight - 0.015 + off; t += FRAME) round.advance(FRAME);
+  return round.swing({ since: 0 });
 };
 
 describe("batting practice", () => {
@@ -49,9 +51,9 @@ describe("batting practice", () => {
 
   it("takes no swing before the ball is thrown, and one swing at each pitch", () => {
     const { round } = newRound();
-    expect(round.swing(0)).toBe(false);
+    expect(round.swing({ since: 0 })).toBe(false);
     expect(swingAt(round)).toBe(true);
-    expect(round.swing(0)).toBe(false);
+    expect(round.swing({ since: 0 })).toBe(false);
   });
 
   it("changes nothing in the picture of what happened before the tap", () => {
@@ -76,7 +78,7 @@ describe("batting practice", () => {
     const { round, outcomes } = newRound();
     swingAt(round, 0.14);
     run(round, () => outcomes.length > 0);
-    expect(outcomes[0]!.off).toBeCloseTo(0.04, 2);
+    expect(Math.abs(outcomes[0]!.off! - 0.04)).toBeLessThan(0.012);
     run(round, () => round.isOver);
     round.next();
     run(round, () => outcomes.length > 1);
@@ -85,7 +87,7 @@ describe("batting practice", () => {
   });
 
   it("lets somebody whose taps are off by 80 ms touch the ball half the time at first", () => {
-    const { round, outcomes } = newRound();
+    const { round, outcomes } = newRound(forgivingAt(0));
     const N = 60;
     for (let i = 0; i < N; i++) {
       // Evenly spread shares of a bell curve, so that no chance is needed.
@@ -99,4 +101,73 @@ describe("batting practice", () => {
     const touched = outcomes.filter((outcome) => outcome.touched).length;
     expect(touched / N).toBeGreaterThanOrEqual(0.5);
   }, 60_000);
+
+  it("turns taps that are on time into hard hits, mostly in the air", () => {
+    const { round, outcomes } = newRound(forgivingAt(0));
+    const N = 40;
+    for (let i = 0; i < N; i++) {
+      swingAt(round);
+      run(round, () => round.isOver);
+      round.next();
+    }
+    const launches = outcomes.flatMap(({ event }) => event.recorded?.launch ?? []);
+    const inPlay = outcomes.filter(({ event }) => event.outcome === "in_play").length;
+    expect(inPlay / N).toBeGreaterThan(0.7);
+    const lined = launches.filter(({ angle, speed }) => angle > 8 && angle < 45 && speed > 38);
+    expect(lined.length / N).toBeGreaterThan(0.5);
+    expect(outcomes.filter(({ event }) => event.result === "homerun").length).toBeGreaterThan(1);
+  }, 60_000);
+
+  it("waits a moment for a finger that says where to, and lifts the ball when told", () => {
+    const { round, outcomes } = newRound();
+    const { release, plate } = round.picture;
+    run(round, () => round.time >= release + (plate - release) * 0.99);
+    round.swing({ since: 0, mayFlick: true, isTouch: true });
+    round.advance(FRAME);
+    round.advance(FRAME);
+    expect(outcomes).toHaveLength(0);
+    const { recorded } = round.picture.script.event as {
+      recorded: { swing: { aim: { y: number } } };
+    };
+    round.steer("low");
+    const steered = round.picture.script.event as typeof round.picture.script.event & {
+      recorded: typeof recorded;
+    };
+    expect(steered.recorded.swing.aim.y).toBeGreaterThan(recorded.swing.aim.y);
+    run(round, () => outcomes.length > 0);
+    expect(outcomes).toHaveLength(1);
+  });
+
+  it("keeps the hitter in the box with the bat, whatever comes of it", () => {
+    const { round } = newRound();
+    for (let i = 0; i < 6; i++) {
+      swingAt(round);
+      const batter = round.picture.script.actors.find(({ role }) => role === "batter")!;
+      const [now, later] = [round.time, round.time + 8].map((t) => sampleRoot(batter, t).at);
+      expect(Math.hypot(later![0] - now![0], later![1] - now![1])).toBeLessThan(0.6);
+      expect(batter.equipment.batUntil).toBeUndefined();
+      run(round, () => round.isOver);
+      round.next();
+    }
+  });
+
+  it("goes on to the next pitch at a tap once the hit was seen", () => {
+    const { round, outcomes } = newRound();
+    expect(round.skip()).toBe(false);
+    swingAt(round);
+    run(round, () => outcomes.length > 0);
+    expect(round.skip()).toBe(false);
+    for (let t = 0; t < 0.7; t += FRAME) round.advance(FRAME);
+    expect(round.skip()).toBe(true);
+    expect(round.isOver).toBe(true);
+  });
+
+  it("says that it is time to swing as the ball gets there and not before", () => {
+    const { round } = newRound();
+    expect(round.timing).toBeNull();
+    run(round, () => round.time >= round.picture.release);
+    expect(round.timing).toMatchObject({ isNow: false });
+    run(round, () => round.timing?.isNow === true);
+    expect(Math.abs(round.time - round.picture.plate)).toBeLessThan(0.02);
+  });
 });

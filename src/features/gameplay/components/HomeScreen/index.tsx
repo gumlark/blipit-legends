@@ -8,7 +8,6 @@ import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import { HomeHero, StudioFooter } from "@gumlark/blipit-components/game/Home/index";
 import Icon from "@shared/components/Icon";
 import { Shortcut } from "@shared/components/TitleScreen";
-import { Shortcuts } from "@shared/components/TitleScreen/styles";
 import UpdateButton from "@shared/components/UpdateButton";
 import { sendEvent } from "@shared/utils/analytics";
 import { runningVersion } from "@shared/utils/release";
@@ -17,7 +16,7 @@ import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 import GamesInProgress, { type ResumeProps } from "./GamesInProgress";
 import LeagueBox, { type LeagueBoxProps } from "./LeagueBox";
 import ProgressReminder from "./ProgressReminder";
-import { HomeContainer } from "./styles";
+import { HomeContainer, Shortcuts } from "./styles";
 
 type Props = LeagueBoxProps &
   ResumeProps & {

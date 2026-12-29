@@ -32,3 +32,19 @@ export const speedOf = (level: number): Speed => {
   if (slower === 1) return "real";
   return slower > 2.2 ? "slow" : slower > 1.4 ? "medium" : "fast";
 };
+
+/** Seconds, in a real game's time, by which a swing may be early or late and still hit the ball hard. */
+export const ON_TIME = 0.006;
+
+export interface Forgiving {
+  /** What a swing's error in time is multiplied with. */
+  timing: number;
+  /** How much of the hitter's own misjudging of the pitch goes into the swing. */
+  read: number;
+}
+
+/** The slower the pitches, the more the bat makes up for. At a real game's speed it is a real swing. */
+export const forgivingAt = (level: number): Forgiving => {
+  const up = clampLevel(level) / (SLOWER.length - 1);
+  return { timing: 0.3 + 0.7 * up, read: 0.5 * up };
+};

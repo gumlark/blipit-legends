@@ -35,15 +35,11 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   }, [identity, settings]);
   React.useEffect(() => audio.current?.setPaused(paused), [identity, paused]);
 
-  /** Plays what is heard between two moments. Nobody catches, so no mitt pops at the plate. */
-  return React.useCallback(
-    (script: PlayScript, { from, to, plate }: { from: number; to: number; plate: number }) => {
-      for (const cue of script.cues) {
-        if (cue.kind !== "sound" || cue.t <= from || cue.t > to) continue;
-        const inMitt = cue.sound.startsWith("glove") && cue.t < plate + 0.5;
-        if (!inMitt) audio.current?.playSound(cue.sound, cue.at, cue.gain);
-      }
-    },
-    [],
-  );
+  /** Plays what is heard between two moments. */
+  return React.useCallback((script: PlayScript, { from, to }: { from: number; to: number }) => {
+    for (const cue of script.cues) {
+      if (cue.kind === "sound" && cue.t > from && cue.t <= to)
+        audio.current?.playSound(cue.sound, cue.at, cue.gain);
+    }
+  }, []);
 };
