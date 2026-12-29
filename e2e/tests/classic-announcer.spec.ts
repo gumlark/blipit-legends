@@ -1,6 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { openClassicPanel, startGameViaPlayBall, waitForLogLines } from "../utils/helpers";
+import {
+  openClassicPanel,
+  openSettingsPage,
+  startGameViaPlayBall,
+  waitForLogLines,
+} from "../utils/helpers";
 import { installVoices, spokenLines } from "../utils/helpers.voices";
 
 /** The shared Radio booth on the overhead field, without loading the TV picture. */
@@ -19,6 +24,7 @@ const start = async (page: Page, { recordings = true } = {}) => {
 };
 const turnOn = async (page: Page) => {
   await openClassicPanel(page, "Broadcast settings");
+  await openSettingsPage(page, "Volumes");
   const mixer = page.getByTestId("broadcast-settings");
   await mixer.getByRole("button", { name: "Unmute announcements and PA" }).click();
   await expect(mixer.getByRole("button", { name: "Mute commentary" })).toHaveAttribute(
@@ -42,6 +48,7 @@ test.describe("Radio announcers on the field", { tag: "@desktop-only" }, () => {
       .poll(async () => (await voices(page)).length, { timeout: 40_000 })
       .toBeGreaterThan(5);
     await openClassicPanel(page, "Broadcast settings");
+    await openSettingsPage(page, "Volumes");
     const mute = page.getByRole("button", { name: "Mute commentary" });
     await mute.click();
     await expect(mute).toHaveAttribute("aria-pressed", "true");

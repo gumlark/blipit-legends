@@ -241,9 +241,27 @@ export const Panel = styled.section<{ $yields: boolean; $low: boolean }>`
   ${cq.phone} {
     display: ${({ $yields }) => ($yields ? "none" : "block")};
   }
+  /* On an upright phone, at the bottom of the window and over the page (see useSheet.ts). */
+  &:popover-open {
+    position: fixed;
+    inset: auto 0 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    max-height: 75dvh;
+    margin: 0;
+    padding-bottom: max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: ${({ theme }) => theme.radii.xl} ${({ theme }) => theme.radii.xl} 0 0;
+    text-align: left;
+  }
 `;
 
-export const PanelHeader = styled.header`
+/** In the settings it stays in sight, and the way out and the way back with it. */
+export const PanelHeader = styled.header<{ $stays: boolean }>`
+  position: ${({ $stays }) => ($stays ? "sticky" : "static")};
+  z-index: 1;
+  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -252,7 +270,12 @@ export const PanelHeader = styled.header`
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.xs} 0
     ${({ theme }) => theme.spacing.md};
 
+  /* The arrow is drawn in the middle of its button, so this lines it up with the rows. */
+  [data-back] {
+    margin-left: -${({ theme }) => theme.spacing.md};
+  }
   h2 {
+    flex: 1;
     margin: 0;
     font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
   }

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import {
   importDecision,
   openClassicPanel,
+  openSettingsPage,
   parkGeometry,
   pauseGame,
   preferClassic,
@@ -105,6 +106,7 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     const duringCall = await geometry();
     await toolbar.getByRole("button", { name: /^pause/i }).press("Enter");
     await toolbar.getByRole("button", { name: "Broadcast settings" }).tap();
+    await openSettingsPage(page, "Captions and voices");
     await page.getByRole("checkbox", { name: "Captions", exact: true }).uncheck();
     await page.getByRole("button", { name: "Close broadcast settings" }).tap();
     await expect(caption).toBeHidden();

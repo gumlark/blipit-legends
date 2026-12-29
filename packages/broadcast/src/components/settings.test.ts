@@ -148,6 +148,37 @@ describe("broadcast settings", () => {
     const seat = { ...radio, commentary: "radio" as const, watching: "seat" as const };
     expect(goesOnUnseen(seat, "neural")).toBe(false);
   });
+
+  it("turns all sound down without switching any channel or announcer off", () => {
+    const half = { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.5 };
+    expect(effectiveVolume(half, "crowd")).toBeCloseTo(0.35);
+    const off = { ...half, soundOff: true };
+    expect(effectiveVolume(off, "booth")).toBe(0);
+    expect(announcerChoice(off)).toBe("television");
+    expect(goesOnUnseen({ ...off, watching: "radio" }, "recorded")).toBe(false);
+  });
+
+  it("starts older settings at full sound, and invalid ones too", () => {
+    for (const saved of [{}, { sound: 7, soundOff: "yes" }])
+      expect(sanitizeBroadcastSettings(saved)).toMatchObject({ sound: 1, soundOff: false });
+    expect(sanitizeBroadcastSettings({ sound: 0.2, soundOff: true })).toMatchObject({
+      sound: 0.2,
+      soundOff: true,
+    });
+  });
+
+  it("keeps a viewer's own mute through a seat, and lifts the seat's own quiet", () => {
+    const there = (from: BroadcastSettings) => ({ ...from, ...chooseWatching(from, "seat") });
+    const back = (from: BroadcastSettings) => ({ ...from, ...chooseWatching(from, "tv") });
+    const muted = {
+      ...DEFAULT_BROADCAST_SETTINGS,
+      muted: { ...DEFAULT_BROADCAST_SETTINGS.muted, booth: true },
+    };
+    expect(announcerChoice(there(muted))).toBe("off");
+    expect(announcerChoice(back(there(muted)))).toBe("off");
+    expect(announcerChoice(there(DEFAULT_BROADCAST_SETTINGS))).toBe("off");
+    expect(announcerChoice(back(there(DEFAULT_BROADCAST_SETTINGS)))).toBe("television");
+  });
 });
 
 describe("picture and booth preferences", () => {

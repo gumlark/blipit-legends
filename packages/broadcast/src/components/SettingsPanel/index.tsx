@@ -7,17 +7,19 @@ import type { AlertControls, PictureControls, RadioMutes, VoiceControls } from "
 import QualityField from "../QualityField";
 import type { BroadcastSettings, Watching } from "../settings";
 import {
-  CAMERA_OPTIONS,
   CAPTION_SIZES,
   CHANNELS,
-  effectiveVolume,
+  channelVolume,
+  labelOf,
   MOTION_OPTIONS,
+  overallVolume,
   PACING_OPTIONS,
+  QUALITY_OPTIONS,
 } from "../settings";
 import { BoothCaption, IconButton, SelectBox } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
 import { Note } from "../VoicePackSection/styles";
-import { Channel, Check, Field, Group, GroupTitle, Keys } from "./styles";
+import { Channel, Check, Field, Keys, PageRow, Pages } from "./styles";
 
 const SHORTCUT_HELP = [
   ["K", "Pause or play"],
@@ -48,9 +50,22 @@ type Props = {
   voice: VoiceControls;
   /** Shortcuts are only worth mentioning to someone who can press a key. */
   hasKeyboard: boolean;
+  /** Null on the first page. */
+  page: SettingsPage | null;
+  onPage: (page: SettingsPage) => void;
 };
 
-type ChoiceKey = "pacing" | "camera" | "captionSize" | "motion";
+export type SettingsPage = "captions" | "volumes" | "picture" | "motion";
+
+/** Titles of the second pages, and their rows on the first. */
+export const settingsPages = (hasKeyboard: boolean): Record<SettingsPage, string> => ({
+  captions: "Captions and voices",
+  volumes: "Volumes",
+  picture: "Picture quality",
+  motion: hasKeyboard ? "Motion and shortcuts" : "Motion",
+});
+
+type ChoiceKey = "pacing" | "captionSize" | "motion";
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
   field = false,
@@ -61,6 +76,8 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   radioMutes,
   voice,
   hasKeyboard,
+  page,
+  onPage,
 }) => {
   const motionHint = React.useId();
   const announcements = radioMutes?.announcements;
@@ -86,7 +103,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       </SelectBox>
     </Field>
   );
-  const toggle = (key: "captions" | "shortcuts" | "replays", label: string) => (
+  const toggle = (key: "captions" | "shortcuts", label: string) => (
     <Check>
       {label}
       <input
@@ -97,47 +114,22 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
     </Check>
   );
 
-  return (
-    <div data-testid="broadcast-settings">
-      <Group>
-        <GroupTitle>Commentary</GroupTitle>
-        {announcements ? (
-          <Note>Unmute Commentary under Sound to restore announcements and PA.</Note>
-        ) : (
-          <AnnouncerField settings={settings} onChange={onChange} />
-        )}
+  if (page === "captions")
+    return (
+      <div data-testid="broadcast-settings">
         {toggle("captions", "Captions")}
         {choice("captionSize", "Caption size", CAPTION_SIZES)}
         <BoothCaption $larger={settings.captionSize === "larger"}>
           <strong>Sample call</strong>Two outs. Runner on second.
         </BoothCaption>
         <VoicePackSection
-          voice={{ ...voice, muted: !!announcements || effectiveVolume(settings, "booth") === 0 }}
+          voice={{ ...voice, muted: !!announcements || channelVolume(settings, "booth") === 0 }}
         />
-      </Group>
-      <Group>
-        <GroupTitle>Broadcast</GroupTitle>
-        {choice("pacing", "Speed", PACING_OPTIONS)}
-        {choice("motion", "Motion", MOTION_OPTIONS)}
-        <Note id={motionHint}>Choose Reduce for steadier cameras and fewer animated effects.</Note>
-        {settings.watching === "tv" && choice("camera", "Camera", CAMERA_OPTIONS)}
-        {settings.watching === "tv" && toggle("replays", "Show replays automatically")}
-        {hasKeyboard && (
-          <>
-            {toggle("shortcuts", "Keyboard shortcuts")}
-            <Keys>
-              {shortcutHelp(settings.watching, field).map(([key, action]) => (
-                <div key={key}>
-                  <dt>{key}</dt>
-                  <dd>{action}</dd>
-                </div>
-              ))}
-            </Keys>
-          </>
-        )}
-      </Group>
-      <Group>
-        <GroupTitle>Sound</GroupTitle>
+      </div>
+    );
+  if (page === "volumes")
+    return (
+      <div data-testid="broadcast-settings">
         {silent && <Note>Unmute Commentary or Stadium music to hear the crowd and field.</Note>}
         {CHANNELS.map(({ value: channel, label }) => {
           const restore =
@@ -203,14 +195,91 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
             <Icon name={alerts.volume === 0 ? "mute" : "sound"} />
           </IconButton>
         </Channel>
-      </Group>
-      {picture && (
-        <Group>
-          <GroupTitle>Picture</GroupTitle>
-          <QualityField settings={settings} picture={picture} onChange={onChange} />
-          <OfflineSection />
-        </Group>
+      </div>
+    );
+  if (page === "picture" && picture)
+    return (
+      <div data-testid="broadcast-settings">
+        <QualityField settings={settings} picture={picture} onChange={onChange} />
+        <OfflineSection />
+      </div>
+    );
+  if (page === "motion")
+    return (
+      <div data-testid="broadcast-settings">
+        {choice("motion", "Motion", MOTION_OPTIONS)}
+        <Note id={motionHint}>Choose Reduce for steadier cameras and fewer animated effects.</Note>
+        {hasKeyboard && (
+          <>
+            {toggle("shortcuts", "Keyboard shortcuts")}
+            <Keys>
+              {shortcutHelp(settings.watching, field).map(([key, action]) => (
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </Keys>
+          </>
+        )}
+      </div>
+    );
+
+  const overall = overallVolume(settings);
+  const quiet =
+    alerts.volume === 0 || CHANNELS.some(({ value }) => channelVolume(settings, value) === 0);
+  const now: Record<SettingsPage, string> = {
+    captions: settings.captions ? `On, ${settings.captionSize} size` : "Off",
+    volumes: quiet ? "Some are off" : "Crowd, music and more",
+    picture: `${labelOf(QUALITY_OPTIONS, settings.quality)}, ${settings.renderScale}%`,
+    motion: labelOf(MOTION_OPTIONS, settings.motion),
+  };
+  const titles = settingsPages(hasKeyboard);
+  const pages = (["captions", "volumes", "picture", "motion"] as const).filter(
+    (name) => name !== "picture" || picture,
+  );
+  return (
+    <div data-testid="broadcast-settings">
+      <Channel>
+        <span>Sound</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={Math.round(overall * 100)}
+          onChange={(e) => onChange({ sound: Number(e.target.value) / 100, soundOff: false })}
+          aria-label="Sound volume"
+        />
+        <IconButton
+          type="button"
+          aria-pressed={overall === 0}
+          aria-label="Mute all sound"
+          onClick={() =>
+            onChange(
+              overall === 0 ? { sound: settings.sound || 1, soundOff: false } : { soundOff: true },
+            )
+          }
+        >
+          <Icon name={overall === 0 ? "mute" : "sound"} />
+        </IconButton>
+      </Channel>
+      {choice("pacing", "Speed", PACING_OPTIONS)}
+      {announcements ? (
+        <Note>Unmute Commentary under Volumes to hear the announcers again.</Note>
+      ) : (
+        <AnnouncerField settings={settings} onChange={onChange} />
       )}
+      <Pages>
+        {pages.map((name) => (
+          <li key={name}>
+            <PageRow type="button" data-page={name} onClick={() => onPage(name)}>
+              <strong>{titles[name]}</strong>
+              <span>{now[name]}</span>
+            </PageRow>
+          </li>
+        ))}
+      </Pages>
     </div>
   );
 };

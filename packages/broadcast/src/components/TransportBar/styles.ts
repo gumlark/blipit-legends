@@ -53,16 +53,26 @@ export const ManagerLabel = styled.span`
   }
 `;
 
+/** Only where the bar has room for a second word beside the view buttons. */
+export const CameraLabel = styled(ManagerLabel)`
+  ${cq.unworded} {
+    display: none;
+  }
+`;
+
+/** Seven buttons fill the bar of an upright phone, so the word gives way first. */
 export const SkipLabel = styled.span`
   padding-right: ${({ theme }) => theme.spacing.sm};
   font-size: ${({ theme }) => theme.fontSizes.md};
   font-weight: 700;
   white-space: pre;
 
-  ${cq.slim} {
-    padding-right: 0;
+  ${cq.upright} {
     span {
       display: none;
     }
+  }
+  ${cq.slim} {
+    display: none;
   }
 `;

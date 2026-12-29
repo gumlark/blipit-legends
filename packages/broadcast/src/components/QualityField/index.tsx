@@ -47,7 +47,7 @@ const PictureField = styled(Field)`
   margin-bottom: ${({ theme }) => theme.spacing.sm};
 
   select {
-    flex: 1 1 11em;
+    flex: 0 1 12em;
     max-width: 100%;
     min-height: ${({ theme }) => theme.sizes.btnLg};
   }
@@ -88,10 +88,8 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         </SelectBox>
       </PictureField>
       <Note id={qualityHint}>
-        Low keeps things simple for older phones.{" "}
-        {offered.length === QUALITY_OPTIONS.length && "Ultra shows the most crowd detail. "}
-        Automatic picks a preset, learns from how smoothly it runs and adjusts resolution for
-        smoother play.
+        Automatic picks what runs smoothly on this device and adjusts as you play. Low suits older
+        phones.{offered.length === QUALITY_OPTIONS.length && " Ultra draws the fullest crowd."}
       </Note>
       <PictureField>
         3D resolution
@@ -113,9 +111,7 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         </SelectBox>
       </PictureField>
       <Note id={hint}>
-        100% uses the selected quality preset’s starting pixel dimensions. These can differ from
-        your screen’s native resolution. Lower the percentage for smoother motion or raise it for
-        sharper detail. Text stays sharp.
+        Lower runs smoother, higher looks sharper. Text stays sharp.
         {renderScale === 125 &&
           " The boost stops at 8.3 million pixels (4K), 3× pixel density or your device’s limit."}
       </Note>

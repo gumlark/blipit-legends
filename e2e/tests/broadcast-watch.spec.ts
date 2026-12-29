@@ -583,8 +583,10 @@ test(
     await press(page, "Close whose eyes");
     await expect(picture(page)).toHaveAttribute("aria-label", /somebody's eyes/);
 
-    await press(page, "More");
-    await page.getByRole("combobox", { name: "Watch from" }).selectOption("seat");
+    await press(page, "Camera");
+    const from = page.getByRole("group", { name: "Watch from" });
+    await expect(from.getByRole("button", { name: "A player", pressed: true })).toBeVisible();
+    await from.getByRole("button", { name: "A seat" }).dispatchEvent("click");
     await expect(page.getByTestId("seat-picker")).toBeVisible();
     await expect(picture(page)).toHaveAttribute("aria-label", /^Your view of the ballpark/);
     await expect(picture(page)).toHaveCSS("touch-action", "none");

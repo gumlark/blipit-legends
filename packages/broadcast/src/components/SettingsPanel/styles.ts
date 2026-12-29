@@ -1,27 +1,55 @@
 import styled from "styled-components";
 
-export const Group = styled.fieldset`
-  margin: 0;
-  padding: ${({ theme }) => theme.spacing.sm} 0;
-  border: 0;
-  min-width: 0;
+import { focusRing } from "../shared.styles";
 
-  & + & {
+export const Pages = styled.ul`
+  margin: ${({ theme }) => theme.spacing.xs} 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
     border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
   }
 `;
 
-export const GroupTitle = styled.legend`
-  float: left;
+/** Leads to a second page, and says what is chosen there. */
+export const PageRow = styled.button`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
   width: 100%;
-  padding: 0;
-  color: ${({ theme }) => theme.colors.textScoreHeader};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  padding: ${({ theme }) => theme.spacing.xs} 0;
+  background: transparent;
+  border: 0;
+  border-radius: ${({ theme }) => theme.radii.lg};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  font: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
-  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
 
-  & + * {
-    clear: both;
+  strong {
+    flex: 1 1 auto;
   }
+  span {
+    color: ${({ theme }) => theme.colors.textMuted};
+    text-align: right;
+  }
+  &::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: 0 ${({ theme }) => theme.spacing.xs};
+    border: solid ${({ theme }) => theme.colors.textScoreHeader};
+    border-width: 2px 2px 0 0;
+    rotate: 45deg;
+  }
+  &:hover {
+    background: ${({ theme }) => theme.colors.helpButtonBgHover};
+  }
+  ${focusRing}
 `;
 
 export const Field = styled.label`

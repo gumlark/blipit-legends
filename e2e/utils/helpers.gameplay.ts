@@ -86,6 +86,20 @@ export async function openClassicPanel(
   await expect(button).toHaveAttribute("aria-expanded", "true");
 }
 
+/** Goes on from the short first page of the broadcast settings to one of the pages behind it. */
+export async function openSettingsPage(
+  page: Page,
+  name: "Captions and voices" | "Volumes" | "Picture quality" | "Motion",
+): Promise<Locator> {
+  const panel = page.getByTestId("broadcast-settings");
+  const back = page.getByRole("button", { name: "Back to all settings" });
+  if (await back.isVisible()) await back.click();
+  // By keyboard it works the same while the game's controls fade out.
+  await panel.getByRole("button", { name: new RegExp(`^${name}`) }).press("Enter");
+  await expect(back).toBeFocused();
+  return panel;
+}
+
 /** The same settings select controls TV, Radio and the overhead field at every width. */
 export async function openBroadcastSpeed(page: Page): Promise<Locator> {
   await openClassicPanel(page, "Broadcast settings");

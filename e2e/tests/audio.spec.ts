@@ -20,6 +20,7 @@ import { expect, test } from "@playwright/test";
 import {
   openClassicPanel,
   openHeaderSettings,
+  openSettingsPage,
   resetAppState,
   startGameViaPlayBall,
 } from "../utils/helpers";
@@ -69,6 +70,7 @@ test.describe("Sound settings", () => {
     // The broadcast has a separate stadium mix. Neither its mute nor manager alerts
     // should change the saved master level.
     await openClassicPanel(page, "Broadcast settings");
+    await openSettingsPage(page, "Volumes");
     const mixer = page.getByTestId("broadcast-settings");
     const stadium = mixer.getByLabel("Stadium music volume");
     const alerts = mixer.getByLabel("Manager alerts volume");

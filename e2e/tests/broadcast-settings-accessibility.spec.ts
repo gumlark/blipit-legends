@@ -1,0 +1,124 @@
+import { expect, type Page, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+import { loadScenario, openIn } from "../utils/broadcastManager";
+import { SOFTWARE_3D } from "../utils/helpers";
+
+/** Settings and the camera menu for people who use a keyboard, a screen reader or zoom. */
+test.use({ launchOptions: SOFTWARE_3D });
+test.describe.configure({ timeout: 240_000 });
+
+const AXE = readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8");
+const QUIET = { state: { pendingDecision: null, baseLayout: [0, 0, 0], outs: 0 } };
+const PAGES = [/^Captions and voices/, /^Volumes/, /^Picture quality/, /^Motion/];
+
+type Axe = {
+  run: (
+    where: Element,
+    options: object,
+  ) => Promise<{ violations: { id: string; nodes: { html: string }[] }[] }>;
+};
+
+/** What the axe rules for WCAG 2.2 A and AA find wrong inside the open panel. */
+const wcagProblems = async (page: Page, name: string) => {
+  const panel = page.getByRole("region", { name, exact: true });
+  // Colors are measured once the sheet has come to rest.
+  await panel.evaluate((element) =>
+    Promise.all(element.getAnimations().map(({ finished }) => finished)),
+  );
+  await page.evaluate(AXE);
+  return panel.evaluate(async (element) => {
+    const { violations } = await (window as unknown as { axe: Axe }).axe.run(element, {
+      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
+    });
+    return violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(" ")}`);
+  });
+};
+
+/** Everything in the panel, by Tab: in sight, not under its title, and large enough to tap. */
+const walk = async (page: Page, name: string) => {
+  const panel = page.getByRole("region", { name, exact: true });
+  const count = await panel.evaluate(
+    (element) => element.querySelectorAll("button:enabled, input:enabled, select:enabled").length,
+  );
+  const wrong: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const problem = await panel.evaluate((element) => {
+      const focused = document.activeElement!;
+      const what = focused.getAttribute("aria-label") ?? focused.textContent?.slice(0, 40);
+      if (!element.contains(focused)) return `the focus left the panel for ${what}`;
+      const box = focused.getBoundingClientRect();
+      // A tap on the words of a checkbox counts too.
+      const target = (focused.closest("label") ?? focused).getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (!top || !(focused.contains(top) || top.contains(focused))) return `${what} is covered`;
+      if (Math.round(target.height) < 44) return `${what} is ${target.height} high`;
+      return null;
+    });
+    if (problem) wrong.push(problem);
+    await page.keyboard.press("Tab");
+  }
+  return wrong;
+};
+
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+for (const [screen, width, height] of [
+  ["a phone", 390, 844],
+  ["a phone at the smallest width", 320, 568],
+  ["a phone on its side", 740, 360],
+  ["a laptop", 1280, 800],
+  ["a laptop zoomed to 200%", 640, 400],
+] as const) {
+  test(`settings and cameras are accessible on ${screen}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openIn(page, "broadcast");
+    await loadScenario(page, QUIET);
+    await page.getByRole("button", { name: "Pause", exact: true }).press("Enter");
+
+    const gear = page.getByRole("button", { name: "Broadcast settings", exact: true });
+    await gear.press("Enter");
+    const close = page.getByRole("button", { name: "Close broadcast settings" });
+    await expect(close).toBeFocused();
+    expect(await wcagProblems(page, "Settings")).toEqual([]);
+    expect(await walk(page, "Settings")).toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    for (const name of PAGES) {
+      const row = page.getByTestId("broadcast-settings").getByRole("button", { name });
+      const title = (await row.locator("strong").textContent())!;
+      await row.press("Enter");
+      const back = page.getByRole("button", { name: "Back to all settings" });
+      await expect(back).toBeFocused();
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      expect(await wcagProblems(page, title), title).toEqual([]);
+      expect(await walk(page, title), title).toEqual([]);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await back.focus();
+      await page.keyboard.press("Escape");
+      await expect(row).toBeFocused();
+    }
+    await page.keyboard.press("Escape");
+    await expect(close).toBeHidden();
+    await expect(gear).toBeFocused();
+
+    const camera = page.getByRole("button", { name: "Camera", exact: true });
+    await camera.press("Enter");
+    await expect(page.getByRole("button", { name: "Close camera" })).toBeFocused();
+    expect(await wcagProblems(page, "Camera")).toEqual([]);
+    expect(await walk(page, "Camera")).toEqual([]);
+    const choices = page.getByRole("group", { name: "Camera" });
+    const behind = choices.getByRole("button", { pressed: false }).first();
+    await behind.focus();
+    const chosen = (await behind.textContent())!;
+    // Arrows leave a running game alone. Only a press changes the picture.
+    await page.keyboard.press("ArrowDown");
+    await expect(behind).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Enter");
+    await expect(choices.getByRole("button", { pressed: true })).toHaveText(chosen);
+    await page.keyboard.press("Escape");
+    await expect(camera).toBeFocused();
+  });
+}
