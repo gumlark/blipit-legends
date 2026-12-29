@@ -51,6 +51,8 @@ const broadcastFrame = css`
     overflow-y: auto;
     border: 0;
     padding: 0 0 ${({ theme }) => theme.sizes.bottomRoom};
+    /* Nothing covers the bottom here, so a control in sight keeps its place when it gets focus. */
+    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
 
     > ${Controls} {
       padding: ${({ theme }) => theme.spacing.xs}
