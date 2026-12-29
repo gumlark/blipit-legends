@@ -54,7 +54,8 @@ const showSection = async (page: Page, section: RosterSection): Promise<Locator>
   const step = page.getByTestId("team-step-players");
   await expect(step).toBeVisible({ timeout: 15_000 });
   if (!(await step.getAttribute("aria-current"))) await step.click();
-  await expect(step).toHaveAttribute("aria-current", /^(step|page)$/);
+  // Without a graphics card, drawing the player in 3D can hold up the page for five seconds.
+  await expect(step).toHaveAttribute("aria-current", /^(step|page)$/, { timeout: 15_000 });
 
   // Narrow screens keep just one of the three lists mounted.
   const list = page.getByTestId(`custom-team-${section}-section`);
