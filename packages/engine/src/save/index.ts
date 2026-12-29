@@ -152,7 +152,9 @@ const isFlight = ({ kind, speed, arrives, spot, seen, tracked, readTime }: Pitch
 const isSwing = (swing: SwingAnswer): boolean =>
   swing.swing === false ||
   swing.swing === "bunt" ||
-  (swing.swing === true && Number.isFinite(swing.at) && isSpot(swing.aim));
+  ((swing.swing === true || swing.swing === "check") &&
+    Number.isFinite(swing.at) &&
+    isSpot(swing.aim));
 
 const validSlide = (r: RunnerNow, tick: number): boolean => {
   if (r.sliding !== undefined && typeof r.sliding !== "boolean") return false;

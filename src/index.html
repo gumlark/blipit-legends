@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="blipit-commit" content="%VITE_BUILD_COMMIT%" />
+    <meta name="blipit-channel" content="%VITE_BUILD_CHANNEL%" />
+    <meta name="blipit-deployment" content="%VITE_BUILD_DEPLOYMENT%" />
+    <meta name="blipit-branch" content="%VITE_BUILD_BRANCH%" />
     <meta name="referrer" content="strict-origin" />
     <title>BlipIt Baseball Legends: Free Baseball Sim in Your Browser</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -148,6 +152,58 @@
       </ul>
       <p><a href="https://gumlark.com/?utm_source=blipit">A Gumlark game</a></p>
     </noscript>
+    <!-- Also used by index.tsx, for what can fail after it. The styles come with what didn't load. -->
+    <script>
+      function sayItCouldNotOpen() {
+        var game = document.getElementById("game");
+        var note = document.createElement("div");
+        note.setAttribute("role", "alert");
+        note.style.cssText =
+          "position:fixed;inset:0;padding:24px;background:#08221f;color:#fff;font:18px/1.5 system-ui,sans-serif";
+        note.textContent =
+          "Legends could not open. Check your connection and reload to try again. Your progress has not been cleared.";
+        var retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Reload";
+        retry.style.cssText =
+          "display:block;min-height:44px;margin-top:16px;padding:0 24px;border:0;border-radius:8px;background:#fff;color:#08221f;font:inherit";
+        retry.onclick = function () {
+          retry.disabled = true;
+          retry.textContent = "Reloading…";
+          // Safari remembers a file that failed and doesn't ask for it again on a plain reload.
+          var files = performance.getEntriesByType("resource").map(function (entry) {
+            return entry.name;
+          });
+          document.querySelectorAll("link[href], script[src]").forEach(function (tag) {
+            files.push(tag.href || tag.src);
+          });
+          var ours = Array.from(new Set(files)).filter(function (file) {
+            return file.indexOf(location.origin) === 0 && /\.(js|css)$/.test(file);
+          });
+          var asked = ours.map(function (file) {
+            return fetch(file, { cache: "reload" }).catch(function () {});
+          });
+          var longEnough = new Promise(function (done) {
+            setTimeout(done, 8000);
+          });
+          Promise.race([Promise.all(asked), longEnough]).then(function () {
+            location.reload();
+          });
+        };
+        note.append(retry);
+        game.replaceChildren(note);
+      }
+      addEventListener(
+        "error",
+        function (event) {
+          var file = event.target;
+          // A browser extension can add a module of its own, which says nothing about the game.
+          var isOurs = file && file.type === "module" && file.src.indexOf(location.origin) === 0;
+          if (isOurs && !document.getElementById("game").firstChild) sayItCouldNotOpen();
+        },
+        true,
+      );
+    </script>
     <script type="module" src="index.tsx"></script>
   </body>
 </html>

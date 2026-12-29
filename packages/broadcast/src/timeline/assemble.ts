@@ -3,6 +3,7 @@ import {
   distance,
   dugoutDoor,
   FIELDER_SPOTS,
+  FIRST,
   onDeckSpot,
   UMPIRE_SPOTS,
   yawToward,
@@ -190,8 +191,12 @@ interface Errand {
   lane?: readonly GroundPoint[];
 }
 
-/** Nobody marks a fielder's spot in the grass, but the pitcher and the catcher have theirs. */
-const roams = (role: ActorRole): boolean => /^(1B|2B|3B|SS|LF|CF|RF)$/.test(role);
+/**
+ * Nobody marks a fielder's spot in the grass, but the pitcher and the catcher have theirs, and
+ * a first baseman who holds a runner has the bag.
+ */
+const roams = ({ role, at }: CastMember): boolean =>
+  /^(1B|2B|3B|SS|LF|CF|RF)$/.test(role) && !(role === "1B" && distance(at, FIRST) < 1);
 
 /** Brings someone to a spot by a deadline at a believable speed, without ever jumping. */
 const bring = (
@@ -521,7 +526,7 @@ const secondsNeeded = (
   const arriving = cast.map((member) => {
     const { source, lane } = wayFrom(member);
     const metres = routeLength([source, ...lane, member.at]);
-    const stays = roams(member.role) && metres < CLOSE_ENOUGH;
+    const stays = roams(member) && metres < CLOSE_ENOUGH;
     const travel =
       member.role === "batter" && metres > 1
         ? walkUpSeconds(source, member, { lane: lane.length ? [source, ...lane] : [], swings })
@@ -834,7 +839,7 @@ export const assemble = (
       const errand = {
         deadline,
         others: runner ? [] : others,
-        near: roams(member.role) ? CLOSE_ENOUGH : undefined,
+        near: roams(member) ? CLOSE_ENOUGH : undefined,
         lane: still.slice(0, -1),
       };
       bring(actor, member, { ...errand, start });

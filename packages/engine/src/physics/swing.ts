@@ -10,6 +10,8 @@ import { outsideBy } from "./umpire";
 export type SwingResult =
   | { hit: "miss" }
   | { hit: "foul"; deflection?: Launch }
+  /** It only brushed the bat: a strike if the catcher holds it, and otherwise a foul. */
+  | { hit: "tip"; deflection: Launch }
   | { hit: "ball"; launch: Launch };
 
 /** `room` is how far off a swing may be and still touch the ball, `drive` metres a second. */
@@ -28,6 +30,8 @@ const EITHER = { room: 1, drive: 0 };
 
 /** How far off the bat may be, up or down and to the side, in zones, and in seconds. */
 const ROOM = { y: 0.525, x: 1.1, at: 0.04 };
+/** Up to here, in full misses, the bat still brushes the ball. */
+const TIP = 1.05;
 /** Degrees the ball turns for each second the bat is early or late. */
 const TURN = 4600;
 /** Share of its angle that a ball hit almost straight keeps; at the lines it keeps all of it. */
@@ -52,6 +56,10 @@ export interface SwingBy {
   protect: boolean;
 }
 
+/** How far around the bat comes before a batter who tries to hold up gets it stopped. */
+export const holdUp = (batter: Ratings, dice: Dice): number =>
+  keep(clamp(0.5 - batter.contact * 0.004 + dice.normal("reach") * 0.2, 0.05, 1), 3);
+
 /** Contact follows from when and where the bat came through, never from a hit-or-out roll. */
 export const swingAt = (
   flight: PitchFlight,
@@ -72,7 +80,13 @@ export const swingAt = (
   const beside = (swing.aim.x - flight.spot.x) / (ROOM.x * room);
   const off = late / (ROOM.at * room);
   // Put this way round, a number that isn't one is a miss and never a ball with no speed.
-  if (!(hypot(under, hypot(beside, off)) <= 1)) return { hit: "miss" };
+  const miss = hypot(under, hypot(beside, off));
+  if (!(miss <= TIP)) return { hit: "miss" };
+  if (miss > 1)
+    return {
+      hit: "tip",
+      deflection: { speed: keep(flight.speed * 0.8, 2), angle: -5, spray: 180 },
+    };
   // Only a piece of it.
   if (Math.abs(under) > 0.7) return { hit: "foul" };
 
@@ -118,7 +132,14 @@ export const buntAt = (flight: PitchFlight, batter: Ratings, dice: Dice): SwingR
   const reach = hypot(flight.spot.x, flight.spot.y);
   const roll = dice.chance("bunt") + Math.max(0, reach - 1) * 0.4 - batter.contact * 0.005;
   if (roll > 0.92) return { hit: "miss" };
-  if (roll > 0.68) return { hit: "foul" };
+  if (roll > 0.68) {
+    // Half of them come off the top of the bat and go back, the others trickle foul.
+    const speed = keep(9 + dice.chance("exit") * 6, 2);
+    const turn = (dice.chance("spray") - 0.5) * 60;
+    const back = roll > 0.8;
+    const spray = back ? 180 * Math.sign(turn || 1) - turn : turn + 50 * Math.sign(turn || 1);
+    return { hit: "foul", deflection: { speed, angle: back ? 40 : -15, spray: keep(spray, 2) } };
+  }
   return {
     hit: "ball",
     launch: {

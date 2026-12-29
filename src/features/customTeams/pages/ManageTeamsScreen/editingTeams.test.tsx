@@ -201,6 +201,26 @@ it("hides a team that has played, keeps it, and brings it back", async () => {
   expect(screen.getByRole("heading", { name: "Manage Teams" })).toHaveFocus();
 });
 
+it("takes a team off the page that was deleted in another tab when Hide is pressed", async () => {
+  const [otters] = [await makeTeam("Otters"), await makeTeam("Bears")];
+  const hide = vi
+    .spyOn(CustomTeamStore, "listTeamsWithHistory")
+    .mockResolvedValue(new Set([otters]));
+  onTestFinished(() => hide.mockRestore());
+  openAt("/teams");
+  const button = await screen.findByRole("button", { name: "Hide Otters" });
+  const db = await getDb();
+  const gone = vi.spyOn(CustomTeamStore, "setTeamHidden").mockImplementationOnce(async (id) => {
+    await db.teams.findOne(id).remove();
+    gone.mockRestore();
+    return CustomTeamStore.setTeamHidden(id, true);
+  });
+  fireEvent.click(button);
+  expect(await screen.findByText(/It may have been deleted in another tab/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Edit Bears" })).toHaveFocus());
+  expect(screen.queryByText("Otters")).toBeNull();
+});
+
 it("says that a hidden team has the name, and how to get it back", async () => {
   await CustomTeamStore.setTeamHidden(await makeTeam("Otters"), true);
   openAt(`/teams/${await makeTeam("Bears", true)}/edit?part=name`);

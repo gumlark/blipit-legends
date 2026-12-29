@@ -1,37 +1,20 @@
-import * as pitching from "@blipit/engine/physics/pitch";
-import { vi } from "vitest";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { type EngineGameFixture, startEngineGame } from "@test/helpers/engine";
+import type { EngineGameFixture } from "@test/helpers/engine";
 
-/** A throw over takes a turn without advancing the pitch number. Keep the live rules
- * and fail explicitly if the game ends before the requested delivery. */
-export const playThroughPitch = (game: EngineGameFixture, pitch: number) => {
-  for (let i = 0; i < 2000 && !game.view().gameOver; i++) {
-    if (game.session().running.game.now.pitchNo >= pitch) break;
-    game.pitch();
-  }
-  const reached = game.session().running.game.now.pitchNo;
-  if (reached !== pitch) throw Error(`Expected pitch ${pitch}, reached ${reached}`);
-  return game.events();
+type Events = ReturnType<EngineGameFixture["events"]>;
+
+const PLAYS = join(import.meta.dirname, "../plays");
+
+/** Plays from the movement reviews, kept as the game recorded them. Playback has to go on
+ * showing them, while a better engine no longer plays them the same way. See plays/README.md.
+ * This also loads the physics, whose movement profile the playback uses. */
+export const recordedPlay = async (name: string): Promise<Events> => {
+  await loadGameEngine();
+  return JSON.parse(readFileSync(join(PLAYS, `${name}.json`), "utf8")) as Events;
 };
 
-// Recreate the exact plays filmed for the movement review. A changed batting
-// read can turn the requested slide into a foul ball many pitches earlier.
-// Pin only that input during synchronous generation. The current engine still
-// decides contact, movement and calls. Playback never sees the override.
-export const recordedGame = (
-  seed: number,
-  pitch: number,
-  engine: NonNullable<Parameters<typeof startEngineGame>[2]>,
-) => {
-  const game = startEngineGame(seed, {}, engine);
-  const deliver = pitching.throwPitch;
-  const read = vi
-    .spyOn(pitching, "throwPitch")
-    .mockImplementation((plan, by, dice) => deliver(plan, { ...by, tracking: 0.56 }, dice));
-  try {
-    return playThroughPitch(game, pitch);
-  } finally {
-    read.mockRestore();
-  }
-};
+/** The same, by the game's seed and the number of the pitch. */
+export const recordedGame = (seed: number, pitch: number) => recordedPlay(`${seed}-${pitch}`);

@@ -1,7 +1,8 @@
-import { batterBrain, pitcherBrain } from "../brains";
+import { batterBrain, holdsUp, pitcherBrain } from "../brains";
 import type {
   Call,
   CalledPitch,
+  CheckedSwing,
   Game,
   Launch,
   Phase,
@@ -22,12 +23,16 @@ import {
   getsAway,
   guessArrival,
   hitsBatter,
+  holdsTip,
+  holdUp,
   isStrike,
   isSurelyIn,
+  lateLook,
   pitchAtPlate,
   type Pitcher3D,
   readRelease,
   readTime,
+  ruleOnCheck,
   sweptSwingAt,
   swingAt,
   throwPitch,
@@ -193,6 +198,8 @@ export const chooseSwing = (work: Work, { flight }: At<"flight">, physics?: BatP
     const timing = guessArrival(flight, ratings, now.thrown, d);
     swing = batterBrain(context, strategy, timing, d.chance("eager"), ratings.contact);
     if (physics && swing.swing === true && flight.tracked) swing.aim = flight.tracked;
+    if (swing.swing === true && holdsUp(context, strategy, lateLook(flight), d.chance("regret")))
+      swing = { ...swing, swing: "check" };
   }
   go(work, { at: "plate", flight, swing, bunt: swing.swing === "bunt" });
 };
@@ -234,22 +241,29 @@ export const atThePlate = (
   const side = batSide(batter, pitcher);
   const { balls, strikes } = now;
   let pitch: CalledPitch = { flight, call: "ball", correct: true };
-  const answer = swing.swing === true ? { ...swing, at: keep(swing.at, 4) } : swing;
+  const catcher = now.teams[fielding(game)].fielders.C;
+  const glove = playerOf(game.setup, fielding(game), catcher).ratings;
+  const ratings = batterRatings(game);
+  const answer: SwingAnswer = "at" in swing ? { ...swing, at: keep(swing.at, 4) } : swing;
   emit(work, { type: "swing", batter: batter.id, answer });
-  const say = (call: Call, correct = true, deflection?: Launch) => {
+  const check: CheckedSwing | null =
+    swing.swing === "check" ? ruleOnCheck(holdUp(ratings, d), side, game.setup.umpires, d) : null;
+  const say = (call: Call, correct = true, more: { deflection?: Launch; tip?: true } = {}) => {
     pitch = { flight, call, correct };
     emit(work, {
       type: "call",
       call,
       count: { balls, strikes },
       correct,
-      ...(deflection && { deflection }),
+      ...(check && { check }),
+      ...more,
     });
   };
   const dead = (ruling: Ruling) => go(work, { at: "dead", ruling, play: null, pitch });
 
   let call: Exclude<Call, "inPlay" | "hitBatter">;
-  if (swing.swing === false) {
+  let tipped = false;
+  if (swing.swing === false || check?.went === false) {
     if (hitsBatter(flight.spot, side)) {
       say("hitBatter");
       return dead(awardFirst(now, batter.id, pitcher.id, "hitByPitch"));
@@ -258,9 +272,12 @@ export const atThePlate = (
     const strike = umpireSeesStrike(flight.spot, game.setup.umpires?.plate, d, margin);
     call = strike ? "calledStrike" : "ball";
     say(call, strike === (margin === undefined ? isStrike(flight.spot) : margin <= 0));
+  } else if (swing.swing === "check") {
+    // Whatever he couldn't hold back never gets as far as the ball.
+    call = "swingingStrike";
+    say(call);
   } else {
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const ratings = batterRatings(game);
     const by = { batter: ratings, side, strategy, strikes, protect: now.order === "protect" };
     const result =
       swing.swing === "bunt"
@@ -289,18 +306,25 @@ export const atThePlate = (
         },
       );
     }
-    call = result.hit === "foul" ? "foul" : "swingingStrike";
-    say(call, true, result.hit === "foul" ? result.deflection : undefined);
+    tipped = result.hit === "tip" && d.chance("tip") < holdsTip(flight.spot, glove);
+    if (tipped || result.hit === "miss") {
+      call = "swingingStrike";
+      say(call, true, tipped ? { tip: true } : {});
+    } else {
+      const { deflection } = result;
+      call = "foul";
+      say(call, true, deflection && { deflection });
+    }
   }
 
   const after = countAfter(now, call, bunt);
   if (after.ends === "walk") return dead(awardFirst(now, batter.id, pitcher.id, "walk"));
-  const catcher = now.teams[fielding(game)].fielders.C;
   const onBase = now.bases.some(Boolean);
-  const away =
-    call !== "foul" &&
-    d.chance("away") < getsAway(flight.spot, playerOf(game.setup, fielding(game), catcher).ratings);
-  const going = now.going !== null && call !== "foul";
+  // One that hits him as he swings is a strike, and the ball is dead.
+  const struck = call === "swingingStrike" && !tipped && hitsBatter(flight.spot, side);
+  const isDead = call === "foul" || struck;
+  const away = !isDead && !tipped && d.chance("away") < getsAway(flight.spot, glove);
+  const going = now.going !== null && !isDead;
   const count = after.ends ? null : { balls: after.balls, strikes: after.strikes };
   const start = away ? "loose" : "steal";
   // One in the dirt or out of reach is on the pitcher.

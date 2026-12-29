@@ -53,4 +53,42 @@ test.describe("Keeping teams", () => {
       await expect(page.getByTestId("hidden-teams")).toHaveCount(0);
     },
   );
+
+  test("a team open in two tabs can be saved in both, one after the other", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/teams");
+    await page.getByTestId("custom-team-edit-button").first().click();
+    await page.waitForURL(/\/edit/);
+    const name = new URL(page.url());
+    name.searchParams.set("part", "name");
+    const other = await context.newPage();
+    const field = "custom-team-name-input";
+    for (const tab of [page, other]) {
+      await tab.goto(name.href);
+      await expect(tab.getByTestId(field)).toBeVisible({ timeout: 15_000 });
+    }
+    for (const [tab, newName] of [
+      [page, "Herons"],
+      [other, "Ospreys"],
+    ] as const) {
+      await tab.bringToFront();
+      await tab.getByTestId(field).fill(newName);
+      await tab.getByTestId("custom-team-save-button").click();
+      await expect(tab.getByTestId("custom-team-list-item").getByText(newName)).toBeVisible({
+        timeout: 15_000,
+      });
+    }
+  });
+
+  test("a new page takes over the keyboard's place when the pressed button is gone", async ({
+    page,
+  }) => {
+    await page.goto("/teams");
+    await page.getByTestId("manage-teams-back-button").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL((url) => url.pathname === "/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  });
 });

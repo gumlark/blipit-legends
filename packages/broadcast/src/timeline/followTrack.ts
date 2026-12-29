@@ -39,6 +39,23 @@ export const wayOf = (track: Track, playerId: string | null, t0: number): Stop[]
   }));
 };
 
+/**
+ * The same way for somebody the picture has a step or two from where the engine does. They take up
+ * the difference as they go, rather than run to where the engine had them first.
+ */
+export const setOffFrom = (way: Stop[], here: GroundPoint): Stop[] => {
+  if (way.length === 0) return way;
+  const [{ at: first }] = way;
+  const by: GroundPoint = [here[0] - first[0], here[1] - first[1]];
+  const over = 1.5 * distance(here, first);
+  let gone = 0;
+  return way.map(({ t, at }) => {
+    gone = Math.max(gone, distance(at, first));
+    const left = over ? Math.max(0, 1 - gone / over) : 0;
+    return { t, at: [at[0] + by[0] * left, at[1] + by[1] * left] };
+  });
+};
+
 export const spotOn = (way: Stop[], t: number): GroundPoint =>
   spotAt(
     way.map((stop) => ({ ...stop, yaw: 0 })),
@@ -219,6 +236,8 @@ export const chaseFoul = (
 ): void => {
   for (const role of DEFENSIVE_POSITIONS) {
     const actor = draft.get(role);
-    follow(actor, wayOf(track, actor.track.playerId, contactAt), { from: contactAt });
+    const way = wayOf(track, actor.track.playerId, contactAt);
+    const own = role === "1B" ? setOffFrom(way, actor.where(contactAt).at) : way;
+    follow(actor, own, { from: contactAt });
   }
 };

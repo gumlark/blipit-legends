@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import DecisionPanel from "@feat/gameplay/components/DecisionPanel";
+import { getNotificationBody } from "@feat/gameplay/components/DecisionPanel/notificationHelpers";
 import ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import { useGameContext } from "@feat/gameplay/context/index";
@@ -75,7 +76,9 @@ export const DecisionDock: React.FunctionComponent<DecisionDockProps> = ({
       aria-label="Manager decision"
       tabIndex={waiting ? -1 : undefined}
     >
-      <SrOnly role="alert">{waiting ? "Manager decision needed." : ""}</SrOnly>
+      <SrOnly role="alert">
+        {pendingDecision ? `Manager decision: ${getNotificationBody(pendingDecision)}` : ""}
+      </SrOnly>
       <ManagerScope>
         <DecisionPanel
           strategy={controls.strategy}

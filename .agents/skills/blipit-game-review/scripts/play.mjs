@@ -265,7 +265,8 @@ function look() {
           .replace(/auto-skip \d+s/, "")
           .trim()
           .slice(0, 160),
-        choices: buttons.map((b) => b.textContent.trim()),
+        // Some buttons say what they do after their name.
+        choices: buttons.map((b) => (b.querySelector("span > span") ?? b).textContent.trim()),
         // The middle of a button has to be on screen with nothing over it.
         outOfReach: buttons
           .filter((b) => {
@@ -312,12 +313,13 @@ async function decide({ prompt, choices, outOfReach }) {
   if (!before) await shoot("decision");
   if (outOfReach.length)
     problem(`${kind}: buttons covered, or off screen without scrolling: ${outOfReach.join(", ")}`);
-  const choice = choices[before % choices.length];
+  const nth = before % choices.length;
+  const choice = choices[nth];
   if (!choice) return;
   const button = page
     .getByTestId("manager-decision-panel")
-    .getByRole("button", { name: choice, exact: true })
-    .first();
+    .locator("button:visible:enabled")
+    .nth(nth);
   // The ten-second countdown may answer first. That is only a fault if the same question still waits.
   const pressed = await button.click({ timeout: in3D ? 9_000 : 4_000 }).then(
     () => true,

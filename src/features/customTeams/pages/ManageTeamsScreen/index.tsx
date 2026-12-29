@@ -6,9 +6,14 @@ import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAd
 import { useLockedTeams } from "@feat/customTeams/hooks/useLockedTeams";
 import { useTeamsWithHistory } from "@feat/customTeams/hooks/useTeamsWithHistory";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
-import { CustomTeamHasHistoryError, CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import {
+  CustomTeamGoneError,
+  CustomTeamHasHistoryError,
+  CustomTeamLockedError,
+} from "@feat/customTeams/storage/errors";
 import { fillTeam } from "@feat/customTeams/storage/fillTeam";
 import { problemText } from "@feat/space/problemText";
+import BackupLink from "@shared/components/BackupLink";
 import Welcome from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -122,6 +127,12 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       // Clear this so a later deletion can announce the name again.
       if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
+      // Its card goes away, and with it the button that was pressed.
+      if (err instanceof CustomTeamGoneError) {
+        afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
+        setGoneText(err.message);
+        return refresh();
+      }
       const isRefused =
         err instanceof CustomTeamLockedError || err instanceof CustomTeamHasHistoryError;
       // It has played in another tab since, so the card offers what isn't possible any more.
@@ -148,6 +159,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       // The button that was pressed goes away with the card.
       document.getElementById(TITLE_ID)?.focus();
     } catch (err) {
+      if (err instanceof CustomTeamGoneError) refresh();
       const message = problemText(err, "Failed to bring the team back. Please try again.");
       setDeleteError({ teamId: id, message });
     }
@@ -296,8 +308,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       </ScreenTitle>
 
       <InfoBanner data-testid="team-portability-notice">
-        Your custom teams remain saved on this device. Importing and exporting teams are currently
-        unavailable.
+        Your teams stay in this browser. You can’t move one team by itself, but a backup holds all
+        of your progress: teams, games, leagues, stats and settings. Restoring one replaces what you
+        have here, and you can switch back. <BackupLink />
       </InfoBanner>
 
       <div role="status">

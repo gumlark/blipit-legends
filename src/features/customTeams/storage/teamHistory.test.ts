@@ -1,8 +1,6 @@
 import "fake-indexeddb/auto";
 
 /** A team that something still refers to can be hidden, but never erased. */
-import { createRxDatabase, overwritable, type RxCollection, type RxCollectionCreator } from "rxdb";
-import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -10,9 +8,10 @@ import type { BallgameDb } from "@storage/db";
 import { findStoredDocs } from "@storage/storedDocs";
 import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
+import { openTwoTabs } from "@test/helpers/twoTabs";
 
 import { _resetLockCacheForTests, makeCustomTeamStore } from "./customTeamStore";
-import { CustomTeamHasHistoryError, CustomTeamLockedError } from "./errors";
+import { CustomTeamGoneError, CustomTeamHasHistoryError, CustomTeamLockedError } from "./errors";
 
 let db: BallgameDb;
 let store: ReturnType<typeof makeCustomTeamStore>;
@@ -127,46 +126,13 @@ describe("hiding a team", () => {
 });
 
 describe("in a tab that is behind another one", () => {
-  const NAMES = ["teams", "players", "seasons", "seasonTeams", "completedGames"] as const;
-  /** Both tabs share these, because RxDB allows 16 collections in one page. */
-  const SHARED = ["batterGameStats", "pitcherGameStats", "saves", "engineGames"] as const;
-  const tabs: BallgameDb[] = [];
-
-  /** As two tabs have it: one IndexedDB, and neither hears of the other's writes. */
-  const openTab = async (schemas: Record<string, RxCollectionCreator>) => {
-    const isDevMode = overwritable.isDevMode;
-    // RxDB only allows a second instance in one page in dev mode.
-    overwritable.isDevMode = () => true;
-    try {
-      const tab = (await createRxDatabase({
-        ...{ name: "history-tabs", storage: getRxStorageDexie() },
-        ...{ multiInstance: false, ignoreDuplicate: true },
-      })) as unknown as BallgameDb;
-      await tab.addCollections(schemas as never);
-      tabs.push(tab);
-      return tab;
-    } finally {
-      overwritable.isDevMode = isDevMode;
-    }
-  };
-
   let front: BallgameDb;
   let behind: ReturnType<typeof makeCustomTeamStore>;
 
   beforeEach(async () => {
-    const schemasOf = (names: readonly (keyof BallgameDb & string)[]) =>
-      Object.fromEntries(
-        names.map((name) => {
-          const { schema, migrationStrategies } = db[name] as RxCollection;
-          return [name, { schema: schema.jsonSchema, migrationStrategies } as RxCollectionCreator];
-        }),
-      );
-    const [own, all] = [schemasOf(NAMES), schemasOf([...NAMES, ...SHARED])];
     await db.close();
-    front = await openTab(all);
-    const back = await openTab(own);
-    for (const name of SHARED) Object.assign(back, { [name]: front[name] });
-    for (const name of NAMES) await front[name].find().remove();
+    const [first, back] = await openTwoTabs();
+    front = first;
     behind = makeCustomTeamStore(() => Promise.resolve(back));
     id = await behind.createCustomTeam({
       name: "Owls",
@@ -177,9 +143,12 @@ describe("in a tab that is behind another one", () => {
     expect((await behind.listLockedTeamIds()).size).toBe(0);
   });
 
-  afterEach(async () => {
-    for (const tab of tabs.splice(0)) await tab.close();
-  });
+  const playInFront = () =>
+    front.completedGames.insert({
+      ...{ id: "g1", playedAt: 1, seed: "s", rngState: null, innings: 9, schemaVersion: 1 },
+      ...{ homeTeamId: id, awayTeamId: "x", homeScore: 1, awayScore: 0 },
+    } as never);
+  const inFront = () => makeCustomTeamStore(() => Promise.resolve(front));
 
   const expectWhole = async () => {
     const [teams, players] = await Promise.all([
@@ -191,13 +160,40 @@ describe("in a tab that is behind another one", () => {
   };
 
   it("doesn't erase a team that has played in the other one", async () => {
-    await front.completedGames.insert({
-      ...{ id: "g1", playedAt: 1, seed: "s", rngState: null, innings: 9, schemaVersion: 1 },
-      ...{ homeTeamId: id, awayTeamId: "x", homeScore: 1, awayScore: 0 },
-    } as never);
+    await playInFront();
     expect((await behind.listTeamsWithHistory([id])).size).toBe(1);
     await expect(behind.deleteCustomTeam(id)).rejects.toThrow(CustomTeamHasHistoryError);
     await expectWhole();
+  });
+
+  it("keeps what the other one changed on a team that has played, when it is hidden", async () => {
+    await inFront().updateCustomTeam(id, { name: "Eagles" });
+    await playInFront();
+    await expect(behind.deleteCustomTeam(id)).rejects.toThrow(CustomTeamHasHistoryError);
+    await behind.setTeamHidden(id, true);
+    expect(await inFront().getCustomTeam(id)).toMatchObject({
+      ...{ name: "Eagles", metadata: { archived: true }, roster: { lineup: [{}] } },
+    });
+  });
+
+  it("leaves a team hidden that the other one hid, when it saves its changes", async () => {
+    await inFront().setTeamHidden(id, true);
+    await behind.updateCustomTeam(id, { name: "Eagles", metadata: { notes: "mine" } });
+    expect(await inFront().getCustomTeam(id)).toMatchObject({
+      ...{ name: "Eagles", metadata: { archived: true, notes: "mine" } },
+    });
+  });
+
+  it("doesn't bring back a team that the other one deleted", async () => {
+    await inFront().deleteCustomTeam(id);
+    await expect(behind.setTeamHidden(id, true)).rejects.toThrow(CustomTeamGoneError);
+    await expect(behind.setTeamHidden(id, false)).rejects.toThrow(CustomTeamGoneError);
+    await expect(behind.updateCustomTeam(id, { name: "Eagles" })).rejects.toThrow(
+      CustomTeamGoneError,
+    );
+    await behind.deleteCustomTeam(id);
+    expect(await findStoredDocs(front.teams, {})).toEqual([]);
+    expect(await findStoredDocs(front.players, { teamId: id })).toEqual([]);
   });
 
   it("neither erases nor hides a team whose season began in the other one", async () => {

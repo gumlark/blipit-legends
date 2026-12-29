@@ -83,7 +83,8 @@ describe("per-call contact physics", () => {
           },
         },
       });
-      expect(poses).toHaveLength(3);
+      // The three sections of the bat, and each again for a ball that only brushes it.
+      expect(poses).toHaveLength(6);
       const { x, y, z } = poses[0]!.angularVelocity;
       return { poses, rate: Math.hypot(x, y, z) };
     };

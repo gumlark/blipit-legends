@@ -20,3 +20,11 @@ export class CustomTeamHasHistoryError extends Error {
     this.name = "CustomTeamHasHistoryError";
   }
 }
+
+/** Thrown when a team to change is no longer there, for example because another tab deleted it. */
+export class CustomTeamGoneError extends Error {
+  constructor(readonly teamId: string) {
+    super("This team isn\u2019t there any more. It may have been deleted in another tab.");
+    this.name = "CustomTeamGoneError";
+  }
+}
