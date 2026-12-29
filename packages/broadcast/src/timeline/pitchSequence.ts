@@ -12,6 +12,7 @@ import {
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { toLocal } from "@blipit/scene3d/timeline/sampling";
+import type { PitchGrip } from "@blipit/scene3d/timeline/types";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -31,7 +32,7 @@ import type { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
 
 /** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
-const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
+const PITCHES: Record<PitchGrip, { time: number; bend: Vec3 }> = {
   fastball: { time: 0.43, bend: [1.2, 5, 0] },
   sinker: { time: 0.44, bend: [3, 2.5, 0] },
   cutter: { time: 0.46, bend: [-1.2, 3, 0] },
@@ -174,7 +175,8 @@ export const deliver = (
   for (const role of ["runner_1", "runner_2", "runner_3"] as const)
     draft.actors.get(role)?.loop("runner_lead", Math.max(0, assembly.ready - 0.3));
 
-  const pitch = PITCHES[kind] ?? PITCHES.fastball;
+  const grip: PitchGrip = kind in PITCHES ? (kind as PitchGrip) : "fastball";
+  const pitch = PITCHES[grip];
   const measured = recorded?.flight;
   if (measured?.release) pitcher.reach("throwing", release, measured.release, 0.18);
   const from = measured?.release ?? pitcher.hand("throwing", release);
@@ -205,7 +207,7 @@ export const deliver = (
   if (measured?.spin) path.spin = measured.spin;
   const low = flightReaches(path, LOWEST_MITT);
 
-  draft.passToHand("P", release, { earliest: release - lead });
+  draft.passToHand("P", release, { earliest: release - lead, grip });
   let ballAt = (t: number): Vec3 => flightPosition(path, t);
   if (low === null) draft.fly(path);
   else {
