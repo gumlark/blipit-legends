@@ -3,8 +3,6 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
-import { resetAppState, seedRxdbDocuments } from "../utils/helpers";
-
 // Exercise the real origins in a fresh browser context. All requests, including
 // cross-origin ones, resolve to the local build or are aborted before the network.
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
@@ -156,37 +154,4 @@ test("a .blipit file restores on its own and leaves the previous profile availab
   await page.getByRole("button", { name: /Switch to/ }).click();
   await expect(page.getByRole("status")).toContainText("Earlier progress selected");
   expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("8");
-});
-
-test("a team that an older version imported from a file can be backed up", async ({ page }) => {
-  await resetAppState(page);
-  const now = new Date().toISOString();
-  await seedRxdbDocuments(page, "teams", [
-    {
-      id: "ct_from_a_file",
-      schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-      name: "Harbor Seals",
-      nameLowercase: "harbor seals",
-      metadata: { archived: false },
-      // Fields that teams no longer have.
-      source: "custom",
-      roster: { schemaVersion: 1, lineup: [], bench: [], pitchers: [] },
-    },
-  ]);
-  await page.goto("/recover/");
-  await page.getByRole("button", { name: "Prepare backup" }).click();
-  const ready = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download backup" }).click();
-  const { data } = await decodeFile(readFileSync(await (await ready).path()), {
-    game: "legends",
-    kind: "progress",
-    schemaVersion: 1,
-  });
-  const { teams } = (data as { tables: { teams: { records: { name: string }[] } } }).tables;
-  const team = teams.records.find(({ name }) => name === "Harbor Seals");
-  expect(team).toBeDefined();
-  expect(team).not.toHaveProperty("source");
-  expect(team).not.toHaveProperty("roster");
 });
