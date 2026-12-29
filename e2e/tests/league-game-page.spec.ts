@@ -291,11 +291,11 @@ test.describe("League game page", { tag: "@league" }, () => {
 
 /** Preserve the actual teams, game id, manager choice and lineup from the live schedule.
  * Earlier versions wrote this snapshot as a user-visible save, without an engine checkpoint. */
-const seedLeagueSave = async (page: Page) => {
+const seedLeagueSave = async (page: Page, extraPitches = 0) => {
   await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(5);
   const address = page.url();
   const id = address.split("/").pop()!;
-  await page.goto("/leagues");
+  if (!extraPitches) await page.goto("/leagues");
   const header = await page.evaluate((gameId) => {
     const raw = localStorage.getItem("seasonGameInProgress:" + gameId);
     if (!raw) throw new Error("The league game has no progress to save");
@@ -330,8 +330,15 @@ const seedLeagueSave = async (page: Page) => {
       scoreSnapshot: { away: state.score[0], home: state.score[1] },
     };
   }, id);
+  const savedAt = Number(header.progressIdx);
+  if (extraPitches) {
+    await expect
+      .poll(() => pitchesKept(page, id), { timeout: 45_000 })
+      .toBeGreaterThanOrEqual(savedAt + extraPitches);
+    await page.goto("/leagues");
+  }
   const name = await seedSaveData(page, { header, events: [] });
-  return { address, name };
+  return { address, id, name, savedAt };
 };
 
 test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
@@ -360,6 +367,39 @@ test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
     await page.reload();
     await expect(gameScore(page)).toBeVisible();
     await expect(note).toBeVisible();
+  });
+
+  test("an earlier save replaces a later checkpoint only on request", async ({ page }) => {
+    await openNextGame(page, "watch");
+    const { address, id, name, savedAt } = await seedLeagueSave(page, 4);
+    await setFixturePacing(page, "realistic");
+    await page.goto("/saves");
+    const load = page
+      .getByTestId("saves-list-item")
+      .filter({ hasText: name })
+      .getByTestId("load-save-button");
+    await expect(load).toBeVisible();
+    const later = await pitchesKept(page, id);
+    expect(later).toBeGreaterThan(savedAt);
+
+    await load.click();
+    const question = page.getByRole("alertdialog", { name: "Load an earlier save?" });
+    await expect(question).toHaveAccessibleDescription(
+      new RegExp(`after ${later} pitches.*after ${savedAt} pitches`),
+    );
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/saves$/);
+    await expect(load).toBeVisible();
+    expect(await pitchesKept(page, id)).toBe(later);
+
+    await load.click();
+    await answerQuestion(page, "Load an earlier save?", "Load earlier save");
+    await expect(page).toHaveURL(address);
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
+    const resumed = await pitchesKept(page, id);
+    expect(resumed).toBeGreaterThanOrEqual(savedAt);
+    expect(resumed).toBeLessThan(later);
   });
 
   test("a league game loaded from Saves goes on as the league game", async ({ page }) => {
