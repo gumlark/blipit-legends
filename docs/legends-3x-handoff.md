@@ -71,6 +71,8 @@ Last looked at on GitHub at 12:30 UTC on 2026-12-29.
 - A grip for each pitch (12.29, [`74cd48b09`](https://github.com/gumlark/blipit-legends/commit/74cd48b09)).
 - The Privacy window (22.23, [`f39169e34`](https://github.com/gumlark/blipit-legends/commit/f39169e34)). It gets a pull request of its own that merges last.
 
+Built, not in a batch yet: pages that say when saved data can't be read, instead of showing nothing ([`4c6176976`](https://github.com/gumlark/blipit-legends/commit/4c6176976), Improve leagues, stats and saves).
+
 **Being built or checked:** standing up to throw (joining #661), each pitcher's own form (12.30, [`488fad8fd`](https://github.com/gumlark/blipit-legends/commit/488fad8fd), the owner sees a clip first) and the removal of the old engine (18.7, [`85cd2f213`](https://github.com/gumlark/blipit-legends/commit/85cd2f213)). That one is reviewed. It waits for the whole-game 3D tests, which now play on the new engine and show faults that real games already have.
 
 **From the new-user test of December 22:** points 6, 12, 18, 23, 25, 26 and 27 are in #661. Points 5, 11, 13, 14, 16 and 17 were already fixed when they were checked again on December 29. Still open: 22, building a team by hand takes long.

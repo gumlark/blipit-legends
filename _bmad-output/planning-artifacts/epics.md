@@ -1566,7 +1566,10 @@ The owner asked in December for crowds that fit the point in the season, and for
 
 Approved by the owner on 2026-12-29, who asked whether a rained-out game could be made up in a doubleheader. Today each team plays at most one game a day, and the next day opens only when every game of the day is final.
 
-- **Done when:** A regular-season game can be rained out before it counts. It is made up as a doubleheader the next time the two teams meet, or before the playoffs if they don't meet again. The league goes on past the unfinished game. The two games of a day have an order, and the second one knows what the first one used up: pitchers' rest is counted by day. The schedule, standings, skipping ahead and the player's own game show it clearly. The playoffs start only after every game that is made up. Playoff games are never postponed. Leagues from before this open as they were.
+- **Done when:** A regular-season game that hasn't started can be rained out. It is made up as a doubleheader the next time the two teams meet, at the same home park if they meet there again, otherwise at the other park with the original home team still batting last. If they don't meet again, it is played before the playoffs, which wait for it. Playoff games are never postponed, and a made-up game isn't postponed again. The schedule, standings, skipping ahead and the player's own game show all of it clearly.
+- **How the league keeps it:** The game moves to its new day and remembers the old one, so the next day opens as today. That needs a new field, a new schema version and a migration. Rain follows from the game's stored seed and is never drawn again. Only seasons that start after this have postponements.
+- **Two games in a day:** A first and a second game are stored, and the second opens only after the first is final. Pitchers' rest is counted by day instead of by game, so the second game gives nobody an extra day. With one game a day, the numbers are exactly today's. "Day 1 / 14" and the size of the crowd stay right when a season gets extra days.
+- **Not part of it:** Tired catchers and fielders. A game that has started is never postponed: 18.31 and 18.33 cover it.
 - **Order:** After 18.33. **Owner:** Improve leagues, stats and saves.
 
 ## Epic 20: Extra 3D features

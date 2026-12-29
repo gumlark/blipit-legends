@@ -122,7 +122,8 @@ From the code review of story 19.28, older than that change. Not confirmed:
 
 From the game review of story 16.18:
 
-- When the database can't be opened, the notice says so, but the teams and setup pages behind it still say "No custom teams yet", and a season page stays on "Loading…".
+- When the database can't be opened, the notice says so, but the teams and setup pages behind it still say "No custom teams yet", and a season page stays on "Loading…". Built at `4c6176976`, not merged yet: the pages say that the data can't be read and offer "Try again".
+- A league's card on the Leagues page shows no results when only its games can't be read, instead of saying so.
 - On a 360 by 640 phone the notice covers part of Play Ball on the setup page until it is dismissed.
 
 ## Ideas not picked yet
