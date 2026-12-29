@@ -25,9 +25,10 @@ const createLayer = () => {
   let last = "";
   return {
     canvas,
-    update: (drawing: string, size: Size) => {
-      if (loading || drawing === last) return;
-      last = drawing;
+    /** `key` says what the drawing shows. One that comes while a picture loads waits its turn. */
+    update: (key: string, drawing: () => string, size: Size) => {
+      if (loading || key === last) return;
+      last = key;
       loading = true;
       const image = new Image();
       image.onload = () => {
@@ -36,8 +37,11 @@ const createLayer = () => {
         context?.clearRect(0, 0, size.width, size.height);
         context?.drawImage(image, 0, 0, size.width, size.height);
       };
-      image.onerror = () => (loading = false);
-      image.src = `data:image/svg+xml,${encodeURIComponent(drawing)}`;
+      image.onerror = () => {
+        loading = false;
+        last = "";
+      };
+      image.src = `data:image/svg+xml,${encodeURIComponent(drawing())}`;
     },
   };
 };
@@ -75,26 +79,28 @@ export const createFieldPicture = () => {
   const { canvas, context } = surface();
   const park = createLayer();
   const players = createLayer();
-  let parkFor = "";
   return {
-    draw: (field: SVGSVGElement | null | undefined, size: Size): HTMLCanvasElement => {
+    draw: (
+      field: SVGSVGElement | null | undefined,
+      size: Size,
+      /** Words lie across the top, as the score does across the bottom. */
+      hasNotice: boolean,
+    ): HTMLCanvasElement => {
       if (!field || !context) return canvas;
       fit(canvas, size);
-      // The score covers the bottom.
-      const room = { width: size.width, height: size.height - BAR };
+      const top = hasNotice ? BAR : 0;
+      const room = { width: size.width, height: size.height - BAR - top };
       const parts = [...field.children];
       const shape = `${room.width} ${room.height} ${field.getAttribute("viewBox")}`;
-      if (shape !== parkFor) {
-        parkFor = shape;
-        const ground = parts.filter((part) => part.matches(PARK));
-        park.update(drawingOf(field, ground, room), room);
-      }
+      const ground = parts.filter((part) => part.matches(PARK));
+      park.update(shape, () => drawingOf(field, ground, room), room);
       const moving = parts.filter((part) => !part.matches(PARK));
-      players.update(drawingOf(field, moving, room), room);
+      const markup = moving.map((part) => part.outerHTML).join("");
+      players.update(shape + markup, () => drawingOf(field, moving, room), room);
       context.fillStyle = theme.colors.bgVoid;
       context.fillRect(0, 0, size.width, size.height);
       for (const layer of [park, players]) {
-        if (layer.canvas.width === room.width) context.drawImage(layer.canvas, 0, 0);
+        context.drawImage(layer.canvas, 0, top, room.width, room.height);
       }
       return canvas;
     },

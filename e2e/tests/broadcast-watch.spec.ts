@@ -364,9 +364,33 @@ for (const { name, view, settings } of [
       await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
       await poppedOut.getByRole("button", { name: "Bring it back" }).press("Enter");
       await expect(poppedOut).toHaveCount(0);
+      await expect(page.getByTitle(/^Picture-in-Picture/)).toBeFocused();
       expect(await standIn(page, "windowPicture")).toBeNull();
     },
   );
+
+test(
+  "a decision on a phone is not covered by radio's field, popped out or not",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await standInForWindow(page);
+    await enter3D(page, { watching: "radio" });
+    await page.addInitScript(() => localStorage.setItem("gameView", JSON.stringify("classic")));
+    await loadDecision(page);
+    const drawing = page.locator("[data-field-drawing]");
+    await expect(drawing).toBeAttached();
+    await expect(drawing).toBeHidden();
+    await page.getByTitle(/^Picture-in-Picture/).dispatchEvent("click");
+    await expect(page.getByTestId("broadcast-popped-out")).toBeAttached();
+    await expect(page.getByRole("button", { name: "Bring it back" })).toBeHidden();
+    await expect(drawing).toBeHidden();
+    const decision = page.getByTestId("manager-decision-panel");
+    await decision.getByRole("button").last().click();
+    await expect(decision).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Bring it back" })).toBeVisible();
+  },
+);
 
 test(
   "the pop-out window still opens by itself after changing from radio to TV",

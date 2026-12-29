@@ -23,6 +23,7 @@ import type { Clip } from "../../director/Director";
 import { Director } from "../../director/Director";
 import { rememberIntroduced, wasIntroduced } from "../../director/introduced";
 import { breakdownFor, breakdownNow, hasTimeForReplays, replaysFor } from "../../director/replays";
+import { floatingNotice } from "../../floating/drawFloatingFrame";
 import { createFieldPicture } from "../../floating/fieldPicture";
 import { useFloatingWindow } from "../../floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "../../highlights/bestPlays";
@@ -334,23 +335,30 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const decision = managing ? shown.pendingDecision : null;
   // Announcers or not, whoever leaves takes the picture along where the browser can do that.
   const floatsOnLeaving = !audioOnly && !shown.gameOver;
+  const floatingInfo = {
+    view: past ?? view,
+    teams: looks,
+    decision,
+    paused,
+    replaying: show.replaying,
+  };
   const floating = useFloatingWindow({
     host: stageRef,
-    info: {
-      view: past ?? view,
-      teams: looks,
-      decision,
-      paused,
-      replaying: show.replaying,
-    },
+    info: floatingInfo,
     opensItself: floatsOnLeaving,
   });
+  const hidden = useDocumentHidden();
+  const unseen = hidden && !floating.active;
   useLockScreen({
     playsUnseen,
     floating: floating.active,
-    // From the choice itself: the picture only follows it a moment later.
+    // From the choice itself: the picture only follows it a moment later. A game that waits out
+    // of sight had its chance to open the window.
     floatsOnLeaving:
-      floating.supported && !shown.gameOver && (settings.watching !== "radio" || showField),
+      floating.canOpenItself &&
+      !shown.gameOver &&
+      !(unseen && paused) &&
+      (settings.watching !== "radio" || showField),
     paused,
     onPausedChange,
     text: lockScreenText(view, shown.teamLabels ?? shown.teams, looks, decision),
@@ -367,6 +375,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => {
     if (audioOnly && isFloating) toggleFloating();
   }, [audioOnly, isFloating, toggleFloating]);
+  // The button that was pressed goes away with the panel it is on.
+  const broughtBack = React.useRef(false);
+  const bringBack = React.useCallback(() => {
+    broughtBack.current = true;
+    toggleFloating();
+  }, [toggleFloating]);
+  React.useEffect(() => {
+    if (isFloating || !broughtBack.current) return;
+    broughtBack.current = false;
+    stageRef.current?.querySelector<HTMLElement>("[data-pop-out]")?.focus();
+  }, [isFloating]);
   const [fieldPicture] = React.useState(createFieldPicture);
   const last = events[events.length - 1];
   const countFrame = useBroadcastAnalytics({
@@ -398,8 +417,6 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     if (script) track("broadcast_moment", { moment, play: playName(script.event) });
   };
 
-  const hidden = useDocumentHidden();
-  const unseen = hidden && !floating.active;
   replayOptions.current = {
     pacing: settings.pacing,
     // Someone who picked their own camera or seat keeps it, and a page nobody sees must not wait for one.
@@ -496,9 +513,10 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       ? () => {
           onFieldFrame?.();
           syncReplay();
-          const window = floatingSize();
+          const window = floating.due() ? floatingSize() : null;
+          if (!window) return;
           const drawing = stageRef.current?.querySelector<SVGSVGElement>("[data-field-drawing]");
-          if (window) floating.paint(fieldPicture.draw(drawing, window));
+          floating.paint(fieldPicture.draw(drawing, window, floatingNotice(floatingInfo) !== null));
         }
       : undefined,
     onFirstPicture: () => setPictured(true),
@@ -577,7 +595,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             pregame={introducing}
           />
         )}
-        {status.phase === "ready" && isFloating && <PoppedOut onBringBack={toggleFloating} />}
+        {status.phase === "ready" && isFloating && (
+          <PoppedOut onBringBack={bringBack} quiet={decision !== null} />
+        )}
         {status.phase === "ready" && !reducedMotion && !isFloating && <ReplayWipe show={show} />}
         {status.phase === "ready" && seated && !isFloating && (
           <Binoculars view={status.scene.seat} />
@@ -588,7 +608,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             viewDock={viewDock}
             field={
               field && (
-                <PoppableField away={isFloating} onBringBack={toggleFloating}>
+                <PoppableField away={isFloating} onBringBack={bringBack}>
                   {field}
                 </PoppableField>
               )

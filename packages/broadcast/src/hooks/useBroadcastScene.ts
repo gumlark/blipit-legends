@@ -217,7 +217,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       director.advance((now - last) / 1000);
       last = now;
       // The floating window shows the field too, and that is seen with the page hidden.
-      if (draw ? !document.hidden : latest.current.floating) latest.current.onFieldFrame?.();
+      if (draw ? !document.hidden : document.hidden && latest.current.floating)
+        latest.current.onFieldFrame?.();
     };
     // The worker keeps audio current in the background. Only the page timer paints the page.
     overdue.current = () => tick(false);
