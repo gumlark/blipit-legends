@@ -95,11 +95,31 @@ const pauseOn = (page: Page, kinds: string[]): Promise<unknown> =>
     }).observe(document, { subtree: true, childList: true, attributes: true });
   }, kinds);
 
+/**
+ * Waits for a kind of card `pauseOn` stops at. The time allowed is the page's own, because
+ * `fastForward` gets through less of a game on a slow machine, and a batter can foul off many pitches.
+ */
+const waitForCard = async (page: Page, kind: string): Promise<void> => {
+  await page.waitForFunction(
+    ([wanted, longest]) => {
+      const waiting = window as { cardDue?: number };
+      waiting.cardDue ??= performance.now() + longest;
+      const card = document.querySelector<HTMLElement>('[data-testid="broadcast-graphic"]');
+      if (card?.dataset.kind !== wanted && performance.now() < waiting.cardDue) return false;
+      delete waiting.cardDue;
+      return true;
+    },
+    [kind, 15 * 60_000] as const,
+    { polling: 100, timeout: 200_000 },
+  );
+  await expect(page.getByTestId("broadcast-graphic")).toHaveAttribute("data-kind", kind);
+};
+
 /** Looks at each kind of card `pauseOn` stops at, on every screen, and plays on. */
 const expectSlimCards = async (page: Page, kinds: string[]): Promise<void> => {
   const card = page.getByTestId("broadcast-graphic");
   for (const kind of kinds) {
-    await expect(card).toHaveAttribute("data-kind", kind, { timeout: 60_000 });
+    await waitForCard(page, kind);
     await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
     for (const [name, width, height] of SCREENS) {
       await test.step(`${kind}, ${name}`, async () => {
@@ -454,7 +474,9 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   });
 
   test("the line score and due up are slim and readable in extra innings", async ({ page }) => {
-    await enter3D(page);
+    // Up to the third out, which takes several pitches.
+    test.setTimeout(270_000);
+    await enter3D(page, { pacing: "brisk" });
     await fastForward(page);
     await pauseOn(page, ["inning", "due"]);
     await loadDecision(page, undefined, {
