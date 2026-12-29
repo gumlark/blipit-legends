@@ -482,6 +482,28 @@ Low draws fewer fans, so a sold-out final can look half empty there. The owner a
 - **Done when:** With a full share of fans, the stands look full from the usual TV cameras and from the seats on every picture quality, and a small crowd still looks small. Pictures of a final and of an ordinary day on each quality show it. The frame rate on Low doesn't drop, measured before and after.
 - **Owner:** Make the 3D picture look real
 
+### Story 13.24: A grounds crew gets the field ready
+
+Approved by the owner on 2026-12-29, who added that the crew is also needed before the game and asked whether it comes out in the seventh inning too.
+
+- **Done when:** Before the first pitch, a crew drags and waters the infield, chalks the lines and sets the bases. During a game, it drags the infield in the breaks where big-league crews do. Public sources settle which breaks, starting from the third, sixth and seventh innings. The dirt looks raked afterwards, footprints and slide marks where they dragged are gone, and a reopened game shows the same field. Nobody walks through players, umpires or the crew, everybody is off the field before the next pitch, and the break doesn't get longer. Skipping it and Fast speed work. The owner has seen a clip.
+- **Not a rule:** The ball bounces as before. Only the picture changes.
+- **Shares the ground with:** 13.26. **Owner:** Add a grounds crew in 3D.
+
+### Story 13.25: A sunset game turns into a night game
+
+Approved by the owner on 2026-12-29. Today the light stays the same from the first pitch to the last.
+
+- **Done when:** In 3D, a game that starts at sunset gets darker inning by inning, the stadium lights come on, and it ends at night. Sky, shadows, faces and the ball stay easy to see at every step, on every picture quality. The light never jumps during a play. Reopening a game, a replay and extra innings show the light that fits that moment. Day and night games look as before. The frame rate doesn't drop, measured before and after.
+- **Owner:** Make the 3D sky match the weather
+
+### Story 13.26: The sky and the ground match the weather
+
+Approved by the owner on 2026-12-29. A game has a temperature, a wind and sometimes a damp field from its first pitch, and they move the ball, but 3D doesn't show them.
+
+- **Done when:** In 3D, a damp field has darker dirt and grass and a cloudier sky, flags and other loose cloth follow the game's own wind in strength and direction, and a hot and a cold day look different. The picture agrees with the weather in the stats and with 14.24. No rain falls. The same game always looks the same. The frame rate doesn't drop, measured before and after.
+- **Shares the ground with:** 13.24. **Owner:** Make the 3D sky match the weather, after 13.25.
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
@@ -1196,6 +1218,22 @@ Asked for by the owner on 2026-12-29, as a follow-up to 18.21. In the major leag
 - **Picture:** The catcher points, the umpire signals safe or out, and the count waits for it. Owner: Make 3D players move naturally.
 - **Sound:** The announcers have lines for the question and for both answers. Owner: Improve sound and announcers.
 - **Order:** After 18.21 and 18.7.
+
+### Story 18.30: Wind and temperature change during a game
+
+Approved by the owner on 2026-12-29. Today a game keeps the weather of its first pitch.
+
+- **Done when:** The wind and the temperature shift slowly during a game, worked out from its seed, so the same game always has the same weather. A pitch or hit uses the weather of its own moment, and the record keeps it. The booth, the stats and the 3D picture (13.26) show the current weather. Runs and home runs per game stay within the current targets, measured over 10,000 games. Earlier saves still open and finish with their old weather.
+- **Order:** After 18.7. **Owner:** Switch to the new engine.
+
+### Story 18.31: Rain, the tarp and a delay
+
+Approved by the owner on 2026-12-29 as the last and biggest of the weather stories.
+
+- **Done when:** It rains in a few games, about as often as big-league games are delayed, with the source noted. Umpires stop play when it rains hard, and play goes on afterwards with the same count, outs and runners. Pitchers cool down during a long wait. A watching player never waits longer than a short scene, and can skip it. Leagues skip and simulate through rain without getting stuck. Before it is built, the owner decides whether a game may end early or be played on another day. Earlier saves still open.
+- **Picture:** Rain, umbrellas, the crew (13.24) rolling out the tarp and taking it off, wet ground (13.26).
+- **Sound:** Rain, thunder far away, and lines for the announcers. Owner: Improve sound and announcers.
+- **Order:** After 18.30, engine first, then picture and sound. **Owner:** Switch to the new engine.
 
 ## Epic 19: Teams, saves, leagues and stats
 

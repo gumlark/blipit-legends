@@ -397,6 +397,21 @@ development_status:
     priority: P2
     description: "Story 13.23: Next for Make the 3D picture look real, after its two current changes"
 
+  13-24-a-grounds-crew-gets-the-field-ready:
+    status: in-progress
+    priority: P2
+    description: "Story 13.24: Approved by the owner on 2026-12-29. Started in Add a grounds crew in 3D"
+
+  13-25-a-sunset-game-turns-into-a-night-game:
+    status: in-progress
+    priority: P2
+    description: "Story 13.25: Approved by the owner on 2026-12-29. Started in Make the 3D sky match the weather"
+
+  13-26-the-sky-and-the-ground-match-the-weather:
+    status: backlog
+    priority: P2
+    description: "Story 13.26: Approved by the owner on 2026-12-29. Same thread, after 13.25"
+
   epic-13-retrospective:
     status: optional
     description: "Epic 13 retrospective"
@@ -854,6 +869,16 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 18.29: Asked for by the owner on 2026-12-29. After 18.21 and 18.7"
+
+  18-30-wind-and-temperature-change-during-a-game:
+    status: backlog
+    priority: P2
+    description: "Story 18.30: Approved by the owner on 2026-12-29. After 18.7"
+
+  18-31-rain-the-tarp-and-a-delay:
+    status: backlog
+    priority: P3
+    description: "Story 18.31: Approved by the owner on 2026-12-29. After 18.30, engine first"
 
   epic-18-retrospective:
     status: optional
