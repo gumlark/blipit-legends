@@ -18,11 +18,11 @@ export const markIntroSeen = (): boolean => {
 
 /**
  * The intro plays once on a device, and only when the app is opened on its home screen: a link to
- * a page or a reloaded game goes straight there. Where nothing can be stored it would come back
+ * a page, to `/#privacy` or a reloaded game goes straight there. Where nothing can be stored it would come back
  * every time, so it never plays there.
  */
 export const isIntroDue = (): boolean => {
-  if (window.location.pathname !== "/") return false;
+  if (window.location.pathname !== "/" || window.location.hash) return false;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
   try {
     if (localStorage.getItem(STUDIO_INTRO_SEEN_KEY) !== null) return false;
