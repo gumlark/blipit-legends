@@ -15,6 +15,7 @@ const clip = (patch: Partial<ClipView>): ClipView => ({
   count: 2,
   cover: "open",
   revealed: false,
+  playOfTheGame: false,
   ...patch,
 });
 const ui = (replayComing: boolean, view: ClipView | null) => (
