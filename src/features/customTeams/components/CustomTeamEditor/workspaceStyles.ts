@@ -117,9 +117,17 @@ export const Main = styled.div`
   }
 `;
 
-/** Chromium leaves a field where it is when half of it shows, so the rest stays under a bar. */
+/**
+ * Chromium leaves a field where it is when half of it shows, so the rest stays under a bar. Up to
+ * version 145 it also takes no notice of `scroll-margin` for a field that is inside the window, so
+ * a desktop, where the page itself scrolls, is moved by hand.
+ */
 const showWhole = ({ target }: React.FocusEvent) => {
-  if (target.matches(":focus-visible")) target.scrollIntoView?.({ block: "nearest" });
+  if (!target.matches(":focus-visible")) return;
+  target.scrollIntoView?.({ block: "nearest" });
+  const margin = parseFloat(getComputedStyle(target).scrollMarginBottom) || 0;
+  const hidden = target.getBoundingClientRect().bottom + margin - window.innerHeight;
+  if (margin > 0 && hidden > 0) window.scrollBy(0, hidden);
 };
 
 /**
