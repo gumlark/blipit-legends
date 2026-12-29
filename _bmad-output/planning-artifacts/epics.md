@@ -2889,3 +2889,12 @@ Asked for by the owner on 2026-12-29: a place to get better at batting before it
 - **Done when:** Draw it works with a finger and a mouse, and with hold and release on the keyboard, in the same three layouts as 27.14. Only pitches this pitcher throws are offered. Nothing is written to stats, saves or leagues. The setting is the bullpen. Both practice pages carry a note that real games come next, with no date, easy to dismiss. Counts, never names, show how much each mode is played, and are listed in `docs/analytics.md`.
 - **Depends on:** 27.14, and is released together with it
 - **Owner:** Play it yourself, with movement for the bullpen
+
+### Story 27.16: High scores in practice
+
+Asked for by the owner on 2026-12-29, for later.
+
+- **What it does:** Both practice modes keep a list of best results: the longest hit, the most home runs in a round, and the best round of targets for pitching. Each entry has the player's name and the date.
+- **Done when:** The lists stay on this device and are still there after closing the app. A new best result is shown right after the round. Nothing is written to season or career stats, saves or leagues. The lists can be cleared. Before building, decide how long a round is, and whether results at different pitch speeds share a list.
+- **Depends on:** 27.14, 27.15
+- **Owner:** Play it yourself
