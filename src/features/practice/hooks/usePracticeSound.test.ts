@@ -33,7 +33,7 @@ it("lets the hiss end with the ball, also when a swing speeds the picture up aga
   const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false));
   const hear = (at: number, from: number, to: number, rate: number, seconds = 0.4) => {
     clock = at;
-    result.current(comesIn(seconds), { from, to, rate });
+    result.current.onHeard(comesIn(seconds), { from, to, rate });
   };
   hear(10, 1.95, 2, 0.25);
   expect(playSound).toHaveBeenCalledExactlyOnceWith("pitch_hiss", PLATE, 0.5, expect.closeTo(1.6));

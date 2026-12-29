@@ -73,13 +73,16 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
 };
 
 const netSound = ({ t, at, isFrame }: Stop): Cue => {
-  const thud = { kind: "sound", sound: "backstop", at } as const;
-  return { ...thud, t, gain: isFrame ? 1 : 0.6 };
+  const thud = { kind: "sound", sound: "net", at } as const;
+  return { ...thud, t, gain: isFrame ? 1 : 0.7 };
 };
+
+/** The bat is heard at the tap itself. The clock may stand still then, waiting for the finger. */
+const isSwish = (cue: Cue): boolean => cue.kind === "sound" && cue.sound === "bat_miss";
 
 /** Nobody catches a pitch that gets by: instead of the mitt, the net behind the plate is heard. */
 const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: Stop | null }) => [
-  ...cues.filter(({ kind, t }) => kind !== "sound" || t < plate),
+  ...cues.filter((cue) => cue.kind !== "sound" || (cue.t < plate && !isSwish(cue))),
   ...(stop ? [netSound(stop)] : []),
 ];
 
@@ -196,14 +199,6 @@ const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
   ];
 };
 
-/** Seconds that the swish of a bat needs to be at its loudest. */
-const SWISH = 0.07;
-/** Heard as the bat goes by the plate, before the ball gets to the net. */
-const swishOf = (heard: number, at: number): Cue => {
-  const swish = { kind: "sound", sound: "bat_miss", at: [0, 0.9, 0], gain: 1 } as const;
-  return { ...swish, t: Math.max(heard + 0.001, at - SWISH) };
-};
-
 /** The same pitch from the moment at which somebody swung at it. */
 export const showSwing = (
   pitch: LivePitch,
@@ -229,10 +224,10 @@ export const showSwing = (
       ? { ...cue, t: Math.max(cue.t, meets, heard + 0.001) }
       : cue;
   // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
-  const isHeard = ({ kind, t }: Cue) => kind === "crowd" || t <= meets + CRACK;
+  const isHeard = (cue: Cue) => cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue));
   const cues = isHit
     ? script.cues.filter(isHeard).map(soundsNow)
-    : [...goesBy(script, { plate: pitch.plate, stop }), swishOf(heard, meets)];
+    : goesBy(script, { plate: pitch.plate, stop });
   return {
     ...pitch,
     stop,

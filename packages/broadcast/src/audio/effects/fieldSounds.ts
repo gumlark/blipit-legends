@@ -186,6 +186,14 @@ const RECIPES: Record<SoundId, Recipe> = {
     });
     return finish(out, rate, 0.5);
   },
+  /** Loose netting that gives way and swallows the ball: a soft thump, and nothing that rings. */
+  net: (rate, noise) => {
+    const out = silence(0.4, rate);
+    addNoise(out, rate, noise, { at: 0, attack: 0.008, decay: 0.14, low: 70, high: 380, gain: 1 });
+    const cloth = { at: 0.01, attack: 0.03, decay: 0.22 + noise() * 0.06 };
+    addNoise(out, rate, noise, { ...cloth, low: 300, high: 1400, gain: 0.35 });
+    return finish(out, rate, 0.5);
+  },
   backstop: (rate, noise) => {
     const out = silence(0.8, rate);
     addNoise(out, rate, noise, { at: 0, attack: 0.002, decay: 0.12, low: 60, high: 500, gain: 1 });
