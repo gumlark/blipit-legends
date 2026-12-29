@@ -98,7 +98,7 @@ export interface ActorTrack {
   /** Observed positions after the glove loses a sliding catch. */
   spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */
-  ballInHand?: readonly (readonly [from: number, to: number])[];
+  ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
   equipment: {
     glove: "none" | "field" | "mitt";
     head: "cap" | "helmet" | "mask";
@@ -111,8 +111,25 @@ export interface ActorTrack {
   visible: readonly [from: number, to: number];
 }
 
+/** How the fingers of the throwing hand lie on the ball and its seams. Without one, a fastball's. */
+export type PitchGrip =
+  | "fastball"
+  | "sinker"
+  | "cutter"
+  | "slider"
+  | "curveball"
+  | "changeup"
+  | "splitter";
+
 export type BallSegment =
-  | { t0: number; t1: number; kind: "held"; by: ActorRole; hand: "glove" | "throwing" }
+  | {
+      t0: number;
+      t1: number;
+      kind: "held";
+      by: ActorRole;
+      hand: "glove" | "throwing";
+      grip?: PitchGrip;
+    }
   /** Constant-acceleration flight; `accel` includes gravity plus pitch break. */
   | {
       t0: number;

@@ -16,7 +16,7 @@ import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
 import type { Sponsor } from "../timeline/commercials";
 import type { ShowKind } from "../timeline/shows";
-import type { CrowdReaction, Pacing } from "../timeline/types";
+import type { CrowdReaction, Pacing, PitchGrip } from "../timeline/types";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
 
@@ -120,7 +120,7 @@ export interface Character {
     carry?: BatCarry,
   ): void;
   /** Lays the fingers of a hand on a ball, as far as `share` says. Call after `setBat`. */
-  setBall?(hand: "l" | "r", share: number): void;
+  setBall?(hand: "l" | "r", share: number, grip?: PitchGrip): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */
