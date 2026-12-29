@@ -395,6 +395,10 @@ const wayOf = (
   };
 };
 
+/** How far into its motion a segment is. */
+const localTime = ({ t0, offset, rate = 1 }: ActorSegment, t: number): number =>
+  offset + (t - t0) * rate;
+
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
   if (seg.motion === "slide_head" && seg.returnDive) {
     // Remap only this return. The TV playback clock already accounts for speed.
@@ -419,13 +423,13 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     return { ...pose, [wrist]: add(pose[wrist], [0, dy, 0]) };
   }
   if (!isLocomotion(seg.motion))
-    return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
+    return sampleMotion(seg.motion, localTime(seg, t), {
       ...seg.params,
       ...watched(seg, root),
     });
   // Poses are for the reference height, so distances are measured in the same units.
   const scale = track.physique.height;
-  return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
+  return sampleMotion(seg.motion, localTime(seg, t), {
     ...seg.params,
     ...watched(seg, root),
     speed: root.speed / scale,
@@ -585,7 +589,7 @@ const motionStarts = (track: ActorTrack): Start[] => {
     const before = segments[n];
     // Cut in two for some other reason, such as the bat leaving the hands, but still going on.
     const same = motion === before.motion && params.style === before.params.style;
-    if (same && Math.abs(before.offset + t0 - before.t0 - offset) < 1e-4) return starts;
+    if (same && Math.abs(localTime(before, t0) - offset) < 1e-4) return starts;
     const last = starts[starts.length - 1];
     const idled = last && t0 - last.t < BRIEF && getMotionInfo(segments[n].motion).loop;
     const start = {
@@ -925,9 +929,9 @@ const askedAt = (track: ActorTrack, asked: Looks, look: number): ArmShift => {
 const CONTACT = 0.08;
 /** How much the arms may be moved, 0 when the bat meets the ball. */
 const freeToMove = ({ segments }: ActorTrack, t: number): number => {
-  const { motion, params, t0, offset } = segments[segmentIndex(segments, t)];
+  const { motion, params, t0, offset, rate = 1 } = segments[segmentIndex(segments, t)];
   if (!params.target || (motion !== "bat_swing" && motion !== "bat_bunt")) return 1;
-  const contact = t0 - offset + (getMotionInfo(motion, params).markers.contact ?? 0);
+  const contact = t0 + ((getMotionInfo(motion, params).markers.contact ?? 0) - offset) / rate;
   return smooth(clamp01(Math.abs(t - contact) / CONTACT));
 };
 /**

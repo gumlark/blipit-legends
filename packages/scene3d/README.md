@@ -59,6 +59,10 @@ asset without depending on the current directory or repository layout.
 
 `setPlayed(halves)` tells the ballpark how much of the game had been played at the moment on screen, in half innings, with each out as a third of one. A sunset game gets darker with it: the lamps warm up in the second inning, the sun is gone by the fifth, and from the bottom of the seventh it is a night game. Day and night games ignore it. The light depends on that number alone, so a replay or a reopened game has the light of its moment.
 
+`ballpark/practiceGear.ts` makes the batting cage and the pitcher's screen, which only practice shows.
+
+An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`.
+
 `ballpark/evening.ts` has the times and colors. The park is photographed for three times of the evening while it loads, and `blendedLight.ts` mixes two of them. A change of light sets numbers and draws small textures, and must never add or remove a lamp or a shader define, which would stop the picture while shaders compile. To see it: `node scripts/broadcast/ballpark/preview/shoot.mjs --time sunset --played 0,4,8,13 high plate`.
 
 ### Uniform previews

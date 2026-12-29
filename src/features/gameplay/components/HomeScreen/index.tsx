@@ -24,6 +24,7 @@ type Props = LeagueBoxProps &
     onNewGame: () => void;
     onLoadSaves: () => void;
     onManageTeams: () => void;
+    onPractice?: () => void;
     /** When provided, shows a "How to Play" button. */
     onHelp?: () => void;
     /** When provided, shows a "Career Stats" button. */
@@ -38,6 +39,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
   onNewGame,
   onLoadSaves,
   onManageTeams,
+  onPractice,
   onResumeCurrent,
   onResumeLeagueGame,
   onLoadSave,
@@ -86,6 +88,15 @@ const HomeScreen: React.FunctionComponent<Props> = ({
           onClick={onOpenLeagues}
           testId="home-leagues-button"
         />
+        {onPractice && (
+          <Shortcut
+            name="Practice"
+            icon={<Icon name="ball" size={26} />}
+            detail="Take some swings"
+            onClick={onPractice}
+            testId="home-practice-button"
+          />
+        )}
         <Shortcut
           name="Teams"
           icon={<Icon name="teams" size={26} />}

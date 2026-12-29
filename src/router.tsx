@@ -29,6 +29,7 @@ import type { AppShellOutletContext } from "@storage/types";
 
 const CareerStatsPage = React.lazy(() => import("@feat/careerStats/pages/CareerStatsPage"));
 const ContactPage = React.lazy(() => import("@feat/contact/pages/ContactPage"));
+const BattingPracticePage = React.lazy(() => import("@feat/practice/pages/BattingPracticePage"));
 const ExhibitionSetupPage = React.lazy(() => import("@feat/exhibition/pages/ExhibitionSetupPage"));
 const GamePage = React.lazy(() => import("@feat/gameplay/pages/GamePage"));
 const CreditsPage = React.lazy(() => import("@feat/help/pages/CreditsPage"));
@@ -83,6 +84,7 @@ function HomeRoute() {
       onNewGame={ctx.onNewGame}
       onLoadSaves={ctx.onLoadSaves}
       onManageTeams={ctx.onManageTeams}
+      onPractice={() => navigate("/practice/batting")}
       onResumeLeagueGame={(id) => navigate(leagueGamePath(id))}
       onLoadSave={ctx.onLoadSave}
       onResumeCurrent={ctx.hasActiveSession ? ctx.onResumeCurrent : undefined}
@@ -257,6 +259,14 @@ export const router = createBrowserRouter([
             element: (
               <LazyRoute>
                 <ExhibitionSetupPage />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "practice/batting",
+            element: (
+              <LazyRoute>
+                <BattingPracticePage />
               </LazyRoute>
             ),
           },

@@ -59,6 +59,8 @@ export interface ActorSegment {
   returnDive?: { fall: number; rise: number };
   /** Motion-local time at `t0`. */
   offset: number;
+  /** Seconds of the motion in each second of the script: 1 unless told otherwise. */
+  rate?: number;
   params: MotionParams;
   /** Where the eyes stay, for someone running after a ball or waiting for its catch. */
   watch?: readonly [x: number, z: number];

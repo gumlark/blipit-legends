@@ -105,7 +105,7 @@ const sign = (
 };
 
 /** A tiling grid of thin lines, for netting and chain link. */
-const meshTexture = (): DataTexture => {
+export const meshTexture = (): DataTexture => {
   const size = 64;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -415,7 +415,7 @@ export const createFences = (
   };
 };
 
-const sheer = (map: Texture, color: string, opacity: number): MeshStandardMaterial =>
+export const sheer = (map: Texture, color: string, opacity: number): MeshStandardMaterial =>
   new MeshStandardMaterial({
     map,
     color,

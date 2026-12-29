@@ -195,9 +195,11 @@ desktop, tablet, phone and browser-specific exclusions differ.
 
 All stable test selectors used across the suite:
 
-**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
+**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-practice-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
 **Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
+
+**Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-batter-team`, `practice-batter`, `practice-pitcher-team`, `practice-pitcher`, `start-practice`, `practice-coming-soon`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `swap-sides`, `practice-tally`, `practice-result`, `practice-lesson`, `practice-leave`
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `delete-save-button`, `slot-date`
 
