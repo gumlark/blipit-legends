@@ -1482,3 +1482,23 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 25.36: Inspect the apparent triangular gap in Jensen’s left arm before Turner’s first pitch."
+
+  25-37-trace-young-walkup:
+    status: backlog
+    priority: P2
+    description: "Story 25.37: Investigate the reported side-on jitter."
+
+  25-38-trace-stretch-grip:
+    status: backlog
+    priority: P2
+    description: "Story 25.38: Verify the apparent bat through a hand during a horizontal stretch."
+
+  25-39-trace-catcher-toss:
+    status: backlog
+    priority: P1
+    description: "Story 25.39: Check for shoulder loss and a brief spread-arm pose immediately after throwing back."
+
+  25-40-test-garment-and-rig-contributions:
+    status: backlog
+    priority: P1
+    description: "Story 25.40: Test the missing muscle or internal support hypothesis against the actual rig and clothing."

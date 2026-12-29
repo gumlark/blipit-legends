@@ -2092,5 +2092,33 @@ P1 covers production trust, usability, investigations and regression evidence. A
 
 - **Owner:** Character rendering lead
 - **Dependencies:** Use the Ultra close-up immediately before Turner’s first pitch in the bottom of the first. Keep this forward-looking shot separate from the crouched look up in 25.31.
-- **Done when:** Identify which camera, mesh and detail level drew the arm. Document whether anything is actually missing, occluded or clipped. The brief view ended before capture.
+- **Done when:** Identify which camera, mesh and detail level drew the arm. Document whether anything is actually missing, occluded or clipped. Use the later circled frame and compare other pitchers.
 - **Tests:** Step into and out of the shot from both sides. Compare the posed arm and sleeve from a second camera. Check depth, near plane, culling, triangle winding, skinning, draw ranges, detail changes and possible foreground blockers one at a time.
+
+### Story 25.37: Check Young’s side-tracking walk-up
+
+- **Owner:** Playback and camera lead
+- **Dependencies:** Ultra, bottom first, following Turner’s strikeout.
+- **Done when:** Separate actor movement, camera tracking and frame delivery. Identify the irregularity or report what evidence is missing.
+- **Tests:** Match world, camera and projected foot positions to frame timestamps. Compare fixed and tracking views at 1× and paused steps.
+
+### Story 25.38: Check Young’s horizontal stretch grip
+
+- **Owner:** Batting motion lead
+- **Dependencies:** Inspect the pre-bat stretch, separately from the walk-up. No screenshot.
+- **Done when:** Identify the active motion and check both grips against the rendered handle and barrel through turns and release.
+- **Tests:** Sample both hands, finger closure and bat transform through entry and exit. Compare left and right batters and body sizes.
+
+### Story 25.39: Inspect the catcher immediately after the return throw
+
+- **Owner:** Catcher animation lead
+- **Dependencies:** Bottom first, called strike. Use the return to the mound and the next transition, independently of the umpire.
+- **Done when:** Document the T-like stance and apparent shoulder gap or identify missing evidence. Distinguish occlusion from deformation and a rest-pose flash.
+- **Tests:** Track the actual release to the next ready pose, including a cut. Check both shoulders and protector, visible triangles, actor reuse and replay from multiple angles.
+
+### Story 25.40: Isolate how build, clothing and joint controls affect the silhouette
+
+- **Owner:** Character engineering lead
+- **Dependencies:** Use [the source and measurement handoff](league-and-staging-qa.md#what-gives-a-limb-its-shape) to support 25.20, 25.24, 25.33 and 25.36.
+- **Done when:** Record which geometry changes with the belly, muscle, leg shaping and joint controls. Distinguish animation bones from physics proxies and visible anatomy. Recommend a change only after matched comparisons.
+- **Tests:** Vary one influence at a time on a frozen skeleton. Compare bent and straight poses, normals, contact, contour and draw cost, then test motion without altering game outcomes.
