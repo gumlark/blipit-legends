@@ -673,6 +673,8 @@ Anonymous reports of how 3D is used and how it runs.
 
 ### Story 15.6: Smooth on a computer
 
+For 15.6–15.11 use the [sustained-play checklist](mobile-performance.md) and [reviewer scorecard](qa-scorecard.md).
+
 Small pauses of 100 to 146 ms at inning breaks, cause unknown. Building the park also blocks the page for 1.3 to 4.3 s behind the loading bar. Both numbers are older than the new faces, uniforms and movement, so measure again first.
 
 - **Done when:** On the Windows PC (RTX 3060, High), a complete game has no frame over 100 ms after the first pitch, and the loading bar never stands still for more than 1 s. The dated numbers are in the PERF-3 row of docs/broadcast/requirements.md.
@@ -1971,12 +1973,16 @@ P1 covers production trust, usability, investigations and regression evidence. A
 
 ### Story 25.19: Keep the whole player in view and the glove clear
 
+See [the two Gear views in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
+
 - **Owner:** Editor 3D lead
 - **Dependencies:** Build on 12.2, 12.3 and 21.16. Confine changes to the editor preview.
 - **Done when:** Fit the head and cap in the default Body view at every allowed height. Preserve deliberate zoom. Measure thigh and glove mesh clearance on both sides in Gear. Resolve confirmed penetration and use a natural resting pose. Distinguish silhouette overlap from a mesh collision.
 - **Tests:** Exercise both throwing hands, catcher, first base, infield, outfield and pitcher, at height and build extremes. Inspect front, side and three-quarter views, Home and Road, reset, rotate and resize. Compare skinned geometry as well as pixels.
 
 ### Story 25.20: Inspect leg shape, motion and umpire transitions
+
+See [the Baker and umpire frame in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
 
 - **Owner:** Animation lead
 - **Dependencies:** Extend 12.2 and 12.5 using the [staging TV observations](league-and-staging-qa.md#staging-tv). No renderer fork.
@@ -2005,6 +2011,8 @@ P1 covers production trust, usability, investigations and regression evidence. A
 - **Tests:** Test all audio and caption combinations, paused and rapid pitches, display changes and replay. Check with screen readers and people who rely on text. Verify the score, caption and result stay clear of each other.
 
 ### Story 25.24: Check the batter’s neckline and jersey silhouette in motion
+
+See [the neckline close-up in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
 
 - **Owner:** Character art and rigging lead
 - **Dependencies:** Share the 25.20 pose sample with the #633 and #635 renderer leads. Start on the current WebGL 2 path.
@@ -2069,6 +2077,8 @@ P1 covers production trust, usability, investigations and regression evidence. A
 
 ### Story 25.33: Review leg appearance across the roster
 
+See [the batter and catcher comparison in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
+
 - **Owner:** Character art lead
 - **Dependencies:** Use the same samples as 25.20. Own the static outline and fabric comparison, while animation owns motion.
 - **Done when:** Check the rear silhouette described as two rigid separate legs across roles, body types and stances. Report whether the same appearance is present in matched plain and striped uniforms.
@@ -2089,6 +2099,8 @@ P1 covers production trust, usability, investigations and regression evidence. A
 - **Tests:** Compare multiple players at rest, running and batting. Repeat with different body shapes and identical uniform settings.
 
 ### Story 25.36: Check the apparent missing part of Jensen’s left arm
+
+See [the circled front view in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
 
 - **Owner:** Character rendering lead
 - **Dependencies:** Use the Ultra close-up immediately before Turner’s first pitch in the bottom of the first. Keep this forward-looking shot separate from the crouched look up in 25.31.

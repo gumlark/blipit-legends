@@ -1,6 +1,6 @@
 # Player rig evidence for Story 25.40
 
-Source and asset audit at fd2c35869. Link this to [the individual reports](league-and-staging-qa.md#character-investigation-and-reproduction-guide). No original custom-save animation was reproduced by counting weights.
+Source and asset audit at fd2c35869. Link this to [the individual reports](league-and-staging-qa.md#character-investigation-and-reproduction-guide). See [the PC session and original image references](league-and-staging-qa.md#staging-screenshot-index). No original custom-save animation was reproduced by counting weights.
 
 ## What moves
 

@@ -85,6 +85,8 @@ For 25.11, use a clean disposable profile and log build, teams, seed, mode, pace
 
 ## Device and accessibility matrix
 
+Record [reviewer scorecards](qa-scorecard.md) by story. Follow the [sustained-play procedure](mobile-performance.md) for heat, frame pacing and resource checks. See the [3.x review map](3x-review.md) for shared staging checks.
+
 Record each cell as passed, failed or untested. All cells below require fresh evidence. Attach the exact build, device, browser, result, artifacts and a named owner for each failure. A screenshot cannot establish speech quality or battery impact.
 
 - Keyboard and assistive technology. Desktop Chromium and WebKit, touch phone and tablet. Tab both ways, Escape, focus return, visible labels, errors, announcements, no keyboard trap. Run axe, measure text and control contrast, then listen with NVDA and VoiceOver.
