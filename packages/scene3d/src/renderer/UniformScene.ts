@@ -15,8 +15,8 @@ import {
   WebGLRenderer,
 } from "three";
 
-import { REST_SKELETON, sampleMotion, solvePose } from "../motion";
-import { shapeOf } from "../motion/physique";
+import { armShift, REST_SKELETON, sampleMotion, shiftArms, solvePose } from "../motion";
+import { REFERENCE_HEIGHT, shapeOf } from "../motion/physique";
 import { loadCharacterLibrary } from "./characters";
 import { Casting } from "./characters/casting";
 import type { Character, CharacterLibrary, DrawLogos, TeamLook } from "./types";
@@ -63,7 +63,7 @@ export type UniformShot = "whole" | "waist" | "face" | "legs" | "hands";
 
 /** How high to look and how much height to show, in metres, for somebody of average height. */
 const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number }> = {
-  whole: { at: 0.98, tall: 2.2, wide: 0.9 },
+  whole: { at: 0.98, tall: 2.2, wide: 1.2 },
   waist: { at: 1.42, tall: 1.15, wide: 0.9 },
   face: { at: 1.695, tall: 0.44, wide: 0.34 },
   legs: { at: 0.42, tall: 1.05, wide: 0.7 },
@@ -154,20 +154,26 @@ export class UniformScene {
     this.places = players.length === 1 ? PLACES.alone : PLACES.pair;
     this.cast = players.map(({ id, lastName, number, look, holds, side }, i) => {
       const bats = holds === "bat";
+      const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
+      const glove = bats ? "none" : holds === "mitt" ? "mitt" : "field";
       const character = this.library.create({
         id,
         kind: "player",
-        ...(look && { physique: shapeOf(look) }),
+        physique,
         look: { ...colors, home: site !== "road" && i === 0, abbreviation, logo },
         jerseyName: lastName,
         jerseyNumber: number,
         head: bats ? "helmet" : "cap",
         earFlap: side === "L" ? "r" : "l",
-        glove: bats ? "none" : holds === "mitt" ? "mitt" : "field",
+        glove,
         throws: side,
         catcherGear: holds === "mitt",
       });
-      const pose = sampleMotion(bats ? "bat_rest" : "stand", 0, { side, style: 0.5 });
+      const rest = sampleMotion(bats ? "bat_rest" : "stand", 0, { side, style: 0.5 });
+      // The editor samples a recording directly, outside the live actor's clearance pass.
+      const pose = bats
+        ? rest
+        : shiftArms(rest, armShift(rest, { build: physique, glove, throws: side }));
       character.setDistance(4);
       character.applyPose(solvePose(pose, REST_SKELETON));
       character.setBat(pose.batDir);
@@ -216,8 +222,10 @@ export class UniformScene {
     const { aspect } = camera;
     if (this.shot && this.places.length === 1) {
       const { at, tall, wide } = SHOTS[this.shot];
-      // The whole body stays in one frame, so that somebody taller looks taller.
-      const scale = this.shot === "whole" ? 1 : (this.cast[0]?.scale ?? 1);
+      // Keep a common reference for shorter builds. Above it, back up and raise
+      // the frame together so the cap and cleats still fit as the player turns.
+      const size = this.cast[0]?.scale ?? 1;
+      const scale = this.shot === "whole" ? Math.max(1, size) : size;
       const height = at * scale;
       camera.position.set(0, height, (Math.max(tall, wide / aspect) * scale) / VIEW);
       camera.lookAt(0, height, 0);
