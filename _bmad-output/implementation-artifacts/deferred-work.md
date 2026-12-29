@@ -83,7 +83,7 @@ From the review of [#448](https://github.com/maniator/blipit-legends/pull/448):
 
 From the review of [#441](https://github.com/maniator/blipit-legends/pull/441), for the new engine: nobody leaps in vain for a ball out of reach, and the play-by-play doesn't tell about a leap that misses.
 
-- Vitest sometimes never ends when only a few files are selected, for example the home page with `RecordingQuestion`. Every test passes and the runner hangs between files. Use `timeout`.
+- Vitest sometimes hangs between files after every test has passed. `npx vitest run --maxWorkers=1 RecordingQuestion masking` repeats it. Each file alone exits. Use `timeout`.
 - The two `broadcast` cases in `e2e/tests/reload-game.spec.ts` run in Radio, since the standard projects store the Classic view first and `openIn` keeps a stored view. 3D is not tested there.
 
 ## Usage reports

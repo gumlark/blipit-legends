@@ -250,14 +250,14 @@ development_status:
     description: "Story 12.28: PR 505"
 
   12-29-the-ball-flies-and-is-held-like-a-real-one:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 12.29: The ball follows its recorded spin and flight since 3.0.0 (PRs 591 and 598). Left: a grip for each of the seven pitches, half done on claude/ball-flight-grips-1797987126781"
+    description: "Story 12.29: The ball follows its recorded spin and flight since 3.0.0. A grip for each pitch is reviewed at 74cd48b09, with the merge thread. Left: a look at thrown balls in 3D"
 
   12-30-every-pitcher-has-a-form-of-his-own:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 12.30: After the movement work that is waiting"
+    description: "Story 12.30: Built at 488fad8fd. The owner sees a clip of several pitchers side by side before it joins a batch"
 
   12-31-runners-stay-on-their-base:
     status: done
@@ -482,9 +482,9 @@ development_status:
     description: "Story 14.20: PR 522"
 
   14-21-a-sponsored-play-of-the-game:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 14.21: Can start. The owner sees a picture first"
+    description: "Story 14.21: Built on claude/play-of-the-game-1798540000. Code review done, its fixes are being made, then the game review"
 
   14-22-promos-for-shows-that-do-not-exist:
     status: in-progress
@@ -501,9 +501,9 @@ development_status:
     description: "Story 14.24: Can start. The owner sees pictures first"
 
   14-25-more-to-hear-in-the-stadium-seat-between-innings:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 14.25: PR 657, a draft, reviewed. Fifth batch for staging. Nobody has listened yet"
+    description: "Story 14.25: PR 659, the fifth batch for staging. Checks passed. Nobody has heard how loud the new shows are"
 
   14-26-a-call-for-a-runner-who-goes-from-first-to-third:
     status: in-progress
@@ -513,7 +513,7 @@ development_status:
   14-27-a-reaction-when-a-ball-drops-between-two-fielders:
     status: in-progress
     priority: P2
-    description: "Story 14.27: The call is in PR 654. The fielders react in the picture in the fourth batch for staging"
+    description: "Story 14.27: The call is in PR 654. The fielders react in the picture in PR 659"
 
   14-28-playoff-and-finals-games-sound-like-it:
     status: in-progress
@@ -523,7 +523,7 @@ development_status:
   14-29-three-takes-of-every-line-and-more-of-jim:
     status: in-progress
     priority: P1
-    description: "Story 14.29: PR 646, a draft. Reviewed at 264c9df9c: three fixes before it merges, and nobody has listened to the 10 new takes. 291 takes by Jim left, then 3,572 by Walt"
+    description: "Story 14.29: PR 646, reviewed at d73ef71a6 and ready for staging. Nobody has listened to its 48 new takes, so it goes into no release yet. The other takes by Jim follow, then Walt"
 
   14-30-classic-reads-plays-only-with-voices-on-the-device:
     status: backlog
@@ -809,7 +809,7 @@ development_status:
   18-21-checked-swings-foul-tips-and-kinds-of-fouls:
     status: review
     priority: P2
-    description: "Story 18.21: Reviewed at 448f6a2bf: two fixes before it merges, since the announcers say something else than the play-by-play and a test is missing. Then 18.7 can start"
+    description: "Story 18.21: Reviewed with its fixes at b2024b901, ready for a batch once the last broadcast tests pass. Its announcer lines are at 122f02d42. Then 18.7 can merge"
 
   18-22-the-owner-watches-a-full-game-on-the-new-engine:
     status: done
@@ -895,9 +895,9 @@ development_status:
     description: "Story 19.9: 19.11 is in, so it can start"
 
   19-10-finding-your-way-in-leagues:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 19.10: Can start; small"
+    description: "Story 19.10: Built at b130786fd and 4c35906ab, in 0c73bbc26 with the merge thread. Shows which teams are in a season and which the game made"
 
   19-11-league-package:
     status: done
@@ -1031,9 +1031,9 @@ development_status:
     description: "Story 19.42: In PR 656, which waits for the owner to allow merging"
 
   19-43-open-backups-from-older-versions:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 19.43: Before any release that changes the database layout"
+    description: "Story 19.43: Built at af60f9692 and b68c54621, in 0c73bbc26 with the merge thread. It also lets players who imported a team file before 2.1.0 make a backup again, which fails in 3.4.0"
 
   epic-19-retrospective:
     status: optional
@@ -1244,7 +1244,7 @@ development_status:
   22-23-the-studios-privacy-text-and-window:
     status: review
     priority: P2
-    description: "Story 22.23: The Privacy window is built and reviewed, in the fourth batch for staging. NOT IN A RELEASE until the studio updated its policy at gumlark.com/privacy and the owner has seen the pictures"
+    description: "Story 22.23: The Privacy window is built and reviewed. It gets a pull request of its own that merges last. NOT IN A RELEASE until the studio updated its policy at gumlark.com/privacy and the owner has seen the pictures"
 
   22-24-send-legends-events-through-posthog-sdk:
     status: in-progress
@@ -1362,7 +1362,7 @@ development_status:
   24-7-one-standard-for-windows-and-buttons:
     status: review
     priority: P1
-    description: "Story 24.7: Codex design swarm for all seven remaining native questions. See league-and-staging-qa.md. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 3d8127497, 79171296d, d23dacbd4, 1a7a4ce55 and d2850350d"
+    description: "Story 24.7: PR 658, the fourth batch for staging. Checks passed. The game asks in its own window instead of the browser's, reviewed at 64a6ec1dc"
 
   epic-24-retrospective:
     status: optional
@@ -1375,7 +1375,7 @@ development_status:
   25-1-choose-a-role-and-game-speed:
     status: review
     priority: P1
-    description: "Story 25.1: Reviewed at 5ad734365, in the fourth batch for staging. Follow-up: the Announcers menu in deferred-work.md"
+    description: "Story 25.1: PR 658, the fourth batch for staging. Checks passed. Follow-up: the Announcers menu in deferred-work.md"
 
   25-2-explain-advance-season:
     status: review
@@ -1395,7 +1395,7 @@ development_status:
   25-5-measure-first-visible-tv-frame:
     status: review
     priority: P1
-    description: "Story 25.5: One loading screen until the game is drawn, at baaef95cd, with the merge thread. Real phones and graphics cards are not measured"
+    description: "Story 25.5: PR 659, the fifth batch for staging. Checks passed. One loading screen until the game is drawn. Real phones and graphics cards are not measured"
 
   25-6-make-queued-view-switches-clear:
     status: backlog
@@ -1415,7 +1415,7 @@ development_status:
   25-9-explain-manager-consequences:
     status: review
     priority: P1
-    description: "Story 25.9: Built and reviewed at f73001624, with the merge thread, on top of 25.1. Whether players understand it is checked in 25.4"
+    description: "Story 25.9: PR 659, the fifth batch for staging. Checks passed. Whether players understand it is checked in 25.4"
 
   25-10-test-reasons-to-return:
     status: backlog
@@ -1490,7 +1490,7 @@ development_status:
   25-24-inspect-jersey-collar-in-motion:
     status: review
     priority: P2
-    description: "Story 25.24: Built and reviewed at ce3e362e4, with the merge thread. The collar had bone weights and build shapes of its own, so the shirt came through it. The squared shoulders come from the pose of the swing"
+    description: "Story 25.24: In PR 659, the fifth batch for staging. Checks passed. The collar had bone weights and build shapes of its own, so the shirt came through it. The squared shoulders come from the pose of the swing"
 
   25-25-explain-picture-quality-and-scale:
     status: in-progress
@@ -1539,7 +1539,7 @@ development_status:
   25-33-compare-leg-silhouettes:
     status: review
     priority: P2
-    description: "Story 25.33: Built and reviewed at ce3e362e4, with the merge thread. Thighs were drawn too thin at the top, in plain pants and pinstripes alike"
+    description: "Story 25.33: In PR 659, the fifth batch for staging. Checks passed. Thighs were drawn too thin at the top, in plain pants and pinstripes alike"
 
   25-34-review-helmeted-faces:
     status: backlog
@@ -1554,7 +1554,7 @@ development_status:
   25-36-check-jensen-left-arm:
     status: review
     priority: P2
-    description: "Story 25.36: Built and reviewed at ce3e362e4, with the merge thread. The triangle is open air between body, cuff and forearm. Bits of skin at the end of the sleeve were real"
+    description: "Story 25.36: In PR 659, the fifth batch for staging. Checks passed. The triangle is open air between body, cuff and forearm. Bits of skin at the end of the sleeve were real"
 
   25-37-trace-young-walkup:
     status: backlog
@@ -1574,4 +1574,4 @@ development_status:
   25-40-test-garment-and-rig-contributions:
     status: review
     priority: P1
-    description: "Story 25.40: Built and reviewed at ce3e362e4, with the merge thread. No muscle or support was missing. See How the clothes stay together in packages/scene3d/README.md"
+    description: "Story 25.40: In PR 659, the fifth batch for staging. Checks passed. No muscle or support was missing. See How the clothes stay together in packages/scene3d/README.md"
