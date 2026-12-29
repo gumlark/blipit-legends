@@ -79,6 +79,12 @@ describe("documents-only pull requests", () => {
 });
 
 describe("checks by what changed", () => {
+  // release.ts counts the checks of a release's pull request because of this.
+  it("are all of them for a new version", () => {
+    const release = ["package.json", "CHANGELOG.md", ".changes/bats.md"];
+    expect(whatToCheck(release)).toEqual(whatToCheck([]));
+  });
+
   // Not spelled out, so that a new package needs no change here.
   const ALL = whatToCheck([]).packages;
 
