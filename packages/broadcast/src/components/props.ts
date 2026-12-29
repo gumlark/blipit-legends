@@ -139,6 +139,8 @@ export interface MoreChoice extends MoreRow {
 export type MoreItem = MoreAction | MoreChoice;
 
 export interface BroadcastOverlayProps {
+  /** Phone matchup below the frame, driven by the scorebug's own graphic queue. */
+  matchupDock?: HTMLDivElement | null;
   /** Interactive field between the score and transport, in place of the radio title. */
   field?: React.ReactNode;
   /** In full screen the page's single view switcher moves into More. */

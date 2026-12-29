@@ -17,7 +17,7 @@ async function expectNoFileTransfer(page: Page): Promise<void> {
 }
 
 test("no screen offers to import or export games, teams, players or history", async ({ page }) => {
-  await startGameViaPlayBall(page, { seed: "no-files" });
+  await startGameViaPlayBall(page, { seed: "no-files", pacing: "fast" });
   await waitForLogLines(page, 3);
   await openSavesModal(page);
   await expect(page.getByTestId("load-save-button").first()).toBeVisible();

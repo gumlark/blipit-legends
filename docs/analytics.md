@@ -2,8 +2,8 @@
 
 What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytics.md](broadcast/analytics.md).
 
-- Only `blipit.net` and `staging.blipit.net` report by default. Both `legends.blipit.net` and `staging.legends.blipit.net` still follow the preview rule. Previews, local builds, tests, robots and AI visits do not, see [below](#tests-and-ai-visits). Every event says which site it came from in `environment`: `production`, `staging` or `preview`, by the address of the page. Leave the last two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. `public/visits.js` decides all of that, for the game and the help pages; the game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
-- No cookies and no person profiles. Nothing is recorded, and no id kept on the device, without a yes to the question [below](#recordings). Each page load gets a random id that is forgotten when the page closes, or after a day. Help opened inside a game shares the game's id.
+- Both `blipit.net` and `legends.blipit.net` report as production. Their staging sites, `staging.blipit.net` and `staging.legends.blipit.net`, report as staging. Previews, local builds, tests, robots and AI visits do not, see [below](#tests-and-ai-visits). Every event says which site it came from in `environment`: `production`, `staging` or `preview`, by the address of the page. Leave the last two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. `public/visits.js` decides all of that, for the game and the help pages; the game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
+- No cookies or person profiles. Production keeps a random tab ID and visit facts in `sessionStorage` under `blipit:visit`. A reload or help page in that tab continues the visit for up to 24 hours. Recording requires a separate yes. No stable device ID is sent across visits.
 - Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. It is a proxy that PostHog runs. To change it, change `SERVER` in `public/visits.js`.
 - Global Privacy Control or Do Not Track blocks both providers. `public/visits.js` checks the signals and connection again when a report leaves the idle queue. It drops blocked and offline events. `src/shared/utils/webAnalytics.ts` loads Vercel Analytics only on a Vercel build with an active reporter and page filter. A missing or blocked `visits.js` disables both providers.
 - No player, team or save names, no seeds, nothing anybody typed. `sendEvent` drops any text with a space or a capital letter, but that is a second check: only pass fixed codes. Pages are reported by their route, `/teams/:teamId/edit`, without the id.
@@ -50,7 +50,7 @@ The owner decided on 2026-12-22 that visits by tests and AI don't count. `public
 
 - An automated browser sends nothing on any site, nor does a robot. A preview or a local build sends nothing.
 - `?count=off` on any page sends nothing from that browser tab until it is closed, on every page of that site. An AI or a tester who uses an ordinary browser opens the live and the staging site with it, in every new tab.
-- `?count=test` does the opposite for that tab: it counts even an automated browser or a preview, with the true `environment` and with `is_test: true`. Test visits use temporary IDs and never read or change a recording choice. Use it only to check the counting itself, in as few visits as that takes. It never overrides a browser that asks not to be tracked. Leave `is_test` out of every chart about players. Vercel Analytics can't mark a test, so it never counts one.
+- `?count=test` does the opposite for that tab: it counts even an automated browser or a preview, with the true `environment` and with `is_test: true`. Test visits use temporary IDs and never read or change a recording choice. Use it only to check the counting itself, in as few visits as that takes. It respects browser privacy signals and the separate production opt-out. Leave `is_test` out of every chart about players. Vercel Analytics can't mark a test, so it never counts one.
 - Both are kept in `sessionStorage`, so they never switch counting off for the person whose browser it is.
 
 ## Reading the numbers
@@ -59,9 +59,75 @@ The owner decided on 2026-12-22 that visits by tests and AI don't count. `public
 - Finishes divided by starts is a trend, not an exact rate. A game continued from a save can finish days after it started, and a league game left halfway starts over, which counts as another start.
 - `manager` and `view` are the settings at that moment, and people can switch both during a game. Do not split the finish rate by them.
 - A game replayed from an older save counts as finished again. Offline play and blocked trackers are missing.
-- Without a yes to recording, PostHog calls every page load a new person, and each help page read outside a game is one. Do not read its "unique users" as people, nor use its new, returning or retention numbers.
+- Read the [return visit report](#return-visits) for repeat play. PostHog’s built-in retention, lifecycle and unique user counts follow tab IDs and miss returns in fresh tabs.
 - `storage_full` misses devices that were also offline, and files that the service worker keeps in the background. How much space a device has left is not in it: browsers do not tell.
 - `/stats` counts twice when it moves on to a team's stats. What is reported while a page closes, such as `broadcast_closed`, can carry the next page.
+
+## Return visits
+
+The same fields as Verticopolis Web apply to production visits with available storage. The game and help pages use `$pageview` as their common event. A visit is one tab ID, even if the recorder changes `$session_id`. A visit to help counts too. To measure gameplay alone choose a gameplay event instead.
+
+- `returning` is true if this origin has a prior visit note or the studio intro was already marked seen when the page opened. The first visit keeps its original value through reloads. This measures returning visits to the site. It does not establish whether a player completed a game.
+- `first_week` is the first Monday in UTC for that device’s first observed week, or `earlier` when the intro was already seen. `new_day` and `new_week` mark the first visit of a UTC day and Monday-based week. Count each tab once. The flags repeat on its events.
+- `blipit:visitDates` holds the first week, last day and creation day in local storage. It expires after 13 months without renewal. Staging, tests and previews never read or update it. A full opt-out, Global Privacy Control or Do Not Track removes it on a normal production load.
+- These are estimates. Separate origins, simultaneous tabs, duplicated tabs, cleared storage and browser session restore affect counts. Production addresses keep separate notes. The report omits visits missing the new fields. Older visits cannot be backfilled.
+
+Run this read-only query in the BlipIt SQL editor. Weeks start on Monday in UTC to match the device counter, independent of the project's New York time zone. The current week is partial.
+
+```sql
+SELECT week, count() AS visits, countIf(played_before) AS returning_visits,
+       round(100 * countIf(played_before) / count(), 1) AS returning_percent,
+       countIf(week_start) AS active_devices,
+       countIf(week_start AND first_week != toString(week)) AS returning_devices
+FROM (
+  SELECT distinct_id, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
+         argMin(properties.returning = true, timestamp) AS played_before,
+         argMin(properties.new_week = true, timestamp) AS week_start,
+         argMin(toString(properties.first_week), timestamp) AS first_week
+  FROM events
+  WHERE event = '$pageview' AND properties.app = 'legends'
+    AND properties.environment = 'production'
+    AND coalesce(toString(properties.is_test), '') != 'true'
+    AND properties.returning IS NOT NULL AND properties.first_week IS NOT NULL
+    AND properties.new_week IS NOT NULL
+    AND timestamp >= toDateTime(toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1), 'UTC')
+    AND timestamp <= now()
+  GROUP BY distinct_id
+)
+GROUP BY week ORDER BY week LIMIT 8
+```
+
+## First-week return curve
+
+Group the first visit of each device this week by the week it first visited. Week zero gives the starting number of devices. Later rows show the percentage seen again. This estimate excludes earlier devices with no known first week. A missing later row may reflect an incomplete week or no observed returns.
+
+```sql
+SELECT first_week, weeks_later, devices,
+       round(100 * devices / nullIf(max(if(weeks_later = 0, devices, 0))
+         OVER (PARTITION BY first_week), 0), 1) AS retained_percent
+FROM (
+  SELECT first_week, dateDiff('week', toDateOrNull(first_week), week) AS weeks_later,
+         count() AS devices
+  FROM (
+    SELECT distinct_id, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
+           argMin(properties.new_week = true, timestamp) AS week_start,
+           argMin(toString(properties.first_week), timestamp) AS first_week
+    FROM events
+    WHERE event = '$pageview' AND properties.app = 'legends'
+      AND properties.environment = 'production'
+      AND coalesce(toString(properties.is_test), '') != 'true'
+      AND properties.returning IS NOT NULL AND properties.first_week IS NOT NULL
+      AND properties.new_week IS NOT NULL
+      AND timestamp >= toDateTime(toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1), 'UTC')
+      AND timestamp <= now()
+    GROUP BY distinct_id
+)
+  WHERE week_start AND toDateOrNull(first_week) IS NOT NULL
+    AND toDateOrNull(first_week) >= toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1)
+  GROUP BY first_week, weeks_later
+)
+ORDER BY first_week, weeks_later LIMIT 64
+```
 
 ## Errors
 
@@ -77,11 +143,11 @@ The owner decided on 2026-12-22 that visits by tests and AI don't count. `public
 
 ## Recordings
 
-`src/features/recording/` asks a player once, on the home screen, whether we may remember their device and record their screen. The owner approved the question and what a recording shows on 2026-12-22. `QUESTION_IS_ON` in `switch.ts` turns the question and the recording off; an id kept earlier is then still used until its 180 days are over.
+The home screen offers recording separately from anonymous counting. The choice belongs to this origin.
 
-- A recording choice belongs to the production origin. The game accepts a remembered yes only with a valid visit UUID and a timestamp within the past 180 days. A no never carries a visitor ID into analytics. No choice is shared across origins.
-- Before a yes, and after a no, everything stays as described above. A no given in one tab also stops the others. Only the answer itself is kept, for 180 days, under `blipit:recordingAnswer`. The player can change it on the home screen at any time.
-- After a yes, `visits.js` keeps one random id with the answer, so returning players can be told from new ones, and `recorder.ts` loads PostHog's recorder (about 150 KB) from our own files.
+- **No thanks** keeps anonymous counting and stops replay. **Allow recording** also loads the masked recorder. The game saves the answer for 180 days under `blipit:recordingAnswer`. Existing valid answers keep their original expiry and discard the old device ID.
+- **Don’t count me** stops both providers and recording. A separate flag in local storage (`blipit:countingOff`) survives the recording choice’s expiry and older builds clearing that choice. It applies to this origin until the player changes it or clears storage. Change the choice from the home screen. Open tabs follow changes. If storage is unavailable the choice may last only for this page.
+- `QUESTION_IS_ON` in `src/features/recording/switch.ts` controls the question and recording. The SDK uses memory only.
 - `masking.ts` hides all text but numbers (scores, counts, averages; no more than three digits in one piece of text), all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
 
 Staging never asks and never records. PostHog records only while session replay is on in its project settings. The free recordings are shared by all of the studio's projects, so keep a spending limit on them. Children: the UK's Children's Code covers online games that children are likely to use and wants the private choice as the default, which it is here; the US children's law (COPPA) covers sites aimed at children, or that know a user is under 13, which as we read it is not this one. So the question tells anyone under 16 to say no. This was read on 2026-12-22 and is not legal advice.

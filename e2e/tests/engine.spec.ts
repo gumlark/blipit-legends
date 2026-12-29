@@ -8,6 +8,7 @@ import { loadScenario, openIn } from "../utils/broadcastManager";
 import {
   captureGameSignature,
   createMixedManagedSeason,
+  dismissUnseenPitch,
   gameScore,
   goAhead,
   importTeamsFixture,
@@ -360,7 +361,9 @@ test.describe("League engine sessions", () => {
     await watch(page, "instant");
     const id = page.url().split("/").pop()!;
     // After the last out this button takes the place of the one that leaves the game.
-    const back = page.getByRole("button", { name: "Back to schedule" });
+    const back = page
+      .getByTestId("new-game-button")
+      .and(page.getByRole("button", { name: "Back to schedule", exact: true }));
     await back.click({ timeout: 75_000 });
     await page.locator(`a[href*="${id}"]`).first().click();
     const lineScore = page.getByTestId("box-line-score");
@@ -566,6 +569,7 @@ test.describe("Games that were started in snapshot format", () => {
     await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => !!(await gameNow(page))?.engineGame).toBe(true);
     expect(await pitchesKept(page, id)).toBeGreaterThanOrEqual(left);
+    await dismissUnseenPitch(page);
     await waitForLogLines(page, 3);
   });
 });
