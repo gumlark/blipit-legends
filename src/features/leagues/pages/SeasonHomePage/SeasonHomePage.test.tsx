@@ -75,6 +75,14 @@ const openSeason = (
 };
 const click = (testId: string) => act(async () => fireEvent.click(screen.getByTestId(testId)));
 
+const playToEnd = async () => {
+  await click("play-to-end-button");
+  const dialog = screen.getByRole("alertdialog", { name: "Play to the end?" });
+  await act(async () => {
+    fireEvent.click(within(dialog).getByRole("button", { name: "Play to the end" }));
+  });
+};
+
 describe("SeasonHomePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -116,6 +124,24 @@ describe("SeasonHomePage", () => {
     expect(screen.getByTestId("simulate-day-button")).toBeEnabled();
   });
 
+  it("cancels the second question without losing the managed team's next game", async () => {
+    openSeason("ct_mine");
+    await click("simulate-day-button");
+    vi.mocked(mayReplayLeftGames).mockImplementationOnce((_, ask) =>
+      ask({
+        title: "Restart unfinished game?",
+        message: "Simulating plays it again from the start.",
+        confirmLabel: "Restart and simulate",
+      }),
+    );
+    await playToEnd();
+    const dialog = screen.getByRole("alertdialog", { name: "Restart unfinished game?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await act(async () => {});
+    expect(playAhead).not.toHaveBeenCalled();
+    expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
+  });
+
   it("offers the player's next game, and asks before simulating it", async () => {
     openSeason("ct_mine");
     await click("simulate-day-button");
@@ -124,11 +150,10 @@ describe("SeasonHomePage", () => {
 
     vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
     await click("auto-sim-next-game-button");
-    expect(mayReplayLeftGames).toHaveBeenLastCalledWith({
-      seasonId: "s_1",
-      userSeasonTeamId: "mine",
-      ownGameId: "sg_1",
-    });
+    expect(mayReplayLeftGames).toHaveBeenLastCalledWith(
+      { seasonId: "s_1", userSeasonTeamId: "mine", ownGameId: "sg_1" },
+      expect.any(Function),
+    );
     expect(simulateGame).not.toHaveBeenCalled();
     expect(screen.getByTestId("auto-sim-next-game-button")).toBeEnabled();
 
@@ -150,19 +175,17 @@ describe("SeasonHomePage", () => {
   });
 
   it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
-    vi.stubGlobal("confirm", () => true);
     openSeason("ct_mine");
     await click("simulate-day-button");
     vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
-    await click("play-to-end-button");
+    await playToEnd();
     expect(playAhead).not.toHaveBeenCalled();
     expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
 
     vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
     vi.mocked(playAhead).mockResolvedValue({ gamesSimulated: 4 });
-    await click("play-to-end-button");
+    await playToEnd();
     expect(screen.queryByTestId("play-next-game-button")).not.toBeInTheDocument();
-    vi.unstubAllGlobals();
   });
 
   describe("teams with the same record", () => {
@@ -268,7 +291,6 @@ describe("SeasonHomePage", () => {
     });
 
     it("can't be picked while games are played ahead", async () => {
-      vi.stubGlobal("confirm", () => true);
       let finish = () => {};
       vi.mocked(playAhead).mockReturnValueOnce(
         new Promise((resolve) => {
@@ -277,11 +299,10 @@ describe("SeasonHomePage", () => {
       );
       openSeason(null);
       fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value: "mine" } });
-      await click("play-to-end-button");
+      await playToEnd();
       expect(screen.getByTestId("pick-team-button")).toBeDisabled();
       await act(async () => finish());
       expect(screen.getByTestId("pick-team-button")).toBeEnabled();
-      vi.unstubAllGlobals();
     });
 
     it("says why it could not be picked, and can be tried again", async () => {

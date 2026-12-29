@@ -3,7 +3,7 @@ import * as React from "react";
 import { scheduledTimeOfDay } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -173,18 +173,15 @@ describe("SeasonSchedulePage", () => {
 });
 
 describe("SeasonSchedulePage, simulating one game", () => {
-  const confirm = vi.fn();
   const simulateButton = () => screen.getByTestId("simulate-game-sg_1");
   const pressSimulate = () => act(async () => fireEvent.click(simulateButton()));
 
   beforeEach(() => {
-    vi.stubGlobal("confirm", confirm.mockReset());
     vi.mocked(simulateGame)
       .mockReset()
       .mockResolvedValue({ status: "completed", awayScore: 2, homeScore: 5 });
   });
   afterEach(() => {
-    vi.unstubAllGlobals();
     localStorage.clear();
   });
 
@@ -208,6 +205,7 @@ describe("SeasonSchedulePage, simulating one game", () => {
     const store = openSchedule("active");
     fireEvent.click(simulateButton());
     fireEvent.click(simulateButton());
+    await act(async () => {});
     expect(simulateButton()).toHaveTextContent("Simulating…");
     expect(screen.getByTestId("watch-game-sg_1")).toBeDisabled();
     await act(async () => finish());
@@ -220,15 +218,30 @@ describe("SeasonSchedulePage, simulating one game", () => {
   it("asks before a game that was left is played again", async () => {
     keepGame(null);
     openSchedule("active");
-    confirm.mockReturnValue(false);
     await pressSimulate();
-    expect(confirm).toHaveBeenCalledOnce();
+    const dialog = screen.getByRole("alertdialog", { name: "Restart unfinished game?" });
+    expect(dialog).toHaveAccessibleDescription(/from the start/);
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await act(async () => {});
     expect(simulateGame).not.toHaveBeenCalled();
     expect(screen.getByTestId("watch-game-sg_1")).toHaveTextContent("Continue");
 
-    confirm.mockReturnValue(true);
     await pressSimulate();
-    expect(simulateGame).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Restart and simulate" }));
+    await act(async () => {});
+    expect(simulateGame).toHaveBeenCalledExactlyOnceWith("s_1", "sg_1");
+  });
+
+  it("does not replay a game completed elsewhere while the question is open", async () => {
+    keepGame(null);
+    const finish = openSchedule("active");
+    await pressSimulate();
+    const approve = screen.getByRole("button", { name: "Restart and simulate" });
+    finish({ status: "completed", boxscore: { awayScore: 2, homeScore: 5 } });
+    fireEvent.click(approve);
+    await act(async () => {});
+    expect(simulateGame).not.toHaveBeenCalled();
   });
 
   it("says why a game could not be simulated, and lets the player try again", async () => {
