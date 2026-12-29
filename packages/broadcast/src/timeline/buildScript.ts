@@ -11,6 +11,7 @@ import { fillPens } from "./bullpen";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { keepCoaches, postCoaches } from "./coaches";
+import { crowdWaits } from "./crowdBefore";
 import { directBuildUp, directContact, directResult, showFeeling, talkUntil } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
 import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
@@ -77,6 +78,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   // A throw before delivery has no plate crossing, catcher receipt or batter result.
   if (event.kind === "pickoff") {
     const assembly = assemble(draft, pickoffSetup(event), { stage, pacing });
+    crowdWaits(draft, event.before, assembly.ready);
     const deadAt = playPickoff(draft, event, assembly.ready);
     directResult(draft, event, pacing);
     postCoaches(draft, event, {

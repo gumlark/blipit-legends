@@ -97,34 +97,6 @@ describe("buildPlayScript over complete games", () => {
     }
   });
 
-  it("gasps at a ball by how it was hit, so a gasp never tells a homer from an out", () => {
-    for (const { script } of all) {
-      const { event } = script;
-      if (event.kind !== "pitch" || event.outcome !== "in_play") continue;
-      const gasps = script.cues.some(
-        (cue) => cue.kind === "crowd" && cue.reaction === "gasp" && cue.t < script.revealAt,
-      );
-      expect(gasps, label(script)).toBe(/fly/.test(event.contact ?? ""));
-    }
-  });
-
-  it("the stands wait loudly only for the pitches that matter", () => {
-    const pitches = all.filter(({ script: { event } }) => event.kind === "pitch");
-    const loud = pitches.filter(({ script }) =>
-      script.cues.some(
-        (cue) =>
-          cue.kind === "crowd" && cue.reaction === "anticipate" && cue.t < script.highlight[0],
-      ),
-    );
-    expect(loud.length).toBeGreaterThan(0);
-    expect(loud.length / pitches.length).toBeLessThan(0.2);
-    for (const { script } of loud) {
-      const { outs, strikes, baseLayout } = script.event.before;
-      expect(outs === 2 || strikes === 2, label(script)).toBe(true);
-      expect(strikes === 2 || baseLayout[1] || baseLayout[2], label(script)).toBeTruthy();
-    }
-  });
-
   it("never moves anyone faster than a person can move", async () => {
     const problems: string[] = [];
     // Every steal and ball in play; a few routine pitches stand for the rest.

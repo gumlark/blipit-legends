@@ -3,7 +3,6 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
-import { appLog } from "@shared/utils/logger";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PitchingPlans } from "../timeline/bullpen";
@@ -13,6 +12,7 @@ import { actAt } from "../timeline/playScript";
 import { buildPregame, isUntouched } from "../timeline/pregame";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
+import { attempt } from "./attempt";
 
 /**
  * Owns presentation time. Events go in as the simulator produces them; scripts, cues and the
@@ -156,19 +156,6 @@ const sameTurn = (last: PlayEvent | null, next: PlayEvent): boolean => {
   if (next.kind !== "pitch" && next.kind !== "steal") return false;
   const ended = last.kind === "pitch" && last.result !== null && next.kind !== "steal";
   return !ended && last.batterId === next.batterId && last.pitcherId === next.pitcherId;
-};
-
-/**
- * The game waits for this picture, so a fault in how one play is shown or sounds must cost no more
- * than that: the play's outcome still becomes public and the next one still comes.
- */
-const attempt = <T>(what: string, work: () => T): T | null => {
-  try {
-    return work();
-  } catch (error) {
-    appLog.error(`[broadcast] ${what} failed:`, error);
-    return null;
-  }
 };
 
 export class Director {

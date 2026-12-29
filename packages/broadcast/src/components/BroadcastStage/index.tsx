@@ -17,6 +17,7 @@ import { playName, track } from "../../analytics/events";
 import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
 import { useStuckReport } from "../../analytics/useStuckReport";
 import { breakdownAt } from "../../closePitch/breakdown";
+import { attempt } from "../../director/attempt";
 import { Director } from "../../director/Director";
 import { rememberIntroduced, wasIntroduced } from "../../director/introduced";
 import { breakdownFor, breakdownNow, replaysFor } from "../../director/replays";
@@ -28,6 +29,7 @@ import { radioMix } from "../../hooks/radioMix";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
 import { autoQuality, useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
+import { useFreshPlays } from "../../hooks/useFreshPlays";
 import { useHeldBack } from "../../hooks/useHeldBack";
 import { usePitchingPlans } from "../../hooks/usePitchingPlans";
 import { useStandIn } from "../../hooks/useStandIn";
@@ -169,11 +171,12 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       settings.pacing,
       {
         onScript: (script) => {
-          laundry.watch(script);
+          // One of them failing is no reason for the others to miss it.
+          attempt("the uniforms", () => laundry.watch(script));
           soundRef.current.onScript(script, breakdownFor(script, replayOptions.current));
         },
         onCue: (cue, script, late) => {
-          soundRef.current.onCue(cue, script, late);
+          attempt("the sound", () => soundRef.current.onCue(cue, script, late));
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
@@ -276,13 +279,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       status.scene.eyes.choose(watching === "eyes" ? JSON.parse(eyes) : null);
   }, [status, watching, eyes]);
 
-  const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
-  React.useEffect(() => {
-    const fresh = events.filter((event) => event.seq > seen.current);
-    if (!fresh.length) return;
-    seen.current = fresh[fresh.length - 1].seq;
-    director.enqueue(fresh);
-  }, [director, events]);
+  useFreshPlays(events, (fresh) => director.enqueue(fresh));
 
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setFromStands(isInPark(watching)), [director, watching]);

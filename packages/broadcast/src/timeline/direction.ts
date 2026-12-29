@@ -11,6 +11,7 @@ import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
 import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK } from "./coverage";
+import { crowdWaits, looksDeep, tension } from "./crowdBefore";
 import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
@@ -26,17 +27,6 @@ const BOOTH_WAITS: Partial<Record<Assembly["kind"], number>> = {
 const PA_CHANGE_SECONDS = 6;
 /** Back on the pitching shot this long before the pitch, when there is time to be. */
 const BACK_BEFORE = { usual: 3, hurried: 2.3 };
-
-/**
- * How loudly the stands wait for the next pitch, or 0 when it is a pitch like any other. It goes
- * by what the scoreboard shows, so it never says how the play ends.
- */
-const tension = ({ outs, strikes, inning, score, baseLayout }: State): number => {
-  const threat = Boolean(baseLayout[1] || baseLayout[2]);
-  const late = inning >= 7 && Math.abs(score[0] - score[1]) <= 2;
-  if (late && outs === 2 && (threat || strikes === 2)) return 0.7;
-  return threat && strikes === 2 ? 0.55 : 0;
-};
 
 /** Cameras, booth, crowd and organ for the time before the pitch. */
 export const directBuildUp = (
@@ -93,15 +83,7 @@ export const directBuildUp = (
     beat: kind === "same_batter" && isUntouched(before) ? "matchup" : boothOpening(kind),
   });
   draft.cue({ t: delivery.release - 1.2, kind: "booth", beat: "windup" });
-  const buzz = tension(before);
-  if (buzz > 0)
-    draft.cue({
-      t: Math.max(0, ready - 1),
-      kind: "crowd",
-      reaction: "anticipate",
-      intensity: buzz,
-      favors: null,
-    });
+  crowdWaits(draft, before, ready);
 };
 
 /** What the organist and umpire do with the wait. */
@@ -124,7 +106,7 @@ const playIn = (
   } else if (kind === "new_batter" && homeBats && live > 5) {
     organ(0.6, "at_bat", live - 2.5);
   } else if (kind === "same_batter" && live > 5 && vary.chance(0.34)) {
-    const tense = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
+    const tense = tension(before) > 0;
     const pieces: OrganPiece[] = tense ? ["tension", "clap"] : ["clap", "clap", "at_bat"];
     organ(0.8, homeBats && tense ? vary.pick(["charge", "clap"]) : vary.pick(pieces), live - 2);
   }
@@ -315,8 +297,7 @@ export const directContact = (
       });
     }
   }
-  // By how it was hit, never by where it comes down.
-  if (event.contact === "deep_fly" || event.contact === "medium_fly")
+  if (looksDeep(event))
     draft.cue({
       t: contactAt + 0.5,
       kind: "crowd",

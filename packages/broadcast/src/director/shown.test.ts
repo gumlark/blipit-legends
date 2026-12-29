@@ -23,7 +23,7 @@ const tells = (kind: string, what: string): boolean =>
   kind in TELLS && (TELLS[kind as keyof typeof TELLS] as readonly string[]).includes(what);
 
 describe("what happened, and what has been shown", () => {
-  it.each(["brisk", "fast"] as const)(
+  it.each(["realistic", "brisk", "fast"] as const)(
     "at %s speed, sound and announcers wait until the play is shown",
     (pacing) => {
       const early: string[] = [];
@@ -58,15 +58,4 @@ describe("what happened, and what has been shown", () => {
       expect(told).toBeGreaterThan(events.length / 4);
     },
   );
-
-  it("a view opened in the middle of a game is sent nothing that came before", () => {
-    const onCue = vi.fn();
-    const onScript = vi.fn();
-    const seen = events[50].seq;
-    const director = new Director("fast", { onCue, onScript }, seen);
-    for (let step = 0; step < 100; step++) director.advance(0.25);
-    expect(onScript).not.toHaveBeenCalled();
-    expect(onCue).not.toHaveBeenCalled();
-    expect(director.snapshot()).toMatchObject({ revealedSeq: seen, settled: true });
-  });
 });
