@@ -15,6 +15,8 @@ import { ModelFrame, ModelNote, ModelPicture, StandIn, Surface } from "./styles"
 
 type Status = "loading" | "ready" | "failed";
 const DRESS_DELAY = 250;
+/** Between two photos, in milliseconds. */
+const [SHORTEST_REST, LONGEST_REST] = [20, 2000];
 
 /** Small pictures of players' heads, taken one after another while the browser has nothing to do. */
 export interface PhotoAlbum {
@@ -34,6 +36,9 @@ const idle = (): Promise<void> =>
       requestIdleCallback(() => resolve(), { timeout: 400 });
     else setTimeout(resolve, 40);
   });
+
+/** A photo holds a slow device up, and somebody who is asked a question wants to answer it. */
+const isAsking = () => document.querySelector("dialog[open]") !== null;
 
 type Props = UniformTeam & {
   /** One player at home, or two: at home and on the road. A team without any has samples. */
@@ -211,18 +216,19 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       abbreviation,
       logo: JSON.parse(logoText) as UniformTeam["logo"],
     };
-    let took = 0;
+    let rest = SHORTEST_REST;
     const takePhotos = async () => {
       for (const player of JSON.parse(albumText) as UniformPlayer[]) {
         if (latestAlbum.current?.has(player)) continue;
-        // A slow device gets as long a rest as the last one took, or buttons would lag.
-        await new Promise((resolve) => setTimeout(resolve, took));
+        // A slow device rests twice as long as the last one took, or buttons would lag.
+        do await new Promise((resolve) => setTimeout(resolve, rest));
+        while (isCurrent && isAsking());
         await idle();
         if (!isCurrent) return;
         const start = performance.now();
         const photo = await scene.photograph(team, player).catch(() => null);
         if (!isCurrent) return;
-        took = Math.min(1000, performance.now() - start);
+        rest = Math.min(LONGEST_REST, Math.max(SHORTEST_REST, 2 * (performance.now() - start)));
         latestAlbum.current?.keep(player, photo);
       }
     };

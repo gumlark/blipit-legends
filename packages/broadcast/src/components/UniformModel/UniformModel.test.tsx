@@ -212,6 +212,19 @@ describe("UniformModel", () => {
       expect(scene.photograph).toHaveBeenCalledTimes(2);
     });
 
+    it("waits while a window asks something", async () => {
+      scene.photograph.mockResolvedValue("data:new");
+      const question = document.body.appendChild(document.createElement("dialog"));
+      question.setAttribute("open", "");
+      const looks = vi.spyOn(document, "querySelector");
+      render(<UniformModel label={label} {...team} album={album} />);
+      await waitFor(() => expect(looks.mock.calls.length).toBeGreaterThan(3), { timeout: 4000 });
+      expect(scene.photograph).not.toHaveBeenCalled();
+      question.remove();
+      await waitFor(() => expect(photos.get("b")).toBe("data:new"), { timeout: 4000 });
+      looks.mockRestore();
+    });
+
     it("goes on after one that can't be taken", async () => {
       scene.photograph.mockRejectedValueOnce(new Error("offline")).mockResolvedValue("data:new");
       render(<UniformModel label={label} {...team} album={album} />);
