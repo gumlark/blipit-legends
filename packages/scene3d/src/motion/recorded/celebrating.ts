@@ -29,6 +29,8 @@ const takeOf = (kind: Kind, nth: number) => {
   return take;
 };
 
+export const celebratingTakes = (kind: Kind): number => clips[kind].length;
+
 /** `settle` is how long it takes to come out of a relaxed stance and go back into it. */
 export const celebratingTake = (
   kind: Kind,
