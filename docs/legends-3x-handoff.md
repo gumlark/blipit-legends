@@ -56,7 +56,9 @@ These are reviewed snapshots. Check GitHub before acting. The four source PRs of
 
 ### Audio follow-up outside #643
 
-The audio owner kept the eight-file `jim-writer.patch` under `D:/AgentScratch/legends-jim-18-01a2ba66` on the development PC, based on #623 at 3bc73ba1c. The local branch is `codex/radio-jim-three-takes`. Check the working tree before applying anything. The patch includes a writer regression and release note. It passed a dry-run against the base index. The owner reports 43 writer tests, scoped lint and formatting green. Complete the normal commit checks when memory permits.
+The audio lead owns the separate draft on `codex/radio-jim-three-takes` from #623 at 3bc73ba1c. The eight-file `jim-writer.patch` includes tests and a release note. It applied cleanly in a dry run and the lead reports 43 writer checks, scoped lint and formatting green. Keep the portable pickup steps on that branch. Check its head before applying a patch. Only reviewed, verified takes belong in the game.
+
+The first guarded one-scene VibeVoice trial stopped after 70 seconds. Available Windows commit fell from 7,792 to 4,754 MiB in one allocation, crossing the 5 GiB floor while physical memory stayed above 9 GiB. The process exited, memory recovered and no WAV was saved. The allocation site is unconfirmed. Check loading, precision conversion and the first generation step in `scripts/broadcast/voices/recorded/batch.py`. Account for sudden allocations when setting the launch margin. Verify a single usable scene, peak memory and elapsed time before planning a longer run. Do not promise overnight completion from this attempt.
 
 One Realistic seed 4 simulation ended 7–0. Excluding ads, Jim had 22 of 491 Radio lines and 23 of 495 TV lines. Estimated speaking shares were 5.2% and 5.8%. The 18 proposed lines gave an in-memory estimate of 6.3% and 6.9%. These estimates cover one game. No recordings were generated. Give Jim analysis before, between and after live action. Keep Walt on play-by-play. Check several games, actual spoken time and interruptions. Verify the offline starter budget before recording the rest of the three-take catalog.
 
