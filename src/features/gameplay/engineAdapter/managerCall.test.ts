@@ -176,6 +176,13 @@ describe("the words for a result", () => {
     expect(resultOf(noSteal, play({ ruling }, "swingingStrike"))).toMatch(/batter reached base\.$/);
   });
 
+  it("tells an out on the bases rather than the pitch it came on", () => {
+    const caught = play({ ruling: { batter: null, outs: [{ id: "A2" }] } }, "ball");
+    expect(resultOf(pitchTo, caught)).toBe(
+      "Your call: pitch to the batter. A runner was thrown out. That ended the inning.",
+    );
+  });
+
   it("waits for the end of the turn at bat, or of the inning", () => {
     const now = { signOn: false, sidesChanged: false };
     const strike = play({}, "calledStrike");

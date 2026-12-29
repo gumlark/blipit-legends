@@ -29,6 +29,7 @@ const pitchResult = ({ call, over }: Play): string => {
   if (ruling.outs.some(({ id }) => id === batter)) return "The batter is out.";
   if (ruling.batter === "strikeout")
     return "The batter struck out, but the ball got away and the batter reached base.";
+  if (ruling.batter === null && ruling.outs.length > 0) return "A runner was thrown out.";
   if (call === "ball")
     return ruling.batter === "walk" ? "The batter walked." : "The pitch was a ball.";
   if (call === "hitBatter") return "The pitch hit the batter.";
