@@ -89,7 +89,12 @@ const OPENS_UP = 0.35;
  * is little room, and nobody goes through either. Outside there is more with every step, so that
  * nobody jumps to one side as they come out.
  */
-export const stepAside = (from: GroundPoint, to: GroundPoint, team: 0 | 1): GroundPoint => {
+export const stepAside = (
+  from: GroundPoint,
+  to: GroundPoint,
+  team: 0 | 1,
+  { mindsRail = true }: { mindsRail?: boolean } = {},
+): GroundPoint => {
   if (distance(from, dugoutSpot(team)) > IN_THERE) return to;
   const [rail, bench] = [true, false].map((standing) =>
     depthOf(benchSpot(team, { seat: 0, standing }).at, team),
@@ -99,6 +104,8 @@ export const stepAside = (from: GroundPoint, to: GroundPoint, team: 0 | 1): Grou
   const most = Math.max(bench - KNEES, was + Math.max(0, was - bench - TO_WALL) * OPENS_UP);
   const depth = depthOf(to, team);
   const by = (Math.min(most, Math.max(least, depth)) - depth) * Math.SQRT1_2;
+  // Whoever pulls a mat has to get round people there as well.
+  if (!mindsRail) return [to[0] + (team === 1 ? by : -by), to[1] + by];
   const side = team === 1 ? 1 : -1;
   // In the opening itself nobody steps to one side into the end of the rail.
   const wide = DOORWAY + Math.max(0, Math.abs(was - RAIL_DEPTH) - DOORWAY);
