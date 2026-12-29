@@ -284,6 +284,12 @@ const FRAMES: Record<ShotKind, Frame> = {
     span: [7.4, 3.6],
     whole: true,
   }),
+  // Cap to shoes: the fingers are in the middle, and the batter's legs at the side.
+  signs: ({ subject, station, upright }) => ({
+    position: STATIONS[station ?? "right_center"],
+    target: above(subject ?? PLATE, 0.66),
+    span: upright ? [1.1, 1.7] : [2.1, 1.3],
+  }),
   throwing_line: ({ focus, upright }) => {
     const [x, z] = focus ?? [MOUND[0], MOUND[2]];
     return {

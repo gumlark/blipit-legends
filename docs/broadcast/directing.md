@@ -26,6 +26,7 @@ lenses (down to 0.45°), which is what flattens distances and softens the backgr
 | ---------------- | -------------------------------------- | ------------------------------------------------- |
 | Center field     | Beyond second, toward left field       | Every pitch                                       |
 | Tight center     | Next to it                             | Faces at the plate                                |
+| Right center     | Past the pitcher's other shoulder      | The catcher's signs                               |
 | High home        | Press level behind the plate           | Every ball in play                                |
 | High first/third | Front of the upper deck                | Outfielders, and the main replay angle            |
 | Low first/third  | Wells at the ends of the dugouts       | Batter, pitcher, runners, dugout across the field |
@@ -46,6 +47,8 @@ of more than one and a half picture heights.
 - With a runner on second, the first pitch to a batter opens wide enough to include him.
 - Between pitches a picture lasts four seconds or more, and leaves pitcher and batter only for a
   reason: a runner, the dugout, a tense face.
+- On about one pitch in four, and on every other one with a runner on second, the last picture before
+  center field is the catcher's signs, from the outfield past the pitcher.
 - On contact, high home follows the ball; then the fielder going after it until he has it; then
   the runner.
 - The cut to the fielder goes by how long the ball stays up, which everybody can see, and never by

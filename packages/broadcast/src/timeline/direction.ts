@@ -67,6 +67,7 @@ export const directBuildUp = (
     if (!horn || t > assembly.armed + 0.2) draft.shot({ t, ...look });
     t += hold + (spare * shares[i]) / whole;
   });
+  if (!horn && cuts.chance(before.baseLayout[1] ? 0.5 : 0.25)) showSigns(draft, live);
   playIn(draft, before, { kind, live, vary });
   // A hitter's first pitch with somebody on second starts wide enough to remind us of the runner.
   const opens = kind === "new_batter" && Boolean(before.baseLayout[1]);
@@ -91,6 +92,22 @@ export const directBuildUp = (
       intensity: 0.55,
       favors: null,
     });
+};
+
+/** Seconds of the signs' picture before the first finger, at the least. */
+const BEFORE_SIGNS = 0.5;
+
+/** Goes to the catcher's signs for the end of the wait, if that leaves time for one picture before. */
+const showSigns = (draft: ScriptDraft, live: number): void => {
+  const segment = draft.get("C").track.segments.find(({ motion }) => motion === "catcher_signs");
+  const [first] = segment?.params?.signs ?? [];
+  if (!segment || !first) return;
+  const from = Math.max(MIN_LOOK, live - MIN_LOOK);
+  if (from > segment.t0 + first.at - BEFORE_SIGNS) return;
+  // Whatever would only be a glimpse before it gives way.
+  const kept = draft.shots.filter(({ t }, i) => i === 0 || t <= from - MIN_LOOK);
+  draft.shots.splice(0, draft.shots.length, ...kept);
+  draft.shot({ t: from, kind: "signs", subject: "C" });
 };
 
 /** What the organist and umpire do with the wait. */
