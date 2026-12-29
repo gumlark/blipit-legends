@@ -26,6 +26,9 @@ interface Options {
   library?: ClipLibrary;
 }
 
+/** A remark that starts later than this would run into the next pitch. */
+const IN_TIME_MS = 1500;
+
 /**
  * Walt at batting practice, from recordings only. A line whose recording is missing is never
  * picked, so new ones join in as they are recorded.
@@ -55,15 +58,17 @@ export const createPracticeWalt = ({
       speaker: "play_by_play",
       text,
       energy: "calm",
-      priority: PRIORITY.call,
+      priority: PRIORITY.chatter,
+      within: IN_TIME_MS,
     } as const;
-    await voice.speak({ ...line, clips }, over.signal).catch(() => false);
+    const isSaid = await voice.speak({ ...line, clips }, over.signal).catch(() => false);
+    if (!isSaid) remarks.unheard(text);
     talking = false;
   };
 
   return {
     welcomeBack: () => void say(remarks.welcome),
-    swung: (swing) => void say(() => remarks.about(swing)),
+    swung: (swing) => void say(remarks.about(swing)),
     setPaused: (paused) => voice.setPaused(paused),
     setOn(next) {
       on = next;

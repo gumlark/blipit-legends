@@ -7,10 +7,15 @@ import { createRemarks } from "./remarks";
 const all = Object.values(PRACTICE).flat() as string[];
 const anything = () => true;
 const of = (moment: keyof typeof PRACTICE) => expect.toBeOneOf([...PRACTICE[moment]]);
+/** Walt with nothing in his way: whatever he picks is heard. */
+const talks = (...given: Parameters<typeof createRemarks>) => {
+  const { about } = createRemarks(...given);
+  return (swing: PracticeSwing) => about(swing)();
+};
 /** A bit of everything, as somebody practicing would hit them. */
 const CAME = ["miss", "hit", "foul", "grounder", "homer", "popUp", "hit", "miss", "foul"] as const;
 const session = (seed: number, swings: number) => {
-  const { about } = createRemarks(seed, anything);
+  const about = talks(seed, anything);
   return Array.from({ length: swings }, (_, i) =>
     about({ came: CAME[(i * 5 + seed) % CAME.length]!, feet: 100 }),
   );
@@ -50,13 +55,13 @@ describe("Walt at the cage", () => {
   });
 
   it("always has something to say about what is special", () => {
-    const { about } = createRemarks(1, anything);
+    const about = talks(1, anything);
     expect(about({ came: "homer", feet: 460 })).toEqual(of("moonshot"));
     expect(about({ came: "hit", feet: 200, faster: true })).toEqual(of("faster"));
   });
 
   it("notices the longest ball yet, once there are some to compare with", () => {
-    const { about } = createRemarks(1, anything);
+    const about = talks(1, anything);
     const drive = (feet: number) => about({ came: "hit", feet });
     for (const feet of [260, 270, 280, 290, 300]) expect(drive(feet)).not.toEqual(of("newLongest"));
     expect(drive(301)).toEqual(of("newLongest"));
@@ -64,7 +69,7 @@ describe("Walt at the cage", () => {
   });
 
   it("is kind after three misses in a row, and only then", () => {
-    const { about } = createRemarks(1, anything);
+    const about = talks(1, anything);
     const miss: PracticeSwing = { came: "miss" };
     expect(about(miss)).not.toEqual(of("missesInARow"));
     expect(about(miss)).not.toEqual(of("missesInARow"));
@@ -74,9 +79,29 @@ describe("Walt at the cage", () => {
     expect(about(miss)).not.toEqual(of("missesInARow"));
   });
 
+  it("counts the swings he could not talk about", () => {
+    const { about } = createRemarks(1, anything);
+    for (const feet of [260, 270, 280, 290, 300, 430]) about({ came: "hit", feet });
+    expect(about({ came: "hit", feet: 310 })()).not.toEqual(of("newLongest"));
+    about({ came: "miss" });
+    about({ came: "miss" });
+    about({ came: "hit" });
+    expect(about({ came: "miss" })()).not.toEqual(of("missesInARow"));
+  });
+
+  it("keeps words that were not heard for another time", () => {
+    const { about, unheard } = createRemarks(1, (text) => text === "Got a piece of it.");
+    const heard = () => Array.from({ length: 30 }, () => about({ came: "foul" })()).find(Boolean);
+    expect(heard()).toBe("Got a piece of it.");
+    expect(heard()).toBeUndefined();
+    unheard("Got a piece of it.");
+    expect(heard()).toBe("Got a piece of it.");
+  });
+
   it("does without what nobody has recorded", () => {
-    const { about, welcome } = createRemarks(1, (text) => text === "Foul ball.");
-    expect(welcome()).toBeNull();
+    const remarks = createRemarks(1, (text) => text === "Foul ball.");
+    const about = (swing: PracticeSwing) => remarks.about(swing)();
+    expect(remarks.welcome()).toBeNull();
     const said = Array.from({ length: 60 }, (_, i) =>
       about({ came: i % 2 ? "foul" : "homer", feet: 500, faster: true }),
     );

@@ -9,7 +9,7 @@ export const PRACTICE = {
     "You came back. The baseballs were hoping you wouldn't.",
     "Same bat, same cage. Let's see about the results.",
     "Good, you're here. I was running out of things to say to the bucket.",
-    "Welcome back. Nobody touched your dent in the fence.",
+    "Welcome back. We kept the bucket full for you.",
   ],
   homer: [
     "It got out!",
@@ -23,8 +23,8 @@ export const PRACTICE = {
   ],
   /** A home run that would be long in any ballpark. */
   moonshot: [
-    "That one needs a boarding pass.",
-    "Call the parking lot. Tell them to look up.",
+    "That one should have packed a bag.",
+    "Call the parking lot. Ask if anybody's missing a windshield.",
     "I lost sight of it, and I've got the good glasses on.",
     "That ball is somebody else's problem now, two streets over.",
   ],
@@ -39,14 +39,14 @@ export const PRACTICE = {
   grounder: [
     "The worms did not care for that one.",
     "The ball had other plans. Small ones.",
-    "I've seen harder contact in a revolving door.",
+    "That one took the scenic route.",
     "That one's going to need directions.",
   ],
   popUp: [
     "Got under it.",
     "Popped it up.",
     "Plenty of height. Not much else.",
-    "That one's going to come down with snow on it.",
+    "The pigeons got a good look at that one.",
   ],
   foul: [
     "Got a piece of it.",
@@ -71,7 +71,7 @@ export const PRACTICE = {
   newLongest: [
     "That's your longest yet. I'll get the tape measure.",
     "Farther than any of the others. They'll be jealous.",
-    "New personal best. Your old one had a good run.",
+    "That's the best one today. The old one had a good run.",
     "That's the one to beat now. Good luck to you.",
   ],
   faster: [
