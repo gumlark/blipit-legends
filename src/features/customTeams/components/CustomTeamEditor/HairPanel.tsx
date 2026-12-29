@@ -1,18 +1,17 @@
 import * as React from "react";
 
-import type { BeardStyle, HairStyle, PlayerFeatures, PlayerLook } from "@blipit/league";
+import {
+  type BeardStyle,
+  type HairStyle,
+  type PlayerFeatures,
+  type PlayerLook,
+  USUAL_HAIR_LENGTH,
+} from "@blipit/league";
 
 import { RangeRow, SwatchesRow } from "./controls";
 import { ControlNote } from "./controlStyles";
 import { hasOwnBeard, ownHairColor } from "./faceCatalog";
-import {
-  BEARD_CHOICES,
-  canGrow,
-  HAIR_CHOICES,
-  HAIR_COLORS,
-  USUAL_LENGTH,
-  withFeatures,
-} from "./featureChoices";
+import { BEARD_CHOICES, canGrow, HAIR_CHOICES, HAIR_COLORS, withFeatures } from "./featureChoices";
 import { PickRow } from "./PickRow";
 
 type Props = { look: PlayerLook; onChange: (look: PlayerLook) => void };
@@ -34,7 +33,13 @@ const isDrawn = ({ beard: { goatee, full, scruff } }: PlayerLook): boolean =>
 
 /** Hair and beard: their style, length and color. "Own" is what the picture of the face has. */
 export const HairPanel: React.FunctionComponent<Props> = ({ look, onChange }) => {
-  const { hair, beard, hairLength = USUAL_LENGTH, hairColor, beardColor } = look.features ?? {};
+  const {
+    hair,
+    beard,
+    hairLength = USUAL_HAIR_LENGTH,
+    hairColor,
+    beardColor,
+  } = look.features ?? {};
   const set = (patch: PlayerFeatures) => onChange(withFeatures(look, patch));
   const own = ownHairColor(look.face);
   const beardLikeHair = hairColor ?? own;

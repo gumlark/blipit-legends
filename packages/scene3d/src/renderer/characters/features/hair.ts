@@ -1,4 +1,4 @@
-import type { HairStyle, PlayerFeatures } from "@blipit/league";
+import { type HairStyle, type PlayerFeatures, USUAL_HAIR_LENGTH } from "@blipit/league";
 import { BufferAttribute, BufferGeometry, Color } from "three";
 
 import type { Level } from "../assets";
@@ -241,7 +241,7 @@ const lowestOf = (length: number): number => 1.665 - 0.15 * length;
 /** Hair that hangs down behind the ears and over the neck, in a few thin sheets. */
 const hangSheets = (hair: Hairdresser, job: HairJob, color: Color, wavy: boolean): void => {
   const { features, level } = job;
-  const { hairLength = 0.3 } = features;
+  const { hairLength = USUAL_HAIR_LENGTH } = features;
   const lowest = lowestOf(hairLength);
   const [sheets, columns, rows] = { near: [6, 34, 12], mid: [3, 20, 8], far: [1, 12, 5] }[level];
   const thick = (wavy ? 0.026 : 0.013) * (0.6 + 0.4 * hairLength);
@@ -347,7 +347,7 @@ const vary = (i: number): number => {
 const hangDreads = (hair: Hairdresser, job: HairJob, color: Color): void => {
   const { features, level, hat } = job;
   const top = hair.follows.length;
-  const { hairLength = 0.5 } = features;
+  const { hairLength = USUAL_HAIR_LENGTH } = features;
   const lowest = lowestOf(hairLength);
   const [count, rows, sides] = { near: [46, 7, 6], mid: [30, 4, 4], far: [16, 2, 3] }[level];
   const thick = 0.0058 * Math.sqrt(46 / count);
@@ -371,7 +371,7 @@ const hangDreads = (hair: Hairdresser, job: HairJob, color: Color): void => {
 };
 
 const tieTail = (hair: Hairdresser, { features, level, hat }: HairJob, color: Color): void => {
-  const { hairLength = 0.5 } = features;
+  const { hairLength = USUAL_HAIR_LENGTH } = features;
   const [layers, rows, sides] = { near: [4, 12, 12], mid: [2, 7, 8], far: [1, 4, 5] }[level];
   // Out over the strap of a cap, or from under a helmet.
   const from = hat?.helmet ? 1.672 : 1.722;
@@ -408,7 +408,7 @@ const SCALP: Partial<Record<HairStyle, readonly [base: number, more: number]>> =
 
 const growScalp = (hair: Hairdresser, job: HairJob, color: Color): void => {
   const { skin, features, level, hat } = job;
-  const { hair: style, hairLength = 0.3 } = features;
+  const { hair: style, hairLength = USUAL_HAIR_LENGTH } = features;
   const depth = style && SCALP[style];
   if (!depth) return;
   const long = depth[0] + depth[1] * hairLength;
@@ -433,7 +433,7 @@ export const layOf = ({ hair }: PlayerFeatures): HairLay =>
 /** The hair and beard that stand off somebody's skin, or null if all of it is painted on. */
 export const growHair = (job: HairJob): BufferGeometry | null => {
   const { features, hairColor } = job;
-  const { hair: style, hairLength = 0.3 } = features;
+  const { hair: style, hairLength = USUAL_HAIR_LENGTH } = features;
   const own = new Color(features.hairColor ?? hairColor);
   const hair = new Hairdresser();
   growBeard(hair, job, new Color(features.beardColor ?? own));

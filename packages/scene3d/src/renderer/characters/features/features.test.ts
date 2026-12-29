@@ -1,4 +1,10 @@
-import { BEARD_STYLES, drawKit, HAIR_STYLES, type PlayerFeatures } from "@blipit/league";
+import {
+  BEARD_STYLES,
+  drawKit,
+  HAIR_STYLES,
+  type PlayerFeatures,
+  USUAL_HAIR_LENGTH,
+} from "@blipit/league";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type BufferGeometry, type SkinnedMesh, Texture, TextureLoader } from "three";
@@ -129,6 +135,15 @@ describe("hair", () => {
       expect(lowest(long)).toBeGreaterThan(1.42);
       long.computeBoundingBox();
       expect(long.boundingBox!.max.y).toBeLessThan(1.87);
+    }
+  });
+
+  it("draws every style without a length as long as the editor says it is", () => {
+    for (const hair of HAIR_STYLES) {
+      const [unsaid, said] = [undefined, USUAL_HAIR_LENGTH].map((hairLength) =>
+        growHair(worn({ hair, hairLength })),
+      );
+      expect(unsaid?.attributes.position.array, hair).toEqual(said?.attributes.position.array);
     }
   });
 

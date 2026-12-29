@@ -52,6 +52,9 @@ export interface PlayerFeatures
   hairLength?: number;
 }
 
+/** How long hair is for whoever picked a style and no length. The editor shows it, 3D draws it. */
+export const USUAL_HAIR_LENGTH = 0.3;
+
 export const isHexColor = (value: unknown): value is string =>
   typeof value === "string" && /^#[0-9a-f]{6}$/.test(value);
 

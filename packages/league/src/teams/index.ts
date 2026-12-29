@@ -54,6 +54,7 @@ export {
   type HairStyle,
   parseFeatures,
   type PlayerFeatures,
+  USUAL_HAIR_LENGTH,
 } from "./features";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
 export { fillRoster, newcomersFrom } from "./fillRoster";

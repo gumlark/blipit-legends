@@ -55,8 +55,6 @@ export const BEARD_CHOICES: Named<BeardStyle> = [
 /** Styles that can grow down the neck. */
 const GROWS: ReadonlySet<HairStyle> = new Set(["straight", "curly", "dreadlocks", "ponytail"]);
 export const canGrow = (hair: HairStyle | undefined): boolean => Boolean(hair && GROWS.has(hair));
-/** How long such hair is until somebody picks a length. The 3D players have the same. */
-export const USUAL_LENGTH = 0.3;
 
 type Dye = { value: string; label: string };
 const swatch = ({ value, label }: Dye) => ({ value, label, color: value });
