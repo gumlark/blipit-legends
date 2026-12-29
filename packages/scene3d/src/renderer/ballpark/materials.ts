@@ -71,15 +71,18 @@ export const createSurfaces = (detail: Texture, concrete: Texture) => ({
 
 export type Surfaces = ReturnType<typeof createSurfaces>;
 
-/** Reflective glazing with lit rooms behind it, in the colour of each vertex. */
-export const createGlass = (lit: number): MeshStandardMaterial => {
+/**
+ * Reflective glazing with lit rooms behind it, in the colour of each vertex. `lit` is how bright
+ * the rooms are, and may change during a game.
+ */
+export const createGlass = (lit: { value: number }): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.14,
     metalness: 0.1,
   });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.lit = { value: lit };
+    shader.uniforms.lit = lit;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float lit;")
       .replace(

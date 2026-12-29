@@ -8,6 +8,7 @@
  * `plays.json` is an array of `PlayScript`. `--close` is role, degrees from the way they face,
  * metres, lens height, target height and field of view; without it the broadcast's cameras film.
  * `--eye x,y,z,x,y,z,fov` films from one spot toward another instead, as somebody in the stands sees it.
+ * `--time sunset --inning 5` films the play as if it happened in the top of that inning.
  * `--sound file.webm` also records the stadium at normal speed; `--fps 0` records only that.
  * Runs on software rendering when no GPU is present, so it is slow and says nothing about speed.
  */
@@ -31,12 +32,15 @@ const { values } = parseArgs({
     eye: { type: "string" },
     size: text("960x540"),
     quality: text("medium"),
+    time: text("day"),
+    inning: { type: "string" },
     sound: { type: "string" },
   },
 });
 const plays = JSON.parse(readFileSync(values.scripts, "utf8"));
 const script = plays.find(({ event }) => event.seq === Number(values.play));
 if (!script) throw new Error(`No play ${values.play}`);
+if (values.inning) Object.assign(script.event.before, { inning: Number(values.inning), atBat: 0 });
 const [width, height] = values.size.split("x").map(Number);
 const [role, angle, metres, lens, aim, fov] = values.close?.split(",") ?? [];
 const eye = values.eye?.split(",").map(Number);
@@ -59,8 +63,8 @@ const { page, close: shut } = await openPage(here, "plays");
 try {
   await page.setViewportSize({ width, height });
   await page.evaluate(
-    ([first, quality, w, h]) => window.plays.open(first, quality, w, h),
-    [script, values.quality, width, height],
+    ([first, quality, time, w, h]) => window.plays.open(first, quality, time, w, h),
+    [script, values.quality, values.time, width, height],
   );
   await page.evaluate((all) => void (window.script = all), script);
   const [from, to, fps] = [values.from, values.to, values.fps].map(Number);
