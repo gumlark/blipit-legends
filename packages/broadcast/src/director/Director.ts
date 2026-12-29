@@ -637,6 +637,7 @@ export class Director {
   dropAutoReplay(): boolean {
     const showing = this.replayState !== null && this.clipKind === "auto";
     if (!this.coming && !showing) return false;
+    this.stopClipSounds();
     this.clearClips();
     this.publish();
     return true;
@@ -820,11 +821,16 @@ export class Director {
     this.clipIndex = 0;
   }
 
+  /** Bat, ball and crowd of an earlier play must not ring on over the live picture. */
+  private stopClipSounds(): void {
+    if (!this.replayState) return;
+    if (this.clipKind === "highlights" || this.replayState.playOfTheGame)
+      attempt("stopping the sound", () => this.listener.onFlush?.());
+  }
+
   endReplay(): void {
     if (!this.replayState) return;
-    // Bat, ball and crowd of a highlight must not ring on over the live picture.
-    if (this.clipKind === "highlights")
-      attempt("stopping the sound", () => this.listener.onFlush?.());
+    this.stopClipSounds();
     this.clearClips();
     this.publish();
   }

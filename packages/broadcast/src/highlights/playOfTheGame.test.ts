@@ -45,6 +45,22 @@ describe("the play of the game", () => {
     },
   );
 
+  it("is no homer that only made a safe lead bigger", () => {
+    const [events] = games;
+    const last = lastOf(events);
+    const winner = last.after.score[0] > last.after.score[1] ? 0 : 1;
+    const at = (lead: number): [number, number] => (winner === 0 ? [lead, 0] : [0, lead]);
+    const play = (result: string, inning: number, was: number, runs: number) =>
+      ({
+        ...pick(events)!,
+        ...{ kind: "pitch", result, inning, battingTeam: winner, runs, outs: 0, seq: inning },
+        before: { ...last.before, inning, score: at(was) },
+        after: { ...last.after, inning, score: at(was + runs) },
+      }) as Highlight;
+    const double = play("double", 4, 3, 2);
+    expect(pick([double, play("homerun", 8, 5, 1), last])).toBe(double);
+  });
+
   it("is no error, walk or run-scoring out while there is anything better", () => {
     for (const seed of [100, ...SEEDS]) {
       const events = seed === 100 ? playGame(seed).events : games[SEEDS.indexOf(seed)];
@@ -88,7 +104,9 @@ describe("the play of the game", () => {
     const { battingTeam: team, before } = last;
     const score: [number, number] = [...before.score];
     score[team] = Math.max(...score) + 1;
-    const winning = { ...last, runs: 1, outs: 0, after: { ...last.after, score } } as Highlight;
+    // With a runner thrown out on it, too.
+    const single = { kind: "pitch", result: "single", runs: 1, outs: 1 };
+    const winning = { ...last, ...single, after: { ...last.after, score } } as Highlight;
     expect(pick([...events.slice(0, -1), winning])).toBe(winning);
   });
 
@@ -171,6 +189,23 @@ describe("after the final out", () => {
       expect(director.dropAutoReplay()).toBe(true);
       expect(director.snapshot()).toMatchObject({ clip: null, replayComing: false });
     }
+  });
+
+  it("takes its sounds along when it goes", () => {
+    const events = games[2];
+    const onFlush = vi.fn();
+    const onCue = vi.fn();
+    const director = new Director("realistic", { onFlush, onCue });
+    const play = (seconds: number) => {
+      director.playClips(buildPlayOfTheGame(bestOf(events), lastOf(events)), "auto");
+      for (let t = 0; t < seconds && director.snapshot().clip; t += 0.05) director.advance(0.05);
+    };
+    play(60);
+    expect(onCue.mock.calls.some(([cue]) => cue.kind === "sound")).toBe(true);
+    expect(onFlush).toHaveBeenCalledTimes(1);
+    play(4);
+    director.dropAutoReplay();
+    expect(onFlush).toHaveBeenCalledTimes(2);
   });
 
   it("stays away with replays turned off, and at a pace that has no time for them", () => {
