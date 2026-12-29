@@ -5,9 +5,9 @@ import { createRxDatabase, getAllCollectionDocuments, type RxJsonSchema } from "
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import marchSchemas from "../test/safetyNet/databases/2026-03-17-schemas.json";
 import { _resetDbSingletonForTests, getDb } from "./db";
 import { convertEarlyStats } from "./earlyStats";
+import marchSchemas from "./earlyStats.schemas.json";
 import * as raw from "./rawIndexedDb";
 
 type Schema = RxJsonSchema<Record<string, unknown>>;
