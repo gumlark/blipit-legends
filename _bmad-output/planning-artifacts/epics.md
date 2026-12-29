@@ -684,6 +684,14 @@ In Classic, the browser may read a line with an online voice, which sends the wo
 - **The owner decides first:** a device without a voice of its own would then stay silent for lines that aren't recorded.
 - **Done when:** Only voices with `localService` are used, in Classic and in 3D, and the captions still show every line. Tell the studio when it is live.
 
+### Story 14.31: Choose which written lines get recorded
+
+276 complete lines and 1,123 lines of banter are written but have no recording. A broadcast with recorded voices never uses them, so players hear less than what is written. The original pack has about 322 KB left of its 18 MB, room for roughly 27 clips. Counted for [#646](https://github.com/gumlark/blipit-legends/pull/646) on 2026-12-29.
+
+- **Choose:** Rank the lines by how often a game would use them and how much repetition they save. Fill the room that is left with the best ones. A bigger limit is the owner's decision.
+- **Done when:** The chosen lines are listed for the recording work of 14.29. Every other line is kept for later with a reason or removed. A count shows how many written lines have no recording, so the gap can't grow unseen.
+- **After:** #646, which changes the same writer files.
+
 ## Epic 15: 3D that is fast, stable and tested
 
 3D starts quickly, never gets stuck and works on the devices people own.

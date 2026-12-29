@@ -523,12 +523,17 @@ development_status:
   14-29-three-takes-of-every-line-and-more-of-jim:
     status: in-progress
     priority: P1
-    description: "Story 14.29: PR 646, a draft. 10 of 18 new Jim lines recorded, 291 takes by Jim left, then 3,572 by Walt"
+    description: "Story 14.29: PR 646, a draft. 10 of 18 new Jim lines recorded, 291 takes by Jim left, then 3,572 by Walt. Nothing more goes in until a person has listened"
 
   14-30-classic-reads-plays-only-with-voices-on-the-device:
     status: backlog
     priority: P3
     description: "Story 14.30: PROPOSED by the studio on 2026-12-29, the owner has not decided"
+
+  14-31-choose-which-written-lines-get-recorded:
+    status: backlog
+    priority: P2
+    description: "Story 14.31: After PR 646. 276 lines and 1,123 of banter have no recording, with room for about 27 clips"
 
   epic-14-retrospective:
     status: optional
@@ -1352,7 +1357,7 @@ development_status:
   24-7-one-standard-for-windows-and-buttons:
     status: review
     priority: P1
-    description: "Story 24.7: Codex design swarm for all seven remaining native questions. See league-and-staging-qa.md. Codex wrote a fix, not reviewed or merged: 3d8127497, 79171296d, d23dacbd4, 1a7a4ce55 and d2850350d"
+    description: "Story 24.7: Codex design swarm for all seven remaining native questions. See league-and-staging-qa.md. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 3d8127497, 79171296d, d23dacbd4, 1a7a4ce55 and d2850350d"
 
   epic-24-retrospective:
     status: optional
@@ -1420,7 +1425,7 @@ development_status:
   25-12-regress-one-complete-season:
     status: in-progress
     priority: P1
-    description: "Story 25.12: Verify league continuity, recovery and season totals from setup through the final. Codex wrote a fix, not reviewed or merged: eee863288 and d22eacb8d"
+    description: "Story 25.12: Verify league continuity, recovery and season totals from setup through the final. Codex wrote a fix, on a wip/ branch, not reviewed or merged: eee863288 and d22eacb8d"
 
   25-13-qualify-access-sound-and-performance:
     status: backlog
@@ -1430,32 +1435,32 @@ development_status:
   25-14-protect-final-after-speed-change:
     status: in-progress
     priority: P1
-    description: "Story 25.14: Prevent a speed change from replaying the ninth inning after FINAL. Codex wrote a fix, not reviewed or merged: 913ba6ad7, then 70a1ccd95"
+    description: "Story 25.14: Prevent a speed change from replaying the ninth inning after FINAL. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 913ba6ad7, then 70a1ccd95"
 
   25-15-tell-the-truth-about-the-champion:
     status: in-progress
     priority: P1
-    description: "Story 25.15: Remove the unsupported claim of managing every game. Codex wrote a fix, not reviewed or merged: c1ab0af63"
+    description: "Story 25.15: Remove the unsupported claim of managing every game. Codex wrote a fix, on a wip/ branch, not reviewed or merged: c1ab0af63"
 
   25-16-identify-the-deployed-build:
     status: in-progress
     priority: P2
-    description: "Story 25.16: Separate deployed build identity from release version. Codex wrote a fix, not reviewed or merged: 7e43311e6"
+    description: "Story 25.16: Separate deployed build identity from release version. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 7e43311e6"
 
   25-17-protect-saved-editor-changes:
     status: in-progress
     priority: P2
-    description: "Story 25.17: Lock in the passing editor checks with repeatable tests. Codex wrote a fix, not reviewed or merged: 6dccaea68"
+    description: "Story 25.17: Lock in the passing editor checks with repeatable tests. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 6dccaea68"
 
   25-18-align-team-name-fields:
     status: in-progress
     priority: P1
-    description: "Story 25.18: PR 648 removes the bright frame. Left: line up the two inputs when a label wraps. Codex wrote a fix, not reviewed or merged: 96865e6a7, which overlaps PR 648"
+    description: "Story 25.18: PR 648 removes the bright frame. Left: line up the two inputs when a label wraps. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 96865e6a7, which overlaps PR 648"
 
   25-19-fit-editor-models-and-gloves:
     status: in-progress
     priority: P1
-    description: "Story 25.19: Check tall-player framing and glove-to-thigh clearance. Codex wrote a fix, not reviewed or merged: 480fc06e8"
+    description: "Story 25.19: Check tall-player framing and glove-to-thigh clearance. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 480fc06e8"
 
   25-20-inspect-player-and-umpire-motion:
     status: in-progress
@@ -1470,7 +1475,7 @@ development_status:
   25-22-make-pitch-history-discoverable:
     status: in-progress
     priority: P2
-    description: "Story 25.22: Review the default fold, seed location, heading styles and pitch filter. Codex wrote a fix, not reviewed or merged: 87627a2f1"
+    description: "Story 25.22: Review the default fold, seed location, heading styles and pitch filter. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 87627a2f1"
 
   25-23-make-pitch-results-accessible:
     status: in-progress
