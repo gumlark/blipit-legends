@@ -3129,14 +3129,30 @@ The owner's idea of 2026-12-29, for later: a home run derby with other things to
 The owner on 2026-12-29, on a preview of batting practice: the scene jumps between two pitches, and the pitcher's next ball should come from somewhere.
 
 - **Done when:** Pitcher, batter and camera go from one pitch to the next in one movement, right- and left-handed, also when you tap to skip ahead, with the bat in the hands all the time. The pitcher takes each ball from a basket beside him. The balls lie, shift and roll like real ones, there is one fewer after each pitch, and when it is empty the catcher throws him more. The line of your swipe shows only for a touch that really swung, and ends when the swing is decided. If the phone takes the picture away in the background, practice comes back paused, with level and hits kept. The wait between pitches doesn't get noticeably longer, and the timing of a swing stays the same.
-- **Pull request:** [#688](https://github.com/gumlark/blipit-legends/pull/688), a draft on top of PR 677, one commit for each change.
+- **Pull request:** [#688](https://github.com/gumlark/blipit-legends/pull/688), one commit for each change.
 - **Depends on:** 27.14. **Owner:** Plan live pitching and swinging
 
-### Story 27.20: Your swipe shapes the whole swing
+### Story 27.20: Swipe up or down for an uppercut or a chop
 
-The owner on 2026-12-29 asked whether the length and direction of a swipe change power and angle, because the player always looks as if he swings the same way. They want the swipe to affect everything about the swing.
+The owner on 2026-12-29 asked whether the length and direction of a swipe change power and angle, because the player always looks as if he swings the same way. They want the swipe to affect everything about the swing, and to end at the crack of the bat. They approved the design the same day, in steps: up and down first. Left and right (27.21) and hard swings (27.22) follow with the bat as a jointed body.
 
-- **First a design:** Six specialists (game design, usability, accessibility, engine, movement and testing) work it out and test it in the engine. The owner gets one short page with a recommendation before anything is built.
-- **Agreed so far:** The touch alone sets the timing, and nothing in the swipe may change it. A plain tap stays today's level swing. Right on the screen is right field for every hitter. A harder swing must cost something. A miss shows the swing you asked for, too. League games stay the same, seed for seed.
-- **Done when:** The design is approved. Then: the swing on screen and the result agree, on hits, fouls and misses, for right- and left-handed hitters. A sloppy swipe by a beginner is hardly worse than a tap. A keyboard, a mouse, the Swing button and somebody who can only tap get the same swings.
-- **Depends on:** 27.14. Built after 27.19. **Owner:** Plan live pitching and swinging
+- **Design:** The plan is in [#689](https://github.com/gumlark/blipit-legends/pull/689), folder `swipe-swing` beside this file. Its `stories.md` has the full list of eleven points, its `test-plan.md` the limits.
+- **Done when:** All eleven points hold. In short: the touch alone sets the timing. A move of less than 14 px is a tap, and a tap is today's swing. A longer swipe up or down makes the swing steeper or flatter, up to the limits. The hitter finishes high, level or low as asked, on a hit, a foul and a miss, right- and left-handed. Bat and ball are in the picture where the engine recorded them. The words say what you asked for and what came of it, and never claim that the ball obeyed when it didn't. The arrow keys and "My usual swing" give the same swings, and the swipe can be turned off. A swipe to the side counts only by its height, and nothing on screen promises more. A game without a shape gives the same events as before.
+- **After it:** The owner's phone sets the sizes of the swipes before more is added.
+- **Depends on:** 27.14, 27.19. **Owner:** Plan live pitching and swinging
+
+### Story 27.21: Swipe left or right to aim
+
+The second step of the swings shaped by a swipe. The owner decided on 2026-12-29 that it waits for the jointed bat.
+
+- **Done when:** The seven points in `swipe-swing/stories.md` ([#689](https://github.com/gumlark/blipit-legends/pull/689)) hold. In short: a swipe to the right sends more balls to the right of the screen, for right- and left-handed hitters. A swipe only to the side doesn't change how high the ball goes, within the limit. Height and side both count in a diagonal, and a swipe that is almost straight up doesn't aim. Android's back gesture never closes practice. Hips and chest show the side, the words name the side the ball went to, and the arrow keys do the same.
+- **Before building:** The amounts are measured again with the jointed bat.
+- **Depends on:** 27.20, 18.37, and a yes in 18.48. If 18.48 ends with a no, the owner decides again. **Owner:** Plan live pitching and swinging
+
+### Story 27.22: Swipe big to swing hard
+
+The third step of the swings shaped by a swipe. The owner decided on 2026-12-29 that it waits for the jointed bat.
+
+- **Done when:** The six points in `swipe-swing/stories.md` ([#689](https://github.com/gumlark/blipit-legends/pull/689)) hold. In short: a big, quick swipe swings harder by its length, up to a limit, and a long but slow one doesn't. The ball leaves faster when he gets it, and he gets it cleanly less often. The timing is as forgiving as before. The body shows it, on a miss too. Shift does the same as the swipe.
+- **Practice only:** Real games don't get it until always swinging hard stops paying off. In the first measurements it still paid a little too well at level 9.
+- **Depends on:** 27.20, 27.21, 18.37, and a yes in 18.48. If 18.48 ends with a no, the owner decides again. **Owner:** Plan live pitching and swinging

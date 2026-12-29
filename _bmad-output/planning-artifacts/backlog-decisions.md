@@ -81,12 +81,16 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 | Swipe line          | A fading line shows your swipe, and can be turned off. From 27.19 on it shows only for a touch that swung                              | A line for any scribble on the screen                                                                           |
 | "Coming soon"       | Not on the batting page. Pitching shows as switched off on the Practice page                                                           | A button for pitching that looks as if it works                                                                 |
 
-### Between pitches (27.19) and the swipe (27.20)
+### Between pitches (27.19) and the swipe (27.20 to 27.22)
 
 - **Asked:** No jump from one pitch to the next, a place where the pitcher's next ball comes from, and a swipe that shapes everything about the swing.
 - **Decided:** Every pitch may come from a basket beside the pitcher, with balls that move like balls, and the catcher refills it. This gets round the catcher blocking the view on a return throw. It is a follow-up, so that 27.14 isn't held up.
-- **The swipe gets a design first.** The owner asked for a proper round of specialists, and sees one page before anything is built. Six roles agree that the touch alone sets the timing, that a tap stays today's swing, and that extra power must cost something: in the measurements, a faster bat had no drawback at all.
-- **Still open there:** Steps or a smooth amount, whether pulling the ball also lifts it, what a hard swing costs, and the order of building.
+- **The swipe got a design first.** The owner asked for a proper round of specialists and saw one page before anything was built. Six roles agreed that the touch alone sets the timing, that a tap stays today's swing, and that extra power must cost something: in the measurements, a faster bat had no drawback at all. The plan is [#689](https://github.com/gumlark/blipit-legends/pull/689).
+- **Decided on the swipe, by the owner:** It ends at the crack of the bat. It comes in steps, not all at once: up and down now (27.20), then left and right (27.21) and hard swings (27.22) with the jointed bat of the shared Rapier world (18.37, 18.48).
+- **Why this split:** Side and hard depend most on the bat's weight and joints, and would otherwise be tuned twice. The gesture, the timing, the words and the keys stay the same with any bat. Waiting with all of it would have kept the complaint, that he always swings the same, until a research story is finished. If 18.48 ends with a no, the owner decides again about 27.21 and 27.22.
+- **Settled in the design:** Smooth amounts instead of a few steps. Pulling the ball no longer lifts it. A sloppy swipe costs nothing, a full one has a price with limits.
+- **Turned down:** A shorter time window for hard swings, because timing must never get harder. A power meter. Holding longer for power. The other reasons are in `swipe-swing/decision-log.md`, which comes with that pull request.
+- **Still open:** Whether a hard swing needs an added price once the bat has real weight. Until always swinging hard stops paying off, it stays in practice.
 
 ### High scores (27.16) and the funky derby (27.18)
 
