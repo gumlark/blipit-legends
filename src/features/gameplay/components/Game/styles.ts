@@ -70,6 +70,9 @@ const broadcastFrame = css`
       box-sizing: border-box;
       box-shadow: none;
     }
+    > [data-testid="page-footer"] {
+      padding-inline: ${({ theme }) => theme.spacing.sm};
+    }
   }
   /* AppShell uses display: contents on main here. Put safe insets on its children. */
   ${mq.phoneLandscape} {
@@ -86,10 +89,13 @@ const broadcastFrame = css`
     }
     > [data-game-body] {
       order: 2;
-      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+      padding: 0 max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right)) 0
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
     }
     > [data-testid="page-footer"] {
       order: 3;
+      padding-inline: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left))
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
       padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     }
   }

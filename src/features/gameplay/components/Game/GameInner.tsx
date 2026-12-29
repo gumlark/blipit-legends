@@ -1125,7 +1125,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         </GameDiv>
       )}
       {!hasScreen && (
-        <LooseFooter>
+        <LooseFooter data-loose-footer>
           <PageFooter />
         </LooseFooter>
       )}

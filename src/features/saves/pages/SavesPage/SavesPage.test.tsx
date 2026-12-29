@@ -74,7 +74,10 @@ describe("SavesPage", () => {
   it("renders the saves page", async () => {
     renderSavesPage();
     await waitFor(() => expect(screen.getByTestId("saves-page")).toBeInTheDocument());
-    expect(screen.getByRole("note")).toHaveTextContent("Saves stay in this browser.");
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("A backup keeps all of your progress in one .blipit file.");
+    expect(note).toHaveTextContent("You can't export a single save yet.");
+    expect(screen.getAllByRole("button", { name: /^back to/i })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Back up or restore progress" })).toHaveAttribute(
       "href",
       "/recover/",

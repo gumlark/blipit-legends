@@ -20,14 +20,9 @@ import { useShortRosters } from "@feat/leagues/hooks/useShortRosters";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import { problemText } from "@feat/space/problemText";
-import {
-  AdvancedSeed,
-  WizardActions,
-  WizardPage,
-} from "@gumlark/blipit-components/game/Wizard/Page";
+import { AdvancedSeed, WizardActions } from "@gumlark/blipit-components/game/Wizard/Page";
 import { Steps } from "@gumlark/blipit-components/game/Wizard/Steps";
 import Icon from "@shared/components/Icon";
-import PageFooter from "@shared/components/SiteFooter";
 import { appLog } from "@shared/utils/logger";
 import {
   useBeforeUnload,
@@ -58,6 +53,7 @@ import {
 import DivisionsStep from "./DivisionsStep";
 import FormatStep from "./FormatStep";
 import ManagedTeamPicker from "./ManagedTeamPicker";
+import SetupPage from "./SetupPage";
 import {
   ActionButton,
   CheckboxRow,
@@ -399,7 +395,7 @@ interface SetupProps {
 
 function SetupStatus({ onClose, onRetry, failed }: SetupProps & { failed: boolean }) {
   return (
-    <WizardPage
+    <SetupPage
       title="New League"
       stepKey={failed ? "error" : "loading"}
       onClose={onClose}
@@ -415,8 +411,7 @@ function SetupStatus({ onClose, onRetry, failed }: SetupProps & { failed: boolea
       ) : (
         <p role="status">Loading…</p>
       )}
-      <PageFooter />
-    </WizardPage>
+    </SetupPage>
   );
 }
 
@@ -668,7 +663,7 @@ function LeagueSetupWizardInner({
 
   return (
     <>
-      <WizardPage
+      <SetupPage
         testId="league-setup-wizard"
         title="New League"
         stepKey={state.step}
@@ -694,8 +689,7 @@ function LeagueSetupWizardInner({
             <Icon name="warning" /> {createError.message}
           </ErrorText>
         )}
-        <PageFooter newTab />
-      </WizardPage>
+      </SetupPage>
       {question}
     </>
   );

@@ -3,7 +3,6 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   createMixedManagedSeason,
   dismissUnseenPitch,
-  openGameDetails,
   pitchesKept,
   resetAppState,
   setFixturePacing,
@@ -18,7 +17,6 @@ const waitForScore = (page: Page) =>
 const openLineScore = async (page: Page) => {
   await waitForScore(page);
   await dismissUnseenPitch(page);
-  await openGameDetails(page);
   await expect(page.getByTestId("score-table").locator("tbody tr")).toHaveCount(2);
 };
 

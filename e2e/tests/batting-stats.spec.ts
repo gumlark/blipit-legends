@@ -13,7 +13,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openGameDetails, startGameViaPlayBall } from "../utils/helpers";
+import { startGameViaPlayBall } from "../utils/helpers";
 
 const SEED = "30nl0i";
 // These checks need a completed box score, including team import and setup.
@@ -65,8 +65,8 @@ test.describe("Batting Stats — seed 30nl0i", () => {
       timeout: GAME_TIMEOUT - 60_000,
     });
 
-    // Away-team batting stats tab is active by default
-    await openGameDetails(page);
+    // The team that batted last is shown.
+    await page.getByTestId("team-tab-away").click();
     const table = page.getByTestId("batting-stats-table");
     await expect(table).toBeVisible();
 
@@ -91,7 +91,7 @@ test.describe("Batting Stats — seed 30nl0i", () => {
       timeout: GAME_TIMEOUT - 60_000,
     });
 
-    await openGameDetails(page);
+    await page.getByTestId("team-tab-away").click();
     const table = page.getByTestId("batting-stats-table");
     await expect(table).toBeVisible();
 
@@ -102,23 +102,5 @@ test.describe("Batting Stats — seed 30nl0i", () => {
       const stats = await readRowStats(rows.nth(i));
       expect(stats.k).toBeLessThanOrEqual(stats.ab);
     }
-  });
-
-  test("batting stats table is visible on away team tab and hidden when collapsed", async ({
-    page,
-  }) => {
-    await startGameViaPlayBall(page, { seed: SEED });
-    // Don't need to wait for FINAL — just verify the panel works.
-    await openGameDetails(page);
-    const table = page.getByTestId("batting-stats-table");
-    await expect(table).toBeVisible({ timeout: 10_000 });
-
-    // Collapse
-    await page.getByRole("button", { name: /hide batting stats/i, expanded: true }).click();
-    await expect(table).not.toBeVisible();
-
-    // Expand
-    await page.getByRole("button", { name: /show batting stats/i, expanded: false }).click();
-    await expect(table).toBeVisible();
   });
 });

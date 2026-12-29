@@ -101,6 +101,7 @@ describe("SeasonTeamPage", () => {
   it("has nothing to open for a game without a saved score", () => {
     open([game("sg_1", 0, { boxscore: null })]);
     expect(scoresAndResults()).toEqual([["—", ""]]);
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(links.filter((href) => href?.includes("/games/"))).toEqual([]);
   });
 });

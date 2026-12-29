@@ -15,7 +15,6 @@ import {
   canReach,
   loadFixture,
   openClassicPanel,
-  openGameDetails,
   pauseGame,
   playbackButton,
   resetAppState,
@@ -130,7 +129,6 @@ test.describe("Manager Substitution Panel", () => {
     // Pause before the ten-second decision expires.
     await playbackButton(page).click();
     await expect(decision).toContainText("timer paused");
-    await openGameDetails(page);
     const panel = page.getByTestId("substitution-panel");
     const stats = page.getByTestId("log-panel");
     const scoreboard = page.getByTestId("broadcast-scorebug");

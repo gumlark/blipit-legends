@@ -1,12 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import {
-  closeGameDetails,
-  disableAnimations,
-  loadFixture,
-  openGameDetails,
-  pauseGame,
-} from "../utils/helpers";
+import { disableAnimations, loadFixture, pauseGame } from "../utils/helpers";
 
 /**
  * Game-layout visual regression snapshots.
@@ -143,7 +137,6 @@ async function waitForStableSnapshot(page: Page): Promise<void> {
 }
 
 async function waitForExactStableGameState(page: Page, count: number): Promise<void> {
-  await openGameDetails(page);
   const playsOnly = page.getByRole("button", { name: "Show plays only" });
   if (await playsOnly.isVisible()) await playsOnly.click();
   await expect(page.getByTestId("play-lines").locator("> *")).toHaveCount(count);
@@ -187,7 +180,6 @@ async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
   // while autoplay is racing toward a moving count.
   await pauseGame(page);
   await waitForExactStableGameState(page, 21);
-  await closeGameDetails(page);
   await waitForStableSnapshot(page);
   // The pause button can scroll the phone’s game a few pixels. Capture its starting position.
   await page

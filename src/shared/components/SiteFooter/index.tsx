@@ -25,9 +25,9 @@ type Props = {
 };
 
 const beside = (label: string) => (
-  <>
+  <span>
     {label} <SrOnly>(opens in a new tab)</SrOnly>
-  </>
+  </span>
 );
 
 /** The studio, the version, help and the way to report a problem. */
@@ -57,7 +57,13 @@ export const SiteFooter: React.FunctionComponent<Props> = ({
       credits={link("/credits", "Credits", onCredits)}
       contact={link("/contact", "Contact", onContact)}
       help={onHelp && { ...link(HELP_HOME, "How to Play", onHelp), icon: <Icon name="help" /> }}
-      feedback={onContact && { href: ISSUE_FORMS_URL, icon: <Icon name="contact" /> }}
+      feedback={
+        onContact && {
+          href: ISSUE_FORMS_URL,
+          icon: <Icon name="contact" />,
+          ...(newTab && { label: beside("Report a bug or idea") }),
+        }
+      }
     />
   );
 };

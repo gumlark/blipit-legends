@@ -142,8 +142,8 @@ export const StatsTableTr = styled.tr<{ $selected?: boolean; $batting?: boolean 
       $batting ? `inset 3px 0 0 ${theme.colors.accentPrimary}` : "none"};
   }
   cursor: pointer;
-  background: ${({ $selected, theme }) =>
-    $selected ? theme.colors.bgPlayerSelected : "transparent"};
+  background: ${({ $selected, $batting, theme }) =>
+    $selected ? theme.colors.bgPlayerSelected : $batting ? theme.colors.bgInput : "transparent"};
   &:hover {
     background: ${({ $selected, theme }) =>
       $selected ? theme.colors.bgPlayerHover : theme.colors.bgSubtle};

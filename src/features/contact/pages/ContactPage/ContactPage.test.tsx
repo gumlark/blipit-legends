@@ -41,7 +41,7 @@ describe("ContactPage", () => {
   it("puts email last, after the GitHub forms", () => {
     renderPage();
 
-    const links = screen.getAllByRole("link");
+    const links = within(screen.getByTestId("contact-page")).getAllByRole("link");
     expect(links).toHaveLength(4);
     expect(links.at(-1)).toBe(screen.getByTestId("contact-page-email-link"));
   });
