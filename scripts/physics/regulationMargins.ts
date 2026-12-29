@@ -78,7 +78,7 @@ function complete(final: Final, data?: MarginEvidence): data is MarginEvidence {
   let margin = total(home.slice(0, 8)) - total(away.slice(0, 8));
   for (let i = 8; i < n; i++) {
     margin -= away[i]!;
-    if ((margin > 0) !== skipped) throw Error("Inconsistent skipped home half");
+    if (margin > 0 !== skipped) throw Error("Inconsistent skipped home half");
     if (!skipped) margin += home[i]!;
     if (i + 1 < n && margin !== 0) throw Error("Game continued without a tie");
   }

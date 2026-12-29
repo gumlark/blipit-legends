@@ -2,8 +2,8 @@ import type { EventOf } from "@blipit/engine";
 import { expect, it } from "vitest";
 
 import {
-  marginReport,
   type MarginEvidence,
+  marginReport,
   placedOutcome,
 } from "../../../scripts/physics/regulationMargins";
 
