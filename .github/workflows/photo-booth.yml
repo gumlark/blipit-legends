@@ -34,8 +34,8 @@ concurrency:
 jobs:
   # Before anything slow. See release-notes.yml.
   note:
-    name: first
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.action != 'closed' }}
+    name: before the 3D photo booth
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
     permissions:
       contents: read
     uses: ./.github/workflows/release-notes.yml
