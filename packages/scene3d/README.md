@@ -89,6 +89,8 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 `ActorTrack.firstBaseTouch` marks the covering pitcher’s plant in seconds. The running stride aims at the bag during that journey only.
 
+`MotionParams.form` shapes `pitch_windup` and `pitch_stretch` for one pitcher (`PitchingForm` in `src/motion/types.ts`). A sidearmer stands up straight as he throws and somebody over the top leans away from his arm, so `slot` mostly moves the trunk. The markers stay where they are, whatever the form.
+
 `ActorTrack.kneeThrows` carries release times in seconds. The sampler lowers the hips, plants the opposite foot and moves the hands with the torso. This keeps the release in the throwing hand when a replay seeks to the middle of the throw.
 
 ## Tests

@@ -29,6 +29,7 @@ import type {
   ReachConstraint,
 } from "@blipit/scene3d/timeline/types";
 
+import { formOf } from "./pitchingForm";
 import { offsetBy, travel } from "./route";
 
 export const FOREVER = 1e6;
@@ -124,6 +125,15 @@ export const runKeepsFacing = (
   const left = seconds - turnSeconds(round);
   return left > LEISURE && (topSpeed * seconds) / left < HURRY;
 };
+
+/** Thrown in the pitcher's own way. */
+const DELIVERIES = new Set<MotionName>([
+  "pitch_sign_nod",
+  "pitch_sign_shake",
+  "pitch_set",
+  "pitch_windup",
+  "pitch_stretch",
+]);
 
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
@@ -238,7 +248,9 @@ export class ActorDraft {
 
   private params(motion: MotionName, target?: Vec3): MotionParams {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
-    const params: MotionParams = { side, style: styleOf(personOf(this.track)) };
+    const person = personOf(this.track);
+    const params: MotionParams = { side, style: styleOf(person) };
+    if (DELIVERIES.has(motion)) params.form = formOf(person);
     return target ? { ...params, target } : params;
   }
 
