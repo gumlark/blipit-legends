@@ -236,18 +236,17 @@ describe("the final of a season", () => {
   it("is only simulated for the player's team after asking, and focus goes to the result", async () => {
     await startSeason("Foxes");
     await playRegularSeason();
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
     openPage();
     fireEvent.click(await screen.findByTestId("simulate-playoff-game"));
-    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Simulate game 1 of the final/));
+    const dialog = screen.getByRole("alertdialog", { name: "Simulate game 1 of the final?" });
+    expect(dialog).toHaveAccessibleDescription(/won't manage your team.*can't be played again/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(await statusOf(FINAL[0])).toBe("scheduled");
 
-    confirm.mockReturnValue(true);
     fireEvent.click(screen.getByTestId("simulate-playoff-game"));
+    fireEvent.click(screen.getByRole("button", { name: "Simulate game" }));
     const result = await screen.findByRole("link", { name: /^Game 1:/ }, { timeout: GAME_MS });
     await waitFor(() => expect(result).toHaveFocus());
-    vi.unstubAllGlobals();
   }, 90_000);
 
   it("is added by Advance Season when the app was closed before that happened", async () => {
@@ -433,8 +432,6 @@ describe("a four-team playoff", () => {
   it("plays the day's other game with one tap before the next game of a series", async () => {
     await startPlayoffs("Foxes");
     await winGame(gameId("semi2", 1), "Foxes");
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal("confirm", confirm);
     openPage();
     const own = within(await screen.findByTestId("semi2-card"));
     expect(await own.findByText(/after the other playoff games of today/)).toBeInTheDocument();
@@ -445,17 +442,15 @@ describe("a four-team playoff", () => {
     expect(
       await own.findByTestId("play-playoff-game", {}, { timeout: GAME_MS }),
     ).toBeInTheDocument();
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(await statusOf(gameId("semi1", 1))).toBe("completed");
 
     fireEvent.click(own.getByTestId("simulate-playoff-game"));
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringMatching(/^Simulate game 2 of your semifinal/),
-    );
+    const dialog = screen.getByRole("alertdialog", { name: "Simulate game 2 of your semifinal?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Simulate game" }));
     await waitFor(async () => expect(await statusOf(gameId("semi2", 2))).toBe("completed"), {
       timeout: GAME_MS,
     });
-    vi.unstubAllGlobals();
   }, 90_000);
 
   it("ends in a best of five, and keeps its bracket", async () => {
@@ -542,7 +537,6 @@ describe("a four-team playoff", () => {
   });
 
   it("simulates all the games left once the player's team is out", async () => {
-    vi.stubGlobal("confirm", () => true);
     await startPlayoffs("Crows");
     openPage();
     await screen.findByTestId("semi2-card");
@@ -553,6 +547,13 @@ describe("a four-team playoff", () => {
     await winGame(gameId("semi2", 2), "Foxes");
 
     fireEvent.click(await screen.findByTestId("simulate-rest-button"));
+    const dialog = screen.getByRole("alertdialog", { name: "Simulate all games left?" });
+    expect(dialog).toHaveAccessibleDescription(/title/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(await statusOf(gameId("final", 1))).toBe("scheduled");
+
+    fireEvent.click(screen.getByTestId("simulate-rest-button"));
+    fireEvent.click(screen.getByRole("button", { name: "Simulate all" }));
     // The final is best of five. Check each guaranteed game on the same
     // budget as a single playoff game before waiting for the deciding result.
     for (const number of [1, 2, 3]) {
@@ -563,7 +564,6 @@ describe("a four-team playoff", () => {
     const card = await screen.findByTestId("champion-card", undefined, { timeout: GAME_MS });
     expect(card).toHaveTextContent(/and lost 0–2 to Foxes in the semifinal\./);
     expect(await readSeason()).toMatchObject({ status: "complete" });
-    vi.unstubAllGlobals();
   });
 
   it("shows during the season who would go on", async () => {

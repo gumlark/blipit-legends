@@ -22,6 +22,7 @@ import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import { problemText } from "@feat/space/problemText";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
+import { useConfirmation } from "@shared/components/ConfirmWindow/useConfirmation";
 import Icon from "@shared/components/Icon";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
@@ -92,6 +93,9 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
   onSimulate,
 }) => {
   const navigate = useNavigate();
+  const { ask, confirmation } = useConfirmation();
+  const pending = React.useRef<AbortController | null>(null);
+  React.useLayoutEffect(() => () => pending.current?.abort(), [game.id, isBusy, isPlayers]);
   const [isSimulating, setIsSimulating] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
   const kept = keptLeagueGame(game.id);
@@ -110,24 +114,36 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
     navigate(leagueGamePath(game.id), { state });
   };
 
-  const maySimulate = () =>
-    isPlayers && !kept
-      ? window.confirm(
-          `Simulate game ${number} of ${roundInText(season, round, "your")}? You won't manage your team, and it can't be played again.`,
-        )
-      : mayReplayLeftGame(game.id);
-
   const simulate = async () => {
-    if (!maySimulate()) return;
-    onSimulate(game.id);
-    setIsSimulating(true);
-    setProblem(null);
+    if (isDisabled || pending.current) return;
+    const check = new AbortController();
+    pending.current = check;
+    const { signal } = check;
     try {
+      if (isPlayers && !keptLeagueGame(game.id)) {
+        const accepted = await ask(
+          {
+            title: `Simulate game ${number} of ${roundInText(season, round, "your")}?`,
+            message: "You won't manage your team, and the game can't be played again.",
+            confirmLabel: "Simulate game",
+          },
+          signal,
+        );
+        // Continuing a game that started in another tab needs the restart warning.
+        if (!accepted || keptLeagueGame(game.id)) return;
+      } else if (!(await mayReplayLeftGame(game.id, (question) => ask(question, signal)))) {
+        return;
+      }
+      if (signal.aborted) return;
+      onSimulate(game.id);
+      setIsSimulating(true);
+      setProblem(null);
       setProblem(simulationProblem(await simulateGame(game.seasonId, game.id)));
     } catch (err: unknown) {
       appLog.error("[SeriesCard] simulate error:", err);
       setProblem(problemText(err, "Unable to simulate the game. Please try again."));
     } finally {
+      pending.current = null;
       setIsSimulating(false);
     }
   };
@@ -176,6 +192,7 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
         </ActionButton>
       </Actions>
       {problem && <Problem role="alert">{problem}</Problem>}
+      {confirmation}
     </>
   );
 };

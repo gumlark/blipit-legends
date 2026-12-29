@@ -21,6 +21,7 @@ import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import { problemText } from "@feat/space/problemText";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { ScheduleDays } from "@gumlark/blipit-components/game/Schedule/index";
+import { useConfirmation } from "@shared/components/ConfirmWindow/useConfirmation";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -107,6 +108,25 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     navigate(leagueGamePath(seasonGameId), { state });
   };
 
+  const { ask, confirmation } = useConfirmation();
+  const pending = React.useRef<{ id: string; check: AbortController } | null>(null);
+
+  // A result or a day change in another tab can remove the row while the question is open.
+  React.useLayoutEffect(() => {
+    const request = pending.current;
+    if (!request) return;
+    const game = games.find(({ id }) => id === request.id);
+    if (
+      !game ||
+      finalScoreOf(game) ||
+      season?.status !== "active" ||
+      game.gameDay !== season.currentGameDay
+    ) {
+      request.check.abort();
+    }
+  }, [games, season]);
+  React.useLayoutEffect(() => () => pending.current?.check.abort(), [seasonId]);
+
   const [simulatingId, setSimulatingId] = React.useState<string | null>(null);
   const [simulateError, setSimulateError] = React.useState<{
     gameId: string;
@@ -115,10 +135,14 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
   const justSimulatedId = React.useRef<string | null>(null);
 
   const handleSimulate = async (gameId: string) => {
-    if (simulatingId !== null || !season || !mayReplayLeftGame(gameId)) return;
-    setSimulatingId(gameId);
-    setSimulateError(null);
+    if (simulatingId !== null || !season || pending.current) return;
+    const check = new AbortController();
+    pending.current = { id: gameId, check };
     try {
+      const allowed = await mayReplayLeftGame(gameId, (question) => ask(question, check.signal));
+      if (!allowed || check.signal.aborted) return;
+      setSimulatingId(gameId);
+      setSimulateError(null);
       const problem = simulationProblem(await simulateGame(season.id, gameId));
       if (problem) setSimulateError({ gameId, message: problem });
       else justSimulatedId.current = gameId;
@@ -127,6 +151,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
       const message = problemText(err, "Unable to simulate the game. Please try again.");
       setSimulateError({ gameId, message });
     } finally {
+      pending.current = null;
       setSimulatingId(null);
     }
   };
@@ -219,6 +244,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
       <PageTitle>Schedule</PageTitle>
+      {confirmation}
       {chosen && (
         <ScheduleDays
           days={byDay.map(([day, items]) => ({ day: day + 1, label: headingOf(season, items) }))}

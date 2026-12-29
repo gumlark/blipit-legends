@@ -1,15 +1,25 @@
 import { isPlayoffGame } from "@blipit/league";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { readStored } from "@feat/league/utils/seasonLock";
-import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { pitchOf, readSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
+import type { AskConfirmation } from "@shared/components/ConfirmWindow/useConfirmation";
 import { appLog } from "@shared/utils/logger";
 
 import { getDb } from "@storage/db";
 
-const replayQuestion = (count: number): string =>
-  count === 1
-    ? "You left a league game partway. Simulating plays it again from the start. Continue?"
-    : `You left ${count} league games partway. Simulating plays them again from the start. Continue?`;
+const replayQuestion = (count: number) => ({
+  title: count === 1 ? "Restart unfinished game?" : "Restart unfinished games?",
+  message:
+    count === 1
+      ? "You left a league game partway. Simulating plays it again from the start."
+      : `You left ${count} league games partway. Simulating plays them again from the start.`,
+  confirmLabel: "Restart and simulate",
+});
+
+const leftAt = (id: string): number | null => {
+  const progress = readSeasonGameProgress(id);
+  return progress ? pitchOf(progress) : null;
+};
 
 interface Simulation {
   seasonId: string;
@@ -43,24 +53,43 @@ const gamesToSimulate = (
   return pending.filter(({ id }, i) => id === ownGameId || next === -1 || i < next);
 };
 
-/** Asks before a single game is simulated that the player left partway. */
-export const mayReplayLeftGame = (seasonGameId: string): boolean =>
-  keptLeagueGame(seasonGameId) === null || window.confirm(replayQuestion(1));
+/** A question about a saved game applies only to the position the player saw. */
+export const mayReplayLeftGame = async (
+  seasonGameId: string,
+  ask: AskConfirmation,
+): Promise<boolean> => {
+  const pitch = leftAt(seasonGameId);
+  if (pitch === null) return true;
+  return (await ask(replayQuestion(1))) && leftAt(seasonGameId) === pitch;
+};
 
-/**
- * Asks before games are simulated that the player left partway.
- *
- * @returns False when the player would rather finish them first.
- */
-export const mayReplayLeftGames = async (simulation: Simulation): Promise<boolean> => {
+const gamesLeft = async (simulation: Simulation) => {
   const { seasonId } = simulation;
+  const games = await readStored<SeasonGameRecord>((await getDb()).seasonGames, { seasonId });
+  return gamesToSimulate(games, simulation).map(({ id }) => ({ id, pitch: leftAt(id) }));
+};
+
+/** Ask only about unfinished games this action would play. */
+export const mayReplayLeftGames = async (
+  simulation: Simulation,
+  ask: AskConfirmation,
+): Promise<boolean> => {
+  let before;
   try {
-    const games = await readStored<SeasonGameRecord>((await getDb()).seasonGames, { seasonId });
-    const left = gamesToSimulate(games, simulation).filter(({ id }) => keptLeagueGame(id) !== null);
-    return left.length === 0 || window.confirm(replayQuestion(left.length));
+    before = await gamesLeft(simulation);
   } catch (err) {
     // Simulating reads the same games and reports what is wrong.
     appLog.warn("[leftGames] could not look for games that were left:", err);
     return true;
   }
+  const count = before.filter(({ pitch }) => pitch !== null).length;
+  if (count === 0) return true;
+  if (!(await ask(replayQuestion(count)))) return false;
+
+  // Another tab can finish today or leave a different game while the question is open.
+  const now = await gamesLeft(simulation);
+  return (
+    before.length === now.length &&
+    before.every(({ id, pitch }, i) => now[i].id === id && now[i].pitch === pitch)
+  );
 };
