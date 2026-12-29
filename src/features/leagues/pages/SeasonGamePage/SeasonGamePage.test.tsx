@@ -260,6 +260,17 @@ describe("SeasonGamePage", () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
+  it.each(["not-found", "failed"] as const)(
+    "offers Leagues without needing the schedule when the result is %s",
+    (status) => {
+      open({ status });
+      expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+      expect(screen.getByRole("button", { name: "Back to Schedule" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("link", { name: "Go to Leagues" }));
+      expect(screen.getByRole("status")).toHaveTextContent(/^\/leagues$/);
+    },
+  );
+
   it("goes back to the page it was opened from", () => {
     open(playedGame, { openedFrom: "Boise Owls" });
     fireEvent.click(screen.getByRole("button", { name: "Back to Boise Owls" }));

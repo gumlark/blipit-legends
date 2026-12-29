@@ -1,4 +1,5 @@
 import type { Game, Order, PlayerId, RefusalReason, Side } from "../contract";
+import { checkBunt, setBunt } from "./bunt";
 import { stealChance } from "./forecast";
 import {
   FRESH_HALF,
@@ -178,6 +179,7 @@ const isSound = (game: Game, order: Order): boolean => {
       return isOn(game, order.side, order.in);
     case "strategy":
       return STYLES.includes(order.value);
+    case "buntSign":
     case "shift":
       return typeof order.on === "boolean";
     case "settings":
@@ -210,6 +212,7 @@ const isSound = (game: Game, order: Order): boolean => {
 
 /** Orders that work at any moment. */
 const applyNow = (game: Game, order: Order): boolean | RefusalReason => {
+  if (order.do === "buntSign") return setBunt(game, order);
   if (order.do === "takeSeat" || order.do === "leaveSeat") {
     const key = seatKey(order.seat);
     game.held = game.held.filter((k) => k !== key);
@@ -217,6 +220,7 @@ const applyNow = (game: Game, order: Order): boolean | RefusalReason => {
     // The computer and a person don't ask for the same chance.
     unmark(game, NO_STEAL);
     if (order.do === "leaveSeat") {
+      if (order.seat.role === "manager") checkBunt(game, order.seat.side);
       // The computer answers for an empty seat.
       if (game.open && seatKey(game.open.seat) === key) withdraw(game);
       if (order.seat.role === "player" && game.phase.at === "live")
@@ -312,6 +316,7 @@ export const applyWaiting = (work: Work): void => {
     }
     const before = game.now.teams[batting(game)].strategy;
     const reason = applyBetween(work, order);
+    if (!reason && (order.do === "substitute" || order.do === "changePitcher")) checkBunt(game);
     // With other people or other settings a steal may be worth asking about after all.
     if (!reason) unmark(game, NO_STEAL);
     // A prompt about someone who has just left makes no sense; it is worked out again.

@@ -3,6 +3,7 @@ import type { Advance, Answer, Game, Order, PlayerId, Setup, StopAt } from "../c
 import { playerOf, sheetProblem, startingTeam } from "../people";
 import { type BatPhysics, isUmpire } from "../physics";
 import { afterPlay } from "../referee";
+import { checkBunt } from "./bunt";
 import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
 import { tryPickoff } from "./pickoff";
@@ -11,7 +12,7 @@ import { AFTER_WALK, FRESH_HALF, NO_STEAL, RETURNING_PITCHER, unmark } from "./s
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
-export const ENGINE_VERSION = "10";
+export const ENGINE_VERSION = "11";
 
 export const createGame = (setup: Setup): Game => {
   for (const sheet of setup.teams) {
@@ -165,6 +166,7 @@ const finishPlay = (work: Work): void => {
     if (!(again && phase.pitch?.call === "foul")) now.going = null;
     now.asked = now.asked.filter((mark) => mark !== AFTER_WALK);
   }
+  checkBunt(game);
   emit(work, {
     type: "playOver",
     batting: now.batting,

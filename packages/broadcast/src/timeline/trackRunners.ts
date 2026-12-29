@@ -1,6 +1,11 @@
 import type { Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
-import { BAG_HALF, distance } from "@blipit/scene3d/field/geometry";
+import { BAG_HALF, bagInset, distance, FIRST } from "@blipit/scene3d/field/geometry";
+import { jointsOf } from "@blipit/scene3d/motion";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { smooth } from "@blipit/scene3d/motion/vec";
+import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { RecordedStep, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 import {
@@ -81,6 +86,44 @@ interface Trip {
   touched: { bag: Bag; t: number }[];
   out: OutOnBases | undefined;
 }
+
+/** On a throw past first the batter can take second standing. The curved path
+ * plans the strike by distance. If it lands just late, carry the same stride
+ * through first at the recorded instant without changing departure or braking. */
+const roundFirst = (track: ActorTrack, start: number, touch: number, second: number) => {
+  // Leave the segment spanning the miss alone. The ball must get away first.
+  const from = track.path.find((key) => key.t >= start)?.t ?? touch;
+  if (touch - from < 0.95 || second - touch < 2.6) return;
+  // Sampling caches the travel and gait by track identity. Keep those caches
+  // off the draft, which still has the rest of the play to come.
+  const before = { ...track };
+  const onFirst = (t: number) => {
+    const { root, scale, pose } = sampleActor(before, t);
+    const joints = jointsOf(pose);
+    const feet = { ...pose, footL: joints.foot_l, footR: joints.foot_r };
+    return (["l", "r"] as const).some((side) => {
+      const [x, y, z] = toWorld(root, scale, solePoint(feet, side));
+      const offset = Math.abs(x - FIRST[0] - bagInset(1)) + Math.abs(z - FIRST[1]);
+      // The banked stride compresses the raised sole by up to 3 mm.
+      return offset < BAG_HALF * Math.SQRT2 && y <= 0.064 && y >= 0.061;
+    });
+  };
+  let low = 0;
+  let high = 2 / TICKS;
+  if (onFirst(touch) || !onFirst(touch + high)) return;
+  for (let i = 0; i < 10; i++) {
+    const mid = (low + high) / 2;
+    if (onFirst(touch + mid)) high = mid;
+    else low = mid;
+  }
+  // Translate the keys around the plant together. Ease the small difference
+  // over the approach and exit, leaving the path and the foot speed intact.
+  for (const key of track.path) {
+    const approach = smooth((key.t - from) / (touch - 0.3 - from));
+    const exit = smooth((touch + 1.6 - key.t) / 1.3);
+    key.t -= high * approach * exit;
+  }
+};
 
 /** Metres along the bases that these moves cover, at least. */
 const metresTo = (from: Bag | "batter", to: Bag): number =>
@@ -232,6 +275,15 @@ export const runAsRecorded = (
       standingPlant: plant ? arrive : undefined,
       speed: from === "batter" ? OUT_OF_BOX : undefined,
     });
+    if (plant && from === "batter" && to === 1) {
+      const first = trip.touched.find((touch) => touch.bag === 0);
+      const miss = play.steps.find((s) => s.type === "misplayed" && s.how === "throw");
+      if (first && miss?.type === "misplayed") {
+        const pass = play.steps.findLast((s) => s.type === "threw" && s.tick < miss.tick);
+        if (pass?.type === "threw" && pass.to === 1 && pass.by === miss.by)
+          roundFirst(draft.get("batter").track, Math.max(start, clock(miss.tick)), first.t, arrive);
+      }
+    }
     return { at, finish, ballAt };
   };
 

@@ -261,6 +261,15 @@ export const PanelHeader = styled.header`
 export const Caption = styled(BoothCaption)`
   grid-area: caption;
   justify-self: center;
+  min-height: 0;
+  max-height: 26cqh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  &[tabindex] {
+    pointer-events: auto;
+  }
+  ${focusRing}
 `;
 
 /** Reserve up to four lines even between calls. A long call scrolls inside
@@ -290,13 +299,8 @@ export const CaptionLane = styled.div<{ $busy: boolean }>`
   ${Caption} {
     grid-area: 1 / 1;
     align-self: center;
-    min-height: 0;
     max-height: 100%;
-    box-sizing: border-box;
-    overflow-y: auto;
-    overflow-wrap: anywhere;
     pointer-events: auto;
-    ${focusRing}
   }
 `;
 

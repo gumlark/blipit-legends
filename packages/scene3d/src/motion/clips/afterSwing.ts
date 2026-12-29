@@ -1,6 +1,6 @@
 import { hand } from "../arms";
 import { lerp, smooth } from "../vec";
-import { FINISH, finishOf, PITCHER } from "./batting";
+import { BUNT_END, FINISH, finishOf, PITCHER } from "./batting";
 import { BAT_REST, batWithChest, gesture } from "./neutral";
 import type { ClipBuilder } from "./shared";
 import { sprintStart } from "./sprint";
@@ -86,19 +86,40 @@ export const batRecover: ClipBuilder = ({ style }) => {
   });
 };
 
+/** Stay in the box after an unsuccessful attempt. Let go at the taper and
+ * bring the barrel back to the shoulder while stepping out of the pivot. */
+export const batBuntRecover: ClipBuilder = () =>
+  gesture({
+    from: BUNT_END,
+    to: BAT_REST,
+    duration: RECOVERY,
+    sway: 0,
+    look: [[0.35, ...PITCHER]],
+    footR: [
+      [0.05, ...BUNT_END.footR],
+      [0.22, -0.28, 0.05, 0.05, 30, 26],
+      [0.4, ...BAT_REST.footR],
+    ],
+    footL: [
+      [0.42, ...BUNT_END.footL],
+      [0.62, 0.34, 0.06, 0.07, 34, 14],
+      [0.82, ...BAT_REST.footL],
+    ],
+    onBat: [
+      [0.06, 1, 1],
+      [0.34, 1, 0],
+    ],
+    bat: [
+      [0.18, 0.14, 0.98, 0.32, 0.24, 0.45, 0.8, 0.36],
+      [0.43, 0.18, 1.15, 0.36, 0.32, 0.94, 0.16, 0.09],
+    ],
+  });
+
 /** Out of the box from a bunt: the top hand lets go and the bat is laid down on the way. */
 export const batBuntRun: ClipBuilder = ({ side }) =>
   sprintStart({
     heading: side === "R" ? 47 : 133,
-    from: {
-      pelvis: [0.05, 0.8, 0],
-      hips: [58, 16, 0],
-      chest: [12, 12, 2],
-      footL: [0.36, 0, 0, 62, 0],
-      footR: [-0.36, 0, 0.09, 52, 32],
-      armL: hand("l", [0.05, -0.3, 0.3], { elbow: [0.7, -0.7, -0.2] }),
-      armR: hand("r", [0.05, -0.2, 0.4], { elbow: [0.6, -0.8, -0.2] }),
-    },
+    from: BUNT_END,
     delay: 0.1,
     build: 0.7,
     first: "R",
@@ -107,7 +128,7 @@ export const batBuntRun: ClipBuilder = ({ side }) =>
     bat: {
       until: 0.3,
       keys: [
-        [0, 0.12, 0.86, 0.34, 0.3, 0.3, 0.88, 0.42],
+        [0, ...BUNT_END.bat],
         [0.16, 0.32, 0.8, 0.36, 0.4, -0.1, 0.9, 0.42],
         [0.32, 0.52, 0.72, 0.4, 0.3, -0.5, 0.8, 0.42],
       ],
