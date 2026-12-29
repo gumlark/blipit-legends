@@ -107,7 +107,11 @@ const store = (
           status: view.gameOver ? "settled" : "live",
           updated,
           format: SAVE_FORMAT,
-          body: { game, app: { ...app, view } },
+          body: {
+            ...{ game, app: { ...app, view } },
+            // A tab that still has the game that goes can't store it over this one.
+            ...(stored && { turn: (stored.body.turn ?? 0) + 1 }),
+          },
         },
   );
 };

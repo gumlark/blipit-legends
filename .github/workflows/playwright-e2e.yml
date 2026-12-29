@@ -17,8 +17,9 @@ on:
 # Cancel any in-progress or queued run for the same ref when a new push lands,
 # so that stale runs don't consume unnecessary workflow compute time.
 # By the pull request's number, because github.ref is the base branch once it has merged.
+# The merge of a release has a group of its own, since release.yml waits for its checks.
 concurrency:
-  group: playwright-e2e-${{ github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.ref }}
+  group: playwright-e2e-${{ github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.event_name == 'push' && contains(github.event.head_commit.message, '/release/') && github.sha || github.ref }}
   cancel-in-progress: true
 
 # Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.

@@ -9,11 +9,14 @@ on:
     # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
+  # Cut release starts it on the branch of a hotfix.
+  workflow_dispatch:
 
 # A newer commit on a pull request replaces the run for its older one. On master a running run
 # finishes, and only the newest waiting one follows it, so a commit in between has no run of its own.
+# The merge of a release has a group of its own, since release.yml waits for its checks.
 concurrency:
-  group: lint-${{ github.ref }}
+  group: lint-${{ github.event_name == 'push' && contains(github.event.head_commit.message, '/release/') && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

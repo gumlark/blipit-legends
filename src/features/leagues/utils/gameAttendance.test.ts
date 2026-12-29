@@ -139,3 +139,12 @@ it("never draws more on a regular day than in the first playoff round", () => {
   const playoff = gameAttendance({ ...worst, game: { ...game, id: "s:semi1:1" } }, lost).share;
   expect(regular).toBeLessThan(playoff);
 });
+
+it("fills about two seats in three for average clubs, and never leaves a park empty", () => {
+  const even = results("WLwl");
+  expect(onDay(7, even)).toBeGreaterThan(0.6);
+  expect(onDay(7, even)).toBeLessThan(0.78);
+  const worst = { ...matchup, home: club("h", 0), away: club("a", 0) };
+  const lost = results("L".repeat(40) + "l".repeat(40));
+  expect(gameAttendance(worst, lost).share).toBe(0.35);
+});

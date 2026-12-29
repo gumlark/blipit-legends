@@ -80,9 +80,12 @@ it("resumes the bottom of the seventh before or just after the unseen first pitc
   const db = await createTestDb(getRxStorageMemory());
   disk.db = db;
   try {
-    const keeper = gameEngine.begin(stretch, labels, vi.fn())!;
+    const keeper = gameEngine.begin(stretch, labels, { onSaving: () => {}, onTaken: () => {} })!;
     await keeper.stop();
-    const before = await gameEngine.open({ id: keeper.id }, vi.fn());
+    const before = await gameEngine.open(
+      { id: keeper.id },
+      { onSaving: () => {}, onTaken: () => {} },
+    );
     if (!before.ok) throw Error(before.why);
     const delivered = pitch(before.game).game;
     const left = before.keeper.position(delivered, before.labels);
@@ -92,7 +95,10 @@ it("resumes the bottom of the seventh before or just after the unseen first pitc
 
     // The page exits with a newer position than the last database write.
     expect(left?.progressIdx).toBe(first.game.view.pitchKey);
-    const after = await gameEngine.open(JSON.parse(JSON.stringify(left)), vi.fn());
+    const after = await gameEngine.open(JSON.parse(JSON.stringify(left)), {
+      onSaving: () => {},
+      onTaken: () => {},
+    });
     if (!after.ok) throw Error(after.why);
     await after.keeper.stop();
     let resumed = after.game;

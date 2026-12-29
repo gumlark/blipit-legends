@@ -90,7 +90,7 @@ export const useBattingPicture = (options: Options) => {
       const { script } = round.picture;
       const { time, rate } = round;
       const view = viewNow(script, waits ? 0 : seconds);
-      scene.measure(seconds);
+      if (!paused && !scene.manualLow) scene.measure(seconds, true);
       scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
       placeZone(script);
     };

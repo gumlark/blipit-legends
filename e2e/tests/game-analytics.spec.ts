@@ -42,6 +42,34 @@ test("a new game is reported once, without names", { tag: "@desktop-only" }, asy
   expect(played[1].seconds).toBeGreaterThan(1);
 });
 
+test("leaving is reported from pages without a game, once per time", async ({ page }) => {
+  // Kept in the browser's storage, because the page that sends it is gone right after.
+  await page.addInitScript(() => {
+    const reporter = (...event: Sent) => {
+      const sent = JSON.parse(localStorage.getItem("standInSent") ?? "[]") as Sent[];
+      localStorage.setItem("standInSent", JSON.stringify([...sent, event]));
+    };
+    Object.assign(window, { blipitReport: Object.assign(reporter, { attach: () => {} }) });
+  });
+  const left = () =>
+    page.evaluate(() =>
+      (JSON.parse(localStorage.getItem("standInSent") ?? "[]") as Sent[]).filter(
+        ([name]) => name === "page_left",
+      ),
+    );
+  const nothing = { doing: "none", picture: "none", closing: true, seconds: expect.any(Number) };
+
+  await page.goto("/");
+  await expect(page.getByTestId("home-help-button")).toBeVisible();
+  await page.goto("/help/saves/");
+  await expect.poll(left).toEqual([["page_left", nothing, "/"]]);
+  await page.goto("/");
+  await expect.poll(left).toEqual([
+    ["page_left", nothing, "/"],
+    ["page_left", nothing, "/help/saves/"],
+  ]);
+});
+
 test("the recording question is asked once and leaves the menu usable", async ({ page }) => {
   await page.addInitScript(() => {
     const answer = localStorage.getItem("standInAnswer") ?? undefined;

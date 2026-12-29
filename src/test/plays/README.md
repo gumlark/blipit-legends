@@ -10,5 +10,6 @@ They were picked by eye for a reason, such as a runner who brakes twice or a cat
 - `low-catch-<seed>.json`: outfielders who catch the ball just above the grass, from games without the live physics (pitches 63, 62 and 157).
 - `overthrow.json`: a throw past first, seed 5, pitch 184, in calm weather.
 - `right-*.json` and `centre-charge.json`: seed 37 with runners and outs arranged. `right-dropped.json` is `right-caught.json` with the right fielder made to drop the ball.
+- `over-heads-*.json`: the shortstop's throw to first right past the runner on second (seed 99, event 73), and one that gets past first where the batter runs through (seed 2026, event 55).
 
-All of them were recorded by engine 11 (commit 5761070e1). Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
+All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.

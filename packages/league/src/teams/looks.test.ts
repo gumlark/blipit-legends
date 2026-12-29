@@ -221,6 +221,32 @@ describe("parseLook", () => {
     expect(parseLook(odd)).toEqual({ ...look, height: 215, bulk: -1, tint: 1.6 });
   });
 
+  it("keeps the chosen features it knows and drops only the odd ones", () => {
+    const features = {
+      beard: "long",
+      hair: "curly",
+      hairLength: 0.4,
+      eyeColor: "#4d7a3a",
+      jaw: -1,
+    };
+    expect(parseLook({ ...look, features })).toEqual({ ...look, features });
+    const odd = { ...features, beard: "braided", hairLength: 7, eyeColor: "green", lips: "big" };
+    expect(parseLook({ ...look, features: { ...odd, horns: 2 } })?.features).toEqual({
+      hair: "curly",
+      hairLength: 1,
+      jaw: -1,
+    });
+  });
+
+  it.each([undefined, null, "bearded", [], {}, { jaw: 0 }, { beard: "braided" }, { lips: NaN }])(
+    "counts %o as no features, and keeps the look",
+    (features) => {
+      const read = parseLook({ ...look, features });
+      expect(read).toEqual(look);
+      expect(read).not.toHaveProperty("features");
+    },
+  );
+
   it("preserves an optional weight without changing older looks", () => {
     expect(parseLook(look)).toEqual(look);
     expect(parseLook({ ...look, weightKg: 92 })).toEqual({ ...look, weightKg: 92 });

@@ -3,6 +3,7 @@ import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTe
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
+import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
 
 import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/helpers/gameplay";
@@ -112,10 +113,11 @@ export const narrate = (
     withBall?: boolean;
     history?: BanterHistory;
     library?: ClipLibrary;
+    series?: SeriesPlace;
   } = {},
 ): SpokenBeat[] => {
-  const { style = "television", pace = 1, withBall = true, history, library } = options;
-  const writer = createCommentaryWriter(history, library);
+  const { style = "television", pace = 1, withBall = true, history, library, series } = options;
+  const writer = createCommentaryWriter(history, library, () => series);
   writer.reset(initial);
   const out: SpokenBeat[] = [];
   let lastBatter = "";
@@ -160,9 +162,15 @@ export const airGame = (
     style = "television",
     pacing = "realistic",
     library,
-  }: { style?: CommentaryStyle; pacing?: Exclude<Pacing, "instant">; library?: ClipLibrary } = {},
+    series,
+  }: {
+    style?: CommentaryStyle;
+    pacing?: Exclude<Pacing, "instant">;
+    library?: ClipLibrary;
+    series?: SeriesPlace;
+  } = {},
 ): AiredBeat[] => {
-  const writer = createCommentaryWriter(undefined, library);
+  const writer = createCommentaryWriter(undefined, library, () => series);
   writer.reset(initial);
   let stage: Stage | null = null;
   let clock = 0;

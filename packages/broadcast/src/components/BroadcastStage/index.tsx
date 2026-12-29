@@ -28,9 +28,10 @@ import type { BestPlays, Highlight } from "../../highlights/bestPlays";
 import { playOfTheGame as biggestOf } from "../../highlights/bestPlays";
 import { buildPlayOfTheGame, buildReel } from "../../highlights/buildReel";
 import { scorebugThen } from "../../highlights/describe";
+import { autoQuality } from "../../hooks/pictureLevel";
 import { radioMix } from "../../hooks/radioMix";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
-import { autoQuality, useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
+import { useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import { useFreshPlays } from "../../hooks/useFreshPlays";
 import { useHeldBack } from "../../hooks/useHeldBack";
@@ -54,9 +55,10 @@ import RadioScreen from "../RadioScreen/index";
 import ReplayWipe from "../ReplayWipe/index";
 import { scorebugView } from "../scorebugView";
 import {
+  goesOnUnseen,
   hearsShows,
   isInPark,
-  playsAsRadio,
+  needsNoPicture,
   settingsForPresentation,
   settingsPatchForPresentation,
   timeOfDayOf,
@@ -319,9 +321,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const earlier = reel ?? playOfTheGame;
   const past = earlier && scorebugThen(earlier.script.event as Highlight, earlier.revealed);
   const onScreen = earlier ? earlier.script.event[earlier.revealed ? "after" : "before"] : shown;
-  const asRadio = playsAsRadio(mix, sound.voice);
+  const byEar = goesOnUnseen(mix, sound.voice);
   const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
-  const playsUnseen = usePlaysUnseen(asRadio, silentAfterGame);
+  const playsUnseen = usePlaysUnseen(byEar, silentAfterGame);
   React.useEffect(() => {
     onPlaysUnseenChange(playsUnseen);
     return () => onPlaysUnseenChange(false);
@@ -339,7 +341,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       paused,
       replaying: show.replaying,
     },
-    opensItself: !asRadio && !onRadio && !shown.gameOver,
+    opensItself: !(byEar && needsNoPicture(mix)) && !onRadio && !shown.gameOver,
   });
   useLockScreen({
     playsUnseen,
@@ -625,7 +627,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             picture={
               status.phase === "ready"
                 ? {
-                    autoLevel: autoQuality(),
+                    // What was learned during this game counts for the next picture.
+                    autoLevel:
+                      settings.quality === "auto" ? status.scene.stats().quality : autoQuality(),
                     size: () => status.scene.drawingSize(),
                     onResetView: () => status.scene.resetFreeView(),
                   }
