@@ -2,7 +2,7 @@
 title: "Swings shaped by your swipe: decision log"
 created: 2026-12-29
 updated: 2026-12-29
-status: up and down approved by the owner on 2026-12-29, not built yet; left and right and hard wait for the jointed bat
+status: up and down approved by the owner on 2026-12-29, being built; left and right and hard wait for the jointed bat
 ---
 
 # Decision log: swings shaped by your swipe
@@ -14,6 +14,8 @@ status: up and down approved by the owner on 2026-12-29, not built yet; left and
 - **Wants:** The swipe ends at the crack of the bat.
 - **Decided:** In steps, up and down first, not all at once.
 - **Asked:** Whether the swipe should wait for the Rapier world. **Decided:** Up and down now. Left and right, and hard, wait for the bat as a jointed body in that world.
+
+- **Asked, that evening:** What "Lift, Level, Low" in the pause menu means. **Wants:** A switch between tap and flick, and those choices with explanations only for tap. So "How you swing: Flick or Tap" (27.24) replaces two switches of this design, "My usual swing" and "Swipe shapes my swing". The words are Up, Straight and Down, because "level" is also the difficulty.
 
 ### Why this split
 
@@ -46,4 +48,5 @@ Six review roles from the repository's BMAD and GDS skills worked separately, wi
 
 - **Uppercut:** the engine developer signed 7 degrees. At level 3 that cost 11 to 12 points of fouls and 15 of solid hits, more than the agreed limits. 5 degrees costs 8 and 10.
 - **Side:** 12 and 10 degrees cost too much at level 3. 8 degrees stays within the limits.
+- **Corrected in the independent review:** The game design said 59% fly balls and 26% home runs where the [measurements](measurements.md) have 57% and 27%.
 - **Not solved:** hard swings pay a little too well at level 9.

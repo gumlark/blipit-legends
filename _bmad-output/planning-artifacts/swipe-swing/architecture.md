@@ -2,7 +2,7 @@
 title: "Swings shaped by your swipe: architecture"
 created: 2026-12-29
 updated: 2026-12-29
-status: up and down approved by the owner on 2026-12-29, not built yet; left and right and hard wait for the jointed bat
+status: up and down approved by the owner on 2026-12-29, being built; left and right and hard wait for the jointed bat
 ---
 
 # Architecture: swings shaped by your swipe
@@ -76,7 +76,7 @@ A new pure function beside `words.ts`, tested without a screen: points with time
 3. At the crack the shape is frozen, the engine answers once, and the bat goes through in about 40 ms (proposed). A tap takes the same way, when the finger is lifted.
 4. The difference between the slot and the recorded swing fades over those 40 ms. Never a cut.
 
-`steer()` goes. `isSwinging` (688) already ends the drawn line there. If the answer takes longer than 8 ms on the owner's phone (proposed), it moves to a worker or is prepared in the wait. The frame at the crack must not stall: measure first.
+`steer()` no longer asks the engine. In #705 it only says that the finger has decided. `isSwinging` (688) already ends the drawn line there. If the answer takes longer than 8 ms on the owner's phone (proposed), it moves to a worker or is prepared in the wait. The frame at the crack must not stall: measure first.
 
 ## The picture
 
@@ -94,8 +94,8 @@ A new pure function beside `words.ts`, tested without a screen: points with time
 
 On top of 688. One pull request each:
 
-1. **One answer at the crack:** the buffer, times from the events, the downswing. The three heights stay as they are.
-2. **Up and down:** `shape.loft`, the recorded bat, the finishes, words, keys and usual swing. **The owner plays this one.**
+1. **One answer at the crack:** the buffer, times from the events, the downswing. The three heights stay as they are. Built in [#705](https://github.com/gumlark/blipit-legends/pull/705).
+2. **Up and down:** `shape.loft`, the recorded bat, the finishes, words, keys and Tap. **The owner plays this one.**
 
 Waiting for the bat as a jointed body in the shared Rapier world (18.37 and 18.48), decided by the owner on 2026-12-29:
 

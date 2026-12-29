@@ -16,7 +16,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - Write "the owner", never a name. This repository is public: no business or price thoughts, no private details, no visitor numbers, no other games.
 - Mark what was only recommended and not yet answered.
 
-**Work with a decision log of its own:** [one physics world](one-physics-world/decision-log.md), [new engine](new-engine/decision-log.md), [league module](league-module/decision-log.md). Their reasons are only summed up here.
+**Work with a decision log of its own:** [one physics world](one-physics-world/decision-log.md), [new engine](new-engine/decision-log.md), [league module](league-module/decision-log.md), [swings shaped by your swipe](swipe-swing/decision-log.md). Their reasons are only summed up here.
 
 ## How we work and release
 
@@ -78,7 +78,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 | Teams               | One team of your own. You choose the batter and the speed, and the game picks the pitcher                                              | A second team, and choosing each pitcher                                                                        |
 | Pitcher's hand      | Right- or left-handed, on the setup page and in the pause menu                                                                         | "Righties and lefties" mixed: the choice didn't make sense to the owner                                         |
 | Swinging            | Tap anywhere, flick, click or press Space                                                                                              | A Swing button by default. It can be turned on in the pause menu                                                |
-| Lift, Level and Low | Only in the pause menu, because a flick does the same                                                                                  | Buttons over the picture                                                                                        |
+| Lift, Level and Low | Only in the pause menu, because a flick does the same. Since 27.24: Up, Straight and Down, only for Tap                                | Buttons over the picture                                                                                        |
 | When to swing       | A strike zone outline that stands still, with switches for the timing help and the box                                                 | A box that shrinks or flashes, which was unpleasant to look at. A dark border around the ball                   |
 | Speed               | Nine levels that go up by themselves, with a message                                                                                   | Going down by itself                                                                                            |
 | After a hit         | Every ball lands, a cone marks the place, the camera follows it and the distance shows once the ball is down. Balls spin and roll      | Fielders who catch, the batter running, results before the ball is down. The timing word still comes at contact |
@@ -91,12 +91,21 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 - **Asked:** No jump from one pitch to the next, a place where the pitcher's next ball comes from, and a swipe that shapes everything about the swing.
 - **Decided:** Every pitch may come from a basket beside the pitcher, with balls that move like balls, and the catcher refills it. This gets round the catcher blocking the view on a return throw. It is a follow-up, so that 27.14 isn't held up.
-- **The swipe got a design first.** The owner asked for a proper round of specialists and saw one page before anything was built. Six roles agreed that the touch alone sets the timing, that a tap stays today's swing, and that extra power must cost something: in the measurements, a faster bat had no drawback at all. The plan is [#689](https://github.com/gumlark/blipit-legends/pull/689).
+- **The swipe got a design first.** The owner asked for a proper round of specialists and saw one page before anything was built. Six roles agreed that the touch alone sets the timing, that a tap stays today's swing, and that extra power must cost something: in the measurements, a faster bat had no drawback at all. The plan is in [swipe-swing](swipe-swing/gdd.md).
 - **Decided on the swipe, by the owner:** It ends at the crack of the bat. It comes in steps, not all at once: up and down now (27.20), then left and right (27.21) and hard swings (27.22) with the jointed bat of the shared Rapier world (18.37, 18.48).
 - **Why this split:** Side and hard depend most on the bat's weight and joints, and would otherwise be tuned twice. The gesture, the timing, the words and the keys stay the same with any bat. Waiting with all of it would have kept the complaint, that he always swings the same, until a research story is finished. If 18.48 ends with a no, the owner decides again about 27.21 and 27.22.
 - **Settled in the design:** Smooth amounts instead of a few steps. Pulling the ball no longer lifts it. A sloppy swipe costs nothing, a full one has a price with limits.
-- **Turned down:** A shorter time window for hard swings, because timing must never get harder. A power meter. Holding longer for power. The other reasons are in `swipe-swing/decision-log.md`, which comes with that pull request.
+- **Turned down:** A shorter time window for hard swings, because timing must never get harder. A power meter. Holding longer for power. The other reasons are in its [decision log](swipe-swing/decision-log.md).
 - **Still open:** Whether a hard swing needs an added price once the bat has real weight. Until always swinging hard stops paying off, it stays in practice.
+
+### After playing 3.7.0 (27.23 to 27.25, 24.12)
+
+- **Asked, on the evening of 2026-12-29:** Why a ball that lands on the field goes through the floor. The farthest hit on the screen. What was thrown and how fast, and how hard it was hit. The game's picture settings in practice too, in the same design. What "Lift, Level, Low" means. And practice that is still there after switching apps.
+- **The ball through the floor (27.23):** It was a real home run. Behind the fence in straight center lies a hill in front of the big wall, and ball, cone and camera didn't know about it, in real games either. It is fixed in today's code and doesn't wait for the Rapier world.
+- **Pitch and speed (27.23):** Only after the swing, so that nothing gives the pitch away before it.
+- **Flick or Tap (27.24):** The owner asked for the switch, with the three choices and their explanations only for Tap. **Settled by us:** Flick is what you start with, and the words are Up, Straight and Down everywhere. **Replaces** "Lift, Level and Low" in the pause menu, and "My usual swing" and "Swipe shapes my swing" in the plan for the swipe. "Level" was also the word for the difficulty.
+- **One set of parts for settings (24.12):** The owner confirmed that practice and games use the same parts. **Turned down:** A copy for practice, and putting the new settings inside practice's old pause screen, which looked older than the game's.
+- **Practice that goes on (27.25):** **Settled by us:** It is kept for a few hours on the device only, and still counts for nothing.
 
 ### High scores (27.16) and the funky derby (27.18)
 

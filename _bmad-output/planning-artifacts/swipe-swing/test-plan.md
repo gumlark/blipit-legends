@@ -2,7 +2,7 @@
 title: "Swings shaped by your swipe: test plan"
 created: 2026-12-29
 updated: 2026-12-29
-status: up and down approved by the owner on 2026-12-29, not built yet; left and right and hard wait for the jointed bat
+status: up and down approved by the owner on 2026-12-29, being built; left and right and hard wait for the jointed bat
 ---
 
 # Test plan: swings shaped by your swipe

@@ -4,7 +4,7 @@ game_type: sports
 platforms: phone and computer browsers
 created: 2026-12-29
 updated: 2026-12-29
-status: up and down approved by the owner on 2026-12-29, not built yet; left and right and hard wait for the jointed bat
+status: up and down approved by the owner on 2026-12-29, being built; left and right and hard wait for the jointed bat
 ---
 
 # Game design: swings shaped by your swipe
@@ -35,8 +35,8 @@ Watch the pitch, touch on time, swipe the swing you want, see him swing that way
 | The finger                    | The swing                                                | Largest amount         | What it brings                                                            | What it costs                |
 | ----------------------------- | -------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------- | ---------------------------- |
 | Tap, or moves less than 14 px | Today's level swing                                      |                        | The cleanest contact                                                      | Nothing                      |
-| Up                            | An uppercut                                              | 5 degrees steeper      | Level 1: fly balls from 28 to 59% of fair balls, home runs from 27 to 40% | Fouls from 6 to 10%          |
-| Down                          | A chop                                                   | 10 degrees flatter     | Level 1: ground balls from 5 to 41% of fair balls                         | Home runs from 26 to 3%      |
+| Up                            | An uppercut                                              | 5 degrees steeper      | Level 1: fly balls from 28 to 57% of fair balls, home runs from 27 to 40% | Fouls from 6 to 10%          |
+| Down                          | A chop                                                   | 10 degrees flatter     | Level 1: ground balls from 5 to 41% of fair balls                         | Home runs from 27 to 3%      |
 | Left or right                 | Toward that side of the screen, for both kinds of hitter | 8 degrees of turn      | Level 1: about twice as many balls to that side                           | Fouls from 7 to 10 or 12%    |
 | Far within the time there is  | Harder                                                   | 2.5 m/s more bat speed | Level 1: the ball leaves about 5 mph faster, home runs from 26 to 31%     | Solid contact from 89 to 73% |
 
@@ -75,22 +75,24 @@ If the ball does something else, the words never claim that it obeyed.
 
 ## Other ways to swing
 
-| With            | Height and side                                | Hard             |
-| --------------- | ---------------------------------------------- | ---------------- |
-| Finger or mouse | Swipe                                          | A longer swipe   |
-| Keyboard        | Hold the arrow keys, two for a diagonal        | Hold Shift       |
-| Swing button    | Your usual swing, or a swipe that starts on it | The same         |
-| Only taps       | Your usual swing                               | Your usual swing |
+| With            | Height and side                                        | Hard                     |
+| --------------- | ------------------------------------------------------ | ------------------------ |
+| Finger or mouse | Swipe                                                  | A longer swipe           |
+| Keyboard        | Hold the arrow keys, two for a diagonal                | Hold Shift               |
+| Swing button    | The swing picked for Tap, or a swipe that starts on it | The same                 |
+| Only taps       | The swing picked for Tap                               | The swing picked for Tap |
 
-- **My usual swing,** under Pause and remembered: height (lift, level, low), side (left, straight, right) and normal or hard. Every tap uses it. It starts as level, straight and normal. A swipe replaces it for that swing, and a direction that the swipe leaves out stays neutral.
+- **"How you swing: Flick or Tap",** under Pause and remembered (story 27.24). The game calls the swipe a flick.
+  - **Flick** is what you start with. A flick shapes the swing, and a plain tap is the straight, normal swing.
+  - **Tap** is for a shaky hand or for a player who only taps. You pick Up, Straight or Down, each with a short explanation, and every tap and the Swing button use it. A finger that slips changes nothing. Side (27.21) and hard (27.22) add their choices here.
+- **The arrow keys work with both,** and go before the swing picked for Tap. A direction that isn't given stays neutral.
 - **Keys and buttons use the full amounts.** No amount in between may give better results than those, beyond chance.
 - **Keys pressed just after Space** count within the same 0.11 seconds.
-- **"Swipe shapes my swing"** can be turned off under Pause, for a shaky hand. Every touch is then a tap.
 - **With less motion** in the device's settings, the words carry the whole difference.
 
 ## Learning it
 
-The first pitches teach tapping only, as today. After that, one hint at a time between pitches: "Swipe up to lift it", "Swipe sideways to aim", "Swipe big to swing hard". A hint goes once it was done, or after two showings.
+The first pitches teach tapping only, as today. After that, one hint at a time between pitches: "Flick up as you swing for a fly ball, or down for a grounder", later one for the side and one for hard. A hint goes once it was done, or after two showings.
 
 ## Difficulty
 
@@ -102,7 +104,7 @@ Hard is a little too good at level 9: as many solid hits as a tap and home runs 
 
 The owner decided on 2026-12-29:
 
-1. **Now: up and down** (27.20), with the three finishes, the words, the keys and the usual swing for height. Until the rest is built, left, right and a longer swipe do nothing, no key, menu or hint offers them, and a diagonal counts by its height only.
+1. **Now: up and down** (27.20), with the three finishes, the words, the keys and Tap's three choices for height. Until the rest is built, left, right and a longer swipe do nothing, no key, menu or hint offers them, and a diagonal counts by its height only.
 2. **Later: left and right** (27.21), **then hard** (27.22). Both wait until the bat is a jointed body in the shared Rapier world (stories 18.37 and 18.48).
 
 **Why these two wait:** The swipe says how he tries to swing. A jointed body decides how the bat then moves, with its own weight, joints and muscles. Side and hard depend on that the most, so their numbers would have to be tuned twice. The bat already meets the ball in Rapier today, so up and down needs nothing new there. Its limits are measured again once the jointed bat is in.
