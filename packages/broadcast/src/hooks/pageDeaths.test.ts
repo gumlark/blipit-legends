@@ -104,6 +104,15 @@ test("reports what was being drawn, once", async () => {
   expect(sendEvent).toHaveBeenCalledExactlyOnceWith("broadcast_page_died", drawn);
 });
 
+test("choosing TV before a game opens is enough to get 3D back", async () => {
+  await pageDies();
+  // The page where a game is set up asks too, and doesn't show the answer.
+  const { allowPicture, comeBack } = await newPage();
+  expect(comeBack()).toBe("without");
+  allowPicture();
+  expect(comeBack()).toBeNull();
+});
+
 test("3D chosen again after that is tried, and given up again if it dies", async () => {
   await pageDies();
   expect(await nextPage()).toBe("without");

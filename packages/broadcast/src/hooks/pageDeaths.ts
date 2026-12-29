@@ -128,6 +128,7 @@ export const comebackShown = (): void => {
 };
 /** The player chose how to watch. */
 export const allowPicture = (): void => {
+  if (judged?.comeback === "without") judged = { comeback: null };
   if (read<Memory>(PAGE_DEATHS_KEY).without) change({ without: undefined });
 };
 
