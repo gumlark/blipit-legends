@@ -12,6 +12,7 @@ import type {
 
 import type { ScreenCall } from "../bigscreen/calls";
 import type { Vec3 } from "../field/geometry";
+import type { GroundCare } from "../field/groundCare";
 import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
 import type { Sponsor } from "../timeline/commercials";
@@ -46,7 +47,7 @@ export interface CharacterSpec {
   passing?: boolean;
   /** Hair and beard to make ready with them, in place of what is saved with a player. */
   features?: PlayerFeatures;
-  kind: "player" | "umpire" | "coach";
+  kind: "player" | "umpire" | "coach" | "crew";
   /** Size and build; an average athlete when left out. */
   physique?: Physique;
   look: TeamLook | null;
@@ -309,6 +310,8 @@ export interface Ballpark {
    * half of the play on screen, so that a replay has the sign the play had.
    */
   turnSign(half: number): void;
+  /** Shows the infield as the grounds crew and the players have left it at the moment on screen. */
+  tendGround(care: GroundCare): void;
   /**
    * How much of the game has been played at the moment on screen, in half innings, with each out as
    * a third of one. A game that starts at sunset gets darker with it. Cheap enough for any frame.

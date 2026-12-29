@@ -40,7 +40,9 @@ describe("the teams loosening up before a game", () => {
         for (const motion of ["warmup_throw", "field_catch_chest", "idle_stretch", "run"] as const)
           expect([...did]).toContain(motion);
       }
-      const ids = actors.map(({ team, playerId }) => `${team}:${playerId}`);
+      const ids = actors
+        .filter(({ team }) => team !== null)
+        .map(({ team, playerId }) => `${team}:${playerId}`);
       expect(new Set(ids).size).toBe(ids.length);
       // One ball for each pair. The bullpens have their own.
       const held = script.spareBalls.map(([first]) => (first.kind === "held" ? first.by : null));
@@ -78,10 +80,12 @@ describe("the teams loosening up before a game", () => {
         if (kind === "outfield_track") expect(doing(script, subject!, [t, until])).toContain("run");
         if (kind === "player_close")
           expect(doing(script, subject!, [t + 0.5, t + 2]), what).toEqual(["idle_stretch"]);
-        if (kind === "runner") {
+        if (subject === "crew_7")
+          expect(doing(script, subject, [t, until])).toContain("crew_chalk");
+        else if (kind === "runner") {
           const actor = script.actors.find(({ role }) => role === subject)!;
           expect(sampleActor(actor, t + 0.2).root.speed, what).toBeGreaterThan(1);
-          expect(actor.visible[1], what).toBeGreaterThanOrEqual(seconds);
+          expect(actor.visible[1], what).toBeGreaterThanOrEqual(until);
         }
         if (kind === "throwing_line") {
           const throws = script.spareBalls
