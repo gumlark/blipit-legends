@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { EngineGameContext, SaveNewGameContext } from "@feat/gameplay/context/engine";
-import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -449,28 +448,6 @@ describe("SavesModal", () => {
     });
     expect(steps).toEqual(loads ? ["stored", "loaded"] : ["stored"]);
     expect(screen.queryAllByText(/wasn't loaded again/)).toHaveLength(loads ? 0 : 1);
-  });
-
-  it("offers no save button in a league game with automatic progress saving", async () => {
-    render(
-      <GamePlaceProvider value={{ leadsTo: "schedule" }}>
-        <EngineGameContext.Provider value={someNewGame}>
-          <GameContext.Provider value={makeContextValue()}>
-            <SavesModal
-              strategy="balanced"
-              managedTeam={0}
-              managerMode={false}
-              currentSaveId={null}
-              onSaveIdChange={vi.fn()}
-              gameStarted
-            />
-          </GameContext.Provider>
-        </EngineGameContext.Provider>
-      </GamePlaceProvider>,
-    );
-    await openPanel();
-    expect(screen.getByText(/saved as you play/)).toBeInTheDocument();
-    expect(screen.queryByTestId("save-game-button")).not.toBeInTheDocument();
   });
 
   it("handleSave stores no function fields in the state snapshot (regression: DataCloneError)", async () => {

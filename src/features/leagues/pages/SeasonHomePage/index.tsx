@@ -10,13 +10,14 @@ import { NextSteps, StepLink } from "@feat/leagues/components/NextSeasonButton/s
 import Playoffs from "@feat/leagues/components/Playoffs";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import SeasonStandings from "@feat/leagues/components/SeasonStandings";
-import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { usePlayoffs } from "@feat/leagues/hooks/usePlayoffs";
 import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { leagueWayBack } from "@feat/leagues/utils/leagueWayBack";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
+import { nextGameOf } from "@feat/leagues/utils/nextGameOf";
 import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
@@ -27,22 +28,21 @@ import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayou
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate, useParams } from "react-router";
-import { useLiveRxQuery } from "rxdb/plugins/react";
 
 import type { LeagueGameLocationState } from "@storage/types";
 
 import ManagedTeam from "./ManagedTeam";
+import NextGame from "./NextGame";
 import SeasonName from "./SeasonName";
 import SkipAhead from "./SkipAhead";
 import {
-  AdvanceReadyMsg,
-  GameActionRow,
   GameDayRow,
   ScheduleLink,
   SeasonMeta,
   SeasonProgress,
   SimulateButton,
   SimulateError,
+  SimulateHint,
   SimulateSection,
   StandingsHeading,
 } from "./styles";
@@ -60,17 +60,43 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   const [simulating, setSimulating] = React.useState(false);
   const [simError, setSimError] = React.useState<string | null>(null);
-  const [nextGameReady, setNextGameReady] = React.useState(false);
-  const [nextGameId, setNextGameId] = React.useState<string | null>(null);
   const [hasAdvanced, setHasAdvanced] = React.useState(false);
   const [launchingGame, setLaunchingGame] = React.useState(false);
   const [skippingAhead, setSkippingAhead] = React.useState(false);
+  // While days fly by, the next game changes with each of them.
+  const [playingAhead, setPlayingAhead] = React.useState(false);
+  const nextGameRef = React.useRef<HTMLElement>(null);
+  const simulateHintId = React.useId();
 
   // Find the user's season team if one is configured.
   const userSeasonTeamId = React.useMemo(() => {
     if (!season?.userCustomTeamId) return null;
     return seasonTeams.find((t) => t.customTeamId === season.userCustomTeamId)?.id ?? null;
   }, [season, seasonTeams]);
+
+  const gamesQuery = React.useMemo(() => ({ selector: { seasonId: seasonId ?? "" } }), [seasonId]);
+  const {
+    records: games,
+    loading: gamesLoading,
+    error: gamesError,
+  } = useStoredRecords<SeasonGameRecord>("seasonGames", gamesQuery);
+  const completedGames = React.useMemo(
+    () => games.filter(({ status }) => status === "completed"),
+    [games],
+  );
+  const nextGame = React.useMemo(
+    () => (userSeasonTeamId ? nextGameOf(games, userSeasonTeamId) : null),
+    [games, userSeasonTeamId],
+  );
+  const nextGameId = nextGame?.id ?? null;
+  // An import that was cut short can leave a season without its games. Those aren't played.
+  const hasOwnGames =
+    nextGame !== null ||
+    completedGames.some(({ homeSeasonTeamId, awaySeasonTeamId }) =>
+      [homeSeasonTeamId, awaySeasonTeamId].includes(userSeasonTeamId ?? ""),
+    );
+  // The schedule opens a day at a time too, because each game decides which pitchers are rested.
+  const isNextGameReady = nextGame !== null && nextGame.gameDay === season?.currentGameDay;
 
   const handleSimulateDay = React.useCallback(async () => {
     if (!seasonId) return;
@@ -82,14 +108,16 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       return;
     }
     setSimError(null);
-    setNextGameReady(false);
-    setNextGameId(null);
     try {
       if (userSeasonTeamId) {
-        const result = await advanceSeason({ seasonId, userSeasonTeamId });
-        if (result.nextGameId !== null) {
-          setNextGameReady(true);
-          setNextGameId(result.nextGameId);
+        const { gamesSimulated, seasonComplete } = await advanceSeason({
+          seasonId,
+          userSeasonTeamId,
+        });
+        // Otherwise nothing would change, and the button would seem dead.
+        if (isNextGameReady) nextGameRef.current?.focus();
+        else if (gamesSimulated === 0 && !seasonComplete) {
+          setSimError("Some games could not be played. Please try again.");
         }
       } else {
         await simulateNextDay(seasonId);
@@ -101,14 +129,17 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     } finally {
       setSimulating(false);
     }
-  }, [seasonId, userSeasonTeamId]);
+  }, [seasonId, userSeasonTeamId, isNextGameReady]);
 
-  // The game that was next is played along with the others.
+  const handleSkipAheadBusy = React.useCallback((busy: boolean) => {
+    setSkippingAhead(busy);
+    if (!busy) setPlayingAhead(false);
+  }, []);
+
   const handleSkipAheadStart = React.useCallback(() => {
+    setPlayingAhead(true);
     setHasAdvanced(true);
     setSimError(null);
-    setNextGameReady(false);
-    setNextGameId(null);
   }, []);
 
   const nextGameKept = nextGameId === null ? null : keptLeagueGame(nextGameId);
@@ -136,14 +167,10 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         return;
       }
       if (userSeasonTeamId) {
-        const result = await advanceSeason({ seasonId, userSeasonTeamId });
-        setNextGameReady(result.nextGameId !== null);
-        setNextGameId(result.nextGameId);
-      } else {
-        await simulateNextDay(seasonId);
-        setNextGameReady(false);
-        setNextGameId(null);
+        await advanceSeason({ seasonId, userSeasonTeamId });
       }
+      // After the team's last game the pressed button is gone.
+      if (document.activeElement === document.body) nextGameRef.current?.focus();
     } catch (err: unknown) {
       const msg = problemText(err, "Unable to auto-simulate game. Please try again.");
       appLog.error("[SeasonHomePage] auto-sim game error:", err);
@@ -157,23 +184,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const status = season?.status;
   const [wasActive, setWasActive] = React.useState(false);
   if (status === "active" && !wasActive) setWasActive(true);
-
-  const gamesQuery = React.useMemo(
-    () => ({
-      selector: { seasonId: seasonId ?? "", status: "completed" as const },
-    }),
-    [seasonId],
-  );
-
-  const { results: gameResults, loading: gamesLoading } = useLiveRxQuery<SeasonGameRecord>({
-    collection: "seasonGames",
-    query: gamesQuery,
-  });
-
-  const completedGames = React.useMemo(
-    () => gameResults.map((d) => d.toJSON() as unknown as SeasonGameRecord),
-    [gameResults],
-  );
 
   const logos = useSeasonLogos(seasonTeams);
 
@@ -204,9 +214,21 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   }
 
   const hasPlayoffsBegun = series.length > 0;
+  const isBusy = simulating || launchingGame || skippingAhead;
+  // After the last game of the player's team, only this button is left to say it.
+  const isAdvancing = simulating || (launchingGame && nextGame === null);
+  let simulateHint = "Simulate every game of the day.";
+  if (isNextGameReady) {
+    simulateHint = "Simulate other games up to your team's game, which is ready to play.";
+  } else if (nextGame) simulateHint = "Simulate other games until your team plays next.";
+  else if (userSeasonTeamId) simulateHint = "Simulate the games that are left for other teams.";
   const { day, totalDays, playoffs } = seasonProgressOf(season);
 
-  const hasDivisions = divisionsOf(season).length > 0;
+  // Four tables would push the button of every day off the screen, and even one hides the
+  // player's next game on a phone.
+  const isPlayFirst =
+    divisionsOf(season).length > 0 ||
+    (userSeasonTeamId !== null && season.status === "active" && !hasPlayoffsBegun);
   const standings =
     seasonTeams.length > 0 ? (
       <>
@@ -254,7 +276,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             seasonTeams={seasonTeams}
             userSeasonTeamId={userSeasonTeamId}
             logos={logos}
-            disabled={simulating || launchingGame || skippingAhead}
+            disabled={isBusy}
           />
 
           {season.status === "abandoned" ? (
@@ -284,89 +306,62 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             />
           )}
 
-          {!hasDivisions && standings}
+          {!isPlayFirst && standings}
         </>
       )}
 
       {season.status === "active" && !hasPlayoffsBegun && (
         <SimulateSection>
+          {gamesError !== null && (
+            <SimulateError>
+              The games of this season could not be read. Reload the page.
+            </SimulateError>
+          )}
+          {hasOwnGames && !playingAhead && (
+            <NextGame
+              ref={nextGameRef}
+              game={nextGame}
+              seasonTeams={seasonTeams}
+              logos={logos}
+              kept={nextGameKept}
+              playoffs={hasPlayoffs(season) ? playoffsWord(season) : null}
+              isReady={isNextGameReady}
+              isAutoSimulating={launchingGame}
+              disabled={isBusy}
+              onPlay={handlePlayNextGame}
+              onAutoSimulate={() => void handleAutoSimNextGame()}
+            />
+          )}
           <SimulateButton
             type="button"
+            $quiet={isNextGameReady}
             onClick={handleSimulateDay}
-            disabled={simulating || launchingGame || skippingAhead}
+            disabled={isBusy}
+            aria-describedby={simulateHintId}
             data-testid="simulate-day-button"
           >
-            {!simulating && <Icon name="play" />}{" "}
-            {simulating ? "Simulating…" : userSeasonTeamId ? "Advance Season" : "Simulate Next Day"}
+            {!isAdvancing && <Icon name="play" />}{" "}
+            {isAdvancing
+              ? "Simulating…"
+              : userSeasonTeamId
+                ? "Advance Season"
+                : "Simulate Next Day"}
           </SimulateButton>
-          {nextGameReady && (
-            <>
-              <AdvanceReadyMsg data-testid="next-game-ready-msg">
-                {nextGameKept
-                  ? `Your next game waits in inning ${nextGameKept.inning}.`
-                  : "Your next game is ready!"}
-              </AdvanceReadyMsg>
-              <GameActionRow data-testid="next-game-action-row">
-                <GameActionBtn
-                  type="button"
-                  $variant="primary"
-                  onClick={() => handlePlayNextGame("manage")}
-                  disabled={launchingGame || simulating || skippingAhead}
-                  aria-label={`${nextGameKept?.choice === "manage" ? "Continue" : "Play"} next game in Manager Mode`}
-                  data-testid="play-next-game-button"
-                >
-                  <Icon name="play" />{" "}
-                  {nextGameKept?.choice === "manage"
-                    ? "Continue in Manager Mode"
-                    : "Play in Manager Mode"}
-                </GameActionBtn>
-                <GameActionBtn
-                  type="button"
-                  $variant="secondary"
-                  onClick={() => handlePlayNextGame("watch")}
-                  disabled={launchingGame || simulating || skippingAhead}
-                  aria-label={
-                    nextGameKept?.choice === "watch"
-                      ? "Continue watching next game"
-                      : "Watch next game"
-                  }
-                  data-testid="watch-next-game-button"
-                >
-                  <Icon name="watch" />{" "}
-                  {nextGameKept?.choice === "watch" ? "Continue watching" : "Watch"}
-                </GameActionBtn>
-                <GameActionBtn
-                  type="button"
-                  $variant="secondary"
-                  onClick={() => {
-                    void handleAutoSimNextGame();
-                  }}
-                  disabled={launchingGame || simulating || skippingAhead}
-                  aria-busy={launchingGame}
-                  aria-label={launchingGame ? "Auto-simulating game…" : "Auto-simulate next game"}
-                  data-testid="auto-sim-next-game-button"
-                >
-                  {!launchingGame && <Icon name="skip" />}{" "}
-                  {launchingGame ? "Simulating…" : "Auto-simulate"}
-                </GameActionBtn>
-              </GameActionRow>
-            </>
-          )}
+          <SimulateHint id={simulateHintId}>{simulateHint}</SimulateHint>
           <SkipAhead
             seasonId={season.id}
             managesTeam={userSeasonTeamId !== null}
             stopsBefore={hasPlayoffs(season) ? playoffsWord(season) : null}
             daysLeft={totalDays - season.currentGameDay}
             disabled={simulating || launchingGame}
-            onBusy={setSkippingAhead}
+            onBusy={handleSkipAheadBusy}
             onStart={handleSkipAheadStart}
           />
           {simError !== null && <SimulateError>{simError}</SimulateError>}
         </SimulateSection>
       )}
 
-      {/* Four tables would push the button of every day off the screen. */}
-      {hasDivisions && season.status !== "complete" && standings}
+      {isPlayFirst && season.status !== "complete" && standings}
     </PageContainer>
   );
 };
