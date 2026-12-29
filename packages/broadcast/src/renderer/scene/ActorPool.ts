@@ -32,6 +32,8 @@ interface Entry {
 
 /** Enough for both sides, runners, umpires and a reliever, with headgear variants kept warm. */
 const KEEP = 44;
+/** Milliseconds of every picture for hair that is still growing. */
+const TENDING = 3;
 /** The clock waits this early in a script until its whole cast is built. */
 export const SETTING_UP = 0.25;
 /** Metres, through the reference lens, within which a face is large enough to read. */
@@ -123,6 +125,8 @@ export class ActorPool {
       this.library.create({
         id: `rehearsal:${head}`,
         passing: true,
+        // Otherwise the first player with hair or a beard of his choice would stop the picture.
+        features: head === "cap" ? { hair: "buzz", beard: "short" } : undefined,
         kind: head === "mask" ? "umpire" : "player",
         look: head === "mask" ? null : this.looks[head === "cap" ? 0 : 1],
         jerseyName: "",
@@ -208,6 +212,7 @@ export class ActorPool {
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
     if (this.entries.size > this.keep(script)) this.evict(script);
+    this.library.tend?.(TENDING);
   }
 
   /** Returns how far away the person appears to be; infinitely far when out of the picture. */
@@ -243,6 +248,7 @@ export class ActorPool {
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
+    character.swing?.(carry);
     character.setBall?.(track.throws === "R" ? "r" : "l", onBall, grip);
     return distance;
   }

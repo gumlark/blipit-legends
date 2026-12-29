@@ -30,12 +30,7 @@
  */
 import { expect, test } from "@playwright/test";
 
-import {
-  importTeamsFixture,
-  openGameDetails,
-  resetAppState,
-  waitForNewGameDialog,
-} from "../utils/helpers";
+import { importTeamsFixture, resetAppState, waitForNewGameDialog } from "../utils/helpers";
 
 /**
  * Number of games per matchup block.
@@ -305,7 +300,6 @@ test.describe("Metrics baseline — 200 games via Instant mode (desktop only)", 
 
         // Wait for FINAL.
         await waitForFinal(page, 90_000);
-        await openGameDetails(page);
 
         // Collect stats from batting-stats table and scoreboard.
         const stats = await extractGameStats(page);

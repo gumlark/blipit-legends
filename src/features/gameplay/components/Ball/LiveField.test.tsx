@@ -7,7 +7,7 @@ import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerD
 import { theme } from "@shared/theme";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 import { makeContextValue } from "@test/testHelpers";
@@ -193,4 +193,25 @@ it("switches from the pitch to its separate steal without revealing the runner's
     .querySelector(`[data-player-id="${runner.playerId}"]`);
   expect(marker).toHaveAttribute("data-x", String(runner.at[0]));
   expect(marker).toHaveAttribute("data-z", String(runner.at[1]));
+});
+
+it("keeps moving out of sight only for the pop-out window, which copies it", () => {
+  const { director, pitch } = openingPitch();
+  const { tick } = mount(director, pitch);
+  const flight = director.frame()!.script.ball.find((part) => part.kind === "flight")!;
+  const window = vi.fn<() => Element | null>(() => null);
+  vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  Object.defineProperty(document, "pictureInPictureElement", { configurable: true, get: window });
+  const before = ball()?.getAttribute("transform");
+  for (let left = (flight.t0 + flight.t1) / 2; left > 0; left -= 1) {
+    act(() => director.advance(Math.min(left, 1)));
+  }
+  tick();
+  expect(ball()?.getAttribute("transform")).toBe(before);
+  window.mockReturnValue(document.body);
+  tick();
+  const [x, , z] = project(director.frame()!).ball!;
+  expect(ball()).toHaveAttribute("transform", `translate(${x} ${z})`);
+  Reflect.deleteProperty(document, "pictureInPictureElement");
+  vi.restoreAllMocks();
 });

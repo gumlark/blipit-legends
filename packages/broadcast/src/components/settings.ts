@@ -286,10 +286,6 @@ export const goesOnUnseen = (settings: BroadcastSettings, voice: VoiceEngineKind
   return voice !== "device" && voice !== "silent";
 };
 
-/** Radio's calls say all there is to see. Television's go with a picture, wherever one can be had. */
-export const needsNoPicture = (settings: BroadcastSettings): boolean =>
-  settings.watching === "radio" || announcerChoice(settings) === "radio";
-
 /** The user explicitly chose an announcer. Only this action may restore a zero level. */
 export const chooseAnnouncers = (
   settings: BroadcastSettings,

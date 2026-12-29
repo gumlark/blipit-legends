@@ -85,10 +85,8 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     const count = page.getByTestId("bug-count");
     const diagram = page.getByTestId("field-view");
     const toolbar = page.getByTestId("broadcast-transport");
-    const fold = page.getByTestId("game-details");
+    const details = page.getByTestId("game-details");
     await expect(count).toBeVisible();
-    await expect(fold).not.toHaveAttribute("open");
-    await expect(page.getByTestId("score-table")).toBeHidden();
 
     // One frame must fit the play, its caption and the controls without scrolling.
     const rows = [count, diagram, caption, toolbar];
@@ -100,7 +98,7 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     expect(field.height).toBeGreaterThan(130);
     expect(field.y + field.height).toBeLessThanOrEqual(line.y);
     expect(line.y + line.height).toBeLessThanOrEqual(controls.y);
-    expect(controls.y + controls.height).toBeLessThanOrEqual((await fold.boundingBox())!.y);
+    expect(controls.y + controls.height).toBeLessThanOrEqual((await details.boundingBox())!.y);
     await expect(diagram.locator('[data-detail="home"]')).toBeInViewport({ ratio: 1 });
 
     const geometry = () => parkGeometry(diagram);
@@ -139,12 +137,8 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     expect(bar.y + bar.height).toBeLessThanOrEqual(
       (await page.getByTestId("log-panel").boundingBox())!.y,
     );
-    const summary = fold.locator("> summary");
-    await summary.press("Enter");
-    await expect(fold.getByTestId("score-table")).toBeVisible();
-    await expect(fold.getByTestId("player-stats-panel")).toBeVisible();
-    await summary.press("Space");
-    await expect(fold).not.toHaveAttribute("open");
+    await expect(details.getByTestId("score-table")).toBeVisible();
+    await expect(details.getByTestId("player-stats-panel")).toBeVisible();
   });
 
   test("full screen keeps one view switcher in More and returns it to the page", async ({

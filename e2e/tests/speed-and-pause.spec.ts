@@ -63,7 +63,7 @@ test.describe("Radio field playback", { tag: "@desktop-only" }, () => {
       });
       await startGameViaPlayBall(page);
       await expect(page.getByTestId("broadcast-unavailable")).toBeVisible();
-      const stats = (await page.getByTestId("game-details").locator("> summary").boundingBox())!;
+      const stats = (await page.getByTestId("game-details").boundingBox())!;
       const settings = page.getByRole("button", { name: "Broadcast settings", exact: true });
       const controls = page.getByTestId("broadcast-transport");
       await expect(controls).toBeInViewport({ ratio: 1 });

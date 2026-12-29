@@ -158,6 +158,28 @@ describe("useWakeLock", () => {
     );
   });
 
+  it("asks again at the next tap after a refusal, and complains only once", async () => {
+    const sentinel = makeMockSentinel();
+    const request = vi.fn().mockRejectedValue(new Error("needs a tap"));
+    (navigator as any).wakeLock = { request };
+    const { rerender } = renderHook((active: boolean) => useWakeLock(active), {
+      initialProps: true,
+    });
+    await act(async () => {});
+    await act(async () => window.dispatchEvent(new Event("click")));
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(loggerModule.appLog.warn).toHaveBeenCalledTimes(1);
+    request.mockResolvedValue(sentinel);
+    await act(async () => window.dispatchEvent(new Event("keydown")));
+    // Held now, so further taps ask for nothing.
+    await act(async () => window.dispatchEvent(new Event("click")));
+    expect(request).toHaveBeenCalledTimes(3);
+    await act(async () => rerender(false));
+    expect(sentinel.release).toHaveBeenCalledTimes(1);
+    await act(async () => window.dispatchEvent(new Event("click")));
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
   it("reacquires the wake lock when page becomes visible again", async () => {
     const sentinel = makeMockSentinel();
     installWakeLock(sentinel);

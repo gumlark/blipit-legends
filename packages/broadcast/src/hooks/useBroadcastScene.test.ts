@@ -70,7 +70,7 @@ describe("a phone that can't carry the picture that was chosen", () => {
     const dispose = vi.fn();
     const create = vi.spyOn(BroadcastScene, "create").mockImplementation(async (options) => {
       lost.push(options.onContextLost);
-      options.onProgress?.(0.65);
+      options.onProgress?.(0.65, false);
       return create.mock.calls.length === 1 ? made() : createNext();
     });
     const canvas = { current: document.body.appendChild(document.createElement("canvas")) };
@@ -122,7 +122,7 @@ describe("a phone that can't carry the picture that was chosen", () => {
 
   it("gives up on the first one too, once nothing is left to download", async () => {
     const { result, create } = open(async () => ({}) as BroadcastScene);
-    let progress = (_: number) => {};
+    let progress = (_: number, _downloading: boolean) => {};
     create.mockImplementation((options) => {
       progress = options.onProgress!;
       return new Promise(() => {});
@@ -133,12 +133,12 @@ describe("a phone that can't carry the picture that was chosen", () => {
     const phase = () => result.current.status.phase;
     // A slow connection may take all the time it needs.
     for (const share of [0.1, 0.2, 0.4]) {
-      act(() => progress(share));
+      act(() => progress(share, true));
       await wait(200);
     }
-    act(() => progress(0.65));
+    act(() => progress(0.55, false));
     await wait(50);
-    act(() => progress(0.8));
+    act(() => progress(0.8, false));
     await wait(50);
     // Time in the background doesn't count, and coming back starts the minute over.
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
@@ -155,7 +155,7 @@ describe("a phone that can't carry the picture that was chosen", () => {
   it("lets a computer take its time", async () => {
     const { result, create } = open(async () => ({}) as BroadcastScene, false);
     create.mockImplementation((options) => {
-      options.onProgress!(0.8);
+      options.onProgress!(0.8, false);
       return new Promise(() => {});
     });
     await waitFor(() => expect(create).toHaveBeenCalled(), { timeout: 20_000 });

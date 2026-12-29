@@ -2,6 +2,7 @@ import type { Body } from "./bodies";
 import { clamp, drawBody, SHORTEST, SOFTEST, TALLEST } from "./bodies";
 import { BULLPEN_USE, chooseFace, facesAsBefore, finishFace, PLAYER_FACES, trait } from "./faces";
 import { isHexColor, parseFeatures } from "./features";
+import { groom } from "./groom";
 import type { KitShade, PlayerKit, PlayerLook, TeamPlayer } from "./types";
 
 /** What the rule needs to know about a player. */
@@ -105,6 +106,7 @@ export const parseLook = (value: unknown): PlayerLook | undefined => {
     gloveColor,
     batColor,
     ...(features && { features }),
+    ...(value.groomed === true && { groomed: true }),
   };
 };
 
@@ -142,12 +144,13 @@ const relieversOf = (pitchers: readonly LookWearer[]): ReadonlySet<string> => {
 /**
  * How each player on a team looks, by player id.
  *
- * A saved look never changes, not even when a newcomer has the same face as a teammate. The others
+ * A saved look never changes, not even when a newcomer has the same face as a teammate. Only hair
+ * and a beard are added to one from before players had any (`groom`), once. The others
  * get a face that nobody on the team has, as long as there are any left. What they get follows from
  * the ids and the ratings, in whatever order the hitters are listed.
  *
  * `seenBefore` is for players who have been in games without a saved look: they get the one that
- * 3D gave them there, whatever faces have been added since.
+ * 3D gave them there, whatever faces have been added since, and hair as well.
  */
 export const playerLooks = (
   teamId: string,
@@ -158,7 +161,8 @@ export const playerLooks = (
   const used = new Map<string, number>();
   const count = (face: string, amount: number) => used.set(face, (used.get(face) ?? 0) + amount);
   const relievers = relieversOf(pitchers);
-  const give = (id: string, look: PlayerLook) => {
+  const give = (id: string, given: PlayerLook) => {
+    const look = groom(id, given);
     const amount = relievers.has(id) ? BULLPEN_USE : 1;
     looks.set(id, look);
     count(look.face, amount);

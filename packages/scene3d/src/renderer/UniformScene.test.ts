@@ -1,5 +1,5 @@
 import { Group, PerspectiveCamera } from "three";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_PLAYERS, UniformScene } from "./UniformScene";
 
@@ -8,7 +8,15 @@ vi.mock("three", async (importOriginal) => {
   return {
     ...actual,
     WebGLRenderer: class {
+      constructor({ canvas }: { canvas: HTMLCanvasElement }) {
+        this.domElement = canvas;
+      }
+      domElement: HTMLCanvasElement;
       shadowMap = { enabled: false, type: 0 };
+      getPixelRatio = () => 2;
+      setViewport = vi.fn();
+      setScissor = vi.fn();
+      setScissorTest = vi.fn();
       setPixelRatio = vi.fn();
       setSize = vi.fn();
       render = vi.fn();
@@ -19,9 +27,13 @@ vi.mock("three", async (importOriginal) => {
 });
 
 const dressed = vi.hoisted(() => vi.fn());
+const disposed = vi.hoisted(() => vi.fn());
+const logosDrawn = vi.hoisted(() => vi.fn(async () => {}));
+const swing = vi.hoisted(() => vi.fn((_carry: { time: number; pace: number }) => false));
 vi.mock("./characters", () => ({
   loadCharacterLibrary: vi.fn(async () => ({
     welcome: vi.fn(),
+    logosDrawn,
     create: ({ id, look }: { id: string; look: { home: boolean } }) => {
       dressed(id, look.home);
       return {
@@ -30,7 +42,9 @@ vi.mock("./characters", () => ({
         setDistance: vi.fn(),
         applyPose: vi.fn(),
         setBat: vi.fn(),
-        dispose: vi.fn(),
+        swing,
+        outdated: id === "faceless" ? () => false : undefined,
+        dispose: () => disposed(id),
       };
     },
     dispose: vi.fn(),
@@ -128,5 +142,170 @@ describe("UniformScene shots", () => {
     scene.frameOn("face");
     expect(inside.stands[0].rotation.y).toBeCloseTo(facing);
     scene.dispose();
+  });
+});
+
+describe("UniformScene turns", () => {
+  const team = {
+    colors: { primary: "#000000", secondary: "#ffffff" },
+    abbreviation: "ABC",
+    logo: { id: "team", name: "Team", city: "City" },
+  };
+  let frames: ((now: number) => void)[];
+  let now: number;
+  /** Draws one picture, and says whether there was one to draw. */
+  const next = (passed = 16): boolean => {
+    now += passed;
+    const [draw] = frames.splice(0, 1);
+    draw?.(now);
+    return !!draw;
+  };
+  const open = async () => {
+    const abort = new AbortController();
+    const canvas = document.createElement("canvas");
+    const scene = await UniformScene.create(canvas, "/", abort.signal, vi.fn());
+    await scene.dress(team, [SAMPLE_PLAYERS[0]]);
+    const [stand] = (scene as unknown as { stands: Group[] }).stands;
+    next();
+    swing.mockClear();
+    return { scene, stand, from: stand.rotation.y };
+  };
+
+  beforeEach(() => {
+    frames = [];
+    now = 1000;
+    vi.stubGlobal("requestAnimationFrame", (draw: (now: number) => void) => frames.push(draw));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    swing.mockReset().mockReturnValue(false);
+  });
+
+  it("lets hair swing on after a turn, and draws nothing more once it rests", async () => {
+    const { scene, stand, from } = await open();
+    expect(next()).toBe(false);
+    swing.mockReturnValue(true);
+    scene.turn(0.1);
+    for (let i = 0; i < 40; i++) expect(next()).toBe(true);
+    expect(stand.rotation.y).toBeCloseTo(from + 0.1);
+    const times = swing.mock.calls.map(([{ time }]) => time);
+    times.slice(1).forEach((time, i) => expect(time - times[i]).toBeCloseTo(0.016, 5));
+    swing.mockReturnValue(false);
+    next();
+    expect(next()).toBe(false);
+    // Long after, hair goes on from where it was, without a jump in time.
+    now += 60_000;
+    swing.mockClear();
+    scene.turn(0.2);
+    next();
+    expect(swing.mock.calls[0][0].time - times.at(-1)!).toBeLessThan(0.1);
+    scene.dispose();
+  });
+
+  it("turns somebody quickly for a tap on a button, but not in one jump", async () => {
+    const { scene, stand, from } = await open();
+    scene.turn(Math.PI / 4);
+    next();
+    expect(stand.rotation.y - from).toBeGreaterThan(0);
+    expect(stand.rotation.y - from).toBeLessThan(0.7);
+    for (let i = 0; i < 12; i++) next();
+    expect(stand.rotation.y).toBeCloseTo(from + Math.PI / 4);
+    expect(next()).toBe(false);
+    scene.dispose();
+  });
+
+  it("gives up on hair that never rests, and still ends up facing the right way", async () => {
+    const { scene, stand, from } = await open();
+    swing.mockReturnValue(true);
+    scene.turn(3);
+    next(5000);
+    expect(stand.rotation.y).toBeCloseTo(from + 3);
+    expect(next()).toBe(false);
+    scene.dispose();
+  });
+
+  it("turns at once for whoever wants less motion", async () => {
+    const { scene, stand, from } = await open();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    scene.turn(1);
+    next();
+    expect(stand.rotation.y).toBeCloseTo(from + 1);
+    expect(next()).toBe(false);
+    scene.dispose();
+  });
+});
+
+describe("UniformScene photos", () => {
+  const team = {
+    colors: { primary: "#000000", secondary: "#ffffff" },
+    abbreviation: "ABC",
+    logo: { id: "team", name: "Team", city: "City" },
+  };
+  const print = {
+    canvas: { width: 0, height: 0, toDataURL: () => "data:photo" },
+    drawImage: vi.fn(),
+  };
+  const open = async () => {
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => (draw(), 0));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [800, 1200];
+    const scene = await UniformScene.create(canvas, "/", new AbortController().signal, vi.fn());
+    await scene.dress(team, [SAMPLE_PLAYERS[0]]);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(print as never);
+    disposed.mockClear();
+    const { renderer } = scene as unknown as {
+      renderer: Record<"render" | "setSize" | "setViewport", ReturnType<typeof vi.fn>>;
+    };
+    renderer.render.mockClear();
+    renderer.setSize.mockClear();
+    logosDrawn.mockClear();
+    return { scene, canvas, renderer };
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("takes one of somebody who isn't in the picture, and puts the picture back", async () => {
+    const { scene, renderer } = await open();
+    const big = (scene as unknown as { scene: unknown }).scene;
+    expect(await scene.photograph(team, { ...SAMPLE_PLAYERS[1], id: "guest" })).toBe("data:photo");
+    expect(dressed).toHaveBeenLastCalledWith("guest", true);
+    expect(disposed.mock.calls).toEqual([["guest"]]);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    expect(renderer.render.mock.calls[0][0]).not.toBe(big);
+    expect(renderer.render.mock.calls[1][0]).toBe(big);
+    expect(renderer.setViewport).toHaveBeenLastCalledWith(0, 0, 400, 600);
+    expect(renderer.setSize).not.toHaveBeenCalled();
+    scene.dispose();
+  });
+
+  it("waits for the logo on the cap", async () => {
+    const { scene, renderer } = await open();
+    let finish = () => {};
+    logosDrawn.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const photo = scene.photograph(team, SAMPLE_PLAYERS[1]);
+    await vi.waitFor(() => expect(logosDrawn).toHaveBeenCalled());
+    expect(renderer.render).not.toHaveBeenCalled();
+    finish();
+    expect(await photo).toBe("data:photo");
+    scene.dispose();
+  });
+
+  it("makes room when the big picture is hidden, as beside the list on a phone", async () => {
+    const { scene, canvas, renderer } = await open();
+    [canvas.width, canvas.height] = [0, 0];
+    expect(await scene.photograph(team, SAMPLE_PLAYERS[1])).toBe("data:photo");
+    expect(renderer.setSize).toHaveBeenCalledWith(88, 76, false);
+    scene.dispose();
+  });
+
+  it("takes none with somebody else's face, or after it was closed", async () => {
+    const { scene, renderer } = await open();
+    expect(await scene.photograph(team, { ...SAMPLE_PLAYERS[1], id: "faceless" })).toBeNull();
+    expect(disposed).toHaveBeenCalledWith("faceless");
+    scene.dispose();
+    expect(await scene.photograph(team, SAMPLE_PLAYERS[1])).toBeNull();
+    expect(renderer.render).not.toHaveBeenCalled();
   });
 });

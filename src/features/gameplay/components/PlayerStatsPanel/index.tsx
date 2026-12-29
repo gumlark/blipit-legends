@@ -23,7 +23,6 @@ import {
   AtBat,
   ErrorsNote,
   ModeToggle,
-  PanelToggle,
   StatsScroll,
   StatsTable,
   StatsTableTd,
@@ -108,7 +107,6 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
       : null;
 
   const teamDoc = useTeamWithRoster(teams[activeTeam]);
-  const [collapsed, setCollapsed] = React.useState(false);
   const [selectedSlot, setSelectedSlot] = React.useState<number | null>(null);
   const [statsMode, setStatsMode] = React.useState<"game" | "career">("game");
   const [persistedCareerStats, setPersistedCareerStats] = React.useState<
@@ -289,91 +287,78 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
           >
             Career
           </ModeToggle>
-          <PanelToggle
-            onClick={() => setCollapsed((c) => !c)}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? "Show batting stats" : "Hide batting stats"}
-          >
-            {collapsed ? "▶ show" : "▼ hide"}
-          </PanelToggle>
         </span>
       </SectionHeadingRow>
-      {!collapsed && (
-        <>
-          <StatsScroll role="region" aria-label="Batting statistics">
-            <StatsTable data-testid="batting-stats-table">
-              <thead>
-                <tr>
-                  <StatsTableTh>#</StatsTableTh>
-                  <StatsTableTh>Pos</StatsTableTh>
-                  <StatsTableTh>AB</StatsTableTh>
-                  <StatsTableTh>H</StatsTableTh>
-                  <StatsTableTh>BB</StatsTableTh>
-                  <StatsTableTh>K</StatsTableTh>
-                  <StatsTableTh>RBI</StatsTableTh>
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from({ length: 9 }, (_, i) => i + 1).map((num) => {
-                  const s = getSlotStats(num);
-                  const batting = liveSlot === num - 1 && Boolean(lineupOrder[activeTeam][num - 1]);
-                  return (
-                    <React.Fragment key={num}>
-                      <StatsTableTr
-                        $selected={selectedSlot === num}
-                        $batting={batting}
-                        onClick={() => handleRowSelect(num)}
-                        onKeyDown={(e: React.KeyboardEvent<HTMLTableRowElement>) =>
-                          handleRowKeyDown(e, num)
-                        }
-                        tabIndex={0}
-                        role="row"
-                        aria-selected={selectedSlot === num}
-                        data-testid={`batter-row-${num}`}
-                      >
-                        <StatsTableTd>
-                          <ShirtNumber value={numbers.get(lineupIds[num - 1])} />
-                          {slotNames[num - 1] ?? num}
-                          {batting && <AtBat>At bat</AtBat>}
-                        </StatsTableTd>
-                        <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
-                        <StatCells stats={s} />
-                      </StatsTableTr>
-                      {formerHitters(num).map((id) => (
-                        <StatsTableTr key={id} data-testid={`former-batter-row-${num}`}>
-                          <StatsTableTd>
-                            <ShirtNumber value={numbers.get(id)} />
-                            {playerOverrides[activeTeam][id]?.nickname?.trim() || `Batter ${num}`}
-                          </StatsTableTd>
-                          <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
-                          <StatCells stats={gameStats[id] ?? emptyBatterStat()} />
-                        </StatsTableTr>
-                      ))}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </StatsTable>
-          </StatsScroll>
-          {statsMode === "game" && errors && (
-            <ErrorsNote data-testid="errors-note">
-              <strong aria-hidden="true">E:</strong>
-              <SrOnly>Errors:</SrOnly> {errors}
-            </ErrorsNote>
-          )}
-          <PlayerDetails
-            slot={selectedSlot}
-            name={selectedName}
-            shirtNumber={
-              selectedSlot == null ? undefined : numbers.get(lineupIds[selectedSlot - 1])
-            }
-            teamName={teamDisplayName}
-            position={selectedPosition}
-            stats={selectedStats}
-            onClear={() => setSelectedSlot(null)}
-          />
-        </>
+      <StatsScroll role="region" aria-label="Batting statistics">
+        <StatsTable data-testid="batting-stats-table">
+          <thead>
+            <tr>
+              <StatsTableTh>#</StatsTableTh>
+              <StatsTableTh>Pos</StatsTableTh>
+              <StatsTableTh>AB</StatsTableTh>
+              <StatsTableTh>H</StatsTableTh>
+              <StatsTableTh>BB</StatsTableTh>
+              <StatsTableTh>K</StatsTableTh>
+              <StatsTableTh>RBI</StatsTableTh>
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: 9 }, (_, i) => i + 1).map((num) => {
+              const s = getSlotStats(num);
+              const batting = liveSlot === num - 1 && Boolean(lineupOrder[activeTeam][num - 1]);
+              return (
+                <React.Fragment key={num}>
+                  <StatsTableTr
+                    $selected={selectedSlot === num}
+                    $batting={batting}
+                    onClick={() => handleRowSelect(num)}
+                    onKeyDown={(e: React.KeyboardEvent<HTMLTableRowElement>) =>
+                      handleRowKeyDown(e, num)
+                    }
+                    tabIndex={0}
+                    role="row"
+                    aria-selected={selectedSlot === num}
+                    data-testid={`batter-row-${num}`}
+                  >
+                    <StatsTableTd>
+                      <ShirtNumber value={numbers.get(lineupIds[num - 1])} />
+                      {slotNames[num - 1] ?? num}
+                      {batting && <AtBat>At bat</AtBat>}
+                    </StatsTableTd>
+                    <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
+                    <StatCells stats={s} />
+                  </StatsTableTr>
+                  {formerHitters(num).map((id) => (
+                    <StatsTableTr key={id} data-testid={`former-batter-row-${num}`}>
+                      <StatsTableTd>
+                        <ShirtNumber value={numbers.get(id)} />
+                        {playerOverrides[activeTeam][id]?.nickname?.trim() || `Batter ${num}`}
+                      </StatsTableTd>
+                      <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
+                      <StatCells stats={gameStats[id] ?? emptyBatterStat()} />
+                    </StatsTableTr>
+                  ))}
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </StatsTable>
+      </StatsScroll>
+      {statsMode === "game" && errors && (
+        <ErrorsNote data-testid="errors-note">
+          <strong aria-hidden="true">E:</strong>
+          <SrOnly>Errors:</SrOnly> {errors}
+        </ErrorsNote>
       )}
+      <PlayerDetails
+        slot={selectedSlot}
+        name={selectedName}
+        shirtNumber={selectedSlot == null ? undefined : numbers.get(lineupIds[selectedSlot - 1])}
+        teamName={teamDisplayName}
+        position={selectedPosition}
+        stats={selectedStats}
+        onClear={() => setSelectedSlot(null)}
+      />
     </div>
   );
 };

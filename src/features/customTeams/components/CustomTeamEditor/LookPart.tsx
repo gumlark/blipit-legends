@@ -5,10 +5,11 @@ import { tabId, useTabs } from "@gumlark/blipit-components/game/Tabs/index";
 import type { TeamColors } from "@storage/types";
 
 import type { EditorAction, EditorState } from "./editorState";
+import { Scroller } from "./Scroller";
 import { TeamColorsSection } from "./TeamColorsSection";
 import { TeamJerseySection } from "./TeamJerseySection";
 import { TeamLogoSection } from "./TeamLogoSection";
-import { LookTab, LookTabs, Scroller } from "./workspaceStyles";
+import { LookTab, LookTabs } from "./workspaceStyles";
 
 const TABS = [
   { id: "colors", label: "Colors" },

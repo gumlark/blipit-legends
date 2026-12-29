@@ -81,6 +81,19 @@ describe("a team's logo on its uniforms", () => {
     marks.dispose();
   });
 
+  it("says when every logo is there, or can't be drawn", async () => {
+    const marks = new TeamMarks({ quality: "low", drawLogos });
+    await marks.drawn();
+    const mark = marks.of(look)!;
+    await marks.drawn();
+    expect(shownOn(mark)).toEqual(ALL);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    drawLogos.mockRejectedValueOnce(new Error("no picture"));
+    marks.of({ ...look, home: false });
+    await expect(marks.drawn()).resolves.toBeUndefined();
+    marks.dispose();
+  });
+
   it("is drawn apart for the road, where the shirt has another color", () => {
     const marks = new TeamMarks({ quality: "low", drawLogos });
     expect(marks.of({ ...look, home: false })).not.toBe(marks.of(look));

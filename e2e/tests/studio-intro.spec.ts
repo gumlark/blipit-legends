@@ -88,7 +88,8 @@ test(
     await page.getByRole("radio", { name: "Radio", exact: true }).check({ force: true });
     await page.getByTestId("seed-input").fill("firstgame");
     await page.getByTestId("play-ball-button").click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+    // The first game also loads the scoreboard's code, which takes a slow machine a while.
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("back-to-home-button").click();
     await page.getByTestId("home-resume-current-game-button").click();
     await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 75_000 });

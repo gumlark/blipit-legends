@@ -50,11 +50,13 @@ const media = {
 
 const text = { title: "Kites 4, Foxes 3", detail: "Top of the 8th, 0 outs" };
 
-const listen = (first: { playsUnseen?: boolean; floating?: boolean; paused?: boolean } = {}) => {
+type First = Partial<Record<"playsUnseen" | "floating" | "floatsOnLeaving" | "paused", boolean>>;
+const listen = (first: First = {}) => {
   const onPausedChange = vi.fn();
   const initialProps = {
     playsUnseen: true,
     floating: false,
+    floatsOnLeaving: false,
     paused: false,
     onPausedChange,
     text,
@@ -101,6 +103,33 @@ describe("useLockScreen", () => {
     expect(audio()).toMatchObject({ paused: true, unloaded: true });
     expect(media).toMatchObject({ metadata: null, playbackState: "none" });
     expect(handlers).toMatchObject({ play: null, pause: null });
+  });
+
+  it("lets the recording run on where Chrome may open the floating window by itself", async () => {
+    const { audio, change } = listen({ floatsOnLeaving: true });
+    await settle();
+    const first = audio();
+    // From radio to a TV picture without announcers. Chrome would take the end for silence.
+    await change({ playsUnseen: false });
+    expect(first).toMatchObject({ paused: false, unloaded: false });
+    expect(FakeAudio.all).toHaveLength(1);
+    await change({ floatsOnLeaving: false });
+    expect(first).toMatchObject({ paused: true, unloaded: true });
+  });
+
+  it("stops the recording while the game waits out of sight, and has it back afterwards", async () => {
+    const { audio, change } = listen({ floatsOnLeaving: true });
+    await change({ playsUnseen: false });
+    await change({ floatsOnLeaving: false, paused: true });
+    expect(audio()).toMatchObject({ paused: true, unloaded: true });
+    await change({ floatsOnLeaving: true, paused: false });
+    expect(audio()).toMatchObject({ paused: false, unloaded: false });
+    expect(FakeAudio.all).toHaveLength(2);
+  });
+
+  it("starts no recording only because the window might open", () => {
+    listen({ playsUnseen: false, floatsOnLeaving: true });
+    expect(FakeAudio.all).toHaveLength(0);
   });
 
   it("shows the score, and what changes", async () => {
@@ -153,7 +182,13 @@ describe("useLockScreen", () => {
   it("does not mistake the viewer's own quick pause and play for a call", async () => {
     const { rerender, onPausedChange } = listen();
     await settle();
-    const props = { playsUnseen: true, floating: false, onPausedChange, text };
+    const props = {
+      playsUnseen: true,
+      floating: false,
+      floatsOnLeaving: false,
+      onPausedChange,
+      text,
+    };
     act(() => rerender({ ...props, paused: true }));
     act(() => rerender({ ...props, paused: false }));
     await settle();

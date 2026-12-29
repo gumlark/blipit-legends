@@ -2,16 +2,13 @@ import * as React from "react";
 
 import InstalledAppOffer from "@blipit/broadcast/components/InstalledAppOffer";
 import NameStamp from "@feat/gameplay/components/NameStamp";
-import { HELP_HOME, WHATS_NEW } from "@feat/help/helpAddress";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
-import { HomeHero, StudioFooter } from "@gumlark/blipit-components/game/Home/index";
+import { HomeHero } from "@gumlark/blipit-components/game/Home/index";
 import Icon from "@shared/components/Icon";
+import { SiteFooter } from "@shared/components/SiteFooter";
 import { Shortcut } from "@shared/components/TitleScreen";
 import UpdateButton from "@shared/components/UpdateButton";
-import { sendEvent } from "@shared/utils/analytics";
-import { runningVersion } from "@shared/utils/release";
-import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
 import GamesInProgress, { type ResumeProps } from "./GamesInProgress";
 import LeagueBox, { type LeagueBoxProps } from "./LeagueBox";
@@ -119,16 +116,11 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         )}
       </Shortcuts>
       <InstalledAppOffer />
-      <StudioFooter
-        publicProps={SHOWN_IN_RECORDINGS}
-        version={runningVersion()}
-        news={{ href: WHATS_NEW }}
+      <SiteFooter
         update={<UpdateButton />}
-        onStudio={() => sendEvent("link_clicked", { link: "gumlark" })}
-        credits={{ href: "/credits", onPress: onCredits }}
-        contact={{ href: "/contact", onPress: onContact }}
-        help={onHelp ? { href: HELP_HOME, onPress: onHelp, icon: <Icon name="help" /> } : undefined}
-        feedback={onContact ? { href: ISSUE_FORMS_URL, icon: <Icon name="contact" /> } : undefined}
+        onCredits={onCredits}
+        onContact={onContact}
+        onHelp={onHelp}
       />
       <RecordingQuestion />
     </HomeContainer>

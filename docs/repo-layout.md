@@ -323,7 +323,10 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │           └── tts.ts              # Web Speech API: announce, cancelAnnouncements, setSpeechRate, isSpeechPending
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/
-    │   │   └── styles.ts           # PageContainer, PageHeader, BackBtn — shared page chrome
+    │   │   ├── styles.ts           # PageContainer, PageHeader, BackBtn — shared page chrome
+    │   │   ├── PageContainer.tsx   # Holds a page, and ends it with the footer
+    │   │   └── WithFooter.tsx      # The same for a page that comes whole from the component library
+    │   ├── components/SiteFooter/  # The footer of every page: home's own, and PageFooter for the others
     │   ├── components/UpdateBanner/ # The notice of a new version: what is new, Later and Update now
     │   ├── components/UpdateButton/ # Opens that notice again; context.ts tells whether a version waits
     │   ├── components/StudioIntro/ # The studio's intro on top of the app: once per device, on the home screen, any tap skips it

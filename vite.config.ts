@@ -20,6 +20,7 @@ import { releasesIn } from "./scripts/release";
 // Vite puts these into the game's code and into index.html.
 process.env.VITE_APP_VERSION = buildStamp.version;
 process.env.VITE_APP_SHA = buildStamp.sha;
+process.env.VITE_APP_PULL_REQUEST = buildStamp.pullRequest ?? "";
 process.env.VITE_BUILD_COMMIT = buildStamp.build.commit ?? "unknown";
 process.env.VITE_BUILD_CHANNEL = buildStamp.build.channel;
 process.env.VITE_BUILD_DEPLOYMENT = buildStamp.build.deployment ?? "unknown";

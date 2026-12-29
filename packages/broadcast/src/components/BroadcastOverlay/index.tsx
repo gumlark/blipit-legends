@@ -508,6 +508,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               fullscreen={fullscreen}
               floating={floating}
               panelOpen={deciding || panel !== null}
+              onField={!!field}
             />
           )}
           {settings.watching === "tv" &&

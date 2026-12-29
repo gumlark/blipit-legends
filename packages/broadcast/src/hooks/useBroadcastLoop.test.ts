@@ -217,10 +217,13 @@ it("judges the device only by frames drawn in time for the screen", () => {
   Ticker.running[0].onmessage!();
   expect(scene.measure).toHaveBeenLastCalledWith(0.284, false);
   unmount();
+  frames = [];
+  scene.measure.mockClear();
   const floating = start({ floating: true });
   now = 316;
   drawFrame();
-  expect(scene.measure).toHaveBeenLastCalledWith(0.016, false);
+  // Drawn at the size of the pop-out window, which says nothing about the whole picture.
+  expect(scene.measure).not.toHaveBeenCalled();
   floating.unmount();
 });
 

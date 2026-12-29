@@ -53,9 +53,10 @@ const WILD: Line = [
   [0, 0.8],
   [0.1, 0.8],
   [0.135, 0.755],
-  [0.155, 0.68],
-  [0.18, 0.615],
-  [0.215, 0.585],
+  [0.15, 0.68],
+  [0.168, 0.59],
+  [0.185, 0.57],
+  [0.215, 0.56],
   [0.27, 0.56],
   [0.33, 0.5],
   [0.5, 0.475],
@@ -64,6 +65,19 @@ export const wildHairZone: Zone = (x, v) => {
   const line = at(WILD, x);
   return smooth(line - 0.012, line + 0.012, v) * (1 - earZone(x, v));
 };
+/**
+ * The back of the neck. The photographs end there, each at its own height, with a dark edge or the
+ * ends of long hair, so it is painted over for whoever gets other hair or another color.
+ */
+export const napeZone: Zone = (x, v) =>
+  Math.max(
+    smooth(0.29, 0.35, x) * (1 - smooth(0.515, 0.535, v)),
+    smooth(0.17, 0.23, x) * (1 - smooth(0.44, 0.47, v)),
+  );
+export const shavedZone: Zone = (x, v) => Math.max(wildHairZone(x, v), napeZone(x, v));
+
+/** Long locks that are modelled apart from a head are photographed here, from the left edge. */
+export const LOCKS = { beside: 0.36, below: 0.33 };
 
 const LIPS = [0, 0.596, 0.058, 0.02];
 export const lipsZone: Zone = (x, v) => oval(x, v, LIPS, 0.12);

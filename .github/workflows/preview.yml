@@ -70,8 +70,9 @@ jobs:
           head="$(gh api "$GIT/commits/$SOURCE")"
           tree="$(jq '{base_tree: .tree.sha, tree: [{path: ".github", mode: "040000", type: "tree", sha: null}]}' <<< "$head" |
             gh api "$GIT/trees" --input - --jq .sha)"
+          # scripts/buildStamp.ts reads the message, so that the site can say what it shows.
           # By the author of the pull request's commit, whom Vercel knows (release.yml).
-          commit="$(jq --arg tree "$tree" --arg message "Preview of $SOURCE" \
+          commit="$(jq --arg tree "$tree" --arg message "Preview of PR $PULL_REQUEST at $SOURCE" \
             '{message: $message, tree: $tree, parents: [], author: {name: .author.name, email: .author.email}}' <<< "$head" |
             gh api "$GIT/commits" --input - --jq .sha)"
           if gh api "$GIT/ref/heads/$NAME" > /dev/null 2>&1; then

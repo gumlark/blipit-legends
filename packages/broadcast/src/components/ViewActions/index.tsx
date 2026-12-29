@@ -10,16 +10,31 @@ type Props = {
   floating: FloatingControls | null;
   /** A panel or decision takes the right side. */
   panelOpen: boolean;
+  /** Radio with the field, whose score opens a list of runners beside it. */
+  onField: boolean;
 };
 
 /** Ways to watch: the whole screen, or a small window over other tabs and apps. */
-const ViewActions: React.FunctionComponent<Props> = ({ fullscreen, floating, panelOpen }) => (
-  <Actions $aside={panelOpen} role="group" aria-label="View" data-testid="broadcast-view-actions">
+const ViewActions: React.FunctionComponent<Props> = ({
+  fullscreen,
+  floating,
+  panelOpen,
+  onField,
+}) => (
+  <Actions
+    $aside={panelOpen}
+    $stacked={onField}
+    $brief={onField && panelOpen}
+    role="group"
+    aria-label="View"
+    data-testid="broadcast-view-actions"
+  >
     {floating && (
       <IconButton
         type="button"
         onClick={floating.onToggle}
         aria-pressed={floating.active}
+        data-pop-out
         title="Picture-in-Picture: keep watching in a small floating window"
       >
         <Icon name="float" />

@@ -18,13 +18,16 @@ const hidden = css`
   clip-path: inset(50%);
 `;
 
-export const Actions = styled.div<{ $aside: boolean }>`
+export const Actions = styled.div<{ $aside: boolean; $stacked: boolean; $brief: boolean }>`
   ${panelSurface}
   pointer-events: auto;
   display: flex;
   border-radius: ${({ theme }) => theme.radii.lg};
 
+  /* As tall as the bar beside it, so that a button's hover color fills the box. */
   button {
+    height: auto;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
     gap: ${({ theme }) => theme.spacing.xs};
     padding: 0 ${({ theme }) => theme.spacing.sm};
   }
@@ -34,6 +37,12 @@ export const Actions = styled.div<{ $aside: boolean }>`
     position: absolute;
     top: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top));
     right: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
+    /* Beside the score, Radio needs the room for the runners' names. */
+    ${({ $stacked }) => $stacked && "flex-direction: column;"}
+    /* A decision or menu starts right below the full screen button. */
+    [data-pop-out] {
+      ${({ $brief }) => $brief && "display: none;"}
+    }
   }
   ${cq.smallSideways} {
     ${({ $aside }) => $aside && aside}

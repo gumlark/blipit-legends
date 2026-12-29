@@ -13,8 +13,8 @@ import { InfoPanel } from "./InfoPanel";
 import { type LookPart, PLAYER_TABS, type PlayerTab } from "./playerParts";
 import PlayerStatFields from "./PlayerStatFields";
 import { PlayerPanel } from "./playerStyles";
+import { Scroller } from "./Scroller";
 import { Tabs } from "./Tabs";
-import { Scroller } from "./workspaceStyles";
 
 type Props = {
   state: EditorState;

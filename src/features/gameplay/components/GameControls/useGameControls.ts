@@ -74,6 +74,7 @@ export const useGameControls = ({
   managerModeAllowed = true,
   leagueTeam,
   playsUnseen = false,
+  audioOnly = false,
 }: {
   gameStarted?: boolean;
   /** False when only watching. The stored setting may belong to a game in another tab. */
@@ -85,6 +86,8 @@ export const useGameControls = ({
   leagueTeam?: 0 | 1;
   /** There is something to listen to, so the game goes on while nobody can see it. */
   playsUnseen?: boolean;
+  /** Radio without the field. There is nothing to look at, so the screen may go dark. */
+  audioOnly?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
   const { pendingDecision, teams, inning, atBat, gameOver, score } = currentState;
@@ -255,8 +258,8 @@ export const useGameControls = ({
     paused,
   });
 
-  useWakeLock(gameStarted && !gameOver);
   const isRunning = gameStarted && !gameOver && !paused;
+  useWakeLock(isRunning && !audioOnly);
   useTimePlayed(isRunning);
   const isAsked = pendingDecision !== null && safeManagerMode;
   useGameStuckReport(isRunning && !isAsked && !broadcasting, currentState.pitchKey);
