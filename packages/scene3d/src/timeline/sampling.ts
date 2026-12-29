@@ -1264,12 +1264,20 @@ const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
 const BAG_EDGE = [-0.02, 0.03] as const;
 /** Feet that slide into a bag push against it. */
 const LOW_IN = /^(?:slide_|field_dive|field_layout|field_slide)/;
+/** Whoever runs the bases already has a step planned for each bag (`touchesOf`). */
+const hasOwnStep = (track: ActorTrack, { motion }: ActorSegment): boolean =>
+  RUNS.has(motion) &&
+  (track.firstBaseTouch !== undefined ||
+    track.role === "batter" ||
+    track.role.startsWith("runner"));
 /** Whoever stands or walks on a bag has their feet on top of it, not in it. */
 const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
   const bag = BAGS.slice(0, 3).find(
     ([x, z]) => Math.hypot(root.at[0] - x, root.at[1] - z) < BAG_HALF + 1,
   );
-  if (!bag || LOW_IN.test(track.segments[segmentIndex(track.segments, t)].motion)) return pose;
+  if (!bag) return pose;
+  const doing = track.segments[segmentIndex(track.segments, t)];
+  if (LOW_IN.test(doing.motion) || hasOwnStep(track, doing)) return pose;
   const scale = track.physique.height;
   let raised = pose;
   for (const side of SIDES) {

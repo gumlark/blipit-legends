@@ -1,3 +1,6 @@
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { fenceDistance } from "@blipit/scene3d/field/geometry";
+import { sampleRoot, turnBy } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
@@ -7,6 +10,7 @@ import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
 import { stageAfter } from "../timeline/stage";
 import { type Touch, touchesIn } from "./touching.testHelper";
 
@@ -20,6 +24,41 @@ const EVERY = 25;
  */
 const touches: Touch[] = [];
 let parties = 0;
+/** Outfielders nearer to the fence than an arm at their side, and how many got close to it. */
+const againstFence: string[] = [];
+let atFence = 0;
+const whipsRound: string[] = [];
+
+/** Metres in front of the fence, less than nothing behind it. */
+const toFence = ([x, z]: GroundPoint): number => {
+  const angle = Math.atan2(x, -z);
+  return Math.abs(angle) < Math.PI / 4 ? fenceDistance(angle) - Math.hypot(x, z) : Infinity;
+};
+
+const watchFence = ({ actors, event, duration }: PlayScript): void => {
+  for (const { role, path } of actors) {
+    if (!/^[LCR]F$/.test(role)) continue;
+    const near = path.filter(({ t }) => t < duration).map(({ at }) => toFence(at));
+    const nearest = Math.min(...near);
+    if (nearest < 3) atFence += 1;
+    if (nearest < 0.6) againstFence.push(`#${event.seq} ${role}: ${nearest.toFixed(2)} m`);
+  }
+};
+
+const watchTurns = ({ actors, event, duration, revealAt }: PlayScript): void => {
+  for (const track of actors) {
+    if (track.team === null || /^(bench|pen)_/.test(track.role)) continue;
+    const until = Math.min(duration, track.visible[1]);
+    let last = sampleRoot(track, Math.max(revealAt, track.visible[0])).yaw;
+    for (let t = Math.max(revealAt, track.visible[0]) + 1 / 30; t < until; t += 1 / 30) {
+      const { yaw } = sampleRoot(track, t);
+      const by = Math.abs(turnBy(0, yaw - last, 1)) * (180 / Math.PI);
+      if (by > 60)
+        whipsRound.push(`#${event.seq} ${track.role} at ${t.toFixed(1)}: ${by.toFixed(0)}°`);
+      last = yaw;
+    }
+  }
+};
 
 beforeAll(async () => {
   const engine = await loadGameEngine();
@@ -35,12 +74,18 @@ beforeAll(async () => {
       const party =
         ("result" in event && event.result === "homerun") ||
         ("endsGame" in event && event.endsGame === true);
-      if (i === 0 || (!party && i % EVERY !== 0)) continue;
-      await takeTurn();
+      if (i === 0) continue;
       const look = { pacing: "realistic", movement: currentMovement } as const;
+      if ("outcome" in event && event.outcome === "in_play")
+        watchFence(buildPlayScript(event, { stage: null, ...look }));
+      if (!party && i % EVERY !== 0) continue;
+      await takeTurn();
       const stage = stageAfter(buildPlayScript(all[i - 1], { stage: null, ...look }));
-      touches.push(...touchesIn(buildPlayScript(event, { stage, ...look }), 1 / 10));
-      if (party) parties += 1;
+      const script = buildPlayScript(event, { stage, ...look });
+      touches.push(...touchesIn(script, 1 / 10));
+      if (!party) continue;
+      parties += 1;
+      watchTurns(script);
     }
   }
 }, 300_000);
@@ -55,6 +100,15 @@ const sum = (some: Touch[]): number => some.reduce((all, { seconds }) => all + s
 it("nobody runs into the outfield fence, not even after a home run", () => {
   expect(parties).toBeGreaterThan(3);
   expect(told(touches.filter(({ kind }) => kind === "fence"))).toEqual([]);
+});
+
+it("outfielders stop in front of the fence when they go after a ball", () => {
+  expect(atFence).toBeGreaterThan(3);
+  expect(againstFence).toEqual([]);
+});
+
+it("nobody whips round while making room for the others", () => {
+  expect(whipsRound).toEqual([]);
 });
 
 it("nobody's foot sinks into a base or into the ground", () => {

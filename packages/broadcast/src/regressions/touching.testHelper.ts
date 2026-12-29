@@ -209,7 +209,8 @@ export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
       const seen = seenAt(at, depth);
       const known = open.get(key);
       if (known && t - known.last < (who.includes("bench") ? 2.5 : 0.2)) {
-        known.seconds += step;
+        // More than one end of a limb can be in there at once.
+        if (t > known.last) known.seconds += step;
         known.last = t;
         known.seen = Math.max(known.seen, seen);
         if (depth > known.deepest) Object.assign(known, { deepest: depth, at: t, motions });
