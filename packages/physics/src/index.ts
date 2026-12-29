@@ -1,9 +1,16 @@
-export {
-  flyBall,
-  type Moment,
-  PACE_SPEED,
-  type Rapier,
-  type Throw,
-  WALL_DEPTH,
-} from "./ballFlight";
-export type { Ball, Place, Surface, Vector, Wall } from "./things";
+export { flyBall, GROUND, type Moment, PACE_SPEED, type Rapier, type Throw } from "./ballFlight";
+export { meet, type Meeting, type Moving } from "./meet";
+export { wall } from "./shapes";
+export type {
+  Ball,
+  Mover,
+  Name,
+  Part,
+  Place,
+  Pose,
+  Shape,
+  Surface,
+  Thing,
+  Turn,
+  Vector,
+} from "./things";

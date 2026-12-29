@@ -28,20 +28,59 @@ export interface Surface {
   pace?: number;
 }
 
-/** Stands on the ground. Seen from above, a line from one spot to another; its face is on the line. */
-export interface Wall {
-  from: readonly [x: number, z: number];
-  to: readonly [x: number, z: number];
-  height: number;
+/** A quaternion. Whoever makes one from an angle uses a sine that is the same in every browser. */
+export interface Turn extends Vector {
+  w: number;
+}
+
+/** Where something is and how it is turned. */
+export interface Pose {
+  position: Vector;
+  turn?: Turn;
+}
+
+/** All solid, because a ball that got through a bare sheet of triangles would stay behind it. */
+export type Shape =
+  | { kind: "box"; half: Vector }
+  | { kind: "ball"; radius: number }
+  | { kind: "capsule"; from: Vector; to: Vector; radius: number }
+  /** The smallest shape without a dent that holds all points. */
+  | { kind: "hull"; points: readonly Vector[] };
+
+/** One piece of a thing, placed and turned as seen from the thing itself. */
+export interface Part {
+  shape: Shape;
+  pose?: Pose;
   surface: Surface;
+}
+
+/** Tells one thing from another. `kind` is for the rules, such as "wall"; no two share an `id`. */
+export interface Name {
+  id: string;
+  kind: string;
+}
+
+/** Something hard that a ball can strike and that never moves. */
+export interface Thing extends Name {
+  parts: readonly Part[];
+  /** Absent for a thing whose parts are placed in the world as they are. */
+  pose?: Pose;
+}
+
+/**
+ * Something hard that moves by itself, whatever strikes it, like an animated arm. Rapier takes its
+ * speed from the way it goes, so a ball gets that speed as well.
+ */
+export interface Mover extends Name {
+  parts: readonly Part[];
+  /** Where it is, that long after the ball was let go. The same question gets the same answer. */
+  poseAt: (seconds: number) => Pose;
 }
 
 export interface Place {
   surfaceAt: (x: number, z: number) => Surface;
   /** How fast a rolling ball slows down, m/s each second. */
   roll: number;
-  /** Going from `from` to `to`, the open side is on the left. */
-  walls: readonly Wall[];
-  /** Metres from here to the nearest wall, or less. It only decides how finely time is cut. */
-  room: (x: number, z: number) => number;
+  /** In a fixed order: with another one, the same throw can come out differently. */
+  things: readonly Thing[];
 }

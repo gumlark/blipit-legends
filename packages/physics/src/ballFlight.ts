@@ -1,6 +1,7 @@
-import type { Collider, ColliderDesc, World } from "@dimforge/rapier3d-compat";
+import type { Collider, ColliderDesc, RigidBody, World } from "@dimforge/rapier3d-compat";
 
-import type { Ball, Place, Surface, Vector } from "./things";
+import { gapTo, inRapier, lengthOf, ORIGIN, placed } from "./shapes";
+import type { Ball, Mover, Name, Place, Pose, Surface, Thing, Vector } from "./things";
 
 /** The loaded package, handed in, so that there is only one. */
 export type Rapier = typeof import("@dimforge/rapier3d-compat").default;
@@ -16,8 +17,11 @@ export interface Moment {
   /** On the ground, not in the air. */
   down: boolean;
   /** What it struck in this step. The first time that a ball is down counts, however softly. */
-  touch: "ground" | "wall" | null;
+  touch: Name | null;
 }
+
+/** What `touch` says when it was the ground. */
+export const GROUND: Name = { id: "ground", kind: "ground" };
 
 export interface Throw {
   position: Vector;
@@ -27,14 +31,14 @@ export interface Throw {
 
 /** The speed at which the pace of a surface was measured. */
 export const PACE_SPEED = 31;
-/** Behind their faces. Thick, so that a fast ball can't come out on the other side. */
-export const WALL_DEPTH = 0.3;
 
 const LONGEST = 24;
 const AIR_HZ = 50;
 /** Near something to hit, so that a ball doesn't touch it a step too early. Also on the ground:
  * a ball turns by radians in a longer step, and Rapier then lets it sink in and roll wrongly. */
 const NEAR_HZ = 200;
+/** Right before it meets something that moves. Rapier's sweep misses some of those in a longer step. */
+const MEET_HZ = 1600;
 /** A slower hop than this isn't one. */
 const MIN_HOP = 0.7;
 /** A push of less than this in a step isn't a blow. */
@@ -49,7 +53,6 @@ const GRIPPING = 0.239;
 /** Speed that a push at the centre of a rolling ball adds to its spin as well: 1 + 2/5. */
 const ROLLING_MASS = 1.4;
 
-const lengthOf = ({ x, y, z }: Vector) => Math.sqrt(x * x + y * y + z * z);
 const flat = ({ x, z }: Vector) => Math.sqrt(x * x + z * z);
 
 /** The share of its forward speed that yielding ground leaves to a ball that hops. */
@@ -72,36 +75,66 @@ const keptBy = (ball: Ball, surface: Surface, into: Vector): number => {
 const gripInBlow = (ball: Ball, { bounce, grip }: Surface) => grip * (1 + ball.bounce * bounce);
 
 /** Every collider is made here: the two things that touch have to be multiplied. */
-const add = (R: Rapier, world: World, shape: ColliderDesc, surface: Surface): Collider =>
+const add = (
+  R: Rapier,
+  world: World,
+  shape: ColliderDesc,
+  { bounce, grip }: Surface,
+  body?: RigidBody,
+): Collider =>
   world.createCollider(
     shape
-      .setRestitution(surface.bounce)
-      .setFriction(surface.grip)
+      .setRestitution(bounce)
+      .setFriction(grip)
       .setRestitutionCombineRule(R.CoefficientCombineRule.Multiply)
       .setFrictionCombineRule(R.CoefficientCombineRule.Multiply),
+    body,
   );
 
-const build = (R: Rapier, world: World, ball: Ball, { walls }: Place): void => {
-  for (const { from, to, height, surface } of walls) {
-    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
-    const length = Math.sqrt(dx * dx + dz * dz);
-    const [ux, uz] = [dx / length, dz / length];
-    // From the middle of the face back into the wall, to the right of its direction.
-    const x = (from[0] + to[0]) / 2 - (uz * WALL_DEPTH) / 2;
-    const z = (from[1] + to[1]) / 2 + (ux * WALL_DEPTH) / 2;
-    // Half the turn about y that takes the x axis onto the wall, without a sine.
-    const w = Math.sqrt(Math.max(0, (1 + ux) / 2));
-    const y = (uz > 0 ? -1 : 1) * Math.sqrt(Math.max(0, (1 - ux) / 2));
-    add(
-      R,
-      world,
-      // A little longer than the line, so that there is no gap at an outer corner.
-      R.ColliderDesc.cuboid(length / 2 + 0.02, height / 2, WALL_DEPTH / 2)
-        .setTranslation(x, height / 2, z)
-        .setRotation({ x: 0, y, z: 0, w }),
-      { ...surface, grip: gripInBlow(ball, surface) },
-    );
+/** Metres from a spot to the nearest part. */
+const gap = ({ parts }: Thing | Mover, pose: Pose, spot: Vector) =>
+  Math.min(...parts.map((part) => gapTo(part, pose, spot)));
+
+/** Something hard, which is put into the world when the ball first gets near: every shape costs time. */
+interface Obstacle {
+  thing: Thing | Mover;
+  colliders: Collider[] | null;
+  /** Only for what moves. */
+  body: RigidBody | null;
+}
+
+const poseOf = (thing: Thing | Mover, seconds: number): Pose =>
+  "poseAt" in thing ? thing.poseAt(seconds) : (thing.pose ?? ORIGIN);
+
+const putUp = (R: Rapier, world: World, ball: Ball, obstacle: Obstacle, seconds: number) => {
+  const { thing } = obstacle;
+  const whole = poseOf(thing, seconds);
+  if ("poseAt" in thing) {
+    const { x, y, z } = whole.position;
+    const desc = R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z);
+    if (whole.turn) desc.setRotation(whole.turn);
+    obstacle.body = world.createRigidBody(desc);
   }
+  obstacle.colliders = thing.parts.map(({ shape, pose, surface }) => {
+    const { desc, pose: middle } = inRapier(R, shape);
+    const inThing = placed(pose ?? ORIGIN, middle);
+    // A part of something that moves stays as it is placed in it. The others stand in the world.
+    const { position, turn } = obstacle.body ? inThing : placed(whole, inThing);
+    desc.setTranslation(position.x, position.y, position.z).setRotation(turn);
+    const rough = { ...surface, grip: gripInBlow(ball, surface) };
+    return add(R, world, desc, rough, obstacle.body ?? undefined);
+  });
+};
+
+/** Which of the things that are up is nearest to a spot. The first of two that are as near. */
+const nearest = (obstacles: readonly Obstacle[], spot: Vector, seconds: number): Name => {
+  let [name, least]: [Name, number] = [GROUND, Infinity];
+  for (const { thing, colliders } of obstacles) {
+    if (!colliders) continue;
+    const far = gap(thing, poseOf(thing, seconds), spot);
+    if (far < least) [name, least] = [{ id: thing.id, kind: thing.kind }, far];
+  }
+  return name;
 };
 
 /**
@@ -114,6 +147,8 @@ export const flyBall = (
   { position, velocity: thrown, spin }: Throw,
   place: Place,
   see: (moment: Moment) => boolean | void,
+  /** Whatever moves while the ball flies, in a fixed order. */
+  movers: readonly Mover[] = [],
 ): void => {
   const { radius, mass } = ball;
   const world = new R.World({ x: 0, y: 0, z: 0 });
@@ -125,11 +160,16 @@ export const flyBall = (
       R.ColliderDesc.cuboid(500, 5, 500).setTranslation(0, -5, 0),
       surface,
     );
-    /** Every shape costs time in every step, so the walls are put up when the ball first gets near. */
-    let walled = false;
+    const obstacles: Obstacle[] = [...place.things, ...movers].map((thing) => ({
+      thing,
+      colliders: null,
+      body: null,
+    }));
     const body = world.createRigidBody(
       R.RigidBodyDesc.dynamic()
         .setCanSleep(false)
+        // Fixed things are safe without it. Something that moves would let a fast ball through.
+        .setCcdEnabled(movers.length > 0)
         .setTranslation(position.x, Math.max(radius, position.y), position.z)
         .setLinvel(thrown.x, thrown.y, thrown.z)
         .setAngvel(spin),
@@ -149,21 +189,35 @@ export const flyBall = (
     let velocity: Vector = body.linvel();
     let turn: Vector = body.angvel();
     let everDown = false;
-    /** In steps of the finer kind, so that no rounding adds up. */
+    /** In steps of the finest kind, so that no rounding adds up. */
     let steps = 0;
-    while (steps < LONGEST * NEAR_HZ) {
+    while (steps < LONGEST * MEET_HZ) {
       const speed = lengthOf(velocity);
       const reach = radius + 0.05 + (1.5 * speed) / AIR_HZ;
-      const byWall = place.room(at.x, at.z) < reach;
-      if (byWall && !walled) {
-        build(R, world, ball, place);
-        walled = true;
+      const now = steps / MEET_HZ;
+      let [close, meets] = [false, false];
+      for (const obstacle of obstacles) {
+        const { thing } = obstacle;
+        const pose = poseOf(thing, now);
+        let extra = 0;
+        if ("poseAt" in thing) {
+          const { x, y, z } = thing.poseAt(now + 1 / AIR_HZ).position;
+          const { position } = pose;
+          extra = 1.5 * lengthOf({ x: x - position.x, y: y - position.y, z: z - position.z });
+        }
+        const away = gap(thing, pose, at);
+        if (away >= reach + extra) continue;
+        close = true;
+        if ("poseAt" in thing)
+          meets ||= away < radius + 0.05 + ((1.5 * speed) / AIR_HZ + extra) * (AIR_HZ / NEAR_HZ);
+        if (!obstacle.colliders) putUp(R, world, ball, obstacle, now);
       }
       const near =
-        steps % (NEAR_HZ / AIR_HZ) !== 0 ||
+        steps % (MEET_HZ / AIR_HZ) !== 0 ||
         at.y - radius < 0.05 + (1.5 * Math.max(0, -velocity.y)) / AIR_HZ ||
-        byWall;
-      const hz = near ? NEAR_HZ : AIR_HZ;
+        close;
+      const fine = meets || steps % (MEET_HZ / NEAR_HZ) !== 0;
+      const hz = fine ? MEET_HZ : near ? NEAR_HZ : AIR_HZ;
       world.timestep = 1 / hz;
 
       const next = place.surfaceAt(at.x + velocity.x / hz, at.z + velocity.z / hz);
@@ -193,8 +247,14 @@ export const flyBall = (
       }
       body.resetForces(true);
       body.addForce({ x: force.x * mass, y: force.y * mass, z: force.z * mass }, true);
+      for (const { thing, body: moving } of obstacles) {
+        if (!moving) continue;
+        const { position, turn } = poseOf(thing, now + 1 / hz);
+        moving.setNextKinematicTranslation(position);
+        if (turn) moving.setNextKinematicRotation(turn);
+      }
       world.step();
-      steps += NEAR_HZ / hz;
+      steps += MEET_HZ / hz;
 
       const before = velocity;
       at = body.translation();
@@ -203,7 +263,7 @@ export const flyBall = (
       const down = at.y < radius + 0.004 + 9.81 / (hz * hz);
       let touch: Moment["touch"] = null;
       if (before.y < -MIN_HOP && velocity.y > before.y + BLOW && at.y < radius + 0.3) {
-        touch = "ground";
+        touch = GROUND;
         const kept = keptBy(ball, surface, before);
         velocity = {
           x: velocity.x * kept,
@@ -214,21 +274,21 @@ export const flyBall = (
         body.setLinvel(velocity, true);
         body.setAngvel(turn, true);
       } else if (
-        flat({
+        lengthOf({
           x: velocity.x - before.x - pull.x / hz,
-          y: 0,
+          y: velocity.y - before.y - pull.y / hz,
           z: velocity.z - before.z - pull.z / hz,
         }) > BLOW &&
-        byWall
+        close
       )
-        touch = "wall";
+        touch = nearest(obstacles, at, steps / MEET_HZ);
       // One that comes down faster is about to bounce.
       if (down && !everDown && velocity.y > -MIN_HOP) {
         everDown = true;
-        touch ??= "ground";
+        touch ??= GROUND;
       }
       const enough = see({
-        seconds: steps / NEAR_HZ,
+        seconds: steps / MEET_HZ,
         position: at,
         velocity,
         spin: turn,

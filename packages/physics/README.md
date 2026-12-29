@@ -2,9 +2,25 @@
 
 Lets a ball fly, bounce and roll in a [Rapier](https://rapier.rs) world. It knows nothing about baseball: whoever uses it says what the ball, the ground and the walls are made of.
 
-- `flyBall(R, ball, thrown, place, see)` lets one ball go and calls `see` after every step with where the ball is, how fast it moves and spins, and what it touched. It ends when the ball lies still, or when `see` returns `true`.
-- A `Ball` has a size, a mass, a `bounce` and a `grip`, and a `pull`: what gravity and the air do to it. A kickball or a bowling ball is another definition, not other code.
-- A `Place` has surfaces, walls, and how fast a rolling ball slows down.
+- `flyBall(R, ball, thrown, place, see, movers)` lets one ball go and calls `see` after every step with where the ball is, how fast it moves and spins, and what it touched. It ends when the ball lies still, or when `see` returns `true`.
+- `meet(R, a, b, seconds)` asks whether two things on their way will touch, and when. Nothing bounces.
+- `wall(name, line)` makes a wall from a line on the ground.
+
+## How things are defined
+
+Everything is plain numbers, so it can be written, tested and compared with the picture without Rapier. Metres, kilograms, seconds and radians, right-handed, y up.
+
+| Definition | What it is                                                                                                                                          |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Ball`     | Size, mass, `bounce`, `grip`, and `pull`: what gravity and the air do to it. A kickball or a bowling ball is another definition, not other code.    |
+| `Surface`  | `bounce` and `grip`, each multiplied by the ball's own, and a `pace` for ground that yields. One definition for each material, shared by all of it. |
+| `Shape`    | `box`, `ball`, `capsule` or `hull`. All solid: a fast ball could end up behind a sheet of triangles.                                                |
+| `Part`     | A shape with its surface, placed in its thing. A thing can have parts of different materials.                                                       |
+| `Thing`    | Parts that never move, such as a wall, a pole or a base.                                                                                            |
+| `Mover`    | Parts that follow `poseAt(seconds)` whatever strikes them, such as an arm. The ball gets their speed as well.                                       |
+| `Place`    | The ground, how fast a ball slows down on it, and all things.                                                                                       |
+
+Each thing has an `id` of its own and a `kind`. A touch gives back both, and whoever asked decides what it means: this package never says foul, out or home run.
 
 The engine's ballpark and baseball are in [`packages/engine/src/physics/ballpark.ts`](../engine/src/physics/ballpark.ts). The rules, such as fair or foul, are beside it in [`movedPath.ts`](../engine/src/physics/movedPath.ts).
 
@@ -20,7 +36,8 @@ Rapier moves the ball, lets it hit the ground and the walls, and works out the b
 ## Rules that keep it the same everywhere
 
 - **A new world for every ball.** The same throw gives the same path, on every device and in any order.
-- **50 steps a second in the air, 200 near anything it can hit.** These numbers are part of the result. Other numbers let a ground ball stop somewhere else, so changing them needs a new engine version.
+- **50 steps a second in the air, 200 near anything it can hit, 1,600 right before something that moves.** These numbers are part of the result. Other numbers let a ground ball stop somewhere else, so changing them needs a new engine version.
+- **Things in a fixed order, and poses without the browser's own sine.** A bat that swings at the ball is too fast for `flyBall` and needs a blow of its own.
 - **The bounce and grip of two things are multiplied.** Each number is then right for the ball it was measured with, and another ball only changes its own.
 - **Rapier is handed in, already loaded.** There is one copy, [our own build](../../vendor/rapier/README.md), and this package imports only its types.
 

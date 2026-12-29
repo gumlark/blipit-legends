@@ -1,13 +1,24 @@
 import R from "@dimforge/rapier3d-compat";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { type Ball, flyBall, type Moment, type Place, type Throw } from "./index";
+import {
+  type Ball,
+  flyBall,
+  GROUND,
+  type Moment,
+  type Mover,
+  type Place,
+  type Shape,
+  type Thing,
+  type Throw,
+  wall,
+} from "./index";
 
 const GRAVITY = 9.81;
 const falls = () => ({ x: 0, y: -GRAVITY, z: 0 });
 const hardball: Ball = { radius: 0.0366, mass: 0.145, bounce: 1, grip: 1, pull: falls };
 const hard = { bounce: 0.5, grip: 0.4 };
-const open: Place = { surfaceAt: () => hard, roll: 0, walls: [], room: () => 1000 };
+const open: Place = { surfaceAt: () => hard, roll: 0, things: [] };
 const at = (velocity: Throw["velocity"], more: Partial<Throw> = {}): Throw => ({
   position: { x: 0, y: 1, z: 0 },
   velocity,
@@ -32,7 +43,7 @@ describe("flyBall", () => {
   it("falls as the pull says", () => {
     const last = fly(hardball, at({ x: 10, y: 0, z: 0 }), open, untilTouch).at(-1)!;
     const seconds = Math.sqrt((2 * (1 - hardball.radius)) / GRAVITY);
-    expect(last.touch).toBe("ground");
+    expect(last.touch).toEqual(GROUND);
     expect(Math.abs(last.seconds - seconds)).toBeLessThan(0.025);
     expect(last.position.x).toBeCloseTo(10 * last.seconds, 1);
   });
@@ -115,12 +126,14 @@ describe("flyBall", () => {
 
   describe("at a wall", () => {
     // Going up the page at x = 20, the open side is on the left, where the ball comes from.
-    const walls = [{ from: [20, 30], to: [20, -30], height: 3, surface: hard }] as const;
-    const yard: Place = { ...open, walls, room: (x) => Math.abs(20 - x) };
+    const fence = { id: "fence", kind: "wall" };
+    const things = [wall(fence, { from: [20, 30], to: [20, -30], height: 3, surface: hard })];
+    const yard: Place = { ...open, things };
 
     it("comes back, without going into it", () => {
       const moments = fly(hardball, at({ x: 45, y: 2, z: 0 }), yard, ({ seconds }) => seconds > 1);
-      const hit = moments.find(({ touch }) => touch === "wall")!;
+      const hit = moments.find(({ touch }) => touch)!;
+      expect(hit.touch).toEqual(fence);
       expect(hit.position.x).toBeCloseTo(20 - hardball.radius, 0);
       expect(hit.velocity.x).toBeLessThan(-10);
       expect(Math.max(...moments.map(({ position }) => position.x))).toBeLessThan(20);
@@ -146,23 +159,117 @@ describe("flyBall", () => {
       ] as const) {
         // A wall 20 m from the start, crossed at a right angle.
         const [nx, nz] = [uz, -ux];
-        const wall = {
+        const across = wall(fence, {
           from: [-nx * 20 - ux * 30, -nz * 20 - uz * 30],
           to: [-nx * 20 + ux * 30, -nz * 20 + uz * 30],
           height: 3,
           surface: hard,
-        } as const;
+        });
         const far = ({ x, z }: Moment["position"]) => -(x * nx + z * nz);
-        const room = (x: number, z: number) => Math.abs(20 - far({ x, y: 0, z }));
         const moments = fly(
           hardball,
           at({ x: -nx * 40, y: 2, z: -nz * 40 }),
-          { ...open, walls: [wall], room },
+          { ...open, things: [across] },
           ({ seconds }) => seconds > 1,
         );
         const reach = Math.max(...moments.map(({ position }) => far(position)));
         expect(reach, `${ux}, ${uz}`).toBeGreaterThan(19);
         expect(reach, `${ux}, ${uz}`).toBeLessThan(20);
+      }
+    });
+  });
+
+  describe("at other shapes", () => {
+    const post = (shape: Shape): Thing => ({
+      id: "post",
+      kind: "post",
+      pose: { position: { x: 10, y: 1, z: 0 } },
+      parts: [{ shape, surface: hard }],
+    });
+    const corners = [-0.2, 0.2].flatMap((x) =>
+      [-0.5, 0.5].flatMap((y) => [-0.2, 0.2].map((z) => ({ x, y, z }))),
+    );
+    it.each<[string, Shape]>([
+      ["a box", { kind: "box", half: { x: 0.2, y: 0.5, z: 0.2 } }],
+      ["a ball", { kind: "ball", radius: 0.2 }],
+      [
+        "an upright capsule",
+        { kind: "capsule", from: { x: 0, y: -1, z: 0 }, to: { x: 0, y: 1, z: 0 }, radius: 0.2 },
+      ],
+      [
+        "a lying capsule",
+        { kind: "capsule", from: { x: 0, y: 0, z: 1 }, to: { x: 0, y: 0, z: -1 }, radius: 0.2 },
+      ],
+      ["a hull", { kind: "hull", points: corners }],
+    ])("comes back off %s", (_, shape) => {
+      const straight = { ...hardball, pull: () => ({ x: 0, y: 0, z: 0 }) };
+      const hit = fly(
+        straight,
+        at({ x: 40, y: 0, z: 0 }),
+        { ...open, things: [post(shape)] },
+        untilTouch,
+      ).at(-1)!;
+      expect(hit.touch).toEqual({ id: "post", kind: "post" });
+      expect(hit.position.x).toBeLessThan(9.8);
+      expect(hit.position.x).toBeGreaterThan(9.3);
+      expect(hit.velocity.x).toBeCloseTo(-20, 0);
+    });
+
+    it("refuses a hull without a volume", () => {
+      const flatHull = post({ kind: "hull", points: [{ x: 0, y: 0, z: 0 }] });
+      expect(() =>
+        fly(hardball, at({ x: 40, y: 2, z: 0 }), { ...open, things: [flatHull] }),
+      ).toThrow("hull");
+    });
+
+    it("gets the speed of something that comes toward it", () => {
+      const paddle: Mover = {
+        id: "paddle",
+        kind: "paddle",
+        parts: [{ shape: { kind: "box", half: { x: 0.05, y: 0.5, z: 0.5 } }, surface: hard }],
+        poseAt: (seconds) => ({
+          position: { x: 10 - 10 * seconds, y: 1, z: 0 },
+          turn: { x: 0, y: 0, z: 0, w: 1 },
+        }),
+      };
+      const straight = { ...hardball, pull: () => ({ x: 0, y: 0, z: 0 }) };
+      let hit: Moment | undefined;
+      flyBall(
+        R,
+        straight,
+        at({ x: 40, y: 0, z: 0 }),
+        open,
+        (moment) => {
+          if (moment.touch) hit = structuredClone(moment);
+          return moment.touch !== null;
+        },
+        [paddle],
+      );
+      expect(hit!.touch).toEqual({ id: "paddle", kind: "paddle" });
+      expect(hit!.velocity.x).toBeCloseTo(-10 - 0.5 * 50, 0);
+    });
+
+    it("is never let through by something fast and thin, whenever they meet", () => {
+      for (let i = 0; i < 40; i++) {
+        const plate: Mover = {
+          id: "plate",
+          kind: "plate",
+          parts: [{ shape: { kind: "box", half: { x: 0.03, y: 1, z: 1 } }, surface: hard }],
+          poseAt: (seconds) => ({ position: { x: 10 + i / 50 - 20 * seconds, y: 1, z: 0 } }),
+        };
+        const touched: boolean[] = [];
+        flyBall(
+          R,
+          hardball,
+          at({ x: 45, y: 1, z: 0 }),
+          open,
+          ({ touch, seconds }) => {
+            if (touch?.id === "plate") touched.push(true);
+            return seconds > 0.25;
+          },
+          [plate],
+        );
+        expect(touched.length, `${i}`).toBeGreaterThan(0);
       }
     });
   });
