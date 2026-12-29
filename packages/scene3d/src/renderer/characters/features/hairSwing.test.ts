@@ -101,6 +101,25 @@ describe("hair that swings", () => {
     expect(placeOf(swing.skeleton.bones[TIP]).distanceTo(new Vector3(4 + end[0], end[1], 2 + end[2]))).toBeLessThan(1e-6); // prettier-ignore
   });
 
+  it("goes on from where it hung still, without a jump, once somebody is close enough", () => {
+    walkTo(0, 0);
+    // Beyond that distance nobody asks it to swing, and it goes along with the head.
+    person.position.z = 6.5 * 5;
+    pose("run", 5);
+    let before = tip();
+    const still = before.clone();
+    for (let picture = 0; picture < 60; picture++) {
+      const time = 5 + picture / 60;
+      person.position.z = 6.5 * time;
+      pose("run", 5);
+      swing.update({ time, pace: 6.5 }, picture === 0);
+      const now = tip();
+      expect(now.distanceTo(before)).toBeLessThan(picture === 0 ? 1e-6 : 0.012);
+      before = now;
+    }
+    expect(before.z).toBeLessThan(still.z - 0.01);
+  });
+
   it("shares every corner out between its nearest links", () => {
     for (const [chain, down] of [
       [0, 0],

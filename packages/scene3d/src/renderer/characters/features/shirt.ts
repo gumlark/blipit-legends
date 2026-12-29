@@ -26,9 +26,7 @@ interface Spot {
   bones: number[];
   weights: number[];
 }
-const felt = new Vector3();
-const spotAt = new Vector3();
-const spotOut = new Vector3();
+const now = new Matrix4();
 const DEGREES = 180 / Math.PI;
 
 /** The shirt of one person, for hair to lie on: in the pose it was made in, and in any other. */
@@ -90,24 +88,44 @@ export class Shirt {
     return outward(around, y, this.fallAt(around, y) + out);
   }
 
-  /** Call once the body has its pose. */
+  /** Call once the body has its pose. Both hair and a beard do so in every picture. */
   pose(): void {
-    const { body } = this;
+    const { body, matrices, posed } = this;
     if (!body) return;
+    let moved = false;
     for (const bone of this.bones) {
       body.bones[bone].updateWorldMatrix(true, false);
-      this.matrices[bone].multiplyMatrices(body.bones[bone].matrixWorld, body.boneInverses[bone]);
+      now.multiplyMatrices(body.bones[bone].matrixWorld, body.boneInverses[bone]);
+      if (matrices[bone].equals(now)) continue;
+      matrices[bone].copy(now);
+      moved = true;
     }
+    if (!moved) return;
+    // Written out, because this is asked of every shirt with long hair on it, sixty times a second.
     this.spots.forEach(({ rest, normal, bones, weights }, i) => {
-      spotAt.set(0, 0, 0);
-      spotOut.set(0, 0, 0);
+      let [x, y, z, nx, ny, nz] = [0, 0, 0, 0, 0, 0];
       for (let k = 0; k < bones.length; k++) {
-        const matrix = this.matrices[bones[k]];
-        spotAt.addScaledVector(felt.copy(rest).applyMatrix4(matrix), weights[k]);
-        spotOut.addScaledVector(felt.copy(normal).transformDirection(matrix), weights[k]);
+        const e = matrices[bones[k]].elements;
+        const weight = weights[k];
+        x += weight * (e[0] * rest.x + e[4] * rest.y + e[8] * rest.z + e[12]);
+        y += weight * (e[1] * rest.x + e[5] * rest.y + e[9] * rest.z + e[13]);
+        z += weight * (e[2] * rest.x + e[6] * rest.y + e[10] * rest.z + e[14]);
+        const ox = e[0] * normal.x + e[4] * normal.y + e[8] * normal.z;
+        const oy = e[1] * normal.x + e[5] * normal.y + e[9] * normal.z;
+        const oz = e[2] * normal.x + e[6] * normal.y + e[10] * normal.z;
+        const share = weight / (Math.sqrt(ox * ox + oy * oy + oz * oz) || 1);
+        nx += share * ox;
+        ny += share * oy;
+        nz += share * oz;
       }
-      spotAt.toArray(this.posed, i * 6);
-      spotOut.normalize().toArray(this.posed, i * 6 + 3);
+      const long = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      const at = i * 6;
+      posed[at] = x;
+      posed[at + 1] = y;
+      posed[at + 2] = z;
+      posed[at + 3] = nx / long;
+      posed[at + 4] = ny / long;
+      posed[at + 5] = nz / long;
     });
   }
 
