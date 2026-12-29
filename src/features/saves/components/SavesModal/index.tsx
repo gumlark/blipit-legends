@@ -53,7 +53,8 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
   const handleClose = close;
 
   const handleClick = (e: React.MouseEvent<HTMLDialogElement>) => {
-    if (!ref.current?.open) return;
+    // A key press on a button inside counts as a click at 0,0. Only the window itself has a backdrop.
+    if (!ref.current?.open || e.target !== ref.current) return;
     const rect = ref.current?.getBoundingClientRect();
     if (!rect) return;
     const outside =

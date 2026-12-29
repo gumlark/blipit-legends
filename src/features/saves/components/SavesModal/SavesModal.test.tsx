@@ -443,6 +443,20 @@ describe("SavesModal", () => {
     expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
   });
 
+  it("stays open when a button inside is pressed with the keyboard, and closes beside it", async () => {
+    const { container } = renderModal({ gameStarted: true });
+    await openPanel();
+    const dialog = container.querySelector('[data-testid="saves-modal"]') as HTMLDialogElement;
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 300, 300));
+    // Browsers report a key press on a button as a click at 0,0.
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("save-game-button"), { clientX: 0, clientY: 0 });
+    });
+    expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
+    fireEvent.click(dialog, { clientX: 5, clientY: 5 });
+    expect(HTMLDialogElement.prototype.close).toHaveBeenCalledOnce();
+  });
+
   it("hides 'Save current game' when gameStarted is false (passive load-saves entry)", async () => {
     renderModal({ gameStarted: false });
     await openPanel();
