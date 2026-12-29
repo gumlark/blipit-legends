@@ -81,10 +81,11 @@ async function main() {
   async function open(mode: string, lost: (error: unknown) => void) {
     if (mode === "gpu" && (!isSecureContext || !("gpu" in navigator)))
       throw Error("WebGPU unavailable in this context");
-    const { initialize, sewnBall } = await import("./gpu");
+    const { initialize, sewnBall, contactNodes } = await import("./gpu");
     const { renderer, backend, adapter, capture } = await initialize(mode, lost);
     try {
-      return surface(renderer, backend, createScene(fixture, assets, capture, sewnBall), adapter);
+      const scene = createScene(fixture, assets, capture, { ball: sewnBall, contact: contactNodes });
+      return surface(renderer, backend, scene, adapter);
     } catch (error) {
       void renderer.dispose().catch(console.warn);
       throw error;

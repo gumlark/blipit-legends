@@ -49,7 +49,8 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
    The shared park lights fit one PCF shadow camera to the field. Low uses 1024, medium and
    high 2048, ultra 4096 pixels per side. Low trades two night banks for extra ambient light.
    This selector only changes lighting. Actors remain at medium quality. Inspect the ground
-   patches clipped separately to the top of the bag. Each renderer
+   patches clipped separately to the top of the bag. The field uses the game contact layer.
+   Compare the signed UV disc and quadratic fade over the ground and bag. Each renderer
    owns its geometry, skinning buffers, camera, light probes and shadow targets. A fixed overhead card crosses the key light at the bounce. Check both sides of the
    shadow edge. Inspect shoe and bag overlap, glove and ball separation, double shadows, floating
    feet, fabric detail, helmet highlights and ball contrast on grass and clay.
