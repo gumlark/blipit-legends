@@ -59,7 +59,7 @@ describe("the physics of the picture", () => {
         super.free();
       }
     }
-    physics = new PicturePhysics();
+    physics = new PicturePhysics(Infinity);
     physics.use({ ...RAPIER, World });
   });
   afterEach(() => {
@@ -144,7 +144,8 @@ describe("the physics of the picture", () => {
           if (k < 3) continue;
           const above = over.clone().sub(ends[c * 4 + k - 3]);
           const rest = b.clone().sub(a).angleTo(d.clone().sub(b));
-          sharpest = Math.max(sharpest, runs.angleTo(above) - rest);
+          // Right after a jump in time it doesn't move by physics yet.
+          if (i > 4 && i < 330) sharpest = Math.max(sharpest, runs.angleTo(above) - rest);
         }
       });
     }
@@ -176,7 +177,7 @@ describe("the physics of the picture", () => {
     for (let i = 0; i < 30; i++) show(i / 60, ...people);
     // One at the start, one for each of them to settle in, and the one they share.
     expect(made - freed).toBe(1);
-    const alone = new PicturePhysics();
+    const alone = new PicturePhysics(Infinity);
     alone.use(RAPIER);
     const other = new Person(alone);
     for (let i = 0; i < 30; i++) {
@@ -246,8 +247,40 @@ describe("the physics of the picture", () => {
     physics.dispose();
   });
 
+  it("lets go of somebody on a device that is too slow, without a jump", () => {
+    const slow = new PicturePhysics(1);
+    slow.use(RAPIER);
+    let clock = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (clock += 2));
+    const people = [new Person(slow), new Person(slow)];
+    let before: Vector3[] = [];
+    for (let i = 0; i < 240; i++) {
+      people.forEach(({ object, swing }) => {
+        object.position.z = i / 12;
+        swing.update({ time: i / 60, pace: 5 });
+      });
+      slow.move(i / 60);
+      const now = people.map((person) => person.tip());
+      if (i > 4) now.forEach((at, k) => expect(at.distanceTo(before[k])).toBeLessThan(0.03));
+      before = now;
+    }
+    expect(slow.ready).toBe(true);
+    expect(people.map(({ swing }) => slow.hasRoom(swing))).toEqual([false, false]);
+  });
+
+  it("settles one at a time after a cut", () => {
+    const people = [0, 1, 2].map(() => new Person(physics));
+    show(0, ...people);
+    const start = made;
+    for (let i = 1; i < 4; i++) {
+      show(i / 60, ...people);
+      // And the world that they share from the third picture on.
+      expect(made - start).toBe(i + (i > 1 ? 1 : 0));
+    }
+  });
+
   it("does as before until Rapier is here", async () => {
-    const late = new PicturePhysics();
+    const late = new PicturePhysics(Infinity);
     const person = new Person(late);
     const plain = new Person(late);
     const step = (i: number) => {

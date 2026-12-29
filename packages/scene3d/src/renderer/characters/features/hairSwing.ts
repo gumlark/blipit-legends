@@ -145,8 +145,8 @@ const NOWHERE = new Vector3();
 let skull: Float32Array[] | null = null;
 /** Metres by which hair could get further than it is long, with a shirt that bulges. */
 const FURTHER = 0.1;
-/** Metres a second. Whoever goes slower has hair that hangs down when he is first seen. */
-const STROLLS = 0.5;
+/** Seconds after a cut in which nobody notices a jump. */
+const UNSEEN = 0.1;
 /** Metres between the places that carry hair. They are round, and three times as large. */
 const SPOTS_APART = 0.05;
 
@@ -178,6 +178,10 @@ export class HairSwing implements Mover {
   private readonly behind = new Vector3();
   /** The air, in metres a second. It only blows while hair settles on somebody who runs. */
   private readonly wind = new Vector3();
+  /** How fast the head goes, in metres a second. */
+  private readonly goes = new Vector3();
+  /** Seconds since it started anew. */
+  private sinceCut = Infinity;
   /** Nothing is known yet about how fast the head goes. */
   private fresh = true;
   /** It hung still and goes on from there, instead of starting anew. */
@@ -198,6 +202,8 @@ export class HairSwing implements Mover {
   private readonly cloth: Record<"last" | "posed" | "now", Float64Array>;
   /** Whether it was where physics left it, a picture ago. */
   private followed = false;
+  /** Physics has let go of it, and it goes on from there. */
+  private takesUp = false;
 
   constructor(
     given: Chains | null,
@@ -267,7 +273,7 @@ export class HairSwing implements Mover {
   update(carry: BatCarry, gradually = false): boolean {
     if (this.chains.length === 0) return false;
     this.let = null;
-    const { last, posed } = this;
+    const { last, posed, goes } = this;
     this.object.updateWorldMatrix(true, false);
     this.head.updateWorldMatrix(true, false);
     this.shirt?.pose();
@@ -277,15 +283,40 @@ export class HairSwing implements Mover {
     const passed = sinceLast(this.time, carry);
     this.time = carry.time;
     this.passed = passed;
+    if (passed > 0) goes.subVectors(posed.at, last.at).divideScalar(passed);
     const anew = passed > GAP || posed.at.distanceTo(last.at) > JUMP;
-    if (this.physics?.ready && this.follow(this.physics, anew, gradually)) return false;
+    const physics = this.physics?.ready ? this.physics : null;
+    this.spec.size = this.size.y;
+    this.shirt?.placesOf(this.reaches, this.cloth.posed);
+    if (physics && this.followed && !anew && !gradually) {
+      if (passed > 0) physics.ask(this);
+      return false;
+    }
     // What physics let go of starts anew without it.
-    this.moveAlone(passed, anew || this.followed, gradually);
-    this.followed = false;
+    const goesOn = gradually || (this.takesUp && !anew);
+    this.takesUp = false;
+    this.moveAlone(passed, anew || this.followed, goesOn);
     last.at.copy(posed.at);
     last.turn.copy(posed.turn);
+    this.cloth.last.set(this.cloth.posed);
+    if (goesOn) this.sinceCut = Infinity;
+    else this.sinceCut = anew ? 0 : this.sinceCut + passed;
+    this.followed = physics !== null && !this.fresh && this.handOver(physics);
     this.pose();
     return this.moves(NOWHERE);
+  }
+
+  /** Once it is known how fast the head goes, physics takes over. Says whether it did. */
+  private handOver(physics: PicturePhysics): boolean {
+    if (!physics.hasRoom(this)) return false;
+    // After that long everybody would see it jump, so it goes on from where it is.
+    if (this.sinceCut > UNSEEN) return true;
+    if (!physics.free) return false;
+    const goes = new Vector3().copy(this.goes);
+    const settled = physics.settle(this, physics.airAt(this.time!, this.wind).sub(goes));
+    this.wind.set(0, 0, 0);
+    for (const { speed } of this.links) speed.copy(goes);
+    return settled;
   }
 
   private moves(along: Vector3): boolean {
@@ -316,7 +347,7 @@ export class HairSwing implements Mover {
       this.takenUp = false;
     } else if (passed > 0 && this.fresh) {
       // A picture that opens on somebody who runs already shows hair that is blown back already.
-      this.wind.copy(last.at).sub(posed.at).divideScalar(passed);
+      this.wind.copy(this.goes).negate();
       now.at.copy(posed.at);
       now.turn.copy(posed.turn);
       for (const { links } of this.chains)
@@ -356,43 +387,6 @@ export class HairSwing implements Mover {
     this.let = share === 1 ? "hangs" : { from, at: time };
   }
 
-  /**
-   * Has physics move it on, together with everybody else's hair, or starts anew in it. Says whether
-   * there is any.
-   */
-  private follow(physics: PicturePhysics, anew: boolean, gradually: boolean): boolean {
-    const { last, now, posed, cloth, links, passed } = this;
-    const seen = gradually || (!this.followed && !anew);
-    this.spec.size = this.size.y;
-    this.shirt?.placesOf(this.reaches, cloth.posed);
-    if (!seen && !anew && !this.fresh) {
-      if (passed > 0) physics.ask(this);
-      return true;
-    }
-    if (!seen && !anew && passed === 0) return true;
-    const first = seen || anew;
-    // How fast the head goes, which only the second picture tells.
-    const goes = first ? NOWHERE : new Vector3().subVectors(posed.at, last.at).divideScalar(passed);
-    now.at.copy(posed.at);
-    now.turn.copy(posed.turn);
-    if (anew && !seen) this.holdOut();
-    else this.takeUp();
-    for (const { at } of links) this.shirt?.push(at, this.off, NOWHERE);
-    // From here on it is as if nothing had moved until now.
-    this.arrive();
-    // Hair that nobody saw fall is where the air it runs into has blown it.
-    const falls = first ? !seen : !this.takenUp && goes.length() > STROLLS;
-    if (falls && !physics.settle(this, physics.airAt(this.time!, this.wind).sub(goes)))
-      return false;
-    this.wind.set(0, 0, 0);
-    for (const { speed } of links) speed.copy(goes);
-    this.fresh = first;
-    this.takenUp = seen;
-    this.followed = true;
-    this.pose();
-    return true;
-  }
-
   /** This picture is the last one from now on. */
   private arrive(): void {
     const { last, posed, cloth } = this;
@@ -425,29 +419,16 @@ export class HairSwing implements Mover {
     return this.moves(goes);
   }
 
+  leave(): void {
+    this.followed = false;
+    this.takesUp = true;
+  }
+
   giveUp(): void {
     this.moveAlone(Infinity, true, false);
     this.followed = false;
     this.arrive();
     this.pose();
-  }
-
-  /** Holds every chain out from the head just as far as it takes to clear the shirt. */
-  private holdOut(): void {
-    for (const { root, links, away } of this.chains) {
-      sideways.set(away.z, 0, -away.x).negate();
-      for (let degrees = 0; degrees <= 90; degrees += 15) {
-        turn.setFromAxisAngle(sideways, (degrees * Math.PI) / 180);
-        let clear = true;
-        for (const { rest, at, speed } of links) {
-          this.place(at.copy(rest).sub(root).applyQuaternion(turn).add(root), at);
-          this.shirt?.push(point.copy(at), this.off, NOWHERE);
-          clear &&= point.distanceTo(at) < 1e-4;
-          speed.set(0, 0, 0);
-        }
-        if (clear) break;
-      }
-    }
   }
 
   private place(rest: Vector3, out: Vector3): Vector3 {

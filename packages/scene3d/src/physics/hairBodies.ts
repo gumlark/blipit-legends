@@ -47,8 +47,8 @@ const BENDS = 0.42;
  * between them, and are deep enough that whatever hits them hard comes out again.
  */
 const SPOT = 0.075;
-/** Metres above the cloth at which hair lies, or the hairs on its underside would be in it. */
-const PILED = 0.007;
+/** Metres above the cloth at which hair lies, or a collar would show through the hairs under it. */
+const PILED = 0.017;
 /** How head and shirt grip it. Any more, and a turn leaves it around the neck for good. */
 const GRIP = 0.02;
 /** Share of its turning that a link loses in a second, to the hairs beside it. */

@@ -8,7 +8,15 @@ import { newWorld, type Rapier, STEP, stepsIn } from "./rapier";
 const LOW_DOWN = 0.7;
 const MPH = 0.44704;
 /** Hair that nobody saw fall falls in these steps, and comes to rest sooner than it would. */
-const SETTLING = { steps: 12, seconds: 1 / 20, calm: 8 };
+const SETTLING = { steps: 6, seconds: 1 / 20, calm: 8, solved: 4 };
+/** Milliseconds that all of it may take for a picture. A slow device has fewer people in it. */
+const BUDGET = 3;
+/** How far it may go over that before somebody has to leave. */
+const PATIENCE = 1.3;
+/** What a link takes for a picture on a phone, until it is known for this one. */
+const USUAL = 0.04;
+/** How much one picture counts, so that a single slow one sends nobody away. */
+const COUNTS = 0.04;
 
 /** A lock that nobody ever sees. */
 const PRACTICE: HairSpec = {
@@ -23,6 +31,9 @@ const PRACTICE: HairSpec = {
   size: 1,
 };
 
+const linksOf = ({ spec }: Mover): number =>
+  spec.strands.reduce((sum, { ends }) => sum + ends.length, 0);
+
 /** Somebody's hair, on its way from the last picture to this one. */
 export interface Mover {
   readonly spec: HairSpec;
@@ -34,7 +45,9 @@ export interface Mover {
   aim(bodies: HairBodies, share: number): void;
   /** Draws it where it is now, and says whether it still moves. */
   show(bodies: HairBodies): boolean;
-  /** Goes on without any of this. */
+  /** Goes on without any of this, from where it is. */
+  leave(): void;
+  /** Starts anew without any of this, for the picture that is about to be drawn. */
   giveUp(): void;
 }
 
@@ -60,10 +73,26 @@ export class PicturePhysics {
    */
   private readonly crowds: (Crowd | undefined)[] = [];
   private moment = NaN;
+  /** Milliseconds that a link takes for a picture. */
+  private each = USUAL;
   private pass = 0;
+
+  /** Whether nobody has settled for this picture yet. That takes a while, so it is one at a time. */
+  free = true;
+
+  constructor(private readonly budget = BUDGET) {}
 
   get ready(): boolean {
     return this.rapier !== null && !this.broken;
+  }
+
+  /** Whether this device is quick enough for one more. */
+  hasRoom(mover: Mover): boolean {
+    if (this.crowds.some((crowd) => crowd?.members.has(mover))) return true;
+    let links = linksOf(mover);
+    for (const crowd of this.crowds)
+      for (const other of crowd?.members.keys() ?? []) links += linksOf(other);
+    return links * this.each <= this.budget;
   }
 
   /**
@@ -102,14 +131,17 @@ export class PicturePhysics {
   }
 
   /**
-   * Lets hair that nobody has seen yet fall to where it hangs, in air of that speed. It does so in
-   * a world of its own, or everybody else's would move on too. Says whether that worked.
+   * Lets hair that was only just seen for the first time go to where it hangs, in air of that
+   * speed. It does so in a world of its own, or everybody else's would move on too. Says whether
+   * that worked.
    */
   settle(mover: Mover, air: Vector3): boolean {
+    this.free = false;
     try {
       const world = newWorld(this.rapier!);
       const bodies = new HairBodies(this.rapier!, world, mover.spec);
       mover.put(bodies);
+      world.numSolverIterations = SETTLING.solved;
       world.timestep = SETTLING.seconds;
       for (let step = 0; step < SETTLING.steps; step++) {
         bodies.blow(air, SETTLING.seconds, SETTLING.calm);
@@ -129,18 +161,32 @@ export class PicturePhysics {
    * Says whether anything still moves.
    */
   move(time: number): boolean {
+    this.free = true;
     this.pass = time === this.moment ? this.pass + 1 : 0;
     this.moment = time;
     const { asked } = this;
     if (!this.ready || (asked.size === 0 && !this.crowds[this.pass])) return this.none();
     try {
+      const links = [...asked].reduce((sum, mover) => sum + linksOf(mover), 0);
+      const from = performance.now();
       const moving = this.moveOn(time);
+      if (links > 0) this.weigh(performance.now() - from, links);
       asked.clear();
       return moving;
     } catch (error) {
       this.fail(error);
       return this.none();
     }
+  }
+
+  /** Sends the last one who asked away if all of it takes too long, picture after picture. */
+  private weigh(took: number, links: number): void {
+    const each = Math.min(took, this.budget * 4) / links;
+    this.each += (each - this.each) * COUNTS;
+    if (this.each * links <= this.budget * PATIENCE) return;
+    const last = [...this.asked].pop()!;
+    this.leave(last);
+    last.leave();
   }
 
   private none(): boolean {

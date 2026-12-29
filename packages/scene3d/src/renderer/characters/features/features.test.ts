@@ -42,7 +42,7 @@ import { needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./face
 import { atOnce } from "./growing";
 import { growHair, type HairJob, type HairPiece } from "./hair";
 import { PULLS } from "./hairdresser";
-import { FALLS } from "./hairFall";
+import { FALLS, keepOut } from "./hairFall";
 import { HAIR_BONES, HairSwing } from "./hairSwing";
 import { LENDERS } from "./lentHead";
 import { PaintedFaces } from "./paintedFaces";
@@ -289,7 +289,7 @@ describe("hair", () => {
     "stays out of the shirt by physics in %s, far from the middle of the park",
     async (motion) => {
       await RAPIER.init();
-      const physics = new PicturePhysics();
+      const physics = new PicturePhysics(Infinity);
       physics.use(RAPIER);
       const rig = new CharacterRig();
       const person = new Group().add(rig.root);
@@ -322,7 +322,7 @@ describe("hair", () => {
   it("comes back from around the neck after a turn there and back", async () => {
     await RAPIER.init();
     for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
-      const physics = new PicturePhysics();
+      const physics = new PicturePhysics(Infinity);
       physics.use(RAPIER);
       const rig = new CharacterRig();
       const person = new Group().add(rig.root);
@@ -338,13 +338,63 @@ describe("hair", () => {
       };
       let before: Vector3[] = [];
       for (let i = 0; i < 360; i++) {
-        const turned = Math.min(1, i / 24) - Math.min(1, Math.max(0, i - 72) / 21);
+        // The first pictures are for settling.
+        const turned =
+          Math.min(1, Math.max(0, i - 10) / 24) - Math.min(1, Math.max(0, i - 82) / 21);
         person.rotation.y = Math.PI * turned;
         swing.update({ time: i / 60, pace: 0 });
         physics.move(i / 60);
-        if (i === 0) before = ends();
+        if (i === 9) before = ends();
       }
       ends().forEach((at, k) => expect(at.distanceTo(before[k])).toBeLessThan(0.02));
+      physics.dispose();
+    }
+  });
+
+  it("flies out in a twirl, stays out of head and shirt, and settles after the stop", async () => {
+    await RAPIER.init();
+    for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
+      const physics = new PicturePhysics(Infinity);
+      physics.use(RAPIER);
+      const rig = new CharacterRig();
+      const person = new Group().add(rig.root);
+      const back = new Shirt(shirtOf({}), rig.skeleton);
+      const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+      const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
+      rig.apply(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON));
+      const bones = swing.skeleton.bones.slice(HAIR_BONES.length);
+      const head = rig.skeleton.getBoneByName("head")!;
+      const inverse = rig.skeleton.boneInverses[rig.skeleton.bones.indexOf(head)];
+      const tip = () => new Vector3().setFromMatrixPosition(bones.at(-1)!.matrixWorld);
+      let [hung, highest, furthest] = [tip(), -Infinity, 0];
+      for (let i = 0; i < 420; i++) {
+        // Three turns in 1.8 seconds, and then a stop from one picture to the next.
+        person.rotation.y = Math.min(1, Math.max(0, i - 30) / 108) * 6 * Math.PI;
+        person.updateMatrixWorld(true);
+        swing.update({ time: i / 60, pace: 0 });
+        physics.move(i / 60);
+        person.updateMatrixWorld(true);
+        if (i === 29) hung = tip();
+        if (i < 30) continue;
+        highest = Math.max(highest, tip().y);
+        furthest = Math.max(furthest, Math.hypot(tip().x, tip().z));
+        const toRest = head.matrixWorld.clone().multiply(inverse).invert();
+        for (const bone of bones) {
+          const at = new Vector3().setFromMatrixPosition(bone.matrixWorld);
+          const off = at.clone();
+          back.push(off, 0, new Vector3());
+          // It may sink in for a moment as it whips round, but not lie there.
+          expect(off.distanceTo(at)).toBeLessThan(i < 300 ? 0.03 : 0.01);
+          const { x, y, z } = at.applyMatrix4(toRest);
+          const out: [number, number, number] = [x, y, z];
+          keepOut(out);
+          // Below the chin there is room all around the neck.
+          if (y > 1.64) expect(Math.hypot(out[0] - x, out[2] - z)).toBeLessThan(0.01);
+        }
+      }
+      expect(highest).toBeGreaterThan(hung.y + 0.05);
+      expect(furthest).toBeGreaterThan(Math.hypot(hung.x, hung.z) + 0.03);
+      expect(tip().distanceTo(hung)).toBeLessThan(0.03);
       physics.dispose();
     }
   });
