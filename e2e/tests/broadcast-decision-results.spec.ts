@@ -70,7 +70,7 @@ test.describe(
         "Yes, walk them",
         /^Your call: intentional walk\. The batter is on first/,
       ],
-      ["intentional walk", "Skip", /^Your call: pitch to the batter\. The /],
+      ["intentional walk", "Skip", /^Your call: pitch to the batter\. (The batter|The pitch hit)/],
     ];
     for (const [question, answer, told] of ANSWERS)
       test(`${question}, ${answer}: one result, and reading the risks changes nothing`, async ({
@@ -120,6 +120,16 @@ test.describe(
       await expect(decisionPanel(page)).toHaveCount(0, { timeout: 20_000 });
       await waitForResult(page);
       await expect(result(page)).toHaveText(/^Time ran out, so no steal\. The /);
+    });
+
+    test("somebody who watches is told nothing", async ({ page }) => {
+      await noteWhatIsShown(page);
+      await openIn(page, "broadcast");
+      await loadScenario(page, { question: "steal", managerMode: false });
+      await playOn(page, 8);
+      expect(
+        await page.evaluate(() => (window as unknown as { seenByManager: string[] }).seenByManager),
+      ).toEqual([]);
     });
 
     test("the question and its result survive a reload", async ({ page }) => {

@@ -43,7 +43,7 @@ import {
   styleLine,
 } from "./lines";
 import { withNineSpots } from "./lineups";
-import { callOf, resultOf } from "./managerCall";
+import { callOf, isSettled, resultOf } from "./managerCall";
 import { loadGamePhysics, prepareBodies } from "./physics";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
@@ -237,7 +237,7 @@ class Teller {
     const path = launch && battedPath(launch, 0, this.game.setup.weather);
     const whole: Play = { ...play, bunt, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
-    this.followUp(whole);
+    this.followUp(whole, before);
     // A steal or bunt sign can remain on for the next pitch. Nobody has tried it yet.
     const reasons = this.reasons.filter((reason) => !reason.bunt || bunt).map(({ why }) => why);
     this.lines.push(...playLines(whole, before), ...(over.pickoff ? [] : reasons), ...ending);
@@ -248,11 +248,13 @@ class Teller {
     this.happened(...pitchEvents(whole, before, this.view));
   }
 
-  /** Says how the manager's decision turned out. A runner who still has the sign isn't done. */
-  private followUp(play: Play): void {
+  /** Says how the manager's decision turned out, once it has. */
+  private followUp(play: Play, before: State): void {
     const { managerCall, ...view } = this.view;
     if (!managerCall) return;
-    if (managerCall.kind === "steal" && this.game.now.going !== null) return;
+    const signOn = this.game.now.going !== null;
+    const sidesChanged = view.atBat !== before.atBat || view.gameOver;
+    if (!isSettled(managerCall, play, { signOn, sidesChanged })) return;
     const text = resultOf(managerCall, play);
     this.view = { ...view, managerCallResult: { pitchKey: view.pitchKey, text } };
   }
@@ -314,6 +316,10 @@ class Teller {
       ...recordChange(before, e),
       decisionLog: logged ? before.decisionLog : [...before.decisionLog, `${entry}${by}`],
     };
+    // The sign was for the runner who left. Whoever came in never got it, so nothing is tried.
+    const { managerCall, ...withoutCall } = this.view;
+    if (managerCall?.kind === "steal" && managerCall.answer === "yes" && now.going === null)
+      this.view = withoutCall;
     this.lines.push(
       changeLine(e, before, now.teams[e.side].settings.quickHook),
       ...this.afterChange,

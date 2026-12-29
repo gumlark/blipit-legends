@@ -16,10 +16,19 @@ export const callOf = ({ kind, by, value }: EventOf<"decided">): ManagerCall | n
   return { kind, answer: value === "go" || value === "walk" ? "yes" : "no" };
 };
 
+const pickoffResult = {
+  out: "The pitcher picked a runner off.",
+  return: "The pitcher threw to a base first.",
+  advance: "A runner moved up on the pitcher's throw.",
+  excessDisengagement: "A runner moved up because the pitcher threw over too often.",
+};
+
 const pitchResult = ({ call, over }: Play): string => {
   const { ruling, batter, pickoff } = over;
-  if (pickoff) return "The pitcher threw to a base first.";
+  if (pickoff) return pickoffResult[pickoff.result];
   if (ruling.outs.some(({ id }) => id === batter)) return "The batter is out.";
+  if (ruling.batter === "strikeout")
+    return "The batter struck out, but the ball got away and the batter reached base.";
   if (call === "ball")
     return ruling.batter === "walk" ? "The batter walked." : "The pitch was a ball.";
   if (call === "hitBatter") return "The pitch hit the batter.";
@@ -37,14 +46,26 @@ const stealResult = ({ call, over }: Play): string => {
     return steal.safe
       ? "It worked: the runner is safe."
       : "It didn't work: the runner was caught and is out.";
-  if (pickoff)
-    return pickoff.result === "out"
-      ? "It didn't work: the pitcher picked the runner off."
-      : "The runner moved up on the pitcher's throw instead.";
+  if (pickoff?.result === "out") return "It didn't work: the pitcher picked the runner off.";
+  if (pickoff?.result === "return") return "The runner went back to the base.";
+  if (pickoff) return "The runner moved up on the pitcher's throw instead.";
   if (call === "inPlay") return "The batter hit the ball, so it didn't count as a steal.";
   if (call === "foul") return "The ball went foul, so the runner went back.";
   if (away) return "The pitch got away, so it didn't count as a steal.";
   return "It didn't count as a steal.";
+};
+
+/**
+ * Whether this play answers the question. A runner who still has the sign isn't done, and pitching
+ * to a batter turns out well or badly only when the turn at bat ends, or the inning does.
+ */
+export const isSettled = (
+  { kind, answer }: ManagerCall,
+  { over }: Play,
+  { signOn, sidesChanged }: { signOn: boolean; sidesChanged: boolean },
+): boolean => {
+  if (kind === "steal") return !signOn;
+  return answer === "yes" || over.ruling.batter !== null || sidesChanged;
 };
 
 export const resultOf = ({ kind, answer }: ManagerCall, play: Play): string => {
@@ -58,5 +79,6 @@ export const resultOf = ({ kind, answer }: ManagerCall, play: Play): string => {
     answer === "late"
       ? "Time ran out, so your pitcher faced the batter."
       : "Your call: pitch to the batter.";
-  return `${told} ${pitchResult(play)}`;
+  const ended = play.over.ruling.batter === null ? " That ended the inning." : "";
+  return `${told} ${pitchResult(play)}${ended}`;
 };
