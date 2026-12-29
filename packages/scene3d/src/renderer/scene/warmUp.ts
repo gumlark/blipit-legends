@@ -47,3 +47,25 @@ export const warmUp = async (
     since = performance.now();
   }
 };
+
+/** A driver that never answers must not keep the game from opening. */
+const LONGEST_WAIT_MS = 20_000;
+
+/** Waits for the graphics card to finish what it was given, without blocking the page. */
+export const graphicsDone = async (renderer: WebGLRenderer, signal: AbortSignal): Promise<void> => {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  // Nothing to wait for once the graphics are gone.
+  if (!fence) return;
+  gl.flush();
+  const start = performance.now();
+  try {
+    while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
+      if (performance.now() - start > LONGEST_WAIT_MS) return;
+      await nextTask();
+      signal.throwIfAborted();
+    }
+  } finally {
+    gl.deleteSync(fence);
+  }
+};

@@ -74,19 +74,6 @@ export const StatValue = styled.div`
 
 // ── PlayerStatsPanel (index.tsx) styled-components ─────────────────────────
 
-export const PanelHeadingRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  text-transform: uppercase;
-  letter-spacing: ${({ theme }) => theme.letterSpacing.widest};
-  color: ${({ theme }) => theme.colors.textSubdued};
-  margin-bottom: ${({ theme }) => theme.spacing.s6};
-  padding-bottom: ${({ theme }) => theme.spacing.xs};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.borderLog};
-`;
-
 export const PanelToggle = styled.button`
   background: none;
   border: none;

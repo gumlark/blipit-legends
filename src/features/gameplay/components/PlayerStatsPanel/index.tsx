@@ -16,13 +16,13 @@ import {
 import { errorsLine } from "@shared/utils/stats/errorsLine";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
+import { DetailHeading, SectionHeadingRow } from "../Game/detailHeadings";
 import { SrOnly } from "../LineScore/styles";
 import PlayerDetails, { type BatterStat } from "./PlayerDetails";
 import {
   AtBat,
   ErrorsNote,
   ModeToggle,
-  PanelHeadingRow,
   PanelToggle,
   StatsScroll,
   StatsTable,
@@ -268,8 +268,8 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
 
   return (
     <div data-testid="player-stats-panel">
-      <PanelHeadingRow>
-        <span>Batting Stats</span>
+      <SectionHeadingRow>
+        <DetailHeading>Batting Stats</DetailHeading>
         <span>
           <ModeToggle
             $active={statsMode === "game"}
@@ -297,7 +297,7 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
             {collapsed ? "▶ show" : "▼ hide"}
           </PanelToggle>
         </span>
-      </PanelHeadingRow>
+      </SectionHeadingRow>
       {!collapsed && (
         <>
           <StatsScroll role="region" aria-label="Batting statistics">

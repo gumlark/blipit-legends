@@ -87,7 +87,10 @@ const watchGame = async (page: Page, busy = false): Promise<void> => {
           await until(() => find("field-view") && find("manager-decision-panel"));
         }
         const waiting = find("manager-decision-panel");
-        const buttons = [...(waiting?.querySelectorAll("button") ?? [])];
+        // The button that explains the risks answers nothing.
+        const buttons = [
+          ...(waiting?.querySelectorAll("button:not([aria-expanded])") ?? []),
+        ] as HTMLButtonElement[];
         if (!buttons.length) return report("a decision went away before it was answered");
         asked = waiting;
         const chosen = buttons[watched.decisions.length % buttons.length];

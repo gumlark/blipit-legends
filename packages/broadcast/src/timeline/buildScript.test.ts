@@ -90,8 +90,9 @@ describe("buildPlayScript over complete games", () => {
       for (const cue of script.cues) {
         if (cue.t >= script.revealAt) continue;
         if (cue.kind === "booth") expect(["result", "aftermath", "final"]).not.toContain(cue.beat);
+        // A cheer, a groan or a boo would give the play away. The stretch comes between innings.
         if (cue.kind === "crowd")
-          expect(["anticipate", "cheer", "gasp", "stretch"]).toContain(cue.reaction);
+          expect(["anticipate", "gasp", "stretch"], label(script)).toContain(cue.reaction);
       }
     }
   });

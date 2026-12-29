@@ -1,5 +1,17 @@
+import Fold from "@shared/components/Fold";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
+
+import { detailLabel } from "../Game/detailHeadings";
+
+export const CrewFold = styled(Fold)`
+  && > summary {
+    ${detailLabel}
+    min-height: 44px;
+    box-sizing: border-box;
+    border-bottom: 1px solid ${({ theme }) => theme.colors.borderLog};
+  }
+`;
 
 export const List = styled.dl`
   display: grid;

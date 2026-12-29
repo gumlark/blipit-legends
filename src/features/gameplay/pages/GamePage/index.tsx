@@ -10,6 +10,7 @@ import { useTellNoGame } from "@feat/gameplay/hooks/useTellGameMoment";
 import { continueLeagueGameFromSave, lastLeagueGameId } from "@feat/leagues/storage/keptLeagueGame";
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
+import { useConfirmation } from "@shared/components/ConfirmWindow/useConfirmation";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import { Navigate, useLocation, useNavigate, useOutletContext } from "react-router";
@@ -20,6 +21,9 @@ import type {
   GameLocationState,
   SaveRecord,
 } from "@storage/types";
+
+const position = ({ inning, pitch }: { inning: number; pitch: number }) =>
+  `inning ${inning} after ${pitch} ${pitch === 1 ? "pitch" : "pitches"}`;
 
 const GamePage: React.FunctionComponent = () => {
   const ctx = useOutletContext<AppShellOutletContext>();
@@ -45,6 +49,7 @@ const GamePage: React.FunctionComponent = () => {
   );
   const [retry, setRetry] = React.useState<(() => void) | null>(null);
   const lookupRef = React.useRef<AbortController | null>(null);
+  const { ask, confirmation } = useConfirmation();
 
   const openSave = React.useCallback(
     (save: SaveRecord, loadHere: () => void, onDeclined: () => void) => {
@@ -56,7 +61,21 @@ const GamePage: React.FunctionComponent = () => {
         return;
       }
       const { signal } = (lookupRef.current = new AbortController());
-      continueLeagueGameFromSave(save, signal).then(
+      continueLeagueGameFromSave(save, {
+        signal,
+        confirmRewind: (current, saved) =>
+          ask(
+            {
+              title: "Load an earlier save?",
+              message:
+                `This league game is in ${position(current)}. ` +
+                `Loading this save takes it back to ${position(saved)}. ` +
+                "You’ll lose the plays since then.",
+              confirmLabel: "Load earlier save",
+            },
+            signal,
+          ),
+      }).then(
         (found) => {
           if (signal.aborted) return;
           if (found.status === "continued") setLeagueGameId(found.seasonGameId);
@@ -70,7 +89,7 @@ const GamePage: React.FunctionComponent = () => {
         },
       );
     },
-    [],
+    [ask],
   );
   const openSaveRef = React.useRef(openSave);
 
@@ -138,11 +157,12 @@ const GamePage: React.FunctionComponent = () => {
     </GameNote>
   );
 
-  if (isLookingUp) return failure || <AppLoadingFallback label="Loading game…" />;
+  if (isLookingUp) return failure || confirmation || <AppLoadingFallback label="Loading game…" />;
 
   return (
     <GamePlaceProvider value={place}>
       {failure}
+      {confirmation}
       <GamePageWrapper>
         {(onSavingStateChange) => (
           <Game

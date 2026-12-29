@@ -2,23 +2,57 @@ import { execFileSync } from "node:child_process";
 
 import { version } from "../package.json";
 
-/** A commit on `production` names the one it puts live (release.yml). */
-const nameOf = (sha: string, message: string): string =>
-  (/^Live: ([\da-f]{7})\b/.exec(message)?.[1] ?? sha).slice(0, 7);
+type Revision = { sha: string; subject: string };
+const fullSha = (value = "") => (/^[a-f0-9]{40}$/.test(value) ? value : undefined);
 
-const commit = (): string => {
+/** The production branch contains a copy named after the release commit. */
+export function identifyBuild(
+  checkout: Revision | undefined,
+  env: Readonly<Record<string, string | undefined>>,
+) {
+  const local = fullSha(checkout?.sha);
+  const hosted = fullSha(env.VERCEL_GIT_COMMIT_SHA);
+  const commit = local ?? hosted;
+  const subject = local ? checkout!.subject : (env.VERCEL_GIT_COMMIT_MESSAGE ?? "");
+  const release = /^Live: ([\da-f]{7})\b/.exec(subject)?.[1];
+
+  // A local checkout with stale provider metadata must never claim a deployment.
+  const mismatch = !!(hosted && local && hosted !== local);
+  const ref = env.VERCEL_GIT_COMMIT_REF ?? "";
+  const branch = !mismatch && /^(?:master|production|preview\/pr-\d+)$/.test(ref) ? ref : null;
+  const id = env.VERCEL_DEPLOYMENT_ID ?? "";
+  const deployment = !mismatch && /^dpl_[a-zA-Z0-9_-]+$/.test(id) ? id : null;
+  const channel = mismatch
+    ? "unknown"
+    : branch === "master"
+      ? "staging"
+      : branch === "production"
+        ? "production"
+        : branch || env.VERCEL_ENV === "preview"
+          ? "preview"
+          : env.VERCEL_ENV === "production"
+            ? "production"
+            : env.VERCEL === "1" || hosted || deployment
+              ? "unknown"
+              : "local";
+  return {
+    version,
+    sha: commit ? (release ?? commit.slice(0, 7)) : "unknown",
+    build: { channel, branch, commit: commit ?? null, deployment },
+  };
+}
+
+function checkoutRevision(): Revision | undefined {
   try {
-    const [own, subject] = execFileSync("git", ["log", "-1", "--format=%H%n%s"], {
+    const [sha, subject] = execFileSync("git", ["log", "-1", "--format=%H%n%s"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-    }).split("\n");
-    return nameOf(own, subject);
+    }).split(/\r?\n/);
+    return { sha, subject };
   } catch {
-    // No history here. Vercel also tells the commit when its settings allow that.
-    const { VERCEL_GIT_COMMIT_SHA: own, VERCEL_GIT_COMMIT_MESSAGE: message = "" } = process.env;
-    return own ? nameOf(own, message) : "unknown";
+    return undefined;
   }
-};
+}
 
-/** Which release a build is, for the game, the help pages and /version.json. */
-export const buildStamp = { version, sha: commit() };
+/** Release fields keep their existing meaning for the game and release workflow. */
+export const buildStamp = identifyBuild(checkoutRevision(), process.env);
