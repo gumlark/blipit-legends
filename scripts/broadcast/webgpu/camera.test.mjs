@@ -2,7 +2,44 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { shotAt } from "./camera.mjs";
-import { sequence } from "./comparison.mjs";
+import { cycle, pitchAnchor, review, sequence, throughContact } from "./comparison.mjs";
+
+test("the optional pitch review reaches bat contact without changing measured offsets", () => {
+  assert.equal(cycle.length, 45);
+  assert.equal(throughContact.length, 53);
+  assert.deepEqual(throughContact.slice(0, 45), cycle);
+  assert.equal(pitchAnchor + throughContact.at(-1), 0);
+  for (let i = 1; i < throughContact.length; i++)
+    assert.ok(Math.abs(throughContact[i] - throughContact[i - 1] - 1 / 3) < 1e-12);
+});
+
+test("restoring a still never overwrites the last replay sample in the same frame", async () => {
+  for (const offsets of [cycle, throughContact]) {
+    let frame = 0;
+    const pictures = new Map();
+    await review(
+      offsets,
+      async () => ++frame,
+      () => true,
+      (_, i) => pictures.set(frame, i),
+      () => pictures.set(frame, "still"),
+    );
+    assert.equal(pictures.get(offsets.length), offsets.length - 1);
+    assert.equal(pictures.get(offsets.length + 1), "still");
+  }
+});
+
+test("loss during the final display interval cancels the stale restore", async () => {
+  let frame = 0;
+  await review(
+    cycle,
+    async () => ++frame,
+    () => frame <= cycle.length,
+    () => {},
+    () => assert.fail("restored an obsolete surface"),
+  );
+  assert.equal(frame, 46);
+});
 
 const first = [19, 0.064, -19];
 const ball = [18.9, 1, -19.1];

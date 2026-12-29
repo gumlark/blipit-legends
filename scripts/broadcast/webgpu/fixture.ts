@@ -8,6 +8,8 @@ import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { startEngineGame } from "@test/helpers/engine";
 
+import { pitchAnchor } from "./comparison.mjs";
+
 export const bagX = FIRST[0] + bagInset(1);
 export type Moment = import("./camera.mjs").Moment;
 
@@ -49,7 +51,7 @@ export async function record() {
     const fixture = {
       actors: [pitcher, batter],
       launch: event.recorded.launch,
-      pitch: { script: play, tick: -10, seq: event.seq },
+      pitch: { script: play, tick: pitchAnchor, seq: event.seq },
       bat: { script: play, tick: 0, seq: event.seq },
       run: { script: play, tick: call.contactTick - TICKS, seq: event.seq },
       catch: { script: play, tick: caught.tick, seq: event.seq },
@@ -75,7 +77,7 @@ export function sample(fixture: Fixture, moment: Moment, offset: number) {
     const hitter = poses[1];
     const { launch } = fixture;
     const origin = launch?.origin;
-    const atImpact = moment === "bat" && offset === 0;
+    const atImpact = frame.tick === 0;
     return {
       ...frame,
       poses,

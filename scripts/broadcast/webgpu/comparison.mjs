@@ -1,6 +1,33 @@
 // Both renderers use the same ordered sample times regardless of display refresh rate.
 export const sequence = Array.from({ length: 180 }, (_, i) => ((i % 45) - 22) / 3);
 
+export const pitchAnchor = -10;
+export const cycle = sequence.slice(0, 45);
+// One third of a 50 Hz tick per sample. Keep the benchmark unchanged.
+export const throughContact = Array.from(
+  { length: 22 - 3 * pitchAnchor + 1 },
+  (_, i) => (i - 22) / 3,
+);
+
+/**
+ * Give the last submitted picture a display interval before restoring the still.
+ * A hidden tab, context loss or replacement surface invalidates the whole pass.
+ * @param {readonly number[]} offsets
+ * @param {() => Promise<number>} nextFrame
+ * @param {() => boolean} current
+ * @param {(offset: number, i: number) => void} draw
+ * @param {() => void} restore
+ */
+export async function review(offsets, nextFrame, current, draw, restore) {
+  for (const [i, offset] of offsets.entries()) {
+    await nextFrame();
+    if (!current()) return;
+    draw(offset, i);
+  }
+  await nextFrame();
+  if (current()) restore();
+}
+
 /** @param {number[]} intervals */
 export function timing(intervals) {
   if (

@@ -70,6 +70,12 @@ export function contacts(scene: Scene, makeMaterial: () => Material = contactMat
     if (Math.max(a.y, b.y) >= top() - 0.005) projectContact(a, b, width, top, add);
   };
   return {
+    ranges() {
+      return {
+        groundIndices: { ...ground.mesh.geometry.drawRange, visible: ground.mesh.visible },
+        bagVertices: { ...mesh.geometry.drawRange, visible: mesh.visible },
+      };
+    },
     hide() {
       mesh.visible = ground.mesh.visible = false;
     },
