@@ -6,6 +6,7 @@ import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { onSavesMoved } from "@feat/saves/utils/savesMoved";
 import type { TeamIds } from "@feat/saves/utils/teamIds";
+import BackupLink from "@shared/components/BackupLink";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
@@ -88,7 +89,8 @@ const SavesPage: React.FunctionComponent = () => {
         <Icon name="saves" /> Saves
       </PageTitle>
       <StorageNote role="note" data-testid="saves-page-storage-note">
-        Saves stay in this browser. Importing and exporting files is currently unavailable.
+        Saves stay in this browser. A backup keeps a copy of all your progress in one file.{" "}
+        <BackupLink />
       </StorageNote>
 
       {loading ? (

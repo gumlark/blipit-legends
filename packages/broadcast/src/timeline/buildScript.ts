@@ -10,12 +10,14 @@ import { fillPens } from "./bullpen";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { keepCoaches, postCoaches } from "./coaches";
+import { crowdWaits } from "./crowdBefore";
 import { directBuildUp, directContact, directResult, showFeeling, talkUntil } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
 import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
+import { mixUpOf, sortItOut } from "./mixUp";
 import type { SavedPlayerLooks } from "./physique";
 import { pickoffSetup, playPickoff } from "./pickoff";
 import type { Delivery } from "./pitchSequence";
@@ -74,6 +76,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   // A throw before delivery has no plate crossing, catcher receipt or batter result.
   if (event.kind === "pickoff") {
     const assembly = assemble(draft, pickoffSetup(event), { stage, pacing });
+    crowdWaits(draft, event.before, assembly.ready);
     const deadAt = playPickoff(draft, event, assembly.ready);
     directResult(draft, event, pacing);
     postCoaches(draft, event, {
@@ -148,7 +151,10 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   } else {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
-  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
+  const unhurried = pacing === "realistic" && !event.endsHalf && !event.endsGame;
+  const mixUp = unhurried ? mixUpOf(draft, event, delivery.cross) : null;
+  // The two who let it drop are the story then, not the hitter's face.
+  if (!mixUp && pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
   const talk = talkUntil(draft, event, pacing);
   const talksOn = talk > over;
   if (talksOn) over = talk;
@@ -162,6 +168,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
+  if (mixUp) over = Math.max(over, sortItOut(draft, mixUp, Math.max(deadAt, draft.revealAt + 0.5)));
   // The longer everybody stays in the picture, the more of them cross on the way back.
   if (talksOn) keepApart(draft.actors.values(), { since: deadAt, until: over });
   if (event.kind === "pitch" && event.result === "homerun" && !event.endsGame)

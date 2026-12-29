@@ -65,6 +65,7 @@ import { appLog } from "@shared/utils/logger";
 import { getSeed, peekSeed, reinitSeed } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
 import { withTimeOfDay } from "@shared/utils/timeOfDay";
+import { wantUpdate } from "@shared/utils/updateWanted";
 import { useLocalStorage } from "usehooks-ts";
 
 import { dismissUnsaved } from "@storage/deviceSpace";
@@ -229,6 +230,10 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
   // A failed start may be a lost connection, so choosing 3D again tries again.
   const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
+  const handleBroadcastUnavailable = React.useCallback((reason: string, needsUpdate?: boolean) => {
+    setBroadcastFailure(reason);
+    if (needsUpdate) wantUpdate(true);
+  }, []);
   const picture = presentationFor(storedView, broadcastSettings, broadcastProblem);
   const gameView: GameView =
     picture !== "field" && broadcastFailure === null ? "broadcast" : "classic";
@@ -788,8 +793,23 @@ const GameInner: React.FunctionComponent<Props> = ({
         </GameNote>
       )}
       {isEngineGame && newGameKeeper.notSaved === "deleted" && (
-        <GameNote variant="info" title="This game's save was deleted">
-          You can play on. To keep the game, choose &quot;Save current game&quot; under Saves.
+        <GameNote
+          variant="info"
+          title={
+            leadsTo === "home" ? "This game's save was deleted" : "This game is no longer saved"
+          }
+          action={
+            leadsTo !== "home" &&
+            onBackToHome && (
+              <ActionBtn type="button" onClick={onBackToHome}>
+                {LEAVING[leadsTo].afterGame}
+              </ActionBtn>
+            )
+          }
+        >
+          {leadsTo === "home"
+            ? 'You can play on. To keep the game, choose "Save current game" under Saves.'
+            : "It may have been finished in another tab. The league goes by the result it already has."}
         </GameNote>
       )}
       {noGame && (
@@ -843,6 +863,7 @@ const GameInner: React.FunctionComponent<Props> = ({
                 key={gameKey}
                 onNewGame={handleNewGame}
                 gameStarted={gameActive}
+                isKept={newGameKeeper.notSaved === null && !gameUnsaved}
                 onLoadSave={handleModalLoad}
                 onBackToHome={onBackToHome}
                 isCommitting={isCommitting}
@@ -852,7 +873,7 @@ const GameInner: React.FunctionComponent<Props> = ({
                 onViewChange={handleViewChange}
                 broadcastProblem={broadcastProblem}
                 broadcastFailure={broadcastFailure}
-                onBroadcastUnavailable={setBroadcastFailure}
+                onBroadcastUnavailable={handleBroadcastUnavailable}
               />
             </SaveNewGameContext.Provider>
             <GameBody $single={inBroadcast}>

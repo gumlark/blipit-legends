@@ -13,8 +13,9 @@ import {
   Vector3,
 } from "three";
 
+import { callsIn } from "../../bigscreen";
 import { inkOn } from "../ink";
-import type { ScoreboardFeed, TeamLook } from "../types";
+import type { Ballpark, CrowdMusic, ScoreboardFeed, TeamLook } from "../types";
 import type { ParkDesign } from "./design";
 import { fenceAt, offsetPoint } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
@@ -37,6 +38,10 @@ export interface Scoreboard {
   group: Group;
   /** Returns true when the screen has just asked the crowd for noise. */
   show(feed: ScoreboardFeed): boolean;
+  /** Hears what a show asks of the crowd; see `Ballpark.hearScreen`. */
+  hear: Ballpark["hearScreen"];
+  /** Hands on the screen clap with the organ. */
+  keepTime(music: CrowdMusic | null): void;
   setPortrait(playerId: string, picture: CanvasImageSource): void;
   setLivePicture(picture: Texture | null): void;
   /** Whether a live picture would be up now, if there were one. */
@@ -147,6 +152,9 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
   let drawn: Page | null = null;
   let drawnAt = -Infinity;
   let stale = true;
+  let listener: Parameters<Scoreboard["hear"]>[0] = null;
+  let asked: { page: Page | null; steps: number } = { page: null, steps: 0 };
+  let tune: { at: number; claps: readonly number[] } | null = null;
 
   const show = (next: ScoreboardFeed): boolean => {
     const key = JSON.stringify(next);
@@ -166,6 +174,17 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     return page.kind === "noise" && page !== before;
   };
 
+  /** Asks the crowd for what the show has got to. A step missed behind another page stays missed. */
+  const ask = (): void => {
+    const { page, since } = programme.at(now);
+    if (page.kind !== "show") return;
+    if (page !== asked.page) asked = { page, steps: 0 };
+    const reached = callsIn(page.show, page.seconds).filter(({ at }) => now - since >= at);
+    if (reached.length <= asked.steps) return;
+    asked.steps = reached.length;
+    listener?.(reached.at(-1)!.call, since + page.seconds - now);
+  };
+
   const paint = (still: boolean): void => {
     const { page: due, since } = programme.at(now);
     // A race that does not move is no race: the score stays up instead.
@@ -175,7 +194,9 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     if (!screen.ink || !(stale || page !== drawn || moving)) return;
     const own = portrait && portrait.id === feed.stats?.batter.id ? portrait.picture : null;
     const t = still ? (page.kind === "commercial" ? AD_STILL : 0) : now - since;
-    drawPage(screen.ink, page, { feed, teams, park: design.name, t, still, portrait: own });
+    // A tune that was over before the page came up is no beat to clap to.
+    const claps = tune?.claps.map((at) => tune!.at + at - since).filter((at) => at >= 0);
+    drawPage(screen.ink, page, { feed, teams, park: design.name, t, still, portrait: own, claps });
     screen.texture.needsUpdate = true;
     drawn = page;
     drawnAt = now;
@@ -193,6 +214,17 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
   return {
     group,
     show,
+    hear: (next) => {
+      listener = next;
+    },
+    keepTime: (music) => {
+      // Music without claps ends the clapping, but the beat so far is still how it went.
+      if (!music && tune) {
+        // Cut short: one last clap, rather than a beat that nobody plays.
+        const { at, claps } = tune;
+        tune = { at, claps: [...claps.filter((clap) => at + clap < now), now - at] };
+      } else if (music?.claps.length) tune = { at: now + music.startsIn, claps: music.claps };
+    },
     setPortrait: (id, taken) => {
       portrait = { id, picture: taken };
       stale = true;
@@ -204,6 +236,7 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     update: (time, still, camera) => {
       now = time;
       ribbon.update(time, still);
+      if (!still) ask();
       const onAir = live && hasTime() ? live : screen.texture;
       picture.map = onAir;
       if (onAir === live) return;

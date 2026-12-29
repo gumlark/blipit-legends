@@ -40,6 +40,12 @@ export interface BullpenState {
   staff: number;
 }
 
+export interface ManagerCall {
+  kind: "steal" | "intentionalWalk";
+  /** `late` when nobody answered in time. */
+  answer: "yes" | "no" | "late";
+}
+
 export interface State {
   /**
    * Stable identity for the current game run — generated once when a new game
@@ -78,6 +84,10 @@ export interface State {
   onePitchModifier: OnePitchModifier;
   pitchKey: number;
   decisionLog: string[];
+  /** What the person who manages decided, until the play it was about is over. */
+  managerCall?: ManagerCall;
+  /** That decision and how it turned out, with the `pitchKey` from which it is known. */
+  managerCallResult?: { pitchKey: number; text: string };
   /** The manager answered a decision in this at-bat, so no other is offered in it. */
   decisionSettled?: boolean;
   suppressNextDecision: boolean; // true after an intentional walk; clears on next pitch

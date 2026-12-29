@@ -375,13 +375,13 @@ test.describe("League engine sessions", () => {
     await watch(page, "fast");
     const address = page.url();
     await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(10);
-    await openSavesModal(page);
-    const modal = page.getByTestId("saves-modal");
-    await expect(modal).toContainText("Continue it from the schedule.");
-    await expect(page.getByTestId("save-game-button")).toHaveCount(0);
-    await expect(modal.getByTestId("load-save-button")).toHaveCount(0);
+    await expect(page.getByTestId("league-game-saved")).toBeVisible();
+    await expect(page.getByTestId("saves-button")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Saves", exact: true })).toHaveCount(0);
 
     await page.goto("/saves");
+    await expect(page.getByTestId("saves-page-empty")).toBeVisible();
+    await expect(page.getByTestId("load-save-button")).toHaveCount(0);
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage))
         if (key.startsWith("seasonGame")) localStorage.removeItem(key);

@@ -11,6 +11,7 @@ import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
 import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK } from "./coverage";
+import { crowdWaits, looksDeep, tension } from "./crowdBefore";
 import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
@@ -38,7 +39,6 @@ export const directBuildUp = (
   draft.shots.length = 0;
   const { release } = delivery;
   const live = Math.max(0.4, release - (release > 8 ? BACK_BEFORE.usual : BACK_BEFORE.hurried));
-  const pressure = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
 
   const occasion: Occasion =
     kind === "stretch" || kind === "new_batter"
@@ -83,14 +83,7 @@ export const directBuildUp = (
     beat: kind === "same_batter" && isUntouched(before) ? "matchup" : boothOpening(kind),
   });
   draft.cue({ t: delivery.release - 1.2, kind: "booth", beat: "windup" });
-  if (pressure)
-    draft.cue({
-      t: Math.max(0, ready - 1),
-      kind: "crowd",
-      reaction: before.strikes === 2 && before.outs === 2 ? "cheer" : "anticipate",
-      intensity: 0.55,
-      favors: null,
-    });
+  crowdWaits(draft, before, ready);
 };
 
 /** What the organist and umpire do with the wait. */
@@ -113,7 +106,7 @@ const playIn = (
   } else if (kind === "new_batter" && homeBats && live > 5) {
     organ(0.6, "at_bat", live - 2.5);
   } else if (kind === "same_batter" && live > 5 && vary.chance(0.34)) {
-    const tense = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
+    const tense = tension(before) > 0;
     const pieces: OrganPiece[] = tense ? ["tension", "clap"] : ["clap", "clap", "at_bat"];
     organ(0.8, homeBats && tense ? vary.pick(["charge", "clap"]) : vary.pick(pieces), live - 2);
   }
@@ -304,7 +297,7 @@ export const directContact = (
       });
     }
   }
-  if (event.contact === "deep_fly" || event.contact === "medium_fly" || event.result === "homerun")
+  if (looksDeep(event))
     draft.cue({
       t: contactAt + 0.5,
       kind: "crowd",

@@ -190,14 +190,14 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.getByTestId("best-game-biggest-win")).toHaveTextContent("Won by 6 · Day 1");
   });
 
-  it("says when run differential decided it, and praises a player who managed the champion", async () => {
+  it("says when the player's team won on run differential", async () => {
     await addSeason("a", { userCustomTeamId: "ct_owls" });
     await addGame("a", 0, ["kings", 0], ["owls", 6]);
     await addGame("a", 1, ["kings", 0], ["suns", 1]);
     open();
     const card = await screen.findByTestId("champion-card");
     expect(card).toHaveTextContent("Tied at 1–0 with Reno Suns, and won on run differential.");
-    expect(card).toHaveTextContent("You managed them all the way.");
+    expect(card).toHaveTextContent("Your team won the title.");
   });
 
   it("says when the games between level teams decided it", async () => {
@@ -214,22 +214,36 @@ describe("LeaguesHubPage after a season", () => {
     expect(await screen.findByText(/^Teams level on PCT are ordered/)).toBeVisible();
   });
 
-  it("tells how the final went, apart from the regular season's numbers", async () => {
+  const addFinal = async (userCustomTeamId: string) => {
     await addSeason("a", {
       rulesetVersion: HEAD_TO_HEAD_RULESET,
       playoffFormat: FINAL_FORMAT,
       championTeamId: "a_suns",
-      userCustomTeamId: "ct_owls",
+      userCustomTeamId,
     });
     await addGame("a", 0, ["suns", 0], ["owls", 1]);
     await addGame("a", 1, ["kings", 0], ["suns", 1]);
-    for (const [i, home] of (["owls", "suns"] as const).entries()) {
-      const away = home === "owls" ? "suns" : "owls";
-      const runs = { suns: 12, owls: 0 };
-      await addGame("a", 14 + i, [away, runs[away]], [home, runs[home]], {
-        id: `a:final:${i + 1}`,
-      });
-    }
+    await addGame("a", 14, ["suns", 5], ["owls", 4], { id: "a:final:1" });
+    await addGame("a", 15, ["owls", 2], ["suns", 5], { id: "a:final:2" });
+  };
+
+  it.each([
+    ["ct_suns", "Your team won the title."],
+    ["ct_kings", "Your team, Reno Kings, came 3rd in the regular season at 0–1."],
+  ])("recaps the final for %s without guessing who managed the games", async (team, story) => {
+    await addFinal(team);
+    open();
+
+    const card = await screen.findByTestId("champion-card");
+    expect(within(card).getByRole("heading", { name: "Reno Suns" })).toBeInTheDocument();
+    expect(card).toHaveTextContent("Beat Reno Owls 2–0 in the final.");
+    expect(card).toHaveTextContent(story);
+    expect(card).not.toHaveTextContent(/managed/i);
+    if (team === "ct_kings") expect(card).not.toHaveTextContent("Your team won the title.");
+  });
+
+  it("tells how the final went, apart from the regular season's numbers", async () => {
+    await addFinal("ct_owls");
     await addHomer("a:final:1");
     const router = open();
 

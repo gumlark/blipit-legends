@@ -166,7 +166,7 @@ describe("PlayerStatsPanel — live batter", () => {
 describe("PlayerStatsPanel", () => {
   it("renders the Batting Stats heading", () => {
     renderWithContext();
-    expect(screen.getByText("Batting Stats")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Batting Stats" })).toBeInTheDocument();
   });
 
   it("shows away team stats when activeTeam=0", () => {

@@ -55,8 +55,9 @@ describe("scoreboardFeed", () => {
         programme.follow(scoreboardFeed(after, LOOKS, ABOUT), (i + 1) * 20);
         const turned = before.inning !== after.inning || before.atBat !== after.atBat;
         const { kind: page } = programme.at((i + 1) * 20 + 15).page;
-        if (page === "break") breaks++;
-        if (kind === "pitch" && !turned) expect(page, `${seed}: play ${i}`).not.toBe("break");
+        const between = ["break", "show", "commercial"].includes(page);
+        if (between) breaks++;
+        if (kind === "pitch" && !turned) expect(between, `${seed}: play ${i}`).toBe(false);
       });
       expect(programme.at(1e6).page.kind).toBe("final");
     }

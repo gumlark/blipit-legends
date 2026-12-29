@@ -21,7 +21,7 @@ import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,7 +44,11 @@ beforeEach(() => sessionStorage.clear());
 beforeEach(() => {
   vi.stubGlobal("AudioContext", undefined);
 });
-afterEach(() => vi.unstubAllGlobals());
+// The field loads late: take it off the page before the partial mixer comes back.
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
   playDecisionChime: vi.fn(),
@@ -251,6 +255,43 @@ describe("GameInner — auto-save resume", () => {
     it("goes on with it", async () => {
       await resume([onNew], async ({ id }) => gameAt(id, 33));
       expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["home", "This game's save was deleted", /To keep the game, choose "Save current game"/],
+      ["schedule", "This game is no longer saved", /finished in another tab/],
+    ] as const)("says what to do when its save is gone (%s)", async (leadsTo, title, text) => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      vi.mocked(useSaveStore).mockReturnValue({
+        ...vi.mocked(useSaveStore)(),
+        saves: [onNew],
+      });
+      let tell = (_: boolean) => {};
+      const open = (async ({ id }, tells) => {
+        tell = tells;
+        const opened = gameAt(id, 33);
+        return { ...opened, keeper: { ...makeIdleKeeper(id), isGone: () => true } } as OpenedGame;
+      }) as GameEngine["open"];
+      const leave = vi.fn();
+      await act(async () =>
+        render(
+          <GamePlaceProvider value={{ leadsTo }}>
+            <GameProviderWrapper gameEngine={makeIdleEngine({ open })}>
+              <PitchShown />
+              <GameInner onBackToHome={leave} />
+            </GameProviderWrapper>
+          </GamePlaceProvider>,
+        ),
+      );
+      expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+      expect(screen.queryAllByTestId("league-game-saved")).toHaveLength(leadsTo === "home" ? 0 : 1);
+      act(() => tell(false));
+      expect(screen.getByText(title)).toBeInTheDocument();
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByTestId("league-game-saved")).toBeNull();
+      if (leadsTo === "home") return;
+      fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));
+      expect(leave).toHaveBeenCalledOnce();
     });
 
     describe("from before the engine", () => {

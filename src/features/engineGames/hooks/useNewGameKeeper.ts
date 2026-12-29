@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { MAX_WAIT_FOR_PRESS_MS } from "@feat/engineGames/storage/gameSaver";
 import type { GameKeeper, GameLabels, OpenedGame } from "@feat/gameplay/context/engine";
 import {
   EngineContext,
@@ -219,14 +220,16 @@ export const useNewGameKeeper = (
         const keeper = now && keeperOf(now);
         if (!keeper) return null;
         keeper.keep(now, labelsOf(now));
-        const isStored = await keeper.flush();
+        const isStored = await keeper.flush(MAX_WAIT_FOR_PRESS_MS);
+        // A database that didn't take the game in time may never answer a question either.
+        if (!isStored && !keeper.isGone()) return null;
         // Nothing may have been left to write, which doesn't show that the save was deleted.
         if (await keeper.exists().catch(() => true)) return isStored ? keeper.id : null;
         await keeper.drop();
         const latest = gameRef.current;
         if (keeperRef.current !== keeper || !latest) return null;
         start(latest);
-        return (await keeperRef.current?.flush()) ? keeper.id : null;
+        return (await keeperRef.current?.flush(MAX_WAIT_FOR_PRESS_MS)) ? keeper.id : null;
       },
       current: () => keeperRef.current,
     };

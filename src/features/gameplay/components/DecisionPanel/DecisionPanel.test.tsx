@@ -5,12 +5,13 @@ import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { sendEvent } from "@shared/utils/analytics";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeContextValue } from "@test/testHelpers";
 
 import DecisionPanel from ".";
+import { setChoosingTime, useAnswerTime } from "./answerTime";
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@feat/gameplay/analytics/timePlayed", () => ({ reportCommand: vi.fn() }));
@@ -80,6 +81,57 @@ describe("DecisionPanel", () => {
       makeContextValue({ pendingDecision: null }),
     );
     expect(container.firstChild).toBeNull();
+  });
+
+  it("explains what a steal and an intentional walk risk, and stays open or closed", () => {
+    localStorage.clear();
+    const ask = (pendingDecision: DecisionType) =>
+      renderWithContext(
+        <DecisionPanel strategy="balanced" />,
+        makeContextValue({ pendingDecision }),
+      ).unmount;
+    let leave = ask({ kind: "steal", base: 0, successPct: 75 });
+    const toggle = screen.getByRole("button", { name: "What are the risks?" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("decision-help")).toBeNull();
+    fireEvent.click(toggle);
+    const help = screen.getByTestId("decision-help");
+    expect(help).toHaveTextContent(/tries for second base.*you lose the runner and get an out/);
+    const hide = screen.getByRole("button", { name: "Hide the risks" });
+    expect(hide).toHaveAttribute("aria-controls", help.id);
+    leave();
+
+    leave = ask({ kind: "steal", base: 1, successPct: 75 });
+    expect(screen.getByTestId("decision-help")).toHaveTextContent(/third base/);
+    leave();
+
+    leave = ask({ kind: "ibb" });
+    expect(screen.getByTestId("decision-help")).toHaveTextContent(/one more runner/);
+    fireEvent.click(screen.getByRole("button", { name: "Hide the risks" }));
+    leave();
+
+    ask({ kind: "ibb" });
+    expect(screen.queryByTestId("decision-help")).toBeNull();
+  });
+
+  it("has no risks to explain for the other decisions", () => {
+    renderWithContext(
+      <DecisionPanel strategy="balanced" />,
+      makeContextValue({ pendingDecision: { kind: "bunt" } }),
+    );
+    expect(screen.queryByRole("button", { name: /risks/ })).toBeNull();
+  });
+
+  it("reading the risks does not answer the question or restart its clock", () => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    const ctx = makeContextValue({ pendingDecision: { kind: "ibb" } });
+    renderWithContext(<DecisionPanel strategy="balanced" />, ctx);
+    act(() => vi.advanceTimersByTime(4_000));
+    fireEvent.click(screen.getByRole("button", { name: "What are the risks?" }));
+    expect(ctx.dispatch).not.toHaveBeenCalled();
+    expect(screen.getByText("auto-skip 6s")).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("renders steal decision", () => {
@@ -154,6 +206,68 @@ describe("DecisionPanel", () => {
       "aria-valuetext",
       "10 seconds remaining",
     );
+  });
+
+  describe("the time to answer", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      localStorage.removeItem("decisionSeconds");
+    });
+    const ask = (seconds: unknown) => {
+      localStorage.setItem("decisionSeconds", JSON.stringify(seconds));
+      const dispatch = vi.fn();
+      renderWithContext(
+        <DecisionPanel strategy="balanced" />,
+        makeContextValue({ pendingDecision: { kind: "bunt" }, dispatch }),
+      );
+      const wait = (time: number) => act(() => void vi.advanceTimersByTime(time * 1000));
+      return { dispatch, wait };
+    };
+
+    it.each([
+      ["30 seconds", 30, 30],
+      ["10 seconds for a time that isn't on the list", 7, 10],
+    ])("can be %s", (_, stored, limit) => {
+      const { dispatch, wait } = ask(stored);
+      wait(limit - 1);
+      expect(screen.getByText("auto-skip 1s")).toBeInTheDocument();
+      expect(dispatch).not.toHaveBeenCalled();
+      wait(1);
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(TIMED_OUT);
+    });
+
+    it("can be as long as it takes", () => {
+      const { dispatch, wait } = ask(0);
+      expect(screen.getByText("The game waits for your answer")).toBeInTheDocument();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      wait(600);
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it("runs for a question that comes while Decision Tuning is already open", () => {
+      act(() => setChoosingTime(true));
+      const { dispatch, wait } = ask(10);
+      wait(10);
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(TIMED_OUT);
+      act(() => setChoosingTime(false));
+    });
+
+    it("stops when Decision Tuning is opened, and starts over with a new limit", () => {
+      const { dispatch, wait } = ask(30);
+      wait(25);
+      act(() => setChoosingTime(true));
+      wait(60);
+      expect(screen.getByText("timer paused")).toBeInTheDocument();
+      const { result } = renderHook(() => useAnswerTime());
+      act(() => result.current[1](10));
+      act(() => setChoosingTime(false));
+      expect(screen.getByText("auto-skip 10s")).toBeInTheDocument();
+      wait(9);
+      expect(dispatch).not.toHaveBeenCalled();
+      wait(1);
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(TIMED_OUT);
+    });
   });
 
   it("dispatches steal_attempt when Yes clicked", () => {

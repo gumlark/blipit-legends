@@ -101,7 +101,7 @@ All stable test selectors added to the app:
 
 **Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
-**Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
+**Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`, `role-hint`, `speed-hint`, `count-tip`
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `delete-save-button`
 
@@ -123,7 +123,7 @@ All stable test selectors added to the app:
 
 **In-game controls (GameControls / SavesModal):** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `back-to-home-button`, `new-game-button` (visible only after FINAL), `game-seed`
 
-**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `score-table`, `errors-note`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
+**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `score-table`, `errors-note`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `decision-help` (what a steal or an intentional walk risks), `manager-call-result` (how the last of those two turned out), `data-upgrade-failed`
 
 ### Accessibility review
 
@@ -441,7 +441,7 @@ This is the **fastest way for an agent to collect 200+ browser game metrics**. I
    localStorage.setItem("_e2eNoInningPause", "1"); // skip half-inning pause
    localStorage.setItem("managerMode", "false"); // fully unmanaged
    ```
-   > **Speed note:** There is no speed selector on the `/exhibition/new` form. Speed is read from `localStorage.speed` by the game when it starts. The `"speed": "0"` set here (SPEED_INSTANT) is shared across all same-origin tabs in Chromium — you only need to set it once. Do **not** try to inject a speed `<select>` on the new-game form; no such element exists. If you are unsure whether Instant mode is active, confirm via the game controls dropdown on any running game tab — it will show "Instant" selected.
+   > **Speed note:** The Speed choice on `/exhibition/new` writes `broadcastSettings.pacing`. Without it, the game falls back to `localStorage.speed`. The `"speed": "0"` set here (SPEED_INSTANT) is shared across all same-origin tabs in Chromium, so you only need to set it once, and the form then shows Instant selected. If you are unsure whether Instant mode is active, confirm via the game controls dropdown on any running game tab.
 4. Seed `e2e/fixtures/metrics-teams.json` using the Playwright `importTeamsFixture` helper before collecting metrics. The app has no player-facing file import. Teams persist in RxDB for the entire browser session.
 5. Clear any previous results and console error log:
    ```js

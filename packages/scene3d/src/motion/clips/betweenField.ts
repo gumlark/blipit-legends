@@ -1,3 +1,4 @@
+import type { Vec3 } from "../../field/geometry";
 import { hand, joints } from "../arms";
 import { pin } from "../clip";
 import { recordedTake } from "../recorded/people";
@@ -439,3 +440,89 @@ const shuffle = (dx: number): ReturnType<ClipBuilder> => {
 };
 export const runnerExtend: ClipBuilder = () => shuffle(-0.5);
 export const runnerRetreat: ClipBuilder = () => shuffle(0.5);
+
+/** Where a teammate is, who may stand well to one side. */
+const mate = (target: Vec3 = [0, 0, 1]): [number, number] => {
+  const long = Math.hypot(target[0], target[2]) || 1;
+  return [(target[0] / long) * 6, (target[2] / long) * 6];
+};
+
+/** Both hands out to a teammate, palms up: "I thought you had it." */
+export const fieldShrug: ClipBuilder = ({ style, target }) => {
+  const [x, z] = mate(target);
+  const open = (side: "l" | "r", up: number) =>
+    hand(side, [0.33, up, 0.22], { elbow: [0.6, -1, -0.35], turn: -66, flex: -8 });
+  const s = style > 0.5 ? 1 : -1;
+  return gesture({
+    from: STANDING,
+    duration: 2.9,
+    chest: [
+      [0.5, 0, -3, 0],
+      [0.95, s * 4, -4, s * 2],
+      [1.45, -s * 3, -2, -s * 2],
+      [1.9, 0, -1, 0],
+    ],
+    look: [
+      [0.35, x, 1.6, z],
+      [1.0, x, 1.6, z],
+      [1.35, x + s, 1.55, z],
+      [1.7, x - s * 0.8, 1.5, z],
+      [2.2, 0, 0.6, 8],
+    ],
+    armL: [
+      [0.28, hand("l", [0.1, -0.4, 0.2], { elbow: [0.5, -1, -0.35], turn: -20 })],
+      [0.62, open("l", -0.2)],
+      [0.85, open("l", -0.24)],
+      [1.3, open("l", -0.16)],
+      [1.7, open("l", -0.27)],
+      [2.2, hand("l", [0.1, -0.42, 0.18], { elbow: [0.5, -1, -0.35], turn: -10 })],
+    ],
+    armR: [
+      [0.3, hand("r", [0.1, -0.4, 0.2], { elbow: [0.5, -1, -0.35], turn: -20 })],
+      [0.66, open("r", -0.19)],
+      [0.9, open("r", -0.23)],
+      [1.35, open("r", -0.18)],
+      [1.75, open("r", -0.28)],
+      [2.25, hand("r", [0.1, -0.42, 0.18], { elbow: [0.5, -1, -0.35], turn: -10 })],
+    ],
+    gripR: [
+      [0.5, 0.1],
+      [1.8, 0.1],
+    ],
+  });
+};
+
+/** The bare hand to the chest and then up to the teammate: "My fault." */
+export const fieldMyBad: ClipBuilder = ({ target }) => {
+  const [x, z] = mate(target);
+  const chest = hand("r", [-0.13, -0.13, 0.145], { elbow: [0.7, -0.7, 0], turn: -5, flex: 8 });
+  const off = hand("r", [-0.02, -0.15, 0.27], { elbow: [0.7, -0.7, 0], turn: 0, flex: 5 });
+  const up = joints("r", { raise: 58, forward: 22, external: 80, bend: 96, turn: 30 });
+  return gesture({
+    from: STANDING,
+    duration: 3,
+    chest: [
+      [0.5, 0, 3, 0],
+      [1.35, 5, -1, 0],
+      [1.9, 3, 0, 0],
+    ],
+    look: [
+      [0.4, x, 1.5, z],
+      [1.9, x, 1.5, z],
+      [2.4, 0, 0.5, 8],
+    ],
+    armR: [
+      [0.45, chest],
+      [0.6, off],
+      [0.75, chest],
+      [0.95, off],
+      [1.35, up],
+      [1.85, up],
+      [2.4, hand("r", [0.1, -0.4, 0.2], { elbow: [0.5, -1, -0.35], turn: 10 })],
+    ],
+    gripR: [
+      [0.4, 0.2],
+      [1.9, 0.1],
+    ],
+  });
+};

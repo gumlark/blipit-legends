@@ -80,7 +80,7 @@ test.describe("3D manager decisions match Classic", { tag: "@desktop-only" }, ()
           await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
           const asked = await decisionText(page);
           // A strategy's button also says what it does, after its name.
-          const all = decisionPanel(page).getByRole("button");
+          const all = decisionPanel(page).getByRole("button").filter({ hasNotText: "the risks" });
           const texts = await all.evaluateAll((elements) =>
             elements.map((button) => (button.querySelector("span > span") ?? button).textContent),
           );
