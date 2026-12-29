@@ -229,6 +229,27 @@ describe("prompts", () => {
     }
   });
 
+  it("a green light on 3-0 is told when the batter lets the pitch go, and only then", () => {
+    let went = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const game = midGame((now) => {
+        now.balls = 3;
+        now.pitchNo = seed * 100;
+      });
+      expect(kind(game.pitch(VISITORS))).toBe("count30");
+      const { pitchKey } = game.view();
+      game.send({ type: "set_one_pitch_modifier", payload: "swing" });
+      game.pitch(VISITORS);
+      const event = game.events().find((e) => e.kind === "pitch" && e.before.pitchKey === pitchKey);
+      const { swung, outcome } = event as { swung: boolean; outcome?: string };
+      if (swung) went++;
+      if (outcome === "hit_by_pitch") continue;
+      expect(/green light/.test(game.log.join(" "))).toBe(!swung);
+    }
+    expect(went).toBeGreaterThan(5);
+    expect(went).toBeLessThan(25);
+  });
+
   it("4, fixed on purpose: the computer's batters take on 3-0 and never swing", () => {
     for (let seed = 1; seed <= 25; seed++) {
       const game = midGame((now) => {

@@ -21,7 +21,7 @@ export const getNotificationBody = (d: DecisionType): string => {
     case "bunt":
       return "Sacrifice bunt opportunity";
     case "count30":
-      return "Count is 3-0. Take or swing?";
+      return "Three balls, no strikes (3-0). A green light lets him swing if he likes the pitch.";
     case "count02":
       return "Two strikes (0-2). Try a shorter swing for better contact?";
     case "ibb":
@@ -57,7 +57,7 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
     case "count30":
       return [
         { action: "take", title: "Take" },
-        { action: "swing", title: "Swing" },
+        { action: "swing", title: "Green light" },
       ];
     case "count02":
       return [

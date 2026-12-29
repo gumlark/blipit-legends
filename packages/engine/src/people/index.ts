@@ -136,6 +136,12 @@ export const turnTime = (spot: FieldSpot, ran: number, settled = false): number 
   (settled ? 0.25 : 1) *
   (isOutfield(spot) ? clamp(ran / 18, 0, 1) * 1.15 : clamp(ran / 30, 0, 0.4));
 
+/**
+ * How much that turn differs from play to play, as a share of it. An outfielder plants and throws
+ * in one movement: with an infielder's spread he could stand there with the ball for 2.5 seconds.
+ */
+export const turnSpread = (spot: FieldSpot): number => (isOutfield(spot) ? 0.15 : 0.5);
+
 /** Seconds before a fielder is moving the right way. */
 export const firstStep = (player: Player, spot: FieldSpot): number => {
   // A pitcher has to finish the delivery first.

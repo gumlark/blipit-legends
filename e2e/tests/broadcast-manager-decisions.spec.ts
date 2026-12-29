@@ -35,12 +35,12 @@ const CASES: Case[] = [
   {
     name: "3-0 count",
     scenario: { question: "3-0 count" },
-    answers: { "Take (walk odds ↑)": null, "Swing away": null, Skip: null },
+    answers: { Skip: null, "Take the pitch": null, "Green light": null },
   },
   {
     name: "0-2 count",
     scenario: { question: "0-2 count" },
-    answers: { "Short swing": null, "Normal swing": null, Skip: null },
+    answers: { Skip: null, "Short swing": null, "Normal swing": null },
   },
   {
     name: "intentional walk",

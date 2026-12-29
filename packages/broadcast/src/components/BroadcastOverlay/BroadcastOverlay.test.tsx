@@ -603,11 +603,11 @@ describe("manager decisions", () => {
     { id: "b1", name: "Gus Hale", position: "LF", contactMod: 1, powerMod: 2 },
   ] as Extract<DecisionType, { kind: "pinch_hitter" }>["candidates"];
 
-  it.each<[DecisionType, string, { type: string; payload?: unknown }]>([
+  it.each<[DecisionType, string | RegExp, { type: string; payload?: unknown }]>([
     [{ kind: "steal", ...steal }, "Yes, steal!", { type: "steal_attempt", payload: steal }],
     [{ kind: "bunt" }, "Yes, bunt!", { type: "bunt_attempt", payload: { strategy: "balanced" } }],
-    [{ kind: "count30" }, "Swing away", { type: "set_one_pitch_modifier", payload: "swing" }],
-    [{ kind: "count02" }, "Normal swing", { type: "set_one_pitch_modifier", payload: "normal" }],
+    [{ kind: "count30" }, /^Green light/, { type: "set_one_pitch_modifier", payload: "swing" }],
+    [{ kind: "count02" }, /^Normal swing/, { type: "set_one_pitch_modifier", payload: "normal" }],
     [{ kind: "ibb" }, "Yes, walk them", { type: "intentional_walk" }],
     [{ kind: "ibb_or_steal", ...steal }, "Skip", { type: "skip_decision" }],
     [

@@ -3,8 +3,31 @@ import * as React from "react";
 import type { DecisionType, Strategy } from "@feat/gameplay/context/index";
 import Icon from "@shared/components/Icon";
 
+import DescribedChoices, { type DescribedChoice } from "./DescribedChoices";
 import PinchHitterDecisionButtons from "./PinchHitterDecisionButtons";
 import { ActionButton, Odds, Prompt, SkipButton } from "./styles";
+
+const THREE_BALLS: readonly DescribedChoice<"take" | "swing">[] = [
+  {
+    value: "take",
+    name: "Take the pitch",
+    effect: "He won't swing. One more ball and he walks to first base.",
+  },
+  {
+    value: "swing",
+    name: "Green light",
+    effect: "He may swing, but only if he likes the pitch.",
+  },
+];
+
+const TWO_STRIKES: readonly DescribedChoice<"protect" | "normal">[] = [
+  {
+    value: "protect",
+    name: "Short swing",
+    effect: "It's easier to hit the ball, but not as far.",
+  },
+  { value: "normal", name: "Normal swing", effect: "He swings the way he always does." },
+];
 
 type Props = {
   pendingDecision: DecisionType;
@@ -39,6 +62,7 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
       return (
         <>
           <Prompt>Sacrifice bunt?</Prompt>
+          <Odds>He taps the ball softly. He is usually out, but the runners move up a base.</Odds>
           <ActionButton onClick={() => onDispatch({ type: "bunt_attempt", payload: { strategy } })}>
             Yes, bunt!
           </ActionButton>
@@ -48,41 +72,32 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
     case "count30":
       return (
         <>
-          <Prompt>Count is 3-0. Take or swing?</Prompt>
-          <ActionButton
-            onClick={() => onDispatch({ type: "set_one_pitch_modifier", payload: "take" })}
-          >
-            Take (walk odds ↑)
-          </ActionButton>
-          <ActionButton
-            onClick={() => onDispatch({ type: "set_one_pitch_modifier", payload: "swing" })}
-          >
-            Swing away
-          </ActionButton>
+          <Prompt>Three balls, no strikes (3-0). What should the batter do?</Prompt>
           <SkipButton onClick={onSkip}>Skip</SkipButton>
+          <DescribedChoices
+            label="Sign for the batter"
+            choices={THREE_BALLS}
+            onChoose={(payload) => onDispatch({ type: "set_one_pitch_modifier", payload })}
+          />
         </>
       );
     case "count02":
       return (
         <>
           <Prompt>Two strikes (0-2). Try a shorter swing for better contact?</Prompt>
-          <ActionButton
-            onClick={() => onDispatch({ type: "set_one_pitch_modifier", payload: "protect" })}
-          >
-            Short swing
-          </ActionButton>
-          <ActionButton
-            onClick={() => onDispatch({ type: "set_one_pitch_modifier", payload: "normal" })}
-          >
-            Normal swing
-          </ActionButton>
           <SkipButton onClick={onSkip}>Skip</SkipButton>
+          <DescribedChoices
+            label="Sign for the batter"
+            choices={TWO_STRIKES}
+            onChoose={(payload) => onDispatch({ type: "set_one_pitch_modifier", payload })}
+          />
         </>
       );
     case "ibb":
       return (
         <>
           <Prompt>Issue an intentional walk?</Prompt>
+          <Odds>The batter goes to first base without a pitch.</Odds>
           <ActionButton onClick={() => onDispatch({ type: "intentional_walk" })}>
             Yes, walk them
           </ActionButton>

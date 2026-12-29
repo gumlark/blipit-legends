@@ -83,6 +83,29 @@ describe("a bunt attempt at the plate", () => {
   });
 });
 
+describe("a green light at 3-0", () => {
+  const told = (call: string, greenLight: boolean) =>
+    playLines(
+      {
+        ...{ pitch: { flight: { kind: "fastball" } }, call, goingFrom: null, bunt: false },
+        ...(greenLight && { greenLight }),
+        over: { batter: "A1", ruling: { batter: null, outs: [], runs: [], bases: [] }, errors: [] },
+      } as unknown as Play,
+      { ...startEngineGame().view(), balls: 3 },
+    );
+  const LET_GO = "He had the green light, but it wasn't his pitch, so he let it go.";
+
+  it("tells the manager when the batter lets one go", () => {
+    expect(told("ball", true)).toEqual(["Fastball, ball four. Take your base!", LET_GO]);
+    expect(told("calledStrike", true)).toEqual(["Fastball, called strike 1.", LET_GO]);
+  });
+
+  it("says nothing after a swing, or without the sign", () => {
+    expect(told("swingingStrike", true)).not.toContain(LET_GO);
+    expect(told("ball", false)).not.toContain(LET_GO);
+  });
+});
+
 describe("how an out is told", () => {
   it("calls a high ball a pop-up only over the infield", () => {
     expect(metres(30, 60)).toBe("pop_up");

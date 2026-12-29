@@ -56,13 +56,15 @@ it("follows a taken pitch from measured release to the centre of the plate in re
   throw Error("No measured called strike in the opening 30 plays");
 }, 45000);
 
-// The public physics engine gives H5 a line-drive double on play 53 of seed 37.
+// Play on until the public physics engine gives somebody a line-drive double.
 async function lineDriveDouble() {
   const game = startEngineGame(37, {}, await loadGameEngine());
-  for (let i = 0; i < 53; i++) game.pitch();
+  const isDouble = (event?: PlayEvent) =>
+    event?.kind === "pitch" && event.contact === "line_drive" && event.result === "double";
+  for (let i = 0; i < 400 && !isDouble(game.events().at(-1)); i++) game.pitch();
   const event = game.events().at(-1)!;
   if (event.kind !== "pitch" || !event.recorded?.track) throw Error("Expected a recorded pitch");
-  expect(event).toMatchObject({ contact: "line_drive", result: "double", batterId: "H5" });
+  expect(event).toMatchObject({ contact: "line_drive", result: "double" });
   const recorded = event.recorded;
   const touches = recorded.steps.flatMap((step) =>
     step.type === "touched" && step.runner === event.batterId ? [step] : [],

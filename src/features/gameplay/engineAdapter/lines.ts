@@ -392,6 +392,8 @@ export const playLines = (play: Play, before: State): string[] => {
     if (play.bunt) lines.push("Batter squares to bunt...");
     const count = countLine(play, before);
     if (count) lines.push(count);
+    if (play.greenLight && (play.call === "ball" || play.call === "calledStrike"))
+      lines.push("He had the green light, but it wasn't his pitch, so he let it go.");
     lines.push(...(play.call === "inPlay" ? battedLines(play, before) : baseLines(play, before)));
   }
   if (ruling.outs.length > 0)
