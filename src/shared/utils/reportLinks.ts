@@ -1,3 +1,5 @@
+import { runningVersion } from "./release";
+
 /** Links for reporting a problem: the forms in .github/ISSUE_TEMPLATE, and email. */
 export const CONTACT_EMAIL = "hello@gumlark.com";
 
@@ -37,6 +39,7 @@ interface ReportFacts {
 /** What the app knows about the problem, one fact per line. */
 export const describeReport = ({ source, code, error }: ReportFacts): string =>
   [
+    `- Version: ${runningVersion()}`,
     `- Browser/UA: ${navigator.userAgent}`,
     `- URL: ${window.location.href}`,
     `- Source: ${source}`,

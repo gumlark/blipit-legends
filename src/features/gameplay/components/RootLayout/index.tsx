@@ -12,6 +12,7 @@ import { UPDATE_BUTTON_ID } from "@shared/components/UpdateButton";
 import { OpenUpdateNotice } from "@shared/components/UpdateButton/context";
 import { useSeedDemoTeams } from "@shared/hooks/useSeedDemoTeams";
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
+import { noteForCrash } from "@shared/utils/crashReport";
 import { getGameMoment, subscribeToGameMoment } from "@shared/utils/gameMoment";
 import { isGamePath } from "@shared/utils/gamePath";
 import { askToKeepGame } from "@shared/utils/keepGame";
@@ -43,6 +44,7 @@ const RootLayout: React.FunctionComponent = () => {
   const upgradeError = React.useSyncExternalStore(subscribeToDbUpgradeError, getDbUpgradeError);
   // The contact page needs no data, and it is where the problem gets reported.
   const { pathname } = useLocation();
+  React.useEffect(() => noteForCrash(`page ${pathname}`), [pathname]);
   const isContactRoute = pathname === "/contact";
   const moment = React.useSyncExternalStore(subscribeToGameMoment, getGameMoment);
   // Until the game says what is going on, it may be in the middle of a half-inning.

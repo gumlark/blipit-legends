@@ -37,7 +37,7 @@ const Frame = styled.div`
 `;
 
 /** Puts the site's footer under a page that comes ready-made from the shared components. */
-const WithFooter: React.FunctionComponent<{ children: React.ReactElement }> = ({ children }) => (
+const WithFooter: React.FunctionComponent<React.PropsWithChildren> = ({ children }) => (
   <Frame>
     {children}
     <PageFooter />

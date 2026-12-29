@@ -1,4 +1,5 @@
 import { connectAnalytics } from "@shared/utils/analytics";
+import { watchForCrash } from "@shared/utils/crashReport";
 import { reportErrors } from "@shared/utils/reportErrors";
 import { reportLeaving } from "@shared/utils/reportLeaving";
 
@@ -7,3 +8,4 @@ import { reportLeaving } from "@shared/utils/reportLeaving";
 reportLeaving();
 connectAnalytics();
 reportErrors();
+watchForCrash();

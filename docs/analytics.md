@@ -145,6 +145,10 @@ ORDER BY first_week, weeks_later LIMIT 64
 - PostHog reads the source maps from the live site, so no upload key is needed. They are public, like the code. After a new release the maps of the old one are gone, so an error first seen from an old copy of the game stays unreadable.
 - The first 100,000 errors a month are free, shared by all of the studio's projects.
 
+### The crash report
+
+The "something went wrong" page (`CrashScreen`) also offers a report to copy, written by `src/shared/utils/crashReport.ts`: version and build, time, page, error, browser, screen, whether the browser translated the page, the last steps before the crash (such as going to the background) and the places in the code. It uses the same safe words for errors, so it holds no team or player names and nothing from saves. The game never sends it: the player does. The last one stays in `localStorage` (`lastCrash`) for 30 days, and the Contact page offers it after a reload.
+
 ## Recordings
 
 The home screen offers recording separately from anonymous counting. The choice belongs to this origin.

@@ -248,7 +248,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   │   └── styles.ts       # Styled components for diamond layout
     │       │   ├── Game/
     │       │   │   ├── index.tsx       # Opens RxDB, dynamically loads the engine adapter, and wraps providers
-    │       │   │   ├── ErrorBoundary.tsx  # React error boundary — catches render errors, clears stale localStorage keys
+    │       │   │   ├── ErrorBoundary.tsx  # React error boundary — catches render errors, shows CrashScreen and keeps the crash report
     │       │   │   ├── GameInner.tsx   # Top-level in-game layout: score, controls, field, log and decisions
     │       │   │   └── styles.ts       # Styled components for game layout
     │       │   ├── GameControls/
