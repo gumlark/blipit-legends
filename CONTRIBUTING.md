@@ -124,6 +124,8 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 
 **Every pull request that changes what players get** adds a note in `.changes/` with a level and a line for players, and leaves the version alone. [.changes/README.md](.changes/README.md) shows how, and `yarn release:check` tells whether one is missing.
 
+**Release small and often.** Each release holds a few changes, so that a fault is easy to find and players aren't handed fifty changes at once: "Small releases" in [`AGENTS.md`](AGENTS.md#small-releases).
+
 **To release** what is on `master`:
 
 1. Try it on staging.
