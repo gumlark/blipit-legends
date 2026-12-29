@@ -1,6 +1,9 @@
 import * as React from "react";
 
-import { ErrorScreen } from "@gumlark/blipit-components/game/ErrorScreen";
+import CrashScreen from "@feat/gameplay/components/CrashScreen";
+import { DEMO_SEED_DONE_KEY } from "@shared/hooks/useSeedDemoTeams";
+import { type Crash, describeCrash, errorInWords, keepCrash } from "@shared/utils/crashReport";
+import { appLog } from "@shared/utils/logger";
 import { reportError } from "@shared/utils/reportErrors";
 import {
   buildIssueUrl,
@@ -8,6 +11,8 @@ import {
   CONTACT_EMAIL,
   describeReport,
 } from "@shared/utils/reportLinks";
+
+import { deleteRawDatabases } from "@storage/rawIndexedDb";
 
 const GAME_LS_KEYS = [
   "speed",
@@ -22,17 +27,18 @@ const GAME_LS_KEYS = [
   "managedTeam",
 ];
 
-const clearGameStorage = () => {
+/** Only after the player said so, twice. */
+const eraseEverything = async (): Promise<void> => {
   try {
-    GAME_LS_KEYS.forEach((k) => localStorage.removeItem(k));
-  } catch {
-    // ignore
+    await deleteRawDatabases();
+  } catch (error: unknown) {
+    appLog.error("[ErrorBoundary] could not erase the data:", error);
+    throw error;
   }
-  try {
-    indexedDB.deleteDatabase("ballgame");
-  } catch {
-    // ignore
-  }
+  // Starting over includes the two teams that every new player gets.
+  for (const key of [...GAME_LS_KEYS, DEMO_SEED_DONE_KEY]) localStorage.removeItem(key);
+  // The page that was open may be about something that no longer exists.
+  window.location.assign("/");
 };
 
 /** Returns true when the error is a dynamic-import / chunk-load failure. */
@@ -52,33 +58,31 @@ export function isChunkLoadError(err: unknown): boolean {
 
 interface State {
   hasError: boolean;
-  message: string;
+  error: string;
+  crash: Crash | null;
   isChunkLoad: boolean;
 }
 
 export class ErrorBoundary extends React.Component<React.PropsWithChildren, State> {
-  state: State = { hasError: false, message: "", isChunkLoad: false };
+  state: State = { hasError: false, error: "", crash: null, isChunkLoad: false };
 
-  static getDerivedStateFromError(err: unknown): State {
-    return {
-      hasError: true,
-      // Some code sets a message that is not text.
-      message: String(err instanceof Error ? err.message : err),
-      isChunkLoad: isChunkLoadError(err),
-    };
+  static getDerivedStateFromError(err: unknown): Partial<State> {
+    return { hasError: true, error: errorInWords(err), isChunkLoad: isChunkLoadError(err) };
   }
 
-  componentDidCatch(err: unknown): void {
+  componentDidCatch(err: unknown, { componentStack }: React.ErrorInfo): void {
     reportError(err, true);
+    const crash = describeCrash(err, componentStack);
+    keepCrash(crash);
+    this.setState({ crash });
   }
-
-  handleReset = () => {
-    clearGameStorage();
-    window.location.reload();
-  };
 
   handleReload = () => {
     window.location.reload();
+  };
+
+  handleHome = () => {
+    window.location.assign("/");
   };
 
   handleHardReload = async () => {
@@ -104,22 +108,22 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
   render() {
     if (!this.state.hasError) return this.props.children;
 
-    const { message, isChunkLoad } = this.state;
+    const { error, crash, isChunkLoad } = this.state;
     // Direct links: the contact page is a separate download, which may be what failed.
-    const details = describeReport({ source: "error-boundary", error: message });
-    const issueUrl = buildIssueUrl("bug_report.yml", details);
-    const emailUrl = buildReportEmailUrl(details);
+    const details = describeReport({ source: "error-boundary", error });
 
     return (
-      <ErrorScreen
-        message={message}
+      <CrashScreen
+        error={error}
+        report={crash?.report ?? details}
         isChunkLoad={isChunkLoad}
         contactEmail={CONTACT_EMAIL}
-        issueUrl={issueUrl}
-        emailUrl={emailUrl}
+        issueUrl={buildIssueUrl("bug_report.yml", details)}
+        emailUrl={buildReportEmailUrl(details)}
         onReload={this.handleReload}
-        onHardReload={this.handleHardReload}
-        onReset={this.handleReset}
+        onHome={this.handleHome}
+        onDownloadAgain={this.handleHardReload}
+        onErase={eraseEverything}
       />
     );
   }
