@@ -1,0 +1,77 @@
+import { recordings } from "../recorded";
+import { createRecordedVoice } from "../recorded/engine";
+import type { ClipLibrary } from "../recorded/library";
+import { PRIORITY } from "../writer/context";
+import type { PracticeSwing } from "./remarks";
+import { createRemarks } from "./remarks";
+
+export type { PracticeSwing } from "./remarks";
+
+export interface PracticeWalt {
+  /** Practice is open again after an earlier visit, and sound is allowed. */
+  welcomeBack(): void;
+  /** Everybody has seen what came of a swing. Never before, or he gives it away. */
+  swung(swing: PracticeSwing): void;
+  setPaused(paused: boolean): void;
+  /** Off cuts him short and fetches nothing. */
+  setOn(on: boolean): void;
+  dispose(): void;
+}
+
+interface Options {
+  /** Another one for every visit, so that he starts with other words. */
+  seed: number | string;
+  /** Where he is heard: `boothInput` of the stadium's sound. Null until a tap allows sound. */
+  output: () => AudioNode | null;
+  library?: ClipLibrary;
+}
+
+/**
+ * Walt at batting practice, from recordings only. A line whose recording is missing is never
+ * picked, so new ones join in as they are recorded.
+ */
+export const createPracticeWalt = ({
+  seed,
+  output,
+  library = recordings(),
+}: Options): PracticeWalt => {
+  const voice = createRecordedVoice(library, output, { keep: false });
+  const remarks = createRemarks(seed, (text) => library.find("play_by_play", text) !== null);
+  const over = new AbortController();
+  let on = true;
+  let talking = false;
+
+  const say = async (pick: () => string | null) => {
+    if (!on) return;
+    await library.ready();
+    // A line that waits for the sound to be allowed would come out in the middle of a pitch.
+    const isHeard = output()?.context.state === "running";
+    if (!on || talking || !isHeard || over.signal.aborted) return;
+    const text = pick();
+    const clips = text && library.find("play_by_play", text);
+    if (!clips) return;
+    talking = true;
+    const line = {
+      speaker: "play_by_play",
+      text,
+      energy: "calm",
+      priority: PRIORITY.call,
+    } as const;
+    await voice.speak({ ...line, clips }, over.signal).catch(() => false);
+    talking = false;
+  };
+
+  return {
+    welcomeBack: () => void say(remarks.welcome),
+    swung: (swing) => void say(() => remarks.about(swing)),
+    setPaused: (paused) => voice.setPaused(paused),
+    setOn(next) {
+      on = next;
+      voice.setVolume(next ? 1 : 0);
+    },
+    dispose() {
+      over.abort();
+      voice.dispose();
+    },
+  };
+};

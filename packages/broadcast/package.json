@@ -14,6 +14,7 @@
     "./analytics/events": "./src/analytics/events.ts",
     "./audio": "./src/audio/index.ts",
     "./booth/classic": "./src/booth/classic/index.ts",
+    "./booth/practice": "./src/booth/practice/index.ts",
     "./classic": "./src/classic.ts",
     "./components/AnnouncerField": "./src/components/AnnouncerField/index.tsx",
     "./components/BetaNote": "./src/components/BetaNote/index.tsx",
