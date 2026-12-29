@@ -217,6 +217,12 @@ const hitByPitch = (
   return awardFirst(draft, event, { t: out, hurried });
 };
 
+const leaveAfterStrikeout = (draft: ScriptDraft, event: PitchEvent, from: number): number => {
+  const end = draft.get("batter").play("dejected", from, "stand", { longest: 3.2 });
+  headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
+  return end;
+};
+
 /** A pitch nobody puts in play. Returns when the action is over. */
 export const playTaken = (
   draft: ScriptDraft,
@@ -233,7 +239,7 @@ export const playTaken = (
     const end = recorded
       ? swingAsRecorded(draft, delivery, recorded)
       : swingAt(draft, delivery, { miss });
-    batter.play("bat_recover", end);
+    batter.play(recorded?.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", end);
   } else
     batter.sync({ motion: "bat_take", marker: "contact", at: delivery.cross, then: "bat_stance" });
 
@@ -249,8 +255,7 @@ export const playTaken = (
       : hurried
         ? calledAt + 0.5
         : batter.play("bat_step_out", calledAt + 0.3, "bat_rest");
-    const end = batter.play("dejected", from, "stand", { longest: 3.2 });
-    headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
+    const end = leaveAfterStrikeout(draft, event, from);
     if (event.endsHalf || vary.chance(0.25))
       draft.get("P").play("celebrate", calledAt + 0.6, "stand", { longest: 2.4 });
     if (hurried) return calledAt + 2;
@@ -304,7 +309,7 @@ export const playFoul = (
   const swung = recorded
     ? swingAsRecorded(draft, delivery, recorded)
     : swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
-  batter.play("bat_recover", swung);
+  batter.play(recorded?.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", swung);
   draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
   if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
   if (flies) draft.dead(flies[flies.length - 1].t1, to);
@@ -315,12 +320,14 @@ export const playFoul = (
   } else draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);
   if (kind === "back" && !rolls) draft.sound(cross + hang, "backstop", to, 0.5);
-  // Both arms go up on every foul. The picture stays home for one that goes straight back.
+  // The picture stays home for a foul that goes straight back.
   if (kind === "back") draft.shot({ t: cross + 0.4, kind: "batter_close", subject: "ump_plate" });
   // One that the engine follows might still be caught: nobody says anything until it is down.
   const known = recorded ? cross + Math.max(hang, rolls ? 0.7 : 0) : cross + Math.min(1.2, hang);
   const calledAt = recorded ? Math.max(cross + 0.75, known + ARMS_UP) : cross + 0.75;
-  callIt(draft, "ump_plate", { t: calledAt, call: "foul", silent: kind !== "back" });
+  const struckOut = recorded?.swing.swing === "bunt" && event.result === "strikeout";
+  if (!struckOut)
+    callIt(draft, "ump_plate", { t: calledAt, call: "foul", silent: kind !== "back" });
   draft.revealAt = known;
   draft.highlight = [Math.max(0, delivery.release - 1), Math.max(cross + 1.5, known + 0.3)];
   // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.
@@ -331,6 +338,18 @@ export const playFoul = (
   const back = still + (kind === "back" ? 0.9 : linger);
   // The umpire hands out a fresh ball, but not while the camera is still on the old one.
   draft.hold(kind === "back" ? still + 0.6 : back + 0.1, "C", "throwing");
+  if (struckOut) {
+    // Both signals rise from a crouch. Give just the recorded strikeout,
+    // after the foul is known and the camera is back at the plate.
+    const plate = draft.get("ump_plate");
+    const signal = Math.max(back, known);
+    const strike = signal + plate.markerOf("umpire_strikeout", "call");
+    draft.shot({ t: back, kind: "batter_close", subject: "ump_plate" });
+    callIt(draft, "ump_plate", { t: strike, call: "strikeout" });
+    draft.highlight = [draft.highlight[0], strike + 1];
+    const end = leaveAfterStrikeout(draft, event, Math.max(strike + 0.5, batter.idleFrom));
+    return hurried ? strike + 2 : end + 2.6;
+  }
   draft.shot({
     t: back,
     ...vary.pick([

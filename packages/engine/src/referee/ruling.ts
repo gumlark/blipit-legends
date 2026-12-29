@@ -41,7 +41,16 @@ const judgeBatter = (play: LivePlay, batter: PlayerId, scored: number): BatterRe
   if (play.caught) return play.outsBefore < 2 && scored > 0 ? "sacrificeFly" : "out";
   if (bags.length === 0) {
     const helped = play.runners.some((r) => r.from !== 0 && r.done !== "out" && r.touched > r.from);
-    return play.bunt && helped && play.outsBefore + play.outs.length < 3 ? "sacrificeBunt" : "out";
+    if (!play.bunt || !helped || play.outsBefore + play.outs.length >= 3) return "out";
+    // OBR 9.08(c): moving one runner up cannot offset another runner retired
+    // trying for the next bag. An out trying for an extra base is different.
+    const lostRunner = play.outs.some(
+      (out) =>
+        out.id !== batter &&
+        (out.how === "force" || out.how === "tag") &&
+        play.runners.some((r) => r.id === out.id && out.at === r.from + 1 && r.touched === r.from),
+    );
+    return lostRunner ? "out" : "sacrificeBunt";
   }
   const spotOf = (id: PlayerId | null) => play.fielders.find((f) => f.id === id)?.spot ?? "";
   const inside =

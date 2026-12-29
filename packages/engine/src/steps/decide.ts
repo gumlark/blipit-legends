@@ -30,6 +30,7 @@ import type {
 } from "../contract";
 import { playerOf } from "../people";
 import { awardFirst } from "../referee";
+import { MANUAL_BUNT } from "./bunt";
 import { stealChance } from "./forecast";
 import { bringIn, changePitcher, pitcherMinimumRemaining } from "./orders";
 import { AFTER_WALK, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
@@ -262,7 +263,8 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
   if (asked.includes(markOf(kind))) return false;
   if (kind === "steal" && asked.includes(NO_STEAL)) return false;
   if (person && prompt.side === "batting")
-    if (asked.includes(ONCE_A_BATTER) || asked.includes(AFTER_WALK)) return false;
+    if (asked.includes(MANUAL_BUNT) || asked.includes(ONCE_A_BATTER) || asked.includes(AFTER_WALK))
+      return false;
   const context = prompt.context(game, person);
   if (!context) {
     // A person is asked before the first pitch or not at all. The computer waits for its pitch.

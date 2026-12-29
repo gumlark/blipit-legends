@@ -68,7 +68,13 @@ const stage = (game = context, overrides: Partial<BroadcastStageProps> = {}) => 
 beforeEach(() => {
   heard.line = undefined;
   const scene = {
-    ...{ setScoreboard, resize: vi.fn(), react: vi.fn(), keepTime: vi.fn() },
+    ...{
+      setScoreboard,
+      resize: vi.fn(),
+      drawingSize: () => null,
+      react: vi.fn(),
+      keepTime: vi.fn(),
+    },
     seat: { sit: vi.fn() },
     eyes: { choose: vi.fn() },
   } as unknown as BroadcastScene;
@@ -78,6 +84,35 @@ beforeEach(() => {
 afterEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+});
+
+it.each([
+  ["device", false, false],
+  ["device", true, true],
+  ["reduce", false, true],
+  ["reduce", true, true],
+] as const)("combines %s with device motion reduction %s", async (motion, device, expected) => {
+  const media = window.matchMedia.bind(window);
+  const query = vi.spyOn(window, "matchMedia").mockImplementation((value) => {
+    const list = media(value);
+    if (value === "(prefers-reduced-motion: reduce)") {
+      Object.defineProperty(list, "matches", { value: device, configurable: true });
+    }
+    return list;
+  });
+  try {
+    localStorage.setItem(BROADCAST_SETTINGS_KEY, JSON.stringify({ motion, captionSize: "larger" }));
+    await act(async () => render(stage()));
+    const scene = vi.mocked(useBroadcastScene).mock.lastCall![0];
+    expect(scene.reducedMotion).toBe(expected);
+    expect(scene.settings).toEqual({
+      ...DEFAULT_BROADCAST_SETTINGS,
+      motion,
+      captionSize: "larger",
+    });
+  } finally {
+    query.mockRestore();
+  }
 });
 
 it("keeps one clock while switching from a muted field to sound and back", async () => {

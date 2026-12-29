@@ -9,7 +9,7 @@
  * - Home → /help page (How to Play path)
  * - Teams URL routes: /teams/new, /teams/:id/edit
  * - Autoplay pauses when navigating away from /game
- * - Deep-link unknown paths redirect to Home
+ * - Incomplete game links offer recovery. Other unknown paths redirect to Home.
  */
 
 import { expect, test } from "@playwright/test";
@@ -263,6 +263,26 @@ test.describe("Routing — help page", () => {
 });
 
 test.describe("Routing — deep-link and unknown paths", () => {
+  test("an incomplete game link survives reload and Back from Leagues", async ({ page }) => {
+    const address = "/game/league/?day=3";
+    const heading = page.getByRole("heading", { level: 1, name: "Game not found" });
+    await page.goto(address);
+    await expect(heading).toBeFocused();
+    await page.reload();
+    await expect(page).toHaveURL(address);
+    await expect(heading).toBeFocused();
+
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Go to Leagues" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("leagues-hub")).toBeVisible();
+    await expect(page).toHaveURL("/leagues");
+
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect(heading).toBeFocused();
+  });
+
   test("unknown path redirects to Home screen", async ({ page }) => {
     await page.goto("/this-path-does-not-exist");
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });

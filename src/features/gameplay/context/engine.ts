@@ -119,7 +119,15 @@ export interface FieldPlan {
   warningTrackWidth?: number;
 }
 
+/** Private manager controls. Kept separate from the broadcast state and play log. */
+export interface BuntSign {
+  active: boolean;
+  detail: string;
+  action?: GameAction;
+}
+
 export interface GameEngine {
+  buntSign?: (game: NewGame, side: 0 | 1) => BuntSign | null;
   /** Display only. Keep sampled geometry out of saves and recorded plays. */
   fieldPlan?: (game: NewGame) => FieldPlan | undefined;
   /** An unavailable physics engine cannot silently change a result. */
@@ -161,7 +169,7 @@ export const showNewGame = (payload: NewGame): GameAction => ({
   type: "engine_restore",
   payload,
 });
-const OWN_ACTIONS = ["engine_pitch", "engine_choices", "engine_go_on"];
+const OWN_ACTIONS = ["engine_pitch", "engine_choices", "engine_go_on", "engine_bunt_sign"];
 const SESSION_ACTIONS = ["reset", "setTeams", "restore_game"];
 
 export interface EngineState extends SimulationState {

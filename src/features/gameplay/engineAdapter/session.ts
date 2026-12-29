@@ -27,6 +27,7 @@ import type { RecordedStep } from "@feat/gameplay/context/playEvents";
 import { withPlayLines } from "@feat/gameplay/context/playLines";
 import { appLog } from "@shared/utils/logger";
 
+import { buntSign } from "./buntSign";
 import { carryOverGame } from "./carryOverSaves";
 import { ordersFor } from "./choices";
 import { fieldPlan } from "./fieldPlan";
@@ -115,7 +116,7 @@ class Teller {
   private readonly lines: string[] = [];
   private readonly events: NewGameStep["events"] = [];
   /** Why the computer did something. Told after what it did. */
-  private reasons: string[] = [];
+  private reasons: { bunt: boolean; why: string }[] = [];
   /** Lines about a pinch hitter that follow the one with the names. */
   private afterChange: string[] = [];
   /** Sent up by an answer that is in the decision log already. */
@@ -201,7 +202,6 @@ class Teller {
       swing: null,
       misplayed: [],
       steps: [],
-      squared: false,
       goingFrom: null,
     };
     let over: Play["over"] | null = null;
@@ -231,13 +231,14 @@ class Teller {
       this.view = withDecision(show(before, this.running), this.game, shown);
       return;
     }
-    const pulledBack = ["ball", "calledStrike", "hitBatter"].includes(play.call ?? "");
+    const bunt = play.swing?.answer.swing === "bunt";
     const launch = over.launch ?? play.deflection ?? null;
     const path = launch && battedPath(launch, 0, this.game.setup.weather);
-    const whole: Play = { ...play, bunt: play.squared && !pulledBack, over, path };
+    const whole: Play = { ...play, bunt, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     // A steal or bunt sign can remain on for the next pitch. Nobody has tried it yet.
-    this.lines.push(...playLines(whole, before), ...(over.pickoff ? [] : this.reasons), ...ending);
+    const reasons = this.reasons.filter((reason) => !reason.bunt || bunt).map(({ why }) => why);
+    this.lines.push(...playLines(whole, before), ...(over.pickoff ? [] : reasons), ...ending);
     this.reasons = [];
     const note = pitchNote(whole, before, this.swing);
     if (note) this.notes = [...this.notes, note].slice(-NOTES_KEPT);
@@ -253,10 +254,10 @@ class Teller {
   }
 
   /** What the next pitch was ordered to be. The engine forgets it once the play is over. */
-  private signs(): Pick<Play, "goingFrom" | "squared"> {
-    const { order, going, bases } = this.game.now;
+  private signs(): Pick<Play, "goingFrom"> {
+    const { going, bases } = this.game.now;
     const from = going === null ? -1 : bases.findIndex((runner) => runner?.id === going);
-    return { squared: order === "bunt", goingFrom: from < 0 ? null : (from as 0 | 1) };
+    return { goingFrom: from < 0 ? null : (from as 0 | 1) };
   }
 
   private decided(e: Decided, now: Situation): void {
@@ -284,7 +285,7 @@ class Teller {
       else this.lines.push(line);
       return;
     }
-    if (why) this.reasons.push(why);
+    if (why) this.reasons.push({ bunt: kind === "bunt", why });
   }
 
   private changed(e: EventOf<"changed">, now: Situation): void {
@@ -352,6 +353,11 @@ const act = (session: Session, action: GameAction, physics?: BatPhysics): NewGam
     if (action.type === "engine_pitch" && !session.answered) teller.playOn();
   } else if (action.type === "engine_go_on") {
     teller.goOn();
+  } else if (action.type === "engine_bunt_sign") {
+    if (!session.answered && action.payload) {
+      const { side, batter, event, on } = action.payload as Extract<Order, { do: "buntSign" }>;
+      teller.order([{ do: "buntSign", side, batter, event, on }]);
+    }
   } else if (action.type === "make_substitution") {
     substitute(teller, session, action.payload as Substitution);
   } else if (open) {
@@ -376,6 +382,7 @@ const engineFor = (physics?: BatPhysics): GameEngine => ({
   fieldPlan: (game) => fieldPlan((game as Session).running?.game.setup.weather?.park),
   begin: beginKeeping,
   open: openStored,
+  buntSign,
   carryOver: carryOverGame,
 });
 /** CPU and live games require the same loaded port before the first play. */

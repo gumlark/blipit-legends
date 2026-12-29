@@ -45,6 +45,44 @@ const someoneOnSecond = ({ bases, batting, teams }: Situation): void => {
   bases[1] = { id, pitcher: field.fielders.P, earned: true };
 };
 
+describe("a bunt attempt at the plate", () => {
+  it.each([
+    { strikes: 0, line: "missed the bunt. Strike 1." },
+    { strikes: 1, line: "missed the bunt. Strike 2." },
+    { strikes: 2, line: "missed the bunt. Strike three! He's out!" },
+    {
+      strikes: 2,
+      safe: true,
+      line: "missed the bunt. Strike three, but the ball gets away! The batter is safe.",
+    },
+    { strikes: 2, foul: true, line: "bunted foul. Strike three! He's out!" },
+    { strikes: 1, swing: true, line: "swing and a miss. Strike 2." },
+  ])("$line", ({ strikes, safe, foul, swing, line }) => {
+    const before = { ...startEngineGame().view(), strikes };
+    const batter = "A1";
+    const ruling = {
+      batter: strikes === 2 ? "strikeout" : null,
+      outs: strikes === 2 && !safe ? [{ id: batter }] : [],
+      runs: [],
+    };
+    const lines = playLines(
+      {
+        pitch: { flight: { kind: "fastball" } },
+        call: foul ? "foul" : "swingingStrike",
+        goingFrom: null,
+        bunt: !swing,
+        over: { batter, ruling, errors: [] },
+      } as unknown as Play,
+      before,
+    );
+    expect(lines).toEqual([
+      ...(swing ? [] : ["Batter squares to bunt..."]),
+      `Fastball, ${line}`,
+      ...(ruling.outs.length ? ["One out."] : []),
+    ]);
+  });
+});
+
 describe("how an out is told", () => {
   it("calls a high ball a pop-up only over the infield", () => {
     expect(metres(30, 60)).toBe("pop_up");
@@ -158,7 +196,7 @@ describe("a home run taken away", () => {
     const told = (robbed?: true) =>
       playLines(
         {
-          ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false },
+          ...{ pitch: {}, call: "inPlay", goingFrom: null },
           ...{ misplayed: [], steps: [{ type: "fielded", by: "H7", effort: "routine" }] },
           bunt: false,
           over: {
@@ -215,7 +253,7 @@ describe("what happens on the bases", () => {
     const view = startEngineGame(1).view();
     const before: State = { ...view, outs, baseRunnerIds: ["A2", null, null], ...others };
     const play = {
-      ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false, bunt: false },
+      ...{ pitch: {}, call: "inPlay", goingFrom: null, bunt: false },
       ...{ misplayed: [], steps: [{ type: "fielded", by: "H8", effort: "routine" }] },
       over: {
         ruling: { outs: [], runs: [], bases: [null, null, null], ...ruling },

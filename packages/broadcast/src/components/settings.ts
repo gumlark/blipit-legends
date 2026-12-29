@@ -14,6 +14,7 @@ import { SPEED_SLOW, SPEED_STEPS } from "./pacing";
 
 export type CameraChoice = "auto" | "free" | ShotKind;
 export type QualityChoice = "auto" | QualityLevel;
+export type RenderScale = 50 | 75 | 100 | 125;
 /** The player's answer about downloading the studio voices. "wifi" waits for Wi-Fi. */
 export type VoiceChoice = "ask" | "wifi" | "yes" | "no";
 export type AnnouncerChoice = CommentaryStyle | "off";
@@ -45,11 +46,14 @@ export interface BroadcastSettings {
   /** Slow-motion replays of big plays without being asked. */
   replays: boolean;
   quality: QualityChoice;
+  renderScale: RenderScale;
   /** For games saved before they had a time of their own. Nothing changes it any more. */
   timeOfDay: TimeOfDay;
   commentary: CommentaryStyle;
   studioVoices: VoiceChoice;
   captions: boolean;
+  captionSize: "standard" | "larger";
+  motion: "device" | "reduce";
   /** Single-letter shortcuts; can be turned off for speech-input users. */
   shortcuts: boolean;
   volumes: Record<AudioChannel, number>;
@@ -63,6 +67,16 @@ export const WATCH_OPTIONS: Option<Watching>[] = [
   { value: "radio", label: "Radio" },
   { value: "seat", label: "A seat in the park" },
   { value: "eyes", label: "A player or umpire" },
+];
+
+export const CAPTION_SIZES: Option<BroadcastSettings["captionSize"]>[] = [
+  { value: "standard", label: "Standard" },
+  { value: "larger", label: "Larger" },
+];
+
+export const MOTION_OPTIONS: Option<BroadcastSettings["motion"]>[] = [
+  { value: "device", label: "Follow device" },
+  { value: "reduce", label: "Reduce" },
 ];
 
 export const PACING_OPTIONS: Option<Pacing>[] = [
@@ -88,7 +102,14 @@ export const QUALITY_OPTIONS: Option<QualityChoice>[] = [
   { value: "low", label: "Low" },
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
-  { value: "ultra", label: "Ultra (full resolution)" },
+  { value: "ultra", label: "Ultra" },
+];
+
+export const RESOLUTION_OPTIONS: Option<RenderScale>[] = [
+  { value: 50, label: "50%" },
+  { value: 75, label: "75%" },
+  { value: 100, label: "100% (default)" },
+  { value: 125, label: "Up to 125%" },
 ];
 
 const COMMENTARY_OPTIONS: Option<CommentaryStyle>[] = [
@@ -120,10 +141,13 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   camera: "auto",
   replays: true,
   quality: "auto",
+  renderScale: 100,
   timeOfDay: "day",
   commentary: "television",
   studioVoices: "ask",
   captions: true,
+  captionSize: "standard",
+  motion: "device",
   shortcuts: true,
   volumes: { booth: 1, crowd: 0.7, effects: 0.8, music: 0.6, pa: 0.6 },
   muted: { booth: false, crowd: false, effects: false, music: false, pa: false },
@@ -171,11 +195,14 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     camera: pick(CAMERA_OPTIONS, source.camera, defaults.camera),
     replays: flag(source.replays, defaults.replays),
     quality: pick(QUALITY_OPTIONS, source.quality, defaults.quality),
+    renderScale: pick(RESOLUTION_OPTIONS, source.renderScale, defaults.renderScale),
     timeOfDay: isTimeOfDay(source.timeOfDay) ? source.timeOfDay : defaults.timeOfDay,
     commentary: pick(COMMENTARY_OPTIONS, source.commentary, defaults.commentary),
     studioVoices:
       VOICE_CHOICES.find((choice) => choice === source.studioVoices) ?? defaults.studioVoices,
     captions: flag(source.captions, defaults.captions),
+    captionSize: pick(CAPTION_SIZES, source.captionSize, defaults.captionSize),
+    motion: pick(MOTION_OPTIONS, source.motion, defaults.motion),
     shortcuts: flag(source.shortcuts, defaults.shortcuts),
     volumes: { ...defaults.volumes },
     muted: { ...defaults.muted },
