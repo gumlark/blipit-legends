@@ -1,26 +1,35 @@
-import type { ClipLibrary } from "../recorded/library";
-import { sentencesOf } from "../recorded/library";
+import type { RecordedManifest } from "../recorded/library";
+import { keyOf, sentencesOf } from "../recorded/library";
+import type { Announcer } from "../types";
 import { BANTER } from "../writer/banter/index";
 
 /**
  * Every line written for the booth, and which of them nobody has recorded. A broadcast with the
- * recorded voices leaves those out without a word, so players hear less than what is written.
+ * recorded voices does without those, so players hear less than what is written.
  */
-export interface Moment {
+interface Line {
+  text: string;
+  /** Known only for the conversations. */
+  speaker?: Announcer;
+}
+
+interface Moment {
   /** Where the lines are, such as `hits FELL_BETWEEN.dropped`, or the conversation's name. */
   where: string;
   /** Any of the lines will do. A conversation needs them all. */
   choice: boolean;
-  lines: string[];
+  lines: Line[];
 }
 
 export interface Gap {
   file: string;
   written: number;
   unrecorded: { where: string; text: string }[];
-  /** Moments that pass in silence, because not one way of saying it is recorded. */
+  /** Moments without one recorded way of saying it, and conversations that can't be aired. */
   silent: string[];
 }
+
+type Clips = RecordedManifest["clips"];
 
 const BANKS = import.meta.glob<object>("../writer/phrases/*.ts", { eager: true });
 
@@ -28,69 +37,70 @@ const BANKS = import.meta.glob<object>("../writer/phrases/*.ts", { eager: true }
 const isLine = (text: string): boolean => /^["{A-Z].*[.!?]["”]?$/s.test(text);
 
 const momentsIn = (value: unknown, where: string): Moment[] => {
-  if (typeof value === "string")
-    return isLine(value) ? [{ where, choice: true, lines: [value] }] : [];
-  if (typeof value !== "object" || value === null) return [];
-  if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
-    const lines = value.filter(isLine);
+  const texts = typeof value === "string" ? [value] : value;
+  if (typeof texts !== "object" || texts === null) return [];
+  if (Array.isArray(texts) && texts.every((item) => typeof item === "string")) {
+    const lines = texts.filter(isLine).map((text) => ({ text }));
     return lines.length ? [{ where, choice: true, lines }] : [];
   }
-  return Object.entries(value).flatMap(([key, item]) => momentsIn(item, `${where}.${key}`));
+  return Object.entries(texts).flatMap(([key, item]) => momentsIn(item, `${where}.${key}`));
 };
 
-/** By file, for everything outside the conversations. */
-const phrases = (): Map<string, Moment[]> =>
-  new Map(
-    Object.entries(BANKS).map(([path, bank]) => [
-      path.replace(/^.*\/|\.ts$/g, ""),
-      Object.entries(bank).flatMap(([name, value]) => momentsIn(value, name)),
-    ]),
-  );
+/** Stands for a name, a count or a base while the words around it are looked up. */
+const BLANK = "zqz";
 
-const conversations = (): Moment[] =>
-  BANTER.map(({ id, lines }) => ({
-    where: id,
-    choice: false,
-    lines: lines.map(({ text }) => text),
-  }));
-
-/** What a line needs before it may be used. It isn't heard. */
-const IF = /\{if\w+\}/g;
-
-/** What can be recorded of a line: whole sentences without a name or a number to fill in. */
-const fixed = (line: string): string[] =>
-  sentencesOf(line.replace(IF, "")).filter((sentence) => !sentence.includes("{"));
-
-const gapIn = (file: string, moments: Moment[], library: ClipLibrary): Gap => {
-  const said = (text: string) =>
-    (["play_by_play", "color"] as const).some((who) => library.find(who, text) !== null);
-  // Some lines are recorded in one piece, others a sentence at a time.
-  const isRecorded = (line: string) =>
-    said(line.replace(IF, "")) || fixed(line).every((sentence) => said(sentence));
-  const spoken = moments
-    // Lines that are nothing but names and numbers are put together from other recordings.
-    .map((moment) => ({ ...moment, lines: moment.lines.filter((line) => fixed(line).length) }))
-    .filter(({ lines }) => lines.length);
-  const missing = spoken.map((moment) => ({
-    ...moment,
-    without: moment.lines.filter((line) => !isRecorded(line)),
-  }));
-  return {
-    file,
-    written: spoken.reduce((sum, { lines }) => sum + lines.length, 0),
-    unrecorded: missing.flatMap(({ where, without }) => without.map((text) => ({ where, text }))),
-    silent: missing
-      .filter(({ choice, lines, without }) =>
-        choice ? without.length === lines.length : without.length > 0,
-      )
-      .map(({ where }) => where),
+/**
+ * Whether a recording has these words, with anything at all where a word is filled in. A line
+ * passes with one name recorded in it: `coverage.test.ts` checks whole lists of names.
+ */
+const matcher = ({ play_by_play, color }: Clips) => {
+  const keys = { play_by_play: Object.keys(play_by_play), color: Object.keys(color) };
+  const has = (who: Announcer, words: string): boolean => {
+    const key = keyOf(words.replace(/\{[^}]+\}/g, BLANK));
+    if (!key.includes(BLANK)) return key in (who === "color" ? color : play_by_play);
+    const pattern = new RegExp(`^${key.replaceAll(` ${BLANK}`, " ?.*").replaceAll(BLANK, ".*")}$`);
+    return keys[who].some((known) => pattern.test(known));
+  };
+  return ({ text, speaker }: Line): boolean => {
+    // What a line needs before it may be used isn't heard.
+    const heard = text.replace(/\{if\w+\}/g, "");
+    // Some lines are recorded in one piece, others a sentence at a time.
+    return (["play_by_play", "color"] as const)
+      .filter((who) => !speaker || who === speaker)
+      .some((who) => has(who, heard) || sentencesOf(heard).every((part) => has(who, part)));
   };
 };
 
-export const findGaps = (library: ClipLibrary): Gap[] => [
-  ...[...phrases()].map(([file, moments]) => gapIn(file, moments, library)),
-  gapIn("conversations", conversations(), library),
-];
+const gapIn = (file: string, moments: Moment[], isRecorded: (line: Line) => boolean): Gap => {
+  const looked = moments.map(({ where, choice, lines }) => {
+    const missing = lines.filter((line) => !isRecorded(line));
+    const silent = choice ? missing.length === lines.length : missing.length > 0;
+    return { where, missing, silent };
+  });
+  return {
+    file,
+    written: moments.reduce((sum, { lines }) => sum + lines.length, 0),
+    unrecorded: looked.flatMap(({ where, missing }) =>
+      missing.map(({ text }) => ({ where, text })),
+    ),
+    silent: looked.filter(({ silent }) => silent).map(({ where }) => where),
+  };
+};
+
+export const findGaps = (clips: Clips): Gap[] => {
+  const isRecorded = matcher(clips);
+  const talk = BANTER.map(({ id, lines }) => ({ where: id, choice: false, lines }));
+  return [
+    ...Object.entries(BANKS).map(([path, bank]) =>
+      gapIn(
+        path.replace(/^.*\/|\.ts$/g, ""),
+        Object.entries(bank).flatMap(([name, value]) => momentsIn(value, name)),
+        isRecorded,
+      ),
+    ),
+    gapIn("conversations", talk, isRecorded),
+  ];
+};
 
 /** A table for the summary of the checks on GitHub. */
 export const gapTable = (gaps: Gap[]): string => {
@@ -105,9 +115,9 @@ export const gapTable = (gaps: Gap[]): string => {
   return [
     `### ${total} written lines have no recording`,
     "",
-    "The recorded announcers never say them. `yarn booth:unrecorded` lists them.",
+    "The recorded announcers leave them out or say something else. `yarn booth:unrecorded` lists them.",
     "",
-    "| Lines | Written | Not recorded | Moments or conversations never heard |",
+    "| Lines | Written | Not recorded | Moments and conversations with no recording to choose |",
     "| --- | ---: | ---: | ---: |",
     ...rows,
     "",

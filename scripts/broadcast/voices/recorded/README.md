@@ -19,7 +19,7 @@ No recording, name or catchphrase of a real announcer was used. Microsoft descri
 3. Perform the lines the report marks as bad again, with other seeds, until few are left.
 4. Review and import the approved recordings as described below.
 
-`yarn booth:unrecorded` lists every written line that nobody has recorded, and the moments that pass in silence because of it. The number is also in the summary of the broadcast tests on every pull request. Names, counts and scores that are filled in are left out.
+`yarn booth:unrecorded` lists every written line that nobody has recorded, and the moments and conversations without a recording to choose from. The number is also in the summary of the broadcast tests, whenever a pull request runs them. A line with a name or a count in it passes when one such name is recorded.
 
 ## Adding takes without replacing the pack
 
