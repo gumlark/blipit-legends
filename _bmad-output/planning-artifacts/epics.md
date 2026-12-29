@@ -829,7 +829,8 @@ The owner asked for a look at Wasm threads, also with several games in other tab
 
 Two trials draw the same game: Three.js with WebGPU ([#633](https://github.com/gumlark/blipit-legends/pull/633)) and Kiss3d in Rust ([#635](https://github.com/gumlark/blipit-legends/pull/635)). Both build on [#630](https://github.com/gumlark/blipit-legends/pull/630). The game keeps using WebGL 2.
 
-- **Done when:** A matched comparison of one whole game on the owner's PC gives frame times, picture, load time and size for all three, with a lost graphics device tried for real. WebGL 2 stays as the fallback. The owner picks from the results, and the comparison code goes away.
+- **Done when:** A matched comparison of one whole game on the owner's PC gives frame times, picture, load time and size for all three, with a lost graphics device tried for real. An Android phone and an iPhone play a stretch of the same game with today's picture and each trial, or the report says which of them can't run it. WebGL 2 stays as the fallback. The owner picks from the results, and the comparison code goes away.
+- **Order (the owner, 2026-12-29):** The faults that the independent review found come first: a black stadium after a failed shader, a freeze for good, and recovery after a lost device. They hardly need the graphics card. After they pass a review, the trials get one fixed slot on the PC for full games, and then one is chosen or both stop. Separately, the thread "Choose one WebGPU renderer" looks into whether two trials are worth keeping at all.
 
 ## Epic 16: Regular game fixes
 
