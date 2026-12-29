@@ -245,6 +245,9 @@ const assemble = async (
     tendGround: ground.tend,
     setPlayed,
     setWeather,
+    get night() {
+      return lighting.night;
+    },
     wantsLivePicture: board.wantsLivePicture,
     film: (time, camera) => {
       camera.updateMatrixWorld();
