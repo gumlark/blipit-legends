@@ -98,4 +98,19 @@ test.describe("3D manager decisions match Classic", { tag: "@desktop-only" }, ()
       });
     }
   }
+
+  for (const view of ["classic", "broadcast"] as const) {
+    test(`the 3-0 choices fit a small phone in ${view}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
+      const page = await context.newPage();
+      await openIn(page, view);
+      await loadScenario(page, { question: "3-0 count" });
+      const panel = decisionPanel(page);
+      await expect(panel).toBeVisible({ timeout: 30_000 });
+      await expect(panel).toContainText("He decides, and usually lets it go.");
+      for (const name of ["Skip", "Take the pitch", "Green light"])
+        await expect(panel.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+      await context.close();
+    });
+  }
 });

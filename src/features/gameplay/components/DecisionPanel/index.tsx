@@ -195,6 +195,24 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
 
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
 
+  const countdown = (
+    <CountdownRow>
+      <CountdownTrack
+        role="progressbar"
+        aria-label="Decision countdown until auto-skip"
+        aria-valuemin={0}
+        aria-valuemax={DECISION_TIMEOUT_SEC}
+        aria-valuenow={secondsLeft}
+        aria-valuetext={`${secondsLeft} seconds remaining${countdownPaused ? ", paused" : ""}`}
+      >
+        <CountdownFill $pct={pct} />
+      </CountdownTrack>
+      <CountdownLabel>
+        {countdownPaused ? "timer paused" : `auto-skip ${secondsLeft}s`}
+      </CountdownLabel>
+    </CountdownRow>
+  );
+
   return (
     <Panel data-testid="manager-decision-panel">
       <DecisionButtons
@@ -202,22 +220,8 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
         strategy={strategy}
         onSkip={skip}
         onDispatch={answer}
+        countdown={countdown}
       />
-      <CountdownRow>
-        <CountdownTrack
-          role="progressbar"
-          aria-label="Decision countdown until auto-skip"
-          aria-valuemin={0}
-          aria-valuemax={DECISION_TIMEOUT_SEC}
-          aria-valuenow={secondsLeft}
-          aria-valuetext={`${secondsLeft} seconds remaining${countdownPaused ? ", paused" : ""}`}
-        >
-          <CountdownFill $pct={pct} />
-        </CountdownTrack>
-        <CountdownLabel>
-          {countdownPaused ? "timer paused" : `auto-skip ${secondsLeft}s`}
-        </CountdownLabel>
-      </CountdownRow>
     </Panel>
   );
 };

@@ -209,7 +209,9 @@ const errorLines = (play: Play, before: State): string[] => {
   const hit = hitOf(play.over.ruling.batter) !== undefined;
   const dropped = hit ? "bobbles it" : wasInAir(play) ? "drops it" : "can't handle it";
   const did = how === "throw" ? "throws it away" : dropped;
-  const safe = play.over.ruling.batter === "error" ? " The batter is safe." : "";
+  const base = play.over.ruling.bases.findIndex((runner) => runner?.id === play.over.batter);
+  const at = base < 0 ? "" : ` at ${["first", "second", "third"][base]}`;
+  const safe = play.over.ruling.batter === "error" ? ` The batter is safe${at}.` : "";
   return [`${capital(name)} ${did}!`, `Error on ${name}.${safe}`];
 };
 

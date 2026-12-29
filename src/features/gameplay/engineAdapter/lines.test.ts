@@ -106,6 +106,31 @@ describe("a green light at 3-0", () => {
   });
 });
 
+describe("how an error is told", () => {
+  it.each([
+    [0, " The batter is safe at first."],
+    [1, " The batter is safe at second."],
+    [null, " The batter is safe."],
+  ])("names the base the batter got to: %s", (base, safe) => {
+    const before = startEngineGame().view();
+    const id = startEngineGame().session().running.game.now.teams[1].fielders.SS;
+    const bases = [0, 1, 2].map((bag) => (bag === base ? { id: "A1" } : null));
+    const lines = playLines(
+      {
+        ...{ pitch: { flight: { kind: "fastball" } }, call: "inPlay", goingFrom: null },
+        ...{ bunt: false, steps: [], misplayed: [] },
+        over: {
+          ...{ batting: 0, batter: "A1", errors: [id], launch: { angle: -5, spray: 0, speed: 30 } },
+          ...{ landing: [0, 20], ruling: { batter: "error", outs: [], runs: [], bases } },
+        },
+      } as unknown as Play,
+      before,
+    );
+    expect(lines.join(" ")).toMatch(/Error on .+\./);
+    expect(lines.find((line) => line.startsWith("Error on"))).toContain(safe);
+  });
+});
+
 describe("how an out is told", () => {
   it("calls a high ball a pop-up only over the infield", () => {
     expect(metres(30, 60)).toBe("pop_up");
