@@ -1839,7 +1839,7 @@ The browser's own question boxes, and buttons that swap sides from screen to scr
 
 ## Epic 25: A first game and a season players can trust
 
-The [first-run plan](first-run-qa.md) assigns five workstreams. The [QA ledger](league-and-staging-qa.md) separates production and staging, links the active fixes and records what still needs proof. Extend [24.7](#story-247-one-standard-for-windows-and-buttons) for in-app questions.
+See the [3.x review map](3x-review.md) for the earlier staging checklist and the [current handoff](../../docs/legends-3x-handoff.md) for the active order. The [first-run plan](first-run-qa.md) assigns five workstreams. The [QA ledger](league-and-staging-qa.md) separates production and staging, links the active fixes and records what still needs proof. Extend [24.7](#story-247-one-standard-for-windows-and-buttons) for in-app questions.
 
 P1 covers production trust, usability, investigations and regression evidence. A P1 investigation means gather evidence before deciding what to change. P2 designs safe transfer while existing profile recovery remains available. P3 tests new depth with players before a large build.
 

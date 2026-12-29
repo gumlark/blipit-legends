@@ -93,4 +93,4 @@ Record each cell as passed, failed or untested. All cells below require fresh ev
 - Performance. On a lower-end phone and a desktop, record cold and warm first visible frames, frame-time distribution, quality shifts and recovery after orientation changes and loss of graphics. Separate emulated and hardware runs.
 - Continuity. Cross-check both exhibition and [complete season](league-and-staging-qa.md#complete-league-season) data after reload, cancellation, offline use and storage pressure. Keep synthetic profiles isolated.
 
-The later [QA ledger](league-and-staging-qa.md) extends this plan with 24.7 and 25.14–25.24. Build identification and trustworthy outcomes come first. Investigate visual reports now, then scope the fixes from evidence. Leave the experimental renderer selection independent.
+The later [QA ledger](league-and-staging-qa.md) extends this plan with 24.7 and 25.14–25.40. Build identification and trustworthy outcomes come first. Investigate visual reports now, then scope the fixes from evidence. Leave the experimental renderer selection independent.
