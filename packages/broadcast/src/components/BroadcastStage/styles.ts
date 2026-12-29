@@ -56,14 +56,3 @@ export const StageFrame = styled.section<{ $fills: boolean; $radio?: boolean }>`
     }
   `}
 `;
-
-export const Loading = styled.div`
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  gap: ${({ theme }) => theme.spacing.md};
-  text-align: center;
-  color: ${({ theme }) => theme.colors.textPrimary};
-  background: ${({ theme }) => theme.colors.bgVoid};
-`;

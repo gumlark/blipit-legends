@@ -85,9 +85,16 @@ describe("UniformScene shots", () => {
     expect(camera.position.y).toBeCloseTo(1.695);
     await scene.dress(team, [{ ...SAMPLE_PLAYERS[0], id: "tall" }]);
     expect(camera.position.y).toBeCloseTo(1.695 * 1.1);
-    // Somebody taller looks taller beside the edge of the picture, and lower down is the shoes.
     scene.frameOn("whole");
+    expect(camera.position.y).toBeCloseTo(0.98 * 1.1);
+    scene.zoom(1.25);
+    scene.turn(Math.PI / 2);
+    scene.resize(320, 720);
+    await scene.dress(team, [SAMPLE_PLAYERS[0]]);
     expect(camera.position.y).toBeCloseTo(0.98);
+    expect(camera.zoom).toBe(1.25);
+    scene.resize(600, 400);
+    await scene.dress(team, [{ ...SAMPLE_PLAYERS[0], id: "tall" }]);
     scene.frameOn("legs");
     expect(camera.position.y).toBeCloseTo(0.42 * 1.1);
     await scene.dress(team, SAMPLE_PLAYERS);

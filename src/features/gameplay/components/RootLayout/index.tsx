@@ -15,6 +15,7 @@ import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
 import { getGameMoment, subscribeToGameMoment } from "@shared/utils/gameMoment";
 import { isGamePath } from "@shared/utils/gamePath";
 import { askToKeepGame } from "@shared/utils/keepGame";
+import { isUpdateWanted, subscribeToUpdateWanted, wantUpdate } from "@shared/utils/updateWanted";
 import { Outlet, useLocation } from "react-router";
 
 import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
@@ -58,6 +59,15 @@ const RootLayout: React.FunctionComponent = () => {
   if (noticeShown !== isNoticeOpen && (!isNoticeOpen || !noticeHeld || wasAsked)) {
     setNoticeShown(isNoticeOpen);
   }
+
+  // Something on screen needs the new version, so the notice doesn't wait for a break.
+  const isWanted = React.useSyncExternalStore(subscribeToUpdateWanted, isUpdateWanted);
+  React.useEffect(() => {
+    if (!isWanted || !isWaiting) return;
+    wantUpdate(false);
+    setWasAsked(true);
+    openNotice();
+  }, [isWanted, isWaiting, openNotice]);
 
   const handleOpen = React.useCallback(() => {
     setWasAsked(true);

@@ -8,7 +8,9 @@ import {
   importTeamsFixture,
   openClassicPanel,
   resetAppState,
+  waitForStored,
 } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 
 // ---------------------------------------------------------------------------
 // P0-1: watch-mode launches must not expose manager controls
@@ -136,13 +138,58 @@ test.describe("League QA — managed auto-sim CTA", () => {
   });
 
   test(
+    "the next game is there at once, and advancing never plays it",
+    { tag: "@league" },
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      await createMixedManagedSeason(page);
+      const message = page.getByTestId("next-game-ready-msg");
+      const matchup = page.getByTestId("next-game-matchup");
+      const advance = page.getByTestId("simulate-day-button");
+      await expect(message).toHaveText("Your next game is ready!");
+      const first = (await matchup.getAttribute("data-game-id"))!;
+
+      const standings = page.getByRole("table");
+      const pressAdvance = async () => {
+        await advance.click();
+        await expect(advance).toBeEnabled({ timeout: 60_000 });
+        await expect(matchup).toHaveAttribute("data-game-id", first);
+      };
+      await pressAdvance();
+      const totals = await standings.innerText();
+      await pressAdvance();
+      expect(await standings.innerText()).toBe(totals);
+      await expect(page.getByText("Day 1 / 14")).toBeVisible();
+
+      // Simulated from the schedule, so the other games of the day may still be open.
+      await page.getByTestId("season-nav-schedule").click();
+      await page.getByTestId(`simulate-game-${first}`).click();
+      await expect(page.getByTestId(`simulate-game-${first}`)).toHaveCount(0, { timeout: 60_000 });
+      await page.goBack();
+      await expect(matchup).not.toHaveAttribute("data-game-id", first);
+      const second = (await matchup.getAttribute("data-game-id"))!;
+      await advance.click();
+      await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 60_000 });
+      await expect(message).toHaveText("Your next game is ready!");
+      await expect(matchup).toHaveAttribute("data-game-id", second);
+
+      // Also after the page is opened again.
+      await page.reload();
+      await expect(matchup).toHaveAttribute("data-game-id", second);
+      await expect(page.getByTestId("play-next-game-button")).toBeEnabled();
+    },
+  );
+
+  test(
     "managed-team next-game-ready branch exposes auto-simulate action",
     { tag: "@league" },
     async ({ page }) => {
       await createMixedManagedSeason(page);
 
       await page.getByTestId("simulate-day-button").click();
-      await expect(page.getByTestId("next-game-ready-msg")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("next-game-ready-msg")).toHaveText("Your next game is ready!", {
+        timeout: 20_000,
+      });
       await expect(page.getByTestId("auto-sim-next-game-button")).toBeVisible({ timeout: 10_000 });
 
       await page.getByTestId("auto-sim-next-game-button").click();
@@ -162,9 +209,12 @@ test.describe("League QA — playing ahead", () => {
     async ({ page }) => {
       test.setTimeout(180_000);
       await createAutogenSeason(page);
-      page.on("dialog", (dialog) => void dialog.accept());
+      const playToFinal = async () => {
+        await page.getByTestId("play-to-end-button").click();
+        await answerQuestion(page, "Play to the final?", "Play to the final");
+      };
 
-      await page.getByTestId("play-to-end-button").click();
+      await playToFinal();
       const progress = page.getByTestId("skip-ahead-progress");
       await expect(progress).toContainText(/Played [1-9]\d* of 56 games/, { timeout: 30_000 });
       await page.getByTestId("skip-ahead-stop-button").click();
@@ -176,7 +226,7 @@ test.describe("League QA — playing ahead", () => {
 
       // What was played is still there after a reload.
       await page.reload();
-      await page.getByTestId("play-to-end-button").click();
+      await playToFinal();
       await expect(progress).toContainText(`of ${56 - played} games`, { timeout: 30_000 });
 
       // The final is left for the player, one game at a time.
@@ -261,6 +311,9 @@ test.describe("League QA — abandon season", () => {
       await page.getByTestId("simulate-day-button").click();
       await page.getByTestId("play-next-game-button").click();
       await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
+      // The score shows a moment before the game is stored. When the own game comes first that
+      // day, no other was simulated, and only the stored game tells home which league was played.
+      await waitForStored(page, "engineGames", 1);
       await page.goto("/");
       await expect(page.getByTestId("home-league-row").first()).toContainText("Coast League");
     },

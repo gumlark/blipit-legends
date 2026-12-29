@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { failureReason } from "../downloadProblem";
+import { failureReason, GraphicsLost, whyFailed } from "../downloadProblem";
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { fetchCode } from "./fetchCode";
 
@@ -148,6 +148,31 @@ describe("getting the 3D code before importing it", () => {
     site = new Map();
     await expect(fetchCode({ picture: true })).rejects.toThrow(TypeError);
     vi.restoreAllMocks();
+  });
+
+  it("tells a player with an older version that 3D needs the new one", async () => {
+    const script = document.createElement("script");
+    script.type = "module";
+    Object.defineProperty(script, "src", { value: at("assets/index-old.js") });
+    vi.spyOn(document, "querySelector").mockReturnValue(script);
+    const newer = { page: "assets/index-new.js", files: [{ path: CODE, bytes: 1, hash: "b" }] };
+    site.set(LIST, new Response(JSON.stringify(newer)));
+    // Its own code may still be in the browser's cache, so the import gets its chance.
+    await fetchCode({ picture: true });
+    const gone = new TypeError("Failed to fetch dynamically imported module");
+    expect(failureReason(gone)).toBe("old_version");
+    expect(whyFailed(gone)).toContain("Choose Update now");
+    expect(failureReason(new Error("people-near.glb (404)"))).toBe("old_version");
+    // These have other causes, and the old 3D code may still work.
+    expect(failureReason(new TypeError("x.load is not a function"))).toBe("crash");
+    expect(failureReason(new GraphicsLost())).toBe("graphics_lost");
+    expect(failureReason(new Error("people-near.glb (503)"))).toBe("download");
+    vi.restoreAllMocks();
+
+    // The page of the new version is up to date again.
+    site.set(LIST, new Response(list));
+    await fetchCode({ picture: true });
+    expect(failureReason(gone)).toBe("download");
   });
 
   it("leaves a build without a list, as in development, to the import", async () => {

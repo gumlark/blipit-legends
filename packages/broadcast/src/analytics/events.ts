@@ -6,7 +6,7 @@ import { sendEvent } from "@shared/utils/analytics";
 import type { AnnouncerChoice, CameraChoice, QualityChoice } from "../components/settings"; // prettier-ignore
 import type { GameView } from "../components/ViewSwitcher/index";
 
-export type FailureReason = "download" | "graphics_lost" | "crash";
+export type FailureReason = "download" | "old_version" | "graphics_lost" | "crash";
 export type DownloadStep = "started" | "finished" | "failed" | "stopped";
 
 /** What the viewer can choose, by the names used in the reports. */

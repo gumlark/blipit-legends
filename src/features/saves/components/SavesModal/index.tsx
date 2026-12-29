@@ -38,11 +38,11 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
   const {
     ref,
     saves,
+    confirmation,
     open,
     close,
     handleSave,
     saveError,
-    isKeptLeagueGame,
     handleLoad,
     handleDelete,
     resolveSaveName,
@@ -53,7 +53,8 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
   const handleClose = close;
 
   const handleClick = (e: React.MouseEvent<HTMLDialogElement>) => {
-    if (!ref.current?.open) return;
+    // A key press on a button inside counts as a click at 0,0. Only the window itself has a backdrop.
+    if (!ref.current?.open || e.target !== ref.current) return;
     const rect = ref.current?.getBoundingClientRect();
     if (!rect) return;
     const outside =
@@ -90,7 +91,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
           <Icon name="saves" /> Saves
         </DialogTitle>
 
-        {props.gameStarted && !isKeptLeagueGame && (
+        {props.gameStarted && (
           <>
             <SmallButton
               data-testid="save-game-button"
@@ -107,14 +108,11 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
             )}
           </>
         )}
-        {isKeptLeagueGame && (
-          <EmptyMsg>This league game is saved as you play. Continue it from the schedule.</EmptyMsg>
-        )}
         {saveError && <ErrorMsg role="alert">{saveError}</ErrorMsg>}
 
         <SectionHeading>Saved games</SectionHeading>
         {saves.length === 0 ? (
-          <EmptyMsg>{isKeptLeagueGame ? "No other saves." : "No saves yet."}</EmptyMsg>
+          <EmptyMsg>No saves yet.</EmptyMsg>
         ) : (
           <SaveSlotList
             saves={saves}
@@ -129,6 +127,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
           Close
         </CloseButton>
       </Dialog>
+      {confirmation}
     </>
   );
 };

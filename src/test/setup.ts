@@ -3,6 +3,7 @@ import "@blipit/testing/setup/setup";
 import * as React from "react";
 
 import { theme } from "@shared/theme";
+import { configure } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 
 import { takeTurn } from "@test/helpers/takeTurn";
@@ -34,5 +35,8 @@ vi.mock("@testing-library/react", async (importActual) => {
 });
 
 vi.mock("@feat/teamLogos/hooks/useLogoArt", () => ({ useLogoArt: () => null }));
+
+// The usual second is too short for a page that loads on its own on GitHub's busy machines.
+configure({ asyncUtilTimeout: 10_000 });
 
 afterEach(takeTurn);

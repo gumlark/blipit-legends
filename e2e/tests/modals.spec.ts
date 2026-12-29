@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  dismissUnseenPitch,
   gameScore,
   goAhead,
   importTeamsFixture,
@@ -12,6 +13,7 @@ import {
   waitForLogLines,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 import { loadSaveByName } from "../utils/helpers.saves";
 
 /**
@@ -67,6 +69,58 @@ test.describe("Modals", () => {
       await expect(page.getByTestId("saves-modal")).toBeVisible();
       await page.getByRole("button", { name: /close/i }).click();
       await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 5_000 });
+    });
+
+    test("replacing the oldest save needs a separate answer inside Saves", async ({ page }) => {
+      await startGameViaPlayBall(page, { seed: "replace", pacing: "realistic" });
+      await openSavesModal(page);
+      const modal = page.getByTestId("saves-modal");
+      const rows = modal.getByTestId("saves-list-item");
+      await expect(rows).toHaveCount(1);
+
+      // An older installation could import saves past the limit. Keep their dates distinct
+      // and recent so that startup will leave the snapshots alone.
+      const now = await page.evaluate(() => Date.now());
+      const archive = (age: number) =>
+        seedSaveFixture(page, "sample-save.json", ({ header }) => {
+          header["name"] = `Archive ${age}`;
+          header["updatedAt"] = now - age * 1000;
+        });
+      const oldest = await archive(3);
+      const newer = await archive(2);
+      const newest = await archive(1);
+      await page.reload();
+      await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
+      await dismissUnseenPitch(page);
+      await openSavesModal(page);
+      await expect(rows).toHaveCount(4);
+
+      // Remove the live game's own save. Saving again now needs one of the three slots.
+      const current = rows.filter({ hasNotText: "Archive" });
+      await current.getByTestId("delete-save-button").click();
+      await answerQuestion(page, "Delete this save?", "Delete");
+      await expect(current).toHaveCount(0);
+      await expect(rows).toHaveCount(3);
+
+      const save = modal.getByTestId("save-game-button");
+      await save.press("Enter");
+      const question = page.getByRole("alertdialog", { name: "Replace oldest save?" });
+      await expect(question).toHaveAccessibleDescription(/Only 3 saves are kept/);
+      await expect(question).toContainText(oldest);
+      await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(modal).toBeVisible();
+      await expect(save).toBeFocused();
+      await expect(rows).toHaveCount(3);
+      await expect(rows.filter({ hasText: oldest })).toHaveCount(1);
+
+      await save.press("Enter");
+      await answerQuestion(page, "Replace oldest save?", "Replace save");
+      await expect(current).toHaveCount(1);
+      await expect(rows.filter({ hasText: oldest })).toHaveCount(0);
+      await expect(rows.filter({ hasText: newer })).toHaveCount(1);
+      await expect(rows.filter({ hasText: newest })).toHaveCount(1);
+      await expect(rows).toHaveCount(3);
     });
 
     test("delete button removes a save from the list", async ({ page }) => {
