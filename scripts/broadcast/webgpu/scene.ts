@@ -230,6 +230,11 @@ export function createScene(
   return {
     scene,
     resetLight: clearLighting,
+    resetDetail() {
+      // Start every isolated still and pass at the character library's medium
+      // initial distance. During a pass, retain normal detail hysteresis.
+      for (const player of players) player.setDistance(7);
+    },
     dispose() {
       clearLighting();
       probe.dispose();
@@ -325,6 +330,7 @@ export function createScene(
         environmentIntensity: scene.environmentIntensity,
         shadowBias: rig.key.shadow.bias,
         shadowNormalBiasM: rig.key.shadow.normalBias,
+        contactRanges: shade.ranges(),
         shadeCard: card.visible ? card.matrixWorld.toArray() : null,
         batWorld: players[1].object.visible
           ? (batMeshes.find((bat) => bat.visible)?.matrixWorld.toArray() ?? null)
@@ -332,9 +338,13 @@ export function createScene(
         actors: players.flatMap((player, i) => {
           if (!player.object.visible) return [];
           const mesh = player.object.children.find(
-            (child): child is SkinnedMesh => child instanceof SkinnedMesh && child.visible,
+            (child): child is SkinnedMesh =>
+              child instanceof SkinnedMesh && child.visible && child.geometry.hasAttribute("decal"),
           );
-          if (!mesh) throw Error("No visible skinned actor");
+          if (!mesh) throw Error("No visible skinned kit");
+          const { geometry } = mesh;
+          const available = geometry.index?.count ?? geometry.getAttribute("position").count;
+          const { start, count } = geometry.drawRange;
           const joints = mesh.skeleton.bones
             .filter((bone) => /^(hand|foot)_[lr]$/.test(bone.name))
             .map((bone) => ({ name: bone.name, world: bone.matrixWorld.toArray() }));
@@ -343,7 +353,13 @@ export function createScene(
               role: fixture.actors[i].role,
               world: player.object.matrixWorld.toArray(),
               bones: mesh.skeleton.bones.length,
-              vertices: mesh.geometry.getAttribute("position").count,
+              vertices: geometry.getAttribute("position").count,
+              kitRange: {
+                start,
+                count: Math.min(count, available - start),
+                indexed: !!geometry.index,
+                groups: geometry.groups.length,
+              },
               joints,
             },
           ];

@@ -12,7 +12,15 @@ import {
 import type { WebGPURenderer } from "three/webgpu";
 
 import type { Lens } from "./camera.mjs";
-import { comparison, sequence, timing, validate } from "./comparison.mjs";
+import {
+  comparison,
+  cycle,
+  review,
+  sequence,
+  throughContact,
+  timing,
+  validate,
+} from "./comparison.mjs";
 import { type Moment, record, sample } from "./fixture";
 import { midfield, type Capture, type Light } from "./lighting";
 import { loadAssets, createScene, height, width } from "./scene";
@@ -27,6 +35,9 @@ const message = (error: unknown) => {
   status.textContent = String(error);
 };
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+
+const pitchReplay = document.querySelector<HTMLButtonElement>("#through")!;
+let sceneCount = 0;
 
 function surface(
   renderer: WebGLRenderer | WebGPURenderer,
@@ -43,6 +54,8 @@ function surface(
   const camera = new PerspectiveCamera(27, width / height, 0.05, 200);
 
   return {
+    sceneId: ++sceneCount,
+    frameCount: 0,
     renderer,
     camera,
     scene,
@@ -116,17 +129,21 @@ async function main() {
       shot.quality,
     );
     surface.renderer.render(surface.scene.scene, surface.camera);
+    surface.frameCount++;
     return facts;
   }
   const draw = (surface: Surface) => {
     const shot = settings();
     const offset = Number(select("offset").value);
+    surface.scene.resetDetail();
     const facts = render(surface, shot, offset);
     const { camera } = surface;
     return {
       ...facts,
       ...shot,
       ...surface.scene.describe(),
+      sceneId: surface.sceneId,
+      sceneFrame: surface.frameCount,
       offset,
       camera: {
         position: camera.position.toArray(),
@@ -194,7 +211,7 @@ async function main() {
       nearWhiteFraction: clipped / count[0],
     };
   };
-  const show = (surface: Surface, reason?: string) => {
+  const show = (surface: Surface, reason?: string, pass?: unknown) => {
     run++;
     const frame = draw(surface);
     active = surface;
@@ -208,7 +225,8 @@ async function main() {
     } catch {
       region = "Readback unavailable";
     }
-    data.textContent = JSON.stringify({ ...frame, region }, null, 2);
+    pitchReplay.hidden = frame.moment !== "pitch";
+    data.textContent = JSON.stringify({ ...frame, region, pass }, null, 2);
   };
   function syncControls() {
     controls.disabled = busy || !choose.usable();
@@ -229,22 +247,41 @@ async function main() {
     choose.baselineRestored();
     syncControls();
   });
-  const replay = async () => {
+  const replay = async (offsets: readonly number[]) => {
     const id = ++run;
     const target = active;
     const shot = settings();
+    const before = target.frameCount;
+    const samples: object[] = [];
+    target.scene.resetDetail();
     status.textContent = "Reviewing one slow-motion pass · " + target.backend;
-    for (const offset of sequence.slice(0, 45)) {
-      await nextFrame();
-      if (id !== run) return;
-      render(target, shot, offset);
-    }
-    if (id === run) show(target);
+    await review(
+      offsets,
+      nextFrame,
+      () => id === run,
+      (offset, i) => {
+        const facts = render(target, shot, offset);
+        if (i === 0 || i === 22 || i === 44 || i === offsets.length - 1) {
+          samples.push({
+            ...facts,
+            i,
+            offset,
+            sceneFrame: target.frameCount,
+            eye: target.camera.position.toArray(),
+            quaternion: target.camera.quaternion.toArray(),
+            ...target.scene.describe(),
+          });
+        }
+      },
+      () => show(target, undefined, { before, offsets, samples }),
+    );
   };
   const measure = async () => {
     const id = ++run;
     const target = active;
     const shot = settings();
+    const before = target.frameCount;
+    target.scene.resetDetail();
     status.textContent = "Warming up · " + target.backend;
     const intervals: number[] = [];
     let last = 0;
@@ -259,7 +296,7 @@ async function main() {
     }
     const frame = draw(target);
     data.textContent = JSON.stringify(
-      { ...frame, ...timing(intervals), warmup: 45, cycleOffsets: sequence.slice(0, 45) },
+      { ...frame, ...timing(intervals), before, warmup: 45, cycleOffsets: cycle },
       null,
       2,
     );
@@ -290,7 +327,9 @@ async function main() {
   };
   for (const name of ["moment", "light", "offset", "lens", "quality"])
     select(name).onchange = () => void action(async () => show(active));
-  document.querySelector<HTMLButtonElement>("#replay")!.onclick = () => void action(replay);
+  document.querySelector<HTMLButtonElement>("#replay")!.onclick = () =>
+    void action(() => replay(cycle));
+  pitchReplay.onclick = () => void action(() => replay(throughContact));
   document.querySelector<HTMLButtonElement>("#run")!.onclick = () => void action(measure);
   document.querySelector<HTMLButtonElement>("#save")!.onclick = () =>
     void action(async () => {

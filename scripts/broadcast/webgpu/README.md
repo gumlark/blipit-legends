@@ -39,14 +39,14 @@ pass run all backends on the same revision and fixture. Use seed 37, pitch 254 a
 pacing. Time in seconds is `contactOf(script) + (anchorTick + offset) / 50`. The bounce can use
 a different recorded pitch. Verify its actual sequence and clock before comparing frames.
 
-| Moment | Anchor tick | Checks |
-| --- | --- | --- |
-| Incoming pitch | −10 | Follow the ball into the plate, pitcher stance on the mound, hand position and bat grip |
-| Bat contact | 0 | Look for barrel alignment, finger position, spin change, motion blur and the launch origin |
-| Run to first | Force tick − 50 | Compare the batter and covering pitcher in a wide view, stride, occlusion and helmet reflections |
-| Glove | Recorded catch | Check the last incoming position and first held frame against the glove |
-| Cleat | Recorded force | Compare both soles at −1, 0 and +2 ticks and check the shadow crossing the bag edge |
-| Bounce | Recorded landing | Inspect the seam, ground clearance and ball contrast across the shadow edge at −1, 0 and +1 |
+| Moment         | Anchor tick      | Checks                                                                                           |
+| -------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
+| Incoming pitch | −10              | Follow the ball into the plate, pitcher stance on the mound, hand position and bat grip          |
+| Bat contact    | 0                | Look for barrel alignment, finger position, spin change, motion blur and the launch origin       |
+| Run to first   | Force tick − 50  | Compare the batter and covering pitcher in a wide view, stride, occlusion and helmet reflections |
+| Glove          | Recorded catch   | Check the last incoming position and first held frame against the glove                          |
+| Cleat          | Recorded force   | Compare both soles at −1, 0 and +2 ticks and check the shadow crossing the bag edge              |
+| Bounce         | Recorded landing | Inspect the seam, ground clearance and ball contrast across the shadow edge at −1, 0 and +1      |
 
 Use medium lighting first. Compare day and night, then sunset with the warm directional light
 and longer shadows. The sunset probe uses the sunset atmosphere with the same linear gradient
@@ -63,7 +63,19 @@ is the camera reference for all paths. Use a Y-up camera looking down local −Z
 - **Ball detail** follows the current ball from a fixed displacement. Use this to inspect stitches.
 
 **Replay one pass** renders the 45 offsets once, one sample per display frame, then returns to
-the selected still. This is for inspection. Use Measure for timing. Check for jumps on seeks
+the selected still on the next animation frame. Incoming pitch ends 53⅓ ms before impact in this
+standard pass. **Replay pitch to contact** adds eight samples at the same spacing until index 52
+reaches contact. Use Measure for timing. Its 45-sample cycle stays unchanged.
+
+For a fresh comparison, reload the page, select the same scene, lighting, lens and offset, then
+select the backend and replay. Repeat that order for each path. Scene IDs are local to a page.
+Record the scene frame counter and number of earlier frames (`before`). Each isolated still and
+pass starts with the character library's initial medium detail distance. Detail can change during
+motion. Compare the visible kit's vertex count, index range and group count, and the ground
+index and raised-bag vertex ranges. These describe submitted geometry, not GPU visibility.
+The replay report includes the sampled clock, camera, bat, joints and contact ranges at indices
+0, 22, 44 and, for the pitch extension, 52. The top-level frame describes the restored still.
+Check for jumps on seeks
 and during detail changes. Reject unmatched poses, hidden contact points or missing evidence.
 Compare the visible mesh vertex and bone counts, world transforms for the hands and feet,
 and the actual bat transform. The bat moment also reports the recorded barrel and launch gap
