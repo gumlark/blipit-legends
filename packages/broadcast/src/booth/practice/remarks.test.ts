@@ -8,17 +8,7 @@ const all = Object.values(PRACTICE).flat() as string[];
 const anything = () => true;
 const of = (moment: keyof typeof PRACTICE) => expect.toBeOneOf([...PRACTICE[moment]]);
 /** A bit of everything, as somebody practicing would hit them. */
-const CAME = [
-  "miss",
-  "hit",
-  "foul",
-  "grounder",
-  "homer",
-  "popUp",
-  "hit",
-  "miss",
-  "caught",
-] as const;
+const CAME = ["miss", "hit", "foul", "grounder", "homer", "popUp", "hit", "miss", "foul"] as const;
 const session = (seed: number, swings: number) => {
   const { about } = createRemarks(seed, anything);
   return Array.from({ length: swings }, (_, i) =>
@@ -67,7 +57,7 @@ describe("Walt at the cage", () => {
 
   it("notices the longest ball yet, once there are some to compare with", () => {
     const { about } = createRemarks(1, anything);
-    const drive = (feet: number) => about({ came: "caught", feet });
+    const drive = (feet: number) => about({ came: "hit", feet });
     for (const feet of [260, 270, 280, 290, 300]) expect(drive(feet)).not.toEqual(of("newLongest"));
     expect(drive(301)).toEqual(of("newLongest"));
     expect(drive(301)).not.toEqual(of("newLongest"));
