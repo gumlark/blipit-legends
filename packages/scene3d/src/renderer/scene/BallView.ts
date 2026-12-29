@@ -58,14 +58,14 @@ export const freedomOf = ({ ball }: Pick<BallMoment, "ball">, t: number, at: Vec
 };
 
 /** Light of its own: enough to follow a speck across the grass, hardly any up close. */
-const GLOW = { near: 0.08, far: 0.25 };
+const GLOW = { near: 0.08, far: 0.25, followed: 0.4 };
 /** Seconds a television camera's shutter is open for one picture of play at full speed. */
 const SHUTTER = 1 / 2000;
 
 /** How much larger a ball is drawn from afar for somebody who has to hit it. */
 const STANDS_OUT = 1.9;
-/** Hardly larger than life while the camera flies after a ball that was hit: it is close by. */
-const FOLLOWED = 1.3;
+/** The camera flies close behind a ball that was hit, so it is hardly ever larger than life. */
+const FOLLOWED = 2;
 
 interface BallMoment {
   ball: readonly BallSegment[];
@@ -122,7 +122,10 @@ export class BallView {
     this.mesh.position.y = Math.max(BALL_RADIUS * size + groundHeight(x, z), y);
     const { material } = this.mesh;
     const far = Math.min(1, Math.max(0, wanted / 2));
-    material.emissiveIntensity = GLOW.near + (GLOW.far - GLOW.near) * far;
+    // From below, against the sky, it would be nearly black.
+    material.emissiveIntensity = this.isFollowed
+      ? GLOW.followed
+      : GLOW.near + (GLOW.far - GLOW.near) * far;
     // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
     // hand that far away nobody sees how it is turned.
     const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;

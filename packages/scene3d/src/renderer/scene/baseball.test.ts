@@ -45,7 +45,7 @@ describe("a ball the camera follows", () => {
     };
     const usual = sizeOf(false);
     expect(sizeOf(true)).toBeGreaterThanOrEqual(usual);
-    expect(sizeOf(true)).toBeLessThan(usual * 1.4);
+    expect(sizeOf(true)).toBeLessThanOrEqual(usual * 2);
     expect(sizeOf(false)).toBe(usual);
   });
 });
