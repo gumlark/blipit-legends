@@ -38,7 +38,7 @@ interface BatchOptions {
   light: number;
 }
 
-export const createBatches = () => {
+export const createBatches = (materialFor = createCrowdMaterial) => {
   const group = new Group();
   const owned: { geometry: InstancedBufferGeometry; material: Material }[] = [];
   const add = (o: BatchOptions): Batch => {
@@ -67,7 +67,7 @@ export const createBatches = () => {
     if (o.walking) geometry.setAttribute("spot", new InterleavedBufferAttribute(buffer, 4, 8));
     geometry.instanceCount = 0;
     geometry.boundingSphere = new Sphere(new Vector3(), 400);
-    const material = createCrowdMaterial(o);
+    const material = materialFor(o);
     const mesh = new Mesh(geometry, material);
     // Sections are culled before people reach a batch.
     mesh.frustumCulled = false;

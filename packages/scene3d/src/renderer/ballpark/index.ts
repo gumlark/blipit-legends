@@ -11,7 +11,7 @@ import { buildDugouts } from "./dugouts";
 import { createFences } from "./fences";
 import { loadFieldLogos } from "./fieldLogos";
 import { createGround } from "./ground";
-import { createLighting } from "./lighting";
+import { createLighting, type Lighting } from "./lighting";
 import { createGlass, createSurfaces } from "./materials";
 import { MeshBuilder } from "./meshBuilder";
 import { loadPhotos, type Photos } from "./photos";
@@ -28,9 +28,22 @@ const OVERHEAD = new OrthographicCamera(-250, 250, 250, -250, 1, 900);
 OVERHEAD.position.set(0, 450, -40);
 OVERHEAD.lookAt(0, 0, -40);
 
-export const createBallpark: CreateBallpark = async (options) => {
-  const { baseUrl, quality, renderer } = options;
-  const sharp = quality === "low" ? 2 : Math.min(16, renderer.capabilities.getMaxAnisotropy());
+type Supported = Parameters<CreateBallpark>[0];
+type Options = Supported | (Omit<Supported, "renderer"> & {
+  drawing: {
+    lights: (sky: Texture | null) => Lighting;
+    ground: NonNullable<Parameters<typeof createGround>[4]>;
+    seat: () => NonNullable<Parameters<typeof createSeats>[3]>;
+    spectator: NonNullable<Parameters<typeof createCrowd>[0]["material"]>;
+    contact: () => Material;
+  };
+});
+
+export const createBallpark: CreateBallpark = (options) => createPark(options);
+
+export async function createPark(options: Options): Promise<Ballpark> {
+  const { baseUrl, quality } = options;
+  const sharp = quality === "low" ? 2 : "drawing" in options ? 8 : Math.min(16, options.renderer.capabilities.getMaxAnisotropy());
   const [library, photos, logos] = await Promise.all([
     loadCrowd(baseUrl, sharp),
     loadPhotos(baseUrl, sharp, options.timeOfDay),
@@ -47,10 +60,10 @@ export const createBallpark: CreateBallpark = async (options) => {
     dispose();
     throw error;
   }
-};
+}
 
 const assemble = (
-  options: Parameters<CreateBallpark>[0],
+  options: Options,
   { library, photos, logos }: { library: CrowdLibrary; photos: Photos; logos: Texture },
   anisotropy: number,
   undo: (() => void)[],
@@ -64,7 +77,8 @@ const assemble = (
   own(library);
   own(photos);
   own(logos);
-  const { scene, renderer, quality, timeOfDay, teams, identity } = options;
+  const { scene, quality, timeOfDay, teams, identity } = options;
+  const drawing = "drawing" in options ? options.drawing : undefined;
   const atmosphere = ATMOSPHERES[timeOfDay];
   const design = designFor(identity, teams[1]);
   const detail = own(createDetailTexture(DETAIL_SIZE[quality]));
@@ -72,11 +86,16 @@ const assemble = (
 
   const root = new Group();
   root.name = "ballpark";
-  const sky = createSky(detail, atmosphere, timeOfDay === "night", photos.sky);
-  own(sky.geometry);
-  own(sky.material as Material);
-  const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky));
-  const ground = own(createGround(detail, { ...photos, logos }, design, quality !== "low"));
+  let lighting: Lighting;
+  if ("drawing" in options) lighting = own(options.drawing.lights(photos.sky));
+  else {
+    const sky = createSky(detail, atmosphere, timeOfDay === "night", photos.sky);
+    own(sky.geometry);
+    own(sky.material as Material);
+    root.add(sky);
+    lighting = own(createLighting(scene, options.renderer, quality, atmosphere, sky));
+  }
+  const ground = own(createGround(detail, { ...photos, logos }, design, quality !== "low", drawing?.ground));
   const sheet = createSignSheet(design, quality !== "low");
   own(sheet.texture);
 
@@ -102,7 +121,8 @@ const assemble = (
       teams,
       identity,
       attendance: options.attendance,
-      neighbours,
+      neighbours: drawing ? undefined : neighbours,
+      material: drawing?.spectator,
       light: inStands,
     }),
   );
@@ -134,11 +154,10 @@ const assemble = (
     structures.push(roof);
   }
   const windows = new Mesh(own(builders.glow.build()), glow);
-  const seats = own(createSeats(design, quality, inStands));
+  const seats = own(createSeats(design, quality, inStands, drawing?.seat()));
 
-  const contacts = own(createContactLayer(scene));
+  const contacts = own(createContactLayer(scene, drawing?.contact()));
   root.add(
-    sky,
     lighting.group,
     ground.group,
     fences.group,

@@ -17,7 +17,7 @@ import { createNeighbours, recast } from "./neighbours";
 import { Pattern, type Person, seatCrowd } from "./people";
 import { createPeopleTexture } from "./peopleTexture";
 import { type Chaser, NOTICE, planScramble } from "./scramble";
-import { SHIFT_STEPS } from "./shader";
+import { type createCrowdMaterial, SHIFT_STEPS } from "./shader";
 import { createWalkers, stepOf } from "./walkers";
 
 export interface Crowd {
@@ -47,6 +47,7 @@ export interface Crowd {
 }
 
 interface CrowdOptions {
+  material?: typeof createCrowdMaterial;
   drawLogo?: DrawFieldLogo;
   library: CrowdLibrary;
   quality: QualityLevel;
@@ -125,6 +126,7 @@ export const createCrowd = ({
   neighbours,
   drawLogo,
   light = 1,
+  material,
 }: CrowdOptions): Crowd => {
   const seed = seedOf(`crowd:${identity}`);
   const people = seatCrowd(buildSeats(), seed, quality, teams, attendance);
@@ -143,7 +145,7 @@ export const createCrowd = ({
     ...walkers.map((w, i) => dressWalker(w.vendor, w.body, people, i, teams)),
   ];
   const texture = createPeopleTexture(cast, seed);
-  const batches = createBatches();
+  const batches = createBatches(material);
   const rich = quality !== "low";
   const letters = createLetters(teams, drawLogo);
   const base = { library, people: texture, letters, rich, light };
@@ -355,7 +357,7 @@ export const createCrowd = ({
 
   const film = (time: number, camera: Camera): (() => void) => {
     if (!extras) {
-      const made = createBatches();
+      const made = createBatches(material);
       extras = made;
       group.add(made.group);
       filmed = bodies.map((count, body) =>

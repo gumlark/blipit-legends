@@ -1,165 +1,84 @@
-import {
-  type BufferGeometry,
-  Color,
-  FogExp2,
-  Group,
-  type Material,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  type Scene,
-  TextureLoader,
-} from "three";
-import { PMREMGenerator, type WebGPURenderer } from "three/webgpu";
+import { BackSide, Color, FogExp2, Mesh, type Scene, type Texture } from "three";
+import { asin, atan, clamp, log, max, mix, normalize, positionGeometry, pow, smoothstep, step, texture, uniform, varying, vec2, vec3 } from "three/tsl";
+import { MeshBasicNodeMaterial, PMREMGenerator, type WebGPURenderer } from "three/webgpu";
 
 import { contactNodes } from "../scene/contactNodes";
-import { createContactLayer } from "../scene/contactShadows";
 import type { Ballpark, CreateBallpark } from "../types";
-import { buildBowl } from "./bowl";
-import { designFor } from "./design";
-import { buildDugouts } from "./dugouts";
-import { createFences } from "./fences";
-import { basesGeometry, flatGeometry, moundGeometry, penGeometry } from "./ground";
-import { MeshBuilder } from "./meshBuilder";
+import { createPark } from ".";
+import { seatNodes, spectatorNodes } from "./crowd/spectatorNodes";
+import type { Lighting } from "./lighting";
 import { createParkLights } from "./parkLights";
-import { tiling } from "./photos";
 import { fieldNodes } from "./previewNodes";
 import { environment, midfield } from "./probe";
-import { createScoreboard } from "./scoreboard";
-import { createSignSheet } from "./signs";
 import { ATMOSPHERES } from "./sky";
 
-type Options = Pick<
-  Parameters<CreateBallpark>[0],
-  "quality" | "timeOfDay" | "teams" | "identity" | "baseUrl"
->;
+type Options = Omit<Parameters<CreateBallpark>[0], "renderer" | "scene">;
 
-/** Static shell of the actual park. Leave out the GLSL crowd, seats and skyline. */
-export async function previewPark(
-  scene: Scene,
-  renderer: WebGPURenderer,
-  options: Options,
-): Promise<Ballpark> {
-  const undo: (() => void)[] = [];
-  const own = <T extends { dispose(): void }>(part: T) => {
-    undo.push(() => part.dispose());
-    return part;
+// The photograph already went through a display curve. Undo the broadcast
+// knee before applying that curve with the rest of the picture, as in sky.ts.
+function skyMaterial(photo: Texture, sky: (typeof ATMOSPHERES)["day"]) {
+  const material = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
+  const way = normalize(varying(positionGeometry));
+  const angle = atan(way.z,way.x).sub(Math.atan2(sky.sun.z,sky.sun.x));
+  const uv = vec2(angle.div(2*Math.PI).add(0.5),asin(clamp(way.y,0,1)).div(Math.PI/2));
+  const image = clamp(texture(photo,uv).rgb,0,0.985);
+  const knee = log(max(image.oneMinus().mul(2),vec3(0.01))).mul(-0.5).add(0.5);
+  const light = pow(mix(image,knee,step(0.5,image)).div(0.18 ** -0.3),vec3(1/1.3));
+  material.colorNode = mix(uniform(new Color(sky.fogColor)).rgb,light,smoothstep(-0.01,0.07,way.y));
+  return material;
+}
+
+function previewLights(scene: Scene, renderer: WebGPURenderer, { quality, timeOfDay }: Options, photo: Texture | null): Lighting {
+  const sky = ATMOSPHERES[timeOfDay];
+  const lights = createParkLights(quality, sky);
+  const before = scene.fog;
+  scene.fog = new FogExp2(new Color(sky.fogColor), sky.fogDensity);
+  const probe = environment(scene, (park) => {
+    const generator = new PMREMGenerator(renderer);
+    try {
+      return generator.fromScene(park, 0.02, 0.5, 600, { position: midfield, size: 128 });
+    } finally {
+      generator.dispose();
+    }
+  });
+  probe.dome.scale.setScalar(2.5);
+  probe.dome.material.depthWrite = false;
+  probe.dome.renderOrder = -10;
+  const visibleSky = photo ? new Mesh(probe.dome.geometry,skyMaterial(photo,sky)) : probe.dome;
+  visibleSky.renderOrder = -10;
+  visibleSky.scale.copy(probe.dome.scale);
+  visibleSky.frustumCulled = false;
+  return {
+    group: lights.group,
+    update(camera) {
+      lights.update(camera);
+      visibleSky.position.setFromMatrixPosition(camera.matrixWorld);
+    },
+    settle() {
+      probe.settle(timeOfDay, lights.ambient);
+      lights.early.visible = false;
+      lights.group.add(visibleSky);
+    },
+    dispose() {
+      if (visibleSky !== probe.dome) visibleSky.material.dispose();
+      probe.dispose();
+      lights.key.dispose();
+      scene.fog = before;
+    },
   };
-  const dispose = () => {
-    while (undo.length) undo.pop()!();
-  };
-  try {
-    const { quality, timeOfDay, teams, identity, baseUrl } = options;
-    const sharp = quality === "low" ? 2 : 8;
-    const loader = new TextureLoader();
-    const photo = async (name: string) =>
-      own(
-        tiling(
-          await loader.loadAsync(
-            `${baseUrl.replace(/\/$/, "")}/broadcast/ballpark/photos/${name}.webp`,
-          ),
-          sharp,
-        ),
-      );
-    const grass = await photo("grass");
-    const clay = await photo("clay");
-    const design = designFor(identity, teams[1]);
-    const sky = ATMOSPHERES[timeOfDay];
-    const lights = createParkLights(quality, sky);
-    own(lights.key);
-    const root = new Group();
-    root.add(lights.group);
-    const add = (geometry: BufferGeometry, material: Material, casts = false) => {
-      const mesh = new Mesh(own(geometry), material);
-      mesh.castShadow = casts;
-      mesh.receiveShadow = true;
-      root.add(mesh);
-    };
-    const field = own(fieldNodes(grass, clay, false));
-    const pen = own(fieldNodes(grass, clay, true));
-    add(flatGeometry(), field);
-    add(moundGeometry(), field);
-    add(penGeometry(0), pen);
-    add(penGeometry(1), pen);
-    add(
-      basesGeometry(),
-      own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })),
-      true,
-    );
+}
 
-    const builders = {
-      masonry: new MeshBuilder(),
-      painted: new MeshBuilder(),
-      metal: new MeshBuilder(),
-      glow: new MeshBuilder(),
-    };
-    buildBowl(builders, design);
-    buildDugouts(teams, builders, design);
-    const sheet = createSignSheet(design, quality !== "low");
-    own(sheet.texture);
-    const fences = own(createFences(design, sheet, builders.painted, builders.metal));
-    const board = own(
-      createScoreboard({
-        design,
-        teams,
-        builders,
-        brightness: timeOfDay === "day" ? 1.1 : 0.95,
-        small: quality === "low" || quality === "medium",
-      }),
-    );
-    root.add(fences.group, board.group);
-    const solid = own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }));
-    for (const kind of ["masonry", "painted", "metal"] as const)
-      add(builders[kind].build(), solid, quality !== "low");
-    const windows = own(new MeshBasicMaterial({ vertexColors: true }));
-    windows.color.setScalar(0.1 + sky.floodlights * 1.1);
-    add(builders.glow.build(), windows);
-    scene.add(root);
-    scene.fog = new FogExp2(new Color(sky.fogColor), sky.fogDensity);
-    undo.push(() => {
-      scene.remove(root);
-      scene.fog = null;
-    });
-
-    const probe = own(
-      environment(scene, (park) => {
-        const generator = new PMREMGenerator(renderer);
-        try {
-          return generator.fromScene(park, 0.02, 0.5, 600, { position: midfield, size: 128 });
-        } finally {
-          generator.dispose();
-        }
-      }),
-    );
-    probe.settle(timeOfDay, lights.ambient);
-    lights.early.visible = false;
-    root.add(probe.dome, own(createContactLayer(scene, contactNodes())).mesh);
-    let still = false;
-    return {
-      update(time, _dt, camera) {
-        camera.updateMatrixWorld();
-        lights.update(camera);
-        board.update(time, still, camera);
-      },
-      openGate: fences.openGate,
-      turnSign: fences.turnSign,
-      setScoreboard: board.show,
-      setPortrait: board.setPortrait,
-      setReducedMotion(reduced) {
-        still = reduced;
-      },
-      // The in-park views and their second-camera feed stay on WebGL 2.
-      wantsLivePicture: () => false,
-      setLivePicture() {},
-      film: () => () => {},
-      keepClear() {},
-      watchBall() {},
-      keepTime() {},
-      react() {},
-      dispose,
-    };
-  } catch (error) {
-    dispose();
-    throw error;
-  }
+/** The TV path changes the shaders. Stadium construction, visibility, pose
+ * batches and the board all use the same assembly as the supported renderer. */
+export function previewPark(scene: Scene, renderer: WebGPURenderer, options: Options): Promise<Ballpark> {
+  return createPark({
+    ...options, scene,
+    drawing: {
+      lights: (sky) => previewLights(scene, renderer, options, sky),
+      ground: fieldNodes,
+      seat: seatNodes,
+      spectator: spectatorNodes,
+      contact: contactNodes,
+    },
+  });
 }

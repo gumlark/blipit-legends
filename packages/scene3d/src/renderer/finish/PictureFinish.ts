@@ -34,7 +34,7 @@ interface Recipe {
   crisp: number;
 }
 
-const RECIPES: Partial<Record<QualityLevel, Recipe>> = {
+export const RECIPES: Partial<Record<QualityLevel, Recipe>> = {
   medium: { samples: 4, occlusion: 8, blur: 18, crisp: 0.4 },
   high: { samples: 4, occlusion: 14, blur: 22, crisp: 0.5 },
   ultra: { samples: 4, occlusion: 20, blur: 32, crisp: 0.5 },
@@ -44,7 +44,7 @@ const RECIPES: Partial<Record<QualityLevel, Recipe>> = {
  * Effects left out, to time what each one costs on a real device. In the browser's console:
  * `localStorage.broadcastFinishOff = "shade,blur,glow"` (any of the three), then reload.
  */
-const switchedOff = (): Set<string> => {
+export const switchedOff = (): Set<string> => {
   try {
     return new Set((localStorage.getItem("broadcastFinishOff") ?? "").split(","));
   } catch {

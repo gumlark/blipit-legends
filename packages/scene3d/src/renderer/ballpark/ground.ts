@@ -6,6 +6,7 @@ import {
   HalfFloatType,
   LinearFilter,
   Mesh,
+  type Material,
   MeshStandardMaterial,
   Path,
   RedFormat,
@@ -51,7 +52,7 @@ const createWallMap = (): { texture: DataTexture; frame: Vector4 } => {
   return { texture, frame: new Vector4(originX, originZ, 1 / span, 1 / span) };
 };
 
-export const flatGeometry = (): BufferGeometry => {
+const flatGeometry = (): BufferGeometry => {
   // Shapes live in x/y; y is -z here so the result faces up after the swap below.
   const outline = new Shape();
   WALL.forEach((w, i) => (i ? outline.lineTo(w.x, -w.z) : outline.moveTo(w.x, -w.z)));
@@ -97,7 +98,7 @@ const PEN_FROM = 0.3;
 const PEN_GRID = 0.3;
 
 /** The floor of one bullpen with its mound, and at each point how far the dirt is. */
-export const penGeometry = (team: 0 | 1): BufferGeometry => {
+const penGeometry = (team: 0 | 1): BufferGeometry => {
   const along = stops(...penEnds(team), PEN_GRID);
   const across = stops(PEN_FROM, BULLPEN.depth, PEN_GRID);
   const positions: number[] = [];
@@ -212,10 +213,11 @@ export const createGround = (
   pictures: GroundPictures,
   design: ParkDesign,
   bumps: boolean,
+  surface?: (pictures: GroundPictures, wall: ReturnType<typeof createWallMap>, bullpen: boolean) => Material,
 ): Ground => {
   const wall = createWallMap();
   const [material, pens] = [false, true].map((bullpen) =>
-    groundMaterial(detail, pictures, wall, design, { bumps, bullpen }),
+    surface ? surface(pictures, wall, bullpen) : groundMaterial(detail, pictures, wall, design, { bumps, bullpen }),
   );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();

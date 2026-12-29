@@ -125,10 +125,10 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
-  private readonly zone: ZoneView | null;
+  private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
-  private readonly finish: PictureFinish | null;
+  private readonly finish: PictureFinish | ReturnType<PreviewTV["finish"]> | null;
   private readonly portraits: PortraitCamera;
   private free: FreeCamera | null = null;
   /** Someone watching from the stands instead of through the television cameras. */
@@ -173,19 +173,17 @@ export class BroadcastScene {
     this.scene = scene;
     this.finish = !("isWebGPURenderer" in renderer)
       ? PictureFinish.create(renderer, options.quality)
-      : null;
+      : preview?.finish() ?? null;
     // One picture takes several passes; count them together.
     renderer.info.autoReset = false;
     const ball = () => (preview ? preview.ball(scene) : new BallView(scene));
     this.ball = ball();
     this.spares = Array.from({ length: SPARE_BALLS }, ball);
     this.bat = new LooseBat(scene, options.playerLooks);
-    this.zone = preview
-      ? null
-      : new ZoneView(scene, {
-          strike: theme.colors.bsoStrike,
-          ball: theme.colors.bsoBall,
-        });
+    this.zone = new ZoneView(scene, {
+      strike: theme.colors.bsoStrike,
+      ball: theme.colors.bsoBall,
+    }, preview?.zone);
     this.actors = new ActorPool(
       scene,
       library,
@@ -493,8 +491,7 @@ export class BroadcastScene {
     if (!("isWebGPURenderer" in this.renderer)) this.renderer.shadowMap.autoUpdate = true;
     const watching = { mode: seated || inside ? null : shot, calm: this.calm };
     const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);
-    if (show && !("isWebGPURenderer" in this.renderer))
-      this.zone?.draw(this.renderer, this.camera, show);
+    if (show) this.zone.draw(this.renderer, this.camera, show);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
@@ -551,7 +548,7 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
-    this.zone?.dispose();
+    this.zone.dispose();
     this.finish?.dispose();
     this.library.dispose();
     this.park.dispose();

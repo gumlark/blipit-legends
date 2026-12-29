@@ -1,12 +1,15 @@
 import { playerNodes } from "@blipit/scene3d/renderer/ballpark/previewNodes";
 import { previewPark } from "@blipit/scene3d/renderer/ballpark/previewPark";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
+import { createNodeFinish } from "@blipit/scene3d/renderer/finish/NodeFinish";
 import { installFilm } from "@blipit/scene3d/renderer/finish/nodeFilm";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import { baseballShape } from "@blipit/scene3d/renderer/scene/baseball";
 import { sewnBall } from "@blipit/scene3d/renderer/scene/sewnBall";
 import type { LoadCharacterLibrary } from "@blipit/scene3d/renderer/types";
-import { Mesh, PCFShadowMap, type Scene, SRGBColorSpace } from "three";
+import { zoneNodes } from "@blipit/scene3d/renderer/zone/zoneNodes";
+import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
+import { type Material, Mesh, NoBlending, PCFShadowMap, type Scene, SRGBColorSpace } from "three";
 import { WebGPURenderer } from "three/webgpu";
 
 import type { SceneOptions } from "./scene/BroadcastScene";
@@ -20,7 +23,7 @@ interface Device {
   popErrorScope(): Promise<{ message: string } | null>;
 }
 
-export async function openPreview({ canvas, signal }: SceneOptions, recover: () => void) {
+export async function openPreview({ canvas, signal, quality }: SceneOptions, recover: () => void) {
   signal.throwIfAborted();
   const renderer = new WebGPURenderer({
     canvas,
@@ -55,14 +58,26 @@ export async function openPreview({ canvas, signal }: SceneOptions, recover: () 
     // developer simulates a loss, except during our own disposal.
     void device.lost.then(lost);
     device.pushErrorScope("validation");
+    const moving = <T extends Material>(material: T) => {
+      if (quality !== "low") {
+        material.blending = NoBlending;
+        material.opacity = 0;
+      }
+      return material;
+    };
     return {
       renderer,
+      zone: zoneNodes,
+      finish: () => createNodeFinish(renderer, quality),
       dispose,
       park: (scene: Scene, options: SceneOptions) =>
-        previewPark(scene, renderer, { ...options, teams: options.looks }),
+        previewPark(scene, renderer, { ...options, teams: options.looks, drawFieldLogo }),
       players: (options: Parameters<LoadCharacterLibrary>[0]) =>
-        loadCharacterLibrary(options, playerNodes),
-      ball: (scene: Scene) => new BallView(scene, new Mesh(baseballShape().clone(), sewnBall())),
+        loadCharacterLibrary(options, {
+          kit: (...args) => moving(playerNodes.kit(...args)),
+          skin: (...args) => moving(playerNodes.skin(...args)),
+        }),
+      ball: (scene: Scene) => new BallView(scene, new Mesh(baseballShape().clone(), moving(sewnBall()))),
       async verify() {
         const validation = await device.popErrorScope();
         if (validation) throw new Error(validation.message);
