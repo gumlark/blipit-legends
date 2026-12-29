@@ -146,6 +146,7 @@ export const pictureOpens = (quality: QualityLevel, resolution: RenderScale): Op
   const mine = tab();
   let shown = 0;
   let timer: number | undefined;
+  let left = false;
   const mark = () => {
     if (timer === undefined) return;
     change({ open: { ...drawn, tab: mine, seen: Date.now(), lasted: shown >= LASTED_MS } });
@@ -156,8 +157,17 @@ export const pictureOpens = (quality: QualityLevel, resolution: RenderScale): Op
     // Whatever ends the page from here on, it is not the picture.
     if (read<Memory>(PAGE_DEATHS_KEY).open?.tab === mine) change({ open: undefined });
   };
+  const leave = () => {
+    left = true;
+    away();
+  };
+  const returned = () => {
+    left = false;
+    front();
+  };
   const front = () => {
-    if (document.hidden) return away();
+    // Leaving a page also changes whether it can be seen, and that is told last.
+    if (document.hidden || left) return away();
     window.clearInterval(timer);
     timer = window.setInterval(() => {
       if (drawn.stage === "playing") shown += ALIVE_MS;
@@ -168,7 +178,8 @@ export const pictureOpens = (quality: QualityLevel, resolution: RenderScale): Op
   };
   front();
   document.addEventListener("visibilitychange", front);
-  window.addEventListener("pagehide", away);
+  window.addEventListener("pagehide", leave);
+  window.addEventListener("pageshow", returned);
   return {
     drawn,
     update: (now) => {
@@ -177,7 +188,8 @@ export const pictureOpens = (quality: QualityLevel, resolution: RenderScale): Op
     },
     end: () => {
       document.removeEventListener("visibilitychange", front);
-      window.removeEventListener("pagehide", away);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", returned);
       away();
     },
   };
