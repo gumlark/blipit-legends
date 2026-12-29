@@ -30,14 +30,6 @@ const follow = (): void => {
   for (const listener of listeners) listener();
 };
 
-/** The browser asks every site not to track. Nothing is reported then, and nobody is asked. */
-export const browserSaysNo = (): boolean => {
-  const { globalPrivacyControl, doNotTrack } = navigator as Navigator & {
-    globalPrivacyControl?: boolean;
-  };
-  return globalPrivacyControl === true || doNotTrack === "1";
-};
-
 export const canAsk = (): boolean => reporterToAsk() !== undefined;
 export const currentAnswer = (): Answer | undefined => reporterToAsk()?.answer;
 

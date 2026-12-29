@@ -59,14 +59,14 @@ test("the recording question is asked once and leaves the menu usable", async ({
   await question.getByRole("button", { name: "No thanks" }).click();
   await expect(question).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Privacy", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Screen recording is off/ })).toBeVisible();
   await expect(question).toBeHidden();
 });
 
 test("the question leaves the whole menu within reach on small screens", async ({ page }) => {
   await page.addInitScript(() => Object.assign(window, { blipitReport: () => {} }));
   const question = page.getByRole("region", { name: /May we record/ });
-  const choices = question.getByRole("button", { name: /thanks|recording|count/ });
+  const choices = question.getByRole("button");
   for (const [width, height] of [
     [360, 640],
     [640, 360],
@@ -95,7 +95,7 @@ test("the question leaves the whole menu within reach on small screens", async (
         ).toBeLessThanOrEqual(1);
 
         await expect(choices).toHaveCount(3);
-        await question.getByRole("button", { name: "Privacy" }).focus();
+        await question.getByRole("link").focus();
         for (const choice of await choices.all()) {
           await page.keyboard.press("Tab");
           await expect(choice).toBeFocused();
@@ -112,36 +112,6 @@ test("the question leaves the whole menu within reach on small screens", async (
           ).toBeLessThanOrEqual(1);
         }
       });
-    }
-  }
-});
-
-test("the Privacy window keeps every choice in view on small screens", async ({ page }) => {
-  await page.addInitScript(() => {
-    const answered = Object.assign(() => {}, { answer: "no", setAnswer: () => {} });
-    Object.assign(window, { blipitReport: Object.assign(answered, { readAnswer: () => {} }) });
-  });
-  await page.goto("/#privacy");
-  const privacy = page.getByRole("dialog", { name: "Can we record your visit?" });
-  for (const [width, height, size] of [
-    [320, 568, "100%"],
-    [360, 640, "100%"],
-    [640, 360, "100%"],
-    [390, 844, "200%"],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await page.evaluate((fontSize) => {
-      document.documentElement.style.fontSize = fontSize;
-    }, size);
-    await expect(privacy.getByText(/but don’t record you/)).toBeInViewport({ ratio: 0.99 });
-    for (const choice of [
-      privacy.getByRole("link", { name: "Full privacy policy" }),
-      privacy.getByRole("button", { name: "Don’t count me" }),
-      privacy.getByRole("button", { name: "No thanks" }),
-      privacy.getByRole("button", { name: "OK" }),
-    ]) {
-      await expect(choice).toBeInViewport({ ratio: 0.99 });
-      await choice.click({ trial: true });
     }
   }
 });
