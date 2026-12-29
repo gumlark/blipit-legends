@@ -6,6 +6,10 @@ import { createMemoryRouter, matchRoutes, RouterProvider } from "react-router";
 import { ThemeProvider } from "styled-components";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@feat/exhibition/pages/ExhibitionSetupPage", () => ({
+  default: () => <p>New exhibition setup</p>,
+}));
+
 const savesPageSuspension = vi.hoisted(() => new Promise<never>(() => {}));
 
 vi.mock("@feat/saves/pages/SavesPage", () => ({
@@ -102,9 +106,9 @@ describe("router", () => {
     const memory = createMemoryRouter(router.routes, { initialEntries: [address] });
     renderWithTheme(<RouterProvider router={memory} />);
 
-    fireEvent.click(await screen.findByRole("link", { name: "Open saved games" }));
-    expect(await screen.findByTestId("app-loading-fallback")).toBeInTheDocument();
-    expect(memory.state.location.pathname).toBe("/saves");
+    fireEvent.click(await screen.findByRole("link", { name: "Start a new game" }));
+    expect(await screen.findByText("New exhibition setup")).toBeInTheDocument();
+    expect(memory.state.location.pathname).toBe("/exhibition/new");
     await act(async () => {
       await memory.navigate(-1);
     });
