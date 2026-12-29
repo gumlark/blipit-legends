@@ -2,6 +2,40 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — The studio's own signs
+
+- Asked for by the owner: Verticopolis behind the plate and twice on the outfield wall, Gumlark on the wall and beside the first-base dugout, and "Your ad could be here" with hello@gumlark.com in the left-field corner.
+- They hang in the same places in every park (`fences.ts`); the made-up sponsors share the other boards. The signs are drawn in code (`houseSigns.ts`) into free places of the sponsors' texture, which has ten rows now, so there is nothing to download.
+- The board behind the plate turns to another sign each half inning, also asked for by the owner: Verticopolis two times in five, and Gumlark, the ad offer and two quiet sponsors in between, in an order that comes from the park. It goes by the half inning of the play on screen (`Ballpark.turnSign`), so a replay or a highlight has the sign the play had, and it turns with the cut to a new half inning. Only someone who keeps a camera or a seat facing the plate sees it change, between innings, as at a real park.
+- Signs on that board have letters duller than the ball. An independent code and game review found that the first version's pale letters hid the ball in the slow replay from low center field, which the board nearly fills, and that upright phones cut off the first letter.
+- `houseSigns.test.ts` checks places, shapes, drawing and turns, and that the board is in the pitching camera's picture; `regressions/turningSign.test.ts` that no half inning starts with a picture of it. Real phones were not checked.
+
+## 2026-12-22 — Plays as the new engine recorded them
+
+- Asked by the owner: "Should try to show as accurate as possible in the rendered game." With the new engine, 3D still made up its own version of a ball in play: 276 of 434 went to another third of the field, runners thrown out on a hit kept standing there, and nobody ran on a wild pitch.
+- `timeline/trackPlay.ts` and `trackRunners.ts` now follow the engine's track and steps: where the ball goes, who gets to it, who drops it, every throw, tag and turn, and everybody who runs. `gotAway.ts` does it for a ball nobody hit: wild pitches, passed balls, dropped third strikes, and steals on which more happened than one throw and one tag. A plain steal keeps its own picture, with the fielder who really took the throw.
+- The engine adapter puts `steps` beside `track` on each pitch, and the same record on a steal. Neither is saved, and results don't change. The game's view, which is saved, now also has the spots where the fielders wait. Games on the engine from before are drawn as they were.
+- A throw to somebody still running to the bag no longer stops them short of it (`scriptDraft.ts`), and an infielder makes room for a home run trot only once they have arrived (`watching.ts`).
+- `regressions/sameStory.test.ts` holds the picture of three whole games against the play-by-play and the record: ball, fielders, bags, outs, errors, loose balls and runs. It was run on 21 games while building; with the recorded plays turned off, six of its eight checks fail.
+- Left: on a few long runs that end in a pickup, fielders go at 10 to 12 m/s for a moment. A runner still going when a throw beats him slides in up to 4 m from where the engine tagged him. A short game review of five filmed plays found that the camera stayed on the outfielders after a dropped fly while a run scored; it now goes to the hitter. Still open from it: a bobbled grounder looks much like a clean pickup, the lead runner is not shown on it, runner and fielder overlap at a bag after some plays, and outfielders stand still for seconds once the throw is in.
+
+## 2026-12-22 — Jerseys with the logo on the front
+
+- The front of a jersey has the hat logo over the heart instead of the abbreviation, unless the team's user picked something else in the editor: the short name, a small mascot or a big one. Teams that took their logo off keep the short name.
+- The stripes can be picked too, or none. Automatic ones are the same as before for every team (`packages/league/src/teams/jerseyStripes.ts`, compared with the old code for 5,000 pairs of colors).
+- The logo on the chest is a third drawing on the team's texture, so a team now has one texture for home and one for the road. On white and gray the letter wears the club's color, since the cream of the cap would vanish there. On a shirt of its own color a mascot has a wider light line around it.
+- Letters show until the drawings are ready. No file is downloaded for any of this.
+
+## 2026-12-22 — A run that looks like a sprint
+
+- Compared with the raw recording, joint by joint, and by two reviewers who had not seen the notes. The recorded cycle did not close, so shoulders and trunk jolted on every left step; `packages/scene3d/scripts/motion/recorded/running.py` now spreads the difference over the stride.
+- Starts are low (44 degrees of lean) with short, quick steps, and a start goes on as the run itself (`runsOn`), so no foot skids where one takes over from the other. Runners pull up more gently.
+- The arms swing harder at speed, and a runner at full speed never straightens one: the elbow keeps at least 45 degrees.
+- The "second elbow" as the bat drops was the forearm: the bat pointed straight behind the hitter, which wrung the hand right round (up to 180 degrees). The bat now trails and falls beside him, and `regressions/arms` measures the forearm of every hitter in a game.
+- Runners who score slow down past the plate, not on it, and go round the first baseman when they set off from the lead. Nobody runs a liner faster because it will be caught.
+- Beside openly licensed film of a big leaguer on the bases, stride, heels and arms match; ours leans forward a little less, left as it is because the owner likes the look. Known leftovers: the last steps of a steal speed up too much, and the turn at first is flat.
+- The first clip had the elbows swinging back level with the shoulders, and the owner did not like it. The recorded quick runner's arms were already that high, and driving them harder made it worse. `elbowDown` in `motion/arms.ts` now slows an upper arm down behind the ribs. On the film the elbow stays about half an upper arm below the shoulder, as ours does now.
+
 ## 2026-12-22 — Sleeves that fit the arm
 
 - Reported by the owner: "shirts look very billowy at the sleeves". The cloth solver left them hanging open like bells, 48 cm around at the end, with a hem that ran up and down.
@@ -11,6 +45,12 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - `regressions/waiting.test.ts` caught that the first version also pulled the sides of the shirt out toward the arms, which then hung less straight. Only cloth that moves with the arm is taken in now.
 - The cloth texture keeps its scale (`CLOTH_SCALE` in `build.py`), so the pants stay exactly as they were.
 - `renderer/characters/gear.test.ts` measures the end of each sleeve at every level. The files grow by about 7 KB. Real phones were not checked.
+
+## 2026-12-22 — Dives and leaps come back in slow motion
+
+- A dive or a leap that gets somebody out is shown again by itself, close on the fielder: dives from a low camera, leaps from high up. Diving stops that start a ground out count too. There are about two every three games; leaps are much rarer. A double play, or an out that matters, is shown after the dive.
+- Realistic pace only, unless the play is big enough for Brisk anyway. All the rules for replays hold: none while a manager has to decide.
+- `director/replays.test.ts` checks such plays from many games, with the ball in the picture as it reaches the glove. Ten dives and four leaps were looked at frame by frame.
 
 ## 2026-12-22 — Pants that look sewn
 
@@ -79,11 +119,6 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The ball drops beside him, or comes off a bone out in front. The catcher comes over to somebody who is down, the pitcher looks away, and home fans boo a hard one.
 - Reviewed by three separate reviewers. They found a sideways jump three seconds after the hit, the wrong leg being nursed and a ball going through the front leg; `regressions/recordedPitches.test.ts` now holds all three.
 - Left: he jogs to first without a limp, and the bat leaves his hand through the body on the way, as after any walk.
-
-## 2026-12-22 — A left-handed reliever's glove
-
-- A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
-- He now comes in with the arm the game gives him, and a body is only used again for the same glove hand. Held there by `regressions/gloveHand.test.ts`, which plays complete games and looks at everybody with a glove. No new downloads.
 
 ## 2026-12-22 — A catcher's mitt and shin guards
 

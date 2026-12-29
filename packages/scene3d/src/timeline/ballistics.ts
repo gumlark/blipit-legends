@@ -97,6 +97,33 @@ export const flightPosition = (seg: Flight, t: number): Vec3 => {
   ) as unknown as Vec3;
 };
 
+/** Metres up under which a ball is on the ground, and rolls. */
+export const ON_GROUND = BALL_RADIUS + 0.01;
+
+/**
+ * One smooth flight or roll through places that were recorded, exact at both ends. The air slows
+ * it down as it does any other flight; what else bends it is worked out from the places.
+ */
+export const flightAlong = (keys: readonly { t: number; at: Vec3 }[]): Flight => {
+  const [first, last] = [keys[0], keys[keys.length - 1]];
+  const long = Math.max(1e-6, last.t - first.t);
+  const rolls = keys.every(({ at }) => at[1] <= ON_GROUND);
+  const drag = rolls ? 0 : airDrag(first.at, last.at, long);
+  const accel = [0, 1, 2].map((n) => {
+    let [above, below] = [0, 0];
+    for (const { t, at } of keys) {
+      const s = t - first.t;
+      const share = coasted(drag, s) / coasted(drag, long);
+      const straight = first.at[n] + (last.at[n] - first.at[n]) * share;
+      const bend = pulledBy(drag, s) - pulledBy(drag, long) * share;
+      above += bend * (at[n] - straight);
+      below += bend * bend;
+    }
+    return below > 1e-9 ? above / below : 0;
+  }) as unknown as Vec3;
+  return { t0: first.t, t1: last.t, kind: "flight", from: first.at, to: last.at, accel, drag };
+};
+
 /** The flight that starts at `from` and passes `through.at` on the way, for as long as it lasts. */
 export const flightThrough = ({
   t0,

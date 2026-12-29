@@ -10,6 +10,7 @@ import RunningLeagueCard from "@feat/leagues/components/RunningLeagueCard";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import { SectionHeading } from "@feat/leagues/components/SeasonRecap/styles";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { STATUS_LABELS } from "@feat/leagues/utils/statusLabels";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -24,6 +25,7 @@ import type { SeasonRecord, TeamRecord } from "@storage/types";
 import {
   AbandonedNotice,
   ActionLink,
+  ComingLater,
   LeagueActions,
   LoadingState,
   PageTitle,
@@ -38,6 +40,8 @@ import {
 
 const ALL_SEASONS_QUERY = { selector: {}, sort: [{ createdAt: "desc" as const }] };
 const ALL_TEAMS_QUERY = { selector: {} };
+
+const comingLater = <ComingLater>Coming later: trades and injuries.</ComingLater>;
 
 const LeaguesHubPageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
@@ -121,6 +125,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             Start a league with generated teams
           </SecondaryLink>
         </SectionActions>
+        {comingLater}
       </PageContainer>
     );
   }
@@ -158,6 +163,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             Manage teams
           </SecondaryLink>
         </SectionActions>
+        {comingLater}
       </PageContainer>
     );
   }
@@ -260,6 +266,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
           </SrOnly>
         ))}
       {main}
+      {comingLater}
       <IdleLeagues seasons={seasons} except={isPlaying ? undefined : lastSeason} />
       {wonSeasons.length > 0 && (
         <section aria-labelledby="champions">
@@ -275,6 +282,8 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
 
 const LeaguesHubPage: React.FunctionComponent = () => {
   const [db, setDb] = React.useState<BallgameDb | null>(null);
+
+  React.useEffect(() => rememberLeagueOpenedFrom("leagues"), []);
 
   React.useEffect(() => {
     getDb()

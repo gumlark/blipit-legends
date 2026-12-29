@@ -41,6 +41,7 @@ import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
 import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import { gateOpen } from "@feat/broadcast/timeline/bullpen";
+import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { theme } from "@shared/theme";
@@ -72,6 +73,8 @@ export interface SceneOptions {
   laundry?: Laundry;
   /** Numbers saved with the players. */
   shirtNumbers: SavedNumbers;
+  /** How the players look, where that is saved. */
+  playerLooks?: SavedPlayerLooks;
   signal: AbortSignal;
   onProgress?: (fraction: number) => void;
   onContextLost: () => void;
@@ -147,7 +150,7 @@ export class BroadcastScene {
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
-    this.bat = new LooseBat(scene);
+    this.bat = new LooseBat(scene, options.playerLooks);
     this.zone = new ZoneView(scene, {
       strike: theme.colors.bsoStrike,
       ball: theme.colors.bsoBall,
@@ -373,6 +376,8 @@ export class BroadcastScene {
     if (inside && frame) this.eyes.update(frame, dt);
     let filmed = false;
     if (frame) {
+      const { inning, atBat } = frame.script.event.before;
+      this.park.turnSign((inning - 1) * 2 + atBat);
       if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors

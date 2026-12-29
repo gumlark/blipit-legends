@@ -206,6 +206,11 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - Secondary/quiet: use tokenized border/background from component style files.
 - Danger actions: use `theme.colors.dangerText` + `theme.colors.borderDanger`.
 - Focus state: use tokenized focus outlines (typically `accentPrimary`).
+- `UpdateButton` stands for a new version that waits while its notice is closed. It always shows the word "Update", at least 44px high: beside the version number on the home screen, in the bottom bar on other pages, and in the game's controls.
+
+### Bars at the bottom
+
+- Leave `theme.sizes.bottomRoom` free below a page's content. It covers the sound bar and, while it is open, the notice of a new version (`UpdateBanner` sets `--update-notice-height`). Use it for `scroll-padding-bottom` as well, so that the keyboard's focus never hides behind them.
 
 ### Form elements
 
@@ -218,6 +223,10 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 
 - `TeamColorsSection` (team editor): 32px round swatches, each in a 44px label around a visually hidden radio, so arrow keys and screen readers work as in any radio group.
 - Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts`, and those of generated teams from `packages/league/src/teams/clubColors.ts`. They are the one place a component may paint with a hex value from outside the theme. For text on a team color, use `textOn`. Give every swatch a border, because dark colors vanish on the app background.
+
+### Picture options
+
+- `TeamJerseySection` (team editor) shows each choice as a small drawing of the jersey with its name below, over a visually hidden radio. Four fit side by side on a phone. The legend says which one is chosen, and the chosen card has a border and a tick, so it doesn't rely on color.
 
 ### Team logos
 

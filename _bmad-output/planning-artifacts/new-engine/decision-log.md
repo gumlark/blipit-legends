@@ -233,7 +233,7 @@ Asked for by Naftali, together with staying close to the majors.
 
 - **A fast pitch comes off the bat harder.** Each mile an hour of the pitch adds about 0.18 to a ball hit flush, and less to one hit off center. Physicists measure about 0.2 ([Alan Nathan](https://baseball.physics.illinois.edu/)).
 - **Three new pitches: sinker, cutter and splitter**, beside the fastball (the four-seam one), slider, curveball and changeup. Batters see a sinker higher than it ends up, so they beat it into the ground and rarely miss it. The splitter is missed most. Only a four-seam fastball is thrown up high on purpose. A sinker takes 1.1 m/s off the ball: without that, pitchers who lead with one gave up 0.8 runs a game more than others.
-- **Each pitcher has three to six of them, for good.** They follow from the player's id alone, so nothing new is stored and no team changes. A copy of a player under a new id, as when the same team is imported twice, throws other pitches. A person who pitches is told which ones there are, and another kind is refused.
+- **Each pitcher has three to six of them, for good.** They follow from the player's name alone, so nothing new is stored and no team changes. A player who gets another name throws other pitches. They followed from the id at first, but the teams that come with the app get new ids on every device, so the same pitcher threw other pitches on another phone. A person who pitches is told which ones there are, and another kind is refused.
 - **All speeds are those of today's majors:** four-seam 94.6 mph out of an average hand, sinker 93.5, cutter 89.5, splitter 86.8, changeup 86, slider 85.5, curveball 80.3. The old ones were 1 to 2 mph slower.
 - **Hard contact is more spread out.** 35% of balls in play leave at 95 mph or more, where it was 30% (majors about 40%). The hardest ones leave a little flatter than those hit squarely; without that, home runs went to 1.6 a team.
 - **`majors.ts` has eight more numbers**, on pitch speed, exit speed, grounders and the mix of pitches.
@@ -242,6 +242,13 @@ Asked for by Naftali, together with staying close to the majors.
 - **Strategies: Power is now the one for home runs.** Aggressive hit more of them than Power (1.49 a game against 1.31), and Aggressive and Contact won 54% of their games. Now Power hits 1.47, Aggressive 1.36, Balanced 1.21, Contact 1.17 and Patient 1.10. Power also strikes out most, 10.1 times a game against 8.3 for Balanced. Each wins 50 to 51% against Balanced over 1,500 games or more, so none is the best one.
 - **Saves are layout 2**, so that an app from before says "saved by a newer version" and not "damaged".
 - **Left by the reviews:** starters and relievers have equally many pitches (in the majors relievers have fewer). A pitcher with only one slower pitch throws it to everybody. The teams that ship with the app hit a bit better than the majors (4.8 runs, 1.3 home runs before the last fixes), so the season check leaves them out. The recorded announcers don't say the three new names yet. A hard thrower's fastball isn't hit harder on average, because batters are late on it more often.
+
+## The switch (2026-12-22)
+
+- **Naftali: "Shouldn't we just use the new engine? Don't offer the old one".** Every new game runs on it. The opt-in step and the rule that Naftali watches three games first are dropped.
+- **Two pull requests:** one makes it the default, one removes the old engine. The second waits until unfinished old games are carried over.
+- **Rosters the old engine took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
+- **A steal, bunt or pinch hitter question that runs out** is skipped as before, without an error in the log. With nobody left on the bench, the pinch hitter question asks for a batting style.
 
 ## Old games move to the new engine (December 22, 2026)
 

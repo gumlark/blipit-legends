@@ -6,6 +6,7 @@ import { FINAL_FORMAT, HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { playNextSeason } from "@feat/league/storage/leagueStore";
 import SeasonHomePage from "@feat/leagues/pages/SeasonHomePage";
+import { leagueWayBack, rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { sendEvent } from "@shared/utils/analytics";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -161,6 +162,13 @@ describe("LeaguesHubPage after a season", () => {
   afterEach(async () => {
     cleanup();
     await db.close();
+  });
+
+  it("becomes the way back from a league, instead of home", async () => {
+    rememberLeagueOpenedFrom("home");
+    open();
+    await screen.findByRole("heading", { name: "Leagues" });
+    expect(leagueWayBack().to).toBe("/leagues");
   });
 
   it("celebrates the champion and says how close it was", async () => {
@@ -498,6 +506,31 @@ describe("LeaguesHubPage while leagues play", () => {
     expect(screen.getByTestId("hub-start-new-season")).toHaveTextContent("Start a new league");
   });
 
+  it("says under the buttons what leagues don't have yet, once, also before the first league", async () => {
+    const line = "Coming later: trades and injuries.";
+    open();
+    await screen.findByText("Welcome to League Mode");
+    const buttons = () => screen.getByRole("link", { name: /start a.* league/i });
+    const isBelow = () =>
+      buttons().compareDocumentPosition(screen.getByText(line)) ===
+      Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(isBelow()).toBe(true);
+    cleanup();
+
+    await addSeason("a", { ...RUNNING, name: "Coast League" });
+    await addScheduled("a", 2, "kings", "suns");
+    await addSeason("b", { name: "Hill League" });
+    open();
+    await cardOf("Coast League");
+    expect(screen.getAllByText(line)).toHaveLength(1);
+    expect(isBelow()).toBe(true);
+    expect(
+      (await screen.findByRole("heading", { name: "Between seasons" })).compareDocumentPosition(
+        screen.getByText(line),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+  });
+
   it("puts the managed team first: its place, its next game and its row", async () => {
     await addSeason("a", { ...RUNNING, userCustomTeamId: "ct_suns" });
     await addGame("a", 0, ["suns", 0], ["owls", 6]);
@@ -518,7 +551,10 @@ describe("LeaguesHubPage while leagues play", () => {
       createdAt: 3,
       featureFlags: { line: { firstSeasonId: "b", number: 2 } },
     });
-    vi.mocked(playNextSeason).mockResolvedValue({ id: "a2" } as SeasonRecord);
+    vi.mocked(playNextSeason).mockResolvedValue({
+      id: "a2",
+      leagues: [],
+    } as unknown as SeasonRecord);
     const router = open();
     const idle = await screen.findByRole("region", { name: "Between seasons" });
     expect(within(idle).getAllByRole("listitem")).toHaveLength(1);

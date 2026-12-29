@@ -1,16 +1,19 @@
 import * as React from "react";
 
 import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
-import { HELP_HOME } from "@feat/help/helpAddress";
+import { HELP_HOME, WHATS_NEW } from "@feat/help/helpAddress";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
+import UpdateButton from "@shared/components/UpdateButton";
 import { sendEvent } from "@shared/utils/analytics";
+import { runningVersion } from "@shared/utils/release";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
-import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SectionLabel } from "./styles"; // prettier-ignore
+import LeagueBox, { type LeagueBoxProps } from "./LeagueBox";
+import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SectionLabel, VersionLink, VersionRow } from "./styles"; // prettier-ignore
 
-type Props = {
+type Props = LeagueBoxProps & {
   onNewGame: () => void;
   onLoadSaves: () => void;
   onManageTeams: () => void;
@@ -22,12 +25,6 @@ type Props = {
   onCareerStats?: () => void;
   /** Opens the contact page. When provided, the menu ends with a report link, which uses it offline. */
   onContact?: () => void;
-  /** Seasons being played, with a label such as "Spring 2026 · day 3 / 14". Replace the teaser. */
-  leaguesInPlay?: readonly { id: string; label: string }[];
-  /** Called with the season to continue, when it is the only one. */
-  onContinueSeason?: (id: string) => void;
-  /** Opens the leagues page, which shows every league in play. */
-  onStartLeague?: () => void;
 };
 
 const HomeScreen: React.FunctionComponent<Props> = ({
@@ -38,9 +35,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
   onHelp,
   onCareerStats,
   onContact,
-  leaguesInPlay = [],
-  onContinueSeason,
-  onStartLeague,
+  ...leagueBox
 }) => (
   <HomeContainer data-testid="home-screen">
     <HomeLogo>
@@ -49,62 +44,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
     <HomeSubtitle>Self-playing baseball simulator</HomeSubtitle>
     <InstalledAppOffer />
 
-    {/* ── League Mode — hero section ── */}
-    {leaguesInPlay.length > 1 && onStartLeague ? (
-      <LeagueTeaserBox data-testid="league-play-teaser">
-        <LeagueTeaserTitle>
-          <Icon name="trophy" /> {leaguesInPlay.length} Leagues in Play
-        </LeagueTeaserTitle>
-        {leaguesInPlay.map(({ id, label }) => (
-          <LeagueTeaserSub key={id}>{label}</LeagueTeaserSub>
-        ))}
-        <PrimaryBtn
-          onClick={onStartLeague}
-          data-testid="home-leagues-in-play-button"
-          style={{ marginTop: "8px" }}
-        >
-          See your leagues
-        </PrimaryBtn>
-      </LeagueTeaserBox>
-    ) : leaguesInPlay.length > 0 && onContinueSeason ? (
-      <LeagueTeaserBox data-testid="league-play-teaser">
-        <LeagueTeaserTitle>
-          <Icon name="trophy" /> Continue Season
-        </LeagueTeaserTitle>
-        <LeagueTeaserSub>{leaguesInPlay[0].label}</LeagueTeaserSub>
-        <PrimaryBtn
-          onClick={() => onContinueSeason(leaguesInPlay[0].id)}
-          data-testid="home-continue-season-button"
-          style={{ marginTop: "8px" }}
-        >
-          Continue
-        </PrimaryBtn>
-      </LeagueTeaserBox>
-    ) : (
-      <LeagueTeaserBox data-testid="league-play-teaser">
-        <LeagueTeaserTitle>
-          <Icon name="trophy" /> League Mode
-        </LeagueTeaserTitle>
-        {onStartLeague != null ? (
-          <>
-            <LeagueTeaserSub>
-              Start a league, follow the standings, and crown a champion.
-            </LeagueTeaserSub>
-            <PrimaryBtn
-              onClick={onStartLeague}
-              data-testid="home-browse-leagues-button"
-              style={{ marginTop: "8px" }}
-            >
-              Start a League
-            </PrimaryBtn>
-          </>
-        ) : (
-          <LeagueTeaserSub>
-            Season schedules, standings, and playoffs are on the roadmap.
-          </LeagueTeaserSub>
-        )}
-      </LeagueTeaserBox>
-    )}
+    <LeagueBox {...leagueBox} />
 
     {/* ── Exhibition & utility section ── */}
     <SectionLabel>Exhibition</SectionLabel>
@@ -175,6 +115,12 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         A Gumlark game
       </AttributionLink>
     </Attribution>
+    <VersionRow>
+      <VersionLink href={WHATS_NEW} data-testid="home-version" {...SHOWN_IN_RECORDINGS}>
+        Version {runningVersion()}
+      </VersionLink>
+      <UpdateButton />
+    </VersionRow>
     <RecordingQuestion />
   </HomeContainer>
 );
