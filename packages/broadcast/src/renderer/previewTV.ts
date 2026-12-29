@@ -12,22 +12,15 @@ import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
 import { type Material, Mesh, NoBlending, PCFShadowMap, type Scene, SRGBColorSpace } from "three";
 import { WebGPURenderer } from "three/webgpu";
 
+import { verifyDevice } from "./previewDevice";
 import type { SceneOptions } from "./scene/BroadcastScene";
-
-// Three's public typings omit the native device. Require positive evidence
-// before displaying WebGPU, even if Three.init resolved using its GL backend.
-interface Device {
-  queue: { onSubmittedWorkDone(): Promise<void> };
-  lost: Promise<unknown>;
-  pushErrorScope(scope: "validation"): void;
-  popErrorScope(): Promise<{ message: string } | null>;
-}
 
 export async function openPreview({ canvas, signal, quality }: SceneOptions, recover: () => void) {
   signal.throwIfAborted();
   const renderer = new WebGPURenderer({
     canvas,
-    antialias: true,
+    // Medium and up already multisample the park in the finish target.
+    antialias: quality === "low",
     powerPreference: "high-performance",
   });
   let closed = false;
@@ -47,17 +40,7 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     await renderer.init();
-    signal.throwIfAborted();
-    const { isWebGPUBackend, device } = renderer.backend as {
-      isWebGPUBackend?: boolean;
-      device?: Device;
-    };
-    if (!isWebGPUBackend || !device || !canvas.getContext("webgpu"))
-      throw new Error("WebGPU did not initialize");
-    // Three ignores intentional device destruction. Also handle it when a
-    // developer simulates a loss, except during our own disposal.
-    void device.lost.then(lost);
-    device.pushErrorScope("validation");
+    const verify = verifyDevice(renderer, canvas, signal, lost);
     const moving = <T extends Material>(material: T) => {
       if (quality !== "low") {
         material.blending = NoBlending;
@@ -79,14 +62,7 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
           skin: (...args) => moving(playerNodes.skin(...args)),
         }),
       ball: (scene: Scene) => new BallView(scene, new Mesh(baseballShape().clone(), moving(sewnBall()))),
-      async verify() {
-        const validation = await device.popErrorScope();
-        if (validation) throw new Error(validation.message);
-        await device.queue.onSubmittedWorkDone();
-        signal.throwIfAborted();
-        if (!renderer.info.render.drawCalls || !renderer.info.render.triangles)
-          throw new Error("No stadium frame submitted");
-      },
+      verify,
     };
   } catch (error) {
     dispose();

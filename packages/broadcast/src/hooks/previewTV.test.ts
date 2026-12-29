@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
+import { DEFAULT_BROADCAST_SETTINGS } from "../components/settings";
+import { Laundry } from "../renderer/scene/dirt";
 import { teamLooks } from "../renderer/scene/teamLooks";
 import { useBroadcastScene } from "./useBroadcastScene";
 
@@ -23,18 +25,20 @@ vi.mock("../renderer/previewTV", () => ({ openPreview: mocks.open }));
 type Options = Parameters<typeof useBroadcastScene>[0];
 const host = document.createElement("canvas");
 const game = makeState();
-const options = (watching: Options["settings"]["watching"] = "tv") =>
-  ({
-    canvas: ref,
-    settings: { watching, quality: "medium" },
-    state: () => game,
-    looks: teamLooks(game),
-    identity: "home",
-    timeOfDay: "night",
-    shirtNumbers: {},
-    playerLooks: {},
-  }) as Options;
 const ref = { current: host };
+const laundry = new Laundry();
+const options = (watching: Options["settings"]["watching"] = "tv"): Options => ({
+  canvas: ref,
+  settings: { ...DEFAULT_BROADCAST_SETTINGS, watching, quality: "medium" },
+  state: () => game,
+  looks: teamLooks(game),
+  identity: "home",
+  timeOfDay: "night",
+  reducedMotion: false,
+  laundry,
+  shirtNumbers: {},
+  playerLooks: {},
+});
 const ready = (backend?: string) => ({ phase: "ready", backend });
 
 beforeEach(() => {
@@ -89,6 +93,7 @@ it("replaces a lost device once, using a fresh canvas and the same game inputs",
   expect(gl.rosters).toEqual(gpu.rosters);
   expect(gl.looks).toEqual(gpu.looks);
   expect(gl.timeOfDay).toBe(gpu.timeOfDay);
+  expect(gl.laundry).toBe(gpu.laundry);
   expect(parts.preview).toBeUndefined();
   act(() => lost());
   expect(mocks.create).toHaveBeenCalledTimes(2);
