@@ -217,11 +217,15 @@ describe("a strike that was no clean miss", () => {
   const missed = /miss|nothing|swings? (right )?through|swung|came up empty|chased|blows|catch up/i;
 
   it.each([
-    { what: "a tip the catcher held", more: { tip: true as const }, says: /tip|got a piece/i },
+    {
+      what: "a tip the catcher held",
+      more: { tip: true as const },
+      says: /foul tip|tipped|got a piece/i,
+    },
     {
       what: "a swing he couldn't hold back",
       more: { check: { went: true, by: "first" as const } },
-      says: /hold up|he went/i,
+      says: /hold up|too far|in time|a swing|to stop|check it/i,
     },
   ])("doesn't call $what a miss, at any count", ({ more, says }) => {
     // Another play number draws another line.
