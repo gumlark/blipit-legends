@@ -50,6 +50,8 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
     const now = performance.now() / 1000;
     for (const cue of script.cues) {
       if (cue.kind !== "sound" || cue.t > to) continue;
+      // Its metal pings hurt the ears so close to the bat. The net stays silent.
+      if (cue.sound === "backstop") continue;
       const left = cue.seconds && Math.max(0, cue.t + cue.seconds - to) / rate;
       if (cue.t > from) {
         const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left);
