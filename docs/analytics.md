@@ -158,6 +158,23 @@ New events and details show up in PostHog by themselves. When adding one, list i
 
 Google Analytics was used until December 2026. Its old numbers are still there; the two count differently, so do not compare across the switch. `public/visits.js` removes the cookies it left.
 
+## PostHog SDK migration
+
+[Story 22.24](../_bmad-output/planning-artifacts/epics.md#story-2224-send-legends-events-through-the-official-posthog-sdk) is P1. This section describes the planned migration and the evidence required to close it.
+
+### Baseline on 3.2.0
+
+[PR #629](https://github.com/gumlark/blipit-legends/pull/629) separated repeat visits from recording. [Release #640](https://github.com/gumlark/blipit-legends/pull/640) shipped that change. On 2026-12-29 both production hosts served the same `visits.js`. It sends ordinary events by beacon to `https://e.gumlark.com/i/v0/e/`. Only the recorder uses `posthog-js`, and its filter accepts snapshots alone.
+
+[PostHog health](https://us.posthog.com/project/838286/web/health) flagged missing `$pageleave`, missing `$web_vitals` and an undetected proxy. The managed proxy was valid and served the project configuration. The custom sender omitted the SDK proxy marker. These checks do not establish where a live browser sent an event. The first production check had no eligible 3.2.0 pageviews yet.
+
+### Verification checklist
+
+1. **Delivery.** Use the [official SDK](https://posthog.com/docs/libraries/js) with `api_host` set to `https://e.gumlark.com`. In an isolated browser inspect requests from the deployed game and help pages. Record release, site, event type, method, destination host, path and response status only. Check redirects, SDK retries, replay traffic and duplicate senders. Block test delivery before it can affect production counts. Distinguish an intercepted request from a confirmed delivery. Never retain payloads, identifiers, cookies or recordings.
+2. **Privacy.** Keep route templates, the event allowlist, IP anonymization and tab-scoped identity. Strip raw URLs, search strings, names, DOM text, console logs and network bodies. Disable replay until explicit consent and stop it on withdrawal. Recheck opt-out, Global Privacy Control, Do Not Track and connectivity before sending. Confirm no persistent tracking ID joins tabs or domains. Inspect storage and outbound metadata with synthetic fixtures.
+3. **Navigation and performance.** Check exactly one pageview per accepted route and one corresponding exit on navigation or unload. Test repeated visibility changes, back-forward cache and quick exits. Verify available LCP, CLS and INP measurements without element attribution or sensitive URLs. Check UUIDv7 session IDs and the SDK’s actual proxy metadata. Recheck the three recommendations after normal traffic arrives.
+4. **Reporting.** In project 838286, filter by `app = legends`, release, exact host and environment. Exclude tests and internal traffic. On `legends.blipit.net` and `blipit.net`, compare the [return visit report](#return-visits) with deduplicated eligible pageviews per host and tab. Check both first and returning visits, plus missing or inconsistent flags. A same-day return can qualify. Report missing traffic as unverified. On `staging.legends.blipit.net` and `staging.blipit.net`, confirm staging labels, no replay and no saved return facts. Keep staging out of production reports.
+
 ## Shared game events
 
 [Core’s typed event hook](https://github.com/gumlark/blipit-core/blob/v0.8.0/docs/analytics.md) validates game starts and finishes, league starts and finishes, saved teams and studio links before they enter the idle queue. Legends retains a single route counter and its sport-specific events. The existing sender rechecks the policy when draining the queue. No provider has been added and no new host can count ordinary visits.
