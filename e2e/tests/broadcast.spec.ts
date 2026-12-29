@@ -441,6 +441,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
           pitcherPitchCount: [0, 0],
           playLog: [],
           playerOverrides: [named(away), named(home)],
+          // The most that the weather can say.
+          weather: { temperatureF: 98, windMph: 15, windTowardDeg: 20, wetness: 0.5 },
         });
       },
     });

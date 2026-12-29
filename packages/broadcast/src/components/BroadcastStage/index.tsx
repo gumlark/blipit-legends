@@ -37,6 +37,7 @@ import { saveOffline } from "../../offline/offlineCopy";
 import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
 import { Laundry } from "../../renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "../../renderer/scene/teamLooks";
+import { isUntouched } from "../../timeline/pregame";
 import Binoculars from "../Binoculars/index";
 import BroadcastOverlay from "../BroadcastOverlay/index";
 import { highlightsRow } from "../highlightsRow";
@@ -410,14 +411,21 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     const { scene } = status;
     // Each highlight is a moment of its own, not the next thing that happened.
     const moment = reel?.script.event.seq;
-    const about = { game: currentSeedStr(), pacing: settings.pacing, moment, commercialLine };
+    const about = {
+      game: currentSeedStr(),
+      pacing: settings.pacing,
+      moment,
+      commercialLine,
+      // From the first sight of the park, before anybody speaks, until the introductions are over.
+      opening: moment === undefined && isUntouched(onScreen) && !wasIntroduced(onScreen),
+    };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
     if (!wantsNoise || onScreen !== shown) return;
     scene.react("applause", 0.9, 1);
     sound.audio()?.playCrowd("applause", 0.9, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, shown, onScreen, commercialLine, settings.pacing]);
+  }, [status, shown, onScreen, commercialLine, settings.pacing, introducing]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);

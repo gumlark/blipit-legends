@@ -43,6 +43,14 @@ describe("the big screen's programme", () => {
     expect(programme.at(3).page.kind).toBe("batter");
   });
 
+  it("welcomes people for as long as the teams are introduced", () => {
+    const programme = createProgramme();
+    programme.follow(feed({ opening: true }), 0);
+    expect(programme.at(60).page.kind).toBe("welcome");
+    programme.follow(feed({ opening: false }), 61);
+    expect(programme.at(62).page.kind).toBe("batter");
+  });
+
   it("celebrates a home run by the home side, then goes back to the batter", () => {
     const programme = createProgramme();
     programme.follow(feed(), 0);
