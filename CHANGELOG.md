@@ -2,6 +2,14 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.2.0
+
+- You can turn off visit counting and screen recording on the home screen. You can also allow anonymous visit counts without sharing a recording.
+- If you reopen Saves while loading a game, the Save button waits until that game is ready. This keeps you from saving the previous game by mistake.
+- If you try 3D for the first time while offline, you can switch to it after reconnecting without reloading your game.
+- On phones, the batter, pitcher and pitch count stay on screen with the third out until the scoreboard changes sides.
+- Keep the Radio field steady when captions change, runner names expand or you select a player.
+
 ## 3.1.0
 
 - Pitchers can throw to a base before delivering a pitch. Runners can dive back, get tagged out or advance on a miss. A failed third pickoff attempt can award a base.
