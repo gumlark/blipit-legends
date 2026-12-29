@@ -1,6 +1,7 @@
 import type {
   BallPath,
   Call,
+  CheckedSwing,
   EventOf,
   Launch,
   PitchFlight,
@@ -74,6 +75,10 @@ export interface RecordedPitch {
   call: Call;
   /** Where the bat went and when, or that it was a bunt or a pitch taken. */
   swing: PictureSwing;
+  /** He tried to hold up: what was ruled, and who ruled on it. */
+  check?: Pick<CheckedSwing, "went" | "by">;
+  /** He got a piece of it, and the catcher held on: a strike, but he didn't miss. */
+  tip?: true;
   /** How the ball left the bat; null for a miss, and for a foul the engine says no more about. */
   launch: Launch | null;
   /** The way it went from there, in ticks of a fiftieth of a second; null without a launch. */

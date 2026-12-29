@@ -189,11 +189,13 @@ describe("how a pitch is told", () => {
         if (lines.some((line) => line.includes("foul tip"))) {
           tips++;
           expect(event).toMatchObject({ outcome: "swinging_strike", swung: true });
+          expect(event.recorded?.tip).toBe(true);
         }
         if (lines.some((line) => /(checks his swing|held up)\. Ball/.test(line))) {
           held++;
           expect(event).toMatchObject({ outcome: "ball", swung: false });
           expect(event.recorded?.swing).toEqual({ swing: false });
+          expect(event.recorded?.check?.went).toBe(false);
         }
       });
       missing = missing.filter((words) => !game.log.some((line) => words.test(line)));
