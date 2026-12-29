@@ -41,8 +41,6 @@ interface Meeting {
 
 const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
 const GAMES = [6, 37].map((seed) => seed + OTHER_GAMES);
-/** Games in which infielders take the ball to a bag themselves; once just after the engine's out. */
-const UNASSISTED = [13, 2].map((seed) => seed + OTHER_GAMES);
 const meetings: Meeting[] = [];
 /** Degrees the first baseman who held a runner turns on his way after a hit. */
 const turns: { where: string; degrees: number }[] = [];
@@ -98,7 +96,6 @@ const showGame = async (
 };
 
 beforeAll(async () => {
-  for (const seed of UNASSISTED) await showGame(seed, () => undefined);
   for (const seed of GAMES) {
     await showGame(seed, (script, event) => {
       // A pickoff is a tag from start to finish.
@@ -128,6 +125,9 @@ beforeAll(async () => {
       turns.push({ where: label(script, "1B", contact), degrees: Math.abs(degrees) });
     });
   }
+  // Infielders seldom take the ball to a bag themselves: on until there are enough of them.
+  for (let seed = 1 + OTHER_GAMES; seed < 21 + OTHER_GAMES && steppingOff.length < 5; seed++)
+    await showGame(seed, () => undefined);
 }, 300_000);
 
 it("no runner stands in the same place as a fielder", () => {

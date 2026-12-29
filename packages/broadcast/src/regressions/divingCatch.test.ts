@@ -31,7 +31,8 @@ const FASTEST = 38;
 
 it("turns the pocket to the ball on every dive in a game, and never flips it over", async () => {
   const dives: { where: string; off: number; quickest: number }[] = [];
-  for (const seed of [5, 6, 7, 12, 22, 29].map((game) => game + OTHER_GAMES)) {
+  // About one a game: on until there are enough.
+  for (let seed = 1 + OTHER_GAMES; seed < 31 + OTHER_GAMES && dives.length < 8; seed++) {
     const game = startEngineGame(seed, {}, await loadGameEngine());
     const all = new Map<number, PlayEvent>();
     game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
