@@ -15,7 +15,7 @@ A joint doesn't stop its two bodies from touching each other. Turn that off with
 
 Measured in 0.21.0:
 
-- `createImpulseJoint` with `JointData.spherical` hands back a plain joint. The motor methods exist in the package, but not on that object. This puts them back:
+- `createImpulseJoint` with `JointData.spherical` hands back a plain joint. The motor methods exist in the package, but not on that object. This puts them back (a ball joint of the multibody kind has the same fault):
 
   ```ts
   Object.setPrototypeOf(joint, RAPIER.SphericalImpulseJoint.prototype);
@@ -52,4 +52,4 @@ Measured on a cloud computer, one picture at 60 a second:
 | 18 heads, 4 soft ropes of 5 points           | 2.2 ms |
 | 18 heads, the same as links with ball joints | 1.1 ms |
 
-Links cost half as much as ropes and can hold a hairstyle with springs. Use soft bodies for surfaces and links for strands.
+For 18 heads with 4 strands of 5 points, links cost half as much as ropes. With 3 strands of 4 it was two thirds, and with a single strand of 4 links cost more (0.20 against 0.12 ms). Links can hold a hairstyle with springs. Use soft bodies for surfaces and links for strands.

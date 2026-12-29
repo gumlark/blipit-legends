@@ -30,6 +30,8 @@ Every step also gets the usual unit and browser tests, a code review, and a game
 - Speed limit (proposed): a skipped game takes at most twice as long as today.
 - Pass marks (proposed): halving the step moves landing under 0.1 m, stop under 1 m. Judge hops against Pennbounce at 25 and 35 degrees (our loss was fitted to it, so that isn't independent) and Cross/Dominijanni for dirt. Our 4.2 m/s² of roll has no source; find or film measured rolls, or report "unknown".
 - 1,500 paired games per arm. Unlabeled clips next to a table. Clips judge looks, not truth.
+- A kickball and a bowling ball fly, bounce and roll with only their definitions changed.
+- With the switch off, our own build gives the same bytes as the published package.
 - The owner sees both versions side by side before anything is swapped.
 
 ## Steps 5 to 7: contacts

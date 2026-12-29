@@ -30,9 +30,9 @@ Each page marks a fact as **documented** (with a link) or **measured** (by us, w
 ## Seven traps
 
 1. **Spin is cut to an eighth of a turn per step.** At 100 steps a second nothing spins faster than 79 radians a second, and a hit ball has 260. No setting in the JavaScript package lifts it. See [bodies](references/bodies-and-contacts.md#spin-limit).
-2. **Casts see the last step.** A body moved with `setTranslation` is still at its old place for a cast until the next step.
+2. **Casts see the last step.** A body moved with `setTranslation` is still at its old place for a cast until the next step. `propagateModifiedBodyPositionsToColliders()` helps, but not always.
 3. **`addForce` stays on.** It pushes in every later step until `resetForces`.
-4. **A fast ball goes through a moving thing** unless `setCcdEnabled(true)`. Fixed things are safe without it. A turning bat can still be missed.
+4. **A fast ball goes through a moving thing** unless its description says `setCcdEnabled(true)`, or the finished body `enableCcd(true)`. Fixed things are safe without it. A turning bat can still be missed.
 5. **There is no air and no rolling resistance.** Only damping, which grows with speed and not with its square.
 6. **One use of a removed body breaks its world for good.** Drop your references when you remove something.
 7. **A ball joint comes back without its motor methods.** See [joints](references/joints-and-soft-bodies.md#ball-joints).
