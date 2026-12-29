@@ -134,7 +134,7 @@ const showWhole = ({ target }: React.FocusEvent) => {
  * The only part that scrolls up to a tablet. Its least height has to fit above the buttons on a
  * phone held sideways: they lie over whatever sticks out.
  */
-export const Scroller = styled.div.attrs({ onFocus: showWhole })`
+export const ScrollArea = styled.div.attrs({ onFocus: showWhole })`
   flex: 1 1 0;
   min-height: 64px;
   padding: 0 ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.xs};

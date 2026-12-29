@@ -17,7 +17,10 @@ import BackupLink from "@shared/components/BackupLink";
 import CouldNotRead from "@shared/components/CouldNotRead";
 import Welcome from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
+import PageFooter from "@shared/components/SiteFooter";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { useMediaQuery } from "@shared/hooks/useMediaQuery";
+import { mq } from "@shared/utils/mediaQueries";
 import { useLocation, useNavigate, useParams } from "react-router";
 
 import { isOutOfSpace } from "@storage/deviceSpace";
@@ -104,6 +107,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const current = Math.min(page ?? Math.max(0, Math.floor(targetIndex / PAGE_SIZE)), lastPage);
   const visible = matches.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
 
+  const isDesktop = useMediaQuery(mq.desktop);
   const hasPlayed = useTeamsWithHistory(visible, allTeams);
 
   /** Who gets focus once a deleted or hidden team is off the page. */
@@ -256,6 +260,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
           onSave={goToSavedTeam}
           onCancel={leaveEditor}
         />
+        {isDesktop && <PageFooter newTab />}
       </EditorShell>
     );
   }
@@ -266,6 +271,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         <EditorShell data-testid="manage-teams-editor-shell">
           {editorHeader}
           <EditorLoading>Loading team…</EditorLoading>
+          <PageFooter />
         </EditorShell>
       );
     }
@@ -274,6 +280,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         <EditorShell data-testid="manage-teams-editor-shell">
           {editorHeader}
           <CouldNotRead what="This team" />
+          <PageFooter />
         </EditorShell>
       );
     }
@@ -285,6 +292,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             Team not found.{" "}
             <TeamListLink onClick={() => navigate("/teams")}>Back to Team List</TeamListLink>
           </NotFoundMsg>
+          <PageFooter />
         </EditorShell>
       );
     }
@@ -299,6 +307,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
           onSave={goToSavedTeam}
           onCancel={leaveEditor}
         />
+        {isDesktop && <PageFooter newTab />}
       </EditorShell>
     );
   }
@@ -330,9 +339,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       </ScreenTitle>
 
       <InfoBanner data-testid="team-portability-notice">
-        Your teams stay in this browser. You can’t move one team by itself, but a backup holds all
-        of your progress: teams, games, leagues, stats and settings. Restoring one replaces what you
-        have here, and you can switch back. <BackupLink />
+        Your teams stay in this browser. You can’t move one team by itself yet (that is planned),
+        but a backup holds all of your progress: teams, games, leagues, stats and settings.
+        Restoring one replaces what you have here, and you can switch back. <BackupLink />
       </InfoBanner>
 
       <div role="status">
@@ -440,6 +449,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
           onBringBack={bringBack}
         />
       )}
+      <PageFooter />
     </ScreenContainer>
   );
 };

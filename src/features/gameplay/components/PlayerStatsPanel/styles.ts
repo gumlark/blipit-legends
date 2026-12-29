@@ -76,19 +76,6 @@ export const StatValue = styled.div`
 
 // ── PlayerStatsPanel (index.tsx) styled-components ─────────────────────────
 
-export const PanelToggle = styled.button`
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.colors.textDisabled};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  cursor: pointer;
-  padding: 0 ${({ theme }) => theme.spacing.xs};
-  &:hover {
-    color: ${({ theme }) => theme.colors.textMuted};
-  }
-`;
-
 export const ModeToggle = styled.button<{ $active?: boolean }>`
   min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;

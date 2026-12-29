@@ -27,6 +27,7 @@ import {
 } from "@gumlark/blipit-components/game/Wizard/Page";
 import { Steps } from "@gumlark/blipit-components/game/Wizard/Steps";
 import Icon from "@shared/components/Icon";
+import PageFooter from "@shared/components/SiteFooter";
 import { appLog } from "@shared/utils/logger";
 import {
   useBeforeUnload,
@@ -414,6 +415,7 @@ function SetupStatus({ onClose, onRetry, failed }: SetupProps & { failed: boolea
       ) : (
         <p role="status">Loading…</p>
       )}
+      <PageFooter />
     </WizardPage>
   );
 }
@@ -692,6 +694,7 @@ function LeagueSetupWizardInner({
             <Icon name="warning" /> {createError.message}
           </ErrorText>
         )}
+        <PageFooter newTab />
       </WizardPage>
       {question}
     </>

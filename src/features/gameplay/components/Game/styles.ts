@@ -58,7 +58,7 @@ const broadcastFrame = css`
         ${({ theme }) => theme.spacing.xs}
         max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
     }
-    > :last-child {
+    > [data-game-body] {
       flex: none;
       overflow: visible;
     }
@@ -84,10 +84,13 @@ const broadcastFrame = css`
       padding-inline: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left))
         max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
     }
-    > :last-child {
+    > [data-game-body] {
       order: 2;
-      padding: 0 env(safe-area-inset-right) ${({ theme }) => theme.sizes.bottomRoom}
-        env(safe-area-inset-left);
+      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+    > [data-testid="page-footer"] {
+      order: 3;
+      padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     }
   }
 `;
@@ -107,10 +110,10 @@ const classicFrame = css`
       &:not([data-field-full]) {
         padding-bottom: calc(${NOTICE} + env(safe-area-inset-bottom));
         scroll-padding-bottom: ${NOTICE};
-        > :last-child {
+        > [data-game-body] {
           display: contents;
         }
-        > :last-child > :first-child {
+        > [data-game-body] > :first-child {
           flex: none;
         }
         [data-testid="log-panel"] {
@@ -175,7 +178,7 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
       order: 1;
       flex: none;
     }
-    > :last-child {
+    > [data-game-body] {
       display: flex;
       flex: 1 0 170px;
       margin: 0;
@@ -381,4 +384,11 @@ export const LogPanel = styled.div`
     box-shadow: 0 -6px 12px ${({ theme }) => theme.colors.shadowDark};
     z-index: 10;
   }
+`;
+
+/** Under a notice that stands alone, at the bottom of the window. */
+export const LooseFooter = styled.div`
+  position: sticky;
+  top: 100dvh;
+  padding: 0 ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.sizes.bottomRoom};
 `;
