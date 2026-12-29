@@ -1,92 +1,77 @@
 import { BAG_HALF, FIRST } from "@blipit/scene3d/field/geometry";
+import {
+  contactMaterial,
+  createContactLayer,
+  projectContact,
+} from "@blipit/scene3d/renderer/scene/contactShadows";
 import { contactSources, type Span } from "@blipit/scene3d/renderer/scene/contactSources";
 import {
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
-  DoubleSide,
   DynamicDrawUsage,
+  type Material,
   Mesh,
-  MeshBasicMaterial,
   type Scene,
 } from "three";
+
 import { onBag } from "./contact.mjs";
 import { bagX } from "./fixture";
 
-// Ground shadows pass under the opaque bag. The raised copy is clipped to the
-// bag itself, including when only one corner of a shoe overlaps the top.
-export function contacts(scene: Scene) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext("2d")!;
-  const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  fade.addColorStop(0, "black");
-  fade.addColorStop(1, "transparent");
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, 64, 64);
-  const map = new CanvasTexture(canvas);
-  // Each source needs two triangles on the ground and at most six on the bag.
-  const vertices = 24 * 8 * 3;
+const top = () => 0.064;
+const corners = [
+  [-1, -1],
+  [-1, 1],
+  [1, 1],
+  [1, -1],
+];
+
+// Use the game batch under the opaque bag. Only the raised, clipped patches
+// need a second draw. Their interpolated UVs retain the same radial falloff.
+export function contacts(scene: Scene, makeMaterial: () => Material = contactMaterial) {
+  const ground = createContactLayer(scene, makeMaterial());
+  scene.add(ground.mesh);
+  // The intersection of two quads has at most eight vertices (six triangles).
+  const vertices = 24 * 6 * 3;
   const attribute = (size: number) =>
     new BufferAttribute(new Float32Array(vertices * size), size).setUsage(DynamicDrawUsage);
   const position = attribute(3),
     uv = attribute(2),
-    color = attribute(4);
+    strength = attribute(1);
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", position);
   geometry.setAttribute("uv", uv);
-  geometry.setAttribute("color", color);
-  const material = new MeshBasicMaterial({
-    map,
-    transparent: true,
-    depthWrite: false,
-    vertexColors: true,
-    side: DoubleSide,
-  });
-  material.forceSinglePass = true;
+  geometry.setAttribute("strength", strength);
+  const material = makeMaterial();
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   scene.add(mesh);
   let count = 0;
-  function add(points: ReturnType<typeof onBag>, height: number, strength: number) {
-    for (let i = 2; i < points.length; i++)
+  const add: Parameters<typeof projectContact>[4] = (x, z, ux, uz, along, across, power) => {
+    const dx = x - bagX;
+    const dz = z - FIRST[1];
+    if (Math.hypot(dx, dz) > Math.SQRT2 * BAG_HALF + Math.hypot(along, across)) return;
+    const quad = corners.map(([u, v]) => ({
+      x: dx + u * along * ux - v * across * uz,
+      z: dz + u * along * uz + v * across * ux,
+      u,
+      v,
+    }));
+    const points = onBag(quad, BAG_HALF);
+    for (let i = 2; i < points.length; i++) {
+      if (count + 3 > vertices) throw Error("Too many first-base contact patches");
       for (const p of [points[0], points[i - 1], points[i]]) {
-        position.setXYZ(count, bagX + p.x, height + 0.002, FIRST[1] + p.z);
+        position.setXYZ(count, bagX + p.x, top() + 0.002, FIRST[1] + p.z);
         uv.setXY(count, p.u, p.v);
-        color.setXYZW(count++, 1, 1, 1, strength);
+        strength.setX(count++, power);
       }
-  }
-  const span: Span = (a, b, radius) => {
-    const low = Math.min(a.y, b.y);
-    if (low >= radius + 0.064) return;
-    const x = (a.x + b.x) / 2 - bagX,
-      z = (a.z + b.z) / 2 - FIRST[1];
-    const dx = b.x - a.x,
-      dz = b.z - a.z,
-      length = Math.hypot(dx, dz);
-    const cos = length ? dx / length : 1,
-      sin = length ? dz / length : 0;
-    const quad = [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 1],
-    ].map(([u, v]) => {
-      const along = (u - 0.5) * (2 * radius + length),
-        across = (v - 0.5) * 2 * radius;
-      return { x: x + cos * along - sin * across, z: z + sin * along + cos * across, u, v };
-    });
-    const strength = (y: number) => 0.42 * (1 - Math.max(0, low - y) / radius) ** 2;
-    if (low < radius) add(quad, 0, strength(0));
-    if (
-      Math.max(a.y, b.y) >= 0.064 - 0.005 &&
-      Math.abs(x) + Math.abs(z) <= Math.SQRT2 * (BAG_HALF + 2 * radius + length)
-    )
-      add(onBag(quad, BAG_HALF), 0.064, strength(0.064));
+    }
+  };
+  const span: Span = (a, b, width) => {
+    if (Math.max(a.y, b.y) >= top() - 0.005) projectContact(a, b, width, top, add);
   };
   return {
     hide() {
-      mesh.visible = false;
+      mesh.visible = ground.mesh.visible = false;
     },
     update() {
       scene.updateMatrixWorld(true);
@@ -94,10 +79,11 @@ export function contacts(scene: Scene) {
       for (const root of scene.children) if (root.visible) contactSources.get(root)?.(span);
       mesh.visible = count > 0;
       geometry.setDrawRange(0, count);
-      if (count) position.needsUpdate = uv.needsUpdate = color.needsUpdate = true;
+      if (count) position.needsUpdate = uv.needsUpdate = strength.needsUpdate = true;
     },
     dispose() {
-      map.dispose();
+      ground.dispose();
+      mesh.removeFromParent();
       geometry.dispose();
       material.dispose();
     },

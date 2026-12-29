@@ -86,6 +86,9 @@ sun, shadow camera, night banks and quality settings. Each scene owns its light 
 `BallView(scene)` keeps the game's WebGL ball. The pilot passes a mesh with its own geometry
 and the node material from `scene/sewnBall.ts`. Import that module only inside the experimental
 graphics path. BallView owns the supplied mesh, updates its spin and brightness and disposes it.
+The pilot also supplies the node material from `scene/contactNodes.ts` to the same ground
+contact layer used by WebGL. Both use the distance to the receiving surface to fade the patch.
+The pilot alone draws a second patch where a shoe or ball overlaps the raised first-base bag.
 The scene tests check those inputs. Compare the stitches and shadows in the browser separately.
 
 ## Sliding and getting up

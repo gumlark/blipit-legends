@@ -94,7 +94,7 @@ export function createScene(
   fixture: Fixture,
   assets: Awaited<ReturnType<typeof loadAssets>>,
   capture: Capture,
-  makeBall: () => BallMaterial = baseballMaterial,
+  materials?: { ball: () => BallMaterial; contact: () => Material },
 ) {
   const scene = new Scene();
   const { library, grassPhoto, dirtPhoto } = assets;
@@ -153,6 +153,7 @@ export function createScene(
   // BallView owns the distance response, grounding and soft shadow source.
   // Keep the production GLSL seams on the reference path and the node graph on
   // both experimental paths. The pilot renders directly without PictureFinish.
+  const makeBall = materials?.ball ?? baseballMaterial;
   const ball = new Mesh(baseballShape().clone(), makeBall());
   const ballView = new BallView(scene, ball);
   turf.receiveShadow = clay.receiveShadow = bag.receiveShadow = true;
@@ -170,7 +171,7 @@ export function createScene(
       rig = undefined;
     }
   }
-  const shade = contacts(scene);
+  const shade = contacts(scene, materials?.contact);
   const landing = sample(fixture, "bounce", 0).ball;
   // A camera-external shade card puts the recorded bounce on a hard shadow boundary.
   // Its long edge runs across the ball's travel, never changing the ball or its light response.

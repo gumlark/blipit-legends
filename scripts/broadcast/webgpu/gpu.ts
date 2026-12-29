@@ -4,6 +4,7 @@ import { exp, max, mix, pow, step, vec3 } from "three/tsl";
 
 import { midfield, type Capture } from "./lighting";
 
+export { contactNodes } from "@blipit/scene3d/renderer/scene/contactNodes";
 export { sewnBall } from "@blipit/scene3d/renderer/scene/sewnBall";
 
 // The r188 node library does not use ShaderChunk.CustomToneMapping. Apply
