@@ -7,10 +7,8 @@ import {
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
-import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionPoint } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { BATTERS_EYE } from "@blipit/scene3d/renderer/ballpark/layout";
 import { flight, flightPosition, hops } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
@@ -371,18 +369,13 @@ const homer = (
   const line = event.contact === "line_drive";
   const angle = toward ?? origin.pull * vary.range(-0.35, 0.68);
   const wall = fenceDistance(angle);
-  const flown = wall + vary.range(5, line ? 12 : 24);
-  // In straight center it comes down on the grass, before the big wall behind it.
-  const inCenter = Math.abs(angle) < BATTERS_EYE.half;
-  const metres = inCenter ? Math.min(flown, wall + BATTERS_EYE.out - 2) : flown;
+  const metres = wall + vary.range(5, line ? 12 : 24);
   const hang = line ? vary.range(4, 4.4) : vary.range(4.7, 5.7);
-  const [x, up, z] = along(angle, metres, vary.range(2, 6));
-  const grass: Vec3 = [x, groundHeight(x, z) + BALL_RADIUS, z];
   const seg = flight(
     origin.t,
     origin.t + hang,
     origin.at,
-    inCenter ? grass : intoTheSeats([x, up, z]),
+    intoTheSeats(along(angle, metres, vary.range(2, 6))),
   );
   let clears = seg.t1;
   for (let t = seg.t0; t < seg.t1; t += 0.02) {
@@ -397,9 +390,7 @@ const homer = (
   const drop = flight(seg.t1, seg.t1 + 0.55, seg.to, along(angle, metres + 2, -1.5));
   return {
     // Into somebody's hands, or down behind the wall: either way it is gone.
-    segments: inCenter
-      ? [seg, { t0: seg.t1, t1: seg.t1 + 0.1, kind: "dead", at: seg.to }]
-      : [seg, drop, { t0: drop.t1, t1: drop.t1 + 0.1, kind: "dead", at: drop.to }],
+    segments: [seg, drop, { t0: drop.t1, t1: drop.t1 + 0.1, kind: "dead", at: drop.to }],
     fielder: nearest([under[0], under[2]], OUTFIELD, origin.spots),
     fielded: null,
     beaten: null,
