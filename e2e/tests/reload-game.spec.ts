@@ -228,6 +228,7 @@ test("Help pauses a game only while it is open, also through a reload", async ({
 for (const [name, file] of [
   ["first file", /\/assets\/index-[^/]*\.js/],
   ["later file", /\/assets\/startGame-[^/]*\.js/],
+  ["stylesheet", /\/assets\/startGame-[^/]*\.css/],
 ] as const)
   test(`a ${name} that can't load leaves a message and a way to try again`, async ({ page }) => {
     await page.route(file, (route) => route.abort());

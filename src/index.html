@@ -174,7 +174,7 @@
             files.push(tag.href || tag.src);
           });
           var ours = Array.from(new Set(files)).filter(function (file) {
-            return file.indexOf(location.origin) === 0 && /\.js$/.test(file);
+            return file.indexOf(location.origin) === 0 && /\.(js|css)$/.test(file);
           });
           var asked = ours.map(function (file) {
             return fetch(file, { cache: "reload" }).catch(function () {});
