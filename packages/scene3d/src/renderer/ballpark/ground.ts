@@ -128,11 +128,12 @@ const groundMaterial = (
   pictures: GroundPictures,
   wall: ReturnType<typeof createWallMap>,
   design: ParkDesign,
-  { bumps, bullpen }: { bumps: boolean; bullpen: boolean },
+  { bumps, bullpen, wetness }: { bumps: boolean; bullpen: boolean; wetness: { value: number } },
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
   if (bullpen) material.defines = { ...material.defines, BULLPEN: "" };
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.wetness = wetness;
     shader.uniforms.detailMap = { value: detail };
     shader.uniforms.grassPhoto = { value: pictures.grass };
     shader.uniforms.clayPhoto = { value: pictures.clay };
@@ -204,6 +205,8 @@ const basesGeometry = (): BufferGeometry => {
 
 export interface Ground {
   group: Group;
+  /** Wets grass and dirt alike with this much rain, from 0 to 1. */
+  soak(wetness: number): void;
   dispose(): void;
 }
 
@@ -214,8 +217,9 @@ export const createGround = (
   bumps: boolean,
 ): Ground => {
   const wall = createWallMap();
+  const wetness = { value: 0 };
   const [material, pens] = [false, true].map((bullpen) =>
-    groundMaterial(detail, pictures, wall, design, { bumps, bullpen }),
+    groundMaterial(detail, pictures, wall, design, { bumps, bullpen, wetness }),
   );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();
@@ -234,6 +238,9 @@ export const createGround = (
   }
   return {
     group,
+    soak: (share) => {
+      wetness.value = Math.min(1, Math.max(0, share));
+    },
     dispose: () => {
       parts.forEach((mesh) => mesh.geometry.dispose());
       material.dispose();

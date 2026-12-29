@@ -199,12 +199,14 @@ const GAMES: {
   /** Makes substitutions and switches view along the way. */
   busy?: boolean;
   watching?: "seat" | "radio";
+  /** Gets dark along the way in 3D, which must change nothing else. */
+  sunset?: boolean;
 }[] = [
   // First, because it is the longest of its group in playwright-3d.yml.
   { screen: "desktop", pacing: "realistic", seed: "radio2", watching: "radio" },
   { screen: "phone", pacing: "fast", seed: "phone1" },
   { screen: "phone", pacing: "instant", seed: "phone2", managedTeam: "0" },
-  { screen: "tablet", pacing: "brisk", seed: "tablet1" },
+  { screen: "tablet", pacing: "brisk", seed: "tablet1", sunset: true },
   { screen: "tablet", pacing: "fast", seed: "tablet2", managedTeam: "1", busy: true },
   // This seed froze for good on a real computer, at the start of the bottom of the 1st.
   { screen: "desktop", pacing: "realistic", seed: "1ru62ex" },
@@ -215,15 +217,20 @@ const GAMES: {
   { screen: "phone", pacing: "realistic", seed: "phone3", managedTeam: "1" },
 ];
 
-for (const { screen, pacing, seed, managedTeam, busy = false, watching = "tv" } of GAMES) {
+for (const game of GAMES) {
+  const { screen, pacing, seed, managedTeam, busy = false, watching = "tv", sunset } = game;
   const role = busy ? "managed with changes" : managedTeam ? "managed" : "watched";
-  const how = `${role}${watching === "tv" ? "" : `, ${watching}`}`;
+  const how = [role, watching !== "tv" && watching, sunset && "at sunset"]
+    .filter(Boolean)
+    .join(", ");
   test.describe(`Complete 3D game on a ${screen}`, { tag: "@desktop-only" }, () => {
     test.use(SCREENS[screen]);
 
     test(`${how}, ${pacing}`, async ({ page, browser, baseURL }) => {
       const manager = (managed: boolean) =>
         localStorage.setItem("managerMode", JSON.stringify(managed));
+      const time = (start: string) =>
+        localStorage.setItem("exhibitionTimeOfDay", JSON.stringify(start));
       const teamsFixture = busy ? "full-squad-teams.json" : undefined;
       const setup = { seed, managedTeam, teamsFixture };
       const crashes: string[] = [];
@@ -232,6 +239,7 @@ for (const { screen, pacing, seed, managedTeam, busy = false, watching = "tv" } 
       await enter3D(page, { pacing, watching });
       await fastForward(page);
       await page.addInitScript(manager, Boolean(managedTeam));
+      await page.addInitScript(time, sunset ? "sunset" : "day");
       await watchGame(page, busy);
       await startGameIn3D(page, setup);
       const shown = await finishGame(page, crashes);
@@ -247,6 +255,7 @@ for (const { screen, pacing, seed, managedTeam, busy = false, watching = "tv" } 
       classic.on("pageerror", (error) => crashes.push(`Classic: ${error.message}`));
       await fastForward(classic);
       await classic.addInitScript(manager, Boolean(managedTeam));
+      await classic.addInitScript(time, sunset ? "sunset" : "day");
       await watchGame(classic, busy);
       await startGameViaPlayBall(classic, { ...setup, pacing: "fast" });
       await expect(classic.getByTestId("field-view")).toBeVisible();
