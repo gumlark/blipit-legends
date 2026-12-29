@@ -4,6 +4,7 @@ import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
 import { ATMOSPHERES } from "@blipit/scene3d/renderer/ballpark/sky";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import people from "../../../packages/scene3d/src/renderer/characters/people.json";
+import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import {
   BoxGeometry,
@@ -100,6 +101,7 @@ export function createScene(
   fixture: Fixture,
   assets: Awaited<ReturnType<typeof loadAssets>>,
   capture: Capture,
+  sewnBall?: typeof import("./sewnBall").sewnBall,
 ) {
   const scene = new Scene();
   const key = createKey();
@@ -157,16 +159,19 @@ export function createScene(
   bag.position.set(bagX, 0.032, FIRST[1]);
   bag.rotation.y = Math.PI / 4;
   // BallView owns the distance response, grounding and soft shadow source.
-  // Clone its cached geometry before upload. Only the WebGL-only seam shader
-  // and postprocessing opacity mask are omitted from this matched comparison.
+  // Keep the production GLSL seams on the reference path and the node graph on
+  // both experimental paths. The pilot renders directly without PictureFinish.
   const ballView = new BallView(scene);
   const ball = scene.children.at(-1);
   if (!(ball instanceof Mesh) || !(ball.material instanceof MeshStandardMaterial))
     throw Error("Unexpected BallView mesh");
   ball.geometry = ball.geometry.clone();
-  ball.material.onBeforeCompile = MeshStandardMaterial.prototype.onBeforeCompile;
-  ball.material.onBeforeRender = MeshStandardMaterial.prototype.onBeforeRender;
-  ball.material.emissive.copy(ball.material.color);
+  if (sewnBall) {
+    ball.material.dispose();
+    ball.material = sewnBall();
+  } else {
+    ball.material.onBeforeRender = MeshStandardMaterial.prototype.onBeforeRender;
+  }
   turf.receiveShadow = clay.receiveShadow = bag.receiveShadow = true;
   bag.castShadow = true;
   const sky = new HemisphereLight();
@@ -208,12 +213,24 @@ export function createScene(
       grass.dispose();
       dirt.dispose();
     },
-    frame(camera: PerspectiveCamera, light: "day" | "night", moment: Moment, offset: number) {
+    frame(
+      camera: PerspectiveCamera,
+      light: "day" | "night",
+      moment: Moment,
+      offset: number,
+      close: boolean,
+    ) {
       const { poses, ...facts } = sample(fixture, moment, offset);
       const hop = moment === "bounce";
       const [x, y, z] = hop ? landing : [bagX, 0.85, FIRST[1]];
-      camera.position.set(x + (hop ? 2 : 4), hop ? 0.8 : 1.65, z + (hop ? 2.8 : 5));
-      camera.lookAt(x, hop ? 0.32 : y, z);
+      if (close) {
+        const [bx, by, bz] = facts.ball;
+        camera.position.set(bx + 0.45, by + 0.35, bz + 0.85);
+        camera.lookAt(bx, by, bz);
+      } else {
+        camera.position.set(x + (hop ? 2 : 4), hop ? 0.8 : 1.65, z + (hop ? 2.8 : 5));
+        camera.lookAt(x, hop ? 0.32 : y, z);
+      }
       const a = ATMOSPHERES[light];
 
       key.target.position.set(x, 0, z);
@@ -248,7 +265,9 @@ export function createScene(
         card.position.set(...landing).addScaledVector(a.sun, 5 / a.sun.y);
         card.translateX(2);
       }
-      ballView.update(facts.ball, { ball: fixture[moment].script.ball, time: facts.time }, camera);
+      const { script } = fixture[moment];
+      const turned = () => sampleBallTurn(script, script.ball, facts.time);
+      ballView.update(facts.ball, { ball: script.ball, time: facts.time, turned }, camera);
       players.forEach((player, i) => {
         player.object.visible = !hop;
         if (hop) return;
@@ -265,6 +284,8 @@ export function createScene(
         displayedBall: ball.position.toArray(),
         ballScale: ball.scale.x,
         glow: ball.material.emissiveIntensity,
+        rotation: ball.quaternion.toArray(),
+        shutter: ball.material.userData.smear.value.toArray(),
       };
     },
   };

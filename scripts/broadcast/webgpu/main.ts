@@ -80,10 +80,10 @@ async function main() {
   async function open(mode: string, lost: (error: unknown) => void) {
     if (mode === "gpu" && (!isSecureContext || !("gpu" in navigator)))
       throw Error("WebGPU unavailable in this context");
-    const { initialize } = await import("./gpu");
+    const { initialize, sewnBall } = await import("./gpu");
     const { renderer, backend, adapter, capture } = await initialize(mode, lost);
     try {
-      return surface(renderer, backend, make(capture), adapter);
+      return surface(renderer, backend, createScene(fixture, assets, capture, sewnBall), adapter);
     } catch (error) {
       void renderer.dispose().catch(console.warn);
       throw error;
@@ -96,11 +96,13 @@ async function main() {
   const draw = (surface: Surface, offset = Number(select("offset").value)) => {
     const moment = select("moment").value as Moment;
     const light = select("light").value as "day" | "night";
-    const facts = surface.scene.frame(surface.camera, light, moment, offset);
+    const close = select("lens").value === "detail";
+    const facts = surface.scene.frame(surface.camera, light, moment, offset, close);
     surface.renderer.render(surface.scene.scene, surface.camera);
     return {
       ...facts,
       moment,
+      lens: select("lens").value,
       light,
       width,
       height,
@@ -231,7 +233,7 @@ async function main() {
     }
   };
   mode.onchange = () => void action(() => choose(mode.value));
-  for (const name of ["moment", "light", "offset"])
+  for (const name of ["moment", "light", "offset", "lens"])
     select(name).onchange = () => void action(async () => show(active));
   document.querySelector<HTMLButtonElement>("#run")!.onclick = () => void action(measure);
   document.querySelector<HTMLButtonElement>("#save")!.onclick = () =>
@@ -239,7 +241,7 @@ async function main() {
       const frame = draw(active);
       const link = document.createElement("a");
       link.download =
-        [frame.backend, frame.light, frame.moment, frame.seq, frame.tick].join("-") + ".png";
+        [frame.backend, frame.light, frame.moment, frame.lens, frame.seq, frame.tick].join("-") + ".png";
       link.href = active.renderer.domElement.toDataURL("image/png");
       link.click();
     });
