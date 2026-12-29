@@ -53,6 +53,10 @@ const gamesToSimulate = (
   return pending.filter(({ id }, i) => id === ownGameId || next === -1 || i < next);
 };
 
+/** The player said yes to something that is no longer so. The callers show the message. */
+export const gamesChanged = () =>
+  new Error("Your games changed in the meantime, so nothing was simulated. Look, then try again.");
+
 /** A question about a saved game applies only to the position the player saw. */
 export const mayReplayLeftGame = async (
   seasonGameId: string,
@@ -60,7 +64,9 @@ export const mayReplayLeftGame = async (
 ): Promise<boolean> => {
   const pitch = leftAt(seasonGameId);
   if (pitch === null) return true;
-  return (await ask(replayQuestion(1))) && leftAt(seasonGameId) === pitch;
+  if (!(await ask(replayQuestion(1)))) return false;
+  if (leftAt(seasonGameId) !== pitch) throw gamesChanged();
+  return true;
 };
 
 const gamesLeft = async (simulation: Simulation) => {
@@ -88,8 +94,9 @@ export const mayReplayLeftGames = async (
 
   // Another tab can finish today or leave a different game while the question is open.
   const now = await gamesLeft(simulation);
-  return (
+  const isSame =
     before.length === now.length &&
-    before.every(({ id, pitch }, i) => now[i].id === id && now[i].pitch === pitch)
-  );
+    before.every(({ id, pitch }, i) => now[i].id === id && now[i].pitch === pitch);
+  if (!isSame) throw gamesChanged();
+  return true;
 };

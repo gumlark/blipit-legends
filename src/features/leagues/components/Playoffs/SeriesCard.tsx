@@ -14,7 +14,7 @@ import {
   type GameBreakdownLocationState,
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
-import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
+import { gamesChanged, mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
 import { isTheFinal, roundInText, roundNames } from "@feat/leagues/utils/playoffNames";
 import type { SeasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { seriesStanding } from "@feat/leagues/utils/seriesStanding";
@@ -130,7 +130,8 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
           signal,
         );
         // Continuing a game that started in another tab needs the restart warning.
-        if (!accepted || keptLeagueGame(game.id)) return;
+        if (!accepted) return;
+        if (keptLeagueGame(game.id)) throw gamesChanged();
       } else if (!(await mayReplayLeftGame(game.id, (question) => ask(question, signal)))) {
         return;
       }

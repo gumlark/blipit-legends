@@ -101,24 +101,39 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   const { ask, confirmation } = useConfirmation();
   const pending = React.useRef<AbortController | null>(null);
+  /** What a change of the season calls off: the player's own game, or an open question. */
+  const answerTo = React.useRef<AbortController | null>(null);
+  const wasCalledOff = React.useRef(false);
   const [checking, setChecking] = React.useState<"day" | "game" | null>(null);
   const busy = simulating || launchingGame || skippingAhead;
+  React.useLayoutEffect(() => () => pending.current?.abort(), [seasonId]);
   React.useLayoutEffect(
-    () => () => pending.current?.abort(),
-    [seasonId, season?.currentGameDay, season?.status, userSeasonTeamId, nextGameId],
+    () => () => answerTo.current?.abort(),
+    [season?.currentGameDay, season?.status, userSeasonTeamId, nextGameId],
   );
+  // The button that asked may be gone along with the question.
+  React.useEffect(() => {
+    if (checking !== null || !wasCalledOff.current) return;
+    wasCalledOff.current = false;
+    if (document.activeElement === document.body) nextGameRef.current?.focus();
+  }, [checking]);
 
   // Keep the pressed button focusable until the player has answered.
   const simulate = async (ownGameId?: string) => {
     if (!seasonId || busy || pending.current) return;
     const check = new AbortController();
     pending.current = check;
+    // A day is still a day when the last results come in while the games are looked up.
+    answerTo.current = ownGameId ? check : null;
     setChecking(ownGameId ? "game" : "day");
     try {
-      const allowed = await mayReplayLeftGames({ seasonId, userSeasonTeamId, ownGameId }, (q) =>
-        ask(q, check.signal),
-      );
+      const allowed = await mayReplayLeftGames({ seasonId, userSeasonTeamId, ownGameId }, (q) => {
+        answerTo.current = check;
+        return ask(q, check.signal);
+      });
+      wasCalledOff.current = check.signal.aborted;
       if (!allowed || check.signal.aborted) return;
+      answerTo.current = null;
 
       setChecking(null);
       setHasAdvanced(true);
@@ -154,6 +169,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       setSimError(problemText(err, fallback));
     } finally {
       pending.current = null;
+      answerTo.current = null;
       setChecking(null);
       setSimulating(false);
       setLaunchingGame(false);

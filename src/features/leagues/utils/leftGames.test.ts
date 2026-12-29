@@ -88,7 +88,7 @@ describe("mayReplayLeftGames", () => {
       vi.mocked(readStored).mockResolvedValue([game("sg_a", "a"), game("sg_c", "c")]);
       return true;
     });
-    expect(await mayReplayLeftGames(mine, ask)).toBe(false);
+    await expect(mayReplayLeftGames(mine, ask)).rejects.toThrow(/games changed/);
   });
 
   it("stops if the games left change while the question is open", async () => {
@@ -97,7 +97,7 @@ describe("mayReplayLeftGames", () => {
       left("sg_b");
       return true;
     });
-    expect(await mayReplayLeftGames(mine, ask)).toBe(false);
+    await expect(mayReplayLeftGames(mine, ask)).rejects.toThrow(/games changed/);
   });
 
   it("does not simulate if a game has moved on while the player was deciding", async () => {
@@ -106,7 +106,7 @@ describe("mayReplayLeftGames", () => {
       vi.mocked(readSeasonGameProgress).mockReturnValue(progress(5));
       return true;
     });
-    expect(await mayReplayLeftGame("sg_a", ask)).toBe(false);
+    await expect(mayReplayLeftGame("sg_a", ask)).rejects.toThrow(/games changed/);
   });
 
   it("asks about a single game only when that one was left", async () => {
