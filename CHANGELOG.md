@@ -17,6 +17,7 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 - The pop-out window opens by itself again when you switch tabs after changing from Radio to TV, and it does so with the Radio announcers too.
 - The 3D picture appears sooner, and its loading bar keeps moving while the ballpark is being lit instead of standing still and then jumping.
 - When the browser cuts off some of the game's files as the page opens, the page now tries again by itself before it says that it could not open.
+- Opening a team again right after saving it always shows what you just saved. On a slow device the editor could still show the old players, and saving again brought them back.
 - An iPhone's screen now stays on while you watch a game. On every phone it may go dark again when the game is paused, or on Radio without the field.
 
 ## 3.5.0

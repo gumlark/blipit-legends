@@ -213,7 +213,12 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const editingTeam = isEditing ? allTeams.find((t) => t.id === teamId) : undefined;
   const navigateToTeamCareerStats = (id: string) => navigate(`/stats/${encodeURIComponent(id)}`);
 
+  /** The teams as they were before a save, and the page it happened on, until they are read again. */
+  const [beforeSave, setBeforeSave] = React.useState<{ teams: typeof allTeams; page: string }>();
+  const isReadingAgain = beforeSave?.teams === allTeams && beforeSave.page !== location.key;
+
   const goToSavedTeam = (id: string) => {
+    setBeforeSave({ teams: allTeams, page: location.key });
     // A save can change both the name and the team's position in the list.
     setQuery("");
     setPage(null);
@@ -266,7 +271,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   }
 
   if (isEditing) {
-    if (loading) {
+    // Opened with the old team, the editor would undo what was just saved.
+    if (loading || (isReadingAgain && !failed)) {
       return (
         <EditorShell data-testid="manage-teams-editor-shell">
           {editorHeader}
@@ -275,7 +281,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         </EditorShell>
       );
     }
-    if (!editingTeam && failed) {
+    if (failed && (!editingTeam || isReadingAgain)) {
       return (
         <EditorShell data-testid="manage-teams-editor-shell">
           {editorHeader}
