@@ -251,9 +251,15 @@ describe("the recorded announcers in Classic", () => {
     expect(isTalking()).toBe(true);
     booth.setPaused(false);
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(heard).toHaveLength(1);
+    // Then it says what it would have said without the pause.
+    const unpaused = setUp(4);
+    unpaused.booth.call(unpaused.events.slice(0, 1), "full");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(heard[0]?.speaker).toBe("play_by_play");
+    expect(heard).toEqual(unpaused.heard);
     expect(isTalking()).toBe(false);
     booth.dispose();
+    unpaused.booth.dispose();
   });
 
   it("has nothing more to say, and no say in who waits, once it is gone", async () => {
