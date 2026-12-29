@@ -15,6 +15,9 @@ import { shadowBall } from "./contactSources";
 const MIN_SCREEN = 0.0052;
 const MAX_GROWTH = 7;
 
+/** Drawn this many times larger than life, a ball is too far away for its seams to be seen. */
+const SPECK = 4;
+
 /** Metres from a hand, a glove or the bat within which the ball has its true size, and full growth. */
 const TRUE_SIZE = 0.4;
 const FULL_GROWTH = 4;
@@ -55,9 +58,17 @@ export const freedomOf = ({ ball }: Pick<BallMoment, "ball">, t: number, at: Vec
 };
 
 /** Light of its own: enough to follow a speck across the grass, hardly any up close. */
-const GLOW = { near: 0.08, far: 0.25 };
+const GLOW = { near: 0.08, far: 0.25, followed: 0.4 };
 /** Seconds a television camera's shutter is open for one picture of play at full speed. */
 const SHUTTER = 1 / 2000;
+
+/** How much larger a ball is drawn from afar for somebody who has to hit it. */
+const STANDS_OUT = 1.9;
+/**
+ * The camera flies close behind a ball that was hit, so it is hardly ever larger than life.
+ * Seen from the plate, for whoever wants less movement, it must be larger to be seen.
+ */
+const FOLLOWED = { near: 2, far: 4.5 };
 
 interface BallMoment {
   ball: readonly BallSegment[];
@@ -71,11 +82,26 @@ interface BallMoment {
 export class BallView {
   private readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
 
+  private standsOut = false;
+  private followed: keyof typeof FOLLOWED | null = null;
+
   constructor(private readonly scene: Scene) {
     this.mesh = new Mesh(baseballShape(), movesByItself(baseballMaterial()));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     shadowBall(this.mesh);
     scene.add(this.mesh);
+  }
+
+  /** Makes it easy to follow, and draws it over whatever is marked on the picture. */
+  standOut(): void {
+    this.standsOut = true;
+    this.mesh.renderOrder = 71;
+    this.mesh.material.transparent = true;
+  }
+
+  /** Everybody looks at it now: from near, with a camera that flies along, or from afar. */
+  follow(from: keyof typeof FOLLOWED | null): void {
+    this.followed = from;
   }
 
   update(
@@ -89,17 +115,24 @@ export class BallView {
     this.mesh.position.set(x, y, z);
     const metres = camera.position.distanceTo(this.mesh.position);
     const pictureHeight = 2 * metres * Math.tan((camera.fov * Math.PI) / 360);
-    const wanted = (MIN_SCREEN * pictureHeight) / (2 * BALL_RADIUS);
+    const least =
+      MIN_SCREEN * (this.followed ? FOLLOWED[this.followed] : this.standsOut ? STANDS_OUT : 1);
+    const wanted = (least * pictureHeight) / (2 * BALL_RADIUS);
     const grown = Math.min(MAX_GROWTH, Math.max(1, wanted)) - 1;
-    const size = 1 + grown * freedomOf({ ball }, time, at);
+    const freedom = freedomOf({ ball }, time, at);
+    const size = 1 + grown * freedom;
     this.mesh.scale.setScalar(size);
     // However large it is drawn, it lies on the ground and not in it.
     this.mesh.position.y = Math.max(BALL_RADIUS * size + groundHeight(x, z), y);
     const { material } = this.mesh;
     const far = Math.min(1, Math.max(0, wanted / 2));
-    material.emissiveIntensity = GLOW.near + (GLOW.far - GLOW.near) * far;
-    // From so far away that it is drawn larger than it is, its seams are a hint of pink.
-    const seen = wanted < 1 ? turned?.() : undefined;
+    // From below, against the sky, it would be nearly black.
+    material.emissiveIntensity = this.followed
+      ? GLOW.followed
+      : GLOW.near + (GLOW.far - GLOW.near) * far;
+    // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
+    // hand that far away nobody sees how it is turned.
+    const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;
     if (seen) this.mesh.quaternion.set(...seen.turn);
     const smear = (material.userData.smear as Smear).value;
     smear.set(...(seen?.axis ?? [0, 0, 0])).multiplyScalar((seen?.spin ?? 0) * rate * SHUTTER);

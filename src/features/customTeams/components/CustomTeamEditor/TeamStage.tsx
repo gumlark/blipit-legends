@@ -172,7 +172,8 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           site={site}
           focusOnLoad={defer3D}
           album={hasPhotos ? album : undefined}
-          viewKey={player ? `${player.id}:${tab}:${withBat}` : teamId}
+          // Going through the players keeps the zoom and the turn, to compare them.
+          viewKey={player ? `${tab}:${withBat}` : teamId}
           onInspectHome={() => setTeamSite("home")}
         >
           {drawing}

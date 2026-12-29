@@ -29,7 +29,8 @@ import { SrOnly } from "./styles";
  *
  * Also tells of a new version (`useServiceWorkerUpdate`): a notice once per version, and after
  * "Later" an `UpdateButton` on every screen. During a game the notice waits for a break
- * (`useTellGameMoment`), and once shown it only steps aside for a manager decision.
+ * (`useTellGameMoment`), and once shown it only steps aside for a manager decision or a pitch in
+ * practice.
  *
  * When the device is full, `SpaceNotice` says what could not be saved (`@storage/deviceSpace`).
  *
@@ -45,11 +46,13 @@ const RootLayout: React.FunctionComponent = () => {
   const { pathname } = useLocation();
   const isContactRoute = pathname === "/contact";
   const moment = React.useSyncExternalStore(subscribeToGameMoment, getGameMoment);
+  // A manager decision, or a pitch in practice, which the notice would cover.
+  const isInTheWay = moment === "decision" || moment === "practice";
   // Until the game says what is going on, it may be in the middle of a half-inning.
   const noticeHeld =
     moment === null
       ? isGamePath(pathname)
-      : moment === "opening" || moment === "play" || moment === "decision";
+      : moment === "opening" || moment === "play" || isInTheWay;
   const [noticeShown, setNoticeShown] = React.useState(false);
   // Asked for by the player, so it doesn't wait for the game.
   const [wasAsked, setWasAsked] = React.useState(false);
@@ -97,10 +100,9 @@ const RootLayout: React.FunctionComponent = () => {
   const freeingSpace = React.useSyncExternalStore(subscribeToFreeSpace, isFreeSpaceOpen);
 
   // What could not be saved comes first, unless the player asks for the update.
-  const isNoticeInView = noticeShown && moment !== "decision" && (!tellsOfSpace || wasAsked);
-  // The notice doesn't show during a decision, so neither does the button that opens it.
-  const hasButton =
-    isWaiting && !isNoticeInView && moment !== "decision" && (!isNoticeOpen || tellsOfSpace);
+  const isNoticeInView = noticeShown && !isInTheWay && (!tellsOfSpace || wasAsked);
+  // The notice doesn't show then, so neither does the button that opens it.
+  const hasButton = isWaiting && !isNoticeInView && !isInTheWay && (!isNoticeOpen || tellsOfSpace);
 
   return (
     <ErrorBoundary>

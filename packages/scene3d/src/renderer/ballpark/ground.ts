@@ -12,12 +12,14 @@ import {
   Shape,
   ShapeGeometry,
   type Texture,
+  Vector3,
   Vector4,
 } from "three";
 import { DataUtils } from "three";
 
 import { penDirt, penEnds, penSpotAt } from "../../field/bullpen";
 import { BAG_HALF, bagInset, BASES, RUBBER } from "../../field/geometry";
+import { FRESH_GROUND, type GroundCare } from "../../field/groundCare";
 import type { ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
@@ -123,20 +125,39 @@ const penGeometry = (team: 0 | 1): BufferGeometry => {
   return geometry;
 };
 
+/** The shader's side of `GroundCare`, changed in place while the crew works. */
+const careUniforms = () => ({
+  careWorn: { value: new Vector4() },
+  careSwept: { value: [new Vector4(), new Vector4()] },
+  careWater: { value: new Vector3() },
+  careBoxes: { value: new Vector3() },
+});
+
 const groundMaterial = (
   detail: Texture,
   pictures: GroundPictures,
   wall: ReturnType<typeof createWallMap>,
   design: ParkDesign,
-  { bumps, bullpen }: { bumps: boolean; bullpen: boolean },
+  {
+    bumps,
+    bullpen,
+    care,
+    wetness,
+  }: {
+    bumps: boolean;
+    bullpen: boolean;
+    care: ReturnType<typeof careUniforms>;
+    wetness: { value: number };
+  },
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
   if (bullpen) material.defines = { ...material.defines, BULLPEN: "" };
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.wetness = wetness;
     shader.uniforms.detailMap = { value: detail };
     shader.uniforms.grassPhoto = { value: pictures.grass };
     shader.uniforms.clayPhoto = { value: pictures.clay };
-    if (!bullpen) shader.uniforms.logoMap = { value: pictures.logos };
+    if (!bullpen) Object.assign(shader.uniforms, care, { logoMap: { value: pictures.logos } });
     shader.uniforms.wallMap = { value: wall.texture };
     shader.uniforms.wallMapFrame = { value: wall.frame };
     shader.uniforms.mowing = { value: ["stripes", "checker", "diamond"].indexOf(design.mowing) };
@@ -204,6 +225,10 @@ const basesGeometry = (): BufferGeometry => {
 
 export interface Ground {
   group: Group;
+  /** Shows the infield as the grounds crew and the players have left it by now. */
+  tend(care: GroundCare): void;
+  /** Wets grass and dirt alike with this much rain, from 0 to 1. */
+  soak(wetness: number): void;
   dispose(): void;
 }
 
@@ -214,8 +239,26 @@ export const createGround = (
   bumps: boolean,
 ): Ground => {
   const wall = createWallMap();
+  const wetness = { value: 0 };
+  const care = careUniforms();
+  const tend = ({
+    worn,
+    lanes,
+    reach,
+    swept,
+    wet,
+    chalkedFrom,
+    laneFrom,
+    boxes,
+  }: GroundCare): void => {
+    care.careWorn.value.set(worn, lanes.before, lanes.after, reach);
+    care.careSwept.value.forEach((side, i) => side.fromArray(swept[i]));
+    care.careWater.value.set(wet[0], wet[1], chalkedFrom);
+    care.careBoxes.value.set(boxes[0], boxes[1], laneFrom);
+  };
+  tend(FRESH_GROUND);
   const [material, pens] = [false, true].map((bullpen) =>
-    groundMaterial(detail, pictures, wall, design, { bumps, bullpen }),
+    groundMaterial(detail, pictures, wall, design, { bumps, bullpen, care, wetness }),
   );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();
@@ -234,6 +277,10 @@ export const createGround = (
   }
   return {
     group,
+    tend,
+    soak: (share) => {
+      wetness.value = Math.min(1, Math.max(0, share));
+    },
     dispose: () => {
       parts.forEach((mesh) => mesh.geometry.dispose());
       material.dispose();

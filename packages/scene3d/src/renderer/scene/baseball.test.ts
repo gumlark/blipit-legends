@@ -1,8 +1,15 @@
-import { Mesh, PerspectiveCamera, Scene } from "three";
+import {
+  type BufferGeometry,
+  type Mesh,
+  type MeshStandardMaterial,
+  PerspectiveCamera,
+  Scene,
+} from "three";
 import { describe, expect, it } from "vitest";
 
 import { BALL_RADIUS } from "../../field/geometry";
 import { seamPoint, STITCHES } from "../../field/seam";
+import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
 import { BallView } from "./BallView";
 import { baseballMaterial, baseballShape } from "./baseball";
@@ -26,6 +33,49 @@ describe("the seam of a baseball", () => {
         narrowest = Math.min(narrowest, apart(i, j) * BALL_RADIUS);
     expect(narrowest).toBeGreaterThan(0.022);
     expect(narrowest).toBeLessThan(0.031);
+  });
+});
+
+describe("a ball the camera follows", () => {
+  it("is hardly larger than any other, but shines, and is larger when it is watched from afar", () => {
+    const scene = new Scene();
+    const view = new BallView(scene);
+    const camera = new PerspectiveCamera(30, 1, 0.1, 500);
+    camera.position.z = -40;
+    const ball: BallSegment[] = [
+      { t0: 0, t1: 4, kind: "flight", from: [0, 1, 0], to: [0, 30, -90], accel: [0, -9.8, 0] },
+    ];
+    const sizeOf = (from: "near" | "far" | null) => {
+      view.follow(from);
+      view.update([0, 30, -90], { ball, time: 2 }, camera);
+      return scene.children[0]!.scale.x;
+    };
+    const { material } = scene.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
+    const usual = sizeOf(null);
+    const dim = material.emissiveIntensity;
+    expect(sizeOf("near")).toBeGreaterThan(usual);
+    expect(sizeOf("near")).toBeLessThanOrEqual(usual * 2);
+    expect(material.emissiveIntensity).toBeGreaterThan(dim);
+    expect(sizeOf("far")).toBeGreaterThan(sizeOf("near") * 1.2);
+    expect(sizeOf(null)).toBe(usual);
+  });
+});
+
+describe("the turn of a ball", () => {
+  const turnedAt = (metres: number) => {
+    const scene = new Scene();
+    const view = new BallView(scene);
+    const camera = new PerspectiveCamera(42, 1, 0.1, 500);
+    const turn = { turn: [0, 1, 0, 0] as const, spin: 100, axis: [1, 0, 0] as const };
+    const turned = () => turn as unknown as BallTurn;
+    view.update([0, 1, -metres], { ball: DEAD, time: 1, turned }, camera);
+    return { by: scene.children[0]!.quaternion.y, size: scene.children[0]!.scale.x };
+  };
+  it("shows also when the ball is drawn larger than life", () => {
+    expect(turnedAt(5)).toEqual({ by: 1, size: 1 });
+    const far = turnedAt(40);
+    expect(far.size).toBeGreaterThan(1.5);
+    expect(far.by).toBe(1);
   });
 });
 

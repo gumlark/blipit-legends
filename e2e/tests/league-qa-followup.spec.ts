@@ -315,7 +315,7 @@ test.describe("League QA — abandon season", () => {
       // day, no other was simulated, and only the stored game tells home which league was played.
       await waitForStored(page, "engineGames", 1);
       await page.goto("/");
-      await expect(page.getByTestId("home-league-row").first()).toContainText("Coast League");
+      await expect(page.getByTestId("home-continue-card")).toContainText("Coast League");
     },
   );
 

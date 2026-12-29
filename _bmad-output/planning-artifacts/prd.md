@@ -93,7 +93,7 @@ BlipIt Legends is a **browser-based entertainment product** with the following s
 
 - Cloud saves or cross-device sync
 - Real MLB player/team names or logos
-- iOS App Store or Google Play native apps
+- iOS App Store or Google Play native apps (a later idea, story 23.16)
 - Multiplayer or networked gameplay
 - Server-side anything
 

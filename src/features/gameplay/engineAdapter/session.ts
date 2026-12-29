@@ -194,6 +194,12 @@ class Teller {
     );
   }
 
+  /** Tells what was played outside the usual pitch by pitch, such as a pitch in practice. */
+  hear(result: Advance): NewGameStep {
+    this.tell(result);
+    return this.finish();
+  }
+
   private tell(result: Advance): void {
     this.told = true;
     const shown = this.view.pendingDecision;
@@ -395,7 +401,11 @@ const act = (session: Session, action: GameAction, physics?: BatPhysics): NewGam
   return teller.finish();
 };
 
-const start = (teams: State, seed: number): Session => {
+/** The screens' side of a play that somebody at bat or on the mound took part in. */
+export const tellPlay = (session: Session, result: Advance, physics?: BatPhysics): NewGameStep =>
+  new Teller(session, physics).hear(result);
+
+export const start = (teams: State, seed: number): Session => {
   const state = withNineSpots(teams);
   const running = startRunning(createGame(setupFrom(state, seed)));
   return { running, view: show(state, running), closed: [], notes: [] };

@@ -42,7 +42,9 @@ export type ActorRole =
   | "ump_plate"
   | "ump_first"
   | "ump_second"
-  | "ump_third";
+  | "ump_third"
+  /** The grounds crew, who belong to neither side. */
+  | `crew_${number}`;
 
 export interface PathKey {
   t: number;
@@ -59,6 +61,8 @@ export interface ActorSegment {
   returnDive?: { fall: number; rise: number };
   /** Motion-local time at `t0`. */
   offset: number;
+  /** Seconds of the motion in each second of the script: 1 unless told otherwise. */
+  rate?: number;
   params: MotionParams;
   /** Where the eyes stay, for someone running after a ball or waiting for its catch. */
   watch?: readonly [x: number, z: number];
@@ -104,6 +108,8 @@ export interface ActorTrack {
     head: "cap" | "helmet" | "mask";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
+    /** What somebody of the grounds crew works with. */
+    tool?: "mat" | "hose" | "cart" | "stencil";
     /** Bat is in hand until this time; undefined = never holds one. */
     batUntil?: number;
   };
@@ -151,13 +157,17 @@ export type SoundId =
   | "bat_weak"
   | "bat_foul"
   | "bat_bunt"
+  | "bat_miss"
   | "glove_pop"
   | "glove_catch"
   | "backstop"
+  | "net"
   | "wall"
   | "slide"
   | "run_steps"
-  | "bat_drop";
+  | "bat_drop"
+  | "pitch_effort"
+  | "pitch_hiss";
 
 export type UmpireCall = "ball" | "strike" | "strikeout" | "foul" | "out" | "safe" | "play_ball";
 
@@ -222,17 +232,18 @@ export type BoothBeat =
 /** What the home bench shouts: "Good eye!", "Let's go, right here!", "Two hands!" and so on. */
 export type BenchLine = "eye" | "go" | "battle" | "runner" | "stay" | "hands";
 
-export type Cue = { t: number } & (
-  | { kind: "sound"; sound: SoundId; at: Vec3; gain: number }
-  | { kind: "umpire"; call: UmpireCall }
-  | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
-  | { kind: "bench"; line: BenchLine }
-  | { kind: "crowd"; reaction: CrowdReaction; intensity: number; favors: 0 | 1 | null }
-  | { kind: "organ"; piece: OrganPiece; maxDuration: number }
-  | { kind: "booth"; beat: BoothBeat }
-  /** The outcome is now public: scorebug, log and stats may show `event.after`. */
-  | { kind: "reveal" }
-);
+export type Cue = { t: number } &
+  /** `seconds` is how long a sound goes on that lasts as long as what makes it. */
+  (| { kind: "sound"; sound: SoundId; at: Vec3; gain: number; seconds?: number }
+    | { kind: "umpire"; call: UmpireCall }
+    | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
+    | { kind: "bench"; line: BenchLine }
+    | { kind: "crowd"; reaction: CrowdReaction; intensity: number; favors: 0 | 1 | null }
+    | { kind: "organ"; piece: OrganPiece; maxDuration: number }
+    | { kind: "booth"; beat: BoothBeat }
+    /** The outcome is now public: scorebug, log and stats may show `event.after`. */
+    | { kind: "reveal" }
+  );
 
 export type ShotKind =
   | "center_field"
@@ -313,6 +324,17 @@ export type PlayFacts = { seq: number; battingTeam: 0 | 1 } & (
   | { kind: "pitching_change" | "pinch_hitter" | "pinch_runner"; outId: string }
 );
 
+/**
+ * What the grounds crew is doing: getting the infield ready before the game, or dragging it in a
+ * break. A stretch leaves time to go farther round. `since` is when they set off, in the script's
+ * time, and may be long before it; `half` is the one they are getting the field ready for.
+ */
+export interface Fieldwork {
+  kind: "setup" | "drag" | "stretch";
+  since: number;
+  half: number;
+}
+
 export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   event: Event;
   /** Seconds at natural speed. */
@@ -333,6 +355,7 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
+  fieldwork?: Fieldwork;
   /** From a seat: somebody is not where the last play left them, so time has passed in between. */
   skips?: boolean;
   /** Only before the first pitch: what is up on the screen from when on. */

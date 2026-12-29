@@ -15,6 +15,7 @@ import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { defenseOf } from "./cast";
 import { wayIn } from "./dugoutWay";
+import { boxedBy, setUpField } from "./groundsCrew";
 import { keepApart } from "./keepApart";
 import type { SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
@@ -111,7 +112,12 @@ const WIDE_LOOK = 3.2;
 /** The visitors' picture starts once the first of them has turned right round and is moving. */
 const MOVING = 1.6;
 
-type Sight = "wide" | "run" | "catch" | "stretch" | "heading_in";
+/** Seconds before the end from which the mats are on their way across the infield. */
+const MATS_ARE_OUT = 25;
+/** And at which somebody is on the last side of a batter's box with the chalk. */
+const BOXES_ARE_CHALKED = 15.4;
+
+type Sight = "wide" | "crew" | "boxes" | "run" | "catch" | "stretch" | "heading_in";
 
 interface Plan {
   headsIn: number;
@@ -123,11 +129,19 @@ const planFor = (seconds: number): Plan => {
   const headsIn = seconds - Math.min(HEADS_IN, seconds * HEADS_IN_SHARE);
   const showsIn = seconds - headsIn - MOVING >= SHORTEST_LOOK;
   const until = showsIn ? headsIn + MOVING : seconds;
-  const count = Math.min(4, Math.max(1, Math.floor(until / SHORTEST_LOOK)));
+  const count = Math.min(5, Math.max(1, Math.floor(until / SHORTEST_LOOK)));
   const first = count > 1 ? Math.min(WIDE_LOOK, until / count) : until;
   const each = count > 1 ? (until - first) / (count - 1) : 0;
   const sights: Sight[] = ["run", "catch", "stretch"];
   if (first + RUN_TIME + 1 > seconds - DONE_BY) sights.shift();
+  // With time for all of it, the grounds crew comes as soon as they have the mats on the dirt.
+  if (count > sights.length + 1) {
+    const early = sights.filter((_, i) => first + i * each < seconds - MATS_ARE_OUT);
+    sights.splice(early.length, 0, "crew");
+    // Then the stencils at the plate, if a picture falls on them, in place of the last of the rest.
+    const at = Math.floor((seconds - BOXES_ARE_CHALKED - first) / each);
+    if (at > early.length) sights.splice(at, 0, "boxes");
+  }
   const looks = sights.slice(0, count - 1).map((sight, i) => ({ t: first + i * each, sight }));
   return {
     headsIn,
@@ -337,9 +351,12 @@ export const buildLoosening = (
     else if (sight === "catch")
       draft.shot({ t, kind: "throwing_line", subject, focus: spotFor(homeSide, MIDDLE_OF_THROWS) });
     else if (sight === "stretch") draft.shot({ t, kind: "player_close", subject, size: "full" });
+    else if (sight === "crew") draft.shot({ t, kind: "runner", subject: "crew_2" });
+    else if (sight === "boxes") draft.shot({ t, kind: "runner", subject: "crew_7" });
     else draft.shot({ t, kind: sight === "run" ? "outfield_track" : "runner", subject });
   }
-  addUmpires(draft, null, { ready: seconds, edits: false });
+  addUmpires(draft, null, { ready: seconds, edits: false, boxed: boxedBy(seconds) });
+  setUpField(draft, seconds);
   fillPens(draft, event, { stage: null, plans, seconds, fromStands });
   fillBench(draft, event, { stage: null, seconds });
   return draft.finish(event, seconds);

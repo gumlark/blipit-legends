@@ -1,7 +1,7 @@
 import { Group, type Material, Mesh, OrthographicCamera, type Texture } from "three";
 
 import { createContactLayer } from "../scene/contactShadows";
-import type { Ballpark, CreateBallpark, QualityLevel, ShelfGlove } from "../types";
+import type { Ballpark, CreateBallpark, ParkWeather, QualityLevel, ShelfGlove } from "../types";
 import { buildBowl } from "./bowl";
 import { createCrowd } from "./crowd";
 import { type CrowdLibrary, loadCrowd, loadNeighbours } from "./crowd/library";
@@ -11,6 +11,7 @@ import { buildDugouts } from "./dugouts";
 import { EVENING, eveningAt } from "./evening";
 import { createFences } from "./fences";
 import { loadFieldLogos } from "./fieldLogos";
+import { createFlags } from "./flags";
 import { createGround } from "./ground";
 import { createLighting } from "./lighting";
 import { createGlass, createSurfaces } from "./materials";
@@ -21,8 +22,15 @@ import { createSeats } from "./seats";
 import { createSignSheet } from "./signs";
 import { type Atmosphere, ATMOSPHERES, createSky } from "./sky";
 import { createSurroundings } from "./surroundings";
+import { weathered } from "./weather";
 
 const DETAIL_SIZE: Record<QualityLevel, number> = { low: 256, medium: 512, high: 512, ultra: 1024 };
+
+const sameWeather = (a: ParkWeather | null, b: ParkWeather | null): boolean =>
+  a?.temperatureF === b?.temperatureF &&
+  a?.windMph === b?.windMph &&
+  a?.windTowardDeg === b?.windTowardDeg &&
+  a?.wetness === b?.wetness;
 
 /** Sees every section at once, from far enough off to use the lightest seats and fans. */
 const OVERHEAD = new OrthographicCamera(-250, 250, 250, -250, 1, 900);
@@ -68,7 +76,8 @@ const assemble = async (
   own(photos);
   own(logos);
   const { scene, renderer, quality, timeOfDay, teams, identity } = options;
-  const atmosphere = ATMOSPHERES[timeOfDay];
+  let weather: ParkWeather | null = options.weather ?? null;
+  const atmosphere = weathered(ATMOSPHERES[timeOfDay], weather);
   const design = designFor(identity, teams[1]);
   const detail = own(createDetailTexture(DETAIL_SIZE[quality]));
   detail.anisotropy = anisotropy;
@@ -123,6 +132,8 @@ const assemble = async (
     createSurroundings(design, atmosphere, detail, photos, builders, quality === "low" ? 0.55 : 1),
   );
 
+  const flags = own(createFlags(design, teams[1], builders.metal));
+
   const surfaces = createSurfaces(detail, photos.concrete);
   Object.values(surfaces).forEach(own);
   const rooms = { value: 0 };
@@ -149,6 +160,7 @@ const assemble = async (
     fences.group,
     board.group,
     around.group,
+    flags.mesh,
     contacts.mesh,
   );
   root.add(...structures, windows, seats.group, crowd.group);
@@ -165,15 +177,34 @@ const assemble = async (
     rooms.value = 0.1 + now.floodlights * 1.1;
   };
   light(atmosphere);
-  await lighting.settle(root, darkens ? EVENING : [atmosphere], light, options);
+  ground.soak(weather?.wetness ?? 0);
+  const times = darkens ? EVENING : [ATMOSPHERES[timeOfDay]];
+  await lighting.settle(
+    root,
+    times.map((time) => weathered(time, weather)),
+    light,
+    options,
+  );
+  flags.setWind(weather);
 
   let evening = 0;
+  const relight = (): void => {
+    if (!darkens) return light(weathered(ATMOSPHERES[timeOfDay], weather));
+    const { atmosphere: now, from, share } = eveningAt(evening);
+    light(weathered(now, weather));
+    lighting.surround(from, share);
+  };
   const setPlayed = (played: number): void => {
     if (!darkens || played === evening) return;
     evening = played;
-    const { atmosphere: now, from, share } = eveningAt(played);
-    light(now);
-    lighting.surround(from, share);
+    relight();
+  };
+  const setWeather = (next: ParkWeather | null): void => {
+    if (sameWeather(next, weather)) return;
+    weather = next;
+    relight();
+    flags.setWind(next);
+    ground.soak(next?.wetness ?? 0);
   };
 
   let still = false;
@@ -194,6 +225,7 @@ const assemble = async (
       seats.update(camera);
       crowd.update(time, camera);
       board.update(time, still, camera);
+      flags.update(time, still);
     },
     react: crowd.react,
     keepTime: (music) => {
@@ -210,7 +242,9 @@ const assemble = async (
     setLivePicture: board.setLivePicture,
     openGate: fences.openGate,
     turnSign: fences.turnSign,
+    tendGround: ground.tend,
     setPlayed,
+    setWeather,
     wantsLivePicture: board.wantsLivePicture,
     film: (time, camera) => {
       camera.updateMatrixWorld();

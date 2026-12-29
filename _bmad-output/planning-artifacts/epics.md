@@ -4,6 +4,7 @@ This is the backlog: every epic, with what each story is and when it is done. Cu
 
 - A story moves to `done` when its pull request is merged to `master`, or closed on purpose, which its text then says. Work merged through a batch can leave its own pull request showing as closed.
 - A story can take several pull requests. "In parts" says how to cut a big one.
+- What the owner asked for, what was decided and why, and what was turned down is in [backlog-decisions.md](backlog-decisions.md). Each change to the backlog adds its reasons there, in the same pull request.
 - Bigger work has its own requirements. Stories link to them instead of repeating them. Where there are none, "Done when" is a short summary, and the pull request has the details.
 - Paused and later work stays here, and its line in the status file starts with PAUSED or LATER.
 - Every unfinished story has a priority in the status file: P1 is now, P2 is next, P3 is later.
@@ -253,6 +254,8 @@ The owner on 2026-12-22 asked for pitchers who don't all throw alike, and said "
 
 ### Story 12.31: Runners stay on their base
 
+Related evidence from [#636 on stadium physics and live player contact](3x-review.md#stadium-physics-and-live-player-contact).
+
 The owner on 2026-12-22 saw a runner stand past second base on a double, while a fielder there had the ball (seed 1enoqpm, bottom of the 7th). Only the 3D picture was wrong.
 
 - **Done when:** Nobody stands off a base while a fielder there has the ball, unless he is getting back or being tagged. A test checks it over whole games, the reported play among them.
@@ -291,6 +294,23 @@ The owner on 2026-12-22 about the run: "Much better than before, but still doesn
 
 - **Done when:** Starts are low and quick, arms pump without straightening, elbows stay well below the shoulders, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: the surge at the end of a steal, and the turn at first.
 - **Pull request:** [#509](https://github.com/maniator/blipit-legends/pull/509)
+
+### Story 12.32: A series win is celebrated like one
+
+Every win gets the same celebration today, also the last game of a playoff series or the final. The owner asked for a real one, from the players and the announcers.
+
+- **Done when:** After the last out of a series, the winners pour out of the dugout and celebrate longer than after an ordinary win, and longest after the final. The announcers say what was won. Nothing starts before the result is shown, and one press skips it. The owner has seen a clip of a series and of a final.
+- **Depends on:** 14.28, which tells 3D and the booth that a game is a playoff game
+
+### Story 12.33: Nothing goes through anything else in 3D
+
+The owner asked on 2026-12-29 for a live 3D picture without clipping and other things that shouldn't happen. Single faults are fixed as they are reported, but nothing looks for all of them.
+
+- **Find:** Play whole games in 3D with today's engine and its physics, on many seeds, and list every moment when players, ball, bat, glove, bases or walls go through each other. Each entry has the seed, the event, the time, who or what touches, how deep and how long, and whether a TV camera or a seat sees it.
+- **Leave out what is right:** a tag, a slide into the bag, a ball in the glove or a catch against the wall is contact, and so is a celebration.
+- **Fix:** The worst kinds first, by how visible and how frequent they are. The reports about how a body or its clothes look stay in Epic 25.
+- **Done when:** The list and the count for each kind are written down, before and after. The worst kinds are gone or have a reason. A smaller version of the check runs with the tests, and fails when a kind that was fixed comes back. The owner has seen a clip from a game that wasn't used for the fixes.
+- **Order:** After 12.30, which changes the pitchers' bodies.
 
 ## Epic 13: A ballpark and picture that pass for television
 
@@ -362,6 +382,7 @@ About eight fixed pictures without a game, posted before and after on pull reque
 Epics 12 and 13 promise "could be real", and only a comparison with real television checks that. The first one, on 2026-12-21, compared a full inning with open baseball photos and said "not yet", before the new light, bodies, uniforms and cameras.
 
 - **Depends on:** 12.13 and 13.6
+- **Order:** Early, because the order of the realism stories (13.28 to 13.49) comes from code and older pictures, and this gives it real evidence.
 - **Done when:** The comparison is repeated on `master`, the list of what still gives 3D away is ranked, each item on it is a story, and the owner has watched half an inning on a phone and half an inning on a large screen.
 
 ### Story 13.11: The crowd never gives a play away
@@ -449,6 +470,243 @@ The owner on 2026-12-22 asked for animated ads on the big screen, to go with the
 
 - **Done when:** Each commercial has a picture of about ten seconds on the big screen, in time with the words. It gives way to replays, the score and the game. The owner has seen one from a stadium seat with sound first.
 - **Depends on:** 14.20
+
+### Story 13.22: The team's logo beside the cheer on the ribbon boards
+
+The ribbon boards cheer for the home team by name since 2.0.0. The owner also wanted its logo there. It is only painted on the grass so far.
+
+- **Done when:** The home team's logo stands beside its name in the cheer, readable from the TV cameras and from a seat, by day and at night. A team without a logo keeps the words alone.
+
+### Story 13.23: A full park looks full on every picture quality
+
+Low draws fewer fans, so a sold-out final can look half empty there. The owner asked in December for crowds that fit the game.
+
+- **Done when:** With a full share of fans, the stands look full from the usual TV cameras and from the seats on every picture quality, and a small crowd still looks small. Pictures of a final and of an ordinary day on each quality show it. The frame rate on Low doesn't drop, measured before and after.
+- **Owner:** Make the 3D picture look real
+
+### Story 13.24: A grounds crew gets the field ready
+
+Approved by the owner on 2026-12-29, who added that the crew is also needed before the game and asked whether it comes out in the seventh inning too.
+
+- **Done when:** Before the first pitch, a crew drags and waters the infield, chalks the lines and sets the bases. During a game, it drags the infield in the breaks where big-league crews do. Public sources settle which breaks, starting from the third, sixth and seventh innings. The dirt looks raked afterwards, footprints and slide marks where they dragged are gone, and a reopened game shows the same field. Nobody walks through players, umpires or the crew, everybody is off the field before the next pitch, and the break doesn't get longer. Skipping it and Fast speed work. The owner has seen a clip.
+- **Not a rule:** The ball bounces as before. Only the picture changes.
+- **Later, not in PR 671:** the crew sets the bases before the game, and the third-base line is chalked in view as well as the first-base line.
+- **Shares the ground with:** 13.26. **Owner:** Add a grounds crew in 3D.
+
+### Story 13.25: A sunset game turns into a night game
+
+Approved by the owner on 2026-12-29. Today the light stays the same from the first pitch to the last.
+
+- **Done when:** In 3D, a game that starts at sunset gets darker inning by inning, the stadium lights come on, and it ends at night. Sky, shadows, faces and the ball stay easy to see at every step, on every picture quality. The light never jumps during a play. Reopening a game, a replay and extra innings show the light that fits that moment. Day and night games look as before. The frame rate doesn't drop, measured before and after.
+- **Owner:** Make the 3D sky match the weather
+
+### Story 13.26: The sky and the ground match the weather
+
+Approved by the owner on 2026-12-29. A game has a temperature, a wind and sometimes a damp field from its first pitch, and they move the ball, but 3D doesn't show them.
+
+- **Done when:** In 3D, a damp field has darker dirt and grass and a cloudier sky, flags and other loose cloth follow the game's own wind in strength and direction, and a hot and a cold day look different. The picture agrees with the weather in the stats and with 14.24. No rain falls. The same game always looks the same. The frame rate doesn't drop, measured before and after.
+- **Shares the ground with:** 13.24. **Owner:** Make the 3D sky match the weather, after 13.25.
+
+### Story 13.27: A tight shot of the catcher's signs
+
+Built with the thrown balls of 12.29.
+
+- **Done when:** Now and then, between pitches, the camera in the outfield goes in close on the catcher's signs (12.24), as on television. It is back at its usual picture before the pitch, and never shows a caption or a decision too late.
+- **Owner:** Make the 3D picture look real
+
+### Story 13.28: Players, bags and the ball sit on the ground
+
+The owner asked on 2026-12-29 for more realism that doesn't need WebGPU. This, 13.29 and 13.30 are the first three, one at a time.
+
+- **Done when:** A soft, dark contact shadow shows where shoes, knees, bags and a rolling ball touch the ground, on every picture quality, by day, at sunset and at night. It gets weaker as a foot or the ball leaves the ground, and is gone in the air. It never flickers, doubles the real shadow or shows through a player. Before and after pictures show it from the usual cameras and from a seat. The frame rate doesn't drop, measured before and after.
+- **Already there:** Medium and up have some contact shade (`finish/shade.ts`). Low has none.
+- **Shares the light and shadows with:** 13.25. Starts after its merge, or as the two threads agree. **Owner:** Make the 3D picture look real.
+
+### Story 13.29: Grass and dirt look real up close
+
+- **Done when:** Close to the camera, grass shows blades and dirt shows grain, and both fade into today's picture with distance, without a visible edge. The mowing stripes get lighter and darker with the viewing angle, as real ones do. Low keeps a simpler version that still looks right. The ball stays easy to see. Raked and marked dirt (13.24), a damp field (13.26) and the logo on the grass still show. Nothing shimmers when the camera moves. The frame rate doesn't drop, and the 3D download grows by little, both measured.
+- **Not a rule:** The ball bounces as before. Only the picture changes.
+- **Shares the ground with:** 13.24 and 13.26. **Owner:** Make the 3D picture look real.
+
+### Story 13.30: Uniforms look like cloth up close
+
+- **Done when:** Near the camera, the fabric shows its weave, and jersey and pants move in soft folds with the body and settle afterwards. Today the folds are fixed (`kitMaterial.ts`). Names, numbers, logos, stripes and dirt stay readable and in place. Clothes don't go through the body, gear or each other (12.33), and the shapes from 25.24, 25.33 and 25.36 stay. Far players cost nothing extra, and Low keeps today's clothes. The frame rate doesn't drop, measured before and after.
+- **Shares the clothes with:** Make 3D players move naturally and Let players customize faces and beards. Agree with both first. **Owner:** Make the 3D picture look real.
+
+### Story 13.31: Dust and chalk fly
+
+From the ranked list of five researchers, 2026-12-29. Only the cartoon on the big screen has dust today.
+
+- **Done when:** Slides, dives, a hard bounce on dirt and a foot on a chalk line raise a small puff, which drifts with the game's wind and settles. It matches the place: none on grass, little on a damp field (13.26). It never hides the ball, a tag or the call. A replay shows the same puff. Low draws a simpler one. The frame rate doesn't drop, measured before and after.
+- **Order:** After 15.14 and the faces (25.30, 25.34). **Owner:** Make the 3D picture look real.
+
+### Story 13.32: Light that belongs to its place
+
+From the ranked list of five researchers, 2026-12-29. One point gives the light around for the whole park, so a player in the dugout is lit like one in center field.
+
+- **Done when:** The dugouts, the tunnels and the seats under a roof are really in the shade, and uniforms near the ground pick up a little of the grass or dirt color. The light is worked out beforehand, so phones have it too. Walking from shade into sun changes it smoothly. Every time of day has it, also a sunset game (13.25). Faces stay readable. The frame rate and the 3D download are measured before and after.
+- **Shares the light with:** 13.25, so after its merge. **Owner:** Make the 3D picture look real.
+
+### Story 13.33: Night games are lit from several towers
+
+From the ranked list of five researchers, 2026-12-29. At night, each player has one soft shadow. Real night games give several, one from each group of lights.
+
+- **Done when:** On High and Ultra, players at night have two or three soft shadows in the right directions. Medium and Low stay as they are. The light level doesn't change, and the shadows never flicker. The frame rate on a computer is measured before and after.
+- **Order:** After 13.32. **Owner:** Make the 3D picture look real.
+
+### Story 13.34: A crowd that looks less like rows of dolls
+
+From the ranked list of five researchers, 2026-12-29. Judged from pictures of 2026-12-22, so look at today's stands first.
+
+- **Done when:** Neighbors shade each other a little, more fans turn, lean and talk, and clothes have calmer colors, with the home team's color still easy to see. A full park still looks full (13.23), and the crowd never gives a play away (13.11). The frame rate on Low doesn't drop.
+- **Order:** After 13.23. **Owner:** Make the 3D picture look real.
+
+### Story 13.35: Trees that look photographed
+
+From the ranked list of five researchers, 2026-12-29. The trees outside the park look like green lumps.
+
+- **Done when:** Trees beyond the fence look like real ones from the usual cameras, by day, at sunset and at night, and move a little in the wind. The 3D download grows by little, and each picture has its source and license noted.
+- **Owner:** Make the 3D picture look real.
+
+### Story 13.36: Crisper shadows in wide shots
+
+From the ranked list of five researchers, 2026-12-29. One shadow picture covers the whole view, so players' shadows get soft and blurry in wide shots.
+
+- **Done when:** In the wide shots, a player's shadow has a clear shape of a player on Medium and up. It doesn't swim when the camera moves. The frame rate is measured before and after, also on a phone.
+- **Order:** After 13.28. **Owner:** Make the 3D picture look real.
+
+### Story 13.37: Haze and soft beams at dusk and night
+
+From the ranked list of five researchers, 2026-12-29. Fog and a glow around the lamps exist already.
+
+- **Done when:** At dusk and at night, a light haze and soft beams under the towers show from the wide cameras. It fits the weather of the game. The ball stays easy to see, and faces keep their contrast.
+- **Order:** After 13.25. **Owner:** Make the 3D picture look real.
+
+### Story 13.38: Hair that looks like hair and moves
+
+The owner on 2026-12-29 asked for beards and hair that look "less pixels and more hair", and that don't stay in place when the player moves. Also from the ranked list of five researchers of that day. The hair of 21.19 was accepted as the first version.
+
+- **Done when:** Hair and beards are drawn as fine strands with soft edges instead of dots. Long hair, ponytails, dreadlocks and long beards swing when the player runs, turns or stops, and never go through the cap, helmet, face or shirt. Each choice from 21.19 has it, and every saved player keeps his hair. Phones get a lighter version, and far players cost nothing extra. Memory and frame rate are measured against PR 668.
+- **Look at first:** How others draw and move hair in a browser, and what Rapier and the other Dimforge libraries offer for the movement, as the owner suggested.
+- **Order:** After 21.19, before 21.20. It doesn't wait for WebGPU. 13.49 is the step after it. **Owner:** Let players customize faces and beards.
+
+### Story 13.39: Players sit in the park's light
+
+From the ranked list of five researchers, 2026-12-29. Three.js's new renderer brings live bounced light, steadier edges and natural blur ready-made (13.39 to 13.41). Together they are the trial in 15.13, which shows what it can give.
+
+- **Done when:** Light bounces live between the ground, the stands and moving players, on strong computers only, without visible noise. It is switched off by itself where it costs too much. Matched pictures and frame times show the difference from 13.32.
+- **Order:** Second of the trial, after 13.40, which takes away its noise. **Owner:** Build and compare WebGPU renderers.
+
+### Story 13.40: Nets, rails and pinstripes don't flicker
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** Thin things stay steady while the camera moves: the net, seats, rails, pinstripes and the foul lines. A camera cut starts clean. There is no ghost behind the ball, a bat or a running player.
+- **Order:** First of the trial, once the review fixes in #633 are in. **Owner:** Build and compare WebGPU renderers.
+
+### Story 13.41: Fast bats and arms blur naturally
+
+From the ranked list of five researchers, 2026-12-29. Today only the park streaks when the camera moves fast.
+
+- **Done when:** A swing, a pitcher's arm and a thrown ball blur as on television, in slow motion less. The ball stays easy to follow, contact stays visible, and "Reduce motion" turns it off.
+- **Order:** Last of the trial, after 13.40 and 13.39. **Owner:** Build and compare WebGPU renderers.
+
+### Story 13.42: Richer shade under feet, gloves and brims
+
+From the ranked list of five researchers, 2026-12-29. The new renderer's own shade in place of ours (13.28).
+
+- **Done when:** Brims, gloves, collars and shoes have finer shade than after 13.28, without dark edges around players. If matched pictures show no clear difference, it isn't built.
+- **Waits for:** 13.28 and a passed trial (15.13).
+
+### Story 13.43: Beams of light through haze and dust
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** Light shines through the haze of 13.37 and the dust of 13.31, on High and Ultra. The ball stays easy to see.
+- **Waits for:** 13.31, 13.37 and a passed trial (15.13).
+
+### Story 13.44: A sharper picture at the same cost
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** The game draws fewer pixels and builds a sharp picture from several frames, on 4K screens, and on phones if they ever get this renderer. Text and the score stay crisp, the ball has no ghost, and frame times get shorter, measured.
+- **Waits for:** 13.40, whose data it shares, and a passed trial (15.13).
+
+### Story 13.45: Cloth that is really simulated
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** Near the camera, jerseys and pants hang, swing and settle by themselves, without going through the body or gear. Without WebGPU, the folds of 13.30 stay.
+- **Waits for:** 13.30 and a passed trial (13.39 to 13.41). Needs WebGPU itself.
+
+### Story 13.46: Blades of grass over the whole field
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** The whole field has blades that bend in the wind and under feet, without shimmer from far away. Without WebGPU, the grass of 13.29 stays.
+- **Waits for:** 13.29 and a passed trial (13.39 to 13.41). Needs WebGPU itself.
+
+### Story 13.47: Fuller and livelier stands at the same cost
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** The graphics card chooses and places the fans, so more of them, with more detail, cost no more time than today. Measure first how much time the processor spends on the crowd. If it is little, this isn't worth building.
+- **Waits for:** 13.34 and a passed trial (13.39 to 13.41). Needs WebGPU itself.
+
+### Story 13.48: Brighter lights on HDR screens
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** On a screen that can show it, the stadium lights, the sun on a helmet and the big screen are brighter than white, and everything else looks as before. Whether Safari can do it isn't confirmed.
+- **Waits for:** a passed trial (13.39 to 13.41). Needs WebGPU itself.
+
+### Story 13.49: Single-strand hair for close-ups
+
+From the owner's question on 2026-12-29 whether perfect hair has to wait for WebGPU. Approved by the owner the same day, for devices that support WebGPU.
+
+- **Done when:** On devices with WebGPU, a player in a close-up has tens of thousands of single hairs, in his beard and eyebrows too. They move on the graphics card, let light through and shade each other. Without WebGPU, and in wide shots, the hair of 13.38 stays, and the change between the two can't be seen. The frame rate holds on the WebGPU devices that are chosen, and memory is measured.
+- **Order:** After 13.38 and the trial of 13.39 to 13.41, once the WebGPU picture (PR 633) is chosen and merged. **Owner:** Let players customize faces and beards.
+
+### Story 13.50: The fans and the dugouts dress for the weather
+
+The owner on 2026-12-29, about the weather picture (13.26): "make sure players in dugout and the fans also match the weather -- can be a follow-up in a different change". It gets its own pull request, and 13.26 doesn't wait for it. The clothes below are suggestions, not the owner's words.
+
+- **Cold:** Jackets, hoodies and beanies in the stands and the dugouts, long sleeves under jerseys, and breath you can see in the evening.
+- **Hot:** Short sleeves, sunglasses, and fans who fan themselves.
+- **Damp:** Ponchos in the stands and a few closed umbrellas. No rain falls and nobody holds up an umbrella; that comes with 18.31 and 18.32.
+- **On the field:** Pitchers, batters and fielders stay in legal uniform. Pitchers wear nothing that could distract a batter.
+- **Done when:** On a cold, a mild, a hot and a damp day, by day and at night, the clothes in the stands and in both dugouts fit the temperature that the game shows (14.24), with a mix of people and never all alike. The same game always looks the same, also in a replay and after a reload. Coming out of the dugout to bat or to field, a player has his jacket off before he is on the field, and nobody changes clothes in view. Hats, hoods and ponchos don't cut through hair, faces, seats or neighbors, and a player's chosen hair, beard and gear (21.19, 21.20) still show. The names on jerseys and the signs stay readable. No play and no number changes. The frame rate, triangles, downloads and the time to the first picture don't get worse, measured before and after on Low and High.
+- **Depends on:** 13.26
+- **Agree on files with:** Make the 3D picture look real (the crowd) and Let players customize faces and beards (hair and gear). **Owner:** Make the 3D sky match the weather.
+
+### Story 13.51: Hair that follows movement, gravity and wind
+
+Step 1 of the [one-world plan](one-physics-world/architecture.md#steps), and the follow-up to the hair of 13.38. The owner wants hair to follow the same world as everything else (2026-12-29). Today hair can fold up in a run.
+
+- **Done when:** Hair and long beards hang, trail and settle with movement, gravity and the game's wind. They are links with springs in one picture world for everybody, so hair can touch a shoulder or a wall. Two or three heads near the camera get full detail, the others one chain. Nothing folds, stretches or goes through the head, neck, shirt or cap, also in a slide, in the catcher's crouch, in a helmet, under a dome, right after a cut, in a replay, while paused and in the team editor. No result of a game depends on it. It takes no more than 3 ms a picture on a real phone in 95 of 100 pictures. Today's hair stays for one release as the way back.
+- **Order:** Can be built now, on top of PR 677. It waits for no other step of the plan. 13.49 (single hairs) comes on top of it later. **Owner:** Let players customize faces and beards, with Switch to the new engine for the world and Make the 3D sky match the weather for the wind
+
+### Story 13.52: Nets, flags and loose cloth as soft bodies
+
+Step 8 of the [one-world plan](one-physics-world/architecture.md#steps), in the same picture world as the hair.
+
+- **Done when:** A ball in the net pushes it out, and the net swings back. Flags and loose cloth follow the game's wind and don't go through a body or a pole. Each is awake only when it is hit or near the camera. A game has the same events with soft bodies on and off. A replay looks right from any moment, also after a jump. Phones and far things keep today's simpler movement. Each part changes only where it looks better, measured against the flags of 13.26.
+- **Shares its ground with:** 13.30 (folds in uniforms) and 13.45 (cloth on the graphics card). Settle first which one does what.
+- **Depends on:** 13.51. **Owner:** Make the 3D picture look real
+
+### Story 13.53: Dirt that reacts to slides and hops
+
+The owner's wish of 2026-12-29, for later. It builds on the dust of 13.31.
+
+- **Done when:** Where and how hard a slide, a dive, a foot or a hop meets the dirt decides how much dust rises and which mark stays. Marks last until the grounds crew drags the infield (13.24). Wet dirt marks more and dusts less. A hop off the grass leaves none. No grains are simulated, no result depends on it, and it costs no visible pictures on a phone.
+- **Depends on:** 13.31, 13.24. Better after 18.46, which gives truer contacts. **Owner:** Make the 3D picture look real
+
+### Story 13.54: The fans get a physics world of their own
+
+The owner's idea of 2026-12-29, for later. For the picture only, and apart from the world that decides plays.
+
+- **Done when:** A foul ball or a home run that lands in the seats is handed from the deciding world to the fans' world. There it bounces between seats and hands, and people near it duck, reach or go after it. Nothing goes back: the ruling and the score are the same with the fans' world on and off. Only people near the ball are in it, and it sleeps the rest of the time. Phones may keep today's reaction.
+- **Depends on:** 13.51 for the picture world, 18.45 for the shapes of the stands. **Owner:** Make the 3D picture look real
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -632,6 +890,51 @@ From the owner's wish of 2026-12-22 for a livelier park between innings.
 - **Done when:** From a stadium seat, breaks have more shows and the park calls for noise at big moments. The owner has heard a clip first. It stops when the game goes on.
 - **Depends on:** 14.20
 
+### Story 14.26: A call for a runner who goes from first to third
+
+The announcers say nothing when a runner takes an extra base on a hit. `packages/broadcast/src/booth/writer/advances.ts` only speaks of runners who advance on an out.
+
+- **Done when:** Walt calls a runner who goes from first to third, or scores from first, on a hit, on TV and radio. He never says it before the runner is safe. Not every time on TV. The lines are recorded, and a runner who is thrown out gets the call for that.
+- **Depends on:** the draft [#646](https://github.com/gumlark/blipit-legends/pull/646)
+
+### Story 14.27: A reaction when a ball drops between two fielders
+
+When two fielders let a ball drop between them, nobody reacts: no call, no groan from the crowd, no gesture.
+
+- **Done when:** The announcers name what happened and who was near. The two fielders look at each other or show it in some way. The crowd reacts for the right side. It happens only when the engine's own record shows two fielders who could have reached the ball, checked by a test over whole games.
+- **Depends on:** the draft [#646](https://github.com/gumlark/blipit-legends/pull/646)
+
+### Story 14.28: Playoff and finals games sound like it
+
+The owner on 2026-12-24 asked for stories, banter and talk that are kept for the playoffs and the finals. Today the booth isn't told that a game is a playoff game.
+
+- **Done when:** The booth knows the round, the state of the series and what a win would mean. The opening, the breaks and the farewell use it, on TV and radio, with lines that are never heard in the regular season. Every fact is true for that series, checked by a test over whole playoffs. No result is given away.
+- **Depends on:** the draft [#646](https://github.com/gumlark/blipit-legends/pull/646)
+
+### Story 14.29: Three takes of every line, and more of Jim
+
+The owner wants less repetition and more banter. Eleven other takes by Jim and their rotation are in ([#623](https://github.com/gumlark/blipit-legends/pull/623)).
+
+- **In parts:** Jim first, radio before TV, then Walt. Jim also needs more chances to speak, before the game, in breaks and after it.
+- **Also to record:** the two lines taken out in 2.0.0 because they sounded cut off or robotic ("And the side is retired." and "Base hit" with the direction), the show promos (14.22), and the short sponsor credits.
+- **Done when:** Every line has three natural takes by the same voice, each listened to in full. The starter stays under 5 MB, the originals under 38 MB (18 MB until the follow-up to PR 646; the owner agreed to the larger download on 2026-12-29) and the other takes under 36 MB. Jim's share of the talk is measured over several games, for radio and TV apart, and Walt never misses a play for it.
+- **Pull request:** [#646](https://github.com/gumlark/blipit-legends/pull/646)
+
+### Story 14.30: Classic reads plays only with voices on the device
+
+In Classic, the browser may read a line with an online voice, which sends the words to the company behind it. Another of the studio's games uses only voices that are on the device.
+
+- **The owner decides first:** a device without a voice of its own would then stay silent for lines that aren't recorded.
+- **Done when:** Only voices with `localService` are used, in Classic and in 3D, and the captions still show every line. Tell the studio when it is live.
+
+### Story 14.31: Choose which written lines get recorded
+
+276 complete lines and 1,123 lines of banter are written but have no recording. A broadcast with recorded voices never uses them, so players hear less than what is written. The original pack has about 322 KB left of its 18 MB, room for roughly 27 clips. Counted for [#646](https://github.com/gumlark/blipit-legends/pull/646) on 2026-12-29. On 2026-12-29 the owner agreed to raise that limit to 38 MB, in a follow-up to PR 646.
+
+- **Choose:** Rank the lines by how often a game would use them and how much repetition they save. Fill the room that is left with the best ones. A bigger limit is the owner's decision.
+- **Done when:** The chosen lines are listed for the recording work of 14.29. Every other line is kept for later with a reason or removed. A count shows how many written lines have no recording, so the gap can't grow unseen.
+- **After:** #646, which changes the same writer files.
+
 ## Epic 15: 3D that is fast, stable and tested
 
 3D starts quickly, never gets stuck and works on the devices people own.
@@ -672,6 +975,8 @@ Anonymous reports of how 3D is used and how it runs.
 - **Pull request:** [#314](https://github.com/maniator/blipit-legends/pull/314)
 
 ### Story 15.6: Smooth on a computer
+
+For 15.6–15.11 use the [sustained-play checklist](mobile-performance.md) and [reviewer scorecard](qa-scorecard.md).
 
 Small pauses of 100 to 146 ms at inning breaks, cause unknown. Building the park also blocks the page for 1.3 to 4.3 s behind the loading bar. Both numbers are older than the new faces, uniforms and movement, so measure again first.
 
@@ -716,6 +1021,32 @@ Every screen, Classic included, at 360x640, 640x360, 390x844 and tablet size. Th
 ### Story 15.11: Keyboard, contrast and reduced motion in 3D (A11Y-1)
 
 - **Done when:** A managed half inning can be played with the keyboard alone, focus is never lost when a panel closes, text over the picture has 4.5:1 contrast by day and at night, and reduced motion has a browser test.
+
+### Story 15.12: See whether Wasm threads make anything faster
+
+The owner asked for a look at Wasm threads, also with several games in other tabs. The physics already run in WebAssembly, without threads.
+
+- **Done when:** A short report says what threads would speed up, measured on a computer and a phone, and what they cost: the page has to be isolated from other sites, which can break analytics, recordings and installed copies. Several open tabs are part of it. Then the owner decides.
+- **Depends on:** 15.13
+
+### Story 15.13: Compare WebGPU renderers with today's
+
+The owner chose on 2026-12-29: "Three.js only, then test". Three.js with WebGPU ([#633](https://github.com/gumlark/blipit-legends/pull/633), on [#630](https://github.com/gumlark/blipit-legends/pull/630)) goes on. Kiss3d in Rust ([#635](https://github.com/gumlark/blipit-legends/pull/635)) stops, and its branch stays. The question is whether the new renderer gives a clearly better picture than today's on a good computer. Phones keep today's renderer, and WebGL 2 stays as the fallback.
+
+- **First:** The faults that the independent review found in #633 are fixed and reviewed: a black stadium after a failed shader, a freeze for good, and recovery after a lost device.
+- **Then:** The trial, in this order: steady edges (13.40), bounced light (13.39), natural blur (13.41). TV on High and Ultra.
+- **Comparison:** Moving clips of the same game and the same moments, without labels and in mixed order: the pitching camera, a batter close up with a full swing, a slide or a play at first, a pan over the crowd, and a night shot. They are compared with `master` as it is that day, so better pictures made without WebGPU count for today's renderer.
+- **Passes when, all of these:** The owner clearly prefers the new picture without knowing which is which. It runs at 60 frames a second or better on the owner's PC at Ultra through a whole game, with processor and graphics times measured. Nothing stalls for more than 100 ms during play, no ghosting is noticeable, and the fallback works.
+- **Stops when:** It still fails after one build and one round of fixes. Then the work goes into today's picture.
+- **Done when:** The trial has passed or stopped, the owner has seen the result, and the comparison code is gone.
+- **Owner:** Build and compare WebGPU renderers. Jim's recordings come first on the graphics card.
+
+### Story 15.14: A better picture on iPhones that can carry it
+
+From the ranked list of five researchers, 2026-12-29. On Automatic, `autoQuality` in `packages/broadcast/src/hooks/useBroadcastScene.ts` gives a touch device Medium from six cores. Safari reports only 4 or 8, so an iPhone with six cores should end up on Low, with fewer fans, a softer picture and no television finish. Read from the code, not yet seen on a phone.
+
+- **Done when:** A recent iPhone starts on Medium on Automatic. It drops to Low by itself after slow frames or lost graphics, and stays there for that visit. A choice made by hand is never changed. Heat, memory and frame rate are checked for a whole game on a real iPhone before a release. Older phones stay on Low. The sentence "Low turns off shadows" in the settings, which isn't true, is corrected.
+- **Near:** 15.7 and 25.25. **Owner:** Make the 3D picture look real.
 
 ## Epic 16: Regular game fixes
 
@@ -899,6 +1230,8 @@ Seats, steps, randomness, events and rules, in `packages/engine`.
 
 ### Story 18.3: Ball, fielders and runners
 
+Related evidence from [#636 on stadium physics and live player contact](3x-review.md#stadium-physics-and-live-player-contact).
+
 Real ball flight, walls, dives, relays, foul pop-ups, bunts, and runners thrown out going for an extra base.
 
 - **Done when:** `rates.test.ts` passes with `ENGINE_GAMES=1000`, every play ends, each scene in `fielding.test.ts` passes, and a fast and a slow runner reach the same base at different times, in the order of their speed ratings, over 1,000 tries (FR-3, FR-4, FR-10, FR-12, FR-14; carry-over lines of 331 marked piece 3). Rates on real swings are 18.12.
@@ -945,6 +1278,8 @@ Swaps only the part that plays one game. The settling written for 16.10 (`settle
 - **Pull request:** [#460](https://github.com/maniator/blipit-legends/pull/460)
 
 ### Story 18.11: Real gloves, weather and errors reach the new engine
+
+Related evidence from [#636 on stadium physics and live player contact](3x-review.md#stadium-physics-and-live-player-contact).
 
 [#374](https://github.com/maniator/blipit-legends/pull/374) hands over the Fielding rating and the weather. Left are hitters' condition, pitchers' rest, and the proof that each one counts.
 
@@ -1012,9 +1347,9 @@ The owner on 2026-12-22: "Shouldn't we just use the new engine? Don't offer the 
 
 ### Story 18.7: Remove the old engine
 
-Last story of the epic, right after 18.18.
+Last story of the epic, right after 18.18. The owner agreed on 2026-12-22 to what happens to unfinished games: they are carried over, except those saved before 2026-02-25, which can't be (18.15).
 
-- **Done when:** The owner has been told what happens to unfinished games (18.15); every carry-over line has a passing test (challenges excepted, they come after version 1); no open bug loses data or a manager function; 18.15 is live (the backup of 19.13 can follow, because old saves stay as they are); `saves` and `events` open only to view old saves; `gameplay/context` no longer simulates; bundle and tests build without it.
+- **Done when:** Every carry-over line has a passing test (challenges excepted, they come after version 1); no open bug loses data or a manager function; 18.15 is live (the backup of 19.13 can follow, because old saves stay as they are); `saves` and `events` open only to view old saves; `gameplay/context` no longer simulates; bundle and tests build without it.
 - **Depends on:** 18.18
 
 ### Story 18.19: Finer running, fielding and scoring
@@ -1065,6 +1400,191 @@ The owner on 2026-12-22: "Ya a rundown would be cool too." Today a runner who is
 
 - **Done when:** A rundown can have several throws back and forth, ends in an out, a safe return or an error, and is about as common as in the majors. The play-by-play and the scorer's numbers name every fielder who threw. 3D draws it as the engine recorded it, with the movement work. 18.12's ranges still hold.
 - **Depends on:** 18.7 and 18.12
+
+### Story 18.26: A green light at three balls and no strikes
+
+The owner told a batter to swing at 3-0, and he let the pitch go. It works as written, but surprises. In `packages/engine/src/brains/plate.ts` the sign only makes him readier to swing at a good pitch: by the formula about 9 in 10 down the middle, half of them three quarters of the way to the edge, and 2 in 10 on the edge.
+
+- **The owner chose on 2026-12-29:** the sign keeps its meaning and is called "Green light", as in a real dugout. The batter swings if it's his pitch, and may still take a strike. A short explanation says so.
+- **Done when:** The button and the batter agree, a test plays 1,000 such pitches in each part of the zone, and the manager is told when the batter lets one go on purpose. Walks and strikeouts stay in the ranges of 18.12.
+
+### Story 18.27: Replay the plays the owner reported on December 27
+
+Three reports from the owner's own games were never replayed. A test with a made-up play ([#622](https://github.com/gumlark/blipit-legends/pull/622)) is no proof for them.
+
+1. Seed `1ye35ly`: the runner on first stayed there on an error with two outs.
+2. The same game: the right fielder held the ball while a run scored. Since 3.1.0, outfielders throw while they move.
+3. A double when the center fielder just missed the ball. No seed was sent.
+
+- **Done when:** The first two are replayed with the owner's team file, on the version they were played on and on `master`, and what happened is written down: the engine's record and the picture apart. What is still wrong gets a fix and a test. The third is searched for in many games, and either found or closed with the reason.
+- **Results on 2026-12-29 (938e34eb9):** 1. The engine put the batter on second. The play-by-play only says "The batter is safe", which leaves out the extra base. 2. The right fielder held the ball for 2.12 s, now 1.62 s, and the run scores either way. 3. A near miss by the center fielder is the likely cause. It is not proven, since there is no seed.
+
+### Story 18.28: Study five big-league seasons, with video
+
+Asked for by the owner on 2026-12-29. The numbers of 2022 to 2026 are in ([five seasons of baseball](../../docs/mlb-balance-followup.md)): our games have too many double plays and one-run finishes, and too few wins by five or more. Numbers don't show why. This story watches real plays and ours side by side, with the [video review skill](../../.agents/skills/blipit-video-review/SKILL.md). It replaces pull request [#613](https://github.com/gumlark/blipit-legends/pull/613), whose script and tests are on `master`.
+
+- **Look at:** double plays and the turn at second, runners who try for an extra base, and the last innings of close games and of one-sided ones, in all five seasons.
+- **Done when:** Each difference has real footage with its source and date, our own play with its seed and version, what was seen in both, and how sure we are. Footage is used only as its license or terms allow. Where no usable footage exists for a season, the report says so. The findings name what 18.12 should change, and nothing in the game changes here.
+- **Order:** After 18.27 and 18.26. It starts no balance runs.
+
+### Story 18.29: The catcher asks the base umpire about a checked swing
+
+Asked for by the owner on 2026-12-29, as a follow-up to 18.21. In the major leagues, the catcher or the manager may ask the plate umpire to check with a base umpire when a checked swing was called a ball, and the base umpire's answer counts.
+
+- **Done when:** When the plate umpire calls a ball on a checked swing, the catcher can ask. The first-base umpire answers for a right-handed batter and the third-base umpire for a left-handed one. The answer decides the pitch, including strike three and what runners did meanwhile. The record says who asked, whom, and what was answered. Only a ball can be asked about, never a strike. The share of strikes barely changes, measured before and after. Earlier saves still open.
+- **Picture:** The catcher points, the umpire signals safe or out, and the count waits for it. Owner: Make 3D players move naturally.
+- **Sound:** The announcers have lines for the question and for both answers. Owner: Improve sound and announcers.
+- **Order:** After 18.21 and 18.7.
+
+### Story 18.30: Wind and temperature change during a game
+
+Approved by the owner on 2026-12-29. Today a game keeps the weather of its first pitch.
+
+- **Done when:** The wind and the temperature shift slowly during a game, worked out from its seed, so the same game always has the same weather. A pitch or hit uses the weather of its own moment, and the record keeps it. The booth, the stats and the 3D picture (13.26) show the current weather. Runs and home runs per game stay within the current targets, measured over 10,000 games. Earlier saves still open and finish with their old weather.
+- **Order:** After 18.7. **Owner:** Switch to the new engine.
+
+### Story 18.31: A rain delay with the tarp
+
+Approved by the owner on 2026-12-29. A delay grows out of the light rain in 18.32, so that story comes first.
+
+- **Done when:** When the rain gets heavy or the field too wet, the umpires stop play. The game always goes on later, with the same count, outs and runners, and is finished. Delays are about as common as in the big leagues, with the source noted. The player can skip the delay, keep watching or listening, change pitchers when play goes on, or leave and come back. A long delay tires the pitcher. A watching player never waits longer than a short scene. Skipped and simulated league games have delays too and don't get stuck, and the schedule doesn't change. Earlier saves still open.
+- **Picture:** Heavy rain, umbrellas, the crew (13.24) rolling out the tarp and taking it off. The owner added that the tarp's color can vary: each home park has its own, from the team's colors or a plain white, blue or green, and it is the same every time that team plays at home.
+- **Sound:** Rain, thunder far away, and lines for the announcers. Owner: Improve sound and announcers.
+- **Order:** After 18.32, engine first, then picture and sound. **Owner:** Switch to the new engine.
+
+### Story 18.32: Light rain that a game plays through
+
+The owner asked on 2026-12-29 whether games go on in light rain, and what it does to the ball. They approved it the same day as the first rain story.
+
+- **Done when:** Some games have light rain, and play goes on. The field gets wetter inning by inning, building on the damp field that the physics already has. A wet ball is a little harder to grip: slightly less spin and control, and a few more walks, wild pitches, drops and bad throws. It stays small, because the umpire hands out dry balls. A damp ball comes off the bat a little slower and carries less. Grounders skid on wet grass at first and slow down as it soaks. Players start and turn slower and slide farther. Each size has a public source or is marked as an estimate. Over 10,000 games, all totals stay within the current targets, and rainy games differ from dry ones only as much as planned. The same seed always gives the same rain. Earlier saves still open.
+- **Picture:** Light rain, a wet field (13.26) and a gray sky.
+- **Order:** After 18.30, before 18.31. **Owner:** Switch to the new engine.
+
+### Story 18.33: The umpires can call a rainy game early
+
+Approved by the owner on 2026-12-29.
+
+- **Done when:** If the rain doesn't stop, the umpires can make a game final once five innings are played and a team leads, or four and a half if the home team leads. Otherwise the game goes on after the delay. The umpires decide, never the player. Playoff games are always finished. The box score, standings, career stats, announcers and highlights treat the game as final and say that it was shortened.
+- **Order:** After 18.31. **Owner:** Switch to the new engine, with Improve leagues, stats and saves for the league side.
+
+### Story 18.34: See a pitcher's pitches, and roll them again
+
+Approved by the owner on 2026-12-29, who said that "certain pitchers can't do certain things". Five BMAD roles agreed on this first step. Today every pitcher throws three to six of seven pitches (18.24), but the set follows from his name (`packages/engine/src/people/arsenal.ts`). So a new name silently gives him other pitches, nothing is stored, and no screen shows them.
+
+- **Done when:** Each pitcher's pitches, and how often he throws each, are stored with him. Every existing pitcher keeps exactly what he has, and games with the same seed give the same results as before, checked over whole games. A new name, an export, an import and a backup don't change them. The team editor shows them in plain words, each with a short explanation, and so does the player's page. You can roll the dice for a new set until the team is saved. Then it is locked like the main ratings. The set always has three to six pitches, with at least one fastball, sinker or cutter. Each game and league keeps the set that it started with. Teams from before this, and imported ones without a stored set, get the one from their name.
+- **Leave room for:** the quality in 18.35, so that saved players need only one migration.
+- **Order:** After 18.7. **Owner:** Switch to the new engine, with Let players customize faces and beards for the editor.
+
+### Story 18.35: A best pitch, and picking pitches by hand
+
+Approved by the owner on 2026-12-29 as the second step, soon after 18.34. Without it, rolling again may feel as if it doesn't matter, because all of a pitcher's pitches are equally good.
+
+- **Done when:** Each pitcher has one best pitch, which is a little better than his others. The announcers and the play-by-play can name it when it gets an out. Until the team is saved, you can pick the set and the best pitch by hand, or roll them. Tests over thousands of games find no set that always wins, and a bigger set isn't simply better. Runs, strikeouts and walks per game stay within the current targets. Existing pitchers get a best pitch by a fixed rule only in new games and leagues, so nothing that is under way changes. Earlier saves still open.
+- **Order:** After 18.34. Hand-picking waits until the balance is proven. **Owner:** Switch to the new engine, with Let players customize faces and beards for the editor.
+
+### Story 18.36: Try Rapier for moving the ball
+
+Step 4 of the [one-world plan](one-physics-world/brief.md). The owner's direction of 2026-12-29: Rapier decides everything it can, with as few formulas of our own as possible. Today Rapier finds contact with the bat, bodies, gloves and tags, and our own code moves the ball (`ball.ts`, `spinningPath.ts` and `environment.ts` in `packages/engine/src/physics`). This is a trial. It swaps nothing.
+
+- **What is compared:** 1,000 launches from real games, three ways: Rapier moves the ball, with air as one force; Rapier only finds the contact and our formulas answer; today's code. The ground is tried three ways: our two formulas, bounce, friction and damping for each surface, and a small soft patch under the ball.
+- **Also tried:** Running ahead for the fielders, whose forecast (`physics/track.ts`) has a roll of its own today. A kickball and a bowling ball, with only their definitions changed (18.39).
+- **Done when:** A report gives, for each way: time for a hit and for a skipped game with the pitches and throws counted, whether half the step gives the same answer, the distance from measured real balls, or "unknown" where no measurement exists, and whether the same seed gives the same result in Chromium, Firefox and Safari's engine. The limits are in the [test plan](one-physics-world/test-plan.md). The owner sees the ways side by side in 3D and decides.
+- **Depends on:** 18.39 and 18.40. **Owner:** Switch to the new engine
+
+### Story 18.37: Bat meets ball in the shared Rapier world
+
+Step 5 of the [one-world plan](one-physics-world/architecture.md#steps). Today the engine builds small worlds for single moments, such as a tag or a slide, and throws them away.
+
+- **Done when:** A game has one Rapier world, made when it opens and freed when it closes, that is built again from the engine's numbers and never saved. Bat on ball is found there. Two games at once, such as one that is watched and one that is skipped, don't disturb each other. A turning bat meets the ball at every starting moment, at half the step as well. Over 10,000 games, runs, hits, home runs and extra bases move by no more than was expected. Running games and leagues go on. The picture shows the ball where the engine recorded it, within 2 cm. The old check stays for one release as the way back.
+- **Works either way:** Whether Rapier or our formulas move the ball is decided by 18.36 and built in 18.41. This story doesn't wait for a yes there, only for the result.
+- **Depends on:** 18.36, 26.1. **Owner:** Switch to the new engine, with Make 3D players move naturally
+
+### Story 18.38: Play skipped games in a web worker
+
+The owner asked on 2026-12-29 whether Rapier's work can move to a worker. Today it can't: the engine and Rapier run on the page itself, and only the made-up voices and a small ticker have workers (checked on PR 677 at `e2f20a766`). A skipped game stops every 30 ms so that the page can go on (`engineAdapter/headless.ts`). The plan is in [docs/wasm-threading.md](../../docs/wasm-threading.md).
+
+- **First:** Two pull requests. One only cuts the engine's ties to React, the database and `localStorage`, with no change in behavior. The other adds the worker with its way back. Skipped and simulated games run whole in one worker, with the engine and Rapier in it. The page keeps the schedule and does all the saving, in today's order.
+- **Then:** Several workers share the games of one day, if it is measured to be faster on real phones too. The next day waits, because rest and standings come from the day before.
+- **Done when:** The page answers taps and scrolls smoothly while a week or a whole season is played. The same seed gives the same game, stats, standings and champion as without a worker, however many workers there are. A game is saved once, also after a cancel, a crash or a second tab. If a worker can't start, the game is played on the page as today. It works offline and right after an update. Time, memory and slow moments are measured before and after, on a computer, an Android phone and an iPhone.
+- **Not part of it:** Games you watch or play. A swing needs its answer at once, so live 3D comes only afterwards, as its own story, and only if measuring shows that it helps.
+- **Details:** Step 2 of the [one-world plan](one-physics-world/architecture.md#steps).
+- **Order:** Can be built now, on top of PR 677, and reaches master after it. It waits for no other step of the plan. **Owner:** Switch to the new engine, with Improve leagues, stats and saves for the saving.
+
+### Story 18.39: One definition for every ball, bat and surface
+
+The owner asked for it on 2026-12-29: another ball should be simple. Today sizes, weights, bounce and friction sit in the code that uses them.
+
+- **Done when:** A ball, a bat, a base, a wall, grass and dirt are each defined once, with their physical values, and any number of them can be made from that, in one world or in several. Bounce and friction of ball and surface are multiplied, and a test fails if a new surface forgets to ask Rapier for that, because Rapier averages them by default. The world, the definitions, the air and the making of bodies sit in a package of their own that knows nothing about baseball, and the rules of the game build on it. It can move to the studio's shared packages later (owner, 2026-12-29); nothing moves now. With the baseball's definition, games come out as before. A kickball or a bowling ball needs only another definition and a 3D model, and no change to the code for bat, walls or ground.
+- **To settle in 18.36:** A bounce that gets weaker with speed, which one number can't describe.
+- **Depends on:** Nothing unfinished. **Owner:** Switch to the new engine
+
+### Story 18.40: Our own small build of Rapier
+
+Decided by the owner on 2026-12-29. Rapier cuts a ball's spin to an eighth of a turn per step. The Rust engine has a switch for that, and the JavaScript package 0.21.0 doesn't pass it on.
+
+- **Done when:** A script that anybody can repeat builds release 0.21.0 with the switch, with the same deterministic setting as the published package. With the switch off, both give the same bytes. The switch is on for the ball only, because fast turning breaks Rapier's own check for fast contacts for things that aren't round. The app, the worker and the picture use this one build, `@gumlark/blipit-physics` included, and none is shipped twice. The license stays with it, and changed files are marked, as Apache 2.0 asks. Download size and time are written down.
+- **Dropped again:** Once the JavaScript package has the switch.
+- **Depends on:** Nothing unfinished. **Owner:** Switch to the new engine
+
+### Story 18.41: Rapier moves the ball in games
+
+The step that swaps, if the trial (18.36) goes well and the owner says yes to what they saw.
+
+- **Done when:** Rapier moves pitches, hits and throws, and the formulas it replaces are gone. Fielders and runners judge the ball by the same path, and a new touch changes it for all of them. 10,000 games against the old code show no shift that wasn't expected, before leagues in progress move over. `ENGINE_VERSION` goes up. A skipped game takes no longer than the owner accepted. It is a release of its own, and the old code stays for one release as the way back.
+- **If the answer is no:** Rapier still finds every touch, and this story is closed.
+- **Depends on:** 18.36 and the owner's yes, 26.1. It comes before 18.37, and whichever is built first makes the world that lasts a game. **Owner:** Switch to the new engine
+
+### Story 18.42: A ball that hits a base
+
+One of three new plays that the owner chose on 2026-12-29. A grounder or a throw meets the bag and changes direction. A batted ball that hits a base is fair.
+
+- **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
+- **Depends on:** 18.37. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
+
+### Story 18.43: A comebacker off the pitcher
+
+One of three new plays that the owner chose on 2026-12-29. A hard hit through the middle strikes the pitcher and bounces to somebody else, or stays there. Nobody gets hurt in the first version.
+
+- **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
+- **Depends on:** 18.37, and after 18.42. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
+
+### Story 18.44: A throw that hits a runner
+
+One of three new plays that the owner chose on 2026-12-29. A throw strikes a runner and rolls away. The umpires decide whether the runner got in its way on purpose.
+
+- **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
+- **Depends on:** 18.37, and after 18.43. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
+
+### Story 18.45: Walls and fences in the shared world
+
+Step 6 of the [one-world plan](one-physics-world/architecture.md#steps).
+
+- **Done when:** The wall that is drawn, the wall that the ball meets and the wall that a fielder plans for have one shape. Padding, corners, rails and poles each have their own bounce. A ball off the foul pole stays a home run. No ball goes through at any speed that a game can reach. Extra bases stay in balance over 10,000 games. The old check stays for one release.
+- **Depends on:** 18.37, 18.39. **Owner:** Switch to the new engine, with Make the 3D picture look real
+
+### Story 18.46: Mitts, tags, slides and bodies in the shared world
+
+Step 7 of the [one-world plan](one-physics-world/architecture.md#steps), one kind of contact in each release.
+
+- **Done when:** Catches, tags, slides and bodies are found in the same world as the ball, and the small worlds for single moments are gone. What is recorded and what is seen agree within 2 cm over three whole games. Catches, tags, errors and stolen bases stay in balance over 10,000 games. Each old check stays for one release.
+- **Depends on:** 18.45. **Owner:** Switch to the new engine, with Make 3D players move naturally
+
+### Story 18.47: Players, umpires and coaches as Rapier characters
+
+The owner's wish of 2026-12-29. Rapier's character controller moves one body at a time, stops it at things and lets it slide along them. It moves no arms or legs.
+
+- **First a trial:** Everybody on the field in a skipped game, and what that costs. Whether it can replace today's rule that keeps players from going through each other. Two people who run at each other still overlapped in a first test, unless the world was stepped between the two moves.
+- **To work out with it:** Who gives way, a collision on purpose, a slide into a base and a climb at the wall. Those stay decisions of the game.
+- **Done when:** The trial's numbers are written down and the owner has said yes or no. If yes, nobody goes through a person, a wall, a rail or a mat in whole games, and the time of a skipped game stays within the limit of 18.36.
+- **Depends on:** 18.46. **Owner:** Switch to the new engine, with Make 3D players move naturally
+
+### Story 18.48: Research: jointed players that follow our movements
+
+A question, not a promise. The owner asked for it on 2026-12-29: bodies made of joints with limits and motors, which follow today's movements.
+
+- **Clothing belongs to it:** A jersey and trousers rest on simple bone and muscle shapes made from the player's own size, instead of on guessed distances. One player first, because of phones.
+- **Done when:** One batter's swing is shown next to today's. A short report says whether it looks at least as natural, what it costs with everybody on the field, whether it is stable at 50 steps a second, whether skipped games need it, and whether it is equal on every device. An earlier measurement: 13 such bodies took about 0.3 s for a play of 6 seconds, far too much for skipped games.
+- **Depends on:** 18.36. **Owner:** Make 3D players move naturally, with Switch to the new engine
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -1162,9 +1682,8 @@ Everything saved goes through `@blipit/storage` (LG-21, LG-N2). Loading all team
 
 ### Story 19.13: Backup and restore
 
-LG-17, LG-18 and the engine's FR-34. A restore replaces everything on the device.
+LG-17, LG-18 and the engine's FR-34. Since 2.2.0, Settings backs everything up in one `.blipit` file ([#587](https://github.com/gumlark/blipit-legends/pull/587)). A restore opens a checked copy beside the old data, and you can switch back.
 
-- **Depends on:** 19.12
 - **Done when:** Back up mid-season, clear, restore, and the season ends the same as one never moved. Before a restore, you are offered a file of what is there now. A damaged or newer file changes nothing, and a restore cut short leaves the old data or the new, never a mix.
 
 ### Story 19.14: Share one team, game or season
@@ -1357,6 +1876,47 @@ The owner on 2026-12-22, about the career stats page: "it should be broken down 
 - **Later:** a portrait on the card, once players have a permanent look (12.23), and "led the league in" on it.
 - **Pull request:** [#504](https://github.com/maniator/blipit-legends/pull/504)
 
+### Story 19.42: A league game has no saves to choose from
+
+The owner said that league games shouldn't have saves. Saving by hand is gone from them, and the window says that the game is saved as you play. But Saves still opens in a league game and lists other games (`src/features/saves/components/SavesModal/index.tsx`).
+
+- **Done when:** A league game shows no Saves button and no list of other games. It still says that it is saved, and leaving and coming back keeps the count. Exhibition games keep their saves.
+
+### Story 19.43: Open backups from older versions
+
+A backup file opens only in a version with the same database layout. After a release that changes the layout, every older backup stops opening, and someone who kept a file for safety can lose a season. The leagues work found this on 2026-12-29. No released layout has changed since backups shipped in 2.2.0, so nobody has lost anything this way that we know of.
+
+- **Rule until then:** no release changes the layout of a saved collection before this story is in.
+- **Done when:** A backup made with an older layout is upgraded when it is opened, with the same steps that upgrade the saved data in the app, and the season ends the same. A file from every released layout is kept as a test. A file from a newer version changes nothing and says that the game must be updated. If an upgrade fails, the old data stays as it was.
+- **Depends on:** 19.13
+
+### Story 19.44: League crowds follow the season
+
+The owner asked in December for crowds that fit the point in the season, and for an easy way back to Leagues. Since 3.1.0 a crowd follows both teams and the playoffs.
+
+- **Done when:** A team's first home game draws a big crowd, an ordinary day a smaller one, and crowds grow late in the season for teams that win, never above a playoff game. On a phone, a league game shows Leagues in the header, one tap away.
+- **After it:** 13.23, so that a full park also looks full.
+
+### Story 19.45: Postponed games and doubleheaders
+
+Approved by the owner on 2026-12-29, who asked whether a rained-out game could be made up in a doubleheader. Today each team plays at most one game a day, and the next day opens only when every game of the day is final.
+
+- **Done when:** A regular-season game that hasn't started can be rained out. It is made up as a doubleheader the next time the two teams meet, at the same home park if they meet there again, otherwise at the other park with the original home team still batting last. If they don't meet again, it is played before the playoffs, which wait for it. Playoff games are never postponed, and a made-up game isn't postponed again. The schedule, standings, skipping ahead and the player's own game show all of it clearly.
+- **How the league keeps it:** The game moves to its new day and remembers the old one, so the next day opens as today. That needs a new field, a new schema version and a migration. Rain follows from the game's stored seed and is never drawn again. Only seasons that start after this have postponements.
+- **Two games in a day:** A first and a second game are stored, and the second opens only after the first is final. Pitchers' rest is counted by day instead of by game, so the second game gives nobody an extra day. With one game a day, the numbers are exactly today's. "Day 1 / 14" and the size of the crowd stay right when a season gets extra days.
+- **Not part of it:** Tired catchers and fielders. A game that has started is never postponed: 18.31 and 18.33 cover it.
+- **Order:** After 18.33. **Owner:** Improve leagues, stats and saves.
+
+### Story 19.46: Stop a simulation right where it is
+
+The owner's wish of 2026-12-29, for later: when you stop a simulation, the games should stop wherever they are, instead of waiting for the one in progress to finish. Today Stop shows "Stopping after this game…" and lets that game play to its end (`SkipAhead.tsx` and `playDay.ts`).
+
+- **What helps already:** A league can hold a half-played game. One that you watch and leave is kept with its inning, score and place in the season (16.14, `EngineGameStore`), and is never simulated over without asking. Only a simulated game keeps nothing before its last out: `in_progress` in the schedule is just a mark that it is being played, and is cleared on the next visit.
+- **Every way of simulating:** One game, a day, a week, to your team's next game, to the playoffs, through the playoffs and to the end. Today only a week and "to the playoffs" or "to the end" have a Stop button.
+- **Done when:** All of these have the same Stop button. It answers at once, also on a slow phone. No further game starts after it. The game under way stays in the league at its inning and score, and the schedule shows both. From there you can simulate on, watch it, or manage it if it is your team's. Going on by simulation gives the same result as if it had never been stopped. Its result, stats, standings and pitchers' rest count only once it is final, and only once. Finished games stay finished. Simulating the league again first finishes that game, without a question, because nobody has touched it since. A game that you watched or managed still asks first. A reload, a second tab, a full device and a season that is ended meanwhile lose nothing else.
+- **To settle first:** Games played by several workers at once would leave several games half-played. One worker is the plan today (18.38).
+- **Depends on:** 18.38. **Owner:** Improve leagues, stats and saves, with Switch to the new engine for the worker
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.
@@ -1508,6 +2068,71 @@ Agreed with the owner on 2026-12-22.
 
 - **Done when:** The play-by-play and the other sentences that players read have no long dashes. A dash that stands for "nothing" in a stats table can stay.
 
+### Story 21.18: The help tells the truth about backups
+
+The help page on saves still has a section "No backups or transfers yet", though Settings can back everything up in one file since 2.2.0.
+
+- **Done when:** The section explains the backup and the restore as they work today, a search for "backup" finds it, and nothing else in the help says that it can't be done. Goes with 25.7.
+
+### Story 21.19: Choose a player's face, beard and features
+
+The owner on 2026-12-29 asked for more features to set on players' faces, "such as beards, eyes, mouth, nose, etc.", and that it works on the web. The same day they added hair color, length and style, and said yes to the pieces in 21.20 to 21.25, which come after it one by one. It is the first part of 23.15, the later screen for a player's whole look.
+
+- **Done when:** In the team editor on a phone, a tablet and a computer, you can change a player's beard, hair (color, length and style), eyes, eyebrows, nose and mouth, next to what can be chosen today, and see the player in 3D while you do. The game shows the same face in 3D, close up and from far away, on every picture quality, also under a cap and a helmet. The choice is saved with the player and survives a roster change, export, import and backup. Players from before keep their exact look, checked on a recorded database. Generated players may use the new features, but no player who exists changes. Every choice works with a keyboard and a screen reader. Size of the download and frame rate are measured before and after.
+- **Today:** You choose one of 30 faces, a skin shade, height and build. The saved look and the 3D model already know three beards (goatee, full, scruff), but the editor has no control for them. Eyes, nose and mouth come with the face and can't be changed.
+- **Watch out for:** A saved look counts as missing if a field is missing, so everything new goes into one optional part of the look, and nobody's look is redrawn. Face names are saved data and are never renamed.
+- **Checked with it:** 25.30 and 25.34, faces that look flat. **Owner:** Let players customize faces and beards.
+
+### Story 21.26: New hair and beards for everyone, once
+
+The owner on 2026-12-29 asked that the next version gives the demo teams hair and beards, and rerolls the hair of all players on all teams on a device, one time.
+
+- **Done when:** The first time the new version opens on a device, every saved player gets new hair and a new beard from the choices of 21.19, and it never happens again there. Hair that somebody chose by hand stays. The demo teams have varied hair and beards. Nothing else about a player changes: not the rest of his look, his stats, ratings, saved games or seasons. Older backups still open. It is safe with two tabs open and when the app closes halfway. Tested on a database from before.
+- **Changes an earlier rule:** A saved look otherwise never changes by itself (12.23). This is the one exception, by the owner's wish.
+- **Order:** After 13.38, before 21.20. **Owner:** Let players customize faces and beards.
+
+### Story 21.20: Gear on the face and arms
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can give a player eye black, sunglasses, a necklace, wristbands and one or two arm sleeves. Nothing goes through the face, cap, helmet, hands or sleeves while the player moves. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.26. **Owner:** Let players customize faces and beards.
+
+### Story 21.21: Age, freckles and scars
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can give a player wrinkles and age, freckles and scars. All of it is optional, and generated players get none unless the rule for them says so. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.20. **Owner:** Let players customize faces and beards.
+
+### Story 21.22: Tattoos on the arms
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can choose tattoos for a player's arms from our own designs, each with its source and license noted. They follow the arm as it bends and disappear under a sleeve. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.21. **Owner:** Let players customize faces and beards.
+
+### Story 21.23: How the cap is worn
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can choose how a player wears the cap, for example with a flat or curved brim, or pushed up. It never covers the eyes or goes through the head, also when the player runs or looks up. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.22. **Owner:** Let players customize faces and beards.
+
+### Story 21.24: Choose a batting stance
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can choose a hitter's stance and see it in 3D. The swing still starts and meets the ball at the same moment, so results don't change. Feet stay in the batter's box. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.23, agreed with Make 3D players move naturally. **Owner:** Let players customize faces and beards.
+
+### Story 21.25: Choose a player's walk-up song
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can choose the song that plays when a player of your team walks up at home, and listen to it first. Only songs that the game has, each with its source and license. Without a choice, the song follows the batting order as today. Saved in the same optional part of the look as 21.19, and nobody who exists changes.
+- **Order:** After 21.24, agreed with Improve sound and announcers. **Owner:** Let players customize faces and beards.
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.
@@ -1649,6 +2274,7 @@ One privacy text for all of the studio's games, with a small window in each game
 
 - **Done when:** The home screen and the help open a short privacy window with a "Don't count me" switch and a link to the studio's policy. Language and country are reported only from then on. The owner has seen pictures of it on phone and desktop before it goes live.
 - **Depends on:** 22.18 and 22.17
+- **Proposed by the studio on 2026-12-29, in this order:** link "Privacy" and "What we collect" to `https://gumlark.com/privacy` from the home screen and the help. Then take the old privacy text out of `help-site/src/content/docs/saves.mdx`. The studio's page has to cover the choice not to be counted first. Tell the studio when the link is live.
 
 ### Story 22.19: Know what managers, leagues and teams do, and leave tests out
 
@@ -1683,16 +2309,58 @@ The owner on 2026-12-22: "how do we signal to a user that closed this modal that
 - **Done when** The [production verification checklist](../../docs/analytics.md#posthog-sdk-migration) passes on both Legends production hosts and their staging counterparts. Confirm the destination of real browser requests, safe page exits and Web Vitals, accurate session IDs and a production report that counts anonymous returning visits independently of recording. Record the release and any remaining data gaps.
 - **Tests** Cover first visits, reloads, fresh tabs, 24-hour rollover, help pages, history navigation and restored pages. Exercise all three privacy choices, migration of saved choices, browser privacy signals, offline use and blocked requests. Verify that declining recording still allows anonymous counts and that opting out stops queued sends. Use intercepted requests and synthetic data for automated tests.
 
+### Story 22.25: Release a hotfix while staging holds other work
+
+Asked for by the owner on 2026-12-29. The first case is 3.4.1 (PR 665): two fixes from `master`, on top of 3.4.0.
+
+- **Done when:** "Cut release" can make a hotfix release from the version that is live, with only the chosen commits. It gets the same checks and the same independent review as any other release, and nothing else that waits on staging comes along. Its version, changelog lines and fixes get back to `master`, without a note that is announced twice and without a second release. The steps are written in "Versioning" in `CONTRIBUTING.md`, and one hotfix has gone through them.
+- **Still open:** how it works in detail. The releases thread sends its recommendation, and the owner decides.
+- **Order:** Before 3.4.1 goes live. **Owner:** Run releases, analytics and search.
+- **Depends on:** 22.16, 22.17
+
+### Story 22.26: Rename master to main
+
+Asked for by the owner on 2026-12-29. Prepared next to the release, and done only when that release is live and the owner has said go.
+
+- **First:** The workflows, staging and the release scripts work with either name (`claude/main-or-master-1229`), merged after the release and before the rename.
+- **Done when:** The branch is called `main` on GitHub and on staging. Its required checks and its protection hold at every moment, open pull requests point at it, and one normal pull request has gone through checks, merge and staging. blipit.net showed the same version throughout. Every thread and every copy on a computer follows the new name, and the documents say `main`. The way back is written down before the first step.
+- **Later:** The old name leaves the workflows and scripts once every open branch is up to date.
+- **Depends on:** 22.25. **Owner:** Run releases, analytics and search
+
+### Story 22.27: See when 3D fails and where people leave
+
+A phone that closes the page never throws an error, so those visits vanished without a word.
+
+- **Done when:** Every visit reports how and on which page it ended. A visit that leaves while 3D loads says how far it got, and a page that the device closed is reported the next time a game opens. Leaving isn't counted as a failed download, and a failed download says why: a missing file, no connection or no space. One chart page shows 3D starts, load times, failures and leaving, by kind of device. Checked with real reports from a phone after the release. Only fixed codes and numbers are sent, listed in `docs/analytics.md`, and the privacy choices hold for all of them.
+- **Depends on:** 15.14, for the reports about 3D
+- **Owner:** Run releases, analytics and search, with Make the 3D picture look real for the reasons of a failure
+
+### Story 22.28: Keep reports made offline and send them later
+
+The game works without a connection, but what happens then is never counted.
+
+- **Done when:** Reports made without a connection wait on the device and go out once it is back, each once and with the time it happened. Few are kept, for a few days, and the oldest go first. Reports never crowd out a save: when the device is full, they are dropped. Someone who chooses not to be counted, or whose browser asks for it, has nothing kept, and changing that choice empties what waits. Our own visits stay out. The privacy text says that reports can wait on the device. Tested with a game played offline, a closed tab, two tabs and a full device.
+- **Depends on:** 22.27
+- **Owner:** Run releases, analytics and search
+
+### Story 22.29: A Rapier skill and a physics engineer among the reviewers
+
+Asked for by the owner on 2026-12-29: read all of Rapier's documentation, and make a skill and a persona that uses it.
+
+- **Done when:** `.agents/skills/blipit-rapier-physics` says how Rapier 0.21.0 works, where it surprises and what we measured, each fact marked as documented or measured. Joss, the physics engineer, is one of the reviewers and uses it. An independent review has checked the facts against Rapier's own source.
+- **Pull request:** [#686](https://github.com/gumlark/blipit-legends/pull/686), corrections in [#687](https://github.com/gumlark/blipit-legends/pull/687)
+- **Owner:** Switch to the new engine
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
 
 ### Story 23.1: Play it yourself
 
-Pitch, swing, field and run yourself.
+Pitch, swing, field and run yourself. Planned on 2026-12-29 as Epic 27, which replaces this story.
 
-- **Depends on:** 18.7
-- **Done when:** Requirements written. The new engine already has a seat for a person.
+- **Done when:** The stories of Epic 27 are done.
+- **Depends on:** 27.10, for the part without fielding and running (27.13)
 
 ### Story 23.2: More manager calls
 
@@ -1716,10 +2384,10 @@ Stored and editable, and matched by the 3D body.
 
 ### Story 23.15: A screen to create a player
 
-A later idea of the owner's from 2026-12-22, "after we set up the monorepo properly": "a character creation screen to set height, weight, and all the facial and body features". Nobody builds it yet.
+A later idea of the owner's from 2026-12-22, "after we set up the monorepo properly": "a character creation screen to set height, weight, and all the facial and body features". The face comes first, as 21.19. Nobody builds the rest yet.
 
 - **Done when:** You can set a player's height, weight, face and body features and see the player in 3D while you do. The look is saved with the player and is the same in every game. The rest gets worked out with the owner first.
-- **Depends on:** saved looks for every player (12.23, which comes with its own pull request), 22.11, 23.4, 23.7
+- **Depends on:** saved looks for every player (12.23), 21.19, 22.11, 23.4, 23.7
 
 ### Story 23.5: Varied stadiums and jerseys
 
@@ -1784,6 +2452,22 @@ The owner on 2026-12-22: "we can add a server package that anyone can run to hos
 - **Done when:** Its requirements come first. Proposed for them: the server decides every result, not the player's device, so nobody can cheat. The game keeps working offline without any server.
 - **Depends on:** 18.18, 19.12
 
+### Story 23.16: The game in the phone app stores
+
+Asked for by the owner on 2026-12-29, for later: the whole game, with the practice modes, as an app on Google Play and in Apple's App Store. The PRD leaves store apps out of the first version, so change it when this starts.
+
+- **Settle first:**
+  - How the web app is wrapped for each store. Apple turns down apps that are little more than a website, so the app needs to work fully offline and feel at home on the phone. Check both stores' current rules then.
+  - How saves move. The app may not see what the browser saved, so players need an easy way across. The backup file is a start.
+  - What comes inside the app and what is downloaded later: 3D files, faces and both voice packs, within each store's size limits and without a connection.
+  - Whether 3D runs well and stays up inside the app on real phones (15.7, 15.13).
+  - Names and licenses: the game's name in each store, and every picture, sound, voice, font and library checked for use in a store app.
+  - The privacy forms and age rating, which must match the privacy text (22.23) and what the app really sends.
+  - Who releases it, how store reviews fit with our own releases and hotfixes, and how long an old version must keep opening saves.
+  - Developer accounts. They cost money and belong to the studio, so the owner opens them.
+- **Done when:** Requirements written and agreed with the owner. Then: the app installs from both stores on real phones, plays a whole 3D game with voices without a connection, and opens a backup made in the browser with nothing lost.
+- **Depends on:** 27.14, 27.15
+
 ### Story 23.11: Replace RxDB with plain Dexie
 
 RxDB, the database library, is pinned to a beta and limits how many tables can be open: 16 there, 13 in the current release. Blipit now has 13. It also can't save to two tables in one step. Dexie, which RxDB uses underneath, has neither limit.
@@ -1846,9 +2530,77 @@ The browser's own question boxes, and buttons that swap sides from screen to scr
 - **Done when:** `docs/windows-and-buttons.md` holds the rules shared with the studio's other games, and deleting a team or save and leaving the team editor with unsaved changes ask in the game's own window, which follows them.
 - **Left:** The [Codex dialog design swarm](league-and-staging-qa.md#dialog-design-swarm) owns the remaining seven prompts. Preserve warnings, cancellation, focus, keyboard behavior and safe rechecks. Include league batches, playoff games, existing progress, the oldest save and league rewind.
 
+### Story 24.8: The newest tab gets the game
+
+The owner on 2026-12-29: opening a game that is already open in another tab gives "a weird error message", and somebody with many tabs open has to hunt for the old one. The owner asked whether the other tab can close or pause.
+
+- **Done when:** Opening a game in a new tab brings it there. The older tab saves, stops and says that the game moved, with a button to bring it back. A different game in another tab is paused. It works for a tab that is asleep and for one that runs an earlier version. The older tab's progress is stored before the new one goes on, and no play is lost or counted twice, league games included. A test covers a tab that never answers.
+- **Owner:** Improve screens for new users. The claim on a game (`claimGame`) belongs to the storage code, so changes to it are agreed with Improve leagues, stats and saves.
+
+### Story 24.9: Backup and restore without hunting for tabs
+
+"Back up or restore progress" says "Close the other Legends tabs or app windows on this site, then try again". The handover of 24.8 could spare players that hunt.
+
+- **Done when:** Backing up or restoring asks the other tabs to save and stop by itself. Only a tab that doesn't answer has to be closed by hand, and the page says so. Nothing is written by another tab while a restore runs, and the other tabs say what happened.
+- **Depends on:** 24.8
+
+### Story 24.10: Fewer Home buttons
+
+The owner on 2026-12-29, as a follow-up to PR 677: the Home button on many pages is redundant, because the logo in the header leads home.
+
+- **Done when:** Pages with the header have no separate Home link. Links that lead somewhere else, such as from a player's page or a league's pages, stay, and so does a way home where there is no header. The logo is plainly a link home by touch, by keyboard and for a screen reader. Browser tests and help texts no longer speak of the Home link.
+- **Depends on:** PR 677 in master. **Owner:** Improve screens for new users
+
+### Story 24.11: A new home page, and a page for practice
+
+The owner on 2026-12-29, when Practice joined the home page: the buttons should line up with any number of them. They chose one of eight concepts, the version that the group of designers made together.
+
+- **Done when:** Start a League, Exhibition and Practice are in the picture. Below it, one list called "Your clubhouse" leads to leagues, teams, saves and career stats. Nothing moves when an entry fills up; only its small text changes. "Pick up where you left off" shows the last game and the next game of each league. Start a League keeps its words. The Practice page has batting large, and pitching as a slim row that is plainly off, without a button's shape, an arrow or a reaction to the pointer. It works with doubled text, by keyboard and at 320 pixels.
+- **Pull request:** [#677](https://github.com/gumlark/blipit-legends/pull/677), together with 27.14. **Owner:** Improve screens for new users
+
+### Story 24.12: Shorter broadcast settings, and a camera button
+
+The owner on 2026-12-29: the broadcast settings are far too long, worst on phones, and it is hard to find anything in them. They also asked whether cameras belong in a menu of their own.
+
+- **Done when:** A camera button sits on the picture's own bar on every size, with the ways to watch, the cameras and the automatic replays. The gear opens a short list that leads to pages, and each row shows its current value. Every setting of today is still there, a tester finds quality and resolution without help, and focus returns to the row it came from. The owner has seen real screenshots before it is merged.
+- **State:** Built on `claude/shorter-settings-1798562400`, paused for the release. Left: tests of the broadcast package, browser tests in Chrome and Safari's engine, an independent review and the screenshots.
+- **Depends on:** Nothing unfinished. **Owner:** Improve screens for new users
+
+### Story 24.13: Show that a team is being saved
+
+The owner on 2026-12-29, after saving a team on a slow device seemed to do nothing: it needs a window that says it is saving.
+
+- **Done when:** Saving a team, starting a league and starting the next season show a small window while they work. It appears before the slow part starts, and is announced to a screen reader. A second tap can't save twice. A test covers it on a slowed processor.
+- **State:** Started on `claude/saving-window-1798566587`, paused for the release.
+- **Depends on:** Nothing unfinished. **Owner:** Improve screens for new users
+
+### Story 24.14: A crash report you can copy
+
+The owner on 2026-12-29 came back to batting practice on a phone, got the crash screen and asked for a way to get the crash data.
+
+- **Done when:** The crash screen has a report to copy, with the version, page, error, browser and the last steps before it. It holds no names and no IDs and is never sent by itself. It stays on the device for 30 days and is offered on the Contact page after a reload. The screen no longer guesses that saves are damaged, and has no button that erases anything.
+- **State:** Built and reviewed on `claude/crash-report-1798575912`, waits for a batch. The crash itself, a phone that takes the 3D picture away in the background, is fixed in PR 677.
+- **Owner:** Improve screens for new users
+
+## Shipped without a story
+
+Between 2026-12-23 and 2026-12-28 these went live without a story of their own. The [changelog](../../CHANGELOG.md) has the details.
+
+| What                                                                                         | Pull requests           | Release |
+| -------------------------------------------------------------------------------------------- | ----------------------- | ------- |
+| Teams of 26, and a league that needs full rosters                                            | 577                     | 2.0.0   |
+| No import and export of single teams and games                                               | 577                     | 2.0.0   |
+| Only your own team can be managed in a league                                                | 573                     | 2.0.0   |
+| Tag-ups, double plays called as they happen, "Let's go" with the team's name                 | 579                     | 2.0.0   |
+| One seed decides a whole season                                                              | 564                     | 2.0.1   |
+| New home screen, a menu on every page, road jerseys in the team's color                      | 583, 584                | 2.1.0   |
+| Bat, ball, glove, tag and slide contact by physics                                           | 591, 598, 599, 600, 601 | 3.0.0   |
+| Pickoffs, the three-batter rule, fans who reach for balls, league crowds, radio with a field | 618, 619, 621           | 3.1.0   |
+| Larger captions, less motion, 3D resolution, a bunt between pitches                          | 632, 637, 638           | 3.3.0   |
+
 ## Epic 25: A first game and a season players can trust
 
-The [first-run plan](first-run-qa.md) assigns five workstreams. The [QA ledger](league-and-staging-qa.md) separates production and staging, links the active fixes and records what still needs proof. Extend [24.7](#story-247-one-standard-for-windows-and-buttons) for in-app questions.
+See the [3.x review map](3x-review.md) for the earlier staging checklist and the [current handoff](../../docs/legends-3x-handoff.md) for the active order. The [first-run plan](first-run-qa.md) assigns five workstreams. The [QA ledger](league-and-staging-qa.md) separates production and staging, links the active fixes and records what still needs proof. Extend [24.7](#story-247-one-standard-for-windows-and-buttons) for in-app questions.
 
 P1 covers production trust, usability, investigations and regression evidence. A P1 investigation means gather evidence before deciding what to change. P2 designs safe transfer while existing profile recovery remains available. P3 tests new depth with players before a large build.
 
@@ -1883,9 +2635,10 @@ P1 covers production trust, usability, investigations and regression evidence. A
 ### Story 25.5: Measure and protect the first visible TV frame
 
 - **Owner:** Broadcast playback lead
-- **Dependencies:** Extend 15.1 and feed timings to 15.6. Start on shipped WebGL 2. Share the [measurement protocol](first-run-qa.md#first-visible-tv-frame) with #633 and #635.
+- **Dependencies:** Extend 15.1 and feed timings to 15.6. Start on shipped WebGL 2. Share the [measurement protocol](first-run-qa.md#first-visible-tv-frame) with #633.
 - **Done when:** Account for the interval between starting TV and seeing real game pixels. Reproduce or document the limits of the reported wait. Keep useful progress or a usable fallback visible until the first live picture, including during retry. Explain delays without exposing the play's result. Any prewarming needs measured benefit and must preserve Radio's startup, downloads and memory budget.
 - **Tests:** Extend broadcast-watch.spec.ts and broadcast-offline.spec.ts with a delayed first draw, a failed load and return to TV. Attach cold and warm measurements and a timed strip of frames. Check the first visible frame separately from the first pitch. Re-run on each eligible renderer using that team's build.
+- **Classic too:** Measured on 2026-12-29 on `18ceaddd9`, one run each, Chromium as a Pixel 7: from leaving the setup page to the score took 1.8 s, 8.6 s with the processor slowed 6 times, and 16.3 s at 12 times. Find out what takes the time, and add a measurement that shows when it grows. The browser tests now wait up to 20 s ([#649](https://github.com/gumlark/blipit-legends/pull/649)), so they no longer show it.
 
 ### Story 25.6: Keep a pending TV or Radio switch understandable
 
@@ -1980,12 +2733,16 @@ P1 covers production trust, usability, investigations and regression evidence. A
 
 ### Story 25.19: Keep the whole player in view and the glove clear
 
+See [the two Gear views in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
+
 - **Owner:** Editor 3D lead
 - **Dependencies:** Build on 12.2, 12.3 and 21.16. Confine changes to the editor preview.
 - **Done when:** Fit the head and cap in the default Body view at every allowed height. Preserve deliberate zoom. Measure thigh and glove mesh clearance on both sides in Gear. Resolve confirmed penetration and use a natural resting pose. Distinguish silhouette overlap from a mesh collision.
 - **Tests:** Exercise both throwing hands, catcher, first base, infield, outfield and pitcher, at height and build extremes. Inspect front, side and three-quarter views, Home and Road, reset, rotate and resize. Compare skinned geometry as well as pixels.
 
 ### Story 25.20: Inspect leg shape, motion and umpire transitions
+
+See [the Baker and umpire frame in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
 
 - **Owner:** Animation lead
 - **Dependencies:** Extend 12.2 and 12.5 using the [staging TV observations](league-and-staging-qa.md#staging-tv). No renderer fork.
@@ -2015,15 +2772,17 @@ P1 covers production trust, usability, investigations and regression evidence. A
 
 ### Story 25.24: Check the batter’s neckline and jersey silhouette in motion
 
+See [the neckline close-up in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
+
 - **Owner:** Character art and rigging lead
-- **Dependencies:** Share the 25.20 pose sample with the #633 and #635 renderer leads. Start on the current WebGL 2 path.
+- **Dependencies:** Share the 25.20 pose sample with the #633 renderer lead. Start on the current WebGL 2 path.
 - **Done when:** Isolate collar, jersey, undershirt and skin across a whole movement. Separate geometric intrusion, seam gaps, depth or light artifacts and the shirt outline. Assign the fix at the first layer where the defect appears.
 - **Tests:** Compare front, side and rear views before and throughout a bat lift, stance, swing and return. Test both hands, builds, uniform colors and detail changes. Inspect silhouette and seam clearance with neutral lighting, then compare matched frames on each supported renderer.
 
 ### Story 25.25: Explain the picture settings and actual resolution
 
 - **Owner:** Display settings lead
-- **Dependencies:** Use #637 for guidance and #638 for controls and tests. Share the sizing contract with #633 and #635.
+- **Dependencies:** Use #637 for guidance and #638 for controls and tests. Share the sizing contract with #633.
 - **Done when:** Distinguish effects and detail from 3D render scale. Say that 100% uses the selected preset’s starting size, which can differ from native pixels. Show actual drawing width and height and flag automatic reductions and safe limits. Explain how lowering scale trades sharpness for smoother motion.
 - **Tests:** Verify real drawing dimensions at each scale with zoom, DPR changes, resize, pause, fullscreen and automatic reductions. Test accessible labels without live chatter. Confirm game timing, audio, readable detail and input on a desktop and lower-end phone before sign-off.
 
@@ -2078,6 +2837,8 @@ P1 covers production trust, usability, investigations and regression evidence. A
 
 ### Story 25.33: Review leg appearance across the roster
 
+See [the batter and catcher comparison in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
+
 - **Owner:** Character art lead
 - **Dependencies:** Use the same samples as 25.20. Own the static outline and fabric comparison, while animation owns motion.
 - **Done when:** Check the rear silhouette described as two rigid separate legs across roles, body types and stances. Report whether the same appearance is present in matched plain and striped uniforms.
@@ -2098,6 +2859,8 @@ P1 covers production trust, usability, investigations and regression evidence. A
 - **Tests:** Compare multiple players at rest, running and batting. Repeat with different body shapes and identical uniform settings.
 
 ### Story 25.36: Check the apparent missing part of Jensen’s left arm
+
+See [the circled front view in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
 
 - **Owner:** Character rendering lead
 - **Dependencies:** Use the Ultra close-up immediately before Turner’s first pitch in the bottom of the first. Keep this forward-looking shot separate from the crouched look up in 25.31.
@@ -2131,3 +2894,265 @@ P1 covers production trust, usability, investigations and regression evidence. A
 - **Dependencies:** Use [the source and measurement handoff](league-and-staging-qa.md#what-gives-a-limb-its-shape) to support 25.20, 25.24, 25.33 and 25.36.
 - **Done when:** Record which geometry changes with the belly, muscle, leg shaping and joint controls. Distinguish animation bones from physics proxies and visible anatomy. Recommend a change only after matched comparisons.
 - **Tests:** Vary one influence at a time on a frozen skeleton. Compare bent and straight poses, normals, contact, contour and draw cost, then test motion without altering game outcomes.
+
+## Epic 26: Two managers, two phones
+
+The owner on 2026-12-29 asked for "nfc or Bluetooth games against another person", then said "QR codes sounds awesome" and "Take it to a proper planning swarm". Five BMAD roles planned it in two rounds. The owner said yes to the plan and its choices the same day ("Yes let's gooo"): a small server that only introduces two phones, throwing over to first in the first version, three innings with nine as an option, no career stats, and a start with the proof. 26.1 comes right after 18.7. The rest stays for later until it passes.
+
+- **Why a QR code:** Web pages can't link two phones by NFC (Chrome on Android only, and only for tags) or by Bluetooth (not in Safari). A direct WebRTC connection works in all current browsers, and a QR code can start it.
+- **How it works:** Both phones play the game from the same setup and seed, and swap only decisions. The phone that invited keeps one numbered list of them and alone declares that time is up. Both store the list. After each pitch they compare a fingerprint of the game, and on a mismatch the second phone loads the first one's position.
+- **First version:** 26.1 to 26.7. One exhibition game between friends, no accounts, no leagues, no career stats.
+- **Room for later:** Every message names its seat (manager, pitcher or batter) and its pitch, so that playing it yourself (23.1) can use the same connection.
+
+### Story 26.1: Prove that two phones can play the same game
+
+- **Done when:** 100 whole games with physics and with decisions from both managers give the same record in Chrome, Firefox and Safari, and some of them on a real iPhone and a real Android phone. On December 22 that held for 100 games, but before the engine got its physics. `tagArm.ts` and `bodyRig.ts` in the app's `engineAdapter` use `Math.sin` and the like, which can differ between browsers. Two real phones connect over the same Wi-Fi and over the hotspot of each, with one scan and with two. The delay, a locked screen and the way back are measured and written down.
+- **Also part of it (step 3 of the [one-world plan](one-physics-world/architecture.md#steps)):** Rapier's deterministic build, or our own with the same setting (18.40), everywhere in the app, and the engine's own math instead of `Math.sin` and the like in `bodyRig.ts`, `tagArm.ts` and `@gumlark/blipit-physics`. A hash of every event of these games is kept in the repository and changes only together with `ENGINE_VERSION`. From then on, a difference between browsers blocks a release.
+- **If it fails:** Fix the numbers that differ. If that can't be done, one phone runs the game and the other shows it, and this epic is planned again.
+- **Depends on:** 18.7. No iPhone is at hand yet, so Safari's engine on a computer comes first, and the question comes back before release.
+
+### Story 26.2: Two people's seats and one list of decisions
+
+Today the app knows one managed team. `choices.ts` in `engineAdapter` sends the settings of one phone for both teams, and substitutions for either team are accepted from anywhere.
+
+- **Done when:** Both manager's seats can belong to people. Each phone can send only its own team's settings, orders and answers. The numbered list works on a simulated line that delays, repeats, drops and swaps messages, and both games stay the same after every pitch. Only the inviting phone declares a timeout. A question can also say that it has none, because silence never counts as letting a pitch go by (27.12). A player who is on both teams is handled. The first message carries the finished setup, never the ID of a team that the other phone doesn't have. Games against the computer play exactly as before.
+- **Depends on:** 26.1
+
+### Story 26.3: Calls that two managers make at once
+
+With both seats held and nobody answering, 40 games had about 36 questions each, almost all for the team at bat. So these games use the fuller calls of 23.2 and the design of [#609](https://github.com/gumlark/blipit-legends/pull/609).
+
+- **Calls:** At bat: steal or hold, bunt, take, protect or normal, and a pinch hitter. In the field: intentional walk, new pitcher, new fielder. The engine needs orders for the ones that are only answers today.
+- **Done when:** Substitutions and walks show on both phones at once, and the other manager can respond. Then both choose signs at the same moment. A sign is sent sealed and opens only when both are in. There is a clock of about 12 seconds only for a new batter or a moved runner. Other pitches use the sign that was set during play, and Hold gives more time. When time runs out, take or protect stays, but a steal or a bunt never happens by itself. The other side sees only "Choosing" or "Ready". The picture, the announcers, the result card, the play-by-play and the fingerprint give nothing away. An untimed setting, a thumb on a small phone, a screen reader and a switch that hides your own signs are tested. A game lasts three innings, or nine if the players choose that, and suggestions for late innings fit that length.
+- **Order:** Whichever comes first, this or 23.2, builds the calls for both. Not at the same time as #609.
+- **Depends on:** 26.2
+
+### Story 26.4: Throw over to first, for the team in the field
+
+Without it, the fielding manager mostly watches. In 100 three-inning games the computer changed pitchers 0.13 times a game and never walked anybody on purpose.
+
+- **Done when:** The manager in the field can call for a throw to a base with a runner on, by the major league limit of two free ones for each batter. It competes with a steal in a way that neither side can always win, measured over thousands of games. The computer uses it sensibly. Totals stay within the current targets, and earlier saves still open.
+- **Depends on:** 26.3
+
+### Story 26.5: Invite a friend with a QR code
+
+- **Decided on 2026-12-29:** We may run a small server that only introduces the two phones. A paid service for it needs its own yes from the owner.
+- **Done when:** One phone shows a QR code, a short code and a link. The friend opens it with the phone's camera and joins without an account, also without having played before. Someone who uses the installed app can type the code, because links open Safari on an iPhone. Both see the lineups and confirm. The server keeps two encrypted messages for at most ten minutes, deletes them after joining, and learns nothing about the game. A link preview doesn't use up the invitation. Different versions ask for an update before joining. If the phones can't reach each other, the page says so within 15 seconds and what to try. The privacy page covers it.
+- **Depends on:** 26.2
+
+### Story 26.6: Leave, come back and finish
+
+- **Done when:** A lost connection pauses the game on both phones, and it comes back by itself after a locked screen, a call or a reload. After 60 seconds the other person can keep waiting, let the computer manage that team, or save for later. The seat can be taken back between pitches. Nobody loses by leaving. Both phones keep the game and its box score, once each, and it stays out of career stats. Either can pause, speed changes need both, and the next pitch waits until both have shown the play. Each phone has its own view, camera and sound, and only one starts with the announcers on.
+- **Depends on:** 24.8, 26.5
+
+### Story 26.7: Two friends try it, then it is released
+
+- **Done when:** Two people play a whole game on an iPhone and an Android phone without help, in one room. What confused them is fixed and tried again. The help explains it. The question that counts: do both finish, and do they want another game?
+- **Depends on:** 26.3, 26.4, 26.6
+
+### Story 26.8: Join without internet, with two scans
+
+- **Done when:** Two phones that already have BlipIt connect without internet or a server. One shows a code, the other scans it and shows the answer, and the first scans that. It needs a small QR reader of our own, because Safari has none.
+- **Depends on:** 26.7
+
+### Story 26.9: Pitchout and the other calls
+
+- **Done when:** Pitchout, pinch runner and Green light can be called in games with a friend and against the computer. Challenges (17.4, 17.5) and the question about a checked swing (18.29) join when they are built. The balance is measured as in 26.4.
+- **Depends on:** 26.7
+
+### Story 26.10: Play a friend who is somewhere else
+
+- **The owner decides first:** the monthly cost. By older industry figures, 10 to 30% of connections over the internet need a relay server.
+- **Done when:** An invitation works between two homes and on mobile data, and a limit keeps the cost where the owner set it.
+- **Depends on:** 26.7
+
+### Story 26.11: Friend games in stats and leagues
+
+- **Decided on 2026-12-29:** For now these games don't count. This story is for the day the owner wants to change that, or wants friends in one league.
+- **Done when:** Written once that is decided. League games need a rule for who may manage which team, and for cheating: a changed copy of the game could look ahead. Only a server that decides the results (23.14) prevents that.
+- **Depends on:** 26.7
+
+## Epic 27: Play it yourself
+
+You bat and pitch in the big moments, and the computer plays the rest. The player's ratings still decide how well it goes. Your timing and your choices decide the rest. First against the computer, later against a friend on a second phone (Epic 26). Reviewed on 2026-12-29 in two party mode rounds with eight roles. **Order, chosen by the owner on 2026-12-29:** 27.14 comes first and is released as soon as it is ready, then 27.15. After that, 27.1, 27.2 and 27.4 to 27.7 are the small first version in real games: batting only.
+
+**Rules for every story here**
+
+- The engine decides every result, from the time of the tap and the ratings. No table where a good tap is a hit, no hidden help, and nothing that changes the odds because of the score.
+- A slower pitch is only shown slower. The tap is converted back to the engine's time.
+- While the ball is in the air, nothing on screen, in the sound or in the announcers' words gives away the pitch or where it will land.
+- Games that nobody plays by hand stay exactly the same, seed for seed.
+
+### Story 27.1: Show a pitch before its result is known
+
+Today the 3D picture is built from a finished, recorded play. Here the flight has to start while the engine still waits for the swing.
+
+- **Done when:** The picture shows the windup and the flight, the swing starts on the frame after the tap, and the recorded play takes over at contact without a visible jump, at the frame rate of a normal game. The tap means the moment the bat reaches the plate, which is what `at` means in the engine's answer. The data given to the picture has no field for the kind of pitch or its landing spot. Works at 1, 1.5, 2 and 2.5 times the real flight time, slowing the pitcher and batter along with the ball. A scripted answer stands in for a person.
+- **Depends on:** 18.7
+- **Owner:** 3D movement, with the engine
+
+### Story 27.2: Measure real thumbs and real phones
+
+The numbers so far come from a simulated person, with 24 games for each kind. A real person is also steadily late, because of the screen and the touch, and may be less exact when the pitch is slower.
+
+- **Done when:** At least ten people take 60 swings each on their own phone at two speeds, with the playable test page or 27.1. We know how late and how uneven they are, for a cheap Android phone and an iPhone among them. From that: the starting speed, and a ten-tap setup that cancels a phone's usual delay. Only timings are collected, with the person's yes.
+- **Depends on:** Nothing. It can start with the test page.
+- **Owner:** Engine
+
+### Story 27.3: Hitters notice a pitcher who repeats himself
+
+In 24 games of fastballs and other pitches always aimed down the middle, the computer's hitters batted .212 and scored 2.33 runs a game, less than against the computer's own pitchers (.262, 3.75). A person would find that by the third inning.
+
+- **Done when:** Hitters expect a pitch and a place from the last 10 to 15 pitches they saw, weighted by the count and fading with time. Good hitters notice sooner. A right guess gives better timing and aim, a wrong one worse. They only know pitches already thrown, never the choice being made. It works the same against the computer's pitchers, and the major league totals still hold. In 1,000 games each, neither always the middle, always one corner nor two pitches in turn does better than a sensible mix.
+- **Depends on:** 18.7
+- **Owner:** Engine
+- **Note:** It also makes games between two computers better, so it may move up.
+
+### Story 27.4: Bat yourself with one tap
+
+This is "Time it", which the owner chose on 2026-12-29.
+
+You tap as the ball reaches the plate, or let it go by. The hitter's ratings decide where the bat goes. You can guess fastball, breaking ball or changeup before the pitch: a right guess helps and a wrong one costs. A flick steers the hit.
+
+- **Screens:** Phone upright: picture on top, tap area and guesses below. Phone sideways and desktop: the picture fills the screen, controls at the edges. Keyboard: Space swings, arrow keys steer, 1 to 4 guess. The camera is low behind the batter, on the side that leaves the zone free, and mirrored for left-handed hitters. Controls fade while the ball flies. After a swing: one big word and one reason, such as "Early".
+- **For everybody:** left-handed controls, targets of at least 48 pixels, no meaning by color alone, a calm camera, a tap instead of every flick, and a choice without timing, where you say swing or take before the pitch and the hitter times it.
+- **Done when:** All of that works in an exhibition game behind a setting. Taps count from the time of the touch itself. Swiping never reloads or leaves the page. Fed the computer hitters' own timing, this path gives the same totals as today in 2,000 games. With timing errors of 10, 15, 20, 25 and 35 ms, 1,000 games each, results fall evenly, and good hitters beat poor ones at every step. Always guessing fastball isn't better than never guessing.
+- **Depends on:** 27.1, 27.2
+- **Owner:** Screens, with the engine
+
+### Story 27.5: Pause, leave and come back in the middle of an at-bat
+
+- **Done when:** The pitch is saved before it leaves the hand, so a reload brings back the same pitch and never a better one. After a pause, a call or a hidden tab, the pitch starts again from the windup. A second interruption in the same at-bat counts the pitch as let go by. "Let him hit" hands the at-bat to the computer at any time. A game played by hand can be saved, opened and replayed with the same result, in 500 games.
+- **Depends on:** 27.4
+- **Owner:** Leagues, stats and saves
+
+### Story 27.6: Watch, Manage or Play, with key moments
+
+One choice before the game. Play gives you Manager Mode plus the bat in the big moments. The rest plays by itself.
+
+- **Done when:** Six to ten at-bats in a normal game are yours, chosen by how much they can change the game, and not always the same inning. You can turn one down. Getting there takes about five seconds, and a tap skips it: score and runners, the batter with one line from the announcers, then your camera. The first pitch waits for your Ready. There is no cut from the windup to the result. At contact the broadcast takes over and keeps the picture until the play is dead. Announcers are silent from the windup to the result. Substitutions work as in Manager Mode.
+- **Depends on:** 25.1, 27.4, 27.5
+- **Owner:** Screens, with cameras and announcers
+
+### Story 27.7: New players try it, then batting is released
+
+- **Done when:** New players are offered batting practice (27.14) before the first real pitch, with "You can let it go by" said once. Five people who don't know the game play a whole game with key moments without help. They can say why they missed. The help explains it. The question that counts: do they want another at-bat?
+- **Depends on:** 27.6, 27.14
+- **Owner:** Screens
+
+### Story 27.8: Pitch yourself with Draw it
+
+You pick the pitch and draw its line up to the zone. Where the line ends is where you aim, and how well it matches the pitch's shape decides how close it gets, together with the pitcher's control. The owner chose this on 2026-12-29, after trying three ways. Mouse: draw the same way. Keyboard: 1 to 7 pick the pitch, arrow keys aim, hold Space and let go as the dot reaches the zone.
+
+- **Done when:** It works in the three layouts, with the camera behind the pitcher. Only the pitches that this pitcher throws are offered. The last pitches to this hitter are shown. A tired pitcher is easy to see. Key moments include innings on the mound. The computer's hitters never learn from a drawing, only from pitches already thrown. In 1,000 games each, no single habit beats a sensible mix.
+- **Depends on:** 27.3, 27.7, 27.15
+- **Owner:** Screens, with the engine
+
+### Story 27.9: At-bats played by hand in leagues and careers
+
+- **The owner decides first:** what counts. Recommended: wins and stats count in the season, so that box scores add up. At-bats played by hand are marked with their speed, and records and leader lists leave them out unless you ask for them.
+- **Done when:** League games offer Play. The marks survive a backup and an older save still opens. In 200 seasons with an average thumb, playing adds no more than about five wins over managing the same team in 162 games, or the key moments are reduced.
+- **Depends on:** 27.7, and 27.8 before pitching counts
+- **Owner:** Leagues, stats and saves
+
+### Story 27.10: Play every pitch, or one player
+
+- **Done when:** Besides key moments you can choose the whole game, only batting, only pitching, or every at-bat of one player. The choice is remembered. A whole game has a quick way from one pitch to the next.
+- **Depends on:** 27.8
+- **Owner:** Screens
+
+### Story 27.11: See my swing
+
+- **Done when:** After an at-bat you can see bat and ball at the moment you tapped, through the batter's eyes. Only homers, big strikeouts and close plays offer it by themselves, once, for about four seconds, and it can be skipped.
+- **Depends on:** 27.7
+- **Owner:** Cameras
+
+### Story 27.12: Pitch and bat against a friend
+
+- **How delay is kept out:** The pitcher's choice travels during the windup. The batter's phone starts the flight on its own clock and sends back the time of the swing, so a slow connection can't make anybody miss. The pitcher's phone shows the pitch slightly later. If an answer is late, that phone holds before the plate and never guesses a result.
+- **Done when:** Two phones play three innings with 20, 100 and 300 ms of added delay, with spikes and lost messages, and both games stay the same after every pitch. Letting a pitch go by is a message of its own. Silence pauses the game and never becomes a take. The hitter's guess is locked before the pitch is sent. Both see pitches at the same speed, the slower of the two choices. Lineups open at the same moment. The help says plainly that a changed copy of the game could cheat, so there are no rankings.
+- **Depends on:** 26.7, 27.8
+- **Owner:** Two-phone play, with the engine
+
+### Story 27.13: Field and run yourself
+
+The engine already has orders for both. Every game with this either slows down or hands most of it to the computer, so it waits until people ask for it.
+
+- **Done when:** Requirements written, with what players of 27.10 asked for.
+- **Depends on:** 27.10
+- **Owner:** Engine
+
+### Story 27.14: Batting practice
+
+Asked for by the owner on 2026-12-29: a place to get better at batting before it counts. It has a page of its own, so nothing in a real game changes. It also builds the first half of 27.1, a pitch that is shown before its result is known. The owner played several previews that day, and their answers changed the first plan. The newest rules are below; the earlier ones are in [backlog-decisions.md](backlog-decisions.md#batting-practice-2714).
+
+- **What it does:** Choose one of your teams, a batter in 3D, a speed, and a right- or left-handed pitcher. The game picks the pitcher. Tap anywhere, click or press Space as the ball arrives, and flick up or down to steer. Nine levels go up by themselves after good hits, never down by themselves.
+- **Done when:** It works with a finger, a mouse and the keyboard, on a phone upright and sideways and on a desktop. The real engine decides every hit. The picture before a swing is the same whatever follows. The outline of the strike zone stands still. Nobody catches a ball: every hit lands, the camera follows it, a cone marks the place, and the result waits until the ball is down. There is no Swing button unless it is turned on in the pause menu, and it can sit on either side. Nothing is written to stats, saves or leagues.
+- **Pull request:** [#677](https://github.com/gumlark/blipit-legends/pull/677). It goes out without waiting for 27.15.
+- **Owner:** Play it yourself, with movement for the cage and screens for the menu entry
+
+### Story 27.15: Pitching practice
+
+- **What it does:** Choose who pitches, and with or without a hitter in the box, from any team including your own. Draw it, with targets to hit in the zone. After each pitch you see where you aimed, where it went and how close your line was to the pitch's shape. Targets get smaller as you hit them. A lesson of three pitches opens it the first time and can be skipped.
+- **Done when:** Draw it works with a finger and a mouse, and with hold and release on the keyboard, in the same three layouts as 27.14. Only pitches this pitcher throws are offered. Nothing is written to stats, saves or leagues. The setting is the bullpen. Counts, never names, show how much each mode is played, and are listed in `docs/analytics.md`.
+- **Order:** In a pull request of its own after 27.14, which doesn't wait for it. Until then the Practice page shows it as switched off.
+- **Depends on:** 27.14
+- **Owner:** Play it yourself, with movement for the bullpen
+
+### Story 27.16: High scores in practice
+
+Asked for by the owner on 2026-12-29, for later.
+
+- **What it does:** Both practice modes keep a list of best results: the longest hit, the most home runs in a round, and the best round of targets for pitching. Each entry has the player's name and the date.
+- **Done when:** The lists stay on this device and are still there after closing the app. A new best result is shown right after the round. Nothing is written to season or career stats, saves or leagues. The lists can be cleared.
+- **Rounds (agreed by the owner on 2026-12-29):** 10 swings for batting, 10 pitches for pitching. A pitch the batter lets go does not use up a swing, but a batting round ends after 20 pitches in all. A round ends with a short summary and Play again. Practice without an end stays the default, and only rounds count for the lists of rounds. Each difficulty has its own lists.
+- **Depends on:** 27.14, 27.15
+- **Owner:** Play it yourself
+
+### Story 27.17: One player picker for practice and the team editor
+
+Agreed with the owner on 2026-12-29, as a follow-up to PR 677.
+
+- **Done when:** Editing a team's players uses the same picker as batting practice: the player in 3D, arrows to the one before and the next, and the name as a menu. On a computer the player is on the left and the roster on the right. Changes that aren't saved stay when you switch players. The component knows nothing about baseball, so that other games can use it, and there is one copy of it. The owner sees pictures before it is built.
+- **Depends on:** 27.14 in master (PR 677). **Owner:** Improve screens for new users, with Let players customize faces and beards for the Hair and Face tabs
+
+### Story 27.18: A funky home run derby
+
+The owner's idea of 2026-12-29, for later: a home run derby with other things to hit, such as kickballs and bowling balls.
+
+- **What it does:** A round in the batting practice park, where each pitch can be another ball. A kickball floats, a bowling ball hardly moves.
+- **Done when:** Each ball is only a definition and a 3D model (18.39). It flies, bounces and rolls by the same physics as the baseball, and looks and sounds like what it is. Distance and home runs count for the round and for the lists of 27.16, and never in stats, saves or leagues.
+- **Depends on:** 18.39, 18.41, 27.14, 27.16. **Owner:** Play it yourself, with Switch to the new engine for the balls
+
+### Story 27.19: No cuts between practice pitches, and a basket of balls
+
+The owner on 2026-12-29, on a preview of batting practice: the scene jumps between two pitches, and the pitcher's next ball should come from somewhere.
+
+- **Done when:** Pitcher, batter and camera go from one pitch to the next in one movement, right- and left-handed, also when you tap to skip ahead, with the bat in the hands all the time. The pitcher takes each ball from a basket beside him. The balls lie, shift and roll like real ones, there is one fewer after each pitch, and when it is empty the catcher throws him more. The line of your swipe shows only for a touch that really swung, and ends when the swing is decided. If the phone takes the picture away in the background, practice comes back paused, with level and hits kept. The wait between pitches doesn't get noticeably longer, and the timing of a swing stays the same.
+- **Pull request:** [#688](https://github.com/gumlark/blipit-legends/pull/688), one commit for each change.
+- **Depends on:** 27.14. **Owner:** Plan live pitching and swinging
+
+### Story 27.20: Swipe up or down for an uppercut or a chop
+
+The owner on 2026-12-29 asked whether the length and direction of a swipe change power and angle, because the player always looks as if he swings the same way. They want the swipe to affect everything about the swing, and to end at the crack of the bat. They approved the design the same day, in steps: up and down first. Left and right (27.21) and hard swings (27.22) follow with the bat as a jointed body.
+
+- **Design:** The plan is in [#689](https://github.com/gumlark/blipit-legends/pull/689), folder `swipe-swing` beside this file. Its `stories.md` has the full list of eleven points, its `test-plan.md` the limits.
+- **Done when:** All eleven points hold. In short: the touch alone sets the timing. A move of less than 14 px is a tap, and a tap is today's swing. A longer swipe up or down makes the swing steeper or flatter, up to the limits. The hitter finishes high, level or low as asked, on a hit, a foul and a miss, right- and left-handed. Bat and ball are in the picture where the engine recorded them. The words say what you asked for and what came of it, and never claim that the ball obeyed when it didn't. The arrow keys and "My usual swing" give the same swings, and the swipe can be turned off. A swipe to the side counts only by its height, and nothing on screen promises more. A game without a shape gives the same events as before.
+- **After it:** The owner's phone sets the sizes of the swipes before more is added.
+- **Depends on:** 27.14, 27.19. **Owner:** Plan live pitching and swinging
+
+### Story 27.21: Swipe left or right to aim
+
+The second step of the swings shaped by a swipe. The owner decided on 2026-12-29 that it waits for the jointed bat.
+
+- **Done when:** The seven points in `swipe-swing/stories.md` ([#689](https://github.com/gumlark/blipit-legends/pull/689)) hold. In short: a swipe to the right sends more balls to the right of the screen, for right- and left-handed hitters. A swipe only to the side doesn't change how high the ball goes, within the limit. Height and side both count in a diagonal, and a swipe that is almost straight up doesn't aim. Android's back gesture never closes practice. Hips and chest show the side, the words name the side the ball went to, and the arrow keys do the same.
+- **Before building:** The amounts are measured again with the jointed bat.
+- **Depends on:** 27.20, 18.37, and a yes in 18.48. If 18.48 ends with a no, the owner decides again. **Owner:** Plan live pitching and swinging
+
+### Story 27.22: Swipe big to swing hard
+
+The third step of the swings shaped by a swipe. The owner decided on 2026-12-29 that it waits for the jointed bat.
+
+- **Done when:** The six points in `swipe-swing/stories.md` ([#689](https://github.com/gumlark/blipit-legends/pull/689)) hold. In short: a big, quick swipe swings harder by its length, up to a limit, and a long but slow one doesn't. The ball leaves faster when he gets it, and he gets it cleanly less often. The timing is as forgiving as before. The body shows it, on a miss too. Shift does the same as the swipe.
+- **Practice only:** Real games don't get it until always swinging hard stops paying off. In the first measurements it still paid a little too well at level 9.
+- **Depends on:** 27.20, 27.21, 18.37, and a yes in 18.48. If 18.48 ends with a no, the owner decides again. **Owner:** Plan live pitching and swinging

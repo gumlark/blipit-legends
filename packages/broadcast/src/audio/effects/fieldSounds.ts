@@ -3,6 +3,7 @@ import type { SoundId } from "@blipit/scene3d/timeline/types";
 import { createNoise } from "../variety";
 import type { Mode } from "./dsp";
 import { addModes, addNoise, finish, silence } from "./dsp";
+import { air, effort } from "./pitchSounds";
 
 type Recipe = (rate: number, noise: () => number) => Float32Array;
 
@@ -117,6 +118,21 @@ const RECIPES: Record<SoundId, Recipe> = {
     addModes(out, rate, { at: 0, modes: vary(HANDLE, noise).slice(1), gain: 0.5 });
     return finish(out, rate, 0.5);
   },
+  /** Only air. It is loudest as the barrel comes round, a moment after the bat starts. */
+  bat_miss: (rate, noise) => {
+    const out = silence(0.32, rate);
+    const swish = { at: 0, attack: 0.07, decay: 0.16 };
+    addNoise(out, rate, noise, { ...swish, low: 250, high: 1100, gain: 0.8 });
+    addNoise(out, rate, noise, {
+      ...swish,
+      at: 0.02,
+      attack: 0.05,
+      low: 900,
+      high: 3200,
+      gain: 0.5,
+    });
+    return finish(out, rate, 0.6);
+  },
   glove_pop: (rate, noise) => {
     const out = silence(0.3, rate);
     addNoise(out, rate, noise, {
@@ -168,6 +184,14 @@ const RECIPES: Record<SoundId, Recipe> = {
       high: 260,
       gain: 0.7,
     });
+    return finish(out, rate, 0.5);
+  },
+  /** Loose netting that gives way and swallows the ball: a soft thump, and nothing that rings. */
+  net: (rate, noise) => {
+    const out = silence(0.4, rate);
+    addNoise(out, rate, noise, { at: 0, attack: 0.008, decay: 0.14, low: 70, high: 380, gain: 1 });
+    const cloth = { at: 0.01, attack: 0.03, decay: 0.22 + noise() * 0.06 };
+    addNoise(out, rate, noise, { ...cloth, low: 300, high: 1400, gain: 0.35 });
     return finish(out, rate, 0.5);
   },
   backstop: (rate, noise) => {
@@ -228,6 +252,8 @@ const RECIPES: Record<SoundId, Recipe> = {
     });
     return finish(out, rate, 0.45);
   },
+  pitch_effort: effort,
+  pitch_hiss: air,
 };
 
 export const TAKES = 4;

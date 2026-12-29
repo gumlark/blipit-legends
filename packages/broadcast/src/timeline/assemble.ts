@@ -12,7 +12,7 @@ import { getMotionExit, getMotionInfo, slideSeconds, turnSeconds } from "@blipit
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole, Pacing, ShotKind } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, Fieldwork, Pacing, ShotKind } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 
 import { type ActorDraft, runKeepsFacing } from "./actorDraft";
@@ -27,6 +27,7 @@ import {
   wayOff,
   wayOut,
 } from "./dugoutWay";
+import { workBefore } from "./groundsCrew";
 import { keepApart, spotAt } from "./keepApart";
 import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -82,6 +83,8 @@ export interface Assembly {
   after?: ShotKind;
   /** The booth may still be telling about a change. */
   announced?: boolean;
+  /** What the grounds crew does meanwhile. */
+  fieldwork?: Fieldwork | null;
 }
 
 const kindOf = (state: State, stage: Stage | null, batterId: string | null): PreKind => {
@@ -235,11 +238,23 @@ const backToPost = (from: GroundPoint, to: GroundPoint, seconds: number): Ground
   return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
 };
 
+/** Where the plate umpire waits until the boxes are chalked. */
+const ASIDE: GroundPoint = [-2, 4.6];
+
 /** The crew, on the way back to their posts from wherever the last play took them. */
 export const addUmpires = (
   draft: ScriptDraft,
   stage: Stage | null,
-  { ready, edits }: { ready: number; edits: boolean },
+  {
+    ready,
+    edits,
+    boxed,
+  }: {
+    ready: number;
+    edits: boolean;
+    /** Before a game: when the catcher's box, where the plate umpire will stand, is chalked. */
+    boxed?: number;
+  },
 ): void => {
   const posts = [
     ["ump_plate", "plate"],
@@ -253,6 +268,7 @@ export const addUmpires = (
     const yaw = plate ? Math.PI : yawToward(at, [0, -14]);
     const was = stage?.umpires?.find((umpire) => umpire.role === role);
     const start = 0.3;
+    const waits = plate && boxed !== undefined && boxed > 0;
     const away = was ? distance(was.at, at) : 0;
     // Where nothing hides it they walk on after a short scene, and the next one takes over.
     const deadline = Math.max(start + 0.1, ready - 0.6, edits ? 0 : start + away / AMBLE);
@@ -261,13 +277,21 @@ export const addUmpires = (
       team: null,
       // Saves from before games had umpires don't say who they are.
       playerId: draft.state.umpires?.[post].id ?? role,
-      at: was ? (edits ? backToPost(was.at, at, deadline - start) : was.at) : at,
+      at: waits ? ASIDE : was ? (edits ? backToPost(was.at, at, deadline - start) : was.at) : at,
       yaw: was?.yaw ?? yaw,
       side: "R",
       equipment: { glove: "none", head: plate ? "mask" : "cap" },
       idle: "stand",
     });
     if (was) bring(actor, { at, yaw }, { start, deadline });
+    // They stay off the dirt behind the plate while somebody works on it.
+    else if (waits)
+      actor.go({
+        t0: Math.max(start, boxed + 1),
+        t1: Math.max(start, boxed + 1) + 2.6,
+        via: [at],
+        yaw,
+      });
   }
 };
 
@@ -917,7 +941,14 @@ export const assemble = (
   const posts = new Map(cast.map((member) => [member.role, member]));
   const occupied = state.baseLayout.some(Boolean);
   const crossing = coachCrosses(state.atBat, { ready, edits });
-  return { kind, ready, ...seen, ...warmUp(draft, { ready, posts, occupied, crossing, vary }) };
+  const fieldwork = kind === "first_pitch" ? null : workBefore(state, { ready, pacing });
+  return {
+    kind,
+    ready,
+    fieldwork,
+    ...seen,
+    ...warmUp(draft, { ready, posts, occupied, crossing, vary }),
+  };
 };
 
 /** Seconds before an unhurried throw at which the thrower stops. */

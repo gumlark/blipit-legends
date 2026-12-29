@@ -3,7 +3,7 @@ import * as React from "react";
 import ManageTeamsScreen from "@feat/customTeams/pages/ManageTeamsScreen";
 import AppLoadingFallback from "@feat/gameplay/components/AppLoadingFallback";
 import AppShell from "@feat/gameplay/components/AppShell";
-import HomeScreen from "@feat/gameplay/components/HomeScreen";
+import HomeScreen, { type HomeProgress } from "@feat/gameplay/components/HomeScreen";
 import RootLayout from "@feat/gameplay/components/RootLayout";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import { checkOpenedSeason } from "@feat/league/utils/checkSeason";
@@ -11,7 +11,7 @@ import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
 import { countFinishedLeagueGames } from "@feat/leagues/utils/finishEngineGame";
-import { type HomeLeagues, loadHomeLeagues } from "@feat/leagues/utils/homeLeagues";
+import { loadHomeLeagues } from "@feat/leagues/utils/homeLeagues";
 import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
@@ -29,6 +29,8 @@ import type { AppShellOutletContext } from "@storage/types";
 
 const CareerStatsPage = React.lazy(() => import("@feat/careerStats/pages/CareerStatsPage"));
 const ContactPage = React.lazy(() => import("@feat/contact/pages/ContactPage"));
+const PracticePage = React.lazy(() => import("@feat/practice/pages/PracticePage"));
+const BattingPracticePage = React.lazy(() => import("@feat/practice/pages/BattingPracticePage"));
 const ExhibitionSetupPage = React.lazy(() => import("@feat/exhibition/pages/ExhibitionSetupPage"));
 const GamePage = React.lazy(() => import("@feat/gameplay/pages/GamePage"));
 const CreditsPage = React.lazy(() => import("@feat/help/pages/CreditsPage"));
@@ -53,8 +55,30 @@ function LazyRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** What home showed last, so that coming back doesn't start with an empty card. */
-let shownLeagues: HomeLeagues | undefined;
+/** What home showed last, so that coming back doesn't start with an empty page. */
+let shownLeagues: HomeProgress | undefined;
+
+/** Everything on the home page that depends on what was played. */
+const loadHome = async (): Promise<Required<HomeProgress>> => {
+  // One that can't be read doesn't take the other away.
+  const [leagues, exhibitions] = await Promise.all([
+    getDb()
+      .then(loadHomeLeagues)
+      .catch((err: unknown) => {
+        appLog.warn("[home] could not read the leagues:", err);
+        // Both ways on stay open.
+        return { inPlay: 0, hasPastSeasons: true, unfinished: [] };
+      }),
+    import("@feat/gameplay/utils/unfinishedExhibitions")
+      .then(({ loadUnfinishedExhibitions }) => loadUnfinishedExhibitions())
+      .catch((err: unknown) => {
+        appLog.warn("[home] could not read the saved games:", err);
+        return [];
+      }),
+  ]);
+  const unfinished = [...leagues.unfinished, ...exhibitions];
+  return { ...leagues, unfinished, hadUnfinished: unfinished.length > 0 };
+};
 
 /** Route element for `/` — reads navigation callbacks from AppShell outlet context. */
 function HomeRoute() {
@@ -64,18 +88,15 @@ function HomeRoute() {
   const [leagues, setLeagues] = React.useState(shownLeagues);
 
   React.useEffect(() => {
-    getDb()
-      .then(loadHomeLeagues)
-      .then((found) => {
-        // Don't show a stale score, or a game just completed, on a later visit.
-        shownLeagues = { inPlay: found.inPlay, hasPastSeasons: found.hasPastSeasons };
-        setLeagues(found);
-      })
-      .catch((err: unknown) => {
-        appLog.warn("[home] could not read the leagues:", err);
-        // Both ways on stay open.
-        setLeagues({ inPlay: [], hasPastSeasons: true });
-      });
+    let isGone = false;
+    void loadHome().then((found) => {
+      // Don't show a stale score, or a game just completed, on a later visit.
+      shownLeagues = { ...found, unfinished: undefined };
+      if (!isGone) setLeagues(found);
+    });
+    return () => {
+      isGone = true;
+    };
   }, []);
 
   return (
@@ -83,9 +104,10 @@ function HomeRoute() {
       onNewGame={ctx.onNewGame}
       onLoadSaves={ctx.onLoadSaves}
       onManageTeams={ctx.onManageTeams}
+      onPractice={() => navigate("/practice")}
       onResumeLeagueGame={(id) => navigate(leagueGamePath(id))}
       onLoadSave={ctx.onLoadSave}
-      onResumeCurrent={ctx.hasActiveSession ? ctx.onResumeCurrent : undefined}
+      onResumeCurrent={ctx.onResumeCurrent}
       onHelp={ctx.onHelp}
       onContact={ctx.onContact}
       onCredits={() => navigate("/credits")}
@@ -257,6 +279,22 @@ export const router = createBrowserRouter([
             element: (
               <LazyRoute>
                 <ExhibitionSetupPage />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "practice",
+            element: (
+              <LazyRoute>
+                <PracticePage />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "practice/batting",
+            element: (
+              <LazyRoute>
+                <BattingPracticePage />
               </LazyRoute>
             ),
           },

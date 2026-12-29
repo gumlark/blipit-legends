@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import { MOUND_HEIGHT, RUBBER_DISTANCE } from "../../field/geometry";
+import { FRESH_GROUND } from "../../field/groundCare";
 import { FIELD_LOGO, fieldLogoPoint } from "../../field/logos";
 import { designFor } from "./design";
 import { createGround } from "./ground";
@@ -127,5 +128,65 @@ describe("the logos painted on the grass", () => {
     expect(GROUND_DECLARATIONS).toMatch(/vec4 logo = logoAt\(p, /);
     expect(GROUND_DECLARATIONS).toMatch(/grass = mix\(grass, logo\.rgb /);
     dispose();
+  });
+});
+
+describe("the grounds crew's work on the dirt", () => {
+  it("reaches the field and the mound at once, and never the bullpens", () => {
+    const pictures = { grass: new Texture(), clay: new Texture(), logos: new Texture() };
+    const ground = createGround(new Texture(), pictures, designFor("x", home), false);
+    const uniforms = ground.group.children.map((mesh) => {
+      const { vertexShader, fragmentShader } = ShaderLib.standard;
+      const shader = { vertexShader, fragmentShader, uniforms: {} as Record<string, unknown> };
+      const material = (mesh as Mesh).material as MeshStandardMaterial;
+      material.onBeforeCompile(shader as never, null as never);
+      return shader.uniforms as Record<string, { value: { toArray(): number[] } } | undefined>;
+    });
+    ground.tend({
+      ...FRESH_GROUND,
+      worn: 0.5,
+      lanes: { before: 0.75, after: 0.25 },
+      reach: 1,
+      wet: [0.125, 0.375],
+      chalkedFrom: 12,
+      laneFrom: 14,
+      boxes: [2, 0],
+    });
+    for (const { careWorn, careWater, careBoxes } of uniforms.slice(0, 2)) {
+      expect(careWorn!.value.toArray()).toEqual([0.5, 0.75, 0.25, 1]);
+      expect(careWater!.value.toArray()).toEqual([0.125, 0.375, 12]);
+      expect(careBoxes!.value.toArray()).toEqual([2, 0, 14]);
+    }
+    for (const { careWorn } of uniforms.slice(2)) expect(careWorn).toBeUndefined();
+    ground.dispose();
+  });
+});
+
+describe("rain on the ground", () => {
+  it("wets the field, the mound and both bullpens at once, never more than soaked", () => {
+    const pictures = { grass: new Texture(), clay: new Texture(), logos: new Texture() };
+    const ground = createGround(new Texture(), pictures, designFor("x", home), false);
+    const wet = ground.group.children.flatMap((mesh) => {
+      const { vertexShader, fragmentShader } = ShaderLib.standard;
+      const shader = { vertexShader, fragmentShader, uniforms: {} as Record<string, unknown> };
+      const material = (mesh as Mesh).material as MeshStandardMaterial;
+      material.onBeforeCompile(shader as never, null as never);
+      return "wetness" in shader.uniforms ? [shader.uniforms.wetness as { value: number }] : [];
+    });
+    const all = (value: number) => wet.map(() => ({ value }));
+    expect(wet).toHaveLength(4);
+    expect(wet).toEqual(all(0));
+    ground.soak(0.5);
+    expect(wet).toEqual(all(0.5));
+    ground.soak(3);
+    expect(wet).toEqual(all(1));
+    ground.soak(0);
+    expect(wet).toEqual(all(0));
+    ground.dispose();
+  });
+
+  it("does not darken dirt twice that the crew has watered as well", () => {
+    expect(GROUND_DECLARATIONS).toContain("damp = max(damp, soaked);");
+    expect(GROUND_DECLARATIONS.match(/clay \*= mix\(vec3\(1\.0\), [^;]*damp\)/g)).toHaveLength(1);
   });
 });

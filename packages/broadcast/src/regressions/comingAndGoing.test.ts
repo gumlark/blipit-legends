@@ -47,8 +47,10 @@ const compare = (before: Everybody, after: Everybody): Oddity[] =>
   [...new Set([...before.keys(), ...after.keys()])].flatMap((who): Oddity[] => {
     const [a, b] = [before.get(who), after.get(who)];
     const { track } = (b ?? a)!;
+    // The grounds crew has no team, and uses the steps of both dugouts.
+    const sides = track.team !== null ? [track.team] : track.equipment.tool ? [0, 1] : [];
     const unseen = ({ at: [x, z] }: Seen): boolean =>
-      track.team !== null && isBelow([x, z], track.team);
+      sides.some((side) => isBelow([x, z], side as 0 | 1));
     if (a && b) {
       if (unseen(a) && unseen(b)) return [];
       const still = distance(a.at, b.at) < JUMP || distance(drawnAt(a), drawnAt(b)) < JUMP;

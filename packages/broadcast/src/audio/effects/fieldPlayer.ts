@@ -3,12 +3,17 @@ import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import type { Sounding } from "../sounding";
 import type { Stage } from "../stage";
+import type { Lasting } from "../types";
 import { renderFieldSound, SOUND_IDS, TAKES } from "./fieldSounds";
+import { startIncoming } from "./incoming";
 
 /** Bat, glove, wall and dirt, synthesized once per take and reused. */
 export interface FieldPlayer {
-  play(sound: SoundId, at: Vec3 | null, gain: number): void;
+  play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): Lasting | null;
 }
+
+/** How much slower or faster the air goes round for the next pitch, so that no two are the same. */
+const AIR_SPEEDS = [1, 1.05, 0.96, 1.02];
 
 export const createFieldPlayer = (
   ctx: BaseAudioContext,
@@ -32,13 +37,20 @@ export const createFieldPlayer = (
   SOUND_IDS.forEach((sound) => take(sound, 0));
 
   return {
-    play: (sound, at, gain) => {
+    play: (sound, at, gain, lasts) => {
       const count = counts.get(sound) ?? 0;
       counts.set(sound, count + 1);
       const source = ctx.createBufferSource();
-      source.buffer = take(sound, count % TAKES);
       const { node, seconds } = stage.place(at);
-      sounding.start(source, { gain, destination: node, when: ctx.currentTime + seconds });
+      const out = { gain, destination: node, when: ctx.currentTime + seconds };
+      if (sound === "pitch_hiss") {
+        source.buffer = take(sound, 0);
+        source.playbackRate.value = AIR_SPEEDS[count % AIR_SPEEDS.length]!;
+        return startIncoming(ctx, { ...out, air: source, sounding, seconds: lasts });
+      }
+      source.buffer = take(sound, count % TAKES);
+      sounding.start(source, out);
+      return null;
     },
   };
 };
