@@ -28,8 +28,17 @@ import { Shirts } from "./shirts";
 interface Entry {
   character: Character;
   usedAt: number;
-  /** How far away he was in the picture before, if his hair hung still in it. */
+  hair: Hanging;
+}
+
+/** Two cameras may ask for somebody at one moment. If he is close to either, his hair swings. */
+interface Hanging {
+  /** The moment that this is about, and the last one at which it swung. */
+  at: number;
+  swung: number;
+  /** How far away he was when his hair hung still, or null if it swung: now, and a moment ago. */
   still: number | null;
+  before: number | null;
 }
 
 /** Enough for both sides, runners, umpires and a reliever, with headgear variants kept warm. */
@@ -122,7 +131,8 @@ export class ActorPool {
     if (!entry) {
       // New people count as just used: otherwise the first to go would be whoever was built last.
       const character = this.library.create(this.specFor(track, script));
-      entry = { character, usedAt: this.frameNumber, still: Infinity };
+      const hair = { at: NaN, swung: NaN, still: Infinity, before: Infinity };
+      entry = { character, usedAt: this.frameNumber, hair };
       entry.character.object.name = `actor:${key}`;
       this.root.add(entry.character.object);
       this.entries.set(key, entry);
@@ -234,7 +244,7 @@ export class ActorPool {
     camera: PerspectiveCamera,
     smaller: number,
   ): number {
-    const { character, still } = entry;
+    const { character, hair } = entry;
     const { object } = character;
     // Posing a body is the costly part, so nobody far outside the picture gets that far.
     const [near, far] = sampleRoot(track, time).at;
@@ -260,12 +270,16 @@ export class ActorPool {
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
-    if (distance < HAIR_WITHIN * (still === null ? STICKINESS : 1)) {
-      character.swing?.(carry, still !== null && still < distance * NO_CUT);
-      entry.still = null;
-    } else {
+    if (hair.at !== time) [hair.at, hair.before] = [time, hair.still];
+    const { before } = hair;
+    if (distance < HAIR_WITHIN * (before === null ? STICKINESS : 1)) {
+      const hung = before !== null && hair.swung !== time;
+      character.swing?.(carry, hung && before < distance * NO_CUT);
+      hair.swung = time;
+      hair.still = null;
+    } else if (hair.swung !== time) {
       character.hangHair?.(carry);
-      entry.still = distance;
+      hair.still = distance;
     }
     character.setBall?.(track.throws === "R" ? "r" : "l", onBall, grip);
     return distance;
