@@ -72,8 +72,8 @@ export interface ReachConstraint {
   target: Vec3 | null;
   /** Seconds of ease on either side. */
   ease: number;
-  /** Which way the ball comes from, for a glove that opens to it: a direction in the ballpark. */
-  from?: Vec3;
+  /** Radians the forearm turns meanwhile, for a glove that opens to the ball. */
+  opens?: number;
   /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
   like?: "high_five" | "handshake";
 }

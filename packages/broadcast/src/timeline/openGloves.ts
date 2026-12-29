@@ -1,6 +1,8 @@
+import { turnToOpen } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { sub } from "@blipit/scene3d/motion/vec";
+import { axisAngle, rotate, sub } from "@blipit/scene3d/motion/vec";
 import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import { sampleActor } from "@blipit/scene3d/timeline/sampling";
 
 import type { ScriptDraft } from "./scriptDraft";
 
@@ -21,6 +23,9 @@ export const openGloves = (draft: ScriptDraft): void => {
       );
       if (comes?.kind !== "flight") continue;
       const before = Math.max(comes.t0, comes.t1 - COMING);
-      reach.from = sub(flightPosition(comes, before), flightPosition(comes, comes.t1));
+      const from = sub(flightPosition(comes, before), flightPosition(comes, comes.t1));
+      const { pose, root } = sampleActor(track, reach.t);
+      const local = rotate(axisAngle([0, 1, 0], -root.yaw), from);
+      reach.opens = turnToOpen(pose, local, track.throws);
     }
 };

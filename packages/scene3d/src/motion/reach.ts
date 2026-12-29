@@ -221,33 +221,51 @@ export const applyReach = (
   return leanInto(withHand(pose, side, { ...eased, wrist }), side, { limit });
 };
 
+/** What a degree of turning is worth: the long way round only pays when it brings a lot more. */
+const TURN_COSTS = 0.4;
+
+/** Radians that a forearm turned by `turn` still has from here to `by`, within what an arm does. */
+const withinArm = (turn: number, by: number): number => {
+  const most = Math.max(FOREARM_TURNS, Math.abs(turn));
+  return clamp(turn + by, -most, most) - turn;
+};
+
 /**
- * Turns the forearm until the pocket of the glove looks toward where the ball comes from, as far as
- * a forearm goes. The ball stays where it is in the glove.
+ * Radians by which the forearm has to turn for the pocket of the glove to look toward where the ball
+ * comes from, as far as a forearm goes. Work it out once, for the moment of the catch: which way
+ * round is shorter can change from one picture to the next.
  */
-export const openTo = (
-  pose: BodyPose,
-  toward: Vec3,
-  weight: number,
-  throws: "L" | "R" = "R",
-): BodyPose => {
+export const turnToOpen = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R"): number => {
   const side: Side = throws === "R" ? "l" : "r";
-  const { wrist, dir, palm } = handOf(pose, side);
+  const { dir, palm } = handOf(pose, side);
   const wanted = reject(normalize(toward), dir);
   // With the fingers at the ball, no turn of the forearm shows it the pocket.
-  const share = clamp((length(wanted) - 0.2) / 0.3, 0, 1) * clamp(weight, 0, 1);
-  if (share <= 0) return pose;
+  const share = clamp((length(wanted) - 0.2) / 0.3, 0, 1);
+  if (share <= 0) return 0;
   const facing = normalize(wanted);
   const { turn } = wristOf(pose, side);
   const needed = Math.atan2(dot(cross(palm, facing), dir), dot(palm, facing));
-  const most = Math.max(FOREARM_TURNS, Math.abs(turn));
-  // The other way round when this way is farther than an arm turns.
   const other = needed - Math.sign(needed) * 2 * Math.PI;
-  const short = (by: number): number => Math.abs(by - (clamp(turn + by, -most, most) - turn));
-  const by = short(other) < short(needed) ? other : needed;
-  const twist = axisAngle(dir, (clamp(turn + by, -most, most) - turn) * share);
+  const [near, far] = [needed, other].map((by) => {
+    const goes = withinArm(turn, by);
+    return { goes, cost: Math.abs(by - goes) + TURN_COSTS * Math.abs(goes) };
+  });
+  return share * (far.cost < near.cost ? far.goes : near.goes);
+};
+
+/** Turns the forearm of the glove by that much. The ball stays where it is in the glove. */
+export const openBy = (
+  pose: BodyPose,
+  turned: number,
+  weight: number,
+  throws: "L" | "R" = "R",
+): BodyPose => {
+  if (weight <= 0 || !turned) return pose;
+  const side: Side = throws === "R" ? "l" : "r";
+  const { wrist, dir, palm } = handOf(pose, side);
+  const twist = axisAngle(dir, turned * clamp(weight, 0, 1));
   const held = handPoint(side, { wrist, dir, palm }, GLOVE_POCKET);
-  const turned = { wrist, dir, palm: rotate(twist, palm) };
-  const moved = sub(held, handPoint(side, turned, GLOVE_POCKET));
-  return withHand(pose, side, { ...turned, wrist: add(wrist, moved) });
+  const hand = { wrist, dir, palm: rotate(twist, palm) };
+  const moved = sub(held, handPoint(side, hand, GLOVE_POCKET));
+  return withHand(pose, side, { ...hand, wrist: add(wrist, moved) });
 };
