@@ -46,12 +46,16 @@ const plan = (actor: ActorDraft, from: number, count: number): Walk => {
     [x[k], z[k]] = sampleRoot(track, t).at;
     seen[k] = visible[0] <= t && t < visible[1] ? 1 : 0;
     const walk = walks.find((s) => s.t0 <= t && t <= s.t1);
-    let ease = walk ? Math.min(t - walk.t0, walk.t1 - t) : 0;
+    // Before and after these moments nobody is led anywhere, so it begins and ends at nothing.
+    let ease = walk ? Math.min(t - walk.t0, walk.t1 - t, k * STEP, (count - 2 - k) * STEP) : 0;
     for (const reach of reaches) ease = Math.min(ease, Math.abs(reach.t - t) - reach.ease);
     free[k] = Math.max(0, Math.min(1, ease / EASE));
   }
   return { actor, x, z, free, seen, dx: numbers(), dz: numbers() };
 };
+
+/** Metres from a place in the dugout within which somebody has that place. */
+const OWN_PLACE = 0.5;
 
 /** Somebody on their feet in the dugout, whom the bench gets later on. */
 const standing = (at: GroundPoint, count: number): Walk => {
@@ -69,8 +73,11 @@ const standing = (at: GroundPoint, count: number): Walk => {
 
 /** Metres before and after somebody over which the way leads round them. */
 const SWERVES = 2;
-/** Metres two people move past each other from one moment to the next before one goes round. */
-const PASSING = 0.1;
+/**
+ * Metres two people move past each other from one moment to the next before one begins to go round,
+ * and at which he does so altogether. People who stroll along together only keep their distance.
+ */
+const PASSING = [0.12, 0.2] as const;
 
 /** Two people near each other at one moment. */
 interface Close {
@@ -102,17 +109,23 @@ const part = ({ a, b, k }: Close): void => {
   const wayX = (offX(next) - offX(before)) / (next - before);
   const wayZ = (offZ(next) - offZ(before)) / (next - before);
   const way = Math.sqrt(wayX * wayX + wayZ * wayZ);
-  if (way < PASSING) return;
+  const [begins, whole] = PASSING;
+  if (way <= begins) return;
   // Round to one side, begun in time: only held back before and pushed on after, he would still
   // go right through.
   const along = Math.abs(x * wayX + z * wayZ) / way;
   const aside = (x * wayZ - z * wayX) / way;
   const need = ROOM * Math.min(1, 1.5 * (1 - along / SWERVES)) - Math.abs(aside);
-  if (need > 0) shift(aside < 0 ? -wayZ : wayZ, aside < 0 ? wayX : -wayX, need);
+  if (need > 0)
+    shift(
+      aside < 0 ? -wayZ : wayZ,
+      aside < 0 ? wayX : -wayX,
+      need * Math.min(1, (way - begins) / (whole - begins)),
+    );
 };
 
-/** Metres to the side and toward home that add up to this just behind the dugout rail. */
-const RAIL = 23.7;
+/** Metres to the side and toward home that add up to this just before and behind the dugout rail. */
+const RAIL = { before: 23.4, middle: 23.64, behind: 23.95 };
 
 /** Nobody jumps sideways: each step aside is shared with the moments round it. */
 const calm = ({ x: atX, z: atZ, dx, dz, free }: Walk): void => {
@@ -131,12 +144,15 @@ const calm = ({ x: atX, z: atZ, dx, dz, free }: Walk): void => {
     const keep = metres > most ? most / metres : 1;
     dx[k] = Math.abs(x * keep) < TINY ? 0 : x * keep;
     dz[k] = Math.abs(z * keep) < TINY ? 0 : z * keep;
-    // Whoever walks through the dugout is not pushed over its rail.
-    const behind = Math.abs(atX[k]) + atZ[k] - RAIL;
-    const over = -Math.sign(atX[k]) * dx[k] - dz[k] - behind;
-    if (behind < 0 || over <= 0) continue;
-    dx[k] += (Math.sign(atX[k]) * over) / 2;
-    dz[k] += over / 2;
+    // Nobody is pushed over the dugout rail, neither out nor in.
+    const planned = Math.abs(atX[k]) + atZ[k];
+    const outward = Math.sign(atX[k]) * dx[k] + dz[k];
+    const back =
+      planned > RAIL.middle
+        ? Math.max(0, Math.min(planned, RAIL.behind) - planned - outward)
+        : Math.min(0, Math.max(planned, RAIL.before) - planned - outward);
+    dx[k] += (Math.sign(atX[k]) * back) / 2;
+    dz[k] += back / 2;
   }
 };
 
@@ -155,6 +171,8 @@ const closeCalls = (walks: readonly Walk[], count: number): Close[] => {
   return close;
 };
 
+/** Radians a second somebody turns at most while walking round others. */
+const TURNS = 5;
 /** Times a way is evened out. */
 const SOFTER = 3;
 
@@ -176,12 +194,23 @@ const soften = ({ actor, free }: Walk, from: number): void => {
       return { ...key, at: [mid(0), mid(1)] as GroundPoint };
     });
   // And he looks where he is going, all the way round.
-  actor.track.path = actor.track.path.map((key, i, path) => {
+  const looking = actor.track.path.map((key, i, path) => {
     const [before, after] = [path[i - 1], path[i + 1]];
     if (!before || !after || key.yaw === undefined || !loose(key)) return key;
     if (distance(before.at, after.at) < 0.12) return key;
     return { ...key, yaw: turnBy(key.yaw, yawToward(before.at, after.at), 1) };
   });
+  // Nobody whips round either: each look follows from the one before, and leads to the next.
+  const follow = (i: number, other: number): void => {
+    const [key, near] = [looking[i], looking[other]];
+    if (key?.yaw === undefined || near?.yaw === undefined || !loose(key)) return;
+    const most = TURNS * Math.abs(key.t - near.t);
+    const by = turnBy(near.yaw, key.yaw, 1) - near.yaw;
+    if (Math.abs(by) > most) looking[i] = { ...key, yaw: near.yaw + Math.sign(by) * most };
+  };
+  for (let i = 1; i < looking.length; i += 1) follow(i, i - 1);
+  for (let i = looking.length - 2; i >= 0; i -= 1) follow(i, i + 1);
+  actor.track.path = looking;
 };
 
 /**
@@ -193,9 +222,12 @@ export const makeRoom = (draft: ScriptDraft, from: number): void => {
   const actors = [...draft.actors.values()].filter(({ track }) => track.team !== null);
   const until = Math.min(from + 60, Math.max(...actors.map((actor) => actor.arrival)));
   const count = Math.ceil((until - from) / STEP) + 1;
-  const rail = ([0, 1] as const).flatMap((team) =>
-    ON_THEIR_FEET.map((seat) => standing(seatSpot(team, seat).at, count)),
-  );
+  // Whoever gets up leaves his own place empty.
+  const starts = actors.map((actor) => actor.where(from).at);
+  const rail = ([0, 1] as const)
+    .flatMap((team) => ON_THEIR_FEET.map((seat) => seatSpot(team, seat).at))
+    .filter((place) => starts.every((start) => distance(start, place) > OWN_PLACE))
+    .map((place) => standing(place, count));
   const walks = [...actors.map((actor) => plan(actor, from, count)), ...rail];
   const close = closeCalls(walks, count);
   const involved = new Set(close.flatMap(({ a, b }) => [a, b]));

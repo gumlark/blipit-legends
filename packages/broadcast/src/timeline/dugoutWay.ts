@@ -77,6 +77,10 @@ const depthOf = ([x, z]: GroundPoint, team: 0 | 1): number =>
 /** Metres in front of the middle of the bench that knees and feet need. */
 const KNEES = 0.6;
 
+/** How deep the rail itself is, and metres to either side of the middle of an opening in it. */
+const RAIL_DEPTH = 23.64 * Math.SQRT1_2;
+const DOORWAY = 0.3;
+
 /** Metres more room to one side with every metre away from the rail or the back wall. */
 const OPENS_UP = 0.35;
 
@@ -95,7 +99,12 @@ export const stepAside = (from: GroundPoint, to: GroundPoint, team: 0 | 1): Grou
   const most = Math.max(bench - KNEES, was + Math.max(0, was - bench - TO_WALL) * OPENS_UP);
   const depth = depthOf(to, team);
   const by = (Math.min(most, Math.max(least, depth)) - depth) * Math.SQRT1_2;
-  return [to[0] + (team === 1 ? by : -by), to[1] + by];
+  const side = team === 1 ? 1 : -1;
+  // In the opening itself nobody steps to one side into the end of the rail.
+  const wide = DOORWAY + Math.max(0, Math.abs(was - RAIL_DEPTH) - DOORWAY);
+  const aside = (side * (to[0] - from[0]) - (to[1] - from[1])) * Math.SQRT1_2;
+  const back = (Math.min(wide, Math.max(-wide, aside)) - aside) * Math.SQRT1_2;
+  return [to[0] + side * (by + back), to[1] + by - back];
 };
 
 /** Metres somebody walking by leaves the hitter in the on-deck circle. */

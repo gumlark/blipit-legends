@@ -26,8 +26,8 @@ type Posture = "sit_bench" | "stand" | "rail_lean";
 const PLACES: readonly { along: number; rest: Posture }[] = [
   { along: -2.5, rest: "sit_bench" },
   { along: -1.55, rest: "sit_bench" },
-  { along: -0.2, rest: "sit_bench" },
-  { along: 0.75, rest: "sit_bench" },
+  { along: -0.1, rest: "sit_bench" },
+  { along: 0.85, rest: "sit_bench" },
   { along: 2.25, rest: "sit_bench" },
   { along: -3.3, rest: "stand" },
   { along: 1.25, rest: "rail_lean" },
