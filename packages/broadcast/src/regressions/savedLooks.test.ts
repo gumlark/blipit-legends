@@ -77,8 +77,19 @@ describe("saved looks in 3D", () => {
       [team.id]: looksFor(team, { seenBefore: true }),
     });
     expect(after).toHaveLength(20);
-    after.forEach(({ scale, shapes, beard, ...look }, i) => {
-      const { scale: height, shapes: build, beard: grown, ...rest } = before[i];
+    after.forEach(({ scale, shapes, beard, features, drawnBeard, ...look }, i) => {
+      // Hair and a beard, in the color of their hair, are all that they were given since.
+      expect(drawnBeard).toBe(look.hair);
+      expect(Object.keys(features!)).toEqual(expect.arrayContaining(["hair", "beard"]));
+      const {
+        scale: height,
+        shapes: build,
+        beard: grown,
+        features: none,
+        drawnBeard: _,
+        ...rest
+      } = before[i];
+      expect(none).toBeUndefined();
       expect(look).toEqual(rest);
       expect(scale).toBeCloseTo(height, 3);
       for (const shape of Object.keys(build)) expect(shapes[shape]).toBeCloseTo(build[shape], 1);

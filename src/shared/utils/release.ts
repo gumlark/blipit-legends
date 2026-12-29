@@ -8,14 +8,20 @@ export interface Release {
   releases: { version: string; notes: string[] }[];
 }
 
-/** The release that is running. Trial sites also show the commit, since many share a version. */
+/** The release that is running. Trial sites also show the commit, since many share a
+ * version, and a preview the pull request it was made from. */
 export const runningVersion = (hostname = window.location.hostname): string => {
-  const { VITE_APP_VERSION: version, VITE_APP_SHA: sha } = import.meta.env;
+  const {
+    VITE_APP_VERSION: version,
+    VITE_APP_SHA: sha,
+    VITE_APP_PULL_REQUEST: pullRequest,
+  } = import.meta.env;
   const isTrial =
     hostname === LEGENDS_STAGING ||
     hostname === "staging.blipit.net" ||
     hostname.endsWith(".vercel.app");
-  return isTrial ? `${version} (${sha})` : version;
+  if (!isTrial) return version;
+  return pullRequest ? `${version}, preview of PR ${pullRequest} (${sha})` : `${version} (${sha})`;
 };
 
 /** How long a notice waits for its news, in milliseconds. */

@@ -69,6 +69,8 @@ const waitForPlayers = async (page: Page) => {
   const model = page.getByTestId("uniform-model");
   await expect(model).toBeAttached({ timeout: 15_000 });
   await expect(model).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+  // The players' small pictures come one after another.
+  await expect(page.locator('[data-photo="coming"]')).toHaveCount(0, { timeout: 60_000 });
 };
 
 /** Generate Defaults scrolls the Name step to its last control on short phones. */

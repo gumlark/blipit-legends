@@ -2,6 +2,7 @@ import type { Character, LoadCharacterLibrary } from "../types";
 import { disposeAssets, loadCharacterAssets } from "./assets";
 import { Casting, type Look, VETERAN_FACES } from "./casting";
 import { createCharacter } from "./character";
+import { Barber } from "./features/growing";
 import { disposeHair } from "./features/hairMaterial";
 import { PaintedFaces } from "./features/paintedFaces";
 import { createIdentity } from "./identity";
@@ -23,8 +24,10 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     ? [...facesOf(rosters.flatMap((r) => r.playing)), ...VETERAN_FACES]
     : options.faces;
   const assets = await loadCharacterAssets({ ...options, faces: first });
-  const cast = new Set<Character>();
+  /** Who is there, and whose face they wear. */
+  const cast = new Map<Character, string>();
   const painted = new PaintedFaces();
+  const barber = new Barber();
   const teamMarks = new TeamMarks(options);
   let open = true;
 
@@ -54,17 +57,18 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
   return {
     shelfGloves: (places) => shelfGloves(assets, options.quality, places),
     create: (spec) => {
-      const look = casting.lookOf(spec);
+      const known = casting.lookOf(spec);
+      const look = spec.features ? { ...known, features: spec.features } : known;
       const own = assets.faces.has(look.face);
       if (!own && !spec.passing) void fetchLater([look.face]);
       const identity = createIdentity(spec, own ? look : borrow(look));
       const character = createCharacter(
         assets,
-        { spec, identity, team: teamMarks.of(spec.look), painted },
+        { spec, identity, team: teamMarks.of(spec.look), painted, barber },
         options.quality,
       );
       if (!own) character.outdated = () => assets.faces.has(look.face);
-      cast.add(character);
+      cast.set(character, identity.face);
       const { dispose } = character;
       character.dispose = () => {
         cast.delete(character);
@@ -72,15 +76,23 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       };
       return character;
     },
+    tend: (milliseconds) => barber.tend(milliseconds),
     welcome: async (people) => {
       for (const { id, look } of people) if (look) casting.remember(id, look);
       await assets.fetchFaces(facesOf(people.map(({ id }) => id)));
       // Left while they were on their way: nobody will ever wear them.
       if (!open) disposeAssets(assets);
     },
+    logosDrawn: () => teamMarks.drawn(),
+    rest: () => {
+      const worn = new Set(cast.values());
+      // A texture that is needed again is sent to the graphics card again.
+      for (const [name, { color, normal }] of assets.faces)
+        if (!worn.has(name)) for (const map of [color, normal]) map.dispose();
+    },
     dispose: () => {
       open = false;
-      for (const character of [...cast]) character.dispose();
+      for (const character of [...cast.keys()]) character.dispose();
       teamMarks.dispose();
       painted.dispose();
       disposeHair();

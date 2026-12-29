@@ -29,6 +29,7 @@ const paint = ({ mascot, letter, chest }: TeamDrawings, height: number) =>
  */
 export class TeamMarks {
   private readonly known = new Map<string, TeamMark>();
+  private readonly drawing = new Set<Promise<void>>();
   private open = true;
 
   constructor(
@@ -54,9 +55,16 @@ export class TeamMarks {
       };
       this.known.set(key, mark);
       this.forgetOldest();
-      void this.draw(drawLogos(look), mark, key);
+      const drawing = this.draw(drawLogos(look), mark, key);
+      this.drawing.add(drawing);
+      void drawing.then(() => this.drawing.delete(drawing));
     }
     return mark;
+  }
+
+  /** Resolves once every logo that was asked for is drawn, or can't be. */
+  async drawn(): Promise<void> {
+    await Promise.all(this.drawing);
   }
 
   /** The team editor asks for a new logo with every color someone tries. */

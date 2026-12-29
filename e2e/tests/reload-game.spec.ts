@@ -271,6 +271,44 @@ for (const [name, file] of [
     await expect(page.getByText("could not open")).toHaveCount(0);
   });
 
+for (const [name, file] of [
+  ["first file", /\/assets\/index-[^/]*\.js/],
+  ["later file", /\/assets\/startGame-[^/]*\.js/],
+] as const) {
+  test(`a ${name} that is cut off once doesn't stop the game from opening`, async ({ page }) => {
+    let said = false;
+    await page.exposeFunction("saidItCouldNotOpen", () => (said = true));
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector('#game [role="alert"]'))
+          (window as unknown as { saidItCouldNotOpen: () => void }).saidItCouldNotOpen();
+      }).observe(document, { childList: true, subtree: true });
+    });
+    let cut = 0;
+    await page.route("**/visits.js", (route) => route.abort());
+    await page.route(file, (route) => (cut++ ? route.continue() : route.abort()));
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
+    expect(cut).toBeGreaterThan(1);
+    expect(said).toBe(false);
+    // The next time counts as a first time again.
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  });
+
+  test(`a ${name} that arrives broken every time leaves the message`, async ({ page }) => {
+    let pages = 0;
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) pages++;
+    });
+    // It can be fetched, so the page tries again, but it never runs.
+    await page.route(file, (route) => route.fulfill({ status: 404, body: "" }));
+    await page.goto("/");
+    await expect(page.getByRole("alert")).toContainText("Legends could not open.");
+    await page.waitForTimeout(1_500);
+    expect(pages).toBe(2);
+  });
+}
+
 test("somebody else's broken module says nothing about the game", async ({ page }) => {
   await page.route("https://extension.example/**", (route) => route.abort());
   await page.route("**/", async (route) => {

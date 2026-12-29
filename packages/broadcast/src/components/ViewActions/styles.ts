@@ -24,7 +24,10 @@ export const Actions = styled.div<{ $aside: boolean; $stacked: boolean; $brief: 
   display: flex;
   border-radius: ${({ theme }) => theme.radii.lg};
 
+  /* As tall as the bar beside it, so that a button's hover color fills the box. */
   button {
+    height: auto;
+    min-height: ${({ theme }) => theme.sizes.btnLg};
     gap: ${({ theme }) => theme.spacing.xs};
     padding: 0 ${({ theme }) => theme.spacing.sm};
   }

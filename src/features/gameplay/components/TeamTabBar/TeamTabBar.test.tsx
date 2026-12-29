@@ -41,7 +41,8 @@ const renderTabBar = (
   {
     stored = mockTeams,
     teamLabels = ["Old Mets", "Old Yankees"],
-  }: { stored?: typeof mockTeams; teamLabels?: [string, string] } = {},
+    batting,
+  }: { stored?: typeof mockTeams; teamLabels?: [string, string]; batting?: 0 | 1 | null } = {},
 ) => {
   vi.mocked(useCustomTeams).mockReturnValue({
     teams: stored as any,
@@ -57,12 +58,24 @@ const renderTabBar = (
       teams={["ct_away_team", "ct_home_team"]}
       teamLabels={teamLabels}
       activeTeam={activeTeam}
+      batting={batting}
       onSelect={onSelect}
     />,
   );
 };
 
 describe("TeamTabBar", () => {
+  it("says in words which team is at bat, also on the tab that isn't open", () => {
+    renderTabBar(0, vi.fn(), { batting: 1 });
+    expect(screen.getByTestId("team-tab-home")).toHaveTextContent("At bat");
+    expect(screen.getByTestId("team-tab-away")).toHaveTextContent("In the field");
+  });
+
+  it("says nothing about it once nobody bats", () => {
+    renderTabBar(0, vi.fn(), { batting: null });
+    expect(screen.getByTestId("team-tab-bar")).not.toHaveTextContent(/at bat|in the field/i);
+  });
+
   it("renders both team tabs", () => {
     renderTabBar();
     expect(screen.getByTestId("team-tab-away")).toBeInTheDocument();

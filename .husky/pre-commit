@@ -5,4 +5,5 @@ if git diff --cached --quiet; then
   echo "   This repository disallows empty commits via the pre-commit hook." >&2
   exit 1
 fi
-yarn lint-staged
+# --verbose, because otherwise nobody sees which tests are left to GitHub.
+yarn lint-staged --verbose

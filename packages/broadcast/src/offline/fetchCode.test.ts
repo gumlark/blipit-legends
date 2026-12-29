@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { failureReason, GraphicsLost, whyFailed } from "../downloadProblem";
+import {
+  failureCause,
+  failureReason,
+  GraphicsLost,
+  NeverCame,
+  whyFailed,
+} from "../downloadProblem";
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { fetchCode } from "./fetchCode";
 
@@ -117,6 +123,19 @@ describe("getting the 3D code before importing it", () => {
     expect(error).toBeInstanceOf(TypeError);
     // Counted as a failed download, not as a crash.
     expect(failureReason(error)).toBe("download");
+    expect(failureCause(error)).toBe("missing");
+  });
+
+  it("tells the usage reports what kept a file away", () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    expect(failureCause(new Error("Crowd file unavailable (404)"))).toBe("missing");
+    expect(failureCause(new Error("people-near.glb (503)"))).toBe("server");
+    expect(failureCause(new TypeError("Load failed"))).toBe("connection");
+    expect(failureCause(new TypeError("x.load is not a function"))).toBeUndefined();
+    online.mockReturnValue(false);
+    expect(failureCause(new TypeError("Failed to fetch"))).toBe("offline");
+    online.mockRestore();
+    expect(failureCause(new NeverCame("drawing"))).toBe("drawing");
   });
 
   it("never takes the app's own page for code", async () => {

@@ -4,7 +4,6 @@ import { expect, test } from "@playwright/test";
 import {
   dispatchClickUntil,
   importTeamsFixture,
-  openGameDetails,
   openPlayer,
   resetAppState,
   showEveryPitch,
@@ -21,7 +20,6 @@ test.describe("Hits and fielding", () => {
     page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.addInitScript((speed) => localStorage.setItem("speed", speed), SPEED_INSTANT);
     await startGameViaPlayBall(page, { seed: "fielding1" });
-    await openGameDetails(page);
     await expect(page.getByTestId("score-table").getByTestId("weather")).toContainText(
       /\d+ degrees/,
     );

@@ -10,6 +10,7 @@ import { Club } from "../../components/CustomTeamMatchup/styles";
 import { FieldGroup, FieldLabel, SectionLabel } from "../../styles";
 
 export * from "@gumlark/blipit-components/game/Exhibition/styles";
+export { PageContainer } from "@shared/components/PageLayout/styles";
 
 export const SetupForm = styled(BaseSetupForm)`
   ${mq.shortNotMobile} {

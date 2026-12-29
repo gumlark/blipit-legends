@@ -1,7 +1,7 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
 
-import { PageContainer } from "@shared/components/PageLayout/styles";
+import { PageContainer } from "@gumlark/blipit-components/game/PageLayout/styles";
 import { DEMO_SEED_DONE_KEY } from "@shared/hooks/useSeedDemoTeams";
 import { appLog } from "@shared/utils/logger";
 

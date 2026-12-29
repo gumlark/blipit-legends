@@ -97,7 +97,8 @@ export function useViewSwitcher(
       ?.querySelector<HTMLInputElement>(
         toggle ? 'input[type="checkbox"]' : 'input[type="radio"]:checked',
       )
-      ?.focus();
+      // It stands where it was pressed, so the game above it must not scroll away.
+      ?.focus({ preventScroll: true });
   }, [current, radio]);
   return (
     <Picker ref={picker} data-testid="view-switcher">

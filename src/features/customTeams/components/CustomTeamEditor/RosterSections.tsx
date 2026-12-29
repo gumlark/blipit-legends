@@ -59,6 +59,7 @@ type SharedProps = {
   /** Players who stop the team from being saved. */
   faulty: ReadonlySet<string>;
   looks: ReadonlyMap<string, PlayerLook>;
+  teamId: string;
   /** The team is in a season, so the players stay as they are. */
   isLocked: boolean;
   dispatch: React.Dispatch<EditorAction>;
@@ -76,6 +77,7 @@ const Section: React.FunctionComponent<SectionProps> = ({
   section,
   hint,
   dropRef,
+  teamId,
   state,
   savedNumbers,
   faulty,
@@ -104,6 +106,7 @@ const Section: React.FunctionComponent<SectionProps> = ({
             <PlayerRow
               key={player.id}
               player={player}
+              person={`${teamId}:${player.id}`}
               order={section === "lineup" ? i + 1 : undefined}
               number={player.jerseyNumber ?? savedNumbers.get(player.id)}
               needsFixing={faulty.has(player.id)}

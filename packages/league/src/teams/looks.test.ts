@@ -195,7 +195,7 @@ describe("the list of faces", () => {
 
 describe("parseLook", () => {
   const { looks } = saved();
-  const look = looks.get("pl_hitter_0")!;
+  const { features: _, ...look } = looks.get("pl_hitter_0")!;
 
   it.each([
     undefined,

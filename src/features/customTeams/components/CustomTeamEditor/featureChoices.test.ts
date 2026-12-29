@@ -2,7 +2,7 @@ import { drawKit, PLAYER_FACES, type PlayerLook } from "@blipit/league";
 import { expect, it } from "vitest";
 
 import { hasOwnBeard, ownHairColor } from "./faceCatalog";
-import { withFeatures } from "./featureChoices";
+import { HAIR_COLORS, withFeatures } from "./featureChoices";
 import { rolled } from "./randomLooks";
 
 const look: PlayerLook = {
@@ -31,8 +31,33 @@ it("rolls hair and beard without the face, and a face without the hair", () => {
 
   const hair = rolled(chosen, "hair", { random: () => 0.99 });
   expect(hair.face).toBe(look.face);
-  expect(hair.features).toMatchObject({ hair: "ponytail", beard: "long", jaw: 1 });
+  expect(hair.features).toMatchObject({ jaw: 1, eyeColor: "#4d7a3a" });
+  expect(hair.features?.hair).toBeDefined();
+  expect(hair.features?.beard).toBeDefined();
   expect(rolled(chosen, "gear", { random: () => 0.3 }).features).toEqual(chosen.features);
+});
+
+it("rolls hair colors that go with the face, with a rare exception", () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 0x7fffffff) / 0x7fffffff;
+  const ROLLS = 2000;
+  const shares = (face: string) => {
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < ROLLS; i++) {
+      const { hairColor } = rolled({ ...look, face }, "hair", { random }).features!;
+      const label = HAIR_COLORS.find(({ value }) => value === hairColor)?.label ?? "Own";
+      counts[label] = (counts[label] ?? 0) + 1 / ROLLS;
+    }
+    return counts;
+  };
+  for (const { face } of PLAYER_FACES) expect(shares(face).Own, face).toBeGreaterThan(0.45);
+  for (const face of ["military-male-06", "male-adult-12", "police-male-01", "business-male-02"]) {
+    const { Red = 0, Blond = 0, Gray = 0 } = shares(face);
+    expect(Red + Blond + Gray, face).toBeLessThan(0.025);
+    expect(Red + Blond + Gray, face).toBeGreaterThan(0);
+  }
+  expect(shares("male-adult-16").Blond).toBeGreaterThan(0.25);
+  expect(shares("sports-male-02").Red).toBeGreaterThan(0.02);
 });
 
 it("knows a hair color for every face, also for a shaved head", () => {

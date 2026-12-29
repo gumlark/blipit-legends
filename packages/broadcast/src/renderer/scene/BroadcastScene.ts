@@ -95,7 +95,8 @@ export interface SceneOptions {
   /** How the players look, where that is saved. */
   playerLooks?: SavedPlayerLooks;
   signal: AbortSignal;
-  onProgress?: (fraction: number) => void;
+  /** `downloading` until nothing it waits for is left to download. */
+  onProgress?: (fraction: number, downloading: boolean) => void;
   onContextLost: () => void;
 }
 
@@ -260,13 +261,19 @@ export class BroadcastScene {
     const scene = new Scene();
     let park: Ballpark | null = null;
     let library: CharacterLibrary | null = null;
+    let people: Promise<CharacterLibrary> | null = null;
     let created: BroadcastScene | null = null;
     try {
       const { looks: teams, timeOfDay, identity, baseUrl, rosters } = options;
       let arrived = 0;
-      let built = false;
-      const report = () => onProgress?.(arrived + (built ? LOADED.files - LOADED.people : 0));
-      const people = parts.loadCharacterLibrary
+      let built = 0;
+      let parkHere = false;
+      const report = () =>
+        onProgress?.(
+          arrived + built * (LOADED.files - LOADED.people),
+          !parkHere || arrived < LOADED.people,
+        );
+      people = parts.loadCharacterLibrary
         ? parts
             .loadCharacterLibrary({
               quality,
@@ -281,47 +288,56 @@ export class BroadcastScene {
             })
             // Missing character data should not cost the viewer the game.
             .catch(() => createSketchLibrary())
-        : createSketchLibrary();
+        : Promise.resolve(createSketchLibrary());
       [park, library] = await Promise.all([
-        parts
-          .createBallpark({
-            scene,
-            renderer,
-            quality,
-            timeOfDay,
-            teams,
-            identity,
-            attendance: options.attendance,
-            baseUrl,
-            drawFieldLogo,
-          })
-          .then((opened) => {
-            built = true;
+        parts.createBallpark({
+          scene,
+          renderer,
+          quality,
+          timeOfDay,
+          teams,
+          identity,
+          attendance: options.attendance,
+          baseUrl,
+          drawFieldLogo,
+          signal,
+          onProgress: (f) => {
+            parkHere = true;
+            built = f;
             report();
-            return opened;
-          }),
+          },
+        }),
         people,
       ]);
       goOn();
       park.stockDugouts?.(library);
-      onProgress?.(LOADED.files);
+      onProgress?.(LOADED.files, false);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;
       await opened.actors.rehearse(async () => {
         const into = opened.finish?.exposure ?? null;
-        await warmUp(renderer, { scene, camera: opened.camera, into, signal });
+        const share = LOADED.ready - LOADED.files;
+        const onShaders = (f: number) => onProgress?.(LOADED.files + f * share, false);
+        await warmUp(renderer, {
+          scene,
+          camera: opened.camera,
+          into,
+          signal,
+          onProgress: onShaders,
+        });
         goOn();
-        onProgress?.(LOADED.ready);
+        onProgress?.(LOADED.ready, false);
         await opened.rehearse();
       });
       goOn();
-      onProgress?.(LOADED.drawn);
+      onProgress?.(LOADED.drawn, false);
       return opened;
     } catch (error) {
       if (created) created.dispose();
       else {
         park?.dispose();
-        library?.dispose();
+        // Still on their way when the park gave up first.
+        void people?.then((late) => late.dispose());
         renderer.dispose();
         renderer.forceContextLoss();
       }

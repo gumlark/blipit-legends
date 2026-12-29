@@ -43,7 +43,8 @@ const paint = (face: Maps, job: PaintJob): Maps | null => {
   const photo = pixelsOf(face.color);
   if (!photo) return null;
   const color = textureLike(face.color, paintFace(photo, job));
-  const flattens = job.features.hair || (job.features.beard && job.bearded);
+  const flattens =
+    job.features.hair || job.features.hairColor || (job.features.beard && job.bearded);
   const bumps = flattens ? pixelsOf(face.normal) : null;
   return {
     color,

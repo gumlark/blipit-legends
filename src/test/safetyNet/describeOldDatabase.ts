@@ -22,6 +22,7 @@ import {
 } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { fillLooks } from "@feat/customTeams/storage/fillLooks";
 import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
@@ -248,6 +249,16 @@ export function describeOldDatabase(name: string): void {
         return over + Math.max(0, size - PLAYER_FACES.length);
       }, 0);
       expect(new Set(faces).size).toBe(players.length - crowded);
+    });
+
+    it("has hair and a beard for every player, and nobody is given them twice", async () => {
+      const players = await (await getDb()).players.find().exec();
+      for (const { look } of players)
+        expect(look).toMatchObject({
+          groomed: true,
+          features: { hair: expect.any(String), beard: expect.any(String) },
+        });
+      expect(await fillLooks((await getDb()).players)).toBe(0);
     });
 
     const looks = path.join(RECORDINGS, `${name}.looks.json`);

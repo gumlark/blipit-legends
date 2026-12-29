@@ -15,6 +15,8 @@ export interface PlayerFace {
   bearded?: boolean;
   /** Deeper and lighter complexions that it carries well. */
   tints?: readonly number[];
+  /** Whose hair grows in tight coils, which is what dreadlocks are made of. */
+  coiled?: boolean;
   /** Another face that is the same man with other hair or beard. */
   double?: string;
 }
@@ -31,6 +33,7 @@ export const FIRST_FACES: readonly PlayerFace[] = [
   { face: "business-male-03" },
   {
     face: "business-male-05",
+    coiled: true,
     bearded: true,
     tints: [1, 0.62],
     double: "construction-male-08",
@@ -38,6 +41,7 @@ export const FIRST_FACES: readonly PlayerFace[] = [
   { face: "business-male-06" },
   {
     face: "construction-male-08",
+    coiled: true,
     bearded: true,
     tints: [1, 0.55],
     double: "business-male-05",
@@ -47,13 +51,13 @@ export const FIRST_FACES: readonly PlayerFace[] = [
   { face: "male-adult-08" },
   { face: "male-adult-10", tints: [1, 0.8] },
   { face: "male-adult-11" },
-  { face: "male-adult-12", tints: [1, 1.35, 0.8] },
+  { face: "male-adult-12", coiled: true, tints: [1, 1.35, 0.8] },
   { face: "male-adult-16" },
   { face: "male-adult-20" },
   { face: "medical-male-02" },
   { face: "police-male-07", bearded: true },
   { face: "police-male-01", bearded: true, tints: [1, 0.7] },
-  { face: "military-male-06", tints: [1, 1.4] },
+  { face: "military-male-06", coiled: true, tints: [1, 1.4] },
 ];
 
 /** Every face a player can have. New ones go at the end. */
@@ -61,9 +65,9 @@ export const PLAYER_FACES: readonly PlayerFace[] = [
   ...FIRST_FACES,
   { face: "business-male-01" },
   { face: "business-male-04" },
-  { face: "male-adult-04", bearded: true, tints: [1, 0.7] },
+  { face: "male-adult-04", coiled: true, bearded: true, tints: [1, 0.7] },
   { face: "male-adult-15", bearded: true },
-  { face: "military-male-04", tints: [1, 0.7] },
+  { face: "military-male-04", coiled: true, tints: [1, 0.7] },
   { face: "military-male-05" },
   { face: "pilot-male-02", bearded: true },
   { face: "pilot-male-03" },
