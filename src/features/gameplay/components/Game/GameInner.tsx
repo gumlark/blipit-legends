@@ -941,8 +941,23 @@ const GameInner: React.FunctionComponent<Props> = ({
         </GameNote>
       )}
       {isEngineGame && newGameKeeper.notSaved === "deleted" && (
-        <GameNote variant="info" title="This game's save was deleted">
-          You can play on. To keep the game, choose &quot;Save current game&quot; under Saves.
+        <GameNote
+          variant="info"
+          title={
+            leadsTo === "home" ? "This game's save was deleted" : "This game is no longer saved"
+          }
+          action={
+            leadsTo !== "home" &&
+            onBackToHome && (
+              <ActionBtn type="button" onClick={onBackToHome}>
+                {LEAVING[leadsTo].afterGame}
+              </ActionBtn>
+            )
+          }
+        >
+          {leadsTo === "home"
+            ? 'You can play on. To keep the game, choose "Save current game" under Saves.'
+            : "It may have been finished in another tab. The league goes by the result it already has."}
         </GameNote>
       )}
       {noGame && (
@@ -996,6 +1011,7 @@ const GameInner: React.FunctionComponent<Props> = ({
                 key={gameKey}
                 onNewGame={handleNewGame}
                 gameStarted={gameActive}
+                isKept={newGameKeeper.notSaved === null && !gameUnsaved}
                 onLoadSave={handleModalLoad}
                 onBackToHome={onBackToHome}
                 isCommitting={isCommitting}

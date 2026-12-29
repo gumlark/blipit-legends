@@ -16,6 +16,11 @@ export const Controls = styled.div`
   }
 `;
 
+export const SavedNote = styled.span`
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+`;
+
 type ButtonVariant = "default" | "new" | "saves" | "home";
 
 const variantStyles: Record<ButtonVariant, ReturnType<typeof css>> = {
