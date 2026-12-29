@@ -6,6 +6,7 @@ import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
+import type { FailureReason } from "../analytics/events";
 import { visitDraws, visitFailed } from "../analytics/visit";
 import type { BroadcastSettings } from "../components/settings";
 import type { Director } from "../director/Director";
@@ -32,7 +33,7 @@ export type SceneStatus =
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
-  | { phase: "failed"; reason: string; needsUpdate?: boolean };
+  | { phase: "failed"; reason: string; cause?: FailureReason; needsUpdate?: boolean };
 
 /** The picture's code is on the page, so nothing needs to be fetched for it any more. */
 let arrived = false;
@@ -58,6 +59,8 @@ interface Options {
   shirtNumbers: SavedNumbers;
   /** Looks saved with the players of both teams. Read when the scene is built. */
   playerLooks: SavedPlayerLooks;
+  /** Another number starts a picture that failed again. The canvas must still be on the page. */
+  attempt?: number;
 }
 
 /**
@@ -71,6 +74,7 @@ const STALLED_MS = 5 * 60_000;
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
+  const { attempt = 0 } = options;
   const { attendance } = useGamePlace();
   const state = React.useRef(options.state);
   state.current = options.state;
@@ -87,6 +91,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   );
   const looksKey = JSON.stringify(looks);
   const gaveUp = React.useRef(false);
+  const lastAttempt = React.useRef(attempt);
   const picture = React.useRef<OpenPicture | null>(null);
   const reduced = React.useRef(reducedMotion);
   reduced.current = reducedMotion;
@@ -97,12 +102,14 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       setStatus({ phase: "sound" });
       return;
     }
+    if (lastAttempt.current !== attempt) gaveUp.current = false;
+    lastAttempt.current = attempt;
     const host = canvas.current;
     // The lighter settings for next time must not load a picture on the way out of this one.
     if (!host || gaveUp.current) return;
     const abort = new AbortController();
     let scene: BroadcastScene | null = null;
-    const trial = new PictureTrial(quality);
+    const trial = new PictureTrial(quality, attempt > 0);
     const open3D = pictureOpens(trial.level, scale.current);
     picture.current = open3D;
     visitDraws(open3D.drawn);
@@ -144,6 +151,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       setStatus({
         phase: "failed",
         reason: whyFailed(error, tooHeavy && lighterThan(open3D.drawn)),
+        cause: code,
         needsUpdate: code === "old_version",
       });
     };
@@ -208,7 +216,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       scene?.dispose();
       restore();
     };
-  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry]);
+  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry, attempt]);
 
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);

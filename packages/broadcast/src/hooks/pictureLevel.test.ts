@@ -158,6 +158,16 @@ test("graphics lost in front of the viewer count on a phone, in the background n
   trial.end();
 });
 
+test("a picture that starts again may also lose what the background took", () => {
+  device({ cores: 8, touch: true });
+  const again = new PictureTrial("auto", true);
+  expect(again.lost()).toBe(false);
+  again.end();
+  const first = new PictureTrial("auto");
+  expect(first.lost()).toBe(true);
+  first.end();
+});
+
 test("works without storage, and with nonsense in it", () => {
   device(IPHONE);
   localStorage.setItem(PICTURE_LEVEL_KEY, "null");
