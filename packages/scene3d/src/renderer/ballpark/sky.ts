@@ -15,6 +15,8 @@ import type { TimeOfDay } from "../types";
 export interface Atmosphere {
   /** Direction toward the main light. */
   sun: Vector3;
+  /** Where the sky glows from the sun, up or already gone. */
+  west: Vector3;
   sunColor: string;
   sunPower: number;
   zenith: string;
@@ -33,7 +35,22 @@ export interface Atmosphere {
   environment: number;
   fogColor: string;
   fogDensity: number;
+  /** How bright the lamps are, from 0, off, to 1. */
   floodlights: number;
+  /** Light from the banks of lamps on the other side of the park. */
+  banks: number;
+  /**
+   * What the lamps add from their own side without casting shadows. It covers for them while the
+   * sun still has the only shadows, and lets theirs come up slowly.
+   */
+  haze: number;
+  /** Share of the park's light that reaches the stands; floodlights point at the field. */
+  stands: number;
+  /** 0 while the sky lights what is around the park, 1 when only the city does. */
+  night: number;
+  /** How much of the sky is the photograph, and what darkens it. */
+  photo: number;
+  photoTint: string;
 }
 
 /**
@@ -43,6 +60,7 @@ export interface Atmosphere {
 export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   day: {
     sun: new Vector3(...DAYLIGHT.day).normalize(),
+    west: new Vector3(...DAYLIGHT.day).normalize(),
     sunColor: "#fff0dc",
     sunPower: 7.2,
     zenith: "#1f58a8",
@@ -59,9 +77,16 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     fogColor: "#b4cbdf",
     fogDensity: 0.0009,
     floodlights: 0,
+    banks: 0,
+    haze: 0,
+    stands: 1,
+    night: 0,
+    photo: 1,
+    photoTint: "#ffffff",
   },
   sunset: {
     sun: new Vector3(...DAYLIGHT.sunset).normalize(),
+    west: new Vector3(...DAYLIGHT.sunset).normalize(),
     sunColor: "#ffd2a1",
     sunPower: 6,
     zenith: "#5b88d0",
@@ -77,10 +102,18 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     environment: 1.8,
     fogColor: "#b9a6a4",
     fogDensity: 0.0008,
-    floodlights: 0.55,
+    // They come on during the game; see evening.ts.
+    floodlights: 0,
+    banks: 0,
+    haze: 0,
+    stands: 1,
+    night: 0,
+    photo: 1,
+    photoTint: "#ffffff",
   },
   night: {
     sun: new Vector3(-0.42, 0.86, -0.3).normalize(),
+    west: new Vector3(-0.42, 0.86, -0.3).normalize(),
     sunColor: "#f3f6ff",
     sunPower: 5.6,
     zenith: "#050a18",
@@ -97,12 +130,18 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     fogColor: "#141b2c",
     fogDensity: 0.0014,
     floodlights: 1,
+    banks: 1,
+    haze: 0,
+    stands: 0.62,
+    night: 1,
+    photo: 0,
+    photoTint: "#ffffff",
   },
 };
 
 const FRAGMENT = /* glsl */ `
 uniform sampler2D detailMap, photo;
-uniform vec3 zenith, horizon, glow, cloud, earth, sun;
+uniform vec3 zenith, horizon, glow, cloud, earth, sun, tint;
 uniform float cover, night, time, disc, real;
 varying vec3 vWay;
 float puff(vec2 p) {
@@ -129,10 +168,10 @@ void main() {
     float star = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
     color += vec3(step(0.9975, star)) * (star - 0.997) * 90.0 * night * (1.0 - amount) * up;
   }
-  if (real * disc > 0.5) {
+  if (real * disc > 0.0) {
     float round = atan(d.z, d.x) - atan(sun.z, sun.x);
-    color = undeveloped(texture2D(photo, vec2(0.5 + round / 6.2831853, asin(up) / 1.5707963)).rgb);
-    color = mix(earth, color, smoothstep(-0.01, 0.07, d.y));
+    vec3 taken = undeveloped(texture2D(photo, vec2(0.5 + round / 6.2831853, asin(up) / 1.5707963)).rgb) * tint;
+    color = mix(color, mix(earth, taken, smoothstep(-0.01, 0.07, d.y)), real);
   }
   color = mix(color, earth, 1.0 - smoothstep(-0.04, 0.0, d.y));
   gl_FragColor = vec4(color, 1.0);
@@ -140,32 +179,34 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+export interface Sky {
+  mesh: Mesh;
+  /** Changes to this light. Calls for no new shader, so it can be done during a game. */
+  light(a: Atmosphere): void;
+}
+
 /** `photo` is the sky that is seen. The light in the park always comes from the painted one. */
-export const createSky = (
-  detail: Texture,
-  a: Atmosphere,
-  night: boolean,
-  photo: Texture | null,
-): Mesh => {
-  const color = (hex: string): Color => new Color(hex);
+export const createSky = (detail: Texture, a: Atmosphere, photo: Texture | null): Sky => {
+  const uniforms = {
+    detailMap: { value: detail },
+    zenith: { value: new Color() },
+    horizon: { value: new Color() },
+    glow: { value: new Color() },
+    cloud: { value: new Color() },
+    earth: { value: new Color() },
+    tint: { value: new Color() },
+    sun: { value: new Vector3() },
+    cover: { value: 0 },
+    night: { value: 0 },
+    time: { value: 0 },
+    disc: { value: 1 },
+    photo: { value: photo },
+    real: { value: 0 },
+  };
   const material = new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
-    uniforms: {
-      detailMap: { value: detail },
-      zenith: { value: color(a.zenith) },
-      horizon: { value: color(a.horizon) },
-      glow: { value: color(a.glow) },
-      cloud: { value: color(a.cloud) },
-      earth: { value: color(a.fogColor) },
-      sun: { value: a.sun },
-      cover: { value: a.cloudCover },
-      night: { value: night ? 1 : 0 },
-      time: { value: 0 },
-      disc: { value: 1 },
-      photo: { value: photo },
-      real: { value: photo ? 1 : 0 },
-    },
+    uniforms,
     vertexShader: /* glsl */ `
       varying vec3 vWay;
       void main() {
@@ -175,8 +216,19 @@ export const createSky = (
       }`,
     fragmentShader: FRAGMENT,
   });
-  const sky = new Mesh(new SphereGeometry(10, 32, 20), material);
-  sky.frustumCulled = false;
-  sky.renderOrder = -10;
-  return sky;
+  const mesh = new Mesh(new SphereGeometry(10, 32, 20), material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -10;
+  const light = (now: Atmosphere): void => {
+    for (const part of ["zenith", "horizon", "glow", "cloud"] as const)
+      uniforms[part].value.set(now[part]);
+    uniforms.earth.value.set(now.fogColor);
+    uniforms.tint.value.set(now.photoTint);
+    uniforms.sun.value.copy(now.west);
+    uniforms.cover.value = now.cloudCover;
+    uniforms.night.value = now.night;
+    uniforms.real.value = photo ? now.photo : 0;
+  };
+  light(a);
+  return { mesh, light };
 };

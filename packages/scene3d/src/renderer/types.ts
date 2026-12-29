@@ -274,6 +274,11 @@ export interface Ballpark {
    * half of the play on screen, so that a replay has the sign the play had.
    */
   turnSign(half: number): void;
+  /**
+   * How much of the game has been played at the moment on screen, in half innings, with each out as
+   * a third of one. A game that starts at sunset gets darker with it. Cheap enough for any frame.
+   */
+  setPlayed(halves: number): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

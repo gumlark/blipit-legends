@@ -4,7 +4,7 @@ import { teamLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { createBallpark } from "@blipit/scene3d/renderer/ballpark";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
-import type { QualityLevel } from "@blipit/scene3d/renderer/types";
+import type { QualityLevel, TimeOfDay } from "@blipit/scene3d/renderer/types";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PerspectiveCamera } from "three";
@@ -65,13 +65,19 @@ const aimAt = (
 };
 
 const api = {
-  open: async (script: PlayScript, quality: QualityLevel, w: number, h: number) => {
+  open: async (
+    script: PlayScript,
+    quality: QualityLevel,
+    timeOfDay: TimeOfDay,
+    w: number,
+    h: number,
+  ) => {
     const canvas = document.querySelector("canvas")!;
     scene = await BroadcastScene.create(
       {
         canvas,
         quality,
-        timeOfDay: "day",
+        timeOfDay,
         looks: teamLooks(script.event.before),
         identity: "motion-check",
         baseUrl: "/",
