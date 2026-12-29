@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  expectGameOnScreen,
   expectNoRawIdsVisible,
   goAhead,
   openPlayer,
@@ -194,13 +195,13 @@ test.describe("Resume Current Game — gating and navigation", () => {
     page,
   }) => {
     await startGameViaPlayBall(page, { seed: "2b-resume-2" });
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+    await expectGameOnScreen(page);
 
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 
     await page.getByTestId("home-resume-current-game-button").click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+    await expectGameOnScreen(page);
     // Home screen should no longer be visible
     await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
@@ -224,7 +225,7 @@ test.describe("Resume Current Game — gating and navigation", () => {
 
     // Resume game
     await page.getByTestId("home-resume-current-game-button").click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+    await expectGameOnScreen(page);
   });
 });
 
@@ -300,7 +301,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await page.getByTestId("play-ball-button").click();
 
     await expect(page.getByTestId("exhibition-setup-page")).not.toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+    await expectGameOnScreen(page);
   });
 
   test("play-by-play log shows custom team display names, not raw custom IDs", async ({ page }) => {
@@ -332,7 +333,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     });
     await setFixturePacing(page, "fast");
     await page.getByTestId("play-ball-button").click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+    await expectGameOnScreen(page);
 
     // Wait for several play-by-play entries.
     await waitForLogLines(page, 5, 30_000);
@@ -407,7 +408,7 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
       });
       await setFixturePacing(page, "fast");
       await page.getByTestId("play-ball-button").click();
-      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+      await expectGameOnScreen(page);
 
       // Wait for several play-by-play entries so the log is populated.
       await waitForLogLines(page, 5, 30_000);
@@ -471,7 +472,7 @@ test.describe("Custom Teams — start game → local save → load flow", () => 
       await page.getByTestId("seed-input").fill("local-team-save-flow");
       await setFixturePacing(page, "fast");
       await page.getByTestId("play-ball-button").click();
-      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+      await expectGameOnScreen(page);
       await waitForLogLines(page, 3, 30_000);
 
       // Save the game and leave the in-game route.
@@ -489,7 +490,7 @@ test.describe("Custom Teams — start game → local save → load flow", () => 
       await loadBtn.click();
 
       // Game should be restored and playable.
-      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 10_000 });
+      await expectGameOnScreen(page);
       await expectNoRawIdsVisible(page);
     },
   );

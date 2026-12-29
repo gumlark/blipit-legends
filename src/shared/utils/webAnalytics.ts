@@ -1,6 +1,6 @@
 import { inject, pageview } from "@vercel/analytics";
 
-/** Both sites call this on Vercel builds. Without visits.js the provider must stay off. */
+/** Both sites call this on Vercel builds. Both the entry script and the typed visit policy must be ready. */
 export const startWebAnalytics = (helpRoute?: string): void => {
   const { blipitReport: reporter, webAnalyticsBeforeSend: beforeSend } = window;
   if (!reporter?.canSend?.() || reporter.isTest || !beforeSend) return;
