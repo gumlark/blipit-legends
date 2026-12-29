@@ -1,3 +1,10 @@
+---
+title: "One physics world: measurements"
+created: 2026-12-29
+updated: 2026-12-29
+status: planned, nothing swapped yet
+---
+
 # Measurements, December 29, 2026
 
 **Limits of all of these:** one cloud computer with 4 cores, Node 24 and headless Chromium, single runs or medians of three. No phone, no Firefox, no Safari. A phone may be 4 to 6 times slower; that is an assumption. Rapier 0.21.0. The scripts were throwaway ones and aren't in the repository; step 4 brings proper ones.

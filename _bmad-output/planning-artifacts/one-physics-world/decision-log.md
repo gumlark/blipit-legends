@@ -1,10 +1,26 @@
-# The discussion: for and against
+---
+title: "One physics world: decision log"
+created: 2026-12-29
+updated: 2026-12-29
+status: planned, nothing swapped yet
+---
 
-> **Update, later the same day.** The owner wants Rapier to decide everything it can, with as few formulas of our own as possible. A new measurement then showed that the cost named below came from very small steps, not from Rapier as such, and that far fewer steps can do. So a stepped world that moves the ball is now the direction to prove or disprove, and the outcome of the first question below no longer stands. The arguments are kept as they were made. See the [plan](README.md#what-rapier-could-take-over-and-what-stays-ours).
+# Decision log: one physics world
+
+## Decided on December 29, 2026
+
+- **New plays:** all three (a ball off a base, a comebacker off the pitcher, a throw that hits a runner), together with bat on ball first. Walls follow, then mitts and the rest.
+- **Leagues in progress get the new physics,** as with every engine update so far.
+- **Rapier decides everything it can,** with walls, poles and other fixed things as hard bodies and grass tried as a soft one. Players move as Rapier characters if a trial supports it.
+- **Before the ball swaps to Rapier, the owner sees both side by side.**
+
+## The discussion: for and against
+
+> **Update, later the same day.** The owner wants Rapier to decide everything it can, with as few formulas of our own as possible. A new measurement then showed that the cost named below came from very small steps, not from Rapier as such, and that far fewer steps can do. So a stepped world that moves the ball is now the direction to prove or disprove, and the outcome of the first question below no longer stands. The arguments are kept as they were made. See the [plan](brief.md#what-rapier-could-take-over-and-what-stays-ours).
 
 Six review roles from the repository's BMAD and GDS skills answered the same questions separately, without seeing each other's answers: a system architect, a game architect, a simulation engine developer, an app developer, a game designer and a tester. The first three then attacked a draft in a second round. These roles are AI reviewers. Their numbers for phones are estimates, and their limits are proposals.
 
-## Should Rapier move the ball, or only find what it touches?
+### Should Rapier move the ball, or only find what it touches?
 
 **For letting Rapier's solver move it**
 
@@ -25,7 +41,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **A correction that mattered.** The first bounce test had the spin of fly balls reversed and left out the turf loss, so Rapier looked much worse than it is. After the second round, a last check took out a wall and some dirt that only our side had, which brought the two closer still. The simulation developer suspected it from the numbers. With the test fixed, one argument fell away ("the solver never settles"). Cost and the look-ahead decided the matter.
 
-## One world or two?
+### One world or two?
 
 **For one world with hard and soft bodies together:** no copying of positions, and a soft net could stop a ball by itself.
 
@@ -33,7 +49,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Outcome:** keep the picture apart from the world that decides, with shared shape definitions. (Later, one world for each head was considered for hair and dropped: it cost about 40% more, and hair could never touch another player.) The game architect had the draft changed: the picture's world gets only what soft things can touch, not a copy of the park.
 
-## Hair
+### Hair
 
 **For keeping today's solver:** it already handles shirt, skull and settling, and it is cheap. The game architect argued for this in the first round.
 
@@ -43,7 +59,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Outcome:** jointed links, with full detail for two or three heads near the camera and one chain for the others. The shirt is the hardest part and hasn't been tried.
 
-## What goes into the worker?
+### What goes into the worker?
 
 **Everything, watched games too?** It would free the page. But Rapier is only about 4% of the engine's time, a play is small, and a swing needs its answer at once. Messages would add delay, a second copy of the state and a harder way to save and resume.
 
@@ -53,7 +69,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Outcome:** one worker, for skipped games. More only after measuring phones.
 
-## Worker first, or the same game on every device first?
+### Worker first, or the same game on every device first?
 
 **The tester wanted the device check first,** so that every later step could be compared across browsers.
 
@@ -61,7 +77,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Outcome:** worker first. Its hidden test page compares page and worker from the start. Across browsers it only reports until step 3, and blocks a release from then on.
 
-## Should a season under way finish on its old physics?
+### Should a season under way finish on its old physics?
 
 **For** (game designer, tester): the numbers of a league shouldn't shift in the middle, and a way back is simpler.
 
@@ -69,7 +85,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Outcome:** go on under the new version, as today, provided that 10,000 paired games show no unexpected shift. Decided that way on December 29, 2026.
 
-## What is worth it for a player?
+### What is worth it for a player?
 
 The game designer's order: a page that doesn't freeze, a ball off the wall or a base, slides and plays at the plate, a net that gives, hair and cloth. The same role warned that a swapped solver by itself is invisible, and that a bad hop needs a visible cause, a fielder who reacts and a line from the announcers, or it looks like a bug.
 
