@@ -1,4 +1,5 @@
 import { getMotionInfo } from "@blipit/scene3d/motion";
+import { distance } from "@blipit/scene3d/motion/testProbe";
 import { handPoint } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
@@ -79,4 +80,32 @@ it("has every pitcher throw all his pitches alike, from where the engine lets go
   expect(forms.size).toBeGreaterThan(1);
   expect([...forms.values()].every((seen) => seen.size === 1)).toBe(true);
   expect(Math.max(...gaps)).toBeLessThan(0.3);
+}, 60_000);
+
+it("keeps the ball in the glove until the hands part, also when they come from over the head", () => {
+  const game = startEngineGame(6 + OTHER_GAMES);
+  game.pitch();
+  const [event] = game.events().filter(({ kind }) => kind === "pitch");
+  const id = buildPlayScript(event, { stage: null, pacing: "realistic" }).actors.find(
+    ({ role }) => role === "P",
+  )!.playerId!;
+  const overhead = PITCHERS.filter((other) => formOf(other).hands > 0.2 && !neverWindsUp(other));
+  const early: string[] = [];
+  for (const other of overhead.slice(0, 25)) {
+    const thrown = JSON.parse(JSON.stringify(event).replaceAll(id, other)) as PlayEvent;
+    const { actors, ball } = buildPlayScript(thrown, { stage: null, pacing: "realistic" });
+    const pitcher = actors.find(({ role }) => role === "P")!;
+    const pitch = pitcher.segments.find(({ motion }) => motion === "pitch_windup")!;
+    expect(pitch.params.form).toEqual(formOf(other));
+    const release = pitch.t0 - pitch.offset + getMotionInfo("pitch_windup").markers.release!;
+    const out = ball.find(
+      (part) => part.kind === "held" && part.hand === "throwing" && part.t1 > release - 0.1,
+    )!;
+    const apart = (t: number): number =>
+      distance(handPoint(pitcher, t, "glove"), handPoint(pitcher, t, "throwing"));
+    // The change takes 0.07 s; soon after it the hands are clearly on their own ways.
+    if (apart(out.t0 + 0.2) < 0.1) early.push(other);
+  }
+  expect(overhead.length).toBeGreaterThan(24);
+  expect(early).toEqual([]);
 }, 60_000);

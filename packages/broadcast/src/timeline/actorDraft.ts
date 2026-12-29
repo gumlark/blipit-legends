@@ -631,7 +631,7 @@ export class ActorDraft {
   handsMeet(from: number, until: number): number {
     const track = this.fresh();
     let [closest, nearest] = [Infinity, from];
-    const together: { t: number; metres: number }[] = [];
+    let later = { t: until, metres: Infinity };
     // Backward, because the hands part only just before the end.
     for (let t = until; t >= from; ) {
       const { pose } = sampleActor(track, t);
@@ -639,14 +639,14 @@ export class ActorDraft {
         ballPoint(pose, hand, track.throws),
       );
       const metres = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (closest < TOGETHER && metres > closest + DRIFT) break;
+      // Held together they still drift by a hair: they part where they stop being hardly closer.
+      if (later.metres < TOGETHER && metres > later.metres - DRIFT) return later.t;
       if (metres < closest) [closest, nearest] = [metres, t];
-      if (metres < TOGETHER) together.push({ t, metres });
+      later = { t, metres };
       // Hands far apart are not together a sixtieth of a second later either.
       t -= metres > 0.6 ? 1 / 30 : 1 / 60;
     }
-    // Held together for a while they still drift by a hair, and then the last of it counts.
-    return together.find(({ metres }) => metres <= closest + DRIFT)?.t ?? nearest;
+    return nearest;
   }
 
   hide(t: number): void {
