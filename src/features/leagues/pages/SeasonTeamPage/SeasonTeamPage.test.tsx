@@ -44,10 +44,10 @@ const Elsewhere: React.FunctionComponent = () => {
   return <output>{`${pathname} ${JSON.stringify(state)}`}</output>;
 };
 
-const open = (games: object[]) => {
+const open = (games: object[], error: string | null = null) => {
   vi.mocked(useStoredRecords).mockImplementation((collection) => ({
     records: collection === "seasonGames" ? (games as never[]) : [],
-    error: null,
+    error: collection === "seasonGames" ? error : null,
     loading: false,
   }));
   const router = createMemoryRouter(
@@ -78,6 +78,12 @@ describe("SeasonTeamPage", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       `${gameBreakdownPath(SEASON, "sg_1")} {"openedFrom":"Gumbo Nibblers"}`,
     );
+  });
+
+  it("says that the games could not be read, instead of a record of no games", () => {
+    open([], "disk");
+    expect(screen.getByRole("alert")).toHaveTextContent("This team's games could not be read");
+    expect(screen.queryByText("No games played yet")).toBeNull();
   });
 
   it("puts the team's own score first, at home and away", () => {

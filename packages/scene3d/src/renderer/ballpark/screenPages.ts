@@ -1,6 +1,6 @@
 import { drawCommercial, drawShow } from "../../bigscreen";
 import { inkOn } from "../ink";
-import type { ScoreboardFeed, TeamLook } from "../types";
+import type { BoardWeather, ScoreboardFeed, TeamLook } from "../types";
 import { shade } from "./bowl";
 import type { Page, Shout } from "./screenShow";
 
@@ -123,18 +123,33 @@ const scorePage = (g: Ink, { feed, teams }: PageContext, title: string): void =>
   });
   g.fillStyle = "#0b1210";
   g.fillRect(0, 0, SCREEN.width, 96);
-  write(g, title, 512, 50, { size: 54, room: 960, align: "center", color: "#ffe08a" });
+  const { weather } = feed;
+  write(g, title, 512, 50, { size: 54, room: weather ? 740 : 960, align: "center", color: "#ffe08a" }); // prettier-ignore
+  if (weather) write(g, `${weather.degrees}°`, 1000, 50, { size: 46, align: "right" });
 };
 
 const breakTitle = ({ inning, half }: ScoreboardFeed): string =>
   half === 1 ? `MIDDLE OF THE ${ordinal(inning)}` : `END OF THE ${ordinal(inning - 1)}`;
 
-const welcomePage = (g: Ink, { teams, park }: PageContext): void => {
+/** A band along the foot of the screen: how warm it is, and what the wind does. */
+const weatherBand = (g: Ink, { degrees, feel, wind, damp }: BoardWeather): void => {
+  g.fillStyle = "rgba(0,0,0,0.72)";
+  g.fillRect(0, 436, SCREEN.width, 140);
+  write(g, `${degrees}°`, 48, 510, { size: 112 });
+  write(g, damp ? `${feel}, damp field` : feel, 290, 477, { size: 50, room: 690 });
+  const breeze = wind.charAt(0).toUpperCase() + wind.slice(1);
+  write(g, breeze, 290, 536, { size: 46, room: 690, color: "#d7dcd9", weight: 700 });
+};
+
+const welcomePage = (g: Ink, { feed, teams, park }: PageContext): void => {
   backdrop(g, teams[1].primary, 0, SCREEN.width);
-  write(g, "WELCOME TO", 512, 130, { size: 46, align: "center", color: "#e6ebe7", weight: 700 });
-  write(g, park.toUpperCase(), 512, 235, { size: 116, room: 940, align: "center" });
+  const { weather } = feed;
+  if (weather) weatherBand(g, weather);
+  const lift = weather ? 60 : 0;
+  write(g, "WELCOME TO", 512, 130 - lift, { size: 46, align: "center", color: "#e6ebe7", weight: 700 }); // prettier-ignore
+  write(g, park.toUpperCase(), 512, 235 - lift, { size: 116, room: 940, align: "center" });
   const [away, home] = teams;
-  write(g, `${away.abbreviation}  AT  ${home.abbreviation}`, 512, 430, {
+  write(g, `${away.abbreviation}  AT  ${home.abbreviation}`, 512, weather ? 335 : 430, {
     size: 84,
     room: 900,
     align: "center",

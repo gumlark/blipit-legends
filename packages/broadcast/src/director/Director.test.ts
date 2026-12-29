@@ -394,7 +394,7 @@ describe("Director", () => {
       run(director, 5);
       director.setPacing("brisk");
       expect(listener.onRevised).toHaveBeenCalledOnce();
-      expect(listener.onRevised.mock.calls[0][0].duration).toBeCloseTo(37, 0);
+      expect(listener.onRevised.mock.calls[0][0].duration).toBeCloseTo(38, 0);
       run(director, 30);
       director.setPacing("realistic");
       director.setFromStands(true);

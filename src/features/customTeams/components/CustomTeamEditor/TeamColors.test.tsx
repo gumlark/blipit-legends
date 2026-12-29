@@ -81,6 +81,7 @@ describe("team colors in the editor", () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [],
       loading: false,
+      failed: false,
       createTeam,
       updateTeam,
       deleteTeam: vi.fn(),

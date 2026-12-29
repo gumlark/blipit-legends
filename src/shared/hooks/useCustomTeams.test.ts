@@ -71,6 +71,24 @@ describe("useCustomTeams", () => {
     expect(result.current.teams[0].name).toBe("Alpha Sox");
   });
 
+  it("keeps the teams it has when they can't be read again, and recovers after that", async () => {
+    vi.spyOn(appLog, "warn").mockImplementation(() => {});
+    mockStore.listCustomTeams.mockResolvedValueOnce([makeTeam("a", "Alpha Sox")]);
+    const { result } = renderHook(() => useCustomTeams());
+    await waitFor(() => expect(result.current.teams).toHaveLength(1));
+    expect(result.current.failed).toBe(false);
+
+    mockStore.listCustomTeams.mockRejectedValueOnce(new Error("DB unavailable"));
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.teams).toHaveLength(1);
+
+    mockStore.listCustomTeams.mockResolvedValueOnce([]);
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.failed).toBe(false));
+    expect(result.current.teams).toHaveLength(0);
+  });
+
   it("sets loading=false and returns empty list on store error", async () => {
     const warnSpy = vi.spyOn(appLog, "warn").mockImplementation(() => {});
     mockStore.listCustomTeams.mockRejectedValue(new Error("DB unavailable"));
@@ -78,6 +96,7 @@ describe("useCustomTeams", () => {
     const { result } = renderHook(() => useCustomTeams());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.teams).toHaveLength(0);
+    expect(result.current.failed).toBe(true);
     expect(warnSpy).toHaveBeenCalledWith("Failed to load custom teams");
   });
 

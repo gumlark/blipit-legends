@@ -36,6 +36,7 @@ import SeatPicker from "../SeatPicker";
 import { chooseWatching, nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
+import SponsorStrip from "../SponsorStrip";
 import StationLogo from "../StationLogo";
 import type { PanelName } from "../TransportBar";
 import TransportBar from "../TransportBar";
@@ -86,6 +87,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   playback,
   replay,
   autoReplay = false,
+  playOfTheGame = null,
+  expectsPlayOfTheGame = false,
   highlights,
   onWatchHighlights,
   replayComing = false,
@@ -132,13 +135,21 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const thirdOut = playOnAir && revealed ? thirdOutView(revealed) : null;
   const heldPlay = thirdOut ? revealed : null;
   const liveView = thirdOut ?? scorebugView(state);
-  const past = highlights ? (highlights.clip.script.event as Highlight) : null;
-  const view = highlights && past ? scorebugThen(past, highlights.clip.revealed) : liveView;
+  const earlier = highlights?.clip ?? playOfTheGame;
+  const view = earlier
+    ? scorebugThen(earlier.script.event as Highlight, earlier.revealed)
+    : liveView;
 
   // A game restarted from the final card gets its own final card.
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
   const showFinal =
-    state.gameOver && !graphic && !replaying && !autoReplay && hiddenFinal !== gameKey;
+    state.gameOver &&
+    !graphic &&
+    !replaying &&
+    !autoReplay &&
+    !replayComing &&
+    !expectsPlayOfTheGame &&
+    hiddenFinal !== gameKey;
   const fieldCovered = deciding || panel !== null || showFinal;
 
   const hasKeyboard = useHasKeyboard();
@@ -253,7 +264,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       replay !== null ||
       // The way past the introductions stays in sight as long as they last.
       playback.pregame !== null ||
-      (state.gameOver && highlights === null),
+      (state.gameOver && highlights === null && playOfTheGame === null),
     locked: deciding || panel !== null || onRadio,
     tapEndsReplay: autoReplay || replayComing,
   });
@@ -366,8 +377,21 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           {graphic && !field && !replaying && !autoReplay && !inPark && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
-          {past && (
-            <HighlightCaption text={describeHighlight(past, highlights?.clip.revealed === true)} />
+          {highlights && (
+            <HighlightCaption
+              text={describeHighlight(
+                highlights.clip.script.event as Highlight,
+                highlights.clip.revealed,
+              )}
+            />
+          )}
+          {playOfTheGame && (
+            <SponsorStrip
+              play={describeHighlight(
+                playOfTheGame.script.event as Highlight,
+                playOfTheGame.revealed,
+              )}
+            />
           )}
         </LowerSlot>
         {hasPromos && (

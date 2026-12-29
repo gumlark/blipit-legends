@@ -65,6 +65,10 @@ All tied teams are compared together. When a step leaves only some of them, thos
 
 `isSeasonOver` and `pickChampion` work for every kind of season.
 
+## Is a season in order?
+
+`seasonProblemOf` says what is wrong with a stored season: no games, no game to go on with, an end with games left, no champion or the wrong one, or records that don't match the finished games. Null means that nothing is. The app asks when a season is opened and only counts the answer; it repairs nothing.
+
 ## Pitchers' rest
 
 After each game, `computePitcherFatigueUpdates` works out how rested every pitcher of both teams is, from 0 to 1.

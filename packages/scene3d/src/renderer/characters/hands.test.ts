@@ -1,11 +1,14 @@
-import { Vector3 } from "three";
+import { Matrix4, Quaternion, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { BALL_RADIUS } from "../../field/geometry";
+import { seamPoint } from "../../field/seam";
 import { REST_SKELETON, sampleMotion, solvePose } from "../../motion";
 import { BALL_IN_FINGERS } from "../../motion/skeleton";
 import skeletonRest from "../../motion/skeletonRest.json";
 import type { BodyPose } from "../../motion/types";
+import { gripped } from "../../timeline/ballTurn";
+import type { PitchGrip } from "../../timeline/types";
 import type { PartGeometry } from "./assets";
 import { withCuff } from "./battingGlove";
 import { loadParts } from "./bodyCheck.testHelper";
@@ -21,6 +24,7 @@ import { CharacterRig } from "./rig";
 /** Metres: how thick a taped handle is, from its middle. */
 const HANDLE = 0.0128;
 const SIDES = ["l", "r"] as const;
+const PITCHES = ["fastball", "sinker", "cutter", "slider", "curveball", "changeup", "splitter"] as const; // prettier-ignore
 
 let hand: PartGeometry;
 beforeAll(async () => {
@@ -62,31 +66,76 @@ const bends = (rig: CharacterRig, finger: Finger, side: "l" | "r"): number[] =>
   });
 
 describe.each(SIDES)("fingers of the %s hand", (side) => {
-  it("lie on a ball held in the fingertips", () => {
+  /** The skin of a hand that holds a ball for a pitch, and the middle of each fingertip. */
+  const holding = (grip: PitchGrip) => {
     const rig = rigWith(0.7);
-    rig.holdBall(side, 1);
+    rig.holdBall(side, 1, grip);
     const { ahead, out } = inHand(rig, side);
-    const wrist = new Vector3().setFromMatrixPosition(rig.bone(`hand_${side}`).matrixWorld);
-    const ball = wrist
+    const ball = new Vector3()
+      .setFromMatrixPosition(rig.bone(`hand_${side}`).matrixWorld)
       .addScaledVector(ahead, BALL_IN_FINGERS.along)
       .addScaledVector(out, BALL_IN_FINGERS.out);
     const skin = fingersOf(hand, rig, side);
+    const ends = fingersOf(hand, rig, side, true);
+    rig.dispose();
+    const tip = (finger: Finger): Vector3 =>
+      ends[finger]
+        .reduce((sum, p) => sum.add(p), new Vector3())
+        .divideScalar(ends[finger].length)
+        .sub(ball);
+    const between = (a: Finger, b: Finger) => (tip(a).angleTo(tip(b)) * 180) / Math.PI;
+    const little = new Vector3().crossVectors(out, ahead);
+    const toWorld = new Matrix4().makeBasis(little, out, ahead);
+    const turned = new Quaternion(...gripped(grip, side === "r" ? "R" : "L"));
+    const seams = Array.from({ length: 400 }, (_, i) =>
+      new Vector3(...seamPoint(i / 400)).applyQuaternion(turned).applyMatrix4(toWorld).setLength(BALL_RADIUS).add(ball)); // prettier-ignore
+    /** Metres from the seams to the skin of a finger that is on the ball. */
+    const offSeam = (finger: Finger) => {
+      const on = skin[finger].filter((p) => p.distanceTo(ball) < BALL_RADIUS + 0.004);
+      return Math.min(...on.flatMap((p) => seams.map((s) => s.distanceTo(p))));
+    };
+    return { ball, skin, tip, between, offSeam };
+  };
+
+  it.each(PITCHES)("lie on a ball held for a %s", (grip) => {
+    const { ball, skin, between } = holding(grip);
     for (const finger of FINGERS) {
       const nearest = Math.min(...skin[finger].map((p) => p.distanceTo(ball))) - BALL_RADIUS;
-      // The little finger curls up beside the ring finger.
-      const most = finger === "pinky" ? 12 : 4;
-      expect(nearest * 1000, `${finger} off the ball, mm`).toBeLessThan(most);
+      expect(nearest * 1000, `${finger} off the ball, mm`).toBeLessThan(4);
       expect(nearest * 1000, `${finger} in the ball, mm`).toBeGreaterThan(-4);
     }
-    // Two fingers go over the ball and the thumb comes from the other side.
-    const from = (finger: Finger) => {
-      const tips = fingersOf(hand, rig, side, true)[finger];
-      const middle = tips.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(tips.length);
-      return middle.sub(ball).normalize();
+    // Whichever fingers are on top, the thumb comes from the other side.
+    const top = grip === "changeup" ? (["middle", "ring"] as const) : (["index", "middle"] as const); // prettier-ignore
+    for (const finger of top) expect(between("thumb", finger), finger).toBeGreaterThan(90);
+  });
+
+  it("have the seams beside or under them", () => {
+    // Millimetres from the skin of the first or middle finger. Between seams they are 25 apart.
+    for (const grip of PITCHES) {
+      const { offSeam } = holding(grip);
+      const nearest = Math.min(offSeam("index"), offSeam("middle")) * 1000;
+      expect(nearest, grip).toBeLessThan(grip === "splitter" ? 9 : 6.5);
+    }
+  });
+
+  /**
+   * "Make sure the hand grip is proper for all pitch types", with photos of grips on Wikimedia
+   * Commons as the baseline.
+   */
+  it("hold every pitch in its own way", () => {
+    const apart = (grip: PitchGrip) => holding(grip).between("index", "middle");
+    // A splitter is jammed between two fingers; the ones that turn sideways have them together.
+    expect(apart("splitter")).toBeGreaterThan(apart("fastball") * 1.5);
+    for (const grip of ["cutter", "slider", "curveball"] as const)
+      expect(apart(grip), grip).toBeLessThan(apart("fastball"));
+    // First finger and thumb make a circle on the side of a changeup, and only there.
+    const circle = (grip: PitchGrip) => {
+      const { tip } = holding(grip);
+      return tip("thumb").distanceTo(tip("index")) * 1000;
     };
-    for (const finger of ["index", "middle"] as const)
-      expect((from("thumb").angleTo(from(finger)) * 180) / Math.PI, finger).toBeGreaterThan(90);
-    rig.dispose();
+    for (const grip of PITCHES)
+      if (grip === "changeup") expect(circle(grip)).toBeLessThan(25);
+      else expect(circle(grip), grip).toBeGreaterThan(60);
   });
 
   it.each([-20, -5, 0, 10, 20, 30])("wrap around a handle that leans %d degrees", (lean) => {

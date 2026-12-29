@@ -5,7 +5,8 @@ export const SIGN_OFF_MS = 2000;
 
 /**
  * Whether the game should carry on as sound while the page is hidden: until the announcers are
- * done with a finished game. After that there is only the crowd left, and nobody wants that in their pocket.
+ * done with a finished game. After that there is only the crowd left, and nobody wants that in
+ * their pocket.
  */
 export const usePlaysUnseen = (byEar: boolean, silentAfterGame: boolean): boolean => {
   const [signedOff, setSignedOff] = React.useState(false);

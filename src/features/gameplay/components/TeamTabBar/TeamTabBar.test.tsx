@@ -35,10 +35,18 @@ const mockTeams = [
   },
 ];
 
-const renderTabBar = (activeTeam: 0 | 1 = 0, onSelect = vi.fn()) => {
+const renderTabBar = (
+  activeTeam: 0 | 1 = 0,
+  onSelect = vi.fn(),
+  {
+    stored = mockTeams,
+    teamLabels = ["Old Mets", "Old Yankees"],
+  }: { stored?: typeof mockTeams; teamLabels?: [string, string] } = {},
+) => {
   vi.mocked(useCustomTeams).mockReturnValue({
-    teams: mockTeams as any,
+    teams: stored as any,
     loading: false,
+    failed: false,
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
     deleteTeam: vi.fn(),
@@ -47,6 +55,7 @@ const renderTabBar = (activeTeam: 0 | 1 = 0, onSelect = vi.fn()) => {
   return render(
     <TeamTabBar
       teams={["ct_away_team", "ct_home_team"]}
+      teamLabels={teamLabels}
       activeTeam={activeTeam}
       onSelect={onSelect}
     />,
@@ -64,6 +73,18 @@ describe("TeamTabBar", () => {
     renderTabBar();
     expect(screen.getByTestId("team-tab-away")).toHaveTextContent("Mets");
     expect(screen.getByTestId("team-tab-home")).toHaveTextContent("Yankees");
+  });
+
+  it("keeps the name the game knows for a team that is no longer stored", () => {
+    renderTabBar(0, vi.fn(), { stored: [mockTeams[1]] });
+    expect(screen.getByTestId("team-tab-away")).toHaveTextContent("Old Mets");
+    expect(screen.getByTestId("team-tab-home")).toHaveTextContent("Yankees");
+    expect(screen.getByTestId("team-tab-home")).not.toHaveTextContent("Old");
+  });
+
+  it("never shows the ID that old saves have as the name", () => {
+    renderTabBar(0, vi.fn(), { stored: [], teamLabels: ["ct_away_team", "Old Yankees"] });
+    expect(screen.getByTestId("team-tab-away")).toHaveTextContent("Unknown Team");
   });
 
   it("container has role='tablist'", () => {
