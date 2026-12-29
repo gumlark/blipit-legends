@@ -1,11 +1,18 @@
 import { mq } from "@shared/utils/mediaQueries";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
-export const Stage = styled.section`
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  height: 100dvh;
+/** Fills its place on the page, or the whole window. */
+export const Stage = styled.section<{ $fills: boolean }>`
+  position: relative;
+  height: var(--stage-height, 100dvh);
+  ${({ $fills }) =>
+    $fills &&
+    css`
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      height: 100dvh;
+    `}
   overflow: hidden;
   background: ${({ theme }) => theme.colors.bgVoid};
   color: ${({ theme }) => theme.colors.textBody};
@@ -108,7 +115,8 @@ export const Choices = styled.div`
 export const Heights = styled.div`
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(56px, 1fr));
+  grid-auto-rows: minmax(48px, auto);
   gap: ${({ theme }) => theme.spacing.sm};
 `;
 
@@ -251,10 +259,17 @@ export const Paused = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: ${({ theme }) => theme.spacing.md};
+  padding: ${({ theme }) => theme.spacing.md};
+  overflow-y: auto;
+  touch-action: pan-y;
   background: ${({ theme }) => theme.colors.overlayMedDark};
   font: 700 ${({ theme }) => theme.fontSizes.h1} ${({ theme }) => theme.fonts.heading};
+
+  small {
+    font: ${({ theme }) => theme.fontSizes.base} ${({ theme }) => theme.fonts.sans};
+  }
 `;
 
 export const Switches = styled.div`

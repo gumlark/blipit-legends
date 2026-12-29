@@ -23,7 +23,7 @@ export interface BattingSettings {
   picked: Picked;
   /** The strike zone is drawn. */
   box: boolean;
-  /** A frame closes in on the zone when it is time to swing. */
+  /** The outline of the zone fills up until it is time to swing. */
   timing: boolean;
 }
 

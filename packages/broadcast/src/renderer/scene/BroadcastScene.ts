@@ -518,7 +518,10 @@ export class BroadcastScene {
   setUpPractice(arm: "L" | "R" | null): void {
     this.gear?.dispose();
     this.gear = arm && createPracticeGear(arm);
-    if (this.gear) this.scene.add(this.gear.group);
+    if (this.gear) {
+      this.scene.add(this.gear.group);
+      this.ball.standOut();
+    }
     this.invalidate();
   }
 
@@ -528,7 +531,7 @@ export class BroadcastScene {
     this.invalidate();
   }
 
-  /** The strike zone, and a frame that closes in on it when it is time to swing. */
+  /** The strike zone, whose outline fills up until it is time to swing. */
   helpHitter(help: ZoneHelp | null): void {
     this.gear?.help(help);
   }

@@ -46,10 +46,18 @@ export const useBattingPicture = (options: Options) => {
 
     const helpWith = (script: PlayScript): ZoneHelp | null => {
       const { box: hasBox, timing, isFaint } = latest.current.help;
+      const isStill = !latest.current.follows;
       const { hitAt, time } = round;
       if (hitAt !== null && time > hitAt) return null;
       const { ahead = null, isNow = false } = (timing && round.timing) || {};
-      return { zone: zoneBox(batterOf(script).physique.height), hasBox, ahead, isNow, isFaint };
+      return {
+        zone: zoneBox(batterOf(script).physique.height),
+        hasBox,
+        ahead,
+        isNow,
+        isFaint,
+        isStill,
+      };
     };
 
     const viewNow = (script: PlayScript, seconds: number) => {

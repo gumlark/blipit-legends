@@ -3,17 +3,14 @@ import * as React from "react";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { validateCustomTeamForGame } from "@feat/customTeams/adapters/customTeamAdapter";
-import {
-  BackBtn,
-  PageContainer,
-  PageHeader,
-  PageTitle,
-} from "@feat/exhibition/pages/ExhibitionSetupPage/styles";
+import { BackBtn, PageHeader, PageTitle } from "@feat/exhibition/pages/ExhibitionSetupPage/styles";
 import { PlayBallButton, TeamValidationError } from "@feat/exhibition/styles";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
+import PageContainer from "@shared/components/PageLayout/PageContainer";
+import PageFooter from "@shared/components/SiteFooter";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useNavigate } from "react-router";
 
@@ -24,7 +21,7 @@ import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
 import type { Matchup } from "../../utils/matchup";
 import { battersOf, matchupFrom, picksOf, pitchersOf } from "../../utils/picks";
-import { Pair, Waiting } from "./styles";
+import { Pair, PlayPage, Waiting } from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
@@ -68,7 +65,13 @@ const BattingPracticePage: React.FunctionComponent = () => {
   );
   const matchup = matchupFrom(teams, settings.picked);
 
-  if (playing) return <Practice matchup={playing} onLeave={() => setPlaying(null)} />;
+  if (playing)
+    return (
+      <PlayPage data-practice-page>
+        <Practice matchup={playing} onLeave={() => setPlaying(null)} />
+        <PageFooter />
+      </PlayPage>
+    );
 
   const pick = (patch: Partial<ReturnType<typeof picksOf>>) => {
     if (matchup) update({ picked: { ...picksOf(matchup), ...patch } });

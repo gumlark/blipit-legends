@@ -2,6 +2,7 @@ import { Box3, type InstancedMesh, Mesh, Raycaster, Vector3 } from "three";
 import { expect, it } from "vitest";
 
 import { createPracticeGear } from "./practiceGear";
+import { outline } from "./timingFrame";
 
 const hits = (arm: "L" | "R", from: Vector3, to: Vector3) => {
   const { group } = createPracticeGear(arm);
@@ -49,20 +50,32 @@ it("bulges where a ball hits the net and hangs still again", () => {
   expect(deepest()).toBeCloseTo(still);
 });
 
-it("marks where balls came down, and closes the frame in on the zone", () => {
+it("marks where balls came down, and fills the outline of the zone", () => {
   const { group, mark, help } = createPracticeGear("R");
   const cones = group.children[2] as InstancedMesh;
   mark([10, 0, -50], true);
   for (let i = 0; i < 80; i++) mark([i, 0, -60], false);
   expect(cones.count).toBe(61);
   const zone = { left: -0.2, right: 0.2, bottom: 0.5, top: 1, z: -0.5 };
-  const width = () => new Box3().setFromObject(group.children[3]!).getSize(new Vector3()).x;
-  const widths = [1, 0.5, 0].map((ahead) => {
-    help({ zone, hasBox: true, ahead, isNow: ahead === 0, isFaint: false });
-    return width();
-  });
-  expect(widths[0]).toBeGreaterThan(widths[1]!);
-  expect(widths[1]).toBeGreaterThan(widths[2]!);
+  const timing = group.children[3]!;
+  const drawn = () => timing.children.map(({ visible }) => visible);
+  const pitch = { zone, hasBox: true, isNow: false, isFaint: false, isStill: false };
+  help({ ...pitch, ahead: 0.5 });
+  expect(drawn()).toEqual([true, true, false]);
+  const { x } = new Box3().setFromObject(timing).getSize(new Vector3());
+  // It stays where the zone is.
+  expect(x).toBeLessThan(0.45);
+  help({ ...pitch, ahead: 0, isNow: true });
+  expect(drawn()).toEqual([true, false, true]);
+  help({ ...pitch, ahead: 0.5, isStill: true, hasBox: false });
+  expect(drawn()).toEqual([false, false, false]);
   help(null);
   expect(group.children[3]!.visible).toBe(false);
+});
+
+it("fills the outline from the bottom up both sides alike", () => {
+  const zone = { left: -0.2, right: 0.2, bottom: 0.5, top: 1, z: 0 };
+  const long = (full: number) => outline(zone, full).reduce((sum, [, , w, h]) => sum + w + h, 0);
+  expect([long(0), long(0.5), long(1)].map((v) => +v.toFixed(3))).toEqual([0, 0.9, 1.8]);
+  expect(outline(zone, 0.1).every(([, y]) => y === 0.5)).toBe(true);
 });

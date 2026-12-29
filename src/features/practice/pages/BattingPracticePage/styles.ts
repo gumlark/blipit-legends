@@ -12,10 +12,37 @@ export const Pair = styled.div`
   }
 `;
 
+/** Room under the picture, so that the footer shows and a finger has something to scroll by. */
+const PEEK = "44px";
+
+/**
+ * The picture under the site's header, with the footer below it. It scrolls by itself: swipes on
+ * the picture are for the bat. Sideways the picture comes first, and `Shell` scrolls it all.
+ */
+export const PlayPage = styled.main`
+  --stage-height: calc(${({ theme }) => theme.sizes.page} - ${PEEK});
+  height: ${({ theme }) => theme.sizes.page};
+  overflow: hidden auto;
+
+  > [data-testid="page-footer"] {
+    margin: 0;
+    padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg}
+      calc(${({ theme }) => theme.spacing.sm} + ${({ theme }) => theme.sizes.bottomRoom});
+  }
+
+  ${mq.phoneLandscape} {
+    --stage-height: calc(100dvh - 28px);
+    display: contents;
+
+    > section {
+      order: -1;
+      flex: none;
+    }
+  }
+`;
+
 export const Waiting = styled.div`
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
+  height: var(--stage-height);
   display: flex;
   flex-direction: column;
   align-items: center;

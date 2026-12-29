@@ -156,9 +156,10 @@ describe("batting", () => {
     expect(scene.setUpPractice).toHaveBeenCalled();
   });
 
-  it("swaps the sides of the controls and remembers it", async () => {
+  it("moves the Swing button to the left and remembers it", async () => {
     await start();
-    fireEvent.click(screen.getByTestId("swap-sides"));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Left" }));
     expect(localStorage.getItem("practiceSwappedSides")).toBe("true");
     const controls = screen.getByTestId("swing-button").parentElement!;
     expect(getComputedStyle(controls).flexDirection).toBe("row-reverse");
@@ -183,9 +184,11 @@ describe("batting", () => {
     const choices = within(screen.getByRole("group", { name: "Choices for batting" }));
     fireEvent.pointerDown(choices.getByRole("button", { name: "Fastballs" }), { button: 0 });
     fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
-    fireEvent.click(choices.getByRole("button", { name: "Lift" }));
     expect(choices.getByRole("button", { name: "Fastballs" })).toHaveAttribute("aria-pressed", "true"); // prettier-ignore
-    expect(choices.getByRole("button", { name: "Lift" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lift" }));
+    expect(screen.getByRole("button", { name: "Lift" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
     play(3);
     expect(tally()).toMatch(/0 of 0/);
   });

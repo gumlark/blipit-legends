@@ -18,26 +18,33 @@ export const NOTHING: Tally = { swings: 0, touched: 0, homers: 0, longest: 0, la
 
 const MPH = 2.23694;
 
-export const withSwing = (tally: Tally, { event, touched, stopped }: Outcome): Tally => {
-  const speed = touched ? (event.recorded?.launch?.speed ?? null) : null;
+/** The bat met the ball or missed it. A ball that was hit keeps its secret until `withResult`. */
+export const withSwing = (tally: Tally, { event, touched, stopped }: Outcome): Tally => ({
+  ...tally,
+  swings: tally.swings + 1,
+  touched: tally.touched + (touched ? 1 : 0),
+  last: { words: touched ? "Watch it" : resultWords(event, stopped), feet: null, mph: null },
+});
+
+/** Everybody has seen where the hit went. */
+export const withResult = (
+  tally: Tally,
+  { event, stopped }: Outcome,
+  landing: Landing | null,
+): Tally => {
+  const speed = event.recorded?.launch?.speed ?? null;
+  const feet = landing?.feet ?? null;
   return {
     ...tally,
-    swings: tally.swings + 1,
-    touched: tally.touched + (touched ? 1 : 0),
-    homers: tally.homers + (event.result === "homerun" && !stopped ? 1 : 0),
+    homers: tally.homers + (landing && event.result === "homerun" ? 1 : 0),
+    longest: Math.max(tally.longest, feet ?? 0),
     last: {
       words: resultWords(event, stopped),
-      feet: null,
+      feet,
       mph: speed === null ? null : Math.round(speed * MPH),
     },
   };
 };
-
-export const withLanding = (tally: Tally, { feet }: Landing): Tally => ({
-  ...tally,
-  longest: Math.max(tally.longest, feet),
-  last: tally.last && { ...tally.last, feet },
-});
 
 export const boardOf = ({ swings, touched, homers, longest, last }: Tally): PracticeBoard => ({
   title: "Batting practice",

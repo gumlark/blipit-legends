@@ -42,6 +42,40 @@ const swingAt = (round: BattingRound, off = 0) => {
 };
 
 describe("batting practice", () => {
+  it("keeps what came of a hit a secret until it can be seen, or a tap asks for the next", () => {
+    const shown: number[] = [];
+    const settled: number[] = [];
+    let round: BattingRound | null = null;
+    round = new BattingRound({
+      game,
+      choose: () => ({ kind: game.kinds[0]!, target: { x: 0, y: 0 } }),
+      slower: () => 3.5,
+      forgiving: () => forgivingAt(0),
+      onSettled: () => settled.push(round!.time),
+      onShown: () => shown.push(round!.time),
+    });
+    const hit = () => {
+      do {
+        if (settled.length) round!.next();
+        swingAt(round!);
+        settled.length = shown.length = 0;
+        run(round!, () => settled.length > 0);
+      } while (round!.hitAt === null || round!.picture.stop);
+    };
+    hit();
+    expect(shown).toHaveLength(0);
+    const early = round.picture.script.cues.filter(({ kind }) => kind === "crowd");
+    run(round, () => shown.length > 0);
+    expect(shown[0]).toBeGreaterThan(settled[0]! + 0.3);
+    for (const { t } of early) expect(t).toBeGreaterThanOrEqual(shown[0]! - 0.1);
+    round.next();
+    hit();
+    run(round, () => round!.skip());
+    expect(shown).toHaveLength(1);
+    expect(round.isOver).toBe(false);
+    expect(run(round, () => round!.isOver)).toBeLessThan(1);
+  });
+
   it("shows the pitch slower and the rest at its own speed", () => {
     const { round } = newRound();
     const { release, plate } = round.picture;
@@ -159,7 +193,7 @@ describe("batting practice", () => {
     expect(round.skip()).toBe(false);
     for (let t = 0; t < 0.7; t += FRAME) round.advance(FRAME);
     expect(round.skip()).toBe(true);
-    expect(round.isOver).toBe(true);
+    expect(run(round, () => round.isOver)).toBeLessThan(1);
   });
 
   it("says that it is time to swing as the ball gets there and not before", () => {

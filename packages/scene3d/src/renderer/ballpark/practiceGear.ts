@@ -108,7 +108,7 @@ const createBulge = (geometry: BufferGeometry) => {
   };
 };
 
-const CONE = { radius: 0.24, height: 0.5, longest: 2 } as const;
+const CONE = { radius: 0.24, height: 0.5, longest: 1.7 } as const;
 /** The oldest cones make way. */
 const MOST_CONES = 60;
 
@@ -153,7 +153,7 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   addScreen(steel, net, arm);
   const texture = meshTexture();
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-  const netting = sheer(texture, "#15181a", 0.3);
+  const netting = sheer(texture, "#0c1011", 0.6);
   const frame = new Mesh(steel.build(), paint);
   frame.castShadow = frame.receiveShadow = true;
   const sheet = new Mesh(net.build(), netting);

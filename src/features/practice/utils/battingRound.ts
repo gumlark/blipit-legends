@@ -27,6 +27,10 @@ const LINGERS = { missed: 0.9, foul: 1.6, landed: 1.4 } as const;
 const ENOUGH_SEEN = 0.6;
 /** Seconds, for whoever watches, that a finger has to say up or down. The bat waits at the ball. */
 const DECIDES = 0.11;
+/** Seconds after the bat from which anybody can see that a ball is foul. */
+const FOUL_IS_CLEAR = 0.9;
+/** Seconds for reading what came of it, after a tap that asked for the next pitch before that. */
+const READS = 0.8;
 const JUST_BEFORE = 0.002;
 
 /** What came of a pitch. */
@@ -49,8 +53,11 @@ interface Options {
   forgiving?: () => Forgiving;
   /** The bat has met the ball or missed it, or the ball has gone by. */
   onSettled: (outcome: Outcome) => void;
-  /** A fair ball has come down or was caught. */
-  onLanded?: (landing: Landing, event: PitchEvent) => void;
+  /**
+   * What came of a hit can be told: the ball came down, was caught, flew into a net or is clearly
+   * foul. Never before, or there would be nothing left to watch. `landing` is for fair balls only.
+   */
+  onShown?: (outcome: Outcome, landing: Landing | null) => void;
 }
 
 interface Tap {
@@ -86,9 +93,10 @@ export class BattingRound {
   private forgiving: Forgiving = { timing: 1, read: 1 };
   private swung: Swung | null = null;
   private landing: Landing | null = null;
-  private hasLanded = false;
+  private isShown = false;
   private settled = false;
-  private isSkipped = false;
+  /** When a tap asked for the next pitch, and how long this one still stays. */
+  private leavesAt: number | null = null;
 
   constructor(private readonly options: Options) {
     this.next();
@@ -136,15 +144,18 @@ export class BattingRound {
 
   get isOver(): boolean {
     const { hitAt, landing } = this;
-    if (this.isSkipped) return true;
+    if (this.leavesAt !== null) return this.time > this.leavesAt;
     if (hitAt === null) return this.time > this.live.plate + LINGERS.missed;
     return this.time > (landing ? landing.t + LINGERS.landed : hitAt + LINGERS.foul);
   }
 
   /** On to the next pitch, for somebody who has seen enough of this one. */
   skip(): boolean {
-    if (this.canSkip) this.isSkipped = true;
-    return this.isSkipped;
+    if (this.leavesAt !== null) return true;
+    if (!this.canSkip) return false;
+    this.leavesAt = this.time + (this.isHit && !this.isShown ? READS : 0);
+    this.show();
+    return true;
   }
 
   next(): void {
@@ -157,7 +168,8 @@ export class BattingRound {
     this.forgiving = this.options.forgiving?.() ?? { timing: 1, read: 1 };
     this.swung = null;
     this.landing = null;
-    this.settled = this.hasLanded = this.isSkipped = false;
+    this.settled = this.isShown = false;
+    this.leavesAt = null;
     this.time = Math.max(0, this.live.release - WINDUP);
   }
 
@@ -174,21 +186,32 @@ export class BattingRound {
     }
     this.time = until;
     this.settle();
-    const { landing, hasLanded } = this;
-    if (!landing || hasLanded || this.time < landing.t) return;
-    this.hasLanded = true;
-    this.options.onLanded?.(landing, swung!.event);
+    if (this.isHit && this.time >= this.clearAt) this.show();
+  }
+
+  /** From when on everybody can see what became of the hit. */
+  private get clearAt(): number {
+    return this.live.stop?.t ?? this.landing?.t ?? this.swung!.meets + FOUL_IS_CLEAR;
+  }
+
+  private get outcome(): Outcome {
+    const { swung, watched, isHit: touched, stopped } = this;
+    return swung
+      ? { event: swung.event, off: swung.off, touched, stopped }
+      : { event: watched, off: null, touched, stopped };
+  }
+
+  private show(): void {
+    if (!this.isHit || this.isShown) return;
+    this.isShown = true;
+    this.options.onShown?.(this.outcome, this.landing);
   }
 
   private settle(): void {
-    const { swung, watched, settled } = this;
+    const { swung, settled } = this;
     if (settled || this.time < (swung ? swung.meets : this.live.plate + TOO_LATE)) return;
     this.settled = true;
-    this.options.onSettled(
-      swung
-        ? { event: swung.event, off: swung.off, touched: this.isHit, stopped: this.stopped }
-        : { event: watched, off: null, touched: false, stopped: null },
-    );
+    this.options.onSettled(this.outcome);
   }
 
   swing({ since, height = "level", isTouch = false, mayFlick = false }: Tap): boolean {
@@ -238,5 +261,12 @@ export class BattingRound {
     this.swung = { event, off, meets, now, at, before, undecided };
     this.landing =
       event.outcome === "in_play" && !this.live.stop ? landingOf(this.live.script, meets) : null;
+    if (!this.isHit) return;
+    // The crowd doesn't know it either.
+    const { clearAt, live } = this;
+    const cues = live.script.cues.map((cue) =>
+      cue.kind === "crowd" ? { ...cue, t: Math.max(cue.t, clearAt) } : cue,
+    );
+    this.live = { ...live, script: { ...live.script, cues } };
   }
 }
