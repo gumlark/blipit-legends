@@ -87,9 +87,13 @@ export const gameAttendance = (
   const seed = Number.parseInt(fnv1a(game.derivedSeed + "|attendance"), 16);
   const draw = 0.6 * appeal(home, table) + 0.3 * appeal(away, table) + 0.1 * (seed / 2 ** 32);
   const round = playoffGameOf(game)?.round;
-  // Each postseason stage draws a bigger crowd, up to the device's seating budget.
+  // Each postseason stage draws a bigger crowd, up to nearly every seat in the park.
   if (round === "final") return { seed, share: 0.97 + 0.03 * draw };
-  if (round === "east-final" || round === "west-final") return { seed, share: 0.91 + 0.05 * draw };
-  if (round) return { seed, share: 0.85 + 0.05 * draw };
-  return { seed, share: 0.42 + 0.32 * draw + 0.1 * occasion(matchup, prior, table) };
+  if (round === "east-final" || round === "west-final") return { seed, share: 0.94 + 0.03 * draw };
+  if (round) return { seed, share: 0.9 + 0.04 * draw };
+  // Two average clubs fill about two seats in three, close to the big leagues: 29,386 a game in 2025
+  // (https://billsportsmaps.com/?p=57740), in parks of about 40,000. A bad club can draw a
+  // third, and a good one nearly sells out.
+  const share = 0.05 + 1.2 * draw + 0.1 * occasion(matchup, prior, table);
+  return { seed, share: Math.min(0.89, Math.max(0.35, share)) };
 };
