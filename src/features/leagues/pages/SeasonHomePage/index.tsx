@@ -63,6 +63,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const [hasAdvanced, setHasAdvanced] = React.useState(false);
   const [launchingGame, setLaunchingGame] = React.useState(false);
   const [skippingAhead, setSkippingAhead] = React.useState(false);
+  // While days fly by, the next game changes with each of them.
+  const [playingAhead, setPlayingAhead] = React.useState(false);
+  const nextGameRef = React.useRef<HTMLElement>(null);
   const simulateHintId = React.useId();
 
   // Find the user's season team if one is configured.
@@ -72,10 +75,11 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   }, [season, seasonTeams]);
 
   const gamesQuery = React.useMemo(() => ({ selector: { seasonId: seasonId ?? "" } }), [seasonId]);
-  const { records: games, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
-    "seasonGames",
-    gamesQuery,
-  );
+  const {
+    records: games,
+    loading: gamesLoading,
+    error: gamesError,
+  } = useStoredRecords<SeasonGameRecord>("seasonGames", gamesQuery);
   const completedGames = React.useMemo(
     () => games.filter(({ status }) => status === "completed"),
     [games],
@@ -85,6 +89,12 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [games, userSeasonTeamId],
   );
   const nextGameId = nextGame?.id ?? null;
+  // An import that was cut short can leave a season without its games. Those aren't played.
+  const hasOwnGames =
+    nextGame !== null ||
+    completedGames.some(({ homeSeasonTeamId, awaySeasonTeamId }) =>
+      [homeSeasonTeamId, awaySeasonTeamId].includes(userSeasonTeamId ?? ""),
+    );
   // The schedule opens a day at a time too, because each game decides which pitchers are rested.
   const isNextGameReady = nextGame !== null && nextGame.gameDay === season?.currentGameDay;
 
@@ -100,9 +110,13 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     setSimError(null);
     try {
       if (userSeasonTeamId) {
-        const { gamesSimulated } = await advanceSeason({ seasonId, userSeasonTeamId });
-        // Otherwise nothing on the page would change, and the button would seem dead.
-        if (gamesSimulated === 0 && nextGameId !== null && !isNextGameReady) {
+        const { gamesSimulated, seasonComplete } = await advanceSeason({
+          seasonId,
+          userSeasonTeamId,
+        });
+        // Otherwise nothing would change, and the button would seem dead.
+        if (isNextGameReady) nextGameRef.current?.focus();
+        else if (gamesSimulated === 0 && !seasonComplete) {
           setSimError("Some games could not be played. Please try again.");
         }
       } else {
@@ -115,9 +129,15 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     } finally {
       setSimulating(false);
     }
-  }, [seasonId, userSeasonTeamId, nextGameId, isNextGameReady]);
+  }, [seasonId, userSeasonTeamId, isNextGameReady]);
+
+  const handleSkipAheadBusy = React.useCallback((busy: boolean) => {
+    setSkippingAhead(busy);
+    if (!busy) setPlayingAhead(false);
+  }, []);
 
   const handleSkipAheadStart = React.useCallback(() => {
+    setPlayingAhead(true);
     setHasAdvanced(true);
     setSimError(null);
   }, []);
@@ -149,6 +169,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       if (userSeasonTeamId) {
         await advanceSeason({ seasonId, userSeasonTeamId });
       }
+      // After the team's last game the pressed button is gone.
+      if (document.activeElement === document.body) nextGameRef.current?.focus();
     } catch (err: unknown) {
       const msg = problemText(err, "Unable to auto-simulate game. Please try again.");
       appLog.error("[SeasonHomePage] auto-sim game error:", err);
@@ -193,10 +215,11 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   const hasPlayoffsBegun = series.length > 0;
   const isBusy = simulating || launchingGame || skippingAhead;
+  // After the last game of the player's team, only this button is left to say it.
+  const isAdvancing = simulating || (launchingGame && nextGame === null);
   let simulateHint = "Simulate every game of the day.";
   if (isNextGameReady) {
-    simulateHint =
-      "Your team's game comes first. After it, this simulates other games until your team plays next.";
+    simulateHint = "Simulate other games up to your team's game, which is ready to play.";
   } else if (nextGame) simulateHint = "Simulate other games until your team plays next.";
   else if (userSeasonTeamId) simulateHint = "Simulate the games that are left for other teams.";
   const { day, totalDays, playoffs } = seasonProgressOf(season);
@@ -289,13 +312,19 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       {season.status === "active" && !hasPlayoffsBegun && (
         <SimulateSection>
-          {/* While days fly by, the next game changes with each of them. */}
-          {userSeasonTeamId !== null && !skippingAhead && (
+          {gamesError !== null && (
+            <SimulateError>
+              The games of this season could not be read. Reload the page.
+            </SimulateError>
+          )}
+          {hasOwnGames && !playingAhead && (
             <NextGame
+              ref={nextGameRef}
               game={nextGame}
               seasonTeams={seasonTeams}
               logos={logos}
               kept={nextGameKept}
+              playoffs={hasPlayoffs(season) ? playoffsWord(season) : null}
               isReady={isNextGameReady}
               isAutoSimulating={launchingGame}
               disabled={isBusy}
@@ -311,8 +340,12 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             aria-describedby={simulateHintId}
             data-testid="simulate-day-button"
           >
-            {!simulating && <Icon name="play" />}{" "}
-            {simulating ? "Simulating…" : userSeasonTeamId ? "Advance Season" : "Simulate Next Day"}
+            {!isAdvancing && <Icon name="play" />}{" "}
+            {isAdvancing
+              ? "Simulating…"
+              : userSeasonTeamId
+                ? "Advance Season"
+                : "Simulate Next Day"}
           </SimulateButton>
           <SimulateHint id={simulateHintId}>{simulateHint}</SimulateHint>
           <SkipAhead
@@ -321,7 +354,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             stopsBefore={hasPlayoffs(season) ? playoffsWord(season) : null}
             daysLeft={totalDays - season.currentGameDay}
             disabled={simulating || launchingGame}
-            onBusy={setSkippingAhead}
+            onBusy={handleSkipAheadBusy}
             onStart={handleSkipAheadStart}
           />
           {simError !== null && <SimulateError>{simError}</SimulateError>}

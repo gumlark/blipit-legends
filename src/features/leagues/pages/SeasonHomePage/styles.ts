@@ -195,6 +195,10 @@ export const NextGameSection = styled.section`
   border-radius: ${({ theme }) => theme.radii.dialog};
   background: ${({ theme }) => theme.colors.bgSurface};
 
+  &:focus {
+    outline: none;
+  }
+
   button {
     min-height: 44px;
   }

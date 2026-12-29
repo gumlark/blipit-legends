@@ -21,12 +21,15 @@ import {
 } from "./styles";
 
 interface Props {
+  ref: React.Ref<HTMLElement>;
   /** The next game of the player's team, or null when it has played them all. */
   game: SeasonGameRecord | null;
   seasonTeams: readonly SeasonTeamRecord[];
   logos: ReadonlyMap<string, TeamWithLogo>;
   /** How the game was left, or null when it was never begun. */
   kept: KeptLeagueGame | null;
+  /** What follows the regular season, or null without any. */
+  playoffs: "final" | "playoffs" | null;
   /** The season has come to the day of this game. */
   isReady: boolean;
   /** This game, or the days up to the one after it, are being simulated. */
@@ -36,18 +39,28 @@ interface Props {
   onAutoSimulate: () => void;
 }
 
-const statusText = ({ game, kept, isReady }: Pick<Props, "game" | "kept" | "isReady">): string => {
-  if (!game) return "Your team has played all its games.";
+const statusText = ({
+  game,
+  kept,
+  playoffs,
+  isReady,
+}: Pick<Props, "game" | "kept" | "playoffs" | "isReady">): string => {
+  if (!game) {
+    const after = playoffs && ` The ${playoffs} can start once the other teams have too.`;
+    return `Your team has played all its regular season games.${after ?? ""}`;
+  }
   if (!isReady) return "Other games come first.";
   return kept ? `Your next game waits in inning ${kept.inning}.` : "Your next game is ready!";
 };
 
 /** The game that the player's team plays next, with the ways to play it once its day has come. */
 const NextGame: React.FunctionComponent<Props> = ({
+  ref,
   game,
   seasonTeams,
   logos,
   kept,
+  playoffs,
   isReady,
   isAutoSimulating,
   disabled,
@@ -68,7 +81,7 @@ const NextGame: React.FunctionComponent<Props> = ({
   };
 
   return (
-    <NextGameSection aria-labelledby={headingId} data-testid="next-game">
+    <NextGameSection ref={ref} tabIndex={-1} aria-labelledby={headingId} data-testid="next-game">
       <NextGameHeading id={headingId}>
         Your next game
         {game && (
@@ -84,9 +97,9 @@ const NextGame: React.FunctionComponent<Props> = ({
           {sideOf(game.homeSeasonTeamId, kept?.score[1])}
         </NextGameMatchup>
       )}
-      {/* Always there, because screen readers miss a message that arrives with its element. */}
+      {/* Apart from the game, because screen readers miss a message that arrives with its element. */}
       <AdvanceReadyMsg role="status" data-testid="next-game-ready-msg">
-        {statusText({ game, kept, isReady })}
+        {statusText({ game, kept, playoffs, isReady })}
       </AdvanceReadyMsg>
       {game && (isReady || isAutoSimulating) && (
         <GameActionRow data-testid="next-game-action-row">

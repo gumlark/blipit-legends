@@ -147,11 +147,16 @@ test.describe("League QA — managed auto-sim CTA", () => {
       await expect(message).toHaveText("Your next game is ready!");
       const first = (await matchup.getAttribute("data-game-id"))!;
 
-      for (let presses = 0; presses < 2; presses++) {
+      const standings = page.getByRole("table");
+      const pressAdvance = async () => {
         await advance.click();
         await expect(advance).toBeEnabled({ timeout: 60_000 });
         await expect(matchup).toHaveAttribute("data-game-id", first);
-      }
+      };
+      await pressAdvance();
+      const totals = await standings.innerText();
+      await pressAdvance();
+      expect(await standings.innerText()).toBe(totals);
       await expect(page.getByText("Day 1 / 14")).toBeVisible();
 
       // Simulated from the schedule, so the other games of the day may still be open.
