@@ -137,6 +137,30 @@ describe("far-off fans", () => {
     crowd.dispose();
   });
 
+  it.each(["low", "medium", "high"] as const)(
+    "are each drawn once, however slowly a paused picture zooms at %s",
+    (quality) => {
+      const crowd = open(quality);
+      const zoomed = (fov: number) => cameraAt([6, 9, -125], [0, 1.4, 0], fov);
+      for (const [from, by] of [[4, 1.02], [24, 1 / 1.02]] as const) // prettier-ignore
+        for (let k = 0, fov = from; k < 60; k++, fov *= by) {
+          crowd.update(20, zoomed(fov));
+          const fans = meshes(crowd).flatMap((mesh) => {
+            const g = mesh.geometry as InstancedBufferGeometry;
+            // Those are on the stairs, not in a seat.
+            if (g.getAttribute("spot")) return [];
+            const who = g.getAttribute("card") ?? g.getAttribute("pose");
+            return Array.from({ length: mesh.visible ? g.instanceCount : 0 }, (_, i) =>
+              who.getX(i),
+            );
+          });
+          expect(new Set(fans).size).toBe(fans.length);
+          expect(fans.length).toBe(crowd.shown.reduce((a, b) => a + b));
+        }
+      crowd.dispose();
+    },
+  );
+
   it("have a body to go for a ball with", () => {
     const at = handsNear(44, -14)!;
     const camera = cameraAt([-40, 6, -60], [...at], 12);

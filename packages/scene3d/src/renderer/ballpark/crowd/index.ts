@@ -77,8 +77,11 @@ const LEVELS = 4;
 const FLAT = LEVELS;
 /** Not drawn at all. */
 const GONE = LEVELS + 1;
-/** Someone who only has a body when seen from near needs to be this many times nearer for each level. */
-const RELUCTANT = 2;
+/**
+ * Pixels per metre from which someone who is a picture gets a body, and a good one at once: the
+ * simplest bodies fall apart when seen from near.
+ */
+const EMBODIED: Record<QualityLevel, number> = { low: 84, medium: 51, high: 50, ultra: 28 };
 /** A picture takes its pose from someone with a body, up to this many places before it. */
 const COPIES = 24;
 /** Seconds that a copied pose may lag behind. */
@@ -231,6 +234,8 @@ export const createCrowd = ({
   let disposed = false;
   let drawnAt = -1;
   let picturedAt = -Infinity;
+  /** Everybody who is only a picture right now. */
+  const farOff: number[] = [];
   let drawnFrom = "";
   let drawnFov = 0;
   let drawnWidth = 0;
@@ -343,14 +348,14 @@ export const createCrowd = ({
     zoom: number,
     stayed: boolean,
   ) => {
-    // Pictures are left as they are for a few frames, which a phone notices and a viewer doesn't.
-    const repicture = changed || !stayed || Math.abs(time - picturedAt) >= PICTURE_PACE;
-    if (repicture) picturedAt = time;
+    // Pictures are left as they are for a few frames, which a phone notices and a viewer doesn't,
+    // unless somebody became one or stopped being one: they would be missing, or there twice.
+    let repicture = changed || !stayed || Math.abs(time - picturedAt) >= PICTURE_PACE;
+    farOff.length = 0;
     const [near, middle, far] = STEPS[quality];
     const limit = closeUpRange(visible, zoom / near);
     shown.fill(0);
     for (const levels of seated) for (const batch of levels) if (batch) batch.count = 0;
-    if (repicture) flats?.begin();
     guests?.begin();
     for (const { id, pixels } of visible) {
       const { start, count } = ranges[id]!;
@@ -359,6 +364,7 @@ export const createCrowd = ({
         const person = people[i]!;
         const { x, y, z } = person.seat;
         if (!inPicture(x, y, z) || away.has(i)) {
+          if (levelOf[i] === FLAT) repicture = true;
           levelOf[i] = GONE;
           continue;
         }
@@ -372,22 +378,28 @@ export const createCrowd = ({
             metres < edge * (last <= k ? 1 + KEEP : 1);
           if (extra && flats) {
             // Going for a ball takes a body: there is no picture of somebody on the floor.
-            const needed = within(2, zoom / middle) || chase?.plan.has(i);
-            level = within(0, limit / RELUCTANT) ? 0 : within(1, zoom / middle / RELUCTANT) ? 1 : needed ? 2 : FLAT; // prettier-ignore
+            const going = chase?.plan.has(i) ? 2 : FLAT;
+            level = within(0, limit) ? 0 : within(1, zoom / EMBODIED[quality]) ? 1 : going;
           } else level = within(0, limit) ? 0 : within(1, zoom / middle) ? 1 : within(2, zoom / far) ? 2 : farthest; // prettier-ignore
         }
         if (guests?.cast.has(i)) level = 0;
         const levels = seated[person.body]!;
         if (level === 0 && !guests?.cast.has(i) && levels[0]!.count >= levels[0]!.capacity)
           level = 1;
+        if (levelOf[i] !== level && (level === FLAT || levelOf[i] === FLAT)) repicture = true;
         levelOf[i] = level;
         shown[level]!++;
-        if (level !== FLAT) place(levels[level]!, i, person, time, level);
-        else if (repicture) picture(flats!, i, person, time);
+        if (level === FLAT) farOff.push(i);
+        else place(levels[level]!, i, person, time, level);
       }
     }
     for (const levels of seated) for (const batch of levels) batch?.flush();
-    if (repicture) flats?.flush();
+    if (flats && repicture) {
+      picturedAt = time;
+      flats.begin();
+      for (const i of farOff) picture(flats, i, people[i]!, time);
+      flats.flush();
+    }
     guests?.flush();
   };
 
