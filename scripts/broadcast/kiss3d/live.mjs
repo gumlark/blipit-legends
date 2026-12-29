@@ -9,7 +9,9 @@ import { stream } from "./stream.mjs";
 export async function attach(renderer, scene, camera, signal, report, recover) {
   const host = renderer.domElement;
   if (!window.isSecureContext || !navigator.gpu) throw Error("No WebGPU");
-  const src = new URL("./pkg/first_base.js", import.meta.url);
+  // A preview serves the bindings as they are, beside their Wasm (vite.config.ts).
+  const bindings = import.meta.env.DEV ? "./pkg/first_base.js" : "/broadcast/kiss3d/first_base.js";
+  const src = new URL(bindings, import.meta.url);
   if (src.origin !== location.origin) throw Error("Unexpected bindings origin");
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");

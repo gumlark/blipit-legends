@@ -4,7 +4,7 @@ import { Matrix4, Vector3 } from "three";
 // Expand in screen space so a line keeps its width as the camera moves.
 export function zonePacket(tv) {
   const max = 4 + 39 + 32,
-    coords = new Float32Array(max * 4 * 22);
+    coords = new Float32Array(max * 4 * 34);
   const indices = Uint32Array.from(
     { length: max * 6 },
     (_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 2, 1, 3][i % 6],
@@ -32,7 +32,7 @@ export function zonePacket(tv) {
       ]) {
         coords.set(
           [(a * 2) / width, (b * 2) / height, 0, 0, 0, 1, 0, 0, ...color, opacity],
-          count * 22,
+          count * 34,
         );
         count++;
       }
@@ -74,7 +74,7 @@ export function zonePacket(tv) {
     if (uploaded) tv.update(0, coords);
     else tv.mesh(0, coords, indices);
     uploaded = true;
-    commands.push(0, 0, (count / 4) * 6, items.length / 32, 1, 0);
+    commands.push(0, 0, (count / 4) * 6, items.length / 32, 1, 0, 0);
     items.push(...new Matrix4().elements, 1, 1, 1, 1, 0, 7, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0);
   };
 }

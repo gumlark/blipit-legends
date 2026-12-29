@@ -1,7 +1,11 @@
+// Each triangle has one mode, so a branch on it never splits a derivative.
+diagnostic(off,derivative_uniformity);
 // Input matrices and light colours are from the current TV camera and park.
 struct Camera {
   vp:mat4x4f, eye:vec4f, fog:vec4f, sky:vec4f, earth:vec4f, lights:array<vec4f,6>,
   sun:mat4x4f, shadow:vec4f, zenith:vec4f, horizon:vec4f,
+  // Light from the park itself on a white surface facing +x -x +y -y +z -z.
+  ambient:array<vec4f,6>,
 }
 struct Item {
   world:mat4x4f, tint:vec4f,
@@ -13,12 +17,15 @@ struct Item {
 @group(0) @binding(2) var<storage,read> bones:array<mat4x4f>;
 @group(1) @binding(0) var photo: texture_2d<f32>;
 @group(1) @binding(1) var repeatSampler: sampler;
+// Crowd lettering, or the team marks on a uniform.
+@group(1) @binding(2) var second: texture_2d<f32>;
 
 struct Surface {
   @builtin(position) clip:vec4f,
   @location(0) world:vec3f, @location(1) normal:vec3f,
   @location(2) color:vec4f, @location(3) uv:vec2f,
   @location(4) @interpolate(flat) flags:vec4f, @location(5) sheet:f32,
+  @location(6) rest:vec4f, @location(7) trim:vec4f, @location(8) mark:vec4f,
 }
 @group(2) @binding(0) var depthMap:texture_depth_2d;
 @group(2) @binding(1) var comparison:sampler_comparison;
@@ -62,9 +69,13 @@ fn visibility(world:vec3f,n:vec3f)->f32{
 @vertex fn vertex(
  @location(0) p:vec4f,@location(1) n:vec4f,@location(2) c:vec4f,
  @location(3) joints:vec4f,@location(4) weights:vec4f,@location(5) uv:vec2f,
+ @location(6) extra0:vec4f,@location(7) extra1:vec4f,@location(8) extra2:vec4f,
  @builtin(instance_index) index:u32
 ) -> Surface {
   let item=items[index];
+  if(item.flags.y==5.0||item.flags.y==8.0){
+    return spectator(item,p,n.xyz,joints,weights,uv,extra0,extra1,extra2);
+  }
   let m=transform(index,joints,weights);
   var pos=m*vec4f(p.xyz,1);
   if(item.flags.y==6.0){pos=vec4f(p.xyz+camera.eye.xyz,1);}
@@ -79,33 +90,56 @@ fn visibility(world:vec3f,n:vec3f)->f32{
     color=vec4f(0,0,0,n.w);
     clip.z-=0.000002*clip.w;
   }
-  return Surface(clip,pos.xyz,normal,color,uv*item.uv.xy+item.uv.zw,item.flags,p.w);
+  var place=uv*item.uv.xy+item.uv.zw;
+  var rest=extra1;
+  var trim=extra0;
+  var mark=extra2;
+  if(item.flags.y==13.0){rest=vec4f(p.xyz+item.world[3].xyz*0.13,1);}
+  if(item.flags.y==14.0){
+    mark=item.uv;
+    place=uv;
+    // Each kind of front is a draw of its own, so its picture can repeat.
+    if(extra0.w!=item.uv.w){clip=vec4f(0,0,0,1);}
+  }
+  if(item.flags.y==15.0){color=vec4f(seatShade(color.rgb,p.y,item.world[3].xz),1);}
+  if(item.flags.y==16.0){
+    // How far each spot of a spinning ball moves past the seam while the shutter is open.
+    let moved=cross(item.uv.xyz,n.xyz);
+    trim=vec4f(extra0.xy,dot(moved,extra1.xyz)*item.uv.w,dot(moved,cross(n.xyz,extra1.xyz)));
+    rest=vec4f(n.xyz,0);
+  }
+  return Surface(clip,pos.xyz,normal,color,place,item.flags,p.w,rest,trim,mark);
 }
 
-fn field(xz:vec2f,grain:vec3f)->vec3f {
-  let diamond=vec2f(xz.x-xz.y,-xz.x-xz.y)*0.70710678;
-  let lines=min(diamond.x,diamond.y);
-  let atBag=length(diamond-vec2f(27.43,0));
-  let third=length(diamond-vec2f(0,27.43));
-  let second=length(diamond-vec2f(27.43,27.43));
-  let lane=min(abs(max(diamond.x,diamond.y)-27.43),abs(lines));
-  let dist=length(xz);
-  let dirt=dist<4.1||length(xz+vec2f(0,18.44))<2.8||
-    min(atBag,min(third,second))<3.7||(lane<1.2 && lines> -1.2 && max(diamond.x,diamond.y)<28.0);
-  let stripe=0.96+0.07*sign(sin(xz.x*0.75));
-  var base=select(vec3f(0.07,0.28,0.055)*stripe,vec3f(0.53,0.239,0.107),dirt);
-  if(abs(lines)<0.055 && dist>1.2){base=vec3f(0.88);}
-  return base*(0.64+grain*1.35);
+// The broadcast's own curve from light to picture (scene3d/renderer/finish/filmCurve.ts).
+fn film(light:vec3f)->vec3f{
+  let deep=1.67270*pow(max(light,vec3f(0)),vec3f(1.3));
+  return mix(deep,1.0-0.5*exp((0.5-deep)*2.0),step(vec3f(0.5),deep));
 }
-@fragment fn fragment(in:Surface)->@location(0) vec4f {
+// A broadcast grade: a little less color than the eye sees, cool shadows (finish/shaders.ts).
+fn grade(picture:vec3f)->vec3f{
+  let y=dot(picture,vec3f(0.2126,0.7152,0.0722));
+  let c=mix(vec3f(y),picture,0.9);
+  return clamp(c*mix(vec3f(0.98,0.997,1.025),vec3f(1),smoothstep(0.02,0.35,y)),vec3f(0),vec3f(1));
+}
+fn corners(pixel:vec2f)->f32{
+  let q=pixel*vec2f(camera.sky.w,camera.earth.w)-0.5;
+  return 1.0-dot(q,q)*0.2;
+}
+@fragment fn fragment(in:Surface,@builtin(front_facing) facing:bool)->@location(0) vec4f {
   let mode=in.flags.y;
-  let uv=select(in.uv,in.world.xz*0.22,mode==1.0);
-  let tex=textureSample(photo,repeatSampler,uv);
+  let tex=textureSample(photo,repeatSampler,in.uv);
   if(mode==6.0){
     let ray=normalize(in.world-camera.eye.xyz);
     let glow=pow(max(0.0,dot(ray,camera.lights[0].xyz)),1200.0);
-    let sky=mix(camera.horizon.rgb,camera.zenith.rgb,smoothstep(0.0,0.9,ray.y));
-    return vec4f(sky+camera.lights[1].rgb*glow,1);
+    let up=max(ray.y,0.0);
+    let sky=mix(camera.horizon.rgb,camera.zenith.rgb,pow(up,0.52));
+    let sun=camera.lights[0].xyz;
+    let turn=(atan2(ray.z,ray.x)-atan2(sun.z,sun.x))/6.2831853;
+    let seen=textureSampleLevel(photo,repeatSampler,vec2f(0.5+turn,asin(min(up,1.0))/1.5707963),0.0);
+    var color=select(vec4f(film(sky+camera.lights[1].rgb*glow),1),seen,in.flags.z>0.5).rgb;
+    color=mix(film(camera.fog.rgb),color,smoothstep(-0.01,0.07,ray.y));
+    return vec4f(grade(color*corners(in.clip.xy)),1);
   }
   if(mode==7.0){return in.color;}
   if(mode==2.0){
@@ -113,11 +147,44 @@ fn field(xz:vec2f,grain:vec3f)->vec3f {
     return vec4f(0,0,0,in.color.a*fade*fade);
   }
   var base=tex*in.color;
-  if(mode==1.0){base=vec4f(field(in.world.xz,tex.rgb),1);}
-  if(mode==3.0 && in.sheet>0.5){base=in.color;}
-  if(base.a<=max(0.01,in.flags.w)){discard;}
-  var n=normalize(in.normal+vec3f(0.000001));
+  if(mode==3.0){base=vec4f(skinColor(in),1);}
+  if(mode==9.0){base=vec4f(kitColor(in,facing),1);}
+  if(mode==5.0){
+    base=spectatorColor(in,tex,facing);
+    if(base.a==0.0){discard;}
+    base=vec4f(base.rgb*abs(in.flags.w),1);
+  }
   let view=normalize(camera.eye.xyz-in.world);
+  var glow=base.rgb*in.flags.z;
+  if(mode==10.0){base=vec4f(painted(in.color.rgb,in.uv,in.flags.w),1);}
+  if(mode==11.0){base=vec4f(masonry(in.color.rgb,in.uv,in.flags.w),1);}
+  if(mode==12.0){
+    base=vec4f(0.03,0.03,0.03,1);
+    glow=in.color.rgb*in.flags.w;
+  }
+  if(mode==13.0){
+    base=foliage(in.color.rgb,in.rest.xyz,abs(dot(normalize(in.normal),view)));
+    if(base.a==0.0){discard;}
+  }
+  if(mode==14.0){
+    let front=building(in.color.rgb,in.uv,in.mark.xyz,in.flags.w);
+    base=vec4f(front.color,1);
+    glow=front.glow;
+  }
+  if((mode==0.0||mode==4.0) && base.a<=max(0.01,in.flags.w)){discard;}
+  var n=normalize(in.normal+vec3f(0.000001));
+  if(mode==1.0){
+    // uv carries the mowing pattern and whether this is a bullpen; alpha, how far its dirt is.
+    let surface=ground(in.world.xz,camera.eye.xyz-in.world,in.uv.x,in.uv.y>0.5,in.color.a);
+    base=vec4f(surface.color,1);
+    n=bumped(n,in.world,surface.bump);
+  }
+  if(mode==16.0){
+    let sewn=baseball(in.color.rgb,in.trim.xy,in.trim.zw,in.rest.xyz,dot(n,view));
+    base=vec4f(sewn.color,1);
+    glow=base.rgb*in.flags.z;
+    n=normalize(mix(n,bumped(n,in.world,sewn.ridge),sewn.felt));
+  }
   if(dot(n,view)<0){n=-n;}
   var light=mix(camera.earth.rgb,camera.sky.rgb,0.5+0.5*n.y);
   for(var i=0;i<6;i+=2){
@@ -125,7 +192,11 @@ fn field(xz:vec2f,grain:vec3f)->vec3f {
     if(i==0){sun=visibility(in.world,n);}
     light+=camera.lights[i+1].rgb*max(0.0,dot(n,camera.lights[i].xyz))*sun;
   }
-  let diffuse=select(light*0.31831+0.08,vec3f(1),mode==4.0);
+  let square=n*n;
+  let park=camera.ambient[select(0,1,n.x<0.0)].rgb*square.x+
+    camera.ambient[select(2,3,n.y<0.0)].rgb*square.y+camera.ambient[select(4,5,n.z<0.0)].rgb*square.z;
+  let diffuse=select(light*0.31831+park,vec3f(1),mode==4.0);
   let fog=distance(in.world,camera.eye.xyz)*camera.fog.w;
-  return vec4f(mix(camera.fog.rgb,base.rgb*(diffuse+in.flags.z),exp(-fog*fog)),base.a);
+  let seen=mix(camera.fog.rgb,base.rgb*diffuse+glow,exp(-fog*fog))*corners(in.clip.xy);
+  return vec4f(grade(film(seen)),base.a);
 }
