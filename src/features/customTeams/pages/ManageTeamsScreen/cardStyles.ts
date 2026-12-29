@@ -2,7 +2,6 @@ import styled from "styled-components";
 
 /** Says that the game made this team. */
 export const AutoTag = styled.span`
-  margin-right: ${({ theme }) => theme.spacing.s6};
   padding: 0 ${({ theme }) => theme.spacing.s6};
   border: 1px solid currentColor;
   border-radius: 999px;

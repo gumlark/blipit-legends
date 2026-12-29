@@ -5,7 +5,7 @@ import * as React from "react";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { getDb } from "@storage/db";
 import type { SeasonRecord } from "@storage/types";
@@ -39,6 +39,14 @@ const makeTeam = (name: string, completeRoster = false) => {
   });
 };
 
+const startSeason = async (teamId: string) =>
+  (await getDb()).seasons.insert({
+    id: "s_lock",
+    name: "Spring",
+    status: "active",
+    leagues: [{ id: "l", name: "L", teamIds: [teamId] }],
+  } as unknown as SeasonRecord);
+
 const openAt = (path: string) => {
   const element = <ManageTeamsScreen onBack={vi.fn()} />;
   const router = createMemoryRouter(
@@ -70,18 +78,13 @@ it("keeps two teams apart when the browser's history goes from one to the other"
 
 it("shows on the list which teams are in a season and which ones the game made", async () => {
   const [otters] = [await makeTeam("Otters"), await makeTeam("Bears")];
-  const db = await getDb();
   await CustomTeamStore.createCustomTeam({
     name: "Rockets",
     roster: { lineup: [makePlayer({ id: "p_rockets", name: "Rocket Player" })], pitchers: [] },
     autogen: { version: 1, theme: "classic", parity: "balanced", baseSeed: "s" },
   });
-  const season = await db.seasons.insert({
-    id: "s_lock",
-    name: "Spring",
-    status: "active",
-    leagues: [{ id: "l", name: "L", teamIds: [otters] }],
-  } as unknown as SeasonRecord);
+  const season = await startSeason(otters);
+  onTestFinished(async () => void (await season.remove()));
   openAt("/teams");
   const locked = within(await cardOf("Otters"));
   expect(await locked.findByText(/In a season. Its names and players can’t change/)).toBeVisible();
@@ -89,9 +92,21 @@ it("shows on the list which teams are in a season and which ones the game made",
   expect(locked.queryByTestId("custom-team-fill-button")).toBeNull();
   const free = within(await cardOf("Bears"));
   expect(free.queryByTestId("custom-team-locked")).toBeNull();
-  expect(free.getByTestId("custom-team-fill-button")).toBeVisible();
+  expect(await free.findByTestId("custom-team-fill-button")).toBeVisible();
   expect(within(await cardOf("Rockets")).getByText("Auto")).toBeVisible();
-  await season.remove();
+});
+
+it("shows the lock of a season that began in another tab once a change is refused", async () => {
+  const otters = await makeTeam("Otters");
+  openAt("/teams");
+  const card = within(await cardOf("Otters"));
+  const fill = await card.findByTestId("custom-team-fill-button");
+  const season = await startSeason(otters);
+  onTestFinished(async () => void (await season.remove()));
+  fireEvent.click(fill);
+  expect(await card.findByTestId("custom-team-locked")).toBeVisible();
+  expect(card.getByRole("alert")).toHaveTextContent("playing in a league right now");
+  expect(card.queryByTestId("custom-team-fill-button")).toBeNull();
 });
 
 it("shows on the list which work isn't saved yet, and goes back to that team", async () => {
@@ -165,7 +180,7 @@ it("fills a short team to 26 on one press and keeps who was there", async () => 
   openAt("/teams");
   const card = within(await cardOf("Otters"));
   expect(card.getByText("25 players short, no backup catcher")).toBeVisible();
-  fireEvent.click(card.getByRole("button", { name: "Fill to 26 · Otters" }));
+  fireEvent.click(await card.findByRole("button", { name: "Fill to 26 · Otters" }));
 
   expect(await screen.findByTestId("team-filled-message")).toHaveTextContent(
     "Otters now has 26 players, and 25 of them are new.",

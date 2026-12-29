@@ -29,7 +29,10 @@ export const editButtonId = (teamId: string): string => `edit-team-${teamId}`;
 
 type Props = {
   team: TeamWithRoster;
-  /** Whether the team is in a season now, so that its names and players have to stay. */
+  /**
+   * Whether the team is in a season now, so that its names and players have to stay. Undefined
+   * until that is known.
+   */
   isLocked?: boolean;
   /** Why the last attempt to delete or fill this team failed. */
   deleteError?: string;
@@ -42,7 +45,7 @@ type Props = {
 
 const TeamListItem: React.FunctionComponent<Props> = ({
   team,
-  isLocked = false,
+  isLocked,
   deleteError,
   onCareerStats,
   onEdit,
@@ -65,8 +68,8 @@ const TeamListItem: React.FunctionComponent<Props> = ({
       <TeamInfo>
         <TeamName>{displayName}</TeamName>
         <TeamMeta>
-          {team.autogen && <AutoTag>Auto</AutoTag>}
-          {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
+          {team.autogen && <AutoTag>Auto</AutoTag>} {lineupCount} batters · {pitcherCount} pitchers
+          · {benchCount} bench
         </TeamMeta>
         {isLocked && (
           <LockNote data-testid="custom-team-locked">
@@ -78,7 +81,7 @@ const TeamListItem: React.FunctionComponent<Props> = ({
           <ShortRow>
             <span>{short}</span>
             {/* Unsaved changes belong to the roster as it is, so those are for the editor. */}
-            {!hasDraft && !isLocked && (
+            {!hasDraft && isLocked === false && (
               <ActionBtn
                 type="button"
                 aria-label={`Fill to ${FULL_ROSTER_SIZE} · ${displayName}`}

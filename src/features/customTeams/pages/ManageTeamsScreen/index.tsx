@@ -108,6 +108,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       // Clear this so a later deletion can announce the name again.
       if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
+      // Its season began in another tab, so the card has no lock yet.
+      if (err instanceof CustomTeamLockedError) refresh();
       setDeleteError({
         teamId: id,
         message:
@@ -136,6 +138,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       document.getElementById(editButtonId(id))?.focus();
       refresh();
     } catch (err) {
+      if (err instanceof CustomTeamLockedError) refresh();
       const message =
         err instanceof CustomTeamLockedError
           ? err.message
@@ -343,7 +346,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             <TeamListItem
               key={team.id}
               team={team}
-              isLocked={lockedIds.has(team.id)}
+              isLocked={lockedIds?.has(team.id)}
               onCareerStats={navigateToTeamCareerStats}
               onEdit={(id) => navigate(`/teams/${id}/edit`)}
               deleteError={deleteError?.teamId === team.id ? deleteError.message : undefined}

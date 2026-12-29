@@ -95,6 +95,14 @@ describe("SeasonSchedulePage", () => {
     expect(screen.queryByText("No games scheduled")).toBeNull();
   });
 
+  it("says so when the games can't be read, instead of that there are none", () => {
+    season = { id: "s_1", name: "Spring", status: "active", currentGameDay: 0 };
+    vi.mocked(useStoredRecords).mockReturnValue({ records: [], loading: false, error: "closed" });
+    render(<SeasonSchedulePage />, { wrapper: MemoryRouter });
+    expect(screen.getByText("The schedule could not be read")).toBeInTheDocument();
+    expect(screen.queryByText("No games scheduled")).toBeNull();
+  });
+
   it("offers today's games of an active season", () => {
     openSchedule("active");
     expect(screen.getByTestId("watch-game-sg_1")).toBeEnabled();

@@ -73,17 +73,18 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { seasonId } = useParams<{ seasonId: string }>();
-  const { season, seasonTeams, loading } = useSeasonContext();
+  const { season, seasonTeams, loading, error: seasonError } = useSeasonContext();
 
   const gamesQuery = React.useMemo(
     () => ({ selector: { seasonId: seasonId ?? "" }, sort: [{ gameDay: "asc" as const }] }),
     [seasonId],
   );
 
-  const { records: games, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
-    "seasonGames",
-    gamesQuery,
-  );
+  const {
+    records: games,
+    loading: gamesLoading,
+    error: gamesError,
+  } = useStoredRecords<SeasonGameRecord>("seasonGames", gamesQuery);
 
   const teamNamesById = React.useMemo(
     () => new Map(seasonTeams.map((team) => [team.id, seasonTeamNames(team)])),
@@ -171,7 +172,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     return [...map.entries()].sort(([a], [b]) => a - b);
   }, [games]);
 
-  const { pageRef, rememberSpot } = useReturnToSpot(season ? games.length : 0);
+  const { pageRef, rememberSpot } = useReturnToSpot(season && !loading ? games.length : 0);
 
   const handleOpenBoxScore = (event: React.MouseEvent, gameId: string) => {
     // The second tap of a double tap would open the page twice, and Back would seem stuck.
@@ -194,6 +195,24 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         </PageHeader>
         <PageTitle>Schedule</PageTitle>
         <EmptyState title="Loading…" body="Loading schedule data." />
+      </PageContainer>
+    );
+  }
+
+  if (seasonError !== null || gamesError !== null) {
+    return (
+      <PageContainer data-testid="season-schedule">
+        <PageHeader>
+          <BackBtn
+            type="button"
+            onClick={() => navigate(`/leagues/${seasonId}`)}
+            aria-label="Back to season"
+          >
+            ← Season
+          </BackBtn>
+        </PageHeader>
+        <PageTitle>Schedule</PageTitle>
+        <EmptyState title="The schedule could not be read" body="Reload the page to try again." />
       </PageContainer>
     );
   }
