@@ -14,6 +14,8 @@ export const AtTheEnd = styled.div`
 
 export const SrOnly = styled.span`
   position: absolute;
+  /* Or it sticks out one pixel beside a link at the edge of the page. */
+  margin: -1px;
   width: 1px;
   height: 1px;
   overflow: hidden;
