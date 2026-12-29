@@ -38,6 +38,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
   const {
     ref,
     saves,
+    confirmation,
     open,
     close,
     handleSave,
@@ -125,6 +126,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
           Close
         </CloseButton>
       </Dialog>
+      {confirmation}
     </>
   );
 };
