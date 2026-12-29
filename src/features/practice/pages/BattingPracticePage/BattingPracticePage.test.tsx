@@ -52,6 +52,7 @@ const scene = {
   markPractice: vi.fn(),
   helpHitter: vi.fn((_: unknown) => {}),
   pushNet: vi.fn(),
+  fillBasket: vi.fn((_: unknown[]) => {}),
   react: vi.fn(),
 };
 const teams = [
@@ -232,6 +233,33 @@ describe("batting", () => {
     play(2);
     expect(swishes()).toHaveLength(1);
     expect(playSound).not.toHaveBeenCalledWith("backstop", expect.anything(), expect.anything());
+  });
+
+  it("draws the swipe only for a swing, and only until the bat goes", async () => {
+    await start();
+    const stage = screen.getByTestId("batting-stage");
+    const line = () => stage.querySelector("polyline")!.getAttribute("points") ?? "";
+    const finger = (type: "pointerDown" | "pointerMove" | "pointerUp", clientY: number) =>
+      fireEvent[type](stage, {
+        button: 0,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 50,
+        clientY,
+      });
+    // The ball is still in the pitcher's hand.
+    finger("pointerDown", 300);
+    finger("pointerMove", 250);
+    finger("pointerUp", 250);
+    expect(line()).toBe("");
+    play(2.2);
+    finger("pointerDown", 300);
+    finger("pointerMove", 295);
+    const drawn = line();
+    expect(drawn).not.toBe("");
+    play(0.3);
+    finger("pointerMove", 100);
+    expect(line()).toBe(drawn);
   });
 
   it("moves the Swing button to the left and remembers it", async () => {

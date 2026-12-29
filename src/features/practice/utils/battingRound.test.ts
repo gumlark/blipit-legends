@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 
-import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import { jointsOf } from "@blipit/scene3d/motion";
+import { sampleActor, sampleBall, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import { practiceGame } from "@feat/gameplay/engineAdapter/practice";
@@ -43,6 +44,37 @@ const swingAt = (round: BattingRound, off = 0) => {
 };
 
 describe("batting practice", () => {
+  it("never lets anybody jump, over several pitches with and without a swing", () => {
+    const { round } = newRound();
+    const joints = (role: "P" | "batter") => {
+      const track = round.picture.script.actors.find((actor) => actor.role === role)!;
+      const { root, scale, pose } = sampleActor(track, round.time);
+      return Object.values(jointsOf(pose)).map((at) => toWorld(root, scale, at));
+    };
+    const all = () => [...joints("P"), ...joints("batter")];
+    let was = all();
+    for (let number = 1; number < 5; number++) {
+      for (let isLast = false; !isLast; ) {
+        const { release, plate } = round.picture;
+        // Missed by a lot, let go, hit.
+        if (number === 1 && round.time > release) round.swing({ since: 0 });
+        if (number === 3 && round.time > plate - 0.03) round.swing({ since: 0 });
+        isLast = round.isOver;
+        if (isLast) round.next();
+        else round.advance(FRAME);
+        const is = all();
+        const moved = is.map((at, i) => Math.hypot(...at.map((v, n) => v - was[i]![n]!)));
+        // A swing and a throw are quicker than anything in between.
+        const isBetween = round.time < release - 0.2 || round.time > plate + 0.5;
+        if (isBetween || isLast) {
+          const limit = isLast ? 2 : 16;
+          expect(Math.max(...moved) / FRAME, `pitch ${number}`).toBeLessThan(limit);
+        }
+        was = is;
+      }
+    }
+  });
+
   it("sounds of the throw, the ball coming in and the net, and never of a mitt", () => {
     const heard = (round: BattingRound) =>
       round.picture.script.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));

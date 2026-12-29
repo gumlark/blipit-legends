@@ -110,7 +110,7 @@ const swingFrom = (
   { now, watched }: { now: number; watched: ActorTrack },
 ): ActorTrack => {
   const swing = track.segments.find(({ motion }) => motion === "bat_swing");
-  const load = watched.segments.find(({ motion }) => motion === "bat_take");
+  const load = watched.segments.findLast(({ motion }) => motion === "bat_take");
   if (!swing || !load) return track;
   const contact = getMotionInfo(swing.motion, swing.params).markers.contact!;
   const meets = swing.t0 - swing.offset + contact;

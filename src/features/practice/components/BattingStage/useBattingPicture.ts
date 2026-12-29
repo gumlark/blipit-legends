@@ -6,6 +6,7 @@ import { zoneBox } from "@blipit/scene3d/field/strikeZone";
 import type { ZoneHelp } from "@blipit/scene3d/renderer/ballpark/timingFrame";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 
+import { type BallBasket, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
 import { battingView, lookAfter, standsOf } from "../../utils/battingView";
 
@@ -17,6 +18,7 @@ const BETWEEN = 0.15;
 interface Options {
   status: SceneStatus;
   round: BattingRound;
+  basket: React.RefObject<BallBasket | null>;
   paused: boolean;
   /** Off for whoever asked their device for less movement. */
   follows: boolean;
@@ -26,6 +28,10 @@ interface Options {
   onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
 }
 
+/** Seconds after the next pitch has begun until what came of the last one goes. */
+const STAYS = 0.9;
+
+const armOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "P")?.throws ?? "R";
 const batterOf = (script: PlayScript) => script.actors.find(({ role }) => role === "batter")!;
 
 /** Draws the pitches. Returns the moment of the last picture, for taps to be counted from. */
@@ -34,6 +40,7 @@ export const useBattingPicture = (options: Options) => {
   const latest = React.useRef(options);
   latest.current = options;
   const drawnAt = React.useRef(0);
+  const { basket } = options;
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
@@ -42,6 +49,32 @@ export const useBattingPicture = (options: Options) => {
     let frame = 0;
     let last = performance.now();
     let rest = 0;
+    /** Until when what came of the last pitch is still told. */
+    let tells = Infinity;
+    let isLoading = false;
+    let isStopped = false;
+    const drawBasket = (seconds: number) => {
+      const { current } = basket;
+      const arm = armOf(round.picture.script);
+      if (current?.arm === arm) {
+        if (current.step(seconds) || drawnFor !== current) scene.fillBasket(current.balls);
+        drawnFor = current;
+        return;
+      }
+      if (isLoading) return;
+      isLoading = true;
+      // The other arm has its basket on the other side, with as many balls as there were.
+      void loadBasket(arm, current?.left)
+        .then((loaded) => {
+          if (isStopped) return loaded.dispose();
+          current?.dispose();
+          basket.current = loaded;
+          isLoading = false;
+        })
+        // The pitcher does without a pile.
+        .catch(() => {});
+    };
+    let drawnFor: BallBasket | null = null;
     let looking: ReturnType<typeof battingView> | null = null;
 
     const helpWith = (script: PlayScript): ZoneHelp | null => {
@@ -91,10 +124,17 @@ export const useBattingPicture = (options: Options) => {
         if (rest > BETWEEN) {
           rest = 0;
           round.next();
+          tells = round.time + STAYS;
+          if (basket.current?.left === 0) basket.current.refill();
+        }
+        if (from < round.takes && round.time >= round.takes) basket.current?.take();
+        if (round.time >= tells) {
+          tells = Infinity;
           onNext();
         }
       }
       drawnAt.current = now;
+      drawBasket(waits ? 0 : seconds);
       const { script } = round.picture;
       const { time, rate } = round;
       const { stop } = round.picture;
@@ -110,10 +150,11 @@ export const useBattingPicture = (options: Options) => {
     observer.observe(canvas);
     frame = requestAnimationFrame(draw);
     return () => {
+      isStopped = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [status, round]);
+  }, [status, round, basket]);
 
   return drawnAt;
 };

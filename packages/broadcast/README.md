@@ -22,7 +22,7 @@ A batted path measures clearance above the grass. The scene positions the ball b
 
 `src/features/practice` draws live pitches without the director. It gives `BroadcastScene.render` a `view`
 of its own, says with `helpHitter` how near the pitch is, and puts the cage and the screen on the field with
-`setUpPractice`. A page that does this keeps its own clock.
+`setUpPractice`. `fillBasket` draws the balls beside the pitcher. A page that does this keeps its own clock.
 
 ## Caption size and motion
 

@@ -21,6 +21,7 @@ import type { PracticeGames } from "../../hooks/usePractice";
 import { usePracticeReport } from "../../hooks/usePracticeReport";
 import { useBattingSettings, useButtonSide } from "../../hooks/usePracticeSettings";
 import { usePracticeSound } from "../../hooks/usePracticeSound";
+import { type BallBasket, REFILL_SECONDS } from "../../utils/ballBasket";
 import { BattingRound, type Outcome } from "../../utils/battingRound";
 import { standsOf } from "../../utils/battingView";
 import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../../utils/ladder";
@@ -133,6 +134,14 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     () => Object.fromEntries(Object.entries(saved).map(([id, { players }]) => [id, players])),
     [saved],
   );
+  const basket = React.useRef<BallBasket | null>(null);
+  React.useEffect(
+    () => () => {
+      basket.current?.dispose();
+      basket.current = null;
+    },
+    [],
+  );
   const [round] = React.useState(
     () =>
       new BattingRound({
@@ -145,6 +154,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
         },
         slower: () => SLOWER[latest.current.settings.level]!,
         forgiving: () => forgivingAt(latest.current.settings.level),
+        waits: () => (basket.current?.left === 0 ? REFILL_SECONDS : 0),
         onSettled: (settled) => latest.current.onSettled(settled),
         onShown: (shown, landing) => latest.current.onShown(shown, landing),
       }),
@@ -208,6 +218,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const drawnAt = useBattingPicture({
     status,
     round,
+    basket,
     paused,
     follows: !reducedMotion,
     help: {
@@ -227,13 +238,15 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const fullscreen = useFullscreen(stage);
 
   const finger = React.useRef<{ id: number; y: number; hasFlicked?: true } | null>(null);
-  const swing = (stamp: number, control: Control) => {
-    if (paused || status.phase !== "ready" || round.skip()) return;
+  /** Says whether the bat came round. */
+  const swing = (stamp: number, control: Control): boolean => {
+    if (paused || status.phase !== "ready" || round.skip()) return false;
     const since = Math.min(0.1, Math.max(0, (stamp - drawnAt.current) / 1000));
     const tap = { since, height: held.current ?? height, mayFlick: control !== "keyboard" };
-    if (!round.swing({ ...tap, isTouch: control === "touch" })) return;
+    if (!round.swing({ ...tap, isTouch: control === "touch" })) return false;
     onSwing();
     report.current?.controlled(control, side);
+    return true;
   };
   // The header's menu covers the picture.
   const isCovered = React.useContext(HeaderPanelOpen);
@@ -302,13 +315,16 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     // A flick may end outside the picture.
     event.currentTarget.setPointerCapture?.(event.pointerId);
     finger.current = { id: event.pointerId, y: event.clientY };
-    if (settings.swipe) swipe.current?.start(event.clientX, event.clientY);
-    swing(event.timeStamp, event.pointerType === "mouse" ? "mouse" : "touch");
+    const hasSwung = swing(event.timeStamp, event.pointerType === "mouse" ? "mouse" : "touch");
+    // Without a swing there is nothing to draw.
+    if (hasSwung && settings.swipe) swipe.current?.start(event.clientX, event.clientY);
   };
   const onPointerMove = ({ pointerId, clientX, clientY }: React.PointerEvent) => {
     const { current } = finger;
     if (current?.id !== pointerId) return;
-    if (settings.swipe) swipe.current?.move(clientX, clientY);
+    // Once the bat goes, the finger no longer changes anything, and the line says so.
+    if (!round.isSteered) return swipe.current?.end();
+    swipe.current?.move(clientX, clientY);
     const way = current.hasFlicked ? null : flicked(current.y - clientY);
     if (!way) return;
     round.steer(way);
