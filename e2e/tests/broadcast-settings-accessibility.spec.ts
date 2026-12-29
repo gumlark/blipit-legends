@@ -122,3 +122,50 @@ for (const [screen, width, height] of [
     await expect(camera).toBeFocused();
   });
 }
+
+for (const [screen, width, height] of [
+  ["a phone", 390, 844],
+  ["a phone at the smallest width", 320, 568],
+  ["a phone on its side", 740, 360],
+  ["a laptop", 1280, 800],
+] as const) {
+  test(`practice's pause menu is accessible on ${screen}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "broadcastSettings",
+        JSON.stringify({ quality: "low", renderScale: 50 }),
+      ),
+    );
+    await page.goto("/practice/batting");
+    await page.getByTestId("start-practice").click();
+    await expect(page.getByTestId("batting-stage")).toHaveAttribute("data-ready", "true", {
+      timeout: 120_000,
+    });
+    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    await pause.press("Enter");
+    const goOn = page.getByRole("button", { name: "Go on" });
+    await expect(goOn).toBeFocused();
+    await page.getByRole("button", { name: "Tap", exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: /^Straight/ })).toBeVisible();
+    await page.getByRole("button", { name: "Close and play" }).focus();
+    expect(await wcagProblems(page, "Paused")).toEqual([]);
+    expect(await walk(page, "Paused")).toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    for (const title of ["Batting help", "Picture and sound"]) {
+      const row = page.getByTestId("practice-pause").getByRole("button", { name: title });
+      await row.press("Enter");
+      await expect(page.getByRole("button", { name: "Back to the pause menu" })).toBeFocused();
+      expect(await wcagProblems(page, title), title).toEqual([]);
+      expect(await walk(page, title), title).toEqual([]);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await page.getByRole("button", { name: "Back to the pause menu" }).focus();
+      await page.keyboard.press("Escape");
+      await expect(row).toBeFocused();
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("practice-pause")).toBeHidden();
+    await expect(page.getByTestId("batting-stage")).toBeFocused();
+  });
+}

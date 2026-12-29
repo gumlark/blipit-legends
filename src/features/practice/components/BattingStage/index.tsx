@@ -75,6 +75,7 @@ const lessonFor = (touches: boolean, flicks: boolean) => [
     : `Hold the up arrow for a fly ball or the down arrow for a grounder.${flicks ? " A flick with the mouse works too." : ""}`,
 ];
 const LESSONS = lessonFor(true, true).length;
+const TAPS = { lift: "tap_up", level: "tap_straight", low: "tap_down" } as const;
 /** Pitches until the next pitcher takes the mound. */
 const TURN = 10;
 /** Seconds early or late at either end of the bar. */
@@ -262,7 +263,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     };
     if (!round.swing({ ...tap, isTouch: control === "touch" })) return false;
     onSwing();
-    report.current?.controlled(control, side);
+    report.current?.controlled(control, side, settings.flicks ? "flick" : TAPS[settings.height]);
     return true;
   };
   // The header's menu covers the picture.

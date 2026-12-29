@@ -163,6 +163,9 @@ describe("a visit to 3D", () => {
         announcers: "radio",
         captions: "on",
         manager: "off",
+        motion: "device",
+        resolution: 100,
+        sound: "on",
       },
     ]);
   });
@@ -491,11 +494,14 @@ describe("the panels over the picture", () => {
   it("reports resolution, motion and all sound going off, but not a volume", () => {
     const view = watch({ status: ready() });
     view.rerender({ status: ready(), settings: { sound: 0.4 } });
+    act(() => void vi.advanceTimersByTime(3000));
     view.rerender({ status: ready(), settings: { soundOff: true, renderScale: 75 } });
+    act(() => void vi.advanceTimersByTime(3000));
     view.rerender({
       status: ready(),
       settings: { soundOff: true, renderScale: 75, motion: "reduce" },
     });
+    act(() => void vi.advanceTimersByTime(3000));
     expect(reports("broadcast_choice")).toEqual([
       { setting: "resolution", choice: 75 },
       { setting: "sound", choice: "off" },

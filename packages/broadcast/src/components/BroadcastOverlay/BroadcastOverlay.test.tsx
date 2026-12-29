@@ -786,7 +786,7 @@ describe("controls", () => {
         radioMutes: { announcements, music },
       },
     );
-    openPage(/^Volumes/);
+    openPage(/^All volumes/);
     const panel = within(screen.getByTestId("broadcast-settings"));
     for (const label of [
       "Commentary",
@@ -879,7 +879,7 @@ describe("controls", () => {
 
   it("changes sound, picture and commentary, and closes with Escape", () => {
     const { props } = setup();
-    openPage(/^Volumes/);
+    openPage(/^All volumes/);
     const panel = within(screen.getByTestId("broadcast-settings"));
     fireEvent.change(panel.getByLabelText("Crowd volume"), { target: { value: "35" } });
     expect(props.onSettingsChange).toHaveBeenLastCalledWith(
@@ -936,8 +936,8 @@ describe("controls", () => {
     press("Broadcast settings");
     const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
     expect(rows).toEqual([
+      "All volumesCrowd, announcers, music. 1 off",
       "Captions and voicesOff",
-      "VolumesSome are off",
       "Picture qualityLow, 75%",
       expect.stringMatching(/^Motion.*Reduce$/),
     ]);
@@ -945,12 +945,12 @@ describe("controls", () => {
 
   it("moves focus to the way back, then to the row it came from, and starts at the first page", () => {
     setup();
-    openPage(/^Volumes/);
+    openPage(/^All volumes/);
     expect(screen.getByRole("region", { name: "All volumes" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Back to all settings" })).toHaveFocus();
     press("Back to all settings");
-    expect(screen.getByRole("button", { name: /^Volumes/ })).toHaveFocus();
-    press(/^Volumes/);
+    expect(screen.getByRole("button", { name: /^All volumes/ })).toHaveFocus();
+    press(/^All volumes/);
     press("Close broadcast settings");
     expect(screen.getByRole("button", { name: "Broadcast settings" })).toBeVisible();
     press("Broadcast settings");

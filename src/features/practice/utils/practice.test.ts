@@ -152,10 +152,12 @@ describe("the reports", () => {
 
   it("say once how it is played", () => {
     const report = new PracticeReport("batting", "slow");
-    report.controlled("touch", "left");
-    report.controlled("keyboard", "right");
+    report.controlled("touch", "left", "flick");
+    report.controlled("keyboard", "right", "flick");
+    report.controlled("touch", "left", "tap_up");
     expect(sendEvent.mock.calls.slice(1)).toEqual([
-      ["practice_controls", { mode: "batting", control: "touch", side: "left" }],
+      ["practice_controls", { mode: "batting", control: "touch", side: "left", swing: "flick" }],
+      ["practice_controls", { mode: "batting", control: "touch", side: "left", swing: "tap_up" }],
     ]);
   });
 });
