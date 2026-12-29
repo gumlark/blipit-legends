@@ -3,6 +3,7 @@ import * as React from "react";
 import InstalledAppOffer from "@blipit/broadcast/components/InstalledAppOffer";
 import NameStamp from "@feat/gameplay/components/NameStamp";
 import { HELP_HOME, WHATS_NEW } from "@feat/help/helpAddress";
+import PrivacyWindow, { PrivacyLink } from "@feat/recording/components/PrivacyWindow";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import { HomeHero, StudioFooter } from "@gumlark/blipit-components/game/Home/index";
@@ -113,7 +114,12 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         publicProps={SHOWN_IN_RECORDINGS}
         version={runningVersion()}
         news={{ href: WHATS_NEW }}
-        update={<UpdateButton />}
+        update={
+          <>
+            <PrivacyLink />
+            <UpdateButton />
+          </>
+        }
         onStudio={() => sendEvent("link_clicked", { link: "gumlark" })}
         credits={{ href: "/credits", onPress: onCredits }}
         contact={{ href: "/contact", onPress: onContact }}
@@ -121,6 +127,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         feedback={onContact ? { href: ISSUE_FORMS_URL, icon: <Icon name="contact" /> } : undefined}
       />
       <RecordingQuestion />
+      <PrivacyWindow />
     </HomeContainer>
   );
 };

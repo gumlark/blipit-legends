@@ -59,14 +59,14 @@ test("the recording question is asked once and leaves the menu usable", async ({
   await question.getByRole("button", { name: "No thanks" }).click();
   await expect(question).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: /Screen recording is off/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Privacy", exact: true })).toBeVisible();
   await expect(question).toBeHidden();
 });
 
 test("the question leaves the whole menu within reach on small screens", async ({ page }) => {
   await page.addInitScript(() => Object.assign(window, { blipitReport: () => {} }));
   const question = page.getByRole("region", { name: /May we record/ });
-  const choices = question.getByRole("button");
+  const choices = question.getByRole("button", { name: /thanks|recording|count/ });
   for (const [width, height] of [
     [360, 640],
     [640, 360],
@@ -95,7 +95,7 @@ test("the question leaves the whole menu within reach on small screens", async (
         ).toBeLessThanOrEqual(1);
 
         await expect(choices).toHaveCount(3);
-        await question.getByRole("link").focus();
+        await question.getByRole("button", { name: "Privacy" }).focus();
         for (const choice of await choices.all()) {
           await page.keyboard.press("Tab");
           await expect(choice).toBeFocused();

@@ -143,10 +143,10 @@ ORDER BY first_week, weeks_later LIMIT 64
 
 ## Recordings
 
-The home screen offers recording separately from anonymous counting. The choice belongs to this origin.
+The home screen asks once, and offers recording separately from anonymous counting. **Privacy** at the bottom of the home screen, or `#privacy` on its address, opens a small window (`PrivacyWindow`) that says what is counted, links to the studio's policy and changes the answer. The choice belongs to this origin. What the window and the policy say must be true before a new report ships: tell the studio first.
 
 - **No thanks** keeps anonymous counting and stops replay. **Allow recording** also loads the masked recorder. The game saves the answer for 180 days under `blipit:recordingAnswer`. Existing valid answers keep their original expiry and discard the old device ID.
-- **Don’t count me** stops both providers and recording. A separate flag in local storage (`blipit:countingOff`) survives the recording choice’s expiry and older builds clearing that choice. It applies to this origin until the player changes it or clears storage. Change the choice from the home screen. Open tabs follow changes. If storage is unavailable the choice may last only for this page.
+- **Don’t count me** stops both providers and recording. A separate flag in local storage (`blipit:countingOff`) survives the recording choice’s expiry and older builds clearing that choice. It applies to this origin until the player changes it or clears storage. Change the choice in the Privacy window. Open tabs follow changes. If storage is unavailable the choice may last only for this page.
 - `QUESTION_IS_ON` in `src/features/recording/switch.ts` controls the question and recording. The SDK uses memory only.
 - `masking.ts` hides all text but numbers (scores, counts, averages; no more than three digits in one piece of text), all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
 
