@@ -278,7 +278,9 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Custom team docs for resolving display names when restoring legacy saves.
   // Used directly in restore callbacks and effects; no ref needed since
   // resolveRestoreLabels returns existing labels unchanged for new saves.
-  const { teams: customTeams, loading: customTeamsLoading } = useCustomTeams();
+  const { teams: customTeams, loading: customTeamsLoading } = useCustomTeams({
+    includeHidden: true,
+  });
 
   const [gameKey, setGameKey] = React.useState(0);
   const [gameActive, setGameActive] = React.useState(false);

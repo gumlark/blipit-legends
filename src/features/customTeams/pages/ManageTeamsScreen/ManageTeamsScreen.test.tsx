@@ -264,6 +264,7 @@ describe("ManageTeamsScreen — deleting", () => {
       updateTeam: vi.fn(),
     });
     renderAt("/teams");
+    await waitFor(() => expect(screen.getByTestId("custom-team-delete-button")).toBeEnabled());
     fireEvent.click(screen.getByTestId("custom-team-delete-button"));
     fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
     expect(await screen.findByRole("alert")).toHaveTextContent(/playing in a league right now/);

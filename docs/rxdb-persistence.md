@@ -143,6 +143,12 @@ CustomTeamStore.createCustomTeam(input: CreateCustomTeamInput, meta?: { id?: str
   // A generated team may share its name with a team from another city.
 CustomTeamStore.updateCustomTeam(id: string, updates: UpdateCustomTeamInput, ctx?: SanctionedWriteContext): Promise<void>
 CustomTeamStore.deleteCustomTeam(id: string, options?: { cascade?: boolean }): Promise<void>
+  // Throws CustomTeamLockedError during a season, and CustomTeamHasHistoryError once a season, a
+  // finished game or a saved game refers to the team.
+CustomTeamStore.setTeamHidden(id: string, isHidden: boolean): Promise<void>
+  // For those: sets metadata.archived and leaves updatedAt alone, since an edit makes a generated
+  // team the user's own.
+CustomTeamStore.listTeamsWithHistory(ids: readonly string[]): Promise<Set<string>>
 CustomTeamStore.listCustomTeams(filter?: { includeArchived?: boolean; withRoster?: boolean }): Promise<TeamWithRoster[]>
 CustomTeamStore.exportPlayer(teamId: string, playerId: string): Promise<string>
   // Returns signed portable JSON bundle (type: "customPlayer", formatVersion: 1)

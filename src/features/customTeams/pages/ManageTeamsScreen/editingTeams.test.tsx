@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -64,7 +64,7 @@ const openAt = (path: string) => {
 beforeEach(async () => {
   setScreen(false);
   sessionStorage.clear();
-  for (const { id } of await CustomTeamStore.listCustomTeams())
+  for (const { id } of await CustomTeamStore.listCustomTeams({ includeArchived: true }))
     await CustomTeamStore.deleteCustomTeam(id);
 });
 
@@ -166,13 +166,66 @@ it("gives focus to the next team after one is deleted", async () => {
   await makeTeam("Otters");
   await makeTeam("Bears");
   openAt("/teams");
+  const button = await screen.findByRole("button", { name: "Delete Otters" });
+  await waitFor(() => expect(button).toBeEnabled());
   vi.useFakeTimers({ toFake: ["Date"] });
-  fireEvent.click(await screen.findByRole("button", { name: "Delete Otters" }));
+  fireEvent.click(button);
   vi.setSystemTime(Date.now() + 1000);
   fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
   vi.useRealTimers();
   expect(await screen.findByText("Otters is deleted.")).toBeInTheDocument();
   await vi.waitFor(() => expect(screen.getByRole("button", { name: "Edit Bears" })).toHaveFocus());
+});
+
+it("hides a team that has played, keeps it, and brings it back", async () => {
+  const [otters] = [await makeTeam("Otters"), await makeTeam("Bears")];
+  const db = await getDb();
+  const played = await db.seasonTeams.insert({
+    ...{ id: "st_otters", seasonId: "s_old", leagueId: "l", customTeamId: otters },
+    ...{ rosterSnapshot: {}, wins: 1, losses: 0, ties: 0, runDifferential: 3 },
+  });
+  onTestFinished(async () => void (await played.remove()));
+  openAt("/teams");
+  fireEvent.click(await screen.findByRole("button", { name: "Hide Otters" }));
+
+  const hidden = within(await screen.findByTestId("hidden-teams"));
+  expect(hidden.getByText("Otters")).toBeVisible();
+  expect(screen.getByText("Otters is hidden.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Edit Bears" })).toHaveFocus());
+  expect(screen.queryByRole("button", { name: "Edit Otters" })).toBeNull();
+  expect((await CustomTeamStore.getCustomTeam(otters))!.roster.lineup).toHaveLength(1);
+
+  fireEvent.click(hidden.getByRole("button", { name: "Bring back Otters" }));
+  expect(await screen.findByRole("button", { name: "Edit Otters" })).toBeVisible();
+  expect(screen.queryByTestId("hidden-teams")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Manage Teams" })).toHaveFocus();
+});
+
+it("says that a hidden team has the name, and how to get it back", async () => {
+  await CustomTeamStore.setTeamHidden(await makeTeam("Otters"), true);
+  openAt(`/teams/${await makeTeam("Bears", true)}/edit?part=name`);
+  fireEvent.change(await nameField(), { target: { value: "Otters" } });
+  // The editor reads the names in use for itself, and until then the store refuses the name.
+  await waitFor(() => {
+    fireEvent.click(screen.getByTestId("custom-team-save-button"));
+    expect(
+      screen.getByRole("button", { name: /You have a hidden team called Otters/ }),
+    ).toBeVisible();
+  });
+});
+
+it("says that a hidden team is saved, and gives focus to the title when leaving it", async () => {
+  const otters = await makeTeam("Otters");
+  await CustomTeamStore.setTeamHidden(otters, true);
+  const router = openAt("/teams");
+  await screen.findByTestId("hidden-teams");
+  await act(() => router.navigate("/teams", { state: { savedTeamId: otters } }));
+  expect(await screen.findByTestId("team-saved-message")).toHaveTextContent(
+    "Otters is saved, and still hidden.",
+  );
+  expect(screen.queryByTestId("team-saved-play-button")).toBeNull();
+  await act(() => router.navigate("/teams", { state: { returnTo: `edit-team-${otters}` } }));
+  expect(screen.getByRole("heading", { name: "Manage Teams" })).toHaveFocus();
 });
 
 it("fills a short team to 26 on one press and keeps who was there", async () => {

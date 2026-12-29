@@ -22,10 +22,13 @@ export interface CustomTeamsHook {
  * custom teams are not on a reactive RxDB live query, so a manual `refresh()`
  * counter is used to re-fetch after mutations.
  *
+ * Hidden teams are left out unless `includeHidden` is true. What looks a team up by its id, such as
+ * a saved game, needs them.
+ *
  * Returns an empty list (loading=false) on DB errors so the UI degrades
  * gracefully in test environments where IndexedDB is unavailable.
  */
-export function useCustomTeams(): CustomTeamsHook {
+export function useCustomTeams({ includeHidden = false } = {}): CustomTeamsHook {
   const [teams, setTeams] = React.useState<TeamWithRoster[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [tick, setTick] = React.useState(0);
@@ -40,7 +43,7 @@ export function useCustomTeams(): CustomTeamsHook {
     if (!hasLoaded.current) {
       setLoading(true);
     }
-    CustomTeamStore.listCustomTeams()
+    CustomTeamStore.listCustomTeams({ includeArchived: includeHidden })
       .then((list) => {
         if (!cancelled) {
           // Seasons add many generated teams; the user's own come first.
@@ -60,7 +63,7 @@ export function useCustomTeams(): CustomTeamsHook {
     return () => {
       cancelled = true;
     };
-  }, [tick]);
+  }, [tick, includeHidden]);
 
   const refresh = React.useCallback(() => setTick((t) => t + 1), []);
 

@@ -127,7 +127,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     else loadHere();
   };
 
-  const { teams: customTeamDocs } = useCustomTeams();
+  const { teams: customTeamDocs } = useCustomTeams({ includeHidden: true });
   // Resolve display labels for raw game-state team IDs (e.g. `ct_...` -> team name). Until the teams
   // are read, and for a deleted one, the game knows the name. Old saves only have the ID there.
   const nameOf = (side: 0 | 1): string =>

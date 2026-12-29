@@ -128,7 +128,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     forget,
   } = useTeamDraft(team);
   const { state, resolve: resolveKeptMascot } = useKeptMascot(teamId, draft, team && savedState);
-  const { createTeam, updateTeam, teams: allTeams } = useCustomTeams();
+  const { createTeam, updateTeam, teams: allTeams } = useCustomTeams({ includeHidden: true });
   const isDesktop = useMediaQuery(mq.desktop);
   const looks = usePlayerLooks(teamId, state);
   const place = useEditorPlace(isNew ? "name" : "players");
@@ -219,7 +219,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     () => new Set(allTeams.filter(({ id }) => id !== teamId).map(({ name }) => name.toLowerCase())),
     [allTeams, teamId],
   );
-  const problems = problemsOf(state, changes, takenNames);
+  const hiddenNames = React.useMemo(
+    () => allTeams.filter((t) => t.metadata?.archived).map(({ name }) => name.toLowerCase()),
+    [allTeams],
+  );
+  const problems = problemsOf(state, changes, takenNames, hiddenNames);
   /** The last step has the button that saves, so it lists everything. */
   const belongsHere = ({ part: where, playerId }: EditorProblem) =>
     openId ? playerId === openId : !isNew || part === "players" || where === part;

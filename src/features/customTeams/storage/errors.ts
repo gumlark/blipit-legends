@@ -12,3 +12,11 @@ export class CustomTeamLockedError extends Error {
     this.name = "CustomTeamLockedError";
   }
 }
+
+/** Thrown when a team that has played is to be erased. It can be hidden instead. */
+export class CustomTeamHasHistoryError extends Error {
+  constructor(readonly teamId: string) {
+    super("This team has played, so it can’t be deleted. You can hide it instead.");
+    this.name = "CustomTeamHasHistoryError";
+  }
+}
