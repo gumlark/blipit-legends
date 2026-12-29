@@ -87,6 +87,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   replay,
   autoReplay = false,
   playOfTheGame = null,
+  expectsPlayOfTheGame = false,
   highlights,
   onWatchHighlights,
   replayComing = false,
@@ -146,6 +147,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     !replaying &&
     !autoReplay &&
     !replayComing &&
+    !expectsPlayOfTheGame &&
     hiddenFinal !== gameKey;
   const fieldCovered = deciding || panel !== null || showFinal;
 
@@ -381,7 +383,14 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               )}
             />
           )}
-          {playOfTheGame && <SponsorStrip />}
+          {playOfTheGame && (
+            <SponsorStrip
+              play={describeHighlight(
+                playOfTheGame.script.event as Highlight,
+                playOfTheGame.revealed,
+              )}
+            />
+          )}
         </LowerSlot>
         {hasPromos && (
           <PromoSlot $clear={controlsIdle && !settings.captions}>

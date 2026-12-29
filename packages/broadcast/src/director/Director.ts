@@ -57,7 +57,10 @@ export interface Clip {
   talk?: readonly { t: number; beat: BoothBeat }[];
   /** Draw the strike zone and the way of the pitch. */
   zone?: boolean;
-  /** The biggest play of a finished game, shown as it stood then, under its sponsor's name. */
+  /**
+   * The biggest play of a finished game, shown as it stood then, under its sponsor's name. Like any
+   * replay it has no sounds of its own: the announcers say goodbye over it.
+   */
   playOfTheGame?: boolean;
 }
 

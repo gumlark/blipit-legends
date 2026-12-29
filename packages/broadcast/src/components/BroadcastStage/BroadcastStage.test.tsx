@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { ContextValue } from "@feat/gameplay/context/index";
+import type { ContextValue, PlayEvent } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { theme } from "@shared/theme";
@@ -8,19 +8,26 @@ import { act, render } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { makeMatchupState } from "@test/helpers/broadcast";
+import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
 import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
+import { playOfTheGame, rememberPlays } from "../../highlights/bestPlays";
 import { useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
+import BroadcastOverlay from "../BroadcastOverlay/index";
 import { BROADCAST_SETTINGS_KEY, DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastStage, { type BroadcastStageProps } from ".";
 
 const heard = vi.hoisted(() => ({ line: undefined as 0 | 1 | 2 | null | undefined }));
+const played = vi.hoisted(() => ({ events: [] as PlayEvent[] }));
 const holdClips = vi.hoisted(() => vi.fn());
 const setScoreboard = vi.hoisted(() => vi.fn((_: object) => false));
 
+vi.mock("@feat/gameplay/context/index", async (load) => ({
+  ...(await load<object>()),
+  usePlayEvents: () => played.events,
+}));
 vi.mock("../../hooks/useBroadcastSound", () => ({
   useBroadcastSound: vi.fn(() => ({
     ...{ caption: null, voice: "silent", voiceReason: null },
@@ -38,7 +45,7 @@ vi.mock("../../hooks/useBroadcastScene", () => ({
   useBroadcastScene: vi.fn(),
 }));
 vi.mock("../../analytics/useBroadcastAnalytics", () => ({ useBroadcastAnalytics: vi.fn() }));
-vi.mock("../BroadcastOverlay/index", () => ({ default: () => null }));
+vi.mock("../BroadcastOverlay/index", () => ({ default: vi.fn(() => null) }));
 
 const props: BroadcastStageProps = {
   savedLooks: {},
@@ -71,6 +78,7 @@ const stage = (game = context, overrides: Partial<BroadcastStageProps> = {}) => 
 
 beforeEach(() => {
   heard.line = undefined;
+  played.events = [];
   const scene = {
     ...{
       setScoreboard,
@@ -226,4 +234,33 @@ it("lets the sounds load when there will be no picture", async () => {
   expect(holdClips).toHaveBeenCalled();
   expect(holdClips).not.toHaveBeenCalledWith(true);
   expect(queryByTestId("broadcast-loading")).not.toBeInTheDocument();
+});
+
+it("follows the last out with the play of the game, and shows the score as it stood", async () => {
+  const { events, final } = playGame(42);
+  const last = events[events.length - 1];
+  const bestPlays = { plays: rememberPlays([], events), partial: false };
+  const biggest = playOfTheGame(bestPlays, last)!;
+  const during: ContextValue = { ...context, ...last.before };
+  const over: ContextValue = { ...context, ...final };
+  const overlay = () => vi.mocked(BroadcastOverlay).mock.lastCall![0];
+  const { rerender } = await act(async () => render(stage(during)));
+  played.events = [last];
+  await act(async () => rerender(stage(over, { bestPlays })));
+  const { director } = vi.mocked(useBroadcastLoop).mock.lastCall![0];
+  const goOn = async (until: () => boolean | undefined) => {
+    for (let i = 0; i < 2000 && !until(); i++) await act(async () => director.advance(0.1));
+    expect(until()).toBe(true);
+  };
+  await goOn(() => director.snapshot().unfolding);
+  expect(overlay()).toMatchObject({ expectsPlayOfTheGame: true, playOfTheGame: null });
+  await goOn(() => overlay().replayComing);
+  expect(overlay().expectsPlayOfTheGame).toBe(false);
+  await goOn(() => !!overlay().playOfTheGame);
+  expect(overlay().playOfTheGame!.script.event).toBe(biggest);
+  const boardScore = () => (setScoreboard.mock.lastCall![0] as { score: readonly number[] }).score;
+  expect(boardScore()).toEqual(biggest.before.score);
+  await goOn(() => overlay().playOfTheGame === null);
+  expect(boardScore()).toEqual(final.score);
+  expect(overlay()).toMatchObject({ autoReplay: false, expectsPlayOfTheGame: false });
 });

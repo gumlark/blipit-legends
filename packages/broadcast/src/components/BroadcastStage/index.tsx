@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
 import { useFieldScreen } from "@feat/gameplay/components/Ball/LiveField";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -20,9 +21,10 @@ import { breakdownAt } from "../../closePitch/breakdown";
 import type { Clip } from "../../director/Director";
 import { Director } from "../../director/Director";
 import { rememberIntroduced, wasIntroduced } from "../../director/introduced";
-import { breakdownFor, breakdownNow, replaysFor } from "../../director/replays";
+import { breakdownFor, breakdownNow, hasTimeForReplays, replaysFor } from "../../director/replays";
 import { useFloatingWindow } from "../../floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "../../highlights/bestPlays";
+import { playOfTheGame as biggestOf } from "../../highlights/bestPlays";
 import { buildPlayOfTheGame, buildReel } from "../../highlights/buildReel";
 import { scorebugThen } from "../../highlights/describe";
 import { radioMix } from "../../hooks/radioMix";
@@ -166,8 +168,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const playerLooks = Object.fromEntries(
     Object.entries(savedLooks).map(([id, { players }]) => [id, players]),
   );
-  const biggestPlay = React.useRef<() => Clip[]>(() => []);
-  biggestPlay.current = () => buildPlayOfTheGame(bestPlays, { saved: playerLooks });
+  const biggestPlay = React.useRef<(last: PlayEvent) => Clip[]>(() => []);
+  biggestPlay.current = (last) => buildPlayOfTheGame(bestPlays, last, { saved: playerLooks });
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
@@ -189,7 +191,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         onRevised: (script, time) => soundRef.current.onRevised(script, time),
         mayIntroduce: (state) => startedRef.current && !wasIntroduced(state),
         readsLineups: (state) => soundRef.current.readsLineups(state),
-        onOver: (script) => replaysFor(script, replayOptions.current, () => biggestPlay.current()),
+        onOver: (script) =>
+          replaysFor(script, replayOptions.current, (last) => biggestPlay.current(last)),
         onFlush: () => soundRef.current.onFlush(),
       },
       seq,
@@ -393,6 +396,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     enabled: watching === "tv" && settings.replays && settings.camera === "auto" && !unseen,
     deciding,
   };
+  /** The winners are still celebrating, and the play of the game comes next. */
+  const expectsPlayOfTheGame =
+    shown.gameOver &&
+    show.unfolding &&
+    replayOptions.current.enabled &&
+    hasTimeForReplays(settings.pacing) &&
+    biggestOf(bestPlays, last) !== null;
   const { autoReplay, skip } = useAutoReplay({
     director,
     show,
@@ -580,6 +590,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             ]}
             autoReplay={autoReplay}
             playOfTheGame={playOfTheGame}
+            expectsPlayOfTheGame={expectsPlayOfTheGame}
             replayComing={show.replayComing}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={

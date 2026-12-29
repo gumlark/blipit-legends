@@ -1,3 +1,4 @@
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { appLog } from "@shared/utils/logger";
 
@@ -60,7 +61,11 @@ export const buildReel = (plays: readonly Highlight[], options: ReelOptions = {}
   clipsOf(pickHighlights(plays), options);
 
 /** The play of the game, ready to follow the final out. */
-export const buildPlayOfTheGame = (best: BestPlays, options: ReelOptions = {}): Clip[] => {
-  const play = playOfTheGame(best);
+export const buildPlayOfTheGame = (
+  best: BestPlays,
+  last: PlayEvent,
+  options: ReelOptions = {},
+): Clip[] => {
+  const play = playOfTheGame(best, last);
   return clipsOf(play ? [play] : [], options).map((clip) => ({ ...clip, playOfTheGame: true }));
 };

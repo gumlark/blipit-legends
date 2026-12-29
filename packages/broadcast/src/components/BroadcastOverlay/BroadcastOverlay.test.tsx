@@ -1275,7 +1275,7 @@ describe("the play of the game", () => {
   it("carries its sponsor's name, and the score as it stood", () => {
     const { update } = setup(final, showing(false));
     expect(screen.getByTestId("play-of-the-game")).toHaveTextContent(
-      "Play of the gamebrought to you by Whistlestop Hot Dogs",
+      /^Play of the gamebrought to you by Whistlestop Hot Dogs(Top|Bottom) of the .* batting$/,
     );
     expect(shownScore()).toEqual(scored.before.score);
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
@@ -1288,8 +1288,14 @@ describe("the play of the game", () => {
   });
 
   it("does not let the final card flash up before it", () => {
-    setup(final, { replayComing: true });
+    const { update } = setup(final, { expectsPlayOfTheGame: true });
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, { expectsPlayOfTheGame: false, replayComing: true });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, { ...showing(false), expectsPlayOfTheGame: false });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, { expectsPlayOfTheGame: false });
+    expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
   });
 });
 

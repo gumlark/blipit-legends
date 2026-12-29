@@ -164,6 +164,8 @@ export interface BroadcastOverlayProps {
   autoReplay?: boolean;
   /** The replay on screen is the play of the game. */
   playOfTheGame?: ClipView | null;
+  /** It is still to come, so the final card waits for it. */
+  expectsPlayOfTheGame?: boolean;
   /** One is on its way, with the wipe already crossing the picture. */
   replayComing?: boolean;
   fullscreen: FullscreenControls;

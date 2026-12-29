@@ -92,20 +92,28 @@ const decider = (plays: readonly Highlight[]): Highlight | undefined => {
   });
 };
 
-/** Whether it helped the side that won: a run or a base for them, or an out against the others. */
+/** Not always one of the best plays: a wild pitch can end a game. */
+export const endsGame = (event: PlayEvent): boolean => "endsGame" in event && event.endsGame;
+
+/** Whether it helped the side that won: a run or a base for them, or a plain out for the others. */
 const helpedToWin = (play: Highlight, { score }: Highlight["after"]): boolean => {
   if (score[0] === score[1]) return false;
   const winner = score[0] > score[1] ? 0 : 1;
-  return play.battingTeam === winner ? play.outs === 0 || play.runs > 0 : play.outs > 0;
+  return play.battingTeam === winner
+    ? play.outs === 0 || play.runs > 0
+    : play.outs > 0 && play.runs === 0;
 };
 
 /**
  * The biggest play of a finished game, by the side that won it. The last out ends every game, so
- * it is never the one; a hit that wins it on the spot is. Null when part of the game was not seen.
+ * it is never the one; a hit that wins it on the spot is. Null before `last` has ended the game, and
+ * when part of it was not seen.
  */
-export const playOfTheGame = ({ plays, partial }: BestPlays): Highlight | null => {
-  const last = plays.at(-1);
-  if (partial || !last?.endsGame) return null;
+export const playOfTheGame = (
+  { plays, partial }: BestPlays,
+  last: PlayEvent | undefined,
+): Highlight | null => {
+  if (partial || !last || !endsGame(last)) return null;
   const [best] = plays
     .filter((play) => (!play.endsGame || play.runs > 0) && helpedToWin(play, last.after))
     .sort(byWorth);

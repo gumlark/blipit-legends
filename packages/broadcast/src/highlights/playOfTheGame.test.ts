@@ -21,22 +21,43 @@ beforeAll(() => {
 });
 
 const lastOf = (events: PlayEvent[]) => events[events.length - 1] as Highlight;
+const pick = (events: PlayEvent[]) => playOfTheGame(bestOf(events), lastOf(events));
 
 describe("the play of the game", () => {
   it("is a play by the winners: runs or a base for them, or an out against the others", () => {
     for (const events of games) {
       const { score } = lastOf(events).after;
       const winner = score[0] > score[1] ? 0 : 1;
-      const play = playOfTheGame(bestOf(events))!;
+      const play = pick(events)!;
       if (play.battingTeam === winner) expect(play.runs > 0 || play.outs === 0).toBe(true);
-      else expect(play.outs).toBeGreaterThan(0);
+      else expect([play.outs > 0, play.runs]).toEqual([true, 0]);
     }
+  });
+
+  it("is never a run by the losers, even on an out", () => {
+    const [events] = games;
+    const { score } = lastOf(events).after;
+    const losers = score[0] > score[1] ? 1 : 0;
+    const usual = pick(events)!;
+    const fly = {
+      ...usual,
+      ...{ kind: "pitch", result: "sacrifice_fly", battingTeam: losers, outs: 1, runs: 1 },
+      seq: usual.seq - 0.5,
+    } as Highlight;
+    expect(pick([usual, fly, lastOf(events)])).toBe(usual);
+    expect(pick([fly, lastOf(events)])).toBeNull();
+  });
+
+  it("is there too when a pitch in the middle of a turn at bat ends the game", () => {
+    const [events] = games;
+    const wild = { ...lastOf(events), kind: "pitch", result: null, seq: 9999 } as Highlight;
+    expect(pick([...events.slice(0, -1), wild])).toBe(pick(events));
   });
 
   it("is never just the last out, but may be a hit that wins the game on the spot", () => {
     const endings = games.map((events) => ({
       last: lastOf(events),
-      play: playOfTheGame(bestOf(events)),
+      play: pick(events),
     }));
     for (const { last, play } of endings) expect(play === last).toBe(last.runs > 0);
     expect(endings.some(({ last }) => last.runs === 0)).toBe(true);
@@ -48,20 +69,20 @@ describe("the play of the game", () => {
     const score: [number, number] = [...before.score];
     score[team] = Math.max(...score) + 1;
     const winning = { ...last, runs: 1, outs: 0, after: { ...last.after, score } } as Highlight;
-    expect(playOfTheGame(bestOf([...events.slice(0, -1), winning]))).toBe(winning);
+    expect(pick([...events.slice(0, -1), winning])).toBe(winning);
   });
 
   it("is not named before the game is over, or when part of the game was not seen", () => {
     const [events] = games;
-    expect(playOfTheGame(bestOf(events.slice(0, -1)))).toBeNull();
-    expect(playOfTheGame({ ...bestOf(events), partial: true })).toBeNull();
-    expect(playOfTheGame({ plays: [], partial: false })).toBeNull();
-    expect(buildPlayOfTheGame({ plays: [], partial: false })).toEqual([]);
+    expect(pick(events.slice(0, -1))).toBeNull();
+    expect(playOfTheGame({ ...bestOf(events), partial: true }, lastOf(events))).toBeNull();
+    expect(playOfTheGame({ plays: [], partial: false }, lastOf(events))).toBeNull();
+    expect(buildPlayOfTheGame({ plays: [], partial: false }, lastOf(events))).toEqual([]);
   });
 
   it("is one clip of the whole play, under half a minute", () => {
     for (const events of games) {
-      const [clip, ...others] = buildPlayOfTheGame(bestOf(events));
+      const [clip, ...others] = buildPlayOfTheGame(bestOf(events), lastOf(events));
       expect(others).toEqual([]);
       expect(clip.playOfTheGame).toBe(true);
       expect(clip.from).toBeLessThan(clip.script.thrownAt ?? clip.script.revealAt);
@@ -78,7 +99,8 @@ describe("after the final out", () => {
     const director = new Director(
       "realistic",
       {
-        onOver: (script) => replaysFor(script, options, () => buildPlayOfTheGame(bestOf(events()))),
+        onOver: (script) =>
+          replaysFor(script, options, (last) => buildPlayOfTheGame(bestOf(events()), last)),
       },
       last.seq - 1,
     );
@@ -98,7 +120,7 @@ describe("after the final out", () => {
       revealedSeq: lastOf(events()).seq,
     });
     director.advance(REPLAY_COMES_IN + 0.01);
-    const play = playOfTheGame(bestOf(events()));
+    const play = pick(events());
     expect(director.snapshot().clip).toMatchObject({
       kind: "auto",
       playOfTheGame: true,

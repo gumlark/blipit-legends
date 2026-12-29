@@ -4,9 +4,11 @@ import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, Pacing, Shot } from "@blipit/scene3d/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import { breakdownClip } from "../closePitch/breakdown";
+import { endsGame } from "../highlights/bestPlays";
 import { isSlide } from "../timeline/baserunning";
 import type { PlayScript } from "../timeline/playScript";
 import type { Clip } from "./Director";
@@ -19,6 +21,8 @@ import type { Clip } from "./Director";
 
 /** How big a play has to be. Faster broadcasts keep only the biggest. */
 const WORTH_IT: Partial<Record<Pacing, number>> = { realistic: 0.4, brisk: 0.6 };
+
+export const hasTimeForReplays = (pacing: Pacing): boolean => WORTH_IT[pacing] !== undefined;
 /** Share of ordinary strikeouts seen again. */
 const STRIKEOUTS = 0.45;
 
@@ -211,13 +215,13 @@ export const breakdownNow = (script: PlayScript, options: ReplayOptions): Clip[]
 export const replaysFor = (
   script: PlayScript,
   { pacing, enabled, deciding }: ReplayOptions,
-  playOfTheGame: () => Clip[] = () => [],
+  playOfTheGame: (last: PlayEvent) => Clip[] = () => [],
 ): Clip[] | null => {
   const { event, significance } = script;
   const least = WORTH_IT[pacing];
   if (!enabled || deciding || least === undefined) return null;
-  if ("endsGame" in event && event.endsGame) {
-    const biggest = playOfTheGame();
+  if (endsGame(event)) {
+    const biggest = playOfTheGame(event);
     return biggest.length ? biggest : null;
   }
   if (event.kind !== "steal" && (event.kind !== "pitch" || !event.result)) return null;
