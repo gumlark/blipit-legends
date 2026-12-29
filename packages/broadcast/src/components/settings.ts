@@ -24,7 +24,7 @@ export type Watching = "tv" | "radio" | "seat" | "eyes";
 
 export type Presentation = "tv" | "field" | "audio";
 export type GameView = "classic" | "broadcast";
-export type TVView = Exclude<Watching, "radio">;
+type TVView = Exclude<Watching, "radio">;
 
 /** TV and Radio share one pace and mixer. The saved view vocabulary stays compatible. */
 export interface BroadcastSettings {

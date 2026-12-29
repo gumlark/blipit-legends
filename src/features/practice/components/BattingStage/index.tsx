@@ -63,16 +63,18 @@ interface Props {
   onLeave: () => void;
 }
 
-const lessonFor = (touches: boolean) => [
+const lessonFor = (touches: boolean, flicks: boolean) => [
   "Just watch: the box fills up as the ball comes.",
   touches
     ? "Tap anywhere to swing when the box turns thick green."
     : "Click or press Space to swing when the box turns thick green.",
   touches
-    ? "Flick up as you swing to lift the ball, or down to keep it low."
-    : "Hold the up arrow to lift the ball or the down arrow to keep it low. A flick with the mouse works too.",
+    ? flicks
+      ? "Flick up as you swing for a fly ball, or down for a grounder."
+      : "Pause to choose whether your taps swing up, straight or down."
+    : `Hold the up arrow for a fly ball or the down arrow for a grounder.${flicks ? " A flick with the mouse works too." : ""}`,
 ];
-const LESSONS = lessonFor(true).length;
+const LESSONS = lessonFor(true, true).length;
 /** Pitches until the next pitcher takes the mound. */
 const TURN = 10;
 /** Seconds early or late at either end of the bar. */
@@ -100,7 +102,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const [offer, setOffer] = React.useState<"later" | "now" | "over">("later");
   const held = React.useRef<Height | null>(null);
   const [seed] = React.useState(generateFreshSeed);
-  const lesson = settings.taught ? null : (lessonFor(touches)[thrown - 1] ?? null);
+  const lesson = settings.taught ? null : (lessonFor(touches, settings.flicks)[thrown - 1] ?? null);
   const speed = speedOf(settings.level);
   const report = usePracticeReport("batting", speed);
 

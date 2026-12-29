@@ -89,7 +89,7 @@ export async function openClassicPanel(
 /** Goes on from the short first page of the broadcast settings to one of the pages behind it. */
 export async function openSettingsPage(
   page: Page,
-  name: "Captions and voices" | "Volumes" | "Picture quality" | "Motion",
+  name: "Captions and voices" | "All volumes" | "Picture quality" | "Motion",
 ): Promise<Locator> {
   const panel = page.getByTestId("broadcast-settings");
   const back = page.getByRole("button", { name: "Back to all settings" });

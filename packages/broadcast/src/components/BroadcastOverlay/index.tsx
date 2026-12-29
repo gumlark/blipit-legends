@@ -27,6 +27,8 @@ import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
 import MatchupStrip from "../MatchupStrip";
 import MorePanel from "../MorePanel";
+import PanelHeading from "../panel/PanelHeading";
+import { usePages } from "../panel/usePages";
 import PromoCard from "../PromoCard";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import ReplayBar from "../ReplayBar";
@@ -38,7 +40,6 @@ import SeatPicker from "../SeatPicker";
 import { chooseWatching, nextCamera } from "../settings";
 import type { SettingsPage } from "../SettingsPanel";
 import SettingsPanel, { settingsPages } from "../SettingsPanel";
-import { IconButton } from "../shared.styles";
 import SponsorStrip from "../SponsorStrip";
 import StationLogo from "../StationLogo";
 import type { PanelName } from "../TransportBar";
@@ -59,7 +60,6 @@ import {
   Frame,
   LowerSlot,
   Panel,
-  PanelHeader,
   PromoSlot,
   ReplayTag,
   SideSlot,
@@ -163,21 +163,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const isSheet = useSheet(panelRef, overlayRef, asSheet);
   const fieldCovered = deciding || (panel !== null && !isSheet) || showFinal;
   usePanelReport(asSheet ? panel : null, settings);
-  /** The second page of the settings that is open. */
-  const [page, setPage] = React.useState<SettingsPage | null>(null);
-  const backRef = React.useRef<HTMLButtonElement>(null);
-  const lastPage = React.useRef(page);
-  React.useLayoutEffect(() => {
-    const left = lastPage.current;
-    lastPage.current = page;
-    // What was pressed is gone, so focus goes to the way back, or back to the row it came from.
-    if (page) backRef.current?.focus({ preventScroll: true });
-    else if (left)
-      panelRef.current
-        ?.querySelector<HTMLElement>(`[data-page="${left}"]`)
-        ?.focus({ preventScroll: true });
-    if (page && panelRef.current) panelRef.current.scrollTop = 0;
-  }, [page]);
+  const { page, setPage, reset: resetPage, backRef } = usePages<SettingsPage>(panelRef);
   // Opened while this decision waits, so on small stages the panel goes in front of it.
   // Known by its pitch: a substitution changes the decision's candidates, not which one it is.
   const decisionKey = `${state.pitchKey}-${state.pendingDecision?.kind}`;
@@ -190,8 +176,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     if (opening) {
       openerRef.current = document.activeElement;
       setOpenings((count) => count + 1);
-      lastPage.current = null;
-      setPage(null);
+      resetPage();
     }
     setPanel(panel === name && !covered ? null : name);
     setOpenedOver(deciding ? decisionKey : null);
@@ -445,28 +430,20 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               $low={choosingView}
               aria-label={panelTitle}
             >
-              <PanelHeader $stays={asSheet}>
-                {panel === "settings" && page && (
-                  <IconButton
-                    ref={backRef}
-                    type="button"
-                    data-back
-                    onClick={() => setPage(null)}
-                    aria-label="Back to all settings"
-                  >
-                    <Icon name="back" />
-                  </IconButton>
-                )}
-                <h2>{panelTitle}</h2>
-                <IconButton
-                  ref={closeRef}
-                  type="button"
-                  onClick={() => setPanel(null)}
-                  aria-label={`Close ${panelName}`}
-                >
-                  <Icon name="close" />
-                </IconButton>
-              </PanelHeader>
+              <PanelHeading
+                title={panelTitle}
+                stays={asSheet}
+                back={
+                  panel === "settings" && page
+                    ? { label: "Back to all settings", onClick: () => setPage(null), ref: backRef }
+                    : null
+                }
+                close={{
+                  label: `Close ${panelName}`,
+                  onClick: () => setPanel(null),
+                  ref: closeRef,
+                }}
+              />
               {panel === "more" && (
                 <>
                   {fullscreen.active && viewDock && <div ref={viewDock} />}

@@ -946,7 +946,7 @@ describe("controls", () => {
   it("moves focus to the way back, then to the row it came from, and starts at the first page", () => {
     setup();
     openPage(/^Volumes/);
-    expect(screen.getByRole("region", { name: "Volumes" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "All volumes" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Back to all settings" })).toHaveFocus();
     press("Back to all settings");
     expect(screen.getByRole("button", { name: /^Volumes/ })).toHaveFocus();

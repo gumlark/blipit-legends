@@ -11,7 +11,7 @@ test.describe.configure({ timeout: 240_000 });
 
 const AXE = readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8");
 const QUIET = { state: { pendingDecision: null, baseLayout: [0, 0, 0], outs: 0 } };
-const PAGES = [/^Captions and voices/, /^Volumes/, /^Picture quality/, /^Motion/];
+const PAGES = [/^Captions and voices/, /^All volumes/, /^Picture quality/, /^Motion/];
 
 type Axe = {
   run: (

@@ -3,12 +3,12 @@ import * as React from "react";
 import styled from "styled-components";
 
 import type { PictureSize } from "../../renderer/scene/BroadcastScene";
+import { Field } from "../panel/styles";
+import { Note } from "../panel/styles";
 import type { PictureControls } from "../props";
 import type { BroadcastSettings, QualityChoice } from "../settings";
 import { QUALITY_OPTIONS, qualityOptions, RESOLUTION_OPTIONS } from "../settings";
-import { Field } from "../SettingsPanel/styles";
 import { SelectBox } from "../shared.styles";
-import { Note } from "../VoicePackSection/styles";
 
 type Props = {
   settings: Pick<BroadcastSettings, "quality" | "renderScale">;

@@ -70,7 +70,7 @@ test.describe("Sound settings", () => {
     // The broadcast has a separate stadium mix. Neither its mute nor manager alerts
     // should change the saved master level.
     await openClassicPanel(page, "Broadcast settings");
-    await openSettingsPage(page, "Volumes");
+    await openSettingsPage(page, "All volumes");
     const mixer = page.getByTestId("broadcast-settings");
     const stadium = mixer.getByLabel("Stadium music volume");
     const alerts = mixer.getByLabel("Manager alerts volume");

@@ -1,6 +1,7 @@
 import styled, { css } from "styled-components";
 
 import { cq, STAGE_CONTAINER } from "../containerQueries";
+import { bottomSheet, PanelFrame } from "../panel/styles";
 import { BoothCaption, focusRing, panelSurface } from "../shared.styles";
 
 /** Covers the stage without taking its pointer events, so the camera stays draggable. */
@@ -225,14 +226,8 @@ export const SideSlot = styled.div`
  * On small stages a new decision takes the whole slot, and the panel returns afterwards. Opening
  * the panel while the decision waits puts it in front instead.
  */
-export const Panel = styled.section<{ $yields: boolean; $low: boolean }>`
-  ${panelSurface}
+export const Panel = styled(PanelFrame)<{ $yields: boolean; $low: boolean }>`
   pointer-events: auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md};
-  border-radius: ${({ theme }) => theme.radii.xl};
 
   /* Whoever picks a seat needs to see the view from it above the panel. */
   ${cq.narrow} {
@@ -243,41 +238,9 @@ export const Panel = styled.section<{ $yields: boolean; $low: boolean }>`
   }
   /* On an upright phone, at the bottom of the window and over the page (see useSheet.ts). */
   &:popover-open {
+    ${bottomSheet}
     position: fixed;
-    inset: auto 0 0;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
     max-height: 75dvh;
-    margin: 0;
-    padding-bottom: max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
-    border-radius: ${({ theme }) => theme.radii.xl} ${({ theme }) => theme.radii.xl} 0 0;
-    text-align: left;
-  }
-`;
-
-/** In the settings it stays in sight, and the way out and the way back with it. */
-export const PanelHeader = styled.header<{ $stays: boolean }>`
-  position: ${({ $stays }) => ($stays ? "sticky" : "static")};
-  z-index: 1;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: ${({ theme }) => theme.colors.bgSurface};
-  margin: 0 -${({ theme }) => theme.spacing.md};
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.xs} 0
-    ${({ theme }) => theme.spacing.md};
-
-  /* The arrow is drawn in the middle of its button, so this lines it up with the rows. */
-  [data-back] {
-    margin-left: -${({ theme }) => theme.spacing.md};
-  }
-  h2 {
-    flex: 1;
-    margin: 0;
-    font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
   }
 `;
 

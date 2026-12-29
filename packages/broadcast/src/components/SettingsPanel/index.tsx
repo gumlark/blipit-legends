@@ -3,6 +3,8 @@ import * as React from "react";
 import AnnouncerField from "../AnnouncerField";
 import Icon from "../Icon";
 import OfflineSection from "../OfflineSection";
+import { PageList, SelectField, SwitchField, VolumeField } from "../panel/fields";
+import { Channel, Keys, Note } from "../panel/styles";
 import type { AlertControls, PictureControls, RadioMutes, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings, Watching } from "../settings";
@@ -15,11 +17,9 @@ import {
   PACING_OPTIONS,
   QUALITY_OPTIONS,
 } from "../settings";
-import { MotionField, SoundField, VolumeField, withVolume } from "../settingsFields";
-import { BoothCaption, IconButton, SelectBox } from "../shared.styles";
+import { MotionField, SoundField, withVolume } from "../settingsFields";
+import { BoothCaption, IconButton } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
-import { Note } from "../VoicePackSection/styles";
-import { Channel, Check, Field, Keys, PageRow, Pages } from "./styles";
 
 const SHORTCUT_HELP = [
   ["K", "Pause or play"],
@@ -60,12 +60,10 @@ export type SettingsPage = "captions" | "volumes" | "picture" | "motion";
 /** Titles of the second pages, and their rows on the first. */
 export const settingsPages = (hasKeyboard: boolean): Record<SettingsPage, string> => ({
   captions: "Captions and voices",
-  volumes: "Volumes",
+  volumes: "All volumes",
   picture: "Picture quality",
   motion: hasKeyboard ? "Motion and shortcuts" : "Motion",
 });
-
-type ChoiceKey = "pacing" | "captionSize";
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
   field = false,
@@ -82,38 +80,20 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   const announcements = radioMutes?.announcements;
   const music = radioMutes?.music;
   const silent = !!announcements && !!music;
-  const choice = (
-    key: ChoiceKey,
-    label: string,
-    options: readonly { value: string; label: string }[],
-  ) => (
-    <Field>
-      {label}
-      <SelectBox value={settings[key]} onChange={(e) => onChange({ [key]: e.target.value })}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </SelectBox>
-    </Field>
-  );
-  const toggle = (key: "captions" | "shortcuts", label: string) => (
-    <Check>
-      {label}
-      <input
-        type="checkbox"
-        checked={settings[key]}
-        onChange={(e) => onChange({ [key]: e.target.checked })}
-      />
-    </Check>
-  );
-
   if (page === "captions")
     return (
       <div data-testid="broadcast-settings">
-        {toggle("captions", "Captions")}
-        {choice("captionSize", "Caption size", CAPTION_SIZES)}
+        <SwitchField
+          label="Captions"
+          checked={settings.captions}
+          onChange={(captions) => onChange({ captions })}
+        />
+        <SelectField
+          label="Caption size"
+          value={settings.captionSize}
+          options={CAPTION_SIZES}
+          onChange={(captionSize) => onChange({ captionSize })}
+        />
         <BoothCaption $larger={settings.captionSize === "larger"}>
           <strong>Sample call</strong>Two outs. Runner on second.
         </BoothCaption>
@@ -187,7 +167,11 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
         <MotionField settings={settings} onChange={onChange} />
         {hasKeyboard && (
           <>
-            {toggle("shortcuts", "Keyboard shortcuts")}
+            <SwitchField
+              label="Keyboard shortcuts"
+              checked={settings.shortcuts}
+              onChange={(shortcuts) => onChange({ shortcuts })}
+            />
             <Keys>
               {shortcutHelp(settings.watching, field).map(([key, action]) => (
                 <div key={key}>
@@ -201,37 +185,34 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       </div>
     );
 
-  const quiet =
-    alerts.volume === 0 || CHANNELS.some(({ value }) => channelVolume(settings, value) === 0);
+  const volumes = [alerts.volume, ...CHANNELS.map(({ value }) => channelVolume(settings, value))];
+  const off = volumes.filter((volume) => volume === 0).length;
   const now: Record<SettingsPage, string> = {
+    volumes: `Crowd, announcers, music${off > 0 ? `. ${off} off` : ""}`,
     captions: settings.captions ? `On, ${settings.captionSize} size` : "Off",
-    volumes: quiet ? "Some are off" : "Crowd, music and more",
     picture: `${labelOf(QUALITY_OPTIONS, settings.quality)}, ${settings.renderScale}%`,
     motion: labelOf(MOTION_OPTIONS, settings.motion),
   };
   const titles = settingsPages(hasKeyboard);
-  const pages = (["captions", "volumes", "picture", "motion"] as const).filter(
-    (name) => name !== "picture" || picture,
-  );
+  const pages = (["volumes", "captions", "picture", "motion"] as const)
+    .filter((name) => name !== "picture" || picture)
+    .map((name) => ({ name, title: titles[name], now: now[name] }));
   return (
     <div data-testid="broadcast-settings">
       <SoundField settings={settings} onChange={onChange} />
-      {choice("pacing", "Speed", PACING_OPTIONS)}
+      <PageList pages={pages.filter(({ name }) => name === "volumes")} onPage={onPage} />
+      <SelectField
+        label="Speed"
+        value={settings.pacing}
+        options={PACING_OPTIONS}
+        onChange={(pacing) => onChange({ pacing })}
+      />
       {announcements ? (
-        <Note>Unmute Commentary under Volumes to hear the announcers again.</Note>
+        <Note>Unmute Commentary under All volumes to hear the announcers again.</Note>
       ) : (
         <AnnouncerField settings={settings} onChange={onChange} />
       )}
-      <Pages>
-        {pages.map((name) => (
-          <li key={name}>
-            <PageRow type="button" data-page={name} onClick={() => onPage(name)}>
-              <strong>{titles[name]}</strong>
-              <span>{now[name]}</span>
-            </PageRow>
-          </li>
-        ))}
-      </Pages>
+      <PageList pages={pages.filter(({ name }) => name !== "volumes")} onPage={onPage} />
     </div>
   );
 };

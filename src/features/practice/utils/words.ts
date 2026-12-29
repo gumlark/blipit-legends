@@ -2,7 +2,7 @@ import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { milesPerHour } from "@feat/gameplay/engineAdapter/play";
 
-import { ON_TIME } from "./ladder";
+import { LEVELS, ON_TIME, speedOf } from "./ladder";
 
 /** How a ball left the bat, in degrees, for want of anybody to catch it. */
 const SHAPES = [
@@ -64,11 +64,16 @@ export const SPEED_WORDS = {
   real: "Real game speed",
 } as const;
 
+export const LEVEL_OPTIONS = Array.from({ length: LEVELS }, (_, level) => ({
+  value: level,
+  label: `${level + 1} of ${LEVELS}, ${SPEED_WORDS[speedOf(level)].toLowerCase()}`,
+}));
+
 export type Height = "lift" | "level" | "low";
-export const HEIGHTS: readonly { value: Height; label: string; gives: string }[] = [
-  { value: "lift", label: "Up", gives: "Fly balls and home runs" },
-  { value: "level", label: "Straight", gives: "A normal swing" },
-  { value: "low", label: "Down", gives: "Grounders and low line drives" },
+export const HEIGHTS: readonly { value: Height; label: string; detail: string }[] = [
+  { value: "lift", label: "Up", detail: "Fly balls and home runs" },
+  { value: "level", label: "Straight", detail: "A normal swing" },
+  { value: "low", label: "Down", detail: "Grounders and low line drives" },
 ];
 /**
  * Lifting a ball means getting a little under it. These are small on purpose: the bat is not much
