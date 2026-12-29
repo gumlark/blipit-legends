@@ -341,7 +341,7 @@ development_status:
   13-10-second-television-test:
     status: backlog
     priority: P2
-    description: "Story 13.10: 12.13 and 13.6 are in, so it can start"
+    description: "Story 13.10: It can start. Early, because it gives the realism stories their real order"
 
   13-11-the-crowd-never-gives-a-play-away:
     status: done
@@ -431,6 +431,96 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 13.30: Part of the owner's realism ask of 2026-12-29. After 13.29"
+
+  13-31-dust-and-chalk-fly:
+    status: backlog
+    priority: P2
+    description: "Story 13.31: Part of the owner's realism ask of 2026-12-29"
+
+  13-32-light-that-belongs-to-its-place:
+    status: backlog
+    priority: P2
+    description: "Story 13.32: After 13.25, which changes the same light"
+
+  13-33-night-games-are-lit-from-several-towers:
+    status: backlog
+    priority: P3
+    description: "Story 13.33: After 13.32"
+
+  13-34-a-crowd-that-looks-less-like-rows-of-dolls:
+    status: backlog
+    priority: P3
+    description: "Story 13.34: After 13.23. Look at the stands of today first"
+
+  13-35-trees-that-look-photographed:
+    status: backlog
+    priority: P3
+    description: "Story 13.35: Small"
+
+  13-36-crisper-shadows-in-wide-shots:
+    status: backlog
+    priority: P3
+    description: "Story 13.36: After 13.28"
+
+  13-37-haze-and-soft-beams-at-dusk-and-night:
+    status: backlog
+    priority: P3
+    description: "Story 13.37: After 13.25"
+
+  13-38-hair-with-real-shape-and-length:
+    status: backlog
+    priority: P3
+    description: "Story 13.38: After 21.19"
+
+  13-39-players-sit-in-the-parks-light:
+    status: backlog
+    priority: P3
+    description: "Story 13.39: LATER. Waits for the choice of renderer in 15.13, then for 13.40"
+
+  13-40-nets-rails-and-pinstripes-dont-flicker:
+    status: backlog
+    priority: P3
+    description: "Story 13.40: LATER. Waits for the choice of renderer in 15.13"
+
+  13-41-fast-bats-and-arms-blur-naturally:
+    status: backlog
+    priority: P3
+    description: "Story 13.41: LATER. After 13.40"
+
+  13-42-richer-shade-under-feet-gloves-and-brims:
+    status: backlog
+    priority: P3
+    description: "Story 13.42: LATER. Waits for 13.28 and the choice of renderer in 15.13"
+
+  13-43-beams-of-light-through-haze-and-dust:
+    status: backlog
+    priority: P3
+    description: "Story 13.43: LATER. Waits for 13.31, 13.37 and the choice of renderer in 15.13"
+
+  13-44-a-sharper-picture-at-the-same-cost:
+    status: backlog
+    priority: P3
+    description: "Story 13.44: LATER. After 13.40"
+
+  13-45-cloth-that-is-really-simulated:
+    status: backlog
+    priority: P3
+    description: "Story 13.45: LATER. Needs WebGPU itself. After 13.30 and the trial of 13.39 to 13.41"
+
+  13-46-blades-of-grass-over-the-whole-field:
+    status: backlog
+    priority: P3
+    description: "Story 13.46: LATER. Needs WebGPU itself. After 13.29 and the trial of 13.39 to 13.41"
+
+  13-47-fuller-and-livelier-stands-at-the-same-cost:
+    status: backlog
+    priority: P3
+    description: "Story 13.47: LATER. Needs WebGPU itself. After 13.34 and the trial of 13.39 to 13.41"
+
+  13-48-brighter-lights-on-hdr-screens:
+    status: backlog
+    priority: P3
+    description: "Story 13.48: LATER. Needs WebGPU itself. After the trial of 13.39 to 13.41"
 
   epic-13-retrospective:
     status: optional
@@ -645,6 +735,11 @@ development_status:
     status: in-progress
     priority: P2
     description: "Story 15.13: PRs 630, 633 and 635, drafts. Both renderers play a real game's first minute. Left: full games, device loss, measurements and an independent review. No previews until both pass"
+
+  15-14-a-better-picture-on-iphones-that-can-carry-it:
+    status: backlog
+    priority: P2
+    description: "Story 15.14: First of the realism stories. Needs a real iPhone before a release"
 
   epic-15-retrospective:
     status: optional

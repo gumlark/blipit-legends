@@ -31,7 +31,9 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 **New, at the same time:** a grounds crew before the game and in the breaks (13.24, thread "Add a grounds crew in 3D"), and a sunset that turns to night, then a sky and ground that match the weather (13.25, 13.26, thread "Make the 3D sky match the weather"). 13.24 and 13.26 both change the ground, so the two threads agree on that part first. Both threads close after their merge.
 
-**Realism without WebGPU,** thread "Make the 3D picture look real", one at a time after the fuller stands (13.23) and thrown balls (12.29, 13.27): grass and dirt up close (13.29), cloth (13.30), and contact shadows (13.28) once 13.25 is merged.
+**Realism without WebGPU,** thread "Make the 3D picture look real", one at a time after the fuller stands (13.23) and thrown balls (12.29, 13.27). The order from five researchers: the better picture on iPhones (15.14), faces (25.30, 25.34), dust (13.31), shade in its place (13.32), cloth (13.30), night shadows (13.33). Grass and dirt (13.29), contact shadows (13.28) and the smaller ones (13.34 to 13.38) fit in where the ground and the light are free, since 13.24 to 13.26 are changing both. The second television test (13.10) should come early, because this order comes from code and older pictures.
+
+**Realism that waits for the choice of renderer (15.13):** 13.39 to 13.44 are best with Three.js's new renderer, with 13.39 to 13.41 as its trial. 13.45 to 13.48 need WebGPU itself and wait for that trial.
 
 Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 

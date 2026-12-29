@@ -46,7 +46,6 @@ File names are relative to `packages/broadcast/src/`.
 
 ### Park and picture
 
-- At night, players have one soft shadow instead of several.
 - No test keeps the light level of night games on Low quality (story 13.5).
 - Wish: a faint streak behind the ball in wide shots.
 - A home run to straight center lands in front of the black batter's eye. Not confirmed.

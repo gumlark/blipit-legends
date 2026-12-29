@@ -381,6 +381,7 @@ About eight fixed pictures without a game, posted before and after on pull reque
 Epics 12 and 13 promise "could be real", and only a comparison with real television checks that. The first one, on 2026-12-21, compared a full inning with open baseball photos and said "not yet", before the new light, bodies, uniforms and cameras.
 
 - **Depends on:** 12.13 and 13.6
+- **Order:** Early, because the order of the realism stories (13.28 to 13.48) comes from code and older pictures, and this gives it real evidence.
 - **Done when:** The comparison is repeated on `master`, the list of what still gives 3D away is ranked, each item on it is a story, and the owner has watched half an inning on a phone and half an inning on a large screen.
 
 ### Story 13.11: The crowd never gives a play away
@@ -516,7 +517,7 @@ Built with the thrown balls of 12.29.
 The owner asked on 2026-12-29 for more realism that doesn't need WebGPU. This, 13.29 and 13.30 are the first three, one at a time.
 
 - **Done when:** A soft, dark contact shadow shows where shoes, knees, bags and a rolling ball touch the ground, on every picture quality, by day, at sunset and at night. It gets weaker as a foot or the ball leaves the ground, and is gone in the air. It never flickers, doubles the real shadow or shows through a player. Before and after pictures show it from the usual cameras and from a seat. The frame rate doesn't drop, measured before and after.
-- **Look at with it:** players have one soft shadow at night instead of several (`deferred-work.md`).
+- **Already there:** Medium and up have some contact shade (`finish/shade.ts`). Low has none.
 - **Shares the light and shadows with:** 13.25. Starts after its merge, or as the two threads agree. **Owner:** Make the 3D picture look real.
 
 ### Story 13.29: Grass and dirt look real up close
@@ -527,8 +528,134 @@ The owner asked on 2026-12-29 for more realism that doesn't need WebGPU. This, 1
 
 ### Story 13.30: Uniforms look like cloth up close
 
-- **Done when:** Near the camera, the fabric shows its weave, and jersey and pants move in soft folds with the body. Names, numbers, logos, stripes and dirt stay readable and in place. Clothes don't go through the body, gear or each other (12.33), and the shapes from 25.24, 25.33 and 25.36 stay. Far players cost nothing extra, and Low keeps today's clothes. The frame rate doesn't drop, measured before and after.
+- **Done when:** Near the camera, the fabric shows its weave, and jersey and pants move in soft folds with the body and settle afterwards. Today the folds are fixed (`kitMaterial.ts`). Names, numbers, logos, stripes and dirt stay readable and in place. Clothes don't go through the body, gear or each other (12.33), and the shapes from 25.24, 25.33 and 25.36 stay. Far players cost nothing extra, and Low keeps today's clothes. The frame rate doesn't drop, measured before and after.
 - **Shares the clothes with:** Make 3D players move naturally and Let players customize faces and beards. Agree with both first. **Owner:** Make the 3D picture look real.
+
+### Story 13.31: Dust and chalk fly
+
+From the ranked list of five researchers, 2026-12-29. Only the cartoon on the big screen has dust today.
+
+- **Done when:** Slides, dives, a hard bounce on dirt and a foot on a chalk line raise a small puff, which drifts with the game's wind and settles. It matches the place: none on grass, little on a damp field (13.26). It never hides the ball, a tag or the call. A replay shows the same puff. Low draws a simpler one. The frame rate doesn't drop, measured before and after.
+- **Order:** After 15.14 and the faces (25.30, 25.34). **Owner:** Make the 3D picture look real.
+
+### Story 13.32: Light that belongs to its place
+
+From the ranked list of five researchers, 2026-12-29. One point gives the light around for the whole park, so a player in the dugout is lit like one in center field.
+
+- **Done when:** The dugouts, the tunnels and the seats under a roof are really in the shade, and uniforms near the ground pick up a little of the grass or dirt color. The light is worked out beforehand, so phones have it too. Walking from shade into sun changes it smoothly. Every time of day has it, also a sunset game (13.25). Faces stay readable. The frame rate and the 3D download are measured before and after.
+- **Shares the light with:** 13.25, so after its merge. **Owner:** Make the 3D picture look real.
+
+### Story 13.33: Night games are lit from several towers
+
+From the ranked list of five researchers, 2026-12-29. At night, each player has one soft shadow. Real night games give several, one from each group of lights.
+
+- **Done when:** On High and Ultra, players at night have two or three soft shadows in the right directions. Medium and Low stay as they are. The light level doesn't change, and the shadows never flicker. The frame rate on a computer is measured before and after.
+- **Order:** After 13.32. **Owner:** Make the 3D picture look real.
+
+### Story 13.34: A crowd that looks less like rows of dolls
+
+From the ranked list of five researchers, 2026-12-29. Judged from pictures of 2026-12-22, so look at today's stands first.
+
+- **Done when:** Neighbors shade each other a little, more fans turn, lean and talk, and clothes have calmer colors, with the home team's color still easy to see. A full park still looks full (13.23), and the crowd never gives a play away (13.11). The frame rate on Low doesn't drop.
+- **Order:** After 13.23. **Owner:** Make the 3D picture look real.
+
+### Story 13.35: Trees that look photographed
+
+From the ranked list of five researchers, 2026-12-29. The trees outside the park look like green lumps.
+
+- **Done when:** Trees beyond the fence look like real ones from the usual cameras, by day, at sunset and at night, and move a little in the wind. The 3D download grows by little, and each picture has its source and license noted.
+- **Owner:** Make the 3D picture look real.
+
+### Story 13.36: Crisper shadows in wide shots
+
+From the ranked list of five researchers, 2026-12-29. One shadow picture covers the whole view, so players' shadows get soft and blurry in wide shots.
+
+- **Done when:** In the wide shots, a player's shadow has a clear shape of a player on Medium and up. It doesn't swim when the camera moves. The frame rate is measured before and after, also on a phone.
+- **Order:** After 13.28. **Owner:** Make the 3D picture look real.
+
+### Story 13.37: Haze and soft beams at dusk and night
+
+From the ranked list of five researchers, 2026-12-29. Fog and a glow around the lamps exist already.
+
+- **Done when:** At dusk and at night, a light haze and soft beams under the towers show from the wide cameras. It fits the weather of the game. The ball stays easy to see, and faces keep their contrast.
+- **Order:** After 13.25. **Owner:** Make the 3D picture look real.
+
+### Story 13.38: Hair with real shape and length
+
+From the ranked list of five researchers, 2026-12-29. A player's hair seems to be part of the picture on his face. 21.19 covers choosing it.
+
+- **Done when:** Hair has depth and length of its own and moves a little. It sits right under a cap and a helmet, and long hair doesn't go through the collar. Each choice from 21.19 has it, and every saved player keeps his hair. Far players cost nothing extra.
+- **Order:** After 21.19. **Owner:** Make the 3D picture look real, with Let players customize faces and beards.
+
+### Story 13.39: Players sit in the park's light
+
+From the ranked list of five researchers, 2026-12-29. Three.js's new renderer brings live bounced light, steadier edges and natural blur ready-made (13.39 to 13.41). Together they are the trial that shows what it can give. If the owner chooses against that renderer in 15.13, look at each again.
+
+- **Done when:** Light bounces live between the ground, the stands and moving players, on strong computers only, without visible noise. It is switched off by itself where it costs too much. Matched pictures and frame times show the difference from 13.32.
+- **Waits for:** the choice of renderer in 15.13, and 13.40 against the noise.
+
+### Story 13.40: Nets, rails and pinstripes don't flicker
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** Thin things stay steady while the camera moves: the net, seats, rails, pinstripes and the foul lines. A camera cut starts clean. There is no ghost behind the ball, a bat or a running player.
+- **Waits for:** the choice of renderer in 15.13. First of the trial.
+
+### Story 13.41: Fast bats and arms blur naturally
+
+From the ranked list of five researchers, 2026-12-29. Today only the park streaks when the camera moves fast.
+
+- **Done when:** A swing, a pitcher's arm and a thrown ball blur as on television, in slow motion less. The ball stays easy to follow, contact stays visible, and "Reduce motion" turns it off.
+- **Waits for:** 13.40.
+
+### Story 13.42: Richer shade under feet, gloves and brims
+
+From the ranked list of five researchers, 2026-12-29. The new renderer's own shade in place of ours (13.28).
+
+- **Done when:** Brims, gloves, collars and shoes have finer shade than after 13.28, without dark edges around players. If matched pictures show no clear difference, it isn't built.
+- **Waits for:** 13.28 and the choice of renderer in 15.13.
+
+### Story 13.43: Beams of light through haze and dust
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** Light shines through the haze of 13.37 and the dust of 13.31, on High and Ultra. The ball stays easy to see.
+- **Waits for:** 13.31, 13.37 and the choice of renderer in 15.13.
+
+### Story 13.44: A sharper picture at the same cost
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** The game draws fewer pixels and builds a sharp picture from several frames, on phones and 4K screens. Text and the score stay crisp, the ball has no ghost, and frame times get shorter, measured on both.
+- **Waits for:** 13.40, whose data it shares.
+
+### Story 13.45: Cloth that is really simulated
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** Near the camera, jerseys and pants hang, swing and settle by themselves, without going through the body or gear. Without WebGPU, the folds of 13.30 stay.
+- **Waits for:** 13.30 and a passed trial (13.39 to 13.41). Needs WebGPU itself.
+
+### Story 13.46: Blades of grass over the whole field
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** The whole field has blades that bend in the wind and under feet, without shimmer from far away. Without WebGPU, the grass of 13.29 stays.
+- **Waits for:** 13.29 and a passed trial (13.39 to 13.41). Needs WebGPU itself.
+
+### Story 13.47: Fuller and livelier stands at the same cost
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** The graphics card chooses and places the fans, so more of them, with more detail, cost no more time than today. Measure first how much time the processor spends on the crowd. If it is little, this isn't worth building.
+- **Waits for:** 13.34 and a passed trial (13.39 to 13.41). Needs WebGPU itself.
+
+### Story 13.48: Brighter lights on HDR screens
+
+From the ranked list of five researchers, 2026-12-29.
+
+- **Done when:** On a screen that can show it, the stadium lights, the sun on a helmet and the big screen are brighter than white, and everything else looks as before. Whether Safari can do it isn't confirmed.
+- **Waits for:** a passed trial (13.39 to 13.41). Needs WebGPU itself.
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -857,6 +984,13 @@ Two trials draw the same game: Three.js with WebGPU ([#633](https://github.com/g
 
 - **Done when:** A matched comparison of one whole game on the owner's PC gives frame times, picture, load time and size for all three, with a lost graphics device tried for real. An Android phone and an iPhone play a stretch of the same game with today's picture and each trial, or the report says which of them can't run it. WebGL 2 stays as the fallback. The owner picks from the results, and the comparison code goes away.
 - **Order (the owner, 2026-12-29):** The faults that the independent review found come first: a black stadium after a failed shader, a freeze for good, and recovery after a lost device. They hardly need the graphics card. After they pass a review, the trials get one fixed slot on the PC for full games, and then one is chosen or both stop. Separately, the thread "Choose one WebGPU renderer" looks into whether two trials are worth keeping at all.
+
+### Story 15.14: A better picture on iPhones that can carry it
+
+From the ranked list of five researchers, 2026-12-29. On Automatic, `autoQuality` in `packages/broadcast/src/hooks/useBroadcastScene.ts` gives a touch device Medium from six cores. Safari reports only 4 or 8, so an iPhone with six cores should end up on Low, with fewer fans, a softer picture and no television finish. Read from the code, not yet seen on a phone.
+
+- **Done when:** A recent iPhone starts on Medium on Automatic. It drops to Low by itself after slow frames or lost graphics, and stays there for that visit. A choice made by hand is never changed. Heat, memory and frame rate are checked for a whole game on a real iPhone before a release. Older phones stay on Low. The sentence "Low turns off shadows" in the settings, which isn't true, is corrected.
+- **Near:** 15.7 and 25.25. **Owner:** Make the 3D picture look real.
 
 ## Epic 16: Regular game fixes
 
