@@ -97,6 +97,21 @@ The pilot alone draws a second patch where a shoe or ball overlaps the raised fi
 The pitch, swing and wide runner shots use the park's `moundGeometry` and `basesGeometry`.
 The scene tests check those inputs. Compare the stitches and shadows in the browser separately.
 
+### Native TV game materials
+
+The [live trial](../broadcast/README.md#renderer-trial) uses `createPark` in
+`ballpark/index.ts`. The same builders place the mound, dugouts, scoreboard, stands,
+fans and surroundings. Only the preview imports the native material factories. Each
+renderer owns its own device resources. The trial interleaves the player's static color,
+trim, rest coordinates and decals when each detail level is built. This keeps the rig,
+weights, morph targets and lettering intact within eight vertex buffers.
+
+The two paths still differ in facial and cloth shading, crowd clothing and hair, turf
+wear, sky and lens effects. The native finish combines blur, local shade, glow and
+sharpening in one screen pass. Low draws directly. The native probe uses a painted dome,
+even when the visible sky uses a photograph. Treat these as comparison points.
+Geometry and material tests alone cannot establish how the game looks on a device.
+
 ## Sliding and getting up
 
 `field_slide` uses the bent-leg slide with a separate glove reach. The path can have two keys at the same time when a motion ends. The first anchors the outgoing pose at takeoff and the second places the next pose at the end of the skid. Turning the first key can swing the player metres away from the ball. Check the hips in world coordinates on both sides of the transition.

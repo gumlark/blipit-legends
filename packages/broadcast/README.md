@@ -1,6 +1,6 @@
 # `@blipit/broadcast`
 
-### Renderer trial
+## Renderer trial
 
 Only a Vercel preview of `preview/pr-633` can request WebGPU in TV Game → Exhibition.
 Use the normal game seed and open Settings → Picture after loading to see the active renderer.
@@ -11,6 +11,45 @@ play scripts, camera choices, replays, sound, controls and game gate stay mounte
 This is a draft. The simplified label stays until the stadium, materials, strike zone and
 finishing passes have been compared on hardware. A successful shader submission alone
 does not establish visual parity. No renderer choice goes into saves or browser storage.
+
+### Decision for the live game
+
+The comparison needs identical plays and camera cuts across renderers. A second playback
+loop or a copy of the pilot stadium would let the two games diverge. Replacing the existing
+renderer everywhere would also make failures depend on experimental shaders.
+
+Keep one `BroadcastScene` and one Director. The trial supplies a renderer and factories for
+the park materials, skinned actors, balls, strike zone and lens. The supported path keeps
+its original factories. Both read the same play scripts and sampled poses. The renderer has
+no role in simulation, event generation, saves or replay timing. Only the guarded import
+in `useBroadcastScene` should pull in `three/webgpu` at runtime.
+
+`verifyDevice` checks the native backend and canvas, validation result, queue completion and
+draw counts after rehearsal. A device fault or failed startup asks the hook to recreate the
+picture on WebGL 2. A canvas cannot switch context types. The fallback stays selected for
+the lifetime of the hook, even if quality changes. A subsequent WebGL failure goes through
+the existing graphics error path.
+
+### Checks before rollout
+
+- Use TV Game → Exhibition, Lakewood at Riverside, text seed `37`, Auto camera, Ultra and
+  1× speed. Disable automatic in-play replays. Compare 30 seconds starting ten seconds
+  before the Patel double. Match play sequence, script time, lens and drawing buffer.
+  Check manual replay separately, including pause, seek and return to live play.
+- Keep rehearsal, first live draw and first visible play separate. A submitted rehearsal
+  includes temporary actors. A successful draw call cannot prove that the viewer saw it.
+  Record actual backend changes, adapter, acceleration and resolution through recovery.
+- Test unavailable GPU, rejected adapter, shader validation failure and loss during a play
+  and replay. Require a single fallback, continuous script time, the same game events and a
+  visible picture with working controls. Include Radio and both in-park views.
+- Compare day, sunset and night. Follow a pitch out of shadow, a glove catch, a bat strike,
+  a ground bounce and the first-base plant in both close shots and moving wide shots.
+  Check the scoreboard, crowd, lettering, exposure, contact shadows and pitch graphics.
+- Measure cold and warm startup, frame-time percentiles, resolution changes, transfer size
+  and offline reopening on real PCs and phones. Check the release build for unexpected
+  WebGPU chunks and precache entries. Keep software and hardware observations separate.
+
+## Package scope
 
 The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
 
