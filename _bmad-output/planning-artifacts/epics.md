@@ -1729,6 +1729,15 @@ The help page on saves still has a section "No backups or transfers yet", though
 
 - **Done when:** The section explains the backup and the restore as they work today, a search for "backup" finds it, and nothing else in the help says that it can't be done. Goes with 25.7.
 
+### Story 21.19: Choose a player's face, beard and features
+
+The owner on 2026-12-29 asked for more features to set on players' faces, "such as beards, eyes, mouth, nose, etc.", and that it works on the web. It is the first part of 23.15, the later screen for a player's whole look.
+
+- **Done when:** In the team editor on a phone, a tablet and a computer, you can change a player's beard, eyes, nose and mouth, next to what can be chosen today, and see the player in 3D while you do. The game shows the same face in 3D, close up and from far away, on every picture quality, also under a cap and a helmet. The choice is saved with the player and survives a roster change, export, import and backup. Players from before keep their exact look, checked on a recorded database. Generated players may use the new features, but no player who exists changes. Every choice works with a keyboard and a screen reader. Size of the download and frame rate are measured before and after.
+- **Today:** You choose one of 30 faces, a skin shade, height and build. The saved look and the 3D model already know three beards (goatee, full, scruff), but the editor has no control for them. Eyes, nose and mouth come with the face and can't be changed.
+- **Watch out for:** A saved look counts as missing if a field is missing, so each new field needs a default. Face names are saved data and are never renamed.
+- **Checked with it:** 25.30 and 25.34, faces that look flat. **Owner:** Let players customize faces and beards.
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.
@@ -1938,10 +1947,10 @@ Stored and editable, and matched by the 3D body.
 
 ### Story 23.15: A screen to create a player
 
-A later idea of the owner's from 2026-12-22, "after we set up the monorepo properly": "a character creation screen to set height, weight, and all the facial and body features". Nobody builds it yet.
+A later idea of the owner's from 2026-12-22, "after we set up the monorepo properly": "a character creation screen to set height, weight, and all the facial and body features". The face comes first, as 21.19. Nobody builds the rest yet.
 
 - **Done when:** You can set a player's height, weight, face and body features and see the player in 3D while you do. The look is saved with the player and is the same in every game. The rest gets worked out with the owner first.
-- **Depends on:** saved looks for every player (12.23, which comes with its own pull request), 22.11, 23.4, 23.7
+- **Depends on:** saved looks for every player (12.23), 21.19, 22.11, 23.4, 23.7
 
 ### Story 23.5: Varied stadiums and jerseys
 

@@ -1193,6 +1193,11 @@ development_status:
     status: done
     description: "Story 21.18: PR 653, on staging since 2026-12-29"
 
+  21-19-choose-a-players-face-beard-and-features:
+    status: in-progress
+    priority: P2
+    description: "Story 21.19: Asked for by the owner on 2026-12-29. Started in Let players customize faces and beards. First part of 23.15"
+
   epic-21-retrospective:
     status: optional
     description: "Epic 21 retrospective"
