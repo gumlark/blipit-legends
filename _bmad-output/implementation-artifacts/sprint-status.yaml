@@ -849,9 +849,9 @@ development_status:
     description: "Story 19.12: Being started. Merges after 18.15 and 18.7"
 
   19-13-backup-and-restore:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 19.13: After 19.12"
+    description: "Story 19.13: Prove that a restored season ends the same, and offer a file before a restore."
 
   19-14-share-one-team-game-or-season:
     status: backlog
@@ -1359,7 +1359,7 @@ development_status:
     description: "Story 25.11: Add repeatable exhibition, stats, recovery and highlight checks."
 
   25-12-regress-one-complete-season:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 25.12: Verify league continuity, recovery and season totals from setup through the final."
 
@@ -1369,12 +1369,12 @@ development_status:
     description: "Story 25.13: Collect human audio, accessibility, mobile and lower-end device evidence."
 
   25-14-protect-final-after-speed-change:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 25.14: Prevent a speed change from replaying the ninth inning after FINAL."
 
   25-15-tell-the-truth-about-the-champion:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 25.15: Remove the unsupported claim of managing every game."
 
