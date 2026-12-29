@@ -68,8 +68,12 @@ const TeamListItem: React.FunctionComponent<Props> = ({
       <TeamInfo>
         <TeamName>{displayName}</TeamName>
         <TeamMeta>
-          {team.autogen && <AutoTag>Auto</AutoTag>} {lineupCount} batters · {pitcherCount} pitchers
-          · {benchCount} bench
+          {team.autogen && (
+            <>
+              <AutoTag>Auto</AutoTag>{" "}
+            </>
+          )}
+          {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
         </TeamMeta>
         {isLocked && (
           <LockNote data-testid="custom-team-locked">
