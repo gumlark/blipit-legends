@@ -42,6 +42,7 @@ import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 addRxPlugin(RxDBMigrationSchemaPlugin);
 
 import { watchOpening, watchWrites } from "./deviceSpace";
+import { convertEarlyStats } from "./earlyStats";
 import { databaseName, validName } from "./progressProfile";
 import type {
   BatterGameStatRecord,
@@ -150,6 +151,7 @@ async function upgradeCollections(db: BallgameDb): Promise<void> {
       } catch (error: unknown) {
         throw Object.assign(new Error(`The upgrade of ${collection.name} stopped`), {
           code: UPGRADE_STOPPED_CODE,
+          parameters: { collection: collection.name },
           cause: error,
         });
       }
@@ -186,12 +188,11 @@ async function initDb(
     closeDuplicates: true,
   });
   try {
-    await restartUnfinishedUpgrades(
-      db,
-      Object.fromEntries(
-        Object.entries(COLLECTION_CONFIGS).map(([key, { schema }]) => [key, schema.version]),
-      ),
+    const versions = Object.fromEntries(
+      Object.entries(COLLECTION_CONFIGS).map(([key, { schema }]) => [key, schema.version]),
     );
+    await convertEarlyStats(db, versions);
+    await restartUnfinishedUpgrades(db, versions);
     await db.addCollections(withoutAutoMigrate(COLLECTION_CONFIGS));
     await upgradeCollections(db);
     if (rawCopy) return db;

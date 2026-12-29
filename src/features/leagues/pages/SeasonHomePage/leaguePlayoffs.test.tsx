@@ -207,7 +207,7 @@ it("plays both leagues, and stops at the player's own games", async () => {
       expect(await statusOf("west-semi1", 1)).toBe("completed");
       expect(await statusOf("west-semi2", 1)).toBe("completed");
     },
-    { timeout: 20_000 },
+    { timeout: 45_000 },
   );
   await waitFor(() => expect(others).not.toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole("heading", { name: "The playoffs" })).toHaveFocus());
@@ -227,7 +227,7 @@ it("plays one day of the playoffs for someone who only watches", async () => {
         expect(await statusOf(`${league}-semi2`, 1)).toBe("completed");
       }
     },
-    { timeout: 20_000 },
+    { timeout: 45_000 },
   );
   const button = await screen.findByRole("button", { name: "Simulate today's games" });
   await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled", "true"));

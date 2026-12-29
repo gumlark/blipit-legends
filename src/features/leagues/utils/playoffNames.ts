@@ -1,5 +1,6 @@
 import type { PlayoffGame, PlayoffRound } from "@blipit/league";
 import { hasSemifinals } from "@blipit/league";
+import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
 import type { SeasonRecord } from "@feat/league/storage/types";
 
 interface RoundNames {
@@ -44,6 +45,10 @@ export const roundNames = (season: SeasonLeagues, round: PlayoffRound): RoundNam
 
 /** Whether the title is decided in it. */
 export const isTheFinal = (round: PlayoffRound): boolean => round === "final";
+
+/** For the announcers and the celebrations, who don't know the names of the leagues. */
+export const seriesRound = (round: PlayoffRound): SeriesPlace["round"] =>
+  isTheFinal(round) ? "final" : round.includes("semi") ? "semifinal" : "league_final";
 
 /** Within a sentence, such as "their semifinal" or "the East League final". */
 export const roundInText = (

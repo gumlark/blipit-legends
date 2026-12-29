@@ -35,6 +35,12 @@ Give each control a short explanation immediately below it. Link it with
 > Low uses fewer effects. Ultra shows the most detail on supported devices.
 
 Offer Automatic (default, showing the active preset), Low, Medium, High and Ultra.
+Phones and tablets don't get Ultra: it takes more memory than their browsers give a page, which
+then ends without a word and loads again. A page that ends that way under its picture comes back
+with a lighter picture. The second time in a row, or when there is none, games open without 3D for
+a day unless the player chooses TV (`hooks/pageDeaths.ts`). On a phone, a picture that gets no
+further for a minute after its downloads is given up, with lighter settings ready. While it
+downloads it gets five minutes without progress, and the settings stay.
 When Automatic has room to adapt, add “Automatic can lower sharpness if play stutters.”
 For a manual preset, hold resolution steady for the current window and display.
 
@@ -89,9 +95,22 @@ Combine the device query in `components/BroadcastStage` with Reduce. Reuse card,
 Radio behavior plus `BroadcastScene.setReducedMotion` for the rig, seat, eyes, crowd and
 camera streaks. This still allows tracking and focus blur. Gate camera changes on audio parity.
 
-**Resolution.** `hooks/useBroadcastScene.ts` starts Automatic at Low on a coarse pointer
+**Resolution.** `hooks/pictureLevel.ts` starts Automatic at Low on a coarse pointer
 below six logical cores, Medium at six or more. Other devices start at Medium below eight,
-High otherwise. Only Automatic adapts. Changing quality rebuilds the scene. Changes to
+High otherwise. Then it goes by what the device showed, from the next time the picture is
+built (opening 3D, or coming back to TV from Radio), never under a picture that is on:
+
+- Browsers on iPhones and iPads report 4 cores for anything below 8, so every iPhone starts
+  at Low. After a full minute there at 50 fps or more, at full resolution, it gets Medium,
+  and keeps it only at 45 fps or more. A phone saving its battery is held at 30, so it goes
+  back to Low.
+- Elsewhere a minute below 27 fps, after `FrameGovernor` has done what it can, bars that
+  level. So do lost graphics in front of the viewer and a page that died, on phones and
+  tablets only. A level is barred for 30 days, or for a week if it only lost its smoothness.
+- Frames for the pop-out window, or drawn late from a timer, are not judged.
+- What was learned is in `localStorage`, under `broadcastPictureLevel`.
+
+Only Automatic adapts. Changing quality rebuilds the scene. Changes to
 scale, zoom, display or orientation must update the limits and redraw in place, even
 when paused.
 

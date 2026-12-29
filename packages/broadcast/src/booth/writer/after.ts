@@ -7,14 +7,16 @@ import * as closePitch from "./closePitch";
 import type { Booth } from "./context";
 import { color, PRIORITY } from "./context";
 import { managerStory } from "./dugout";
+import { hitReaction } from "./hits";
 import { spokenPlayer } from "./names";
 import { TAG_UP_REACTION } from "./phrases/advances";
 import { GREAT_PLAY_REACTION } from "./phrases/greatPlays";
 import * as REACT from "./phrases/reactions";
 import { reactionTokens, settledState } from "./plays";
 import { once, react } from "./react";
+import { afarBank } from "./swingCheck";
 import type { Tokens } from "./tokens";
-import { viewTokens } from "./tokens";
+import { flag, viewTokens } from "./tokens";
 import { buildView, largestDeficit } from "./view";
 import { spell } from "./words";
 
@@ -32,7 +34,7 @@ const appetite = (booth: Booth, event: PitchEvent, significance: number): number
     sacrifice_fly: 0.6,
     sacrifice_bunt: 0.6,
   };
-  return Math.max(base, special[event.result] ?? 0, significance);
+  return Math.max(base, special[event.result] ?? 0, hitReaction(event) ? 0.8 : 0, significance);
 };
 
 const TALKED_ABOUT: Partial<Record<NonNullable<PitchEvent["result"]>, Moment>> = {
@@ -104,6 +106,13 @@ export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
     if (lines.length) return lines;
   }
 
+  // A lead that changed is the bigger story.
+  const onHit = event.runs === 0 ? hitReaction(event) : null;
+  if (onHit) {
+    const lines = say(onHit.bank, onHit.tokens);
+    if (lines.length) return lines;
+  }
+
   const caughtUp =
     before.score[team] < before.score[other] && after.score[team] >= after.score[other];
   const deficit = largestDeficit(before, team);
@@ -122,6 +131,10 @@ export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
   if (event.endsHalf && event.runs === 0 && threat && close) return say(REACT.STRANDED_REACTION);
   if (event.outcome === "intentional_walk") return [];
   if (event.recorded?.call === "hitBatter") return say(REACT.HIT_BY_PITCH_REACTION);
+  const afar = say(afarBank(event) ?? undefined, {
+    ifOut: flag(event.moves.some((m) => m.from === "batter" && m.to === "out")),
+  });
+  if (afar.length) return afar;
   const moment = TALKED_ABOUT[event.result];
   const batter = spokenPlayer(before, team, event.batterId);
   const talk = moment

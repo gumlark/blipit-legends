@@ -194,12 +194,12 @@ export const disposePores = (): void => {
 export const createSkinMaterial = ({
   textures,
   face,
-  identity: { tint, beard, hair },
+  identity: { tint, beard, drawnBeard },
   hat,
 }: {
   textures: CharacterTextures;
   face: Pick<Face, "color" | "normal">;
-  identity: Pick<Identity, "tint" | "beard" | "hair">;
+  identity: Pick<Identity, "tint" | "beard" | "drawnBeard">;
   hat: keyof typeof BRIMS;
 }): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({
@@ -223,7 +223,7 @@ export const createSkinMaterial = ({
       armNormal: { value: textures.armNormal },
       beardMap: { value: textures.beards },
       beard: { value: new Vector3(...beard) },
-      beardColor: { value: new Color(hair) },
+      beardColor: { value: new Color(drawnBeard) },
       tint: { value: tint },
       pores: { value: (pores ??= createPores()) },
       brim: { value: new Vector4(...BRIMS[hat].shape) },

@@ -16,7 +16,7 @@ import {
   writeBook,
 } from "@blipit/engine";
 import { appLog } from "@shared/utils/logger";
-import { deepEqual } from "rxdb";
+import { deepEqual, type RxDocumentData } from "rxdb";
 
 import { type BallgameDb, getDb } from "@storage/db";
 import {
@@ -35,9 +35,9 @@ export type OpenedEngineGame =
 
 /**
  * Why a game was not stored: it was deleted, it is over, or what is stored is newer, by this game's
- * own count or because a newer version of the app wrote it.
+ * own count or because a newer version of the app wrote it. Or another tab has taken the game.
  */
-export type NotKept = "missing" | "over" | "newer";
+export type NotKept = "missing" | "over" | "newer" | "taken";
 
 export type KeepResult =
   /** `unstored` are the half innings that could not be stored. Hand them in again. */
@@ -52,9 +52,18 @@ export interface EngineGameFixture {
 const halfId = (gameId: string, inning: number, batting: number): string =>
   `${gameId}:${inning}:${batting}`;
 
+/** Changes with every write of a stored document. */
+const revisionOf = (stored: object | undefined): string | undefined =>
+  (stored as Partial<RxDocumentData<object>> | undefined)?._rev;
+
 /** Why `game` may not replace what is stored, or null when it may. */
-const reasonNotTo = (stored: EngineGameRecord | undefined, game: SavedGame): NotKept | null => {
+const reasonNotTo = (
+  stored: EngineGameRecord | undefined,
+  game: SavedGame,
+  turn: number,
+): NotKept | null => {
   if (!stored) return "missing";
+  if ((stored.body.turn ?? 0) > turn) return "taken";
   if (stored.format > SAVE_FORMAT) return "newer";
   const { next } = stored.body.game.book;
   if (stored.status === "live") return next > game.book.next ? "newer" : null;
@@ -131,24 +140,50 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   };
 
   /**
-   * Stores where a game stands now, with the half innings that ended since the last time and
-   * what changed in `app`.
+   * Stores a half inning for the tab that has the game.
+   * @returns False when another tab has taken it. That tab's own events are never written over.
    */
-  const keep = async (running: Running, app?: EngineGameBody["app"]): Promise<KeepResult> => {
+  const keepHalf = async (
+    { inning, batting, events }: ClosedHalf,
+    gameId: string,
+    isTaken: () => Promise<boolean>,
+  ): Promise<boolean> => {
+    const { engineEvents } = await getDbFn();
+    const id = halfId(gameId, inning, batting);
+    for (;;) {
+      // Read before asking whose game it is: whatever a tab that takes it later writes, changes it.
+      const [before] = await readStoredDocs(engineEvents, [id]);
+      if (await isTaken()) return false;
+      const isWritten = await writeStoredDoc(engineEvents, id, (now) =>
+        revisionOf(now) === revisionOf(before) ? { id, gameId, inning, batting, events } : null,
+      );
+      if (isWritten) return true;
+    }
+  };
+
+  /**
+   * Stores where a game stands now, with the half innings that ended since the last time and
+   * what changed in `app`. `turn` is the record's own from when the game was opened.
+   */
+  const keep = async (
+    running: Running,
+    app?: EngineGameBody["app"],
+    turn = 0,
+  ): Promise<KeepResult> => {
     const { gameId } = running.game.setup;
-    const { engineGames, engineEvents } = await getDbFn();
+    const { engineGames } = await getDbFn();
     const game = saveGame(running);
-    const refused = reasonNotTo(await read(gameId), game);
+    const refused = reasonNotTo(await read(gameId), game, turn);
     if (refused) return { stored: false, why: refused };
 
     const unstored: ClosedHalf[] = [];
+    const isTaken = async () => reasonNotTo(await read(gameId), game, turn) === "taken";
     for (const half of running.closed) {
-      const { inning, batting, events } = half;
-      const id = halfId(gameId, inning, batting);
       try {
-        await writeStoredDoc(engineEvents, id, () => ({ id, gameId, inning, batting, events }));
+        if (!(await keepHalf(half, gameId, isTaken))) return { stored: false, why: "taken" };
       } catch (err) {
         // A page of history can go missing, but never the game.
+        const id = halfId(gameId, half.inning, half.batting);
         appLog.warn(`[engineGameStore] could not store the events of ${id}:`, err);
         unstored.push(half);
       }
@@ -156,13 +191,28 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
 
     let why: NotKept | null = null;
     await writeStoredDoc<EngineGameRecord>(engineGames, gameId, (now) => {
-      why = reasonNotTo(now, game);
+      why = reasonNotTo(now, game, turn);
       return now && !why ? withGame(now, game, app) : null;
     });
     if (!why) return { stored: true, unstored };
     // It was deleted meanwhile, so nothing else would ever delete these.
     if (why === "missing") await removeHalves(gameId);
     return { stored: false, why };
+  };
+
+  /**
+   * From now on the tab that had this game can't store it any more.
+   * @returns The turn before, at which that tab may have noted a position.
+   */
+  const takeOver = async (id: string): Promise<number> => {
+    let before = 0;
+    await writeStoredDoc<EngineGameRecord>((await getDbFn()).engineGames, id, (now) => {
+      before = now?.body.turn ?? 0;
+      // Only the version that wrote a newer format writes to it.
+      if (!now || now.format > SAVE_FORMAT) return null;
+      return { ...now, body: { ...now.body, turn: before + 1 } };
+    });
+    return before;
   };
 
   /** Opens a stored game to play on. Never changes it, also when it can't be opened. */
@@ -222,7 +272,7 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   /** Deletes a game and its events, also when this version of the app can't open it. */
   const remove = async (id: string): Promise<void> => removeEngineGame(await getDbFn(), id);
 
-  return { create, keep, open, read, readHalves, settle, remove };
+  return { create, keep, takeOver, open, read, readHalves, settle, remove };
 };
 
 export type EngineGameStoreApi = ReturnType<typeof makeEngineGameStore>;

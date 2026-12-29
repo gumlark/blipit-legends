@@ -5,7 +5,7 @@ import styled from "styled-components";
 import type { PictureSize } from "../../renderer/scene/BroadcastScene";
 import type { PictureControls } from "../props";
 import type { BroadcastSettings, QualityChoice } from "../settings";
-import { QUALITY_OPTIONS, RESOLUTION_OPTIONS } from "../settings";
+import { QUALITY_OPTIONS, qualityOptions, RESOLUTION_OPTIONS } from "../settings";
 import { Field } from "../SettingsPanel/styles";
 import { SelectBox } from "../shared.styles";
 import { Note } from "../VoicePackSection/styles";
@@ -69,6 +69,7 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
     return () => window.clearInterval(timer);
   }, []);
 
+  const offered = qualityOptions();
   const levelName = QUALITY_OPTIONS.find(({ value }) => value === autoLevel)?.label;
   return (
     <>
@@ -79,7 +80,7 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
           aria-describedby={qualityHint}
           onChange={(e) => onChange({ quality: e.target.value as QualityChoice })}
         >
-          {QUALITY_OPTIONS.map(({ value, label }) => (
+          {offered.map(({ value, label }) => (
             <option key={value} value={value}>
               {value === "auto" ? `Automatic (${levelName})` : label}
             </option>
@@ -87,8 +88,10 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         </SelectBox>
       </PictureField>
       <Note id={qualityHint}>
-        Low turns off shadows. Ultra shows the most crowd detail. Automatic picks a preset and
-        adjusts resolution for smoother play.
+        Low keeps things simple for older phones.{" "}
+        {offered.length === QUALITY_OPTIONS.length && "Ultra shows the most crowd detail. "}
+        Automatic picks a preset, learns from how smoothly it runs and adjusts resolution for
+        smoother play.
       </Note>
       <PictureField>
         3D resolution

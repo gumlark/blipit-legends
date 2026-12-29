@@ -9,5 +9,6 @@ VAR pitcher = "Okafor"
 INCLUDE booth.ink
 INCLUDE craft.ink
 INCLUDE moods.ink
+INCLUDE playoffs.ink
 INCLUDE reactions.ink
 INCLUDE stories.ink

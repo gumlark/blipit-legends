@@ -14,6 +14,7 @@ import {
   nextCamera,
   type Presentation,
   presentationFor,
+  qualityOptions,
   sanitizeBroadcastSettings,
   settingsForPresentation,
   settingsPatchForPresentation,
@@ -23,6 +24,22 @@ import {
 
 describe("broadcast settings", () => {
   beforeEach(() => localStorage.clear());
+
+  it("takes Ultra, and the resolution chosen for it, off a phone", () => {
+    const ultra = { quality: "ultra", renderScale: 125, captions: false };
+    const open = (touch: boolean) => {
+      localStorage.setItem("broadcastSettings", JSON.stringify(ultra));
+      vi.stubGlobal("matchMedia", () => ({ matches: touch }));
+      return renderHook(useBroadcastSettings).result.current[0];
+    };
+    expect(open(false)).toMatchObject(ultra);
+    expect(qualityOptions().map(({ value }) => value)).toContain("ultra");
+    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 100, captions: false });
+    expect(qualityOptions().map(({ value }) => value)).toEqual(["auto", "low", "medium", "high"]);
+    ultra.renderScale = 75;
+    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 75 });
+    vi.unstubAllGlobals();
+  });
 
   it("keeps the preset when older or invalid settings have no usable 3D resolution", () => {
     for (const renderScale of [undefined, null, "75", 0, 101, Infinity, -50]) {
