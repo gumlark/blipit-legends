@@ -150,7 +150,10 @@ const load = async (
   const root = `${baseUrl.replace(/\/$/, "")}/broadcast/ballpark/`;
   const read = async (): Promise<ArrayBuffer> => {
     const response = await fetch(`${root}${file}`);
-    if (!response.ok) throw new Error(`Crowd file unavailable (${response.status})`);
+    // A server may answer for a missing file with the app's page.
+    const isPage = /^\s*text\/html/i.test(response.headers.get("content-type") ?? "");
+    const status = isPage ? 404 : response.status;
+    if (status !== 200) throw new Error(`Crowd file unavailable (${status})`);
     return response.arrayBuffer();
   };
   const [buffer, faces] = await Promise.all([read(), loadFaces(root, anisotropy, prefix)]);

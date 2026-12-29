@@ -1,4 +1,4 @@
-import type { BroadcastEvents, FailureReason, PictureReport } from "./events";
+import type { BroadcastEvents, DownloadCause, FailureReason, PictureReport } from "./events";
 import { track } from "./events";
 
 /** Starting a game builds the page twice in a row; the first one is not a visit. */
@@ -9,6 +9,8 @@ let timer: number | undefined;
 let counted = false;
 let finished = false;
 let loading = false;
+/** The browser cancels every download on its way out, and those did not fail. */
+let leaving = false;
 /** Kept up to date by the picture itself. */
 let picture: Readonly<PictureReport> | undefined;
 
@@ -28,10 +30,16 @@ const leftWhileLoading = ({ type }: Event): void => {
   track("broadcast_left_loading", { seconds, ...picture });
 };
 
+const noticeLeaving = ({ type }: Event): void => {
+  leaving = type === "pagehide";
+};
+
 const close = (): void => {
   window.clearTimeout(timer);
   document.removeEventListener("visibilitychange", leftWhileLoading);
   window.removeEventListener("pagehide", leftWhileLoading);
+  window.removeEventListener("pagehide", noticeLeaving);
+  window.removeEventListener("pageshow", noticeLeaving);
   loading = false;
   picture = undefined;
   const start = openedAt;
@@ -51,8 +59,11 @@ export const openVisit = (): (() => void) => {
   counted = false;
   finished = false;
   loading = true;
+  leaving = false;
   document.addEventListener("visibilitychange", leftWhileLoading);
   window.addEventListener("pagehide", leftWhileLoading);
+  window.addEventListener("pagehide", noticeLeaving);
+  window.addEventListener("pageshow", noticeLeaving);
   timer = window.setTimeout(count, COUNTS_AFTER_MS);
   return close;
 };
@@ -70,11 +81,12 @@ export const visitReady = (): number => {
   return (performance.now() - openedAt) / 1000;
 };
 
-export const visitFailed = (reason: FailureReason): void => {
+export const visitFailed = (reason: FailureReason, cause?: DownloadCause): void => {
+  if (leaving) return;
   loading = false;
   if (openedAt === null) return;
   count();
-  track("broadcast_failed", { reason, ...picture });
+  track("broadcast_failed", { reason, ...(cause && { cause }), ...picture });
 };
 
 /** The game was watched to its end. */

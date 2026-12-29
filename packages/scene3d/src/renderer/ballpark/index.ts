@@ -40,6 +40,8 @@ export const createBallpark: CreateBallpark = async (options) => {
   const dispose = (): void => {
     while (undo.length) undo.pop()!();
   };
+  options.signal?.throwIfAborted();
+  options.onProgress?.(0);
   try {
     return await assemble(options, { library, photos, logos }, sharp, undo, dispose);
   } catch (error) {
@@ -152,8 +154,7 @@ const assemble = async (
   undo.push(() => scene.remove(root));
   crowd.update(0, OVERHEAD);
   seats.update(OVERHEAD);
-  await lighting.prepare(root, options);
-  lighting.settle(root);
+  await lighting.settle(root, options);
 
   let still = false;
   const park: Ballpark = {

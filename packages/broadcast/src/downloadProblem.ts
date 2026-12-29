@@ -1,4 +1,4 @@
-import type { FailureReason } from "./analytics/events";
+import type { DownloadCause, FailureReason } from "./analytics/events";
 import { isPageOutdated } from "./offline/pageVersion";
 
 /** Thrown when the browser takes the graphics card away, usually to save memory. */
@@ -21,6 +21,15 @@ export const failureReason = (error: unknown): FailureReason => {
   if (!(error instanceof Error && NOT_DOWNLOADED.test(error.message))) return "crash";
   const isGone = navigator.onLine && !SERVER_TROUBLE.test(error.message);
   return isGone && isPageOutdated() ? "old_version" : "download";
+};
+
+/** Why a download failed, for the usage reports. Nothing for a failure of another kind. */
+export const downloadCause = (error: unknown): DownloadCause | undefined => {
+  if (failureReason(error) !== "download") return undefined;
+  if (!navigator.onLine) return "offline";
+  const { message } = error as Error;
+  if (/(\(404\)|: not on the server)$/i.test(message)) return "missing";
+  return /\([45]\d\d\)$/.test(message) ? "server" : "connection";
 };
 
 /** Words for a viewer whose 3D view did not start. */

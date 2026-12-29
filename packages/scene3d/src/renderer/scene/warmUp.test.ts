@@ -75,7 +75,8 @@ describe("buildShaders", () => {
     const ticking = setInterval(() => turns++, 0);
     await buildShaders(renderer, { ...view, onProgress: (fraction) => told.push(fraction) });
     clearInterval(ticking);
-    expect([...new Set(told)]).toEqual([0.25, 0.75, 1]);
+    // Only when there is something to tell: silence is how a stuck phone is noticed.
+    expect(told).toEqual([0.25, 0.75, 1]);
     expect(turns).toBeGreaterThan(5);
     // The first look at a shader is slow too, so none is left for the first drawing.
     for (const program of programs) expect(program.getUniforms).toHaveBeenCalledOnce();

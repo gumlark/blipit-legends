@@ -34,14 +34,15 @@ const SHADOW_SIZE: Record<QualityLevel, number> = {
 const SHADOW_DEPTH = 220;
 const LOW_NIGHT = 1.7;
 
-type PrepareOptions = { signal?: AbortSignal; onProgress?: (fraction: number) => void };
+type SettleOptions = { signal?: AbortSignal; onProgress?: (fraction: number) => void };
 
 export interface Lighting {
   group: Group;
-  /** Builds what `settle` draws with, without holding up the page. */
-  prepare(park: Object3D, options: PrepareOptions): Promise<void>;
-  /** Takes the light from the finished park. Call once everything is in the scene. */
-  settle(park: Object3D): void;
+  /**
+   * Takes the light from the finished park. Call once everything is in the scene. What it draws
+   * with is built first, without holding up the page.
+   */
+  settle(park: Object3D, options: SettleOptions): Promise<void>;
   update(camera: Camera): void;
   dispose(): void;
 }
@@ -127,7 +128,7 @@ export const createLighting = (
 
   let environment: ReturnType<typeof environmentFrom> | null = null;
   let settled: Object3D | null = null;
-  /** Has its own shaders already, for the first `settle`. */
+  /** Has its own shaders already, for the first picture. */
   let generator: PMREMGenerator | null = null;
   const before = {
     environment: scene.environment,
@@ -144,7 +145,7 @@ export const createLighting = (
   scene.environmentIntensity = ambient;
   const fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
   scene.fog = fog;
-  const settle = (park: Object3D): void => {
+  const photograph = (park: Object3D): void => {
     settled = park;
     const old = environment;
     const ours = !old || scene.environment === old.texture;
@@ -157,7 +158,7 @@ export const createLighting = (
     if (ours) scene.environment = environment.texture;
     old?.free();
   };
-  const prepare = async (park: Object3D, options: PrepareOptions): Promise<void> => {
+  const settle = async (park: Object3D, options: SettleOptions): Promise<void> => {
     generator = new PMREMGenerator(renderer);
     const dark = darkness(generator);
     const { environment } = scene;
@@ -175,10 +176,11 @@ export const createLighting = (
     } finally {
       dark.dispose();
     }
+    photograph(park);
   };
   // The browser may drop everything on the GPU; three.js refills it all except drawn textures.
   const redraw = (): void => {
-    if (settled) settle(settled);
+    if (settled) photograph(settled);
   };
   renderer.domElement.addEventListener("webglcontextrestored", redraw);
 
@@ -234,7 +236,6 @@ export const createLighting = (
 
   return {
     group,
-    prepare,
     settle,
     update,
     dispose: () => {

@@ -107,7 +107,8 @@ const open = (
       baseUrl: "/",
       reducedMotion: false,
       signal,
-      onProgress: (fraction) => log.push(`${Math.round(fraction * 100)}%`),
+      onProgress: (fraction, downloading) =>
+        log.push(`${Math.round(fraction * 100)}%${downloading ? " downloading" : ""}`),
       onContextLost: contextLost,
     },
     parts ?? { loadCharacterLibrary: null, createBallpark: async () => park },
@@ -199,10 +200,35 @@ it("frees players who arrive after the viewer left the park half built", async (
     },
   );
   await expect(opening).rejects.toBe(left);
-  expect(log[0]).toBe("8%");
+  expect(log[0]).toBe("8% downloading");
   expect(freed).not.toHaveBeenCalled();
   arrive({ dispose: freed } as unknown as CharacterLibrary);
   await vi.waitFor(() => expect(freed).toHaveBeenCalledOnce());
+});
+
+it("says that nothing is left to download as soon as the players and the park's files are in", async () => {
+  const library = { dispose: () => {} } as unknown as CharacterLibrary;
+  let peopleIn = (): void => {};
+  const opening = open(
+    {},
+    {
+      loadCharacterLibrary: ({ onProgress }) =>
+        new Promise((resolve) => {
+          peopleIn = () => {
+            onProgress?.(1);
+            resolve(library);
+          };
+        }),
+      createBallpark: async ({ onProgress }) => {
+        onProgress?.(0);
+        peopleIn();
+        onProgress?.(0.5);
+        throw new Error("enough");
+      },
+    },
+  );
+  await expect(opening).rejects.toThrow("enough");
+  expect(log.slice(0, 3)).toEqual(["0% downloading", "50%", "57%"]);
 });
 
 it("keeps the stand-ins, whose shaders the players share, until the scene closes", async () => {

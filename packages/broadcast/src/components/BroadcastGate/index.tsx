@@ -3,7 +3,7 @@ import * as React from "react";
 import { useMediaQuery } from "usehooks-ts";
 
 import { openVisit, visitFailed } from "../../analytics/visit";
-import { failureReason, whyFailed } from "../../downloadProblem";
+import { downloadCause, failureReason, whyFailed } from "../../downloadProblem";
 import { loadingWords } from "../../loading";
 import { fetchCode } from "../../offline/fetchCode";
 import type BroadcastStage from "../BroadcastStage";
@@ -30,7 +30,7 @@ class ReportCrash extends React.Component<
   state = { crash: null as { error: unknown } | null, reported: false };
   static getDerivedStateFromError = (error: unknown) => ({ crash: { error } });
   componentDidCatch(error: unknown): void {
-    visitFailed(failureReason(error));
+    visitFailed(failureReason(error), downloadCause(error));
     this.setState({ reported: true });
   }
   render(): React.ReactNode {
@@ -73,7 +73,7 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
           (module) => wanted && setLoaded(() => module.default),
           (error: unknown) => {
             if (!wanted) return;
-            visitFailed(failureReason(error));
+            visitFailed(failureReason(error), downloadCause(error));
             setStageFailed(true);
           },
         );
@@ -81,7 +81,7 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
       (error: unknown) => {
         if (!wanted) return;
         const code = failureReason(error);
-        visitFailed(code);
+        visitFailed(code, downloadCause(error));
         setRefused(true);
         report.current(whyFailed(error), code === "old_version");
       },

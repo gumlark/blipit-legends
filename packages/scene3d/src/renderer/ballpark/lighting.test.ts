@@ -84,7 +84,7 @@ describe("the light taken from the finished park", () => {
     freed.mockClear();
   });
 
-  const open = () => {
+  const open = (programs: { isReady(): boolean }[] = []) => {
     const scene = new Scene();
     const [park, player] = [new Group(), new Group()];
     scene.add(park, player);
@@ -96,8 +96,9 @@ describe("the light taken from the finished park", () => {
       compile: () => {
         log.built.push(scene.environment);
         log.seen.push(player.visible);
-        return new Set();
+        return new Set(programs);
       },
+      properties: { get: (currentProgram: unknown) => ({ currentProgram }) },
     } as unknown as WebGLRenderer;
     const sky = new Mesh() as Mesh;
     sky.material = { uniforms: { disc: { value: 1 } } } as never;
@@ -108,20 +109,25 @@ describe("the light taken from the finished park", () => {
   /** Without light from around in one of them, every shader of the park was built twice. */
   it("is drawn both times the way its shaders were built", async () => {
     const { scene, park, player, lighting } = open();
-    await lighting.prepare(park, {});
+    const settling = lighting.settle(park, {});
     expect(log.built).toEqual([expect.any(Texture)]);
     expect(log.seen).toEqual([false]);
     expect(player.visible).toBe(true);
+    // The players and the old light are back for anybody who draws meanwhile.
     expect(scene.environment).toBeNull();
-    lighting.settle(park);
+    await settling;
     expect(log.drawn).toEqual([expect.any(Texture), expect.any(Texture)]);
     expect(log.drawn[0]).not.toBe(log.drawn[1]);
     expect(scene.environment).toBeInstanceOf(Texture);
   });
 
   it("frees its tools when the viewer leaves before it is taken", async () => {
-    const { park, lighting } = open();
-    await lighting.prepare(park, {});
+    const { park, lighting } = open([{ isReady: () => false }]);
+    const leave = new AbortController();
+    const settling = lighting.settle(park, { signal: leave.signal });
+    leave.abort();
+    await expect(settling).rejects.toThrow();
+    expect(log.drawn).toEqual([]);
     expect(freed).not.toHaveBeenCalled();
     lighting.dispose();
     expect(freed).toHaveBeenCalledOnce();

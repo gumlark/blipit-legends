@@ -39,10 +39,10 @@ export const buildShaders = async (
   { scene, camera, into, signal, onProgress }: WarmUpOptions,
 ): Promise<void> => {
   // Shaders differ between the screen and an offscreen picture, so build the ones play will use.
-  const before = renderer.getRenderTarget();
+  const target = renderer.getRenderTarget();
   renderer.setRenderTarget(into);
   const materials = renderer.compile(scene, camera);
-  renderer.setRenderTarget(before);
+  renderer.setRenderTarget(target);
   // By now, since a material goes on to another program when the light changes.
   const programs = new Set<Program>();
   for (const material of materials) {
@@ -53,6 +53,7 @@ export const buildShaders = async (
   while (programs.size) {
     await nextTask(BUILDING_MS);
     signal?.throwIfAborted();
+    const before = programs.size;
     const since = performance.now();
     for (const program of programs) {
       if (!program.isReady()) continue;
@@ -61,7 +62,8 @@ export const buildShaders = async (
       programs.delete(program);
       if (performance.now() - since > SLICE_MS) break;
     }
-    onProgress?.(1 - programs.size / total);
+    // Silence is how the page notices that a phone has stopped getting anywhere.
+    if (programs.size < before) onProgress?.(1 - programs.size / total);
   }
 };
 

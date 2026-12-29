@@ -95,7 +95,8 @@ export interface SceneOptions {
   /** How the players look, where that is saved. */
   playerLooks?: SavedPlayerLooks;
   signal: AbortSignal;
-  onProgress?: (fraction: number) => void;
+  /** `downloading` until nothing it waits for is left to download. */
+  onProgress?: (fraction: number, downloading: boolean) => void;
   onContextLost: () => void;
 }
 
@@ -266,7 +267,12 @@ export class BroadcastScene {
       const { looks: teams, timeOfDay, identity, baseUrl, rosters } = options;
       let arrived = 0;
       let built = 0;
-      const report = () => onProgress?.(arrived + built * (LOADED.files - LOADED.people));
+      let parkHere = false;
+      const report = () =>
+        onProgress?.(
+          arrived + built * (LOADED.files - LOADED.people),
+          !parkHere || arrived < LOADED.people,
+        );
       people = parts.loadCharacterLibrary
         ? parts
             .loadCharacterLibrary({
@@ -296,6 +302,7 @@ export class BroadcastScene {
           drawFieldLogo,
           signal,
           onProgress: (f) => {
+            parkHere = true;
             built = f;
             report();
           },
@@ -304,13 +311,13 @@ export class BroadcastScene {
       ]);
       goOn();
       park.stockDugouts?.(library);
-      onProgress?.(LOADED.files);
+      onProgress?.(LOADED.files, false);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;
       await opened.actors.rehearse(async () => {
         const into = opened.finish?.exposure ?? null;
         const share = LOADED.ready - LOADED.files;
-        const onShaders = (f: number) => onProgress?.(LOADED.files + f * share);
+        const onShaders = (f: number) => onProgress?.(LOADED.files + f * share, false);
         await warmUp(renderer, {
           scene,
           camera: opened.camera,
@@ -319,11 +326,11 @@ export class BroadcastScene {
           onProgress: onShaders,
         });
         goOn();
-        onProgress?.(LOADED.ready);
+        onProgress?.(LOADED.ready, false);
         await opened.rehearse();
       });
       goOn();
-      onProgress?.(LOADED.drawn);
+      onProgress?.(LOADED.drawn, false);
       return opened;
     } catch (error) {
       if (created) created.dispose();

@@ -185,6 +185,18 @@ describe("a visit to 3D", () => {
     expect(reports("broadcast_closed")).toHaveLength(1);
   });
 
+  it("does not call downloads failed that the browser cancels on its way out", () => {
+    watch({});
+    window.dispatchEvent(new Event("pagehide"));
+    visitFailed("download", "connection");
+    expect(reports("broadcast_left_loading")).toHaveLength(1);
+    expect(reports("broadcast_failed")).toEqual([]);
+    // Back from the browser's memory, where a real failure counts again.
+    window.dispatchEvent(new Event("pageshow"));
+    visitFailed("download", "missing");
+    expect(reports("broadcast_failed")).toEqual([{ reason: "download", cause: "missing" }]);
+  });
+
   it("counts one visit when the page is built twice in a row", () => {
     leave = openVisit();
     visit({}).unmount();

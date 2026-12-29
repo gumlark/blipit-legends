@@ -342,6 +342,6 @@ export type CreateBallpark = (options: {
   /** Without it the home team's letters are painted on the grass in place of its logo. */
   drawFieldLogo?: DrawFieldLogo;
   signal?: AbortSignal;
-  /** How far the work is that follows the downloads. */
+  /** How far the work is that follows its downloads: 0 as soon as they are done. */
   onProgress?: (fraction: number) => void;
 }) => Promise<Ballpark>;
