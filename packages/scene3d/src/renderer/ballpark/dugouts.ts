@@ -2,7 +2,7 @@ import { PEN, penEnds, penMoundHeight, penPoint, penYaw } from "../../field/bull
 import type { TeamLook } from "../types";
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
-import { battingHelmet, benchTowel, mitt, shelfContact, towel } from "./dugoutGear";
+import { battingHelmet, benchTowel, mitt, mittYaw, shelfContact, towel } from "./dugoutGear";
 import { BULLPEN, DUGOUT, dugoutCentre, offsetPoint, stops, wallAt } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { rowPath } from "./stands";
@@ -36,11 +36,12 @@ const stow = (mid: number, back: number, yaw: number, look: TeamLook, parts: Par
   [-0.55, -0.18, 0.2, 0.56].forEach((x, i) => {
     const spot = mid + x + (p(i) - 0.5) * 0.04;
     const shelf = back - 0.16;
-    const turn = facing(spot) + (p(i + 30) - 0.5) * 1.35;
+    const turn = p(i + 30);
     const base = at(spot, shelf, 1.49);
     shelfContact(painted, base, 0.127);
-    if (p(i + 10) < 0.7) battingHelmet(painted, base, turn, look.primary);
-    else mitt(painted, base, turn);
+    if (p(i + 10) < 0.7) {
+      battingHelmet(painted, base, facing(spot) + (turn - 0.5) * 1.35, look.primary);
+    } else mitt(painted, base, mittYaw(base, turn), p(i + 70));
     if (p(i + 20) < 0.28) {
       shelfContact(painted, at(spot, shelf, 1.84), 0.138);
       towel(painted, at(spot - 0.065, shelf, 1.84), yaw, look.primary);

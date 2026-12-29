@@ -1,3 +1,4 @@
+import { HOME, yawToward } from "../../field/geometry";
 import type { MeshBuilder, Point } from "./meshBuilder";
 
 // Assets behind the batter share the park's single painted mesh. Local +z faces the field.
@@ -142,79 +143,119 @@ export function battingHelmet(mesh: MeshBuilder, base: Point, yaw: number, shell
   }
 }
 
-export function mitt(mesh: MeshBuilder, base: Point, yaw: number) {
+// Hide, worn edges, pocket and rawhide. The park chooses the hide once per cubby.
+const HIDES = [
+  ["#ae673e", "#c88956", "#80442b", "#4a291e"],
+  ["#744031", "#995838", "#512d25", "#cb935e"],
+  ["#c08650", "#daac71", "#93572e", "#572e20"],
+] as const;
+
+const between = (a: Point, b: Point, t: number): Point => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
+/** The low cameras look across home plate, oblique to the dugout wall. */
+export const mittYaw = ([x, , z]: Point, turn: number) =>
+  yawToward([x, z], HOME) + (turn - 0.5) * 0.8;
+
+/** A glove resting on its heel, with its palm open towards the field. */
+export function mitt(mesh: MeshBuilder, base: Point, yaw: number, tone = 0) {
   const at = local(base, yaw);
-  const leather = "#af6432",
-    lace = "#643920";
   const rotate = local([0, 0, 0], yaw);
-  // The heel swells around a recessed pocket. Smooth the leather around the wrist,
-  // with a darker fold where the pocket turns back towards the fingers.
-  const palm = (i: number, width: number, height: number, depth: number) => {
+  const [leather, edge, pocket, lace] = HIDES[Math.floor(tone * HIDES.length)] ?? HIDES[0];
+
+  // The wrist lies flat. The rim rises towards the fingers, leaving the hollow visible
+  // from the low cameras across the diamond, level with the shelf.
+  const rim = (i: number) => {
     const a = (i * Math.PI) / 5;
     const x = Math.sin(a),
       z = Math.cos(a);
-    return at(x * width, height, 0.018 + z * depth);
+    return {
+      base: at(0.074 * x, 0, 0.076 * z),
+      heel: at(0.092 * x, 0.032, 0.1 * z),
+      lip: at(0.094 * x, 0.083 - 0.039 * z - 0.009 * x, 0.094 * z),
+      inside: at(0.068 * x, 0.077 - 0.032 * z - 0.006 * x, 0.071 * z - 0.015),
+      low: rotate(x, -0.7, z),
+      out: rotate(x, 0, z),
+      high: rotate(x, 0.8, z + 0.35),
+      inward: rotate(-x, 1, 0.6 - z),
+    };
   };
-  const outward = (i: number, rise: number) =>
-    rotate(Math.sin((i * Math.PI) / 5), rise, Math.cos((i * Math.PI) / 5));
+  const hollow = at(-0.006, 0.081, -0.074);
+  const rings = Array.from({ length: 11 }, (_, i) => rim(i));
   for (let i = 0; i < 10; i++) {
-    const j = i + 1;
-    const a = palm(i, 0.06, 0, 0.052),
-      b = palm(j, 0.06, 0, 0.052);
-    const c = palm(i, 0.087, 0.037, 0.084),
-      d = palm(j, 0.087, 0.037, 0.084);
-    const e = palm(i, 0.082, 0.088, 0.04),
-      f = palm(j, 0.082, 0.088, 0.04);
-    mesh.quad(a, b, d, c, leather, undefined, [
-      outward(i, -0.85),
-      outward(j, -0.85),
-      outward(j, 0),
-      outward(i, 0),
+    const a = rings[i]!,
+      b = rings[i + 1]!;
+    mesh.quad(a.base, b.base, b.heel, a.heel, leather, undefined, [a.low, b.low, b.out, a.out]);
+    mesh.quad(a.heel, b.heel, b.lip, a.lip, leather, undefined, [a.out, b.out, b.high, a.high]);
+    mesh.quad(a.lip, b.lip, b.inside, a.inside, edge, undefined, [
+      a.high,
+      b.high,
+      b.inward,
+      a.inward,
     ]);
-    mesh.quad(c, d, f, e, "#995126", undefined, [
-      outward(i, 0),
-      outward(j, 0),
-      outward(j, 1),
-      outward(i, 1),
-    ]);
-    const fold = at(0, 0.075, 0);
-    mesh.quad(e, f, fold, fold, lace);
+    if (i % 2 === 0) mesh.quad(hollow, a.inside, b.inside, rings[i + 2]!.inside, pocket);
+    // Separate loops of rawhide over the padded heel, following its curve.
+    if (i >= 2 && i < 8) continue;
+    const loop = (u: number) => {
+      const top = between(a.heel, b.heel, u);
+      return {
+        start: between(top, between(a.base, b.base, u), 0.32),
+        raised: between(at(0, 0.032, 0), top, 1.04),
+        end: between(top, between(a.lip, b.lip, u), 0.6),
+      };
+    };
+    for (const t of [0.12, 0.62]) {
+      const l = loop(t),
+        r = loop(t + 0.14);
+      mesh.quad(l.start, r.start, r.raised, l.raised, lace);
+      mesh.quad(l.raised, r.raised, r.end, l.end, lace);
+    }
   }
-  const finger = (base: Point, tip: Point, radius: number) => {
-    const dx = tip[0] - base[0],
-      dy = tip[1] - base[1],
-      dz = tip[2] - base[2];
-    const side = Math.hypot(dx, dy),
-      length = Math.hypot(side, dz);
-    const axis: Point = [dx / length, dy / length, dz / length];
-    const point = (i: number, t: number, r: number, cap: number) => {
+
+  // Six padded panels round each finger. Bend the knuckle back and curl the tip
+  // towards the pocket. The same surface positions anchor the cross-lacing.
+  const finger = (root: Point, tip: Point, radius: number) => {
+    const dx = tip[0] - root[0],
+      dy = tip[1] - root[1],
+      dz = tip[2] - root[2];
+    const side = Math.hypot(dx, dy);
+    const point = (i: number, t: number, r = 1, cap = 0) => {
       const a = (i * Math.PI) / 3;
       const right = Math.sin(a),
         front = Math.cos(a);
-      const x = (right * dy - front * dx * axis[2]) / side;
-      const y = (-right * dx - front * dy * axis[2]) / side;
+      const slope = dz - 0.06 * (1 - 2 * t);
+      const length = Math.hypot(side, slope);
+      const x = (right * dy - (front * dx * slope) / length) / side;
+      const y = (-right * dx - (front * dy * slope) / length) / side;
       const z = (front * side) / length;
       const size = radius * r;
       return {
         pos: at(
-          base[0] + dx * t + x * size,
-          base[1] + dy * t + y * size,
-          base[2] + dz * t + z * size,
+          root[0] + dx * t + x * size,
+          root[1] + dy * t + y * size,
+          root[2] + dz * t - 0.06 * t * (1 - t) + z * size,
         ),
-        normal: rotate(x * r + cap * axis[0], y * r + cap * axis[1], z * r + cap * axis[2]),
+        normal: rotate(
+          x * r + (cap * dx) / length,
+          y * r + (cap * dy) / length,
+          z * r + (cap * slope) / length,
+        ),
       };
     };
+    const end = point(0, 1, 0, 1);
     for (let i = 0; i < 6; i++) {
-      let a = point(i, 0, 0.9, 0),
-        b = point(i + 1, 0, 0.9, 0);
+      let a = point(i, 0, 1.12),
+        b = point(i + 1, 0, 1.12);
       for (const [t, r, cap] of [
-        [0.75, 1, 0],
-        [0.94, 0.76, 0.55],
-        [1, 0, 1],
+        [0.55, 1, 0],
+        [0.86, 0.8, 0.45],
       ] as const) {
         const c = point(i + 1, t, r, cap),
           d = point(i, t, r, cap);
-        mesh.quad(a.pos, b.pos, c.pos, d.pos, leather, undefined, [
+        mesh.quad(a.pos, b.pos, c.pos, d.pos, i === 1 ? pocket : leather, undefined, [
           a.normal,
           b.normal,
           c.normal,
@@ -223,43 +264,45 @@ export function mitt(mesh: MeshBuilder, base: Point, yaw: number) {
         a = d;
         b = c;
       }
+      if (i % 2 === 0) {
+        const next = point(i + 2, 0.86, 0.8, 0.45);
+        mesh.quad(end.pos, a.pos, b.pos, next.pos, edge, undefined, [
+          end.normal,
+          a.normal,
+          b.normal,
+          next.normal,
+        ]);
+      }
     }
+    const start = point(0, 0, 1.12).pos;
+    const knuckle = point(0, 0.55).pos;
+    const nail = point(0, 0.86, 0.8).pos;
+    return (t: number) =>
+      t < 0.55 ? between(start, knuckle, t / 0.55) : between(knuckle, nail, (t - 0.55) / 0.31);
   };
-  // Splayed fingers, web and a folded thumb around the pocket.
-  for (let i = 0; i < 4; i++) {
-    const x = 0.034 * i - 0.071;
-    const height = 0.183 - 0.011 * (i - 2) ** 2;
-    finger([x, 0.04, 0.06], [x * 1.26, height, -0.017], 0.023);
-    const seam = x * 1.25;
-    mesh.quad(
-      at(seam - 0.014, height - 0.044, 0.027),
-      at(seam + 0.013, height - 0.029, 0.027),
-      at(seam + 0.012, height - 0.022, 0.027),
-      at(seam - 0.015, height - 0.037, 0.027),
-      lace,
-    );
-    if (i < 3)
-      mesh.beam(
-        at(x * 1.3, height - 0.034, 0.02),
-        at((x + 0.034) * 1.3, 0.149 - 0.011 * (i - 1) ** 2, 0.02),
-        0.01,
-        lace,
-      );
+  const pinky = finger([-0.072, 0.056, -0.015], [-0.118, 0.123, 0.045], 0.025);
+  const ring = finger([-0.059, 0.079, -0.055], [-0.091, 0.161, -0.004], 0.024);
+  const middle = finger([-0.023, 0.091, -0.079], [-0.05, 0.18, -0.034], 0.024);
+  const index = finger([0.014, 0.09, -0.077], [-0.008, 0.177, -0.045], 0.025);
+  const thumb = finger([0.072, 0.041, 0.018], [0.123, 0.139, 0.059], 0.032);
+
+  const fingers = [pinky, ring, middle, index];
+  for (let i = 1; i < fingers.length; i++) {
+    const left = fingers[i - 1]!,
+      right = fingers[i]!;
+    mesh.quad(left(0.45), right(0.64), right(0.72), left(0.53), lace);
+    mesh.quad(left(0.65), right(0.45), right(0.53), left(0.73), lace);
   }
-  mesh.beam(at(0.03, 0.126, -0.03), at(0.105, 0.097, 0.033), 0.046, lace);
-  finger([0.056, 0.036, 0.083], [0.106, 0.142, 0.018], 0.031);
-  // A curved binding across the heel in place of a square bar.
-  for (let i = -4; i < 4; i++) {
-    const edge = (n: number, up: number) => {
-      const a = (n * Math.PI) / 10;
-      return at(
-        0.088 * Math.sin(a),
-        0.035 + 0.012 * Math.sin(a) ** 2 + up,
-        0.018 + 0.086 * Math.cos(a),
-      );
-    };
-    mesh.quad(edge(i, 0), edge(i + 1, 0), edge(i + 1, 0.009), edge(i, 0.009), "#e6aa62");
-  }
+
+  // An open I-web. Two slotted straps bridge the thumb and index, with a
+  // narrower leather post and bindings where the straps turn over.
+  const web = (u: number, v: number) => between(index(v), thumb(v), u);
+  const strap = (left: number, right: number, low: number, high: number, color: string) =>
+    mesh.quad(web(left, low), web(right, low), web(right, high), web(left, high), color);
+  strap(0, 1, 0.23, 0.38, pocket);
+  strap(0.41, 0.59, 0.38, 0.69, leather);
+  strap(0, 1, 0.69, 0.82, leather);
+  strap(0, 1, 0.82, 0.86, lace);
 }
 
 /** Rolled towels, with the cut ends towards the field. */
