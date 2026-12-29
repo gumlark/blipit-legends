@@ -809,7 +809,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       }, hidden);
     const pitches = () => pitchCount(page);
 
-    await enter3D(page);
+    // Announcers would go on as sound: broadcast-watch.spec.ts.
+    await enter3D(page, { muted: { booth: true } });
     await startGameIn3D(page);
     await skipIntroductions(page);
     await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(0);

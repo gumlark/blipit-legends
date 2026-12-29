@@ -4,10 +4,10 @@ import * as React from "react";
 export const SIGN_OFF_MS = 2000;
 
 /**
- * Whether radio should carry on while the page is hidden: until the announcers are done with a
- * finished game. After that there is only the crowd left, and nobody wants that in their pocket.
+ * Whether the game should carry on as sound while the page is hidden: until the announcers are
+ * done with a finished game. After that there is only the crowd left, and nobody wants that in their pocket.
  */
-export const usePlaysUnseen = (asRadio: boolean, silentAfterGame: boolean): boolean => {
+export const usePlaysUnseen = (byEar: boolean, silentAfterGame: boolean): boolean => {
   const [signedOff, setSignedOff] = React.useState(false);
   React.useEffect(() => {
     if (!silentAfterGame) return;
@@ -17,5 +17,5 @@ export const usePlaysUnseen = (asRadio: boolean, silentAfterGame: boolean): bool
       setSignedOff(false);
     };
   }, [silentAfterGame]);
-  return asRadio && !signedOff;
+  return byEar && !signedOff;
 };

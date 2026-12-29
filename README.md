@@ -111,8 +111,8 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
   - Defensive shift (off until you turn it on in Decision Tuning)
   - Count-based swing/take choices
   - Pitching changes, pinch hitters and pinch runners from the Substitution panel
-- **Browser notifications** — optional notifications remind you of a Manager decision that is waiting when you leave the tab, or that comes up while you watch in Picture-in-Picture or listen to the radio announcers.
-- **Pauses when you leave** — the game stops while its tab or app is in the background and goes on when you come back. Picture-in-Picture keeps it playing, and so do the radio announcers unless they use the device's own voice. Chrome and Edge on a computer can open Picture-in-Picture by themselves.
+- **Browser notifications** — optional notifications remind you of a Manager decision that is waiting when you leave the tab, or that comes up while you watch in Picture-in-Picture or listen to the announcers.
+- **Goes on when you leave** — with the announcers on, a 3D game goes on as sound while its tab or app is in the background, unless they use the device's own voice. Every other game pauses and goes on when you come back. Picture-in-Picture keeps the picture too. Chrome and Edge on a computer can open Picture-in-Picture by themselves.
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
 - **Career Stats** — a dedicated stats page tracking every team's win/loss record, run differential, batting leaders (HR, AVG, RBI), and pitching leaders (ERA, SV, K) across all completed games. Drill into any player for a full career batting and pitching breakdown.
 - **RxDB persistence** — game saves and events, custom teams, career stats and league seasons are stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.

@@ -257,18 +257,21 @@ export const hearsShows = (settings: BroadcastSettings): boolean =>
   isInPark(settings.watching) && effectiveVolume(settings, "booth") === 0;
 
 /**
- * Radio can be followed without looking, as long as its voice may speak behind another app.
- * Browsers silence the device's own voice there, and at Instant pace nobody speaks at all. On the
- * radio any announcers will do, and even the park alone; in the park there is something to look at.
+ * Whether the game goes on as sound while nobody can see it: with announcers on television or on
+ * the radio, as long as their voice may speak behind another app. Browsers silence the device's own
+ * voice there, and at Instant pace nobody speaks at all. The radio alone also goes on without
+ * announcers, with the sound of the park; a seat in the park is for looking.
  */
-export const playsAsRadio = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean => {
+export const goesOnUnseen = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean => {
   const { watching, pacing } = settings;
   if (isInPark(watching) || pacing === "instant") return false;
-  const announcers = announcerChoice(settings);
-  if (watching === "radio" && announcers === "off") return true;
-  if (watching === "tv" && announcers !== "radio") return false;
+  if (announcerChoice(settings) === "off") return watching === "radio";
   return voice !== "device" && voice !== "silent";
 };
+
+/** Radio's calls say all there is to see. Television's go with a picture, wherever one can be had. */
+export const needsNoPicture = (settings: BroadcastSettings): boolean =>
+  settings.watching === "radio" || announcerChoice(settings) === "radio";
 
 /** The user explicitly chose an announcer. Only this action may restore a zero level. */
 export const chooseAnnouncers = (
