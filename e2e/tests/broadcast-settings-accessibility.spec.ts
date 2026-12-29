@@ -37,7 +37,7 @@ const wcagProblems = async (page: Page, name: string) => {
 };
 
 /** Everything in the panel, by Tab: in sight, not under its title, and large enough to tap. */
-const walk = async (page: Page, name: string) => {
+const walk = async (page: Page, name: string, key: "Tab" | "Shift+Tab" = "Tab") => {
   const panel = page.getByRole("region", { name, exact: true });
   const count = await panel.evaluate(
     (element) => element.querySelectorAll("button:enabled, input:enabled, select:enabled").length,
@@ -57,7 +57,7 @@ const walk = async (page: Page, name: string) => {
       return null;
     });
     if (problem) wrong.push(problem);
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(key);
   }
   return wrong;
 };
@@ -105,6 +105,11 @@ for (const [screen, width, height] of [
     await expect(gear).toBeFocused();
 
     const camera = page.getByRole("button", { name: "Camera", exact: true });
+    const narrowest = await page
+      .getByTestId("broadcast-transport")
+      .getByRole("button")
+      .evaluateAll((all) => Math.min(...all.map((one) => one.getBoundingClientRect().width)));
+    expect(narrowest).toBeGreaterThanOrEqual(44);
     await camera.press("Enter");
     await expect(page.getByRole("button", { name: "Close camera" })).toBeFocused();
     expect(await wcagProblems(page, "Camera")).toEqual([]);
@@ -133,8 +138,13 @@ for (const [screen, width, height] of [
       expect(await wcagProblems(page, "Camera"), name).toEqual([]);
       await page.getByRole("button", { name: "Close camera" }).focus();
       expect(await walk(page, "Camera"), name).toEqual([]);
+      // And back up, where the tabs lie over what scrolls.
+      const last = menu.locator("button, input, select").last();
+      await last.focus();
+      expect(await walk(page, "Camera", "Shift+Tab"), name).toEqual([]);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     }
+    await page.getByRole("button", { name: "Close camera" }).focus();
     await page.keyboard.press("Escape");
     await expect(camera).toBeFocused();
   });

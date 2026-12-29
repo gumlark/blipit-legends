@@ -54,6 +54,9 @@ const VIEW = (() => {
   return [left, top, Math.max(...xs) + 3 - left, Math.max(...zs) + 3 - top].join(" ");
 })();
 
+const show = (e: React.SyntheticEvent<HTMLElement>) =>
+  e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
+
 /** A map of the ballpark to choose a seat on. Every section is also in the list beside it. */
 const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
   const choice = seat ?? DEFAULT_SEAT;
@@ -76,9 +79,11 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
               type="button"
               aria-pressed={chosen}
               onClick={(e) => {
-                e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
+                show(e);
                 onChoose(favorite);
               }}
+              // Browsers leave a button alone that is half in sight.
+              onFocus={show}
             >
               {label}
             </ChoiceButton>

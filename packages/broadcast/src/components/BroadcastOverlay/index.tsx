@@ -234,8 +234,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   };
   const open = panel !== null;
   React.useEffect(() => {
-    if (!open && openerRef.current instanceof HTMLElement)
-      openerRef.current.focus({ preventScroll: true });
+    if (open || !(openerRef.current instanceof HTMLElement)) return;
+    // The buttons for the seat and the person go away while the menu is open.
+    const back = openerRef.current.isConnected
+      ? openerRef.current
+      : overlayRef.current?.querySelector<HTMLElement>('[data-testid="camera-button"]');
+    back?.focus({ preventScroll: true });
   }, [open]);
 
   // The bar with the focus in it goes away at the end.
@@ -255,12 +259,18 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const inPark = seat ?? eyes;
   const inParkRef = React.useRef(inPark);
   inParkRef.current = inPark;
-  const choosingView = panel === "camera" && inPark !== null;
+  const choosing = panel === "camera" && (seat ? "seat" : eyes && "eyes");
   React.useEffect(() => {
-    if (!choosingView) return;
-    inParkRef.current?.onCover(true);
-    return () => inParkRef.current?.onCover(false);
-  }, [choosingView]);
+    // From a seat to a player, each view hears about its own.
+    const chosen = choosing && inParkRef.current;
+    if (!chosen) return;
+    chosen.onCover(true);
+    return () => chosen.onCover(false);
+  }, [choosing]);
+  // Another way to watch starts at the top of what it has to choose.
+  React.useLayoutEffect(() => {
+    if (panelRef.current) panelRef.current.scrollTop = 0;
+  }, [settings.watching]);
 
   const onRadio = settings.watching === "radio";
   useShortcuts(settings.shortcuts, {
@@ -430,7 +440,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               ref={panelRef}
               popover={isSheet ? "manual" : undefined}
               $yields={!inFront}
-              $low={choosingView}
               $steady={panel === "camera"}
               aria-label={panelTitle}
             >

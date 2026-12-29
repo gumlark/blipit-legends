@@ -1160,6 +1160,32 @@ describe("through somebody's eyes", () => {
     expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
   });
 
+  it("tells each view when the camera menu covers it, and when no longer", () => {
+    const people = eyes();
+    const seat = {
+      onCover: vi.fn(),
+      onLook: vi.fn(),
+      attention: () => "play" as const,
+      subscribe: () => () => {},
+    };
+    const { update } = setup({}, { settings, eyes: people });
+    press("Change person");
+    update({}, { settings: { ...settings, watching: "seat" }, eyes: null, seat });
+    expect(people.onCover).toHaveBeenLastCalledWith(false);
+    expect(seat.onCover).toHaveBeenLastCalledWith(true);
+    update({}, { settings: { ...settings, watching: "tv" }, eyes: null, seat: null });
+    expect(seat.onCover).toHaveBeenLastCalledWith(false);
+  });
+
+  it("gives the focus to the camera button when the button that opened the menu is gone", () => {
+    setup({}, { settings, eyes: eyes() });
+    const opener = screen.getByRole("button", { name: "Change person" });
+    opener.focus();
+    fireEvent.click(opener);
+    press("Close camera");
+    expect(screen.getByRole("button", { name: "Camera" })).toHaveFocus();
+  });
+
   it("opens the list of people, clear of the picture, and goes to the next with C", () => {
     const view = eyes();
     const { props } = setup({}, { settings, eyes: view });
