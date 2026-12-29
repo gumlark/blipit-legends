@@ -118,8 +118,10 @@ await build({
   loader: { ".wasm": "binary" },
   outfile: join(out, "rapier.mjs"),
   plugins: [only3d],
+  // No "/*!": the page's build kept such a line and the worker's build dropped it, so players got the
+  // file twice. The Credits page and public/licenses/rapier.txt tell them instead.
   banner: {
-    js: `/*! Rapier 0.21.0, deterministic build, Copyright 2020 Dimforge EURL, Apache License 2.0, https://github.com/dimforge/rapier/tree/${COMMIT}. Changed: added RigidBody.setAllowFastRotation. Licenses: https://blipit.net/licenses/rapier.txt */`,
+    js: `/* Rapier 0.21.0, deterministic build, Copyright 2020 Dimforge EURL, Apache License 2.0, https://github.com/dimforge/rapier/tree/${COMMIT}. Changed: added RigidBody.setAllowFastRotation. Licenses: https://blipit.net/licenses/rapier.txt */`,
   },
 });
 const built = readFileSync(join(web, "rapier_wasm3d_bg.wasm"), "latin1");
