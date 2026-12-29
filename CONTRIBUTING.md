@@ -122,6 +122,8 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 
 **To try a branch before it is merged**, add the `preview` label to its pull request. The Preview workflow then has Vercel build it, and builds it again on every push while the label stays; a comment on the pull request has the link, and so does its "Preview" status. Without the label, Vercel builds only `master` and `production` (`git.deploymentEnabled` in `vercel.json`), because every build costs money. A pull request from a fork gets no preview.
 
+**Larger work that belongs together grows on the branch `next`** first; today that is one Rapier world for the game's physics. Its pull requests start from `next` and target it, and get the same checks there as on `master`. GitHub doesn't hold a merge back there, so look at the checks before merging. `master` is merged into `next` after every merge to `master`. A draft pull request from `next` to `master` carries the preview, and only the owner decides when that one is merged.
+
 **Every pull request that changes what players get** adds a note in `.changes/` with a level and a line for players, and leaves the version alone. [.changes/README.md](.changes/README.md) shows how, and `yarn release:check` tells whether one is missing.
 
 **Release small and often.** Each release holds a few changes, so that a fault is easy to find and players aren't handed fifty changes at once: "Small releases" in [`AGENTS.md`](AGENTS.md#small-releases). The owner decides when one goes live.

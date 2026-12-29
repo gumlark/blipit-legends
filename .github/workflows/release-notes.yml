@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - master
+      - next
 
 concurrency:
   group: release-notes-${{ github.ref }}

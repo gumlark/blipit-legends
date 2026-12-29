@@ -12,6 +12,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
       - master
+      - next
   workflow_dispatch:
 
 # Cancel any in-progress or queued run for the same ref when a new push lands,

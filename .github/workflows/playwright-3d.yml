@@ -19,6 +19,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
       - master
+      - next
     paths:
       - 'src/**'
       - '!src/**/*.test.ts'
