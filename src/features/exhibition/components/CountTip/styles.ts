@@ -20,7 +20,16 @@ export const Text = styled.p`
   line-height: 1.5;
 
   a {
+    position: relative;
+    display: inline-block;
     color: ${({ theme }) => theme.colors.textLink};
+  }
+
+  /* A thumb's 44 px around one line of text, without pushing the lines apart. */
+  a::before {
+    content: "";
+    position: absolute;
+    inset: -${({ theme }) => theme.spacing.s14} 0;
   }
 `;
 

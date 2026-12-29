@@ -13,7 +13,7 @@ const Link = styled.a`
   &::before {
     content: "";
     position: absolute;
-    inset: -${({ theme }) => theme.spacing.md} 0;
+    inset: -${({ theme }) => theme.spacing.s14} 0;
   }
 `;
 

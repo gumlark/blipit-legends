@@ -276,7 +276,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             <Icon name="play" size={16} /> Play Ball!
           </PlayBallButton>
         </Actions>
-        <CountTip onDismiss={() => playRef.current?.focus()} />
+        {/* Play Ball can't take focus while the same team is on both sides; the message then can. */}
+        <CountTip onDismiss={() => (isSameTeam ? errorRef : playRef).current?.focus()} />
 
         <Settings>
           <FieldGroup>
@@ -292,9 +293,9 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
               start fresh each time.
             </SeedHint>
             <SeedHint>
-              Settings at the top of the page (under More on a small screen) has the volume and your
-              backup. During a game, the gear opens Broadcast settings, with speed and sound, and
-              picture quality on TV.
+              Before a game, Settings at the top of the page (under More on a small screen) has the
+              volume and your backup. During a game, the gear opens Broadcast settings, with speed
+              and sound, and picture quality on TV.
             </SeedHint>
           </FieldGroup>
           <FieldGroup>

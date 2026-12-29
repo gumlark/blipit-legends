@@ -14,7 +14,9 @@ const CountTip: React.FunctionComponent<{ onDismiss: () => void }> = ({ onDismis
       <Text>
         <strong>New to baseball?</strong> The count says balls first, then strikes. At 3-2, one more
         ball is a walk and one more strike is an out.{" "}
-        <a href="/help/baseball-basics/">Baseball in five minutes</a>
+        <a href="/help/baseball-basics/" target="_blank" rel="noreferrer">
+          Baseball in five minutes
+        </a>
       </Text>
       <Close
         type="button"

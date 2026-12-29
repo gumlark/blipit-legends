@@ -258,6 +258,12 @@ describe("ExhibitionSetupPage", () => {
     expect(screen.getByRole("radio", { name: "Instant" })).toBeChecked();
   });
 
+  it("shows the speed an older version stored", () => {
+    localStorage.setItem("speed", "150");
+    renderPage();
+    expect(screen.getByRole("radio", { name: "Fast" })).toBeChecked();
+  });
+
   it("says who makes the decisions, and starts with Watch on every visit", async () => {
     const user = userEvent.setup();
     const page = renderPage();

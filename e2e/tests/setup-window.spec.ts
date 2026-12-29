@@ -91,6 +91,8 @@ test("the setup keeps the speed and the dismissed tip, and the keyboard reaches 
   await expect(page.getByRole("radio", { name: "Brisk" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Watch only" })).toBeChecked();
   await expect(page.getByTestId("count-tip")).toHaveCount(0);
+  // The teams load after the page. Play Ball before that only says that two teams are needed.
+  await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
 
   const more = page.getByTestId("header-more");
   const settings = page.getByTestId("header-settings");
