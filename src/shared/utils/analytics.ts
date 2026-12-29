@@ -1,7 +1,9 @@
+import { startVisits } from "@blipit/analytics";
 import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blipit-core/analytics";
+import type { BeforeSend } from "@vercel/analytics";
 
 /**
- * Sends events to PostHog through public/visits.js, which leaves out tests, previews and robots.
+ * Sends events to PostHog through the shared SDK, which leaves out tests, previews and robots.
  * Then, and when it is blocked or the device is offline, this does nothing.
  *
  * Never send anything a person typed or named: no players, teams, saves or seeds. Describe each
@@ -10,34 +12,7 @@ import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blip
 export type EventValue = string | number | boolean;
 export type EventParams = Record<string, EventValue>;
 
-/** What `public/visits.js` offers the game. */
-export interface Reporter {
-  (name: string, params: object, page: string): void;
-  environment: "production" | "staging" | "preview";
-  /** Test visits never load recording or Vercel Analytics. */
-  isTest?: boolean;
-  /** Recheck connectivity and browser privacy signals immediately before delivery. */
-  canSend?: () => boolean;
-  /** Yes or no to recording, or off for all reporting. */
-  answer?: "yes" | "no" | "off";
-  setAnswer: (answer: "yes" | "no" | "off") => void;
-  /** Looks up the answer again, which another tab may have changed. */
-  readAnswer: () => void;
-  /** The random id of this tab's current visit. */
-  readonly visit: string;
-  /** Remains stable if the recorder rotates its session. */
-  readonly tabId: string;
-  follow: (visit: string) => void;
-  /** A new tab id also starts a fresh session. Ordinary recorder session changes skip this. */
-  onTabRollover?: (tabId: string) => void;
-  project: { token: string; server: string };
-}
-
-declare global {
-  interface Window {
-    blipitReport?: Reporter;
-  }
-}
+export type { Reporter, VisitEvent } from "@blipit/analytics";
 
 /**
  * A mistake in a loop must not flood the reports. Counted per event name and page load, with
@@ -75,13 +50,35 @@ const schedule = (): void => {
   else window.setTimeout(flush, 0);
 };
 
+/** Start the same SDK for a game or a static help page. Recorder code stays opt-in. */
+export const connectAnalytics = (): void => {
+  const config = window.blipitVisitConfig;
+  if (config) {
+    try {
+      window.webAnalyticsBeforeSend = startVisits(window, config) satisfies BeforeSend;
+    } catch {
+      return;
+    }
+  }
+  const report = window.blipitReport;
+  if (!report?.attach) return;
+  report.onForget = () => {
+    waiting = [];
+  };
+  window.addEventListener("pagehide", flush);
+  void import("@feat/recording/client")
+    .then(({ connect }) => connect(report))
+    .catch(() => undefined); // A blocked or missing chunk cannot stop play.
+};
+
 const allowed = ([, value]: [string, EventValue]): boolean =>
   typeof value === "string"
     ? CODE.test(value)
     : typeof value === "boolean" || Number.isFinite(value);
 
 const send = (name: string, params: EventParams): void => {
-  if (typeof window.blipitReport !== "function" || !navigator.onLine) return;
+  const report = window.blipitReport;
+  if (typeof report !== "function" || !navigator.onLine || report.canSend?.() === false) return;
   const count = sent.get(name) ?? 0;
   if (count >= MOST_PER_NAME) return;
   sent.set(name, count + 1);

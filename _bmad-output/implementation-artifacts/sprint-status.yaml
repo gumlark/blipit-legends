@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T05:25:00.000Z"
+last_updated: "2026-12-29T06:20:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1244,7 +1244,7 @@ development_status:
   22-24-send-legends-events-through-posthog-sdk:
     status: in-progress
     priority: P1
-    description: "Story 22.24: PR 645, ready for review. Left: our review, then the checks on the live sites"
+    description: "Story 22.24: PR 645 is on master and staging, not released yet. Left: the checks on both live sites after the next release"
 
   epic-22-retrospective:
     status: optional
@@ -1499,7 +1499,7 @@ development_status:
   25-26-dugout-leather-gloves:
     status: in-progress
     priority: P2
-    description: "Story 25.26: On master with PR 643, not released yet. Left: look at it on TV, on Low and Ultra"
+    description: "Story 25.26: Live since 3.4.0 (PR 643). Left: look at it on TV, on Low and Ultra"
 
   25-27-review-spectator-applause:
     status: backlog
