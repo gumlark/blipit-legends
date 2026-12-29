@@ -24,6 +24,34 @@ export const battingView = (shape: number, stands: 1 | -1): CameraView => {
   return { at: [0, 1.5, 3.1], to: [0, 0.95, -3], fov: shape > 1.9 ? 31 : 33 };
 };
 
+/** Metres that the biggest cone is high and wide to either side, with the ball's own size on top. */
+const CONE = { high: 0.95, wide: 0.5 };
+/** The way of a low pitch: how high and how far to either side, when let go and over the plate. */
+const LET_GO = { z: -16.5, high: 1.7, wide: 1 };
+const AT_PLATE = { z: 0, high: 0.3, wide: 0.4 };
+const STEPS = 24;
+
+/**
+ * Whether a cone there would hide the pitch or the strike zone, on a phone or a wide screen. Behind
+ * the ball it is as bad as in front of it: both are white.
+ */
+export const hidesThePitch = ([x, y, z]: Vec3): boolean =>
+  z > LET_GO.z &&
+  [battingView(0.5, 1), battingView(0.5, -1), battingView(1.8, 1)].some(({ at: eye }) =>
+    Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS).some((k) => {
+      const ball = LET_GO.z + (AT_PLATE.z - LET_GO.z) * k;
+      if (z >= eye[2]) return false;
+      // How far along the line of sight the cone stands, and where that line passes it.
+      const along = (eye[2] - z) / (eye[2] - ball);
+      const sight = (from: number, to: number) => from + (to - from) * along;
+      const wide = LET_GO.wide + (AT_PLATE.wide - LET_GO.wide) * k;
+      const high = LET_GO.high + (AT_PLATE.high - LET_GO.high) * k;
+      const isBeside = x < sight(eye[0], -wide) - CONE.wide || x > sight(eye[0], wide) + CONE.wide;
+      const seen = sight(eye[1], high) - y;
+      return !isBeside && seen > 0 && seen < CONE.high;
+    }),
+  );
+
 /** From behind the catcher, over to the basket that he fills. `arm` is the pitcher's. */
 export const refillView = (shape: number, arm: "L" | "R"): CameraView => {
   const side = openSide(arm);

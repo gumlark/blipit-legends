@@ -3,6 +3,8 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 
+import { hidesThePitch } from "./battingView";
+
 /** Where a hit ball came down. */
 export interface Landing {
   t: number;
@@ -35,8 +37,12 @@ export const landingOf = ({ ball }: PlayScript, hitAt: number): Landing | null =
   return null;
 };
 
-/** The spot on the grass or the dirt for a cone. Null for a ball that came down in the seats. */
+/**
+ * The spot on the grass or the dirt for a cone. Null for a ball that came down in the seats, or
+ * where a cone would stand between the hitter and the next pitch.
+ */
 export const coneSpot = ({ at: [x, y, z] }: Landing): Vec3 | null => {
   const ground = groundHeight(x, z);
-  return y - ground < LIES ? [x, ground, z] : null;
+  const spot: Vec3 = [x, ground, z];
+  return y - ground < LIES && !hidesThePitch(spot) ? spot : null;
 };
