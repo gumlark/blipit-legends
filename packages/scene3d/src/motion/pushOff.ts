@@ -135,9 +135,13 @@ const PIVOTS = 13 * DEG;
 /** A correction this large also decides where the knee points. */
 const CORRECTED = 10 * DEG;
 
-/** As far as an ankle stretches. */
+/** As far as an ankle stretches, and as far as it bends. */
 const POINTED = 55 * DEG;
-/** Lowers the heel of a foot whose toes would point further down than an ankle can. */
+const BENT = 45 * DEG;
+/**
+ * Lowers the heel of a foot whose toes would point further down than an ankle can, and lifts the
+ * heel of one whose shin would lean further over it.
+ */
 const withinAnkle = (pose: BodyPose, side: Side, foot: Placed): Placed => {
   const body = fromYawPitchRoll(pose.pelvisRot);
   const hip = add(pose.pelvis, rotate(body, boneOffset(REST_SKELETON, `thigh_${side}`)));
@@ -146,8 +150,9 @@ const withinAnkle = (pose: BodyPose, side: Side, foot: Placed): Placed => {
     const now = { ...foot, pitch };
     const { joint, end } = solveJoint(hip, ankleOver(now), kneeOf(pose, side, now), THIGH, SHIN);
     const toes = rotate(fromYawPitchRoll([foot.yaw, pitch, 0]), [0, 0, 1]);
-    const over = Math.asin(clamp(dot(toes, normalize(sub(end, joint))), -1, 1)) - POINTED;
-    if (over <= 0.01) break;
+    const pointed = Math.asin(clamp(dot(toes, normalize(sub(end, joint))), -1, 1));
+    const over = pointed - clamp(pointed, -BENT, POINTED);
+    if (Math.abs(over) <= 0.01) break;
     pitch -= over;
   }
   return pitch === foot.pitch ? foot : { ...foot, pitch };
@@ -174,14 +179,10 @@ export const easeLegs = (pose: BodyPose, share = 1): BodyPose => {
     over[side] = share * beyond(side, body.pelvisRot[0]) * Math.min(1, 3 * free(side));
   const ease = (side: Side): Placed => {
     const foot = { ...feet[side], yaw: feet[side].yaw - over[side] };
-    return {
-      ...foot,
-      pitch: lerp(
-        foot.pitch,
-        withinAnkle(body, side, foot).pitch,
-        share * free(side) * (1 - foot.loose),
-      ),
-    };
+    const { pitch } = withinAnkle(body, side, foot);
+    // A heel can come up off the ground at any time; it only goes down with the foot in the air.
+    const may = pitch > foot.pitch ? 1 : free(side);
+    return { ...foot, pitch: lerp(foot.pitch, pitch, share * may * (1 - foot.loose)) };
   };
   const [l, r] = [ease("l"), ease("r")];
   const same = l.pitch === feet.l.pitch && r.pitch === feet.r.pitch;

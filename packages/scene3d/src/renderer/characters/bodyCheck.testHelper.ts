@@ -103,7 +103,7 @@ export class BodyCheck {
     this.moves = RIG_BONES.map(() => new Matrix4());
   }
 
-  private shape(name: string, { heavy, lean, power }: Physique, mirrored = false): Shape {
+  shape(name: string, { heavy, lean, power }: Physique, mirrored = false): Shape {
     const part = this.parts.get(name)!;
     const key = `${name}:${heavy}:${lean}:${power}`;
     let position = this.shaped.get(key);
@@ -114,7 +114,7 @@ export class BodyCheck {
     return { part, position, mirrored };
   }
 
-  private skin({ part, position, mirrored }: Shape, wanted?: (i: number) => boolean): Vector3[] {
+  skin({ part, position, mirrored }: Shape, wanted?: (i: number) => boolean): Vector3[] {
     const [from, moved] = [new Vector3(), new Vector3()];
     return Array.from({ length: part.count }, (_, i) => {
       const out = new Vector3();
@@ -161,7 +161,7 @@ export class BodyCheck {
   }
 
   /** Puts the bones where the pose has them, and gives the triangles of the trunk and the legs. */
-  private body(
+  body(
     pose: BodyPose,
     physique: Physique,
     { throws, onBall = 0 }: { throws: "L" | "R"; onBall?: number } = { throws: "R" },

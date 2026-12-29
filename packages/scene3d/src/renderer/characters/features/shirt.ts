@@ -51,9 +51,30 @@ export class Shirt {
     this.posed = new Float64Array(this.spots.length * 6);
   }
 
+  /**
+   * Which places somebody could touch who can reach that far from there, in the bind pose. They are
+   * at least `apart` from each other.
+   */
+  within(reach: number, from: readonly Vector3[], apart: number): number[] {
+    const found: number[] = [];
+    this.spots.forEach(({ rest }, i) => {
+      if (!from.some((at) => at.distanceTo(rest) < reach)) return;
+      if (found.every((k) => this.spots[k].rest.distanceTo(rest) >= apart)) found.push(i);
+    });
+    return found;
+  }
+
+  /** Six numbers for each of these places, now that it is posed: where it is and how it faces. */
+  placesOf(which: readonly number[], out: Float64Array): void {
+    which.forEach((i, k) => {
+      for (let n = 0; n < 6; n++) out[k * 6 + n] = this.posed[i * 6 + n];
+    });
+  }
+
   /** Picks corners all over it that are about equally far apart. */
   private feel({ attributes }: BufferGeometry): void {
     const { position, normal, skinIndex, skinWeight } = attributes;
+    const outer: { rest: Vector3; normal: Vector3 }[] = [];
     for (let i = 0; i < position.count; i++) {
       const rest = new Vector3().fromBufferAttribute(position, i);
       const flat = Math.hypot(rest.x, rest.z - MIDDLE[2]);
@@ -61,6 +82,7 @@ export class Shirt {
       const n = new Vector3().fromBufferAttribute(normal, i);
       // The lining of a collar faces the neck.
       if ((n.x * rest.x + n.z * (rest.z - MIDDLE[2])) / flat + Math.max(0, n.y) < 0.2) continue;
+      outer.push({ rest, normal: n });
       if (this.spots.some((spot) => spot.rest.distanceTo(rest) < APART)) continue;
       const [bones, weights]: [number[], number[]] = [[], []];
       for (let k = 0; k < 4; k++) {
@@ -69,7 +91,16 @@ export class Shirt {
         bones.push(skinIndex.getComponent(i, k));
         weights.push(weight);
       }
-      this.spots.push({ rest, normal: n, bones, weights });
+      // They have to add up to one, or the shirt would stay behind far from the middle of the park.
+      const held = weights.reduce((sum, weight) => sum + weight, 0);
+      this.spots.push({ rest, normal: n.clone(), bones, weights: weights.map((w) => w / held) });
+    }
+    // One corner alone may be in a crease, and face aside.
+    for (const spot of this.spots) {
+      spot.normal.set(0, 0, 0);
+      for (const { rest, normal: faces } of outer)
+        if (rest.distanceTo(spot.rest) < APART) spot.normal.add(faces);
+      spot.normal.normalize();
     }
   }
 

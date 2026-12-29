@@ -1,6 +1,11 @@
 import type { Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
-import { DEFENSIVE_POSITIONS, distance, yawToward } from "@blipit/scene3d/field/geometry";
+import {
+  DEFENSIVE_POSITIONS,
+  distance,
+  fenceDistance,
+  yawToward,
+} from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
@@ -38,6 +43,79 @@ export const wayOf = (track: Track, playerId: string | null, t0: number): Stop[]
     t: t0 + (track.from + i * track.every) / TICKS,
     at: [row[2 * column] / 100, row[2 * column + 1] / 100],
   }));
+};
+
+/** Metres somebody's middle stays off the fence, so that an arm at his side is not in it. */
+const OFF_FENCE = 0.7;
+const offTheFence = ([x, z]: GroundPoint): GroundPoint => {
+  const angle = Math.atan2(x, -z);
+  const [far, most] = [Math.hypot(x, z), fenceDistance(angle) - OFF_FENCE];
+  if (Math.abs(angle) > Math.PI / 4 || far <= most) return [x, z];
+  return [(x * most) / far, (z * most) / far];
+};
+/** The engine only knows a point, which may follow a home run right to the fence and past it. */
+export const insideTheFence = (way: Stop[]): Stop[] =>
+  way.map(({ t, at }) => ({ t, at: offTheFence(at) }));
+
+/** Metres in front of the fence in which somebody who runs at it brakes. */
+const BRAKES = 0.8;
+/** Seconds after a catch until he brakes over all of that. */
+const BRAKES_IN = 0.3;
+/**
+ * A catch on the run carries somebody on, and a ball against the fence is picked up in front of it.
+ * Whoever would come too near slows down before the fence and is stopped by it, but not before
+ * `caught`, or the glove would not get to the ball.
+ */
+export const brakeAtFence = (actor: ActorDraft, caught: number): void => {
+  actor.track.path = actor.track.path.map((key) => {
+    const [x, z] = key.at;
+    const angle = Math.atan2(x, -z);
+    if (Math.abs(angle) > Math.PI / 4) return key;
+    const far = Math.hypot(x, z);
+    const room = Math.max(0.01, BRAKES * Math.min(1, (key.t - caught) / BRAKES_IN));
+    const over = far - (fenceDistance(angle) - OFF_FENCE - room);
+    if (over <= 0) return key;
+    const k = (far - over + room * (1 - Math.exp(-over / room))) / far;
+    return { ...key, at: [x * k, z * k] };
+  });
+};
+
+/** Metres apart at which two of them stand and watch a ball go out, and seconds one takes to stop. */
+const BESIDE = 1.7;
+const STOPS_IN = 0.3;
+/** Keys closer together than this, in seconds, are a jump of the path and not a stride. */
+const ONE_MOMENT = 0.01;
+/**
+ * The engine sends two outfielders after a ball to one and the same point. Whoever gets there second
+ * leaves it to the other and pulls up beside him, on his last way there since `since`.
+ */
+export const leaveItTo = (actor: ActorDraft, other: ActorDraft, since: number): void => {
+  const { path, segments } = actor.track;
+  const { at: spot } = other.track.path[other.track.path.length - 1];
+  const speedAt = (i: number): GroundPoint => {
+    const [a, b] = [path[i - 1], path[i]];
+    const seconds = b.t - a.t;
+    if (seconds < ONE_MOMENT) return [0, 0];
+    const per = Math.min(1 / seconds, FASTEST / Math.max(1e-6, distance(a.at, b.at)));
+    return [(b.at[0] - a.at[0]) * per, (b.at[1] - a.at[1]) * per];
+  };
+  const near = (i: number): boolean =>
+    path[i].t > since && distance(path[i].at, spot) < BESIDE + Math.hypot(...speedAt(i)) * STOPS_IN;
+  let from = path.length;
+  while (from > 1 && near(from - 1)) from -= 1;
+  // Too late, or there all along.
+  if (from >= path.length || path[from - 1].t <= since) return;
+  const [vx, vz] = speedAt(from);
+  const { t: stops, at } = path[from];
+  actor.track.path = path.map((key, i) => {
+    if (i <= from) return key;
+    const metres = STOPS_IN * (1 - Math.exp(-(key.t - stops) / STOPS_IN));
+    return { ...key, at: [at[0] + vx * metres, at[1] + vz * metres] };
+  });
+  // And doesn't go on running where he stands.
+  const last = segments[segments.length - 1];
+  const stands = stops + 4 * STOPS_IN;
+  if (last.t0 < stops && last.t1 > stands) last.t1 = stands;
 };
 
 /**
@@ -243,10 +321,10 @@ export const follow = (
     // Whoever is still on the move when the engine stopped looking needs a few steps to stop.
     const running = last && !spot && until === Infinity && stop === part.length - 1 && metres > 0.4;
     const on = running ? PULLS_UP.metres / metres : 0;
-    const stops: GroundPoint = [
+    const stops = offTheFence([
       end.at[0] + (end.at[0] - before[0]) * on,
       end.at[1] + (end.at[1] - before[1]) * on,
-    ];
+    ]);
     const spots = [...via.map(({ at }) => at), last && spot ? spot : stops];
     const t0 = Math.max(free, part[start].t);
     const here = actor.setsOffFrom(t0).at;

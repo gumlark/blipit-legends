@@ -132,7 +132,8 @@ const watchUnassisted = (script: PlayScript): void => {
   for (let t = revealAt - 2; t < revealAt + 0.5; t += 1 / 30) {
     const { l, r } = placesAt(track, t);
     for (const foot of [l, r])
-      if (foot[1] < 0.05) nearest = Math.min(nearest, Math.hypot(foot[0] - x, foot[2] - z));
+      if (foot[1] < 0.05 + (Math.hypot(foot[0] - x, foot[2] - z) < 0.35 ? 0.064 : 0))
+        nearest = Math.min(nearest, Math.hypot(foot[0] - x, foot[2] - z));
   }
   unassisted.push({ where: label(script, track.role, revealAt), value: nearest });
 };

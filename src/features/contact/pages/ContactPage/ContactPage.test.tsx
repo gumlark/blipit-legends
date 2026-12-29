@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { keepCrash } from "@shared/utils/crashReport";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -44,6 +45,19 @@ describe("ContactPage", () => {
     const links = within(screen.getByTestId("contact-page")).getAllByRole("link");
     expect(links).toHaveLength(4);
     expect(links.at(-1)).toBe(screen.getByTestId("contact-page-email-link"));
+  });
+
+  it("offers the report of the last crash, only after one", () => {
+    const { unmount } = renderPage();
+    expect(screen.queryByTestId("crash-report")).toBeNull();
+    unmount();
+    keepCrash({ at: Date.now(), report: "What happened" });
+    renderPage();
+    expect(
+      screen.getByRole("region", { name: "The game crashed on this device" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy crash report" })).toBeVisible();
+    localStorage.clear();
   });
 
   describe("GitHub forms", () => {

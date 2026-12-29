@@ -15,6 +15,7 @@ import type { Vec3 } from "../field/geometry";
 import type { GroundCare } from "../field/groundCare";
 import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
+import type { Rapier } from "../physics/rapier";
 import type { Sponsor } from "../timeline/commercials";
 import type { ShowKind } from "../timeline/shows";
 import type { CrowdReaction, Pacing, PitchGrip } from "../timeline/types";
@@ -127,7 +128,8 @@ export interface Character {
   /**
    * Lets long hair and beards swing on to this moment. Call once the pose and place are set.
    * Without it they only go along with the head. `gradually` says that they could be seen to hang still in the
-   * picture before, so they go on from there. Says whether they still move.
+   * picture before, so they go on from there. Says whether they still move, unless that is up to
+   * the `moveHair` of their library, which has to follow.
    */
   swing?(carry: BatCarry, gradually?: boolean): boolean;
   /** Instead of `swing`, for somebody far away: lets the hair down and leaves it hanging still. */
@@ -163,6 +165,15 @@ export interface CharacterLibrary {
    * their single hairs before. Returns whether there is more to do.
    */
   tend?(milliseconds: number): boolean;
+  /** Hands in Rapier, already started. From then on hair moves by its physics. */
+  usePhysics?(rapier: Rapier): void;
+  /** The air that hair hangs in. Without weather it stands still. */
+  setWind?(weather: Pick<ParkWeather, "windMph" | "windTowardDeg"> | null): void;
+  /**
+   * Moves the hair of everybody who was asked to `swing`, all at once. Call it when they have their
+   * pose, before every picture of theirs, with the same time. Says whether any of it still moves.
+   */
+  moveHair?(time: number): boolean;
   /** Resolves once everybody's logos are drawn, or can't be. */
   logosDrawn?(): Promise<void>;
   /** Frees what the graphics card holds of faces that nobody wears now. They stay loaded. */
@@ -334,6 +345,8 @@ export interface Ballpark {
    * flags follow it. Cheap when nothing changed.
    */
   setWeather(weather: ParkWeather | null): void;
+  /** From 0 by day to 1 under the lights, for the picture's own finish. */
+  readonly night: number;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

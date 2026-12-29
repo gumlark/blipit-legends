@@ -5,3 +5,4 @@ yarn.lock
 public/help
 help-site/.astro
 src/test/plays/*.json
+src/storage/*.recorded.json

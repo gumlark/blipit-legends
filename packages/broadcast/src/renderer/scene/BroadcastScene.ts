@@ -1,5 +1,7 @@
+import type { LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { NetHit } from "@blipit/scene3d/field/practiceNets";
+import { bringPhysics } from "@blipit/scene3d/physics/loadRapier";
 import {
   createPracticeGear,
   type PracticeGear,
@@ -16,6 +18,7 @@ import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
 import { CrewGear } from "@blipit/scene3d/renderer/scene/CrewGear";
+import { type DustAir, DustView } from "@blipit/scene3d/renderer/scene/dustView";
 import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
 import { NEAR, nearPlaneOf } from "@blipit/scene3d/renderer/scene/nearPlane";
 import { PortraitCamera } from "@blipit/scene3d/renderer/scene/PortraitCamera";
@@ -153,6 +156,14 @@ const ULTRA_FINER_THAN_SCREEN = 1.5;
 /** The big screen's picture has about a quarter of the lines, so its players need less detail. */
 const FEED_IS_SMALLER = 4;
 
+const MPH = 0.447;
+const airOf = ({ event }: PlayScript): DustAir => {
+  const { windMph = 0, windTowardDeg = 0, wetness = 0 } = event.before.weather ?? {};
+  const toward = (windTowardDeg * Math.PI) / 180;
+  const speed = windMph * MPH;
+  return { wind: [Math.sin(toward) * speed, -Math.cos(toward) * speed], wetness };
+};
+
 /** As many as people ever warm up with at once: pitcher, infield, outfield and four in the bullpens. */
 const SPARE_BALLS = 7;
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
@@ -164,6 +175,7 @@ export class BroadcastScene {
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
   private readonly crewGear: CrewGear;
+  private readonly dust: DustView;
   private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -230,6 +242,7 @@ export class BroadcastScene {
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene, options.playerLooks);
     this.crewGear = new CrewGear(scene);
+    this.dust = new DustView(scene, options.quality === "low" ? 3 : undefined);
     this.zone = new ZoneView(scene, {
       strike: theme.colors.bsoStrike,
       ball: theme.colors.bsoBall,
@@ -339,6 +352,8 @@ export class BroadcastScene {
       ]);
       goOn();
       park.stockDugouts?.(library);
+      library.setWind?.(options.weather ?? null);
+      void bringPhysics(library);
       onProgress?.(LOADED.files, false);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;
@@ -497,6 +512,7 @@ export class BroadcastScene {
   setWeather(weather: ParkWeather | null): void {
     this.invalidate();
     this.park.setWeather(weather);
+    this.library.setWind?.(weather);
   }
 
   /** See `Ballpark.hearScreen`. */
@@ -573,6 +589,12 @@ export class BroadcastScene {
   /** The net of the cage or the pitcher's screen, `since` seconds after a ball flew into it. */
   pushNet(hit: Pick<NetHit, "at" | "way"> | null, since: number): void {
     this.gear?.push(hit, since);
+  }
+
+  /** The balls that are still in the basket beside the pitcher. */
+  fillBasket(balls: readonly LooseBall[]): void {
+    this.gear?.fill(balls);
+    this.invalidate();
   }
 
   /** Free view back to where it starts, behind home plate. Does nothing in other views. */
@@ -684,6 +706,7 @@ export class BroadcastScene {
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
     this.crewGear.update(script.actors, time);
+    this.dust.update(script, time, airOf(script), camera);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
       const turned = () => sampleBallTurn(script, ball, time);
@@ -698,7 +721,7 @@ export class BroadcastScene {
   private draw(focus: Focus, dt: number): void {
     const { scene, camera } = this;
     this.renderer.info.reset();
-    if (this.finish) this.finish.render({ scene, camera, focus, dt });
+    if (this.finish) this.finish.render({ scene, camera, focus, dt, night: this.park.night });
     else this.renderer.render(scene, camera);
   }
 
@@ -729,6 +752,7 @@ export class BroadcastScene {
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
     this.crewGear.dispose();
+    this.dust.dispose();
     this.zone.dispose();
     this.gear?.dispose();
     this.finish?.dispose();

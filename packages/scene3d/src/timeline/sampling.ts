@@ -1,5 +1,5 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
-import { BASES, HOME } from "../field/geometry";
+import { BAG_HALF, BASES, HOME } from "../field/geometry";
 import { groundHeight } from "../field/ground";
 import type { ArmShift, Footfall, Touch } from "../motion";
 import {
@@ -26,7 +26,7 @@ import {
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
 import { openBy, palmPoint, solePoint } from "../motion/reach";
-import { boneLength, boneOffset, REST_SKELETON, type Side } from "../motion/skeleton";
+import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
 import type { Quat } from "../motion/types";
@@ -1005,6 +1005,12 @@ const onSlope = (pose: BodyPose, root: Root, scale: number, plant: number): Body
   };
 };
 
+/** Where a point is by `t` that has moved along with somebody since `from`. */
+const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 => {
+  const scale = track.physique.height;
+  return toWorld(sampleRoot(track, t), scale, toLocal(sampleRoot(track, from), scale, point));
+};
+
 /** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
   track: ActorTrack,
@@ -1018,7 +1024,10 @@ const pullsOn = (
     // A quick throw can start before the glove has released a pickup.
     // Keep the motion that owns the reach until its influence fades.
     const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
-    return [{ target: reach.target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
+    // Whoever catches it on the run takes it along: the glove isn't left behind where the ball was.
+    const past = motion === "field_catch_run" && t > reach.t;
+    const target = past ? carried(track, reach.target, reach.t, t) : reach.target;
+    return [{ target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
   });
 
 /** How far the fingers close on a ball; most clips describe an empty hand. */
@@ -1251,6 +1260,58 @@ const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
   return { ...pose, [ankle]: add(pose[ankle], sub([point[0], point[1] + lift, point[2]], sole)) };
 };
 
+/** Metres outside the edge of a bag at which a foot starts to come up, and inside at which it is on. */
+const BAG_EDGE = [-0.02, 0.03] as const;
+/** Feet that slide into a bag push against it. */
+const LOW_IN = /^(?:slide_|field_dive|field_layout|field_slide)/;
+/** What a step onto a bag that was planned (`touchesOf`) may go into its edge, metres. */
+const BRUSHES = 0.035;
+/** Seconds before and after a run in which that ends. */
+const STEADIES = 0.25;
+/** How far into a bag a foot may be: only that of somebody who runs the bases. */
+const intoBag = (track: ActorTrack, t: number): number => {
+  if (
+    track.firstBaseTouch === undefined &&
+    track.role !== "batter" &&
+    !track.role.startsWith("runner")
+  )
+    return 0;
+  const away = Math.min(
+    ...track.segments
+      .filter(({ motion }) => RUNS.has(motion))
+      .map(({ t0, t1 }) => Math.max(t0 - t, t - t1, 0)),
+  );
+  return BRUSHES * (1 - smooth(clamp01(away / STEADIES)));
+};
+/** Whoever stands or walks on a bag has their feet on top of it, not in it. */
+const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
+  const bag = BAGS.slice(0, 3).find(
+    ([x, z]) => Math.hypot(root.at[0] - x, root.at[1] - z) < BAG_HALF + 1,
+  );
+  if (!bag) return pose;
+  if (LOW_IN.test(track.segments[segmentIndex(track.segments, t)].motion)) return pose;
+  const height = BAG_TOP - intoBag(track, t);
+  const scale = track.physique.height;
+  let raised = pose;
+  for (const side of SIDES) {
+    const ankle = side === "l" ? "footL" : "footR";
+    const sole = toWorld(root, scale, solePoint(pose, side));
+    const heel = toWorld(root, scale, pose[ankle]);
+    // A bag lies square to the base paths.
+    const inside = Math.max(
+      ...[sole, heel].map(([x, , z]) => {
+        const [dx, dz] = [x - bag[0], z - bag[1]];
+        return BAG_HALF - Math.max(Math.abs(dx + dz), Math.abs(dx - dz)) / Math.SQRT2;
+      }),
+    );
+    const [from, to] = BAG_EDGE;
+    const top = height * smooth(clamp01((inside - from) / (to - from)));
+    const under = top - (sole[1] - groundHeight(...root.at));
+    if (top && under > 0) raised = { ...raised, [ankle]: add(pose[ankle], [0, under / scale, 0]) };
+  }
+  return raised;
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
@@ -1324,6 +1385,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
+  pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };

@@ -842,15 +842,20 @@ export const assemble = (
         !moved ||
         runKeepsFacing(carried, moved.keys[0].yaw ?? going, seconds, moved.topSpeed));
     const worn = runner ? origin?.equipment.earFlap : undefined;
+    // He lobbed the ball back from down there, and the next pitch finds him as the last one left him.
+    const crouched = !!origin?.crouched && member.role === "C" && !cutTo;
+    const idle = crouched ? "catcher_crouch" : "stand";
     const enter = (): ActorDraft =>
       draft.add({
         ...member,
         equipment: worn ? { ...member.equipment, earFlap: worn } : member.equipment,
         at,
         yaw: (keep ? carried : undefined) ?? moved?.keys[0].yaw ?? going,
-        idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
+        idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : idle,
       });
     const actor = enter();
+    const getsUp = crouched && (kind !== "same_batter" || distance(source, member.at) >= 0.3);
+    if (getsUp) actor.play("catcher_rise", 0.2, "stand");
     if (staying) resetInBox(actor, member, { from: start + 0.5, until: deadline, vary });
     // The first hitter keeps clear of the plate while the pitcher warms up.
     else if (plan) comeToBat(actor, member, { plan, start, deadline, waits: runsOut });
@@ -868,7 +873,7 @@ export const assemble = (
         near: roams(member) ? CLOSE_ENOUGH : undefined,
         lane: still.slice(0, -1),
       };
-      bring(actor, member, { ...errand, start });
+      bring(actor, member, { ...errand, start: getsUp ? Math.max(start, actor.idleFrom) : start });
       // In from the field, the next hitter lets the first one go by, rather than get to the circle
       // at the same time. Out of the dugout they come in file.
       const first =

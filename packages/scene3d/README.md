@@ -59,7 +59,7 @@ asset without depending on the current directory or repository layout.
 
 `setPlayed(halves)` tells the ballpark how much of the game had been played at the moment on screen, in half innings, with each out as a third of one. A sunset game gets darker with it: the lamps warm up in the second inning, the sun is gone by the fifth, and from the bottom of the seventh it is a night game. Day and night games ignore it. The light depends on that number alone, so a replay or a reopened game has the light of its moment.
 
-`ballpark/practiceGear.ts` makes the batting cage and the pitcher's screen, which only practice shows.
+`ballpark/practiceGear.ts` makes the batting cage, the pitcher's screen and the basket of balls (`field/ballBasket.ts` says where it stands), which only practice shows. Whoever draws practice says with `fill` where the balls are.
 
 An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`.
 
@@ -94,8 +94,18 @@ Selected facial hair is layered over every face, including those photographed wi
 - `scalpMap.ts` keeps strands on the outside of the head.
 - `hair.ts` grows what stands off the skin as single strands over a solid layer. `hairRoots.ts` spreads the roots over the skin and keeps hair under the hat, `beard.ts` and `longHair.ts` do the rest. The number of strands depends on the distance and the quality; fewer strands are wider. `hairdresser.ts` packs them in small numbers, 36 bytes a corner and 68 in a beard, because phones run out of memory. A beard carries its own few face shapes for the same reason.
 - `hairMaterial.ts` draws a strand as a ribbon that always turns to the camera, with the light of Kajiya and Kay (1989). Nothing is cut out of pictures, so the picture's own antialiasing smooths every strand, and `movesByItself` keeps the alpha it needs.
-- `hairSwing.ts` moves long hair and long beards: a few chains of extra bones that hang from the head, with gravity, air and rubbing. `hairFall.ts` is the shape of the head and neck they lie on. `shirt.ts` feels the wearer's own jersey and collar in about a hundred places, which move with the body, so hair lies on the back of somebody who crouches. Call `character.swing({ time, pace })` after the pose and the place are set. It says whether the hair still moves, so a picture that is only drawn on a change (`UniformScene`) can stop. A jump in time starts afresh. We compared it with ropes in Rapier: those are quicker, but they would need shapes for the head and shirt of everybody, and the whole library in this package. For somebody far away, call `character.hangHair` instead, which lets the hair down and costs next to nothing; the broadcast does that beyond 24 metres (`HAIR_WITHIN`). Pass `gradually` when it swings again in full view, so that it goes on from there without a jump.
+- `hairSwing.ts` hangs long hair and long beards on a few chains of extra bones, and says when they start anew. `src/physics/` moves them, see [Physics](#physics). Until Rapier is here, or if it breaks, `hairSwing.ts` moves them by simpler rules of its own. `hairFall.ts` is the shape of the head and neck they lie on. `shirt.ts` feels the wearer's own jersey and collar in about a hundred places, which move with the body, so hair lies on the back of somebody who crouches. Call `character.swing({ time, pace })` for everybody after their pose and place are set, then `library.moveHair(time)` once. One of the two says whether hair still moves, so a picture that is only drawn on a change (`UniformScene`) can stop. A jump in time starts afresh. For somebody far away, call `character.hangHair` instead, which lets the hair down and costs next to nothing; the broadcast does that beyond 24 metres (`HAIR_WITHIN`). Pass `gradually` when it swings again in full view, so that it goes on from there without a jump.
 - `growing.ts` spreads the work for a close look over many pictures. Call `library.tend(milliseconds)` for every picture, or `library.tend(Infinity)` for a still one; until everything has grown, the simpler hair for further away is shown.
+
+## Physics
+
+`src/physics/` is the physics of the picture, in [Rapier](https://rapier.rs), the same copy that the game's engine loads. It only reads what the game shows and never changes a play. `rapier.ts` has what its worlds agree on (gravity, steps, air, who meets whom), and `loadRapier.ts` is the only place that fetches it. It starts it through `loadPhysics` of `@gumlark/blipit-physics`, like the engine, because a second start would replace the first under the worlds in it. Everything else gets `rapier` handed in.
+
+- `picturePhysics.ts` keeps one world for everybody who is close enough. `library.moveHair` takes at most four steps for a picture. Whoever comes into view starts by the simpler rules, and settles in a small world of their own before joining, one person a picture, so that a camera cut stays quick. The world moves by the time since its own last picture: somebody who was out of view for longer joins with their hair as it hung, and doesn't speed up everybody else's. It measures what a link of hair costs on this device: if everybody together would take more than 3 ms a picture, the last ones keep to the simpler rules (`BUDGET`), and get another try some seconds after everybody has left. A second camera at the same moment gets a second world for whomever the first one didn't show. If Rapier ever breaks, the worlds are thrown away and hair goes on without it.
+- `hairBodies.ts` puts one head's hair into any world: stiff links from the head down, on ball joints with springs that hold the cut and limits that keep it from folding up. Head and shirt are bodies that go where the pose says. A new kind of hair needs `sags` and `lifts` in its `Sway`.
+- `library.setWind(weather)` blows it the way the flags fly, in gusts that depend on the game's time alone, so a replay shows the same ones.
+
+A world lives in WebAssembly's memory, which nobody clears up: whatever makes one has to `free` it. `picturePhysics.test.ts` counts them.
 
 ## Where the models come from
 
@@ -129,6 +139,8 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 `ActorTrack.firstBaseTouch` marks the covering pitcher’s plant in seconds. The running stride aims at the bag during that journey only.
 
+`MotionParams.form` shapes `pitch_windup` and `pitch_stretch` for one pitcher (`PitchingForm` in `src/motion/types.ts`). A sidearmer stands up straight as he throws and somebody over the top leans away from his arm, so `slot` mostly moves the trunk. The markers stay where they are, whatever the form.
+
 `ActorTrack.kneeThrows` carries release times in seconds. The sampler lowers the hips, plants the opposite foot and moves the hands with the torso. This keeps the release in the throwing hand when a replay seeks to the middle of the throw.
 
 ## The grounds crew
@@ -136,6 +148,10 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 - `timeline/groundsCrew.ts` says in which breaks a park's crew comes out. It depends on the home team's id and nothing else, so a park keeps its routine from game to game.
 - `field/groundCare.ts` has the lanes they drag and `GroundCare`, which is everything the dirt needs to know: how marked it is, how far each mat has come, how wet it is and how much of the chalk on the infield is laid: the foul lines and the runner's lane from a distance outward, and so many metres round each batter's box. `ballpark.tendGround(care)` hands it to the shader in `ballpark/groundShader.ts`. Darken wet dirt there and take the larger of two sources of water, so that rain and a hose don't add up.
 - An actor with the role `crew_N` and an `equipment.tool` (`mat`, `hose`, `cart` or `stencil`) gets its gear from `renderer/scene/CrewGear.ts`, made in code. A mat follows the path of whoever pulls it (`draggedBehind` in `timeline/sampling.ts`), folded on the grass and spread on the dirt. A stencil goes round in front of whoever carries it before it is laid down, so that it never passes through them; its slot runs exactly where the shader draws the line (`BATTERS_BOX` and `boxOutline` in `field/groundCare.ts`). `timeline/boxChalk.ts` says how far round somebody has come.
+
+## Dust and chalk
+
+Both come from the play. `puffsBetween` (`renderer/scene/dust.ts`) finds who slides, where the ball hops and which steps land on a foul line; `surfaceAt` (`renderer/ballpark/surface.ts`) knows what the field is made of there. Change it together with `groundShader.ts`, which paints the field. `renderer/scene/dustView.ts` draws all of it in one call, or in none while the air is clear. Clouds between the camera and the ball thin out.
 
 ## Tests
 

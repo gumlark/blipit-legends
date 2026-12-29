@@ -14,6 +14,7 @@ import {
 import { REST_HANDS } from "../../motion/skeleton";
 import skeletonRest from "../../motion/skeletonRest.json";
 import type { SolvedPose } from "../../motion/types";
+import type { PicturePhysics } from "../../physics/picturePhysics";
 import { shadowPlayer } from "../scene/contactSources";
 import type { Character, CharacterSpec, QualityLevel } from "../types";
 import { assemble, liningOf } from "./assemble";
@@ -113,12 +114,14 @@ export const createCharacter = (
     team,
     painted,
     barber,
+    physics,
   }: {
     spec: CharacterSpec;
     identity: Identity;
     team: TeamMark | null;
     painted: PaintedFaces;
     barber: Barber;
+    physics: PicturePhysics;
   },
   quality: QualityLevel,
 ): Character => {
@@ -192,7 +195,7 @@ export const createCharacter = (
     const worn = (["beard", "hair"] as const).flatMap((kind) => {
       const piece = grown[kind];
       if (!piece) return [];
-      const swing = (swings[kind] ??= new HairSwing(piece.chains, rig.skeleton, object, piece.chains && shirt())); // prettier-ignore
+      const swing = (swings[kind] ??= new HairSwing(piece.chains, rig.skeleton, object, piece.chains && shirt(), physics)); // prettier-ignore
       const look = (kind === "beard" && beardLook?.material) || hairMaterial();
       const mesh = wear(piece.geometry, look, swing.skeleton);
       // Single hairs would only cast stripes on each other.

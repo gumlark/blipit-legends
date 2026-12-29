@@ -79,8 +79,11 @@ export const workBefore = (
     : { kind, since: Math.min(SETS_OFF, latest), half: halfOf(inning, atBat) };
 };
 
-/** Seconds sooner or later that may be easier, when a coach is on the same way just then. */
-const OR_THEN = [0, 0.8, -0.8, 1.6, -1.6];
+/**
+ * Seconds sooner or later that may be easier, when a coach is on the same way just then. The last
+ * ones are for breaks in which somebody is in the way whenever they set off.
+ */
+const OR_THEN = [0, 0.8, -0.8, 1.6, -1.6, 2.4, 3.2, 0.4, -0.4, 1.2, -1.2];
 /** Trouble at which a way round everybody is good enough. */
 const EASY = 330;
 

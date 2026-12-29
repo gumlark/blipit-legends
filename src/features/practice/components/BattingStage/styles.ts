@@ -303,8 +303,10 @@ export const Paused = styled.div`
   touch-action: pan-y;
   background: ${({ theme }) => theme.colors.overlayMedDark};
   font: 700 ${({ theme }) => theme.fontSizes.h1} ${({ theme }) => theme.fonts.heading};
+  text-align: center;
 
   small {
+    display: block;
     font: ${({ theme }) => theme.fontSizes.base} ${({ theme }) => theme.fonts.sans};
   }
 `;
