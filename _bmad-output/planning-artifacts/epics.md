@@ -589,45 +589,45 @@ From the ranked list of five researchers, 2026-12-29. A player's hair seems to b
 
 ### Story 13.39: Players sit in the park's light
 
-From the ranked list of five researchers, 2026-12-29. Three.js's new renderer brings live bounced light, steadier edges and natural blur ready-made (13.39 to 13.41). Together they are the trial that shows what it can give. If the owner chooses against that renderer in 15.13, look at each again.
+From the ranked list of five researchers, 2026-12-29. Three.js's new renderer brings live bounced light, steadier edges and natural blur ready-made (13.39 to 13.41). Together they are the trial in 15.13, which shows what it can give.
 
 - **Done when:** Light bounces live between the ground, the stands and moving players, on strong computers only, without visible noise. It is switched off by itself where it costs too much. Matched pictures and frame times show the difference from 13.32.
-- **Waits for:** the choice of renderer in 15.13, and 13.40 against the noise.
+- **Order:** Second of the trial, after 13.40, which takes away its noise. **Owner:** Build and compare WebGPU renderers.
 
 ### Story 13.40: Nets, rails and pinstripes don't flicker
 
 From the ranked list of five researchers, 2026-12-29.
 
 - **Done when:** Thin things stay steady while the camera moves: the net, seats, rails, pinstripes and the foul lines. A camera cut starts clean. There is no ghost behind the ball, a bat or a running player.
-- **Waits for:** the choice of renderer in 15.13. First of the trial.
+- **Order:** First of the trial, once the review fixes in #633 are in. **Owner:** Build and compare WebGPU renderers.
 
 ### Story 13.41: Fast bats and arms blur naturally
 
 From the ranked list of five researchers, 2026-12-29. Today only the park streaks when the camera moves fast.
 
 - **Done when:** A swing, a pitcher's arm and a thrown ball blur as on television, in slow motion less. The ball stays easy to follow, contact stays visible, and "Reduce motion" turns it off.
-- **Waits for:** 13.40.
+- **Order:** Last of the trial, after 13.40 and 13.39. **Owner:** Build and compare WebGPU renderers.
 
 ### Story 13.42: Richer shade under feet, gloves and brims
 
 From the ranked list of five researchers, 2026-12-29. The new renderer's own shade in place of ours (13.28).
 
 - **Done when:** Brims, gloves, collars and shoes have finer shade than after 13.28, without dark edges around players. If matched pictures show no clear difference, it isn't built.
-- **Waits for:** 13.28 and the choice of renderer in 15.13.
+- **Waits for:** 13.28 and a passed trial (15.13).
 
 ### Story 13.43: Beams of light through haze and dust
 
 From the ranked list of five researchers, 2026-12-29.
 
 - **Done when:** Light shines through the haze of 13.37 and the dust of 13.31, on High and Ultra. The ball stays easy to see.
-- **Waits for:** 13.31, 13.37 and the choice of renderer in 15.13.
+- **Waits for:** 13.31, 13.37 and a passed trial (15.13).
 
 ### Story 13.44: A sharper picture at the same cost
 
 From the ranked list of five researchers, 2026-12-29.
 
-- **Done when:** The game draws fewer pixels and builds a sharp picture from several frames, on phones and 4K screens. Text and the score stay crisp, the ball has no ghost, and frame times get shorter, measured on both.
-- **Waits for:** 13.40, whose data it shares.
+- **Done when:** The game draws fewer pixels and builds a sharp picture from several frames, on 4K screens, and on phones if they ever get this renderer. Text and the score stay crisp, the ball has no ghost, and frame times get shorter, measured.
+- **Waits for:** 13.40, whose data it shares, and a passed trial (15.13).
 
 ### Story 13.45: Cloth that is really simulated
 
@@ -980,10 +980,15 @@ The owner asked for a look at Wasm threads, also with several games in other tab
 
 ### Story 15.13: Compare WebGPU renderers with today's
 
-Two trials draw the same game: Three.js with WebGPU ([#633](https://github.com/gumlark/blipit-legends/pull/633)) and Kiss3d in Rust ([#635](https://github.com/gumlark/blipit-legends/pull/635)). Both build on [#630](https://github.com/gumlark/blipit-legends/pull/630). The game keeps using WebGL 2.
+The owner chose on 2026-12-29: "Three.js only, then test". Three.js with WebGPU ([#633](https://github.com/gumlark/blipit-legends/pull/633), on [#630](https://github.com/gumlark/blipit-legends/pull/630)) goes on. Kiss3d in Rust ([#635](https://github.com/gumlark/blipit-legends/pull/635)) stops, and its branch stays. The question is whether the new renderer gives a clearly better picture than today's on a good computer. Phones keep today's renderer, and WebGL 2 stays as the fallback.
 
-- **Done when:** A matched comparison of one whole game on the owner's PC gives frame times, picture, load time and size for all three, with a lost graphics device tried for real. An Android phone and an iPhone play a stretch of the same game with today's picture and each trial, or the report says which of them can't run it. WebGL 2 stays as the fallback. The owner picks from the results, and the comparison code goes away.
-- **Order (the owner, 2026-12-29):** The faults that the independent review found come first: a black stadium after a failed shader, a freeze for good, and recovery after a lost device. They hardly need the graphics card. After they pass a review, the trials get one fixed slot on the PC for full games, and then one is chosen or both stop. Separately, the thread "Choose one WebGPU renderer" looks into whether two trials are worth keeping at all.
+- **First:** The faults that the independent review found in #633 are fixed and reviewed: a black stadium after a failed shader, a freeze for good, and recovery after a lost device.
+- **Then:** The trial, in this order: steady edges (13.40), bounced light (13.39), natural blur (13.41). TV on High and Ultra.
+- **Comparison:** Moving clips of the same game and the same moments, without labels and in mixed order: the pitching camera, a batter close up with a full swing, a slide or a play at first, a pan over the crowd, and a night shot. They are compared with `master` as it is that day, so better pictures made without WebGPU count for today's renderer.
+- **Passes when, all of these:** The owner clearly prefers the new picture without knowing which is which. It runs at 60 frames a second or better on the owner's PC at Ultra through a whole game, with processor and graphics times measured. Nothing stalls for more than 100 ms during play, no ghosting is noticeable, and the fallback works.
+- **Stops when:** It still fails after one build and one round of fixes. Then the work goes into today's picture.
+- **Done when:** The trial has passed or stopped, the owner has seen the result, and the comparison code is gone.
+- **Owner:** Build and compare WebGPU renderers. Jim's recordings come first on the graphics card.
 
 ### Story 15.14: A better picture on iPhones that can carry it
 
@@ -2370,7 +2375,7 @@ P1 covers production trust, usability, investigations and regression evidence. A
 ### Story 25.5: Measure and protect the first visible TV frame
 
 - **Owner:** Broadcast playback lead
-- **Dependencies:** Extend 15.1 and feed timings to 15.6. Start on shipped WebGL 2. Share the [measurement protocol](first-run-qa.md#first-visible-tv-frame) with #633 and #635.
+- **Dependencies:** Extend 15.1 and feed timings to 15.6. Start on shipped WebGL 2. Share the [measurement protocol](first-run-qa.md#first-visible-tv-frame) with #633.
 - **Done when:** Account for the interval between starting TV and seeing real game pixels. Reproduce or document the limits of the reported wait. Keep useful progress or a usable fallback visible until the first live picture, including during retry. Explain delays without exposing the play's result. Any prewarming needs measured benefit and must preserve Radio's startup, downloads and memory budget.
 - **Tests:** Extend broadcast-watch.spec.ts and broadcast-offline.spec.ts with a delayed first draw, a failed load and return to TV. Attach cold and warm measurements and a timed strip of frames. Check the first visible frame separately from the first pitch. Re-run on each eligible renderer using that team's build.
 - **Classic too:** Measured on 2026-12-29 on `18ceaddd9`, one run each, Chromium as a Pixel 7: from leaving the setup page to the score took 1.8 s, 8.6 s with the processor slowed 6 times, and 16.3 s at 12 times. Find out what takes the time, and add a measurement that shows when it grows. The browser tests now wait up to 20 s ([#649](https://github.com/gumlark/blipit-legends/pull/649)), so they no longer show it.
@@ -2510,14 +2515,14 @@ See [the Baker and umpire frame in the staging screenshot index](league-and-stag
 See [the neckline close-up in the staging screenshot index](league-and-staging-qa.md#staging-screenshot-index).
 
 - **Owner:** Character art and rigging lead
-- **Dependencies:** Share the 25.20 pose sample with the #633 and #635 renderer leads. Start on the current WebGL 2 path.
+- **Dependencies:** Share the 25.20 pose sample with the #633 renderer lead. Start on the current WebGL 2 path.
 - **Done when:** Isolate collar, jersey, undershirt and skin across a whole movement. Separate geometric intrusion, seam gaps, depth or light artifacts and the shirt outline. Assign the fix at the first layer where the defect appears.
 - **Tests:** Compare front, side and rear views before and throughout a bat lift, stance, swing and return. Test both hands, builds, uniform colors and detail changes. Inspect silhouette and seam clearance with neutral lighting, then compare matched frames on each supported renderer.
 
 ### Story 25.25: Explain the picture settings and actual resolution
 
 - **Owner:** Display settings lead
-- **Dependencies:** Use #637 for guidance and #638 for controls and tests. Share the sizing contract with #633 and #635.
+- **Dependencies:** Use #637 for guidance and #638 for controls and tests. Share the sizing contract with #633.
 - **Done when:** Distinguish effects and detail from 3D render scale. Say that 100% uses the selected preset’s starting size, which can differ from native pixels. Show actual drawing width and height and flag automatic reductions and safe limits. Explain how lowering scale trades sharpness for smoother motion.
 - **Tests:** Verify real drawing dimensions at each scale with zoom, DPR changes, resize, pause, fullscreen and automatic reductions. Test accessible labels without live chatter. Confirm game timing, audio, readable detail and input on a desktop and lower-end phone before sign-off.
 

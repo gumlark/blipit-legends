@@ -474,33 +474,33 @@ development_status:
 
   13-39-players-sit-in-the-parks-light:
     status: backlog
-    priority: P3
-    description: "Story 13.39: LATER. Waits for the choice of renderer in 15.13, then for 13.40"
+    priority: P2
+    description: "Story 13.39: Second of the WebGPU trial, after 13.40"
 
   13-40-nets-rails-and-pinstripes-dont-flicker:
     status: backlog
-    priority: P3
-    description: "Story 13.40: LATER. Waits for the choice of renderer in 15.13"
+    priority: P2
+    description: "Story 13.40: First of the WebGPU trial, once the review fixes in 633 are in"
 
   13-41-fast-bats-and-arms-blur-naturally:
     status: backlog
-    priority: P3
-    description: "Story 13.41: LATER. After 13.40"
+    priority: P2
+    description: "Story 13.41: Last of the WebGPU trial, after 13.39"
 
   13-42-richer-shade-under-feet-gloves-and-brims:
     status: backlog
     priority: P3
-    description: "Story 13.42: LATER. Waits for 13.28 and the choice of renderer in 15.13"
+    description: "Story 13.42: LATER. Waits for 13.28 and a passed trial (15.13)"
 
   13-43-beams-of-light-through-haze-and-dust:
     status: backlog
     priority: P3
-    description: "Story 13.43: LATER. Waits for 13.31, 13.37 and the choice of renderer in 15.13"
+    description: "Story 13.43: LATER. Waits for 13.31, 13.37 and a passed trial (15.13)"
 
   13-44-a-sharper-picture-at-the-same-cost:
     status: backlog
     priority: P3
-    description: "Story 13.44: LATER. After 13.40"
+    description: "Story 13.44: LATER. After 13.40 and a passed trial (15.13)"
 
   13-45-cloth-that-is-really-simulated:
     status: backlog
@@ -734,7 +734,7 @@ development_status:
   15-13-compare-webgpu-renderers-with-todays:
     status: in-progress
     priority: P2
-    description: "Story 15.13: PRs 630, 633 and 635, drafts. Both renderers play a real game's first minute. Left: full games, device loss, measurements and an independent review. No previews until both pass"
+    description: "Story 15.13: The owner chose Three.js only (633) on 2026-12-29, Kiss3d (635) stops. First the review fixes, then the trial of 13.40, 13.39 and 13.41"
 
   15-14-a-better-picture-on-iphones-that-can-carry-it:
     status: in-progress
