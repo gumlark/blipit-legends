@@ -3,13 +3,66 @@
  */
 import { expect, type Locator, test } from "@playwright/test";
 
-import { openNewTeam, pressSave, resetAppState } from "../utils/helpers";
+import {
+  editTeam,
+  openNewTeam,
+  openWholeNewTeam,
+  pressSave,
+  resetAppState,
+  saveTeam,
+} from "../utils/helpers";
 
 /** The drawing itself. The numbers of its clip paths count up with every drawing. */
 const drawingIn = async (logo: Locator) =>
   (await logo.getAttribute("src"))?.replace(/mascot-clip-\d+/g, "mascot-clip");
 
 test.describe("Team colors", () => {
+  test("a saved team's new name and primary color reach the header, tile and editor", async ({
+    page,
+  }) => {
+    await resetAppState(page);
+    await openWholeNewTeam(page, "QA Comets");
+    await page.getByTestId("custom-team-city-input").fill("Testville");
+    const title = page.getByTestId("team-editor-title");
+    const look = page.getByTestId("team-step-look");
+    const main = page.getByTestId("ct-color-main");
+    const blue = main.getByRole("radio", { name: "Blue", exact: true });
+    const red = main.getByRole("radio", { name: "Red", exact: true });
+    await look.click();
+    await blue.check();
+    await saveTeam(page);
+
+    const teams = page.getByTestId("custom-team-list-item");
+    const comets = teams.filter({ hasText: "Testville QA Comets" });
+    const blueLogo = await drawingIn(comets.getByTestId("team-logo").locator("img"));
+    expect(blueLogo).toContain("svg");
+    await editTeam(page, "QA Comets");
+    await expect(title).toHaveText("Testville QA Comets");
+    await page.getByTestId("team-step-name").click();
+    await page.getByTestId("custom-team-name-input").fill("QA Meteors");
+    await expect(title).toHaveText("Testville QA Meteors");
+    await look.click();
+    await expect(blue).toBeChecked();
+    await red.check();
+    await expect(red).toBeChecked();
+    await page.getByTestId("look-tab-mascot").click();
+    const preview = page.getByTestId("team-logo-section").getByTestId("team-logo");
+    const redLogo = await drawingIn(preview.locator("img"));
+    expect(redLogo).toContain("svg");
+    expect(redLogo).not.toBe(blueLogo);
+    await saveTeam(page);
+    await page.reload();
+
+    const meteors = teams.filter({ hasText: "Testville QA Meteors" });
+    const savedLogo = meteors.getByTestId("team-logo").locator("img");
+    await expect.poll(() => drawingIn(savedLogo)).toBe(redLogo);
+    await expect(comets).toHaveCount(0);
+    await editTeam(page, "QA Meteors");
+    await expect(title).toHaveText("Testville QA Meteors");
+    await look.click();
+    await expect(red).toBeChecked();
+  });
+
   test("picked colors, mascot, jersey and plain caps are saved and survive a reload", async ({
     page,
   }) => {
