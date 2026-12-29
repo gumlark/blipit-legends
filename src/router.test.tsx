@@ -1,8 +1,8 @@
 import * as React from "react";
 
 import { theme } from "@shared/theme";
-import { render, screen, waitFor } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryRouter, matchRoutes, RouterProvider } from "react-router";
 import { ThemeProvider } from "styled-components";
 import { describe, expect, it, vi } from "vitest";
 
@@ -60,6 +60,58 @@ describe("router", () => {
     // The router object exposes its internal route tree via `routes`
     expect(Array.isArray(router.routes)).toBe(true);
     expect(router.routes.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["/game", "game"],
+    ["/game/", "game"],
+    ["/game/league/sg_1", "game/league/:seasonGameId"],
+    ["/game/league/sg_1/", "game/league/:seasonGameId"],
+    ["/games/missing", "*"],
+  ])("keeps the existing route for %s", (address, path) => {
+    expect(matchRoutes(router.routes, address)?.at(-1)?.route.path).toBe(path);
+  });
+
+  it.each(["/game/league", "/game/league/", "/game/old", "/game/league/sg_1/extra"])(
+    "keeps %s open with recovery choices on a direct visit",
+    async (address) => {
+      const memory = createMemoryRouter(router.routes, { initialEntries: [address] });
+      renderWithTheme(<RouterProvider router={memory} />);
+
+      const title = await screen.findByRole("heading", { level: 1, name: "Game not found" });
+      await waitFor(() => expect(title).toHaveFocus());
+      expect(title).toHaveAccessibleDescription(/device where you started/);
+      expect(memory.state.location.pathname).toBe(address);
+      expect(screen.getByRole("link", { name: "Go to Leagues" })).toHaveAttribute(
+        "href",
+        "/leagues",
+      );
+      expect(screen.getByRole("link", { name: "Open saved games" })).toHaveAttribute(
+        "href",
+        "/saves",
+      );
+      expect(screen.getByRole("link", { name: "Start a new game" })).toHaveAttribute(
+        "href",
+        "/exhibition/new",
+      );
+    },
+  );
+
+  it("returns to the same missing link with Back and restores heading focus", async () => {
+    const address = "/game/league/?day=3";
+    const memory = createMemoryRouter(router.routes, { initialEntries: [address] });
+    renderWithTheme(<RouterProvider router={memory} />);
+
+    fireEvent.click(await screen.findByRole("link", { name: "Open saved games" }));
+    expect(await screen.findByTestId("app-loading-fallback")).toBeInTheDocument();
+    expect(memory.state.location.pathname).toBe("/saves");
+    await act(async () => {
+      await memory.navigate(-1);
+    });
+
+    expect(memory.state.location.pathname + memory.state.location.search).toBe(address);
+    const title = await screen.findByRole("heading", { name: "Game not found" });
+    await waitFor(() => expect(title).toHaveFocus());
   });
 
   it("provides a visible fallback for lazy page routes", async () => {
