@@ -462,9 +462,8 @@ development_status:
     description: "Story 13.37: After 13.25"
 
   13-38-hair-that-looks-like-hair-and-moves:
-    status: review
-    priority: P2
-    description: "Story 13.38: Asked for by the owner on 2026-12-29. PR 668, reviewed at 27890dc04: approved. All 30 heads are closed"
+    status: done
+    description: "Story 13.38: Merged with PR 668 on 2026-12-29, released with 3.6.0"
 
   13-39-players-sit-in-the-parks-light:
     status: backlog
@@ -1399,12 +1398,11 @@ development_status:
 
   21-19-choose-a-players-face-beard-and-features:
     status: done
-    description: "Story 21.19: Merged with PR 672 on 2026-12-29. First part of 23.15. Before a release: the hole in one head, fixed in PR 668"
+    description: "Story 21.19: Merged with PR 672 on 2026-12-29. First part of 23.15. The hole in one head was fixed with PR 668"
 
   21-26-new-hair-and-beards-for-everyone-once:
-    status: review
-    priority: P2
-    description: "Story 21.26: Asked for by the owner on 2026-12-29, for the next version. PR 668 at 7fbf5cc42, on top of 13.38, waits for a review by the leagues thread"
+    status: done
+    description: "Story 21.26: Merged with PR 668 on 2026-12-29, released with 3.6.0"
 
   21-20-gear-on-the-face-and-arms:
     status: backlog
@@ -1560,7 +1558,7 @@ development_status:
   22-27-see-when-3d-fails-and-where-people-leave:
     status: review
     priority: P2
-    description: "Story 22.27: Most of it merged with PR 672 on 2026-12-29. Exact reasons for failed downloads are in cdfe1b6dd, reviewed. Left: a look at real reports after the release"
+    description: "Story 22.27: Most of it merged with PR 672 on 2026-12-29. Exact reasons for failed downloads are in 3.6.0. Left: a look at real reports after the release"
 
   22-28-keep-reports-made-offline-and-send-them-later:
     status: backlog

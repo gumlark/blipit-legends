@@ -922,7 +922,7 @@ The owner wants less repetition and more banter. Eleven other takes by Jim and t
 
 ### Story 14.30: Classic reads plays only with voices on the device
 
-In Classic, the browser may read a line with an online voice, which sends the words to the company behind it. BlipIt's hockey game uses only voices that are on the device.
+In Classic, the browser may read a line with an online voice, which sends the words to the company behind it. Another of the studio's games uses only voices that are on the device.
 
 - **The owner decides first:** a device without a voice of its own would then stay silent for lines that aren't recorded.
 - **Done when:** Only voices with `localService` are used, in Classic and in 3D, and the captions still show every line. Tell the studio when it is live.
