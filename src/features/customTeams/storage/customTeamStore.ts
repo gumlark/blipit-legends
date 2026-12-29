@@ -37,7 +37,6 @@ import {
   buildRoster,
   requireNonEmpty,
   requireTeamColors,
-  ROSTER_SCHEMA_VERSION,
   sanitizeAbbreviation,
 } from "./customTeamSanitizers";
 import { CustomTeamLockedError } from "./errors";
@@ -324,6 +323,11 @@ function buildStore(getDbFn: GetDb) {
       return (await getLockedTeamIds(await getDbFn())).has(id);
     },
 
+    /** The teams that are in a season now. */
+    async listLockedTeamIds(): Promise<Set<string>> {
+      return getLockedTeamIds(await getDbFn());
+    },
+
     /** The saved looks of these players, by player id, whatever team they are on now. */
     async listPlayerLooks(ids: readonly string[]): Promise<Record<string, PlayerLook>> {
       const db = await getDbFn();
@@ -429,7 +433,7 @@ function buildStore(getDbFn: GetDb) {
       const result = importCustomTeamsParser(json, existing, undefined, options);
       if (!result.requiresDuplicateConfirmation) {
         for (const team of result.teams) {
-          await orchestrateTeamImport(db, team, ROSTER_SCHEMA_VERSION);
+          await orchestrateTeamImport(db, team);
         }
       }
       return result;

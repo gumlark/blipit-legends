@@ -3,6 +3,7 @@ import * as React from "react";
 import { SrOnly } from "@blipit/broadcast/components/shared.styles";
 import { rosterSize } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import { useLockedTeams } from "@feat/customTeams/hooks/useLockedTeams";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { fillTeam } from "@feat/customTeams/storage/fillTeam";
@@ -59,6 +60,7 @@ type Props = {
 
 const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGame }) => {
   const { teams, loading, deleteTeam, refresh } = useCustomTeams();
+  const lockedIds = useLockedTeams(teams);
   const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
@@ -107,6 +109,8 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       // Clear this so a later deletion can announce the name again.
       if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
+      // Its season began in another tab, so the card has no lock yet.
+      if (err instanceof CustomTeamLockedError) refresh();
       setDeleteError({
         teamId: id,
         message:
@@ -135,6 +139,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       document.getElementById(editButtonId(id))?.focus();
       refresh();
     } catch (err) {
+      if (err instanceof CustomTeamLockedError) refresh();
       const message =
         err instanceof CustomTeamLockedError
           ? err.message
@@ -343,6 +348,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             <TeamListItem
               key={team.id}
               team={team}
+              isLocked={lockedIds?.has(team.id)}
               onCareerStats={navigateToTeamCareerStats}
               onEdit={(id) => navigate(`/teams/${id}/edit`)}
               deleteError={deleteError?.teamId === team.id ? deleteError.message : undefined}
