@@ -16,6 +16,8 @@ export const ONCE_A_BATTER = "person";
 export const AFTER_WALK = "afterWalk";
 /** The steal was looked at and not worth asking about. Holds until something about it changes. */
 export const NO_STEAL = "noSteal";
+/** A person was asked about a pinch hitter; once in a half inning is enough. */
+export const ASKED_FOR_BAT = "half:pinchHitter";
 /** No pitch yet in this half inning. */
 export const FRESH_HALF = "half:fresh";
 export const markOf = (kind: AskKind): string => (kind === "shift" ? "half:shift" : kind);
@@ -28,5 +30,6 @@ export const unmark = (game: Game, ...marks: string[]): void => {
 export const withdraw = (game: Game): void => {
   if (!game.open) return;
   unmark(game, markOf(game.open.kind));
+  if (game.open.kind === "pinchHitter") unmark(game, ASKED_FOR_BAT);
   game.open = null;
 };

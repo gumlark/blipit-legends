@@ -1,6 +1,5 @@
-import type { GameEvent, Setup, Side } from "../contract";
-import { batSide, playerOf } from "../people";
-import { playGame } from "./run";
+import type { Side } from "../contract";
+import type { Running } from "../save";
 
 /**
  * What the managers of the 2026 regular season did, for each team in a game unless a share or an
@@ -10,14 +9,17 @@ import { playGame } from "./run";
  * `low` and `high` are what counts as managing like the majors.
  */
 export const MAJORS_MANAGING = {
-  pinchHitters: { majors: 0.935, low: 0.6, high: 1.1 },
+  pinchHitters: { majors: 0.935, low: 0.7, high: 1.2 },
+  /** Of them, those sent up before the seventh. */
+  earlyPinchHitters: { majors: 0.202, low: 0.12, high: 0.4 },
   pinchRunners: { majors: 0.197, low: 0.1, high: 0.28 },
   stealsOfSecond: { majors: 0.77, low: 0.6, high: 0.95 },
   stealsOfThird: { majors: 0.099, low: 0.04, high: 0.16 },
-  relievers: { majors: 3.29, low: 2.8, high: 3.7 },
-  /** Of the pitchers who start, on average. */
-  starterPitches: { majors: 83.2, low: 78, high: 92 },
-  starterOuts: { majors: 15.2, low: 14.5, high: 18 },
+  /** Of all steals, those with two out. */
+  twoOutSteals: { majors: 0.415, low: 0.33, high: 0.52 },
+  relievers: { majors: 3.29, low: 2.9, high: 3.7 },
+  starterPitches: { majors: 83.2, low: 79, high: 88 },
+  starterOuts: { majors: 15.2, low: 14.5, high: 16.2 },
 } as const;
 
 export type Managing = keyof typeof MAJORS_MANAGING;
@@ -25,100 +27,87 @@ export type Managing = keyof typeof MAJORS_MANAGING;
 /** Counts what managers did, by the moment they did it in. */
 export class ManagingTally {
   teams = 0;
+  /** How often each thing happened, such as "bat, inning 6" for pinch hitters in the sixth. */
   readonly counts: Record<string, number> = {};
-  private readonly sums = { starterPitches: 0, starterOuts: 0 };
+  private readonly starters = { pitches: 0, outs: 0 };
 
-  private add(...names: string[]): void {
+  private count(...names: string[]): void {
     for (const name of names) this.counts[name] = (this.counts[name] ?? 0) + 1;
   }
 
-  play(setup: Setup): void {
-    const { closed, book } = playGame(setup);
+  /** `closed` are the half innings of one whole game, as `playGame` gives them. */
+  add({ closed, book, game: { setup } }: Running): void {
     this.teams += 2;
     book.teams.forEach((team, side) => {
       const { pitches, outs } = team.pitchers[setup.teams[side]!.startingPitcher]!;
-      this.sums.starterPitches += pitches;
-      this.sums.starterOuts += outs;
+      this.starters.pitches += pitches;
+      this.starters.outs += outs;
     });
-    this.see(
-      closed.flatMap((half) => half.events),
-      setup,
-    );
-  }
-
-  see(events: readonly GameEvent[], setup: Setup): void {
-    let [inning, outs, started] = [1, 0, false];
-    let batting: Side = 0;
-    let bases: (string | null)[] = [null, null, null];
     let score: readonly [number, number] = [0, 0];
-    const mound = setup.teams.map((team) => team.startingPitcher);
-    for (const e of events) {
-      const ahead = (side: Side) => score[side] - score[side === 0 ? 1 : 0];
-      const when = `inning ${Math.min(inning, 10)}`;
-      if (e.type === "halfStart") {
-        ({ inning, batting } = e);
-        [outs, started] = [0, false];
-        bases = [null, e.runnerOnSecond, null];
-      } else if (e.type === "playOver") {
-        started = true;
+    let outs = 0;
+    const moment = (inning: number, ahead: number) => [
+      `inning ${Math.min(inning, 10)}`,
+      `lead ${Math.max(-5, Math.min(5, ahead))}`,
+      `${outs} out`,
+    ];
+    for (const { inning, batting, events } of closed) {
+      outs = 0;
+      for (const e of events) {
+        const ahead = (side: Side) => score[side] - score[side === 0 ? 1 : 0];
+        if (e.type === "changed")
+          this.count(e.as, ...moment(inning, ahead(e.side)).map((when) => `${e.as}, ${when}`));
+        if (e.type !== "playOver") continue;
         if (e.steal) {
-          const from = e.steal.to === 2 ? "second" : "third";
-          const margin = Math.max(-5, Math.min(5, ahead(batting)));
-          this.add(`steal of ${from}`, `steal of ${from}, ${outs} out`, `steal, ${when}`);
-          this.add(`steal, lead ${margin}`);
-          if (e.steal.safe) this.add(`safe at ${from}`, `safe at ${from}, ${outs} out`);
+          const what = `steal of ${e.steal.to === 2 ? "second" : "third"}`;
+          this.count(what, ...moment(inning, ahead(batting)).map((when) => `${what}, ${when}`));
+          if (e.steal.safe) this.count(`${what}, safe`);
         }
-        if (e.ruling.batter) this.add("batters");
         ({ outs, score } = e.after);
-        bases = e.after.bases.map((runner) => runner?.id ?? null);
-      } else if (e.type === "changed") {
-        const { as, side } = e;
-        const margin = Math.max(-5, Math.min(5, ahead(side)));
-        this.add(as, `${as}, ${when}`, `${as}, lead ${margin}`, `${as}, ${outs} out`);
-        if (as === "bat") {
-          const [on, off] = [e.in, e.out].map((id) => {
-            const arm = playerOf(setup, side === 0 ? 1 : 0, mound[side === 0 ? 1 : 0]!);
-            return batSide(playerOf(setup, side, id), arm) === arm.throws ? "same" : "opposite";
-          });
-          this.add(`bat, ${off} to ${on}`);
-          this.add(
-            bases[1] || bases[2] ? "bat, scoring position" : bases[0] ? "bat, first" : "bat, empty",
-          );
-          if (mound[side === 0 ? 1 : 0] === setup.teams[side === 0 ? 1 : 0].startingPitcher)
-            this.add("bat, against the starter");
-        }
-        if (as === "pitch") {
-          const first = e.out === setup.teams[side].startingPitcher;
-          this.add(first ? "starter out" : "reliever out");
-          if (started)
-            this.add(first ? "starter out, in the inning" : "reliever out, in the inning");
-          mound[side] = e.in;
-          const ahead3 = ahead(side);
-          if (inning === setup.rules.innings && !started && ahead3 >= 1 && ahead3 <= 3) {
-            const { players, bullpen } = setup.teams[side];
-            const stuff = (id: string) => {
-              const { velocity, control, movement } = players[id]!.ratings;
-              return velocity + control + movement;
-            };
-            this.add("save spots");
-            if (bullpen.every((id) => stuff(id) <= stuff(e.in))) this.add("saves by the closer");
-          }
-        }
-        bases = bases.map((id) => (id === e.out ? e.in : id));
       }
     }
   }
 
   rates(): Record<Managing, number> {
-    const per = (name: string) => (this.counts[name] ?? 0) / this.teams;
+    const sum = (...names: string[]) =>
+      names.reduce((all, name) => all + (this.counts[name] ?? 0), 0);
+    const steals = sum("steal of second", "steal of third");
     return {
-      pinchHitters: per("bat"),
-      pinchRunners: per("run"),
-      stealsOfSecond: per("steal of second"),
-      stealsOfThird: per("steal of third"),
-      relievers: per("pitch"),
-      starterPitches: this.sums.starterPitches / this.teams,
-      starterOuts: this.sums.starterOuts / this.teams,
+      pinchHitters: sum("bat") / this.teams,
+      earlyPinchHitters: sum(...[1, 2, 3, 4, 5, 6].map((i) => `bat, inning ${i}`)) / this.teams,
+      pinchRunners: sum("run") / this.teams,
+      stealsOfSecond: sum("steal of second") / this.teams,
+      stealsOfThird: sum("steal of third") / this.teams,
+      twoOutSteals: sum("steal of second, 2 out", "steal of third, 2 out") / Math.max(1, steals),
+      relievers: sum("pitch") / this.teams,
+      starterPitches: this.starters.pitches / this.teams,
+      starterOuts: this.starters.outs / this.teams,
     };
+  }
+
+  /** The rates that are out of range by more than luck explains, in words. */
+  outOfRange(): string[] {
+    const rates = this.rates();
+    return (Object.keys(MAJORS_MANAGING) as Managing[]).flatMap((name) => {
+      const { low, high } = MAJORS_MANAGING[name];
+      const spread = { starterPitches: 18, starterOuts: 4.5, twoOutSteals: 0.6 };
+      const each = name in spread ? spread[name as keyof typeof spread] : Math.sqrt(high * 1.3);
+      const luck = (3 * each) / Math.sqrt(this.teams);
+      const rate = rates[name];
+      return rate < low - luck || rate > high + luck
+        ? [`${name} ${rate.toFixed(2)}, not ${low} to ${high}`]
+        : [];
+    });
+  }
+
+  table(): string {
+    const rates = this.rates();
+    const rows = (Object.keys(MAJORS_MANAGING) as Managing[]).map(
+      (name) => `| ${name} | ${MAJORS_MANAGING[name].majors} | ${rates[name].toFixed(3)} |`,
+    );
+    return [
+      "| For each team in a game | Majors 2026 | Here |",
+      "| --- | --- | --- |",
+      ...rows,
+    ].join("\n");
   }
 }

@@ -1,5 +1,5 @@
-import { outOfRange, seasonTable, SeasonTally } from "@blipit/engine/testing";
-import { playerLooks } from "@blipit/league";
+import { ManagingTally, outOfRange, seasonTable, SeasonTally } from "@blipit/engine/testing";
+import { managerStyleOf, playerLooks } from "@blipit/league";
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { expect, it } from "vitest";
 
@@ -14,7 +14,7 @@ const leagueTeams = (league: number): TeamWithRoster[] => {
   const teams = generateLeagueTeams({
     ...{ count: 8, theme: "whimsical", parity: "balanced" },
     ...{ masterSeed: `majors-${league}`, autogenSubSeed: "teams" },
-    rosterMinimums: { lineup: 9, bench: 4, startingPitchers: 5, reliefPitchers: 4 },
+    rosterMinimums: { lineup: 9, bench: 4, startingPitchers: 5, reliefPitchers: 8 },
   }) as TeamWithRoster[];
   return teams.map((team) => {
     const { lineup, bench = [], pitchers } = team.roster;
@@ -39,6 +39,7 @@ it(
   "generated leagues play with the numbers of the majors",
   async () => {
     const tally = new SeasonTally();
+    const managing = new ManagingTally();
     let teams = leagueTeams(0);
     for (let g = 0; g < GAMES; g++) {
       if (g % 40 === 0) teams = leagueTeams(g / 40);
@@ -50,13 +51,17 @@ it(
         return { ...team, roster: { ...team.roster, pitchers: [starter, ...pitchers] } };
       });
       const { setup, teams: sheets, pitcherRoles } = customMatchup(away, home);
-      const game = startNewEngineGame(1 + g, { ...setup, teams: sheets, pitcherRoles }).session();
-      tally.play(game.running.game.setup);
+      const game = startNewEngineGame(1 + g, {
+        ...{ ...setup, teams: sheets, pitcherRoles },
+        managers: [managerStyleOf(away.id), managerStyleOf(home.id)],
+      }).session();
+      managing.add(tally.play(game.running.game.setup));
       if (g % 10 === 0) await new Promise((done) => setTimeout(done));
     }
     const league = tally.sum();
-    if (GAMES >= 1000) process.stdout.write(`${seasonTable({ league })}\n`);
+    if (GAMES >= 1000) process.stdout.write(`${seasonTable({ league })}\n\n${managing.table()}\n`);
     expect(outOfRange(league, GAMES >= 1000 ? 1 : 3)).toEqual([]);
+    expect(managing.outOfRange()).toEqual([]);
   },
   60_000 + GAMES * 3000,
 );

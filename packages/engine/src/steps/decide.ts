@@ -39,7 +39,16 @@ import { playerOf } from "../people";
 import { awardFirst } from "../referee";
 import { stealChance } from "./forecast";
 import { bringIn, changePitcher } from "./orders";
-import { AFTER_WALK, FRESH_HALF, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
+import {
+  AFTER_WALK,
+  ASKED_FOR_BAT,
+  FRESH_HALF,
+  isHeld,
+  manager,
+  markOf,
+  NO_STEAL,
+  ONCE_A_BATTER,
+} from "./seats";
 import {
   batterId,
   batterNow,
@@ -204,7 +213,7 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const style = styleOf(game, side);
       if (!style)
         return wantsPinchHitterAsked(now) ? { batter, bench: rankBench(bench, pitcher) } : null;
-      if (now.balls + now.strikes > 0) return null;
+      if (now.balls + now.strikes > 0 || (person && now.asked.includes(ASKED_FOR_BAT))) return null;
       // Even a manager who likes his regulars would send someone up now: worth asking a person.
       if (!pinchHitterFor(game, person ? { ...style, bench: -1 } : style)) return null;
       const { innings } = setup.rules;
@@ -336,6 +345,7 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
   }
   asked.push(markOf(kind));
   if (person) {
+    if (kind === "pinchHitter" && styleOf(game, side)) asked.push(ASKED_FOR_BAT);
     const question = {
       id: `q${game.nextEvent}`,
       kind,
