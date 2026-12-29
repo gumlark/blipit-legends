@@ -89,6 +89,13 @@ export const describePinchHitters = (
     teamIdx,
     lineupIdx,
     pitcherHandedness,
+    ...(currentBatterId && {
+      currentBatterName: state.playerOverrides[teamIdx]?.[currentBatterId]?.nickname,
+      currentBatterContactMod:
+        (teamMods[currentBatterId]?.contactMod ?? 0) - currentBatterFatigue.contactPenalty,
+      currentBatterPowerMod:
+        (teamMods[currentBatterId]?.powerMod ?? 0) - currentBatterFatigue.powerPenalty,
+    }),
     currentBatterMatchupDeltaPct,
     currentBatterPlateAppearances: currentBatterPa,
     currentBatterFatigueContactPenalty: currentBatterFatigue.contactPenalty,

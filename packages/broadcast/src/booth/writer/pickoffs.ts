@@ -4,7 +4,7 @@ import type { BoothLine, BoothRequest, Energy } from "../types";
 import type { Booth } from "./context";
 import { asItHappens, color, pbp, PRIORITY, reply } from "./context";
 import { BEHIND_THE_RUN, MOVED_OVER } from "./phrases/advances";
-import { PICKOFF, PICKOFF_COLOR, THROW_OVER } from "./phrases/pickoffs";
+import { LOOSE_RUNS, PICKOFF, PICKOFF_COLOR, QUICK_MOVE, THROW_OVER } from "./phrases/pickoffs";
 import { LAST_OUT } from "./phrases/results";
 import { secondsFor } from "./words";
 
@@ -76,12 +76,6 @@ const advancement = ({ moves }: Ruling): keyof typeof MOVED_OVER | null => {
   return null;
 };
 
-const QUICK_MOVE = {
-  both: "Both move up!",
-  second: "He gets second!",
-  third: "He gets third!",
-} as const;
-
 /** Leave a beat between Walt's sentences, including the two parts of a ruling. */
 const fits = (booth: Microphone, lines: BoothLine[]) =>
   secondsFor(lines) + (lines.length - 1) * 0.14 <= booth.available;
@@ -133,15 +127,15 @@ export const pickoffResult = (booth: Microphone, event: PickoffRuling): BoothLin
   const lines = [...call];
   if (event.runs) {
     const text = event.endsGame
-      ? "The winning run is home!"
+      ? LOOSE_RUNS.winning
       : event.runs === 1
-        ? "A run scores!"
-        : "Two runs are in!";
+        ? LOOSE_RUNS.one
+        : LOOSE_RUNS.two;
     const score = requiredCall(deck, [text], "excited");
     if (!fits(booth, [...lines, ...score])) {
       // An award can bring the man on third home even on the fastest clock.
       if (balk && !event.endsGame && event.runs === 1)
-        return requiredCall(deck, ["Balk, a run scores!"], "excited");
+        return requiredCall(deck, [LOOSE_RUNS.balk], "excited");
       return score;
     }
     lines.push(...score);

@@ -79,8 +79,11 @@ const openSettings = async (page: Page): Promise<Locator> => {
   if (!(await panel.isVisible())) {
     // The controls may fade out again before a slow machine gets to the click.
     await expect(async () => {
+      // A slow click may have opened them all the same, and another would close them.
+      if (await panel.isVisible()) return;
       await page.keyboard.press("Shift");
-      await page.getByRole("button", { name: "Broadcast settings" }).click({ timeout: 2000 });
+      const button = page.getByRole("button", { name: "Broadcast settings", exact: true });
+      await button.click({ timeout: 2000 });
     }).toPass({ timeout: 30_000 });
   }
   await expect(panel).toBeVisible();

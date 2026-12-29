@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -226,9 +226,67 @@ describe("ExhibitionSetupPage", () => {
     expect(screen.getByRole("button", { name: "save limit notice" })).toHaveFocus();
     await user.tab();
     expect(screen.getByTestId("play-ball-button")).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("combobox", { name: "Announcers" })).toHaveFocus();
+    for (const [role, name] of [
+      ["link", "Baseball in five minutes"],
+      ["button", "Dismiss tip"],
+      ["radio", "Day"],
+      ["combobox", "Announcers"],
+    ]) {
+      await user.tab();
+      expect(screen.getByRole(role, { name })).toHaveFocus();
+    }
     expect(mockOnStartGame).not.toHaveBeenCalled();
+  });
+
+  it("starts at Realistic, explains each speed and keeps the choice for the game and next time", async () => {
+    const user = userEvent.setup();
+    const page = renderPage();
+    const speeds = screen.getByRole("radiogroup", { name: "Speed" });
+    const hint = screen.getByTestId("speed-hint");
+    expect(within(speeds).getByRole("radio", { name: "Realistic" })).toBeChecked();
+    const shown = new Set([hint.textContent]);
+    for (const name of ["Brisk", "Fast", "Instant"]) {
+      await user.click(within(speeds).getByRole("radio", { name }));
+      expect(JSON.parse(localStorage.getItem("broadcastSettings")!).pacing).toBe(
+        name.toLowerCase(),
+      );
+      shown.add(hint.textContent);
+    }
+    expect(shown.size).toBe(4);
+    page.unmount();
+    renderPage();
+    expect(screen.getByRole("radio", { name: "Instant" })).toBeChecked();
+  });
+
+  it("shows the speed an older version stored", () => {
+    localStorage.setItem("speed", "150");
+    renderPage();
+    expect(screen.getByRole("radio", { name: "Fast" })).toBeChecked();
+  });
+
+  it("says who makes the decisions, and starts with Watch on every visit", async () => {
+    const user = userEvent.setup();
+    const page = renderPage();
+    const hint = () => screen.getByTestId("role-hint");
+    expect(screen.getByRole("radio", { name: "Watch only" })).toBeChecked();
+    expect(hint()).toHaveTextContent("The computer manages both teams.");
+    await user.click(screen.getByRole("radio", { name: "Away (Away)" }));
+    expect(hint()).toHaveTextContent("The game asks you to decide for Away.");
+    await user.click(screen.getByRole("radio", { name: "Home (Home)" }));
+    expect(hint()).toHaveTextContent("The game asks you to decide for Home.");
+    page.unmount();
+    renderPage();
+    expect(screen.getByRole("radio", { name: "Watch only" })).toBeChecked();
+  });
+
+  it("dismisses the tip about the count for good, and moves on to Play Ball", async () => {
+    const page = renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+    expect(screen.queryByTestId("count-tip")).toBeNull();
+    expect(screen.getByTestId("play-ball-button")).toHaveFocus();
+    page.unmount();
+    renderPage();
+    expect(screen.queryByTestId("count-tip")).toBeNull();
   });
 
   it("renders the exhibition setup page", () => {

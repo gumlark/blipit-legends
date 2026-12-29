@@ -15,10 +15,12 @@ import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
 import { getGameMoment, subscribeToGameMoment } from "@shared/utils/gameMoment";
 import { isGamePath } from "@shared/utils/gamePath";
 import { askToKeepGame } from "@shared/utils/keepGame";
+import { isUpdateWanted, subscribeToUpdateWanted, wantUpdate } from "@shared/utils/updateWanted";
 import { Outlet, useLocation } from "react-router";
 
 import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
 
+import PageChange from "./PageChange";
 import { SrOnly } from "./styles";
 
 /**
@@ -59,6 +61,15 @@ const RootLayout: React.FunctionComponent = () => {
     setNoticeShown(isNoticeOpen);
   }
 
+  // Something on screen needs the new version, so the notice doesn't wait for a break.
+  const isWanted = React.useSyncExternalStore(subscribeToUpdateWanted, isUpdateWanted);
+  React.useEffect(() => {
+    if (!isWanted || !isWaiting) return;
+    wantUpdate(false);
+    setWasAsked(true);
+    openNotice();
+  }, [isWanted, isWaiting, openNotice]);
+
   const handleOpen = React.useCallback(() => {
     setWasAsked(true);
     setTakesFocus(true);
@@ -97,7 +108,10 @@ const RootLayout: React.FunctionComponent = () => {
         {upgradeError && !isContactRoute ? (
           <DataUpgradeFailed error={upgradeError} onUpdate={updateNow} />
         ) : (
-          <Outlet />
+          <>
+            <Outlet />
+            <PageChange />
+          </>
         )}
       </OpenUpdateNotice.Provider>
       {/* Always there, because screen readers only read what changes in it. */}

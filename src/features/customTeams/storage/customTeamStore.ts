@@ -4,12 +4,21 @@ import { appLog } from "@shared/utils/logger";
 import { type BallgameDb, getDb } from "@storage/db";
 import { generateTeamId } from "@storage/generateId";
 import { SANCTIONED_WRITE_CTX, type SanctionedWriteContext } from "@storage/sanctionedWrite";
+import {
+  findStoredDocs,
+  readStoredDocs,
+  removeStoredDoc,
+  withoutMeta,
+  writeStoredDoc,
+} from "@storage/storedDocs";
 import type {
   CreateCustomTeamInput,
   CustomTeamMetadata,
   PlayerLook,
   PlayerRecord,
+  TeamPlayer,
   TeamRecord,
+  TeamRoster,
   TeamWithRoster,
   UpdateCustomTeamInput,
 } from "@storage/types";
@@ -39,7 +48,7 @@ import {
   requireTeamColors,
   sanitizeAbbreviation,
 } from "./customTeamSanitizers";
-import { CustomTeamLockedError } from "./errors";
+import { CustomTeamGoneError, CustomTeamLockedError } from "./errors";
 import { FREE_AGENT_TEAM_ID } from "./schemaV1";
 
 type GetDb = () => Promise<BallgameDb>;
@@ -56,12 +65,9 @@ let lockCacheInvalidation: ReturnType<typeof setTimeout> | null = null;
 export async function getLockedTeamIds(db: BallgameDb): Promise<Set<string>> {
   if (lockCache !== null) return lockCache;
 
-  const activeSeasonsResult = await db.seasons.find({ selector: { status: "active" } }).exec();
+  const activeSeasons = await findStoredDocs(db.seasons, { status: "active" });
   const lockedIds = new Set<string>();
-  for (const season of activeSeasonsResult) {
-    const doc = season.toJSON() as unknown as {
-      leagues?: Array<{ teamIds?: string[] }>;
-    };
+  for (const doc of activeSeasons) {
     if (Array.isArray(doc.leagues)) {
       for (const league of doc.leagues) {
         if (Array.isArray(league.teamIds)) {
@@ -125,6 +131,17 @@ export function _resetLockCacheForTests(): void {
   }
 }
 
+/** Who is on the team, but was not there yet when the caller read it: another tab added them. */
+const joinedSince = (
+  { lineup, bench = [], pitchers }: TeamRoster,
+  update: NonNullable<UpdateCustomTeamInput["roster"]>,
+): TeamPlayer[] => {
+  if (!update.seenIds) return [];
+  const listed = [update.lineup, update.bench, update.pitchers].flatMap((list) => list ?? []);
+  const known = new Set([...update.seenIds, ...listed.map(({ id }) => id)]);
+  return [...lineup, ...bench, ...pitchers].filter(({ id }) => !known.has(id));
+};
+
 function buildStore(getDbFn: GetDb) {
   return {
     /**
@@ -138,8 +155,9 @@ function buildStore(getDbFn: GetDb) {
       withRoster?: boolean;
     }): Promise<TeamWithRoster[]> {
       const db = await getDbFn();
-      const docs = await db.teams.find({ sort: [{ updatedAt: "desc" }] }).exec();
-      const teams = docs.map((d) => d.toJSON() as unknown as TeamWithRoster);
+      // By what is on the disk, because another tab may have changed or deleted some.
+      const docs = await findStoredDocs(db.teams, {}, [{ updatedAt: "desc" }]);
+      const teams = docs.map((team) => withoutMeta(team) as unknown as TeamWithRoster);
       const filtered = filter?.includeArchived ? teams : teams.filter((t) => !t.metadata?.archived);
       if (filter?.withRoster === false) return filtered;
       return Promise.all(filtered.map((t) => populateRoster(db, t as unknown as TeamRecord)));
@@ -148,10 +166,8 @@ function buildStore(getDbFn: GetDb) {
     /** Returns a single custom team by id, or null if not found. */
     async getCustomTeam(id: string): Promise<TeamWithRoster | null> {
       const db = await getDbFn();
-      const doc = await db.teams.findOne(id).exec();
-      if (!doc) return null;
-      const team = doc.toJSON() as unknown as TeamRecord;
-      return populateRoster(db, team);
+      const [team] = await readStoredDocs(db.teams, [id]);
+      return team ? populateRoster(db, withoutMeta(team)) : null;
     },
 
     /**
@@ -167,9 +183,7 @@ function buildStore(getDbFn: GetDb) {
 
       // Enforce unique team names using the indexed `nameLowercase` field — O(log n)
       // instead of loading the full collection and scanning in JS.
-      const sameName = await db.teams
-        .find({ selector: { nameLowercase: name.toLowerCase() } })
-        .exec();
+      const sameName = await findStoredDocs(db.teams, { nameLowercase: name.toLowerCase() });
       // Generated teams are known by city and name, so there can be Boise and Toledo Marlins.
       const dup = sameName.find(
         (team) => !input.autogen || (team.city ?? "") === (input.city ?? ""),
@@ -209,8 +223,9 @@ function buildStore(getDbFn: GetDb) {
       ctx?: SanctionedWriteContext,
     ): Promise<void> {
       const db = await getDbFn();
-      const doc = await db.teams.findOne(id).exec();
-      if (!doc) throw new Error(`Custom team not found: ${id}`);
+      // What is on the disk, because another tab may have changed or deleted the team.
+      const [saved] = await readStoredDocs(db.teams, [id]);
+      if (!saved) throw new CustomTeamGoneError(id);
 
       // Enforce the roster-edit lock for teams in active seasons.
       const changed = Object.entries(updates).flatMap(([field, value]) =>
@@ -228,7 +243,7 @@ function buildStore(getDbFn: GetDb) {
         // Enforce unique team names using the indexed `nameLowercase` field — O(log n)
         // instead of loading the full collection and scanning in JS.
         const nameLower = newName.toLowerCase();
-        const sameName = await db.teams.find({ selector: { nameLowercase: nameLower } }).exec();
+        const sameName = await findStoredDocs(db.teams, { nameLowercase: nameLower });
         const dup = sameName.find((team) => team.id !== id);
         if (dup) {
           throw new Error(`A team named "${dup.name}" already exists. Team names must be unique.`);
@@ -249,11 +264,14 @@ function buildStore(getDbFn: GetDb) {
       if (updates.autogen !== undefined) patch.autogen = updates.autogen;
 
       if (updates.roster !== undefined) {
-        const current = await populateRoster(db, doc.toJSON() as unknown as TeamRecord);
+        const current = await populateRoster(db, saved);
+        const late = joinedSince(current.roster, updates.roster);
+        const bench = updates.roster.bench ?? current.roster.bench ?? [];
+        const pitchers = updates.roster.pitchers ?? current.roster.pitchers;
         const newRoster = buildRoster({
           lineup: updates.roster.lineup ?? current.roster.lineup,
-          bench: updates.roster.bench ?? current.roster.bench,
-          pitchers: updates.roster.pitchers ?? current.roster.pitchers,
+          bench: [...bench, ...late.filter(({ role }) => role !== "pitcher")],
+          pitchers: [...pitchers, ...late.filter(({ role }) => role === "pitcher")],
         });
         // Replace player docs: upsert new docs first (safe), then remove any stale
         // docs whose composite IDs no longer appear in the new roster.
@@ -262,23 +280,25 @@ function buildStore(getDbFn: GetDb) {
       }
 
       if (updates.metadata !== undefined) {
-        const currentMeta = (doc.toJSON() as unknown as TeamWithRoster).metadata;
+        const currentMeta = saved.metadata;
         patch.metadata = { ...currentMeta, ...updates.metadata } as CustomTeamMetadata;
       }
 
       // Recompute fingerprint only when identity fields (name or abbreviation) change.
       // roster changes do not affect the fingerprint.
       if (updates.name !== undefined || updates.abbreviation !== undefined) {
-        const currentDoc = doc.toJSON() as unknown as TeamWithRoster;
         const merged: TeamWithRoster = {
-          ...currentDoc,
+          ...(saved as unknown as TeamWithRoster),
           ...(patch.name !== undefined && { name: patch.name }),
           ...(patch.abbreviation !== undefined && { abbreviation: patch.abbreviation }),
         };
         patch.fingerprint = buildTeamFingerprint(merged);
       }
 
-      await doc.patch(patch);
+      const isThere = await writeStoredDoc(db.teams, id, (now) =>
+        now ? { ...now, ...patch } : null,
+      );
+      if (!isThere) throw new CustomTeamGoneError(id);
     },
 
     /**
@@ -292,18 +312,24 @@ function buildStore(getDbFn: GetDb) {
     async deleteCustomTeam(id: string, options?: { cascade?: boolean }): Promise<void> {
       const cascade = options?.cascade ?? true;
       const db = await getDbFn();
-      const doc = await db.teams.findOne(id).exec();
-      if (doc) {
+      const [saved] = await readStoredDocs(db.teams, [id]);
+      if (saved) {
         await assertTeamNotLocked(db, id);
         // Clean up / detach players first so we never leave orphaned docs pointing
         // at a now-missing teamId.
         if (cascade) {
           await removeTeamPlayerRecords(db, id);
         } else {
-          const existing = await db.players.find({ selector: { teamId: id } }).exec();
-          await Promise.all(existing.map((p) => p.patch({ teamId: FREE_AGENT_TEAM_ID })));
+          const existing = await findStoredDocs(db.players, { teamId: id });
+          await Promise.all(
+            existing.map((player) =>
+              writeStoredDoc(db.players, player.id, (now) =>
+                now ? { ...now, teamId: FREE_AGENT_TEAM_ID } : null,
+              ),
+            ),
+          );
         }
-        await doc.remove();
+        await removeStoredDoc(db.teams, id, {});
       }
     },
 
@@ -321,6 +347,11 @@ function buildStore(getDbFn: GetDb) {
     /** Whether the team is in a season now, so that only its colors, logo and jersey can change. */
     async isTeamLocked(id: string): Promise<boolean> {
       return (await getLockedTeamIds(await getDbFn())).has(id);
+    },
+
+    /** The teams that are in a season now. */
+    async listLockedTeamIds(): Promise<Set<string>> {
+      return getLockedTeamIds(await getDbFn());
     },
 
     /** The saved looks of these players, by player id, whatever team they are on now. */
@@ -450,9 +481,9 @@ function buildStore(getDbFn: GetDb) {
       }
 
       const db = await getDbFn();
-      const targetTeamDoc = await db.teams.findOne(targetTeamId).exec();
-      if (!targetTeamDoc) throw new Error(`Custom team not found: ${targetTeamId}`);
-      const targetTeam = await populateRoster(db, targetTeamDoc.toJSON() as unknown as TeamRecord);
+      const [saved] = await readStoredDocs(db.teams, [targetTeamId]);
+      if (!saved) throw new Error(`Custom team not found: ${targetTeamId}`);
+      const targetTeam = await populateRoster(db, withoutMeta(saved));
 
       return importPlayerIntoTeam(db, {
         player,

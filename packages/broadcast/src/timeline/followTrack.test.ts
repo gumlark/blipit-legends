@@ -1,7 +1,6 @@
 import { distance } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
@@ -14,7 +13,7 @@ import { TICKS } from "./recordedBall";
 import { ScriptDraft } from "./scriptDraft";
 
 it("brakes at both recorded reversals before covering third for the relay", async () => {
-  const event = recordedGame(131, 190, await loadGameEngine()).findLast((e) => e.kind === "pitch");
+  const event = (await recordedGame(131, 190)).findLast((e) => e.kind === "pitch");
   if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing 131/190 relay");
   const script = buildPlayScript(event, {
     stage: null,

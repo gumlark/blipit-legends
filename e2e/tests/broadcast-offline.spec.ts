@@ -116,11 +116,15 @@ const choose3D = async (page: Page): Promise<void> => {
 
 const openSettings = async (page: Page): Promise<Locator> => {
   // The controls may fade out again before a slow machine gets to the click.
+  const settings = page.getByTestId("broadcast-settings");
   await expect(async () => {
+    // A slow click may have opened them all the same, and another would close them.
+    if (await settings.isVisible()) return;
     await page.keyboard.press("Shift");
-    await page.getByRole("button", { name: "Broadcast settings" }).click({ timeout: 2000 });
+    const button = page.getByRole("button", { name: "Broadcast settings", exact: true });
+    await button.click({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
-  return page.getByTestId("broadcast-settings");
+  return settings;
 };
 
 /** Cuts the connection. `setOffline` is what tells the page about it, as a real browser would. */
@@ -269,8 +273,19 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
       await expect(page.getByTestId("field-view")).toBeVisible();
       await waitForLogLines(page, 3);
       cut = false;
+      // Trying again shows that something is coming, however slow it is.
+      await context.route("**/broadcast/characters/**", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await route.continue();
+      });
+      await page.getByRole("radio", { name: /3D/ }).click({ force: true });
+      await expect(page.getByTestId("broadcast-loading")).toBeVisible({ timeout: 60_000 });
       await choose3D(page);
       await picture(page);
+      await expect(page.getByTestId("broadcast-stage")).toHaveAttribute("data-picture", "live", {
+        timeout: 60_000,
+      });
+      await expect(page.getByTestId("broadcast-loading")).toHaveCount(0);
     });
   }
 

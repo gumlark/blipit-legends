@@ -5,11 +5,13 @@ import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAd
 import { shortRosterText } from "@feat/customTeams/shortRoster";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
+import Icon from "@shared/components/Icon";
 import { teamColorsOf } from "@shared/utils/teamColors";
 
 import type { TeamWithRoster } from "@storage/types";
 
 import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
+import { AutoTag, LockNote } from "./cardStyles";
 import {
   ActionBtn,
   DraftNote,
@@ -27,6 +29,11 @@ export const editButtonId = (teamId: string): string => `edit-team-${teamId}`;
 
 type Props = {
   team: TeamWithRoster;
+  /**
+   * Whether the team is in a season now, so that its names and players have to stay. Undefined
+   * until that is known.
+   */
+  isLocked?: boolean;
   /** Why the last attempt to delete or fill this team failed. */
   deleteError?: string;
   onCareerStats: (id: string) => void;
@@ -38,6 +45,7 @@ type Props = {
 
 const TeamListItem: React.FunctionComponent<Props> = ({
   team,
+  isLocked,
   deleteError,
   onCareerStats,
   onEdit,
@@ -60,13 +68,24 @@ const TeamListItem: React.FunctionComponent<Props> = ({
       <TeamInfo>
         <TeamName>{displayName}</TeamName>
         <TeamMeta>
+          {team.autogen && (
+            <>
+              <AutoTag>Auto</AutoTag>{" "}
+            </>
+          )}
           {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
         </TeamMeta>
+        {isLocked && (
+          <LockNote data-testid="custom-team-locked">
+            <Icon name="lock" size={16} />
+            In a season. Its names and players can’t change until it ends.
+          </LockNote>
+        )}
         {short && (
           <ShortRow>
             <span>{short}</span>
             {/* Unsaved changes belong to the roster as it is, so those are for the editor. */}
-            {!hasDraft && (
+            {!hasDraft && isLocked === false && (
               <ActionBtn
                 type="button"
                 aria-label={`Fill to ${FULL_ROSTER_SIZE} · ${displayName}`}

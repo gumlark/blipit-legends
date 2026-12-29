@@ -30,7 +30,9 @@ describe("getNotificationBody", () => {
   });
 
   it("returns count30 message", () => {
-    expect(getNotificationBody({ kind: "count30" })).toBe("Count is 3-0. Take or swing?");
+    expect(getNotificationBody({ kind: "count30" })).toBe(
+      "Three balls, no strikes (3-0). A green light lets him swing if he likes the pitch.",
+    );
   });
 
   it("returns count02 message", () => {
@@ -65,7 +67,7 @@ describe("getNotificationActions", () => {
     const actions = getNotificationActions({ kind: "count30" });
     expect(actions).toEqual([
       { action: "take", title: "Take" },
-      { action: "swing", title: "Swing" },
+      { action: "swing", title: "Green light" },
     ]);
   });
 

@@ -106,6 +106,14 @@ What needs more room, such as how a rule is worked out, goes into a `docs/` fold
 
 ---
 
+## Identifying a deployed build
+
+For QA, record the hostname, UTC time and the four `blipit-*` meta tags in the loaded game document. Compare these with the `build` object of a fresh `/version.json` from the same host. The document can be older than the host, especially after offline use. A different deployment ID can indicate a rebuild of the same commit. A missing field, null or unknown value is insufficient to establish equality.
+
+- `build.commit` is the full commit used to build the app, including the wrapper on production. `build.deployment` identifies the individual Vercel deployment when available.
+- `build.branch` identifies the hosting ref for master, production and numbered previews. `build.channel` distinguishes staging on master from production, PR preview, local and unknown builds. An alias can be moved. Check the loaded identity before reporting a result.
+- The existing top-level `version`, `sha` and `releases` remain release fields. In particular a production commit named `Live: abc1234` still reports `abc1234` as the release source. Staging may share that version while running a newer commit.
+
 ## Versioning
 
 The game has one version, `major.minor.patch`, in `package.json`. Everything else reads it from there: `/version.json`, analytics events, exported saves. The packages in `packages/` are private and keep their own.

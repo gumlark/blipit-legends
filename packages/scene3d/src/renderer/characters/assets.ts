@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { QualityLevel } from "../types";
 import { easeHips } from "./hips";
 import people from "./people.json";
+import { sewTogether } from "./sewing";
 
 export type Level = "near" | "mid" | "far";
 
@@ -226,7 +227,7 @@ export const loadCharacterAssets = async (options: {
   };
   const loadParts = async (level: Level): Promise<[Level, PartSet]> => {
     const sets = await Promise.all(MODELS.map((name) => model(`${name}-${level}`)));
-    return [level, new Map(sets.flatMap((set) => [...set]))];
+    return [level, sewTogether(new Map(sets.flatMap((set) => [...set])))];
   };
 
   try {

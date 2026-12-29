@@ -169,10 +169,10 @@ it(
       expect(expected.length).toBeGreaterThan(15);
       expect(lines).toEqual(expected);
     }
-    // It does reach the later games of teams that met them.
-    expect(
-      inReach.filter((game) => active.early.games[game] !== passive.early.games[game]).length,
-    ).toBeGreaterThan(0);
+    // It does reach the later games of teams that met them, if only in who pitches.
+    const isChanged = (game: string) =>
+      rowsOf(active.early, game).join() !== rowsOf(passive.early, game).join();
+    expect(inReach.filter(isChanged).length).toBeGreaterThan(0);
   },
   TIMEOUT_MS,
 );

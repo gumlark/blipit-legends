@@ -5,6 +5,7 @@ import { playAhead } from "@feat/league/storage/leagueStore";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { problemText } from "@feat/space/problemText";
+import { useConfirmation } from "@shared/components/ConfirmWindow/useConfirmation";
 import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
@@ -22,16 +23,25 @@ const DAYS_IN_WEEK = 7;
 const questionFor = (
   days: number | undefined,
   { managesTeam, stopsBefore }: Pick<Props, "managesTeam" | "stopsBefore">,
-): string | null => {
+) => {
   if (days !== undefined) {
     return managesTeam
-      ? "This also plays your team's games this week, without you managing them. Continue?"
+      ? {
+          title: "Play a week?",
+          message: "This also plays your team's games this week, without you managing them.",
+          confirmLabel: "Play a week",
+        }
       : null;
   }
   const games = `This plays all the games that are left${stopsBefore ? ` before the ${stopsBefore}` : ""}`;
-  return managesTeam
-    ? `${games}, also your team's, without you managing them. Continue?`
-    : `${games}. Continue?`;
+  const confirmLabel = `Play to the ${stopsBefore ?? "end"}`;
+  return {
+    title: `${confirmLabel}?`,
+    message: managesTeam
+      ? `${games}, including your team's, without you managing them.`
+      : `${games}.`,
+    confirmLabel,
+  };
 };
 
 const countGames = (count: number): string => `${count} ${count === 1 ? "game" : "games"}`;
@@ -61,6 +71,7 @@ const SkipAhead: React.FunctionComponent<Props> = ({
   onBusy,
   onStart,
 }) => {
+  const { ask, confirmation } = useConfirmation();
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [progress, setProgress] = React.useState<PlayAheadProgress | null>(null);
   const [stopping, setStopping] = React.useState(false);
@@ -71,7 +82,11 @@ const SkipAhead: React.FunctionComponent<Props> = ({
   const statusRef = React.useRef<HTMLParagraphElement>(null);
 
   // Nobody could stop it from another page, so leaving this one does.
-  React.useEffect(() => () => runRef.current?.abort(), []);
+  React.useLayoutEffect(() => () => runRef.current?.abort(), [seasonId]);
+  // The date changes during play, but a question about a different week is no longer valid.
+  React.useLayoutEffect(() => {
+    if (!isPlaying) runRef.current?.abort();
+  }, [daysLeft, managesTeam, stopsBefore, isPlaying]);
 
   // The button that had the focus is gone. Not to Stop, where holding Enter would end the run.
   React.useEffect(() => {
@@ -81,24 +96,32 @@ const SkipAhead: React.FunctionComponent<Props> = ({
     if (result !== null) statusRef.current?.focus();
   }, [result]);
 
-  // The result is old news once something else is simulated.
+  // What came of it is old news once something else is simulated.
   React.useEffect(() => {
-    if (disabled) setResult(null);
+    if (!disabled) return;
+    setResult(null);
+    setError(null);
   }, [disabled]);
 
   const play = async (days?: number) => {
     if (runRef.current) return;
-    const question = questionFor(days, { managesTeam, stopsBefore });
-    if (question !== null && !window.confirm(question)) return;
-    // Before anything is awaited, so that a second click can't start another run.
+    // Reserve this run before either question, but leave its opener focusable.
     const run = new AbortController();
     runRef.current = run;
-    onBusy(true);
-    setResult(null);
-    setError(null);
+    let busy = false;
     try {
+      const question = questionFor(days, { managesTeam, stopsBefore });
+      if (question && !(await ask(question, run.signal))) return;
+      if (run.signal.aborted) return;
+      busy = true;
+      onBusy(true);
       // Every team's games are played, so no team is the player's here.
-      if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId: null }))) return;
+      const allowed = await mayReplayLeftGames({ seasonId, userSeasonTeamId: null }, (q) =>
+        ask(q, run.signal),
+      );
+      if (!allowed || run.signal.aborted) return;
+      setResult(null);
+      setError(null);
       onStart();
       setIsPlaying(true);
       const { gamesSimulated } = await playAhead({
@@ -117,7 +140,7 @@ const SkipAhead: React.FunctionComponent<Props> = ({
       setIsPlaying(false);
       setProgress(null);
       setStopping(false);
-      onBusy(false);
+      if (busy) onBusy(false);
     }
   };
 
@@ -180,6 +203,7 @@ const SkipAhead: React.FunctionComponent<Props> = ({
         {stopping ? "Stopping after this game…" : result}
       </SkipAheadMsg>
       {error !== null && <SimulateError>{error}</SimulateError>}
+      {confirmation}
     </SkipAheadSection>
   );
 };

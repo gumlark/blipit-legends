@@ -2,15 +2,15 @@
 
 What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytics.md](broadcast/analytics.md).
 
-- Both `blipit.net` and `legends.blipit.net` report as production. Their staging sites, `staging.blipit.net` and `staging.legends.blipit.net`, report as staging. Previews, local builds, tests, robots and AI visits do not, see [below](#tests-and-ai-visits). Every event says which site it came from in `environment`: `production`, `staging` or `preview`, by the address of the page. Leave the last two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. `public/visits.js` decides all of that, for the game and the help pages; the game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
+- Both `blipit.net` and `legends.blipit.net` report as production. Their staging sites, `staging.blipit.net` and `staging.legends.blipit.net`, report as staging. Previews, local builds, tests, robots and AI visits do not, see [below](#tests-and-ai-visits). Every event says which site it came from in `environment`: `production`, `staging` or `preview`, by the address of the page. Leave the last two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. The [Legends analytics package](../packages/analytics/README.md) checks both sites. The game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
 - No cookies or person profiles. Production keeps a random tab ID and visit facts in `sessionStorage` under `blipit:visit`. A reload or help page in that tab continues the visit for up to 24 hours. Recording requires a separate yes. No stable device ID is sent across visits.
 - Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. It is a proxy that PostHog runs. To change it, change `SERVER` in `public/visits.js`.
-- Global Privacy Control or Do Not Track blocks both providers. `public/visits.js` checks the signals and connection again when a report leaves the idle queue. It drops blocked and offline events. `src/shared/utils/webAnalytics.ts` loads Vercel Analytics only on a Vercel build with an active reporter and page filter. A missing or blocked `visits.js` disables both providers.
+- Global Privacy Control or Do Not Track blocks both providers. `@blipit/analytics` checks the signals and connection again when a report leaves the idle queue. It drops blocked and offline events. `src/shared/utils/webAnalytics.ts` loads Vercel Analytics only on a Vercel build with an active reporter and page filter. A missing or blocked `visits.js` disables both providers.
 - No player, team or save names, no seeds, nothing anybody typed. `sendEvent` drops any text with a space or a capital letter, but that is a second check: only pass fixed codes. Pages are reported by their route, `/teams/:teamId/edit`, without the id.
-- `public/visits.js` maps both providers to a fixed list of router templates. Add new pages there and run `src/shared/utils/visits.test.ts` when routes change. The help site passes its published topic from Astro at build time. The transport skips unknown game routes.
+- `packages/analytics/src/routes.ts` maps both providers to a fixed list of router templates. Add new pages there and run `src/shared/utils/visits.test.ts` when routes change. The help site passes its published topic from Astro at build time. The transport skips unknown game routes.
 - Reports never influence the game. Do not read anything back from them.
 
-Every event also carries the release that sent it (`version`, the number in `package.json`, and `sha`, the short commit; the page hands both to `visits.js` on its script tag), whether it runs as an installed app (`installed`: `yes`, `no`), the page, the kind of device (phone, tablet, desktop), browser, system, and the source site if it matches the list in `public/visits.js`. Other external sites appear as `other`. Reports omit query strings, campaign tags and fragments. Vercel Analytics, which counts page visits only, does report the country. PostHog gets no location: `$geoip_disable` is on, and the PostHog project must be set to drop IP addresses.
+Every event also carries the release that sent it (`version`, the number in `package.json`, and `sha`, the short commit; the page hands both to `visits.js` on its script tag), whether it runs as an installed app (`installed`: `yes`, `no`), the page, the kind of device (phone, tablet, desktop), browser, system, and the source site if it matches the list in `packages/analytics/src/context.ts`. Other external sites appear as `other`. Reports omit query strings, campaign tags and fragments. Vercel Analytics, which counts page visits only, does report the country. PostHog gets no location: `$geoip_disable` is on, and the PostHog project must be set to drop IP addresses.
 
 | Event               | When                                                                                         | Details                                                                                                                                                                                                                                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -46,7 +46,7 @@ League games simulated without being opened are not counted as games.
 
 ## Tests and AI visits
 
-The owner decided on 2026-12-22 that visits by tests and AI don't count. `public/visits.js` sorts every visit out before anything is sent, for PostHog and Vercel Analytics alike.
+The owner decided on 2026-12-22 that visits by tests and AI don't count. `packages/analytics/src/eligibility.ts` sorts every visit out before anything is sent, for PostHog and Vercel Analytics alike.
 
 - An automated browser sends nothing on any site, nor does a robot. A preview or a local build sends nothing.
 - `?count=off` on any page sends nothing from that browser tab until it is closed, on every page of that site. An AI or a tester who uses an ordinary browser opens the live and the staging site with it, in every new tab.
@@ -156,11 +156,31 @@ Recording more, or showing more of the screen, needs the owner's yes and a chang
 
 New events and details show up in PostHog by themselves. When adding one, list it here and check that the Privacy section of `help-site/src/content/docs/saves.mdx` still covers it.
 
-Google Analytics was used until December 2026. Its old numbers are still there; the two count differently, so do not compare across the switch. `public/visits.js` removes the cookies it left.
+Google Analytics was used until December 2026. Its old numbers are still there; the two count differently, so do not compare across the switch. `packages/analytics/src/eligibility.ts` removes the cookies it left.
 
 ## PostHog SDK migration
 
-[Story 22.24](../_bmad-output/planning-artifacts/epics.md#story-2224-send-legends-events-through-the-official-posthog-sdk) is P1. This section describes the planned migration and the evidence required to close it.
+[Story 22.24](../_bmad-output/planning-artifacts/epics.md#story-2224-send-legends-events-through-the-official-posthog-sdk) is P1. The release checks below remain open until verified on both production and staging hosts.
+
+### How delivery works
+
+The game and help site use the optional [Core browser entry](https://github.com/gumlark/blipit-core/blob/v0.11.0/docs/analytics.md) for one memory-only `posthog-js` client. The public script blocks reporting by default and supplies project and page metadata. The private `@blipit/analytics` workspace checks eligibility and prepares anonymous tab and date fields. It queues up to 100 events while the SDK loads. It has no network fallback. A blocked SDK can cost a visit, including a quick exit before load.
+
+The router and static help topics supply public route templates. Each accepted `$pageview` gets one `$pageleave` on route change or page hide. A restored page gets a fresh view. Exits retain the SDK pageview reference, duration and available scroll percentages. The filter replaces the previous path with the matching template. Document-level `$web_vitals` reports keep numeric FCP, LCP, CLS and INP values against the initial view and can name a known component. Browser support and interactions determine which measurements are available.
+
+Recording uses this same client. Only a production player who agrees can load the recorder. The SDK adds its own proxy metadata. Tests use synthetic data and intercept delivery before checking the decoded events.
+
+### Why automatic capture is limited
+
+Legends sends settled routes and sanitized errors through the SDK. Automatic history and exception capture could duplicate those reports and include a raw team path or error message. General autocapture, heatmaps, network timing and dead swipes stay off.
+
+### Finding unresponsive controls and slow components
+
+Group `$dead_click` by `control` and the route. The SDK looks for a click with no visible response. The game only names the ten fixed buttons in [the client policy](../src/features/recording/client.ts). A click on an icon can count for its parent button. Unknown controls are dropped. Audio-only feedback and animation can look unresponsive to the detector, so check the control before assuming it is broken.
+
+Break down `$web_vitals` by `inp_component` for a delayed interaction, `lcp_component` for a slow paint or `cls_component` for a layout shift. These optional labels name only approved regions of the home, team management, exhibition and game screens. A missing or unknown target still contributes its numeric measurement. Help pages retain numeric performance measurements. No raw selector, resource URL, text, click coordinates, element chain or team identifier is sent in these diagnostics. The same counting choice applies independently of replay consent.
+
+The tested SDK version is pinned. Automatic retries could resend an earlier visit after a player opts out. Core uses one attempt per request, so a temporary failure can lose a measurement. Recheck both a failed request and a late failure after opting out before upgrading.
 
 ### Baseline on 3.2.0
 
@@ -177,4 +197,4 @@ Google Analytics was used until December 2026. Its old numbers are still there; 
 
 ## Shared game events
 
-[Core’s typed event hook](https://github.com/gumlark/blipit-core/blob/v0.8.0/docs/analytics.md) validates game starts and finishes, league starts and finishes, saved teams and studio links before they enter the idle queue. Legends retains a single route counter and its sport-specific events. The existing sender rechecks the policy when draining the queue. No provider has been added and no new host can count ordinary visits.
+[Core’s typed event hook](https://github.com/gumlark/blipit-core/blob/v0.11.0/docs/analytics.md) validates game starts and finishes, league starts and finishes, saved teams and studio links before they enter the idle queue. Legends retains a single route counter and its sport-specific events. The existing sender rechecks the policy when draining the queue. No provider has been added and no new host can count ordinary visits.

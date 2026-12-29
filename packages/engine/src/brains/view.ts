@@ -180,6 +180,9 @@ const spotsOf = (view: FieldView, path: Ball): Spot[] => {
   }
 };
 
+/** Seconds in hand an outfielder wants when he cuts off a ball that has come down. */
+const CUTS_OFF = 0.12;
+
 /** Seconds in hand to turn at the wall and jump. */
 const LEAPS_IN = 0.1;
 
@@ -252,7 +255,9 @@ const findChaser = (view: FieldView) => {
       }
       if (!s.landed && batted && (!air || isBetter({ slack, leaps }, air)))
         air = { slack, at: s.at, in: s.in, leaps };
-      if (slack >= 0) {
+      // He slows down for his last steps, so a ball he'd only just get to on the grass goes by him.
+      const spare = s.landed && batted && isOutfield(f.spot) ? CUTS_OFF : 0;
+      if (slack >= spare) {
         ground = { f, at: s.at, in: s.in, rank: s.in - going };
         // Anything later is only of use for a fly that lets you settle under it.
         if (s.landed || !batted) break;
@@ -425,12 +430,14 @@ export const readPlay = (view: FieldView): Reading => {
   };
   const from = (f: Fielder, at: GroundSpot, wait: number, bag: Bag, quick: boolean): number => {
     const settled = chase.inAir && wait - travel(view, f, at, standing.reach) > SETTLED;
+    // The arm only starts once the turn is done, so a runner has that much longer.
+    const windup = quick ? 0 : ((view.support?.get(f.id) ?? view.reference)?.windup ?? 0);
     const turn = quick ? 0 : turnTime(f.spot, f.ran + distance([f.x, f.z], at), settled);
     return Math.min(
       wait +
         turn +
         fielderTime({ ...f, x: at[0], z: at[1], vx: 0, vz: 0 }, BAG_AT[bag], standing.reach),
-      send(f, at, wait + Math.max(turn, releaseTime(f.spot, quick)), bag),
+      send(f, at, wait + Math.max(turn + windup, releaseTime(f.spot, quick)), bag),
     );
   };
   const ballTo = (bag: Bag): number => {

@@ -1,4 +1,13 @@
-import type { Call, Game, GameEvent, Launch, PitchFlight, Setup, Situation } from "../contract";
+import type {
+  Call,
+  CheckedSwing,
+  Game,
+  GameEvent,
+  Launch,
+  PitchFlight,
+  Setup,
+  Situation,
+} from "../contract";
 import { advance, createGame } from "../steps";
 
 /** One pitch as it was thrown and what came of it. */
@@ -9,6 +18,10 @@ export interface PitchSeen {
   balls: number;
   strikes: number;
   launch: Launch | null;
+  /** Set when the batter tried to hold up. */
+  check?: CheckedSwing;
+  /** Set when the catcher held a ball that brushed the bat. */
+  tip?: true;
   /** Number of the at-bat, to tell where one ends. */
   atBat: number;
 }
@@ -46,9 +59,9 @@ export const throwAtBats = (
       for (const e of next.events) {
         if (e.type === "pitch") flight = e.flight;
         if (e.type === "call" && flight) {
-          const { call, correct, count } = e;
+          const { call, correct, count, check, tip } = e;
           const launch = next.events.find(isContact)?.launch ?? null;
-          seen.push({ flight, call, correct, ...count, launch, atBat });
+          seen.push({ flight, call, correct, ...count, launch, atBat, check, tip });
         }
       }
       const launch = next.events.find(isContact)?.launch;

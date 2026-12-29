@@ -11,6 +11,7 @@ import type { Unsaved } from "@storage/deviceSpace";
 import { ANNOUNCERS } from "../../booth/index";
 import type { Highlight } from "../../highlights/bestPlays";
 import { describeHighlight, scorebugThen } from "../../highlights/describe";
+import CallResult from "../CallResult";
 import EyesBar from "../EyesBar";
 import { eyesName, nextEyes } from "../eyesOptions";
 import EyesPicker from "../EyesPicker";
@@ -337,6 +338,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             teamNames={state.teamLabels}
             pitch={pitchReading(thrown)}
           />
+          {managing && !highlights && <CallResult />}
           {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
           {highlights && (
             <ReplayTag data-testid="highlights-tag">
