@@ -3,15 +3,17 @@ import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import type { Sounding } from "../sounding";
 import type { Stage } from "../stage";
+import type { Lasting } from "../types";
 import { renderFieldSound, SOUND_IDS, TAKES } from "./fieldSounds";
+import { startIncoming } from "./incoming";
 
 /** Bat, glove, wall and dirt, synthesized once per take and reused. */
 export interface FieldPlayer {
-  play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): void;
+  play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): Lasting | null;
 }
 
-/** Lengths this close together sound the same, and are rendered only once. */
-const LENGTH_STEP = 0.02;
+/** How much slower or faster the air goes round for the next pitch, so that no two are the same. */
+const AIR_SPEEDS = [1, 1.05, 0.96, 1.02];
 
 export const createFieldPlayer = (
   ctx: BaseAudioContext,
@@ -21,12 +23,11 @@ export const createFieldPlayer = (
   const takes = new Map<string, AudioBuffer>();
   const counts = new Map<SoundId, number>();
 
-  const take = (sound: SoundId, index: number, length?: number): AudioBuffer => {
-    const steps = length === undefined ? undefined : Math.max(1, Math.round(length / LENGTH_STEP));
-    const key = `${sound}|${index}|${steps ?? ""}`;
+  const take = (sound: SoundId, index: number): AudioBuffer => {
+    const key = `${sound}|${index}`;
     const ready = takes.get(key);
     if (ready) return ready;
-    const samples = renderFieldSound(sound, index, ctx.sampleRate, steps && steps * LENGTH_STEP);
+    const samples = renderFieldSound(sound, index, ctx.sampleRate);
     const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
     buffer.getChannelData(0).set(samples);
     takes.set(key, buffer);
@@ -36,13 +37,20 @@ export const createFieldPlayer = (
   SOUND_IDS.forEach((sound) => take(sound, 0));
 
   return {
-    play: (sound, at, gain, length) => {
+    play: (sound, at, gain, lasts) => {
       const count = counts.get(sound) ?? 0;
       counts.set(sound, count + 1);
       const source = ctx.createBufferSource();
-      source.buffer = take(sound, count % TAKES, length);
       const { node, seconds } = stage.place(at);
-      sounding.start(source, { gain, destination: node, when: ctx.currentTime + seconds });
+      const out = { gain, destination: node, when: ctx.currentTime + seconds };
+      if (sound === "pitch_hiss") {
+        source.buffer = take(sound, 0);
+        source.playbackRate.value = AIR_SPEEDS[count % AIR_SPEEDS.length]!;
+        return startIncoming(ctx, { ...out, air: source, sounding, seconds: lasts });
+      }
+      source.buffer = take(sound, count % TAKES);
+      sounding.start(source, out);
+      return null;
     },
   };
 };

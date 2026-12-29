@@ -202,6 +202,16 @@ describe("batting", () => {
     expect(scene.setUpPractice).toHaveBeenCalled();
   });
 
+  it("lets the ball hiss for as long as it takes to come, however slow the pitch is", async () => {
+    await start();
+    playSound.mockClear();
+    play(2.2);
+    const [, , , seconds] = playSound.mock.calls.find(([sound]) => sound === "pitch_hiss")!;
+    // The first level is three and a half times slower than a real pitch.
+    expect(seconds).toBeGreaterThan(0.38 * 3.4);
+    expect(seconds).toBeLessThan(0.6 * 3.6);
+  });
+
   it("moves the Swing button to the left and remembers it", async () => {
     await start();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));

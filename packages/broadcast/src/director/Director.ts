@@ -21,8 +21,10 @@ import { attempt } from "./attempt";
 export interface DirectorListener {
   /** A play is about to be shown; prepare commentary for it. */
   onScript?(script: PlayScript): void;
-  /** `late` is how many seconds ago the cue should have happened. */
-  /** `late` in seconds of play; `rate` is how many of those go by in one of the viewer's. */
+  /**
+   * `late` is how long ago it should have happened, in seconds of play. `rate` is how many of those
+   * go by in one of the viewer's.
+   */
   onCue?(cue: Cue, script: PlayScript, late: number, rate?: number): void;
   /** A play has been shown to its end. Clips handed back are shown before the next one. */
   onOver?(script: PlayScript): readonly Clip[] | null;

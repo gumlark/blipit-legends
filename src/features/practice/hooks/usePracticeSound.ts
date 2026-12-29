@@ -1,16 +1,26 @@
 import * as React from "react";
 
 import { createStadiumAudio } from "@blipit/broadcast/audio";
-import type { StadiumAudio } from "@blipit/broadcast/audio/types";
+import type { Lasting, StadiumAudio } from "@blipit/broadcast/audio/types";
 import { effectiveVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 
+/** Seconds by which the hiss may miss the ball before anybody would notice. */
+const UNNOTICED = 0.03;
 /** An almost empty park still hums a little. */
 const HUM = 0.15;
 
-/** Bat, ball and glove, as loud as they are in the 3D broadcast. No announcers and no music. */
+interface Heard {
+  from: number;
+  to: number;
+  rate: number;
+}
+
+/** Pitch, bat and net, as loud as they are in the 3D broadcast. No announcers and no music. */
 export const usePracticeSound = (identity: string, paused: boolean) => {
   const audio = React.useRef<StadiumAudio | null>(null);
+  /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
+  const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
   const [settings] = useBroadcastSettings();
   React.useEffect(() => {
     const created = createStadiumAudio({ identity });
@@ -35,11 +45,24 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   }, [identity, settings]);
   React.useEffect(() => audio.current?.setPaused(paused), [identity, paused]);
 
-  /** Plays what is heard between two moments. */
-  return React.useCallback((script: PlayScript, { from, to }: { from: number; to: number }) => {
+  /** Plays what is heard between two moments. `rate` is how fast the picture runs. */
+  return React.useCallback((script: PlayScript, { from, to, rate }: Heard) => {
+    const now = performance.now() / 1000;
     for (const cue of script.cues) {
-      if (cue.kind === "sound" && cue.t > from && cue.t <= to)
-        audio.current?.playSound(cue.sound, cue.at, cue.gain);
+      if (cue.kind !== "sound" || cue.t > to) continue;
+      const left = cue.seconds && Math.max(0, cue.t + cue.seconds - to) / rate;
+      if (cue.t > from) {
+        const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left);
+        if (sound && left) coming.current = { hiss: sound, there: now + left };
+      } else if (coming.current && left !== undefined) {
+        // A swing or a pause changes when the ball gets there.
+        const { hiss, there } = coming.current;
+        if (Math.abs(there - now - left) > UNNOTICED) {
+          hiss.lasts(left);
+          coming.current.there = now + left;
+        }
+        if (left === 0) coming.current = null;
+      }
     }
   }, []);
 };

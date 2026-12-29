@@ -43,6 +43,52 @@ const swingAt = (round: BattingRound, off = 0) => {
 };
 
 describe("batting practice", () => {
+  it("sounds of the throw, the ball coming in and the net, and never of a mitt", () => {
+    const heard = (round: BattingRound) =>
+      round.picture.script.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
+    const { round } = newRound();
+    for (let i = 0; i < 12; i++, round.next()) {
+      const { release, plate, stop } = round.picture;
+      const cues = heard(round);
+      const hiss = cues.find(({ sound }) => sound === "pitch_hiss")!;
+      expect(hiss.t).toBeCloseTo(release, 2);
+      expect(hiss.t + hiss.seconds!).toBeCloseTo(plate, 2);
+      expect(cues.map(({ sound }) => sound)).toContain("pitch_effort");
+      expect(cues.filter(({ sound }) => /^glove/.test(sound))).toEqual([]);
+      expect(stop?.by).toBe("cage");
+      expect(cues.filter(({ sound }) => sound === "backstop").map(({ t }) => t)).toEqual([stop!.t]);
+      // One that is swung at and missed gets there too.
+      swingAt(round, -0.4);
+      if (round.hitAt !== null) continue;
+      const missed = heard(round).map(({ sound }) => sound);
+      expect(missed.filter((sound) => sound === "backstop")).toHaveLength(1);
+      expect(missed).toContain("bat_miss");
+      expect(missed).not.toContain("glove_pop");
+    }
+  });
+
+  it.each([-0.2, 0, 0.05, 0.1])("cracks once when the bat gets there, %s s from on time", (off) => {
+    const { round } = newRound(forgivingAt(0));
+    let hits = 0;
+    for (let i = 0; i < 40 && hits < 4; i++, round.next()) {
+      swingAt(round, off);
+      if (round.hitAt === null) continue;
+      hits++;
+      const cracks: number[] = [];
+      const until = round.hitAt + 0.5;
+      while (round.time < until) {
+        const from = round.time;
+        round.advance(FRAME);
+        for (const cue of round.picture.script.cues)
+          if (cue.kind === "sound" && cue.sound.startsWith("bat_"))
+            if (cue.t > from && cue.t <= round.time) cracks.push(cue.t);
+      }
+      expect(cracks).toHaveLength(1);
+      expect(Math.abs(cracks[0]! - round.hitAt)).toBeLessThan(0.06);
+    }
+    expect(hits).toBe(4);
+  });
+
   it("keeps what came of a hit a secret until it can be seen, or a tap asks for the next", () => {
     const shown: number[] = [];
     const settled: number[] = [];

@@ -72,6 +72,17 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
   };
 };
 
+const netSound = ({ t, at, isFrame }: Stop): Cue => {
+  const thud = { kind: "sound", sound: "backstop", at } as const;
+  return { ...thud, t, gain: isFrame ? 1 : 0.6 };
+};
+
+/** Nobody catches a pitch that gets by: instead of the mitt, the net behind the plate is heard. */
+const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: Stop | null }) => [
+  ...cues.filter(({ kind, t }) => kind !== "sound" || t < plate),
+  ...(stop ? [netSound(stop)] : []),
+];
+
 const armOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "P")?.throws ?? "R";
 
 /** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
@@ -80,7 +91,8 @@ export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): Live
   const plate = script.thrownAt!;
   const { ball, stop } = intoTheNet(script, { after: plate + 0.001, arm: armOf(script) });
   const release = plate - taken.recorded!.flight.arrives;
-  return { script: { ...script, ball }, plate, release, stop };
+  const cues = goesBy(script, { plate, stop });
+  return { script: { ...script, ball, cues }, plate, release, stop };
 };
 
 /** From here on a hitter who loads up and one who swings do something different. */
@@ -184,14 +196,9 @@ const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
   ];
 };
 
-const netSound = ({ t, at, isFrame }: Stop): Cue => {
-  const thud = { kind: "sound", sound: "backstop", at } as const;
-  return { ...thud, t, gain: isFrame ? 1 : 0.6 };
-};
-
 /** Seconds that the swish of a bat needs to be at its loudest. */
 const SWISH = 0.07;
-/** Heard as the bat goes by the plate, before the ball gets to the mitt. */
+/** Heard as the bat goes by the plate, before the ball gets to the net. */
 const swishOf = (heard: number, at: number): Cue => {
   const swish = { kind: "sound", sound: "bat_miss", at: [0, 0.9, 0], gain: 1 } as const;
   return { ...swish, t: Math.max(heard + 0.001, at - SWISH) };
@@ -216,9 +223,16 @@ export const showSwing = (
   const { ball, stop } = intoTheNet(flown, { after, arm: armOf(script) });
   const batter = script.actors.find(({ role }) => role === "batter")!;
   const hitter = staysIn(swingFrom(batter, { now, watched }), meets);
+  // A bat that gets there late is heard then, and not at a moment that has already gone by.
+  const soundsNow = (cue: Cue): Cue =>
+    cue.kind === "sound" && cue.sound.startsWith("bat_")
+      ? { ...cue, t: Math.max(cue.t, meets, heard + 0.001) }
+      : cue;
   // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
   const isHeard = ({ kind, t }: Cue) => kind === "crowd" || t <= meets + CRACK;
-  const cues = isHit ? script.cues.filter(isHeard) : [...script.cues, swishOf(heard, meets)];
+  const cues = isHit
+    ? script.cues.filter(isHeard).map(soundsNow)
+    : [...goesBy(script, { plate: pitch.plate, stop }), swishOf(heard, meets)];
   return {
     ...pitch,
     stop,
