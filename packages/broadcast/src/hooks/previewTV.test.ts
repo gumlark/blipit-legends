@@ -1,3 +1,4 @@
+import { appLog } from "@shared/utils/logger";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -39,9 +40,11 @@ const options = (watching: Options["settings"]["watching"] = "tv"): Options => (
   shirtNumbers: {},
   playerLooks: {},
 });
+const RESTORING = "[broadcast] WebGPU unavailable, restoring WebGL 2:";
 const ready = (backend?: string) => ({ phase: "ready", backend });
 
 beforeEach(() => {
+  vi.spyOn(appLog, "error").mockImplementation(() => {});
   document.body.appendChild(host);
   vi.stubGlobal("__WEBGPU_TV_PREVIEW__", true);
   vi.stubGlobal("isSecureContext", true);
@@ -57,6 +60,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   host.remove();
 });
 
@@ -88,8 +92,8 @@ it("replaces a lost device once, using a fresh canvas and the same game inputs",
   await waitFor(() => expect(result.current).toMatchObject(ready("WebGPU · simplified TV")));
   const lost = mocks.open.mock.calls[0][1];
   act(() => {
-    lost();
-    lost();
+    lost("card removed");
+    lost("again");
   });
   await waitFor(() => expect(result.current).toMatchObject(ready("WebGL 2 · fallback")));
   const [[gpu], [gl, parts]] = mocks.create.mock.calls;
@@ -99,7 +103,8 @@ it("replaces a lost device once, using a fresh canvas and the same game inputs",
   expect(gl.timeOfDay).toBe(gpu.timeOfDay);
   expect(gl.laundry).toBe(gpu.laundry);
   expect(parts.preview).toBeUndefined();
-  act(() => lost());
+  act(() => lost("late"));
+  expect(appLog.error).toHaveBeenCalledExactlyOnceWith(RESTORING, "card removed");
   expect(mocks.create).toHaveBeenCalledTimes(2);
   unmount();
   expect(host.isConnected).toBe(true);
@@ -111,6 +116,7 @@ it.each(["init", "rehearsal"])("retries WebGL 2 on %s failure", async (where) =>
   const { result, unmount } = renderHook(() => useBroadcastScene(options()));
   await waitFor(() => expect(result.current).toMatchObject(ready("WebGL 2 · fallback")));
   expect(mocks.open).toHaveBeenCalledTimes(1);
+  expect(appLog.error).toHaveBeenCalledExactlyOnceWith(RESTORING, new Error(where));
   expect(mocks.create.mock.calls.at(-1)?.[1].preview).toBeUndefined();
   unmount();
 });

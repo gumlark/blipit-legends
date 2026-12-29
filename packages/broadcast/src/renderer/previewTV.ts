@@ -15,7 +15,10 @@ import { WebGPURenderer } from "three/webgpu";
 import { verifyDevice } from "./previewDevice";
 import type { SceneOptions } from "./scene/BroadcastScene";
 
-export async function openPreview({ canvas, signal, quality }: SceneOptions, recover: () => void) {
+export async function openPreview(
+  { canvas, signal, quality }: SceneOptions,
+  recover: (reason: unknown) => void,
+) {
   signal.throwIfAborted();
   const renderer = new WebGPURenderer({
     canvas,
@@ -29,8 +32,8 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
     closed = true;
     void renderer.dispose().catch(() => {});
   };
-  const lost = () => {
-    if (!closed && !signal.aborted) recover();
+  const lost = (reason: unknown) => {
+    if (!closed && !signal.aborted) recover(reason);
   };
   renderer.onDeviceLost = lost;
   renderer.onError = lost;

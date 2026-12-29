@@ -16,7 +16,7 @@ export function verifyDevice(
   },
   canvas: { getContext(kind: "webgpu"): unknown },
   signal: AbortSignal,
-  lost: () => void,
+  lost: (reason: unknown) => void,
 ) {
   signal.throwIfAborted();
   const { isWebGPUBackend, device } = renderer.backend as {

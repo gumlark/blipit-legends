@@ -111,9 +111,10 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
-    const recover = () => {
+    const recover = (reason: unknown) => {
       if (abort.signal.aborted || failed) return;
       failed = true;
+      appLog.error("[broadcast] WebGPU unavailable, restoring WebGL 2:", reason);
       abort.abort();
       // Recreate only the picture. The Director and game gate outlive this effect.
       setStatus({ phase: "loading", progress: 0 });
@@ -169,7 +170,9 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       }
       return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
     };
-    const watchdog = gpu ? window.setTimeout(recover, 45_000) : undefined;
+    const watchdog = gpu
+      ? window.setTimeout(() => recover("took too long to start"), 45_000)
+      : undefined;
     open().then(
       (created) => {
         window.clearTimeout(watchdog);
@@ -190,7 +193,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       },
       (error: unknown) => {
         window.clearTimeout(watchdog);
-        if (gpu) recover();
+        if (gpu) recover(error);
         else fail(error);
       },
     );
