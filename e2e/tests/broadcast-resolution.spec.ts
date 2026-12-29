@@ -7,16 +7,18 @@ test.describe.configure({ timeout: 240_000 });
 
 /** Check a real drawing buffer on the same canvas, including when the picture is paused. */
 const dimensions = (page: Page) =>
-  stage(page).locator(":scope > canvas").evaluate((canvas: HTMLCanvasElement) => {
-    const gl = canvas.getContext("webgl2")!;
-    const { clientWidth, clientHeight } = canvas.parentElement!;
-    return {
-      width: gl.drawingBufferWidth,
-      height: gl.drawingBufferHeight,
-      clientWidth,
-      clientHeight,
-    };
-  });
+  stage(page)
+    .locator(":scope > canvas")
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const gl = canvas.getContext("webgl2")!;
+      const { clientWidth, clientHeight } = canvas.parentElement!;
+      return {
+        width: gl.drawingBufferWidth,
+        height: gl.drawingBufferHeight,
+        clientWidth,
+        clientHeight,
+      };
+    });
 
 for (const phone of [false, true]) {
   test.describe(phone ? "touch phone" : "desktop keyboard", () => {
@@ -28,7 +30,10 @@ for (const phone of [false, true]) {
 
     test("3D resolution changes the paused picture in place @desktop-only", async ({ page }) => {
       await page.addInitScript(() => {
-        localStorage.setItem("broadcastSettings", JSON.stringify({ quality: "low", studioVoices: "no" }));
+        localStorage.setItem(
+          "broadcastSettings",
+          JSON.stringify({ quality: "low", studioVoices: "no" }),
+        );
       });
       await startGameViaPlayBall(page, { freshView: true });
       await waitForPicture(page);
@@ -44,14 +49,22 @@ for (const phone of [false, true]) {
       await expect(control).toBeInViewport();
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       const verify = async (percent: number) => {
-        const ratio = (phone ? 1.5 : 1) * percent / 100;
-        await expect.poll(async () => {
-          const { width, height, clientWidth, clientHeight } = await dimensions(page);
-          return width > 0 && height > 0 && width === Math.floor(clientWidth * ratio) &&
-            height === Math.floor(clientHeight * ratio);
-        }).toBe(true);
+        const ratio = ((phone ? 1.5 : 1) * percent) / 100;
+        await expect
+          .poll(async () => {
+            const { width, height, clientWidth, clientHeight } = await dimensions(page);
+            return (
+              width > 0 &&
+              height > 0 &&
+              width === Math.floor(clientWidth * ratio) &&
+              height === Math.floor(clientHeight * ratio)
+            );
+          })
+          .toBe(true);
         const { width, height } = await dimensions(page);
-        await expect(panel.getByTestId("broadcast-picture-size")).toContainText(`${width} × ${height}`);
+        await expect(panel.getByTestId("broadcast-picture-size")).toContainText(
+          `${width} × ${height}`,
+        );
         expect(await canvas!.evaluate((node) => node.isConnected)).toBe(true);
         await expect(panel.getByLabel("Graphics quality")).toHaveValue("low");
       };
@@ -73,7 +86,11 @@ for (const phone of [false, true]) {
       }
       await control.selectOption("125");
       await verify(125);
-      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("broadcastSettings")!).renderScale)).toBe(125);
+      await expect
+        .poll(() =>
+          page.evaluate(() => JSON.parse(localStorage.getItem("broadcastSettings")!).renderScale),
+        )
+        .toBe(125);
       await control.selectOption("100");
       await verify(100);
       const close = page.getByRole("button", { name: "Close broadcast settings" });

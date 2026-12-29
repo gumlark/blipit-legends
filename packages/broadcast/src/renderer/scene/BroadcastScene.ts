@@ -46,9 +46,9 @@ import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three
 
 import type { CrowdMusic } from "../../audio/types";
 import { closeLookOf } from "../../closePitch/closeLook";
+import type { RenderScale } from "../../components/settings";
 import { GraphicsLost } from "../../downloadProblem";
 import { gateOpen } from "../../timeline/bullpen";
-import type { RenderScale } from "../../components/settings";
 import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
 import { ActorPool, SETTING_UP } from "./ActorPool";
@@ -171,6 +171,16 @@ export class BroadcastScene {
     private readonly options: SceneOptions,
     scene: Scene,
   ) {
+    this.scale = options.renderScale ?? 100;
+    const gl = renderer.getContext();
+    const viewport: Int32Array | null = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    if (!viewport) throw new GraphicsLost("WebGL context lost");
+    this.maxSide = Math.min(
+      gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+      gl.getParameter(gl.MAX_TEXTURE_SIZE),
+      viewport[0],
+      viewport[1],
+    );
     this.scene = scene;
     this.finish = PictureFinish.create(renderer, options.quality);
     // One picture takes several passes; count them together.
@@ -195,16 +205,6 @@ export class BroadcastScene {
       park.setPortrait(id, picture);
       this.invalidate();
     });
-    this.scale = options.renderScale ?? 100;
-    const gl = renderer.getContext();
-    const viewport: Int32Array | null = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
-    if (!viewport) throw new Error("The graphics context was lost while checking picture size.");
-    this.maxSide = Math.min(
-      gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
-      gl.getParameter(gl.MAX_TEXTURE_SIZE),
-      viewport[0],
-      viewport[1],
-    );
     this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
     options.canvas.addEventListener("webglcontextrestored", this.invalidate);
@@ -334,7 +334,12 @@ export class BroadcastScene {
     const deviceLimit = this.maxSide / Math.max(width, height);
     const base = Math.min(max, screen, deviceLimit);
     const budget = Math.sqrt((3840 * 2160) / (width * height));
-    const ceiling = Math.min((base * this.scale) / 100, Math.max(base, budget), deviceLimit, PIXEL_RATIO.ultra.max);
+    const ceiling = Math.min(
+      (base * this.scale) / 100,
+      Math.max(base, budget),
+      deviceLimit,
+      PIXEL_RATIO.ultra.max,
+    );
     const floor = (Math.min(min, screen) * Math.min(100, this.scale)) / 100;
     return { min: Math.min(ceiling, floor), max: ceiling };
   }

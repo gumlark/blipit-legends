@@ -8,12 +8,14 @@ import type {
 import { Group, Scene, WebGLRenderTarget } from "three";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { GraphicsLost } from "../../downloadProblem";
 import { ActorPool } from "./ActorPool";
 import { BroadcastScene, type SceneFrame } from "./BroadcastScene";
 
 /** What happened while the scene was opening, in order. */
 const log: string[] = [];
 const exposure = new WebGLRenderTarget(1, 1);
+let viewport: number[] | null = [8192, 8192];
 let finished = true;
 let drawing: () => void = () => {};
 let building: () => void = () => {};
@@ -33,7 +35,7 @@ vi.mock("three", async (original) => {
     initTexture = () => {};
     getContext = () => ({
       MAX_VIEWPORT_DIMS: 1,
-      getParameter: (key: number) => key === 1 ? [8192, 8192] : 8192,
+      getParameter: (key: number) => (key === 1 ? viewport : 8192),
     });
     setDrawingBufferSize = (width: number, height: number) => log.push(`size ${width}x${height}`);
     render = () => log.push("draw");
@@ -102,6 +104,7 @@ const open = ({
 
 beforeEach(() => {
   log.length = 0;
+  viewport = [8192, 8192];
   finished = true;
   drawing = () => {};
   building = () => {};
@@ -118,6 +121,15 @@ it("builds for the screen where the picture is drawn straight to it", async () =
   finished = false;
   await open();
   expect(log).toEqual(["90%", "build", "size 800x450", "draw", "clear", "100%"]);
+});
+
+it("releases the park if the phone loses its context while checking resolution limits", async () => {
+  viewport = null;
+  const canvas = document.createElement("canvas");
+  await expect(open({ canvas })).rejects.toBeInstanceOf(GraphicsLost);
+  expect(log).toEqual(["90%", "free park", "free renderer"]);
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  expect(contextLost).not.toHaveBeenCalled();
 });
 
 it("frees everything when the rehearsal fails", async () => {

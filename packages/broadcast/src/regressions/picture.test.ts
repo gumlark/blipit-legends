@@ -28,7 +28,7 @@ vi.mock("three", async (original) => {
     dispose = () => {};
     getContext = () => ({
       MAX_VIEWPORT_DIMS: 1,
-      getParameter: (key: number) => key === 1 ? [8192, 8192] : 8192,
+      getParameter: (key: number) => (key === 1 ? [8192, 8192] : 8192),
       drawingBufferWidth: this.width,
       drawingBufferHeight: this.height,
     });

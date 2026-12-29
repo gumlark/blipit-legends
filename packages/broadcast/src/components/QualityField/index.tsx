@@ -51,7 +51,10 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
     <>
       <PictureField>
         Graphics quality
-        <SelectBox value={quality} onChange={(e) => onChange({quality: e.target.value as QualityChoice})}>
+        <SelectBox
+          value={quality}
+          onChange={(e) => onChange({ quality: e.target.value as QualityChoice })}
+        >
           {QUALITY_OPTIONS.map(({ value, label }) => (
             <option key={value} value={value}>
               {value === "auto" ? `Automatic (${levelName})` : label}
@@ -65,18 +68,24 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
           value={renderScale}
           aria-describedby={hint}
           onChange={(e) => {
-            const selected = RESOLUTION_OPTIONS.find(({ value }) => value === Number(e.target.value));
+            const selected = RESOLUTION_OPTIONS.find(
+              ({ value }) => value === Number(e.target.value),
+            );
             if (selected) onChange({ renderScale: selected.value });
           }}
         >
           {RESOLUTION_OPTIONS.map(({ value, label }) => (
-            <option key={value} value={value}>{label}</option>
+            <option key={value} value={value}>
+              {label}
+            </option>
           ))}
         </SelectBox>
       </PictureField>
       <Note id={hint}>
-        Scales the width and height of the selected quality. Lower values may improve performance. Text stays sharp.
-        {renderScale === 125 && " Ultra gives the sharpest picture. The boost stops at 4K or 3× pixel density and may be limited by your device."}
+        Scales the width and height of the selected quality. Lower values may improve performance.
+        Text stays sharp.
+        {renderScale === 125 &&
+          " Ultra gives the sharpest picture. The boost stops at 4K or 3× pixel density and may be limited by your device."}
       </Note>
       {drawn && (
         <Note data-testid="broadcast-picture-size">

@@ -758,7 +758,9 @@ describe("controls", () => {
     const panel = within(screen.getByTestId("broadcast-settings"));
     const quality = panel.getByRole("combobox", { name: "Graphics quality" });
     const resolution = panel.getByRole("combobox", { name: "3D resolution" });
-    expect(quality.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      quality.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(resolution).toHaveValue("100");
     expect(resolution).toHaveAccessibleDescription(/selected quality.*Text stays sharp/);
     const size = panel.getByTestId("broadcast-picture-size");

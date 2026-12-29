@@ -27,7 +27,8 @@ describe("broadcast settings", () => {
   it("keeps the preset when older or invalid settings have no usable 3D resolution", () => {
     for (const renderScale of [undefined, null, "75", 0, 101, Infinity, -50]) {
       expect(sanitizeBroadcastSettings({ quality: "low", renderScale })).toMatchObject({
-        quality: "low", renderScale: 100,
+        quality: "low",
+        renderScale: 100,
       });
     }
   });
@@ -41,7 +42,11 @@ describe("broadcast settings", () => {
     act(() => first.result.current[1]({ quality: "high", watching: "radio" }));
     first.unmount();
     const next = renderHook(useBroadcastSettings);
-    expect(next.result.current[0]).toMatchObject({ quality: "high", watching: "radio", renderScale: 75 });
+    expect(next.result.current[0]).toMatchObject({
+      quality: "high",
+      watching: "radio",
+      renderScale: 75,
+    });
   });
 
   it("starts with TV captions and preserves a saved choice to turn them off", () => {

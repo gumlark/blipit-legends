@@ -68,7 +68,13 @@ const stage = (game = context, overrides: Partial<BroadcastStageProps> = {}) => 
 beforeEach(() => {
   heard.line = undefined;
   const scene = {
-    ...{ setScoreboard, resize: vi.fn(), drawingSize: () => null, react: vi.fn(), keepTime: vi.fn() },
+    ...{
+      setScoreboard,
+      resize: vi.fn(),
+      drawingSize: () => null,
+      react: vi.fn(),
+      keepTime: vi.fn(),
+    },
     seat: { sit: vi.fn() },
     eyes: { choose: vi.fn() },
   } as unknown as BroadcastScene;

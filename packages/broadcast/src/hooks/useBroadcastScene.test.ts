@@ -16,11 +16,14 @@ it("builds the park for the time of day the game is played at, not the one in th
   const setResolution = vi.fn();
   const display = new EventTarget() as MediaQueryList;
   const media = vi.spyOn(window, "matchMedia").mockReturnValue(display);
-  const create = vi
-    .spyOn(BroadcastScene, "create")
-    .mockImplementation(
-      async () => ({ dispose: vi.fn(), setResolution, setReducedMotion: vi.fn() }) as unknown as BroadcastScene,
-    );
+  const create = vi.spyOn(BroadcastScene, "create").mockImplementation(
+    async () =>
+      ({
+        dispose: vi.fn(),
+        setResolution,
+        setReducedMotion: vi.fn(),
+      }) as unknown as BroadcastScene,
+  );
   const canvas = { current: document.body.appendChild(document.createElement("canvas")) };
   const settings = { quality: "low", timeOfDay: "day", renderScale: 75 };
   const at = (timeOfDay: TimeOfDay) =>
