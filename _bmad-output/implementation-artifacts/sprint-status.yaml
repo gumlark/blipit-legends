@@ -396,18 +396,16 @@ development_status:
     description: "Story 13.23: Merged with PR 667 on 2026-12-29"
 
   13-24-a-grounds-crew-gets-the-field-ready:
-    status: review
-    priority: P2
-    description: "Story 13.24: Approved by the owner on 2026-12-29. PR 671, reviewed at 7746a8517: approved. Bases and the third-base line come later"
+    status: done
+    description: "Story 13.24: Merged with PR 683 on 2026-12-29. Bases and the third-base line in view stay a later wish"
 
   13-25-a-sunset-game-turns-into-a-night-game:
     status: done
     description: "Story 13.25: PR 667, merged on 2026-12-29. Before a release: time how long a sunset game loads on a real phone"
 
   13-26-the-sky-and-the-ground-match-the-weather:
-    status: in-progress
-    priority: P2
-    description: "Story 13.26: Approved by the owner on 2026-12-29. PR 674 (draft), merges after PR 671"
+    status: done
+    description: "Story 13.26: Merged with PR 683 on 2026-12-29"
 
   13-27-a-tight-shot-of-the-catchers-signs:
     status: done
@@ -429,9 +427,9 @@ development_status:
     description: "Story 13.30: Part of the owner's realism ask of 2026-12-29. After 13.29"
 
   13-31-dust-and-chalk-fly:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 13.31: Part of the owner's realism ask of 2026-12-29"
+    description: "Story 13.31: Part of the owner's realism ask of 2026-12-29. Built and reviewed, in PR 684"
 
   13-32-light-that-belongs-to-its-place:
     status: backlog
@@ -1570,9 +1568,8 @@ development_status:
     description: "Story 22.28: After the next release and 22.27"
 
   22-29-a-rapier-skill-and-a-physics-engineer-among-the-reviewers:
-    status: in-progress
-    priority: P2
-    description: "Story 22.29: Asked for by the owner on 2026-12-29. PR 686 is merged. Corrections in PR 687, reviewed at 09f65c2fe: approved"
+    status: done
+    description: "Story 22.29: Merged with PR 686 on 2026-12-29, corrections with PR 687"
 
   epic-22-retrospective:
     status: optional
@@ -1704,6 +1701,26 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 24.10: Asked for by the owner on 2026-12-29. A follow-up to PR 677"
+
+  24-11-a-new-home-page-and-a-page-for-practice:
+    status: review
+    priority: P1
+    description: "Story 24.11: The owner chose the concept on 2026-12-29. In PR 677, together with 27.14"
+
+  24-12-shorter-broadcast-settings-and-a-camera-button:
+    status: in-progress
+    priority: P2
+    description: "Story 24.12: The owner chose the camera button on 2026-12-29. Built on a branch, paused for the release"
+
+  24-13-show-that-a-team-is-being-saved:
+    status: in-progress
+    priority: P2
+    description: "Story 24.13: Asked for by the owner on 2026-12-29. Started on a branch, paused for the release"
+
+  24-14-a-crash-report-you-can-copy:
+    status: review
+    priority: P2
+    description: "Story 24.14: Asked for by the owner on 2026-12-29. Built and reviewed, waits for a batch"
 
   epic-24-retrospective:
     status: optional
@@ -2034,14 +2051,14 @@ development_status:
     description: "LATER: after 27.10. Story 27.13"
 
   27-14-batting-practice:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Asked for by the owner on 2026-12-29, being built on claude/project-thread-lcmqxf. Released together with 27.15. Story 27.14"
+    description: "Story 27.14: Asked for by the owner on 2026-12-29. PR 677, goes out before 27.15"
 
   27-15-pitching-practice:
     status: backlog
     priority: P1
-    description: "After 27.14, same branch, and released together with it. Story 27.15"
+    description: "Story 27.15: After 27.14, in a pull request of its own"
 
   27-16-high-scores-in-practice:
     status: backlog
@@ -2057,6 +2074,16 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 27.18: LATER. The owner's idea of 2026-12-29. After 18.39 and batting practice"
+
+  27-19-no-cuts-between-practice-pitches-and-a-basket-of-balls:
+    status: in-progress
+    priority: P2
+    description: "Story 27.19: Asked for by the owner on 2026-12-29. PR 688 (draft), stacked on PR 677"
+
+  27-20-your-swipe-shapes-the-whole-swing:
+    status: in-progress
+    priority: P2
+    description: "Story 27.20: The owner's wish of 2026-12-29. The design comes first and goes to the owner"
 
   epic-27-retrospective:
     status: optional

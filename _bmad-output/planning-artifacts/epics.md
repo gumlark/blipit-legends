@@ -4,6 +4,7 @@ This is the backlog: every epic, with what each story is and when it is done. Cu
 
 - A story moves to `done` when its pull request is merged to `master`, or closed on purpose, which its text then says. Work merged through a batch can leave its own pull request showing as closed.
 - A story can take several pull requests. "In parts" says how to cut a big one.
+- What the owner asked for, what was decided and why, and what was turned down is in [backlog-decisions.md](backlog-decisions.md). Each change to the backlog adds its reasons there, in the same pull request.
 - Bigger work has its own requirements. Stories link to them instead of repeating them. Where there are none, "Done when" is a short summary, and the pull request has the details.
 - Paused and later work stays here, and its line in the status file starts with PAUSED or LATER.
 - Every unfinished story has a priority in the status file: P1 is now, P2 is next, P3 is later.
@@ -2550,6 +2551,37 @@ The owner on 2026-12-29, as a follow-up to PR 677: the Home button on many pages
 - **Done when:** Pages with the header have no separate Home link. Links that lead somewhere else, such as from a player's page or a league's pages, stay, and so does a way home where there is no header. The logo is plainly a link home by touch, by keyboard and for a screen reader. Browser tests and help texts no longer speak of the Home link.
 - **Depends on:** PR 677 in master. **Owner:** Improve screens for new users
 
+### Story 24.11: A new home page, and a page for practice
+
+The owner on 2026-12-29, when Practice joined the home page: the buttons should line up with any number of them. They chose one of eight concepts, the version that the group of designers made together.
+
+- **Done when:** Start a League, Exhibition and Practice are in the picture. Below it, one list called "Your clubhouse" leads to leagues, teams, saves and career stats. Nothing moves when an entry fills up; only its small text changes. "Pick up where you left off" shows the last game and the next game of each league. Start a League keeps its words. The Practice page has batting large, and pitching as a slim row that is plainly off, without a button's shape, an arrow or a reaction to the pointer. It works with doubled text, by keyboard and at 320 pixels.
+- **Pull request:** [#677](https://github.com/gumlark/blipit-legends/pull/677), together with 27.14. **Owner:** Improve screens for new users
+
+### Story 24.12: Shorter broadcast settings, and a camera button
+
+The owner on 2026-12-29: the broadcast settings are far too long, worst on phones, and it is hard to find anything in them. They also asked whether cameras belong in a menu of their own.
+
+- **Done when:** A camera button sits on the picture's own bar on every size, with the ways to watch, the cameras and the automatic replays. The gear opens a short list that leads to pages, and each row shows its current value. Every setting of today is still there, a tester finds quality and resolution without help, and focus returns to the row it came from. The owner has seen real screenshots before it is merged.
+- **State:** Built on `claude/shorter-settings-1798562400`, paused for the release. Left: tests of the broadcast package, browser tests in Chrome and Safari's engine, an independent review and the screenshots.
+- **Depends on:** Nothing unfinished. **Owner:** Improve screens for new users
+
+### Story 24.13: Show that a team is being saved
+
+The owner on 2026-12-29, after saving a team on a slow device seemed to do nothing: it needs a window that says it is saving.
+
+- **Done when:** Saving a team, starting a league and starting the next season show a small window while they work. It appears before the slow part starts, and is announced to a screen reader. A second tap can't save twice. A test covers it on a slowed processor.
+- **State:** Started on `claude/saving-window-1798566587`, paused for the release.
+- **Depends on:** Nothing unfinished. **Owner:** Improve screens for new users
+
+### Story 24.14: A crash report you can copy
+
+The owner on 2026-12-29 came back to batting practice on a phone, got the crash screen and asked for a way to get the crash data.
+
+- **Done when:** The crash screen has a report to copy, with the version, page, error, browser and the last steps before it. It holds no names and no IDs and is never sent by itself. It stays on the device for 30 days and is offered on the Contact page after a reload. The screen no longer guesses that saves are damaged, and has no button that erases anything.
+- **State:** Built and reviewed on `claude/crash-report-1798575912`, waits for a batch. The crash itself, a phone that takes the 3D picture away in the background, is fixed in PR 677.
+- **Owner:** Improve screens for new users
+
 ## Shipped without a story
 
 Between 2026-12-23 and 2026-12-28 these went live without a story of their own. The [changelog](../../CHANGELOG.md) has the details.
@@ -2942,7 +2974,7 @@ Without it, the fielding manager mostly watches. In 100 three-inning games the c
 
 ## Epic 27: Play it yourself
 
-You bat and pitch in the big moments, and the computer plays the rest. The player's ratings still decide how well it goes. Your timing and your choices decide the rest. First against the computer, later against a friend on a second phone (Epic 26). Reviewed on 2026-12-29 in two party mode rounds with eight roles. **Order, chosen by the owner on 2026-12-29:** 27.14 and 27.15 come first and are released together, with a small note "Coming soon: bat and pitch in real games". After that, 27.1, 27.2 and 27.4 to 27.7 are the small first version in real games: batting only.
+You bat and pitch in the big moments, and the computer plays the rest. The player's ratings still decide how well it goes. Your timing and your choices decide the rest. First against the computer, later against a friend on a second phone (Epic 26). Reviewed on 2026-12-29 in two party mode rounds with eight roles. **Order, chosen by the owner on 2026-12-29:** 27.14 comes first and is released as soon as it is ready, then 27.15. After that, 27.1, 27.2 and 27.4 to 27.7 are the small first version in real games: batting only.
 
 **Rules for every story here**
 
@@ -3052,18 +3084,19 @@ The engine already has orders for both. Every game with this either slows down o
 
 ### Story 27.14: Batting practice
 
-Asked for by the owner on 2026-12-29: a place to get better at batting before it counts. It has a page of its own, so nothing in a real game changes. It also builds the first half of 27.1, a pitch that is shown before its result is known.
+Asked for by the owner on 2026-12-29: a place to get better at batting before it counts. It has a page of its own, so nothing in a real game changes. It also builds the first half of 27.1, a pitch that is shown before its result is known. The owner played several previews that day, and their answers changed the first plan. The newest rules are below; the earlier ones are in [backlog-decisions.md](backlog-decisions.md#batting-practice-2714).
 
-- **What it does:** Choose who bats and who pitches, from any team including your own. Choose which pitches come, or a mix. Pitches start slow to look at and speed up as you make contact, and slow down again after misses. After each swing a mark says how early or late it was in plain words. A lesson of three pitches opens it the first time and can be skipped.
-- **Done when:** Time it works with a finger, a mouse and the keyboard, on a phone upright and sideways and on a desktop. Left-handed controls swap sides. The real engine decides every hit. The picture before a swing is the same whatever follows. A person whose taps scatter by 80 ms makes contact on at least half of their swings at the starting speed. Nothing is written to stats, saves or leagues. A button on the practice screen itself swaps the sides, and the choice is kept on this device. Leaving and coming back keeps the speed reached on this device. The setting is a quiet park with a batting cage and a screen in front of the mound.
-- **Depends on:** Nothing unfinished. Games already use the new engine, and practice adds a page beside them.
+- **What it does:** Choose one of your teams, a batter in 3D, a speed, and a right- or left-handed pitcher. The game picks the pitcher. Tap anywhere, click or press Space as the ball arrives, and flick up or down to steer. Nine levels go up by themselves after good hits, never down by themselves.
+- **Done when:** It works with a finger, a mouse and the keyboard, on a phone upright and sideways and on a desktop. The real engine decides every hit. The picture before a swing is the same whatever follows. The outline of the strike zone stands still. Nobody catches a ball: every hit lands, the camera follows it, a cone marks the place, and the result waits until the ball is down. There is no Swing button unless it is turned on in the pause menu, and it can sit on either side. Nothing is written to stats, saves or leagues.
+- **Pull request:** [#677](https://github.com/gumlark/blipit-legends/pull/677). It goes out without waiting for 27.15.
 - **Owner:** Play it yourself, with movement for the cage and screens for the menu entry
 
 ### Story 27.15: Pitching practice
 
 - **What it does:** Choose who pitches, and with or without a hitter in the box, from any team including your own. Draw it, with targets to hit in the zone. After each pitch you see where you aimed, where it went and how close your line was to the pitch's shape. Targets get smaller as you hit them. A lesson of three pitches opens it the first time and can be skipped.
-- **Done when:** Draw it works with a finger and a mouse, and with hold and release on the keyboard, in the same three layouts as 27.14. Only pitches this pitcher throws are offered. Nothing is written to stats, saves or leagues. The setting is the bullpen. Both practice pages carry a note that real games come next, with no date, easy to dismiss. Counts, never names, show how much each mode is played, and are listed in `docs/analytics.md`.
-- **Depends on:** 27.14, and is released together with it
+- **Done when:** Draw it works with a finger and a mouse, and with hold and release on the keyboard, in the same three layouts as 27.14. Only pitches this pitcher throws are offered. Nothing is written to stats, saves or leagues. The setting is the bullpen. Counts, never names, show how much each mode is played, and are listed in `docs/analytics.md`.
+- **Order:** In a pull request of its own after 27.14, which doesn't wait for it. Until then the Practice page shows it as switched off.
+- **Depends on:** 27.14
 - **Owner:** Play it yourself, with movement for the bullpen
 
 ### Story 27.16: High scores in practice
@@ -3090,3 +3123,20 @@ The owner's idea of 2026-12-29, for later: a home run derby with other things to
 - **What it does:** A round in the batting practice park, where each pitch can be another ball. A kickball floats, a bowling ball hardly moves.
 - **Done when:** Each ball is only a definition and a 3D model (18.39). It flies, bounces and rolls by the same physics as the baseball, and looks and sounds like what it is. Distance and home runs count for the round and for the lists of 27.16, and never in stats, saves or leagues.
 - **Depends on:** 18.39, 18.41, 27.14, 27.16. **Owner:** Play it yourself, with Switch to the new engine for the balls
+
+### Story 27.19: No cuts between practice pitches, and a basket of balls
+
+The owner on 2026-12-29, on a preview of batting practice: the scene jumps between two pitches, and the pitcher's next ball should come from somewhere.
+
+- **Done when:** Pitcher, batter and camera go from one pitch to the next in one movement, right- and left-handed, also when you tap to skip ahead, with the bat in the hands all the time. The pitcher takes each ball from a basket beside him. The balls lie, shift and roll like real ones, there is one fewer after each pitch, and when it is empty the catcher throws him more. The line of your swipe shows only for a touch that really swung, and ends when the swing is decided. If the phone takes the picture away in the background, practice comes back paused, with level and hits kept. The wait between pitches doesn't get noticeably longer, and the timing of a swing stays the same.
+- **Pull request:** [#688](https://github.com/gumlark/blipit-legends/pull/688), a draft on top of PR 677, one commit for each change.
+- **Depends on:** 27.14. **Owner:** Plan live pitching and swinging
+
+### Story 27.20: Your swipe shapes the whole swing
+
+The owner on 2026-12-29 asked whether the length and direction of a swipe change power and angle, because the player always looks as if he swings the same way. They want the swipe to affect everything about the swing.
+
+- **First a design:** Six specialists (game design, usability, accessibility, engine, movement and testing) work it out and test it in the engine. The owner gets one short page with a recommendation before anything is built.
+- **Agreed so far:** The touch alone sets the timing, and nothing in the swipe may change it. A plain tap stays today's level swing. Right on the screen is right field for every hitter. A harder swing must cost something. A miss shows the swing you asked for, too. League games stay the same, seed for seed.
+- **Done when:** The design is approved. Then: the swing on screen and the result agree, on hits, fouls and misses, for right- and left-handed hitters. A sloppy swipe by a beginner is hardly worse than a tap. A keyboard, a mouse, the Swing button and somebody who can only tap get the same swings.
+- **Depends on:** 27.14. Built after 27.19. **Owner:** Plan live pitching and swinging
