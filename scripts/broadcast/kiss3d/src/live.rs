@@ -5,6 +5,12 @@ use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 use wgpu::BufferUsages as Usage;
 
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace=globalThis,js_name=kissPresented)]
+    fn presented();
+}
+
 struct Geometry {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
@@ -25,7 +31,7 @@ struct Broadcast {
     meshes: HashMap<u32, Geometry>,
     photos: HashMap<u32, wgpu::BindGroup>,
     commands: Vec<u32>,
-    submitted: bool,
+    submitted: Rc<std::cell::Cell<bool>>,
 }
 
 impl Broadcast {
@@ -89,7 +95,7 @@ impl Renderer3d for Broadcast {
                 group[3]..group[3] + group[4],
             );
         }
-        self.submitted = true;
+        self.submitted.set(true);
     }
 }
 
@@ -249,7 +255,7 @@ pub async fn live(width: u32, height: u32, dpr: f64) -> Result<Live, JsValue> {
         meshes: HashMap::new(),
         photos: HashMap::new(),
         commands: Vec::new(),
-        submitted: false,
+        submitted: Rc::new(std::cell::Cell::new(false)),
     };
     let mut tv = Live {
         window,
@@ -402,12 +408,29 @@ impl Live {
         if camera[72] > 0. {
             pass.cast_shadows(&ctx, &items);
         }
-        pass.submitted = false;
-        let ok = self
-            .window
-            .render(Some(&mut self.scene), None, None, None, Some(pass), None)
-            .await;
-        if !ok || !pass.submitted {
+        // Kiss3d 0.47 presents synchronously, then parks the future until the next
+        // animation frame. Timestamp the actual image before yielding to the browser.
+        let submitted = pass.submitted.clone();
+        submitted.set(false);
+        let mut announced = false;
+        let mut render = std::pin::pin!(self.window.render(
+            Some(&mut self.scene),
+            None,
+            None,
+            None,
+            Some(pass),
+            None
+        ));
+        let ok = std::future::poll_fn(|cx| {
+            let outcome = render.as_mut().poll(cx);
+            if !announced && submitted.get() {
+                announced = true;
+                presented();
+            }
+            outcome
+        })
+        .await;
+        if !ok || !announced {
             return Err("Kiss3d did not submit the TV frame".into());
         }
         Ok(())

@@ -8,6 +8,8 @@ export interface LiveTV {
     sample: SceneFrame | null,
     show: ZoneShow | null,
   ): boolean;
+  stats(): { calls: number; triangles: number };
+  setPaint(callback?: (canvas: HTMLCanvasElement) => void): void;
   dispose(): void;
 }
 export function attach(

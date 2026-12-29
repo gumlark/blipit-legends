@@ -519,13 +519,18 @@ export class BroadcastScene {
     else this.renderer.render(scene, camera);
   }
 
+  /** The experimental TV frame is presented outside the main WebGL draw. */
+  onPresentation(paint?: (canvas: HTMLCanvasElement) => void): void {
+    this.liveTV?.setPaint(paint);
+  }
+
   /** Real frame durations in, resolution changes out. */
   measure(seconds: number): void {
     if (this.options.adaptive) this.governor.sample(seconds);
   }
 
   stats(): { quality: QualityLevel; calls: number; triangles: number; ratio: number } {
-    const { calls, triangles } = this.renderer.info.render;
+    const { calls, triangles } = this.liveTV?.stats() ?? this.renderer.info.render;
     return { quality: this.options.quality, calls, triangles, ratio: this.governor.ratio };
   }
 

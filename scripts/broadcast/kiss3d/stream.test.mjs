@@ -51,6 +51,7 @@ test("the live packet follows a posed actor, a moving camera, instances and dirt
   } = pack(scene, camera);
   assert.equal(proof.actors, 1);
   assert.equal(proof.draws, 2);
+  assert.equal(proof.triangles, 36);
   assert.equal(commands[10], 2);
   assert.equal(items[12], 1);
   assert.equal(items[2 * 32 + 12], -1);

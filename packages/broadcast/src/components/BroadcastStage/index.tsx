@@ -401,6 +401,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return () => observer.disconnect();
   }, [status, onlyFloating, floatingSize]);
 
+  const { paint } = floating;
+  React.useEffect(() => {
+    if (status.phase !== "ready" || !status.recover || !floating.active) return;
+    status.scene.onPresentation(paint);
+    return () => status.scene.onPresentation();
+  }, [status, paint, floating.active]);
+
   const commercialLine = sound.commercialLine(onScreen);
   React.useEffect(() => {
     sound.audio()?.setExcitement(excitementOf(onScreen));
@@ -441,7 +448,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       : undefined,
     onFrame: (scene) => {
       countFrame();
-      if (status.phase === "ready") floating.paint(status.canvas);
+      if (status.phase === "ready" && !status.recover) floating.paint(status.canvas);
       const { position } = scene.camera;
       const forward = scene.camera.getWorldDirection(position.clone());
       sound.audio()?.setListener({

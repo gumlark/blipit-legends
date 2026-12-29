@@ -389,6 +389,9 @@ export function stream(tv, renderer) {
       }
     if (show) zone(show, camera, renderer.domElement, items, alpha);
     const commands = new Uint32Array([...opaque, ...alpha]);
+    let triangles = 0;
+    for (let i = 0; i < commands.length; i += 6)
+      triangles += Math.floor(commands[i + 2] / 3) * commands[i + 4];
     return {
       args: [view, items.view(), bones.view(), commands],
       proof: {
@@ -398,6 +401,7 @@ export function stream(tv, renderer) {
         shadowMap: view[72] ? 2048 : 0,
         zone: !!show,
         draws: commands.length / 6,
+        triangles,
         projection: projection.toArray(),
       },
     };

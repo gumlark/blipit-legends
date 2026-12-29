@@ -32,7 +32,9 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
     dispose();
     if (!signal.aborted) recover(error);
   }
-  let ready;
+  let ready, present, paint;
+  let stats = { calls: 0, triangles: 0 },
+    serial = 0;
   function open() {
     const width = host.width,
       height = host.height;
@@ -43,6 +45,7 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
           if (stopped) return;
           const win = frame.contentWindow;
           win.kissFailure = fail;
+          win.kissPresented = () => present?.();
           win.addEventListener("error", fail);
           win.addEventListener("unhandledrejection", fail);
           const wasm = await win.bindings;
@@ -80,7 +83,27 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
       (frame.clientHeight * devicePixelRatio) / height +
       ")";
     const { args, proof } = pack(scene, camera, show);
-    await tv.draw(...args);
+    present = () => {
+      if (stopped || rehearsal) return;
+      stats = { calls: proof.draws, triangles: proof.triangles };
+      const evidence = {
+        ...clock,
+        ...proof,
+        width: canvas.width,
+        height: canvas.height,
+        ...info,
+        frame: ++serial,
+        presentedAt: performance.now(),
+      };
+      frame.dataset.frame = JSON.stringify(evidence);
+      frame.style.opacity = "1";
+      paint?.(canvas);
+    };
+    try {
+      await tv.draw(...args);
+    } finally {
+      present = undefined;
+    }
     if (stopped) return;
     const [bufferWidth, bufferHeight] = tv.buffer_size();
     if (
@@ -90,9 +113,6 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
       canvas.height !== bufferHeight
     )
       throw Error("Kiss3d surface mismatch");
-    const evidence = { ...clock, ...proof, width: canvas.width, height: canvas.height, ...info };
-    frame.dataset.frame = JSON.stringify(evidence);
-    if (!rehearsal) frame.style.opacity = "1";
   }
   const queue = latestOnly(submit, fail);
   signal.addEventListener("abort", dispose, { once: true });
@@ -114,6 +134,10 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
     throw error;
   }
   return {
+    stats: () => stats,
+    setPaint(callback) {
+      paint = callback;
+    },
     draw(scene, camera, sample, show) {
       if (stopped) return false;
       queue.offer({
