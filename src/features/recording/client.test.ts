@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+// The SDK detector reads a native MutationObserver through an empty iframe.
 import type { Reporter, VisitEvent } from "@shared/utils/analytics";
 import { Blob as NodeBlob } from "node:buffer";
 import { gunzipSync } from "node:zlib";
@@ -14,7 +16,7 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   const server = "https://proxy.test";
   const beacon = vi.fn((_url: string, _body: Blob) => true);
   const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
-  // In vmForks, happy-dom stringifies the SDK's cross-realm ArrayBuffer as
+  // In vmForks, the DOM can stringify the SDK's cross-realm ArrayBuffer as
   // "[object ArrayBuffer]". Node's Blob preserves the actual compressed bytes.
   vi.stubGlobal("Blob", NodeBlob);
   vi.stubGlobal("fetch", fetch);
@@ -116,7 +118,11 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
       $web_vitals_LCP_value: 28,
       $web_vitals_CLS_value: 0,
       $web_vitals_INP_value: 39,
-      $web_vitals_LCP_event: { target: "secret" },
+      $web_vitals_LCP_event: { attribution: { target: "#blipit-home>img.secret", url: "secret" } },
+      $web_vitals_INP_event: {
+        attribution: { interactionTarget: "#blipit-shortcuts>button.secret" },
+      },
+      $web_vitals_CLS_event: { attribution: { largestShiftTarget: "#blipit-teams-secret" } },
       $current_url: "secret",
       $title: "secret",
     },
@@ -127,7 +133,23 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
     $web_vitals_CLS_value: 0,
     $web_vitals_INP_value: 39,
   });
+  expect(filter(metric)?.properties).toMatchObject({
+    lcp_component: "blipit-home",
+    inp_component: "blipit-shortcuts",
+  });
+  expect(filter(metric)?.properties).not.toHaveProperty("cls_component");
   expect(JSON.stringify(filter(metric))).not.toContain("secret");
+  const deadClick = (id: string) =>
+    filter({
+      event: "$dead_click",
+      properties: {
+        $elements: [{ $el_text: "secret" }, { "attr__data-testid": id, attr__title: "secret" }],
+        $elements_chain: "secret",
+        $current_url: "secret",
+      },
+    });
+  // The current page is hidden. A late click cannot belong to the next page.
+  expect(deadClick("home-leagues-button")).toBeNull();
   expect(filter({ event: "$snapshot", properties: {} })).toBeNull();
   expect(filter({ event: "$autocapture", properties: {} })).toBeNull();
   online = false;
@@ -138,12 +160,18 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   transition("pagehide", true);
   transition("pageshow", true);
   expect(beacon).toHaveBeenCalledTimes(8);
+  const named = deadClick("home-leagues-button");
+  expect(named?.properties.control).toBe("home-leagues-button");
+  expect(JSON.stringify(named)).not.toContain("secret");
+  expect(deadClick("home-leagues-button-secret")).toBeNull();
+  expect(deadClick("team-name-input")).toBeNull();
   report.answer = "yes";
   expect(await startRecording(report)).toBe(true);
   expect(sdk.config.disable_session_recording).toBe(false);
   expect(beacon).toHaveBeenCalledTimes(8);
   report.answer = "off";
   report.onForget!();
+  expect(deadClick("home-leagues-button")).toBeNull();
   send("game_started");
   transition("pagehide");
   expect(beacon).toHaveBeenCalledTimes(8);

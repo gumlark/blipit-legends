@@ -164,15 +164,21 @@ Google Analytics was used until December 2026. Its old numbers are still there; 
 
 ### How delivery works
 
-The game and help site use the optional [Core browser entry](https://github.com/gumlark/blipit-core/blob/v0.10.0/docs/analytics.md) for one memory-only `posthog-js` client. The public script blocks reporting by default and supplies project and page metadata. The private `@blipit/analytics` workspace checks eligibility and prepares anonymous tab and date fields. It queues up to 100 events while the SDK loads. It has no network fallback. A blocked SDK can cost a visit, including a quick exit before load.
+The game and help site use the optional [Core browser entry](https://github.com/gumlark/blipit-core/blob/v0.11.0/docs/analytics.md) for one memory-only `posthog-js` client. The public script blocks reporting by default and supplies project and page metadata. The private `@blipit/analytics` workspace checks eligibility and prepares anonymous tab and date fields. It queues up to 100 events while the SDK loads. It has no network fallback. A blocked SDK can cost a visit, including a quick exit before load.
 
-The router and static help topics supply public route templates. Each accepted `$pageview` gets one `$pageleave` on route change or page hide. A restored page gets a fresh view. Exits retain the SDK pageview reference, duration and available scroll percentages. The filter replaces the previous path with the matching template. Document-level `$web_vitals` reports keep only numeric FCP, LCP, CLS and INP values against the initial view. Browser support and interactions determine which measurements are available.
+The router and static help topics supply public route templates. Each accepted `$pageview` gets one `$pageleave` on route change or page hide. A restored page gets a fresh view. Exits retain the SDK pageview reference, duration and available scroll percentages. The filter replaces the previous path with the matching template. Document-level `$web_vitals` reports keep numeric FCP, LCP, CLS and INP values against the initial view and can name a known component. Browser support and interactions determine which measurements are available.
 
 Recording uses this same client. Only a production player who agrees can load the recorder. The SDK adds its own proxy metadata. Tests use synthetic data and intercept delivery before checking the decoded events.
 
 ### Why automatic capture is limited
 
-Legends reports settled routes and sanitized errors through the SDK. Automatic history and exception capture could duplicate those reports and include a raw team path or error message. Web Vitals stay on independently of click tracking. A slow paint or layout shift is useful on its own. Element attribution, resource timing and unrestricted click capture can also describe page content. To investigate a control that looks tappable, start with a fixed control name from the game and a defined outcome. Avoid sending arbitrary DOM text or selectors.
+Legends sends settled routes and sanitized errors through the SDK. Automatic history and exception capture could duplicate those reports and include a raw team path or error message. General autocapture, heatmaps, network timing and dead swipes stay off.
+
+### Finding unresponsive controls and slow components
+
+Group `$dead_click` by `control` and the route. The SDK looks for a click with no visible response. The game only names the ten fixed buttons in [the client policy](../src/features/recording/client.ts). A click on an icon can count for its parent button. Unknown controls are dropped. Audio-only feedback and animation can look unresponsive to the detector, so check the control before assuming it is broken.
+
+Break down `$web_vitals` by `inp_component` for a delayed interaction, `lcp_component` for a slow paint or `cls_component` for a layout shift. These optional labels name only approved regions of the home, team management, exhibition and game screens. A missing or unknown target still contributes its numeric measurement. Help pages retain numeric performance measurements. No raw selector, resource URL, text, click coordinates, element chain or team identifier is sent in these diagnostics. The same counting choice applies independently of replay consent.
 
 The tested SDK version is pinned. Automatic retries could resend an earlier visit after a player opts out. Core uses one attempt per request, so a temporary failure can lose a measurement. Recheck both a failed request and a late failure after opting out before upgrading.
 
@@ -191,4 +197,4 @@ The tested SDK version is pinned. Automatic retries could resend an earlier visi
 
 ## Shared game events
 
-[Core’s typed event hook](https://github.com/gumlark/blipit-core/blob/v0.10.0/docs/analytics.md) validates game starts and finishes, league starts and finishes, saved teams and studio links before they enter the idle queue. Legends retains a single route counter and its sport-specific events. The existing sender rechecks the policy when draining the queue. No provider has been added and no new host can count ordinary visits.
+[Core’s typed event hook](https://github.com/gumlark/blipit-core/blob/v0.11.0/docs/analytics.md) validates game starts and finishes, league starts and finishes, saved teams and studio links before they enter the idle queue. Legends retains a single route counter and its sport-specific events. The existing sender rechecks the policy when draining the queue. No provider has been added and no new host can count ordinary visits.

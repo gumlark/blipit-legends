@@ -128,7 +128,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   const managedTeamLabel = isAwayManaged ? awayLabel : homeLabel;
 
   return (
-    <PageContainer data-testid="exhibition-setup-page">
+    <PageContainer id="blipit-exhibition" data-testid="exhibition-setup-page">
       <PageHeader>
         <BackBtn
           type="button"
@@ -275,7 +275,12 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
               <Icon name="random" size={18} /> Random matchup
             </Utility>
           )}
-          <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
+          <PlayBallButton
+            id="blipit-play"
+            type="submit"
+            disabled={isSameTeam}
+            data-testid="play-ball-button"
+          >
             <Icon name="play" size={16} /> Play Ball!
           </PlayBallButton>
         </Actions>
