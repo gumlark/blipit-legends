@@ -608,7 +608,7 @@ export class BroadcastScene {
 
   /**
    * Real frame durations in, resolution changes out.
-   * `onScreen` is false for one drawn for the pop-out window, or late from a timer.
+   * `onScreen` is false for one that came late, from a timer.
    */
   measure(seconds: number, onScreen = true): void {
     if (!this.options.adaptive) return;

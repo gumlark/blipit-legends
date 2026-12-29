@@ -9,6 +9,7 @@ import {
   stage,
   startGameIn3D,
   startGameViaPlayBall,
+  waitForPicture,
 } from "../utils/helpers";
 import { installVoices } from "../utils/helpers.voices";
 
@@ -258,6 +259,165 @@ for (const { watching, commentary } of [
       await expect.poll(player).toEqual(["playing", expect.stringContaining("Your call")]);
     },
   );
+
+/**
+ * Stands in for the real window, which a headless browser cannot open, and for Chrome asking for
+ * it when the viewer leaves. Chrome only asks while it counts the page as playing something.
+ */
+const standInForWindow = (page: Page) =>
+  page.addInitScript(() => {
+    let floating: HTMLVideoElement | null = null;
+    let open: (() => void) | null = null;
+    const change = (video: HTMLVideoElement, isOpen: boolean) => {
+      floating = isOpen ? video : null;
+      const name = isOpen ? "enterpictureinpicture" : "leavepictureinpicture";
+      video.dispatchEvent(new Event(name, { bubbles: true }));
+    };
+    Object.defineProperties(document, {
+      pictureInPictureEnabled: { get: () => true },
+      pictureInPictureElement: { get: () => floating },
+      exitPictureInPicture: { value: async () => floating && change(floating, false) },
+    });
+    HTMLVideoElement.prototype.requestPictureInPicture = async function () {
+      change(this, true);
+      return Object.assign(new EventTarget(), {
+        width: 640,
+        height: 360,
+      }) as PictureInPictureWindow;
+    };
+    const set = MediaSession.prototype.setActionHandler;
+    MediaSession.prototype.setActionHandler = function (action, handler) {
+      if ((action as string) === "enterpictureinpicture") open = handler as typeof open;
+      else set.call(this, action, handler);
+    };
+    const RealAudio = window.Audio;
+    const recordings: HTMLAudioElement[] = [];
+    window.Audio = class extends RealAudio {
+      constructor(source?: string) {
+        super(source);
+        recordings.push(this);
+      }
+    };
+    Object.assign(window, {
+      leavePage: () => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        document.dispatchEvent(new Event("visibilitychange"));
+        // A recording that has ended is what kept Chrome from asking.
+        const ended = recordings.length > 0 && recordings.at(-1)!.paused;
+        if (!ended) open?.();
+      },
+      comeBack: () => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+        document.dispatchEvent(new Event("visibilitychange"));
+        void document.exitPictureInPicture();
+      },
+      /** What the window shows, small enough to compare. */
+      windowPicture: () => {
+        if (!floating) return null;
+        const canvas = document.createElement("canvas");
+        canvas.width = 160;
+        canvas.height = 90;
+        canvas.getContext("2d")!.drawImage(floating, 0, 0, 160, 90);
+        return canvas.toDataURL();
+      },
+    });
+  });
+type WindowStandIn = {
+  leavePage: () => void;
+  comeBack: () => void;
+  windowPicture: () => string | null;
+};
+const standIn = (page: Page, name: keyof WindowStandIn) =>
+  page.evaluate((key) => (window as unknown as WindowStandIn)[key](), name);
+
+for (const { name, view, settings } of [
+  { name: "TV", view: "broadcast", settings: { watching: "tv", commentary: "television" } },
+  { name: "TV with radio announcers", view: "broadcast", settings: { commentary: "radio" } },
+  { name: "radio with the field", view: "classic", settings: { watching: "radio" } },
+])
+  test(
+    `the pop-out window opens by itself and is the only picture (${name})`,
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await standInForWindow(page);
+      await installVoices(page, undefined, { recordings: true });
+      await enter3D(page, { pacing: "fast", ...settings });
+      await page.addInitScript(
+        (stored) => localStorage.setItem("gameView", JSON.stringify(stored)),
+        view,
+      );
+      await startGameIn3D(page);
+      const poppedOut = page.getByTestId("broadcast-popped-out");
+      const frame = await stage(page).boundingBox();
+      await standIn(page, "leavePage");
+      await expect(poppedOut).toBeVisible();
+      const first = await standIn(page, "windowPicture");
+      expect(first).not.toBeNull();
+      await expect.poll(() => standIn(page, "windowPicture"), { timeout: 60_000 }).not.toBe(first);
+      await standIn(page, "comeBack");
+      await expect(poppedOut).toHaveCount(0);
+
+      // By hand, the page is still there to be used, and nothing on it moves.
+      await page.getByTitle(/^Picture-in-Picture/).press("Enter");
+      await expect(poppedOut).toBeVisible();
+      expect(await stage(page).boundingBox()).toEqual(frame);
+      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+      await poppedOut.getByRole("button", { name: "Bring it back" }).press("Enter");
+      await expect(poppedOut).toHaveCount(0);
+      await expect(page.getByTitle(/^Picture-in-Picture/)).toBeFocused();
+      expect(await standIn(page, "windowPicture")).toBeNull();
+    },
+  );
+
+test(
+  "a decision on a phone is not covered by radio's field, popped out or not",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await standInForWindow(page);
+    await enter3D(page, { watching: "radio" });
+    await page.addInitScript(() => localStorage.setItem("gameView", JSON.stringify("classic")));
+    await loadDecision(page);
+    const drawing = page.locator("[data-field-drawing]");
+    await expect(drawing).toBeAttached();
+    await expect(drawing).toBeHidden();
+    const question = page.getByTestId("manager-decision-panel");
+    const [panel, buttons] = await Promise.all([
+      question.boundingBox(),
+      page.getByTestId("broadcast-view-actions").boundingBox(),
+    ]);
+    expect(buttons!.y + buttons!.height).toBeLessThanOrEqual(panel!.y);
+    // The window was open before the question came.
+    await page.getByTitle(/^Picture-in-Picture/).dispatchEvent("click");
+    await expect(page.getByTestId("broadcast-popped-out")).toBeAttached();
+    await expect(page.getByRole("button", { name: "Bring it back" })).toBeHidden();
+    await expect(drawing).toBeHidden();
+    await question.getByRole("button").last().click();
+    await expect(question).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Bring it back" })).toBeVisible();
+  },
+);
+
+test(
+  "the pop-out window still opens by itself after changing from radio to TV",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await standInForWindow(page);
+    await installVoices(page, undefined, { recordings: true });
+    // The park alone on TV, which plays no recording of its own.
+    await enter3D(page, {
+      watching: "radio",
+      commentary: "radio",
+      announcers: { tv: "off", radio: "radio" },
+    });
+    await startGameIn3D(page);
+    await page.getByRole("radio", { name: "TV" }).check({ force: true });
+    await waitForPicture(page);
+    await expect(page.getByTestId("radio-screen")).toHaveCount(0);
+    await standIn(page, "leavePage");
+    await expect(page.getByTestId("broadcast-popped-out")).toBeVisible();
+  },
+);
 
 /** Names of the buttons over the picture that are cut off or too small to touch. */
 const badButtons = (page: Page) =>
