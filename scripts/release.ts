@@ -6,7 +6,7 @@
  *   node scripts/release.ts notes 1.2.0     prints a release's lines
  *   node scripts/release.ts decide [<commit before a push>]     says whether this commit goes live
  *   node scripts/release.ts take <commit>...     puts only these fixes on what is live, and cuts
- *   node scripts/release.ts gate <commit>        waits for the required checks of this very commit
+ *   node scripts/release.ts gate <commit>        waits for the required checks of these very files
  *   node scripts/release.ts saves <commit>       refuses to go back when saves have changed since
  *   node scripts/release.ts back 1.2.1           brings a fix's version and lines to master
  *
@@ -495,25 +495,76 @@ const canCut = (version: string, kind?: string): void => {
 const github = <T>(path: string): T =>
   JSON.parse(execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 1 << 26 })) as T;
 
-/** Every job that ran on this commit itself. A pull request's run tests a merge with master. */
-const jobsOn = (repo: string, commit: string) => {
+type Trigger = "push" | "workflow_dispatch" | "pull_request";
+
+/** Every job that these triggers started on this commit. */
+const jobsOn = (repo: string, commit: string, triggers: Trigger[]) => {
   interface Run {
     id: number;
-    event: string;
+    event: Trigger;
     status: string;
+    conclusion: string | null;
   }
   const runs = github<{ workflow_runs: Run[] }>(
     `${repo}/actions/runs?head_sha=${commit}&per_page=100`,
-  ).workflow_runs.filter(({ event }) => event === "push" || event === "workflow_dispatch");
-  const jobs = runs.flatMap(({ id }) =>
-    github<{ jobs: Omit<Job, "run">[] }>(`${repo}/actions/runs/${id}/jobs?per_page=100`).jobs.map(
-      (job): Job => ({ ...job, run: id }),
-    ),
-  );
+  ).workflow_runs.filter(({ event }) => triggers.includes(event));
+  const jobs = runs
+    // Closing a pull request, also by merging it, starts runs that skip every job.
+    .filter(({ event, conclusion }) => event !== "pull_request" || conclusion !== "skipped")
+    .flatMap(({ id }) =>
+      github<{ jobs: Omit<Job, "run">[] }>(`${repo}/actions/runs/${id}/jobs?per_page=100`).jobs.map(
+        (job): Job => ({ ...job, run: id }),
+      ),
+    );
   return { jobs, going: runs.some(({ status }) => status !== "completed") };
 };
 
-/** Waits until the checks that master requires have passed on this commit, or throws. */
+/**
+ * The last commit of the release's pull request, when its checks tested exactly the files that this
+ * merge brought to master. They test a merge with master as it was when they started, so master must
+ * not have moved since the release was cut: then every such merge has the release's own files.
+ */
+const checkedAs = (repo: string, commit: string): string | undefined => {
+  const [master, cut, ...others] = git("show", "-s", "--format=%P", commit).split(" ");
+  if (!cut || others.length > 0 || !isIn(master, cut)) return undefined;
+  if (git("rev-parse", `${commit}^{tree}`) !== git("rev-parse", `${cut}^{tree}`)) return undefined;
+  interface Pull {
+    base: { ref: string };
+    head: { ref: string; sha: string };
+    merge_commit_sha: string | null;
+  }
+  // Only a pull request from a release/ branch gets all the tests that master gets
+  // (playwright-e2e.yml). A second one from the same commit could have tested other files.
+  const [pull, ...more] = github<Pull[]>(`${repo}/commits/${cut}/pulls?per_page=100`);
+  const isIt =
+    pull?.base.ref === "master" &&
+    pull.head.sha === cut &&
+    pull.head.ref.startsWith("release/") &&
+    pull.merge_commit_sha === commit;
+  return isIt && more.length === 0 ? cut : undefined;
+};
+
+/** The commit of the pull request whose passed checks count for this one, if there is any. */
+const alreadyPassed = (repo: string, commit: string, required: string[]): string | undefined => {
+  try {
+    const cut = checkedAs(repo, commit);
+    if (!cut) return undefined;
+    const { missing, waiting, failed } = readChecks(
+      required,
+      jobsOn(repo, cut, ["pull_request"]).jobs,
+    );
+    return missing.length + waiting.length + failed.length === 0 ? cut : undefined;
+  } catch (error) {
+    // Waiting is always right, so trouble here never stops a release.
+    console.log(`Can't tell what the pull request's checks say. ${error}`);
+    return undefined;
+  }
+};
+
+/**
+ * Waits until the checks that master requires have passed on this commit, or throws. When they have
+ * passed on the very same files in the release's pull request, there is nothing to wait for.
+ */
 const gate = async (commit: string, minutes = "150"): Promise<void> => {
   const repo = `repos/${process.env.GH_REPO}`;
   interface Rule {
@@ -523,15 +574,23 @@ const gate = async (commit: string, minutes = "150"): Promise<void> => {
   const required = github<Rule[]>(`${repo}/rules/branches/master`).flatMap(
     ({ parameters }) => parameters?.required_status_checks?.map(({ context }) => context) ?? [],
   );
+  const passedAs = alreadyPassed(repo, commit, required);
   const until = Date.now() + Number(minutes) * 60_000;
   const again =
     `Run them again on ${commit.slice(0, 9)}, then run this again. ` +
     "A newer merge to master can have cancelled them.";
   // The checks of a push start beside this, so they may not be there yet.
   for (let quiet = 0; ; ) {
-    const { jobs, going } = jobsOn(repo, commit);
+    const { jobs, going } = jobsOn(repo, commit, ["push", "workflow_dispatch"]);
     const { missing, waiting, failed } = readChecks(required, jobs);
     if (failed.length > 0) throw new Error(`Not passed: ${failed.join(", ")}. ${again}`);
+    if (passedAs) {
+      console.log(
+        `All ${required.length} required checks have passed on the same files, ` +
+          `in the pull request at ${passedAs.slice(0, 9)}.`,
+      );
+      return;
+    }
     if (missing.length + waiting.length === 0) break;
     const left = [...missing, ...waiting].join(", ");
     quiet = going ? 0 : quiet + 1;

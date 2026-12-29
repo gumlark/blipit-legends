@@ -136,7 +136,7 @@ describe("a fix that is out", () => {
   });
 });
 
-describe("a hotfix, in a real repository", () => {
+describe("a release, in a real repository", () => {
   let home: string;
   let work: string;
   const env = {
@@ -163,12 +163,17 @@ describe("a hotfix, in a real repository", () => {
     git("commit", "--quiet", "-m", title);
     return git("rev-parse", "HEAD");
   };
-  const run = (...args: string[]) =>
-    spawnSync("node", ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT, ...args], {
-      cwd: work,
-      env,
-      encoding: "utf8",
-    });
+  const runWith = (args: string[], more: Record<string, string>) =>
+    spawnSync(
+      process.execPath,
+      ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT, ...args],
+      {
+        cwd: work,
+        env: { ...env, ...more },
+        encoding: "utf8",
+      },
+    );
+  const run = (...args: string[]) => runWith(args, {});
   const note = (level: string, line: string) => `---\nlevel: ${level}\n---\n\n- ${line}\n`;
   const schema = (version: number) =>
     `const teams: RxJsonSchema<Team> = {\n  version: ${version},\n};\n`;
@@ -332,5 +337,148 @@ describe("a hotfix, in a real repository", () => {
     git("tag", "v1.3.0");
     expect(run("saves", "v1.1.0").stderr).toContain("1.3.0 stores teams in a newer way");
     expect(run("saves", "v1.3.0").status).toBe(0);
+  });
+
+  describe("after the merge of its pull request", () => {
+    type Run = { id: number; event: string; conclusion: string | null; jobs: object[] };
+    const passed = (name: string) => ({ name, status: "completed", conclusion: "success" });
+    const checks = (id: number, event: string, conclusion = "success"): Run => ({
+      id,
+      event,
+      conclusion,
+      jobs: [passed("lint"), { ...passed("build"), conclusion }],
+    });
+    /** Merges a release that was cut from master, with what others merged in between. */
+    const merge = (meanwhile?: () => void) => {
+      git("checkout", "--quiet", "-b", "release/1.2.0");
+      const cut = commit("Release 1.2.0", { "package.json": '{\n  "version": "1.2.0"\n}\n' });
+      git("checkout", "--quiet", "master");
+      meanwhile?.();
+      git("merge", "--quiet", "--no-ff", "-m", "Merge the release", "release/1.2.0");
+      return { cut, merged: git("rev-parse", "HEAD") };
+    };
+    const pullOf = ({ cut, merged }: { cut: string; merged: string }) => ({
+      base: { ref: "master" },
+      head: { ref: "release/1.2.0", sha: cut },
+      merge_commit_sha: merged,
+    });
+    /** Runs the gate without waiting, with a `gh` that knows only these answers. */
+    const gate = (commit: string, runs: Record<string, Run[]>, pulls: Record<string, object[]>) => {
+      const answers: Record<string, unknown> = {
+        "repos/o/r/rules/branches/master": [
+          { type: "deletion" },
+          {
+            type: "required_status_checks",
+            parameters: { required_status_checks: [{ context: "lint" }, { context: "build" }] },
+          },
+        ],
+      };
+      for (const [sha, list] of Object.entries(runs)) {
+        answers[`repos/o/r/actions/runs?head_sha=${sha}&per_page=100`] = {
+          workflow_runs: list.map(({ jobs: _, ...one }) => ({ ...one, status: "completed" })),
+        };
+        for (const { id, jobs } of list)
+          answers[`repos/o/r/actions/runs/${id}/jobs?per_page=100`] = { jobs };
+      }
+      for (const [sha, list] of Object.entries(pulls))
+        answers[`repos/o/r/commits/${sha}/pulls?per_page=100`] = list;
+      const bin = join(home, "bin");
+      mkdirSync(bin, { recursive: true });
+      writeFileSync(join(bin, "answers.json"), JSON.stringify(answers));
+      writeFileSync(
+        join(bin, "gh"),
+        `#!${process.execPath}
+const answer = require("./answers.json")[process.argv[3]];
+if (!answer) throw new Error("gh knows nothing about " + process.argv[3]);
+console.log(JSON.stringify(answer));
+`,
+        { mode: 0o755 },
+      );
+      return runWith(["gate", commit, "0"], { GH_REPO: "o/r", PATH: `${bin}:${process.env.PATH}` });
+    };
+
+    it("doesn't wait when the pull request's checks passed on the same files", () => {
+      const at = merge();
+      // Merging starts runs that skip everything, after those that count.
+      const closing = { ...checks(3, "pull_request", "skipped"), jobs: [] };
+      const { status, stdout } = gate(
+        at.merged,
+        { [at.merged]: [], [at.cut]: [closing, checks(2, "pull_request")] },
+        { [at.cut]: [pullOf(at)] },
+      );
+      expect(stdout).toContain(`on the same files, in the pull request at ${at.cut.slice(0, 9)}`);
+      expect(status).toBe(0);
+    });
+
+    const waits = (at: { cut: string; merged: string }, runs: Run[], pulls: object[]) => {
+      const { status, stderr } = gate(
+        at.merged,
+        { [at.merged]: [], [at.cut]: runs },
+        { [at.cut]: pulls },
+      );
+      expect(stderr).toContain("Still not done: lint, build");
+      expect(status).toBe(1);
+    };
+
+    it("waits when something else was merged since the cut", () => {
+      const at = merge(() => commit("Else", { "src/else.ts": "else\n" }));
+      waits(at, [checks(2, "pull_request")], [pullOf(at)]);
+    });
+
+    it("waits when that was taken back, so that the files are the same again", () => {
+      const at = merge(() => {
+        commit("Else", { "src/a.ts": "else\n" });
+        commit("Not so", { "src/a.ts": "one\n" });
+      });
+      expect(git("diff", at.cut, at.merged)).toBe("");
+      waits(at, [checks(2, "pull_request")], [pullOf(at)]);
+    });
+
+    it("waits when a check of the pull request is red, still going or missing", () => {
+      const at = merge();
+      waits(at, [checks(2, "pull_request", "failure")], [pullOf(at)]);
+      const going = checks(2, "pull_request");
+      going.jobs[1] = { name: "build", status: "in_progress", conclusion: null };
+      waits(at, [going], [pullOf(at)]);
+      waits(at, [{ ...going, jobs: [passed("lint")] }], [pullOf(at)]);
+      // The newest run counts.
+      waits(at, [checks(1, "pull_request"), checks(2, "pull_request", "cancelled")], [pullOf(at)]);
+    });
+
+    it.each<[string, (pull: ReturnType<typeof pullOf>) => object[]]>([
+      ["there is none", () => []],
+      ["it went elsewhere", (pull) => [{ ...pull, base: { ref: "next" } }]],
+      ["it has other tests", (pull) => [{ ...pull, head: { ...pull.head, ref: "claude/a" } }]],
+      ["it was merged as another commit", (pull) => [{ ...pull, merge_commit_sha: pull.head.sha }]],
+      ["there are two", (pull) => [pull, { ...pull, base: { ref: "next" } }]],
+    ])("waits when, of pull requests, %s", (_what, pulls) => {
+      const at = merge();
+      waits(at, [checks(2, "pull_request")], pulls(pullOf(at)));
+    });
+
+    it("waits when GitHub doesn't answer about the pull request", () => {
+      const at = merge();
+      const { stdout, stderr } = gate(at.merged, { [at.merged]: [] }, {});
+      expect(stdout).toContain("Can't tell what the pull request's checks say");
+      expect(stderr).toContain("Still not done: lint, build");
+    });
+
+    it("stops when a check has failed on the merged commit itself", () => {
+      const at = merge();
+      const { status, stderr } = gate(
+        at.merged,
+        { [at.merged]: [checks(4, "push", "failure")], [at.cut]: [checks(2, "pull_request")] },
+        { [at.cut]: [pullOf(at)] },
+      );
+      expect(stderr).toContain("Not passed: build (failure)");
+      expect(status).toBe(1);
+    });
+
+    it("goes by its own checks when it is no merge, as for a hotfix", () => {
+      const fixed = commit("Release 1.1.1", { "src/a.ts": "fixed\n" });
+      const { status, stdout } = gate(fixed, { [fixed]: [checks(5, "workflow_dispatch")] }, {});
+      expect(stdout).toContain(`have passed on ${fixed.slice(0, 9)}`);
+      expect(status).toBe(0);
+    });
   });
 });
