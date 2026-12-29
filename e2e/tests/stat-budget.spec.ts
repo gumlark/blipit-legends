@@ -18,7 +18,7 @@ test("hitters and pitchers show their own stats and what they add up to", async 
   const hitter = await openPlayer(page);
   await page.getByTestId("player-tab-ratings").click();
   await expect(hitter.getByText(/Total:/)).toBeVisible();
-  await expect(hitter.getByText("Contact")).toBeVisible();
+  await expect(hitter.getByText("Contact", { exact: true })).toBeVisible();
   await expect(hitter.getByText("Velocity")).toBeHidden();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
@@ -30,7 +30,7 @@ test("hitters and pitchers show their own stats and what they add up to", async 
   await page.getByTestId("player-tab-ratings").click();
   await expect(pitcher.getByText(/Total:/)).toBeVisible();
   await expect(pitcher.getByText("Velocity")).toBeVisible();
-  await expect(pitcher.getByText("Contact")).toBeHidden();
+  await expect(pitcher.getByText("Contact", { exact: true })).toBeHidden();
 });
 
 test("a named cap error opens the hitter and saving at the limit locks only main ratings", async ({
