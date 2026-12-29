@@ -46,7 +46,26 @@ export const umpireSeesStrike = (
 /** How far off an umpire's eye is on how far a bat came, for each wrong call in 1,000 pitches. */
 const BAT_BLUR = 0.001;
 /** This near to half way, the plate umpire asks the one who can see the bat from the side. */
-const TOO_CLOSE = 0.16;
+const TOO_CLOSE = 0.06;
+/** A catcher asks about anything he can call a swing with a straight face, and it costs nothing. */
+const HOPES = 0.3;
+/** He has his eye on the pitch, so he only half sees the bat. */
+const CATCHER_BLUR = 0.1;
+
+/** How far past half way an umpire thinks the bat came. */
+const looks = (reach: number, umpire: Umpire | undefined, key: string, dice: Dice): number =>
+  reach - 0.5 + dice.normal(key) * BAT_BLUR * (umpire?.missRate ?? AVERAGE_MISSES);
+
+/** The umpire who sees the bat from the side: at first for a right-handed batter, else at third. */
+const downTheLine = (
+  reach: number,
+  side: Hand,
+  umpires: Setup["umpires"],
+  dice: Dice,
+): Pick<CheckedSwing, "went" | "by"> => {
+  const by = side === "R" ? "first" : "third";
+  return { went: looks(reach, umpires?.[by], "appealEye", dice) > 0, by };
+};
 
 /** Did the batter go? Whoever rules on it can be wrong, as often as their eye is. */
 export const ruleOnCheck = (
@@ -55,10 +74,23 @@ export const ruleOnCheck = (
   umpires: Setup["umpires"],
   dice: Dice,
 ): CheckedSwing => {
-  const looks = (umpire: Umpire | undefined, key: string): number =>
-    reach - 0.5 + dice.normal(key) * BAT_BLUR * (umpire?.missRate ?? AVERAGE_MISSES);
-  const fromPlate = looks(umpires?.plate, "checkEye");
+  const fromPlate = looks(reach, umpires?.plate, "checkEye", dice);
   if (Math.abs(fromPlate) >= TOO_CLOSE) return { reach, went: fromPlate > 0, by: "plate" };
-  const by = side === "R" ? "first" : "third";
-  return { reach, went: looks(umpires?.[by], "appealEye") > 0, by };
+  return { reach, ...downTheLine(reach, side, umpires, dice), askedBy: "plate" };
+};
+
+/**
+ * The plate umpire has called a ball. The catcher may have him ask down the line, and that answer
+ * stands. Nobody asks twice, and there is nothing to ask about a strike.
+ */
+export const catcherAsks = (
+  check: CheckedSwing,
+  side: Hand,
+  umpires: Setup["umpires"],
+  dice: Dice,
+): CheckedSwing => {
+  const { reach, went, by } = check;
+  if (went || by !== "plate") return check;
+  if (reach - 0.5 + dice.normal("catcherEye") * CATCHER_BLUR < -HOPES) return check;
+  return { reach, ...downTheLine(reach, side, umpires, dice), askedBy: "catcher" };
 };

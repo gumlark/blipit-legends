@@ -155,6 +155,14 @@ describe("how a pitch is told", () => {
     expect(tell("swingingStrike", true, "first")).toBe(
       "Fastball, he checks his swing, and the first base umpire says he went. Strike 1.",
     );
+    const asked = (call: Play["call"], went: boolean) =>
+      said({ call, check: { reach: 0.5, went, by: "first", askedBy: "catcher" } });
+    expect(asked("ball", false)).toBe(
+      "Fastball, he checks his swing, the catcher asks, and the first base umpire says he held up. Ball 1.",
+    );
+    expect(asked("swingingStrike", true)).toBe(
+      "Fastball, he checks his swing, the catcher asks, and the first base umpire says he went. Strike 1.",
+    );
   });
 
   it("tells all of them in real games, and counts a tip as a miss and a held swing as let go", async () => {
@@ -164,6 +172,8 @@ describe("how a pitch is told", () => {
       /he checks his swing\. Ball/,
       /he tries to hold up, but he went\. Strike/,
       /the (first|third) base umpire says he held up\. /,
+      /the catcher asks, and the (first|third) base umpire says he held up\. Ball/,
+      /the catcher asks, and the (first|third) base umpire says he went\. Strike/,
       /the (first|third) base umpire says he went\. Strike/,
       /foul tip, into the glove\. Strike [12]\./,
       /foul tip, into the glove\. Strike three! He's out!/,

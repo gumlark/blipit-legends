@@ -114,19 +114,26 @@ const ARM: Record<FieldSpot, number> = {
   "2B": 32.9,
   "3B": 35,
   SS: 35.4,
-  LF: 32.5,
-  CF: 33.5,
-  RF: 34.5,
+  LF: 29.9,
+  CF: 31.3,
+  RF: 31.2,
 };
 export const armSpeed = (player: Player, spot: FieldSpot): number =>
   ARM[spot] * (1 + glove(player) * 0.003);
 
 /**
  * Seconds a fielder needs to get the ball out of the glove and away. `quick` is for a ball that
- * was thrown to them, such as the pivot of a double play.
+ * was thrown to them, such as the pivot of a double play. A relay throw of so many `metres` takes
+ * a step first.
  */
-export const releaseTime = (spot: FieldSpot, quick = false): number =>
-  quick ? 0.6 : isOutfield(spot) ? 0.9 : spot === "C" ? 0.85 : 0.78;
+export const releaseTime = (spot: FieldSpot, quick = false, metres = 0): number =>
+  quick
+    ? 0.7 + 0.3 * clamp((metres - 28) / 20, 0, 1)
+    : isOutfield(spot)
+      ? 0.9
+      : spot === "C"
+        ? 0.85
+        : 0.78;
 
 /**
  * Seconds a fielder needs to stop and turn before throwing, after a run of so many metres.

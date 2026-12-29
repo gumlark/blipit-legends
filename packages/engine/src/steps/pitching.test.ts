@@ -16,7 +16,14 @@ import type {
   Umpire,
 } from "../contract";
 import { arsenalOf, PITCH_KINDS, playerOf } from "../people";
-import { guessArrival, outsideBy, ruleOnCheck, swingAt, umpireSeesStrike } from "../physics";
+import {
+  catcherAsks,
+  guessArrival,
+  outsideBy,
+  ruleOnCheck,
+  swingAt,
+  umpireSeesStrike,
+} from "../physics";
 import { diceFor } from "../random";
 import { openSaved, saveGame, startRunning } from "../save";
 import { type PitchSeen, ratesOf, TEAM_KINDS, testSetup, throwAtBats } from "../testing";
@@ -399,18 +406,56 @@ describe("a checked swing", () => {
     expect(checks.some((p) => p.call === "swingingStrike" && p.strikes === 2)).toBe(true);
   });
 
-  it("is ruled on down the line only when it is close", () => {
+  it("is ruled on by the plate umpire, who asks down the line only when he can't tell", () => {
     for (const side of ["R", "L"] as const) {
       const line = side === "R" ? "first" : "third";
-      expect(share(ruled(0.5, side), (r) => r.by === line)).toBeGreaterThan(0.9);
+      const close = ruled(0.5, side);
+      const asked = close.filter((r) => r.by === line);
+      expect(asked.length).toBeGreaterThan(150);
+      expect(asked.every((r) => r.askedBy === "plate")).toBe(true);
+      expect(close.every((r) => r.by === line || (r.by === "plate" && !("askedBy" in r)))).toBe(
+        true,
+      );
       between(
-        share(ruled(0.5, side), (r) => r.went),
+        share(close, (r) => r.went),
         0.4,
         0.6,
       );
       expect(ruled(0.95, side).every((r) => r.went && r.by === "plate")).toBe(true);
       expect(ruled(0.05, side).every((r) => !r.went && r.by === "plate")).toBe(true);
     }
+  });
+
+  it("goes down the line when the catcher asks about one called a ball", () => {
+    const looked = (reach: number, side: Hand) =>
+      Array.from({ length: 500 }, (_, i) =>
+        catcherAsks({ reach, went: false, by: "plate" }, side, undefined, diceFor(4, i)),
+      );
+    for (const side of ["R", "L"] as const) {
+      const near = looked(0.45, side).filter((r) => r.askedBy === "catcher");
+      expect(near.length).toBeGreaterThan(450);
+      expect(near.every((r) => r.by === (side === "R" ? "first" : "third"))).toBe(true);
+      between(
+        share(near, (r) => r.went),
+        0.05,
+        0.45,
+      );
+      // Nobody asks about a bat that hardly moved.
+      expect(share(looked(0.02, side), (r) => r.askedBy === "catcher")).toBeLessThan(0.1);
+    }
+  });
+
+  it("is never asked about twice, nor when it is a strike already", () => {
+    const once = { reach: 0.48, went: false, by: "first", askedBy: "plate" } as const;
+    const went = { reach: 0.6, went: true, by: "plate" } as const;
+    for (const check of [once, went])
+      expect(catcherAsks(check, "R", undefined, diceFor(4, 1))).toBe(check);
+    // In a game the catcher only asks about a ball, and the call on record is the final one.
+    const asked = checks.filter((p) => p.check!.askedBy === "catcher");
+    expect(asked.length).toBeGreaterThan(30);
+    for (const { call, check } of asked) expect(call).toBe(check!.went ? "swingingStrike" : "ball");
+    expect(new Set(asked.map((p) => p.check!.went)).size).toBe(2);
+    expect(asked.some((p) => p.check!.went && p.strikes === 2)).toBe(true);
   });
 
   it("is ruled wrong more often by an umpire who misses more", () => {

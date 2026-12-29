@@ -19,6 +19,7 @@ import {
   type BatPhysics,
   battedPath,
   buntAt,
+  catcherAsks,
   freshness,
   getsAway,
   guessArrival,
@@ -246,7 +247,7 @@ export const atThePlate = (
   const ratings = batterRatings(game);
   const answer: SwingAnswer = "at" in swing ? { ...swing, at: keep(swing.at, 4) } : swing;
   emit(work, { type: "swing", batter: batter.id, answer });
-  const check: CheckedSwing | null =
+  let check: CheckedSwing | null =
     swing.swing === "check" ? ruleOnCheck(holdUp(ratings, d), side, game.setup.umpires, d) : null;
   const say = (call: Call, correct = true, more: { deflection?: Launch; tip?: true } = {}) => {
     pitch = { flight, call, correct };
@@ -271,7 +272,13 @@ export const atThePlate = (
     const margin = physics ? pitchAtPlate(flight, thrower(game)).outsideBy : undefined;
     const strike = umpireSeesStrike(flight.spot, game.setup.umpires?.plate, d, margin);
     call = strike ? "calledStrike" : "ball";
-    say(call, strike === (margin === undefined ? isStrike(flight.spot) : margin <= 0));
+    if (check && !strike) check = catcherAsks(check, side, game.setup.umpires, d);
+    if (check?.went) call = "swingingStrike";
+    say(
+      call,
+      call === "swingingStrike" ||
+        strike === (margin === undefined ? isStrike(flight.spot) : margin <= 0),
+    );
   } else if (swing.swing === "check") {
     // Whatever he couldn't hold back never gets as far as the ball.
     call = "swingingStrike";

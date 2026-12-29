@@ -44,7 +44,7 @@ This is an approximation of [continuous tracking in the outfield](https://pubmed
 `src/brains/tracking.test.ts` compares decisions with identical observed positions and different future paths, including caroms, relays and baserunning. In the seed 3002 fixture, roll 31, the right fielder dives and misses on repeat runs. With a runner at first in the seed 3001 fixture, roll 153, the runner starts to commit to second and then chooses to retreat just before the ball drops. Explicit historical comparisons retain the old path reader.
 
 - **Fielders** (`field.ts`) can go, cover, throw, hold, dive, or leap. The one with the ball weighs each runner: the chance of an out, and what that out is worth.
-- **Runners** (`run.ts`) can advance, hold, or retreat. They compare their own time to the next bag with the ball's, and ask for more or less room depending on the bag and the outs. They tag up, freeze on line drives, and run on contact with two out.
+- **Runners** (`run.ts`) can advance, hold, or retreat. They compare their own time to the next bag with the ball's, and ask for more or less room depending on the bag and the outs. They tag up, freeze on line drives, and run on contact with two out. A runner on second holds his ground on a grounder until it is gloved or through: turning back costs him two seconds.
 
 Choices that aren't routine, such as a dive, tagging up, or trying for an extra base, become a `chose` event with the reason and the chance the player saw. A throw home counts as one too.
 

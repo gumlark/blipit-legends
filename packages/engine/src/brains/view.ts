@@ -424,7 +424,7 @@ export const readPlay = (view: FieldView): Reading => {
     const passes = isOutfield(f.spot) && far > relayFrom(bag);
     const { ready: set, arm } = projectedThrow(view, f, ready, far);
     const flies = passes
-      ? throwTime(42, f.arm) + releaseTime("SS", true) + throwTime(far - 42, 34)
+      ? throwTime(42, f.arm) + releaseTime("SS", true, far - 42) + throwTime(far - 42, 34)
       : throwTime(far, arm);
     return Math.max(set + flies, coverIn(bag));
   };
@@ -437,7 +437,12 @@ export const readPlay = (view: FieldView): Reading => {
       wait +
         turn +
         fielderTime({ ...f, x: at[0], z: at[1], vx: 0, vz: 0 }, BAG_AT[bag], standing.reach),
-      send(f, at, wait + Math.max(turn + windup, releaseTime(f.spot, quick)), bag),
+      send(
+        f,
+        at,
+        wait + Math.max(turn + windup, releaseTime(f.spot, quick, distance(at, BAG_AT[bag]))),
+        bag,
+      ),
     );
   };
   const ballTo = (bag: Bag): number => {
@@ -445,7 +450,11 @@ export const readPlay = (view: FieldView): Reading => {
     if (ball.mode === "held") {
       const f = by(ball.by)!;
       const held = (view.tick - ball.since) / TICKS;
-      const ready = Math.max(0, readyIn(view, f), releaseTime(f.spot, view.throws > 0) - held);
+      const ready = Math.max(
+        0,
+        readyIn(view, f),
+        releaseTime(f.spot, view.throws > 0, distance([f.x, f.z], BAG_AT[bag])) - held,
+      );
       return Math.min(
         travel(view, f, BAG_AT[bag], standing.reach),
         send(f, [f.x, f.z], ready, bag),

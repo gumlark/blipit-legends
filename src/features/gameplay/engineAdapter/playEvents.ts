@@ -1,4 +1,4 @@
-import type { EventOf, SwingAnswer } from "@blipit/engine";
+import type { CheckedSwing, EventOf, SwingAnswer } from "@blipit/engine";
 import type { UnnumberedPlayEvent } from "@feat/gameplay/context/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type {
@@ -75,6 +75,8 @@ const swungOrNot = (answer: SwingAnswer, went: boolean): PictureSwing => {
   return went ? { ...answer, swing: true } : { swing: false };
 };
 
+const ruling = ({ went, by, askedBy }: CheckedSwing) => ({ went, by, ...(askedBy && { askedBy }) });
+
 const recordedPitch = ({
   pitch,
   call,
@@ -91,7 +93,7 @@ const recordedPitch = ({
         flight: pitch.flight,
         call,
         swing: swungOrNot(swing.answer, check?.went ?? false),
-        ...(check && { check: { went: check.went, by: check.by } }),
+        ...(check && { check: ruling(check) }),
         ...(tip && { tip }),
         launch: over.launch ?? deflection ?? null,
         path,

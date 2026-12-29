@@ -393,6 +393,12 @@ const targetOf = (play: LivePlay, to: ThrowTo): GroundSpot => {
   return mate ? [mate.x, mate.z] : HOME;
 };
 
+/**
+ * Metres to the side, for every metre thrown, that an outfielder's throw to a bag strays. Most of
+ * them are cut off, pull the man off the bag or come in on a hop to one side.
+ */
+const OUTFIELD_SPREAD = 0.017;
+
 const throwBall = (
   play: LivePlay,
   f: FielderNow,
@@ -411,7 +417,9 @@ const throwBall = (
   const scale = clamp(distanceToTarget / 30, 0.15, 1.7);
   const fromKnees = kneeThrow(f, play.tick, distanceToTarget);
   const arm = f.arm * (fromKnees ? (supportOf(hands, f)?.kneeRatio ?? KNEE_SPEED) : 1);
-  const spread = scale * (0.13 + 3 * (hands.wild[f.id] ?? 0)) * (fromKnees ? 1.3 : 1);
+  const spread =
+    scale * (0.13 + 3 * (hands.wild[f.id] ?? 0)) * (fromKnees ? 1.3 : 1) +
+    (toBag && isOutfield(f.spot) ? OUTFIELD_SPREAD * distanceToTarget : 0);
   const aim = (key: string) => spread * clamp(dice.normal(key, play.throws, f.spot), -3, 3);
   const low =
     hands.physics &&
@@ -917,7 +925,11 @@ export const tickPlay = (
     const windup = body ? (f.skid ? body.kneeWindup : body.windup) : 0;
     // A transfer can overlap a skid, but a drive needs actual support.
     if (play.tick - Math.max(f.busyUntil, f.skid?.knees ?? 0) < windup * TICKS) continue;
-    const transfer = Math.max(0, releaseTime(f.spot, play.throws > 0) - windup);
+    const transfer = Math.max(
+      0,
+      releaseTime(f.spot, play.throws > 0, distance([f.x, f.z], targetOf(play, intent.to))) -
+        windup,
+    );
     const wait = (windup + transfer * (1 + some * 0.1)) * TICKS;
     if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts, physical);
   }

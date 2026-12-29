@@ -76,7 +76,7 @@ export interface RecordedPitch {
   /** Where the bat went and when, or that it was a bunt or a pitch taken. */
   swing: PictureSwing;
   /** He tried to hold up: what was ruled, and who ruled on it. */
-  check?: Pick<CheckedSwing, "went" | "by">;
+  check?: Pick<CheckedSwing, "went" | "by" | "askedBy">;
   /** He got a piece of it, and the catcher held on: a strike, but he didn't miss. */
   tip?: true;
   /** How the ball left the bat; null for a miss, and for a foul the engine says no more about. */

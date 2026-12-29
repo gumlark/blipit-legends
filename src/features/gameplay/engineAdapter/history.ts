@@ -43,7 +43,8 @@ const withSide = <T>(pair: [T, T], side: Side, value: T): [T, T] =>
 
 /** An intentional walk is recorded far outside, on the side away from the batter. */
 const WALKED_AT = { x: 3, y: 0.5 };
-const toHundredths = (n: number): number => Math.round(n * 100) / 100;
+/** Never -0, which a save would give back as 0. */
+const toHundredths = (n: number): number => Math.round(n * 100) / 100 + 0;
 
 const pitchRecord = (view: State, play: Play): PitchRecord | null => {
   const outcome = outcomeOf(play);

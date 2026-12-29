@@ -40,7 +40,7 @@ export const planBat = (
   const spread = precision * (1 - batter.contact * 0.009);
   const vary = (key: string) => spread * clamp(dice.normal(key), -3, 3);
   const speed = clamp(
-    72 * MPH + batter.power * 0.18 + DRIVE[strategy] - shorter + 1.6 * vary("batSpeed"),
+    71.7 * MPH + batter.power * 0.18 + DRIVE[strategy] - shorter + 1.6 * vary("batSpeed"),
     22,
     39,
   );

@@ -107,7 +107,7 @@ const withBall = (view: FieldView, read: Reading, me: Me): FieldIntent => {
   const { ready, arm } = projectedThrow(
     view,
     me,
-    releaseTime(me.spot, view.throws > 0) - held,
+    releaseTime(me.spot, view.throws > 0, far) - held,
     far,
   );
   const flies = throwTime(far, arm);

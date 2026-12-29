@@ -55,10 +55,11 @@ const runsLine = (runs: number): string[] =>
 const capital = (text: string): string => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 /** What a batter who tried to hold up is said to have done, and who said so. */
-const checkWords = ({ went, by }: CheckedSwing): string => {
+const checkWords = ({ went, by, askedBy }: CheckedSwing): string => {
   if (by === "plate") return went ? "he tries to hold up, but he went" : "he checks his swing";
   const ruled = went ? "he went" : "he held up";
-  return `he checks his swing, and the ${by} base umpire says ${ruled}`;
+  const asked = askedBy === "catcher" ? "the catcher asks, " : "";
+  return `he checks his swing, ${asked}and the ${by} base umpire says ${ruled}`;
 };
 
 /** Where a foul went, from how it left the bat. */

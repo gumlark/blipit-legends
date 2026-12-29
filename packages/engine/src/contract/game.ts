@@ -500,8 +500,10 @@ export interface CheckedSwing {
   reach: number;
   /** What was ruled, right or wrong. */
   went: boolean;
-  /** Who ruled on it. The plate umpire asks down the line when it is close. */
+  /** Whose ruling it was in the end. */
   by: "plate" | "first" | "third";
+  /** Who had the umpire at first or third look at it. Absent when the plate umpire ruled alone. */
+  askedBy?: "plate" | "catcher";
 }
 
 /** What is worth keeping of a live play once it is over. */

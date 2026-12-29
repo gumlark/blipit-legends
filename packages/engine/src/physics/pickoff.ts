@@ -1,6 +1,6 @@
 import type { FieldSpot, GroundSpot, PickoffRace, Player, Triple, Weather } from "../contract";
 import { clamp, hypot } from "../math";
-import { armSpeed, fieldSpeed, firstStep, releaseTime, runSpeed } from "../people";
+import { armSpeed, fieldSpeed, firstStep, runSpeed } from "../people";
 import type { Dice } from "../random";
 import { ballAt, freeFlight, thrownPath, TICKS } from "./ball";
 import { BAG_AT, distance, LEG, onPath, READY } from "./field";
@@ -18,6 +18,8 @@ interface PickoffInput {
   weather?: Weather;
 }
 
+/** Seconds from a pitcher's first move to letting go. Quicker than any pivot: the ball is in hand. */
+const THROW_OVER = 0.6;
 const RUBBER: GroundSpot = [0, -60.5 * 0.3048];
 const COVER: Record<Base, FieldSpot> = { 1: "1B", 2: "2B", 3: "3B" };
 const BACKUP: Record<Base, FieldSpot[]> = { 1: ["RF", "C"], 2: ["CF"], 3: ["LF", "C"] };
@@ -70,8 +72,7 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
   const facing = (base === 1 && pitcher.throws === "L") || (base === 3 && pitcher.throws === "R");
   // The ball is already in hand. Turning to second takes longer than a snap to first.
   const turn = base === 2 ? 0.06 : facing ? -0.1 : -0.05;
-  const releaseTick =
-    TICKS * clamp(releaseTime("P", true) + turn + 0.045 * error("turn"), 0.38, 0.85);
+  const releaseTick = TICKS * clamp(THROW_OVER + turn + 0.045 * error("turn"), 0.38, 0.85);
   const length = distance(RUBBER, bag);
   const from: GroundSpot = [bag[0] / length, RUBBER[1] + (bag[1] - RUBBER[1]) / length];
   const speed = armSpeed(pitcher, "P") * clamp(1 + 0.035 * error("pace"), 0.84, 1.1);

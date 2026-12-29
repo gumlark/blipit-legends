@@ -246,12 +246,27 @@ describe("the defense", () => {
 });
 
 describe("the runners", () => {
-  it("often score from second on a single, and nearly always with two outs", () => {
-    const from = (outs: number) =>
-      share(rolls(SINGLE, { on: [false, true, false], outs }), (h) => scored(h, 2));
-    expect(from(0)).toBeGreaterThan(0.2);
-    expect(from(2)).toBeGreaterThan(from(0) - 0.01);
-    expect(from(2)).toBeGreaterThan(0.85);
+  it("score from second on some singles with nobody out, and on most with two out", () => {
+    // MLB from 2022 to 2026: 40% with nobody out and 79% with two out.
+    const from = (outs: number) => {
+      const singles = [28, 33, 38, 43].flatMap((speed) =>
+        [-6, 4, 12].flatMap((angle) =>
+          [-22, -6, 8, 24].flatMap((spray) =>
+            [1, 2].map((roll) =>
+              hitBall(setup, { speed, angle, spray }, { on: [false, true, false], outs, roll }),
+            ),
+          ),
+        ),
+      );
+      const hits = singles.filter(({ over }) => over.ruling.batter === "single");
+      expect(hits.length).toBeGreaterThan(25);
+      return share(hits, (h) => scored(h, 2));
+    };
+    const [none, two] = [from(0), from(2)];
+    expect(none).toBeGreaterThan(0.1);
+    expect(none).toBeLessThan(0.6);
+    expect(two).toBeGreaterThan(0.6);
+    expect(two).toBeGreaterThan(none + 0.15);
   });
 
   it("tag up on a deep fly, and stay on a shallow one", () => {
@@ -269,28 +284,37 @@ describe("the runners", () => {
     expect(share(hits, (h) => baseOf(h, 2) === 3)).toBeGreaterThan(0.6);
   });
 
-  it("are sometimes thrown out from the outfield trying for more", () => {
+  it("are sometimes thrown out from the outfield trying for more, above all by a good arm", () => {
     // A little of everything, because one ball is either sure to score a runner or sure not to.
-    const speeds = [30, 31, 32, 33, 34, 36, 38, 40, 42];
-    const caught = (angle: number, on: 1 | 3, outs: number) => {
-      const bases = [on === 1, false, on === 3] as const;
-      const tries = speeds.flatMap((speed) =>
-        [-8, 0, 8].flatMap((spray) =>
-          [1, 2, 3, 4, 5, 6].map((roll) =>
-            hitBall(setup, { speed, angle, spray }, { on: bases, outs, roll }),
+    const caught = (teams: Setup, on: 1 | 2) => {
+      const bases = [on === 1, on === 2, false] as const;
+      const hits = [2, 8, 11, 16]
+        .flatMap((angle) =>
+          [32, 36, 40, 42].flatMap((speed) =>
+            [-24, -16, -8, 0, 8, 16, 24].flatMap((spray) =>
+              [1, 2].map((roll) =>
+                hitBall(teams, { speed, angle, spray }, { on: bases, outs: 2, roll }),
+              ),
+            ),
           ),
-        ),
-      );
-      return share(
-        tries,
-        (h) =>
-          !!h.over.fieldedBy?.endsWith("F") &&
-          h.over.ruling.outs.some((o) => o.how === "tag" && o.id === h.mates[2 + on]),
+        )
+        .filter(({ over }) => ["single", "double"].includes(over.ruling.batter ?? ""));
+      return share(hits, (h) =>
+        h.over.ruling.outs.some((o) => o.how === "tag" && o.id === h.mates[2 + on]),
       );
     };
-    const often = caught(11, 1, 2);
-    expect(often).toBeGreaterThan(0);
-    expect(often).toBeLessThan(0.3);
+    const even = structuredClone(setup) as Setup;
+    for (const { players } of even.teams)
+      for (const p of Object.values(players)) Object.assign(p.ratings, { speed: 0, fielding: 0 });
+    const usual = caught(even, 1);
+    expect(usual).toBeGreaterThan(0);
+    expect(usual).toBeLessThan(0.15);
+    const weaker = caught(even, 2);
+    for (const { players } of even.teams)
+      for (const p of Object.values(players)) p.ratings.fielding = 20;
+    const strong = caught(even, 2);
+    expect(strong).toBeGreaterThan(weaker);
+    expect(strong).toBeLessThan(0.2);
   });
 
   it("tag up on a fly caught against the wall, however late it is low enough to catch", () => {

@@ -17,17 +17,29 @@ const PLAYED_IN = 34;
 /** Metres from the plate beyond which a fly comes down near the wall, or over it. */
 const TO_THE_WALL = 95;
 
+/**
+ * Seconds to spare for the plate on a hit, with none, one and two out. Being the first out there
+ * costs a big inning; with two out, holding at third leaves it to the next batter. Set so that as
+ * many runners score from second on a single as in MLB from 2022 to 2026
+ * (docs/realism/mlb-five-seasons.md).
+ */
+const FOR_HOME = [0.55, 0.2, -0.45] as const;
+/** The same for a runner who comes from first on a long hit and is in full stride by then. */
+const HOME_FROM_FIRST = [0.2, -0.15, -0.25] as const;
+/** Seconds to spare for third base from first on a single. */
+const FOR_THIRD = [0.35, 0.3, 0.1] as const;
+
 /** Seconds to spare a runner wants before trying for a bag nobody makes them take. */
 const daylight = (view: FieldView, me: Runner, next: Bag): number => {
   const grounder = view.ball.mode === "batted" && !view.caught && me.from !== 0;
   if (next === 4 && me.from === 3 && grounder) return -0.25;
-  if (next === 4) return view.outs === 2 ? -0.2 : -0.08;
-  if (next === 2) return me.from === 0 ? -0.2 : 0;
+  if (next === 4) return (me.from === 1 ? HOME_FROM_FIRST : FOR_HOME)[view.outs]!;
+  // Set so that hits are doubles and triples as often as in the majors.
+  if (next === 2) return me.from === 0 ? 0.7 : 0;
   // Going for three has to be close to a sure thing.
-  if (me.from === 0) return view.outs === 1 ? 0.1 : 0.25;
+  if (me.from === 0) return view.outs === 1 ? 0.8 : 0.95;
   if (grounder && me.from === 2 && me.touched === 2) return 0.1;
-  // With one out, third base is worth the most: a fly or a grounder scores a run from there.
-  return view.outs === 1 ? -0.2 : -0.1;
+  return FOR_THIRD[view.outs]!;
 };
 
 /**
@@ -128,6 +140,7 @@ export const runnerBrain = (
   if (!blocked && spare > least) return go();
   // Hold your ground while a grounder is still on its way to someone. Heading back to the bag
   // costs a runner two seconds when it goes through.
-  if (batted && !view.caught && me.touched === me.from && now !== "advance" && !halfway) return STAY;
+  if (batted && !view.caught && me.touched === me.from && now !== "advance" && !halfway)
+    return STAY;
   return BACK;
 };

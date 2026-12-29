@@ -156,8 +156,8 @@ const GOES: ByCount = [
 const LIMIT: ByCount = [
   [1.15, 1.29, 1.41],
   [1.13, 1.29, 1.43],
-  [1.11, 1.29, 1.46],
-  [0.82, 1.2, 1.46],
+  [1.14, 1.33, 1.5],
+  [0.86, 1.25, 1.51],
 ];
 const TEMPER: Record<Strategy, { goes: number; limit: number }> = {
   balanced: { goes: 1, limit: 0 },

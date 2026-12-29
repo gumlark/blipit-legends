@@ -107,6 +107,8 @@ describe("between-pitch sacrifice sign", () => {
         one.pickoff.attempt === 1 &&
         one.before.strikes < 2 &&
         one.before.outs < 2 &&
+        // With a man on third only, a bunt moves nobody up.
+        (one.before.baseLayout[0] || one.before.baseLayout[1]) > 0 &&
         [one, two].every(({ pickoff }) => pickoff.result === "return"),
       { throws: 2 },
     );
