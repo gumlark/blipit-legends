@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, Mock, patch
 from compact import reference_once, tiles
 from plan import scene
 from render_one import select, stop_reason
+from voice import in_booth, mark, usual
 
 
 class CompactTests(unittest.TestCase):
@@ -41,6 +42,25 @@ class CompactTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 core.get_audio_features("jim", "mask", sample=True)
             self.assertEqual(original.call_count, 2)
+
+    def test_voice_is_judged_by_what_is_usual_for_its_length(self):
+        # Longer clips match better, give or take a little.
+        known = [(.5 + .1 * i + off, 2 ** i) for i in range(4) for off in (-.05, .05)]
+        distance = usual(known)
+        self.assertAlmostEqual(distance(.6, 2), 0)
+        self.assertAlmostEqual(distance(.6, 8), -4)
+        fine, off, other = {}, {}, {"bad": "words"}
+        for row, match in ((fine, .72), (off, .6), (other, .6)):
+            mark(row, distance(match, 8))
+        self.assertNotIn("bad", fine)
+        self.assertEqual((off["bad"], off["voice"]), ("voice", -4))
+        self.assertEqual(other["bad"], "words")
+
+    def test_voice_is_compared_with_the_booth_and_not_with_itself(self):
+        manifest = dict(names=["c", "e"], clips=dict(
+            play_by_play={"one": "a", "two": "b", "rivera": "c"}, color={"yeah": "d", "no": "e", "new": "f"}))
+        self.assertEqual(in_booth(manifest, "play_by_play", set()), ["a", "b"])
+        self.assertEqual(in_booth(manifest, "color", {"f"}), ["d", "e"])
 
     def test_pressure(self):
         self.assertIsNone(stop_reason(9500, 3109, 1500, 0, 42, 4096))
