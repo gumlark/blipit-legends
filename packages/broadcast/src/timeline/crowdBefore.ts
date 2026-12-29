@@ -7,7 +7,7 @@ import type { ScriptDraft } from "./scriptDraft";
 
 const LOUD = 0.7;
 const TENSE = 0.55;
-/** The home fans lean in and clap from their seats, without getting up. */
+/** The home fans lean in and clap, mostly from their seats. */
 const SOFT = 0.3;
 /** A lead that one swing with men on can wipe out. */
 const CLOSE_RUNS = 3;
@@ -29,8 +29,9 @@ export const tension = ({
   const twoStrikes = strikes === 2;
   if (Math.abs(away - home) <= CLOSE_RUNS) {
     if (inning >= 9 && twoOuts) return LOUD;
-    if (inning >= 8 && threat) return LOUD;
     if (inning >= 7 && twoOuts && (threat || twoStrikes)) return LOUD;
+    // A rally can last many pitches, so it leaves room to get louder.
+    if (inning >= 8 && threat) return twoStrikes ? LOUD : TENSE;
   }
   if (threat && twoStrikes) return TENSE;
   // Their own pitcher is one strike from getting out of the inning.

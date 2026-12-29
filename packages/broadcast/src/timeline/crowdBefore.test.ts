@@ -32,9 +32,10 @@ describe("how loudly the stands wait for a pitch", () => {
     ["the home pitcher one strike from ending the inning", { outs: 2, strikes: 2, atBat: 0 }, 0.3],
     ["the home hitter down to the last strike of an inning", { outs: 2, strikes: 2 }, 0],
     ["two outs and two strikes late in a close game", { inning: 7, outs: 2, strikes: 2 }, 0.7],
-    ["the tying run on second in the eighth", { inning: 8, score: [1, 0], on: [2] }, 0.7],
+    ["the tying run on second in the eighth", { inning: 8, score: [1, 0], on: [2] }, 0.55],
     ["the last out of a save", { inning: 9, outs: 2, score: [3, 0] }, 0.7],
-    ["the winning run on third in extra innings", { inning: 11, on: [3] }, 0.7],
+    ["the winning run on third in extra innings", { inning: 11, on: [3] }, 0.55],
+    ["two strikes on them", { inning: 11, strikes: 2, on: [3] }, 0.7],
     ["the last out of a rout", { inning: 9, outs: 2, score: [9, 1] }, 0],
     ["the ninth, nobody on, nobody out", { inning: 9 }, 0],
   ] as const)("%s", (_, state, loud) => {
@@ -80,6 +81,10 @@ describe("whole games", () => {
         const allowed = ["anticipate", "gasp", "stretch", ...(plunked ? ["boo"] : [])];
         for (const reaction of heard)
           if (!allowed.includes(reaction)) early.push(`${i} #${event.seq} ${reaction}`);
+        const waits = event.kind === "pitch" || event.kind === "steal" || event.kind === "pickoff";
+        const isWaved = event.kind === "pitch" && event.outcome === "intentional_walk";
+        if (waits && !isWaved && tension(event.before) > 0)
+          expect(heard, `${i} #${event.seq}`).toContain("anticipate");
         if (event.kind !== "pitch") continue;
         pitches++;
         if (tension(event.before) > 0) loud++;
@@ -90,6 +95,7 @@ describe("whole games", () => {
     }
     expect(early).toEqual([]);
     expect(loud).toBeGreaterThan(0);
+    if (GAMES > 2) console.info(`${pitches} pitches, ${loud} with noise before them`);
     expect(loud / pitches).toBeLessThan(0.25);
   });
 });
