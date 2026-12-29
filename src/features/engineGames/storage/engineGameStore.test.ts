@@ -156,9 +156,13 @@ describe("an engine session", () => {
   });
 
   // The step of the old tab's save during which its browser puts it to sleep.
-  it.each(["findDocumentsById", "bulkWrite"] as const)(
-    "keeps the half inning of the tab that took it, when the other one wakes up in %s",
-    async (step) => {
+  it.each([
+    ["before it reads the stored one", "findDocumentsById", false],
+    ["after it read the stored one", "findDocumentsById", true],
+    ["before it writes", "bulkWrite", false],
+  ] as const)(
+    "keeps the half inning of the tab that took it, when the other one slept %s",
+    async (_when, step, isDone) => {
       await store.create({ running: start() });
       let running = start();
       while (running.closed.length === 0) running = pitch(running);
@@ -173,7 +177,7 @@ describe("an engine session", () => {
       ) => {
         if (isAsleep) return real(...args);
         isAsleep = true;
-        const answer = step === "findDocumentsById" ? await real(...args) : null;
+        const answer = isDone ? await real(...args) : null;
         const turn = (await store.takeOver("test-1")) + 1;
         expect(await store.keep(played, undefined, turn)).toEqual(KEPT);
         return answer ?? real(...args);
