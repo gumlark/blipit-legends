@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { newsIn, type Release, releaseOnline, runningVersion } from "./release";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 it("shows players the number, and the commit too on trial sites", () => {
   expect(runningVersion("blipit.net")).toMatch(/^\d+\.\d+\.\d+$/);
@@ -10,6 +13,16 @@ it("shows players the number, and the commit too on trial sites", () => {
   expect(runningVersion("legends.blipit.net")).not.toContain("(");
   expect(runningVersion("staging.blipit.net")).toMatch(/^\d+\.\d+\.\d+ \(\w+\)$/);
   expect(runningVersion("blipit-legends-abc.vercel.app")).toContain("(");
+});
+
+it("names the pull request on its preview, never on the live site", () => {
+  vi.stubEnv("VITE_APP_VERSION", "1.2.3");
+  vi.stubEnv("VITE_APP_SHA", "d1dad6d");
+  vi.stubEnv("VITE_APP_PULL_REQUEST", "672");
+  expect(runningVersion("x-git-preview-pr-672-maniator.vercel.app")).toBe(
+    "1.2.3, preview of PR 672 (d1dad6d)",
+  );
+  expect(runningVersion("blipit.net")).toBe("1.2.3");
 });
 
 const releases = [
