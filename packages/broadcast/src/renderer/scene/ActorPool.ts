@@ -28,6 +28,8 @@ import { Shirts } from "./shirts";
 interface Entry {
   character: Character;
   usedAt: number;
+  /** How far away he was in the picture before, if his hair hung still in it. */
+  still: number | null;
 }
 
 /** Enough for both sides, runners, umpires and a reliever, with headgear variants kept warm. */
@@ -38,6 +40,15 @@ const TENDING = 3;
 export const SETTING_UP = 0.25;
 /** Metres, through the reference lens, within which a face is large enough to read. */
 const FACES_WITHIN = 16;
+/**
+ * Metres, through the same lens, within which hair swings. Further away it moves a pixel or two,
+ * and costs as much as close by.
+ */
+export const HAIR_WITHIN = 24;
+/** Stops it from starting and stopping all the time on somebody at just that distance. */
+const STICKINESS = 1.12;
+/** Between two pictures nobody comes closer by a larger share than this, except in a cut. */
+const NO_CUT = 1.2;
 /** Half-angle tangent of the 50° lens that detail distances are measured with. */
 const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
@@ -111,7 +122,7 @@ export class ActorPool {
     if (!entry) {
       // New people count as just used: otherwise the first to go would be whoever was built last.
       const character = this.library.create(this.specFor(track, script));
-      entry = { character, usedAt: this.frameNumber };
+      entry = { character, usedAt: this.frameNumber, still: Infinity };
       entry.character.object.name = `actor:${key}`;
       this.root.add(entry.character.object);
       this.entries.set(key, entry);
@@ -204,7 +215,7 @@ export class ActorPool {
       entry.usedAt = this.frameNumber;
       entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
-      const distance = this.place(entry.character, track, { time, opens }, camera, smaller);
+      const distance = this.place(entry, track, { time, opens }, camera, smaller);
       if (distance < FACES_WITHIN && track !== own?.track)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
       if (own?.unseen && track === own.track) entry.character.object.visible = false;
@@ -217,12 +228,13 @@ export class ActorPool {
 
   /** Returns how far away the person appears to be; infinitely far when out of the picture. */
   private place(
-    character: Character,
+    entry: Entry,
     track: ActorTrack,
     { time, opens }: { time: number; opens: boolean },
     camera: PerspectiveCamera,
     smaller: number,
   ): number {
+    const { character, still } = entry;
     const { object } = character;
     // Posing a body is the costly part, so nobody far outside the picture gets that far.
     const [near, far] = sampleRoot(track, time).at;
@@ -248,7 +260,10 @@ export class ActorPool {
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
-    character.swing?.(carry);
+    if (distance < HAIR_WITHIN * (still === null ? STICKINESS : 1)) {
+      character.swing?.(carry, still !== null && still < distance * NO_CUT);
+      entry.still = null;
+    } else entry.still = distance;
     character.setBall?.(track.throws === "R" ? "r" : "l", onBall, grip);
     return distance;
   }

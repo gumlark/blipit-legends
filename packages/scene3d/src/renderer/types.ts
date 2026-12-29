@@ -124,10 +124,11 @@ export interface Character {
   /** Lays the fingers of a hand on a ball, as far as `share` says. Call after `setBat`. */
   setBall?(hand: "l" | "r", share: number, grip?: PitchGrip): void;
   /**
-   * Lets long hair and beards swing on to this moment. Call once the pose and place are set.
-   * Says whether they still move.
+   * Lets long hair and beards swing on to this moment. Call once the pose and place are set; until
+   * then they go along with the head. `gradually` says that they could be seen to hang still in the
+   * picture before, so they go on from there. Says whether they still move.
    */
-  swing?(carry: BatCarry): boolean;
+  swing?(carry: BatCarry, gradually?: boolean): boolean;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */

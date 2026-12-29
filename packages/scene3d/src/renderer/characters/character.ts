@@ -400,9 +400,9 @@ export const createCharacter = (
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },
-    swing: (carry) => {
-      const beard = swings.beard?.update(carry) ?? false;
-      return (swings.hair?.update(carry) ?? false) || beard;
+    swing: (carry, gradually) => {
+      const beard = swings.beard?.update(carry, gradually) ?? false;
+      return (swings.hair?.update(carry, gradually) ?? false) || beard;
     },
     setBall: (hand, share, grip) => rig.holdBall(hand, share, grip),
     setDirt: ({ worn, hip, chest }) => {
