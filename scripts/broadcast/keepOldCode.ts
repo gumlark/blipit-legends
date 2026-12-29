@@ -15,13 +15,16 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-/** How many earlier releases stay, each about 1 MB. */
-export const KEEP = 5;
+/** How many earlier releases stay, each 0.3 to 1.1 MB. Some weeks have more than ten. */
+export const KEEP = 20;
 const OLDER = "broadcast/older.json";
 const LIST = "broadcast/offline.json";
 
-/** Code whose name changes with its content. Models and sounds keep theirs. */
+/** Code, whose name changes with its content. */
 const CODE = /^assets\/(?:broadcast\/[\w-][\w.-]*|[\w-][\w.-]*\.worker-[\w-]+)\.js$/;
+
+/** Models and sounds keep their names, so the new build's are used. */
+const MEDIA = /^broadcast\/(?:characters|ballpark|audio)\//;
 
 interface CodeFile {
   path: string;
@@ -50,10 +53,13 @@ const parse = (content: Buffer | null): unknown => {
   }
 };
 
+/** Null too if it lists something unknown, since the release might not work without that. */
 const releaseIn = (value: unknown): OldRelease | null => {
   const { page, files } = (value ?? {}) as { page?: unknown; files?: unknown };
   if (typeof page !== "string" || !Array.isArray(files)) return null;
-  const code = files.filter(isCode).map(({ path, bytes, hash }) => ({ path, bytes, hash }));
+  const rest = files.filter((file: Partial<CodeFile> | null) => !MEDIA.test(file?.path ?? ""));
+  if (!rest.every(isCode)) return null;
+  const code = rest.map(({ path, bytes, hash }) => ({ path, bytes, hash }));
   return code.length > 0 ? { page, files: code } : null;
 };
 
@@ -65,10 +71,11 @@ const isWhole = (content: Buffer, { bytes, hash }: CodeFile): boolean =>
 export const keepOldCode = async (outDir: string, read: Read): Promise<string[]> => {
   const said: string[] = [];
   const own = releaseIn(parse(readFileSync(path.join(outDir, LIST))));
-  if (!own) throw new Error(`${LIST} of this build names no code`);
+  if (!own)
+    throw new Error(`${LIST} of this build names no code, or files this script does not know`);
 
   const live = releaseIn(parse(await read(LIST)));
-  if (!live) throw new Error(`the site has no ${LIST} to go by`);
+  if (!live) throw new Error(`the site has no ${LIST} that this script understands`);
   const listed = await read(OLDER).then(parse, () => {
     said.push(`${OLDER} can't be read, so only the newest earlier release is kept.`);
     return null;
@@ -116,7 +123,8 @@ export const siteFor = (
   env: Readonly<Record<string, string | undefined>>,
   subject: string,
 ): string | null => {
-  if (env.VERCEL !== "1") return null;
+  // Someone else's copy of the repository replaces a site of their own.
+  if (env.VERCEL !== "1" || (env.VERCEL_GIT_REPO_OWNER ?? "gumlark") !== "gumlark") return null;
   const ref = env.VERCEL_GIT_COMMIT_REF;
   // release.yml names every commit on `production` like this.
   if (ref === "production" || (!ref && /^Live: [\da-f]{7}\b/.test(subject)))
@@ -124,25 +132,31 @@ export const siteFor = (
   return ref === "master" ? "https://staging.blipit.net/" : null;
 };
 
-/** Reads from a site, three times if need be. */
-export const readFrom =
-  (site: string, { pause = 2000, timeout = 15_000 } = {}): Read =>
-  async (file) => {
+/** Reads from a site, three times if need be, and gives up on it after `limit`. */
+export const readFrom = (
+  site: string,
+  { pause = 2000, timeout = 15_000, limit = 120_000 } = {},
+): Read => {
+  const end = Date.now() + limit;
+  return async (file) => {
     for (let attempt = 1; ; attempt++) {
       try {
         const response = await fetch(new URL(file, site), {
           cache: "no-store",
+          // Such as to a sign-in page.
+          redirect: "error",
           signal: AbortSignal.timeout(timeout),
         });
         if (response.status === 404) return null;
         if (!response.ok) throw new Error(`${file}: ${response.status}`);
         return Buffer.from(await response.arrayBuffer());
       } catch (error) {
-        if (attempt === 3) throw error;
+        if (attempt === 3 || Date.now() > end) throw error;
         await wait(pause);
       }
     }
   };
+};
 
 const lastSubject = (): string => {
   try {
