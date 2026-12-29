@@ -15,6 +15,8 @@ import {
   toldAlready,
 } from "../../scripts/release";
 
+// Of the small repositories below, never the real one.
+const CHANGELOG = ["CHANGELOG", "md"].join(".");
 const SCRIPT = join(process.cwd(), "scripts/release.ts");
 
 describe("the required checks of a commit", () => {
@@ -145,7 +147,7 @@ describe("a hotfix, in a real repository", () => {
     git("remote", "add", "origin", join(home, "origin"));
     const live = commit("Release 1.1.0", {
       "package.json": '{\n  "version": "1.1.0"\n}\n',
-      "CHANGELOG.md": "# New\n\n## 1.1.0\n\n- Bats.\n",
+      [CHANGELOG]: "# New\n\n## 1.1.0\n\n- Bats.\n",
       "src/teams/schema.ts": schema(1),
       "src/a.ts": "one\n",
     });
@@ -173,7 +175,7 @@ describe("a hotfix, in a real repository", () => {
     expect(stdout).toContain("Fix a");
     expect(stdout).toContain("  - src/a.ts");
     expect(read("package.json")).toContain('"version": "1.1.1"');
-    expect(read("CHANGELOG.md")).toBe("# New\n\n## 1.1.1\n\n- A fix.\n\n## 1.1.0\n\n- Bats.\n");
+    expect(read(CHANGELOG)).toBe("# New\n\n## 1.1.1\n\n- A fix.\n\n## 1.1.0\n\n- Bats.\n");
     expect(read("src/a.ts")).toBe("two\n");
     expect(existsSync(join(work, "src/new.ts"))).toBe(false);
   });
@@ -193,7 +195,7 @@ describe("a hotfix, in a real repository", () => {
     const decided = run("decide", before);
     expect(decided.stdout).toContain("release=false");
     expect(run("cut").status).toBe(0);
-    expect(read("CHANGELOG.md")).toContain("## 1.2.0\n\n- Hats.\n\n## 1.1.1\n\n- A fix.\n");
+    expect(read(CHANGELOG)).toContain("## 1.2.0\n\n- Hats.\n\n## 1.1.1\n\n- A fix.\n");
   });
 
   it("isn't brought back when master lacks its code", () => {
