@@ -132,6 +132,11 @@ From the game review of story 16.18:
 - From the review of `4c6176976`: Manage Teams hides the teams it already read if a later refresh fails, and a team's season page shows no numbers, without saying why, when only the players' records can't be read.
 - On a 360 by 640 phone the notice covers part of Play Ball on the setup page until it is dismissed.
 
+## Heads and dyed hair (review of PR 668, 2026-12-29)
+
+- Shaved under the catcher's mask, two of the 30 faces (the 15th and the 18th by name) show angular darker patches on the back of the head.
+- A photograph's own hair in another color has a bright rim along the neckline.
+
 ## Play of the game
 
 - If the winners take the lead for good on a wild pitch, which isn't remembered as a play, an earlier lead that was lost can count as the deciding play (`decider` in `packages/broadcast/src/highlights/bestPlays.ts`).

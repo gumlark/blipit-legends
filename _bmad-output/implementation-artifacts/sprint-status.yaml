@@ -464,9 +464,9 @@ development_status:
     description: "Story 13.37: After 13.25"
 
   13-38-hair-that-looks-like-hair-and-moves:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 13.38: Asked for by the owner on 2026-12-29. PR 668, reviewed: fixes needed. One face has a hole in the back of the head without its own hair"
+    description: "Story 13.38: Asked for by the owner on 2026-12-29. PR 668, reviewed at 27890dc04: approved. All 30 heads are closed"
 
   13-39-players-sit-in-the-parks-light:
     status: backlog
