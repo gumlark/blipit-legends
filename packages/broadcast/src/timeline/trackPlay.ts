@@ -216,7 +216,10 @@ export class Defense {
     if (this.loosePath && t > this.loose) {
       const legs = recordedThrow(this.loosePath, t - this.loose, this.loose, t, this.lastSeen);
       this.loosePath = undefined;
+      const thrower = this.live.draft.ball.findLast((seg) => seg.kind === "held");
       this.live.draft.fly(...legs);
+      if (thrower?.kind === "held")
+        this.live.draft.threw({ from: thrower.by, t0: this.loose, t1: t });
       return legs[legs.length - 1].to;
     }
     const rolls = this.touched || !this.play.path;

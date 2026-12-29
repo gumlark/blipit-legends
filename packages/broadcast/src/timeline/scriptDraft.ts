@@ -24,7 +24,7 @@ import { handleBall } from "./ballInHand";
 import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
-import { throwCarry } from "./throwCarry";
+import { backspin, throwCarry } from "./throwCarry";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
@@ -155,6 +155,11 @@ export class ScriptDraft {
     return ball;
   }
 
+  /** Remembers a throw that is already on its way, so that it goes over whoever stands in it. */
+  threw(span: ThrowSpan): void {
+    this.throws.push(span);
+  }
+
   hold(t0: number, by: ActorRole, hand: HandKind): void {
     this.gameBall.hold(t0, by, hand);
   }
@@ -200,7 +205,10 @@ export class ScriptDraft {
     then = "stand",
     ball = this.gameBall,
     path = (hand, glove) => [
-      flight(release, arrive, hand, glove, throwCarry(hand, glove, arrive - release)),
+      {
+        ...flight(release, arrive, hand, glove, throwCarry(hand, glove, arrive - release)),
+        spin: backspin(hand, glove, arrive - release),
+      },
     ],
     secured = true,
     gain = secured ? 0.7 : 0.35,
@@ -229,7 +237,7 @@ export class ScriptDraft {
     }
     this.passToHand(from, release, { ball });
     ball.fly(...path(thrower.hand("throwing", release), target));
-    if (ball === this.gameBall) this.throws.push({ from, to, t0: release, t1: arrive });
+    if (ball === this.gameBall) this.threw({ from, to, t0: release, t1: arrive });
     if (secured) ball.hold(arrive, to, "glove");
     this.sound(arrive, "glove_catch", target, gain);
     return target;

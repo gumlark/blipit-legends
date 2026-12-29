@@ -9,37 +9,45 @@ import { throwCarry } from "./throwCarry";
 
 export interface ThrowSpan {
   from: ActorRole;
-  to: ActorRole;
+  /** Nobody caught it: it got past whoever it was meant for. */
+  to?: ActorRole;
   t0: number;
   t1: number;
 }
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 
-/** Metres from the middle of a head to a ball that passes it well clear of a helmet. */
+/** Metres from the middle of a head or a trunk to a ball that passes well clear of it. */
 const CLEAR = 0.3;
 /** Metres from the neck up to the middle of the head. */
 const HEAD = 0.1;
+/** Seconds near the hand and the glove in which a higher arc makes no difference. */
+const ENDS = 0.05;
 /** Nobody farther than this from the ball is looked at closely. */
 const NEARBY = 1;
 /** Seconds between two looks: a hard throw goes less than a head's width. */
 const LOOK = 0.005;
 
-const passesHead = (legs: Flight[], actors: ActorTrack[]): boolean =>
-  legs.some((leg) => {
-    for (let t = leg.t0; t < leg.t1; t += LOOK) {
+const passesThrough = (legs: Flight[], actors: ActorTrack[]): boolean => {
+  const [first, last] = [legs[0].t0 + ENDS, legs[legs.length - 1].t1 - ENDS];
+  return legs.some((leg) => {
+    for (let t = Math.max(first, leg.t0); t < Math.min(last, leg.t1); t += LOOK) {
       const [x, y, z] = flightPosition(leg, t);
       // Over everybody.
       if (y > 2.6) continue;
       for (const actor of actors) {
         if (distance(sampleRoot(actor, t).at, [x, z]) > NEARBY) continue;
         const { root, scale, pose } = sampleActor(actor, t);
-        const head = toWorld(root, scale, jointsOf(pose).head);
-        if (Math.hypot(head[0] - x, head[1] + HEAD - y, head[2] - z) < CLEAR) return true;
+        const { head, spine_03: chest, pelvis } = jointsOf(pose);
+        const near = ([px, py, pz]: Vec3, up = 0) =>
+          Math.hypot(px - x, py + up - y, pz - z) < CLEAR;
+        const at = (joint: Vec3) => toWorld(root, scale, joint);
+        if (near(at(head), HEAD) || near(at(chest)) || near(at(pelvis))) return true;
       }
     }
     return false;
   });
+};
 
 /** The same throw with less of its carry: both ends stay, and it goes higher in between. */
 const raised = (legs: Flight[], lift: number): Flight[] => {
@@ -70,11 +78,15 @@ export const overHeads = (
     }
     if (!legs.length) return segments;
     const others = actors.filter(({ role }) => role !== from && role !== to);
-    if (!passesHead(legs, others)) return segments;
+    const hit = others.filter((actor) => passesThrough(legs, [actor]));
+    if (!hit.length) return segments;
     const { to: end, t1: ends } = legs[legs.length - 1];
     const [, lift] = throwCarry(legs[0].from, end, ends - t0);
-    const tries = [0.25, 0.5, 0.75, 1].map((share) => raised(legs, share * lift));
-    const higher = tries.find((way) => !passesHead(way, others));
-    if (!higher) return segments;
+    // Right at the hand or the glove no arc gets past somebody.
+    const highest = raised(legs, lift);
+    const cleared = hit.filter((actor) => !passesThrough(highest, [actor]));
+    if (!cleared.length) return segments;
+    const tries = [0.25, 0.5, 0.75].map((share) => raised(legs, share * lift));
+    const higher = tries.find((way) => !passesThrough(way, cleared)) ?? highest;
     return [...segments.slice(0, start), ...higher, ...segments.slice(start + legs.length)];
   }, ball);

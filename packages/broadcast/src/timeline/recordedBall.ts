@@ -4,7 +4,7 @@ import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 
-import { throwCarry } from "./throwCarry";
+import { backspin, throwCarry } from "./throwCarry";
 
 /** Simulation ticks per second. */
 export const TICKS = 50;
@@ -152,6 +152,11 @@ export const battedKeys = (
   });
 };
 
+/** Metres above the ground up to which a ball can be taken right as it bounces. */
+const LOW_CATCH = 0.25;
+/** Metres a second at which a thrown ball can come up off the ground. */
+const QUICKEST_HOP = 12;
+
 /** Play the measured throw at its recorded pace. The simulation works at
  * player centres. Blend the endpoint offsets to meet the animated hand
  * and glove, keeping lateral drift and the actual ground contact.
@@ -171,7 +176,11 @@ export const recordedThrow = (
     1e-6,
   );
   const end = keys[keys.length - 1].at;
-  const ground = path.lands / TICKS;
+  const touches = path.lands / TICKS;
+  // Only an animated glove far above the recorded one makes a ball jump like that: no hop, then.
+  const rise = glove ? glove[1] - BALL_RADIUS : 0;
+  const jumps = rise > LOW_CATCH && touches < seconds && rise / (seconds - touches) > QUICKEST_HOP;
+  const ground = jumps ? seconds : touches;
   const adjusted = keys.map(({ t, at }, i): BallKey => {
     if (!i) return { t: t0, at: hand };
     const k = t / seconds;
@@ -197,6 +206,7 @@ export const recordedThrow = (
   const lands = t0 + (Math.min(ground, seconds) / seconds) * (t1 - t0);
   const landing = adjusted.findLast(({ t }) => t <= lands + 1e-6)!;
   const carry = throwCarry(hand, landing.at, lands - t0);
+  const spin = backspin(hand, landing.at, lands - t0);
   const carried = adjusted.map(({ t, at }): BallKey => {
     const bend = t < lands ? ((t - t0) * (lands - t)) / 2 : 0;
     return bend
@@ -210,6 +220,7 @@ export const recordedThrow = (
       segment.accel = smoothly([start, next, carried[i + 2]]).accel;
     else if (i && keys[i + 1].t <= ground)
       segment.accel = smoothly([carried[i - 1], start, next]).accel;
+    if (next.t <= lands + 1e-6) segment.spin = spin;
     return { ...segment, continuation: i ? keys[i].t !== ground : undefined };
   });
 };

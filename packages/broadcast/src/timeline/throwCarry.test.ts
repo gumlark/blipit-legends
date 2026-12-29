@@ -90,3 +90,10 @@ it("lowers a recorded throw, and keeps when and where it leaves, lands and arriv
   expect(landing.to[2]).toBeCloseTo(-38, 0);
   expect(landing.to[1]).toBeLessThan(0.05);
 });
+
+it("does not shoot up off the ground into a glove at the waist", () => {
+  const path = engineThrow(38, 1.12, [[60, 0, 0.1, -40.5]]);
+  const legs = recordedThrow(path, 1.15, 5, 6.15, [0, 1.8, 0], [0, 1.1, -39]);
+  legs.forEach((leg) => expect(flightVelocity(leg, leg.t1)[1]).toBeLessThan(12));
+  expect(legs.at(-1)!.to).toEqual([0, 1.1, -39]);
+});
