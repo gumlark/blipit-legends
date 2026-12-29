@@ -123,6 +123,18 @@ describe("hair that swings", () => {
     bone.matrix.elements.forEach((value, i) => expect(value).toBeCloseTo(fresh.matrix.elements[i]));
   });
 
+  it("swings as ever if a camera far away asks first at every moment", () => {
+    const other = new HairSwing(LONG, rig.skeleton, person);
+    for (let time = 0; time < 1; time += 1 / 60) {
+      other.hang({ time, pace: 6.5 });
+      walkTo(time, 6.5);
+      other.update({ time, pace: 6.5 });
+    }
+    expect(other.skeleton.bones[TIP].matrix.elements).toEqual(
+      swing.skeleton.bones[TIP].matrix.elements,
+    );
+  });
+
   it("goes on from where it hung still, without a jump, once somebody is close enough", () => {
     walkTo(0, 0);
     // Beyond that distance nobody asks it to swing, and it goes along with the head.

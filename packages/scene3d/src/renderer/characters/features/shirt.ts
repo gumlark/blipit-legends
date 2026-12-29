@@ -37,6 +37,7 @@ export class Shirt {
   private readonly matrices: Matrix4[] = [];
   /** Where each spot is in the world, now that the body has its pose, and which way it faces. */
   private readonly posed: Float64Array;
+  private everPosed = false;
 
   /** `worn` is the jersey with its collar, in the wearer's own shape. */
   constructor(
@@ -92,7 +93,8 @@ export class Shirt {
   pose(): void {
     const { body, matrices, posed } = this;
     if (!body) return;
-    let moved = false;
+    let moved = !this.everPosed;
+    this.everPosed = true;
     for (const bone of this.bones) {
       body.bones[bone].updateWorldMatrix(true, false);
       now.multiplyMatrices(body.bones[bone].matrixWorld, body.boneInverses[bone]);

@@ -39,18 +39,22 @@ describe("hair of players far away", () => {
     pool = new ActorPool(new Group(), library, [null, null] as unknown as Looks);
   });
 
-  const lookFrom = (...distances: number[]) => {
-    for (const metres of distances) {
-      const [x, z] = sampleActor(pitcher, time).root.at;
-      const camera = new PerspectiveCamera(50);
-      camera.position.set(x, 1.3, z + metres);
-      camera.lookAt(x, 1.3, z);
-      camera.updateMatrixWorld();
-      told.push(null);
-      pool.update(alone, time, camera);
+  /** One picture for each distance, or two at one moment. */
+  const lookFrom = (...distances: (number | [number, number])[]) => {
+    for (const moment of distances) {
+      for (const metres of [moment].flat()) look(metres);
       time += 1 / 60;
     }
     return told;
+  };
+  const look = (metres: number) => {
+    const [x, z] = sampleActor(pitcher, time).root.at;
+    const camera = new PerspectiveCamera(50);
+    camera.position.set(x, 1.3, z + metres);
+    camera.lookAt(x, 1.3, z);
+    camera.updateMatrixWorld();
+    told.push(null);
+    pool.update(alone, time, camera);
   };
 
   it("hangs still", () => {
@@ -65,6 +69,19 @@ describe("hair of players far away", () => {
     ]);
     told = [];
     expect(lookFrom(HAIR_WITHIN * 2, HAIR_WITHIN * 0.9)).toEqual(["hang", "swing"]);
+  });
+
+  // In a stadium seat, the big screen has a camera of its own.
+  it.each([
+    [22.7, 27],
+    [27, 22.7],
+  ])("swings if one of two cameras is close, at %s and %s metres", (first, second) => {
+    const both: [number, number] = [first, second];
+    lookFrom(both, both, both);
+    expect(told.filter((hair) => hair === "gradually")).toEqual([]);
+    expect(told.slice(2)).toEqual(
+      first < second ? ["swing", null, "swing", null] : ["hang", "swing", "hang", "swing"],
+    );
   });
 
   it("doesn't start and stop on somebody at just that distance", () => {
