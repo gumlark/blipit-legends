@@ -106,11 +106,17 @@ const GameControls: React.FunctionComponent<Props> = ({
   const presentation = usePresentationGate();
   const engineGame = useIsEngineGame();
   const { leadsTo, openSave } = useGamePlace();
+  const [openingSave, startOpeningSave] = React.useTransition();
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
       const isLoaded = onLoadSave?.(slot);
-      if (typeof isLoaded === "object") void isLoaded.then((worked) => worked && onLoaded());
-      else if (isLoaded) onLoaded();
+      if (typeof isLoaded === "object") {
+        // The dialog closes before conversion finishes. Keep Save unavailable
+        // until React commits the restored game and its new save selection.
+        startOpeningSave(async () => {
+          if (await isLoaded) startOpeningSave(onLoaded);
+        });
+      } else if (isLoaded) onLoaded();
     };
     if (openSave) openSave(slot, loadHere);
     else loadHere();
@@ -260,6 +266,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             managedTeam={managerModeAllowed ? managedTeam : null}
             managerMode={managerMode}
             decisionValues={decisionValues}
+            openingSave={openingSave}
             currentSaveId={currentSaveId}
             onSaveIdChange={setCurrentSaveId}
             onLoadSave={onLoadSave && handleLoadSave}

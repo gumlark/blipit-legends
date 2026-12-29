@@ -14,6 +14,7 @@ import {
   openClassicPanel,
   pressSave,
   resetAppState,
+  setFixturePacing,
   waitForLogLines,
   waitForNewGameDialog,
 } from "../utils/helpers";
@@ -88,6 +89,7 @@ test.describe("Starting pitcher selector — Exhibition Setup page", { tag: "@de
   });
 
   test("selecting a starter and starting the game applies the chosen pitcher", async ({ page }) => {
+    await setFixturePacing(page, "fast");
     await createAndSaveTeam(page, "SP Apply Home");
     await createAndSaveTeam(page, "SP Apply Away");
 

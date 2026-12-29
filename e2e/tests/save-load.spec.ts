@@ -116,6 +116,8 @@ test.describe("Save / Load", () => {
 
   test("saved games remain local after reload and can still be loaded", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "local-save", pacing: "fast" });
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("game-details")).toBeAttached();
     await waitForLogLines(page, 5);
     await saveCurrentGame(page);
 

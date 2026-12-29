@@ -22,6 +22,10 @@ async function audit(region: Locator, screen: string) {
 }
 
 test.describe("Team editor accessibility", { tag: "@desktop-only" }, () => {
+  // Start in the layout under test so a late desktop-to-phone resize cannot
+  // remount the editor controls during the focus check.
+  test.use({ viewport: { width: 320, height: 568 } });
+
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
     await openWholeNewTeam(page, "Bay Owls");
@@ -29,8 +33,9 @@ test.describe("Team editor accessibility", { tag: "@desktop-only" }, () => {
   });
 
   test("the uniform fallback and batting order stay readable", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.getByTestId("team-step-look").click();
+    const look = page.getByTestId("team-step-look");
+    await look.click();
+    await expect(look).toHaveAttribute("aria-current", "step");
     await expect(page.getByTestId("team-editor-title")).toBeFocused();
     const stage = page.getByTestId("team-stage");
     const model = stage.getByTestId("uniform-model");
@@ -70,7 +75,6 @@ test.describe("Team editor accessibility", { tag: "@desktop-only" }, () => {
   });
 
   test("Info and Ratings keep unsaved edits while changing players at 320px", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
     const player = await openPlayer(page);
     const name = player.getByTestId("custom-team-player-name-input");
     const next = page.getByTestId("next-player");

@@ -50,12 +50,6 @@ jobs:
     needs: [select-browser]
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Share each browser/shard slot across repository runs without replacing another PR.
-    # Workflow-level per-PR cancellation still removes obsolete commits. Each slot allows
-    # 100 pending jobs; overflow is cancelled and cannot satisfy its required E2E check.
-    concurrency:
-      group: ${{ needs.select-browser.result == 'success' && needs.select-browser.outputs.browser == 'true' && format('ready-ci-e2e-{0}-{1}', matrix.browser, matrix.shardIndex) || format('ready-ci-e2e-noop-{0}-{1}-{2}', github.run_id, matrix.browser, matrix.shardIndex) }}
-      queue: max
     permissions:
       contents: read
     # The official Playwright container image ships all required OS/system
@@ -67,7 +61,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     strategy:
       fail-fast: false
-      # All seven existing shards can start together when their shared slots are free.
+      # Let each ref use free runners, even when a different PR has a slow shard.
       max-parallel: 7
       # A pull request leaves out the Pixel 5 and the iPhone 15 Pro Max, whose screens are nearly the
       # same size as those of the Pixel 7 and the iPhone 15. They run after the merge, on master.

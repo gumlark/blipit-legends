@@ -68,7 +68,7 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
 
     // Step 7: Verify that the separately cached engine starts a game offline.
-    await startGameViaPlayBall(page, { seed: "offline" });
+    await startGameViaPlayBall(page, { seed: "offline", pacing: "fast" });
     await waitForLogLines(page, 3);
 
     // Step 8: The help is a separate static site, saved by the same service worker,
