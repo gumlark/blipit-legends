@@ -381,7 +381,7 @@ About eight fixed pictures without a game, posted before and after on pull reque
 Epics 12 and 13 promise "could be real", and only a comparison with real television checks that. The first one, on 2026-12-21, compared a full inning with open baseball photos and said "not yet", before the new light, bodies, uniforms and cameras.
 
 - **Depends on:** 12.13 and 13.6
-- **Order:** Early, because the order of the realism stories (13.28 to 13.48) comes from code and older pictures, and this gives it real evidence.
+- **Order:** Early, because the order of the realism stories (13.28 to 13.49) comes from code and older pictures, and this gives it real evidence.
 - **Done when:** The comparison is repeated on `master`, the list of what still gives 3D away is ranked, each item on it is a story, and the owner has watched half an inning on a phone and half an inning on a large screen.
 
 ### Story 13.11: The crowd never gives a play away
@@ -580,12 +580,13 @@ From the ranked list of five researchers, 2026-12-29. Fog and a glow around the 
 - **Done when:** At dusk and at night, a light haze and soft beams under the towers show from the wide cameras. It fits the weather of the game. The ball stays easy to see, and faces keep their contrast.
 - **Order:** After 13.25. **Owner:** Make the 3D picture look real.
 
-### Story 13.38: Hair with real shape and length
+### Story 13.38: Hair that looks like hair and moves
 
-From the ranked list of five researchers, 2026-12-29. A player's hair seems to be part of the picture on his face. 21.19 covers choosing it.
+The owner on 2026-12-29 asked for beards and hair that look "less pixels and more hair", and that don't stay in place when the player moves. Also from the ranked list of five researchers of that day. The hair of 21.19 was accepted as the first version.
 
-- **Done when:** Hair has depth and length of its own and moves a little. It sits right under a cap and a helmet, and long hair doesn't go through the collar. Each choice from 21.19 has it, and every saved player keeps his hair. Far players cost nothing extra.
-- **Order:** After 21.19. **Owner:** Make the 3D picture look real, with Let players customize faces and beards.
+- **Done when:** Hair and beards are drawn as fine strands with soft edges instead of dots. Long hair, ponytails, dreadlocks and long beards swing when the player runs, turns or stops, and never go through the cap, helmet, face or shirt. Each choice from 21.19 has it, and every saved player keeps his hair. Phones get a lighter version, and far players cost nothing extra. Memory and frame rate are measured against PR 668.
+- **Look at first:** How others draw and move hair in a browser, and what Rapier and the other Dimforge libraries offer for the movement, as the owner suggested.
+- **Order:** After 21.19, before 21.20. It doesn't wait for WebGPU. 13.49 is the step after it. **Owner:** Let players customize faces and beards.
 
 ### Story 13.39: Players sit in the park's light
 
@@ -656,6 +657,13 @@ From the ranked list of five researchers, 2026-12-29.
 
 - **Done when:** On a screen that can show it, the stadium lights, the sun on a helmet and the big screen are brighter than white, and everything else looks as before. Whether Safari can do it isn't confirmed.
 - **Waits for:** a passed trial (13.39 to 13.41). Needs WebGPU itself.
+
+### Story 13.49: Single-strand hair for close-ups
+
+From the owner's question on 2026-12-29 whether perfect hair has to wait for WebGPU.
+
+- **Done when:** In close-ups on strong computers, a player's hair and beard are tens of thousands of single hairs that catch the light and move with him. Everyone else keeps the hair of 13.38, and the change between the two can't be seen. Frame rate and memory are measured.
+- **Order:** Later, after 13.38 and the trial of 13.39 to 13.41, and only if the WebGPU picture is chosen. **Owner:** Build and compare WebGPU renderers, with Let players customize faces and beards.
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -1923,7 +1931,7 @@ The owner on 2026-12-29 asked for more features to set on players' faces, "such 
 One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 
 - **Done when:** You can give a player eye black, sunglasses, a necklace, wristbands and one or two arm sleeves. Nothing goes through the face, cap, helmet, hands or sleeves while the player moves. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
-- **Order:** After 21.19. **Owner:** Let players customize faces and beards.
+- **Order:** After 21.19 and 13.38. **Owner:** Let players customize faces and beards.
 
 ### Story 21.21: Age, freckles and scars
 

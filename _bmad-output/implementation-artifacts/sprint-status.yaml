@@ -467,10 +467,10 @@ development_status:
     priority: P3
     description: "Story 13.37: After 13.25"
 
-  13-38-hair-with-real-shape-and-length:
+  13-38-hair-that-looks-like-hair-and-moves:
     status: backlog
-    priority: P3
-    description: "Story 13.38: After 21.19"
+    priority: P2
+    description: "Story 13.38: Asked for by the owner on 2026-12-29. Next after 21.19, before 21.20"
 
   13-39-players-sit-in-the-parks-light:
     status: backlog
@@ -521,6 +521,11 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 13.48: LATER. Needs WebGPU itself. After the trial of 13.39 to 13.41"
+
+  13-49-single-strand-hair-for-close-ups:
+    status: backlog
+    priority: P3
+    description: "Story 13.49: LATER. Only if the WebGPU picture is chosen. After 13.38 and the trial of 13.39 to 13.41"
 
   epic-13-retrospective:
     status: optional
@@ -1321,7 +1326,7 @@ development_status:
   21-20-gear-on-the-face-and-arms:
     status: backlog
     priority: P3
-    description: "Story 21.20: Approved by the owner on 2026-12-29. After 21.19"
+    description: "Story 21.20: Approved by the owner on 2026-12-29. After 21.19 and 13.38"
 
   21-21-age-freckles-and-scars:
     status: backlog
