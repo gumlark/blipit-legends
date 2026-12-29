@@ -44,6 +44,7 @@ import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { theme } from "@shared/theme";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
+import type { LiveTV } from "../../../../../scripts/broadcast/kiss3d/live.mjs";
 import type { CrowdMusic } from "../../audio/types";
 import { closeLookOf } from "../../closePitch/closeLook";
 import { GraphicsLost } from "../../downloadProblem";
@@ -61,6 +62,7 @@ export interface SceneParts {
 }
 
 export interface SceneOptions {
+  experimental?: { report: (label: string) => void; recover: (error: unknown) => void };
   canvas: HTMLCanvasElement;
   quality: QualityLevel;
   /** Give up some sharpness when the device falls behind. Off when the viewer chose a level. */
@@ -119,6 +121,7 @@ const SPARE_BALLS = 7;
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, NEAR, 900);
   private readonly scene = new Scene();
+  private liveTV?: LiveTV;
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
@@ -273,6 +276,16 @@ export class BroadcastScene {
         opened.rehearse();
       });
       goOn();
+      if (import.meta.env.DEV && import.meta.env.VITE_KISS3D_LIVE === "1" && options.experimental) {
+        const { report, recover } = options.experimental;
+        try {
+          const { attach } = await import("../../../../../scripts/broadcast/kiss3d/live.mjs");
+          signal.throwIfAborted();
+          opened.liveTV = attach(renderer, signal, report, recover);
+        } catch (error) {
+          recover(error);
+        }
+      }
       onProgress?.(1);
       return opened;
     } catch (error) {
@@ -461,12 +474,13 @@ export class BroadcastScene {
     const awake =
       seated || inside ? this.blink.light(frame?.script ?? null, performance.now() / 1000) : 1;
     this.renderer.toneMappingExposure = awake;
-    this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
+    const submitted = this.liveTV?.draw(this.scene, this.camera, frame);
+    if (!submitted) this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.autoUpdate = true;
     const watching = { mode: seated || inside ? null : shot, calm: this.calm };
     const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);
-    if (show) this.zone.draw(this.renderer, this.camera, show);
+    if (show && !submitted) this.zone.draw(this.renderer, this.camera, show);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
@@ -511,6 +525,7 @@ export class BroadcastScene {
   }
 
   dispose(): void {
+    this.liveTV?.dispose();
     this.options.canvas.removeEventListener("webglcontextlost", this.handleLost);
     this.options.canvas.removeEventListener("webglcontextrestored", this.invalidate);
     this.free?.dispose();

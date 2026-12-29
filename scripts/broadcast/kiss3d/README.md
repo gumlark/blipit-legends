@@ -1,4 +1,31 @@
-# First-base comparison in Kiss3d
+# Kiss3d TV pilot
+
+## Live TV in development
+
+After building the locked Wasm and generating bindings in `pkg` as below, start the regular
+game from the repository root with `VITE_KISS3D_LIVE=1 yarn vite` (PowerShell
+`$env:VITE_KISS3D_LIVE="1"; yarn vite`). Choose TV Game → Exhibition → Watch, Lakewood at
+Riverside, Day, and type `37` in the seed box. This is the ordinary text seed. The numeric
+fixture below uses different teams. No special pitch, replay or game restart is required.
+
+Settings → Picture reports WebGL2 during initialization, then the actual Kiss3d browser
+backend after the first submitted frame. Hardware acceleration stays unverified unless a
+software path is detected. The same-origin child canvas isolates winit from the game's
+document. Inspect its iframe's `data-frame` for the sequence, clock, projection, actor and
+crowd counts, draw calls, adapter and real buffer size. It is part of the game, with no
+standalone URL. Radio and ordinary builds do not request the bindings.
+
+This is an unverified source checkpoint. The custom Kiss3d Renderer3d pass consumes the
+live posed scene, lights, skin matrices, morph offsets, geometry and camera, including
+during replay. Warm-up, fallback, park preprocessing and auxiliary offscreen views
+still use WebGL2. Surface size currently stays at the initial drawing resolution. The
+WebGPU material translations are approximate. Crowd accessories, shirt decals, terrain,
+sky, live screen textures, cast shadows, the strike-zone overlay and finishing effects
+do not have full parity. Confirm fallback, orientation, memory, motion and visual fidelity
+in a browser before enabling any preview or drawing conclusions about performance.
+There is no preview build or deployment hook.
+
+## Local first-base comparison
 
 Source checkpoint for an isolated developer page. No app route, service worker, preference, save,
 physics or workspace dependency changes. The existing engine records numeric seed 37 through pitch
@@ -10,8 +37,8 @@ is no Three renderer on this page. All runtime resources come from loopback.
 
 Use an isolated checkout with the repository's Node 24 and Yarn dependencies available. The Rust
 tools checked here were rustc 1.97.0, wasm32-unknown-unknown and wasm-bindgen CLI 0.2.129.
-The manifest pins the matching binding crate. Dependency resolution, compilation and browser output
-still need verification. No downloaded crates, lockfile, generated bindings or binaries are included.
+The manifest pins the matching binding crate. The dependency lock is committed. Compilation and browser output still need verification.
+No downloaded crates, generated bindings or binaries are included.
 
 From the repository root, these checks need no network, browser or build.
 
@@ -27,7 +54,7 @@ the Cargo cache once with network approval. Preserve and review the resulting Ca
 
 ```sh
 cd scripts/broadcast/kiss3d
-cargo fetch --target wasm32-unknown-unknown
+cargo fetch --locked --target wasm32-unknown-unknown
 cargo build -j 1 --locked --offline --release --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/first_base.wasm
 cd ../../..

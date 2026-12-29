@@ -2,6 +2,7 @@ use kiss3d::prelude::*;
 use wasm_bindgen::prelude::*;
 
 mod contact;
+mod live;
 
 #[wasm_bindgen]
 extern "C" {

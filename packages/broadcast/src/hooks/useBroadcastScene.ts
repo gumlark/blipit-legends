@@ -22,7 +22,13 @@ export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
-  | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
+  | {
+      phase: "ready";
+      scene: BroadcastScene;
+      canvas: HTMLCanvasElement;
+      renderer?: string;
+      recover?: (error: unknown) => void;
+    }
   | { phase: "failed"; reason: string };
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
@@ -71,6 +77,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   playerLooks.current = options.playerLooks;
   const { quality } = settings;
   const pictured = settings.watching !== "radio";
+  const [fallback, setFallback] = React.useState(false);
+  const preview = import.meta.env.DEV && import.meta.env.VITE_KISS3D_LIVE === "1";
   const [status, setStatus] = React.useState<SceneStatus>(
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );
@@ -103,6 +111,25 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       visitFailed(failureReason(error));
       setStatus({ phase: "failed", reason: whyFailed(error) });
     };
+    // The Director belongs to BroadcastStage. Replace just the drawing surface on loss.
+    const recover = (error: unknown) => {
+      if (failed || abort.signal.aborted) return;
+      if (!preview || fallback) {
+        fail(error);
+        return;
+      }
+      failed = true;
+      appLog.error("[broadcast] Kiss3d unavailable, restoring WebGL2", error);
+      setFallback(true);
+    };
+    const report = (renderer: string) => {
+      if (!failed && !abort.signal.aborted)
+        setStatus((current) =>
+          current.phase === "ready" && current.canvas === surface
+            ? { ...current, renderer }
+            : current,
+        );
+    };
     const open = async () => {
       const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
       abort.signal.throwIfAborted();
@@ -112,6 +139,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       for (const side of [0, 1] as const) looks[side].fanShirts = shirts.fanShirts(game, side);
       const options = {
         canvas: surface,
+        experimental: preview && !fallback ? { report, recover } : undefined,
         quality: quality === "auto" ? autoQuality() : quality,
         adaptive: quality === "auto",
         timeOfDay,
@@ -137,14 +165,36 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         return;
       }
       scene = created;
-      setStatus({ phase: "ready", scene: created, canvas: surface });
+      if (!failed)
+        setStatus({
+          phase: "ready",
+          scene: created,
+          canvas: surface,
+          recover,
+          renderer: preview
+            ? fallback
+              ? "WebGL2 · Kiss3d unavailable"
+              : "WebGL2 · starting Kiss3d"
+            : undefined,
+        });
     }, fail);
     return () => {
       abort.abort();
       scene?.dispose();
       restore();
     };
-  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry]);
+  }, [
+    canvas,
+    pictured,
+    quality,
+    timeOfDay,
+    looksKey,
+    identity,
+    attendance,
+    laundry,
+    preview,
+    fallback,
+  ]);
 
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);
