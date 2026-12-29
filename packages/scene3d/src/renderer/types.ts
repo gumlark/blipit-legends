@@ -327,7 +327,7 @@ export interface Ballpark {
   dispose(): void;
 }
 
-/** Pre-game league crowd. The share scales the current graphics budget. */
+/** Pre-game league crowd. The share is how much of the seats is taken, at any quality. */
 export interface Attendance {
   readonly seed: number;
   readonly share: number;
@@ -346,4 +346,7 @@ export type CreateBallpark = (options: {
   baseUrl: string;
   /** Without it the home team's letters are painted on the grass in place of its logo. */
   drawFieldLogo?: DrawFieldLogo;
+  signal?: AbortSignal;
+  /** How far the work is that follows its downloads: 0 as soon as they are done. */
+  onProgress?: (fraction: number) => void;
 }) => Promise<Ballpark>;
