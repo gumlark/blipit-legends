@@ -33,7 +33,7 @@ export const writeNotices = (crate, file) => {
       if (files.length === 0) missing.push(name);
       const found = files
         .filter((entry) => existsSync(join(folder, entry)) && !/apache/i.test(entry))
-        .map((entry) => readFileSync(join(folder, entry), "utf8").trim());
+        .map((entry) => readFileSync(join(folder, entry), "utf8").replace(/\r\n/g, "\n").trim());
       return `${name} ${version} (${license})\n\n${found.join("\n\n")}\n`;
     });
   if (missing.length > 0) throw new Error(`No license file in ${missing.join(", ")}`);

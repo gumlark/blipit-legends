@@ -1,1 +1,3 @@
+# yarn.lock holds a hash of this folder, so its line endings have to stay as they are.
+vendor/rapier/** -text
 vendor/rapier/rapier.mjs -diff linguist-generated

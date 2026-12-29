@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,7 +49,14 @@ if (existsSync(lock)) cpSync(lock, join(js, "Cargo.lock"));
 const crate = join(js, "builds/rapier3d-deterministic");
 const target = "wasm32-unknown-unknown";
 const locked = existsSync(lock) ? ["--locked"] : [];
-run("cargo", ["build", "--release", "--lib", "--target", target, ...locked], crate);
+// Error messages name the source files. Without this, the file would tell whose computer built it.
+const cargoHome = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
+const hide = [`--remap-path-prefix=${source}=/rapier`, `--remap-path-prefix=${cargoHome}=/cargo`];
+execFileSync("cargo", ["build", "--release", "--lib", "--target", target, ...locked], {
+  cwd: crate,
+  stdio: "inherit",
+  env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: hide.join("\x1f") },
+});
 
 log("3. Bindings");
 const versions = readFileSync(join(js, "Cargo.lock"), "utf8");
@@ -114,6 +122,9 @@ await build({
     js: `/*! Rapier 0.21.0, deterministic build, Copyright 2020 Dimforge EURL, Apache License 2.0, https://github.com/dimforge/rapier/tree/${COMMIT}. Changed: added RigidBody.setAllowFastRotation. Licenses: https://blipit.net/licenses/rapier.txt */`,
   },
 });
+const built = readFileSync(join(web, "rapier_wasm3d_bg.wasm"), "latin1");
+if ([source, cargoHome, homedir()].some((folder) => built.includes(folder)))
+  throw new Error("The build names a folder of this computer.");
 writeFileSync(join(out, "LICENSE"), license);
 writeNotices(crate, join(out, "NOTICES"));
 // Whoever gets the game gets the file, so the site offers both texts too.

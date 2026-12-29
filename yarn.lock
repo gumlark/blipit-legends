@@ -2014,8 +2014,8 @@ __metadata:
 
 "@dimforge/rapier3d-compat@file:./vendor/rapier::locator=blipit-legends%40workspace%3A.":
   version: 0.21.0
-  resolution: "@dimforge/rapier3d-compat@file:./vendor/rapier#./vendor/rapier::hash=ba6663&locator=blipit-legends%40workspace%3A."
-  checksum: 10c0/88cb9df6061e52b3de557f98641333c10710cef84482f756674c0fcddfdb0af66ab62a7da61c4de2211554f31cc1c31f9593e8ce3532032824e3b3595c9b4cd5
+  resolution: "@dimforge/rapier3d-compat@file:./vendor/rapier#./vendor/rapier::hash=b187ea&locator=blipit-legends%40workspace%3A."
+  checksum: 10c0/53ffa82ef0fdd69dd6169a6818aee32f90c7277e5d99a6ad4b9f8f1310c570023b3c59f919caf8dcce3d6eeeecd24e2b9a3b10c40c50a92f256f5bbc89e815fc
   languageName: node
   linkType: hard
 

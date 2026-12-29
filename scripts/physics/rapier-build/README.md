@@ -8,20 +8,20 @@ The result is the package `vendor/rapier`, [its README](../../../vendor/rapier/R
 | --------------------- | ---------------------------------------------------------------------------------- |
 | `build.mjs`           | Fetches Rapier at a fixed commit, applies the patch and builds one script          |
 | `fast-rotation.patch` | The only change: twelve lines that pass the switch on                              |
-| `Cargo.lock`          | The exact Rust packages, so that a later build is the same                         |
+| `Cargo.lock`          | The exact Rust packages, so that a later build behaves the same                    |
 | `notices.mjs`         | Lists the Rust packages inside, with the license texts they ask for                |
 | `check.mjs`           | Compares it with the published package, byte for byte, while the switch isn't used |
 
 ## Build it
 
-Needs Git, Rust through `rustup` with the target `wasm32-unknown-unknown`, and about five minutes the first time.
+Needs Git, Rust (1.97.0 made the current file) through `rustup` with the target `wasm32-unknown-unknown`, and about five minutes the first time.
 
 ```bash
 node scripts/physics/rapier-build/build.mjs
 node scripts/physics/rapier-build/check.mjs
 ```
 
-It writes `vendor/rapier/rapier.mjs`, 4.4 MB, with Rapier's license beside it.
+It writes `vendor/rapier/rapier.mjs`, 4.4 MB, with Rapier's license beside it. A build in another folder differs in a few bytes, but it behaves the same: `check.mjs` proves that. The names of your own folders are left out of the file.
 
 The commit is the one that `@dimforge/rapier3d-deterministic-compat` 0.21.0 was published from. That package is built to give the same results on every kind of computer, and so is ours.
 
