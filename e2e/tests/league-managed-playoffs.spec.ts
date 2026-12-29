@@ -156,64 +156,72 @@ async function playSemifinals(page: Page, missed: boolean) {
   return finalists;
 }
 
-test("managed league through the title game", { tag: "@league" }, async ({ page }) => {
-  test.setTimeout(480_000);
-  await createLeague(page);
-  await renameLeague(page);
-  const { place, record } = await playToPostseason(page);
-  const finalists = await playSemifinals(page, place > 4);
+test(
+  "managed league through the title game",
+  { tag: ["@league", "@desktop-only"] },
+  async ({ page }) => {
+    test.setTimeout(480_000);
+    await createLeague(page);
+    await renameLeague(page);
+    const { place, record } = await playToPostseason(page);
+    const finalists = await playSemifinals(page, place > 4);
 
-  const final = page.getByTestId("final-card");
-  for (const name of finalists) await expect(final.getByRole("status")).toContainText(name);
-  await simulateOne(page, final, 1, "the final");
-  const champion = page.getByTestId("champion-card");
-  if (finalists.includes("Visitors")) {
-    for (let n = 2; n <= 5; n++) {
-      await simulateOne(page, final, n, "the final");
-      if ((await final.getByRole("status").innerText()).includes("won it")) break;
+    const final = page.getByTestId("final-card");
+    for (const name of finalists) await expect(final.getByRole("status")).toContainText(name);
+    await simulateOne(page, final, 1, "the final");
+    const champion = page.getByTestId("champion-card");
+    if (finalists.includes("Visitors")) {
+      for (let n = 2; n <= 5; n++) {
+        await simulateOne(page, final, n, "the final");
+        if ((await final.getByRole("status").innerText()).includes("won it")) break;
+      }
+    } else {
+      await press(
+        page,
+        page.getByTestId("simulate-rest-button"),
+        /Simulate every game that is left/,
+      );
     }
-  } else {
-    await press(page, page.getByTestId("simulate-rest-button"), /Simulate every game that is left/);
-  }
-  await expect(champion).toBeVisible({ timeout: 90_000 });
-  if (place > 4) {
-    await expect(champion).toContainText(
-      `Your team, Visitors, came ${place}th in the regular season at ${record}.`,
+    await expect(champion).toBeVisible({ timeout: 90_000 });
+    if (place > 4) {
+      await expect(champion).toContainText(
+        `Your team, Visitors, came ${place}th in the regular season at ${record}.`,
+      );
+    }
+
+    const games = results(final);
+    await expect(games.nth(2)).toBeVisible();
+    const count = await games.count();
+    expect(count).toBeGreaterThanOrEqual(3);
+    expect(count).toBeLessThanOrEqual(5);
+    const series = `3–${count - 3}`;
+    await expect(champion).toContainText(`${series} in the final.`);
+
+    const clincher = games.last();
+    const summary = await clincher.getAttribute("aria-label");
+    const winner = await champion.getByRole("heading", { level: 2 }).textContent();
+    expect(winner).toBeTruthy();
+    expect(finalists).toContain(winner);
+    await expect(final.getByRole("status")).toHaveText(`${winner} won it ${series}.`);
+    await clincher.click();
+    await expect(page.getByText(`The final, game ${count}`)).toBeVisible();
+    const box = page.getByTestId("box-line-score");
+    const runs = await box
+      .getByRole("columnheader", { name: "Runs" })
+      .evaluate((th) => (th as HTMLTableCellElement).cellIndex);
+    const scores = await box.locator("tbody tr").evaluateAll(
+      (rows, index) =>
+        rows.map((row) => {
+          const cells = row.querySelectorAll("td");
+          return { team: cells[0].title, runs: Number(cells[index].textContent) };
+        }),
+      runs,
     );
-  }
-
-  const games = results(final);
-  await expect(games.nth(2)).toBeVisible();
-  const count = await games.count();
-  expect(count).toBeGreaterThanOrEqual(3);
-  expect(count).toBeLessThanOrEqual(5);
-  const series = `3–${count - 3}`;
-  await expect(champion).toContainText(`${series} in the final.`);
-
-  const clincher = games.last();
-  const summary = await clincher.getAttribute("aria-label");
-  const winner = await champion.getByRole("heading", { level: 2 }).textContent();
-  expect(winner).toBeTruthy();
-  expect(finalists).toContain(winner);
-  await expect(final.getByRole("status")).toHaveText(`${winner} won it ${series}.`);
-  await clincher.click();
-  await expect(page.getByText(`The final, game ${count}`)).toBeVisible();
-  const box = page.getByTestId("box-line-score");
-  const runs = await box
-    .getByRole("columnheader", { name: "Runs" })
-    .evaluate((th) => (th as HTMLTableCellElement).cellIndex);
-  const scores = await box.locator("tbody tr").evaluateAll(
-    (rows, index) =>
-      rows.map((row) => {
-        const cells = row.querySelectorAll("td");
-        return { team: cells[0].title, runs: Number(cells[index].textContent) };
-      }),
-    runs,
-  );
-  expect(scores).toHaveLength(2);
-  const [away, home] = scores;
-  expect(away.runs).not.toBe(home.runs);
-  expect(away.runs > home.runs ? away.team : home.team).toBe(winner);
-  const line = scores.map(({ team, runs }) => `${team} ${runs}`).join(", ");
-  expect(summary).toBe(`Game ${count}: ${line}. Open the box score`);
-});
+    expect(scores).toHaveLength(2);
+    const [away, home] = scores;
+    expect(away.runs).not.toBe(home.runs);
+    expect(away.runs > home.runs ? away.team : home.team).toBe(winner);
+    const line = scores.map(({ team, runs }) => `${team} ${runs}`).join(", ");
+    expect(summary).toBe(`Game ${count}: ${line}. Open the box score`);
+  },
+);

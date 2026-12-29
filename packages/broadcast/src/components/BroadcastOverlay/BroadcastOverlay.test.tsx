@@ -1129,6 +1129,20 @@ describe("final card", () => {
     expect(graphicKind()).toBeNull();
   });
 
+  it("doesn't bring back a last pitch that Fast left out", () => {
+    const pitch = events.find((event) => event.kind === "pitch" && !event.result)!;
+    const revealed = { ...pitch, after: final } as PlayEvent;
+    const at = (pacing: "fast" | "realistic") => ({
+      revealed,
+      settings: { ...DEFAULT_BROADCAST_SETTINGS, pacing },
+    });
+    const { update } = setup(final, at("fast"));
+    expect(screen.getByTestId("broadcast-final")).toBeVisible();
+    update(final, at("realistic"));
+    expect(graphicKind()).toBeNull();
+    expect(screen.getByTestId("broadcast-final")).toBeVisible();
+  });
+
   it("waits for the last play's graphic, then can be hidden", () => {
     const onNewGame = vi.fn();
     setup(final, { revealed: events[events.length - 1], onNewGame });

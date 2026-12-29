@@ -76,15 +76,15 @@ export const useGraphicQueue = ({
   const seq = showing.play?.seq ?? -1;
   const [done, setDone] = React.useState<{ seq: number; ids: string[] }>({ seq: -1, ids: [] });
   const finished = done.seq === seq ? done.ids : [];
-  // Instant hands the screen straight to the final card. Retire the skipped last play
-  // so changing speed cannot put the third out back on air, even while paused.
-  if (
-    pacing === "instant" &&
-    revealed?.after.gameOver &&
-    queue.some((graphic) => !finished.includes(graphic.id))
-  ) {
-    setDone({ seq, ids: queue.map((graphic) => graphic.id) });
-  }
+  // Instant hands the screen straight to the final card, and Fast leaves out the smallest
+  // graphics. Retire what the last play skipped, so changing speed cannot put it back on
+  // air over the final card, even while paused.
+  const skipped = revealed?.after.gameOver
+    ? queue.filter(
+        ({ id, weight }) => !finished.includes(id) && (pacing === "instant" || weight < minWeight),
+      )
+    : [];
+  if (skipped.length > 0) setDone({ seq, ids: [...finished, ...skipped.map(({ id }) => id)] });
   const next =
     queue.find(
       (graphic) =>

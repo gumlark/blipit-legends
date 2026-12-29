@@ -485,6 +485,11 @@ describe("GameControls", () => {
         expect(screen.queryByTestId("league-game-saved")).toBeNull();
       },
     );
+
+    it("doesn't say that it is saved while it can't be", () => {
+      renderLeagueGame(<GameControls gameStarted isKept={false} />);
+      expect(screen.queryByTestId("league-game-saved")).toBeNull();
+    });
   });
 
   it("shows pause/play button when gameStarted=true and game not over", () => {

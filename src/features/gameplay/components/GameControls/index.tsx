@@ -33,6 +33,8 @@ const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"))
 type Props = {
   onNewGame?: () => void;
   gameStarted?: boolean;
+  /** False while the game can't be stored, so nothing here says that it is. */
+  isKept?: boolean;
   /** Puts the save on screen, now or in a moment. Tells whether that worked. */
   onLoadSave?: (slot: SaveRecord) => boolean | Promise<boolean>;
   /** Leaves the game. When provided, a back button is shown. */
@@ -57,6 +59,7 @@ const ignoreProblem = (): void => {};
 const GameControls: React.FunctionComponent<Props> = ({
   onNewGame,
   gameStarted = false,
+  isKept = true,
   onLoadSave,
   onBackToHome,
   isCommitting = false,
@@ -255,6 +258,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             </Button>
           ))}
         {inLeague ? (
+          isKept &&
           !gameOver && <SavedNote data-testid="league-game-saved">Saved as you play</SavedNote>
         ) : (
           <React.Suspense

@@ -326,6 +326,42 @@ describe("GameInner — auto-save resume", () => {
       expect(rngModule.restoreRng).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["home", "This game's save was deleted", /Save current game/],
+      ["schedule", "This game is no longer saved", /finished in another tab/],
+    ] as const)("says what to do when its save is gone (%s)", async (leadsTo, title, text) => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      vi.mocked(useSaveStore).mockReturnValue({
+        ...vi.mocked(useSaveStore)(),
+        saves: [onNew],
+      });
+      let tell = (_: boolean) => {};
+      const open = (async ({ id }, tells) => {
+        tell = tells;
+        const opened = gameAt(id, 33);
+        return { ...opened, keeper: { ...makeIdleKeeper(id), isGone: () => true } } as OpenedGame;
+      }) as GameEngine["open"];
+      const leave = vi.fn();
+      await act(async () =>
+        render(
+          <GamePlaceProvider value={{ leadsTo }}>
+            <GameProviderWrapper gameEngine={makeIdleEngine({ open })}>
+              <PitchShown />
+              <GameInner onBackToHome={leave} />
+            </GameProviderWrapper>
+          </GamePlaceProvider>,
+        ),
+      );
+      expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+      act(() => tell(false));
+      expect(screen.getByText(title)).toBeInTheDocument();
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByTestId("league-game-saved")).toBeNull();
+      if (leadsTo === "home") return;
+      fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));
+      expect(leave).toHaveBeenCalledOnce();
+    });
+
     describe("opening a snapshot save", () => {
       const open: GameEngine["open"] = async ({ id }) => gameAt(id, 33);
 

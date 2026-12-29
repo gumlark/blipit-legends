@@ -380,6 +380,7 @@ test.describe("League engine sessions", () => {
     await expect(page.getByRole("link", { name: "Saves", exact: true })).toHaveCount(0);
 
     await page.goto("/saves");
+    await expect(page.getByTestId("saves-page-empty")).toBeVisible();
     await expect(page.getByTestId("load-save-button")).toHaveCount(0);
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage))
