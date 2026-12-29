@@ -60,13 +60,15 @@ const PLACES = {
   ],
 } as const;
 /** What one player's picture is about, like their face while a face is picked. */
-export type UniformShot = "whole" | "waist" | "face" | "legs" | "hands";
+export type UniformShot = "whole" | "waist" | "face" | "hair" | "legs" | "hands";
 
 /** How high to look and how much height to show, in metres, for somebody of average height. */
-const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number }> = {
+const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number; yaw?: number }> = {
   whole: { at: 0.98, tall: 2.2, wide: 1.2 },
   waist: { at: 1.42, tall: 1.15, wide: 1 },
   face: { at: 1.695, tall: 0.44, wide: 0.34 },
+  // From the side, for what grows below the cap behind him, with room for a long beard.
+  hair: { at: 1.62, tall: 0.6, wide: 0.5, yaw: 0.75 },
   legs: { at: 0.42, tall: 1.05, wide: 0.7 },
   hands: { at: 1.05, tall: 1.25, wide: 1 },
 };
@@ -267,7 +269,8 @@ export class UniformScene {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      this.places.forEach(({ yaw }, i) => (this.stands[i].rotation.y = yaw + this.turned));
+      const aside = this.places.length === 1 && this.shot ? (SHOTS[this.shot].yaw ?? 0) : 0;
+      this.places.forEach(({ yaw }, i) => (this.stands[i].rotation.y = yaw + aside + this.turned));
       this.renderer.render(this.scene, this.camera);
     });
   }

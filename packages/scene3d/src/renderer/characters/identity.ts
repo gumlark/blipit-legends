@@ -4,6 +4,7 @@ import { Color } from "three";
 import type { Physique } from "../../motion/physique";
 import type { CharacterSpec } from "../types";
 import { Casting, type Look } from "./casting";
+import { ownHair } from "./ownHair";
 import people from "./people.json";
 
 /** How one person looks. The same all game: it is saved, or comes from their id, body and team. */
@@ -14,8 +15,10 @@ export interface Identity extends Omit<Look, "kit"> {
   shapes: Record<string, number>;
   /** Bare arms, matched to the face. */
   skin: number;
-  /** Beard, close to the hair on his head. */
+  /** What hair and a beard grow in when he has chosen their style. */
   hair: number;
+  /** The beard drawn on his face, close to the hair on his head. */
+  drawnBeard: number;
   highSocks: boolean;
   sleeves: "bare" | "both";
   battingGloves: boolean;
@@ -33,6 +36,7 @@ const hairOf = (face: string): number => {
   const [r, g, b] = people.find((p) => p.face === face)!.hair;
   return new Color(r, g, b).multiplyScalar(0.8).getHex();
 };
+const grownOf = (face: string): number => new Color(...ownHair(face)).multiplyScalar(0.8).getHex();
 const hexOf = (color: string): number => parseInt(color.slice(1), 16);
 
 /** The bat somebody without a saved one brings to the plate, and leaves on the grass. */
@@ -46,15 +50,20 @@ export const createIdentity = (
 ): Identity => {
   const { id, kind, physique = AVERAGE } = spec;
   const { height, ...shapes } = physique;
-  const { face, tint, beard, kit = drawKit(id) } = look;
+  const { face, tint, beard, features, kit = drawKit(id) } = look;
+  const hair = grownOf(face);
+  const dye = features?.beardColor ?? features?.hairColor;
   return {
     scale: height,
     shapes,
     face,
     tint,
     beard,
+    features,
     skin: toneOf(face, tint),
-    hair: hairOf(face),
+    hair,
+    // Only a choice about hair touches it: a wider jaw doesn't.
+    drawnBeard: dye ? hexOf(dye) : features?.hair ? hair : hairOf(face),
     highSocks: kind === "player" && kit.highSocks,
     sleeves: kind === "player" && kit.longSleeves ? "both" : "bare",
     battingGloves: kit.battingGloves,
