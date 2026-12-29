@@ -504,6 +504,32 @@ Approved by the owner on 2026-12-29. A game has a temperature, a wind and someti
 - **Done when:** In 3D, a damp field has darker dirt and grass and a cloudier sky, flags and other loose cloth follow the game's own wind in strength and direction, and a hot and a cold day look different. The picture agrees with the weather in the stats and with 14.24. No rain falls. The same game always looks the same. The frame rate doesn't drop, measured before and after.
 - **Shares the ground with:** 13.24. **Owner:** Make the 3D sky match the weather, after 13.25.
 
+### Story 13.27: A tight shot of the catcher's signs
+
+Built with the thrown balls of 12.29.
+
+- **Done when:** Now and then, between pitches, the camera in the outfield goes in close on the catcher's signs (12.24), as on television. It is back at its usual picture before the pitch, and never shows a caption or a decision too late.
+- **Owner:** Make the 3D picture look real
+
+### Story 13.28: Players, bags and the ball sit on the ground
+
+The owner asked on 2026-12-29 for more realism that doesn't need WebGPU. This, 13.29 and 13.30 are the first three, one at a time.
+
+- **Done when:** A soft, dark contact shadow shows where shoes, knees, bags and a rolling ball touch the ground, on every picture quality, by day, at sunset and at night. It gets weaker as a foot or the ball leaves the ground, and is gone in the air. It never flickers, doubles the real shadow or shows through a player. Before and after pictures show it from the usual cameras and from a seat. The frame rate doesn't drop, measured before and after.
+- **Look at with it:** players have one soft shadow at night instead of several (`deferred-work.md`).
+- **Shares the light and shadows with:** 13.25. Starts after its merge, or as the two threads agree. **Owner:** Make the 3D picture look real.
+
+### Story 13.29: Grass and dirt look real up close
+
+- **Done when:** Close to the camera, grass shows blades and dirt shows grain, and both fade into today's picture with distance, without a visible edge. The mowing stripes get lighter and darker with the viewing angle, as real ones do. Low keeps a simpler version that still looks right. The ball stays easy to see. Raked and marked dirt (13.24), a damp field (13.26) and the logo on the grass still show. Nothing shimmers when the camera moves. The frame rate doesn't drop, and the 3D download grows by little, both measured.
+- **Not a rule:** The ball bounces as before. Only the picture changes.
+- **Shares the ground with:** 13.24 and 13.26. **Owner:** Make the 3D picture look real.
+
+### Story 13.30: Uniforms look like cloth up close
+
+- **Done when:** Near the camera, the fabric shows its weave, and jersey and pants move in soft folds with the body. Names, numbers, logos, stripes and dirt stay readable and in place. Clothes don't go through the body, gear or each other (12.33), and the shapes from 25.24, 25.33 and 25.36 stay. Far players cost nothing extra, and Low keeps today's clothes. The frame rate doesn't drop, measured before and after.
+- **Shares the clothes with:** Make 3D players move naturally and Let players customize faces and beards. Agree with both first. **Owner:** Make the 3D picture look real.
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.

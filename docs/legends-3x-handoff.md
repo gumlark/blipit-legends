@@ -1,6 +1,6 @@
 # Legends 3.x handoff for Claude
 
-Updated 2026-12-29, 7:45 AM Eastern (12:45 UTC). Start here. Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production 3.4.0 is live. Staging also has #645, #649 and #650, and since 12:05 UTC the first five batches: #652, #653, #656, #658 and #659. The owner allowed merging every reviewed batch of that night. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
+Updated 2026-12-29, 8:15 AM Eastern (13:15 UTC). Start here. Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production 3.4.0 is live. Staging also has #645, #649 and #650, and since 12:05 UTC the first five batches: #652, #653, #656, #658 and #659. The owner allowed merging every reviewed batch of that night. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
 
 **[BMAD review map](../_bmad-output/planning-artifacts/3x-review.md) · [Story acceptance criteria](../_bmad-output/planning-artifacts/epics.md#epic-25-a-first-game-and-a-season-players-can-trust) · [Sprint status](../_bmad-output/implementation-artifacts/sprint-status.yaml) · [Source checkpoints](../_bmad-output/planning-artifacts/league-and-staging-qa.md#source-checkpoints-and-reproduction-protocol)**
 
@@ -30,6 +30,8 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 | 18  | See each pitcher's pitches and roll them again, then a best pitch and picking by hand                                                                    | 18.34 after 18.7, then 18.35                                       | Switch to the new engine, with Let players customize faces and beards for the editor                  |
 
 **New, at the same time:** a grounds crew before the game and in the breaks (13.24, thread "Add a grounds crew in 3D"), and a sunset that turns to night, then a sky and ground that match the weather (13.25, 13.26, thread "Make the 3D sky match the weather"). 13.24 and 13.26 both change the ground, so the two threads agree on that part first. Both threads close after their merge.
+
+**Realism without WebGPU,** thread "Make the 3D picture look real", one at a time after the fuller stands (13.23) and thrown balls (12.29, 13.27): grass and dirt up close (13.29), cloth (13.30), and contact shadows (13.28) once 13.25 is merged.
 
 Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 
