@@ -82,6 +82,8 @@ const FRAME = 1 / 60;
 const LONGEST = 1 / 15;
 /** Milliseconds after which nobody waits any longer for hair to come to rest. */
 const SWINGS_ON = 2500;
+/** A device that takes this many milliseconds for one picture shows no movement, only the end. */
+const TOO_SLOW = 200;
 /** Radians a second. Faster than a finger, but a tap on a button turns somebody, not a jump. */
 const TURNS = 9;
 /** A small picture of somebody's head: cap, beard and the hair behind the neck. */
@@ -133,6 +135,8 @@ export class UniformScene {
   private drawnAt = 0;
   /** Until when hair may swing on. */
   private restless = 0;
+  /** Whether the last picture was one of a movement. */
+  private isMoving = false;
   /** How far they are on their way to `turned`. */
   private shown = 0;
 
@@ -397,7 +401,9 @@ export class UniformScene {
     if (this.frame) return;
     this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
+      if (this.isMoving && now - this.drawnAt > TOO_SLOW) this.stand();
       const moves = now < this.restless && this.turnOn(now);
+      this.isMoving = moves;
       this.drawnAt = now;
       // Too slow a device, or a tab that was out of sight.
       if (!moves && this.shown !== this.turned) this.stand();

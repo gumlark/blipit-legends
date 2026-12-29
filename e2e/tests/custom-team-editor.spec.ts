@@ -267,8 +267,9 @@ test.describe("A player's screen", () => {
     await styles.getByLabel("Dreadlocks").check();
     await player.getByLabel("Length").fill("0.8");
     // The arrow keys go from one choice to the next, as in every list of radio buttons.
+    // Checking doesn't move the focus to a beard that they had already, but pressing a key does.
     await beards.getByLabel("Full").check();
-    await page.keyboard.press("ArrowRight");
+    await beards.getByLabel("Full").press("ArrowRight");
     await expect(beards.getByLabel("Long")).toBeChecked();
     await player.getByRole("group", { name: "Beard color" }).getByLabel("Red").check();
 
