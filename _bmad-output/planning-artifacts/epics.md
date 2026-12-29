@@ -253,6 +253,8 @@ The owner on 2026-12-22 asked for pitchers who don't all throw alike, and said "
 
 ### Story 12.31: Runners stay on their base
 
+Related evidence from [#636 on stadium physics and live player contact](3x-review.md#stadium-physics-and-live-player-contact).
+
 The owner on 2026-12-22 saw a runner stand past second base on a double, while a fielder there had the ball (seed 1enoqpm, bottom of the 7th). Only the 3D picture was wrong.
 
 - **Done when:** Nobody stands off a base while a fielder there has the ball, unless he is getting back or being tagged. A test checks it over whole games, the reported play among them.
@@ -901,6 +903,8 @@ Seats, steps, randomness, events and rules, in `packages/engine`.
 
 ### Story 18.3: Ball, fielders and runners
 
+Related evidence from [#636 on stadium physics and live player contact](3x-review.md#stadium-physics-and-live-player-contact).
+
 Real ball flight, walls, dives, relays, foul pop-ups, bunts, and runners thrown out going for an extra base.
 
 - **Done when:** `rates.test.ts` passes with `ENGINE_GAMES=1000`, every play ends, each scene in `fielding.test.ts` passes, and a fast and a slow runner reach the same base at different times, in the order of their speed ratings, over 1,000 tries (FR-3, FR-4, FR-10, FR-12, FR-14; carry-over lines of 331 marked piece 3). Rates on real swings are 18.12.
@@ -947,6 +951,8 @@ Swaps only the part that plays one game. The settling written for 16.10 (`settle
 - **Pull request:** [#460](https://github.com/maniator/blipit-legends/pull/460)
 
 ### Story 18.11: Real gloves, weather and errors reach the new engine
+
+Related evidence from [#636 on stadium physics and live player contact](3x-review.md#stadium-physics-and-live-player-contact).
 
 [#374](https://github.com/maniator/blipit-legends/pull/374) hands over the Fielding rating and the weather. Left are hitters' condition, pitchers' rest, and the proof that each one counts.
 
