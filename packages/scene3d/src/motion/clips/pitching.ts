@@ -322,7 +322,12 @@ const delivery = (tempo: Tempo): AuthoredClip => {
       [0, ...HOME_LOOK],
       [end, ...HOME_LOOK],
     ],
-    footL: rocker ? [...rockerStep(played.footL, lift)] : played.footL,
+    footL: (rocker ? rockerStep(played.footL, lift) : played.footL).map(
+      ([t, x, y, z, yaw, heel, splay = 0, loose = 0]) => {
+        const kicks = rise(t, lift * 0.3, lift * 0.8) * (1 - rise(t, plant - 0.12, plant));
+        return [t, x, y, z, yaw, heel, splay, loose, kicks];
+      },
+    ),
     gripL: [
       [0, 0.5],
       [end, 0.4],

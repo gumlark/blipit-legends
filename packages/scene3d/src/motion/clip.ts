@@ -36,7 +36,7 @@ export interface Wave {
   phase?: number;
 }
 
-/** Authored movement. Angles are degrees; feet are `[t, x, y, z, yaw, heelLift, splay?, loose?]`. */
+/** Authored movement. Angles are degrees; feet are `[t, x, y, z, yaw, heelLift, splay?, loose?, kicks?]`. */
 export interface Clip extends MotionInfo {
   pelvis: Keys;
   hips: Keys;
@@ -134,6 +134,7 @@ const foot = (v: readonly number[]): FootGoal => ({
   pitch: v[4] * DEG,
   splay: v[5],
   loose: clamp(v[6] ?? 0, 0, 1),
+  kicks: clamp(v[7] ?? 0, 0, 1),
 });
 
 export const localTime = ({ duration, loop, runsOn = 0 }: MotionInfo, t: number): number =>
