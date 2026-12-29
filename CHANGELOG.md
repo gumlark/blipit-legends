@@ -4,6 +4,9 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 
 ## 3.5.0
 
+- In 3D, a game that starts at sunset gets darker inning by inning, the stadium lights come on, and it ends at night.
+- With the TV announcers a 3D game now goes on when you leave the page or lock your phone, as it already did with the radio announcers. It still pauses when your device's own voice makes the calls. To stop it, pause the game first or press pause on the lock screen.
+- Make your players look the way you want. The new Hair tab in the team editor has six hair styles, eight beards, and any length and color. The Face tab now also changes eyes, eyebrows, nose, mouth and jaw.
 - Batters can now start a swing and hold up. The plate umpire rules on it, or asks the umpire at first or third when it is close.
 - A foul tip that the catcher holds is a strike, even the third one. Runners who are stealing keep going.
 - The play-by-play says where each foul ball went: straight back, down a base line, into the seats, up in the air or into the dirt.
@@ -12,7 +15,6 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 - Manager Mode can explain what a steal and an intentional walk risk, right beside the question.
 - After a steal or intentional walk question, the game says what you decided and how it turned out.
 - The menus for announcers, picture quality and camera seats are readable on tablets that drew them white.
-- Make your players look the way you want. The new Hair tab in the team editor has six hair styles, eight beards, and any length and color. The Face tab now also changes eyes, eyebrows, nose, mouth and jaw.
 - Manage Teams shows a lock on a team that is playing in a season, and marks teams that the game made with Auto.
 - When a league schedule can't be read, the page says so instead of saying that there are no games.
 - In 3D, a big game now looks like one: the stands fill up on every picture quality, and the fans far away cheer along.
@@ -37,14 +39,12 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 - Now and then the 3D broadcast shows the catcher's signs up close before the pitch.
 - More happens on the big screen between innings: a clap-along with the organ and a noise meter that the crowd pushes up, next to the race and the ball under the cap.
 - The big screen calls for noise more often when the home team needs it, mostly from the seventh inning on, and the organ joins in on a rally.
-- In 3D, a game that starts at sunset gets darker inning by inning, the stadium lights come on, and it ends at night.
 - On a checked swing that is too close to call, Walt says that first or third base was asked and what the answer was, and Jim has his say about it.
 - A team that has played can be hidden and brought back in Manage Teams, but no longer deleted, so its results and stats always keep their team.
 - A new league made from the same seed leaves the teams that you changed alone and makes new ones instead.
 - A season doesn't start with a team that is in it twice or has too few players, and says which team it is.
 - Throws in 3D fly like real ones: lower, faster out of the hand and slowing down on the way. When they arrive hasn't changed.
 - An outfielder's easy throw back to the pitcher no longer sails up over the stands, and a throw that skips just in front of a fielder no longer jumps up into the glove.
-- With the TV announcers a 3D game now goes on when you leave the page or lock your phone, as it already did with the radio announcers. It still pauses when your device's own voice makes the calls. To stop it, pause the game first or press pause on the lock screen.
 - The plate umpire is named on the screen before the first pitch, and umpires look the same in every game they work. Some have a new first name.
 - The title card and the big screen in the park show the weather that the game is played in.
 - Jim has new lines about the lineup, pitching changes and the final score in Radio and TV broadcasts.
