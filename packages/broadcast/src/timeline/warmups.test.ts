@@ -15,6 +15,7 @@ import { beforeAll, expect, it, vi } from "vitest";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { filmGame } from "../regressions/games.testHelper";
+import { neverWindsUp } from "./pitchingForm";
 import type { PlayScript } from "./playScript";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
@@ -61,6 +62,18 @@ let breaks: PlayScript[];
 beforeAll(() => {
   scripts = film("realistic");
   breaks = scripts.filter(isBreak);
+});
+
+it("has a pitcher who never winds up warm up from the stretch, too", () => {
+  const thrown = breaks.flatMap(({ actors }) => {
+    const { playerId, segments } = actors.find(({ role }) => role === "P")!;
+    return segments
+      .filter(({ motion }) => /^pitch_(windup|stretch)$/.test(motion))
+      .map(({ motion }) => ({ winds: motion === "pitch_windup", never: neverWindsUp(playerId!) }));
+  });
+  expect(thrown.filter(({ never }) => never).length).toBeGreaterThan(10);
+  expect(thrown.filter(({ never, winds }) => never && winds)).toEqual([]);
+  expect(thrown.filter(({ never, winds }) => !never && winds).length).toBeGreaterThan(10);
 });
 
 it("gets pitcher, infield and outfield loose in nearly every break", () => {

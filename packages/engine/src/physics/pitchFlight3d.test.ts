@@ -7,7 +7,7 @@ import type { Vector } from "./batPhysics";
 import { add, dot, measured, RADIUS } from "./impact";
 import { throwPitch } from "./pitch";
 import { acceleration, airAt, pitchAtPlate, plate, zoneOffset } from "./pitchFlight3d";
-import { pitchStyle } from "./pitchStyle";
+import { armSlot, pitchStyle } from "./pitchStyle";
 import { isStrike, umpireSeesStrike } from "./umpire";
 
 const right = { throws: "R", movement: 0 } as const;
@@ -400,4 +400,14 @@ describe("physical strike zone", () => {
     expect(trials(-20)).toBeLessThan(average);
     expect(trials(20)).toBeGreaterThan(average);
   });
+});
+
+it("shows a pitcher's arm as high as he lets go of the ball", () => {
+  const ids = Array.from({ length: 500 }, (_, i) => `arm-${i}`);
+  const slots = ids.map(armSlot);
+  ids.forEach((id, i) =>
+    expect(pitchStyle(id, i % 2 ? "slider" : "fastball").height).toBeCloseTo(1.058 * slots[i], 9),
+  );
+  expect(Math.min(...slots)).toBeLessThan(-0.9);
+  expect(Math.max(...slots)).toBeGreaterThan(0.9);
 });

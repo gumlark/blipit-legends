@@ -22,7 +22,7 @@ export const formOf = (person: string): PitchingForm => {
       slot: armSlot(person),
       kick: 0.1 + 0.9 * own.next() ** 1.6,
       coil: seldom(),
-      hands: own.next() < 0.3 ? own.range(0.6, 1) : 0,
+      hands: own.next() < 0.18 ? own.range(0.6, 1) : 0,
       follow: own.next(),
     };
     forms.set(person, form);
@@ -33,3 +33,7 @@ export const formOf = (person: string): PitchingForm => {
 /** Whether he pitches from the stretch with nobody on base, too. */
 export const neverWindsUp = (person: string): boolean =>
   cosmeticFor(`windup:${person}`).chance(NEVER_WIND_UP);
+
+/** What he starts a pitch with when no runner makes him hurry. */
+export const deliveryOf = (person: string): "pitch_windup" | "pitch_stretch" =>
+  neverWindsUp(person) ? "pitch_stretch" : "pitch_windup";
