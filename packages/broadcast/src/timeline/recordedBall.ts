@@ -4,6 +4,8 @@ import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 
+import { throwCarry } from "./throwCarry";
+
 /** Simulation ticks per second. */
 export const TICKS = 50;
 
@@ -152,7 +154,8 @@ export const battedKeys = (
 
 /** Play the measured throw at its recorded pace. The simulation works at
  * player centres. Blend the endpoint offsets to meet the animated hand
- * and glove, keeping lateral drift and the actual ground contact. */
+ * and glove, keeping lateral drift and the actual ground contact.
+ * In the air it carries with backspin and slows down like a real throw. */
 export const recordedThrow = (
   path: BallPath,
   seconds: number,
@@ -190,13 +193,23 @@ export const recordedThrow = (
           : at[1] + ((t - ground) / (seconds - ground)) * (glove[1] - end[1]);
     return { t: t0 + k * (t1 - t0), at: onField([shift(0), height, shift(2)]) };
   });
-  return adjusted.slice(1).map((next, i) => {
-    const start = adjusted[i],
+  // The recorded arc is that of a ball without spin at an even pace. The ends stay.
+  const lands = t0 + (Math.min(ground, seconds) / seconds) * (t1 - t0);
+  const landing = adjusted.findLast(({ t }) => t <= lands + 1e-6)!;
+  const carry = throwCarry(hand, landing.at, lands - t0);
+  const carried = adjusted.map(({ t, at }): BallKey => {
+    const bend = t < lands ? ((t - t0) * (lands - t)) / 2 : 0;
+    return bend
+      ? { t, at: onField([0, 1, 2].map((n) => at[n] - carry[n] * bend) as unknown as Vec3) }
+      : { t, at };
+  });
+  return carried.slice(1).map((next, i) => {
+    const start = carried[i],
       segment = smoothly([start, next]);
     if (keys[i + 2] && keys[i + 2].t <= ground)
-      segment.accel = smoothly([start, next, adjusted[i + 2]]).accel;
+      segment.accel = smoothly([start, next, carried[i + 2]]).accel;
     else if (i && keys[i + 1].t <= ground)
-      segment.accel = smoothly([adjusted[i - 1], start, next]).accel;
+      segment.accel = smoothly([carried[i - 1], start, next]).accel;
     return { ...segment, continuation: i ? keys[i].t !== ground : undefined };
   });
 };
