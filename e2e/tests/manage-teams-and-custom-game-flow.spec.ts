@@ -6,6 +6,7 @@ import {
   goAhead,
   openPlayer,
   openRoster,
+  pressPlayBall,
   pressSave,
   resetAppState,
   saveCurrentGame,
@@ -298,7 +299,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     await expect(page.getByTestId("new-game-custom-away-team-select")).toBeVisible({
       timeout: 15_000,
     });
-    await page.getByTestId("play-ball-button").click();
+    await pressPlayBall(page);
 
     await expect(page.getByTestId("exhibition-setup-page")).not.toBeVisible({ timeout: 10_000 });
     await expectGameOnScreen(page);
@@ -332,7 +333,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
       timeout: 15_000,
     });
     await setFixturePacing(page, "fast");
-    await page.getByTestId("play-ball-button").click();
+    await pressPlayBall(page);
     await expectGameOnScreen(page);
 
     // Wait for several play-by-play entries.
@@ -407,7 +408,7 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
         timeout: 15_000,
       });
       await setFixturePacing(page, "fast");
-      await page.getByTestId("play-ball-button").click();
+      await pressPlayBall(page);
       await expectGameOnScreen(page);
 
       // Wait for several play-by-play entries so the log is populated.
@@ -471,7 +472,7 @@ test.describe("Custom Teams — start game → local save → load flow", () => 
       await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
       await page.getByTestId("seed-input").fill("local-team-save-flow");
       await setFixturePacing(page, "fast");
-      await page.getByTestId("play-ball-button").click();
+      await pressPlayBall(page);
       await expectGameOnScreen(page);
       await waitForLogLines(page, 3, 30_000);
 

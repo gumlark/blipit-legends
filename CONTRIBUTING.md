@@ -112,7 +112,7 @@ For QA, record the hostname, UTC time and the four `blipit-*` meta tags in the l
 
 - `build.commit` is the full commit used to build the app, including the wrapper on production. `build.deployment` identifies the individual Vercel deployment when available.
 - `build.branch` identifies the hosting ref for master, production and numbered previews. `build.channel` distinguishes staging on master from production, PR preview, local and unknown builds. An alias can be moved. Check the loaded identity before reporting a result.
-- The existing top-level `version`, `sha` and `releases` remain release fields. In particular a production commit named `Live: abc1234` still reports `abc1234` as the release source. Staging may share that version while running a newer commit.
+- The existing top-level `version`, `sha` and `releases` remain release fields. In particular a production commit named `Live: abc1234` still reports `abc1234` as the release source. A preview reports the pull request's own commit there and its number in `pullRequest`, and the home page says both. Staging may share that version while running a newer commit.
 
 ## Versioning
 
@@ -161,6 +161,23 @@ Do the same when GitHub doesn't let the workflow push, which can happen when `ma
 **The approval** is the required reviewer of the `go-live` environment (Settings, Environments). Release refuses to go on while that is missing. Only the owner approves, never a tool that works with the owner's account. GitHub can't enforce all of this: 3.4.1 and older releases have a copy of the workflow that asks nobody, and whoever can write to the repository can move `production`. So always run Release from `master`, and never commit to `production` by hand.
 
 A released number is never used again. Open and installed copies of the game stay on an old release for days, so compare analytics by `version`, never by date.
+
+### What runs on every commit
+
+The commit hook (Husky and lint-staged) works on the files you staged:
+
+1. ESLint and Prettier, which fix what they can.
+2. A type check of the app and of every package that can notice the change. TypeScript remembers the last run in `.cache/types`, so it takes seconds after the first time.
+3. The unit tests that import a changed file, directly or not, in the app and in those packages.
+
+Test files that take GitHub 20 seconds or more, such as those that play whole games, don't run on a commit. The hook prints their names. GitHub runs them on the pull request, in checks that block a merge. To run one yourself:
+
+```bash
+yarn test src/recover/restoreSeason.test.ts                          # in the app
+yarn workspace @blipit/scene3d test src/timeline/poseBlend.test.ts  # in a package
+```
+
+`scripts/slow-unit-tests.json` and `scripts/long-unit-tests.json` list them with their seconds on GitHub. Add a new slow file to the first one; the second also [splits CI's long tests](docs/e2e-testing.md#ci). A file that is in neither runs on every commit. The hook is `scripts/commit-checks.mjs`.
 
 ---
 

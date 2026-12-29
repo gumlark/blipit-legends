@@ -50,6 +50,8 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 - **Fresh context per determinism run** — `browser.newContext()` gives each game run its own IndexedDB, preventing the auto-save from the first run from restoring mid-game state in the second run and breaking seed reproducibility.
 - **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), Playwright's 6 device projects include mobile emulations (Pixel-5, Pixel-7, iPhone) where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so all projects pass.
 
+A check waits up to 20 seconds (`expect.timeout` in `playwright.config.ts`), because GitHub's machines are at times several times slower than a computer at home. It goes on the moment it holds, so don't write shorter limits to make a test faster. Something that goes away by itself, such as a decision after 10 seconds, needs its own shorter limit, or the test passes without the press having worked.
+
 ### Helper functions (`e2e/utils/helpers*.ts`)
 
 `e2e/utils/helpers.ts` is a barrel. Implementations are split by concern into `helpers.core.ts`, `helpers.flows.ts`, `helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and `helpers.voices.ts`.
@@ -60,6 +62,8 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `startGameViaPlayBall(page, options?)`               | Navigate to `/exhibition/new`, fill seed-input field (if provided), configure teams, click Play Ball |
 | `configureNewGame(page, options?)`                   | Fill seed/team fields on `/exhibition/new` without submitting                                        |
 | `loadFixture(page, fixtureName)`                     | Seed teams and a save in IndexedDB, then load it through the local Saves page                        |
+| `pressPlayBall(page)`                                | Wait until the setup screen has chosen two teams, then press Play Ball                               |
+| `expectGameOnScreen(page)`                           | Wait (up to 60 s) until a game that is opening shows its score                                       |
 | `waitForLogLines(page, count, timeout?)`             | Expand log if collapsed, poll until ≥ count entries (default 60 s timeout)                           |
 | `captureGameSignature(page, minLines?, logTimeout?)` | Wait for entries, read `data-log-index` 0–4, return joined string                                    |
 | `openSavesModal(page)`                               | Click the in-game Saves button and wait for the modal                                                |
@@ -100,6 +104,8 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 All stable test selectors added to the app:
 
 **Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
+
+**Footer:** `page-footer` (every page but home, where the footer is part of `home-screen`; in a game its links open in a new tab). `site-footer.spec.ts` checks every page.
 
 **Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`, `role-hint`, `speed-hint`, `count-tip`
 

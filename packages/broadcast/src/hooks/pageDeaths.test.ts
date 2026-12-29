@@ -104,6 +104,15 @@ test("reports what was being drawn, once", async () => {
   expect(sendEvent).toHaveBeenCalledExactlyOnceWith("broadcast_page_died", drawn);
 });
 
+test("choosing TV before a game opens is enough to get 3D back", async () => {
+  await pageDies();
+  // The page where a game is set up asks too, and doesn't show the answer.
+  const { allowPicture, comeBack } = await newPage();
+  expect(comeBack()).toBe("without");
+  allowPicture();
+  expect(comeBack()).toBeNull();
+});
+
 test("3D chosen again after that is tried, and given up again if it dies", async () => {
   await pageDies();
   expect(await nextPage()).toBe("without");
@@ -175,6 +184,13 @@ test("goes on without 3D when there is nothing lighter", async () => {
 
 test.each([
   ["reloaded or closed", () => window.dispatchEvent(new Event("pagehide"))],
+  [
+    "left, which also tells whether it can be seen",
+    () => {
+      window.dispatchEvent(new Event("pagehide"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    },
+  ],
   ["put in the background", () => setHidden(true)],
 ])("a page that was %s did not die", async (_, leave) => {
   choose({ quality: "ultra" });
@@ -184,6 +200,14 @@ test.each([
   vi.advanceTimersByTime(10_000);
   expect(await nextPage()).toBeNull();
   expect(settings()).toEqual({ quality: "ultra" });
+});
+
+test("one that the browser kept, showed again and that then died did", async () => {
+  choose({ quality: "ultra" });
+  await openPicture();
+  window.dispatchEvent(new Event("pagehide"));
+  window.dispatchEvent(new Event("pageshow"));
+  expect(await nextPage()).toBe("lighter");
 });
 
 test("one that came back to the front and died did", async () => {

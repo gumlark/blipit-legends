@@ -157,6 +157,11 @@ describe("useFloatingWindow", () => {
       Reflect.deleteProperty(document, "hidden");
     });
 
+    it("only counts on opening by itself where a browser does so", async () => {
+      expect((await openOn(WINDOWS)).current.canOpenItself).toBe(true);
+      expect((await openOn(ANDROID)).current.canOpenItself).toBe(false);
+    });
+
     it("opens when the browser says the page was left", async () => {
       const { result } = renderHook(() => useFloatingWindow(options));
       expect(result.current.active).toBe(false);

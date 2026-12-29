@@ -9,10 +9,10 @@ import {
   type Mesh,
   type Object3D,
   PCFShadowMap,
-  type PerspectiveCamera,
+  PerspectiveCamera,
   PMREMGenerator,
   Raycaster,
-  type Scene,
+  Scene,
   type ShaderMaterial,
   Vector2,
   Vector3,
@@ -21,6 +21,7 @@ import {
 } from "three";
 
 import { loadFilm } from "../finish/filmCurve";
+import { buildShaders } from "../scene/warmUp";
 import type { QualityLevel } from "../types";
 import { type BlendedLight, createBlendedLight } from "./blendedLight";
 import { type Atmosphere, ATMOSPHERES } from "./sky";
@@ -37,13 +38,21 @@ const LOW_NIGHT = 1.7;
 const DARKER = 0.5;
 const LAMPS = ATMOSPHERES.night;
 
+type SettleOptions = { signal?: AbortSignal; onProgress?: (fraction: number) => void };
+
 export interface Lighting {
   group: Group;
   /**
    * Takes the light from the finished park, once for each of these. `show` changes the whole park
-   * to one of them, and at the end back to what it was. Call once everything is in the scene.
+   * to one of them, and at the end back to what it was. Call once everything is in the scene. What
+   * it draws with is built first, without holding up the page.
    */
-  settle(park: Object3D, times: readonly Atmosphere[], show: (a: Atmosphere) => void): void;
+  settle(
+    park: Object3D,
+    times: readonly Atmosphere[],
+    show: (a: Atmosphere) => void,
+    options: SettleOptions,
+  ): Promise<void>;
   /** Changes to this light. Calls for no new shader, so it can be done during a game. */
   light(a: Atmosphere): void;
   /**
@@ -57,6 +66,13 @@ export interface Lighting {
 /** Eye height near the middle of the infield, where the light on players is measured. */
 const MIDFIELD = new Vector3(0, 1.4, -12);
 
+/** No light from anywhere. */
+const darkness = (generator: PMREMGenerator) => {
+  const nothing = new Scene();
+  nothing.background = new Color("#000000");
+  return generator.fromScene(nothing);
+};
+
 /**
  * Photographs the finished park from the infield and lights everything with it: green from the
  * grass, shade from the stands, sky only from above. Lit by the sky alone, players glowed evenly
@@ -67,10 +83,10 @@ const environmentFrom = (
   scene: Scene,
   park: Object3D,
   sky: Mesh,
+  generator: PMREMGenerator,
   /** The park a little earlier, if there is a picture of that. */
   earlier?: WebGLCubeRenderTarget,
 ): WebGLCubeRenderTarget => {
-  const generator = new PMREMGenerator(renderer);
   // Only the park counts, not whoever happens to be standing in it, and not the sun itself, which
   // already has a light of its own.
   const hidden = scene.children.filter((o) => o !== park && o.visible);
@@ -87,15 +103,18 @@ const environmentFrom = (
   };
   // Bounced once: the first picture lights the shaded stands that the second one records. One from
   // earlier in the evening does for that too, and saves half the time.
+  // Lit by darkness instead of nothing, so that every picture is drawn with the same shaders.
+  const dark = earlier ? null : darkness(generator);
+  if (dark) scene.environment = dark.texture;
   const first = earlier ?? take();
   scene.environment = first.texture;
   const second = take();
   if (!earlier) first.dispose();
+  dark?.dispose();
   scene.environment = previous;
   renderer.shadowMap.autoUpdate = redrawn;
   sun.value = 1;
   hidden.forEach((o) => (o.visible = true));
-  generator.dispose();
   return second;
 };
 
@@ -138,6 +157,8 @@ export const createLighting = (
   let pictures: WebGLCubeRenderTarget[] = [];
   let blended: BlendedLight | null = null;
   let around: { time: number; share: number } = { time: 0, share: 0 };
+  /** Has its own shaders already, for the first pictures. */
+  let generator: PMREMGenerator | null = null;
   let resettle: (() => void) | null = null;
   const replaced = {
     environment: scene.environment,
@@ -197,24 +218,51 @@ export const createLighting = (
     blended.blend(now.texture, next.texture, share);
     scene.environment = blended.texture;
   };
-  const settle: Lighting["settle"] = (park, times, show) => {
-    resettle = () => settle(park, times, show);
+  const photograph = (
+    park: Object3D,
+    times: readonly Atmosphere[],
+    show: (a: Atmosphere) => void,
+  ): void => {
+    resettle = () => photograph(park, times, show);
     const old = pictures;
     const ours = !old.length || isOurs();
     const [shown, before] = [scene.environment, current];
     early.visible = true;
     pictures = [];
+    const tools = generator ?? new PMREMGenerator(renderer);
     for (const time of times) {
       show(time);
       const earlier = pictures.at(-1);
       scene.environmentIntensity = earlier ? DARKER : 1;
-      pictures.push(environmentFrom(renderer, scene, park, sky, earlier));
+      pictures.push(environmentFrom(renderer, scene, park, sky, tools, earlier));
     }
+    tools.dispose();
+    generator = null;
     early.visible = false;
     show(before);
     scene.environment = shown;
     if (ours) surround(around.time, around.share);
     old.forEach((picture) => picture.dispose());
+  };
+  const settle: Lighting["settle"] = async (park, times, show, options) => {
+    generator = new PMREMGenerator(renderer);
+    const dark = darkness(generator);
+    const { environment } = scene;
+    const others = scene.children.filter((o) => o !== park && o.visible);
+    others.forEach((o) => (o.visible = false));
+    early.visible = true;
+    scene.environment = dark.texture;
+    // Runs up to its first wait at once, so the scene is as it was before anybody else sees it.
+    const camera = new PerspectiveCamera();
+    const built = buildShaders(renderer, { scene, camera, into: dark, ...options });
+    scene.environment = environment;
+    others.forEach((o) => (o.visible = true));
+    try {
+      await built;
+    } finally {
+      dark.dispose();
+    }
+    photograph(park, times, show);
   };
   // The browser may drop everything on the GPU; three.js refills it all except drawn textures.
   const redraw = (): void => resettle?.();
@@ -275,6 +323,7 @@ export const createLighting = (
     surround,
     update,
     dispose: () => {
+      generator?.dispose();
       key.shadow.map?.dispose();
       key.dispose();
       renderer.domElement.removeEventListener("webglcontextrestored", redraw);

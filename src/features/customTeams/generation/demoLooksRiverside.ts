@@ -10,6 +10,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: false },
       ...{ battingGloveShade: "light", shoeShade: "black" },
       ...{ gloveColor: "#9a5a2c", batColor: "#8c4a2a" },
+      ...{ features: { hair: "straight", hairLength: 0.1, beard: "full" }, groomed: true },
     },
   },
   "Jordan Hayes": {
@@ -20,6 +21,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "club" },
       ...{ gloveColor: "#7a4021", batColor: "#8c4a2a" },
+      ...{ features: { hair: "buzz", beard: "short" }, groomed: true },
     },
   },
   "Tyler Brooks": {
@@ -30,6 +32,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "club" },
       ...{ gloveColor: "#b27a43", batColor: "#8c4a2a" },
+      ...{ features: { hair: "dreadlocks", hairLength: 0.65, beard: "chinstrap" }, groomed: true },
     },
   },
   "Devon Carter": {
@@ -40,6 +43,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "light" },
       ...{ gloveColor: "#b27a43", batColor: "#b98550" },
+      ...{ features: { hair: "curly", hairLength: 0.2, beard: "short" }, groomed: true },
     },
   },
   "Malik Johnson": {
@@ -50,6 +54,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: true, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "black" },
       ...{ gloveColor: "#7a4021", batColor: "#8c4a2a" },
+      ...{ features: { hair: "straight", hairLength: 0, beard: "goatee" }, groomed: true },
     },
   },
   "Ethan Torres": {
@@ -60,6 +65,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "light", shoeShade: "light" },
       ...{ gloveColor: "#9a5a2c", batColor: "#3a2418" },
+      ...{ features: { hair: "curly", hairLength: 0, beard: "long" }, groomed: true },
     },
   },
   "Sean Mitchell": {
@@ -70,6 +76,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "club" },
       ...{ gloveColor: "#b27a43", batColor: "#8c4a2a" },
+      ...{ features: { hair: "curly", hairLength: 0.2, beard: "stubble" }, groomed: true },
     },
   },
   "Aaron Pena": {
@@ -80,6 +87,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: false },
       ...{ battingGloveShade: "light", shoeShade: "club" },
       ...{ gloveColor: "#7a4021", batColor: "#b98550" },
+      ...{ features: { hair: "straight", hairLength: 0.65, beard: "shaved" }, groomed: true },
     },
   },
   "Kyle Simmons": {
@@ -90,6 +98,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "club" },
       ...{ gloveColor: "#5b2d1a", batColor: "#8c4a2a" },
+      ...{ features: { hair: "straight", hairLength: 0.05, beard: "shaved" }, groomed: true },
     },
   },
   "Carlos Reyes": {
@@ -100,6 +109,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "club" },
       ...{ gloveColor: "#5b2d1a", batColor: "#3a2418" },
+      ...{ features: { hair: "ponytail", hairLength: 0.65, beard: "chinstrap" }, groomed: true },
     },
   },
   "Omar Diaz": {
@@ -110,6 +120,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "black" },
       ...{ gloveColor: "#5b2d1a", batColor: "#1d1715" },
+      ...{ features: { hair: "buzz", beard: "goatee" }, groomed: true },
     },
   },
   "Justin Lee": {
@@ -120,6 +131,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "club" },
       ...{ gloveColor: "#7a4021", batColor: "#c79a63" },
+      ...{ features: { hair: "curly", hairLength: 0.15, beard: "full" }, groomed: true },
     },
   },
   "Brandon Cruz": {
@@ -130,6 +142,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: false },
       ...{ battingGloveShade: "light", shoeShade: "club" },
       ...{ gloveColor: "#5b2d1a", batColor: "#8c4a2a" },
+      ...{ features: { hair: "straight", hairLength: 0.3, beard: "goatee" }, groomed: true },
     },
   },
   "Rafael Gomez": {
@@ -140,6 +153,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: true, battingGloves: true },
       ...{ battingGloveShade: "light", shoeShade: "light" },
       ...{ gloveColor: "#9a5a2c", batColor: "#b98550" },
+      ...{ features: { hair: "curly", hairLength: 0.2, beard: "short" }, groomed: true },
     },
   },
   "Darius Webb": {
@@ -150,6 +164,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "light", shoeShade: "club" },
       ...{ gloveColor: "#7a4021", batColor: "#c79a63" },
+      ...{ features: { hair: "straight", hairLength: 0.1, beard: "shaved" }, groomed: true },
     },
   },
   "Lance Freeman": {
@@ -160,6 +175,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: true, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "light" },
       ...{ gloveColor: "#9a5a2c", batColor: "#b98550" },
+      ...{ features: { hair: "buzz", beard: "mustache" }, groomed: true },
     },
   },
   "Nathan Park": {
@@ -170,6 +186,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "club" },
       ...{ gloveColor: "#33241c", batColor: "#8c4a2a" },
+      ...{ features: { hair: "dreadlocks", hairLength: 0.45, beard: "stubble" }, groomed: true },
     },
   },
   "Wesley Hart": {
@@ -180,6 +197,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "black" },
       ...{ gloveColor: "#5b2d1a", batColor: "#b98550" },
+      ...{ features: { hair: "curly", hairLength: 0.2, beard: "mustache" }, groomed: true },
     },
   },
   "Andre Sullivan": {
@@ -190,6 +208,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: true, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "light" },
       ...{ gloveColor: "#5b2d1a", batColor: "#c79a63" },
+      ...{ features: { hair: "curly", hairLength: 0, beard: "chinstrap" }, groomed: true },
     },
   },
   "Emilio Vance": {
@@ -200,6 +219,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "light" },
       ...{ gloveColor: "#7a4021", batColor: "#b98550" },
+      ...{ features: { hair: "buzz", beard: "goatee" }, groomed: true },
     },
   },
   "Colin Pierce": {
@@ -210,6 +230,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "club", shoeShade: "black" },
       ...{ gloveColor: "#9a5a2c", batColor: "#c79a63" },
+      ...{ features: { hair: "shaved", beard: "shaved" }, groomed: true },
     },
   },
   "Desmond Ford": {
@@ -220,6 +241,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "club" },
       ...{ gloveColor: "#33241c", batColor: "#8c4a2a" },
+      ...{ features: { hair: "straight", hairLength: 0.75, beard: "mustache" }, groomed: true },
     },
   },
   "Ray Castillo": {
@@ -230,6 +252,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "club" },
       ...{ gloveColor: "#7a4021", batColor: "#c79a63" },
+      ...{ features: { hair: "buzz", beard: "full" }, groomed: true },
     },
   },
   "Owen Barrett": {
@@ -240,6 +263,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: true, longSleeves: true, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "club" },
       ...{ gloveColor: "#7a4021", batColor: "#8c4a2a" },
+      ...{ features: { hair: "straight", hairLength: 0.3, beard: "stubble" }, groomed: true },
     },
   },
   "Troy Maddox": {
@@ -250,6 +274,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "black" },
       ...{ gloveColor: "#33241c", batColor: "#b98550" },
+      ...{ features: { hair: "ponytail", hairLength: 0.45, beard: "goatee" }, groomed: true },
     },
   },
   "Luis Cordova": {
@@ -260,6 +285,7 @@ export const RIVERSIDE_LOOKS: DemoLooks = {
       ...{ highSocks: false, longSleeves: false, battingGloves: true },
       ...{ battingGloveShade: "black", shoeShade: "club" },
       ...{ gloveColor: "#5b2d1a", batColor: "#1d1715" },
+      ...{ features: { hair: "buzz", beard: "stubble" }, groomed: true },
     },
   },
 };

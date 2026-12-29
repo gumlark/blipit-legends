@@ -52,6 +52,8 @@ type Props = {
   broadcastProblem?: string | null;
   broadcastFailure?: string | null;
   onBroadcastUnavailable?: (reason: string, needsUpdate?: boolean) => void;
+  /** Radio without the field. */
+  audioOnly?: boolean;
 };
 
 const ignoreProblem = (): void => {};
@@ -70,6 +72,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   broadcastProblem = null,
   broadcastFailure = null,
   onBroadcastUnavailable = ignoreProblem,
+  audioOnly = false,
 }) => {
   const [playsUnseen, setPlaysUnseen] = React.useState(false);
   const {
@@ -104,7 +107,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     currentSaveId,
     setCurrentSaveId,
     pendingDecision,
-  } = useGameControls({ gameStarted, managerModeAllowed, leagueTeam, playsUnseen });
+  } = useGameControls({ gameStarted, managerModeAllowed, leagueTeam, playsUnseen, audioOnly });
 
   const { playerOverrides, teamLabels, gameInstanceId } = useGameContext();
   const presentation = usePresentationGate();

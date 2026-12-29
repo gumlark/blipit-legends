@@ -1,12 +1,14 @@
 import { installIdentity } from "./shared/utils/installation";
 import { PROFILE_LOCK, undoInterruptedSwitch } from "./storage/progressProfile";
 
-/** In index.html, which can say it even when this file fails to load. */
-declare function sayItCouldNotOpen(): void;
+/** Both in index.html, which can try again or say it even when this file fails to load. */
+declare function itCouldNotOpen(): void;
+declare function itOpened(): void;
 
 async function start() {
   undoInterruptedSwitch();
   await import("./startGame");
+  itOpened();
 }
 
 async function boot() {
@@ -25,4 +27,4 @@ async function boot() {
   });
 }
 installIdentity();
-void boot().catch(() => sayItCouldNotOpen());
+void boot().catch(() => itCouldNotOpen());

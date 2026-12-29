@@ -229,7 +229,7 @@ describe("ManageTeamsScreen — local team management", () => {
     });
     renderAt("/teams");
     expect(screen.getByTestId("team-portability-notice")).toHaveTextContent(
-      "You can’t move one team by itself, but a backup holds all of your progress",
+      "You can’t move one team by itself yet (that is planned), but a backup holds all of your progress",
     );
     expect(screen.getByRole("link", { name: "Back up or restore progress" })).toHaveAttribute(
       "href",

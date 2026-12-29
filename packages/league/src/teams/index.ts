@@ -78,6 +78,7 @@ export {
   type GenerateLeagueTeamsOptions,
   type RosterMinimums,
 } from "./generateLeagueTeams";
+export { groom, hasChosenHair } from "./groom";
 export { JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf, parseTeamJersey } from "./jerseys";
 export { automaticStripes, stripesAt } from "./jerseyStripes";
 export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";

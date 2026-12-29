@@ -183,7 +183,8 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     await expect(decisionPanel(page)).toBeVisible();
     const panel = await openManager(page);
     await panel.getByTestId("manager-mode-toggle").uncheck();
-    await expect(decisionPanel(page)).toHaveCount(0);
+    // Shorter than the 10 seconds after which a decision goes away by itself.
+    await expect(decisionPanel(page)).toHaveCount(0, { timeout: 5_000 });
     await expect.poll(() => pitchCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
     await panel.getByTestId("manager-mode-toggle").check();
     await expect(panel.getByRole("button", { name: "Substitution", exact: true })).toBeVisible();
@@ -397,7 +398,8 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
     await openIn(page, "broadcast");
     await loadScenario(page);
     await pressDecision(page, "Send up pinch hitter");
-    await expect(decisionPanel(page)).toHaveCount(0);
+    // Shorter than the 10 seconds after which a decision goes away by itself.
+    await expect(decisionPanel(page)).toHaveCount(0, { timeout: 5_000 });
     await playToDecision(page);
     await page.keyboard.press("r");
     await expectTimerHeld(page);

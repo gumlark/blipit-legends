@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   createMixedManagedSeason,
   dismissUnseenPitch,
-  openGameDetails,
+  expectGameOnScreen,
   pitchesKept,
   resetAppState,
   setFixturePacing,
@@ -11,14 +11,10 @@ import {
   startGameViaPlayBall,
 } from "../utils/helpers";
 
-const waitForScore = (page: Page) =>
-  expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 20_000 });
-
 // Let the game mount before polling for the names loaded from the team database.
 const openLineScore = async (page: Page) => {
-  await waitForScore(page);
+  await expectGameOnScreen(page);
   await dismissUnseenPitch(page);
-  await openGameDetails(page);
   await expect(page.getByTestId("score-table").locator("tbody tr")).toHaveCount(2);
 };
 
@@ -142,7 +138,7 @@ test.describe("Stuck games", () => {
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
 
-    await waitForScore(page);
+    await expectGameOnScreen(page);
     expect(await pitchesKept(page)).toBeGreaterThan(5);
   });
 

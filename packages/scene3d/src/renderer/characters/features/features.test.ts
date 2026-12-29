@@ -2,14 +2,27 @@ import {
   BEARD_STYLES,
   drawKit,
   HAIR_STYLES,
+  PLAYER_FACES,
   type PlayerFeatures,
   USUAL_HAIR_LENGTH,
 } from "@blipit/league";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type BufferGeometry, type SkinnedMesh, Texture, TextureLoader } from "three";
+import {
+  type BufferGeometry,
+  Group,
+  type Material,
+  Ray,
+  type SkinnedMesh,
+  Texture,
+  TextureLoader,
+  Vector3,
+} from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { sampleMotion, solvePose } from "../../../motion";
+import { REST_SKELETON } from "../../../motion/skeleton";
+import type { QualityLevel } from "../../types";
 import { loadCharacterLibrary } from "..";
 import { assemble, liningOf, SHEETS } from "../assemble";
 import {
@@ -18,12 +31,21 @@ import {
   loadCharacterAssets,
   type PartGeometry,
 } from "../assets";
+import { EXPRESSIONS } from "../expression";
+import { settleHead, unsettleHead } from "../head";
 import { createIdentity } from "../identity";
-import { HAT_GAP, SKULL } from "../tuck";
+import { CharacterRig } from "../rig";
+import { HAT_GAP, remembered, SKULL } from "../tuck";
 import { needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./facePaint";
-import { growHair, type HairJob } from "./hair";
+import { atOnce } from "./growing";
+import { growHair, type HairJob, type HairPiece } from "./hair";
+import { PULLS } from "./hairdresser";
+import { FALLS } from "./hairFall";
+import { HAIR_BONES, HairSwing } from "./hairSwing";
+import { LENDERS } from "./lentHead";
 import { PaintedFaces } from "./paintedFaces";
 import { reshapeHead } from "./reshape";
+import { Shirt } from "./shirt";
 import { skullRadius, withoutHair } from "./skull";
 import { strandsOf } from "./strands";
 
@@ -32,6 +54,7 @@ const LEVELS: readonly Level[] = ["near", "mid", "far"];
 const LONG_HAIRED = "male-adult-01";
 let assets: CharacterAssets;
 let heads: ReadonlyMap<Level, PartGeometry>;
+let shirt: Shirt;
 
 beforeAll(async () => {
   vi.stubGlobal("fetch", async (url: string) => {
@@ -41,16 +64,27 @@ beforeAll(async () => {
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
   assets = await loadCharacterAssets({ quality: "high", baseUrl: "/", faces: [LONG_HAIRED] });
   heads = assets.faces.get(LONG_HAIRED)!.heads;
+  shirt = new Shirt(shirtOf({}));
 });
 afterAll(() => vi.unstubAllGlobals());
 
-const worn = (features: PlayerFeatures, level: Level = "near"): HairJob => {
+const shirtOf = (shapes: Record<string, number>) =>
+  assemble(assets.levels.get("near")!, [{ part: "jersey" }, { part: "collar" }], { paints: {} } as never, shapes, true); // prettier-ignore
+const worn = (
+  features: PlayerFeatures,
+  level: Level = "near",
+  quality: QualityLevel = "high",
+): HairJob => {
   const parts = new Map([...assets.levels.get(level)!, ["head", heads.get(level)!]]);
   const lining = liningOf(parts, [{ part: "cap" }], {})!;
   const hat = { lining, gap: HAT_GAP[level], helmet: false };
   const skin = assemble(parts, [{ part: "head" }], { paints: {} } as never, {}, false, hat);
-  return { skin, features, hairColor: 0x332211, level, hat };
+  return { skin, features, hairColor: 0x332211, level, quality, hat: { ...hat, lining: remembered(lining), open: true }, shirt }; // prettier-ignore
 };
+const pieces = (job: HairJob): HairPiece[] =>
+  Object.values(atOnce(growHair(job))).filter((piece) => piece !== null);
+const triangles = (job: HairJob): number =>
+  pieces(job).reduce((sum, { geometry }) => sum + geometry.index!.count / 3, 0);
 const lowest = (hair: BufferGeometry): number => {
   hair.computeBoundingBox();
   return hair.boundingBox!.min.y;
@@ -97,24 +131,176 @@ describe("hair", () => {
     expect(SKULL[2] - skullRadius(180, 0)).toBeLessThan(furthestBack(shaved) + 0.01);
   });
 
+  it("leaves no hole in anybody's head when their own hair comes off", async () => {
+    const { faces } = await loadCharacterAssets({ quality: "high", baseUrl: "/" });
+    expect(faces.size).toBeGreaterThanOrEqual(PLAYER_FACES.length);
+    const [ray, hit] = [new Ray(), new Vector3()];
+    /** Whether somebody who looks at the head from there sees the near side of it. */
+    const isClosed = ({ position, index }: PartGeometry, around: number, height: number) => {
+      const a = (around * Math.PI) / 180;
+      const out = new Vector3(Math.sin(a), 0, Math.cos(a));
+      const middle = new Vector3(SKULL[0], height, 0.03);
+      ray.set(middle.clone().addScaledVector(out, 0.4), out.clone().negate());
+      const corner = (i: number) => new Vector3().fromArray(position, i * 3);
+      for (let t = 0; t < index.length; t += 3) {
+        const [p, q, r] = [corner(index[t]), corner(index[t + 1]), corner(index[t + 2])];
+        const lands = ray.intersectTriangle(p, q, r, true, hit);
+        if (lands && hit.sub(middle).dot(out) > 0.01) return true;
+      }
+      return false;
+    };
+    const holesIn = (head: PartGeometry): string[] => {
+      const holes: string[] = [];
+      for (let around = 110; around <= 250; around += 10)
+        // Up to the lower edge of a cap. Two of the photographed men end under it.
+        for (let height = 1.6; height < 1.73; height += 0.02)
+          if (!isClosed(head, around, height)) holes.push(`${around} ${height.toFixed(2)}`);
+      return holes;
+    };
+    for (const [name, face] of faces)
+      for (const [level, head] of face.cropped ?? face.heads)
+        expect(holesIn(withoutHair(head)), `${name} ${level}`).toEqual([]);
+    // The check sees the hole of somebody whose head is nothing but hair.
+    const hollow = faces.get("sports-male-03")!.heads.get("near")!;
+    expect(holesIn(withoutHair(hollow)).length).toBeGreaterThan(10);
+  });
+
+  it("keeps the face of somebody who borrows a cropped head", async () => {
+    const [[owner, lender]] = Object.entries(LENDERS);
+    const { faces } = await loadCharacterAssets({
+      ...{ quality: "high", baseUrl: "/", faces: [owner, lender] },
+    });
+    const { heads: own, cropped } = faces.get(owner)!;
+    /** The furthest that the profile of the face, from brow to chin, is from the owner's. */
+    const off = (head: PartGeometry) => {
+      const profile = ({ position, count }: PartGeometry, y: number) => {
+        let ahead = 0;
+        for (let i = 0; i < count; i++)
+          if (Math.abs(position[i * 3]) < 0.012 && Math.abs(position[i * 3 + 1] - y) < 0.004)
+            ahead = Math.max(ahead, position[i * 3 + 2]);
+        return ahead;
+      };
+      const heights = Array.from({ length: 14 }, (_, i) => 1.62 + i * 0.01);
+      const near = own.get("near")!;
+      return heights.reduce((sum, y) => sum + Math.abs(profile(head, y) - profile(near, y)), 0);
+    };
+    expect(off(cropped!.get("near")!)).toBeLessThan(
+      0.5 * off(faces.get(lender)!.heads.get("near")!),
+    );
+    expect(faces.get(lender)!.cropped).toBeUndefined();
+  });
+
   it("grows for every style at every distance, with fewer corners further away", () => {
     const grown = [
       ...HAIR_STYLES.filter((hair) => hair !== "shaved").map((hair) => ({ hair, hairLength: 1 })),
       ...BEARD_STYLES.filter((beard) => beard !== "shaved" && beard !== "stubble").map((beard) => ({
         beard,
       })),
-    ];
+      { hair: "straight", hairLength: 1, beard: "long" },
+      { hair: "curly", hairLength: 1, beard: "full" },
+    ] as const;
     for (const features of grown) {
-      const counts = LEVELS.map((level) => {
-        const hair = growHair(worn(features, level))!;
-        expect(hair.attributes.position.array.every(Number.isFinite)).toBe(true);
-        return hair.index!.count / 3;
-      });
+      const counts = LEVELS.map((level) => triangles(worn(features, level)));
       expect(counts[1], JSON.stringify(features)).toBeLessThan(counts[0]);
       expect(counts[2], JSON.stringify(features)).toBeLessThan(counts[1]);
-      expect(counts[0]).toBeLessThan(14_000);
-      expect(counts[2]).toBeLessThan(700);
+      expect(counts[0], JSON.stringify(features)).toBeLessThan(48_000);
+      expect(counts[1], JSON.stringify(features)).toBeLessThan(8_000);
+      expect(counts[2], JSON.stringify(features)).toBeLessThan(700);
+      // Phones get far fewer hairs, which are wider.
+      expect(triangles(worn(features, "near", "low"))).toBeLessThan(counts[0] * 0.7);
     }
+  });
+
+  it("gives every corner a place, a direction and bones that add up", () => {
+    for (const features of [{ hair: "curly", beard: "long" }, { hair: "ponytail" }] as const)
+      for (const { geometry, chains } of pieces(worn({ ...features, hairLength: 1 }))) {
+        const { position, along, skinIndex, skinWeight } = geometry.attributes;
+        const bones = 3 + (chains?.chains ?? []).reduce((sum, c) => sum + c.links.length - 1, 0);
+        for (let i = 0; i < position.count; i++) {
+          expect(Number.isFinite(position.getX(i) + position.getY(i) + position.getZ(i))).toBe(
+            true,
+          );
+          expect(Math.hypot(along.getX(i), along.getY(i), along.getZ(i))).toBeCloseTo(1, 1);
+          let sum = 0;
+          for (let k = 0; k < 4; k++) {
+            sum += skinWeight.getComponent(i, k);
+            if (skinIndex.getComponent(i, k) >= bones) throw new Error("no such bone");
+          }
+          expect(sum).toBeCloseTo(1, 5);
+        }
+      }
+  });
+
+  it("swings only what is long, and holds it on the head at the top", () => {
+    const swings = (features: PlayerFeatures) =>
+      pieces(worn(features)).map(({ chains }) => !!chains);
+    expect(swings({ hair: "buzz", beard: "full" })).toEqual([false, false]);
+    expect(swings({ hair: "straight", hairLength: 1, beard: "long" })).toEqual([true, true]);
+    const [{ geometry }] = pieces(worn({ hair: "straight", hairLength: 1 }));
+    const { position, skinIndex, skinWeight } = geometry.attributes;
+    let lowest = Infinity;
+    for (let i = 0; i < position.count; i++) {
+      const swung = [0, 1, 2, 3].reduce((sum, k) => sum + (skinIndex.getComponent(i, k) > 2 ? skinWeight.getComponent(i, k) : 0), 0); // prettier-ignore
+      // Under the hat, hair sits a little lower than where it was planned.
+      if (position.getY(i) > FALLS + 0.02) expect(swung).toBeLessThan(0.2);
+      lowest = Math.min(lowest, position.getY(i));
+      // Below the hairs that grow on the neck itself.
+      if (position.getY(i) < FALLS - 0.14) expect(swung).toBeGreaterThan(0.5);
+    }
+    expect(lowest).toBeLessThan(FALLS - 0.1);
+  });
+
+  it.each(["stand", "field_ready", "bat_stance", "catcher_crouch"] as const)(
+    "lies on top of the shirt in %s",
+    (motion) => {
+      const rig = new CharacterRig();
+      const person = new Group().add(rig.root);
+      const back = new Shirt(shirtOf({}), rig.skeleton);
+      rig.apply(solvePose(sampleMotion(motion, 0.5, { side: "R", style: 0.5 }), REST_SKELETON));
+      for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
+        const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+        const swing = new HairSwing(chains, rig.skeleton, person, back);
+        const tips = () => {
+          const tip = swing.skeleton.bones.at(-1)!;
+          tip.updateWorldMatrix(true, false);
+          return new Vector3().setFromMatrixPosition(tip.matrixWorld);
+        };
+        let before = tips();
+        for (let time = 0; time < 1.5; time += 1 / 60) {
+          swing.update({ time, pace: 0 });
+          // It comes to rest there, and doesn't tremble.
+          if (time > 1.2) expect(tips().distanceTo(before)).toBeLessThan(0.0005);
+          before = tips();
+        }
+        for (const link of swing.skeleton.bones.slice(HAIR_BONES.length)) {
+          link.updateWorldMatrix(true, false);
+          const at = new Vector3().setFromMatrixPosition(link.matrixWorld);
+          const off = at.clone();
+          back.push(off, 0, new Vector3());
+          expect(off.distanceTo(at)).toBeLessThan(0.001);
+        }
+      }
+    },
+  );
+
+  it("comes out from under a helmet, not through it", () => {
+    const parts = assets.levels.get("near")!;
+    const lining = liningOf(parts, [{ part: "catcher_helmet" }], {})!;
+    const shell = settleHead(parts.get("catcher_helmet")!.position);
+    let rim = Infinity;
+    for (let i = 0; i < shell.length; i += 3)
+      if (Math.abs(shell[i]) < 0.03 && shell[i + 2] < -0.04) rim = Math.min(rim, shell[i + 1]);
+    const job = worn({ hair: "ponytail", hairLength: 1 });
+    const [{ geometry }] = pieces({ ...job, hat: { lining, gap: HAT_GAP.near, open: false } });
+    const { position } = geometry.attributes;
+    let through = 0;
+    expect(rim).toBeLessThan(1.72);
+    for (let i = 0; i < position.count; i++) {
+      const at = [position.getX(i), position.getY(i), position.getZ(i)] as const;
+      const [x, y, z] = unsettleHead(new Float32Array(at)).map((value, k) => value - SKULL[k]);
+      if (at[1] > rim + 0.005 && Math.hypot(x, y, z) > lining.reach(x, y, z) + 0.004) through++;
+    }
+    expect(through).toBe(0);
   });
 
   it("needs nothing extra for what is shaved or only painted", () => {
@@ -125,12 +311,14 @@ describe("hair", () => {
       { beard: "stubble" },
       { jaw: 1 },
     ] as const)
-      expect(growHair(worn(features))).toBeNull();
+      expect(pieces(worn(features))).toEqual([]);
   });
 
   it("hangs lower the longer it is, and stays under the cap", () => {
     for (const hair of ["straight", "curly", "dreadlocks", "ponytail"] as const) {
-      const [short, long] = [0.2, 1].map((hairLength) => growHair(worn({ hair, hairLength }))!);
+      const [short, long] = [0.2, 1].map(
+        (hairLength) => pieces(worn({ hair, hairLength }))[0].geometry,
+      );
       expect(lowest(long)).toBeLessThan(lowest(short) - 0.05);
       expect(lowest(long)).toBeGreaterThan(1.42);
       long.computeBoundingBox();
@@ -140,8 +328,8 @@ describe("hair", () => {
 
   it("draws every style without a length as long as the editor says it is", () => {
     for (const hair of HAIR_STYLES) {
-      const [unsaid, said] = [undefined, USUAL_HAIR_LENGTH].map((hairLength) =>
-        growHair(worn({ hair, hairLength })),
+      const [unsaid, said] = [undefined, USUAL_HAIR_LENGTH].map(
+        (hairLength) => pieces(worn({ hair, hairLength })).at(0)?.geometry,
       );
       expect(unsaid?.attributes.position.array, hair).toEqual(said?.attributes.position.array);
     }
@@ -192,6 +380,34 @@ describe("the painted picture of a face", () => {
     expect(at(full, 0.5, 0.52)[0]).toBeLessThan(120);
     expect(at(full, 0.5, 0.8)).toEqual(SKIN);
     expect(original.data).toEqual(photo().data);
+  });
+
+  it("colors what is hair, and not the dark skin or the shadows beside it", () => {
+    const [brown, shadow, hair] = [[92, 58, 44], [66, 41, 31], [22, 17, 16]]; // prettier-ignore
+    const dark = photo();
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++) {
+        const [away, v] = [Math.abs((x + 0.5) / SIZE - 0.5), 1 - (y + 0.5) / SIZE];
+        const isHair = v > 0.8 || (away > 0.2 && v > 0.62);
+        const color = isHair ? hair : away > 0.3 && v < 0.57 ? shadow : brown;
+        dark.data.set(color, (y * SIZE + x) * 4);
+      }
+    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
+    const red = paintFace(dark, { ...job, features: { hairColor: "#c03010" } });
+    const redness = ([r, , b]: number[]) => r - b;
+    expect(redness(at(red, 0.9, 0.75))).toBeGreaterThan(70);
+    for (const v of [0.45, 0.5, 0.55]) expect(redness(at(red, 0.9, v))).toBeLessThan(55);
+    expect(at(red, 0.5, 0.7)).toEqual(brown);
+  });
+
+  it("paints skin over a collar on the photograph of the neck", () => {
+    const collared = photo();
+    for (let y = Math.ceil(SIZE * 0.48); y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++)
+        if (Math.abs(x / SIZE - 0.5) > 0.3) collared.data.set([20, 30, 60], (y * SIZE + x) * 4);
+    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
+    const dyed = paintFace(collared, { ...job, features: { hairColor: "#b98f52" } });
+    for (const u of [0.02, 0.1, 0.9]) expect(at(dyed, u, 0.51)[0]).toBeGreaterThan(170);
   });
 
   it("gives the beard its own color, or that of the hair", () => {
@@ -260,6 +476,7 @@ describe("somebody with chosen features", () => {
         catcherGear: false,
       });
       person.setDistance(2);
+      library.tend!(Infinity);
       const count = () =>
         person.object.children.filter((o) => (o as SkinnedMesh).isSkinnedMesh && o.visible).length;
       return { person, count };
@@ -272,19 +489,55 @@ describe("somebody with chosen features", () => {
       hairLength: 1,
       beard: "full",
     });
-    expect(count()).toBe(3);
+    // The hair and the beard, which goes along with the face.
+    expect(count()).toBe(4);
     person.setFace!({ time: 1, intensity: 1, mood: "shouting", lookAt: null });
-    const [, skin, hair] = person.object.children.filter(
+    const [, skin, beard] = person.object.children.filter(
       (o) => (o as SkinnedMesh).isSkinnedMesh && o.visible,
     ) as SkinnedMesh[];
-    expect(hair.morphTargetInfluences).toEqual(skin.morphTargetInfluences);
-    expect(hair.morphTargetInfluences!.some((share) => share > 0)).toBe(true);
+    const shader = { vertexShader: "#include <begin_vertex>", fragmentShader: "", uniforms: {} as Record<string, { value: number[] }> }; // prettier-ignore
+    (beard.material as Material).onBeforeCompile(shader as never, null as never);
+    const open = EXPRESSIONS.indexOf("open");
+    expect(skin.morphTargetInfluences![open]).toBeGreaterThan(0);
+    expect(shader.uniforms.pulls.value[PULLS.indexOf("open")]).toBe(
+      skin.morphTargetInfluences![open],
+    );
+    expect(shader.vertexShader).toContain("pull7");
+    expect(beard.geometry.attributes.pull7.count).toBe(beard.geometry.attributes.position.count);
     person.setHeadless!(true);
     expect(count()).toBe(2);
     person.setDistance(40);
     expect(count()).toBe(2);
     person.setHeadless!(false);
-    expect(count()).toBe(3);
+    expect(count()).toBe(4);
+    library.dispose();
+  });
+
+  it("has simpler hair up close until all the single ones have grown", async () => {
+    const library = await loadCharacterLibrary({ quality: "high", baseUrl: "/", faces: [LONG_HAIRED] }); // prettier-ignore
+    await library.welcome([{ id: "t:ann", look: look({ hair: "straight", hairLength: 1 }) }]);
+    const person = library.create({ id: "t:ann", kind: "player", look: null, jerseyName: "", jerseyNumber: "1", head: "cap", glove: "none", throws: "R", catcherGear: false }); // prettier-ignore
+    person.setDistance(2);
+    const corners = () => {
+      const [, , hair, ...more] = person.object.children.filter((o) => (o as SkinnedMesh).isSkinnedMesh && o.visible) as SkinnedMesh[]; // prettier-ignore
+      expect(more).toEqual([]);
+      return hair.geometry.attributes.position.count;
+    };
+    const simple = corners();
+    // It takes many pictures, and nothing shows before all of it is there.
+    let pictures = 1;
+    for (; library.tend!(0.01); pictures++) if (corners() !== simple) break;
+    expect(pictures).toBeGreaterThan(20);
+    library.tend!(Infinity);
+    expect(corners()).toBeGreaterThan(simple * 3);
+
+    // Whoever leaves before that takes the barber's time from nobody else.
+    await library.welcome([{ id: "t:bob", look: look({ hair: "curly" }) }]);
+    const gone = library.create({ id: "t:bob", kind: "player", look: null, jerseyName: "", jerseyNumber: "2", head: "cap", glove: "none", throws: "R", catcherGear: false }); // prettier-ignore
+    gone.setDistance(2);
+    expect(library.tend!(0.01)).toBe(true);
+    gone.dispose();
+    expect(library.tend!(0.01)).toBe(false);
     library.dispose();
   });
 

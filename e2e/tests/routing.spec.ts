@@ -361,7 +361,7 @@ test.describe("Routing — autoplay pauses off /game", () => {
     "autoplay stops producing log entries when navigating away from /game",
     { tag: "@desktop-only" },
     async ({ page }) => {
-      test.setTimeout(60_000);
+      test.setTimeout(120_000);
 
       await startGameViaPlayBall(page, { seed: "routing-pause1", pacing: "fast" });
       // Wait for a few autoplay entries to confirm the scheduler is running.

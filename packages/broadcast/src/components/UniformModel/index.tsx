@@ -15,6 +15,30 @@ import { ModelFrame, ModelNote, ModelPicture, StandIn, Surface } from "./styles"
 
 type Status = "loading" | "ready" | "failed";
 const DRESS_DELAY = 250;
+/** Between two photos, in milliseconds. */
+const [SHORTEST_REST, LONGEST_REST] = [20, 2000];
+
+/** Small pictures of players' heads, taken one after another while the browser has nothing to do. */
+export interface PhotoAlbum {
+  /** Everybody who should have one, in the order in which they are wanted. */
+  players: readonly UniformPlayer[];
+  /** Whether there is one of them as they look now, in the team's colors of now. */
+  has: (player: UniformPlayer) => boolean;
+  /** Without a photo, they can't have one. */
+  keep: (player: UniformPlayer, photo: string | null) => void;
+  /** There won't be any. */
+  fail: () => void;
+}
+
+const idle = (): Promise<void> =>
+  new Promise((resolve) => {
+    if (typeof requestIdleCallback === "function")
+      requestIdleCallback(() => resolve(), { timeout: 400 });
+    else setTimeout(resolve, 40);
+  });
+
+/** A photo holds a slow device up, and somebody who is asked a question wants to answer it. */
+const isAsking = () => document.querySelector("dialog[open]") !== null;
 
 type Props = UniformTeam & {
   /** One player at home, or two: at home and on the road. A team without any has samples. */
@@ -29,6 +53,7 @@ type Props = UniformTeam & {
   onInspectHome?: () => void;
   /** Focus the preview after an explicit load request, never on initial page entry. */
   focusOnLoad?: boolean;
+  album?: PhotoAlbum;
   /** A drawing to look at while the players load, or if they can't. */
   children?: React.ReactNode;
 };
@@ -46,6 +71,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   viewKey,
   onInspectHome,
   focusOnLoad,
+  album,
   children,
   onRetry,
 }) => {
@@ -176,6 +202,47 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       clearTimeout(timer);
     };
   }, [scene, primary, secondary, abbreviation, site, logoText, playersText, fail]);
+
+  const latestAlbum = React.useRef(album);
+  React.useLayoutEffect(() => {
+    latestAlbum.current = album;
+  });
+  const albumText = album && JSON.stringify(album.players);
+  React.useEffect(() => {
+    if (!scene || !ready || !albumText) return;
+    let isCurrent = true;
+    const team = {
+      colors: { primary, secondary },
+      abbreviation,
+      logo: JSON.parse(logoText) as UniformTeam["logo"],
+    };
+    let rest = SHORTEST_REST;
+    const takePhotos = async () => {
+      for (const player of JSON.parse(albumText) as UniformPlayer[]) {
+        if (latestAlbum.current?.has(player)) continue;
+        // A slow device rests twice as long as the last one took, or buttons would lag.
+        do await new Promise((resolve) => setTimeout(resolve, rest));
+        while (isCurrent && isAsking());
+        await idle();
+        if (!isCurrent) return;
+        const start = performance.now();
+        const photo = await scene.photograph(team, player).catch(() => null);
+        if (!isCurrent) return;
+        rest = Math.min(LONGEST_REST, Math.max(SHORTEST_REST, 2 * (performance.now() - start)));
+        latestAlbum.current?.keep(player, photo);
+      }
+    };
+    // Whoever types or drags a color changes everybody's cap, and the big picture goes first.
+    const timer = setTimeout(takePhotos, 2 * DRESS_DELAY);
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [scene, ready, albumText, primary, secondary, abbreviation, logoText]);
+  React.useEffect(() => {
+    if (status === "failed") latestAlbum.current?.fail();
+  }, [status]);
+
   React.useEffect(() => scene?.turn(look.turn), [scene, look.turn]);
   React.useEffect(() => scene?.zoom(look.zoom), [scene, look.zoom]);
   React.useEffect(() => scene?.frameOn(frame), [scene, frame]);

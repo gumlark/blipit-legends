@@ -9,9 +9,14 @@ import { appLog } from "@shared/utils/logger";
 import { visitDraws, visitFailed } from "../analytics/visit";
 import type { BroadcastSettings } from "../components/settings";
 import type { Director } from "../director/Director";
-import { failureReason, GraphicsLost, NeverCame, whyFailed } from "../downloadProblem";
+import {
+  failureCause,
+  failureReason,
+  GraphicsLost,
+  NeverCame,
+  whyFailed,
+} from "../downloadProblem";
 import { isTouch } from "../isTouch";
-import { LOADED } from "../loading";
 import { fetchCode } from "../offline/fetchCode";
 import type { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import type { Laundry } from "../renderer/scene/dirt";
@@ -110,6 +115,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
     let stuck: number | undefined;
+    let downloading = true;
     const stopWaiting = () => {
       window.clearTimeout(stuck);
       document.removeEventListener("visibilitychange", wait);
@@ -119,8 +125,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       window.clearTimeout(stuck);
       // Nothing loads on a page nobody sees.
       if (!isTouch() || document.hidden) return;
-      const downloading = open3D.drawn.loaded < LOADED.files * 100;
-      const giveUp = () => fail(new NeverCame("3D picture never came"), !downloading);
+      const giveUp = () =>
+        fail(new NeverCame(downloading ? "downloading" : "drawing"), !downloading);
       stuck = window.setTimeout(giveUp, downloading ? STALLED_MS : STUCK_MS);
     };
     const fail = (error: unknown, tooHeavy = false) => {
@@ -132,7 +138,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       appLog.error("[broadcast] 3D view unavailable:", error);
       trial.end();
       const code = failureReason(error);
-      visitFailed(code);
+      visitFailed(code, failureCause(error));
       setStatus({
         phase: "failed",
         reason: whyFailed(error, tooHeavy && lighterThan(open3D.drawn)),
@@ -163,8 +169,9 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         shirtNumbers: shirtNumbers.current,
         playerLooks: playerLooks.current,
         signal: abort.signal,
-        onProgress: (progress: number) => {
+        onProgress: (progress: number, still: boolean) => {
           if (abort.signal.aborted || failed) return;
+          downloading = still;
           open3D.update({ loaded: Math.round(progress * 100) });
           wait();
           setStatus({ phase: "loading", progress });
@@ -264,9 +271,11 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       const now = performance.now();
       director.advance((now - last) / 1000);
       last = now;
-      if (draw && !document.hidden) latest.current.onFieldFrame?.();
+      // The floating window shows the field too, and that is seen with the page hidden.
+      if (draw ? !document.hidden : document.hidden && latest.current.floating)
+        latest.current.onFieldFrame?.();
     };
-    // The worker keeps audio current in the background. Only the page timer paints.
+    // The worker keeps audio current in the background. Only the page timer paints the page.
     overdue.current = () => tick(false);
     const ticker = window.setInterval(() => tick(true), SOUND_TICK_MS);
     // A game that waited while the page was away must not make up for it on return.
@@ -334,9 +343,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         elapsed = 0;
         return;
       }
-      // Deliberate pauses, caps and background frames say nothing about the device.
-      if (!document.hidden && !still && !scene.manualLow)
-        scene.measure(seconds, onTime && !floating);
+      // Deliberate pauses, caps, background and floating frames say nothing about the device.
+      if (!document.hidden && !floating && !still && !scene.manualLow)
+        scene.measure(seconds, onTime);
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
@@ -355,7 +364,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         visited = performance.now();
       } catch (error) {
         budget.reset();
-        if (!broken) visitFailed(failureReason(error));
+        if (!broken) visitFailed(failureReason(error), failureCause(error));
         broken = true;
         throw error;
       }

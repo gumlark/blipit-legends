@@ -2,6 +2,7 @@ import * as React from "react";
 
 import AppLoadingFallback from "@feat/gameplay/components/AppLoadingFallback";
 import Game from "@feat/gameplay/components/Game";
+import NoticeFooter from "@feat/gameplay/components/Game/NoticeFooter";
 import GameNote from "@feat/gameplay/components/GameNote";
 import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
 import type { GamePlace } from "@feat/gameplay/context/gamePlace";
@@ -157,7 +158,14 @@ const GamePage: React.FunctionComponent = () => {
     </GameNote>
   );
 
-  if (isLookingUp) return failure || confirmation || <AppLoadingFallback label="Loading game…" />;
+  if (isLookingUp && failure)
+    return (
+      <>
+        {failure}
+        <NoticeFooter />
+      </>
+    );
+  if (isLookingUp) return confirmation || <AppLoadingFallback label="Loading game…" />;
 
   return (
     <GamePlaceProvider value={place}>

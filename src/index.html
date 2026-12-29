@@ -152,8 +152,53 @@
       </ul>
       <p><a href="https://gumlark.com/?utm_source=blipit">A Gumlark game</a></p>
     </noscript>
-    <!-- Also used by index.tsx, for what can fail after it. The styles come with what didn't load. -->
+    <!--
+      When the game's own files don't load. Also used by index.tsx, for what can fail after it.
+      A browser may stop the service worker while it is handing over those files, though nothing
+      is wrong with them or the connection. The page can't ask for a failed file again, so it
+      reloads once by itself. It says so only when that doesn't help.
+      The styles come with what didn't load.
+    -->
     <script>
+      var TRIED_AGAIN = "legendsTriedAgain";
+      var openingFailed = false;
+
+      /** Waits for all the game's files, at most 8 seconds. True when every one of them came. */
+      function askForFilesAgain() {
+        // Safari remembers a file that failed and doesn't ask for it again on a plain reload.
+        var files = performance.getEntriesByType("resource").map(function (entry) {
+          return entry.name;
+        });
+        document.querySelectorAll("link[href], script[src]").forEach(function (tag) {
+          files.push(tag.href || tag.src);
+        });
+        var ours = Array.from(new Set(files)).filter(function (file) {
+          // Not visits.js beside them, which a blocker may stop and the game doesn't need.
+          return file.indexOf(location.origin + "/assets/") === 0 && /\.(js|css)$/.test(file);
+        });
+        var asked = ours.map(function (file) {
+          return fetch(file, { cache: "reload" })
+            .then(function (answer) {
+              return answer.arrayBuffer();
+            })
+            .then(
+              function () {
+                return true;
+              },
+              function () {
+                return false;
+              },
+            );
+        });
+        var longEnough = new Promise(function (done) {
+          setTimeout(done, 8000, false);
+        });
+        var arrived = Promise.all(asked).then(function (came) {
+          return came.every(Boolean);
+        });
+        return Promise.race([arrived, longEnough]);
+      }
+
       function sayItCouldNotOpen() {
         var game = document.getElementById("game");
         var note = document.createElement("div");
@@ -170,36 +215,51 @@
         retry.onclick = function () {
           retry.disabled = true;
           retry.textContent = "Reloading…";
-          // Safari remembers a file that failed and doesn't ask for it again on a plain reload.
-          var files = performance.getEntriesByType("resource").map(function (entry) {
-            return entry.name;
-          });
-          document.querySelectorAll("link[href], script[src]").forEach(function (tag) {
-            files.push(tag.href || tag.src);
-          });
-          var ours = Array.from(new Set(files)).filter(function (file) {
-            return file.indexOf(location.origin) === 0 && /\.(js|css)$/.test(file);
-          });
-          var asked = ours.map(function (file) {
-            return fetch(file, { cache: "reload" }).catch(function () {});
-          });
-          var longEnough = new Promise(function (done) {
-            setTimeout(done, 8000);
-          });
-          Promise.race([Promise.all(asked), longEnough]).then(function () {
+          askForFilesAgain().then(function () {
             location.reload();
           });
         };
         note.append(retry);
         game.replaceChildren(note);
       }
+
+      /** Remembered for this tab only, so that a page that keeps failing can't reload forever. */
+      function mayTryAgain() {
+        try {
+          if (sessionStorage.getItem(TRIED_AGAIN)) return false;
+          sessionStorage.setItem(TRIED_AGAIN, "1");
+          return sessionStorage.getItem(TRIED_AGAIN) === "1";
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function itCouldNotOpen() {
+        if (openingFailed) return;
+        openingFailed = true;
+        if (!mayTryAgain()) return sayItCouldNotOpen();
+        askForFilesAgain().then(function (arrived) {
+          // Without a connection, a reload could replace the page with the browser's own error.
+          if (arrived) location.reload();
+          else sayItCouldNotOpen();
+        });
+      }
+
+      function itOpened() {
+        try {
+          sessionStorage.removeItem(TRIED_AGAIN);
+        } catch (_) {
+          // Nothing was remembered either.
+        }
+      }
+
       addEventListener(
         "error",
         function (event) {
           var file = event.target;
           // A browser extension can add a module of its own, which says nothing about the game.
           var isOurs = file && file.type === "module" && file.src.indexOf(location.origin) === 0;
-          if (isOurs && !document.getElementById("game").firstChild) sayItCouldNotOpen();
+          if (isOurs && !document.getElementById("game").firstChild) itCouldNotOpen();
         },
         true,
       );

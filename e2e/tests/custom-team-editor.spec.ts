@@ -257,13 +257,19 @@ test.describe("A player's screen", () => {
     const styles = player.getByRole("radiogroup", { name: "Hair", exact: true });
 
     await page.getByTestId("player-tab-hair").click();
-    await expect(beards.getByLabel("Own")).toBeChecked();
+    // Players who are made up have a cut and a beard, or a shave, of their own.
+    for (const choices of [styles, beards]) {
+      await expect(choices.locator("input:checked")).toHaveCount(1);
+      await expect(choices.getByLabel("Own")).not.toBeChecked();
+    }
+    await styles.getByLabel("Own").check();
     await expect(player.getByLabel("Length")).toHaveCount(0);
     await styles.getByLabel("Dreadlocks").check();
     await player.getByLabel("Length").fill("0.8");
     // The arrow keys go from one choice to the next, as in every list of radio buttons.
+    // Checking doesn't move the focus to a beard that they had already, but pressing a key does.
     await beards.getByLabel("Full").check();
-    await page.keyboard.press("ArrowRight");
+    await beards.getByLabel("Full").press("ArrowRight");
     await expect(beards.getByLabel("Long")).toBeChecked();
     await player.getByRole("group", { name: "Beard color" }).getByLabel("Red").check();
 
@@ -411,6 +417,20 @@ test.describe("The team editor on a phone", () => {
         await walk(10);
       }
     });
+
+  test("the list shows players as they really look, also where it hides the 3D picture", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!["desktop", "pixel-7"].includes(testInfo.project.name), "One wide, one narrow.");
+    test.setTimeout(150_000);
+    await openWholeNewTeam(page);
+    await page.getByTestId("team-step-players").click();
+    const pictures = page.locator("[data-photo]");
+    await expect(pictures.first()).toBeVisible();
+    await expect(page.locator('[data-photo="own"]')).toHaveCount(await pictures.count(), {
+      timeout: 90_000,
+    });
+  });
 
   test("the preview toolbar sits below the picture, clear of the face", async ({
     page,
