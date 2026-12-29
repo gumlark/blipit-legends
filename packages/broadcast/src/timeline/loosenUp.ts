@@ -15,7 +15,7 @@ import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { defenseOf } from "./cast";
 import { wayIn } from "./dugoutWay";
-import { setUpField } from "./groundsCrew";
+import { boxedBy, setUpField } from "./groundsCrew";
 import { keepApart } from "./keepApart";
 import type { SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
@@ -114,8 +114,10 @@ const MOVING = 1.6;
 
 /** Seconds before the end from which the mats are on their way across the infield. */
 const MATS_ARE_OUT = 25;
+/** And at which somebody chalks the boxes round the plate. */
+const BOXES_ARE_CHALKED = 14;
 
-type Sight = "wide" | "crew" | "run" | "catch" | "stretch" | "heading_in";
+type Sight = "wide" | "crew" | "boxes" | "run" | "catch" | "stretch" | "heading_in";
 
 interface Plan {
   headsIn: number;
@@ -136,6 +138,9 @@ const planFor = (seconds: number): Plan => {
   if (count > sights.length + 1) {
     const early = sights.filter((_, i) => first + i * each < seconds - MATS_ARE_OUT);
     sights.splice(early.length, 0, "crew");
+    // Then the stencils at the plate, if a picture falls on them, in place of the last of the rest.
+    const at = Math.floor((seconds - BOXES_ARE_CHALKED - first) / each);
+    if (at > early.length) sights.splice(at, 0, "boxes");
   }
   const looks = sights.slice(0, count - 1).map((sight, i) => ({ t: first + i * each, sight }));
   return {
@@ -347,9 +352,10 @@ export const buildLoosening = (
       draft.shot({ t, kind: "throwing_line", subject, focus: spotFor(homeSide, MIDDLE_OF_THROWS) });
     else if (sight === "stretch") draft.shot({ t, kind: "player_close", subject, size: "full" });
     else if (sight === "crew") draft.shot({ t, kind: "runner", subject: "crew_2" });
+    else if (sight === "boxes") draft.shot({ t, kind: "runner", subject: "crew_7" });
     else draft.shot({ t, kind: sight === "run" ? "outfield_track" : "runner", subject });
   }
-  addUmpires(draft, null, { ready: seconds, edits: false });
+  addUmpires(draft, null, { ready: seconds, edits: false, boxed: boxedBy(seconds) });
   setUpField(draft, seconds);
   fillPens(draft, event, { stage: null, plans, seconds, fromStands });
   fillBench(draft, event, { stage: null, seconds });

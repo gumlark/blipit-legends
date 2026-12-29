@@ -1,13 +1,15 @@
 import { InstancedMesh, Matrix4, Mesh, type Object3D, Scene, Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { matSpread } from "../../field/groundCare";
+import { matSpread, STENCIL_AHEAD } from "../../field/groundCare";
 import type { ActorSegment, ActorTrack } from "../../timeline/types";
 import { CrewGear } from "./CrewGear";
 
-type Tool = "mat" | "hose" | "cart";
+type Tool = NonNullable<ActorTrack["equipment"]["tool"]>;
 const worker = (n: number, tool: Tool, over: Partial<ActorTrack> = {}): ActorTrack => {
-  const motion = ({ mat: "crew_pull", hose: "crew_hose", cart: "crew_cart" } as const)[tool];
+  const motion = (
+    { mat: "crew_pull", hose: "crew_hose", cart: "crew_cart", stencil: "crew_carry" } as const
+  )[tool];
   const segment: ActorSegment = { t0: 0, t1: 10, motion, offset: 0, params: { side: "R" } };
   const moves = tool === "hose" ? 0 : 20;
   return {
@@ -99,6 +101,36 @@ describe("what the grounds crew works with", () => {
   it("has the chalk cart ahead of whoever pushes it", () => {
     const [cart] = seen(show([worker(0, "cart")], 5));
     expect(cart.position.z).toBeCloseTo(-35 + 0.98, 1);
+  });
+
+  it("carries the stencil upright, and lays it flat in front", () => {
+    const person = worker(0, "stencil");
+    const lies = (time: number): { frame: Object3D; tilt: number } => {
+      const [frame] = seen(show([person], time));
+      return { frame, tilt: new Vector3(0, 1, 0).applyQuaternion(frame.quaternion).y };
+    };
+    expect(Math.abs(lies(5).tilt)).toBeLessThan(0.01);
+    person.path = [{ t: 0, at: [2, 0], yaw: -Math.PI / 2 }];
+    person.segments = [{ ...person.segments[0], motion: "crew_stencil" }];
+    const { frame, tilt } = lies(2);
+    expect(tilt).toBeCloseTo(1);
+    expect(frame.position.x).toBeCloseTo(2 - STENCIL_AHEAD);
+    expect(frame.position.y).toBeLessThan(0.1);
+    // On the way down no corner of it is in the ground, or passes through them.
+    for (let time = 0; time < 3.6; time += 0.1) {
+      const { frame: moving } = lies(time);
+      moving.updateMatrixWorld();
+      for (const [x, z] of [
+        [-0.7, -1],
+        [0.7, -1],
+        [-0.7, 1],
+        [0.7, 1],
+      ])
+        expect(moving.localToWorld(new Vector3(x, 0, z)).y).toBeGreaterThan(-0.01);
+      const normal = new Vector3(0, 1, 0).applyQuaternion(moving.quaternion);
+      const away = new Vector3(2, moving.position.y, 0).sub(moving.position).dot(normal);
+      expect(Math.abs(away)).toBeGreaterThanOrEqual(moving.position.y > 0.5 ? 0.3 : 0);
+    }
   });
 
   it("leaves nothing behind", () => {

@@ -149,10 +149,12 @@ describe("the grounds crew's work on the dirt", () => {
       reach: 1,
       wet: [0.125, 0.375],
       chalkedFrom: 12,
+      boxes: [true, false, true],
     });
-    for (const { careWorn, careWater } of uniforms.slice(0, 2)) {
+    for (const { careWorn, careWater, careBoxes } of uniforms.slice(0, 2)) {
       expect(careWorn!.value.toArray()).toEqual([0.5, 0.75, 0.25, 1]);
       expect(careWater!.value.toArray()).toEqual([0.125, 0.375, 12]);
+      expect(careBoxes!.value.toArray()).toEqual([1, 0, 1]);
     }
     for (const { careWorn } of uniforms.slice(2)) expect(careWorn).toBeUndefined();
     ground.dispose();

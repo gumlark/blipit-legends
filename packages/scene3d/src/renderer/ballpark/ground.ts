@@ -130,6 +130,7 @@ const careUniforms = () => ({
   careWorn: { value: new Vector4() },
   careSwept: { value: [new Vector4(), new Vector4()] },
   careWater: { value: new Vector3() },
+  careBoxes: { value: new Vector3() },
 });
 
 const groundMaterial = (
@@ -230,10 +231,11 @@ export const createGround = (
 ): Ground => {
   const wall = createWallMap();
   const care = careUniforms();
-  const tend = ({ worn, lanes, reach, swept, wet, chalkedFrom }: GroundCare): void => {
+  const tend = ({ worn, lanes, reach, swept, wet, chalkedFrom, boxes }: GroundCare): void => {
     care.careWorn.value.set(worn, lanes.before, lanes.after, reach);
     care.careSwept.value.forEach((side, i) => side.fromArray(swept[i]));
     care.careWater.value.set(wet[0], wet[1], chalkedFrom);
+    care.careBoxes.value.fromArray(boxes.map(Number));
   };
   tend(FRESH_GROUND);
   const [material, pens] = [false, true].map((bullpen) =>

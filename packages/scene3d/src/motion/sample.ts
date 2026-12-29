@@ -4,7 +4,7 @@ import { compileClip, type CompiledClip, localTime, sampleClip } from "./clip";
 import { batCarry } from "./clips/batting";
 import { GREETING } from "./clips/celebrating";
 import { RUN_CATCH } from "./clips/fieldAir";
-import { PULLING, PUSHING } from "./clips/groundsWork";
+import { CARRYING, PULLING, PUSHING } from "./clips/groundsWork";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
 import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
@@ -325,8 +325,9 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     const armR = unpackArm(mixRow(packArm(frame.armR), packArm(GREETING.arm), GREETING.held));
     return finishFrame({ ...frame, armR, gripR: 0.05 });
   }
-  if (name === "crew_pull" || name === "crew_cart") {
-    const { armL, armR } = name === "crew_pull" ? { armL: frame.armL, armR: PULLING } : PUSHING;
+  if (name === "crew_pull" || name === "crew_cart" || name === "crew_carry") {
+    const held = name === "crew_pull" ? PULLING : CARRYING;
+    const { armL, armR } = name === "crew_cart" ? PUSHING : { armL: frame.armL, armR: held };
     return finishFrame({
       ...frame,
       armL,

@@ -80,7 +80,9 @@ describe("the teams loosening up before a game", () => {
         if (kind === "outfield_track") expect(doing(script, subject!, [t, until])).toContain("run");
         if (kind === "player_close")
           expect(doing(script, subject!, [t + 0.5, t + 2]), what).toEqual(["idle_stretch"]);
-        if (kind === "runner") {
+        if (subject === "crew_7")
+          expect(doing(script, subject, [t, until])).toContain("crew_stencil");
+        else if (kind === "runner") {
           const actor = script.actors.find(({ role }) => role === subject)!;
           expect(sampleActor(actor, t + 0.2).root.speed, what).toBeGreaterThan(1);
           expect(actor.visible[1], what).toBeGreaterThanOrEqual(until);

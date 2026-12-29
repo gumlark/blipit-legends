@@ -105,6 +105,12 @@ export const workInBreak = (
 };
 
 /** Before the game, so that the last of them is gone as this part of it ends. */
+/** When the last box round the plate is there, in a scene of so many seconds. */
+export const boxedBy = (seconds: number): number => {
+  const { boxes, length } = crewPlan("setup");
+  return seconds - GONE_BY - length + (boxes ? Math.max(...boxes.from) : 0);
+};
+
 export const setUpField = (draft: ScriptDraft, seconds: number): void => {
   const since = seconds - GONE_BY - crewPlan("setup").length;
   const work: Fieldwork = { kind: "setup", since, half: 0 };

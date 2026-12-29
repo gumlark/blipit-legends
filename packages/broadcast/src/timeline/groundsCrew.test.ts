@@ -1,5 +1,11 @@
 import { distance } from "@blipit/scene3d/field/geometry";
-import { MAT_BEHIND, PAST_ALL } from "@blipit/scene3d/field/groundCare";
+import {
+  BATTERS_BOX,
+  CATCHERS_BOX,
+  MAT_BEHIND,
+  PAST_ALL,
+  STENCIL_AHEAD,
+} from "@blipit/scene3d/field/groundCare";
 import type * as GroundsCrew from "@blipit/scene3d/timeline/groundsCrew";
 import { dragsAt, halfOf } from "@blipit/scene3d/timeline/groundsCrew";
 import { draggedBehind, sampleRoot } from "@blipit/scene3d/timeline/sampling";
@@ -263,15 +269,47 @@ describe("getting the field ready before a game", () => {
       const script = buildLoosening(events[0], { seconds });
       const crew = crewOf(script);
       const tools = new Set(crew.map(({ equipment }) => equipment.tool));
-      expect(tools).toEqual(new Set(["mat", "hose", "cart"]));
+      expect(tools).toEqual(new Set(["mat", "hose", "cart", "stencil"]));
       for (const { visible } of crew) expect(visible[1]).toBeLessThan(seconds);
       expect(clashes(script)).toEqual([]);
       const [starts, ends] = [groundCareAt(script, 0), groundCareAt(script, seconds)];
-      if (seconds > 20) expect(starts.chalkedFrom).toBeGreaterThan(15);
+      if (seconds > 20) {
+        // Whoever sees it from the start finds no chalk on the dirt yet.
+        expect(starts.chalkedFrom).toBeGreaterThan(25);
+        expect(starts.boxes).toEqual([false, false, false]);
+      }
       expect(ends.chalkedFrom).toBe(0);
+      expect(ends.boxes).toEqual([true, true, true]);
       if (seconds > 20) expect(ends.wet[1]).toBeGreaterThan(starts.wet[1]);
       expect(ends.swept[0].slice(0, 2)).toEqual([PAST_ALL, PAST_ALL]);
       expect(Math.max(...ends.swept[0].slice(2))).toBeLessThan(0);
     }
+  });
+
+  it("chalks each box under a stencil that is lying on it, after the line has come by", () => {
+    const script = buildLoosening(events[0], { seconds: 23 });
+    const [x, z] = BATTERS_BOX.at;
+    const places = [[x, z], [-x, z], CATCHERS_BOX] as const;
+    places.forEach((place, n) => {
+      const times = Array.from({ length: 23 * 20 }, (_, i) => i / 20);
+      const from = times.find((t) => groundCareAt(script, t).boxes[n])!;
+      const lying = crewOf(script).filter((person) => {
+        const { equipment, segments } = person;
+        if (equipment.tool !== "stencil") return false;
+        const work = segments.find(
+          ({ motion, t0, t1 }) => motion === "crew_stencil" && t0 < from && t1 > from,
+        );
+        const { at, yaw } = sampleRoot(person, from);
+        const middle: [number, number] = [
+          at[0] + Math.sin(yaw) * STENCIL_AHEAD,
+          at[1] + Math.cos(yaw) * STENCIL_AHEAD,
+        ];
+        return work && distance(middle, [place[0], place[1]]) < 0.05;
+      });
+      expect(lying).toHaveLength(1);
+      // Nobody else stands on it meanwhile, the umpire least of all.
+      for (const other of script.actors.filter((actor) => actor !== lying[0]))
+        expect(distance(sampleRoot(other, from).at, [place[0], place[1]])).toBeGreaterThan(1.4);
+    });
   });
 });

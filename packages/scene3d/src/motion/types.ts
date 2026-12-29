@@ -112,8 +112,10 @@ export type MotionName =
   // The grounds crew: pulling something along behind, and pushing a cart
   | "crew_pull"
   | "crew_cart"
-  // The grounds crew, watering
+  | "crew_carry"
+  // The grounds crew, watering, and chalking a box through a stencil
   | "crew_hose"
+  | "crew_stencil"
   // Everyone
   | "stand"
   | "celebrate"

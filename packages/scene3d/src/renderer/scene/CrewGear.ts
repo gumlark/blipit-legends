@@ -2,10 +2,12 @@ import {
   BoxGeometry,
   CylinderGeometry,
   DataTexture,
+  Euler,
   Group,
   InstancedMesh,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
   Object3D,
@@ -18,12 +20,25 @@ import {
 
 import type { Vec3 } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
-import { MAT_BEHIND, MAT_LENGTH, MAT_WIDTH, matSpread } from "../../field/groundCare";
+import {
+  BATTERS_BOX,
+  MAT_BEHIND,
+  MAT_LENGTH,
+  MAT_WIDTH,
+  matSpread,
+  STENCIL_AHEAD,
+} from "../../field/groundCare";
+import { STENCIL } from "../../motion/clips/groundsWork";
 import { draggedBehind, sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
 import type { ActorTrack } from "../../timeline/types";
 import { movesByItself } from "../finish/moving";
 
 const UP = new Vector3(0, 1, 0);
+
+/** Metres from the middle of somebody to the stencil they carry, by their side and in front. */
+const [BESIDE, IN_FRONT] = [0.36, 0.5];
+/** Width of the boards a stencil is made of. */
+const BOARD = 0.18;
 
 /** Pieces the hose on the ground is made of, and their length. */
 const HOSE = { pieces: 26, each: 0.5 } as const;
@@ -57,7 +72,7 @@ const linkTexture = (): DataTexture => {
   return texture;
 };
 
-/** What the grounds crew works with: mats and their ropes, a hose and its water, a chalk cart. */
+/** What the grounds crew works with: mats and their ropes, a hose and its water, chalk carts, stencils. */
 export class CrewGear {
   private readonly group = new Group();
   private readonly mats: {
@@ -68,7 +83,11 @@ export class CrewGear {
   }[] = [];
   private readonly hose: InstancedMesh;
   private readonly drops: InstancedMesh;
-  private readonly cart = new Group();
+  private readonly carts: Group[] = [];
+  private readonly stencils: { frame: Group; chalk: Group; tin: Mesh }[] = [];
+  private readonly white: MeshStandardMaterial;
+  private readonly body: MeshStandardMaterial;
+  private readonly rubber: MeshStandardMaterial;
   private readonly paints: MeshStandardMaterial[] = [];
   private readonly water = new MeshStandardMaterial({
     color: 0xd5e0e6,
@@ -85,6 +104,7 @@ export class CrewGear {
   };
   private readonly placer = new Object3D();
   private readonly aim = new Vector3();
+  private readonly angles = new Euler();
   private readonly steel: MeshStandardMaterial;
   private readonly rope: MeshStandardMaterial;
 
@@ -102,8 +122,9 @@ export class CrewGear {
       this.group.add(many);
     }
     this.hose.castShadow = true;
-    this.buildCart(this.paint(0x6f2320, 0.75), this.paint(0x1d1e20, 0.8));
-    this.group.add(this.cart);
+    this.body = this.paint(0x6f2320, 0.75);
+    this.rubber = this.paint(0x1d1e20, 0.8);
+    this.white = this.paint(0xe6e2da, 1);
     this.group.visible = false;
     scene.add(this.group);
   }
@@ -114,20 +135,21 @@ export class CrewGear {
     return material;
   }
 
-  private buildCart(body: MeshStandardMaterial, rubber: MeshStandardMaterial): void {
+  private buildCart(): Group {
     const { box, wheel, rod } = this.shapes;
+    const cart = new Group();
     const add = (shape: Mesh["geometry"], material: MeshStandardMaterial): Mesh => {
       const mesh = new Mesh(shape, material);
       mesh.castShadow = true;
-      this.cart.add(mesh);
+      cart.add(mesh);
       return mesh;
     };
-    const hopper = add(box, body);
+    const hopper = add(box, this.body);
     hopper.scale.set(0.3, 0.3, 0.52);
     hopper.position.set(0, 0.32, 0.1);
     for (const x of [-0.19, 0.19])
       for (const z of [-0.12, 0.32]) {
-        const turning = add(wheel, rubber);
+        const turning = add(wheel, this.rubber);
         turning.rotation.z = Math.PI / 2;
         turning.position.set(x, 0.11, z);
       }
@@ -141,6 +163,8 @@ export class CrewGear {
     bar.position.set(0, 0.93, -0.55);
     bar.scale.set(0.015, 0.56, 0.015);
     bar.rotation.z = Math.PI / 2;
+    this.group.add(cart);
+    return cart;
   }
 
   private matFor(n: number) {
@@ -185,14 +209,85 @@ export class CrewGear {
     this.hose.visible = waters !== undefined;
     this.drops.visible = false;
     if (waters) this.placeHose(waters, time);
-    const [chalks] = withTool("cart");
-    this.cart.visible = chalks !== undefined;
-    if (chalks) {
-      const { at, yaw } = sampleRoot(chalks, time);
+    const carried = withTool("stencil");
+    while (this.stencils.length < carried.length) this.stencils.push(this.buildStencil());
+    this.stencils.forEach(({ frame, tin }, n) => {
+      frame.visible = n < carried.length;
+      tin.visible = false;
+    });
+    carried.forEach((track, n) => this.placeStencil(track, time, n));
+    const pushed = withTool("cart");
+    while (this.carts.length < pushed.length) this.carts.push(this.buildCart());
+    this.carts.forEach((cart, n) => {
+      cart.visible = n < pushed.length;
+      if (!cart.visible) return;
+      const { at, yaw } = sampleRoot(pushed[n], time);
       const [x, z] = [at[0] + Math.sin(yaw) * 0.98, at[1] + Math.cos(yaw) * 0.98];
-      this.cart.position.set(x, groundHeight(x, z), z);
-      this.cart.rotation.y = yaw;
-    }
+      cart.position.set(x, groundHeight(x, z), z);
+      cart.rotation.y = yaw;
+    });
+  }
+
+  /** A frame of boards as large as a box, and the chalk that ends up along the middle of them. */
+  private buildStencil(): { frame: Group; chalk: Group; tin: Mesh } {
+    const [frame, chalk] = [new Group(), new Group()];
+    const [wide, long] = BATTERS_BOX.half;
+    const board = (into: Group, material: MeshStandardMaterial, [x, z, y, thick]: number[]) => {
+      for (const side of [-1, 1])
+        for (const along of [true, false]) {
+          const mesh = new Mesh(this.shapes.box, material);
+          mesh.position.set(along ? side * wide : 0, y, along ? 0 : side * long);
+          mesh.scale.set(along ? x : 2 * wide + x, thick, along ? 2 * long + z : z);
+          mesh.castShadow = mesh.receiveShadow = true;
+          into.add(mesh);
+        }
+    };
+    board(frame, this.steel, [BOARD, BOARD, 0, 0.022]);
+    board(chalk, this.white, [0.1, 0.1, 0.013, 0.004]);
+    const handle = new Mesh(this.shapes.rod, this.steel);
+    handle.scale.set(0.014, 2 * wide, 0.014);
+    handle.rotation.z = Math.PI / 2;
+    frame.add(handle, chalk);
+    this.group.add(frame);
+    const tin = new Mesh(this.shapes.rod, this.white);
+    tin.scale.set(0.05, 0.17, 0.05);
+    tin.castShadow = true;
+    this.group.add(tin);
+    return { frame, chalk, tin };
+  }
+
+  /** Upright beside whoever carries it, or on the ground in front of them. */
+  private placeStencil(track: ActorTrack, time: number, n: number): void {
+    const { frame, chalk, tin } = this.stencils[n];
+    const { at, yaw } = sampleRoot(track, time);
+    const work = track.segments.find(
+      ({ motion, t0, t1 }) => motion === "crew_stencil" && time >= t0 && time < t1,
+    );
+    const t = work ? time - work.t0 : 0;
+    // Down and up again are the same way: round to the front of them, and then over.
+    const { seconds, down } = STENCIL;
+    const way = work ? Math.min(t, seconds - t) / down : 0;
+    const round = MathUtils.smoothstep(way, 0, 0.5);
+    const lies = MathUtils.smoothstep(way, 0.4, 1);
+    const [x, y, z] = this.handOf(track, time);
+    // Upright it goes round them like a gate, never nearer than this, so it can't pass through them.
+    const from = yaw - ((1 - round) * Math.PI) / 2;
+    const out = MathUtils.lerp(BESIDE, IN_FRONT, round);
+    frame.position.set(at[0] + Math.sin(from) * out, y, at[1] + Math.cos(from) * out);
+    const spot = [at[0] + Math.sin(yaw) * STENCIL_AHEAD, at[1] + Math.cos(yaw) * STENCIL_AHEAD];
+    this.aim.set(spot[0], groundHeight(spot[0], spot[1]) + 0.014, spot[1]);
+    frame.position.lerp(this.aim, lies);
+    // The edge away from them comes down first, onto the ground and not into it.
+    const leans = ((1 - lies) * Math.PI) / 2;
+    const lower = (BATTERS_BOX.half[0] + BOARD / 2) * Math.sin(leans);
+    frame.position.y = Math.max(frame.position.y, this.aim.y + lower);
+    frame.quaternion.setFromEuler(this.angles.set(0, from + Math.PI / 2, leans, "YXZ"));
+    // Shaken over the slots with the hand that carries the stencil.
+    tin.visible = work !== undefined && t > STENCIL.down + 0.1 && t < STENCIL.up - 0.1;
+    tin.position.set(x, y - 0.06, z);
+    // The catcher's box is open toward the plate.
+    chalk.children[3].visible = spot[1] < 1;
+    chalk.visible = work !== undefined && t > (STENCIL.down + STENCIL.up) / 2 && t < STENCIL.up;
   }
 
   private handOf(track: ActorTrack, time: number): Vec3 {

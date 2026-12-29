@@ -238,11 +238,23 @@ const backToPost = (from: GroundPoint, to: GroundPoint, seconds: number): Ground
   return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
 };
 
+/** Where the plate umpire waits until the boxes are chalked. */
+const ASIDE: GroundPoint = [-2, 4.6];
+
 /** The crew, on the way back to their posts from wherever the last play took them. */
 export const addUmpires = (
   draft: ScriptDraft,
   stage: Stage | null,
-  { ready, edits }: { ready: number; edits: boolean },
+  {
+    ready,
+    edits,
+    boxed,
+  }: {
+    ready: number;
+    edits: boolean;
+    /** Before a game: when the catcher's box, where the plate umpire will stand, is chalked. */
+    boxed?: number;
+  },
 ): void => {
   const posts = [
     ["ump_plate", "plate"],
@@ -256,6 +268,7 @@ export const addUmpires = (
     const yaw = plate ? Math.PI : yawToward(at, [0, -14]);
     const was = stage?.umpires?.find((umpire) => umpire.role === role);
     const start = 0.3;
+    const waits = plate && boxed !== undefined;
     const away = was ? distance(was.at, at) : 0;
     // Where nothing hides it they walk on after a short scene, and the next one takes over.
     const deadline = Math.max(start + 0.1, ready - 0.6, edits ? 0 : start + away / AMBLE);
@@ -264,13 +277,21 @@ export const addUmpires = (
       team: null,
       // Saves from before games had umpires don't say who they are.
       playerId: draft.state.umpires?.[post].id ?? role,
-      at: was ? (edits ? backToPost(was.at, at, deadline - start) : was.at) : at,
+      at: waits ? ASIDE : was ? (edits ? backToPost(was.at, at, deadline - start) : was.at) : at,
       yaw: was?.yaw ?? yaw,
       side: "R",
       equipment: { glove: "none", head: plate ? "mask" : "cap" },
       idle: "stand",
     });
     if (was) bring(actor, { at, yaw }, { start, deadline });
+    // They stay off the dirt behind the plate while somebody works on it.
+    else if (waits)
+      actor.go({
+        t0: Math.max(start, boxed + 1),
+        t1: Math.max(start, boxed + 1) + 2.6,
+        via: [at],
+        yaw,
+      });
   }
 };
 

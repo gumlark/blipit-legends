@@ -35,6 +35,16 @@ export type LaneFronts = readonly [number, number, number, number];
 export const PAST_ALL = 9;
 const ALL_DONE: LaneFronts = [PAST_ALL, PAST_ALL, -1, -1];
 
+/** The batter's boxes toward first and toward third base, and the catcher's. */
+export type Boxes = readonly [first: boolean, third: boolean, catcher: boolean];
+
+/** The batter's box: its middle on the first-base side, and half its size, to the middle of the chalk. */
+export const BATTERS_BOX = { at: [0.978, -0.216], half: [0.61, 0.914] } as const;
+/** The middle of the catcher's box, which is nearly as large, so that one stencil does for both. */
+export const CATCHERS_BOX: GroundPoint = [0, 1.6];
+/** Metres from whoever lays the stencil to the middle of it. */
+export const STENCIL_AHEAD = 1.05;
+
 /** What the infield looks like at one moment. All shares run from 0 to 1. */
 export interface GroundCare {
   /** Cleat marks everywhere, from freshly dragged to trodden all game. */
@@ -47,8 +57,10 @@ export interface GroundCare {
   swept: readonly [first: LaneFronts, third: LaneFronts];
   /** Water on the dirt: everywhere, and in the wedge behind second base. */
   wet: readonly [around: number, middle: number];
-  /** The first-base line has chalk from here outward, metres from home. */
+  /** The dirt has chalk from here outward, metres from home. */
   chalkedFrom: number;
+  /** Whether the boxes round the plate have been chalked. */
+  boxes: Boxes;
 }
 
 /** The infield as it is once everybody has gone and nothing has been played on it. */
@@ -59,6 +71,7 @@ export const FRESH_GROUND: GroundCare = {
   swept: [ALL_DONE, ALL_DONE],
   wet: [0, 0],
   chalkedFrom: 0,
+  boxes: [true, true, true],
 };
 
 /** Metres from the bar at the front of a mat to its end. */

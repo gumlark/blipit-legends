@@ -124,9 +124,11 @@ On a tipped fly, the first glove touch lets runners leave. Wait for control befo
 
 - They set off a few seconds into a break, when the sides have mostly changed over, and never make anybody wait. The last of them is gone before the pitcher comes set. Where a break is too short for that, they stay in and the dirt is simply raked. The same goes for every break at Brisk and Fast.
 - Players and umpires have the way. The hose and the cart step aside (`keepApart` with `movable`). Whoever pulls a mat has more to keep clear: `timeline/clearMats.ts` looks for the cheapest way round everybody for him, the ropes and the mat at once, and tries setting off a little sooner or later if that is easier. It runs as a break begins, so keep it quick.
+- Before a game the dirt starts without any chalk. Two carts lay the foul lines toward home, and three people with a stencil each do the batter's boxes and the catcher's. A box is there from the moment its stencil is lifted (`CrewPlan.boxes`). The plate umpire waits on the grass until then.
+- Everybody goes through the dugout steps in turn. Check the times in `loosenUp.test.ts` when a job gets longer.
 - `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.test.ts` checks a whole game with it.
 - `timeline/groundCare.ts` works out what the dirt looks like from the inning, the outs and the plan alone. A reopened game and a replay get the same field, with nothing saved.
-- The crew has roles `crew_0` to `crew_5` and no team. Other jobs, such as pulling a tarp, can be further plans of the same kind.
+- The crew has roles `crew_0` to `crew_9` and no team. Other jobs, such as pulling a tarp, can be further plans of the same kind.
 
 ## 3D resolution
 

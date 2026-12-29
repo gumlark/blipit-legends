@@ -30,8 +30,10 @@ uniform sampler2D logoMap;
 // Cleat marks: everywhere, in the lanes before the mats and after them, and how far those went.
 uniform vec4 careWorn;
 uniform vec4 careSwept[2];
-// Water all round and behind second base, and where the chalk of the first-base line begins.
+// Water all round and behind second base, and how far from home the chalk on the dirt begins.
 uniform vec3 careWater;
+// 1 for each box round the plate that is there: toward first, toward third, the catcher's.
+uniform vec3 careBoxes;
 #endif
 float gRough;
 float gBump;
@@ -176,6 +178,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float groove = sin(swept * 62.0 + near.b * 5.0) * clamp(1.0 - px * 14.0, 0.0, 1.0);
   #ifdef BULLPEN
   float marks = 1.0, damp = 0.0, chalkedFrom = 0.0;
+  vec3 careBoxes = vec3(1.0);
   #else
   float round_ = atan(-sweep.y, abs(sweep.x));
   float marks = marksAt(length(sweep), round_, sweep.x < 0.0 ? careSwept[1] : careSwept[0], ragged * 0.5);
@@ -219,16 +222,19 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   // Chalk, slightly broken up by the ground beneath it.
   float wa = pixel(a), wb = pixel(b), wx = pixel(p.x), wy = pixel(p.y);
   float outOfBox = step(1.45, home);
-  float lineA = band(b - 0.051, 0.051, wb) * step(chalkedFrom, a) * step(0.3, wall);
+  // Past the bases the lines are painted on the grass, and so are the coaches' boxes.
+  float laid = max(step(chalkedFrom, home), step(BP, max(a, b)));
+  float lineA = band(b - 0.051, 0.051, wb) * step(0.0, a) * step(0.3, wall);
   float lineB = band(a - 0.051, 0.051, wa) * step(0.0, b) * step(0.3, wall);
-  float chalk = max(lineA, lineB) * outOfBox;
+  float chalk = max(lineA, lineB) * outOfBox * laid;
   vec2 q = vec2(abs(p.x), p.y + ${f(8.5 * 0.0254)});
-  chalk = max(chalk, boxEdge(q, vec2(${f((8.5 + 6 + 24) * 0.0254)}, 0.0), vec2(${f(2 * FT)}, ${f(3 * FT)}), 0.051));
+  chalk = max(chalk, boxEdge(q, vec2(${f((8.5 + 6 + 24) * 0.0254)}, 0.0), vec2(${f(2 * FT)}, ${f(3 * FT)}), 0.051) * (p.x > 0.0 ? careBoxes.x : careBoxes.y));
   float catcher = band(abs(p.x) - ${f(21.5 * 0.0254)}, 0.04, wx) * step(0.75, p.y) * step(p.y, 2.5);
   catcher = max(catcher, band(p.y - 2.5, 0.04, wy) * step(abs(p.x), ${f(23 * 0.0254)}));
-  chalk = max(chalk, catcher);
-  float runLane = band(b + ${f(3 * FT)}, 0.045, wb) * step(BP * 0.5, a) * step(a, BP);
+  catcher *= careBoxes.z;
+  float runLane = band(b + ${f(3 * FT)}, 0.045, wb) * step(BP * 0.5, a) * step(a, BP) * laid;
   chalk = max(chalk, runLane);
+  chalk = max(chalk, catcher);
   vec2 c1 = vec2(a, -b); vec2 c3 = vec2(b, -a);
   vec2 coach = c1.y > c3.y ? c1 : c3;
   float w = max(wa, wb);
@@ -245,7 +251,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   chalk *= 1.0 - trodden * smoothstep(0.30, 0.62, near.b * 0.55 + thin * 0.45) * 0.95;
   float smear = trodden * smoothstep(0.52, 0.78, texture2D(detailMap, p * vec2(0.31, 0.62) + 0.4).b * 0.6 + near.g * 0.5);
   color = mix(color, vec3(0.50, 0.42, 0.36), smear * 0.42);
-  float dust = max(band(b - 0.05, 0.05, 0.16) * step(chalkedFrom, a), band(a - 0.05, 0.05, 0.16)) * step(0.3, wall) * step(-0.1, min(a, b)) * outOfBox;
+  float dust = max(band(b - 0.05, 0.05, 0.16), band(a - 0.05, 0.05, 0.16)) * laid * step(0.3, wall) * step(-0.1, min(a, b)) * outOfBox;
   color = mix(color, vec3(0.62, 0.58, 0.53), dust * 0.28 * thin);
   color = mix(color, vec3(0.80, 0.79, 0.76), clamp(chalk, 0.0, 0.94));
 

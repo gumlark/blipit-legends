@@ -71,6 +71,7 @@ const LOCOMOTION: ReadonlySet<MotionName> = new Set([
   "field_catch_run",
   "crew_pull",
   "crew_cart",
+  "crew_carry",
 ]);
 export const isLocomotion = (motion: MotionName): boolean => LOCOMOTION.has(motion);
 
