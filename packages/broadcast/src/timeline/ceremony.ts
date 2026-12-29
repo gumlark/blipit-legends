@@ -68,14 +68,16 @@ export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | n
     if (goesIn) goingIn.push(from);
     const was = goesIn || (inside && member.role !== "P") ? undefined : from;
     const away = stage && !was;
+    const crouched = member.role === "C" && !!was?.crouched;
     const actor = draft.add({
       ...member,
       // Seen on the way in already, under another role.
       playerId: goesIn ? null : member.playerId,
       at: from?.at ?? (away ? wayOut(member.team!, member.role)[0] : member.at),
       yaw: from?.yaw ?? member.yaw,
-      idle: "stand",
+      idle: crouched ? "catcher_crouch" : "stand",
     });
+    if (crouched) actor.play("catcher_rise", 0.2, "stand");
     // Still inside, and never all on one spot: only whoever has the ball has to be somewhere.
     if (away && member.role !== "P") actor.hide(NEVER);
   }
