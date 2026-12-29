@@ -1480,7 +1480,7 @@ development_status:
   23-1-play-it-yourself:
     status: backlog
     priority: P3
-    description: "LATER: after 18.7. Story 23.1"
+    description: "LATER: planned as Epic 27, done with 27.10. Story 23.1"
 
   23-2-more-manager-calls:
     status: in-progress
@@ -1849,3 +1849,76 @@ development_status:
   epic-26-retrospective:
     status: optional
     description: "Epic 26 retrospective"
+
+  epic-27:
+    status: backlog
+    description: "Play it yourself. Planned on 2026-12-29"
+
+  27-1-show-a-pitch-before-its-result-is-known:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.7. Story 27.1"
+
+  27-2-measure-real-thumbs-and-real-phones:
+    status: backlog
+    priority: P3
+    description: "LATER: Can start with the test page. Story 27.2"
+
+  27-3-hitters-notice-a-pitcher-who-repeats-himself:
+    status: backlog
+    priority: P3
+    description: "LATER: after 18.7. Story 27.3"
+
+  27-4-bat-yourself-with-one-tap:
+    status: backlog
+    priority: P3
+    description: "LATER: after 27.1, 27.2. The controls wait for the owner's choice. Story 27.4"
+
+  27-5-pause-leave-and-come-back-in-the-middle-of-an-at-bat:
+    status: backlog
+    priority: P3
+    description: "LATER: after 27.4. Story 27.5"
+
+  27-6-watch-manage-or-play-with-key-moments:
+    status: backlog
+    priority: P3
+    description: "LATER: after 25.1, 27.4, 27.5. Story 27.6"
+
+  27-7-new-players-try-it-then-batting-is-released:
+    status: backlog
+    priority: P3
+    description: "LATER: after 27.6. Story 27.7"
+
+  27-8-pitch-yourself-with-strike-or-ball:
+    status: backlog
+    priority: P3
+    description: "LATER: after 27.3, 27.7. The controls wait for the owner's choice. Story 27.8"
+
+  27-9-at-bats-played-by-hand-in-leagues-and-careers:
+    status: backlog
+    priority: P3
+    description: "LATER: after 27.7, and 27.8 before pitching counts. The owner decides first what counts. Story 27.9"
+
+  27-10-play-every-pitch-or-one-player:
+    status: backlog
+    priority: P3
+    description: "LATER: after 27.8. Story 27.10"
+
+  27-11-see-my-swing:
+    status: backlog
+    priority: P3
+    description: "LATER: after 27.7. Story 27.11"
+
+  27-12-pitch-and-bat-against-a-friend:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.7, 27.8. Story 27.12"
+
+  27-13-field-and-run-yourself:
+    status: backlog
+    priority: P3
+    description: "LATER: after 27.10. Story 27.13"
+
+  epic-27-retrospective:
+    status: optional
+    description: "Epic 27 retrospective"

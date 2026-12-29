@@ -2167,11 +2167,10 @@ Wishes and plans kept for later. Each needs its own requirements before work sta
 
 ### Story 23.1: Play it yourself
 
-Pitch, swing, field and run yourself.
+Pitch, swing, field and run yourself. Planned on 2026-12-29 as Epic 27, which replaces this story.
 
-- **Depends on:** 18.7
-- **Against another person:** After it works against the computer, over the connection of Epic 26.
-- **Done when:** Requirements written. The new engine already has a seat for a person.
+- **Done when:** The stories of Epic 27 are done.
+- **Depends on:** 27.10, for the part without fielding and running (27.13)
 
 ### Story 23.2: More manager calls
 
@@ -2671,7 +2670,7 @@ The owner on 2026-12-29 asked for "nfc or Bluetooth games against another person
 
 Today the app knows one managed team. `choices.ts` in `engineAdapter` sends the settings of one phone for both teams, and substitutions for either team are accepted from anywhere.
 
-- **Done when:** Both manager's seats can belong to people. Each phone can send only its own team's settings, orders and answers. The numbered list works on a simulated line that delays, repeats, drops and swaps messages, and both games stay the same after every pitch. Only the inviting phone declares a timeout. A player who is on both teams is handled. The first message carries the finished setup, never the ID of a team that the other phone doesn't have. Games against the computer play exactly as before.
+- **Done when:** Both manager's seats can belong to people. Each phone can send only its own team's settings, orders and answers. The numbered list works on a simulated line that delays, repeats, drops and swaps messages, and both games stay the same after every pitch. Only the inviting phone declares a timeout. A question can also say that it has none, because silence never counts as letting a pitch go by (27.12). A player who is on both teams is handled. The first message carries the finished setup, never the ID of a team that the other phone doesn't have. Games against the computer play exactly as before.
 - **Depends on:** 26.1
 
 ### Story 26.3: Calls that two managers make at once
@@ -2727,3 +2726,111 @@ Without it, the fielding manager mostly watches. In 100 three-inning games the c
 - **Decided on 2026-12-29:** For now these games don't count. This story is for the day the owner wants to change that, or wants friends in one league.
 - **Done when:** Written once that is decided. League games need a rule for who may manage which team, and for cheating: a changed copy of the game could look ahead. Only a server that decides the results (23.14) prevents that.
 - **Depends on:** 26.7
+
+## Epic 27: Play it yourself
+
+You bat and pitch in the big moments, and the computer plays the rest. The player's ratings still decide how well it goes. Your timing and your choices decide the rest. First against the computer, later against a friend on a second phone (Epic 26). Reviewed on 2026-12-29 in two party mode rounds with eight roles. 27.1, 27.2 and 27.4 to 27.7 together are the small first version: batting only.
+
+**Rules for every story here**
+
+- The engine decides every result, from the time of the tap and the ratings. No table where a good tap is a hit, no hidden help, and nothing that changes the odds because of the score.
+- A slower pitch is only shown slower. The tap is converted back to the engine's time.
+- While the ball is in the air, nothing on screen, in the sound or in the announcers' words gives away the pitch or where it will land.
+- Games that nobody plays by hand stay exactly the same, seed for seed.
+
+### Story 27.1: Show a pitch before its result is known
+
+Today the 3D picture is built from a finished, recorded play. Here the flight has to start while the engine still waits for the swing.
+
+- **Done when:** The picture shows the windup and the flight, the swing starts on the frame after the tap, and the recorded play takes over at contact without a visible jump, at the frame rate of a normal game. The tap means the moment the bat reaches the plate, which is what `at` means in the engine's answer. The data given to the picture has no field for the kind of pitch or its landing spot. Works at 1, 1.5, 2 and 2.5 times the real flight time, slowing the pitcher and batter along with the ball. A scripted answer stands in for a person.
+- **Depends on:** 18.7
+- **Owner:** 3D movement, with the engine
+
+### Story 27.2: Measure real thumbs and real phones
+
+The numbers so far come from a simulated person, with 24 games for each kind. A real person is also steadily late, because of the screen and the touch, and may be less exact when the pitch is slower.
+
+- **Done when:** At least ten people take 60 swings each on their own phone at two speeds, with the playable test page or 27.1. We know how late and how uneven they are, for a cheap Android phone and an iPhone among them. From that: the starting speed, and a ten-tap setup that cancels a phone's usual delay. Only timings are collected, with the person's yes.
+- **Depends on:** Nothing. It can start with the test page.
+- **Owner:** Engine
+
+### Story 27.3: Hitters notice a pitcher who repeats himself
+
+In 24 games of fastballs and other pitches always aimed down the middle, the computer's hitters batted .212 and scored 2.33 runs a game, less than against the computer's own pitchers (.262, 3.75). A person would find that by the third inning.
+
+- **Done when:** Hitters expect a pitch and a place from the last 10 to 15 pitches they saw, weighted by the count and fading with time. Good hitters notice sooner. A right guess gives better timing and aim, a wrong one worse. They only know pitches already thrown, never the choice being made. It works the same against the computer's pitchers, and the major league totals still hold. In 1,000 games each, neither always the middle, always one corner nor two pitches in turn does better than a sensible mix.
+- **Depends on:** 18.7
+- **Owner:** Engine
+- **Note:** It also makes games between two computers better, so it may move up.
+
+### Story 27.4: Bat yourself with one tap
+
+You tap as the ball reaches the plate, or let it go by. The hitter's ratings decide where the bat goes. You can guess fastball, breaking ball or changeup before the pitch: a right guess helps and a wrong one costs. A flick steers the hit.
+
+- **Screens:** Phone upright: picture on top, tap area and guesses below. Phone sideways and desktop: the picture fills the screen, controls at the edges. Keyboard: Space swings, arrow keys steer, 1 to 4 guess. The camera is low behind the batter, on the side that leaves the zone free, and mirrored for left-handed hitters. Controls fade while the ball flies. After a swing: one big word and one reason, such as "Early".
+- **For everybody:** left-handed controls, targets of at least 48 pixels, no meaning by color alone, a calm camera, a tap instead of every flick, and a choice without timing, where you say swing or take before the pitch and the hitter times it.
+- **Done when:** All of that works in an exhibition game behind a setting. Taps count from the time of the touch itself. Swiping never reloads or leaves the page. Fed the computer hitters' own timing, this path gives the same totals as today in 2,000 games. With timing errors of 10, 15, 20, 25 and 35 ms, 1,000 games each, results fall evenly, and good hitters beat poor ones at every step. Always guessing fastball isn't better than never guessing.
+- **Depends on:** 27.1, 27.2
+- **Owner:** Screens, with the engine
+
+### Story 27.5: Pause, leave and come back in the middle of an at-bat
+
+- **Done when:** The pitch is saved before it leaves the hand, so a reload brings back the same pitch and never a better one. After a pause, a call or a hidden tab, the pitch starts again from the windup. A second interruption in the same at-bat counts the pitch as let go by. "Let him hit" hands the at-bat to the computer at any time. A game played by hand can be saved, opened and replayed with the same result, in 500 games.
+- **Depends on:** 27.4
+- **Owner:** Leagues, stats and saves
+
+### Story 27.6: Watch, Manage or Play, with key moments
+
+One choice before the game. Play gives you Manager Mode plus the bat in the big moments. The rest plays by itself.
+
+- **Done when:** Six to ten at-bats in a normal game are yours, chosen by how much they can change the game, and not always the same inning. You can turn one down. Getting there takes about five seconds, and a tap skips it: score and runners, the batter with one line from the announcers, then your camera. The first pitch waits for your Ready. There is no cut from the windup to the result. At contact the broadcast takes over and keeps the picture until the play is dead. Announcers are silent from the windup to the result. Substitutions work as in Manager Mode.
+- **Depends on:** 25.1, 27.4, 27.5
+- **Owner:** Screens, with cameras and announcers
+
+### Story 27.7: New players try it, then batting is released
+
+- **Done when:** A few practice pitches come before the first real one, with "You can let it go by" said once. Five people who don't know the game play a whole game with key moments without help. They can say why they missed. The help explains it. The question that counts: do they want another at-bat?
+- **Depends on:** 27.6
+- **Owner:** Screens
+
+### Story 27.8: Pitch yourself with Strike or ball
+
+You pick the pitch, then strike or ball, then a direction. The pitcher's control decides how close it gets. Keyboard: 1 to 5 pick the pitch, B switches strike and ball, arrow keys aim, Space throws.
+
+- **Done when:** It works in the three layouts, with the center field camera. Only the pitches that this pitcher throws are offered. The last pitches to this hitter are shown. A tired pitcher is easy to see. Key moments include innings on the mound. The computer's hitters never learn from a button, only from pitches already thrown. In 1,000 games each, no single habit beats a sensible mix.
+- **Depends on:** 27.3, 27.7
+- **Owner:** Screens, with the engine
+
+### Story 27.9: At-bats played by hand in leagues and careers
+
+- **The owner decides first:** what counts. Recommended: wins and stats count in the season, so that box scores add up. At-bats played by hand are marked with their speed, and records and leader lists leave them out unless you ask for them.
+- **Done when:** League games offer Play. The marks survive a backup and an older save still opens. In 200 seasons with an average thumb, playing adds no more than about five wins over managing the same team in 162 games, or the key moments are reduced.
+- **Depends on:** 27.7, and 27.8 before pitching counts
+- **Owner:** Leagues, stats and saves
+
+### Story 27.10: Play every pitch, or one player
+
+- **Done when:** Besides key moments you can choose the whole game, only batting, only pitching, or every at-bat of one player. The choice is remembered. A whole game has a quick way from one pitch to the next.
+- **Depends on:** 27.8
+- **Owner:** Screens
+
+### Story 27.11: See my swing
+
+- **Done when:** After an at-bat you can see bat and ball at the moment you tapped, through the batter's eyes. Only homers, big strikeouts and close plays offer it by themselves, once, for about four seconds, and it can be skipped.
+- **Depends on:** 27.7
+- **Owner:** Cameras
+
+### Story 27.12: Pitch and bat against a friend
+
+- **How delay is kept out:** The pitcher's choice travels during the windup. The batter's phone starts the flight on its own clock and sends back the time of the swing, so a slow connection can't make anybody miss. The pitcher's phone shows the pitch slightly later. If an answer is late, that phone holds before the plate and never guesses a result.
+- **Done when:** Two phones play three innings with 20, 100 and 300 ms of added delay, with spikes and lost messages, and both games stay the same after every pitch. Letting a pitch go by is a message of its own. Silence pauses the game and never becomes a take. The hitter's guess is locked before the pitch is sent. Both see pitches at the same speed, the slower of the two choices. Lineups open at the same moment. The help says plainly that a changed copy of the game could cheat, so there are no rankings.
+- **Depends on:** 26.7, 27.8
+- **Owner:** Two-phone play, with the engine
+
+### Story 27.13: Field and run yourself
+
+The engine already has orders for both. Every game with this either slows down or hands most of it to the computer, so it waits until people ask for it.
+
+- **Done when:** Requirements written, with what players of 27.10 asked for.
+- **Depends on:** 27.10
+- **Owner:** Engine

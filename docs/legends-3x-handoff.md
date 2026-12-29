@@ -1,6 +1,6 @@
 # Legends 3.x handoff for Claude
 
-Updated 2026-12-29, 9:56 AM Eastern (14:56 UTC). Start here. Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production 3.4.1 is live since 13:38 UTC (`c5f8d69a6`): 3.4.0 plus the fix for backups that fail, and builds that keep older 3D files. #665 brought it back to master. Staging also has #645, #649 and #650, and since 12:05 UTC the first five batches: #652, #653, #656, #658 and #659, then the sixth (#661) and Jim's new takes (#646), the seventh (#669) and 34 more takes of Jim (#664). The owner allowed merging every reviewed batch of that night. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
+Updated 2026-12-29, 10:06 AM Eastern (15:06 UTC). Start here. Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production 3.4.1 is live since 13:38 UTC (`c5f8d69a6`): 3.4.0 plus the fix for backups that fail, and builds that keep older 3D files. #665 brought it back to master. Staging also has #645, #649 and #650, and since 12:05 UTC the first five batches: #652, #653, #656, #658 and #659, then the sixth (#661) and Jim's new takes (#646), the seventh (#669) and 34 more takes of Jim (#664). The owner allowed merging every reviewed batch of that night. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
 
 **[BMAD review map](../_bmad-output/planning-artifacts/3x-review.md) · [Story acceptance criteria](../_bmad-output/planning-artifacts/epics.md#epic-25-a-first-game-and-a-season-players-can-trust) · [Sprint status](../_bmad-output/implementation-artifacts/sprint-status.yaml) · [Source checkpoints](../_bmad-output/planning-artifacts/league-and-staging-qa.md#source-checkpoints-and-reproduction-protocol)**
 
@@ -38,7 +38,7 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then hair that looks finer and moves (13.38), then new hair and beards once for every player on a device and for the demo teams (21.26, for the next version), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 
-**Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7.
+**Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7. And batting and pitching yourself in the big moments, first against the computer (Epic 27, which replaces 23.1); 27.2, measuring real thumbs on real phones, can start any time.
 
 **Alongside:** the WebGPU trial (story 15.13). The owner chose "Three.js only, then test" on 2026-12-29: [#633](https://github.com/gumlark/blipit-legends/pull/633) goes on, on top of [#630](https://github.com/gumlark/blipit-legends/pull/630). Kiss3d ([#635](https://github.com/gumlark/blipit-legends/pull/635)) is closed without merging, and its branch stays. The review fixes come first, then the trial against today's picture on a good computer. Phones keep today's renderer. Jim's recordings still come first on the graphics card. No previews, labels or merges until the trial passes.
 
@@ -49,6 +49,7 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 ### Waiting for the owner
 
 - Closing [#609](https://github.com/gumlark/blipit-legends/pull/609), whose design story 23.2 keeps.
+- Which controls to bat and pitch with, on the playable test page (27.4 and 27.8).
 - Who is the first-time player for 25.4.
 - 14.30, voices on the device only, proposed by the studio.
 - Listening to Jim's finished takes. The recording thread can't hear them.
