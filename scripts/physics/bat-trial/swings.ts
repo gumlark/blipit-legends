@@ -1,7 +1,7 @@
 /** Swings from simulated games, as the engine asked about them, so that a trial isn't about a few picked ones. */
-import type { BatPhysics, Vector } from "@blipit/engine";
 import { SeasonTally, testSetup } from "@blipit/engine/testing";
 
+import type { BatPhysics, Vector } from "../../../packages/engine/src/physics/batPhysics";
 import { add, BAT, dot, RADIUS, rebound, scale } from "../../../packages/engine/src/physics/impact";
 import { loadGamePhysics } from "../../../src/features/gameplay/engineAdapter/physics";
 

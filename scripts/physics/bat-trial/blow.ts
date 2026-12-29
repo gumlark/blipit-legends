@@ -2,9 +2,9 @@
  * Bat on ball in a Rapier world. Rapier finds the touch and works out the blow: recoil of the bat,
  * bounce, friction and spin. We only say what a bat is made of, and how the hands swing it.
  */
-import type { Vector } from "@blipit/engine";
 import R from "@dimforge/rapier3d-compat";
 
+import type { Vector } from "../../../packages/engine/src/physics/batPhysics";
 import {
   add,
   BALL_MASS,
