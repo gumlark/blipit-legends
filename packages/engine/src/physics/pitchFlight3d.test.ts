@@ -406,7 +406,7 @@ it("shows a pitcher's arm as high as he lets go of the ball", () => {
   const ids = Array.from({ length: 500 }, (_, i) => `arm-${i}`);
   const slots = ids.map(armSlot);
   ids.forEach((id, i) =>
-    expect(pitchStyle(id, i % 2 ? "slider" : "fastball").height).toBeCloseTo(1.058 * slots[i], 9),
+    expect(pitchStyle(id, i % 2 ? "slider" : "fastball").height).toBeCloseTo(1.058 * slots[i]!, 9),
   );
   expect(Math.min(...slots)).toBeLessThan(-0.9);
   expect(Math.max(...slots)).toBeGreaterThan(0.9);
