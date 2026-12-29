@@ -116,7 +116,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
 - **Career Stats** — a dedicated stats page tracking every team's win/loss record, run differential, batting leaders (HR, AVG, RBI), and pitching leaders (ERA, SV, K) across all completed games. Drill into any player for a full career batting and pitching breakdown.
 - **RxDB persistence** — game saves and events, custom teams, career stats and league seasons are stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
-- **Save management** — a dedicated saves page for managing game slots and loading previous games. Saves stay in the browser; they can't be exported to or imported from files.
+- **Save management** — a dedicated saves page for managing game slots and loading previous games. Saves stay in the browser. **Back up or restore progress** copies everything to one `.blipit` file and back; single games and teams can't be exported.
 - **Volume controls** — independent sliders and mute buttons for voice announcements and alert chimes.
 
 ### 3D Broadcast
