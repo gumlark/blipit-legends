@@ -241,7 +241,10 @@ export const useNewGameKeeper = (
         }
         if (!opened.ok) {
           // The game on screen was this one, and nothing stores it any more.
-          if (gameRef.current && !keeperRef.current) setNotSaved("failed");
+          const onScreen = gameRef.current?.view.gameInstanceId;
+          // Unless another tab has it, which is what the page says then.
+          if (onScreen && !keeperRef.current && takenRef.current !== onScreen)
+            setNotSaved("failed");
           return opened;
         }
         // Yet another tab asked for it while it was opening, and has it by now.

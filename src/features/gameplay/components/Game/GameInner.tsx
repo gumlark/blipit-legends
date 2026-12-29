@@ -153,6 +153,7 @@ const focusGame = (main: HTMLElement | null) => {
   main.tabIndex = -1;
   main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
   focusIfLost(main);
+  if (document.activeElement !== main) main.removeAttribute("tabindex");
 };
 
 type OpenFailure = NotOpened | "unreadable" | "other";

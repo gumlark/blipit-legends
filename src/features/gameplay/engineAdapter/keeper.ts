@@ -135,7 +135,7 @@ const makeKeeper = ({
       // Half innings may be left that were refused before. They get one more try, and none later.
       await letGo(async () => {
         await saver.stop();
-        await saver.drop();
+        void saver.drop();
       });
       return true;
     });
@@ -270,8 +270,10 @@ const open = async (
     choices.unshift({ game: left.game, app });
   }
   let found: ReturnType<typeof read> = "damaged";
+  let isFromNote = false;
   for (const choice of choices) {
     found = read(choice);
+    isFromNote = choice.game === left?.game;
     if (typeof found !== "string") break;
   }
   if (typeof found === "string") return { ok: false, why: found };
@@ -301,6 +303,8 @@ const open = async (
     turn: record?.body.turn,
     begin,
   });
+  // Until it shows, only this tab's note has it, and another tab may ask for the game before that.
+  if (isFromNote) keeper.keep(game, labels);
   return { ok: true, game, labels, keeper, settled: true };
 };
 
