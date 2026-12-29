@@ -137,6 +137,9 @@ describe("from one pitch to the next", () => {
     for (let t = begins; t < takes; t += FRAME) {
       const moved = farthest(bodyAt(catcher, t), bodyAt(catcher, t + FRAME));
       expect(moved / FRAME, (t - begins).toFixed(2)).toBeLessThan(25);
+      // Only his arm is quick.
+      const [hips, then] = [t, t + FRAME].map((at) => bodyAt(catcher, at).find(([joint]) => joint === "pelvis")![1]); // prettier-ignore
+      expect(apart(hips!, then!) / FRAME, (t - begins).toFixed(2)).toBeLessThan(3);
     }
   });
 

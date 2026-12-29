@@ -52,7 +52,8 @@ const oneThrow = (track: ActorTrack, t0: number) => {
   const steps = ahead * track.physique.height;
   const back = { ...PARAMS, slide: { x: 0, z: -ahead, yaw: 0, seconds: STEPS_BACK } };
   const t1 = t0 + THROW.duration;
-  const t2 = t1 + getMotionInfo("field_shuffle", back).duration;
+  // Until the next throw, or he would be somewhere else for the moment in between.
+  const t2 = t0 + EVERY;
   const on: GroundPoint = [at[0] + Math.sin(yaw) * steps, at[1] + Math.cos(yaw) * steps];
   const segments: ActorSegment[] = [
     { t0, t1, motion: "field_toss", offset: 0, params: PARAMS },

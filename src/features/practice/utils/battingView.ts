@@ -27,8 +27,8 @@ export const refillView = (shape: number, arm: "L" | "R"): CameraView => {
   const isTall = shape < 0.8;
   return {
     at: [side * 5.1, 2.3, isTall ? 5 : 3.2],
-    to: [side * 3.1, 1.35, -5],
-    fov: isTall ? 50 : 40,
+    to: [side * 3.1, isTall ? 1.35 : 1, -5],
+    fov: isTall ? 50 : 45,
     shift: 0,
   };
 };
