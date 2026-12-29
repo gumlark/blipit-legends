@@ -28,7 +28,7 @@ const GEAR_SHOTS: Record<GearInView, UniformShot> = {
 };
 
 const shotOf = (tab: PlayerTab, gear: GearInView | undefined): UniformShot => {
-  if (tab === "face") return "face";
+  if (tab === "face" || tab === "hair") return "face";
   if (tab === "body") return "whole";
   if (tab === "gear") return gear ? GEAR_SHOTS[gear] : "whole";
   return "waist";

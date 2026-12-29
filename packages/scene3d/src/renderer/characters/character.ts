@@ -30,6 +30,11 @@ import {
 import { createDecals, decalInks } from "./decals";
 import { EasedHold } from "./easedHold";
 import { EXPRESSIONS, LivingFace } from "./expression";
+import { growHair, layOf } from "./features/hair";
+import { hairMaterial } from "./features/hairMaterial";
+import type { PaintedFaces } from "./features/paintedFaces";
+import { reshapeHead } from "./features/reshape";
+import { withoutHair } from "./features/skull";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
 import type { Identity } from "./identity";
@@ -66,6 +71,8 @@ const UP = new Vector3(0, 1, 0);
 /** Between the eyes, from the head joint. */
 const EYES = new Vector3(0, 1.7, 0.103).sub(new Vector3(...skeletonRest.bones.head.position));
 
+const CLEAN = [0, 0, 0] as const;
+
 /** Both hands on the handle are closer together than this. */
 const TWO_HANDED = 0.24;
 
@@ -96,7 +103,12 @@ export const chooseLevel = (
 
 export const createCharacter = (
   assets: CharacterAssets,
-  { spec, identity, team }: { spec: CharacterSpec; identity: Identity; team: TeamMark | null },
+  {
+    spec,
+    identity,
+    team,
+    painted,
+  }: { spec: CharacterSpec; identity: Identity; team: TeamMark | null; painted: PaintedFaces },
   quality: QualityLevel,
 ): Character => {
   const outfit = createOutfit(spec, identity);
@@ -109,7 +121,20 @@ export const createCharacter = (
   const soiled = { amount: dirt, seed: trait(spec.id, "dirt") };
   const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
   const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks, team);
-  const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
+  const maps = painted.wear(face, identity);
+  // A chosen beard is on the painted face already.
+  const beard = identity.features?.beard ? CLEAN : identity.beard;
+  const skin = createSkinMaterial({
+    textures: assets.textures,
+    face: maps,
+    identity: { ...identity, beard },
+    hat: spec.head,
+  });
+  const { features } = identity;
+  const headAt = (level: Level) => {
+    const head = reshapeHead(face.heads, level, features);
+    return features?.hair ? withoutHair(head) : head;
+  };
 
   const object = new Group();
   object.name = `character-${spec.id}`;
@@ -139,13 +164,20 @@ export const createCharacter = (
     if (known) return known;
     const shared = assets.levels.get(level);
     if (!shared) return [];
-    const parts = new Map([...shared, ["head", withoutShoulders(face.heads.get(level)!, shared.get("collar"))]]); // prettier-ignore
+    const parts = new Map([...shared, ["head", withoutShoulders(headAt(level), shared.get("collar"))]]); // prettier-ignore
     const lining = liningOf(parts, outfit.kit, identity.shapes);
     const hat = lining && { lining, gap: HAT_GAP[level], helmet: spec.head === "helmet" };
     const meshes = [
       wear(assemble(parts, outfit.kit, outfit, identity.shapes, true), kit),
       wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat, EXPRESSIONS), skin),
     ];
+    const hair = features && growHair({ skin: meshes[1].geometry, features, hairColor: identity.hair, level, hat }); // prettier-ignore
+    if (hair) {
+      const mesh = wear(hair, hairMaterial(layOf(features)));
+      // Its layers would only cast stripes on each other.
+      mesh.castShadow = false;
+      meshes.push(mesh);
+    }
     levels.set(level, meshes);
     return meshes;
   };
@@ -245,7 +277,8 @@ export const createCharacter = (
       bounds.center.fromArray(pose.pelvisPosition);
     },
     setFace: (cue) => {
-      const influences = current && levels.get(current)?.[1]?.morphTargetInfluences;
+      const [, skinned, haired] = (current && levels.get(current)) || [];
+      const influences = skinned?.morphTargetInfluences;
       if (!influences?.length) return;
       let gaze: [yaw: number, pitch: number] | null = null;
       if (cue.lookAt) {
@@ -256,9 +289,11 @@ export const createCharacter = (
       }
       living.update(cue, gaze);
       if (cue.habit?.act && !mouth)
-        mouth = new MouthProps(spec.id, object, head, lipsOf(face.heads.get("near")!));
+        mouth = new MouthProps(spec.id, object, head, lipsOf(headAt("near")));
       mouth?.update(cue);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
+      // A beard goes along with the jaw.
+      haired?.morphTargetInfluences?.splice(0, influences.length, ...influences);
     },
     setBat: (direction, held, carry) => {
       if (!direction) {
@@ -324,6 +359,7 @@ export const createCharacter = (
       mouth?.dispose();
       kit.dispose();
       skin.dispose();
+      maps.release();
       decals?.dispose();
       rig.dispose();
     },

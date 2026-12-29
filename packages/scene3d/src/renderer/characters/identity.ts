@@ -4,6 +4,7 @@ import { Color } from "three";
 import type { Physique } from "../../motion/physique";
 import type { CharacterSpec } from "../types";
 import { Casting, type Look } from "./casting";
+import { ownHair } from "./ownHair";
 import people from "./people.json";
 
 /** How one person looks. The same all game: it is saved, or comes from their id, body and team. */
@@ -46,15 +47,16 @@ export const createIdentity = (
 ): Identity => {
   const { id, kind, physique = AVERAGE } = spec;
   const { height, ...shapes } = physique;
-  const { face, tint, beard, kit = drawKit(id) } = look;
+  const { face, tint, beard, features, kit = drawKit(id) } = look;
   return {
     scale: height,
     shapes,
     face,
     tint,
     beard,
+    features,
     skin: toneOf(face, tint),
-    hair: hairOf(face),
+    hair: features ? new Color(...ownHair(face)).multiplyScalar(0.8).getHex() : hairOf(face),
     highSocks: kind === "player" && kit.highSocks,
     sleeves: kind === "player" && kit.longSleeves ? "both" : "bare",
     battingGloves: kit.battingGloves,

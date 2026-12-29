@@ -65,7 +65,15 @@ Height, build and softness determine a player's appearance in the preview and br
 weight does not change the visual shape.
 
 Selected facial hair is layered over every face, including those photographed with facial hair.
-The photo's own facial hair cannot be shaved away by these settings.
+
+### Chosen hair, beards and features
+
+`look.features` holds what somebody chose to change (names and rules: `packages/league/src/teams/features.ts`). Without it, a player is drawn exactly as before. `renderer/characters/features/` does the rest, with no extra download:
+
+- `facePaint.ts` paints a copy of the photograph: it shaves the old beard or hair by filling in the skin around it, and draws stubble, roots, brows and eyes. `faceZones.ts` says where everything is. All faces share one layout, so a new face picture must keep it. `paintedFaces.ts` shares the copies and throws them away. Only choices that need paint make one.
+- `reshape.ts` moves the skin for the sizes of eyes, nose, mouth and jaw, from landmarks on each head.
+- `skull.ts` presses hair that is modelled on a head down to the skull. `skull.json` is that skull, measured once.
+- `hair.ts` grows what stands off the skin: layers for beards and short hair, sheets, ropes and a tail for long hair. It tucks under whatever hat is worn, follows the expressions of the face, and has far fewer corners at a distance. `hairMaterial.ts` cuts single hairs out in the shader instead of with `alphaTest`, because of `movesByItself`.
 
 ## Where the models come from
 
