@@ -73,6 +73,7 @@ export function FieldActions({ scoreInPanel }: { scoreInPanel: boolean }) {
         fullscreen={{ active: screen.active, onToggle: screen.toggle }}
         panelOpen={false}
         floating={null}
+        onField
       />
       {screen.active && !scoreInPanel && <FieldScore />}
     </Tools>
