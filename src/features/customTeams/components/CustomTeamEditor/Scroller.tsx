@@ -17,7 +17,7 @@ export const Scroller: React.FunctionComponent<React.ComponentProps<typeof Scrol
   const isDesktop = useMediaQuery(mq.desktop);
   return (
     <ScrollArea {...rest}>
-      {children}
+      <div>{children}</div>
       {!isDesktop && <PageFooter newTab />}
     </ScrollArea>
   );

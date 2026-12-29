@@ -39,12 +39,17 @@ test("every page ends with the footer, at the bottom of the window when the page
             // The page may scroll as a whole or inside itself: go to the end of either.
             for (let at: Element | null = element; at; at = at.parentElement)
               at.scrollTop = at.scrollHeight;
-            return Math.round(window.innerHeight - element.getBoundingClientRect().bottom);
+            const end = element.getBoundingClientRect().bottom;
+            // The steps of a team or a league can keep their buttons below all that scrolls.
+            const next = [...document.querySelectorAll("main button, section button")]
+              .filter((button) => /^Next/.test(button.textContent ?? ""))
+              .map((button) => button.getBoundingClientRect().top)
+              .find((top) => top >= end);
+            return Math.round((next ?? window.innerHeight) - end);
           }),
         { message: path },
       )
-      // On a phone the steps of a team or a league keep their buttons below all that scrolls.
-      .toBeLessThanOrEqual(path.endsWith("s/new") ? 100 : 40);
+      .toBeLessThanOrEqual(40);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       path,

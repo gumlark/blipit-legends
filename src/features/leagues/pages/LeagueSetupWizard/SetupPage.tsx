@@ -3,6 +3,7 @@ import * as React from "react";
 import { WizardPage } from "@gumlark/blipit-components/game/Wizard/Page";
 import PageFooter from "@shared/components/SiteFooter";
 import { useMediaQuery } from "@shared/hooks/useMediaQuery";
+import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
 /** Tall enough for the steps, their buttons and the site's footer at once. */
@@ -12,6 +13,12 @@ const column = css`
   display: flex;
   flex-direction: column;
   height: ${({ theme }) => theme.sizes.page};
+
+  /* Sixteen teams need a phone's whole first screen, so there the page scrolls on to the footer. */
+  ${mq.mobile} {
+    height: auto;
+    min-height: ${({ theme }) => theme.sizes.page};
+  }
 
   > section {
     flex: 0 1 auto;
@@ -23,6 +30,14 @@ const column = css`
 
     > div {
       min-height: 0;
+    }
+
+    ${mq.mobile} {
+      flex: none;
+      max-height: ${({ theme }) => theme.sizes.page};
+      padding-bottom: calc(
+        ${({ theme }) => theme.spacing.xs} + ${({ theme }) => theme.sizes.bottomRoom}
+      );
     }
   }
   > :last-child:not(section) {

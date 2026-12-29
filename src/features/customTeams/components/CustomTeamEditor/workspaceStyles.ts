@@ -142,8 +142,16 @@ export const ScrollArea = styled.div.attrs({ onFocus: showWhole })`
   overscroll-behavior: contain;
   /* What gets focus comes fully into view, with its outline. */
   scroll-padding: ${({ theme }) => theme.spacing.lg} 0;
+  /* On a short screen the footer still goes to the bottom. */
+  display: flex;
+  flex-direction: column;
+
+  > :first-child {
+    flex: none;
+  }
 
   ${mq.desktop} {
+    display: block;
     padding: 0;
     overflow: visible;
   }
