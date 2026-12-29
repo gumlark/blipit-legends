@@ -73,7 +73,9 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   shirtNumbers.current = options.shirtNumbers;
   const playerLooks = React.useRef(options.playerLooks);
   playerLooks.current = options.playerLooks;
-  const { quality } = settings;
+  const { quality, renderScale } = settings;
+  const scale = React.useRef(renderScale);
+  scale.current = renderScale;
   const pictured = settings.watching !== "radio";
   const [fallback, setFallback] = React.useState(false);
   const preview = import.meta.env.DEV && import.meta.env.VITE_KISS3D_LIVE === "1";
@@ -138,6 +140,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         experimental: preview && !fallback ? { report, recover } : undefined,
         quality: quality === "auto" ? autoQuality() : quality,
         adaptive: quality === "auto",
+        renderScale: scale.current,
         timeOfDay,
         looks,
         identity,
@@ -191,6 +194,20 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);
   }, [status, reducedMotion]);
+
+  React.useEffect(() => {
+    if (status.phase !== "ready") return;
+    const { scene } = status;
+    let display: MediaQueryList | undefined;
+    const refresh = () => {
+      scene.setResolution(renderScale);
+      display?.removeEventListener("change", refresh);
+      display = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      display?.addEventListener("change", refresh);
+    };
+    refresh();
+    return () => display?.removeEventListener("change", refresh);
+  }, [status, renderScale]);
 
   return status;
 };

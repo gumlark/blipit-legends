@@ -18,6 +18,7 @@ import { TV_SHOWS } from "../../booth/writer/phrases/promos";
 import type { ClipView } from "../../director/Director";
 import { buildPlayScript } from "../../timeline/buildScript";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
+import { scorebugView } from "../scorebugView";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastOverlay from ".";
 
@@ -144,6 +145,110 @@ it("has no way to change the time of day during a game", () => {
 });
 
 describe("scorebug", () => {
+  it("previews caption size and changes motion independently in Radio", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const };
+    const { props, update } = setup({}, { settings, picture: null });
+    press("Broadcast settings");
+    const size = screen.getByRole("combobox", { name: "Caption size" });
+    const motion = screen.getByRole("combobox", { name: "Motion" });
+    expect(size).toHaveValue("standard");
+    expect(motion).toHaveValue("device");
+    size.focus();
+    fireEvent.change(size, { target: { value: "larger" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ captionSize: "larger" });
+    update({}, { settings: { ...settings, captionSize: "larger" } });
+    expect(size).toHaveFocus();
+    expect(screen.getByText(/Two outs\. Runner on second\./)).toHaveStyle({
+      fontSize: theme.fontSizes.dialogTitle,
+    });
+    fireEvent.change(motion, { target: { value: "reduce" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ motion: "reduce" });
+    expect(screen.queryByLabelText("Graphics quality")).toBeNull();
+  });
+
+  it.each(["tv", "radio"] as const)("rechecks a held %s call when the font changes", (watching) => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching };
+    const field = watching === "radio" ? <button>Field key</button> : null;
+    const { update } = setup(
+      {},
+      {
+        settings,
+        field,
+        caption: { speaker: "color", text: "Two away.", energy: "engaged", priority: 8 },
+      },
+    );
+    const call = screen.getByTestId(field ? "classic-caption" : "broadcast-caption");
+    expect(call).toHaveStyle({ fontSize: theme.fontSizes.display });
+    expect(call).not.toHaveAttribute("tabindex");
+    Object.defineProperty(call, "scrollHeight", { configurable: true, value: 100 });
+    update({}, { settings: { ...settings, captionSize: "larger" } });
+    expect(call).toHaveStyle({ fontSize: theme.fontSizes.dialogTitle });
+    expect(call).toHaveAttribute("tabindex", "0");
+    Object.defineProperty(call, "scrollHeight", { value: 0 });
+    update({}, { settings });
+    expect(call).not.toHaveAttribute("tabindex");
+  });
+
+  it("keeps the field and caption space mounted across booth changes, silence and captions off", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
+    const { update } = setup({}, { settings, picture: null, field: <button>Field key</button> });
+    const space = screen.getByTestId("field-caption-space");
+    const key = screen.getByText("Field key");
+    const caption = {
+      speaker: "color",
+      text: "Two away.",
+      energy: "engaged",
+      priority: 8,
+    } as const;
+    for (const speaker of ["color", "play_by_play"] as const) {
+      update({}, { caption: { ...caption, speaker } });
+      expect(within(space).getByTestId("classic-caption")).toHaveTextContent("Two away.");
+      expect(screen.getByText("Field key")).toBe(key);
+    }
+    update({}, { caption: null });
+    expect(space).toBeEmptyDOMElement();
+    update({}, { caption, settings: { ...settings, captions: false } });
+    expect(screen.getByTestId("field-caption-space")).toBe(space);
+    expect(space).toBeEmptyDOMElement();
+    update({}, { field: null });
+    expect(screen.queryByTestId("field-caption-space")).toBeNull();
+  });
+
+  it("lets Escape close the field's runner list and return to the bases", () => {
+    setup({ baseLayout: [1, 1, 1] }, { field: <button>Field key</button> });
+    const button = screen.getByRole("button", { name: "Show runner names" });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const names = screen.getByTestId("bug-runners");
+    expect(within(names).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.keyDown(names, { key: "Escape" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+  });
+
+  it("keeps expanded runners through a decision and restores focus after More", () => {
+    setup(
+      { baseLayout: [0, 1, 0], pendingDecision: { kind: "bunt" } },
+      { field: <button>Field key</button> },
+    );
+    const bases = screen.getByRole("button", { name: "Show runner names" });
+    fireEvent.click(bases);
+    const names = screen.getByTestId("bug-runners");
+    const more = screen.getByRole("button", { name: "More" });
+    more.focus();
+    fireEvent.click(more);
+    const close = screen.getByRole("button", { name: "Close more" });
+    expect(close).toHaveFocus();
+    expect(names).toBeVisible();
+    fireEvent.keyDown(close, { key: "Escape" });
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("group", { name: "Manager decision" })).toBeVisible();
+    expect(bases).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(names, { key: "Escape" });
+    expect(bases).toHaveFocus();
+    expect(bases).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("shares the bug, captions and transport with the field and offers replay only with a picture", () => {
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
     const { props, update } = setup(
@@ -254,6 +359,57 @@ describe("graphics", () => {
     act(() => vi.advanceTimersByTime(6100));
     expect(graphicKind()).toBeNull();
   });
+
+  it.each(["live", "pause", "replay"] as const)(
+    "changes the phone matchup and pitch count with the third-out scoreboard (%s)",
+    (mode) => {
+      // Both starters normally have the same name in these fixtures.
+      const [away, home] = ender.before.rosterPitchers;
+      const playerOverrides: State["playerOverrides"] = [
+        { [away[0]]: { nickname: "Away Starter" } },
+        { [home[0]]: { nickname: "Home Starter" } },
+      ];
+      const before = { ...ender.before, playerOverrides };
+      const after = { ...ender.after, playerOverrides };
+      const matchupDock = document.createElement("div");
+      const field = mode === "pause";
+      const { props, update } = setup(after, {
+        matchupDock,
+        revealed: { ...ender, before, after },
+        ...(field && {
+          settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio", pacing: "fast" } as const,
+          field: <button>Field key</button>,
+          picture: null,
+        }),
+      });
+      const check = (lineup: State, outs: number) => {
+        const { batter, pitcher, half } = scorebugView(lineup);
+        const pitches = after.pitcherPitchCount[half === 0 ? 1 : 0];
+        const names = Array.from(
+          matchupDock.querySelectorAll("strong"),
+          (name) => name.textContent,
+        );
+        expect(screen.getByTestId("bug-outs")).toHaveAttribute("data-outs", String(outs));
+        expect(screen.getByTestId("bug-pitch-count").textContent).toBe(String(pitches));
+        expect(screen.getByTestId("broadcast-scorebug")).toHaveTextContent(`${batter} batting.`);
+        expect(screen.getByTestId("broadcast-scorebug")).toHaveTextContent(`${pitcher} pitching,`);
+        expect(names).toEqual([batter, pitcher]);
+        expect(matchupDock).toHaveTextContent(`${pitches} ${pitches === 1 ? "pitch" : "pitches"}`);
+      };
+      check(before, 3);
+      if (mode !== "live") {
+        update(after, {
+          playback: { ...props.playback, paused: mode === "pause" },
+          autoReplay: mode === "replay",
+        });
+        act(() => vi.advanceTimersByTime(60_000));
+        check(before, 3);
+        update(after);
+      }
+      act(() => vi.advanceTimersByTime(7100));
+      check(after, 0);
+    },
+  );
 
   it("does not introduce the next hitter until the last one has reached first", () => {
     const walk = events.find(
@@ -637,6 +793,72 @@ describe("controls", () => {
     press("Unmute music");
     expect(music).toHaveBeenCalledOnce();
     expect(props.onSettingsChange).not.toHaveBeenCalled();
+  });
+
+  it("places 3D resolution after graphics quality and describes it without repeated announcements", () => {
+    const { props } = setup();
+    const preset = { width: 800, height: 450 };
+    props.picture!.size = () => ({
+      ...preset,
+      preset,
+      ceiling: preset,
+      reduced: false,
+      limit: null,
+    });
+    press("Broadcast settings");
+    const panel = within(screen.getByTestId("broadcast-settings"));
+    const quality = panel.getByRole("combobox", { name: "Graphics quality" });
+    const resolution = panel.getByRole("combobox", { name: "3D resolution" });
+    expect(
+      quality.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(quality).toHaveAccessibleDescription(/shadows.*Automatic picks a preset/);
+    expect(resolution).toHaveValue("100");
+    expect(resolution).toHaveAccessibleDescription(/100%.*selected quality.*native resolution/);
+    expect(resolution).toHaveAccessibleDescription(/selected quality.*Text stays sharp/);
+    const size = panel.getByTestId("broadcast-picture-size");
+    expect(size).toHaveTextContent("800 × 450");
+    expect(size.closest('[aria-live], [role="status"]')).toBeNull();
+    fireEvent.change(resolution, { target: { value: "75" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ renderScale: 75 });
+    fireEvent.change(quality, { target: { value: "ultra" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ quality: "ultra" });
+  });
+
+  it("refreshes the cause of a size limit at the same dimensions without moving focus", () => {
+    const { props } = setup();
+    const preset = { width: 1000, height: 500 };
+    const actual = { width: 800, height: 400 };
+    const size = vi.fn<NonNullable<typeof props.picture>["size"]>(() => ({
+      ...actual,
+      preset,
+      ceiling: preset,
+      reduced: true,
+      limit: null,
+    }));
+    props.picture!.size = size;
+    expect(size).not.toHaveBeenCalled();
+    press("Broadcast settings");
+    const readout = screen.getByTestId("broadcast-picture-size");
+    const control = screen.getByRole("combobox", { name: "3D resolution" });
+    control.focus();
+    expect(readout).toHaveTextContent("Automatic lowered resolution from 1000 × 500");
+    size.mockReturnValue({ ...actual, preset, ceiling: preset, reduced: false, limit: "device" });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(readout).toHaveTextContent("Drawing 800 × 400 pixels.");
+    expect(readout).toHaveTextContent("device limits");
+    expect(readout).toHaveTextContent("100% starts at 1000 × 500.");
+    expect(readout).not.toHaveTextContent("Automatic");
+    expect(control).toHaveFocus();
+    size.mockReturnValue(null);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByTestId("broadcast-picture-size")).toBeNull();
+    expect(control).toHaveFocus();
+    press("Close broadcast settings");
+    size.mockClear();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(size).not.toHaveBeenCalled();
+    expect(props.playback.onPausedChange).not.toHaveBeenCalled();
   });
 
   it("changes sound, picture and commentary, and closes with Escape", () => {

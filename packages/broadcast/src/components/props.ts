@@ -9,6 +9,7 @@ import type * as React from "react";
 
 import type { BoothLine, VoiceEngineKind } from "../booth/types";
 import type { ClipView } from "../director/Director";
+import type { PictureSize } from "../renderer/scene/BroadcastScene";
 import type { IconName } from "./Icon";
 import type { BroadcastSettings } from "./settings";
 import type { TeamPair } from "./teamInk";
@@ -56,7 +57,7 @@ export interface PictureControls {
   /** The level Automatic picked for this device. */
   autoLevel: QualityLevel;
   /** Pixels drawn right now; Automatic changes this while playing. Null before the first frame. */
-  size: () => { width: number; height: number } | null;
+  size: () => PictureSize | null;
   /** Puts the free camera back where it starts. */
   onResetView: () => void;
 }
@@ -140,6 +141,8 @@ export interface MoreChoice extends MoreRow {
 export type MoreItem = MoreAction | MoreChoice;
 
 export interface BroadcastOverlayProps {
+  /** Phone matchup below the frame, driven by the scorebug's own graphic queue. */
+  matchupDock?: HTMLDivElement | null;
   /** Interactive field between the score and transport, in place of the radio title. */
   field?: React.ReactNode;
   /** In full screen the page's single view switcher moves into More. */

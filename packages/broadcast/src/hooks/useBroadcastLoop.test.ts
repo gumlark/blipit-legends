@@ -229,6 +229,10 @@ it("finishes the cast, holds a settled pause, then redraws only on changes and r
   scene.needsFrame = false;
   tick();
   expect(scene.render).toHaveBeenCalledTimes(3);
+  // A resolution refresh on pause draws the held frame with no extra clock tick.
+  expect(scene.render).toHaveBeenLastCalledWith(shown, "auto", 0, 0);
+  expect(advance).toHaveBeenCalledTimes(304);
+  expect(scene.measure).not.toHaveBeenCalled();
   shown = { script, time: 3 };
   tick();
   shown = { script: {}, time: 3 };

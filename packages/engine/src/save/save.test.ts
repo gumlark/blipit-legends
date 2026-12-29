@@ -75,21 +75,32 @@ describe("a saved game", () => {
   it.each([
     { engine: "9", continuedBy: [] },
     { engine: "8", continuedBy: ["9"] },
-  ])("records the first-base rule once after revision 9 (started on $engine)", (history) => {
-    const running = startRunning(createGame(testSetup(37)));
-    const saved = saveGame(keepUp(running, advance(running.game, { until: "pitch" })));
-    const old = { ...saved, engine: history.engine, snapshot: { ...saved.snapshot!, ...history } };
-    const opened = openSaved(old);
-    if (!opened.ok) throw new Error(opened.why);
-    const resumed = saveGame(opened.running);
-    expect(resumed).toEqual({
-      ...old,
-      snapshot: { ...old.snapshot, continuedBy: [...history.continuedBy, ENGINE_VERSION] },
-    });
-    const reopened = openSaved(resumed);
-    if (!reopened.ok) throw new Error(reopened.why);
-    expect(saveGame(reopened.running)).toEqual(resumed);
-  });
+    { engine: "10", continuedBy: [] },
+    { engine: "9", continuedBy: ["10"] },
+  ])(
+    "records the installed revision once for a game started on $engine and continued by $continuedBy",
+    (history) => {
+      const running = startRunning(createGame(testSetup(37)));
+      const saved = saveGame(keepUp(running, advance(running.game, { until: "pitch" })));
+      const old = {
+        ...saved,
+        engine: history.engine,
+        snapshot: { ...saved.snapshot!, ...history },
+      };
+      const original = structuredClone(old);
+      const opened = openSaved(old);
+      if (!opened.ok) throw new Error(opened.why);
+      const resumed = saveGame(opened.running);
+      expect(old).toEqual(original);
+      expect(resumed).toEqual({
+        ...old,
+        snapshot: { ...old.snapshot, continuedBy: [...history.continuedBy, ENGINE_VERSION] },
+      });
+      const reopened = openSaved(resumed);
+      if (!reopened.ok) throw new Error(reopened.why);
+      expect(saveGame(reopened.running)).toEqual(resumed);
+    },
+  );
 
   it("remembers the version that began it, and those that played it on", () => {
     const good = saveGame(startRunning(createGame(testSetup(1))));

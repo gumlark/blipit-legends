@@ -192,7 +192,7 @@ describe("prompts", () => {
     expect(after.decisionLog).toContain(`${pitchKey}:bunt`);
   });
 
-  it("3: a bunter who pulls the bat back took the pitch", () => {
+  it("3: a sign on a taken pitch stays in decision history and out of the broadcast", () => {
     const decisionValues = settings({ stealEnabled: false });
     let pulledBack = 0;
     for (let pitchNo = 100; pitchNo < 4000 && pulledBack < 3; pitchNo += 100) {
@@ -207,7 +207,8 @@ describe("prompts", () => {
       pulledBack++;
       expect(record.bunt).toBe(false);
       expect(record.pitchType).not.toBeNull();
-      expect(game.log).toContain("Batter squares to bunt...");
+      expect(after.decisionLog).toContain(`${pitchKey}:bunt`);
+      expect(game.log.join(" ")).not.toMatch(/bunt/i);
     }
     expect(pulledBack).toBe(3);
   });
@@ -764,6 +765,26 @@ describe("computer manager", () => {
     const after = game.pitch({ decisionValues: settings(off) });
     expect(after.decisionLog).toContain(`${pitchKey}:${logged}:computer`);
     expect(game.log).toEqual(expect.arrayContaining(told));
+  });
+
+  it("keeps the computer's reason private when a bunter takes the pitch", () => {
+    for (let pitchNo = 100; pitchNo <= 4000; pitchNo += 100) {
+      const game = midGame((now) => {
+        lateAndClose(now);
+        now.pitchNo = pitchNo;
+        now.bases[0] = runner("A9");
+        now.teams[0].up = 0;
+      });
+      const { pitchKey } = game.view();
+      const after = game.pitch({
+        decisionValues: settings({ stealEnabled: false, pinchHitterEnabled: false }),
+      });
+      if (after.atBatPitches?.at(-1)?.outcome !== "ball") continue;
+      expect(after.decisionLog).toContain(`${pitchKey}:bunt:computer`);
+      expect(game.log.join(" ")).not.toMatch(/bunt/i);
+      return;
+    }
+    throw new Error("No taken pitch in the seeded cases");
   });
 
   it("35: a game with the same seed and the same answers brings the same moves by the computer", () => {

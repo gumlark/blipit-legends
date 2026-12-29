@@ -61,6 +61,43 @@ describe("getting the 3D code before importing it", () => {
     expect(fetched).toEqual([LIST, at(CODE), at(PICTURE)]);
   });
 
+  it.each(["assets/ticker.worker-A.js", "assets/broadcast/characters-A.js"])(
+    "does not start the picture import with only %s cached, then retries online",
+    async (path) => {
+      saved.set(CODE_CACHE, new Map([[at(path), "shared"]]));
+      site.clear();
+      await expect(fetchCode({ picture: true })).rejects.toThrow(TypeError);
+      expect(fetched).toEqual([LIST]);
+
+      const files = [CODE, PICTURE].map((file) => ({ path: file, bytes: 1, hash: "a" }));
+      site.set(LIST, new Response(JSON.stringify({ files })));
+      for (const file of files) site.set(at(file.path), new Response("code"));
+      await fetchCode({ picture: true });
+      expect(fetched).toEqual([LIST, LIST, at(CODE), at(PICTURE)]);
+    },
+  );
+
+  it("requires the full saved picture list, but radio can use its own subset", async () => {
+    const files = [CODE, PICTURE].map((path) => ({ path, bytes: 1, hash: "a" }));
+    saved.set(MEDIA_CACHE, new Map([[LIST, JSON.stringify({ files })]]));
+    const scripts = new Map([[at(CODE), "radio"]]);
+    saved.set(CODE_CACHE, scripts);
+    site.clear();
+    await fetchCode({ picture: false });
+    expect(fetched).toEqual([]);
+    await expect(fetchCode({ picture: true })).rejects.toThrow(TypeError);
+    scripts.set(at(PICTURE), "picture");
+    await fetchCode({ picture: true });
+    expect(fetched).toEqual([LIST]);
+  });
+
+  it("tries a saved stadium entry offline even without a saved list", async () => {
+    saved.set(CODE_CACHE, new Map([[at(PICTURE), "picture"]]));
+    site.clear();
+    await fetchCode({ picture: true });
+    expect(fetched).toEqual([LIST]);
+  });
+
   it("fails without a connection, and works on the next try", async () => {
     const online = site;
     site = new Map();

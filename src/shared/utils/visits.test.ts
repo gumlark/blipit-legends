@@ -103,8 +103,8 @@ const PREVIEW = "https://blipit-legends-git-x.vercel.app/help/";
 
 it.each([
   ["a preview", PREVIEW, {}],
-  ["the Legends alias", "https://legends.blipit.net/help/", {}],
-  ["the staging alias", "https://staging.legends.blipit.net/help/", {}],
+  ["a lookalike", "https://legends.blipit.net.example.org/help/", {}],
+  ["staging with reporting off", "https://staging.legends.blipit.net/help/?count=off", {}],
   ["a build on this computer", "http://localhost:5173/help/", {}],
   ["an automated browser", LIVE, ROBOT],
   ["an automated browser on staging", STAGING, ROBOT],
@@ -122,6 +122,8 @@ it.each([
 it.each([
   ["the live site", LIVE, {}, "production", undefined],
   ["staging", STAGING, {}, "staging", undefined],
+  ["Legends", "https://legends.blipit.net/help/", {}, "production", undefined],
+  ["Legends staging", "https://staging.legends.blipit.net/help/", {}, "staging", undefined],
   ["a preview with ?count=test", `${PREVIEW}?count=test`, ROBOT, "preview", true],
   ["the live site with ?count=test", `${LIVE}?count=test`, ROBOT, "production", true],
   ["a word it doesn't know", `${LIVE}?count=on`, {}, "production", undefined],
@@ -129,6 +131,9 @@ it.each([
   const { page, sent } = visit(url, navigator);
   expect(sent()).toHaveLength(1);
   expect(sent()[0].properties.environment).toBe(environment);
+  expect(sent()[0].properties.$host).toBe(
+    environment === "preview" ? "preview" : new URL(url).hostname,
+  );
   expect(sent()[0].properties.is_test).toBe(isTest);
   expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toEqual(
     isTest ? null : { type: "pageview", url: new URL(url).origin + "/help/" },
@@ -168,6 +173,10 @@ it("sends what happened with the page, the kind of device and a random visit", (
   expect(started.distinct_id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-/);
   expect(started.properties).toEqual({
     view: "classic",
+    returning: false,
+    first_week: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    new_day: true,
+    new_week: true,
     app: "legends",
     ...STAMP,
     environment: "production",
@@ -249,6 +258,7 @@ it("counts a help page by itself, in the visit of the game around it", () => {
     distinct_id: page.blipitReport!.visit,
     properties: { $pathname: "/help/saves/" },
   });
+  sessionStorage.clear(); // Standalone help in a fresh tab.
   const [alone] = visit("https://blipit.net/help/saves", {}, "", {
     helpRoute: "/help/saves/",
   }).sent();
@@ -291,6 +301,17 @@ it("keeps the published route list in sync with the game", () => {
   const { page } = visit(HOME);
   for (const [, route] of router.matchAll(/path: "([^"]+)"/g)) {
     if (["*", "help/*", "career-stats"].includes(route)) continue;
+    if (route === "game/*") {
+      // An invalid game link can contain private text. Keep it off both transports.
+      const missingPath = "/game/unavailable/secret";
+      const url = HOME + missingPath.slice(1);
+      const { page: missing, sent } = visit(url);
+      expect(missing.webAnalyticsBeforeSend!({ type: "pageview", url: HOME + route })).toBeNull();
+      expect(missing.webAnalyticsBeforeSend!({ type: "pageview", url })).toBeNull();
+      missing.blipitReport!("$pageview", {}, missingPath);
+      expect(sent()).toEqual([]);
+      continue;
+    }
     const url = HOME + route.replace(/:\w+/g, "secret");
     expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toEqual({
       type: "pageview",
@@ -324,6 +345,39 @@ it.each([{ onLine: false }, { globalPrivacyControl: true }, { doNotTrack: "1" }]
   },
 );
 
+it("hands the recorder the new tab id before the first event at 24 hours", () => {
+  vi.useFakeTimers();
+  const began = Date.now();
+  const { page, sent, sendBeacon } = visit(HOME);
+  const report = page.blipitReport!;
+  report.setAnswer("yes");
+  const original = report.tabId;
+  const rollover = vi.fn();
+  report.onTabRollover = rollover;
+  report.follow("recorder-session");
+
+  vi.setSystemTime(began + DAY_MS - 1);
+  report("one", {}, "/");
+  expect(rollover).not.toHaveBeenCalled();
+  expect(sent()[0]).toMatchObject({
+    distinct_id: original,
+    properties: { $session_id: "recorder-session" },
+  });
+
+  vi.setSystemTime(began + DAY_MS);
+  report("two", {}, "/");
+  report("three", {}, "/");
+  expect(report.tabId).not.toBe(original);
+  expect(rollover).toHaveBeenCalledExactlyOnceWith(report.tabId);
+  expect(rollover.mock.invocationCallOrder[0]).toBeLessThan(sendBeacon.mock.invocationCallOrder[1]);
+  for (const event of sent().slice(1)) {
+    expect(event).toMatchObject({
+      distinct_id: report.tabId,
+      properties: { $session_id: report.tabId },
+    });
+  }
+});
+
 it("starts another visit after a day", () => {
   const { page, sent } = visit("https://blipit.net/");
   page.blipitReport!("one", {}, "/");
@@ -355,11 +409,14 @@ it("sets no cookie and removes those Google Analytics left", () => {
 const HOME = "https://blipit.net/";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-it("keeps nothing on the device until the player answers", () => {
+it("only saves dates in local storage before a recording answer", () => {
   const { page } = visit(HOME);
   page.blipitReport!("$pageview", {}, "/");
   expect(page.blipitReport!.answer).toBeUndefined();
-  expect(localStorage.length).toBe(0);
+  expect(localStorage.length).toBe(1);
+  const note = JSON.parse(localStorage.getItem("blipit:visitDates")!);
+  expect(Object.keys(note).sort()).toEqual(["day", "first", "made"]);
+  for (const day of Object.values(note)) expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
 it("never treats a no as permission to use a stored id", () => {
@@ -369,7 +426,7 @@ it("never treats a no as permission to use a stored id", () => {
   );
   const { page, sent } = visit(LIVE);
   expect(page.blipitReport!.answer).toBe("no");
-  expect(page.blipitReport!.visitor).toBeUndefined();
+  expect(localStorage.getItem("blipit:recordingAnswer")).not.toContain("secret");
   expect(sent()[0].distinct_id).toBe(page.blipitReport!.visit);
 });
 
@@ -389,68 +446,179 @@ it("keeps staging and tests separate from a real recording choice", () => {
   const first = visit(HOME).page.blipitReport!;
   first.setAnswer("yes");
   const before = localStorage.getItem("blipit:recordingAnswer");
-  for (const address of [STAGING, LIVE + "?count=test"]) {
+  for (const address of [
+    STAGING,
+    "https://staging.legends.blipit.net/help/",
+    LIVE + "?count=test",
+  ]) {
     const { page, sent } = visit(address);
     const report = page.blipitReport!;
     expect(report.answer).toBeUndefined();
+    expect(sent()[0].properties).not.toHaveProperty("returning");
     expect(sent()[0].distinct_id).toBe(report.visit);
     report.setAnswer("no");
     expect(localStorage.getItem("blipit:recordingAnswer")).toBe(before);
   }
 });
 
-it("knows a player again who said yes", () => {
-  const first = visit(HOME).page.blipitReport!;
-  first.setAnswer("yes");
-  const { page, sent } = visit("https://blipit.net/help/");
+it.each(["yes", "no", undefined] as const)(
+  "counts returns independently of recording (%s)",
+  (answer) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-26T12:00:00Z"));
+    const first = visit("https://legends.blipit.net/help/");
+    const report = first.page.blipitReport!;
+    if (answer) report.setAnswer(answer);
+    expect(first.sent()[0].properties).toMatchObject({
+      returning: false,
+      new_day: true,
+      new_week: true,
+      first_week: "2026-12-21",
+    });
+    expect(JSON.stringify({ ...localStorage })).not.toContain(report.visit);
+    const again = () => visit("https://legends.blipit.net/help/").sent()[0];
+    const reload = again();
+    expect(reload.distinct_id).toBe(report.visit);
+    expect(reload.properties.returning).toBe(false);
+    sessionStorage.clear();
+    const later = again();
+    expect(later.distinct_id).not.toBe(report.visit);
+    expect(later.properties).toMatchObject({ returning: true, new_day: false, new_week: false });
+    sessionStorage.clear();
+    vi.setSystemTime(new Date("2026-12-27T12:00:00Z"));
+    expect(again().properties).toMatchObject({ returning: true, new_day: true, new_week: false });
+    sessionStorage.clear();
+    vi.setSystemTime(new Date("2026-12-28T12:00:00Z"));
+    expect(again().properties).toMatchObject({
+      returning: true,
+      new_day: true,
+      new_week: true,
+      first_week: "2026-12-21",
+    });
+  },
+);
+
+it("migrates an earlier yes without reusing its id or renewing it", () => {
+  const visitor = "01a29f87-3900-7c18-a214-dc5db859a1be";
+  const at = Date.now() - DAY_MS;
+  localStorage.setItem("blipit:recordingAnswer", JSON.stringify({ answer: "yes", visitor, at }));
+  const { page, sent } = visit(LIVE);
   expect(page.blipitReport!.answer).toBe("yes");
-  expect(page.blipitReport!.visit).not.toBe(first.visit);
-  expect(sent()[0].distinct_id).toBe(first.visitor);
-  expect(sent()[0].properties.$session_id).toBe(page.blipitReport!.visit);
+  expect(JSON.parse(localStorage.getItem("blipit:recordingAnswer")!)).toEqual({
+    version: 2,
+    answer: "yes",
+    at,
+  });
+  expect(JSON.stringify(sent())).not.toContain(visitor);
+});
+
+it("never forwards arbitrary stored fields or a malformed week", () => {
+  localStorage.setItem("ballgame:studioIntroSeen", "1");
+  visit(LIVE);
+  for (const [store, key] of [
+    [sessionStorage, "blipit:visit"],
+    [localStorage, "blipit:visitDates"],
+  ] as const) {
+    const item = JSON.parse(store.getItem(key)!);
+    Object.assign(item.facts ?? item, {
+      first_week: "private",
+      first: "private",
+      unexpected: "private",
+    });
+    store.setItem(key, JSON.stringify(item));
+  }
+  const { sent } = visit(LIVE);
+  expect(sent()[0].properties).toMatchObject({ returning: true, first_week: "earlier" });
+  expect(JSON.stringify(sent())).not.toContain("private");
+});
+
+it("expires the date note after 13 months without extending it on a return", () => {
+  vi.useFakeTimers();
+  const check = (date: string) => {
+    vi.setSystemTime(new Date(date));
+    sessionStorage.clear();
+    return visit(LIVE).sent()[0].properties;
+  };
+  check("2025-10-12");
+  expect(check("2026-11-11").first_week).toBe("2025-10-06");
+  expect(check("2026-11-12").first_week).toBe("2026-11-09");
 });
 
 it("removes a remembered yes even if writing the new no fails", () => {
   const { page, kept } = visit(HOME);
   const report = page.blipitReport!;
   report.setAnswer("yes");
-  const known = report.visitor;
-  const blocked = vi.spyOn(kept, "setItem").mockImplementation(() => {
+  vi.spyOn(kept, "setItem").mockImplementation(() => {
     throw new DOMException("full", "QuotaExceededError");
   });
   report.setAnswer("no");
-  blocked.mockRestore();
   expect(report.answer).toBe("no");
-  expect(report.visitor).toBeUndefined();
   expect(localStorage.getItem("blipit:recordingAnswer")).toBeNull();
-  expect(visit(HOME).page.blipitReport!.visitor).not.toBe(known);
 });
 
-it("forgets the player after a no, also when it comes later", () => {
-  const { page, sent } = visit(HOME);
-  const report = page.blipitReport!;
-  report.setAnswer("yes");
-  const known = report.visitor;
-  report.setAnswer("no");
-  report("$pageview", {}, "/");
-  expect(sent()[0].distinct_id).toBe(report.visit);
-  expect(sent()[0].distinct_id).not.toBe(known);
-  expect(JSON.stringify({ ...localStorage })).not.toContain(known);
-  expect(visit(HOME).page.blipitReport!.answer).toBe("no");
-});
-
-it("follows an answer given in another tab", () => {
-  const here = visit(HOME).page.blipitReport!;
+it("stops both providers, clears visit data and follows privacy choices across tabs", () => {
+  const { page, sent } = visit(LIVE);
+  const here = page.blipitReport!;
   const there = visit(HOME).page.blipitReport!;
   there.setAnswer("yes");
   here.readAnswer();
   expect(here.answer).toBe("yes");
-  expect(here.visitor).toBe(there.visitor);
-  const recorded = here.visit;
-  there.setAnswer("no");
+  there.setAnswer("off");
+  // A queued event can flush before this tab receives its storage notification.
+  expect(here.canSend!()).toBe(false);
+  here("$pageview", {}, "/");
+  expect(sent()).toHaveLength(1);
   here.readAnswer();
-  expect(here.answer).toBe("no");
-  expect(here.visitor).toBeUndefined();
-  expect(here.visit).not.toBe(recorded);
+  expect(here.canSend!()).toBe(false);
+  here("$pageview", {}, "/");
+  expect(sent()).toHaveLength(1);
+  expect(page.webAnalyticsBeforeSend!({ type: "pageview", url: LIVE })).toBeNull();
+  expect(visit(LIVE).sent()).toHaveLength(0);
+  expect(localStorage.getItem("blipit:visitDates")).toBeNull();
+  expect(sessionStorage.getItem("blipit:visit")).toBeNull();
+  here.setAnswer("no");
+  expect(visit(LIVE).sent()[0].properties.returning).toBe(false);
+});
+
+it.each([{ globalPrivacyControl: true }, { doNotTrack: "1" }])(
+  "removes the counter on a private visit (%o)",
+  (privacy) => {
+    visit(LIVE);
+    expect(visit(LIVE, privacy).sent()).toHaveLength(0);
+    expect(localStorage.getItem("blipit:visitDates")).toBeNull();
+    expect(sessionStorage.getItem("blipit:visit")).toBeNull();
+  },
+);
+
+it("honors a full opt-out after a reload, a test link and an older build clearing the answer", () => {
+  const stale = visit(HOME).page.blipitReport!;
+  visit(HOME).page.blipitReport!.setAnswer("off");
+  stale.setAnswer("yes");
+  expect(stale.answer).toBe("off");
+  localStorage.removeItem("blipit:recordingAnswer");
+  sessionStorage.clear();
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 181 * DAY_MS);
+  expect(visit(LIVE).sent()).toEqual([]);
+  expect(visit(LIVE + "?count=test", ROBOT).sent()).toEqual([]);
+  sessionStorage.clear();
+  const reloaded = visit(HOME).page.blipitReport!;
+  expect(reloaded.answer).toBe("off");
+  reloaded.setAnswer("no");
+  const enabled = visit(LIVE);
+  expect(enabled.page.blipitReport!.answer).toBe("no");
+  expect(enabled.sent()).toHaveLength(1);
+});
+
+it("keeps an older no through reload without granting recording permission", () => {
+  const at = Date.now() - DAY_MS;
+  localStorage.setItem("blipit:recordingAnswer", JSON.stringify({ answer: "no", at }));
+  expect(visit(LIVE).page.blipitReport!.answer).toBe("no");
+  expect(visit(LIVE).page.blipitReport!.answer).toBe("no");
+  expect(JSON.parse(localStorage.getItem("blipit:recordingAnswer")!)).toEqual({
+    version: 2,
+    answer: "no",
+    at,
+  });
 });
 
 it("forgets an answer after half a year, and one it can't read", () => {
@@ -465,7 +633,9 @@ it("forgets an answer after half a year, and one it can't read", () => {
 
 it("reports under the visit that is being recorded", () => {
   const { page, sent } = visit(HOME);
+  const tabId = page.blipitReport!.tabId;
   page.blipitReport!.follow("recorded");
   page.blipitReport!("$pageview", {}, "/");
   expect(sent()[0].properties.$session_id).toBe("recorded");
+  expect(sent()[0].distinct_id).toBe(tabId);
 });

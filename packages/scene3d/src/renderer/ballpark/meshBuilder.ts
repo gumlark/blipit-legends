@@ -21,7 +21,7 @@ export class MeshBuilder {
     b: Point,
     c: Point,
     d: Point,
-    color: string,
+    color: string | readonly [string, string, string, string],
     uv?: readonly [UV, UV, UV, UV],
     normals?: readonly [Point, Point, Point, Point],
   ): this {
@@ -41,8 +41,9 @@ export class MeshBuilder {
     const height = Math.hypot(...other);
     const map = uv ?? ([[0, 0], [width, 0], [width, height], [0, height]] as const); // prettier-ignore
     const start = this.positions.length / 3;
-    this.color.set(color);
+    if (typeof color === "string") this.color.set(color);
     [a, b, c, d].forEach((p, i) => {
+      if (typeof color !== "string") this.color.set(color[i]!);
       this.positions.push(...p);
       const direction = normals?.[i] ?? n;
       const length = direction === n ? size : Math.hypot(...direction);

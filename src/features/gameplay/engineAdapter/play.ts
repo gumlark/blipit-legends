@@ -11,9 +11,7 @@ export interface Play {
   call: Call | null;
   deflection?: EventOf<"call">["deflection"];
   swing: EventOf<"swing"> | null;
-  /** The batter was told to bunt and squared, whether or not they went for this pitch. */
-  squared: boolean;
-  /** They went for it, instead of pulling the bat back. */
+  /** Confirmed by the batter's swing event. A manager's sign alone is private. */
   bunt: boolean;
   /** Base a runner left with the pitch. */
   goingFrom: 0 | 1 | null;

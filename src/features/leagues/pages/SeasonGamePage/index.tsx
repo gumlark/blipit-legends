@@ -6,6 +6,7 @@
 import * as React from "react";
 
 import { playoffGameOf } from "@blipit/league";
+import GameLinkNotice from "@feat/gameplay/components/GameLinkNotice";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import type {
   GameBreakdown,
@@ -120,10 +121,10 @@ const Content: React.FunctionComponent<ContentProps> = ({ loaded, onOpenPlayer }
     case "loading":
       return <EmptyState title="Loading…" body="Loading the game." />;
     case "failed":
-      return <EmptyState title="Couldn't open this game" body="Go back and try again." />;
+      return <GameLinkNotice title="Couldn't open this game" body="Go back and try again." />;
     case "not-found":
       return (
-        <EmptyState
+        <GameLinkNotice
           title="No result here"
           body="This game isn't finished, or it isn't on this device."
         />
