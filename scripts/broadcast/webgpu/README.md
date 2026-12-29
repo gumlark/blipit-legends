@@ -45,8 +45,11 @@ checks locate the animation targets. Inspect the actual skin, leather and cloth 
    leather grain and the highlight along the raised seam on both sides of the shadow.
    A glove can hide the ball at the catch. Keep the recorded position unchanged.
    Both paths use 1280 × 720, the same lens and camera placement per shot, sRGB output and the
-   broadcast film curve at exposure 1. Compare the park's sun and fill, night banks, 2048-square
-   PCF shadows and soft ground patches clipped separately to the top of the bag. Each renderer
+   broadcast film curve at exposure 1. Match lighting quality, shadow size and shadow span.
+   The shared park lights fit one PCF shadow camera to the field. Low uses 1024, medium and
+   high 2048, ultra 4096 pixels per side. Low trades two night banks for extra ambient light.
+   This selector only changes lighting. Actors remain at medium quality. Inspect the ground
+   patches clipped separately to the top of the bag. Each renderer
    owns its geometry, skinning buffers, camera, light probes and shadow targets. A fixed overhead card crosses the key light at the bounce. Check both sides of the
    shadow edge. Inspect shoe and bag overlap, glove and ball separation, double shadows, floating
    feet, fabric detail, helmet highlights and ball contrast on grass and clay.
