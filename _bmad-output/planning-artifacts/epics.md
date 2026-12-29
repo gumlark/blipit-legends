@@ -2895,6 +2895,7 @@ Asked for by the owner on 2026-12-29: a place to get better at batting before it
 Asked for by the owner on 2026-12-29, for later.
 
 - **What it does:** Both practice modes keep a list of best results: the longest hit, the most home runs in a round, and the best round of targets for pitching. Each entry has the player's name and the date.
-- **Done when:** The lists stay on this device and are still there after closing the app. A new best result is shown right after the round. Nothing is written to season or career stats, saves or leagues. The lists can be cleared. Before building, decide how long a round is, and whether results at different pitch speeds share a list.
+- **Done when:** The lists stay on this device and are still there after closing the app. A new best result is shown right after the round. Nothing is written to season or career stats, saves or leagues. The lists can be cleared.
+- **Rounds (proposed, the owner has not confirmed the numbers):** 10 swings for batting, 10 pitches for pitching. A pitch the batter lets go does not use up a swing, but a batting round ends after 20 pitches in all. A round ends with a short summary and Play again. Practice without an end stays the default, and only rounds count for the lists of rounds. Each difficulty has its own lists.
 - **Depends on:** 27.14, 27.15
 - **Owner:** Play it yourself
