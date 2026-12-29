@@ -403,9 +403,9 @@ development_status:
     description: "Story 13.24: Approved by the owner on 2026-12-29. Started in Add a grounds crew in 3D"
 
   13-25-a-sunset-game-turns-into-a-night-game:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 13.25: Approved by the owner on 2026-12-29. Started in Make the 3D sky match the weather"
+    description: "Story 13.25: PR 667, reviewed at 2d55fa62f. Merges after 13.23. Left: loading time on a real graphics card and a phone"
 
   13-26-the-sky-and-the-ground-match-the-weather:
     status: backlog

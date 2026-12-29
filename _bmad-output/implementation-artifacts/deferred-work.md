@@ -47,6 +47,9 @@ File names are relative to `packages/broadcast/src/`.
 ### Park and picture
 
 - No test keeps the light level of night games on Low quality (story 13.5).
+- A sunset game gets dark in 3D (13.25), but the engine's sun glare stays as it was at the first pitch, so a fielder can lose a ball in the sun in the ninth. Fits 18.30, which changes the weather during a game.
+- A sunset park takes three photographs of its light while loading, and again after a lost graphics context. In software that took almost twice as long on High. Not timed on a real graphics card or phone.
+- On Low, players have no shadow around the fourth and fifth inning of a sunset game (13.28).
 - Wish: a faint streak behind the ball in wide shots.
 - A home run to straight center lands in front of the black batter's eye. Not confirmed.
 - A pitching change opens on a nearly empty mound for about 8 seconds. Not filmed.

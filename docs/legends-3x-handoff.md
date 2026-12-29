@@ -76,6 +76,7 @@ Last looked at on GitHub at 12:30 UTC on 2026-12-29.
 - Earlier 3D files that really stay on staging ([`473199e9b`](https://github.com/gumlark/blipit-legends/commit/473199e9b)).
 - The sponsored play of the game (14.21, [`05304dff4`](https://github.com/gumlark/blipit-legends/commit/05304dff4)). The owner sees a picture first.
 - Thrown balls with backspin and drag, and a tight shot of the catcher's signs (12.29, 13.27, [`29552cca7`](https://github.com/gumlark/blipit-legends/commit/29552cca7)).
+- A sunset that turns to night (13.25, [#667](https://github.com/gumlark/blipit-legends/pull/667), [`2d55fa62f`](https://github.com/gumlark/blipit-legends/commit/2d55fa62f)), after the full stands.
 - Full stands on every picture quality (13.23, [`5d324f20e`](https://github.com/gumlark/blipit-legends/commit/5d324f20e)).
 - A grip for each pitch (12.29, [`74cd48b09`](https://github.com/gumlark/blipit-legends/commit/74cd48b09)).
 - The Privacy window (22.23, [`f39169e34`](https://github.com/gumlark/blipit-legends/commit/f39169e34)). It gets a pull request of its own that merges last.
