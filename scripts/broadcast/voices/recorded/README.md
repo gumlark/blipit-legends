@@ -19,6 +19,8 @@ No recording, name or catchphrase of a real announcer was used. Microsoft descri
 3. Perform the lines the report marks as bad again, with other seeds, until few are left.
 4. Review and import the approved recordings as described below.
 
+`yarn booth:unrecorded` lists every written line that nobody has recorded, and the moments that pass in silence because of it. The number is also in the summary of the broadcast tests on every pull request. Names, counts and scores that are filled in are left out.
+
 ## Adding takes without replacing the pack
 
 From the repository root, set `rec=scripts/broadcast/voices/recorded` and choose a fresh scratch
