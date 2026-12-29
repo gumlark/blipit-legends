@@ -372,7 +372,7 @@ test(
   "a decision on a phone is not covered by radio's field, popped out or not",
   { tag: "@desktop-only" },
   async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 320, height: 568 });
     await standInForWindow(page);
     await enter3D(page, { watching: "radio" });
     await page.addInitScript(() => localStorage.setItem("gameView", JSON.stringify("classic")));
@@ -380,13 +380,19 @@ test(
     const drawing = page.locator("[data-field-drawing]");
     await expect(drawing).toBeAttached();
     await expect(drawing).toBeHidden();
+    const question = page.getByTestId("manager-decision-panel");
+    const [panel, buttons] = await Promise.all([
+      question.boundingBox(),
+      page.getByTestId("broadcast-view-actions").boundingBox(),
+    ]);
+    expect(buttons!.y + buttons!.height).toBeLessThanOrEqual(panel!.y);
+    // The window was open before the question came.
     await page.getByTitle(/^Picture-in-Picture/).dispatchEvent("click");
     await expect(page.getByTestId("broadcast-popped-out")).toBeAttached();
     await expect(page.getByRole("button", { name: "Bring it back" })).toBeHidden();
     await expect(drawing).toBeHidden();
-    const decision = page.getByTestId("manager-decision-panel");
-    await decision.getByRole("button").last().click();
-    await expect(decision).toHaveCount(0);
+    await question.getByRole("button").last().click();
+    await expect(question).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Bring it back" })).toBeVisible();
   },
 );
