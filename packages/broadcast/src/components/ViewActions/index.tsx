@@ -24,6 +24,7 @@ const ViewActions: React.FunctionComponent<Props> = ({
   <Actions
     $aside={panelOpen}
     $stacked={onField}
+    $brief={onField && panelOpen}
     role="group"
     aria-label="View"
     data-testid="broadcast-view-actions"
