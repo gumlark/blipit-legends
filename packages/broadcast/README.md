@@ -90,6 +90,8 @@ Nobody throws out of a crouch: `throwTo` has the thrower up (`upBy` in `timeline
 
 On a dive the glove goes wherever the ball is, so `openGloves` (`timeline/openGloves.ts`) works out once, for the moment of the catch, how far the forearm turns to show the ball the pocket (`ReachConstraint.opens`).
 
+A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
+
 When a ball in the air comes down between two fielders who both came for it, and neither touched it, `timeline/mixUp.ts` has them sort it out after the play: a shrug from the one who left it, and a hand on the chest from the one who picked it up. They first make room for each other's hands and turn so that the camera behind home plate sees both. It takes the place of the hitter's close-up, and is left out at Brisk and Fast, after an error, and on the last play of a half inning.
 
 On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
