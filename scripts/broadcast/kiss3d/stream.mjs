@@ -74,7 +74,28 @@ function uniforms(material, renderer) {
   return draft.uniforms;
 }
 
+// Reuse capacity across views. Typed storage keeps the upper-deck instances out
+// of a large, temporary array of JS numbers on every camera cut.
+class Batch {
+  length = 0;
+  data = new Float32Array(4096);
+  push(...values) {
+    if (this.length + values.length > this.data.length) {
+      const larger = new Float32Array(this.data.length * 2);
+      larger.set(this.data);
+      this.data = larger;
+    }
+    this.data.set(values, this.length);
+    this.length += values.length;
+  }
+  view() {
+    return this.data.subarray(0, this.length);
+  }
+}
+
 export function stream(tv, renderer) {
+  const items = new Batch(),
+    bones = new Batch();
   const cache = new Map(),
     inputs = new WeakMap();
   const frustum = new Frustum();
@@ -102,7 +123,7 @@ export function stream(tv, renderer) {
     const entry = resource(o.morphTargetInfluences?.length ? o : g, false);
     const signature =
       Object.entries(g.attributes)
-        .filter(([name]) => !["pose", "gaze", "spot"].includes(name))
+        .filter(([name]) => !["pose", "gaze", "spot", "place"].includes(name))
         .map(([, a]) => a.version ?? a.data.version)
         .join("/") +
       "|" +
@@ -143,12 +164,12 @@ export function stream(tv, renderer) {
     v.setFromMatrixPosition(camera.matrixWorld).toArray(view, 16);
     (scene.fog?.color ?? new Color(0x99bad1)).toArray(view, 20);
     view[23] = scene.fog?.density ?? 0;
-    const items = [],
-      bones = [],
-      opaque = [],
+    items.length = bones.length = 0;
+    const opaque = [],
       alpha = [];
     const palettes = new Map();
-    let lights = 0,
+    let seats = 0,
+      lights = 0,
       actors = 0,
       crowd = 0;
     function palette(o) {
@@ -169,12 +190,14 @@ export function stream(tv, renderer) {
       actors++;
       return first;
     }
+    const poseRows = new Map();
     function spectators(o, u) {
       const g = o.geometry;
       const { pose, gaze, spot } = g.attributes;
       const people = u.people.value.image.data;
       const frames = u.matrices.value.image;
-      const rows = new Map();
+      if (!poseRows.has(frames)) poseRows.set(frames, new Map());
+      const rows = poseRows.get(frames);
       const read = (i) => DataUtils.fromHalfFloat(frames.data[i]);
       function row(n) {
         const line = u.bodyRow.value + n;
@@ -310,8 +333,16 @@ export function stream(tv, renderer) {
           const glow = m.emissive
             ? Math.max(m.emissive.r, m.emissive.g, m.emissive.b) * m.emissiveIntensity
             : 0;
-          for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
-            if (o.isInstancedMesh) {
+          const place = g.attributes.place;
+          const copies = place ? g.instanceCount : o.isInstancedMesh ? o.count : 1;
+          if (place) seats += copies;
+          for (let i = 0; i < copies; i++) {
+            if (place) {
+              tmp.makeRotationY(place.getW(i));
+              tmp
+                .setPosition(place.getX(i), place.getY(i), place.getZ(i))
+                .premultiply(o.matrixWorld);
+            } else if (o.isInstancedMesh) {
               o.getMatrixAt(i, tmp);
               tmp.premultiply(o.matrixWorld);
             } else tmp.copy(o.matrixWorld);
@@ -359,10 +390,11 @@ export function stream(tv, renderer) {
     if (show) zone(show, camera, renderer.domElement, items, alpha);
     const commands = new Uint32Array([...opaque, ...alpha]);
     return {
-      args: [view, new Float32Array(items), new Float32Array(bones), commands],
+      args: [view, items.view(), bones.view(), commands],
       proof: {
         actors,
         crowd,
+        seats,
         shadowMap: view[72] ? 2048 : 0,
         zone: !!show,
         draws: commands.length / 6,

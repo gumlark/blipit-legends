@@ -6,6 +6,8 @@ import {
   DirectionalLight,
   Float32BufferAttribute,
   Mesh,
+  InstancedBufferGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
@@ -101,4 +103,32 @@ test("the shadow camera and strike overlay use only the current TV inputs", () =
   const cleared = pack(scene, camera, null);
   assert.equal(cleared.proof.zone, false);
   assert.equal(cleared.proof.draws, 1);
+});
+test("visibility changes move seat instances without re-uploading chair geometry", () => {
+  const scene = new Scene(),
+    camera = new PerspectiveCamera(27, 16 / 9, 0.05, 200);
+  camera.position.z = 6;
+  const g = new InstancedBufferGeometry();
+  const box = new BoxGeometry();
+  g.setAttribute("position", box.attributes.position);
+  g.setIndex(box.index);
+  const place = new InstancedBufferAttribute(new Float32Array([1, 2, 3, 0, 4, 5, 6, 0]), 4);
+  g.setAttribute("place", place);
+  g.instanceCount = 2;
+  scene.add(new Mesh(g, new MeshStandardMaterial()));
+  const uploaded = [];
+  const pack = stream(
+    { mesh: (id) => uploaded.push(id), update: assert.fail },
+    { properties: { get: () => ({}) } },
+  );
+  const first = pack(scene, camera);
+  assert.equal(first.proof.seats, 2);
+  assert.equal(first.args[1][44], 4);
+  place.setX(0, 7);
+  place.needsUpdate = true;
+  g.instanceCount = 1;
+  const second = pack(scene, camera);
+  assert.equal(second.proof.seats, 1);
+  assert.equal(second.args[1][12], 7);
+  assert.equal(uploaded.length, 1);
 });
