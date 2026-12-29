@@ -44,6 +44,7 @@ const { values, positionals } = parseArgs({
     time: { type: "string", default: "day" },
     quality: { type: "string", default: "high" },
     identity: { type: "string", default: "Oakmont Badgers" },
+    share: { type: "string" },
     size: { type: "string", default: "1280x720" },
     at: { type: "string", default: "10" },
     react: { type: "string" },
@@ -86,8 +87,8 @@ try {
   await page.goto(`${server.resolvedUrls.local[0]}?w=${w}&h=${h}${values.film ? "&empty" : ""}`);
   await page.waitForFunction(() => window.preview, undefined, { timeout: 60000 });
   const ready = await page.evaluate(
-    ([q, t, i]) => window.preview.open(q, t, i),
-    [values.quality, values.time, values.identity],
+    ([q, t, i, s]) => window.preview.open(q, t, i, s),
+    [values.quality, values.time, values.identity, values.share ? Number(values.share) : undefined],
   );
   console.log(`built in ${Math.round(ready)} ms`);
   mkdirSync(values.out, { recursive: true });

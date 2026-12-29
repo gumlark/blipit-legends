@@ -81,6 +81,12 @@ What changes a player's outline, in this order: the build shapes in the model fi
 
 The crowd mixes everyday clothes with replica jerseys, logo tees and pullovers. Fans of either team can wear both clubs’ original primary and accent colors plus white and gray. A single canvas texture holds the chest prints, logos and roster backs, with the two clubs in adjacent tiles. Missing artwork falls back to initials.
 
+### Full stands
+
+`Attendance.share` is the share of all seats that are sold, the same on every quality. `ATTENDANCE` in `crowd/people.ts` is how many fans that quality gives a body. Everybody else is `extra`: a picture on two triangles (`crowd/flats.ts`), all in one drawing job, who copies the moves of a fan with a body nearby. Seen from near, an extra gets a body too. On Low, everybody becomes a picture where the simplest bodies would be drawn, which pays for the fuller stands.
+
+The pictures are in `flat.webp`, laid out as `crowd/flatSheet.ts` says. After a change to the crowd's bodies, poses or clothes, make it again with `node packages/scene3d/scripts/ballpark/fans/flat/bake.mjs`.
+
 On Low, every visible seating section uses the distant seat model. Zooming across the close-up threshold keeps the existing seat buffers until the set of visible sections changes.
 
 ## How a ball is held

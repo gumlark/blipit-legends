@@ -73,7 +73,13 @@ let clock = 0;
 let feed: ScoreboardFeed = { away: "Harborview Herons", home: "Oakmont Badgers", score: [3, 4], inning: 7, half: 1, balls: 2, strikes: 1, outs: 1, stats: { runs: [[0, 2, 0, 0, 1, 0, 0], [1, 0, 0, 3, 0, 0, 0]], hits: [7, 9], homers: [0, 1], strikeouts: [6, 8], batter: { id: "a", name: "Marcus Delgado", today: "2-for-3, HR, 2 RBI" }, pitcher: { name: "Theo Vance", pitches: 84, strikeouts: 6 }, scoringPosition: false, final: false } }; // prettier-ignore
 
 const api = {
-  async open(quality: QualityLevel, timeOfDay: TimeOfDay, identity: string): Promise<number> {
+  async open(
+    quality: QualityLevel,
+    timeOfDay: TimeOfDay,
+    identity: string,
+    /** How full the park is, as in a league game. Left out for an exhibition. */
+    share?: number,
+  ): Promise<number> {
     const start = performance.now();
     park = await createBallpark({
       scene,
@@ -81,6 +87,7 @@ const api = {
       quality,
       timeOfDay,
       identity,
+      attendance: share === undefined ? undefined : { share, seed: 9 },
       baseUrl: "/",
       teams: [look("#1f4e8c", "#f2b632", "HAR", false), look("#a3262e", "#f4efe4", "OAK", true)],
     });
