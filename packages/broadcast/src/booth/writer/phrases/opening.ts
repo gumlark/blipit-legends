@@ -14,6 +14,8 @@ export const WELCOME_REPLY = [
   "Best seat in the house, Walt. Let's see some baseball.",
   "Thanks, Walt. Fresh chalk, clean uniforms. That won't last.",
   "Thanks, Walt. I still duck when a foul ball comes straight back.",
+  "Thanks, Walt. I still check the lineup for my name.",
+  "Glad to be here. My knees like this job, Walt.",
 ];
 export const STARTER = [
   "{pitcherFull} gets the ball for {field}.",
