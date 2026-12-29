@@ -1,16 +1,8 @@
 import * as React from "react";
 
 import type { EditorAction, EditorState } from "./editorState";
-import {
-  FieldGroup,
-  FieldHint,
-  FieldLabel,
-  NumberError,
-  TeamInfoGrid,
-  TeamInfoSecondRow,
-  TextInput,
-} from "./styles";
-import { TeamNames } from "./workspaceStyles";
+import { FieldGroup, FieldHint, FieldLabel, NumberError, TeamInfoGrid, TextInput } from "./styles";
+import { NameFields, ShortNameAndCity } from "./teamInfoStyles";
 
 type Props = {
   state: EditorState;
@@ -43,7 +35,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
   const shortError = tried && (shortLength < 2 || shortLength > 3) && "Use 2 or 3 letters.";
 
   return (
-    <TeamNames disabled={isLocked}>
+    <NameFields disabled={isLocked}>
       <TeamInfoGrid>
         <FieldGroup>
           <FieldLabel htmlFor="ct-name">Team Name *</FieldLabel>
@@ -74,7 +66,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
             )}
           </FieldHint>
         </FieldGroup>
-        <TeamInfoSecondRow>
+        <ShortNameAndCity>
           <FieldGroup>
             <FieldLabel htmlFor="ct-abbrev">Short name * (2–3 letters)</FieldLabel>
             <TextInput
@@ -108,13 +100,13 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
               data-testid="custom-team-city-input"
             />
           </FieldGroup>
-        </TeamInfoSecondRow>
+        </ShortNameAndCity>
       </TeamInfoGrid>
       <FieldHint>
         * Required
         {isEditMode &&
           ". Names can change any time except during a season, and saved games keep the old ones."}
       </FieldHint>
-    </TeamNames>
+    </NameFields>
   );
 };

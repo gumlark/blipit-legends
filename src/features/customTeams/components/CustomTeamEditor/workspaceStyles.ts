@@ -564,11 +564,3 @@ export const LookTab = styled.button`
 
   ${focusRing}
 `;
-
-/** The team's names. Browsers draw a border around a fieldset unless told not to. */
-export const TeamNames = styled.fieldset`
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: none;
-`;
