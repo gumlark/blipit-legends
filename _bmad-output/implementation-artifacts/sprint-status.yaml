@@ -252,7 +252,7 @@ development_status:
   12-29-the-ball-flies-and-is-held-like-a-real-one:
     status: review
     priority: P2
-    description: "Story 12.29: The ball follows its recorded spin and flight since 3.0.0. A grip for each pitch is reviewed at 74cd48b09, with the merge thread. Thrown balls with backspin and drag are built, on a second branch"
+    description: "Story 12.29: Flight and grips are in or with the merge thread (74cd48b09). Thrown balls with backspin and drag: 29552cca7, with the merge thread"
 
   12-30-every-pitcher-has-a-form-of-his-own:
     status: in-progress
@@ -393,9 +393,9 @@ development_status:
     description: "Story 13.22: Small"
 
   13-23-a-full-park-looks-full-on-every-picture-quality:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 13.23: Built and reviewed. Goes to the merge thread next"
+    description: "Story 13.23: 5d324f20e, with the merge thread"
 
   13-24-a-grounds-crew-gets-the-field-ready:
     status: in-progress
@@ -413,9 +413,9 @@ development_status:
     description: "Story 13.26: Approved by the owner on 2026-12-29. Same thread, after 13.25"
 
   13-27-a-tight-shot-of-the-catchers-signs:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 13.27: Built, on the branch with the thrown balls of 12.29"
+    description: "Story 13.27: 29552cca7, with the merge thread"
 
   13-28-players-bags-and-the-ball-sit-on-the-ground:
     status: backlog
@@ -737,9 +737,9 @@ development_status:
     description: "Story 15.13: PRs 630, 633 and 635, drafts. Both renderers play a real game's first minute. Left: full games, device loss, measurements and an independent review. No previews until both pass"
 
   15-14-a-better-picture-on-iphones-that-can-carry-it:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 15.14: First of the realism stories. Needs a real iPhone before a release"
+    description: "Story 15.14: Started in Make the 3D picture look real. Needs a real iPhone before a release"
 
   epic-15-retrospective:
     status: optional
