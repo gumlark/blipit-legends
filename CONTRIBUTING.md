@@ -123,6 +123,8 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 3. Read the new lines and put the three that matter most to players first, because the update notice shows only those. Name the branch `release/<version>`, commit and open the pull request. Nothing else goes into it.
 4. Merge it. The Release workflow tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
 
+**Players who come back after a release** start in the version saved on their device, and get the new one when they choose "Update now" or close every BlipIt window. So that 3D still opens for them, a build for `blipit.net` or staging copies the 3D code of the five builds before it from the site it replaces (`scripts/broadcast/keepOldCode.ts`). `/broadcast/older.json` lists what is kept, and the download for offline play doesn't include it. If the site can't be read, the build goes on without the old code and its log on Vercel says "Earlier 3D code". Models and sounds keep their names, so an old version gets the new ones: don't change such a file in a way that the last releases can't read; give it a new name.
+
 Have one release open at a time. If a pull request with a note is merged before it, merge `master` into the release and run `yarn release` again: it adds the new lines to the same release. Once the release is merged, the workflow refuses to put it live while a note is waiting; the way out is the same, on a new `release/` branch.
 
 Don't revert a release pull request, since its number is used. Revert the change that caused the trouble and release that.
