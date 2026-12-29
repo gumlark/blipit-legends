@@ -3,11 +3,13 @@ name: CI
 on:
   push:
     branches:
+      - main
       - master
   pull_request:
     # No "edited" here: a title or description edit would add an empty run for the same commit,
     # and GitHub then blocks the merge although every required check has passed.
     branches:
+      - main
       - master
   workflow_dispatch:
 

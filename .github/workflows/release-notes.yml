@@ -5,6 +5,7 @@ name: Release notes
 on:
   pull_request:
     branches:
+      - main
       - master
 
 concurrency:

@@ -215,6 +215,7 @@ describe("the site a build replaces", () => {
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "production" }, "Live: 2d9b96f", "https://blipit.net/"],
     [vercel, "Live: 2d9b96f", "https://blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "master" }, "A change", "https://staging.blipit.net/"],
+    [{ ...vercel, VERCEL_GIT_COMMIT_REF: "main" }, "A change", "https://staging.blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "preview/pr-1" }, "Live: 2d9b96f", null],
     [vercel, "Merge pull request #1", "https://staging.blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "preview/pr-1" }, "A change", null],

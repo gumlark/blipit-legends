@@ -27,6 +27,7 @@ on:
     # Closing or merging stops it too: that run replaces the older one and skips every job.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
+      - main
       - master
     # Only what can change how the pictured screens look. Rules and logic are left out, and so is
     # the 3D picture, which has no snapshots. The settings and choices of 3D do appear in them.

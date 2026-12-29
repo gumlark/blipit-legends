@@ -350,7 +350,22 @@ const release = (named?: string): void => {
   console.log(`${before} is now ${version}. Read the new lines in ${CHANGELOG}, then commit.`);
 };
 
-const check = (base = "origin/master", branch = git("branch", "--show-current")): void => {
+/** GitHub's own answer: `main`, or `master` until it is renamed. */
+const defaultBranch = (): string => {
+  const name = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(
+    git("ls-remote", "--symref", "origin", "HEAD"),
+  )?.[1];
+  if (!name) throw new Error("This can't see which branch of the repository is the main one.");
+  return name;
+};
+
+/** The same from what was fetched last, so that it works offline. */
+const fetchedMain = (): string =>
+  git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/main")
+    ? "origin/main"
+    : "origin/master";
+
+const check = (base = fetchedMain(), branch = git("branch", "--show-current")): void => {
   const from = git("merge-base", base, "HEAD");
   const diff = (...args: string[]) =>
     git("diff", "--name-only", "--no-renames", ...args, from, "HEAD")
@@ -384,6 +399,12 @@ const isIn = (commit: string, history: string): boolean => {
 };
 
 const decideHere = (before?: string): void => {
+  // What GitHub sends for a branch that wasn't there before, such as one with a new name.
+  if (before && /^0+$/.test(before)) {
+    console.error("Not a release: this branch is new, or has a new name.");
+    console.log("release=false");
+    return;
+  }
   const version = versionIn(readFileSync("package.json", "utf8"));
   const released = releasedVersions();
   const whereTagged = (): Moment["taggedAt"] => {
@@ -444,12 +465,13 @@ const cherryPick = (commit: string, title: string): void => {
 const take = (named: string[]): void => {
   if (named.length === 0) throw new Error("Name the commits to take, the oldest first.");
   git("fetch", "--quiet", "--tags", "origin");
+  const main = defaultBranch();
   const fixes = [...new Set(named)].map((name) => {
     if (!/^[0-9a-f]{7,40}$/.test(name)) throw new Error(`"${name}" isn't the number of a commit.`);
     const commit = git("rev-parse", "--verify", `${name}^{commit}`);
     const title = git("log", "-1", "--format=%s", commit);
-    if (!isIn(commit, "origin/master"))
-      throw new Error(`"${title}" isn't on master. A fix goes there first, or it would get lost.`);
+    if (!isIn(commit, `origin/${main}`))
+      throw new Error(`"${title}" isn't on ${main}. A fix goes there first, or it would get lost.`);
     if (git("rev-list", "--parents", "-1", commit).split(" ").length > 2)
       throw new Error(`"${title}" is a merge. Name the commits that it brought in.`);
     return { commit, title };
@@ -479,7 +501,8 @@ const take = (named: string[]): void => {
 
 /** Stops Cut release before it pushes anything. */
 const canCut = (version: string, kind?: string): void => {
-  git("fetch", "--quiet", "--tags", "origin", "+refs/heads/master:refs/remotes/origin/master");
+  const main = defaultBranch();
+  git("fetch", "--quiet", "--tags", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`);
   const problems = problemsCutting({
     version,
     isHotfix: kind === "hotfix",
@@ -487,7 +510,7 @@ const canCut = (version: string, kind?: string): void => {
     branches: list(git("ls-remote", "--heads", "origin", "release/*")).map((line) =>
       line.replace(/^.*refs\/heads\//, ""),
     ),
-    changelog: git("show", `origin/master:${CHANGELOG}`),
+    changelog: git("show", `origin/${main}:${CHANGELOG}`),
   });
   if (problems.length > 0) throw new Error(problems.join(" "));
 };
@@ -520,7 +543,7 @@ const gate = async (commit: string, minutes = "150"): Promise<void> => {
     type: string;
     parameters?: { required_status_checks?: { context: string }[] };
   }
-  const required = github<Rule[]>(`${repo}/rules/branches/master`).flatMap(
+  const required = github<Rule[]>(`${repo}/rules/branches/${defaultBranch()}`).flatMap(
     ({ parameters }) => parameters?.required_status_checks?.map(({ context }) => context) ?? [],
   );
   const until = Date.now() + Number(minutes) * 60_000;

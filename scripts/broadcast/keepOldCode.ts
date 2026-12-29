@@ -135,7 +135,7 @@ export const siteFor = (
     return "https://blipit.net/";
   // Vercel may not name the branch: that is a setting of the project. Then a preview counts as
   // staging too, which only gives it a few files it doesn't need.
-  return !ref || ref === "master" ? STAGING : null;
+  return !ref || ref === "main" || ref === "master" ? STAGING : null;
 };
 
 /** Reads from a site, three times if need be, and gives up on it after `limit`. */

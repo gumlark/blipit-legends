@@ -4,7 +4,7 @@ on:
   pull_request:
     types: [opened, edited, reopened, synchronize, ready_for_review]
     branches:
-      # Repository default branch is master.
+      - main
       - master
 
 jobs:

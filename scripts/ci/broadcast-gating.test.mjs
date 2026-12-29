@@ -7,8 +7,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { vitestArguments } from "../broadcast-tests.mjs";
-import { split } from "../unit-tests.mjs";
 import { expectedCoverageReports } from "../merge-broadcast-coverage.mjs";
+import { split } from "../unit-tests.mjs";
 import { expectedPlaywrightReports } from "./validate-playwright-reports.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -99,7 +99,7 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
     [browserWorkflow, browserJob, "playwright-e2e-", 7],
   ]) {
     // A run may supersede its own stale revision. Independent runs share only runner capacity.
-    assert.match(source, /^  push:\n    branches:\n      - master$/m);
+    assert.match(source, /^  push:\n    branches:\n      - main\n      - master$/m);
     const group = source.match(/^concurrency:\n  group: (.+)$/m)?.[1];
     assert.ok(group?.startsWith(prefix));
     assert.match(group, /github\.ref/);

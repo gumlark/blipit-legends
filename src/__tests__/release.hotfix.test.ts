@@ -136,7 +136,7 @@ describe("a fix that is out", () => {
   });
 });
 
-describe("a hotfix, in a real repository", () => {
+describe.each(["master", "main"])("a hotfix, in a real repository on %s", (trunk) => {
   let home: string;
   let work: string;
   const env = {
@@ -178,8 +178,8 @@ describe("a hotfix, in a real repository", () => {
     home = mkdtempSync(join(tmpdir(), "hotfix-"));
     work = join(home, "work");
     mkdirSync(work);
-    execFileSync("git", ["init", "--quiet", "--bare", join(home, "origin")], { env });
-    git("init", "--quiet", "-b", "master");
+    execFileSync("git", ["init", "--quiet", "--bare", "-b", trunk, join(home, "origin")], { env });
+    git("init", "--quiet", "-b", trunk);
     git("remote", "add", "origin", join(home, "origin"));
     const live = commit("Release 1.1.0", {
       "package.json": '{\n  "version": "1.1.0"\n}\n',
@@ -188,7 +188,7 @@ describe("a hotfix, in a real repository", () => {
       "src/a.ts": "one\n",
     });
     git("tag", "v1.1.0");
-    git("push", "--quiet", "origin", "master", "v1.1.0");
+    git("push", "--quiet", "origin", trunk, "v1.1.0");
     git("commit", "--quiet", "--allow-empty", "-m", `Live: ${live.slice(0, 7)}`);
     git("push", "--quiet", "origin", "HEAD:production");
     git("reset", "--quiet", "--hard", live);
@@ -198,7 +198,7 @@ describe("a hotfix, in a real repository", () => {
 
   const onMaster = (title: string, files: Record<string, string>): string => {
     const made = commit(title, files);
-    git("push", "--quiet", "origin", "master");
+    git("push", "--quiet", "origin", trunk);
     git("fetch", "--quiet", "origin");
     return made;
   };
@@ -221,7 +221,7 @@ describe("a hotfix, in a real repository", () => {
     git("add", "-A");
     git("commit", "--quiet", "-m", "Release 1.1.1");
     git("tag", "v1.1.1");
-    git("checkout", "--quiet", "master");
+    git("checkout", "--quiet", trunk);
     const before = git("rev-parse", "HEAD");
     expect(run("back", "1.1.1")).toMatchObject({ status: 0, stderr: "" });
     expect(git("status", "--porcelain").split("\n").sort()).toEqual(
@@ -245,7 +245,7 @@ describe("a hotfix, in a real repository", () => {
       git("checkout", "--quiet", "--detach", "origin/production");
       git("commit", "--quiet", "--allow-empty", "-m", `Live: ${live}`);
       git("push", "--quiet", "origin", "HEAD:production");
-      git("checkout", "--quiet", "master");
+      git("checkout", "--quiet", trunk);
       const { status, stderr } = run("back", version);
       expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
       onMaster(`Bring ${version} back`, {});
@@ -267,7 +267,7 @@ describe("a hotfix, in a real repository", () => {
     expect(run("cut").status).toBe(0);
     commit("Release 1.1.1", {});
     git("tag", "v1.1.1");
-    git("checkout", "--quiet", "master");
+    git("checkout", "--quiet", trunk);
     expect(run("back", "1.1.1").stderr).toContain("master lacks");
   });
 
@@ -281,7 +281,7 @@ describe("a hotfix, in a real repository", () => {
   });
 
   it.each<[string, () => string, string]>([
-    ["isn't on master", () => commit("Mine", { "src/a.ts": "x\n" }), "isn't on master"],
+    ["isn't on master", () => commit("Mine", { "src/a.ts": "x\n" }), `isn't on ${trunk}`],
     ["has no note", () => onMaster("Quiet", { "src/a.ts": "x\n" }), "bring no note"],
     [
       "is more than a fix",
@@ -312,12 +312,26 @@ describe("a hotfix, in a real repository", () => {
     expect(run("can-cut", "1.1.0").stderr).toContain("1.1.0 is out already");
   });
 
+  it("doesn't take a branch with a new name for a release", () => {
+    git("tag", "-d", "v1.1.0");
+    const { status, stdout } = run("decide", "0".repeat(40));
+    expect({ status, stdout }).toEqual({ status: 0, stdout: "release=false\n" });
+  });
+
+  it("goes on when the main branch gets another name", () => {
+    const made = fix();
+    const renamed = trunk === "main" ? "master" : "main";
+    execFileSync("git", ["branch", "-m", trunk, renamed], { cwd: join(home, "origin"), env });
+    expect(run("take", made)).toMatchObject({ status: 0, stderr: "" });
+    expect(run("can-cut", "1.1.1", "hotfix")).toMatchObject({ status: 0, stderr: "" });
+  });
+
   it("refuses a merge", () => {
     git("checkout", "--quiet", "-b", "side");
     commit("Side", { "src/b.ts": "b\n" });
-    git("checkout", "--quiet", "master");
+    git("checkout", "--quiet", trunk);
     git("merge", "--quiet", "--no-ff", "-m", "Merge side", "side");
-    git("push", "--quiet", "origin", "master");
+    git("push", "--quiet", "origin", trunk);
     expect(run("take", git("rev-parse", "HEAD")).stderr).toContain("is a merge");
   });
 

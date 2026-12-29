@@ -11,7 +11,12 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 
-const target = process.argv[2] ?? "origin/master";
+// `main`, or `master` until it is renamed.
+const mainBranch =
+  ["origin/main", "origin/master"].find(
+    (name) => spawnSync("git", ["rev-parse", "--quiet", "--verify", name]).status === 0,
+  ) ?? "origin/master";
+const target = process.argv[2] ?? mainBranch;
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const has = (commit) => spawnSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"]).status === 0; // prettier-ignore
 const stop = (why) => {

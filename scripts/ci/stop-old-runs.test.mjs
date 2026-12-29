@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -53,6 +53,19 @@ const LISTEN_THEMSELVES = [
   "photo-booth.yml",
   "update-visual-snapshots.yml",
 ];
+
+test("the main branch can be renamed from master to main without losing a check", () => {
+  const files = readdirSync(new URL("../../.github/workflows/", import.meta.url));
+  const names = (file, branch) =>
+    read(file).match(new RegExp(`^ +- ["']?${branch}["']?$`, "gm"))?.length ?? 0;
+  assert.ok(files.filter((file) => names(file, "main") > 0).length >= 10);
+  for (const file of files) {
+    assert.equal(names(file, "main"), names(file, "master"), file);
+    assert.doesNotMatch(read(file), /(ref:|--base) ["']?master\b|refs\/heads\/master/, file);
+  }
+  const vercel = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"));
+  assert.equal(vercel.git.deploymentEnabled.main, true);
+});
 
 test("a pull request that closes or merges stops its own runs, and none on master", () => {
   for (const file of ["ci.yml", ...LISTEN_THEMSELVES]) {

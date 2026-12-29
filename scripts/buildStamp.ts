@@ -19,12 +19,12 @@ export function identifyBuild(
   // A local checkout with stale provider metadata must never claim a deployment.
   const mismatch = !!(hosted && local && hosted !== local);
   const ref = env.VERCEL_GIT_COMMIT_REF ?? "";
-  const branch = !mismatch && /^(?:master|production|preview\/pr-\d+)$/.test(ref) ? ref : null;
+  const branch = !mismatch && /^(?:main|master|production|preview\/pr-\d+)$/.test(ref) ? ref : null;
   const id = env.VERCEL_DEPLOYMENT_ID ?? "";
   const deployment = !mismatch && /^dpl_[a-zA-Z0-9_-]+$/.test(id) ? id : null;
   const channel = mismatch
     ? "unknown"
-    : branch === "master"
+    : branch === "main" || branch === "master"
       ? "staging"
       : branch === "production"
         ? "production"

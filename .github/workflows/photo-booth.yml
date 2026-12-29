@@ -11,6 +11,7 @@ on:
     # Closing or merging stops it too: that run replaces the older one and skips every job.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
+      - main
       - master
     paths:
       - "packages/scene3d/src/field/**"

@@ -38,6 +38,10 @@ describe("build identity", () => {
       deployment: "dpl_second",
     });
   });
+  it.each(["main", "master"])("calls the site that %s builds staging", (branch) => {
+    const env = { VERCEL_GIT_COMMIT_SHA: master, VERCEL_GIT_COMMIT_REF: branch };
+    expect(identifyBuild(undefined, env).build).toMatchObject({ channel: "staging", branch });
+  });
   it("uses hosting metadata without git and distinguishes a rebuild of one ref", () => {
     const env = {
       VERCEL_GIT_COMMIT_SHA: published,

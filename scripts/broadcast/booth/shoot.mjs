@@ -1,7 +1,7 @@
 /**
  * Takes the photo booth's pictures and puts them side by side with those of an older version.
  *
- *   node scripts/broadcast/booth/shoot.mjs        (compares with where the branch left origin/master)
+ *   node scripts/broadcast/booth/shoot.mjs        (compares with where the branch left the main branch)
  *   node scripts/broadcast/booth/shoot.mjs --before HEAD --out /tmp/booth batter hands
  *
  * Writes photo-booth.jpg and result.json into --out. Exits with 1 only if a picture is blank or
@@ -10,7 +10,7 @@
  */
 import { publicFiles } from "@blipit/scene3d/publicFiles";
 import { chromium } from "@playwright/test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -39,6 +39,12 @@ const { values: options, positionals: wanted } = parseArgs({
 });
 
 const git = (...args) => execFileSync("git", args, { cwd: repo, maxBuffer: 1024 ** 3 });
+// `main`, or `master` until it is renamed.
+const mainBranch =
+  ["origin/main", "origin/master"].find(
+    (name) =>
+      spawnSync("git", ["rev-parse", "--quiet", "--verify", name], { cwd: repo }).status === 0,
+  ) ?? "origin/master";
 
 /** The files of an older version, in a folder of their own. */
 const unpack = (version) => {
@@ -219,7 +225,7 @@ const browser = await chromium.launch({
 });
 let older = null;
 try {
-  const base = options.before ?? git("merge-base", "HEAD", "origin/master").toString().trim();
+  const base = options.before ?? git("merge-base", "HEAD", mainBranch).toString().trim();
   older = unpack(base);
   // One after the other: drawing takes every core, so both at once is no faster.
   const before = await shootAll(browser, older, "before");

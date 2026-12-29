@@ -3,6 +3,7 @@ name: Playwright E2E
 on:
   push:
     branches:
+      - main
       - master
   pull_request:
     # No "edited" here: a title or description edit would add an empty run for the same commit,
@@ -11,6 +12,7 @@ on:
     # Closing or merging stops it too: that run replaces the older one and skips every job.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
+      - main
       - master
   workflow_dispatch:
 
