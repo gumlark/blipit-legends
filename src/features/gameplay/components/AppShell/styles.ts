@@ -1,8 +1,27 @@
+import { Shell as BaseShell } from "@gumlark/blipit-components/game/AppShell/styles";
 import AppHeader from "@shared/components/AppHeader";
 import { mq } from "@shared/utils/mediaQueries";
 import { styled } from "styled-components";
 
 export * from "@gumlark/blipit-components/game/AppShell/styles";
+
+/** Sideways on a phone, practice does what a 3D game does: the picture first, then the header. */
+export const Shell = styled(BaseShell)`
+  ${mq.phoneLandscape} {
+    &:has(> [data-practice-page]) {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden auto;
+      overflow-anchor: none;
+
+      > header {
+        position: static;
+        flex: none;
+      }
+    }
+  }
+`;
 
 // Keep the shared header's single Close button and its focus-return behavior.
 // Only the settings disclosure gets the title row. More retains its two columns.

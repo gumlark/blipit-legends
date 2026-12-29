@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeState } from "@test/testHelpers";
 
 import { FakeAudioContext } from "../audio/fakeAudio.testHelper";
+import * as stadium from "../audio/stadiumAudio";
 import type { CrowdMusic } from "../audio/types";
 import * as booth from "../booth/index";
 import { keyOf } from "../booth/recorded/library";
@@ -80,6 +81,37 @@ it("waits for the reveal even if an earlier result cue has the same name", async
     await listen(DEFAULT_BROADCAST_SETTINGS, [{ ...early, t: 4 }, during]);
     expect(heard).toHaveBeenCalledExactlyOnceWith(1, "result");
   } finally {
+    spy.mockRestore();
+  }
+});
+
+it("lets the hiss of a pitch end when the ball gets there, at any speed and even if late", async () => {
+  const create = stadium.createStadiumAudio;
+  const played = vi.fn(() => null);
+  const spy = vi
+    .spyOn(stadium, "createStadiumAudio")
+    .mockImplementation((options) => ({ ...create(options), playSound: played }));
+  const at: [number, number, number] = [0, 0.9, 0];
+  const hiss: Cue = { t: 2, kind: "sound", sound: "pitch_hiss", at, gain: 0.4, seconds: 0.45 };
+  const { result, unmount } = renderHook(() =>
+    useBroadcastSound({
+      identity: "Mesa Foxes",
+      game: "a at b",
+      settings: DEFAULT_BROADCAST_SETTINGS,
+      musicMaster: 1,
+      paused: false,
+      state: makeState,
+      onMusic: () => {},
+    }),
+  );
+  try {
+    result.current.onCue(hiss, script, 0.07, 1.9);
+    expect(played).toHaveBeenCalledExactlyOnceWith("pitch_hiss", at, 0.4, expect.closeTo(0.2, 5));
+    // Only its last moment would be left, which is a click.
+    result.current.onCue(hiss, script, 0.39, 1);
+    expect(played).toHaveBeenCalledOnce();
+  } finally {
+    unmount();
     spy.mockRestore();
   }
 });

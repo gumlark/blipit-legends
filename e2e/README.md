@@ -195,11 +195,15 @@ desktop, tablet, phone and browser-specific exclusions differ.
 
 All stable test selectors used across the suite:
 
-**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
+**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-practice-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
 **Footer:** `page-footer` (every page but home, where the footer is part of `home-screen`; in a game its links open in a new tab). `site-footer.spec.ts` checks every page.
 
 **Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
+
+**Practice (`/practice`):** `practice-page`, `practice-batting`, `practice-pitching`
+
+**Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-team`, `batter-stage`, `practice-batter-menu` (upright phones), `practice-batter` (everywhere else), `practice-level`, `practice-climbs`, `practice-throws`, `start-practice`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `practice-keys`, `practice-news`, `practice-offer`, `practice-tally`, `practice-result`, `practice-lesson`, `practice-leave`
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `delete-save-button`, `slot-date`
 

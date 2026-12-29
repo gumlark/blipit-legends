@@ -18,6 +18,12 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
 
+## Practice
+
+`src/features/practice` draws live pitches without the director. It gives `BroadcastScene.render` a `view`
+of its own, says with `helpHitter` how near the pitch is, and puts the cage and the screen on the field with
+`setUpPractice`. A page that does this keeps its own clock.
+
 ## Caption size and motion
 
 In Broadcast settings, Commentary lets you preview Standard or Larger captions. The Radio

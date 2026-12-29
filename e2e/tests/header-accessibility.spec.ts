@@ -30,6 +30,66 @@ async function audit(page: Page, screen: string) {
 }
 
 test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
+  for (const width of [320, 1280]) {
+    test(`home and practice work with enlarged text and the keyboard at ${width}px`, async ({
+      page,
+    }) => {
+      const checkFit = async (screen: string) => {
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+        await audit(page, screen);
+        const { overflow, small } = await page.evaluate(() => ({
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          small: [...document.querySelectorAll<HTMLElement>("main :is(a, button:enabled)")]
+            .filter((el) => {
+              const { width, height } = el.getBoundingClientRect();
+              return width > 0 && Math.min(width, height) < 44;
+            })
+            .map((el) => el.innerText),
+        }));
+        expect(overflow, screen).toBeLessThanOrEqual(0);
+        expect(small, screen).toEqual([]);
+      };
+      await page.setViewportSize({ width, height: 640 });
+      await resetAppState(page);
+      await expect(page.getByTestId("home-browse-leagues-button")).toBeEnabled();
+      await checkFit("first visit");
+
+      await createMixedManagedSeason(page, { name: "Intercontinental Championship League" });
+      await page.goto("/");
+      const next = page.getByRole("button", {
+        name: /^Next game Intercontinental Championship League Day 1 of 14 .+ Up next$/,
+      });
+      await expect(next).toBeVisible();
+      await checkFit("a league between games");
+      // Nothing that the keyboard reaches is hidden behind the header.
+      await page.getByTestId("home-practice-button").focus();
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+      await expect(next).toBeInViewport({ ratio: 1 });
+
+      await page.getByTestId("home-practice-button").press("Enter");
+      await expect(page.getByRole("heading", { name: "Practice", exact: true })).toBeVisible();
+      await checkFit("practice");
+      await expect(
+        page.getByRole("button", { name: "Pitching practice Coming soon" }),
+      ).toBeDisabled();
+      await page.getByTestId("practice-batting").focus();
+      await page.keyboard.press("Shift+Tab");
+      const home = page.getByRole("main").getByRole("link", { name: "Home", exact: true });
+      await expect(home).toBeFocused();
+      await expect(home).toBeInViewport({ ratio: 1 });
+      const covered = await home.evaluate((el) => {
+        const { left, top, height } = el.getBoundingClientRect();
+        return !el.contains(document.elementFromPoint(left + 10, top + height / 2));
+      });
+      expect(covered).toBe(false);
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("home-screen")).toBeVisible();
+    });
+  }
+
   test("a managed week can be declined with enlarged text on a narrow screen", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await resetAppState(page);

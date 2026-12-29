@@ -2,7 +2,15 @@
  * What is going on in the game on screen, for things outside the game that shouldn't get in its
  * way, such as the notice of a new version. Null while no game has told.
  */
-export type GameMoment = "opening" | "none" | "play" | "decision" | "break" | "over";
+export type GameMoment =
+  | "opening"
+  | "none"
+  | "play"
+  | "decision"
+  | "break"
+  | "over"
+  /** Batting practice, not paused. Nothing in it is saved. */
+  | "practice";
 
 let moment: GameMoment | null = null;
 const listeners = new Set<() => void>();

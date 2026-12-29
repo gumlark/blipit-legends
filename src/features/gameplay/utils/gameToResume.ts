@@ -36,6 +36,11 @@ export const findMatchedSave = (
   return anySnapshot;
 };
 
+/** The game that Resume goes on with, when that isn't a league game. */
+export const gameOfThisTab = (saves: SaveRecord[], left: LeftGame | null): ResumableGame | null =>
+  // An engine session goes on without a save, unless it had one that was deleted.
+  left?.engineGame?.stored === false ? left : findMatchedSave(saves, left);
+
 /** Whether the game page, opened without choosing a game, would go on with an unfinished one. */
 export const hasGameToResume = async (): Promise<boolean> => {
   if (readStartedGame()) return true;
@@ -45,8 +50,6 @@ export const hasGameToResume = async (): Promise<boolean> => {
     const game = readSeasonGameProgress(seasonGameId);
     return game !== null && (await isSeasonGameOpen(seasonGameId));
   }
-  // An engine session goes on without a save, unless it had one that was deleted.
-  const needsNoSave = left?.engineGame?.stored === false;
-  const game = needsNoSave ? left : findMatchedSave(await SaveStore.listSaves(), left);
+  const game = gameOfThisTab(await SaveStore.listSaves(), left);
   return game?.stateSnapshot != null && !game.stateSnapshot.state.gameOver;
 };

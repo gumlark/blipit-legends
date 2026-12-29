@@ -191,8 +191,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           attempt("the uniforms", () => laundry.watch(script));
           soundRef.current.onScript(script, breakdownFor(script, replayOptions.current));
         },
-        onCue: (cue, script, late) => {
-          attempt("the sound", () => soundRef.current.onCue(cue, script, late));
+        onCue: (cue, script, late, rate) => {
+          attempt("the sound", () => soundRef.current.onCue(cue, script, late, rate));
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },

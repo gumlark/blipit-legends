@@ -8,6 +8,7 @@ import Icon from "@shared/components/Icon";
 import UpdateButton from "@shared/components/UpdateButton";
 import { isGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
+import { isMenuMusicHeld, subscribeToMenuMusic } from "@shared/utils/menuMusic";
 import { Outlet, useLocation, useNavigate } from "react-router";
 
 import { getDb } from "@storage/db";
@@ -21,7 +22,7 @@ export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } fr
 /** Remembers a game to resume while the player is on the help site, which is outside the app. */
 const RESUME_KEY = "resumeAfterHelp";
 
-/** The pages with a Resume button. */
+/** The pages that lead back to the game. */
 const RESUME_PATHS = ["/", "/saves"];
 
 /** Browsers can block storage. Then only the Resume button is lost. */
@@ -49,11 +50,11 @@ const AppShell: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Whether there is a game to go back to — gates Resume.
+  // Whether there is a game to go back to — gates the way back to it on the saves page.
   const [hasActiveSession, setHasActiveSession] = React.useState(
     () => withStorage((storage) => storage.getItem(RESUME_KEY)) === "1",
   );
-  // Shows the button at once on the way back. The lookup below then decides.
+  // Shows the way back at once after the help. The lookup below then decides.
   React.useEffect(() => {
     withStorage((storage) => storage.removeItem(RESUME_KEY));
   }, []);
@@ -67,7 +68,8 @@ const AppShell: React.FunctionComponent = () => {
   const [openSaves, saves] = React.useState<(() => void) | null>(null);
   const [openHelp, help] = React.useState<(() => void) | null>(null);
   const dialogs = React.useMemo(() => ({ saves, help }), []);
-  useHomeScreenMusic(isGameRoute ? 0 : volume.musicVolume);
+  const isPracticing = React.useSyncExternalStore(subscribeToMenuMusic, isMenuMusicHeld);
+  useHomeScreenMusic(isGameRoute || isPracticing ? 0 : volume.musicVolume);
 
   // A reload forgets the game that was left, so until one is played the saved games tell.
   const hasPlayedRef = React.useRef(false);

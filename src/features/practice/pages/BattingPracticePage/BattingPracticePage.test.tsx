@@ -1,0 +1,392 @@
+import "fake-indexeddb/auto";
+
+import { useBroadcastScene } from "@blipit/broadcast/hooks/useBroadcastScene";
+import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
+import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { theme } from "@shared/theme";
+import { getGameMoment } from "@shared/utils/gameMoment";
+import { isMenuMusicHeld } from "@shared/utils/menuMusic";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { ThemeProvider } from "styled-components";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { makeTeam, rosterOf } from "@test/helpers/customTeams";
+
+import BattingPracticePage from ".";
+
+const sendEvent = vi.hoisted(() => vi.fn());
+const playSound = vi.hoisted(() => vi.fn());
+vi.mock("@shared/utils/analytics", async (load) => ({ ...(await load<object>()), sendEvent }));
+vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
+vi.mock("@blipit/broadcast/support", () => ({
+  broadcastSupport: () => null,
+  canRun3D: () => true,
+}));
+vi.mock("@blipit/broadcast/components/UniformModel", () => ({
+  default: ({ label, players }: { label: string; players: object[] }) => (
+    <p data-testid="batter-in-3d" data-player={JSON.stringify(players)}>
+      {label}
+    </p>
+  ),
+}));
+vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => {
+  const looks = {};
+  return { useSavedLooks: () => looks };
+});
+vi.mock("@blipit/broadcast/hooks/useBroadcastScene", () => ({ useBroadcastScene: vi.fn() }));
+vi.mock("@blipit/broadcast/audio", () => ({
+  createStadiumAudio: () => ({
+    ...{ playSound, unlock: vi.fn(), dispose: vi.fn(), setVolume: vi.fn() },
+    ...{ setExcitement: vi.fn(), setPaused: vi.fn() },
+  }),
+}));
+
+const scene = {
+  prepare: vi.fn(() => false),
+  measure: vi.fn(),
+  render: vi.fn(),
+  resize: vi.fn(),
+  setUpPractice: vi.fn((_: string) => {}),
+  setScoreboard: vi.fn((_: any) => {}),
+  markPractice: vi.fn(),
+  helpHitter: vi.fn((_: unknown) => {}),
+  pushNet: vi.fn(),
+  react: vi.fn(),
+};
+const teams = [
+  makeTeam({ id: "ct_a", name: "Aces", city: "Alden", roster: rosterOf("ct_a") }),
+  makeTeam({ id: "ct_b", name: "Bees", city: "Barton", roster: rosterOf("ct_b") }),
+];
+const haveTeams = (patch: object = {}) =>
+  vi.mocked(useCustomTeams).mockReturnValue({ teams, loading: false, failed: false, ...patch } as never); // prettier-ignore
+
+/** Frames are drawn by hand, so that no test waits for a pitch. */
+let frames: FrameRequestCallback[] = [];
+let clock = 0;
+const play = (seconds: number) =>
+  act(() => {
+    for (const end = clock + seconds * 1000; clock < end; ) {
+      clock += 50;
+      frames.splice(0).forEach((frame) => frame(clock));
+    }
+  });
+/** What the big screen says. */
+const swings = () =>
+  scene.setScoreboard.mock.lastCall![0].practice.totals.find(
+    ({ label }: { label: string }) => label === "Swings",
+  ).value;
+
+const open = () => {
+  const router = createMemoryRouter(
+    [
+      { path: "/practice/batting", element: <BattingPracticePage /> },
+      { path: "*", element: <p>elsewhere</p> },
+    ],
+    { initialEntries: ["/practice/batting"] },
+  );
+  render(
+    <ThemeProvider theme={theme}>
+      <RouterProvider router={router} />
+    </ThemeProvider>,
+  );
+};
+const start = async () => {
+  open();
+  fireEvent.click(screen.getByTestId("start-practice"));
+  await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
+  await waitFor(() => expect(scene.setScoreboard).toHaveBeenCalled());
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+  frames = [];
+  clock = performance.now();
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => (frames = []));
+  haveTeams();
+  const ready = { phase: "ready", scene, canvas: document.createElement("canvas") } as never;
+  vi.mocked(useBroadcastScene).mockReturnValue(ready);
+});
+
+describe("choosing the players", () => {
+  it("takes one team and its batter and remembers them", () => {
+    open();
+    const fourth = within(screen.getByTestId("practice-batter")).getAllByRole<HTMLInputElement>("radio")[3]!; // prettier-ignore
+    fireEvent.click(fourth);
+    const { name, batting } = teams[0]!.roster.lineup[3]!;
+    expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(`${name} with a bat`);
+    const about = screen.getByTestId("batter-stage");
+    expect(about).toHaveTextContent(/bats (right|left|both ways), throws (right|left)/);
+    expect(about).toHaveTextContent(`Contact ${batting!.contact}Power ${batting!.power}`);
+    fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "3" } });
+    fireEvent.change(screen.getByTestId("practice-climbs"), { target: { value: "stay" } });
+    fireEvent.change(screen.getByTestId("practice-throws"), { target: { value: "L" } });
+    const saved = JSON.parse(localStorage.getItem("battingPractice")!);
+    expect(saved).toMatchObject({
+      picked: { teamId: "ct_a", batterId: fourth.value },
+      ...{ level: 3, climbs: false, throws: "L" },
+    });
+    fireEvent.change(screen.getByTestId("practice-team"), { target: { value: "ct_b" } });
+    const first = within(screen.getByTestId("practice-batter")).getAllByRole("radio")[0];
+    expect(first).toBeChecked();
+    expect(first).toHaveAttribute("value", expect.stringContaining("ct_b"));
+  });
+
+  it("goes through the batters with the arrows, round to the first again", () => {
+    open();
+    const { lineup, bench } = teams[0]!.roster;
+    const menu = screen.getByTestId<HTMLSelectElement>("practice-batter-menu");
+    const names = [...menu.options].map(({ text }) => text);
+    expect(names).toHaveLength(lineup.length + (bench ?? []).length);
+    const shown = () => screen.getByRole("status").textContent;
+    expect(shown()).toContain(names[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Next batter" }));
+    expect(shown()).toContain(names[1]);
+    for (const last of [names[0], names.at(-1)]) {
+      fireEvent.click(screen.getByRole("button", { name: "Previous batter" }));
+      expect(shown()).toContain(last);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Next batter" }));
+    expect(shown()).toContain(names[0]);
+    fireEvent.change(menu, { target: { value: menu.options[4]!.value } });
+    expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(names[4]!);
+  });
+
+  it("points to the teams when none can play, and says when they can't be read", () => {
+    haveTeams({ teams: [makeTeam({ roster: { ...rosterOf("x"), pitchers: [] } })] });
+    open();
+    expect(screen.queryByTestId("start-practice")).not.toBeInTheDocument();
+    cleanup();
+    haveTeams({ teams: [makeTeam({ roster: rosterOf("y", 13, 8) })] });
+    open();
+    expect(screen.queryByTestId("start-practice")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Manage teams" }));
+    expect(screen.getByText("elsewhere")).toBeInTheDocument();
+    haveTeams({ teams: [], failed: true });
+    open();
+    expect(screen.getByTestId("could-not-read")).toBeInTheDocument();
+  });
+});
+
+describe("batting", () => {
+  it("teaches three pitches first, which can be skipped", async () => {
+    await start();
+    expect(screen.getByTestId("practice-lesson")).toHaveTextContent("Just watch");
+    fireEvent.click(screen.getByRole("button", { name: "Skip the lesson" }));
+    expect(screen.queryByTestId("practice-lesson")).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("battingPractice")!).taught).toBe(true);
+  });
+
+  it("swings with the button or Space, counts it, and throws the next pitch", async () => {
+    await start();
+    play(2.2);
+    fireEvent.pointerDown(screen.getByTestId("swing-button"), { button: 0, pointerType: "touch" });
+    play(0.6);
+    expect(swings()).toBe("1");
+    expect(screen.getByTestId("practice-result")).toHaveTextContent(/early|late|perfect|feet/i);
+    expect(sendEvent).toHaveBeenCalledWith("practice_controls", {
+      ...{ mode: "batting", control: "touch", side: "off" },
+    });
+    play(4);
+    expect(screen.getByTestId("practice-result")).toBeEmptyDOMElement();
+    fireEvent.keyDown(window, { code: "ArrowUp" });
+    play(1.4);
+    for (let i = 0; i < 40 && swings() === "1"; i++) {
+      fireEvent.keyDown(window, { code: "Space" });
+      play(0.2);
+    }
+    fireEvent.keyUp(window, { code: "ArrowUp" });
+    expect(swings()).toBe("2");
+    expect(scene.setUpPractice).toHaveBeenCalled();
+  });
+
+  it("lets the ball hiss for as long as it takes to come, however slow the pitch is", async () => {
+    await start();
+    playSound.mockClear();
+    play(2.2);
+    const [, , , seconds] = playSound.mock.calls.find(([sound]) => sound === "pitch_hiss")!;
+    // The first level is three and a half times slower than a real pitch.
+    expect(seconds).toBeGreaterThan(0.38 * 3.4);
+    expect(seconds).toBeLessThan(0.6 * 3.6);
+  });
+
+  it("swishes at the tap, once for every swing, however long the finger may still decide", async () => {
+    await start();
+    const swishes = () => playSound.mock.calls.filter(([sound]) => sound === "bat_miss");
+    playSound.mockClear();
+    const tap = () => {
+      const button = screen.getByTestId("swing-button");
+      fireEvent.pointerDown(button, { button: 0, pointerType: "touch" });
+      const heardAtOnce = swishes().length;
+      fireEvent.pointerUp(button, { pointerType: "touch" });
+      return heardAtOnce;
+    };
+    // The ball is still in the pitcher's hand.
+    expect(tap()).toBe(0);
+    play(2.2);
+    expect(tap()).toBe(1);
+    expect(swishes()).toEqual([["bat_miss", [0, 0.9, 0], 1]]);
+    tap();
+    play(2);
+    expect(swishes()).toHaveLength(1);
+    expect(playSound).not.toHaveBeenCalledWith("backstop", expect.anything(), expect.anything());
+  });
+
+  it("moves the Swing button to the left and remembers it", async () => {
+    await start();
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Left" }));
+    expect(localStorage.getItem("practiceButton")).toBe('"left"');
+    const button = screen.getByTestId("swing-button");
+    expect(getComputedStyle(button.parentElement!).flexDirection).toBe("row-reverse");
+    // The free space is on its other side, so that it stands at the left edge.
+    expect(getComputedStyle(button).marginInlineEnd).toBe("auto");
+    expect(getComputedStyle(button).marginInlineStart).not.toBe("auto");
+  });
+
+  it("swings with Space after a pitch type was picked with the mouse", async () => {
+    await start();
+    play(0.5);
+    const pick = screen.getByRole("button", { name: "Pitches: mix" });
+    fireEvent.pointerDown(pick);
+    fireEvent.click(pick);
+    const fast = screen.getByRole("button", { name: "Fastballs" });
+    fireEvent.pointerDown(fast);
+    fireEvent.click(fast);
+    const button = screen.getByRole("button", { name: "Pitches: fastballs" });
+    expect(button).toHaveFocus();
+    // It would press the button if nobody prevented it.
+    expect(fireEvent.keyDown(button, { code: "Space" })).toBe(false);
+    fireEvent.keyDown(button, { code: "Tab" });
+    expect(fireEvent.keyDown(button, { code: "Space" })).toBe(true);
+  });
+
+  it("holds the menu's music while somebody bats, not while they choose", async () => {
+    open();
+    expect(isMenuMusicHeld()).toBe(false);
+    fireEvent.click(screen.getByTestId("start-practice"));
+    expect(isMenuMusicHeld()).toBe(true);
+    await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    await waitFor(() => expect(isMenuMusicHeld()).toBe(false));
+  });
+
+  it("holds the notice of a new version until the player pauses or leaves", async () => {
+    await start();
+    expect(getGameMoment()).toBe("practice");
+    fireEvent.keyDown(window, { code: "KeyP", ctrlKey: true });
+    expect(getGameMoment()).toBe("practice");
+    fireEvent.keyDown(window, { code: "KeyP" });
+    expect(getGameMoment()).toBeNull();
+    expect(screen.getByRole("button", { name: "Go on" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    expect(getGameMoment()).toBe("practice");
+    expect(screen.getByTestId("batting-stage")).toHaveFocus();
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    await waitFor(() => expect(getGameMoment()).toBeNull());
+  });
+
+  it("pauses under the header's menu and leaves the focus there", async () => {
+    const page = (isOpen: boolean) => (
+      <ThemeProvider theme={theme}>
+        <HeaderPanelOpen value={isOpen}>
+          <button type="button">In the menu</button>
+          <RouterProvider router={router} />
+        </HeaderPanelOpen>
+      </ThemeProvider>
+    );
+    const router = createMemoryRouter([{ path: "/", element: <BattingPracticePage /> }]);
+    const { rerender } = render(page(false));
+    fireEvent.click(screen.getByTestId("start-practice"));
+    await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
+    const inMenu = screen.getByRole("button", { name: "In the menu" });
+    act(() => inMenu.focus());
+    rerender(page(true));
+    expect(screen.getByRole("button", { name: "Go on" })).toBeInTheDocument();
+    expect(inMenu).toHaveFocus();
+  });
+
+  it("stands still while paused, and goes on", async () => {
+    await start();
+    fireEvent.keyDown(window, { code: "KeyP" });
+    const drawn = () => scene.render.mock.lastCall as unknown as [{ time: number }];
+    play(0.2);
+    const { time } = drawn()[0];
+    play(1);
+    expect(drawn()[0].time).toBe(time);
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    play(0.5);
+    expect(drawn()[0].time).toBeGreaterThan(time);
+  });
+
+  it("changes which pitches come and how to swing, without swinging", async () => {
+    await start();
+    play(2.2);
+    fireEvent.click(screen.getByRole("button", { name: "Pitches: mix" }));
+    const choices = within(screen.getByRole("group", { name: "Which pitches come" }));
+    fireEvent.pointerDown(choices.getByRole("button", { name: "Fastballs" }), { button: 0 });
+    fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
+    expect(screen.getByRole("button", { name: "Pitches: fastballs" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lift" }));
+    expect(screen.getByRole("button", { name: "Lift" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    play(3);
+    expect(swings()).toBe("0");
+  });
+
+  it("changes the pitchers' hand from the pause screen, from the next pitch on", async () => {
+    await start();
+    const arm = () => scene.setUpPractice.mock.lastCall![0];
+    for (const hand of ["L", "R", "L"]) {
+      fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+      fireEvent.change(screen.getByLabelText("Pitcher throws"), { target: { value: hand } });
+      fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+      play(8);
+      expect(arm()).toBe(hand);
+    }
+  });
+
+  it("turns the timing help and the strike zone box off, and remembers it", async () => {
+    await start();
+    play(0.2);
+    expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: true }, true]);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    for (const name of [/Strike zone box/, /Timing help/])
+      fireEvent.click(screen.getByRole("switch", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    play(2.4);
+    expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: false, ahead: null }, true]);
+    expect(JSON.parse(localStorage.getItem("battingPractice")!)).toMatchObject({
+      ...{ box: false, timing: false },
+    });
+  });
+
+  it("puts practice on the scoreboard and nothing of a game", async () => {
+    await start();
+    expect(scene.setScoreboard).toHaveBeenCalledWith(
+      expect.objectContaining({ practice: expect.objectContaining({ title: "Batting practice" }) }),
+    );
+  });
+
+  it("reports what was played on the way back to the players", async () => {
+    await start();
+    play(6);
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    await waitFor(() => expect(screen.getByTestId("start-practice")).toBeInTheDocument());
+    expect(sendEvent).toHaveBeenCalledWith(
+      "practice_played",
+      expect.objectContaining({ mode: "batting", pitches: 1, swings: 0, speed: "slow" }),
+    );
+  });
+
+  it("says why when there is no 3D picture", async () => {
+    const failed = { phase: "failed", reason: "It could not be loaded." } as never;
+    vi.mocked(useBroadcastScene).mockReturnValue(failed);
+    open();
+    fireEvent.click(screen.getByTestId("start-practice"));
+    expect(await screen.findByText(/It could not be loaded/)).toBeInTheDocument();
+  });
+});

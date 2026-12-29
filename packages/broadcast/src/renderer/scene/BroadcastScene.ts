@@ -1,5 +1,11 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import type { NetHit } from "@blipit/scene3d/field/practiceNets";
+import {
+  createPracticeGear,
+  type PracticeGear,
+} from "@blipit/scene3d/renderer/ballpark/practiceGear";
 import type { Seat } from "@blipit/scene3d/renderer/ballpark/stands";
+import type { ZoneHelp } from "@blipit/scene3d/renderer/ballpark/timingFrame";
 import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { FreeCamera } from "@blipit/scene3d/renderer/cameras/FreeCamera";
@@ -44,7 +50,7 @@ import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/
 import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { theme } from "@shared/theme";
-import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import { PCFSoftShadowMap, PerspectiveCamera, Scene, Vector2, WebGLRenderer } from "three";
 
 import type { CrowdMusic } from "../../audio/types";
 import { closeLookOf } from "../../closePitch/closeLook";
@@ -119,6 +125,19 @@ export interface SceneFrame {
   shownAgain?: boolean;
   /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
   rate?: number;
+  /** Where the picture is taken from, instead of by the television cameras. */
+  view?: CameraView;
+}
+
+/** A camera that is told where to stand. */
+export interface CameraView {
+  at: Vec3;
+  /** What it looks at. */
+  to: Vec3;
+  /** From the top of the picture to the bottom, in degrees. */
+  fov: number;
+  /** Moves the picture up by this share of its height, to make room for controls below. */
+  shift?: number;
 }
 
 /** Sharpest and softest picture per level, in device pixels per CSS pixel. */
@@ -144,7 +163,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
-  private readonly gear: CrewGear;
+  private readonly crewGear: CrewGear;
   private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -152,6 +171,7 @@ export class BroadcastScene {
   private readonly maxSide: number;
   private readonly finish: PictureFinish | null;
   private readonly portraits: PortraitCamera;
+  private gear: PracticeGear | null = null;
   private free: FreeCamera | null = null;
   /** Someone watching from the stands instead of through the television cameras. */
   readonly seat: SeatView;
@@ -209,7 +229,7 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene, options.playerLooks);
-    this.gear = new CrewGear(scene);
+    this.crewGear = new CrewGear(scene);
     this.zone = new ZoneView(scene, {
       strike: theme.colors.bsoStrike,
       ball: theme.colors.bsoBall,
@@ -524,6 +544,37 @@ export class BroadcastScene {
     }
   }
 
+  /** Rolls the batting cage up to the plate, with a screen for a pitcher who throws with `arm`. */
+  setUpPractice(arm: "L" | "R" | null): void {
+    this.gear?.dispose();
+    this.gear = arm && createPracticeGear(arm);
+    if (this.gear) {
+      this.scene.add(this.gear.group);
+      this.ball.standOut();
+    }
+    this.invalidate();
+  }
+
+  /** Leaves a cone where a practice ball came down; the longest one stands out. */
+  markPractice(at: Vec3, isLongest: boolean): void {
+    this.gear?.mark(at, isLongest);
+    this.invalidate();
+  }
+
+  /**
+   * The strike zone, whose outline fills up until it is time to swing. Null once the ball was hit.
+   * Then the camera flies after it, unless it `follows` nothing.
+   */
+  helpHitter(help: ZoneHelp | null, follows = true): void {
+    this.gear?.help(help);
+    if (this.gear) this.ball.follow(help ? null : follows ? "near" : "far");
+  }
+
+  /** The net of the cage or the pitcher's screen, `since` seconds after a ball flew into it. */
+  pushNet(hit: Pick<NetHit, "at" | "way"> | null, since: number): void {
+    this.gear?.push(hit, since);
+  }
+
   /** Free view back to where it starts, behind home plate. Does nothing in other views. */
   resetFreeView(): void {
     this.free?.reset();
@@ -559,13 +610,14 @@ export class BroadcastScene {
       const before =
         dt === 0 && !this.interactive && !this.free ? this.camera.matrixWorld.clone() : null;
       const fov = this.camera.fov;
-      if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
+      if (frame.view) this.standAt(frame.view);
+      else if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
           .map((track) => sampleRoot(track, frame.time).at),
       );
-      const free = this.free !== null;
+      const free = this.free !== null || frame.view !== undefined;
       this.setNear(nearPlaneOf({ inside, seated, free, metres: this.rig.metres }));
       this.camera.updateMatrixWorld();
       if (before && (!before.equals(this.camera.matrixWorld) || fov !== this.camera.fov))
@@ -592,7 +644,7 @@ export class BroadcastScene {
     const focus = focusFor(this.rig.metres, this.camera.fov);
     // Whoever flies the camera decides what to look at, so nothing is left soft.
     // Nor does it streak, and neither for viewers who asked for less motion.
-    const own = this.free !== null || seated || inside;
+    const own = this.free !== null || seated || inside || !!frame?.view;
     // Shadows one frame late go unnoticed, and make room for the picture on the big screen.
     this.renderer.shadowMap.autoUpdate = !filmed;
     const awake =
@@ -608,6 +660,18 @@ export class BroadcastScene {
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
 
+  private standAt({ at, to, fov, shift = 0 }: CameraView): void {
+    const { camera } = this;
+    const { x: width, y: height } = this.renderer.getSize(new Vector2());
+    camera.position.set(...at);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(...to);
+    camera.fov = fov;
+    if (shift) camera.setViewOffset(width, height, 0, shift * height, width, height);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+
   private setNear(near: number): void {
     if (Math.abs(near / this.camera.near - 1) < 0.02) return;
     this.camera.near = near;
@@ -619,7 +683,7 @@ export class BroadcastScene {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
-    this.gear.update(script.actors, time);
+    this.crewGear.update(script.actors, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
       const turned = () => sampleBallTurn(script, ball, time);
@@ -664,8 +728,9 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
-    this.gear.dispose();
+    this.crewGear.dispose();
     this.zone.dispose();
+    this.gear?.dispose();
     this.finish?.dispose();
     this.library.dispose();
     this.park.dispose();

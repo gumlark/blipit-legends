@@ -47,7 +47,7 @@ type Props = UniformTeam & {
   label: string;
   /** The part of a single player that the picture is about. */
   shot?: UniformShot;
-  /** A new tab or player restores its own framing. Edits within it leave the view alone. */
+  /** A new one restores the framing. Edits and other players with the same one leave it alone. */
   viewKey?: string;
   /** In the comparison view, inspect the home player's face. */
   onInspectHome?: () => void;

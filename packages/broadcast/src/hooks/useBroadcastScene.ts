@@ -137,6 +137,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       open3D.end();
       appLog.error("[broadcast] 3D view unavailable:", error);
       trial.end();
+      // Before anybody shows a page without the picture: React can only take away its own canvas.
+      restore();
       const code = failureReason(error);
       visitFailed(code, failureCause(error));
       setStatus({

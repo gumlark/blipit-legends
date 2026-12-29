@@ -208,6 +208,17 @@ describe("RootLayout", () => {
     act(() => setGameMoment(null));
   });
 
+  it("steps aside for practice, where nothing is saved, and comes back when it is paused", () => {
+    updateIs("new");
+    renderLayout();
+    expect(banner()).toBeInTheDocument();
+    act(() => setGameMoment("practice"));
+    expect(banner()).not.toBeInTheDocument();
+    act(() => setGameMoment(null));
+    expect(banner()).toBeInTheDocument();
+    expect(banner()).not.toHaveTextContent("Your game is saved");
+  });
+
   describe("on a full device", () => {
     const full = () => Promise.reject(new DOMException("", "QuotaExceededError"));
     const failToSave = async (collectionName: string) => {
