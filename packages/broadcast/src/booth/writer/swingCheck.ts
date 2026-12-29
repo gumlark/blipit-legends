@@ -45,7 +45,10 @@ export const askedOut = (deck: Deck, event: PitchEvent, maxSeconds: number): str
   const answer = deck.draw(rulingBank(event), whom(post), { maxSeconds });
   if (!answer) return null;
   // Whatever else happened needs the time more than the question does.
-  const more = event.endsHalf || event.moves.some((m) => m.to === "out" && m.from !== "batter");
+  const more =
+    event.endsHalf ||
+    event.endsGame ||
+    event.moves.some((m) => m.to === "out" && m.from !== "batter");
   const asks = more ? null : askedFirst(deck, post, maxSeconds - estimateSeconds(answer));
   return asks ? `${asks} ${answer}` : answer;
 };

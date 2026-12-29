@@ -131,6 +131,14 @@ describe("a checked swing that first or third base ruled on", () => {
     for (const text of words(event, "result", 5)) expect(text).toMatch(/at home|at the plate/i);
   });
 
+  it("goes straight to the answer when the game is over", () => {
+    const event = checked(
+      { by: "first", went: true },
+      { result: "strikeout", outs: 1, endsGame: true },
+    );
+    for (const text of words(event)) expect(text).toMatch(/^(first base says yes|fist up)/i);
+  });
+
   it("sends nobody back to the dugout who reached on strike three", () => {
     const strikeout = checked(
       { by: "first", went: true },
