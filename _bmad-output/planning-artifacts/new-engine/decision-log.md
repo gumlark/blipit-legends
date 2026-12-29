@@ -286,7 +286,9 @@ The reported game was replayed from its save, on the engine it was played on (re
 - **A checked swing is its own answer,** `{ swing: "check" }`, so that a person at the plate can give it later. The computer's batter decides it from what he sees late in the flight, never from the exact spot, and only when it looks well off the plate. A batter told to take never starts.
 - **How often:** about two a team game, of which about half are ruled strikes. No source counts those held up, so only the ruled strikes (about 1.1 a team game, an estimate) could be compared.
 - **A held foul tip keeps the call `swingingStrike`** and adds `tip: true`. Stats, counts and the 3D picture need no new kind of pitch, and that is how the majors score it. About 1.1% of pitches (majors 1.04% in 2024).
-- **A swing held up is drawn as a pitch let go** for now. The recorded pitch doesn't carry the half swing or the umpire's signal yet.
+- **The 3D picture doesn't tell them apart yet.** A swing held up is drawn as a pitch let go, one he couldn't hold back as a full swing, and a held tip as a clear miss. The recorded pitch now says which it was (`check` and `tip`), so the picture can follow. The announcers already use it: neither is called a miss.
+- **A pitch that hits a batter who swung and missed** is a strike and a dead ball, so nobody steals or comes home on it.
+- **Older app versions** call a game stopped in the middle of a checked swing "damaged", not "newer". That only matters after turning a release back, so the save format stays as it is.
 - **The kind of a foul comes from how it left the bat** (angle and side), in the app's words, not in the engine.
 
 ## The first engine is removed (December 29, 2026, story 18.7)

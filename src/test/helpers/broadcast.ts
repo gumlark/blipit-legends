@@ -1,8 +1,8 @@
 import { goOn, type NewGame, throwPitch } from "@feat/gameplay/context/engine";
 import type { GameAction, PlayEvent, State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import { gameEngine } from "@feat/gameplay/engineAdapter";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import { gameEngine } from "@feat/gameplay/engineAdapter";
 import { generateRoster } from "@shared/utils/roster";
 
 import { makeState } from "./gameplay";

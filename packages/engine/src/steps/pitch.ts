@@ -320,8 +320,11 @@ export const atThePlate = (
   const after = countAfter(now, call, bunt);
   if (after.ends === "walk") return dead(awardFirst(now, batter.id, pitcher.id, "walk"));
   const onBase = now.bases.some(Boolean);
-  const away = call !== "foul" && !tipped && d.chance("away") < getsAway(flight.spot, glove);
-  const going = now.going !== null && call !== "foul";
+  // One that hits him as he swings is a strike, and the ball is dead.
+  const struck = call === "swingingStrike" && !tipped && hitsBatter(flight.spot, side);
+  const isDead = call === "foul" || struck;
+  const away = !isDead && !tipped && d.chance("away") < getsAway(flight.spot, glove);
+  const going = now.going !== null && !isDead;
   const count = after.ends ? null : { balls: after.balls, strikes: after.strikes };
   const start = away ? "loose" : "steal";
   // One in the dirt or out of reach is on the pitcher.

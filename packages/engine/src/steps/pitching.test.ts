@@ -455,6 +455,32 @@ describe("a checked swing", () => {
   });
 });
 
+/** Swings at the top edge of a pitch, one roll of the dice after another. */
+const swingsAt = (
+  spot: { x: number; y: number },
+  change: Partial<Situation> = {},
+  // The bat doesn't get all of a pitch out of reach, so the edge is closer to it.
+  edge = 1,
+) => {
+  const fresh = createGame(setup);
+  const { batting, teams } = fresh.now;
+  const [id, pitcher] = [teams[batting].batting[8]!, teams[batting === 0 ? 1 : 0].fielders.P];
+  const bases: Situation["bases"] = [{ id, pitcher, earned: true }, null, null];
+  const flight: PitchFlight = { kind: "fastball", speed: 42, arrives: 0.4, spot, seen: spot };
+  return Array.from({ length: 3000 }, (_, i) => {
+    const now = { ...fresh.now, bases, ...change, pitchNo: i + 1 };
+    const aim = { x: spot.x, y: spot.y - (0.4 + (i % 60) * 0.005) * edge };
+    const phase = {
+      ...{ at: "plate" as const, flight, bunt: false },
+      swing: { swing: true as const, at: 0.4, aim },
+    };
+    const { events, game } = advance({ ...fresh, now, phase }, { until: "pitch" });
+    const call = events.find((e) => e.type === "call");
+    const over = events.find((e) => e.type === "playOver");
+    return { events, call, over, now, after: game.now };
+  });
+};
+
 describe("a foul tip", () => {
   const tips = all.filter((p) => p.tip);
   const isLast = (p: PitchSeen) => all[all.indexOf(p) + 1]?.atBat !== p.atBat;
@@ -488,6 +514,52 @@ describe("a foul tip", () => {
       return;
     }
     throw new Error("no tip");
+  });
+
+  it("that the catcher drops is a foul, and two strikes stay two", () => {
+    const pitches = swingsAt({ x: 0, y: 0 }, { strikes: 2 });
+    const held = pitches.filter(({ call }) => call?.tip);
+    // Only a tip goes straight on toward the catcher.
+    const dropped = pitches.filter(({ call }) => call?.deflection?.spray === 180);
+    expect(held.length).toBeGreaterThan(20);
+    expect(dropped.length).toBeGreaterThan(5);
+    for (const { call, after, now } of dropped) {
+      expect(call).toMatchObject({ call: "foul" });
+      expect(after.strikes).toBe(2);
+      expect(after.outs).toBe(now.outs);
+    }
+  });
+
+  it("that is held doesn't get away, however low the pitch was", () => {
+    const pitches = swingsAt({ x: 0, y: -1.8 }, {}, 0.3);
+    const away = ({ over }: (typeof pitches)[number]) => over?.away != null;
+    expect(pitches.filter(({ call }) => call?.tip).length).toBeGreaterThan(20);
+    expect(pitches.filter((p) => p.call?.tip).some(away)).toBe(false);
+    expect(pitches.filter((p) => p.call?.call === "swingingStrike").some(away)).toBe(true);
+  });
+});
+
+describe("a pitch that hits a batter who swung and missed", () => {
+  it("is a strike and dead, so nobody steals on it", () => {
+    const { teams, batting } = createGame(setup).now;
+    const runner = teams[batting].batting[8]!;
+    // It is as far inside to him on one side as it is outside on the other.
+    const [dead, live] = [-2.4, 2.4]
+      .map((x) =>
+        swingsAt({ x, y: 0 }, { going: runner }).filter(
+          ({ call }) => call?.call === "swingingStrike" && !call.tip,
+        ),
+      )
+      .sort(
+        (a, b) => a.filter((p) => p.over?.steal).length - b.filter((p) => p.over?.steal).length,
+      );
+    expect(dead!.length).toBeGreaterThan(20);
+    for (const { over, after } of dead!) {
+      expect(over).toMatchObject({ steal: null, away: null });
+      expect(after).toMatchObject({ strikes: 1, going: null });
+      expect(after.bases[0]?.id).toBe(runner);
+    }
+    expect(live!.every(({ over }) => over?.steal)).toBe(true);
   });
 });
 
