@@ -80,6 +80,35 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it.each([
+  ["device", false, false],
+  ["device", true, true],
+  ["reduce", false, true],
+  ["reduce", true, true],
+] as const)("combines %s with device motion reduction %s", async (motion, device, expected) => {
+  const media = window.matchMedia.bind(window);
+  const query = vi.spyOn(window, "matchMedia").mockImplementation((value) => {
+    const list = media(value);
+    if (value === "(prefers-reduced-motion: reduce)") {
+      Object.defineProperty(list, "matches", { value: device, configurable: true });
+    }
+    return list;
+  });
+  try {
+    localStorage.setItem(BROADCAST_SETTINGS_KEY, JSON.stringify({ motion, captionSize: "larger" }));
+    await act(async () => render(stage()));
+    const scene = vi.mocked(useBroadcastScene).mock.lastCall![0];
+    expect(scene.reducedMotion).toBe(expected);
+    expect(scene.settings).toEqual({
+      ...DEFAULT_BROADCAST_SETTINGS,
+      motion,
+      captionSize: "larger",
+    });
+  } finally {
+    query.mockRestore();
+  }
+});
+
 it("keeps one clock while switching from a muted field to sound and back", async () => {
   const saved = JSON.stringify({ ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" });
   localStorage.setItem(BROADCAST_SETTINGS_KEY, saved);

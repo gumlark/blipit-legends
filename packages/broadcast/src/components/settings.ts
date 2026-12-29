@@ -50,6 +50,8 @@ export interface BroadcastSettings {
   commentary: CommentaryStyle;
   studioVoices: VoiceChoice;
   captions: boolean;
+  captionSize: "standard" | "larger";
+  motion: "device" | "reduce";
   /** Single-letter shortcuts; can be turned off for speech-input users. */
   shortcuts: boolean;
   volumes: Record<AudioChannel, number>;
@@ -63,6 +65,16 @@ export const WATCH_OPTIONS: Option<Watching>[] = [
   { value: "radio", label: "Radio" },
   { value: "seat", label: "A seat in the park" },
   { value: "eyes", label: "A player or umpire" },
+];
+
+export const CAPTION_SIZES: Option<BroadcastSettings["captionSize"]>[] = [
+  { value: "standard", label: "Standard" },
+  { value: "larger", label: "Larger" },
+];
+
+export const MOTION_OPTIONS: Option<BroadcastSettings["motion"]>[] = [
+  { value: "device", label: "Follow device" },
+  { value: "reduce", label: "Reduce" },
 ];
 
 export const PACING_OPTIONS: Option<Pacing>[] = [
@@ -124,6 +136,8 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   commentary: "television",
   studioVoices: "ask",
   captions: true,
+  captionSize: "standard",
+  motion: "device",
   shortcuts: true,
   volumes: { booth: 1, crowd: 0.7, effects: 0.8, music: 0.6, pa: 0.6 },
   muted: { booth: false, crowd: false, effects: false, music: false, pa: false },
@@ -176,6 +190,8 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     studioVoices:
       VOICE_CHOICES.find((choice) => choice === source.studioVoices) ?? defaults.studioVoices,
     captions: flag(source.captions, defaults.captions),
+    captionSize: pick(CAPTION_SIZES, source.captionSize, defaults.captionSize),
+    motion: pick(MOTION_OPTIONS, source.motion, defaults.motion),
     shortcuts: flag(source.shortcuts, defaults.shortcuts),
     volumes: { ...defaults.volumes },
     muted: { ...defaults.muted },

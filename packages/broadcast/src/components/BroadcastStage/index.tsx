@@ -126,7 +126,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       setSettings(showField ? settingsPatchForPresentation(saved, "field", patch) : patch),
     [saved, setSettings, showField],
   );
-  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const deviceReducesMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reducedMotion = deviceReducesMotion || settings.motion === "reduce";
   const stageRef = React.useRef<HTMLElement>(null);
   const [matchupDock, setMatchupDock] = React.useState<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
@@ -507,6 +508,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             caption={sound.caption}
             state={shown.gameOver ? "over" : paused ? "paused" : "live"}
             tooFast={settings.pacing === "instant"}
+            larger={settings.captionSize === "larger"}
             reducedMotion={reducedMotion}
             game={shown.teamLabels ?? shown.teams}
             pregame={introducing}

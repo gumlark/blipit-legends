@@ -145,6 +145,50 @@ it("has no way to change the time of day during a game", () => {
 });
 
 describe("scorebug", () => {
+  it("previews caption size and changes motion independently in Radio", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const };
+    const { props, update } = setup({}, { settings, picture: null });
+    press("Broadcast settings");
+    const size = screen.getByRole("combobox", { name: "Caption size" });
+    const motion = screen.getByRole("combobox", { name: "Motion" });
+    expect(size).toHaveValue("standard");
+    expect(motion).toHaveValue("device");
+    size.focus();
+    fireEvent.change(size, { target: { value: "larger" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ captionSize: "larger" });
+    update({}, { settings: { ...settings, captionSize: "larger" } });
+    expect(size).toHaveFocus();
+    expect(screen.getByText(/Two outs\. Runner on second\./)).toHaveStyle({
+      fontSize: theme.fontSizes.dialogTitle,
+    });
+    fireEvent.change(motion, { target: { value: "reduce" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ motion: "reduce" });
+    expect(screen.queryByLabelText("Graphics quality")).toBeNull();
+  });
+
+  it.each(["tv", "radio"] as const)("rechecks a held %s call when the font changes", (watching) => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching };
+    const field = watching === "radio" ? <button>Field key</button> : null;
+    const { update } = setup(
+      {},
+      {
+        settings,
+        field,
+        caption: { speaker: "color", text: "Two away.", energy: "engaged", priority: 8 },
+      },
+    );
+    const call = screen.getByTestId(field ? "classic-caption" : "broadcast-caption");
+    expect(call).toHaveStyle({ fontSize: theme.fontSizes.display });
+    expect(call).not.toHaveAttribute("tabindex");
+    Object.defineProperty(call, "scrollHeight", { configurable: true, value: 100 });
+    update({}, { settings: { ...settings, captionSize: "larger" } });
+    expect(call).toHaveStyle({ fontSize: theme.fontSizes.dialogTitle });
+    expect(call).toHaveAttribute("tabindex", "0");
+    Object.defineProperty(call, "scrollHeight", { value: 0 });
+    update({}, { settings });
+    expect(call).not.toHaveAttribute("tabindex");
+  });
+
   it("keeps the field and caption space mounted across booth changes, silence and captions off", () => {
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
     const { update } = setup({}, { settings, picture: null, field: <button>Field key</button> });
