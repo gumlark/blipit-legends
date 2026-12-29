@@ -5,10 +5,7 @@ import { answerQuestion, canAsk, currentAnswer, onAnswer } from "@feat/recording
 
 import { Answer, Answers, ChangeButton, Question, Words } from "./styles";
 
-/**
- * Asks once whether we may remember the device and record, and afterwards offers to change the
- * answer. Nothing is kept or recorded before a yes.
- */
+/** Anonymous visit counts and screen recording have separate controls. */
 const RecordingQuestion: React.FunctionComponent = () => {
   const answer = React.useSyncExternalStore(onAnswer, currentAnswer);
   const [changing, setChanging] = React.useState(false);
@@ -33,7 +30,7 @@ const RecordingQuestion: React.FunctionComponent = () => {
 
   if (!canAsk()) return null;
 
-  const choose = (chosen: "yes" | "no") => {
+  const choose = (chosen: "yes" | "no" | "off") => {
     touched.current = true;
     answerQuestion(chosen);
     setChanging(false);
@@ -46,7 +43,12 @@ const RecordingQuestion: React.FunctionComponent = () => {
   if (!asking)
     return (
       <ChangeButton ref={change} onClick={askAgain} {...SHOWN_IN_RECORDINGS}>
-        Screen recording is {answer === "yes" ? "on" : "off"}. Change
+        {answer === "off"
+          ? "Counting and recording are off"
+          : answer === "yes"
+            ? "Screen recording is on"
+            : "Screen recording is off"}
+        . Change
       </ChangeButton>
     );
   return (
@@ -64,16 +66,20 @@ const RecordingQuestion: React.FunctionComponent = () => {
             May we record how you use BlipIt?
           </h2>
           <p>
-            It helps us find what goes wrong. If you say OK, we remember this device with an ID
-            saved on it and record your screen in BlipIt. Names, what you type and the 3D picture
-            stay hidden. You can change this here at any time.{" "}
+            We count return visits using dates saved on this device. Screen recording is optional.
+            It helps us find problems. Names, what you type and the 3D picture stay hidden.{" "}
             <a href="/help/saves/#privacy">What we collect</a>
           </p>
-          <p>Under 16? Please choose No thanks.</p>
+          <p>Under 16? Choose Don’t count me.</p>
         </Words>
         <Answers>
-          <Answer onClick={() => choose("no")}>No thanks</Answer>
-          <Answer onClick={() => choose("yes")}>OK</Answer>
+          <Answer onClick={() => choose("no")}>
+            {answer === "off" ? "Count visits only" : "No thanks"}
+          </Answer>
+          <Answer onClick={() => choose("yes")}>
+            {answer === "off" ? "Count and record" : "Allow recording"}
+          </Answer>
+          <Answer onClick={() => choose("off")}>Don’t count me</Answer>
         </Answers>
       </Question>
     </>

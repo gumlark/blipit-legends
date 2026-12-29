@@ -44,6 +44,10 @@ cannot load.
 
 ## Outs called as they are made
 
+The phone matchup follows the scorebug through a change of sides. While the third out is on
+screen, both show the departing players with the last play included in their totals. Pausing or
+replaying that play holds both displays together.
+
 The booth has its say at the `result` cue, when the last umpire has made his call. Some plays are
 told in parts instead, each as it happens:
 

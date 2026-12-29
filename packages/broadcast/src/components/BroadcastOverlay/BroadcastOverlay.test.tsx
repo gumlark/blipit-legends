@@ -18,6 +18,7 @@ import { TV_SHOWS } from "../../booth/writer/phrases/promos";
 import type { ClipView } from "../../director/Director";
 import { buildPlayScript } from "../../timeline/buildScript";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
+import { scorebugView } from "../scorebugView";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastOverlay from ".";
 
@@ -144,6 +145,66 @@ it("has no way to change the time of day during a game", () => {
 });
 
 describe("scorebug", () => {
+  it("keeps the field and caption space mounted across booth changes, silence and captions off", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
+    const { update } = setup({}, { settings, picture: null, field: <button>Field key</button> });
+    const space = screen.getByTestId("field-caption-space");
+    const key = screen.getByText("Field key");
+    const caption = {
+      speaker: "color",
+      text: "Two away.",
+      energy: "engaged",
+      priority: 8,
+    } as const;
+    for (const speaker of ["color", "play_by_play"] as const) {
+      update({}, { caption: { ...caption, speaker } });
+      expect(within(space).getByTestId("classic-caption")).toHaveTextContent("Two away.");
+      expect(screen.getByText("Field key")).toBe(key);
+    }
+    update({}, { caption: null });
+    expect(space).toBeEmptyDOMElement();
+    update({}, { caption, settings: { ...settings, captions: false } });
+    expect(screen.getByTestId("field-caption-space")).toBe(space);
+    expect(space).toBeEmptyDOMElement();
+    update({}, { field: null });
+    expect(screen.queryByTestId("field-caption-space")).toBeNull();
+  });
+
+  it("lets Escape close the field's runner list and return to the bases", () => {
+    setup({ baseLayout: [1, 1, 1] }, { field: <button>Field key</button> });
+    const button = screen.getByRole("button", { name: "Show runner names" });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const names = screen.getByTestId("bug-runners");
+    expect(within(names).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.keyDown(names, { key: "Escape" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+  });
+
+  it("keeps expanded runners through a decision and restores focus after More", () => {
+    setup(
+      { baseLayout: [0, 1, 0], pendingDecision: { kind: "bunt" } },
+      { field: <button>Field key</button> },
+    );
+    const bases = screen.getByRole("button", { name: "Show runner names" });
+    fireEvent.click(bases);
+    const names = screen.getByTestId("bug-runners");
+    const more = screen.getByRole("button", { name: "More" });
+    more.focus();
+    fireEvent.click(more);
+    const close = screen.getByRole("button", { name: "Close more" });
+    expect(close).toHaveFocus();
+    expect(names).toBeVisible();
+    fireEvent.keyDown(close, { key: "Escape" });
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("group", { name: "Manager decision" })).toBeVisible();
+    expect(bases).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(names, { key: "Escape" });
+    expect(bases).toHaveFocus();
+    expect(bases).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("shares the bug, captions and transport with the field and offers replay only with a picture", () => {
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const, captions: true };
     const { props, update } = setup(
@@ -254,6 +315,57 @@ describe("graphics", () => {
     act(() => vi.advanceTimersByTime(6100));
     expect(graphicKind()).toBeNull();
   });
+
+  it.each(["live", "pause", "replay"] as const)(
+    "changes the phone matchup and pitch count with the third-out scoreboard (%s)",
+    (mode) => {
+      // Both starters normally have the same name in these fixtures.
+      const [away, home] = ender.before.rosterPitchers;
+      const playerOverrides: State["playerOverrides"] = [
+        { [away[0]]: { nickname: "Away Starter" } },
+        { [home[0]]: { nickname: "Home Starter" } },
+      ];
+      const before = { ...ender.before, playerOverrides };
+      const after = { ...ender.after, playerOverrides };
+      const matchupDock = document.createElement("div");
+      const field = mode === "pause";
+      const { props, update } = setup(after, {
+        matchupDock,
+        revealed: { ...ender, before, after },
+        ...(field && {
+          settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio", pacing: "fast" } as const,
+          field: <button>Field key</button>,
+          picture: null,
+        }),
+      });
+      const check = (lineup: State, outs: number) => {
+        const { batter, pitcher, half } = scorebugView(lineup);
+        const pitches = after.pitcherPitchCount[half === 0 ? 1 : 0];
+        const names = Array.from(
+          matchupDock.querySelectorAll("strong"),
+          (name) => name.textContent,
+        );
+        expect(screen.getByTestId("bug-outs")).toHaveAttribute("data-outs", String(outs));
+        expect(screen.getByTestId("bug-pitch-count").textContent).toBe(String(pitches));
+        expect(screen.getByTestId("broadcast-scorebug")).toHaveTextContent(`${batter} batting.`);
+        expect(screen.getByTestId("broadcast-scorebug")).toHaveTextContent(`${pitcher} pitching,`);
+        expect(names).toEqual([batter, pitcher]);
+        expect(matchupDock).toHaveTextContent(`${pitches} ${pitches === 1 ? "pitch" : "pitches"}`);
+      };
+      check(before, 3);
+      if (mode !== "live") {
+        update(after, {
+          playback: { ...props.playback, paused: mode === "pause" },
+          autoReplay: mode === "replay",
+        });
+        act(() => vi.advanceTimersByTime(60_000));
+        check(before, 3);
+        update(after);
+      }
+      act(() => vi.advanceTimersByTime(7100));
+      check(after, 0);
+    },
+  );
 
   it("does not introduce the next hitter until the last one has reached first", () => {
     const walk = events.find(

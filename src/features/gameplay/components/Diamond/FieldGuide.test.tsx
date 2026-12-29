@@ -28,8 +28,15 @@ const field = (ctx = game()) => (
   </GameContext.Provider>
 );
 
-const overlay = (onKeyDown = vi.fn()) => (
+const overlay = (onKeyDown = vi.fn(), withScore = false) => (
   <div data-testid="broadcast-overlay" onKeyDown={onKeyDown}>
+    {withScore && (
+      <div data-testid="broadcast-scorebug">
+        <button type="button" aria-expanded="true">
+          Bases
+        </button>
+      </div>
+    )}
     <div>{field()}</div>
     <button type="button">Pause</button>
   </div>
@@ -74,6 +81,22 @@ describe("Classic field guide", () => {
     expect(key).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(shortcut).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the halo on the runner when checking the score, then clears it on Close", async () => {
+    const user = userEvent.setup();
+    const { container } = render(overlay(vi.fn(), true));
+    const runner = container.querySelector('[data-detail="runner0"] path')!;
+    point(runner, "pointerdown");
+    point(runner, "pointerup");
+    const halo = container.querySelector('[data-selected="player:0:run"]');
+    expect(halo).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Bases" }));
+    await user.keyboard("{Escape}");
+    expect(container.querySelector("[data-selected]")).toBe(halo);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(container.querySelector("[data-selected]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Field key" })).toHaveFocus();
   });
 
   it("lets touch inspect the player and Tab leave for the shared controls without stealing focus", async () => {

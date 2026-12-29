@@ -18,15 +18,18 @@ export interface Reporter {
   isTest?: boolean;
   /** Recheck connectivity and browser privacy signals immediately before delivery. */
   canSend?: () => boolean;
-  /** Whether the player lets us remember the device and record. Undefined until they are asked. */
-  answer?: "yes" | "no";
-  setAnswer: (answer: "yes" | "no") => void;
+  /** Yes or no to recording, or off for all reporting. */
+  answer?: "yes" | "no" | "off";
+  setAnswer: (answer: "yes" | "no" | "off") => void;
   /** Looks up the answer again, which another tab may have changed. */
   readAnswer: () => void;
-  /** The random id of this visit, and the one kept for a player who said yes. */
+  /** The random id of this tab's current visit. */
   readonly visit: string;
-  visitor?: string;
+  /** Remains stable if the recorder rotates its session. */
+  readonly tabId: string;
   follow: (visit: string) => void;
+  /** A new tab id also starts a fresh session. Ordinary recorder session changes skip this. */
+  onTabRollover?: (tabId: string) => void;
   project: { token: string; server: string };
 }
 

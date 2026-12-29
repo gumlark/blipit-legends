@@ -34,9 +34,18 @@ export const fetchCode = async ({ picture }: { picture: boolean }): Promise<void
   try {
     list = await listIn(await fetch(url(LIST), { cache: "no-cache" }));
   } catch (error) {
-    // Out of reach, but some 3D code is on the device. Unless it is known to be an older build's,
-    // it may well be all that is needed.
-    if (saved.size > 0 && !(copy && isNewerThanPage(copy))) return;
+    // A saved list that failed the check above is incomplete or belongs to another build.
+    // Without a list, only try a cached entry point. The ticker worker and the team
+    // preview also use this cache, even when nobody has opened the stadium.
+    if (!copy) {
+      const root = url("");
+      for (const file of saved) {
+        if (!file.startsWith(root)) continue;
+        const path = file.slice(root.length);
+        if (/^assets\/broadcast\/index-[^/]+\.js$/.test(path) || (picture && PICTURE.test(path)))
+          return;
+      }
+    }
     throw error;
   }
   // A development server has no list, and a newer build's list does not name this page's files.
