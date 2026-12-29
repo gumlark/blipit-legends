@@ -80,6 +80,59 @@ describe("DecisionPanel", () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it("explains what a steal and an intentional walk risk, and stays open or closed", () => {
+    localStorage.clear();
+    const ask = (pendingDecision: DecisionType) =>
+      renderWithContext(
+        <DecisionPanel strategy="balanced" />,
+        makeContextValue({ pendingDecision }),
+      ).unmount;
+    let leave = ask({ kind: "steal", base: 0, successPct: 75 });
+    const toggle = screen.getByRole("button", { name: "What are the risks?" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("decision-help")).toBeNull();
+    fireEvent.click(toggle);
+    const help = screen.getByTestId("decision-help");
+    expect(help).toHaveTextContent(
+      /tries to reach second base.*you lose the runner and get an out/,
+    );
+    const hide = screen.getByRole("button", { name: "Hide the risks" });
+    expect(hide).toHaveAttribute("aria-controls", help.id);
+    leave();
+
+    leave = ask({ kind: "steal", base: 1, successPct: 75 });
+    expect(screen.getByTestId("decision-help")).toHaveTextContent(/third base/);
+    leave();
+
+    leave = ask({ kind: "ibb" });
+    expect(screen.getByTestId("decision-help")).toHaveTextContent(/one more runner/);
+    fireEvent.click(screen.getByRole("button", { name: "Hide the risks" }));
+    leave();
+
+    ask({ kind: "ibb" });
+    expect(screen.queryByTestId("decision-help")).toBeNull();
+  });
+
+  it("has no risks to explain for the other decisions", () => {
+    renderWithContext(
+      <DecisionPanel strategy="balanced" />,
+      makeContextValue({ pendingDecision: { kind: "bunt" } }),
+    );
+    expect(screen.queryByRole("button", { name: /risks/ })).toBeNull();
+  });
+
+  it("reading the risks does not answer the question or restart its clock", () => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    const ctx = makeContextValue({ pendingDecision: { kind: "ibb" } });
+    renderWithContext(<DecisionPanel strategy="balanced" />, ctx);
+    act(() => vi.advanceTimersByTime(4_000));
+    fireEvent.click(screen.getByRole("button", { name: "What are the risks?" }));
+    expect(ctx.dispatch).not.toHaveBeenCalled();
+    expect(screen.getByText("auto-skip 6s")).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   it("renders steal decision", () => {
     const decision: DecisionType = { kind: "steal", base: 0, successPct: 75 };
     renderWithContext(

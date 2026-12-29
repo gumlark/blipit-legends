@@ -77,6 +77,29 @@ export const SkipButton = styled(ActionButton)`
   color: ${({ theme }) => theme.colors.textLight};
 `;
 
+export const HelpToggle = styled.button`
+  padding: ${({ theme }) => theme.spacing.s7} ${({ theme }) => theme.spacing.xs};
+  border: none;
+  background: none;
+  color: ${({ theme }) => theme.colors.textLink};
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  text-decoration: underline;
+  cursor: pointer;
+  &:focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.textPrimary};
+    outline-offset: 2px;
+  }
+`;
+
+export const HelpText = styled.p`
+  flex: 1 0 100%;
+  margin: 0;
+  color: ${({ theme }) => theme.colors.textLight};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  line-height: 1.4;
+`;
+
 export const Prompt = styled.span`
   flex: 1 1 auto;
   color: ${({ theme }) => theme.colors.textDecisionActive};
