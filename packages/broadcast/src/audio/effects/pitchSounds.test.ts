@@ -1,0 +1,68 @@
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { describe, expect, it } from "vitest";
+
+import { FakeAudioContext, type FakeNode, type FakeParam } from "../fakeAudio.testHelper";
+import { createSounding } from "../sounding";
+import type { Stage } from "../stage";
+import { createFieldPlayer } from "./fieldPlayer";
+import { renderFieldSound } from "./fieldSounds";
+
+const RATE = 16000;
+const PLATE: Vec3 = [0, 0.9, 0];
+
+const throwOne = (seconds?: number) => {
+  const ctx = new FakeAudioContext();
+  const audio = ctx as unknown as BaseAudioContext;
+  const stage = { place: () => ({ node: ctx.destination, seconds: 0 }) } as unknown as Stage;
+  const player = createFieldPlayer(audio, stage, createSounding(audio));
+  const hiss = player.play("pitch_hiss", PLATE, 0.5, seconds)!;
+  const find = (kind: string) => ctx.nodes.find((node) => node.kind === kind)!;
+  const swell = [...find("filter").outputs][0] as FakeNode;
+  return { ctx, hiss, air: find("source"), swell: (swell.gain as FakeParam).events };
+};
+
+describe("the hiss of a pitch", () => {
+  // The last two are practice, where the ball may come in slower than life.
+  it.each([0.4, 0.5, 0.9, 1.75])("swells until the ball is there after %s s", (seconds) => {
+    const { air, swell } = throwOne(seconds);
+    const [loudest] = swell.toSorted((a, b) => b.value - a.value);
+    expect(loudest).toMatchObject({ value: 1, at: seconds });
+    const before = swell.filter(({ at }) => at <= seconds).map(({ value }) => value);
+    expect(before).toEqual(before.toSorted((a, b) => a - b));
+    expect(before[4]).toBeLessThan(0.3);
+    expect(air.stopAt).toBeCloseTo(seconds + 0.05, 5);
+  });
+
+  it("ends when the ball does, if that changes on its way", () => {
+    const { ctx, hiss, air } = throwOne(1.6);
+    ctx.advance(0.5);
+    hiss.lasts(0.2);
+    expect(air.stopAt).toBeCloseTo(0.75, 5);
+    ctx.advance(0.21);
+    // It is there, so nothing starts it over.
+    hiss.lasts(1);
+    expect(air.stopAt).toBeCloseTo(0.75, 5);
+    ctx.advance(0.1);
+    expect(air.ended).toBe(true);
+  });
+
+  it("goes on from where it was, without a jump", () => {
+    const { ctx, hiss } = throwOne(1);
+    const swell = () => {
+      const node = [...ctx.nodes.find(({ kind }) => kind === "filter")!.outputs][0] as FakeNode;
+      return (node.gain as FakeParam).events;
+    };
+    const was = swell().find(({ at }) => at === 0.5)!.value;
+    ctx.advance(0.5);
+    hiss.lasts(0.1);
+    expect(swell().find(({ kind, at }) => kind === "set" && at === 0.5)!.value).toBeCloseTo(was, 5);
+  });
+
+  it("stays well below the bat and the mitt", () => {
+    const peak = (sound: "pitch_hiss" | "pitch_effort" | "bat_solid" | "glove_pop") =>
+      renderFieldSound(sound, 0, RATE).reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    for (const quiet of ["pitch_hiss", "pitch_effort"] as const)
+      for (const loud of ["bat_solid", "glove_pop"] as const)
+        expect(peak(quiet)).toBeLessThan(peak(loud) * 0.6);
+  });
+});
