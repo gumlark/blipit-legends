@@ -346,7 +346,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           matchupDock,
         )}
       {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
-      <Frame $busy={deciding || panel !== null}>
+      <Frame $busy={deciding || panel !== null} $panel={panel !== null}>
         <BugSlot>
           <Scorebug
             field={!!field}

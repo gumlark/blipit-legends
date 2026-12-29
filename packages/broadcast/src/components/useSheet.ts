@@ -31,5 +31,20 @@ export const useSheet = (
     const panel = panelRef.current;
     if (isSheet && panel && !panel.matches(":popover-open")) panel.showPopover();
   }, [isSheet, panelRef]);
+  // A picture that goes to full screen lands on top of everything that was open before it.
+  React.useEffect(() => {
+    if (!isSheet) return;
+    const page = panelRef.current?.ownerDocument;
+    const lift = () => {
+      const panel = panelRef.current;
+      if (!page?.fullscreenElement || !panel?.matches(":popover-open")) return;
+      const focused = page.activeElement;
+      panel.hidePopover();
+      panel.showPopover();
+      if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+    };
+    page?.addEventListener("fullscreenchange", lift);
+    return () => page?.removeEventListener("fullscreenchange", lift);
+  }, [isSheet, panelRef]);
   return isSheet;
 };

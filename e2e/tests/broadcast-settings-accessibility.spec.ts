@@ -140,6 +140,22 @@ for (const [screen, width, height] of [
   });
 }
 
+test("the camera menu stays in front when the picture goes to full screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openIn(page, "broadcast");
+  await loadScenario(page, QUIET);
+  await page.getByRole("button", { name: "Pause", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Camera", exact: true }).press("Enter");
+  const seat = page.getByRole("button", { name: "A seat", exact: true });
+  await seat.press("Enter");
+  await page.keyboard.press("f");
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await expect(seat).toBeFocused();
+  // A real tap, which fails if the picture lies over the button.
+  await page.getByRole("button", { name: "A player", exact: true }).click();
+  await expect(page.getByTestId("eyes-picker")).toBeVisible();
+});
+
 for (const [screen, width, height] of [
   ["a phone", 390, 844],
   ["a phone at the smallest width", 320, 568],

@@ -15,7 +15,7 @@ export const Stage = styled.div`
   text-align: left;
 `;
 
-export const Frame = styled.div<{ $busy: boolean }>`
+export const Frame = styled.div<{ $busy: boolean; $panel: boolean }>`
   display: grid;
   grid-template:
     "bug side" auto
@@ -29,6 +29,19 @@ export const Frame = styled.div<{ $busy: boolean }>`
     max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-right))
     max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-bottom))
     max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-left));
+
+  /* Beside an open panel, so that a caption that comes or goes never moves its buttons. */
+  ${cq.roomy} {
+    ${({ $panel }) =>
+      $panel &&
+      css`
+        grid-template-areas:
+          "bug side"
+          "lower side"
+          "caption side"
+          "transport transport";
+      `}
+  }
 
   /* Too short to stack: an open panel gets the full height, and the controls make room. */
   ${cq.short} {
