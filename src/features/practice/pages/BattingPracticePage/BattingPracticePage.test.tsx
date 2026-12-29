@@ -49,6 +49,7 @@ const scene = {
   markPractice: vi.fn(),
   helpHitter: vi.fn((_: unknown) => {}),
   pushNet: vi.fn(),
+  react: vi.fn(),
 };
 const teams = [
   makeTeam({ id: "ct_a", name: "Aces", city: "Alden", roster: rosterOf("ct_a") }),
@@ -151,7 +152,7 @@ describe("choosing the players", () => {
 describe("batting", () => {
   it("teaches three pitches first, which can be skipped", async () => {
     await start();
-    expect(screen.getByTestId("practice-lesson")).toHaveTextContent("Watch this one go by");
+    expect(screen.getByTestId("practice-lesson")).toHaveTextContent("Just watch");
     fireEvent.click(screen.getByRole("button", { name: "Skip the lesson" }));
     expect(screen.queryByTestId("practice-lesson")).not.toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("battingPractice")!).taught).toBe(true);

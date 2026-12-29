@@ -66,6 +66,14 @@ export const HEIGHTS: readonly { value: Height; label: string }[] = [
  */
 export const RAISED: Record<Height, number> = { level: 0.03, lift: -0.02, low: 0.12 };
 
+/** Why a swing that was on time didn't hit the ball well. */
+export const whyNot = (event: PitchEvent): string => {
+  const angle = event.recorded?.launch?.angle;
+  if (angle === undefined || isSolid(event)) return "";
+  if (angle > SOLID.high) return "Got under it";
+  return angle < SOLID.low ? "On top of it" : "";
+};
+
 /** How a swing was read, for a player to see that the flick got through. */
 export const readAs = (height: Height): string =>
   ({ lift: "Lifted", level: "", low: "Kept low" })[height];

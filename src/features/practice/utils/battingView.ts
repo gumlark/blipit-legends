@@ -34,10 +34,28 @@ const ABOVE = 4;
 const FLIES = 3.5;
 const TURNS = 9;
 
+/** Degrees a second that the picture turns at most, and seconds until it turns that fast. */
+const QUICKEST = 110;
+const EASES_IN = 0.4;
+
+const lengthOf = ([x, y, z]: Vec3): number => Math.hypot(x, y, z);
+const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const times = ([x, y, z]: Vec3, k: number): Vec3 => [x * k, y * k, z * k];
+
+/** From one direction towards another, by no more than so many radians. As long as `to`. */
+const turnTo = (from: Vec3, to: Vec3, most: number): Vec3 => {
+  const metres = lengthOf(to);
+  const [a, b] = [times(from, 1 / lengthOf(from)), times(to, 1 / metres)];
+  const angle = Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+  if (angle <= most) return to;
+  const parts = [Math.sin(angle - most), Math.sin(most)].map((v) => (v * metres) / Math.sin(angle));
+  return minus(times(a, parts[0]!), times(b, -parts[1]!));
+};
+
 /** Flies after a ball that was hit, the way it goes. */
 export const lookAfter = (
   view: CameraView,
-  { ball, seconds }: { ball: Vec3; seconds: number },
+  { ball, seconds, since }: { ball: Vec3; seconds: number; since: number },
 ): CameraView => {
   const [x, y, z] = ball;
   const away = Math.hypot(x, z);
@@ -45,9 +63,13 @@ export const lookAfter = (
   const back = (away - BEHIND) / away;
   const at: Vec3 = [x * back, y * 0.8 + ABOVE, z * back];
   const share = (speed: number) => 1 - Math.exp(-speed * seconds);
+  const flown = mix(view.at, at, share(FLIES));
+  const most = ((QUICKEST * Math.PI) / 180) * seconds * Math.min(1, since / EASES_IN);
+  const wanted = minus(mix(view.to, ball, share(TURNS)), flown);
+  const way = turnTo(minus(view.to, view.at), wanted, most);
   return {
-    at: mix(view.at, at, share(FLIES)),
-    to: mix(view.to, ball, share(TURNS)),
+    at: flown,
+    to: minus(flown, times(way, -1)),
     fov: view.fov + (CHASES - view.fov) * share(FLIES),
     shift: (view.shift ?? 0) * (1 - share(FLIES)),
   };

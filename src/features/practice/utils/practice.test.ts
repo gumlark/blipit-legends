@@ -4,10 +4,10 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { battingView, lookAfter } from "./battingView";
-import { hasClimbed, levelOf, SLOWER, speedOf } from "./ladder";
+import { hasClimbed, isTooHard, levelOf, SLOWER, speedOf } from "./ladder";
 import { chooseCall, familiesOf, isFamily } from "./pitches";
 import { PracticeReport } from "./practiceReport";
-import { resultWords, timingWords } from "./words";
+import { resultWords, timingWords, whyNot } from "./words";
 
 const sendEvent = vi.hoisted(() => vi.fn());
 vi.mock("@shared/utils/analytics", () => ({ sendEvent }));
@@ -25,6 +25,13 @@ describe("the speeds", () => {
     expect(hasClimbed([x, o, o, o])).toBe(true);
     expect(hasClimbed([o, o, x, o, x, o, x, o])).toBe(true);
     expect(hasClimbed([o, o, x, x, x, x, o, x, o, o])).toBe(false);
+  });
+
+  it("are worth lowering after one good hit in twelve swings, and not sooner", () => {
+    const misses = (n: number) => Array.from({ length: n }, () => false);
+    expect(isTooHard(misses(11))).toBe(false);
+    expect(isTooHard([true, ...misses(11)])).toBe(true);
+    expect(isTooHard([true, true, ...misses(10)])).toBe(false);
   });
 
   it("stay between the slowest and a real game's", () => {
@@ -77,6 +84,11 @@ describe("the words", () => {
     expect(words(missed(1))).toBe("Swung over it");
     expect(words(missed(-1))).toBe("Swung under it");
     expect(words(missed(1, 0.6))).toBe("Missed");
+    const hit = (angle: number) =>
+      ({ outcome: "in_play", recorded: { launch: { angle, speed: 40 } } }) as PitchEvent;
+    expect([-5, 20, 60].map((angle) => whyNot(hit(angle)))).toEqual([
+      ...["On top of it", "", "Got under it"],
+    ]);
   });
 });
 
@@ -84,8 +96,26 @@ describe("the camera", () => {
   it("stands on the side of the hitter upright, and turns to a ball only once it is away", () => {
     expect(battingView(0.5, -1).at[0]).toBe(-battingView(0.5, 1).at[0]);
     const view = battingView(2.1, 1);
-    expect(lookAfter(view, { ball: [0, 1, 1], seconds: 60 })).toBe(view);
-    expect(lookAfter(view, { ball: [10, 20, -60], seconds: 60 }).to[2]).toBeCloseTo(-60);
+    expect(lookAfter(view, { ball: [0, 1, 1], seconds: 60, since: 60 })).toBe(view);
+    expect(lookAfter(view, { ball: [10, 20, -60], seconds: 60, since: 60 }).to[2]).toBeCloseTo(-60);
+  });
+
+  it("turns gently, however fast the ball goes by", () => {
+    let view = battingView(2.1, 1);
+    const wayOf = ({ at, to }: typeof view) => {
+      const way = to.map((v, i) => v - at[i]!);
+      return way.map((v) => v / Math.hypot(...way));
+    };
+    for (let since = 0; since < 3; since += 1 / 60) {
+      const before = wayOf(view);
+      const ball = [30 * since, 1 + 28 * since - 4.9 * since ** 2, -30 * since] as const;
+      view = lookAfter(view, { ball, seconds: 1 / 60, since });
+      const cosine = wayOf(view).reduce((sum, v, i) => sum + v * before[i]!, 0);
+      const degrees = (Math.acos(Math.min(1, cosine)) * 180) / Math.PI;
+      expect(degrees * 60).toBeLessThan(since < 0.2 ? 60 : 112);
+    }
+    const [, y] = wayOf(view);
+    expect(y).toBeGreaterThan(-0.9);
   });
 });
 

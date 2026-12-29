@@ -68,7 +68,7 @@ export const useBattingPicture = (options: Options) => {
         latest.current.follows && hitAt !== null && !round.picture.stop && time > hitAt;
       const ball = follows ? sampleBall(script, time) : null;
       if (!ball) return (looking = still);
-      return (looking = lookAfter(looking ?? still, { ball, seconds }));
+      return (looking = lookAfter(looking ?? still, { ball, seconds, since: time - hitAt! }));
     };
 
     const draw = (now: number) => {
@@ -84,6 +84,9 @@ export const useBattingPicture = (options: Options) => {
         const from = round.time;
         round.advance(seconds);
         onHeard(round.picture.script, { from, to: round.time });
+        for (const cue of round.picture.script.cues)
+          if (cue.kind === "crowd" && cue.t > from && cue.t <= round.time)
+            scene.react(cue.reaction, cue.intensity, cue.favors);
         rest = round.isOver ? rest + seconds : 0;
         if (rest > BETWEEN) {
           rest = 0;

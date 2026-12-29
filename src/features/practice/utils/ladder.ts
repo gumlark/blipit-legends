@@ -22,8 +22,10 @@ export const hasClimbed = (swings: readonly boolean[]): boolean => {
   return inARow >= IN_A_ROW || good >= GOOD.hits;
 };
 
-/** So many misses in a row that an easier level is worth offering. */
-export const TOO_HARD = 6;
+/** So few good hits among the last swings that an easier level is worth offering. */
+const HARD = { hits: 1, of: 12 } as const;
+export const isTooHard = (swings: readonly boolean[]): boolean =>
+  swings.length >= HARD.of && swings.slice(-HARD.of).filter(Boolean).length <= HARD.hits;
 
 export const levelOf = (saved: unknown): number =>
   typeof saved === "number" && Number.isInteger(saved) ? clampLevel(saved) : 0;

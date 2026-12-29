@@ -48,7 +48,7 @@ import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/
 import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { theme } from "@shared/theme";
-import { PCFSoftShadowMap, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { PCFSoftShadowMap, PerspectiveCamera, Scene, Vector2, WebGLRenderer } from "three";
 
 import type { CrowdMusic } from "../../audio/types";
 import { closeLookOf } from "../../closePitch/closeLook";
@@ -531,9 +531,10 @@ export class BroadcastScene {
     this.invalidate();
   }
 
-  /** The strike zone, whose outline fills up until it is time to swing. */
+  /** The strike zone, whose outline fills up until it is time to swing. Null once the ball was hit. */
   helpHitter(help: ZoneHelp | null): void {
     this.gear?.help(help);
+    if (this.gear) this.ball.follow(help === null);
   }
 
   /** The net of the cage or the pitcher's screen, `since` seconds after a ball flew into it. */
@@ -635,12 +636,6 @@ export class BroadcastScene {
     if (shift) camera.setViewOffset(width, height, 0, shift * height, width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
-  }
-
-  /** Where a place in the park is in the last picture, as shares of its width and height. */
-  whereIs(place: Vec3): [x: number, y: number] {
-    const { x, y } = new Vector3(...place).project(this.camera);
-    return [(x + 1) / 2, (1 - y) / 2];
   }
 
   private setNear(near: number): void {

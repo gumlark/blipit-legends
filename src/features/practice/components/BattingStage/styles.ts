@@ -15,6 +15,11 @@ export const Stage = styled.section<{ $fills: boolean }>`
     `}
   overflow: hidden;
   background: ${({ theme }) => theme.colors.bgVoid};
+
+  /* Behind the pause screen. */
+  > [hidden] {
+    display: none;
+  }
   color: ${({ theme }) => theme.colors.textBody};
   touch-action: none;
   user-select: none;
@@ -214,8 +219,10 @@ export const Said = styled.p`
   border-radius: ${({ theme }) => theme.radii.card};
   font: 700 ${({ theme }) => theme.fontSizes.h2} ${({ theme }) => theme.fonts.heading};
 
+  /* Still there for screen readers, which only tell what changes. */
   &:empty {
-    display: none;
+    padding: 0;
+    background: none;
   }
 
   small {

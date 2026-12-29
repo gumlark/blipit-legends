@@ -27,6 +27,7 @@ const SIDES: readonly { value: ButtonSide; label: string }[] = [
 interface Props {
   settings: BattingSettings;
   update: (patch: Partial<BattingSettings>) => void;
+  hasKeyboard: boolean;
   height: Height;
   onHeight: (height: Height) => void;
   onResume: () => void;
@@ -34,7 +35,8 @@ interface Props {
 }
 
 const PauseMenu: React.FunctionComponent<Props> = (props) => {
-  const { settings, update, height, onHeight, onResume, onLeave } = props;
+  const { settings, update, hasKeyboard, height, onHeight, onResume, onLeave } = props;
+  const switches = SWITCHES.filter(({ key }) => hasKeyboard || key !== "keys");
   const [side, setSide] = useButtonSide();
   return (
     <Paused data-tool>
@@ -76,7 +78,7 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
         </section>
       </Panel>
       <Switches role="group" aria-label="What is shown">
-        {SWITCHES.map(({ key, label }) => (
+        {switches.map(({ key, label }) => (
           <Tool
             key={key}
             type="button"
@@ -88,14 +90,16 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
           </Tool>
         ))}
       </Switches>
-      <Keys>
-        <dt>Space</dt>
-        <dd>Swing, or the next pitch after a hit</dd>
-        <dt>Hold ↑ or ↓</dt>
-        <dd>Lift the ball, or keep it low</dd>
-        <dt>P</dt>
-        <dd>Pause and go on</dd>
-      </Keys>
+      {hasKeyboard && (
+        <Keys>
+          <dt>Space</dt>
+          <dd>Swing, or the next pitch after a hit</dd>
+          <dt>Hold ↑ or ↓</dt>
+          <dd>Lift the ball, or keep it low</dd>
+          <dt>P</dt>
+          <dd>Pause and go on</dd>
+        </Keys>
+      )}
       <Tool type="button" onClick={onLeave}>
         Choose another player
       </Tool>

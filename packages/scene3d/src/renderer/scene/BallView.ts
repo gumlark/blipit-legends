@@ -61,6 +61,8 @@ const SHUTTER = 1 / 2000;
 
 /** How much larger a ball is drawn from afar for somebody who has to hit it. */
 const STANDS_OUT = 1.9;
+/** The same while the camera flies after a ball that was hit, with nothing but sky around it. */
+const FOLLOWED = { least: 4.5, growth: 2.5 };
 
 interface BallMoment {
   ball: readonly BallSegment[];
@@ -75,6 +77,7 @@ export class BallView {
   private readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
 
   private standsOut = false;
+  private isFollowed = false;
 
   constructor(private readonly scene: Scene) {
     this.mesh = new Mesh(baseballShape(), movesByItself(baseballMaterial()));
@@ -90,6 +93,11 @@ export class BallView {
     this.mesh.material.transparent = true;
   }
 
+  /** The camera follows it now, so it may be far away and must still be seen. */
+  follow(isFollowed: boolean): void {
+    this.isFollowed = isFollowed;
+  }
+
   update(
     at: Vec3 | null,
     { ball, time, turned, rate = 1 }: BallMoment,
@@ -101,9 +109,10 @@ export class BallView {
     this.mesh.position.set(x, y, z);
     const metres = camera.position.distanceTo(this.mesh.position);
     const pictureHeight = 2 * metres * Math.tan((camera.fov * Math.PI) / 360);
-    const least = MIN_SCREEN * (this.standsOut ? STANDS_OUT : 1);
+    const least = MIN_SCREEN * (this.isFollowed ? FOLLOWED.least : this.standsOut ? STANDS_OUT : 1);
     const wanted = (least * pictureHeight) / (2 * BALL_RADIUS);
-    const grown = Math.min(MAX_GROWTH, Math.max(1, wanted)) - 1;
+    const grown =
+      Math.min(MAX_GROWTH * (this.isFollowed ? FOLLOWED.growth : 1), Math.max(1, wanted)) - 1;
     const size = 1 + grown * freedomOf({ ball }, time, at);
     this.mesh.scale.setScalar(size);
     // However large it is drawn, it lies on the ground and not in it.
