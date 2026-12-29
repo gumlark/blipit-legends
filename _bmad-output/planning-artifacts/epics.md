@@ -1237,7 +1237,7 @@ Approved by the owner on 2026-12-29. A delay grows out of the light rain in 18.3
 
 ### Story 18.32: Light rain that a game plays through
 
-The owner asked on 2026-12-29 whether games go on in light rain, and what it does to the ball. It is planned as the first rain story; the owner hasn't confirmed that part yet.
+The owner asked on 2026-12-29 whether games go on in light rain, and what it does to the ball. They approved it the same day as the first rain story.
 
 - **Done when:** Some games have light rain, and play goes on. The field gets wetter inning by inning, building on the damp field that the physics already has. A wet ball is a little harder to grip: slightly less spin and control, and a few more walks, wild pitches, drops and bad throws. It stays small, because the umpire hands out dry balls. A damp ball comes off the bat a little slower and carries less. Grounders skid on wet grass at first and slow down as it soaks. Players start and turn slower and slide farther. Each size has a public source or is marked as an estimate. Over 10,000 games, all totals stay within the current targets, and rainy games differ from dry ones only as much as planned. The same seed always gives the same rain. Earlier saves still open.
 - **Picture:** Light rain, a wet field (13.26) and a gray sky.

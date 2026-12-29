@@ -883,7 +883,7 @@ development_status:
   18-32-light-rain-that-a-game-plays-through:
     status: backlog
     priority: P3
-    description: "Story 18.32: First of the rain stories, after 18.30. The owner has not confirmed this part yet"
+    description: "Story 18.32: Approved by the owner on 2026-12-29. First of the rain stories, after 18.30"
 
   18-33-the-umpires-can-call-a-rainy-game-early:
     status: backlog
