@@ -116,6 +116,8 @@ On a dive the glove goes wherever the ball is, so `openGloves` (`timeline/openGl
 
 A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
 
+Every pitcher has his own way of throwing, for good (`formOf` in `timeline/pitchingForm.ts`): how high his arm slot is, how high the knee comes up, whether he turns his back, kicks a straight leg or takes his hands over his head, where his hands wait (belt, chest or chin), and how far the throw carries him. The slot is the engine's `armSlot`, so the arm is where the ball leaves from. The rest is seeded by the player's ID. Never take any of it from the pitch: that would tell the viewer what is coming. One in four pitches from the stretch with nobody on, too.
+
 When a ball in the air comes down between two fielders who both came for it, and neither touched it, `timeline/mixUp.ts` has them sort it out after the play: a shrug from the one who left it, and a hand on the chest from the one who picked it up. They first make room for each other's hands and turn so that the camera behind home plate sees both. It takes the place of the hitter's close-up, and is left out at Brisk and Fast, after an error, and on the last play of a half inning.
 
 A ball between the knees and the shoulders is taken in front of the chest (`field_catch_chest`), a higher one over the head, and `field_catch_run` gets the height of the ball so the arm goes there. Whoever catches on the run takes the glove along instead of leaving it where the ball was (`carried` in the scene's `sampling.ts`). `catchHeight.test.ts` measures both over whole games.

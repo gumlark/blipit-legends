@@ -53,6 +53,9 @@ const cache = new Map<string, ReadyClip>();
 /** Hardly two slides or rows of signs are alike, so only the latest are kept. */
 const SLIDES_KEPT = 32;
 const slideCache = new Map<string, ReadyClip>();
+/** No two pitchers throw alike either: room for both teams' staffs, set, windup and stretch. */
+const PITCHES_KEPT = 96;
+const pitchCache = new Map<string, ReadyClip>();
 
 /** To the next twentieth of a second, so that like signs share a clip. */
 const twentieth = (seconds: number): number => Math.round(seconds * 20) / 20;
@@ -92,6 +95,13 @@ const heightOf = ([, y]: Vec3): ClipContext["level"] =>
   y < 0.5 ? "shins" : y < 0.68 ? "knees" : "chest";
 
 type ClipName = Exclude<MotionName, LocomotionName>;
+const PITCHES = new Set<ClipName>([
+  "pitch_sign_nod",
+  "pitch_sign_shake",
+  "pitch_set",
+  "pitch_windup",
+  "pitch_stretch",
+]);
 /** Those that otherwise come up ready to throw. */
 const KEEPS = new Set<ClipName>(["field_ground", "field_backhand"]);
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
@@ -107,6 +117,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const running = params.running && name === "field_backhand";
   const clear = params.clear && name === "catcher_throw";
   const keeps = params.keeps && KEEPS.has(name);
+  const form = PITCHES.has(name) ? params.form : undefined;
   const signs = name === "catcher_signs" ? stepSigns(params.signs) : undefined;
   const given = signs?.map(
     ({ at, fingers, shown }) => `${fingers}@${at.toFixed(2)}+${shown.toFixed(2)}`,
@@ -114,8 +125,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const reads = name === "pitch_sign_nod" ? twentieth(params.reads ?? 0) : undefined;
   const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
-  const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${level}|${height}|${given}|${reads}`;
-  const kept = slides || signs ? slideCache : cache;
+  const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${level}|${height}|${given}|${reads}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
+  const kept = slides || signs ? slideCache : form ? pitchCache : cache;
   let ready = kept.get(id);
   if (!ready) {
     const context: ClipContext = {
@@ -132,6 +143,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       height,
       signs,
       reads,
+      form,
     };
     ready = compileClip(CLIPS[name](context));
     const { reach, markers } = ready.clip;
@@ -140,7 +152,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       ready.contact = contactPoint(pose, reach.with);
     }
     kept.set(id, ready);
-    if (kept === slideCache && kept.size > SLIDES_KEPT) kept.delete([...kept.keys()][0]);
+    const most = kept === slideCache ? SLIDES_KEPT : kept === pitchCache ? PITCHES_KEPT : Infinity;
+    if (kept.size > most) kept.delete([...kept.keys()][0]);
   }
   return ready;
 };
