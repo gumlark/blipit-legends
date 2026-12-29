@@ -2,16 +2,14 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { BoothLine } from "../types";
 import type { Booth } from "./context";
-import { pbp } from "./context";
-import { PRIORITY } from "./context";
+import { pbp, PRIORITY } from "./context";
 import type { Deck } from "./deck";
 import * as PITCH from "./phrases/pitches";
 import type { Whereabouts } from "./pitchSpot";
 import { buntAttempt } from "./playFacts";
 import { askedCount } from "./swingCheck";
 import type { Tokens } from "./tokens";
-import { countWords } from "./tokens";
-import { flag } from "./tokens";
+import { countWords, flag } from "./tokens";
 import { spell } from "./words";
 
 /** Walt has both halves of these calls in the starter pack. On a short clock keep the ruling. */

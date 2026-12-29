@@ -1,6 +1,5 @@
 import type { State } from "@feat/gameplay/context/index";
-import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import type { StealEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import { spokenPlayer } from "./names";
 import { buildView } from "./view";

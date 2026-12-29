@@ -7,8 +7,7 @@ import { buntCall } from "./countCalls";
 import type { Deck } from "./deck";
 import * as PITCH from "./phrases/pitches";
 import * as RES from "./phrases/results";
-import { buntAttempt } from "./playFacts";
-import { swings } from "./playFacts";
+import { buntAttempt, swings } from "./playFacts";
 import { askedOut } from "./swingCheck";
 import type { Tokens } from "./tokens";
 

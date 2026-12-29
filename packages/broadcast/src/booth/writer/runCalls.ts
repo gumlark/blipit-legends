@@ -1,15 +1,12 @@
-import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import type { StealEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { BoothLine } from "../types";
 import { scoresOnFly } from "./advances";
 import type { Booth } from "./context";
-import { pbp } from "./context";
-import { PRIORITY } from "./context";
+import { pbp, PRIORITY } from "./context";
 import * as RES from "./phrases/results";
 import { swings } from "./playFacts";
-import { seriesWon } from "./series";
-import { winsSeries } from "./series";
+import { seriesWon, winsSeries } from "./series";
 import type { Tokens } from "./tokens";
 
 /** Says who scored if that is known and there is time for the names. */

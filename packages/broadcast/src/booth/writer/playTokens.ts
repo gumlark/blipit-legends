@@ -1,22 +1,16 @@
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
-import type { BattedBall } from "./context";
-import type { Booth } from "./context";
-import { positionWord } from "./names";
-import { spokenPlayer } from "./names";
+import type { BattedBall, Booth } from "./context";
+import { positionWord, spokenPlayer } from "./names";
 import * as PITCH from "./phrases/pitches";
 import type { Whereabouts } from "./pitchSpot";
-import { OUT_NUMBER } from "./playFacts";
-import { settledState } from "./playFacts";
-import { ROCKET_MPH } from "./playFacts";
+import { OUT_NUMBER, ROCKET_MPH, settledState } from "./playFacts";
 import type { Tokens } from "./tokens";
-import { flag } from "./tokens";
-import { viewTokens } from "./tokens";
+import { flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
 import { buildView } from "./view";
-import { listOf } from "./words";
-import { spell } from "./words";
+import { listOf, spell } from "./words";
 
 export const TOWARD: Record<BattedBall["toward"], { field: string; side: string; chaser: string }> =
   {
