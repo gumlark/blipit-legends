@@ -242,8 +242,8 @@ function App() {
     void run(async () => {
       const name = await restore(pending);
       resetVerifiedCopy();
-      const { summary, fingerprint, created, canRemove } = pending;
-      setReceived({ name, summary, fingerprint, created, canRemove });
+      const { summary, fingerprint, stored, created, canRemove } = pending;
+      setReceived({ name, summary, fingerprint, stored, created, canRemove });
       setPending(null);
       setDone(true);
       setStatus("Your copy was saved and verified. Continue in this window to resume your game.");

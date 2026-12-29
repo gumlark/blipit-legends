@@ -37,7 +37,6 @@ import {
   buildRoster,
   requireNonEmpty,
   requireTeamColors,
-  ROSTER_SCHEMA_VERSION,
   sanitizeAbbreviation,
 } from "./customTeamSanitizers";
 import { CustomTeamLockedError } from "./errors";
@@ -429,7 +428,7 @@ function buildStore(getDbFn: GetDb) {
       const result = importCustomTeamsParser(json, existing, undefined, options);
       if (!result.requiresDuplicateConfirmation) {
         for (const team of result.teams) {
-          await orchestrateTeamImport(db, team, ROSTER_SCHEMA_VERSION);
+          await orchestrateTeamImport(db, team);
         }
       }
       return result;
