@@ -26,7 +26,7 @@ export interface ClipContext {
   running?: boolean;
   clear?: boolean;
   turn?: number;
-  /** `field_ground`: stays square to where the ball came from instead of setting up to throw. */
+  /** `field_ground` and `field_backhand`: stays square to where the ball came from instead of setting up to throw. */
   keeps?: boolean;
   /** `catcher_receive`: how high the pitch comes in. */
   level?: "chest" | "knees" | "shins";

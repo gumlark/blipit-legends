@@ -92,6 +92,8 @@ const heightOf = ([, y]: Vec3): ClipContext["level"] =>
   y < 0.5 ? "shins" : y < 0.68 ? "knees" : "chest";
 
 type ClipName = Exclude<MotionName, LocomotionName>;
+/** Those that otherwise come up ready to throw. */
+const KEEPS = new Set<ClipName>(["field_ground", "field_backhand"]);
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
   const slides = name === "field_shuffle";
   const wanted = slides ? 0.5 : clamp(params.style ?? 0.5, 0, 1);
@@ -104,7 +106,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const level = name === "catcher_receive" && target ? heightOf(target) : undefined;
   const running = params.running && name === "field_backhand";
   const clear = params.clear && name === "catcher_throw";
-  const keeps = params.keeps && name === "field_ground";
+  const keeps = params.keeps && KEEPS.has(name);
   const signs = name === "catcher_signs" ? stepSigns(params.signs) : undefined;
   const given = signs?.map(
     ({ at, fingers, shown }) => `${fingers}@${at.toFixed(2)}+${shown.toFixed(2)}`,

@@ -250,7 +250,7 @@ export interface MotionParams {
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
   clear?: boolean;
-  /** `field_ground`: comes up facing the way he bent down, as somebody does who won't throw. */
+  /** `field_ground` and `field_backhand`: comes up facing the way he bent down, as somebody does who won't throw. */
   keeps?: boolean;
   /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */
   turn?: number;

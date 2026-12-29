@@ -15,6 +15,8 @@ import { label, segmentAt } from "./games.testHelper";
  * Reported: on a diving catch the ball went into the top of the glove. Its back was to the ball.
  */
 
+/** Set to look at other games than usual, as in the other broadcast tests. */
+const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
 /** Degrees from the palm to where the ball comes from. A pocket lies a little inside of the palm. */
 const degrees = (palm: Vec3, ball: Vec3): number =>
   (Math.acos(Math.min(1, dot(normalize(palm), normalize(ball)))) * 180) / Math.PI;
@@ -22,7 +24,7 @@ const MOST = 75;
 
 it("turns the pocket to the ball on every dive in a game", async () => {
   const dives: { where: string; off: number }[] = [];
-  for (const seed of [1, 2, 4, 5]) {
+  for (const seed of [1, 2, 4, 5].map((game) => game + OTHER_GAMES)) {
     const game = startEngineGame(seed);
     const all = new Map<number, PlayEvent>();
     game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));

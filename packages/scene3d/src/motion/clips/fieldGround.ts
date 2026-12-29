@@ -86,9 +86,10 @@ const bending = (
   return { pelvis, hips, chest };
 };
 
-/** Low, wide base with the glove on the ground out front and the bare hand ready above it. */
 /** Up with the ball and no throw to make: the hips and the feet stay as they were. */
 const SQUARE = { ...GATHER, hips: [0, 14, 0], chest: [0, 12, 0] };
+
+/** Low, wide base with the glove on the ground out front and the bare hand ready above it. */
 export const fieldGround: ClipBuilder = ({ keeps }) => {
   const c = 0.5;
   return {
@@ -161,8 +162,9 @@ const backhandArm = (up: number, flex: number, turn: number) =>
   pin("l", [-1.4, 0.2 + up, 0.46], { ...DROP, turn, flex });
 /** Loose beside the back hip, for balance. */
 const trailing = hand("r", [0.1, -0.42, 0.12], { elbow: [0.6, -0.3, -0.8], turn: 10, flex: 5 });
-export const fieldBackhand: ClipBuilder = ({ running }) => {
+export const fieldBackhand: ClipBuilder = ({ running, keeps }) => {
   const c = 0.52;
+  const up = keeps ? SQUARE : GATHER;
   return {
     duration: 1.2,
     loop: false,
@@ -193,14 +195,14 @@ export const fieldBackhand: ClipBuilder = ({ running }) => {
         : [key(0, READY.hips), [0.22, -44, 28, 0]]),
       key(c, DOWN.hips),
       [c + 0.12, -62, 32, 0],
-      key(1.15, GATHER.hips),
+      key(keeps ? 1 : 1.15, up.hips),
     ],
     chest: [
       key(0, READY.chest),
       [0.22, 2, 16, 0],
       key(c, DOWN.chest),
       [c + 0.12, 6, 20, 4],
-      key(1.15, GATHER.chest),
+      key(1.15, up.chest),
     ],
     look: [
       [0, ...BALL_LOOK],
@@ -228,18 +230,36 @@ export const fieldBackhand: ClipBuilder = ({ running }) => {
       [0.27, -0.45, 0.1, 0.22, -60, 16],
       [0.44, ...DOWN.footL.slice(0, 4), -4],
       [0.5, ...DOWN.footL],
-      [0.9, ...DOWN.footL],
-      [1.02, -0.95, 0.05, 0.36, -56, 10],
-      [1.16, -0.74, 0, 0.42, -50, 0],
+      ...(keeps
+        ? [
+            [0.62, ...DOWN.footL],
+            [0.92, LUNGE.x + 0.04, 0, LUNGE.z, -20, 12],
+            [1.04, -0.9, 0.05, 0.24, -8, 10],
+            [1.16, -0.68, 0, 0.2, 6, 0],
+          ]
+        : [
+            [0.9, ...DOWN.footL],
+            [1.02, -0.95, 0.05, 0.36, -56, 10],
+            [1.16, -0.74, 0, 0.42, -50, 0],
+          ]),
     ],
     footR: [
       key(0, READY.footR),
       [0.16, -0.36, 0, 0.06, -62, 14],
       [0.4, ...DOWN.footR.slice(0, 4), 40],
-      [0.68, ...DOWN.footR],
-      [0.84, -0.85, 0.07, -0.04, -76, 26],
-      [0.99, -1.31, 0, 0.12, -64, 6],
-      [1.16, -1.31, 0, 0.12, -62, 6],
+      ...(keeps
+        ? [
+            [0.62, ...DOWN.footR],
+            [0.76, -0.9, 0.07, -0.1, -56, 26],
+            [0.9, -1.36, 0, 0.02, -26, 6],
+            [1.16, -1.36, 0, 0.02, -20, 6],
+          ]
+        : [
+            [0.68, ...DOWN.footR],
+            [0.84, -0.85, 0.07, -0.04, -76, 26],
+            [0.99, -1.31, 0, 0.12, -64, 6],
+            [1.16, -1.31, 0, 0.12, -62, 6],
+          ]),
     ],
   };
 };

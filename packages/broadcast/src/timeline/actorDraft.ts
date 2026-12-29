@@ -258,7 +258,9 @@ export class ActorDraft {
 
   /** Won't throw the ball fielded last before `t`, so doesn't set up for it on the way up. */
   keepsBall(t: number): void {
-    const last = this.track.segments.filter((s) => s.motion === "field_ground" && s.t0 < t).pop();
+    const last = this.track.segments
+      .filter((s) => /^field_(?:ground|backhand)$/.test(s.motion) && s.t0 < t)
+      .pop();
     if (last && last.t1 > t - 1) last.params = { ...last.params, keeps: true };
   }
 
@@ -554,11 +556,13 @@ export class ActorDraft {
     this.adjust({ slide });
     const exit = getMotionExit("field_shuffle", params);
     this.cut(end);
-    this.track.path.push({
-      t: end,
-      at: offsetBy(here.at, here.yaw, exit.x * this.scale, exit.z * this.scale),
-      yaw: here.yaw + exit.yaw,
-    });
+    // The motion comes in whole steps of a few centimetres; what is missing is made up on the way.
+    const { path } = this.track;
+    const last = path[path.length - 1];
+    const missing = slide.yaw - exit.yaw;
+    last.yaw = here.yaw + missing;
+    last.at = offsetBy(to, last.yaw, -exit.x * this.scale, -exit.z * this.scale);
+    path.push({ t: end, at: to, yaw: last.yaw + exit.yaw });
     this.carrying = { t0, end, turns: exit.yaw, until: end };
     this.loop("field_ready", end);
   }

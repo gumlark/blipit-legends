@@ -528,6 +528,8 @@ export class Defense {
       // A missed glove never changes the direction of a throw. Carry the
       // original flight through the miss until recovery or the end of play.
       if (wild) this.loosePath = step.path;
+      if (wild && to && to !== from && step.to === 1)
+        this.expects(to, { arrive: this.clock(next.tick), release, from });
       const target = typeof step.to === "number" ? bagSpot((step.to - 1) as Bag) : HOME;
       const thrower = draft.get(from);
       const turning = this.pivots?.role === from ? this.pivots : null;
@@ -620,6 +622,71 @@ export class Defense {
     if (!slide || !call.tagPoint) return;
     const [x, y, z] = call.tagPoint;
     return [x + bagInset(slide.bag), y, z];
+  }
+
+  /** Over to first for a throw, the same whether it will be a good one or not. */
+  private comesToFirst(
+    actor: ActorDraft,
+    way: Stop[],
+    {
+      starts,
+      until,
+      planted,
+      yaw,
+    }: { starts: number; until: number; planted: GroundPoint; yaw: number },
+  ): void {
+    const near = distance(actor.setsOffFrom(starts).at, planted);
+    const close = way.every(
+      ({ t, at }) => t < starts || t > until || distance(at, planted) < STEPS_OVER,
+    );
+    const t0 = starts + SEES_IT;
+    if (close && near < STEPS_OVER && until - t0 > 0.2) {
+      if (near > 0.25)
+        actor.shuffle({ t0, t1: Math.min(until, t0 + 0.4 + near / 2), to: planted, yaw });
+      return;
+    }
+    follow(actor, comesRound(way, planted, yaw), {
+      from: starts,
+      until,
+      spot: planted,
+      yaw,
+      then: "stand",
+      brakeAtTurns: true,
+    });
+    const run = actor.track.segments[actor.track.segments.length - 2];
+    if (near <= 2 || !isLocomotion(run.motion)) return;
+    const over = turnBy(0, yaw - actor.where(run.t1).yaw, 1);
+    const rest = Math.sign(over) * Math.min(Math.abs(over), LAST_STEP);
+    actor.settleFacing(run.t1, yaw - rest, LAST_STRIDES);
+    // The rest before he puts a foot back for the stretch, or his legs would cross in it.
+    actor.face(run.t1, yaw, Math.max(QUICK_STEP, until - run.t1));
+  }
+
+  /** A first baseman cannot know yet that a throw will get away: he comes for it all the same. */
+  private expects(
+    role: DefensivePosition,
+    { arrive, release, from }: { arrive: number; release: number; from: DefensivePosition },
+  ): void {
+    const way = this.wayFor(role);
+    if (distance(bagSpot(0), spotOn(way, arrive)) >= COVERS) return;
+    const actor = this.live.draft.get(role);
+    const lead = getMotionInfo("field_stretch_first").markers.catch ?? 0.5;
+    const [starts, until] = [this.free.get(role)!, arrive - lead - 0.05];
+    const bag = inFrontOf(0);
+    const metres = distance(actor.setsOffFrom(starts).at, bag);
+    this.awaits.push({ role, t: arrive });
+    if (metres > 2 && metres > (until - starts) * RUNS_ONTO) {
+      // On the run, as he would take a good one.
+      actor.go({ t0: starts, t1: arrive, via: [bag], carry: true, gait: "run" });
+      actor.coast(arrive, SLOWS_DOWN);
+      actor.loop("stand", arrive + SLOWS_DOWN);
+      this.free.set(role, arrive + SLOWS_DOWN);
+      return;
+    }
+    const yaw = yawToward(bag, this.live.draft.get(from).where(release).at);
+    const planted = stretchAtFirst(actor, { yaw, lead });
+    this.comesToFirst(actor, way, { starts, until, planted, yaw });
+    this.free.set(role, Math.max(starts, until));
   }
 
   private receive({
@@ -764,37 +831,13 @@ export class Defense {
           : tip
             ? catcher.spotFor(catchMotion, "catch", [tip[1], tip[2], tip[3]], yaw)
             : spot);
-      const approach = clearThird
-        ? way.filter((p) => distance(p.at, third) > distance(spot, third))
-        : catchMotion === "field_stretch_first"
-          ? comesRound(way, planted, yaw)
+      if (catchMotion === "field_stretch_first")
+        this.comesToFirst(catcher, way, { starts, until, planted, yaw });
+      else {
+        const approach = clearThird
+          ? way.filter((p) => distance(p.at, third) > distance(spot, third))
           : way;
-      const stretches = catchMotion === "field_stretch_first";
-      const close = way.every(
-        ({ t, at }) => t < starts || t > until || distance(at, planted) < STEPS_OVER,
-      );
-      const near = distance(catcher.setsOffFrom(starts).at, planted);
-      if (stretches && close && near < STEPS_OVER) {
-        const t0 = starts + SEES_IT;
-        if (near > 0.25)
-          catcher.shuffle({ t0, t1: Math.min(until, t0 + 0.4 + near / 2), to: planted, yaw });
-      } else {
-        follow(catcher, approach, {
-          from: starts,
-          until,
-          spot: planted,
-          yaw,
-          then: stretches ? "stand" : "field_ready",
-          brakeAtTurns: true,
-        });
-        const run = catcher.track.segments[catcher.track.segments.length - 2];
-        if (stretches && metres > 2 && isLocomotion(run.motion)) {
-          const over = turnBy(0, yaw - catcher.where(run.t1).yaw, 1);
-          const rest = Math.sign(over) * Math.min(Math.abs(over), LAST_STEP);
-          catcher.settleFacing(run.t1, yaw - rest, LAST_STRIDES);
-          // The rest before he puts a foot back for the stretch, or his legs would cross in it.
-          catcher.face(run.t1, yaw, Math.max(QUICK_STEP, until - run.t1));
-        }
+        follow(catcher, approach, { from: starts, until, spot: planted, yaw, then: "field_ready" });
       }
     }
     const pivoting = this.pivots?.role === from ? this.pivots : null;
@@ -850,6 +893,8 @@ export class Defense {
 
   /** A turn at a bag in progress: the ball leaves in the same movement. */
   private pivots: { role: DefensivePosition; release: number } | null = null;
+  /** Throws that somebody waited for at a bag and that got away. */
+  private awaits: { role: DefensivePosition; t: number }[] = [];
   /** The step that a throw already told. */
   private taken: RecordedStep | null = null;
 
@@ -884,7 +929,8 @@ export class Defense {
       const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
       actor.go({ t0, t1: Math.max(t, t0 + metres / 8), via: [spot], turnIn: COMES_ROUND });
     }
-    const done = Math.max(t + 0.1, from);
+    // On screen a hard run to the bag can end just after the engine's out.
+    const done = Math.max(t + 0.1, from, actor.arrival);
     this.free.set(holder.role, done);
     if (!out.at) return;
     const bag = (out.at - 1) as Bag;
@@ -989,7 +1035,12 @@ export class Defense {
     const { draft, contactAt } = this.live;
     const ends = [...draft.actors.values()].map(({ track }) => track.path.at(-1)!.t);
     const caught = this.first?.caught ? this.first.t : Infinity;
-    outOfTheWay(draft, { since: contactAt, until: Math.max(...ends) + 1, caught });
+    outOfTheWay(draft, {
+      since: contactAt,
+      until: Math.max(...ends) + 1,
+      caught,
+      awaits: this.awaits,
+    });
     roomAtBag(this.live, this.free);
   }
 }
