@@ -83,6 +83,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       // Left while they were on their way: nobody will ever wear them.
       if (!open) disposeAssets(assets);
     },
+    logosDrawn: () => teamMarks.drawn(),
     rest: () => {
       const worn = new Set(cast.values());
       // A texture that is needed again is sent to the graphics card again.

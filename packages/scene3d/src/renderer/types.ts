@@ -159,6 +159,8 @@ export interface CharacterLibrary {
    * their single hairs before. Returns whether there is more to do.
    */
   tend?(milliseconds: number): boolean;
+  /** Resolves once everybody's logos are drawn, or can't be. */
+  logosDrawn?(): Promise<void>;
   /** Frees what the graphics card holds of faces that nobody wears now. They stay loaded. */
   rest?(): void;
   /** Change caps, gloves and gear without rebuilding the body. */

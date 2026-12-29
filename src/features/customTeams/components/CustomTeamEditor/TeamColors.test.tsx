@@ -101,6 +101,7 @@ describe("team colors in the editor", () => {
     // Two of the team's own players, each with a look of their own.
     expect(model.players).toHaveLength(2);
     expect(model.players[0].look.face).toEqual(expect.any(String));
+    expect(screen.getByTestId("uniform-model").textContent).toContain('"album"');
   });
 
   it("draws the uniforms where 3D can't run", () => {
@@ -221,6 +222,10 @@ describe("team colors in the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: /show in 3D/i }));
     expect(screen.getByTestId("uniform-model")).toBeInTheDocument();
     vi.unstubAllGlobals();
+    // Photos of everybody would be a second download that nobody was told about.
+    expect(screen.getByTestId("uniform-model").textContent).not.toContain('"album"');
+    openPart("players");
+    expect(rows()[0].querySelector("[data-photo]")).toHaveAttribute("data-photo", "plain");
   });
 
   it("starts on the automatic colors of a team that never picked any", () => {

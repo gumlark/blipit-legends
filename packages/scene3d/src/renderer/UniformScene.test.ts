@@ -28,10 +28,12 @@ vi.mock("three", async (importOriginal) => {
 
 const dressed = vi.hoisted(() => vi.fn());
 const disposed = vi.hoisted(() => vi.fn());
+const logosDrawn = vi.hoisted(() => vi.fn(async () => {}));
 const swing = vi.hoisted(() => vi.fn((_carry: { time: number; pace: number }) => false));
 vi.mock("./characters", () => ({
   loadCharacterLibrary: vi.fn(async () => ({
     welcome: vi.fn(),
+    logosDrawn,
     create: ({ id, look }: { id: string; look: { home: boolean } }) => {
       dressed(id, look.home);
       return {
@@ -259,6 +261,7 @@ describe("UniformScene photos", () => {
     };
     renderer.render.mockClear();
     renderer.setSize.mockClear();
+    logosDrawn.mockClear();
     return { scene, canvas, renderer };
   };
   afterEach(() => vi.restoreAllMocks());
@@ -274,6 +277,18 @@ describe("UniformScene photos", () => {
     expect(renderer.render.mock.calls[1][0]).toBe(big);
     expect(renderer.setViewport).toHaveBeenLastCalledWith(0, 0, 400, 600);
     expect(renderer.setSize).not.toHaveBeenCalled();
+    scene.dispose();
+  });
+
+  it("waits for the logo on the cap", async () => {
+    const { scene, renderer } = await open();
+    let finish = () => {};
+    logosDrawn.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const photo = scene.photograph(team, SAMPLE_PLAYERS[1]);
+    await vi.waitFor(() => expect(logosDrawn).toHaveBeenCalled());
+    expect(renderer.render).not.toHaveBeenCalled();
+    finish();
+    expect(await photo).toBe("data:photo");
     scene.dispose();
   });
 

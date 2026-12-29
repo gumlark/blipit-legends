@@ -271,6 +271,9 @@ export class UniformScene {
       character.dispose();
       return null;
     }
+    // Nobody may have worn this cap yet, and the photo is there to stay.
+    await this.library.logosDrawn?.();
+    if (this.isClosed) return null;
     // At this size nobody sees single hairs, and those take long to grow.
     character.setDistance(MIDDLING);
     character.applyPose(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON)); // prettier-ignore

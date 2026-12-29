@@ -109,10 +109,12 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     : `${site === "both" ? "Players" : "Player"} in the ${uniform}, ${colorName(colors.primary)} and ${colorName(colors.secondary)}`;
   const shows3D = canShow3D && wants3D;
   const face = player && looks.get(player.id)?.face;
+  // Everybody's photo needs everybody's face, which is more than they were told 3D would load.
+  const hasPhotos = shows3D && !defer3D;
   React.useEffect(() => {
-    takePhotos(shows3D);
+    takePhotos(hasPhotos);
     return () => takePhotos(false);
-  }, [shows3D]);
+  }, [hasPhotos]);
   const photoOf = ({ look }: UniformPlayer) => JSON.stringify([look, colors, abbreviation, team]);
   const everybody = [...state.lineup, ...state.bench, ...state.pitchers];
   const album: PhotoAlbum = {
@@ -169,7 +171,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           shot={player && shot}
           site={site}
           focusOnLoad={defer3D}
-          album={album}
+          album={hasPhotos ? album : undefined}
           viewKey={player ? `${player.id}:${tab}:${withBat}` : teamId}
           onInspectHome={() => setTeamSite("home")}
         >
