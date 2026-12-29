@@ -73,6 +73,16 @@ const SHADOWS = ShaderChunk.shadowmap_pars_fragment.replaceAll(
   "interleavedGradientNoise( gl_FragCoord.xy ) * PI2",
   "0.7",
 );
+/**
+ * One texel of the park's shadows is over a centimetre wide, so where light only grazes a round cap
+ * or a neck it draws itself as broad stripes. From the neck up, such places look for shadow a little
+ * farther out. Cloth doesn't: a belt or a fold would lose its own shadow.
+ */
+const GRAZED = ShaderChunk.shadowmap_vertex.replace(
+  "directionalLightShadows[ i ].shadowNormalBias, 0 )",
+  `min( 0.034, directionalLightShadows[ i ].shadowNormalBias * ( 1.0 + 2.0 * smoothstep( 1.5, 1.54, rest.y ) * ( 1.0 - abs( dot( shadowWorldNormal,
+    normalize( vec3( directionalShadowMatrix[ i ][ 0 ].z, directionalShadowMatrix[ i ][ 1 ].z, directionalShadowMatrix[ i ][ 2 ].z ) ) ) ) ) ) ), 0 )`,
+);
 /** Fragment text with three's own code written out where it has to be changed. */
 const spelled = (shader: string): string =>
   shader
@@ -86,7 +96,8 @@ export const applySurface = (material: MeshStandardMaterial, surface: Surface): 
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}${vertex?.head ?? ""}`)
-      .replace("#include <begin_vertex>", `${VERTEX_BODY}${vertex?.body ?? ""}`);
+      .replace("#include <begin_vertex>", `${VERTEX_BODY}${vertex?.body ?? ""}`)
+      .replace("#include <shadowmap_vertex>", GRAZED);
     const fragment = spelled(shader.fragmentShader)
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}${head}`)
       .replace(
