@@ -128,6 +128,22 @@ describe("keeping the 3D code of earlier releases", () => {
     expect(has(out, OLDER)).toBe(false);
   });
 
+  it("refuses a release with a file it doesn't know, instead of keeping the rest", async () => {
+    const withUnknown = (name: string) => {
+      const { page, files } = JSON.parse(build(name)[LIST]);
+      return { page, files: [...files, entry("assets/broadcast/solver.wasm", "x")] };
+    };
+    const out = write("c", build("c"));
+    const past = JSON.stringify([withUnknown("a")]);
+    await keepOldCode(out, from({ ...build("a"), ...build("b"), [OLDER]: past }));
+    expect(pages(out)).toEqual(["assets/index-b.js"]);
+
+    const other = write("d", build("d"));
+    const site = { ...build("b"), [LIST]: JSON.stringify(withUnknown("b")) };
+    await expect(keepOldCode(other, from(site))).rejects.toThrow("understands");
+    expect(has(other, "assets/broadcast/stadium-b.js")).toBe(false);
+  });
+
   it("takes no path that isn't 3D code", async () => {
     const list = {
       page: "assets/index-a.js",
@@ -162,6 +178,11 @@ describe("reading from the site", () => {
     expect(await read("gone")).toBeNull();
     await expect(read("down")).rejects.toThrow("503");
     expect(asked).toHaveBeenCalledTimes(6);
+
+    answers.push(503, 200);
+    const late = readFrom("https://blipit.net/", { pause: 1, limit: -1 });
+    await expect(late("file")).rejects.toThrow("503");
+    expect(asked).toHaveBeenCalledTimes(7);
     vi.unstubAllGlobals();
   });
 });
@@ -174,6 +195,7 @@ describe("the site a build replaces", () => {
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "master" }, "A change", "https://staging.blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "preview/pr-1" }, "Live: 2d9b96f", null],
     [vercel, "A change", null],
+    [{ ...vercel, VERCEL_GIT_REPO_OWNER: "someone" }, "Live: 2d9b96f", null],
     [{}, "Live: 2d9b96f", null],
   ])("%j, %s", (env, subject, site) => expect(siteFor(env, subject)).toBe(site));
 });
