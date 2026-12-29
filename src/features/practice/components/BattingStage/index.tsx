@@ -15,6 +15,8 @@ import { setGameMoment } from "@shared/utils/gameMoment";
 import { generateFreshSeed } from "@shared/utils/rng";
 import { useMediaQuery } from "usehooks-ts";
 
+import type { TeamWithRoster } from "@storage/types";
+
 import type { PracticeGames } from "../../hooks/usePractice";
 import { usePracticeReport } from "../../hooks/usePracticeReport";
 import { useBattingSettings, useButtonSide } from "../../hooks/usePracticeSettings";
@@ -53,8 +55,8 @@ import { useBattingPicture } from "./useBattingPicture";
 interface Props {
   games: PracticeGames;
   looks: SavedLooks;
-  /** Whose ballpark it is. */
-  identity: string;
+  /** Whose ballpark it is, and who throws. */
+  team: TeamWithRoster;
   onLeave: () => void;
 }
 
@@ -72,12 +74,8 @@ const LESSONS = lessonFor(true).length;
 const TURN = 10;
 /** Seconds early or late at either end of the bar. */
 const BAR = 0.035;
-const BattingStage: React.FunctionComponent<Props> = ({
-  games,
-  looks: saved,
-  identity,
-  onLeave,
-}) => {
+const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, team, onLeave }) => {
+  const identity = team.id;
   const [settings, update] = useBattingSettings();
   const [side] = useButtonSide();
   const [touches] = React.useState(isTouch);
@@ -138,7 +136,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const [round] = React.useState(
     () =>
       new BattingRound({
-        game: (number) => games(Math.floor((number - 1) / TURN)),
+        game: (number) => games(Math.floor((number - 1) / TURN), latest.current.settings.throws),
         saved: playerLooks,
         choose: (number, kinds) => {
           const { family, level, taught } = latest.current.settings;
@@ -155,7 +153,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const [picture] = useBroadcastSettings();
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [laundry] = React.useState(() => new Laundry());
-  const looks = React.useMemo(() => inOneUniform(teamLooks(games(0).view, saved)), [games, saved]);
+  const looks = React.useMemo(
+    () => inOneUniform(teamLooks(games(0, "R").view, saved)),
+    [games, saved],
+  );
   const status = useBroadcastScene({
     canvas,
     settings: React.useMemo(() => ({ ...picture, watching: "tv" as const }), [picture]),
@@ -268,15 +269,14 @@ const BattingStage: React.FunctionComponent<Props> = ({
       if (code === "ArrowUp" || code === "ArrowDown") {
         held.current = code === "ArrowUp" ? "lift" : "low";
         event.preventDefault();
-      } else if (repeat) return;
-      else if (code === "Space" && !keys.current.paused) {
+      } else if (code === "Space" && !keys.current.paused) {
         // Reached with Tab, a button is pressed with Space as anywhere.
         const isOnButton = target instanceof HTMLButtonElement && usesTab.current;
         if (isOnButton) return;
         // Also after a click on a choice, which Enter still presses.
         event.preventDefault();
-        keys.current.swing(timeStamp, "keyboard");
-      } else if (code === "KeyP") keys.current.setPaused((was) => !was);
+        if (!repeat) keys.current.swing(timeStamp, "keyboard");
+      } else if (code === "KeyP" && !repeat) keys.current.setPaused((was) => !was);
     };
     const onVisibility = () => document.hidden && keys.current.setPaused(true);
     const onBlur = () => (held.current = null);
@@ -473,6 +473,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       )}
       {paused && (
         <PauseMenu
+          team={team}
           settings={settings}
           update={update}
           hasKeyboard={hasKeyboard}

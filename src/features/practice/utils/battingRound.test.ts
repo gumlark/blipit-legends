@@ -93,6 +93,10 @@ describe("batting practice", () => {
       if (round.hitAt === null) continue;
       hits++;
       expect(Math.abs(cracks[0]!.at - round.hitAt)).toBeLessThan(0.06);
+      // That is also when the ball in the picture leaves the bat, wherever the engine put it.
+      const { ball } = round.picture.script;
+      const leaves = ball.findLast(({ t0 }) => t0 <= round.hitAt! + 0.002)!;
+      expect(Math.abs(leaves.t0 - round.hitAt)).toBeLessThan(0.002);
     }
     expect(hits).toBe(6);
   });

@@ -99,7 +99,7 @@ export const useBattingPicture = (options: Options) => {
       const { time, rate } = round;
       const { stop } = round.picture;
       scene.pushNet(stop, stop ? time - stop.t : 0);
-      scene.helpHitter(helpWith(script));
+      scene.helpHitter(helpWith(script), latest.current.follows);
       const view = viewNow(script, waits ? 0 : seconds);
       if (!paused && !scene.manualLow) scene.measure(seconds, true);
       scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);

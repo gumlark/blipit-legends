@@ -8,10 +8,14 @@ import { appLog } from "@shared/utils/logger";
 import { generateFreshSeed } from "@shared/utils/rng";
 
 import { looksOfBoth, stateFor } from "../utils/matchup";
-import { type Hitter, pitchersInTurn } from "../utils/picks";
+import { type Hitter, pitchersOf } from "../utils/picks";
+import type { Throws } from "./usePracticeSettings";
 
-/** Who throws, one after another, and round again. Each is worked out when their turn comes. */
-export type PracticeGames = (turn: number) => PracticeGame;
+/**
+ * Who throws, one after another, and round again. Each is worked out when their turn comes. The hand
+ * can change from one pitch to the next.
+ */
+export type PracticeGames = (turn: number, throws: Throws) => PracticeGame;
 
 type Loaded = { phase: "loading" } | { phase: "failed" } | { phase: "ready"; games: PracticeGames };
 
@@ -19,7 +23,6 @@ type Loaded = { phase: "loading" } | { phase: "failed" } | { phase: "ready"; gam
 export const usePractice = ({
   team,
   batterId,
-  throws,
 }: Hitter): { loaded: Loaded; looks: SavedLooks | null } => {
   const [loaded, setLoaded] = React.useState<Loaded>({ phase: "loading" });
   React.useEffect(() => {
@@ -27,22 +30,18 @@ export const usePractice = ({
     setLoaded({ phase: "loading" });
     loadGamePhysics()
       .then((physics) => {
-        const pitchers = pitchersInTurn(team, throws);
         const seed = generateFreshSeed();
-        const known = new Map<number, PracticeGame>();
-        const games = (turn: number): PracticeGame => {
-          const index = turn % pitchers.length;
+        const known = new Map<string, PracticeGame>();
+        const games = (turn: number, throws: Throws): PracticeGame => {
+          const pitchers = pitchersOf(team, throws);
+          const pitcherId = pitchers[turn % pitchers.length]!.id;
           const game =
-            known.get(index) ??
-            practiceGame(
-              stateFor({ team, batterId, pitcherId: pitchers[index]!.id }),
-              seed,
-              physics,
-            );
-          known.set(index, game);
+            known.get(pitcherId) ??
+            practiceGame(stateFor({ team, batterId, pitcherId }), seed, physics);
+          known.set(pitcherId, game);
           return game;
         };
-        games(0);
+        games(0, "R");
         if (wanted) setLoaded({ phase: "ready", games });
       })
       .catch((error: unknown) => {
@@ -52,7 +51,7 @@ export const usePractice = ({
     return () => {
       wanted = false;
     };
-  }, [team, batterId, throws]);
+  }, [team, batterId]);
   const saved = useSavedLooks([team.id, team.id]);
   const looks = React.useMemo(() => saved && looksOfBoth(saved, team), [saved, team]);
   return { loaded, looks };

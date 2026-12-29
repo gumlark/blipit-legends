@@ -64,8 +64,11 @@ const SHUTTER = 1 / 2000;
 
 /** How much larger a ball is drawn from afar for somebody who has to hit it. */
 const STANDS_OUT = 1.9;
-/** The camera flies close behind a ball that was hit, so it is hardly ever larger than life. */
-const FOLLOWED = 2;
+/**
+ * The camera flies close behind a ball that was hit, so it is hardly ever larger than life.
+ * Seen from the plate, for whoever wants less movement, it must be larger to be seen.
+ */
+const FOLLOWED = { near: 2, far: 4.5 };
 
 interface BallMoment {
   ball: readonly BallSegment[];
@@ -80,7 +83,7 @@ export class BallView {
   private readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
 
   private standsOut = false;
-  private isFollowed = false;
+  private followed: keyof typeof FOLLOWED | null = null;
 
   constructor(private readonly scene: Scene) {
     this.mesh = new Mesh(baseballShape(), movesByItself(baseballMaterial()));
@@ -96,9 +99,9 @@ export class BallView {
     this.mesh.material.transparent = true;
   }
 
-  /** The camera follows it now, so it may be far away and must still be seen. */
-  follow(isFollowed: boolean): void {
-    this.isFollowed = isFollowed;
+  /** Everybody looks at it now: from near, with a camera that flies along, or from afar. */
+  follow(from: keyof typeof FOLLOWED | null): void {
+    this.followed = from;
   }
 
   update(
@@ -112,7 +115,8 @@ export class BallView {
     this.mesh.position.set(x, y, z);
     const metres = camera.position.distanceTo(this.mesh.position);
     const pictureHeight = 2 * metres * Math.tan((camera.fov * Math.PI) / 360);
-    const least = MIN_SCREEN * (this.isFollowed ? FOLLOWED : this.standsOut ? STANDS_OUT : 1);
+    const least =
+      MIN_SCREEN * (this.followed ? FOLLOWED[this.followed] : this.standsOut ? STANDS_OUT : 1);
     const wanted = (least * pictureHeight) / (2 * BALL_RADIUS);
     const grown = Math.min(MAX_GROWTH, Math.max(1, wanted)) - 1;
     const freedom = freedomOf({ ball }, time, at);
@@ -123,7 +127,7 @@ export class BallView {
     const { material } = this.mesh;
     const far = Math.min(1, Math.max(0, wanted / 2));
     // From below, against the sky, it would be nearly black.
-    material.emissiveIntensity = this.isFollowed
+    material.emissiveIntensity = this.followed
       ? GLOW.followed
       : GLOW.near + (GLOW.far - GLOW.near) * far;
     // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a

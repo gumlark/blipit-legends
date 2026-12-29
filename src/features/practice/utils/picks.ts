@@ -1,3 +1,5 @@
+import { resolvePitcherHandedness } from "@feat/gameplay/context/handednessMatchup";
+
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
 import type { Picked, Throws } from "../hooks/usePracticeSettings";
@@ -6,8 +8,6 @@ import type { Picked, Throws } from "../hooks/usePracticeSettings";
 export interface Hitter {
   team: TeamWithRoster;
   batterId: string;
-  /** Only the pitchers who throw with this hand, if the team has any. */
-  throws?: Throws;
 }
 
 /** The game engine plays with full lineups only. */
@@ -18,20 +18,22 @@ export const battersOf = ({ roster }: TeamWithRoster): TeamPlayer[] => [
   ...(roster.bench ?? []),
 ];
 
-/** The team's pitchers in the order they throw, right and left by turns for as long as it can be. */
-export const pitchersInTurn = (
-  { roster }: TeamWithRoster,
-  throws: Throws = "mix",
-): TeamPlayer[] => {
-  const wanted = roster.pitchers.filter(({ handedness }) => handedness === throws);
-  const waiting = wanted.length > 0 ? wanted : [...roster.pitchers];
-  const turn: TeamPlayer[] = [];
-  while (waiting.length > 0) {
-    const last = turn.at(-1);
-    const next = waiting.findIndex(({ handedness }) => handedness !== last?.handedness);
-    turn.push(...waiting.splice(Math.max(0, next), 1));
-  }
-  return turn;
+/** The hand that a pitcher throws with, as in a game. */
+export const armOf = ({ handedness, id }: TeamPlayer): Throws =>
+  resolvePitcherHandedness(handedness, id);
+
+/** The hand that was asked for, or the other one if the team has nobody who throws with it. */
+export const handOf = ({ roster }: TeamWithRoster, throws: Throws): Throws =>
+  roster.pitchers.some((pitcher) => armOf(pitcher) === throws)
+    ? throws
+    : throws === "R"
+      ? "L"
+      : "R";
+
+/** The team's pitchers of one hand, in the order they throw. */
+export const pitchersOf = (team: TeamWithRoster, throws: Throws): TeamPlayer[] => {
+  const hand = handOf(team, throws);
+  return team.roster.pitchers.filter((pitcher) => armOf(pitcher) === hand);
 };
 
 const orFirst = <T extends { id: string }>(all: readonly T[], id?: string): T =>

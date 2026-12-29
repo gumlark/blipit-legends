@@ -18,14 +18,13 @@ import { useNavigate } from "react-router";
 import BatterList from "../../components/BatterList";
 import BatterStage from "../../components/BatterStage";
 import BattingStage from "../../components/BattingStage";
-import ComingSoon from "../../components/ComingSoon";
 import LevelPicker from "../../components/LevelPicker";
 import PitcherPicker from "../../components/PitcherPicker";
 import TeamPicker from "../../components/TeamPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
 import { battersOf, canPractice, type Hitter, hitterFrom } from "../../utils/picks";
-import { Head, InReach, Levels, PlayPage, Setup, Waiting } from "./styles";
+import { Head, InReach, Levels, PlayPage, Setup, Sides, Waiting } from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
@@ -52,12 +51,7 @@ const Practice: React.FunctionComponent<{ hitter: Hitter; onLeave: () => void }>
     );
   return (
     <GamePlaceProvider value={PLACE}>
-      <BattingStage
-        games={loaded.games}
-        looks={looks}
-        identity={hitter.team.id}
-        onLeave={onLeave}
-      />
+      <BattingStage games={loaded.games} looks={looks} team={hitter.team} onLeave={onLeave} />
     </GamePlaceProvider>
   );
 };
@@ -121,19 +115,21 @@ const BattingPracticePage: React.FunctionComponent = () => {
         <>
           <Setup>
             <BatterStage team={hitter.team} batters={batters} batter={batter} onChoose={choose} />
-            <TeamPicker
-              teams={teams}
-              team={hitter.team}
-              onTeam={(teamId) => update({ picked: { teamId } })}
-            />
-            <BatterList batters={batters} chosen={batter.id} onChoose={choose} />
-            <Levels>
-              <LevelPicker settings={settings} update={update} />
+            <Sides>
+              <TeamPicker
+                teams={teams}
+                team={hitter.team}
+                onTeam={(teamId) => update({ picked: { teamId } })}
+              />
               <PitcherPicker
                 team={hitter.team}
                 value={settings.throws}
                 onChange={(throws) => update({ throws })}
               />
+            </Sides>
+            <BatterList batters={batters} chosen={batter.id} onChoose={choose} />
+            <Levels>
+              <LevelPicker settings={settings} update={update} />
             </Levels>
             <p>Your team&apos;s own pitchers throw. Nothing here counts in anybody&apos;s stats.</p>
           </Setup>
@@ -146,13 +142,12 @@ const BattingPracticePage: React.FunctionComponent = () => {
             <PlayBallButton
               type="button"
               disabled={problem !== null}
-              onClick={() => setPlaying({ ...hitter, throws: settings.throws })}
+              onClick={() => setPlaying(hitter)}
               data-testid="start-practice"
             >
               Start batting
             </PlayBallButton>
           </InReach>
-          <ComingSoon />
         </>
       )}
     </PageContainer>

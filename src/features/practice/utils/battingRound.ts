@@ -263,15 +263,20 @@ export class BattingRound {
     };
     const off = (at - flight.arrives) * timing;
     const event = answer({ swing: true, at: flight.arrives + off, aim });
-    const meets = before.release + at;
     const { saved } = this.options;
-    this.live = showSwing(before, event, { now, heard: this.time, meets, saved });
+    const { meets, ...live } = showSwing(before, event, {
+      now,
+      heard: this.time,
+      swings: before.release + at,
+      saved,
+    });
+    this.live = live;
     this.swung = { event, off, height, meets, now, at, before, undecided };
     this.landing =
       event.outcome === "in_play" && !this.live.stop ? landingOf(this.live.script, meets) : null;
     if (!this.isHit) return;
     // The crowd doesn't know it either.
-    const { clearAt, live } = this;
+    const { clearAt } = this;
     const cues = live.script.cues.map((cue) =>
       cue.kind === "crowd" ? { ...cue, t: Math.max(cue.t, clearAt) } : cue,
     );

@@ -547,10 +547,13 @@ export class BroadcastScene {
     this.invalidate();
   }
 
-  /** The strike zone, whose outline fills up until it is time to swing. Null once the ball was hit. */
-  helpHitter(help: ZoneHelp | null): void {
+  /**
+   * The strike zone, whose outline fills up until it is time to swing. Null once the ball was hit.
+   * Then the camera flies after it, unless it `follows` nothing.
+   */
+  helpHitter(help: ZoneHelp | null, follows = true): void {
     this.gear?.help(help);
-    if (this.gear) this.ball.follow(help === null);
+    if (this.gear) this.ball.follow(help ? null : follows ? "near" : "far");
   }
 
   /** The net of the cage or the pitcher's screen, `since` seconds after a ball flew into it. */

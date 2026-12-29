@@ -10,10 +10,16 @@ import { Field } from "../fields";
 interface Props {
   settings: BattingSettings;
   update: (patch: Partial<BattingSettings>) => void;
+  /** What belongs right below the level. */
+  children?: React.ReactNode;
 }
 
 /** How fast the pitches come, and whether good hits make them faster. */
-const LevelPicker: React.FunctionComponent<Props> = ({ settings: { level, climbs }, update }) => {
+const LevelPicker: React.FunctionComponent<Props> = ({
+  settings: { level, climbs },
+  update,
+  children,
+}) => {
   const id = React.useId();
   return (
     <>
@@ -32,6 +38,7 @@ const LevelPicker: React.FunctionComponent<Props> = ({ settings: { level, climbs
           ))}
         </Select>
       </Field>
+      {children}
       <Field>
         <FieldLabel htmlFor={`${id}-climbs`}>When you hit well</FieldLabel>
         <Select

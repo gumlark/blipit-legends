@@ -2,6 +2,8 @@ import * as React from "react";
 
 import Icon from "@shared/components/Icon";
 
+import type { TeamWithRoster } from "@storage/types";
+
 import {
   type BattingSettings,
   type ButtonSide,
@@ -10,6 +12,7 @@ import {
 import { type Height, HEIGHTS } from "../../utils/words";
 import { Choice, Heights, Paused, Tool } from "../BattingStage/styles";
 import LevelPicker from "../LevelPicker";
+import PitcherPicker from "../PitcherPicker";
 import { Keys, Panel, Switches } from "./styles";
 
 const SWITCHES = [
@@ -25,6 +28,7 @@ const SIDES: readonly { value: ButtonSide; label: string }[] = [
 ];
 
 interface Props {
+  team: TeamWithRoster;
   settings: BattingSettings;
   update: (patch: Partial<BattingSettings>) => void;
   hasKeyboard: boolean;
@@ -37,7 +41,8 @@ interface Props {
 }
 
 const PauseMenu: React.FunctionComponent<Props> = (props) => {
-  const { settings, update, hasKeyboard, takesFocus, height, onHeight, onResume, onLeave } = props;
+  const { team, settings, update, hasKeyboard, takesFocus, height, onHeight, onResume, onLeave } =
+    props;
   const switches = SWITCHES.filter(({ key }) => hasKeyboard || key !== "keys");
   const [side, setSide] = useButtonSide();
   return (
@@ -48,7 +53,13 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
       </Tool>
       <Panel>
         <section>
-          <LevelPicker settings={settings} update={update} />
+          <LevelPicker settings={settings} update={update}>
+            <PitcherPicker
+              team={team}
+              value={settings.throws}
+              onChange={(throws) => update({ throws })}
+            />
+          </LevelPicker>
         </section>
         <section>
           <small>Swing button</small>

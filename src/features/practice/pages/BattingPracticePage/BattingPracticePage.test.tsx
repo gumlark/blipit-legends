@@ -47,7 +47,7 @@ const scene = {
   measure: vi.fn(),
   render: vi.fn(),
   resize: vi.fn(),
-  setUpPractice: vi.fn(),
+  setUpPractice: vi.fn((_: string) => {}),
   setScoreboard: vi.fn((_: any) => {}),
   markPractice: vi.fn(),
   helpHitter: vi.fn((_: unknown) => {}),
@@ -152,13 +152,6 @@ describe("choosing the players", () => {
     expect(shown()).toContain(names[0]);
     fireEvent.change(menu, { target: { value: menu.options[4]!.value } });
     expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(names[4]!);
-  });
-
-  it("closes the note about real games for good", () => {
-    open();
-    fireEvent.click(screen.getByRole("button", { name: "Close this note" }));
-    expect(screen.queryByTestId("practice-coming-soon")).not.toBeInTheDocument();
-    expect(localStorage.getItem("practiceComingSoonClosed")).toBe("true");
   });
 
   it("points to the teams when none can play, and says when they can't be read", () => {
@@ -341,16 +334,28 @@ describe("batting", () => {
     expect(swings()).toBe("0");
   });
 
+  it("changes the pitchers' hand from the pause screen, from the next pitch on", async () => {
+    await start();
+    const arm = () => scene.setUpPractice.mock.lastCall![0];
+    for (const hand of ["L", "R", "L"]) {
+      fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+      fireEvent.change(screen.getByLabelText("Pitcher throws"), { target: { value: hand } });
+      fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+      play(8);
+      expect(arm()).toBe(hand);
+    }
+  });
+
   it("turns the timing help and the strike zone box off, and remembers it", async () => {
     await start();
     play(0.2);
-    expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: true }]);
+    expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: true }, true]);
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     for (const name of [/Strike zone box/, /Timing help/])
       fireEvent.click(screen.getByRole("switch", { name }));
     fireEvent.click(screen.getByRole("button", { name: "Go on" }));
     play(2.4);
-    expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: false, ahead: null }]);
+    expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: false, ahead: null }, true]);
     expect(JSON.parse(localStorage.getItem("battingPractice")!)).toMatchObject({
       ...{ box: false, timing: false },
     });

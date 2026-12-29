@@ -1,4 +1,10 @@
-import { Mesh, PerspectiveCamera, Scene } from "three";
+import {
+  type BufferGeometry,
+  type Mesh,
+  type MeshStandardMaterial,
+  PerspectiveCamera,
+  Scene,
+} from "three";
 import { describe, expect, it } from "vitest";
 
 import { BALL_RADIUS } from "../../field/geometry";
@@ -31,22 +37,27 @@ describe("the seam of a baseball", () => {
 });
 
 describe("a ball the camera follows", () => {
-  it("is hardly larger than any other", () => {
+  it("is hardly larger than any other, but shines, and is larger when it is watched from afar", () => {
     const scene = new Scene();
     const view = new BallView(scene);
     const camera = new PerspectiveCamera(30, 1, 0.1, 500);
+    camera.position.z = -40;
     const ball: BallSegment[] = [
       { t0: 0, t1: 4, kind: "flight", from: [0, 1, 0], to: [0, 30, -90], accel: [0, -9.8, 0] },
     ];
-    const sizeOf = (isFollowed: boolean) => {
-      view.follow(isFollowed);
+    const sizeOf = (from: "near" | "far" | null) => {
+      view.follow(from);
       view.update([0, 30, -90], { ball, time: 2 }, camera);
       return scene.children[0]!.scale.x;
     };
-    const usual = sizeOf(false);
-    expect(sizeOf(true)).toBeGreaterThanOrEqual(usual);
-    expect(sizeOf(true)).toBeLessThanOrEqual(usual * 2);
-    expect(sizeOf(false)).toBe(usual);
+    const { material } = scene.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
+    const usual = sizeOf(null);
+    const dim = material.emissiveIntensity;
+    expect(sizeOf("near")).toBeGreaterThan(usual);
+    expect(sizeOf("near")).toBeLessThanOrEqual(usual * 2);
+    expect(material.emissiveIntensity).toBeGreaterThan(dim);
+    expect(sizeOf("far")).toBeGreaterThan(sizeOf("near") * 1.2);
+    expect(sizeOf(null)).toBe(usual);
   });
 });
 

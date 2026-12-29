@@ -5,12 +5,12 @@ import { FieldLabel, Select } from "@feat/exhibition/styles";
 import type { TeamWithRoster } from "@storage/types";
 
 import type { Throws } from "../../hooks/usePracticeSettings";
+import { handOf } from "../../utils/picks";
 import { Field } from "../fields";
 
 const HANDS: readonly { value: Throws; label: string }[] = [
-  { value: "mix", label: "Righties and lefties" },
-  { value: "R", label: "Righties" },
-  { value: "L", label: "Lefties" },
+  { value: "R", label: "Right-handed" },
+  { value: "L", label: "Left-handed" },
 ];
 
 interface Props {
@@ -19,18 +19,17 @@ interface Props {
   onChange: (throws: Throws) => void;
 }
 
-/** Which of the team's own pitchers throw. */
+/** With which hand the pitchers throw, who are the team's own. */
 const PitcherPicker: React.FunctionComponent<Props> = ({ team, value, onChange }) => {
   const id = React.useId();
-  const has = (hand: Throws) =>
-    hand === "mix" || team.roster.pitchers.some(({ handedness }) => handedness === hand);
+  const has = (hand: Throws) => handOf(team, hand) === hand;
   return (
     <Field>
-      <FieldLabel htmlFor={id}>Pitchers</FieldLabel>
+      <FieldLabel htmlFor={id}>Pitcher throws</FieldLabel>
       <Select
         id={id}
         data-testid="practice-throws"
-        value={has(value) ? value : "mix"}
+        value={handOf(team, value)}
         onChange={({ target }) => onChange(target.value as Throws)}
       >
         {HANDS.map((hand) => (

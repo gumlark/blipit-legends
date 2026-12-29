@@ -33,6 +33,18 @@ export const Head = styled.header`
   }
 `;
 
+/** The pitchers' hand is next to the team, where phones show it without scrolling. */
+export const Sides = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 144px;
+  align-items: end;
+  gap: ${({ theme }) => theme.spacing.md};
+
+  && > div {
+    margin: 0;
+  }
+`;
+
 /** Beside each other on phones, to save height. */
 export const Levels = styled.section`
   ${mq.phone} {

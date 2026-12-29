@@ -199,20 +199,32 @@ const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
   ];
 };
 
-/** The same pitch from the moment at which somebody swung at it. */
+/** When the bat meets the ball in the picture. The engine decides that, and it helps a beginner. */
+const meetsIn = ({ actors }: PlayScript): number | null => {
+  const batter = actors.find(({ role }) => role === "batter");
+  const swing = batter?.segments.find(({ motion }) => motion === "bat_swing");
+  if (!swing) return null;
+  return swing.t0 - swing.offset + getMotionInfo(swing.motion, swing.params).markers.contact!;
+};
+
+/**
+ * The same pitch from the moment at which somebody swung at it. A bat that misses is over the plate
+ * when it `swings`, and one that hits is there with the ball.
+ */
 export const showSwing = (
   pitch: LivePitch,
   swung: PitchEvent,
   {
     now,
     heard = now,
-    meets,
+    swings,
     saved = {},
-  }: { now: number; heard?: number; meets: number; saved?: SavedPlayerLooks },
-): LivePitch => {
+  }: { now: number; heard?: number; swings: number; saved?: SavedPlayerLooks },
+): LivePitch & { meets: number } => {
   const script = scriptOf(swung, saved);
   const watched = pitch.script.actors.find(({ role }) => role === "batter")!;
   const isHit = touchedIt(swung);
+  const meets = (isHit ? meetsIn(script) : null) ?? swings;
   const after = isHit ? meets + 0.001 : pitch.plate + 0.001;
   const flown = { ...script, ball: untouched(script, swung) };
   const { ball, stop } = intoTheNet(flown, { after, arm: armOf(script) });
@@ -230,6 +242,7 @@ export const showSwing = (
     : goesBy(script, { plate: pitch.plate, stop });
   return {
     ...pitch,
+    meets,
     stop,
     script: {
       ...script,

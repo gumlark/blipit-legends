@@ -203,7 +203,7 @@ All stable test selectors used across the suite:
 
 **Practice (`/practice`):** `practice-page`, `practice-batting`, `practice-pitching`
 
-**Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-team`, `batter-stage`, `practice-batter-menu` (upright phones), `practice-batter` (everywhere else), `practice-level`, `practice-climbs`, `practice-throws`, `start-practice`, `practice-coming-soon`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `practice-keys`, `practice-news`, `practice-offer`, `practice-tally`, `practice-result`, `practice-lesson`, `practice-leave`
+**Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-team`, `batter-stage`, `practice-batter-menu` (upright phones), `practice-batter` (everywhere else), `practice-level`, `practice-climbs`, `practice-throws`, `start-practice`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `practice-keys`, `practice-news`, `practice-offer`, `practice-tally`, `practice-result`, `practice-lesson`, `practice-leave`
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `delete-save-button`, `slot-date`
 

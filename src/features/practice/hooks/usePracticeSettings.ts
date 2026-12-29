@@ -13,7 +13,7 @@ export interface Picked {
 }
 
 /** The hand that the pitchers throw with. */
-export type Throws = "mix" | "R" | "L";
+export type Throws = "R" | "L";
 
 export interface BattingSettings {
   throws: Throws;
@@ -36,7 +36,7 @@ export interface BattingSettings {
 }
 
 const NEW: BattingSettings = {
-  throws: "mix",
+  throws: "R",
   level: 0,
   climbs: true,
   family: "mix",
@@ -59,7 +59,7 @@ export const useBattingSettings = (): [
   );
   const settings = React.useMemo(
     (): BattingSettings => ({
-      throws: stored?.throws === "L" || stored?.throws === "R" ? stored.throws : NEW.throws,
+      throws: stored?.throws === "L" ? "L" : NEW.throws,
       level: levelOf(stored?.level),
       climbs: stored?.climbs !== false,
       family: isFamily(stored?.family) ? stored.family : NEW.family,
