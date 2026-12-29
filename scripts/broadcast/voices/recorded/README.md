@@ -36,6 +36,22 @@ restart. Keep the sheet and group size unchanged. Use `--sponsor-passes 3` with 
 separate directory to read the alternate spots and credits from the writer with Node 24. The
 actors record their parts separately. Check each complete exchange in Walt, Jim, Walt order.
 
+For Jim's pregame, midgame and postgame additions, plan the missing performances first.
+These commands only write sheets. They do not load a voice model or import audio.
+
+```sh
+python "$rec/plan.py" "$scratch/jim" --seed 3629080 --jim-analysis
+python "$rec/plan.py" "$scratch/catalog" --seed 3629200 --remaining-takes
+```
+
+The initial Jim sheet has three passes of four scenes. Scene one pairs the mitt, pitching
+change and one-run final comments for a short trial. Keep the batch size at one so each scene
+uses its own seed. Listen before proceeding. For an interrupted render reuse the same sheet.
+After a partial import, reconcile pending cuts and choose a fresh directory and seeds. The
+catalog includes all installed lines, so finish Jim first and regenerate the catalog before
+rendering, or remove any overlapping work. Never run overlapping sheets blindly. Only the
+game's own fictional voices should be used. Run speech recognition separately from rendering.
+
 The catalog sheet starts from normalized words. Review punctuation, names, pitch, pace, endings
 and calls with a deadline against the original. Listen to ambiguous transcripts. Leave out any
 missed or uncertain line. A good cut alone does not select it. Make a JSON review list, one array
