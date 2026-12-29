@@ -1,7 +1,10 @@
 import type { CameraView } from "@blipit/broadcast/renderer/scene/BroadcastScene";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
+import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
+import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 
 /** The side that somebody hits from. Before the pitch they may still be on the way there. */
@@ -69,6 +72,27 @@ const turnTo = (from: Vec3, to: Vec3, most: number): Vec3 => {
   return minus(times(a, parts[0]!), times(b, -parts[1]!));
 };
 
+/** Metres that the camera keeps above the ground, and above the hands of the people in the seats. */
+const OVER_GROUND = 1;
+const OVER_HANDS = 1.2;
+/** Metres behind the fence up to which there is ground to see, where nobody sits. */
+const GROUND_ENDS = 13;
+
+/** The lowest that the camera may be somewhere, or null behind the stands, where it can't go. */
+const lowest = ([x, , z]: Vec3): number | null => {
+  const inside = distanceToWall(x, z);
+  const hands = inside < 0 ? handsNear(x, z) : null;
+  if (hands) return hands[1] + OVER_HANDS;
+  return inside < -GROUND_ENDS ? null : groundHeight(x, z) + OVER_GROUND;
+};
+
+/** Over the ground, the grass and the seats, and never behind the stands. */
+const keptOver = (at: Vec3, was: Vec3): Vec3 => {
+  const least = lowest(at);
+  if (least !== null) return [at[0], Math.max(least, at[1]), at[2]];
+  return [was[0], Math.max(lowest(was) ?? 0, at[1]), was[2]];
+};
+
 /** Flies after a ball that was hit, the way it goes. */
 export const lookAfter = (
   view: CameraView,
@@ -80,7 +104,7 @@ export const lookAfter = (
   const back = (away - BEHIND) / away;
   const at: Vec3 = [x * back, y * 0.8 + ABOVE, z * back];
   const share = (speed: number) => 1 - Math.exp(-speed * seconds);
-  const flown = mix(view.at, at, share(FLIES));
+  const flown = keptOver(mix(view.at, at, share(FLIES)), view.at);
   const most = ((QUICKEST * Math.PI) / 180) * seconds * Math.min(1, since / EASES_IN);
   const wanted = minus(mix(view.to, ball, share(TURNS)), flown);
   const way = turnTo(minus(view.to, view.at), wanted, most);

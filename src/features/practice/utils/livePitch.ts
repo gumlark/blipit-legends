@@ -81,9 +81,13 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
   };
 };
 
-const netSound = ({ t, at, isFrame }: Stop): Cue => {
-  const thud = { kind: "sound", sound: "net", at } as const;
-  return { ...thud, t, gain: isFrame ? 1 : 0.7 };
+/** Seconds after the crack from which on the net is heard in full. Before that it stays behind it. */
+const CLEAR_OF_CRACK = 0.4;
+/** `since` the bat met the ball, or endless for a pitch that nobody touched. */
+const netSound = ({ t, at, isFrame }: Stop, since = Infinity): Cue => {
+  const rustle = { kind: "sound", sound: "net", at } as const;
+  const clear = Math.min(1, Math.max(0.4, since / CLEAR_OF_CRACK));
+  return { ...rustle, t, gain: (isFrame ? 0.6 : 0.4) * clear };
 };
 
 /** The bat is heard at the tap itself. The clock may stand still then, waiting for the finger. */
@@ -219,7 +223,10 @@ export const showSwing = (
     script: {
       ...script,
       ball,
-      cues: isHit && stop ? [...cues.filter(({ t }) => t < stop.t), netSound(stop)] : cues,
+      cues:
+        isHit && stop
+          ? [...cues.filter(({ t }) => t < stop.t), netSound(stop, stop.t - meets)]
+          : cues,
       actors: pitch.script.actors.map((track) => (track.role === "batter" ? hitter : track)),
     },
   };

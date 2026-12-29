@@ -1701,9 +1701,8 @@ development_status:
     description: "Story 24.10: Asked for by the owner on 2026-12-29. A follow-up to PR 677"
 
   24-11-a-new-home-page-and-a-page-for-practice:
-    status: review
-    priority: P1
-    description: "Story 24.11: The owner chose the concept on 2026-12-29. In PR 677, together with 27.14"
+    status: done
+    description: "Story 24.11: PR 677"
 
   24-12-shorter-broadcast-settings-and-a-camera-button:
     status: in-progress
@@ -2049,9 +2048,8 @@ development_status:
     description: "LATER: after 27.10. Story 27.13"
 
   27-14-batting-practice:
-    status: review
-    priority: P1
-    description: "Story 27.14: Asked for by the owner on 2026-12-29. PR 677, goes out before 27.15"
+    status: done
+    description: "Story 27.14: PR 677"
 
   27-15-pitching-practice:
     status: backlog
@@ -2074,14 +2072,24 @@ development_status:
     description: "Story 27.18: LATER. The owner's idea of 2026-12-29. After 18.39 and batting practice"
 
   27-19-no-cuts-between-practice-pitches-and-a-basket-of-balls:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 27.19: Asked for by the owner on 2026-12-29. PR 688 (draft), stacked on PR 677"
+    description: "Story 27.19: Asked for by the owner on 2026-12-29. PR 688"
 
-  27-20-your-swipe-shapes-the-whole-swing:
-    status: in-progress
+  27-20-swipe-up-or-down-for-an-uppercut-or-a-chop:
+    status: ready-for-dev
     priority: P2
-    description: "Story 27.20: The owner's wish of 2026-12-29. The design comes first and goes to the owner"
+    description: "Story 27.20: The owner approved the design on 2026-12-29. Plan in PR 689, built on top of PR 688"
+
+  27-21-swipe-left-or-right-to-aim:
+    status: backlog
+    priority: P3
+    description: "Story 27.21: LATER. Decided by the owner on 2026-12-29. After 27.20, 18.37 and a yes in 18.48"
+
+  27-22-swipe-big-to-swing-hard:
+    status: backlog
+    priority: P3
+    description: "Story 27.22: LATER. Decided by the owner on 2026-12-29. After 27.21, 18.37 and a yes in 18.48. Practice only at first"
 
   epic-27-retrospective:
     status: optional

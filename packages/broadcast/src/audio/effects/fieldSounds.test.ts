@@ -26,4 +26,23 @@ describe("field sounds", () => {
       expect(peak / RATE).toBeLessThan(0.012);
     }
   });
+
+  it("keeps the net free of the low thump that made a bat before it sound hollow", () => {
+    /** How strongly one pitch is in there. */
+    const at = (samples: Float32Array, hz: number) => {
+      const turn = (2 * Math.PI * hz) / RATE;
+      const along = (wave: (x: number) => number) =>
+        samples.reduce((sum, v, i) => sum + v * wave(i * turn), 0);
+      return Math.hypot(along(Math.cos), along(Math.sin));
+    };
+    const band = (samples: Float32Array, from: number, to: number) => {
+      let sum = 0;
+      for (let hz = from; hz < to; hz += 20) sum += at(samples, hz) ** 2;
+      return sum;
+    };
+    for (const take of [0, 1, 2]) {
+      const net = renderFieldSound("net", take, RATE);
+      expect(band(net, 60, 400)).toBeLessThan(0.1 * band(net, 700, 2600));
+    }
+  });
 });
