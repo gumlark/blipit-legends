@@ -123,7 +123,7 @@ export async function orchestrateTeamImport(db: BallgameDb, team: TeamWithRoster
   // The players are stored on their own, and older files have fields that teams no longer do.
   // A team stored with a field that the layout doesn't name can't go in a backup.
   const known = Object.fromEntries(
-    Object.entries(withoutLooks).filter(([field]) => field in properties),
+    Object.entries(withoutLooks).filter(([field]) => Object.hasOwn(properties, field)),
   ) as unknown as TeamRecord;
   const teamDoc: TeamRecord = {
     // Older export files have no `nameLowercase`; without it the team is hidden from lists.

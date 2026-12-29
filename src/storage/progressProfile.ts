@@ -68,7 +68,9 @@ export function validatePreferences(prefs: Preferences): void {
       throw new Error("Invalid settings.");
     for (const [key, value] of Object.entries(values)) {
       if (!allowed(key, tab) || typeof value !== "string")
-        throw new Error("Unrecognized backup setting.");
+        throw new Error(
+          "This backup has a setting that this version of Legends doesn't know. Update the game, then try again.",
+        );
     }
   }
 }

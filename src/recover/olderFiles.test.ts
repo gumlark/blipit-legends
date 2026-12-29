@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COLLECTION_CONFIGS, openTransferDatabase } from "@storage/db";
 import { databaseName } from "@storage/progressProfile";
 
-import { restore, reviewFile } from "./portable";
+import { restore, reviewFile, withVerifiedProfile } from "./portable";
 
 type Row = Record<string, unknown> & { id: string };
 type Tables = Record<string, { version: number; records: Row[] }>;
@@ -110,6 +110,10 @@ describe("a backup from an older version", () => {
         expect(now[key], key).toMatchObject(records.sort(byId));
       }
 
+      // It can still be checked against the receipt of the move before the original is removed.
+      const receipt = { ...pending, name: databaseName(), canRemove: true };
+      await expect(withVerifiedProfile(receipt, async () => "same")).resolves.toBe("same");
+
       // The same file is still the same copy.
       const again = await reviewFile(await pack(recordedTables(file)));
       await expect(restore(again)).rejects.toThrow(/already in use/);
@@ -145,8 +149,12 @@ describe("a backup from an older version", () => {
     const last = vi
       .spyOn(steps, 6)
       .mockImplementation((row) => (row.id === second.id ? null : row));
-    const { progress } = await reviewFile(await pack(tables));
+    const { progress, fingerprint, stored } = await reviewFile(await pack(tables));
     last.mockRestore();
+    // The steps change what is stored, and not which copy this is.
+    const plain = await reviewFile(await pack(tables));
+    expect(fingerprint).toBe(plain.fingerprint);
+    expect(stored).not.toBe(plain.stored);
     const teams = progress.tables.teams;
     expect(teams.version).toBe(COLLECTION_CONFIGS.teams.schema.version);
     expect(teams.records).toHaveLength(13);
@@ -169,6 +177,12 @@ describe("a backup from an older version", () => {
     await expect(later.reviewFile(await pack(incomplete))).rejects.toThrow(/incomplete/);
     vi.doUnmock("@storage/db");
   });
+});
+
+it("refuses an older file with something else in place of a record", async () => {
+  const tables = recordedTables("2026-12-22.json");
+  tables.teams.records.push(null as unknown as Row);
+  await expect(reviewFile(await pack(tables))).rejects.toThrow(/damaged/);
 });
 
 describe("a backup from a newer version", () => {
