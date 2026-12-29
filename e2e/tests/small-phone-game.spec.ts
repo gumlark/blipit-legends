@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  canReach,
   importDecision,
   openClassicPanel,
   parkGeometry,
@@ -47,7 +46,16 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     await more.press("Enter");
     const close = stage.getByRole("button", { name: "Close more" });
     await expect(close).toBeFocused();
-    expect(await canReach(close)).toBe(true);
+    await expect(question).toBeHidden();
+    await expect(close).toBeInViewport({ ratio: 1 });
+    // canReach centers the control by scrolling the page, moving the top
+    // of the scoreboard out of view. Check the actual unscrolled layout.
+    const closeOnTop = () =>
+      close.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      });
+    await expect.poll(closeOnTop).toBe(true);
     expect(await runnerBottom()).toBeLessThanOrEqual((await close.boundingBox())!.y);
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
