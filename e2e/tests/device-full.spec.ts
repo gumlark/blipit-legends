@@ -17,7 +17,8 @@ test("a game on a full device says it isn't saved, until it is again", async ({ 
     Object.assign(window, { sent, blipitReport });
   });
   await resetAppState(page);
-  await startGameViaPlayBall(page);
+  // The next pitch must trigger an actual save attempt while the device is full.
+  await startGameViaPlayBall(page, { pacing: "fast" });
   await page.evaluate(async () => {
     const voices = await caches.open("ballgame-booth-voices-1");
     await voices.put("/voice", new Response(new Uint8Array(2_000_000)));

@@ -22,11 +22,14 @@ export async function openSavesModal(page: Page): Promise<void> {
 }
 
 /**
- * Saves the current game and waits until at least one load button appears.
+ * Waits for an explicit save and its load control, even when an autosave already exists.
  */
 export async function saveCurrentGame(page: Page): Promise<void> {
   await openSavesModal(page);
-  await page.getByTestId("save-game-button").click();
+  const save = page.getByTestId("save-game-button");
+  await save.click();
+  // A pre-existing autosave already has a Load button. Wait for the explicit save too.
+  await expect(save).toHaveText("Update save", { timeout: 10_000 });
   await expect(page.getByTestId("load-save-button").first()).toBeVisible({ timeout: 10_000 });
 }
 

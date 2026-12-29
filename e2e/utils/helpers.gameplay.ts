@@ -1,12 +1,102 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
-/** Opens what 3D folds away under the picture. Classic has no fold. */
+/** Only scroll areas a finger can move, then check the control is on top.
+ * In short landscape windows main uses display: contents. */
+export const canReach = (control: Locator): Promise<boolean> =>
+  control.evaluate((el) => {
+    for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+      if (parent === document.scrollingElement) {
+        // The root can scroll with overflow: visible. Its bounding rect moves
+        // with the document, so use the viewport rather than that rect.
+        const rootOverflow = getComputedStyle(parent).overflowY;
+        const bodyOverflow = document.body && getComputedStyle(document.body).overflowY;
+        if (
+          /^(hidden|clip)$/.test(rootOverflow) ||
+          (rootOverflow === "visible" && bodyOverflow && /^(hidden|clip)$/.test(bodyOverflow))
+        )
+          continue;
+        if (parent.scrollHeight > parent.clientHeight) {
+          const box = el.getBoundingClientRect();
+          parent.scrollTop += box.top + box.height / 2 - window.innerHeight / 2;
+        }
+        continue;
+      }
+      if (
+        !/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY) ||
+        parent.scrollHeight <= parent.clientHeight
+      )
+        continue;
+      const box = el.getBoundingClientRect();
+      const frame = parent.getBoundingClientRect();
+      parent.scrollTop += box.top + box.height / 2 - frame.top - frame.height / 2;
+    }
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    return el === top || el.contains(top);
+  });
+
+/** The compact live score or a legacy recording's own scoreboard, never the folded table. */
+export const gameScore = (page: Page): Locator =>
+  page
+    .getByTestId("broadcast-scorebug")
+    .or(page.locator('[data-testid="scoreboard"]:not([data-testid="broadcast-final"] *)'));
+
+/** Keep identifying the same control while its name changes or a help dialog makes it inert. */
+export const playbackButton = (page: Page): Locator =>
+  page
+    .getByTestId("broadcast-transport")
+    .locator('button[aria-label="Pause"], button[aria-label="Resume"]')
+    .or(page.getByTestId("pause-play-button"));
+
+/** Close the note about a pitch that was saved before the picture showed it.
+ * It covers the toolbar until someone chooses to go back to the broadcast. */
+export async function dismissUnseenPitch(page: Page): Promise<void> {
+  const dialog = page.getByRole("dialog", { name: /pitch was saved before the broadcast/i });
+  if ((await dialog.count()) === 0) return;
+  const action = dialog.getByRole("button", { name: /Back to broadcast|^Dismiss$/ });
+  if (!(await action.isVisible())) return;
+  await action.click();
+  await expect(dialog).toBeHidden();
+}
+
+/** Open a live or legacy field panel by its accessible name after a view change or reload. */
+export async function openClassicPanel(
+  page: Page,
+  name: "Manager" | "Simulation" | "Broadcast settings" | "More" = "Manager",
+): Promise<void> {
+  await dismissUnseenPitch(page);
+  // The open sheet covers its own toolbar on phones, including the original opener.
+  const button = page.getByRole("button", { name, exact: true, includeHidden: true });
+  if ((await button.getAttribute("aria-expanded")) !== "true") {
+    await page.keyboard.press("Shift");
+    await button.click();
+  }
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+}
+
+/** The same settings select controls TV, Radio and the overhead field at every width. */
+export async function openBroadcastSpeed(page: Page): Promise<Locator> {
+  await openClassicPanel(page, "Broadcast settings");
+  return page
+    .getByTestId("broadcast-settings")
+    .getByRole("combobox", { name: "Speed", exact: true });
+}
+
+/** All live displays fold their line score and stats. Old recordings can still show them inline. */
 export async function openGameDetails(page: Page): Promise<void> {
   const details = page.getByTestId("game-details");
   if ((await details.count()) === 0 || (await details.getAttribute("open")) !== null) return;
   // The page's own click, as in 3D the picture's controls may be moving over the line.
   await details.locator("> summary").dispatchEvent("click");
   await expect(details).toHaveAttribute("open");
+}
+
+/** Fold the table again without scrolling the live picture out of view. */
+export async function closeGameDetails(page: Page): Promise<void> {
+  const details = page.getByTestId("game-details");
+  await expect(details).toHaveAttribute("open");
+  await details.locator("> summary").dispatchEvent("click");
+  await expect(details).not.toHaveAttribute("open");
 }
 
 /** Switches the play-by-play from a line for each play to every pitch. */
@@ -48,7 +138,7 @@ export async function captureGameSignature(
 
 export async function assertFieldAndLogVisible(page: Page): Promise<void> {
   const field = page.getByTestId("field-view");
-  const scoreboard = page.getByTestId("scoreboard");
+  const scoreboard = page.getByTestId("broadcast-scorebug");
 
   await expect(field).toBeVisible();
   await expect(scoreboard).toBeVisible();
@@ -82,11 +172,9 @@ export async function disableAnimations(page: Page): Promise<void> {
 export async function expectNoRawIdsVisible(page: Page): Promise<void> {
   const RAW_ID_PATTERN = /custom:|ct_[a-z0-9]/i;
 
-  // Classic's scoreboard, or the scorebug that replaces it in 3D Broadcast.
-  const scoreboardText = await page
-    .getByTestId("scoreboard")
-    .or(page.getByTestId("broadcast-scorebug"))
-    .textContent();
+  const scoreboardText = await gameScore(page).textContent();
+  const table = page.getByTestId("game-details").getByTestId("score-table");
+  if (await table.isVisible()) expect(await table.textContent()).not.toMatch(RAW_ID_PATTERN);
   expect(scoreboardText ?? "").not.toMatch(RAW_ID_PATTERN);
 
   const logEl = page.getByTestId("play-by-play-log");
@@ -138,21 +226,23 @@ export async function computeTeamsSignature(page: Page, payload: unknown): Promi
 }
 
 export async function pauseGame(page: Page): Promise<void> {
-  const btn = page.getByTestId("pause-play-button");
+  const btn = playbackButton(page);
   await btn.waitFor({ state: "visible", timeout: 10_000 });
   const label = await btn.getAttribute("aria-label");
-  if (label !== "Resume game") {
+  if (label !== "Resume" && label !== "Resume game") {
+    await page.keyboard.press("Shift");
     await btn.click();
-    await expect(btn).toHaveAttribute("aria-label", "Resume game", { timeout: 5_000 });
+    await expect(btn).toHaveAttribute("aria-label", /^Resume(?: game)?$/, { timeout: 5_000 });
   }
 }
 
 export async function resumeGame(page: Page): Promise<void> {
-  const btn = page.getByTestId("pause-play-button");
+  const btn = playbackButton(page);
   await btn.waitFor({ state: "visible", timeout: 10_000 });
   const label = await btn.getAttribute("aria-label");
-  if (label !== "Pause game") {
+  if (label !== "Pause" && label !== "Pause game") {
+    await page.keyboard.press("Shift");
     await btn.click();
-    await expect(btn).toHaveAttribute("aria-label", "Pause game", { timeout: 5_000 });
+    await expect(btn).toHaveAttribute("aria-label", /^Pause(?: game)?$/, { timeout: 5_000 });
   }
 }

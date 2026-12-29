@@ -5,6 +5,8 @@ import { failureReason, whyFailed } from "../../downloadProblem";
 import { fetchCode } from "../../offline/fetchCode";
 import type BroadcastStage from "../BroadcastStage";
 import { useBroadcastSettings } from "../settings";
+import { TextButton } from "../shared.styles";
+import { loadStage } from "./loadStage";
 import { useSavedLooks } from "./useSavedLooks";
 
 type Stage = typeof BroadcastStage;
@@ -41,31 +43,52 @@ class ReportCrash extends React.Component<
 const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...props }) => {
   const savedLooks = useSavedLooks(teams, players);
   const [Loaded, setLoaded] = React.useState<Stage | null>(null);
+  const [stageFailed, setStageFailed] = React.useState(false);
   const [{ watching }] = useBroadcastSettings();
-  // Whoever turns the picture on later gets its code then.
-  const picture = React.useRef(watching !== "radio");
+  // The shared field stage ships with the app. Its 3D scene is still optional.
+  // Retry with the field if the first visit could not fetch the TV picture.
+  const picture = !props.showField && watching !== "radio";
   const report = React.useRef(props.onUnavailable);
+  React.useLayoutEffect(() => (picture ? openVisit() : undefined), [picture]);
   React.useEffect(() => {
     report.current = props.onUnavailable;
   });
   React.useEffect(() => {
+    if (Loaded || stageFailed) return;
     let wanted = true;
-    const leave = openVisit();
-    fetchCode({ picture: picture.current })
-      .then(() => import("../BroadcastStage"))
-      .then(
-        (module) => wanted && setLoaded(() => module.default),
-        (error: unknown) => {
-          if (!wanted) return;
-          visitFailed(failureReason(error));
-          report.current(whyFailed(error));
-        },
-      );
+    const available = picture ? fetchCode({ picture: true }) : Promise.resolve();
+    available.then(
+      () => {
+        if (!wanted) return;
+        return loadStage().then(
+          (module) => wanted && setLoaded(() => module.default),
+          (error: unknown) => {
+            if (!wanted) return;
+            visitFailed(failureReason(error));
+            setStageFailed(true);
+          },
+        );
+      },
+      (error: unknown) => {
+        if (!wanted) return;
+        visitFailed(failureReason(error));
+        report.current(whyFailed(error));
+      },
+    );
     return () => {
       wanted = false;
-      leave();
     };
-  }, []);
+  }, [picture, Loaded, stageFailed]);
+  if (stageFailed)
+    return (
+      <>
+        <p role="alert">
+          The game display could not load. The game is paused. Check your connection and try again;
+          if it still cannot open, reload the page.
+        </p>
+        <TextButton onClick={() => setStageFailed(false)}>Try again</TextButton>
+      </>
+    );
   if (!Loaded || !savedLooks) return null;
   return (
     <ReportCrash>

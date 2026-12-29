@@ -84,14 +84,14 @@ test(
     await page.getByRole("button", { name: "Skip intro" }).click();
     await page.getByTestId("home-new-game-button").click();
     await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
-    // This flow follows the Classic scoreboard. Choose that view as a first-time player.
-    await page.getByRole("radio", { name: "Classic" }).check({ force: true });
+    // Follow the scoreboard by choosing Radio with the field.
+    await page.getByRole("radio", { name: "Radio", exact: true }).check({ force: true });
     await page.getByTestId("seed-input").fill("firstgame");
     await page.getByTestId("play-ball-button").click();
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
     await page.getByTestId("back-to-home-button").click();
     await page.getByTestId("home-resume-current-game-button").click();
-    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 75_000 });
+    await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 75_000 });
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible();
     await expect(page.getByTestId("home-resume-current-game-button")).toBeHidden();

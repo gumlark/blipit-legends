@@ -13,12 +13,10 @@
 
 import { expect, test } from "@playwright/test";
 
-import { startGameViaPlayBall } from "../utils/helpers";
+import { openGameDetails, startGameViaPlayBall } from "../utils/helpers";
 
 const SEED = "30nl0i";
-// At SPEED_FAST (150 ms/pitch) a ~250-pitch game finishes in ~40 s.
-// Each test also spends ~20 s on setup (importTeamsFixture + navigation).
-// Allow 300 s total to keep tests green on slower CI runners.
+// These checks need a completed box score, including team import and setup.
 const GAME_TIMEOUT = 300_000;
 
 // ---------------------------------------------------------------------------
@@ -54,30 +52,21 @@ async function readRowStats(rowLocator: import("@playwright/test").Locator): Pro
 test.describe("Batting Stats — seed 30nl0i", () => {
   test.setTimeout(GAME_TIMEOUT);
 
-  test.beforeEach(async ({ page }) => {
-    // Enable fastest autoplay before page load so the game completes quickly.
-    // addInitScript runs on every navigation so there is no need to also call
-    // resetAppState here — startGameViaPlayBall handles the initial navigation.
-    await page.addInitScript(() => {
-      localStorage.setItem("autoPlay", "true");
-      localStorage.setItem("speed", "150"); // SPEED_FAST
-    });
-  });
-
   test("game reaches FINAL state", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: SEED });
-    await expect(page.getByTestId("game-over-banner")).toBeVisible({
+    await startGameViaPlayBall(page, { seed: SEED, pacing: "instant" });
+    await expect(page.getByTestId("bug-final")).toBeVisible({
       timeout: GAME_TIMEOUT - 60_000,
     });
   });
 
   test("slot 2 vs slot 3: AB gap, when present, is explained by walks", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: SEED });
-    await expect(page.getByTestId("game-over-banner")).toBeVisible({
+    await startGameViaPlayBall(page, { seed: SEED, pacing: "instant" });
+    await expect(page.getByTestId("bug-final")).toBeVisible({
       timeout: GAME_TIMEOUT - 60_000,
     });
 
     // Away-team batting stats tab is active by default
+    await openGameDetails(page);
     const table = page.getByTestId("batting-stats-table");
     await expect(table).toBeVisible();
 
@@ -97,11 +86,12 @@ test.describe("Batting Stats — seed 30nl0i", () => {
   });
 
   test("K <= AB for every away batter (strikeouts always count as at-bats)", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: SEED });
-    await expect(page.getByTestId("game-over-banner")).toBeVisible({
+    await startGameViaPlayBall(page, { seed: SEED, pacing: "instant" });
+    await expect(page.getByTestId("bug-final")).toBeVisible({
       timeout: GAME_TIMEOUT - 60_000,
     });
 
+    await openGameDetails(page);
     const table = page.getByTestId("batting-stats-table");
     await expect(table).toBeVisible();
 
@@ -119,6 +109,7 @@ test.describe("Batting Stats — seed 30nl0i", () => {
   }) => {
     await startGameViaPlayBall(page, { seed: SEED });
     // Don't need to wait for FINAL — just verify the panel works.
+    await openGameDetails(page);
     const table = page.getByTestId("batting-stats-table");
     await expect(table).toBeVisible({ timeout: 10_000 });
 

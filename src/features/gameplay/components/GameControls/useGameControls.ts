@@ -1,7 +1,14 @@
 import * as React from "react";
 
+import {
+  BROADCAST_SETTINGS_KEY,
+  type BroadcastSettings,
+  PACING_OPTIONS,
+  useBroadcastSettings,
+} from "@blipit/broadcast/components/settings";
 import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
+import { useClassicControls } from "@feat/gameplay/components/Ball/Playback";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import { useIsEngineGame } from "@feat/gameplay/context/engine";
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
@@ -24,10 +31,37 @@ import { cancelAnnouncements, setSpeechRate, stopTune } from "@feat/gameplay/uti
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { useLocalStorage } from "usehooks-ts";
 
-import { SPEED_FAST, SPEED_INSTANT, SPEED_NORMAL, SPEED_SLOW } from "./constants";
+import { SPEED_FAST, SPEED_SLOW, SPEED_STEPS } from "./constants";
 
 const VALID_STRATEGIES: Strategy[] = ["balanced", "aggressive", "patient", "contact", "power"];
-const VALID_SPEEDS = [SPEED_SLOW, SPEED_NORMAL, SPEED_FAST, SPEED_INSTANT];
+// Keep the old delay values for save preferences and legacy speech. They never
+// limit how long the ball may take to cross the plate or a play may last.
+export function gameSpeed(old: number, pacing?: string) {
+  const selected = PACING_OPTIONS.findIndex((option) => option.value === pacing);
+  return SPEED_STEPS[selected] ?? SPEED_STEPS.find((value) => value === old) ?? SPEED_SLOW;
+}
+
+function useGameSpeed() {
+  const [stored, store] = useLocalStorage<number>("speed", SPEED_SLOW);
+  const [preferences] = useLocalStorage<Partial<BroadcastSettings> | null>(
+    BROADCAST_SETTINGS_KEY,
+    null,
+  );
+  const [, update] = useBroadcastSettings();
+  const speed = gameSpeed(stored, preferences?.pacing);
+  React.useEffect(() => {
+    if (stored !== speed) store(speed);
+    if (!preferences?.pacing && speed !== SPEED_SLOW) {
+      update({ pacing: PACING_OPTIONS[SPEED_STEPS.indexOf(speed)].value });
+    }
+  }, [preferences?.pacing, speed, stored, store, update]);
+  const setSpeed = (ms: number) => {
+    const next = gameSpeed(ms);
+    store(next);
+    update({ pacing: PACING_OPTIONS[SPEED_STEPS.indexOf(next)].value });
+  };
+  return [speed, setSpeed] as const;
+}
 
 /** The broadcast itself fills the time between pitches; this only yields to the browser. */
 const BROADCAST_PITCH_DELAY = 60;
@@ -53,7 +87,7 @@ export const useGameControls = ({
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
   const { pendingDecision, teams, inning, atBat, gameOver, score } = currentState;
 
-  const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
+  const [safeSpeed, setSpeed] = useGameSpeed();
   const volume = useVolumeControls();
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
@@ -77,7 +111,7 @@ export const useGameControls = ({
   const safeStrategy: Strategy = VALID_STRATEGIES.includes(strategy) ? strategy : "balanced";
   const pickedTeam: 0 | 1 = managedTeam === 0 || managedTeam === 1 ? managedTeam : 0;
   const safeManagedTeam = leagueTeam ?? pickedTeam;
-  const safeSpeed = VALID_SPEEDS.includes(speed) ? speed : SPEED_NORMAL;
+  useClassicControls(paused, safeSpeed, volume.announcementVolume, volume.musicVolume);
   const safeManagerMode = managerModeAllowed && managerMode === true;
   const decisionValues: ManagerDecisionValues = sanitizeManagerDecisionValues(
     rawDecisionValues ?? {},
@@ -87,7 +121,6 @@ export const useGameControls = ({
   React.useEffect(() => {
     if (!VALID_STRATEGIES.includes(strategy)) setStrategy("balanced");
     if (managedTeam !== 0 && managedTeam !== 1) setManagedTeam(0);
-    if (!VALID_SPEEDS.includes(speed)) setSpeed(SPEED_NORMAL);
     if (typeof managerMode !== "boolean") setManagerMode(false);
     // Evict corrupt/partial decisionValues so localStorage stays consistent with
     // the sanitized object — same self-heal pattern as the other settings above.
@@ -123,7 +156,7 @@ export const useGameControls = ({
     }) as [Record<string, PitchingRole>, Record<string, PitchingRole>];
   }, [awayTeamDoc, homeTeamDoc]);
 
-  // Set while 3D Broadcast is showing: pitches then wait for the picture, not for a timer.
+  // The active director owns the time between pitches in either view.
   const presentation = usePresentationGate();
   const broadcasting = presentation !== null;
 

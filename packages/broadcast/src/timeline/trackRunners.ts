@@ -204,12 +204,22 @@ export const runAsRecorded = (
       const speed = Math.max(OUT_OF_BOX, metres / (at - start));
       crossing += (BAG_HALF + RUN_STRIKE * batter.scale) / speed;
     }
-    // Use a recorded first step on direct standing runs, too. Only move the
-    // visual start so neither settlement nor the call changes.
+    // After an overthrow the runner may wait at second until the miss.
+    // Keep that start and the original settlement clock. Only the last step
+    // and the approach to it belong on the recorded touch.
+    const afterOverthrow =
+      from === 1 &&
+      to === 2 &&
+      !slide &&
+      caughtAt === null &&
+      arrive >= possible &&
+      play.steps.some(
+        (step) => step.type === "misplayed" && step.how === "throw" && clock(step.tick) <= start,
+      );
     const plant =
       stops &&
       finish === "round" &&
-      to === 1 &&
+      (to === 1 || afterOverthrow) &&
       trip.move.to === to &&
       arrive > start &&
       trip.touched.some((touch) => touch.bag === to && touch.t === arrive);
@@ -219,7 +229,7 @@ export const runAsRecorded = (
       slide: slideFor(live, trip.move, to),
       recordedSlide: slide && { track: slide, zero: contactAt },
       // Keep the settlement and score cues. The shoe gets there before the hips stop.
-      secondBasePlant: plant ? arrive : undefined,
+      standingPlant: plant ? arrive : undefined,
       speed: from === "batter" ? OUT_OF_BOX : undefined,
     });
     return { at, finish, ballAt };

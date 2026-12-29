@@ -264,12 +264,16 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
     await expect(announcers).toHaveValue("radio");
   });
 
-  test("going to Classic and back brings the announcers back", async ({ page }) => {
+  test("going to Radio with the field and back brings the announcers back", async ({ page }) => {
     await startGame(page);
     await hearMore(page, 1);
-    await page.getByRole("radio", { name: "Classic" }).check({ force: true });
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
-    await page.getByRole("radio", { name: /3D/ }).check({ force: true });
+    await page.getByRole("radio", { name: "Radio", exact: true }).click({ force: true });
+    await expect(page.getByTestId("field-view")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("radio", { name: /3D/ }).click({ force: true });
+    await expect(page.getByTestId("field-view")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId("broadcast-stage").locator("canvas:not([hidden])")).toBeVisible({
+      timeout: 120_000,
+    });
     await waitForPicture(page);
     await hearMore(page, 2);
   });

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  gameScore,
   goAhead,
   importTeamsFixture,
   openSavesModal,
@@ -36,7 +37,7 @@ test.describe("Modals", () => {
 
     test("submitting the form (Play Ball!) navigates to the game", async ({ page }) => {
       await startGameViaPlayBall(page, { seed: "modal0" });
-      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
+      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
     });
   });
 
@@ -69,7 +70,7 @@ test.describe("Modals", () => {
     });
 
     test("delete button removes a save from the list", async ({ page }) => {
-      await startGameViaPlayBall(page, { seed: "modal4" });
+      await startGameViaPlayBall(page, { seed: "modal4", pacing: "fast" });
       await waitForLogLines(page, 5);
       await saveCurrentGame(page);
 
@@ -110,7 +111,7 @@ test.describe("Modals", () => {
         header["name"] = "E2E modal fixture";
       });
       // Start a fresh game so the scheduler is running.
-      await startGameViaPlayBall(page, { seed: "regr-autoplay" });
+      await startGameViaPlayBall(page, { seed: "regr-autoplay", pacing: "fast" });
       await waitForLogLines(page, 5);
 
       // Snapshot the log entry count before the modal load.
@@ -138,14 +139,16 @@ test.describe("Modals", () => {
       page,
     }) => {
       await importTeamsFixture(page, "fixture-teams.json");
-      await seedSaveFixture(page, "sample-save.json", ({ header }) => {
+      const saveName = await seedSaveFixture(page, "sample-save.json", ({ header }) => {
         header["name"] = "E2E modal fixture";
       });
       // Start a fresh game, then load a different save via the in-game modal.
-      await startGameViaPlayBall(page, { seed: "regr-dataclone" });
+      await startGameViaPlayBall(page, { seed: "regr-dataclone", pacing: "fast" });
       await waitForLogLines(page, 5);
       await openSavesModal(page);
-      await loadSaveByName(page, "E2E modal fixture");
+      await loadSaveByName(page, saveName);
+      // Closing the dialog starts the conversion. Wait for this game to replace the old one.
+      await expect(page.getByTestId("play-by-play-log")).toContainText(`Loaded: ${saveName}`);
 
       // Open the saves modal and trigger a save of the restored game.
       // If dispatch leaked into the stored snapshot this would throw DataCloneError
@@ -174,7 +177,7 @@ test.describe("Modals", () => {
       });
 
       // Start a game with fixture teams so the scheduler is running.
-      await startGameViaPlayBall(page, { seed: "regr-pr-save" });
+      await startGameViaPlayBall(page, { seed: "regr-pr-save", pacing: "fast" });
       await waitForLogLines(page, 5);
 
       const linesBefore = await page

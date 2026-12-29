@@ -1,10 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import {
+  closeGameDetails,
   disableAnimations,
+  loadFixture,
+  openGameDetails,
   pauseGame,
-  startGameViaPlayBall,
-  waitForLogLines,
 } from "../utils/helpers";
 
 /**
@@ -75,35 +76,134 @@ async function waitForStableHeight(
   }
 }
 
+async function waitForStableBox(
+  page: Page,
+  testId: string,
+  stableChecks = 4,
+  intervalMs = 400,
+  maxAttempts = 40,
+): Promise<void> {
+  let last: { x: number; y: number; width: number; height: number } | null = null;
+  let streak = 0;
+
+  for (let attempts = 0; attempts < maxAttempts && streak < stableChecks; attempts++) {
+    const box = await page.getByTestId(testId).boundingBox();
+    if (box === null) {
+      throw new Error(`waitForStableBox: element "${testId}" is not visible`);
+    }
+    const rounded = {
+      x: Math.round(box.x),
+      y: Math.round(box.y),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+    };
+    if (
+      last !== null &&
+      Math.abs(rounded.x - last.x) <= 1 &&
+      Math.abs(rounded.y - last.y) <= 1 &&
+      Math.abs(rounded.width - last.width) <= 1 &&
+      Math.abs(rounded.height - last.height) <= 1
+    ) {
+      streak++;
+    } else {
+      last = rounded;
+      streak = 0;
+    }
+    await page.waitForTimeout(intervalMs);
+  }
+
+  if (streak < stableChecks) {
+    throw new Error(
+      `waitForStableBox: element "${testId}" did not stabilise after ${maxAttempts} attempts`,
+    );
+  }
+}
+
 /**
- * Resize the page, start a game with a fixed seed, wait for the layout to
- * stabilize before taking screenshots.
- *
- * Order matters:
- * 1. setViewportSize — must happen before navigation (persists across it)
- * 2. startGameViaPlayBall — navigates to "/" and starts the game
- * 3. disableAnimations — must be called AFTER navigation (style tags are cleared on nav)
- * 4. waitForLogLines — wait for enough entries to fill the log panels
- * 5. waitForStableHeight — confirm the layout has stopped growing
+ * Wait for the whole captured game surface to settle after pausing and
+ * collapsing game details. Checking only `main` can pass between separate
+ * React/layout updates, leaving the field, score bug or transport at an
+ * older/different position when the screenshot is taken.
+ */
+async function waitForStableSnapshot(page: Page): Promise<void> {
+  await waitForStableHeight(page, "main");
+  for (const id of ["field-view", "broadcast-scorebug", "broadcast-transport"]) {
+    await expect(page.getByTestId(id)).toBeVisible();
+    await waitForStableBox(page, id);
+  }
+
+  // Give the browser two painted frames to apply the final layout and
+  // replace all CSS/layout-driven position updates before Playwright captures.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+
+async function waitForExactStableGameState(page: Page, count: number): Promise<void> {
+  await openGameDetails(page);
+  const playsOnly = page.getByRole("button", { name: "Show plays only" });
+  if (await playsOnly.isVisible()) await playsOnly.click();
+  await expect(page.getByTestId("play-lines").locator("> *")).toHaveCount(count);
+
+  let signature = "";
+  let streak = 0;
+  for (let attempts = 0; attempts < 20 && streak < 4; attempts++) {
+    const current = await page.evaluate(() => {
+      const log = document.querySelector('[data-testid="play-lines"]');
+      const score = document.querySelector('[data-testid="broadcast-scorebug"]');
+      const inning = document.querySelector('[data-testid="bug-inning"]');
+      const lines = Array.from(log?.children ?? [], (line) => line.textContent?.trim() ?? "");
+      return JSON.stringify({
+        lines,
+        inning: inning?.textContent?.trim() ?? "",
+        score: score?.textContent?.trim() ?? "",
+      });
+    });
+    const { lines } = JSON.parse(current) as { lines: string[] };
+    streak = lines.length === count ? (current === signature ? streak + 1 : 1) : 0;
+    signature = current;
+    await page.waitForTimeout(200);
+  }
+  if (streak < 4) {
+    throw new Error(`game state did not stabilise at exactly ${count} saved play lines`);
+  }
+}
+
+/**
+ * Load a fixed, paused game and wait for its saved plays and layout to settle.
  */
 async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
   await page.setViewportSize(viewport);
-  await startGameViaPlayBall(page, { seed: "layout1" });
+  // Fixed state is more stable than waiting for 30 live pitches: autoplay can
+  // advance between the count assertion and pause, producing a different
+  // inning/log/runner state from run to run.
+  await loadFixture(page, "pr-regression-inning8-save.json", "pr-regression-teams.json");
   await disableAnimations(page);
-  // Wait for enough entries so the play-by-play fills to max-height.
-  await waitForLogLines(page, 30, 90_000);
-  await waitForStableHeight(page, "main");
+  // This fixture has 21 play-log entries, enough to fill the log's bounded
+  // height. It is loaded as a fixed, paused snapshot rather than sampled
+  // while autoplay is racing toward a moving count.
   await pauseGame(page);
+  await waitForExactStableGameState(page, 21);
+  await closeGameDetails(page);
+  await waitForStableSnapshot(page);
   // The pause button can scroll the phone’s game a few pixels. Capture its starting position.
   await page
     .locator("main")
     .first()
     .evaluate((main) => main.scrollTo(0, 0));
   await expect(page.getByTestId("global-header")).toBeInViewport({ ratio: 1 });
-  await expect(page.getByTestId("scoreboard")).toBeInViewport({ ratio: 1 });
+  for (const id of ["broadcast-scorebug", "field-view", "broadcast-transport"]) {
+    await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
+  }
 }
 
 test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
+  // Leave time for fixture loading and a settled, folded field on a shared runner.
+  test.describe.configure({ timeout: 180_000 });
+
   test("game layout - mobile portrait (390×844)", async ({ page }) => {
     const vp: Viewport = { width: 390, height: 844 };
     await setupLayout(page, vp);

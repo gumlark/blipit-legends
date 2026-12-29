@@ -4,6 +4,7 @@ What the game tells PostHog about 3D Broadcast, so that fixes start with what pl
 
 - Previews, local builds, tests and AI visits do not report, see [../analytics.md](../analytics.md#tests-and-ai-visits).
 - Nothing is sent when PostHog is blocked or the device is offline. A start that fails because the player is offline is therefore missing from the reports.
+- TV visit and load times start when TV is requested and exclude time spent on Radio, with or without the field.
 - No player, team or save names, no seeds, nothing anybody typed. Values are fixed codes, numbers and yes/no. `sendEvent` drops any text with a space or a capital letter.
 - Every event also says the device type, browser and system.
 - Vercel Analytics counts page visits only. Its custom events need a paid plan.

@@ -268,6 +268,8 @@ describe("snapshot conversion after an app update", () => {
     expect((await SaveStore.listSaves())[0].name).toBe("Visitors vs Hosts · Final");
     const opened = await gameEngine.open({ id: "game_run" }, () => {});
     expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
+    if (!opened.ok) throw new Error("Expected a settled save");
+    expect(gameEngine.fieldPlan!(opened.game)).toBeUndefined();
   });
 
   const installTeams = async (count = 2) => {

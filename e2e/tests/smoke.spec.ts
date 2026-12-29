@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 
 import {
   assertFieldAndLogVisible,
+  fastForward,
+  introButton,
   loadFixture,
   resetAppState,
   showEveryPitch,
@@ -30,7 +32,7 @@ test.describe("Smoke", () => {
 
   test("Play Ball! button starts the game", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "abc123" });
-    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
   });
 
   test("scoreboard and field visible after game starts", async ({ page }) => {
@@ -39,7 +41,7 @@ test.describe("Smoke", () => {
   });
 
   test("play-by-play log updates automatically (autoplay)", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "abc123" });
+    await startGameViaPlayBall(page, { seed: "abc123", pacing: "fast" });
     // Expand the play-by-play log
     await showEveryPitch(page);
     // The log should populate without any user interaction (autoplay is always on)
@@ -76,14 +78,14 @@ test.describe("Smoke", () => {
   test("autoplay begins immediately after Play Ball — no manual input required", async ({
     page,
   }) => {
-    // Click Play Ball without pre-seeding localStorage for autoPlay.
-    // The app default is autoPlay=true, so this exercises the "out of the box"
-    // experience: game starts → pitches happen → log grows, all without any click.
+    // Realistic introductions last 52 seconds or 92 with spoken lineups. Let them
+    // finish on their own before starting the usual three-entry play clock.
+    const introTimeout = 110_000;
+    test.setTimeout(test.info().timeout + introTimeout);
     await startGameViaPlayBall(page, { seed: "abc123" });
-
-    // Expand the play-by-play log if necessary, then wait for ≥3 entries.
-    // This confirms the autoplay scheduler fired without user input.
-    await waitForLogLines(page, 3, 30_000);
+    await expect(introButton(page)).toBeAttached();
+    await expect(introButton(page)).toHaveCount(0, { timeout: introTimeout });
+    await waitForLogLines(page, 3);
   });
 
   test(
@@ -117,19 +119,11 @@ test.describe("Smoke", () => {
       // scheduler freeze regression. Desktop-only to keep CI time reasonable.
       test.setTimeout(180_000);
 
-      // Set speed and the E2E inning-pause flag via evaluate so they are already in
-      // localStorage when the app first mounts. addInitScript alone is unreliable here
-      // because the scripts run before page scripts on each navigation but the exact
-      // interaction with the React useLocalStorage hook can be racy. Using evaluate
-      // after an explicit goto ensures the values are present before startGameViaPlayBall
-      // navigates; localStorage persists across same-origin navigations so the settings
-      // remain active throughout the game.
-      await page.goto("/", { waitUntil: "domcontentloaded" });
-      await page.evaluate(() => {
-        localStorage.setItem("speed", "150"); // SPEED_FAST
-        localStorage.setItem("_e2eNoInningPause", "1"); // disable muted half-inning pause in CI
-      });
-      await startGameViaPlayBall(page, { seed: "smoke-final1" });
+      // Exercise the Director and the next-pitch scheduler on every play.
+      // There are no screenshots, voice checks or human decisions in this game.
+      await fastForward(page);
+      await page.addInitScript(() => localStorage.setItem("_e2eNoInningPause", "1"));
+      await startGameViaPlayBall(page, { seed: "smoke-final1", pacing: "fast" });
 
       // Expand the play-by-play log so [data-log-index] elements are in the DOM.
       // Without this the log is collapsed and the stall watchdog below always sees
@@ -145,8 +139,7 @@ test.describe("Smoke", () => {
       let lastLogCount = 0;
       let lastLogChangeTime = Date.now();
       await expect(async () => {
-        if (await page.getByTestId("scoreboard").getByText("FINAL", { exact: true }).isVisible())
-          return;
+        if (await page.getByTestId("bug-final").isVisible()) return;
 
         const currentCount = await page.locator("[data-log-index]").count();
         if (currentCount > lastLogCount) {
@@ -156,7 +149,7 @@ test.describe("Smoke", () => {
         const stalledMs = Date.now() - lastLogChangeTime;
         if (stalledMs > 15_000) {
           const scoreboardText = await page
-            .getByTestId("scoreboard")
+            .getByTestId("broadcast-scorebug")
             .textContent()
             .catch(() => "?");
           throw new Error(
@@ -167,8 +160,8 @@ test.describe("Smoke", () => {
         throw new Error("FINAL not yet visible");
       }).toPass({ timeout: 160_000, intervals: [500] });
 
-      // Scoreboard must still be visible after game completes.
-      await expect(page.getByTestId("scoreboard")).toBeVisible();
+      await expect(page.getByTestId("bug-final")).toHaveText(/^FINAL(?:\/\d+)?$/);
+      await expect(page.getByTestId("score-table")).toBeVisible();
     },
   );
 
@@ -183,16 +176,11 @@ test.describe("Smoke", () => {
     async ({ page }) => {
       // Long-running: generates 50+ autoplay entries before asserting responsiveness.
       // Restrict to desktop Chromium — viewport does not affect scheduling behavior.
-      test.setTimeout(120_000);
+      test.setTimeout(240_000);
 
-      // Use fast speed so we hit 50 entries quickly. Set via evaluate so the value
-      // is in localStorage before startGameViaPlayBall mounts the app.
-      await page.goto("/", { waitUntil: "domcontentloaded" });
-      await page.evaluate(() => {
-        localStorage.setItem("speed", "150"); // SPEED_FAST
-      });
-      await startGameViaPlayBall(page, { seed: "perf-smoke1" });
-      await waitForLogLines(page, 50, 90_000);
+      // Keep real browser time for the responsiveness assertion below.
+      await startGameViaPlayBall(page, { seed: "perf-smoke1", pacing: "fast" });
+      await waitForLogLines(page, 50, 205_000);
 
       // The Saves button must still be clickable and the modal open quickly —
       // verifies the main thread is not frozen after a long autoplay burst.
