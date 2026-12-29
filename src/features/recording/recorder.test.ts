@@ -6,7 +6,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { startRecorder, stopRecorder } from "./recorder";
 
 vi.mock("posthog-js/dist/posthog-recorder", () => ({}));
-vi.mock("posthog-js/dist/extension-bundles", () => ({ SessionReplayExtensions: {} }));
+vi.mock("posthog-js/dist/web-vitals", () => ({}));
+vi.mock("posthog-js/dist/extension-bundles", () => ({
+  SessionReplayExtensions: {},
+  AnalyticsExtensions: { webVitalsAutocapture: vi.fn() },
+}));
 vi.mock("posthog-js/dist/module.slim.no-external", () => ({
   default: {
     __loaded: false,
@@ -20,6 +24,8 @@ vi.mock("posthog-js/dist/module.slim.no-external", () => ({
 }));
 
 const reporter = {
+  environment: "production",
+  canSend: () => true,
   answer: "yes",
   visit: "visit",
   tabId: "tab",
@@ -32,13 +38,13 @@ beforeEach(() => {
   posthog.__loaded = false;
 });
 
-const settings = () => {
-  startRecorder(reporter);
+const settings = async () => {
+  await startRecorder(reporter);
   return vi.mocked(posthog.init).mock.calls[0][1]!;
 };
 
-it("records under the same ids as the reports, and keeps nothing on the device", () => {
-  expect(settings()).toMatchObject({
+it("records under the same ids as the reports, and keeps nothing on the device", async () => {
+  expect(await settings()).toMatchObject({
     api_host: "https://e.example",
     bootstrap: { distinctID: "tab", sessionID: "visit" },
     persistence: "memory",
@@ -49,10 +55,10 @@ it("records under the same ids as the reports, and keeps nothing on the device",
   expect(reporter.follow).toHaveBeenCalledWith("next");
 });
 
-it("moves the recorder to the new tab and session without starting another recording", () => {
+it("moves the recorder to the new tab and session without starting another recording", async () => {
   const canSend = vi.fn(() => true);
   const live = { ...reporter, canSend } as unknown as Reporter;
-  startRecorder(live);
+  await startRecorder(live);
   posthog.__loaded = true;
   live.onTabRollover!("fresh");
   expect(posthog.reset).toHaveBeenCalledExactlyOnceWith({
@@ -72,23 +78,23 @@ it("moves the recorder to the new tab and session without starting another recor
   expect(posthog.startSessionRecording).not.toHaveBeenCalled();
 });
 
-it("sends only recordings, with the route instead of the address", () => {
+it("blocks unsolicited captures and uses a template for recording URLs", async () => {
   sendPageView("/teams/:teamId/edit");
-  const send = settings().before_send as (event: object | null) => object | null;
+  const send = (await settings()).before_send as (event: object | null) => object | null;
   expect(send({ event: "$pageview", properties: {} })).toBeNull();
   expect(send(null)).toBeNull();
   const shot = { event: "$snapshot", properties: { $current_url: "https://blipit.net/teams/1" } };
   expect(send(shot)).toMatchObject({
     properties: { $current_url: `${window.location.origin}/teams/:teamId/edit` },
   });
-  const request = settings().session_recording!.maskCapturedNetworkRequestFn!;
+  const request = (await settings()).session_recording!.maskCapturedNetworkRequestFn!;
   expect(request({ name: "https://blipit.net/teams/1" } as never)!.name).not.toContain("/1");
 });
 
-it("rechecks permission before sending a snapshot", () => {
+it("rechecks permission before sending a snapshot", async () => {
   const canSend = vi.fn(() => true);
   const live = { ...reporter, canSend, answer: "yes" } as unknown as Reporter;
-  startRecorder(live);
+  await startRecorder(live);
   const send = vi.mocked(posthog.init).mock.calls[0][1]!.before_send as (
     event: object,
   ) => object | null;
@@ -100,15 +106,17 @@ it("rechecks permission before sending a snapshot", () => {
   expect(send(shot)).toBeNull();
 });
 
-it("stops, and picks up again under the new ids after a no and another yes", () => {
+it("stops, and picks up again under the new ids after a no and another yes", async () => {
   stopRecorder();
   expect(posthog.stopSessionRecording).not.toHaveBeenCalled(); // Never started.
+  await startRecorder(reporter);
+  vi.mocked(posthog.init).mockClear();
   posthog.__loaded = true;
   stopRecorder();
   expect(posthog.stopSessionRecording).toHaveBeenCalled();
   expect(posthog.reset).toHaveBeenCalledWith(true);
   vi.mocked(posthog.get_distinct_id).mockReturnValue("before");
-  startRecorder(reporter);
+  await startRecorder(reporter);
   expect(posthog.reset).toHaveBeenCalledWith({
     resetDeviceID: true,
     bootstrap: { distinctID: "tab", sessionID: "visit" },

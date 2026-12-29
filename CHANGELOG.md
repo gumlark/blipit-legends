@@ -2,6 +2,11 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.4.0
+
+- Jim has new recordings for some of his calls and jokes with Walt.
+- The dugout shelves now hold the same leather gloves the fielders wear, with a mix of open pockets, folded fingers and cuffs facing out.
+
 ## 3.3.0
 
 - You can make captions larger and reduce motion in Broadcast settings on TV and Radio.
