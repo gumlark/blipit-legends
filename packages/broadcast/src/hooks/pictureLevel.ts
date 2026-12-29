@@ -10,9 +10,10 @@ type AutoLevel = (typeof LEVELS)[number];
 
 export const PICTURE_LEVEL_KEY = "broadcastPictureLevel";
 /** A bad evening, or a browser that has since been updated, must not count for ever. */
-const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
-/** A phone that earned a level and then failed at it would only earn it, and fail, again. */
-const EARNED_MONTHS = 6;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FAILED_DAYS = 30;
+/** Saving the battery holds a phone at 30 frames a second for an evening, not for good. */
+const LESS_SMOOTH_DAYS = 7;
 
 /** What this device has shown about itself. */
 interface Learned {
@@ -69,13 +70,15 @@ export const autoQuality = (): QualityLevel => {
   return barred > 0 && at >= barred ? LEVELS[barred - 1] : guess;
 };
 
-const refuse = (level: QualityLevel): void => {
+const refuse = (level: QualityLevel, days = FAILED_DAYS): void => {
   if (level !== "medium" && level !== "high") return;
-  const { refused: before } = read();
+  const { refused } = read();
+  const before = refused && refused.until > Date.now() ? refused : null;
   // A lower level that was too much still is, whatever has been tried by hand since.
-  if (level === "high" && before?.level === "medium" && before.until > Date.now()) return;
-  const months = level === "medium" && hidesItsCores() ? EARNED_MONTHS : 1;
-  write({ refused: { level, until: Date.now() + months * MONTH_MS } });
+  if (level === "high" && before?.level === "medium") return;
+  const until = Date.now() + days * DAY_MS;
+  const longest = before?.level === level ? Math.max(before.until, until) : until;
+  write({ refused: { level, until: longest } });
 };
 
 /** Below this the picture stutters, as in FrameGovernor, which has tried fewer pixels by then. */
@@ -156,7 +159,7 @@ export class PictureTrial {
     this.good = rate >= SMOOTH && !eased ? this.good + 1 : 0;
     this.bad = rate < this.least ? this.bad + 1 : 0;
     if (this.good === ENOUGH && this.level === "low" && hidesItsCores()) write({ proven: true });
-    if (this.bad === ENOUGH) refuse(this.level);
+    if (this.bad === ENOUGH) refuse(this.level, rate < STUTTERS ? FAILED_DAYS : LESS_SMOOTH_DAYS);
   }
 
   end(): void {

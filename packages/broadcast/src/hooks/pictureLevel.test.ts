@@ -103,7 +103,7 @@ test("an iPhone that can't carry the better picture goes back to Low and stays t
   expect(autoQuality()).toBe("low");
 });
 
-test("an iPhone that loses its smoothness with the better picture goes back for half a year", () => {
+test("an iPhone that loses its smoothness with the better picture goes back for a week", () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   device(IPHONE);
   watch(60).end();
@@ -111,7 +111,10 @@ test("an iPhone that loses its smoothness with the better picture goes back for 
   expect(autoQuality()).toBe("medium");
   watch(30).end();
   expect(autoQuality()).toBe("low");
-  vi.setSystemTime(Date.now() + 150 * DAY);
+  vi.setSystemTime(Date.now() + 8 * DAY);
+  expect(autoQuality()).toBe("medium");
+  watch(20).end();
+  vi.setSystemTime(Date.now() + 8 * DAY);
   expect(autoQuality()).toBe("low");
 });
 

@@ -603,8 +603,10 @@ export class BroadcastScene {
     else this.renderer.render(scene, camera);
   }
 
-  /** Real frame durations in, resolution changes out. */
-  /** `onScreen` is false for a frame drawn for the pop-out window, or late from a timer. */
+  /**
+   * Real frame durations in, resolution changes out.
+   * `onScreen` is false for one drawn for the pop-out window, or late from a timer.
+   */
   measure(seconds: number, onScreen = true): void {
     if (!this.options.adaptive) return;
     this.governor.sample(seconds);

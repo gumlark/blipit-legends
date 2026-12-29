@@ -100,7 +100,7 @@ built (opening 3D, or coming back to TV from Radio), never under a picture that 
   back to Low.
 - Elsewhere a minute below 27 fps, after `FrameGovernor` has done what it can, bars that
   level. So do lost graphics in front of the viewer and a page that died, on phones and
-  tablets only. A level is barred for 30 days, or six months if it had been earned.
+  tablets only. A level is barred for 30 days, or for a week if it only lost its smoothness.
 - Frames for the pop-out window, or drawn late from a timer, are not judged.
 - What was learned is in `localStorage`, under `broadcastPictureLevel`. Its `open` entry is
   there only while the picture is in front of the viewer; if it is still there when 3D is
