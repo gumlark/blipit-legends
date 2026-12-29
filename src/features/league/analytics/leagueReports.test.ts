@@ -2,7 +2,12 @@ import type { SeasonRecord } from "@feat/league/storage/types";
 import { sendEvent } from "@shared/utils/analytics";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { reportLeagueAbandoned, reportLeagueFinished, reportLeagueStarted } from "./leagueReports";
+import {
+  reportLeagueAbandoned,
+  reportLeagueFinished,
+  reportLeagueProblem,
+  reportLeagueStarted,
+} from "./leagueReports";
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@blipit/league", async (original) => ({
@@ -32,11 +37,16 @@ it("reports a league by its size only", () => {
   reportLeagueFinished(SEASON);
   reportLeagueAbandoned(SEASON);
   reportLeagueAbandoned({ ...SEASON, currentGameDay: 43 });
+  reportLeagueProblem({ ...SEASON, status: "complete" }, "no_champion", true);
   expect(vi.mocked(sendEvent).mock.calls).toEqual([
     ["league_started", { teams: 6, games: 40, managed: "yes", how: "picked" }],
     ["league_started", { teams: 6, games: 40, managed: "no", how: "next" }],
     ["league_finished", { teams: 6, games: 40 }],
     ["league_abandoned", { teams: 6, games: 40, played_percent: 25 }],
     ["league_abandoned", { teams: 6, games: 40, played_percent: 100 }],
+    [
+      "league_problem",
+      { teams: 6, games: 40, problem: "no_champion", status: "complete", settled: "yes" },
+    ],
   ]);
 });
