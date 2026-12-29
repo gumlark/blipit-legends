@@ -32,7 +32,6 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 ### Waiting for the owner
 
-- 18.7: what happens to unfinished games of the old engine.
 - Closing [#609](https://github.com/gumlark/blipit-legends/pull/609), whose design story 23.2 keeps.
 - Who is the first-time player for 25.4.
 - 14.30, voices on the device only, proposed by the studio.

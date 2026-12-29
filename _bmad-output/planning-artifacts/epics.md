@@ -1091,9 +1091,9 @@ The owner on 2026-12-22: "Shouldn't we just use the new engine? Don't offer the 
 
 ### Story 18.7: Remove the old engine
 
-Last story of the epic, right after 18.18.
+Last story of the epic, right after 18.18. The owner agreed on 2026-12-22 to what happens to unfinished games: they are carried over, except those saved before 2026-02-25, which can't be (18.15).
 
-- **Done when:** The owner has been told what happens to unfinished games (18.15); every carry-over line has a passing test (challenges excepted, they come after version 1); no open bug loses data or a manager function; 18.15 is live (the backup of 19.13 can follow, because old saves stay as they are); `saves` and `events` open only to view old saves; `gameplay/context` no longer simulates; bundle and tests build without it.
+- **Done when:** Every carry-over line has a passing test (challenges excepted, they come after version 1); no open bug loses data or a manager function; 18.15 is live (the backup of 19.13 can follow, because old saves stay as they are); `saves` and `events` open only to view old saves; `gameplay/context` no longer simulates; bundle and tests build without it.
 - **Depends on:** 18.18
 
 ### Story 18.19: Finer running, fielding and scoring
@@ -2017,6 +2017,7 @@ P1 covers production trust, usability, investigations and regression evidence. A
 - **Dependencies:** Extend 15.1 and feed timings to 15.6. Start on shipped WebGL 2. Share the [measurement protocol](first-run-qa.md#first-visible-tv-frame) with #633 and #635.
 - **Done when:** Account for the interval between starting TV and seeing real game pixels. Reproduce or document the limits of the reported wait. Keep useful progress or a usable fallback visible until the first live picture, including during retry. Explain delays without exposing the play's result. Any prewarming needs measured benefit and must preserve Radio's startup, downloads and memory budget.
 - **Tests:** Extend broadcast-watch.spec.ts and broadcast-offline.spec.ts with a delayed first draw, a failed load and return to TV. Attach cold and warm measurements and a timed strip of frames. Check the first visible frame separately from the first pitch. Re-run on each eligible renderer using that team's build.
+- **Classic too:** Measured on 2026-12-29 on `18ceaddd9`, one run each, Chromium as a Pixel 7: from leaving the setup page to the score took 1.8 s, 8.6 s with the processor slowed 6 times, and 16.3 s at 12 times. Find out what takes the time, and add a measurement that shows when it grows. The browser tests now wait up to 20 s ([#649](https://github.com/gumlark/blipit-legends/pull/649)), so they no longer show it.
 
 ### Story 25.6: Keep a pending TV or Radio switch understandable
 
