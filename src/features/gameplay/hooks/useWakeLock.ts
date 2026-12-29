@@ -2,6 +2,8 @@ import * as React from "react";
 
 import { appLog } from "@shared/utils/logger";
 
+const GESTURES = ["click", "keydown"] as const;
+
 /**
  * Acquires a Screen Wake Lock while `active` is true, preventing the device
  * screen from dimming during an in-progress game.
@@ -10,6 +12,9 @@ import { appLog } from "@shared/utils/logger";
  * Re-acquires the lock automatically when the page regains visibility (browser
  * releases wake locks on tab hide) or when the OS drops it while the page is
  * still visible (e.g. power-saver policy).
+ *
+ * A refused request is made again at the next tap or key press. Safari only grants the first one
+ * right after the viewer has touched the page, and a game may take longer than that to open.
  */
 export const useWakeLock = (active: boolean): void => {
   const wakeLockRef = React.useRef<WakeLockSentinel | null>(null);
@@ -22,6 +27,7 @@ export const useWakeLock = (active: boolean): void => {
   // the promise resolves (another acquire() started) or active has flipped
   // false, the resolved sentinel is stale and must be released immediately.
   const acquireIdRef = React.useRef(0);
+  const warned = React.useRef(false);
 
   const acquire = React.useCallback(async () => {
     if (!("wakeLock" in navigator)) return;
@@ -44,6 +50,7 @@ export const useWakeLock = (active: boolean): void => {
         return;
       }
       wakeLockRef.current = sentinel;
+      warned.current = false;
 
       // Reacquire if the OS drops the lock while the page is still active and
       // visible (e.g. power-saver policy). Browsers fire the sentinel's
@@ -69,7 +76,10 @@ export const useWakeLock = (active: boolean): void => {
         { once: true },
       );
     } catch (err) {
-      // Not a critical error — the app still works, screen may dim.
+      // Not a critical error — the app still works, screen may dim. A phone low on battery goes
+      // on refusing, so say it once.
+      if (warned.current) return;
+      warned.current = true;
       appLog.warn("[wakeLock] Could not acquire screen wake lock:", err);
     }
   }, []);
@@ -107,8 +117,12 @@ export const useWakeLock = (active: boolean): void => {
       }
     };
 
+    const handleGesture = () => void acquire();
+
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    GESTURES.forEach((gesture) => window.addEventListener(gesture, handleGesture, true));
     return () => {
+      GESTURES.forEach((gesture) => window.removeEventListener(gesture, handleGesture, true));
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       void release();
     };
