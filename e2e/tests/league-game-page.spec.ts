@@ -10,6 +10,7 @@ import {
   seedSaveData,
   setFixturePacing,
 } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 
 const dropKeptGames = (page: Page) =>
   page.evaluate(() => {
@@ -154,14 +155,32 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(page.getByTestId("next-game-ready-msg")).toContainText("waits in inning");
     await expect(page.getByTestId("play-next-game-button")).toContainText("Continue");
 
-    const asked: string[] = [];
-    page.once("dialog", (dialog) => {
-      asked.push(dialog.message());
-      return dialog.dismiss();
-    });
-    await page.getByTestId("auto-sim-next-game-button").click();
-    // Looking for games that were left takes a moment.
-    await expect.poll(() => asked).toEqual([expect.stringContaining("from the start")]);
+    const checkpoint = await pitchesKept(page);
+    expect(checkpoint).toBeGreaterThanOrEqual(left);
+    const simulate = page.getByTestId("auto-sim-next-game-button");
+    const restart = page.getByRole("alertdialog", { name: "Restart unfinished game?" });
+    const cancel = restart.getByRole("button", { name: "Cancel", exact: true });
+    await expect(simulate).toBeEnabled();
+    await simulate.press("Enter");
+    await expect(restart).toHaveAccessibleDescription(/from the start/i);
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(restart.getByRole("button", { name: "Restart and simulate" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(simulate).toBeFocused();
+    expect(await pitchesKept(page)).toBe(checkpoint);
+
+    // Accepting the week does not also consent to losing a game already in progress.
+    const week = page.getByTestId("play-week-button");
+    await week.press("Enter");
+    await answerQuestion(page, "Play a week?", "Play a week");
+    await expect(restart).toHaveAccessibleDescription(/from the start/i);
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(week).toBeFocused();
+    await expect(page.getByTestId("skip-ahead-progress")).toBeHidden();
+    await expect(page.getByTestId("play-next-game-button")).toContainText("Continue");
+    expect(await pitchesKept(page)).toBe(checkpoint);
     await page.getByTestId("play-next-game-button").click();
     await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left);
