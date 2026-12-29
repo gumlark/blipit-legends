@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { ScoreboardFeed } from "@blipit/scene3d/renderer/types";
+import { showBefore } from "@blipit/scene3d/timeline/shows";
 import type { BoothBeat, Cue } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
@@ -18,8 +19,9 @@ import {
   gameRecordings,
 } from "../booth/index";
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "../booth/types";
+import { gameOf } from "../booth/writer/commercials";
 import type { BroadcastSettings } from "../components/settings";
-import { effectiveVolume, isInPark } from "../components/settings";
+import { effectiveVolume, hearsShows, isInPark } from "../components/settings";
 import { type Clip, RATE } from "../director/Director";
 import type { PlayScript } from "../timeline/playScript";
 import { RUNDOWN } from "../timeline/pregame";
@@ -71,6 +73,8 @@ interface Options {
   settings: BroadcastSettings;
   musicMaster?: number;
   paused: boolean;
+  /** Without movement the big screen has no shows, so the organist never waits for one. */
+  reducedMotion?: boolean;
   /** Reads the game as the simulator knows it, for resetting the booth's memory. */
   state: () => State;
   /** Tells the stands what the organ is playing, and null when it stops. */
@@ -94,9 +98,23 @@ const playInPark = (
   });
 };
 
+/**
+ * A clap-along is about to start, and at Brisk that is a second or two into the organ's number for
+ * the break. Nobody begins a tune to drop it at once. A longer break has room for both.
+ */
+const isClapNext = (
+  { event }: PlayScript,
+  { settings, reducedMotion }: { settings: BroadcastSettings; reducedMotion: boolean },
+): boolean => {
+  if (settings.pacing !== "brisk" || reducedMotion || !hearsShows(settings)) return false;
+  const { inning, atBat } = event.before;
+  return showBefore(gameOf(event.before), inning, atBat as 0 | 1) === "clap";
+};
+
 /** Stadium sound and the booth, for as long as the broadcast is on screen. */
 export const useBroadcastSound = (options: Options): BroadcastSound => {
   const { identity, game, settings, musicMaster = 1, paused, state, onMusic } = options;
+  const { reducedMotion = false } = options;
   const audioRef = React.useRef<StadiumAudio | null>(null);
   const boothRef = React.useRef<BoothConductor | null>(null);
   const engineRef = React.useRef<SwitchingEngine | null>(null);
@@ -107,8 +125,8 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const [caption, setCaption] = React.useState<BoothLine | null>(null);
   const [voice, setVoice] = React.useState<VoiceEngineKind>("silent");
   const [voiceReason, setVoiceReason] = React.useState<string | null>(null);
-  const latest = React.useRef({ settings, musicMaster, state, paused, onMusic });
-  latest.current = { settings, musicMaster, state, paused, onMusic };
+  const latest = React.useRef({ settings, musicMaster, state, paused, onMusic, reducedMotion });
+  latest.current = { settings, musicMaster, state, paused, onMusic, reducedMotion };
 
   const { onBreak, onSaid, onNumber, onOver, onCut, lineFor } = useCommercialLine();
   const onCaption = React.useCallback(
@@ -298,6 +316,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
           audio.playCrowd(cue.reaction, cue.intensity, cue.favors);
           break;
         case "organ":
+          if (cue.piece === "half_inning" && isClapNext(script, latest.current)) break;
           audio.playOrgan(cue.piece, {
             maxDuration: cue.maxDuration,
             walkUp: cue.piece === "at_bat" ? walkingUp(script) : null,

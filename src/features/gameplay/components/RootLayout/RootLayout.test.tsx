@@ -27,6 +27,7 @@ import UpdateButton from "@shared/components/UpdateButton";
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
 import { setGameMoment } from "@shared/utils/gameMoment";
 import { keepGameWhenAsked } from "@shared/utils/keepGame";
+import { wantUpdate } from "@shared/utils/updateWanted";
 
 import { getDbUpgradeError } from "@storage/db";
 import { dismissUnsaved, watchOpening, watchWrites } from "@storage/deviceSpace";
@@ -137,6 +138,23 @@ describe("RootLayout", () => {
     expect(banner()).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update" })).toHaveFocus();
     act(() => setGameMoment(null));
+  });
+
+  it("opens the notice in the middle of play for what can't go on without the update", () => {
+    renderLayout("/game");
+    act(() => setGameMoment("play"));
+    openNotice.mockImplementation(() => updateIs("new"));
+    act(() => wantUpdate(true));
+    expect(openNotice).not.toHaveBeenCalled();
+    expect(banner()).not.toBeInTheDocument();
+    // The new version has now been downloaded.
+    updateIs("put off");
+    act(() => setGameMoment("break"));
+    act(() => setGameMoment("play"));
+    expect(openNotice).toHaveBeenCalledOnce();
+    expect(banner()).toBeInTheDocument();
+    act(() => setGameMoment(null));
+    openNotice.mockReset();
   });
 
   it("takes the focus only when it was asked for, not again after a decision", () => {

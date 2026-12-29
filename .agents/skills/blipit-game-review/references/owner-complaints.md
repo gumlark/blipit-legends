@@ -13,6 +13,7 @@ Gumlark's own reactions while playing, collected through 2026-12-21. Check each 
 - Turning without steps. Stopping dead at first. Running in and spinning round.
 - The walk to the plate looking odd or ending in what reads as a "thumbs up" (the bat was in the wrong hand).
 - Pitchers throwing the wrong way.
+- A runner standing in the same place as the fielder at a bag ("clipping into the second basemen").
 - Odd fingers and shoulders in close-ups.
 
 Approved, so keep it: the running taken from recordings of real people ("Yerp", natural).

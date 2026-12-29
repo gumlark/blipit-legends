@@ -2,7 +2,7 @@ import { countFinishedLeagueGames } from "@feat/leagues/utils/finishEngineGame";
 import { type LeagueGame, loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { keepLeftGame, type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { keepStartedGame, readStartedGame } from "@feat/saves/storage/startedGame";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRecord } from "@storage/types";
 import { makeState } from "@test/testHelpers";
@@ -133,8 +133,9 @@ describe("continuing a league game from a save", () => {
       },
       stateSnapshot: { state: makeState(state), rngState: 7 },
     }) as SaveRecord;
+  const confirmRewind = vi.fn(async () => false);
   const open = (from: SaveRecord, signal = new AbortController().signal) =>
-    continueLeagueGameFromSave(from, signal);
+    continueLeagueGameFromSave(from, { signal, confirmRewind });
   const leagueSave = save({}, { inning: 3, gameInstanceId: "sg_1" });
   const found = (game: Partial<LeagueGame>) =>
     vi.mocked(loadLeagueGame).mockResolvedValue(game as LeagueGame);
@@ -143,6 +144,7 @@ describe("continuing a league game from a save", () => {
     localStorage.clear();
     sessionStorage.clear();
     vi.mocked(loadLeagueGame).mockReset();
+    confirmRewind.mockReset();
   });
 
   it("counts a game that is over first, so that it isn't taken back", async () => {
@@ -177,18 +179,43 @@ describe("continuing a league game from a save", () => {
       keepAtPitch(90);
       found({ status: "open", playersSide: 0 });
     });
-    afterEach(() => vi.unstubAllGlobals());
 
     it("goes back only when the player says so", async () => {
-      const confirm = vi.fn(() => false);
-      vi.stubGlobal("confirm", confirm);
+      const { loadGameEngine } = await import("@feat/gameplay/engineAdapter");
+      vi.mocked(loadGameEngine).mockClear();
       expect(await open(leagueSave)).toEqual({ status: "declined" });
-      expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/inning 4.*inning 3/));
+      expect(confirmRewind).toHaveBeenCalledWith(
+        { inning: 4, pitch: 90 },
+        { inning: 3, pitch: leagueSave.stateSnapshot!.state.pitchKey },
+      );
+      expect(loadGameEngine).not.toHaveBeenCalled();
       expect(keptLeagueGame("sg_1")?.inning).toBe(4);
 
-      confirm.mockReturnValue(true);
+      confirmRewind.mockResolvedValueOnce(true);
       expect(await open(leagueSave)).toMatchObject({ status: "continued" });
       expect(keptLeagueGame("sg_1")?.inning).toBe(3);
+    });
+
+    it("cannot rewind after the lookup is cancelled while waiting for an answer", async () => {
+      const lookup = new AbortController();
+      const { loadGameEngine } = await import("@feat/gameplay/engineAdapter");
+      vi.mocked(loadGameEngine).mockClear();
+      confirmRewind.mockImplementationOnce(async () => {
+        lookup.abort();
+        return true;
+      });
+      await expect(open(leagueSave, lookup.signal)).rejects.toThrow();
+      expect(loadGameEngine).not.toHaveBeenCalled();
+      expect(keptLeagueGame("sg_1")?.inning).toBe(4);
+    });
+
+    it("keeps later plays made while the question was open", async () => {
+      confirmRewind.mockImplementationOnce(async () => {
+        keepAtPitch(95);
+        return true;
+      });
+      await expect(open(leagueSave)).rejects.toThrow(/changed/);
+      expect(readSeasonGameProgress("sg_1")?.stateSnapshot.state.pitchKey).toBe(95);
     });
   });
 

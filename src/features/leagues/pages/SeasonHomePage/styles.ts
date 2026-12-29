@@ -122,10 +122,14 @@ export const SimulateSection = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
 
-export const SimulateButton = styled.button`
-  background: ${({ theme }) => theme.colors.accentPrimary};
-  color: ${({ theme }) => theme.colors.btnPrimaryText};
-  border: none;
+/** The bright button of the page, or the quiet one while another is what to do next. */
+export const SimulateButton = styled.button<{ $quiet?: boolean }>`
+  min-height: 44px;
+  background: ${({ theme, $quiet }) => ($quiet ? "transparent" : theme.colors.accentPrimary)};
+  color: ${({ theme, $quiet }) =>
+    $quiet ? theme.colors.textSecondaryLink : theme.colors.btnPrimaryText};
+  border: 1px solid
+    ${({ theme, $quiet }) => ($quiet ? theme.colors.borderForm : theme.colors.accentPrimary)};
   border-radius: ${({ theme }) => theme.radii.pill};
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xl};
   font-size: ${({ theme }) => theme.fontSizes.body};
@@ -144,6 +148,11 @@ export const SimulateButton = styled.button`
 
   &:not(:disabled):active {
     opacity: 0.7;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
   }
 `;
 
@@ -172,10 +181,76 @@ export const ScheduleLink = styled(StepLink)`
   }
 `;
 
-export const AdvanceReadyMsg = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textBody};
+/** What a button does, under it. */
+export const SimulateHint = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textHint};
   margin: ${({ theme }) => theme.spacing.xs} 0 0;
+`;
+
+export const NextGameSection = styled.section`
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  padding: ${({ theme }) => theme.spacing.lg};
+  border: 1px solid ${({ theme }) => theme.colors.borderCard};
+  border-radius: ${({ theme }) => theme.radii.dialog};
+  background: ${({ theme }) => theme.colors.bgSurface};
+
+  &:focus {
+    outline: none;
+  }
+
+  button {
+    min-height: 44px;
+  }
+`;
+
+export const NextGameHeading = styled.h2`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: ${({ theme }) => `${theme.spacing.xxs} ${theme.spacing.md}`};
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
+  font-size: ${({ theme }) => theme.fontSizes.h3};
+  color: ${({ theme }) => theme.colors.textPrimary};
+
+  > span {
+    font-size: ${({ theme }) => theme.fontSizes.body};
+    font-weight: 400;
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+`;
+
+export const NextGameMatchup = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.md}`};
+  margin-bottom: ${({ theme }) => theme.spacing.sm};
+
+  > span {
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+`;
+
+export const NextGameSide = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+`;
+
+export const AdvanceReadyMsg = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textBody};
+  margin: 0;
+
+  & + div {
+    margin-top: ${({ theme }) => theme.spacing.md};
+  }
 `;
 
 export const GameActionRow = styled.div`

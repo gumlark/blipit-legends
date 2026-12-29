@@ -18,8 +18,8 @@ export type Sponsor = (typeof SPONSORS)[number];
 
 /**
  * The breaks that can have one, by the half that follows: 1 is the bottom of the first. There is
- * one early in a game and one late. The big screen has its race and its cap game in between, and
- * before half 13 everybody sings.
+ * one early in a game and one late. The big screen has its shows in between and in the late breaks
+ * that these leave free (see shows.ts), and before half 13 everybody sings.
  */
 const EARLY = [1, 2];
 const LATE = [12, 14, 15, 16];

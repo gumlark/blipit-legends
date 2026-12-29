@@ -1,5 +1,6 @@
 import type { State } from "@feat/gameplay/context/index";
 
+import { finalInning } from "../../finalInning";
 import type { BoothLine } from "../types";
 import { credit } from "./commercials";
 import type { Booth } from "./context";
@@ -69,12 +70,13 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
   const teams = [spokenTeam(state.teamLabels[0]), spokenTeam(state.teamLabels[1])];
   const deficit = largestDeficit(state, winner);
   const low = Math.min(away, home);
+  const played = finalInning(state);
   const tokens: Tokens = {
     ...teamTokens("winner", teams[winner]),
     ...teamTokens("loser", teams[1 - winner]),
     hi: spell(Math.max(away, home)),
     lo: low === 0 ? "nothing" : spell(low),
-    innings: state.inning > 9 ? spell(state.inning) : undefined,
+    innings: played > 9 ? spell(played) : undefined,
     deficit: spell(deficit),
   };
   const star = pickStar(state, winner);

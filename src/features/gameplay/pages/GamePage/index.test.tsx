@@ -161,6 +161,45 @@ describe("GamePage", () => {
       expect(await screen.findByTestId("saves-page")).toBeInTheDocument();
     });
 
+    const askToRewind = () =>
+      vi.mocked(continueLeagueGameFromSave).mockImplementation(async (_, { confirmRewind }) => {
+        const accepted = await confirmRewind({ inning: 4, pitch: 90 }, { inning: 4, pitch: 75 });
+        return accepted ? { status: "continued", seasonGameId: "sg_1" } : { status: "declined" };
+      });
+
+    it("asks while looking up a save and takes Cancel back to the list", async () => {
+      askToRewind();
+      renderGamePage("/game", { pendingGameSetup: null, pendingLoadSave }, mockCtx, ["/saves"]);
+      const dialog = await screen.findByRole("alertdialog", { name: "Load an earlier save?" });
+      expect(dialog).toHaveAccessibleDescription(/inning 4.*90 pitches.*75 pitches/i);
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(await screen.findByTestId("saves-page")).toBeInTheDocument();
+      expect(loadHere).not.toHaveBeenCalled();
+    });
+
+    it("asks in the game too and switches only on an explicit rewind", async () => {
+      askToRewind();
+      renderGamePage();
+      loadInGame(leagueSave);
+      fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      expect(screen.getByTestId("game-mock")).toBeInTheDocument();
+      expect(loadHere).not.toHaveBeenCalled();
+      loadInGame(leagueSave);
+      fireEvent.click(await screen.findByRole("button", { name: "Load earlier save" }));
+      expect(await screen.findByTestId("league-game-page")).toBeInTheDocument();
+    });
+
+    it("dismisses a pending rewind when another load takes priority", async () => {
+      askToRewind();
+      renderGamePage();
+      loadInGame(leagueSave);
+      expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+      await act(async () => loadInGame({ id: "save_2" } as SaveRecord));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(loadHere).toHaveBeenCalledOnce();
+    });
+
     it("offers a return to saves after the league handoff fails", async () => {
       vi.mocked(continueLeagueGameFromSave).mockRejectedValue(new Error("unsupported"));
       renderGamePage("/game", { pendingGameSetup: null, pendingLoadSave });
@@ -200,7 +239,7 @@ describe("GamePage", () => {
       );
       renderGamePage();
       loadInGame(leagueSave);
-      const [, signal] = vi.mocked(continueLeagueGameFromSave).mock.calls[0];
+      const [, { signal }] = vi.mocked(continueLeagueGameFromSave).mock.calls[0];
       loadInGame({ id: "save_2" } as SaveRecord);
       expect(signal.aborted).toBe(true);
       await act(async () => finish({ status: "not_playable" }));

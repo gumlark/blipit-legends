@@ -18,6 +18,11 @@ export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
 export interface StadiumAudio {
   /** Resume the AudioContext from a user gesture. */
   unlock(): Promise<void>;
+  /**
+   * Leaves the connection to something more urgent: only the crowd's hum is fetched until this
+   * is called with false.
+   */
+  holdClips(held: boolean): void;
   /** 0–1. A channel at 0 schedules nothing. */
   setVolume(channel: AudioChannel, volume: number): void;
   /** Freeze or resume everything, including tails, with a short fade. */
@@ -44,8 +49,12 @@ export interface StadiumAudio {
   /**
    * Returns the seconds the piece will last; it fades out by `maxDuration`. When a home hitter
    * walks up, named by place in the order, their own song plays instead if all of it fits.
+   * `after` holds the first note back for so many seconds of `maxDuration`.
    */
-  playOrgan(piece: OrganPiece, options: { maxDuration: number; walkUp?: number | null }): number;
+  playOrgan(
+    piece: OrganPiece,
+    options: { maxDuration: number; walkUp?: number | null; after?: number },
+  ): number;
   /**
    * A spoken commercial over the park's loudspeakers, one recorded line after another, in place of
    * the organ, which comes back if there is time. Nothing is heard unless all of it has arrived
@@ -56,6 +65,11 @@ export interface StadiumAudio {
     lines: Promise<string[] | null>,
     options: { maxDuration: number; onLine?: (line: number | null) => void },
   ): void;
+  /**
+   * The organist leads the park in clapping for up to `seconds`. The number for the break waits
+   * until it is over, and is left out if little of the break remains.
+   */
+  playClapAlong(seconds: number): void;
   /** Fade whatever the organ is playing, e.g. as the pitcher comes set. */
   fadeOrgan(seconds: number): void;
   /**

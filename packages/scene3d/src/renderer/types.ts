@@ -10,10 +10,12 @@ import type {
   WebGLRenderer,
 } from "three";
 
+import type { ScreenCall } from "../bigscreen/calls";
 import type { Vec3 } from "../field/geometry";
 import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
 import type { Sponsor } from "../timeline/commercials";
+import type { ShowKind } from "../timeline/shows";
 import type { CrowdReaction, Pacing } from "../timeline/types";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -234,6 +236,8 @@ export interface ScoreboardFeed {
   opening?: boolean;
   /** Left out for a game that has none, from before games had weather. */
   weather?: BoardWeather;
+  /** What the big screen puts on in the break before this half, if anything. Set all half long. */
+  show?: ShowKind | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
 }
@@ -286,6 +290,11 @@ export interface Ballpark {
   turnSign(half: number): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
+  /**
+   * Hears what a show on the big screen asks of the crowd, and how many seconds of the show are
+   * left. Nobody is asked while the viewer wants less movement, since the show stays away then.
+   */
+  hearScreen(listener: ((call: ScreenCall, seconds: number) => void) | null): void;
   /**
    * Where the ball is, for fans to watch, and where it comes down if that is `soon`, in seconds of
    * the viewer's own clock. Null once nothing is coming, so that nobody goes for a skipped ball.

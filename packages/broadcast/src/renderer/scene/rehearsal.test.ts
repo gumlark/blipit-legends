@@ -19,6 +19,8 @@ let viewport: number[] | null = [8192, 8192];
 let finished = true;
 let drawing: () => void = () => {};
 let building: () => void = () => {};
+/** How many times the graphics card says that it is still at work. */
+let busy = 0;
 const contextLost = vi.fn();
 
 vi.mock("three", async (original) => {
@@ -35,6 +37,11 @@ vi.mock("three", async (original) => {
     initTexture = () => {};
     getContext = () => ({
       MAX_VIEWPORT_DIMS: 1,
+      TIMEOUT_EXPIRED: 1,
+      fenceSync: () => ({}),
+      flush: () => {},
+      clientWaitSync: () => (busy > 0 ? 1 : 2),
+      deleteSync: () => {},
       getParameter: (key: number) => (key === 1 ? viewport : 8192),
     });
     setDrawingBufferSize = (width: number, height: number) => log.push(`size ${width}x${height}`);
@@ -95,7 +102,7 @@ const open = ({
       baseUrl: "/",
       reducedMotion: false,
       signal,
-      onProgress: (fraction) => log.push(`${fraction * 100}%`),
+      onProgress: (fraction) => log.push(`${Math.round(fraction * 100)}%`),
       onContextLost: contextLost,
     },
     { loadCharacterLibrary: null, createBallpark: async () => park },
@@ -108,26 +115,44 @@ beforeEach(() => {
   finished = true;
   drawing = () => {};
   building = () => {};
+  busy = 0;
   contextLost.mockClear();
 });
 
 /** Reported: the picture froze for seconds right after the loading bar went away. */
 it("draws a full-size picture behind the loading bar and leaves nothing of it on screen", async () => {
   await open();
-  expect(log).toEqual(["90%", "build offscreen", "size 800x450", "draw soft", "clear", "100%"]);
+  expect(log).toEqual([
+    ...["15%", "65%", "build offscreen", "80%"],
+    ...["size 800x450", "draw soft", "clear", "95%"],
+  ]);
 });
 
 it("builds for the screen where the picture is drawn straight to it", async () => {
   finished = false;
   await open();
-  expect(log).toEqual(["90%", "build", "size 800x450", "draw", "clear", "100%"]);
+  expect(log).toEqual([
+    ...["15%", "65%", "build", "80%"],
+    ...["size 800x450", "draw", "clear", "95%"],
+  ]);
+});
+
+it("keeps the bar up until the graphics card has finished that picture", async () => {
+  drawing = () => (busy = 1);
+  const opening = open();
+  await vi.waitFor(() => expect(log).toContain("clear"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(log).not.toContain("95%");
+  busy = 0;
+  await opening;
+  expect(log.at(-1)).toBe("95%");
 });
 
 it("releases the park if the phone loses its context while checking resolution limits", async () => {
   viewport = null;
   const canvas = document.createElement("canvas");
   await expect(open({ canvas })).rejects.toBeInstanceOf(GraphicsLost);
-  expect(log).toEqual(["90%", "free park", "free renderer"]);
+  expect(log).toEqual(["15%", "65%", "free park", "free renderer"]);
   canvas.dispatchEvent(new Event("webglcontextlost"));
   expect(contextLost).not.toHaveBeenCalled();
 });

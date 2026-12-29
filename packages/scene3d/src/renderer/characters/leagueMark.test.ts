@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import REST from "../../motion/skeletonRest.json";
 import type { CharacterLibrary, CharacterSpec } from "../types";
 import { loadCharacterLibrary } from ".";
-import { alongArm } from "./assemble";
+import { alongArm } from "./alongArm";
 import { markAt, PLACEMENTS, TEAM_TILES } from "./leagueMark";
 import { RIG_BONES } from "./rig";
 
