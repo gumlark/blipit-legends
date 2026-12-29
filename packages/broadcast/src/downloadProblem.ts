@@ -1,4 +1,5 @@
 import type { FailureReason } from "./analytics/events";
+import { isPageOutdated } from "./offline/pageVersion";
 
 /** Thrown when the browser takes the graphics card away, usually to save memory. */
 export class GraphicsLost extends Error {}
@@ -10,13 +11,16 @@ const NOT_DOWNLOADED =
 /** The same failure as a short code, for the usage reports. */
 export const failureReason = (error: unknown): FailureReason => {
   if (error instanceof GraphicsLost) return "graphics_lost";
-  return error instanceof Error && NOT_DOWNLOADED.test(error.message) ? "download" : "crash";
+  if (!(error instanceof Error && NOT_DOWNLOADED.test(error.message))) return "crash";
+  return isPageOutdated() ? "old_version" : "download";
 };
 
 /** Words for a viewer whose 3D view did not start. */
 export const whyFailed = (error: unknown): string => {
   if (!navigator.onLine)
     return "You're offline and 3D isn't saved on this device yet, so the game is in Classic view. Connect once, then choose 3D.";
+  if (failureReason(error) === "old_version")
+    return "BlipIt has a new version, and 3D needs it. Choose Update now; your game is saved first. If you see no update, reload the page.";
   return error instanceof TypeError
     ? "3D Broadcast could not be downloaded. Check your connection, reload the page, then choose 3D again."
     : "3D Broadcast stopped working, so the game is in Classic view. Choose 3D to try again, or reload the page first if it keeps stopping.";

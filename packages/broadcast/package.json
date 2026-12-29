@@ -34,6 +34,7 @@
     "./offline/cacheNames": "./src/offline/cacheNames.ts",
     "./offline/isPage": "./src/offline/isPage.ts",
     "./offline/offlineCopy": "./src/offline/offlineCopy.ts",
+    "./offline/pageVersion": "./src/offline/pageVersion.ts",
     "./renderer/scene/BroadcastScene": "./src/renderer/scene/BroadcastScene.ts",
     "./renderer/scene/teamLooks": "./src/renderer/scene/teamLooks.ts",
     "./support": "./src/support.ts",
