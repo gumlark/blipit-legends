@@ -91,7 +91,7 @@ export const Bars = styled.div<{ $moving: boolean }>`
 `;
 
 export const Speaker = styled.strong<{ $larger: boolean }>`
-  font-size: ${({ theme, $larger }) => $larger ? theme.fontSizes.display : theme.fontSizes.md};
+  font-size: ${({ theme, $larger }) => ($larger ? theme.fontSizes.display : theme.fontSizes.md)};
 `;
 
 export const Line = styled.p<{ $larger: boolean }>`
@@ -101,10 +101,12 @@ export const Line = styled.p<{ $larger: boolean }>`
   overflow-wrap: anywhere;
   ${focusRing}
   margin: 0;
-  font-size: ${({ theme, $larger }) => $larger ? theme.fontSizes.dialogTitle : theme.fontSizes.display};
+  font-size: ${({ theme, $larger }) =>
+    $larger ? theme.fontSizes.dialogTitle : theme.fontSizes.display};
   line-height: 1.45;
 
   ${mq.desktop} {
-    font-size: ${({ theme, $larger }) => $larger ? theme.fontSizes.h3 : theme.fontSizes.dialogTitle};
+    font-size: ${({ theme, $larger }) =>
+      $larger ? theme.fontSizes.f20 : theme.fontSizes.dialogTitle};
   }
 `;

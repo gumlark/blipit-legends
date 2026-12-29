@@ -6,7 +6,14 @@ import OfflineSection from "../OfflineSection";
 import type { AlertControls, PictureControls, RadioMutes, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings, Watching } from "../settings";
-import { CAMERA_OPTIONS, CAPTION_SIZES, CHANNELS, effectiveVolume, MOTION_OPTIONS, PACING_OPTIONS } from "../settings";
+import {
+  CAMERA_OPTIONS,
+  CAPTION_SIZES,
+  CHANNELS,
+  effectiveVolume,
+  MOTION_OPTIONS,
+  PACING_OPTIONS,
+} from "../settings";
 import { BoothCaption, IconButton, SelectBox } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
 import { Note } from "../VoicePackSection/styles";
@@ -55,6 +62,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   voice,
   hasKeyboard,
 }) => {
+  const motionHint = React.useId();
   const announcements = radioMutes?.announcements;
   const music = radioMutes?.music;
   const silent = !!announcements && !!music;
@@ -65,7 +73,11 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   ) => (
     <Field>
       {label}
-      <SelectBox value={settings[key]} onChange={(e) => onChange({ [key]: e.target.value })}>
+      <SelectBox
+        value={settings[key]}
+        aria-describedby={key === "motion" ? motionHint : undefined}
+        onChange={(e) => onChange({ [key]: e.target.value })}
+      >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -96,7 +108,9 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
         )}
         {toggle("captions", "Captions")}
         {choice("captionSize", "Caption size", CAPTION_SIZES)}
-        <BoothCaption $larger={settings.captionSize === "larger"}>Sample call: Two outs. Runner on second.</BoothCaption>
+        <BoothCaption $larger={settings.captionSize === "larger"}>
+          <strong>Sample call</strong>Two outs. Runner on second.
+        </BoothCaption>
         <VoicePackSection
           voice={{ ...voice, muted: !!announcements || effectiveVolume(settings, "booth") === 0 }}
         />
@@ -105,7 +119,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
         <GroupTitle>Broadcast</GroupTitle>
         {choice("pacing", "Speed", PACING_OPTIONS)}
         {choice("motion", "Motion", MOTION_OPTIONS)}
-        <Note>Reduce keeps cameras steadier and limits animated effects.</Note>
+        <Note id={motionHint}>Choose Reduce for steadier cameras and fewer animated effects.</Note>
         {settings.watching === "tv" && choice("camera", "Camera", CAMERA_OPTIONS)}
         {settings.watching === "tv" && toggle("replays", "Show replays automatically")}
         {hasKeyboard && (

@@ -298,14 +298,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   const speaking = settings.captions && caption && !floating?.failed;
   const callRef = useReadingArea<HTMLParagraphElement>(
-    speaking && (field || !onRadio) ? `${settings.captionSize}:${caption.speaker}:${caption.text}` : null,
+    speaking && (field || !onRadio)
+      ? `${settings.captionSize}:${caption.speaker}:${caption.text}`
+      : null,
   );
   const call = speaking && (
     <Caption
-        ref={callRef}
-        $larger={settings.captionSize === "larger"}
-        data-testid={field ? "classic-caption" : "broadcast-caption"}
-      >
+      ref={callRef}
+      $larger={settings.captionSize === "larger"}
+      data-testid={field ? "classic-caption" : "broadcast-caption"}
+    >
       <strong>{ANNOUNCERS[caption.speaker].first}</strong>
       {caption.text}
     </Caption>
