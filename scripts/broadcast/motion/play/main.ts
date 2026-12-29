@@ -42,7 +42,7 @@ const aimAt = (
 ): void => {
   if ("eye" in shot) {
     camera.position.set(...shot.eye);
-    if (shot.up) camera.up.set(...shot.up);
+    camera.up.set(...(shot.up ?? ([0, 1, 0] as const)));
     camera.lookAt(...shot.target);
     camera.fov = shot.fov;
     camera.updateProjectionMatrix();
@@ -95,6 +95,7 @@ const api = {
     const usual = rig.update.bind(rig);
     rig.update = (...args: never[]) => {
       const [{ script: playing, time }] = args as unknown as [{ script: PlayScript; time: number }];
+      scene.camera.up.set(0, 1, 0);
       if (close) aimAt(scene.camera, playing, time, close);
       else usual(...args);
     };

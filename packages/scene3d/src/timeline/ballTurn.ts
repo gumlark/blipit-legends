@@ -43,8 +43,8 @@ const SEAMS: Record<PitchGrip, { at: number; lies: Vec3; runs: Vec3 }> = {
   sinker: { at: 0, lies: [-0.36, -0.66, 0.66], runs: [0, 0.71, 0.71] },
   // A fastball's, turned a little under the fingertips.
   cutter: { at: 0.125, lies: [0.1, -0.3, 0.95], runs: [0.94, 0.2, -0.05] },
-  // Off to the outside, with the middle finger along the end of the horseshoe.
-  slider: { at: 0.125, lies: [0.15, 0.1, 0.98], runs: [0.94, 0.3, -0.2] },
+  // Nearly a sinker's, with both fingers to the outside of it.
+  slider: { at: 0, lies: [-0.3, -0.68, 0.66], runs: [0, 0.71, 0.71] },
   // A long stretch of seam between the two fingers.
   curveball: { at: 0.125, lies: [0.03, -0.75, 0.66], runs: [0, 0.66, 0.75] },
   // The horseshoe opens round the circle of thumb and first finger.
@@ -68,7 +68,8 @@ const IN_FINGERS = new Map(
     { L: inFingers(SEAMS[grip], true), R: inFingers(SEAMS[grip], false) },
   ]),
 );
-const gripped = (grip: PitchGrip = "fastball", throws: "L" | "R"): Quat =>
+/** How a ball is turned in the hand that holds it for a pitch. */
+export const gripped = (grip: PitchGrip = "fastball", throws: "L" | "R"): Quat =>
   IN_FINGERS.get(grip)![throws];
 
 /** A 95 mph fastball turns about 2,300 times a minute, and slower throws turn less. */

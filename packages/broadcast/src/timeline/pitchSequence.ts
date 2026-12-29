@@ -160,7 +160,9 @@ export const deliver = (
     if (turnedFrom(actor.where(t).yaw, yaw) > 0.12) actor.face(t, yaw, Math.max(0.2, latest - t));
   }
   const recorded = recordedPitchOf(event);
-  const kind = recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
+  // A steal is shown on its own, with the pitch it came on.
+  const kind =
+    event.recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
   const signing = takeSign(draft, { set, armed: assembly.armed, vary, event, pitch: kind });
   pitcher.loop("pitch_set", set);
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });

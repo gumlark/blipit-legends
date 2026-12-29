@@ -62,8 +62,8 @@ GRIPS = {
     },
     # A circle of thumb and first finger against the side, and the other three over the top.
     "changeup": {
-        "over": {"middle": (0.010, (6, 24, 14)), "ring": (-0.009, (6, 24, 14)), "pinky": (-0.028, (15, 30, 18))},
-        "tips": {"index": (-0.18, 0.93, 0.32), "thumb": (-0.55, 0.76, 0.35)},
+        "over": {"middle": (0.010, (6, 24, 14)), "ring": (-0.009, (4, 36, 22)), "pinky": (-0.028, (15, 30, 18))},
+        "tips": {"index": (-0.42, 0.82, 0.38), "thumb": (-0.50, 0.78, 0.38)},
     },
     # Jammed between two fingers spread wide.
     "splitter": {
@@ -252,7 +252,9 @@ def hold_ball(hand, center, held):
 
         # Fingers along its side leave the top to the others.
         tucked = rest[0] > 45
-        limits = ([*(0.6 * easy if tucked else [0, 0, 0]), -0.5, -0.5], [80 * DEGREE, 105 * DEGREE, 62 * DEGREE, 0.5, 0.5])
+        # The ring finger is only over the top with its knuckle bent back a little.
+        least = 0.6 * easy if tucked else [-0.5 if name == "ring" else 0, 0, 0]
+        limits = ([*least, -0.5, -0.5], [80 * DEGREE, 105 * DEGREE, 62 * DEGREE, 0.5, 0.5])
         starts = [bends(b) for b in ((5, 10, 6), (15, 35, 20), (30, 45, 25), (5, 60, 35))]
         out[name] = min((least_squares(miss, [*np.clip(b[:3], limits[0][:3], limits[1][:3]) + 0.01, 0, 0], bounds=limits) for b in starts), key=lambda r: r.cost).x
         beside = hand.bend(name, out[name])[0] if name != "index" else None
@@ -276,9 +278,12 @@ def hold_ball(hand, center, held):
         joints, skin = hand.bend("thumb", x)
         gaps = np.array([gap(s) for s in skin])
         tip = (joints[3] - center) / np.linalg.norm(joints[3] - center)
-        return np.r_[gaps * np.where(gaps < 0, 3000, [0, 100, 900]), (tip - held["tips"]["thumb"]) * (20 if "index" in held["tips"] else 6), min(0, apart(joints, first) - 0.016) * 3000, 1.5 * x[:3], x[3] - 0.2, x[4] - 0.3]
+        return np.r_[gaps * np.where(gaps < 0, 3000, [0, 100, 900]), (tip - held["tips"]["thumb"]) * (20 if "index" in held["tips"] else 6), min(0, apart(joints, first) - near) * 3000, 1.5 * x[:3], x[3] - 0.2, x[4] - 0.3]
 
-    limits = ([-1.2] * 3 + [-0.15, -0.1], [1.2] * 3 + [1.0, 1.3])
+    # To close a circle with the first finger, the thumb reaches further up the side.
+    circle = "index" in held["tips"]
+    reach, near = (-0.6, 0.013) if circle else (-0.15, 0.016)
+    limits = ([-1.2] * 3 + [reach, reach if reach < -0.15 else -0.1], [1.2] * 3 + [1.0, 1.3])
     starts = ([0, 0.3, 0, 0.3, 0.5], [0, -0.3, 0, 0.3, 0.5], [0.3, 0, 0.3, 0.3, 0.5], [-0.3, 0, -0.3, 0.3, 0.5], [0, -0.6, 0, 0.3, 0.5])
     out["thumb"] = min((least_squares(miss_thumb, s, bounds=limits) for s in starts), key=lambda r: r.cost).x
     for name in FINGERS:

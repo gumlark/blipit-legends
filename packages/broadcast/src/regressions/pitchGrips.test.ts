@@ -23,9 +23,10 @@ beforeAll(async () => {
 /** Asked: "Make sure the hand grip is proper for all pitch types." */
 it("holds the ball for the pitch that comes, until it is gone", () => {
   const seen = new Map<string, number>();
+  let steals = 0;
   for (const script of scripts) {
     const { event, ball, actors } = script;
-    if (event.kind !== "pitch" || !event.recorded) continue;
+    if ((event.kind !== "pitch" && event.kind !== "steal") || !event.recorded) continue;
     const kind = event.recorded.flight.kind;
     const pitcher = actors.find(({ role }) => role === "P")!;
     const n = ball.findIndex(
@@ -40,7 +41,9 @@ it("holds the ball for the pitch that comes, until it is gone", () => {
     // It comes out of the glove that way: nothing turns in the open hand.
     expect(ball[n - 1]?.kind === "held" && ball[n - 1], where).toMatchObject({ hand: "glove" });
     seen.set(kind, (seen.get(kind) ?? 0) + 1);
+    if (event.kind === "steal" && kind !== "fastball") steals++;
   }
+  expect(steals, "steals on another pitch than a fastball").toBeGreaterThan(0);
   expect(seen.size, [...seen].join(" ")).toBeGreaterThan(3);
 });
 
