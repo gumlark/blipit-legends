@@ -43,8 +43,8 @@ test("every page ends with the footer, at the bottom of the window when the page
           }),
         { message: path },
       )
-      // On a phone the team editor keeps its buttons below everything that scrolls.
-      .toBeLessThanOrEqual(path === "/teams/new" ? 100 : 40);
+      // On a phone the steps of a team or a league keep their buttons below all that scrolls.
+      .toBeLessThanOrEqual(path.endsWith("s/new") ? 100 : 40);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       path,
