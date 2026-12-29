@@ -196,6 +196,81 @@ describe("alternate takes", () => {
     voice.dispose();
   });
 
+  it("varies a once-per-game Jim reply across games but starts a fresh session on the original", async () => {
+    const text = "Is there.";
+    alternates = { color: { [keyOf(text)]: ["reply2", "reply3"] } };
+    const library = await open();
+    const { played, output } = speaker();
+    const original = library.find("color", text) ?? [];
+    expect(original).toHaveLength(1);
+    for (const pack of [library, library, await open(), library, library]) {
+      const game = forOneGame(pack);
+      const voice = createRecordedVoice(game, output, { keep: false });
+      const reply = { ...said(text, game.find("color", text)), speaker: "color" as const };
+      const before = fetched.length;
+      await voice.prepare(reply);
+      expect(fetched.slice(before)).toEqual(original);
+      expect(await voice.speak(reply, never())).toBe(true);
+      expect(reply).toMatchObject({ text, clips: original });
+      voice.dispose();
+    }
+    expect(played.mock.calls.flat()).toEqual([
+      ...original,
+      mp3("reply2"),
+      ...original,
+      mp3("reply3"),
+      ...original,
+    ]);
+  });
+
+  it("ignores a late finish from an older booth and a cancelled multi-clip line", async () => {
+    const library = await open();
+    const { played, output } = speaker();
+    const booth = () => createRecordedVoice(forOneGame(library), output, { keep: false });
+    const first = booth();
+    const line = foul(library);
+    first.setPaused(true);
+    const late = first.speak(line, never());
+    const current = booth();
+    expect(await current.speak(line, never())).toBe(true);
+    expect(await current.speak(line, never())).toBe(true);
+    first.setPaused(false);
+    expect(await late).toBe(true);
+    first.dispose();
+    current.dispose();
+
+    const cancelled = booth();
+    const stop = new AbortController();
+    played.mockImplementation((url: string) => {
+      if (url === mp3("w7")) stop.abort();
+    });
+    const words = "Foul ball. One out.";
+    expect(
+      await cancelled.speak(said(words, library.find("play_by_play", words)), stop.signal),
+    ).toBe(false);
+    cancelled.dispose();
+    const next = booth();
+    expect(await next.speak(line, never())).toBe(true);
+    expect(played.mock.calls.flat()).toEqual(
+      ["w3", "walt2", "w3", "walt3", "w7", "walt3"].map(mp3),
+    );
+    next.dispose();
+  });
+
+  it("plays the cached Jim original across games when offline without his alternate", async () => {
+    saved.set(absolute(mp3("jim")), new Response());
+    online = false;
+    const library = await open();
+    const { played, output } = speaker();
+    for (let i = 0; i < 2; i++) {
+      const voice = createRecordedVoice(forOneGame(library), output, { keep: false });
+      expect(await voice.speak(foul(library, "color"), never())).toBe(true);
+      voice.dispose();
+    }
+    expect(played.mock.calls.flat()).toEqual([mp3("jim"), mp3("jim")]);
+    expect(fetched).not.toContain(mp3("jim2"));
+  });
+
   it("keeps startup independent, prioritizes the starter and active roster, then completes every take", async () => {
     vi.useFakeTimers();
     const library = await open();
