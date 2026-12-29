@@ -145,18 +145,31 @@ const staysIn = (track: ActorTrack, meets: number): ActorTrack => {
       { t0: done, t1: ready, motion: "bat_recover", offset: 0, params },
       { t0: ready, t1: 1e6, motion: "bat_rest", offset: 0, params },
     ],
-    equipment: { ...track.equipment, batUntil: undefined },
+    // The bat stays in the hands. In a game it is dropped on the way to first.
+    equipment: { ...track.equipment, batUntil: Infinity },
   };
 };
 
 /** Seconds after the bat met the ball in which a sound is still that of the bat. */
 const CRACK = 0.15;
 
+/** A foul lies where it stops. In a game somebody throws the catcher a ball then. */
+const untilPickedUp = (script: PlayScript): BallSegment[] => {
+  const { ball, thrownAt } = script;
+  const next = ball.findIndex(({ kind, t0 }) => kind === "held" && t0 > thrownAt!);
+  const last = ball[next - 1];
+  if (!last || last.kind === "held") return ball;
+  const at = last.kind === "dead" ? last.at : last.to;
+  const lies: BallSegment = { t0: last.t1, t1: script.duration + 60, kind: "dead", at };
+  return [...ball.slice(0, next), lies];
+};
+
 /** The ball as if there were nobody in the field: it lands, hops and rolls until it lies still. */
 const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
   const { path, launch } = event.recorded!;
   // One that leaves the park comes down where the script has it, in the seats.
-  if (event.outcome !== "in_play" || !path || event.result === "homerun") return script.ball;
+  if (event.result === "homerun") return script.ball;
+  if (event.outcome !== "in_play" || !path) return untilPickedUp(script);
   const first = script.ball.findIndex(
     ({ kind, t0 }) => kind === "flight" && t0 >= script.thrownAt! - 0.001,
   );

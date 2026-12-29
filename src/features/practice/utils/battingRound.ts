@@ -152,7 +152,8 @@ export class BattingRound {
     const { hitAt, landing } = this;
     if (this.leavesAt !== null) return this.time > this.leavesAt;
     if (hitAt === null) return this.time > this.live.plate + LINGERS.missed;
-    return this.time > (landing ? landing.t + LINGERS.landed : hitAt + LINGERS.foul);
+    if (landing) return this.time > landing.t + LINGERS.landed;
+    return this.time > Math.max(hitAt + LINGERS.foul, this.clearAt + READS);
   }
 
   /** On to the next pitch, for somebody who has seen enough of this one. */

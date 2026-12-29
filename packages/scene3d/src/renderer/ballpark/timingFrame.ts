@@ -36,6 +36,8 @@ const createLines = (unit: BoxGeometry, color: string, order: number) => {
     Array.from({ length: 6 }, () => {
       const bar = new Mesh(unit, material);
       bar.renderOrder = order + i;
+      bar.visible = false;
+      bar.scale.setScalar(0);
       group.add(bar);
       return bar;
     }),
@@ -48,6 +50,7 @@ const createLines = (unit: BoxGeometry, color: string, order: number) => {
         six.forEach((bar, n) => {
           const [x, y, width, height] = lines[n] ?? [0, 0, 0, 0];
           bar.visible = width + height > 0;
+          if (!bar.visible) return void bar.scale.setScalar(0);
           bar.position.set(x, y, z);
           bar.scale.set(width + line, height + line, 0.002);
         });

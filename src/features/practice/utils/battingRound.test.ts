@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import { practiceGame } from "@feat/gameplay/engineAdapter/practice";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -179,11 +180,51 @@ describe("batting practice", () => {
       const batter = round.picture.script.actors.find(({ role }) => role === "batter")!;
       const [now, later] = [round.time, round.time + 8].map((t) => sampleRoot(batter, t).at);
       expect(Math.hypot(later![0] - now![0], later![1] - now![1])).toBeLessThan(0.6);
-      expect(batter.equipment.batUntil).toBeUndefined();
+      for (let t = round.time; t < round.time + 20; t += 0.25)
+        expect(sampleActor(batter, t).hasBat).toBe(true);
       run(round, () => round.isOver);
       round.next();
     }
   });
+
+  it("shows what came of every ball that was touched, fouls too, with time to read it", () => {
+    const shown: [number, Outcome][] = [];
+    let round: BattingRound | null = null;
+    round = new BattingRound({
+      game: () => game,
+      choose: () => ({ kind: game.kinds[0]!, target: { x: 0, y: 0 } }),
+      slower: () => 3.5,
+      forgiving: () => ({ timing: 1, read: 1 }),
+      onSettled: () => {},
+      onShown: (outcome) => shown.push([round!.time, outcome]),
+    });
+    let fouls = 0;
+    for (let i = 0; i < 40; i++) {
+      swingAt(round, ((i % 9) - 4) * 0.02);
+      run(round, () => round!.isOver);
+      const hit = round.hitAt;
+      expect(shown).toHaveLength(hit === null ? 0 : 1);
+      if (hit !== null) {
+        const { script, event } = {
+          ...round.picture,
+          event: round.picture.script.event as PitchEvent,
+        };
+        expect(round.time - shown[0]![0]).toBeGreaterThan(0.75);
+        if (event.outcome === "foul") {
+          fouls += 1;
+          // Nobody is there to pick it up.
+          expect(script.ball.some(({ kind, t0 }) => kind === "held" && t0 > hit)).toBe(false);
+        }
+        for (let t = hit + 0.02; t < round.time; t += FRAME) {
+          const [was, is] = [sampleBall(script, t - FRAME)!, sampleBall(script, t)!];
+          expect(Math.hypot(...is.map((v, j) => v - was[j]!))).toBeLessThan(1.6);
+        }
+      }
+      shown.length = 0;
+      round.next();
+    }
+    expect(fouls).toBeGreaterThan(2);
+  }, 60_000);
 
   it("goes on to the next pitch at a tap once the hit was seen", () => {
     const { round, outcomes } = newRound();

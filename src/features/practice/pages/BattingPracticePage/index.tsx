@@ -21,7 +21,7 @@ import PlayerPicker from "../../components/PlayerPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
 import { battersOf, type Hitter, hitterFrom } from "../../utils/picks";
-import { Pair, PlayPage, Waiting } from "./styles";
+import { InReach, Pair, PlayPage, Waiting } from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
@@ -88,10 +88,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
       <PageTitle>
         <Icon name="ball" /> Batting practice
       </PageTitle>
-      <p>
-        Choose your team and who bats. The team&apos;s own pitchers take turns throwing. The pitches
-        start slow and get faster with every level. Nothing here counts in anybody&apos;s stats.
-      </p>
+      <p>Your team&apos;s own pitchers throw. Nothing here counts in anybody&apos;s stats.</p>
       {failed && teams.length === 0 && <CouldNotRead what="Your teams" />}
       {!failed && !loading && !hitter && (
         <EmptyState
@@ -123,14 +120,16 @@ const BattingPracticePage: React.FunctionComponent = () => {
               <Icon name="warning" /> Practice needs the 3D picture. {problem}
             </TeamValidationError>
           )}
-          <PlayBallButton
-            type="button"
-            disabled={problem !== null}
-            onClick={() => setPlaying(hitter)}
-            data-testid="start-practice"
-          >
-            Start batting
-          </PlayBallButton>
+          <InReach>
+            <PlayBallButton
+              type="button"
+              disabled={problem !== null}
+              onClick={() => setPlaying(hitter)}
+              data-testid="start-practice"
+            >
+              Start batting
+            </PlayBallButton>
+          </InReach>
           <ComingSoon />
         </>
       )}

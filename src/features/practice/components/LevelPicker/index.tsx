@@ -5,6 +5,7 @@ import { FieldLabel, Select } from "@feat/exhibition/styles";
 import type { BattingSettings } from "../../hooks/usePracticeSettings";
 import { LEVELS, speedOf } from "../../utils/ladder";
 import { SPEED_WORDS } from "../../utils/words";
+import { Field } from "../fields";
 
 interface Props {
   settings: BattingSettings;
@@ -16,29 +17,33 @@ const LevelPicker: React.FunctionComponent<Props> = ({ settings: { level, climbs
   const id = React.useId();
   return (
     <>
-      <FieldLabel htmlFor={`${id}-level`}>Level</FieldLabel>
-      <Select
-        id={`${id}-level`}
-        data-testid="practice-level"
-        value={level}
-        onChange={({ target }) => update({ level: Number(target.value) })}
-      >
-        {Array.from({ length: LEVELS }, (_, each) => (
-          <option key={each} value={each}>
-            {each + 1} of {LEVELS}, {SPEED_WORDS[speedOf(each)].toLowerCase()}
-          </option>
-        ))}
-      </Select>
-      <FieldLabel htmlFor={`${id}-climbs`}>When you hit well</FieldLabel>
-      <Select
-        id={`${id}-climbs`}
-        data-testid="practice-climbs"
-        value={climbs ? "climb" : "stay"}
-        onChange={({ target }) => update({ climbs: target.value === "climb" })}
-      >
-        <option value="climb">Go up a level</option>
-        <option value="stay">Stay at this level</option>
-      </Select>
+      <Field>
+        <FieldLabel htmlFor={`${id}-level`}>Level</FieldLabel>
+        <Select
+          id={`${id}-level`}
+          data-testid="practice-level"
+          value={level}
+          onChange={({ target }) => update({ level: Number(target.value) })}
+        >
+          {Array.from({ length: LEVELS }, (_, each) => (
+            <option key={each} value={each}>
+              {each + 1} of {LEVELS}, {SPEED_WORDS[speedOf(each)].toLowerCase()}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-climbs`}>When you hit well</FieldLabel>
+        <Select
+          id={`${id}-climbs`}
+          data-testid="practice-climbs"
+          value={climbs ? "climb" : "stay"}
+          onChange={({ target }) => update({ climbs: target.value === "climb" })}
+        >
+          <option value="climb">Go up a level</option>
+          <option value="stay">Stay at this level</option>
+        </Select>
+      </Field>
     </>
   );
 };

@@ -103,9 +103,12 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const speed = speedOf(settings.level);
   const report = usePracticeReport("batting", speed);
 
+  const missed = React.useRef(0);
   React.useEffect(() => {
     swings.current = [];
-  }, [settings.level]);
+    missed.current = 0;
+    setOffer((was) => (was === "now" ? "later" : was));
+  }, [settings.level, settings.climbs]);
   const swung = (settled: Outcome) => {
     const { level, climbs } = settings;
     swings.current.push(isSolid(settled.event));
@@ -114,7 +117,6 @@ const BattingStage: React.FunctionComponent<Props> = ({
       update({ level: level + 1 });
     }
   };
-  const missed = React.useRef(0);
   const onSettled = (settled: Outcome) => {
     const { touched, off } = settled;
     setOutcome(settled);
@@ -123,7 +125,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
     if (off === null) return;
     setTally((before) => withSwing(before, settled));
     missed.current = touched ? 0 : missed.current + 1;
-    if (touched) return;
+    if (touched) {
+      if (offer === "now") setOffer("later");
+      return;
+    }
     swung(settled);
     if (missed.current >= TOO_HARD && settings.level > 0 && offer === "later") setOffer("now");
   };
@@ -237,6 +242,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { code, type, repeat, timeStamp, target } = event;
+      // Wherever it is let go, a key is no longer held.
+      if (type === "keyup") {
+        if (/^Arrow(Up|Down)$/.test(code)) held.current = null;
+        return;
+      }
       // The header and the footer are used as anywhere else.
       const isElsewhere = target instanceof Element && target.closest("header, footer") !== null;
       if (isElsewhere) return;
@@ -244,28 +254,38 @@ const BattingStage: React.FunctionComponent<Props> = ({
       if (keys.current.paused && code !== "KeyP") return;
       if (/^(Space|Arrow(Up|Down)|KeyP)$/.test(code)) setHasKeys(true);
       if (code === "ArrowUp" || code === "ArrowDown") {
-        held.current = type === "keyup" ? null : code === "ArrowUp" ? "lift" : "low";
+        held.current = code === "ArrowUp" ? "lift" : "low";
         event.preventDefault();
-      } else if (type === "keyup" || repeat) return;
+      } else if (repeat) return;
       else if (code === "Space" && !keys.current.paused) {
+        // Reached with Tab, a button is pressed with Space as anywhere.
+        const isOnButton = target instanceof HTMLButtonElement && target.matches(":focus-visible");
+        if (isOnButton) return;
         // Also after a click on a choice, which Enter still presses.
         event.preventDefault();
         keys.current.swing(timeStamp, "keyboard");
       } else if (code === "KeyP") keys.current.setPaused((was) => !was);
     };
     const onVisibility = () => document.hidden && keys.current.setPaused(true);
+    const onBlur = () => (held.current = null);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
+    window.addEventListener("blur", onBlur);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
   const onPointerDown = (event: React.PointerEvent) => {
     if (event.button !== 0 || (event.target as Element).closest("[data-tool]")) return;
+    // One finger swings. Another one doesn't take over its flick.
+    if (finger.current) return;
+    // A flick may end outside the picture.
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     finger.current = { id: event.pointerId, y: event.clientY };
     if (settings.swipe) swipe.current?.start(event.clientX, event.clientY);
     swing(event.timeStamp, event.pointerType === "mouse" ? "mouse" : "touch");

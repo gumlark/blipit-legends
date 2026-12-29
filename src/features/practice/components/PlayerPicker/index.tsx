@@ -8,6 +8,8 @@ import { teamColorsOf } from "@shared/utils/teamColors";
 
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
+import { Field } from "../fields";
+
 interface Props {
   teams: readonly TeamWithRoster[];
   team: TeamWithRoster;
@@ -25,33 +27,37 @@ const PlayerPicker: React.FunctionComponent<Props> = (props) => {
   const id = React.useId();
   return (
     <Club $stripe={teamColorsOf(team).primary}>
-      <FieldLabel htmlFor={`${id}-team`}>Team</FieldLabel>
       <TeamLogo team={team} size={64} />
-      <Select
-        id={`${id}-team`}
-        data-testid="practice-team"
-        value={team.id}
-        onChange={(event) => onTeam(event.target.value)}
-      >
-        {teams.map((each) => (
-          <option key={each.id} value={each.id}>
-            {customTeamToDisplayName(each)}
-          </option>
-        ))}
-      </Select>
-      <FieldLabel htmlFor={`${id}-player`}>Batter</FieldLabel>
-      <Select
-        id={`${id}-player`}
-        data-testid="practice-batter"
-        value={playerId}
-        onChange={(event) => onPlayer(event.target.value)}
-      >
-        {players.map(({ id: each, name, position, handedness }) => (
-          <option key={each} value={each}>
-            {name}, {position}, bats {SIDES[handedness]}
-          </option>
-        ))}
-      </Select>
+      <Field>
+        <FieldLabel htmlFor={`${id}-team`}>Team</FieldLabel>
+        <Select
+          id={`${id}-team`}
+          data-testid="practice-team"
+          value={team.id}
+          onChange={(event) => onTeam(event.target.value)}
+        >
+          {teams.map((each) => (
+            <option key={each.id} value={each.id}>
+              {customTeamToDisplayName(each)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-player`}>Batter</FieldLabel>
+        <Select
+          id={`${id}-player`}
+          data-testid="practice-batter"
+          value={playerId}
+          onChange={(event) => onPlayer(event.target.value)}
+        >
+          {players.map(({ id: each, name, position, handedness }) => (
+            <option key={each} value={each}>
+              {name}, {position}, bats {SIDES[handedness]}
+            </option>
+          ))}
+        </Select>
+      </Field>
     </Club>
   );
 };

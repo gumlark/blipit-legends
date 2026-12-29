@@ -13,6 +13,9 @@ export interface Landing {
 
 const FEET = 3.28084;
 
+/** Metres that a ball lying on the ground is off it, with some to spare. */
+const LIES = 0.15;
+
 const endOf = (segment: BallSegment): Vec3 | null =>
   segment.kind === "flight" || segment.kind === "roll" ? segment.to : null;
 const away = ([x, , z]: Vec3): number => Math.hypot(x, z);
@@ -25,13 +28,13 @@ export const landingOf = ({ ball }: PlayScript, hitAt: number): Landing | null =
     if (!at) return null;
     const next = flown[i + 1];
     const goesOn = next?.kind === "flight" && next.continuation === true;
-    if (!goesOn) return { t: segment.t1, at, feet: Math.round(away(at) * FEET) };
+    // Off a wall it goes on through the air.
+    const isUp = next?.kind === "flight" && at[1] - groundHeight(at[0], at[2]) > LIES;
+    if (!goesOn && !isUp) return { t: segment.t1, at, feet: Math.round(away(at) * FEET) };
   }
   return null;
 };
 
-/** Metres that a ball lying on the ground is off it, with some to spare. */
-const LIES = 0.15;
 /** The spot on the grass or the dirt for a cone. Null for a ball that came down in the seats. */
 export const coneSpot = ({ at: [x, y, z] }: Landing): Vec3 | null => {
   const ground = groundHeight(x, z);

@@ -12,6 +12,20 @@ export const Pair = styled.div`
   }
 `;
 
+/** The button stays at the bottom of the screen for as long as its own place is below that. */
+export const InReach = styled.div`
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: ${({ theme }) => theme.spacing.sm}
+    calc(${({ theme }) => theme.spacing.sm} + ${({ theme }) => theme.sizes.bottomRoom});
+  background: ${({ theme }) => theme.colors.bgVoid};
+
+  button {
+    margin: 0;
+  }
+`;
+
 /** Room under the picture, so that the footer shows and a finger has something to scroll by. */
 const PEEK = "44px";
 
