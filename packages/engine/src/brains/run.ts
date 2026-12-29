@@ -126,5 +126,8 @@ export const runnerBrain = (
   // Past halfway the way back is the longer one.
   const least = now !== "advance" ? need : halfway ? Math.min(need - 0.4, 0) : need - 0.15;
   if (!blocked && spare > least) return go();
+  // Hold your ground while a grounder is still on its way to someone. Heading back to the bag
+  // costs a runner two seconds when it goes through.
+  if (batted && !view.caught && me.touched === me.from && now !== "advance" && !halfway) return STAY;
   return BACK;
 };
