@@ -178,6 +178,17 @@ it("tells the big screen how far the commercial has been read, line by line", as
   }
 });
 
+it.each([
+  ["from the first sight of the park", { introduced: false }, true],
+  ["no longer once the teams were introduced", { introduced: true }, false],
+  ["not in a game that is under way", { introduced: false, inning: 2 }, false],
+])("welcomes people on the big screen %s", async (_, { introduced, ...change }, opening) => {
+  const game = { ...context, gameInstanceId: "game-1", ...change };
+  localStorage.setItem("broadcastIntroduced", JSON.stringify(introduced ? ["game-1"] : []));
+  await act(async () => render(stage(game)));
+  expect(setScoreboard.mock.lastCall![0]).toMatchObject({ opening });
+});
+
 it.each(["day", "sunset", "night"] as const)(
   "shows and reports a game played at %s, whatever the settings say",
   async (timeOfDay) => {
