@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T15:42:00.000Z"
+last_updated: "2026-12-29T15:47:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1471,6 +1471,21 @@ development_status:
     status: review
     priority: P1
     description: "Story 22.25: In PR 672, the eighth batch, ready. Its first real run on GitHub is still to come"
+
+  22-26-rename-master-to-main:
+    status: in-progress
+    priority: P2
+    description: "Story 22.26: Asked for by the owner on 2026-12-29. Code on claude/main-or-master-1229 at 348b8692e, reviewed. The rename waits for the next release and the owner's go"
+
+  22-27-see-when-3d-fails-and-where-people-leave:
+    status: review
+    priority: P2
+    description: "Story 22.27: In PR 672, the eighth batch. Left: exact reasons for failed downloads, and a look at real reports after the release"
+
+  22-28-keep-reports-made-offline-and-send-them-later:
+    status: backlog
+    priority: P2
+    description: "Story 22.28: After the next release and 22.27"
 
   epic-22-retrospective:
     status: optional

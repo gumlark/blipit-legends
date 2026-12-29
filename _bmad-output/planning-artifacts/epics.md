@@ -2173,6 +2173,31 @@ Asked for by the owner on 2026-12-29. The first case is 3.4.1 (PR 665): two fixe
 - **Order:** Before 3.4.1 goes live. **Owner:** Run releases, analytics and search.
 - **Depends on:** 22.16, 22.17
 
+### Story 22.26: Rename master to main
+
+Asked for by the owner on 2026-12-29. Prepared next to the release, and done only when that release is live and the owner has said go.
+
+- **First:** The workflows, staging and the release scripts work with either name (`claude/main-or-master-1229`), merged after the release and before the rename.
+- **Done when:** The branch is called `main` on GitHub and on staging. Its required checks and its protection hold at every moment, open pull requests point at it, and one normal pull request has gone through checks, merge and staging. blipit.net showed the same version throughout. Every thread and every copy on a computer follows the new name, and the documents say `main`. The way back is written down before the first step.
+- **Later:** The old name leaves the workflows and scripts once every open branch is up to date.
+- **Depends on:** 22.25. **Owner:** Run releases, analytics and search
+
+### Story 22.27: See when 3D fails and where people leave
+
+A phone that closes the page never throws an error, so those visits vanished without a word.
+
+- **Done when:** Every visit reports how and on which page it ended. A visit that leaves while 3D loads says how far it got, and a page that the device closed is reported the next time a game opens. Leaving isn't counted as a failed download, and a failed download says why: a missing file, no connection or no space. One chart page shows 3D starts, load times, failures and leaving, by kind of device. Checked with real reports from a phone after the release. Only fixed codes and numbers are sent, listed in `docs/analytics.md`, and the privacy choices hold for all of them.
+- **Depends on:** 15.14, for the reports about 3D
+- **Owner:** Run releases, analytics and search, with Make the 3D picture look real for the reasons of a failure
+
+### Story 22.28: Keep reports made offline and send them later
+
+The game works without a connection, but what happens then is never counted.
+
+- **Done when:** Reports made without a connection wait on the device and go out once it is back, each once and with the time it happened. Few are kept, for a few days, and the oldest go first. Reports never crowd out a save: when the device is full, they are dropped. Someone who chooses not to be counted, or whose browser asks for it, has nothing kept, and changing that choice empties what waits. Our own visits stay out. The privacy text says that reports can wait on the device. Tested with a game played offline, a closed tab, two tabs and a full device.
+- **Depends on:** 22.27
+- **Owner:** Run releases, analytics and search
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
