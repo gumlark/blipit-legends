@@ -283,6 +283,28 @@ describe("hair", () => {
     },
   );
 
+  it("lies on the shirt in the same way wherever its wearer stands", () => {
+    const rig = new CharacterRig();
+    const person = new Group().add(rig.root);
+    const back = new Shirt(shirtOf({}), rig.skeleton);
+    const still = new Vector3();
+    const [near, far] = [0, 100].map((x) => {
+      person.position.x = x;
+      person.updateMatrixWorld(true);
+      back.pose();
+      return [-0.08, -0.04, 0, 0.04, 0.08].flatMap((aside) =>
+        [1.42, 1.46, 1.5].map((up) => {
+          const start = person.localToWorld(new Vector3(aside, up, -0.09));
+          const place = start.clone();
+          back.push(place, 0.01, still);
+          return place.sub(start);
+        }),
+      );
+    });
+    expect(near.filter((moved) => moved.length() > 0.001).length).toBeGreaterThan(5);
+    near.forEach((moved, i) => expect(far[i].distanceTo(moved)).toBeLessThan(0.0001));
+  });
+
   it("comes out from under a helmet, not through it", () => {
     const parts = assets.levels.get("near")!;
     const lining = liningOf(parts, [{ part: "catcher_helmet" }], {})!;
