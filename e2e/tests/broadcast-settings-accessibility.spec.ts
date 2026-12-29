@@ -118,6 +118,23 @@ for (const [screen, width, height] of [
     await expect(behind).toHaveAttribute("aria-pressed", "false");
     await page.keyboard.press("Enter");
     await expect(choices.getByRole("button", { pressed: true })).toHaveText(chosen);
+
+    // A seat and a player stand in the same menu, under the same three ways, which stay put.
+    const ways = page.getByRole("group", { name: "Watch from" });
+    const menu = page.getByRole("region", { name: "Camera", exact: true });
+    await page.getByRole("button", { name: "Close camera" }).focus();
+    const before = [await menu.boundingBox(), await ways.boundingBox()];
+    for (const name of ["A seat", "A player"]) {
+      const way = ways.getByRole("button", { name });
+      await way.press("Enter");
+      await expect(way).toHaveAttribute("aria-pressed", "true");
+      await expect(way).toBeFocused();
+      expect([await menu.boundingBox(), await ways.boundingBox()], name).toEqual(before);
+      expect(await wcagProblems(page, "Camera"), name).toEqual([]);
+      await page.getByRole("button", { name: "Close camera" }).focus();
+      expect(await walk(page, "Camera"), name).toEqual([]);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    }
     await page.keyboard.press("Escape");
     await expect(camera).toBeFocused();
   });

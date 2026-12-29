@@ -18,7 +18,8 @@ import {
   SkipLabel,
 } from "./styles";
 
-export type PanelName = SharedPanel | "camera";
+/** The seats and the people stand in the camera panel. */
+export type PanelName = Exclude<SharedPanel, "seat" | "eyes"> | "camera";
 
 type Props = {
   field?: boolean;
@@ -111,6 +112,9 @@ const TransportBar: React.FunctionComponent<Props> = ({
       <SharedTransport<BroadcastSettings["pacing"], BroadcastSettings["camera"]>
         {...props}
         openPanel={openPanel === "camera" ? null : openPanel}
+        onTogglePanel={(panel) =>
+          props.onTogglePanel(panel === "seat" || panel === "eyes" ? "camera" : panel)
+        }
         playback={audioOnly ? { ...props.playback, onReplay: null } : props.playback}
         // The same buttons on every screen: the library's seat layout keeps Replay
         // in place and leaves out its own list of cameras.

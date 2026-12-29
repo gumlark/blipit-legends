@@ -6,10 +6,19 @@ export const Hint = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
 
+/** The map beside what it sets, so that both fit under the picture on a phone. */
+export const Plan = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
+  margin-top: ${({ theme }) => theme.spacing.sm};
+`;
+
 export const Map = styled.svg`
   display: block;
   width: 100%;
-  max-height: 300px;
+  max-height: 200px;
   touch-action: pan-y;
 `;
 
@@ -50,9 +59,6 @@ export const Sections = styled.div`
 
 export const Slider = styled.div`
   display: grid;
-  grid-template-columns: 5em minmax(0, 1fr);
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
   font-size: ${({ theme }) => theme.fontSizes.md};
 
   input {

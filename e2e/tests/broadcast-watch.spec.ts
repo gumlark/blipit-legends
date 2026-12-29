@@ -582,7 +582,7 @@ test(
     await expect(people).toHaveValue("ump_plate");
     await people.selectOption({ index: 14 });
     await expect(picker).toContainText("You stay with this player");
-    await press(page, "Close whose eyes");
+    await press(page, "Close camera");
     await expect(picture(page)).toHaveAttribute("aria-label", /somebody's eyes/);
 
     await press(page, "Camera");
@@ -638,7 +638,7 @@ for (const [screen, [width, height]] of Object.entries(SCREENS))
         "aria-pressed",
         "true",
       );
-      await press(page, "Close seat map");
+      await press(page, "Close camera");
       await press(page, "Big screen");
       await expect(page.getByRole("button", { name: "Big screen" })).toHaveAttribute(
         "aria-pressed",

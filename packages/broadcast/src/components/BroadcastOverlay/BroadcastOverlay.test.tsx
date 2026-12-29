@@ -1077,10 +1077,22 @@ describe("extras", () => {
     expect(screen.getByTestId("broadcast-cameras")).toBeInTheDocument();
   });
 
-  it("leads from the park to another seat", () => {
-    setup({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "seat" } });
-    watchFrom("Choose another seat");
-    expect(screen.getByRole("region", { name: "Seat map" })).toBeVisible();
+  it.each([
+    ["tv", "TV cameras", null],
+    ["seat", "A seat", "seat-picker"],
+    ["eyes", "A player", "eyes-picker"],
+  ] as const)("keeps the same three ways on top for %s", (watching, name, picker) => {
+    setup({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, watching } });
+    press("Camera");
+    const ways = within(screen.getByRole("group", { name: "Watch from" }));
+    expect(ways.getAllByRole("button").map((way) => way.textContent)).toEqual([
+      "TV cameras",
+      "A seat",
+      "A player",
+    ]);
+    expect(ways.getByRole("button", { pressed: true })).toHaveTextContent(name);
+    for (const one of ["seat-picker", "eyes-picker"])
+      expect(screen.queryAllByTestId(one)).toHaveLength(one === picker ? 1 : 0);
   });
 
   it("has no camera button on the radio or without a picture", () => {
@@ -1093,19 +1105,26 @@ describe("extras", () => {
     expect(screen.queryByRole("button", { name: "Camera" })).toBeNull();
   });
 
-  it("goes on to the seats when a seat is chosen", () => {
-    setup();
-    watchFrom("A seat");
-    expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close seat map" })).toHaveFocus();
-  });
-
-  it("goes on to the people when a player or umpire is chosen", () => {
-    setup();
-    watchFrom("A player");
-    expect(screen.getByTestId("eyes-picker")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close whose eyes" })).toHaveFocus();
-  });
+  it.each([
+    ["A seat", "seat", "seat-picker"],
+    ["A player", "eyes", "eyes-picker"],
+  ] as const)(
+    "stays in the camera menu, with the focus, on the way to %s",
+    (name, watching, picker) => {
+      const { props, update } = setup();
+      press("Camera");
+      const way = screen.getByRole("button", { name });
+      way.focus();
+      fireEvent.click(way);
+      const chosen = vi.mocked(props.onSettingsChange).mock.lastCall![0];
+      expect(chosen).toMatchObject({ watching });
+      update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, ...chosen } });
+      expect(
+        within(screen.getByRole("region", { name: "Camera" })).getByTestId(picker),
+      ).toBeVisible();
+      expect(screen.getByRole("button", { name, pressed: true })).toHaveFocus();
+    },
+  );
 
   it("leaves a waiting decision answerable while the list is open", () => {
     const pendingDecision: DecisionType = { kind: "bunt" };
@@ -1130,13 +1149,14 @@ describe("through somebody's eyes", () => {
 
   it("leads whoever tries to look around to a seat, with the seat map open", () => {
     const view = eyes();
-    const { props } = setup({}, { settings, eyes: view });
+    const { props, update } = setup({}, { settings, eyes: view });
     act(() => view.onAttempt.mock.lastCall![0]());
     expect(screen.getByTestId("eyes-locked")).toHaveTextContent("take a seat");
     press("Take a seat");
     expect(props.onSettingsChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ watching: "seat" }),
     );
+    update({}, { settings: { ...settings, watching: "seat" }, eyes: null });
     expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
   });
 

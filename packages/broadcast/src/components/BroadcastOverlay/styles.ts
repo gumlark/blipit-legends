@@ -226,8 +226,11 @@ export const SideSlot = styled.div`
  * On small stages a new decision takes the whole slot, and the panel returns afterwards. Opening
  * the panel while the decision waits puts it in front instead.
  */
-export const Panel = styled(PanelFrame)<{ $yields: boolean; $low: boolean }>`
+export const Panel = styled(PanelFrame)<{ $yields: boolean; $low: boolean; $steady: boolean }>`
   pointer-events: auto;
+
+  /* The panel stands on its lower edge. At one height, its tabs stay under the finger. */
+  ${({ $steady }) => $steady && "height: 24rem;"}
 
   /* Whoever picks a seat needs to see the view from it above the panel. */
   ${cq.narrow} {
