@@ -39,6 +39,7 @@ export const useLastingScene = ({
   // Set once nothing more happens by itself.
   const [asks, setAsks] = React.useState(false);
   const { phase } = status;
+  // Two failures in a row can come without any loading in between, so each status counts.
   React.useEffect(() => {
     if (phase === "ready") wasReady.current = true;
     if (phase !== "failed") {
@@ -59,7 +60,7 @@ export const useLastingScene = ({
     }
     document.addEventListener("visibilitychange", startAgain, { once: true });
     return () => document.removeEventListener("visibilitychange", startAgain);
-  }, [phase, tryAgain]);
+  }, [status, phase, tryAgain]);
 
   // A failure that mends itself is only more loading.
   const shown: SceneStatus = phase === "failed" && !asks ? STARTING : status;
