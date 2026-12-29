@@ -4,10 +4,47 @@ import type { Vec3 } from "../field/geometry";
 import { solePoint } from "./reach";
 import { batSweetSpot, getMotionInfo } from "./sample";
 import { BAT, GRIP, handPoint } from "./skeleton";
-import { distance, type Moment, momentOf } from "./testProbe";
+import { angleBetween, distance, footDrift, type Moment, momentOf, play } from "./testProbe";
 import { addScaled } from "./vec";
 
 const contact = getMotionInfo("bat_bunt").markers.contact!;
+
+// The whole-roster mechanics suite exercises the un-aimed clip. A low pitch
+// changes both knees and both wrists throughout the reach, even between keys.
+it.each(["R", "L"] as const)("keeps the %s low reach and recovery continuous", (side) => {
+  const params = { side, style: 0.5 };
+  const target: Vec3 = [side === "R" ? 0.24 : -0.24, 0.58, 0.95];
+  for (const moments of [
+    play("bat_bunt", { ...params, target }),
+    play("bat_bunt_recover", params),
+  ]) {
+    let wrist = 0;
+    let turn = 0;
+    for (const [i, { pose, joints, rotations, t }] of moments.entries()) {
+      wrist = Math.max(
+        wrist,
+        distance(joints.hand_l, pose.handL),
+        distance(joints.hand_r, pose.handR),
+      );
+      if (!i) continue;
+      const prev = moments[i - 1];
+      for (const bone of [
+        "hand_l",
+        "hand_r",
+        "upperarm_l",
+        "upperarm_r",
+        "lowerarm_l",
+        "lowerarm_r",
+      ] as const) {
+        turn = Math.max(turn, angleBetween(rotations[bone], prev.rotations[bone]) / (t - prev.t));
+      }
+    }
+    const slip = Math.max(footDrift(moments, "l"), footDrift(moments, "r"));
+    expect(wrist).toBeLessThan(0.03);
+    expect(slip).toBeLessThan(0.02);
+    expect(turn).toBeLessThan(45);
+  }
+});
 
 // Measure from the solved wrists. The authored targets alone can hide a short arm.
 const hands = ({ pose, joints }: Moment, side: "L" | "R") => {

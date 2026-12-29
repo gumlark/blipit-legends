@@ -36,7 +36,7 @@ const film = (call: "swingingStrike" | "foul" | "inPlay" | "ball", normal = fals
       : {
           ...play,
           recorded,
-          swung: call !== "ball",
+          swung: normal && call !== "ball",
           outcome: call === "swingingStrike" ? "swinging_strike" : call,
           contact: null,
           result: null,
@@ -115,6 +115,43 @@ it("leaves daylight along the whole barrel as the pitch passes a missed bunt", (
   }
   expect(gap).toBeGreaterThan(0.09);
 });
+
+it.each(["realistic", "brisk", "fast"] as const)(
+  "shows strike three on a recorded foul bunt only after the ball is dead at %s pace",
+  (pacing) => {
+    const ordinary = film("foul");
+    const event = ordinary.script.event;
+    if (event.kind !== "pitch") throw new Error("Expected a pitch");
+    const script = buildPlayScript(
+      {
+        ...event,
+        before: { ...event.before, strikes: 2 },
+        result: "strikeout",
+        outs: 1,
+        moves: [{ playerId: event.batterId, from: "batter", to: "out" }],
+      },
+      { stage: null, pacing },
+    );
+    const hitter = script.actors.find(({ role }) => role === "batter")!;
+    const ump = script.actors.find(({ role }) => role === "ump_plate")!;
+    const contact = script.cues.find((cue) => cue.kind === "sound" && cue.sound === "bat_foul")!;
+    const calls = script.cues.filter((cue) => cue.kind === "umpire");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ call: "strikeout" });
+    expect(script.revealAt).toBeGreaterThan(contact.t);
+    const signal = ump.segments.find(({ motion }) => motion === "umpire_strikeout")!;
+    expect(signal.t0).toBeGreaterThanOrEqual(script.revealAt);
+    expect(calls[0].t).toBeCloseTo(signal.t0 + getMotionInfo(signal.motion).markers.call!, 4);
+    const exit = hitter.segments.find(({ motion }) => motion === "dejected")!;
+    expect(exit.t0).toBeGreaterThan(calls[0].t);
+    expect(exit.t0).toBeLessThan(script.duration);
+    expect(hitter.segments.some(({ motion }) => motion === "bat_bunt_recover")).toBe(true);
+    expect(
+      hitter.segments.some(({ motion }) => motion === "bat_leave" || motion === "bat_bunt_run"),
+    ).toBe(false);
+    expect(ordinary.actor.segments.some(({ motion }) => motion === "dejected")).toBe(false);
+  },
+);
 
 it("keeps ordinary swings and taken pitches on their own paths", () => {
   const miss = film("swingingStrike", true);
