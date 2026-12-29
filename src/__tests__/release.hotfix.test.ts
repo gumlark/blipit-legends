@@ -198,6 +198,33 @@ describe("a hotfix, in a real repository", () => {
     expect(read(CHANGELOG)).toContain("## 1.2.0\n\n- Hats.\n\n## 1.1.1\n\n- A fix.\n");
   });
 
+  it("gets back after another hotfix that did", () => {
+    const wayBack = (version: string) => {
+      git("add", "-A");
+      git("commit", "--quiet", "-m", `Release ${version}`);
+      // master's workflows, for a release from before they could be started on a branch.
+      commit("Take master's workflows", { ".github/workflows/lint.yml": `on: # ${version}\n` });
+      git("tag", `v${version}`);
+      const live = git("rev-parse", "--short=7", "HEAD");
+      git("checkout", "--quiet", "--detach", "origin/production");
+      git("commit", "--quiet", "--allow-empty", "-m", `Live: ${live}`);
+      git("push", "--quiet", "origin", "HEAD:production");
+      git("checkout", "--quiet", "master");
+      const { status, stderr } = run("back", version);
+      expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
+      onMaster(`Bring ${version} back`, {});
+    };
+    expect(run("take", fix()).status).toBe(0);
+    wayBack("1.1.1");
+    const second = onMaster("Fix b", {
+      "src/b.ts": "b\n",
+      ".changes/b.md": note("patch", "A second fix."),
+    });
+    expect(run("take", second).status).toBe(0);
+    wayBack("1.1.2");
+    expect(read(CHANGELOG)).toContain("- A second fix.\n\n## 1.1.1\n\n- A fix.\n\n## 1.1.0");
+  });
+
   it("isn't brought back when master lacks its code", () => {
     git("checkout", "--quiet", "--detach", "v1.1.0");
     commit("By hand", { "src/a.ts": "three\n", ".changes/x.md": note("patch", "By hand.") });

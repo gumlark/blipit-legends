@@ -145,11 +145,18 @@ Don't revert a release pull request, since its number is used. Revert the change
 4. Run Release on `master` with the branch's name. It goes live once the checks have passed and the owner has approved.
 5. Release opens the pull request `release/<version>-back`. Close and reopen it to start its checks, then merge it. It brings the version and the changelog, and deletes the notes that players have read. The next release is refused until then.
 
-When a commit doesn't fit what is live, Cut release stops and names the files. Then do step 2 by hand: on a branch from the live tag, `git cherry-pick -x` each commit, solve the conflict without weakening a test, run `yarn release`, commit as `Release <version>`, push it as `release/<version>` and start CI, Lint and Playwright E2E on it (Actions, "Run workflow"). Do the same when GitHub doesn't let the workflow push, which can happen when `master`'s workflows have changed since the live release.
+Cut release stops when a commit doesn't fit what is live, and names the files. Then a person or a thread does step 2:
+
+- On a branch from the live tag, `git cherry-pick -x` each commit and solve the conflict without weakening a test.
+- If the live release is 3.4.1 or older, its checks can't be started on a branch. Take `.github` and `scripts/ci` from `master` in a commit of their own.
+- Run `yarn release`, commit exactly as `Release <version>`, and push it as `release/<version>`.
+- Start CI, Lint and Playwright E2E on it (Actions, "Run workflow").
+
+Do the same when GitHub doesn't let the workflow push, which can happen when `master`'s workflows have changed since the live release.
 
 **To put an older release back**, run Release on `master` with its tag, such as `v1.2.0`. It asks for the owner's approval too. It refuses when a release since then changed how saves are stored (a schema `version`), because older code can't open newer saves. Release a fix instead.
 
-**The approval** is the required reviewer of the `go-live` environment (Settings, Environments). Release refuses to go on while that is missing. Only the owner approves, never a tool that works with the owner's account.
+**The approval** is the required reviewer of the `go-live` environment (Settings, Environments). Release refuses to go on while that is missing. Only the owner approves, never a tool that works with the owner's account. GitHub can't enforce all of this: 3.4.1 and older releases have a copy of the workflow that asks nobody, and whoever can write to the repository can move `production`. So always run Release from `master`, and never commit to `production` by hand.
 
 A released number is never used again. Open and installed copies of the game stay on an old release for days, so compare analytics by `version`, never by date.
 

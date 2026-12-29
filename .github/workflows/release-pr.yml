@@ -119,6 +119,12 @@ jobs:
           # Master's script goes on working when the older release is checked out.
           cp scripts/release.ts "$RUNNER_TEMP/release.ts"
           live="$(git log -1 --format=%s origin/production)"
+          for workflow in ci lint playwright-e2e; do
+            if ! grep -q workflow_dispatch: <<< "$(git show "${live#Live: }:.github/workflows/$workflow.yml")"; then
+              echo "::error::The live release is from before $workflow.yml could be started on a hotfix. Build the branch by hand (CONTRIBUTING.md)."
+              exit 1
+            fi
+          done
           read -ra fixes <<< "$(tr ',\n' '  ' <<< "$FIXES")"
           if ! node "$RUNNER_TEMP/release.ts" take "${fixes[@]}" > "$RUNNER_TEMP/taken" 2> "$RUNNER_TEMP/why"; then
             echo "::error::$(tr '\n' ' ' < "$RUNNER_TEMP/why")"

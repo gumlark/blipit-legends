@@ -509,20 +509,27 @@ const saves = (target: string): void => {
 /** On a branch from master: takes over a fix's version and lines, and drops its notes. */
 const back = (version: string): void => {
   const [tag, live] = [`v${version}`, git("merge-base", `v${version}`, "HEAD")];
-  const strangers = list(git("log", "--format=%H", `${live}..${tag}`)).filter((commit) => {
+  const here = readFileSync(CHANGELOG, "utf8");
+  const isKnown = (commit: string): boolean => {
     const [title, ...body] = git("log", "-1", "--format=%B", commit).split("\n");
+    const cut = /^Release (\S+)$/.exec(title)?.[1];
+    // This release, or a hotfix before it that came back the same way.
+    if (cut) return cut === version || releaseLines(here, cut) !== "";
     const from = body.map((line) => /^\(cherry picked from commit (\w+)\)$/.exec(line)?.[1]);
-    return title !== `Release ${version}` && !from.some((one) => one && isIn(one, "HEAD"));
-  });
+    if (from.some((one) => one && isIn(one, "HEAD"))) return true;
+    // master's workflows, for a release that is older than they are.
+    return list(git("show", "--format=", "--name-only", commit)).every((file) =>
+      /^(\.github|scripts\/ci)\//.test(file),
+    );
+  };
+  const strangers = list(git("log", "--format=%H", `${live}..${tag}`)).filter(
+    (commit) => !isKnown(commit),
+  );
   if (strangers.length > 0)
     throw new Error(
       `master lacks ${strangers.map((one) => one.slice(0, 9)).join()}, so merge the release's branch instead.`,
     );
-  const changelog = bringBack(
-    readFileSync(CHANGELOG, "utf8"),
-    version,
-    git("show", `${tag}:${CHANGELOG}`),
-  );
+  const changelog = bringBack(here, version, git("show", `${tag}:${CHANGELOG}`));
   writeFileSync(CHANGELOG, changelog);
   const json = readFileSync("package.json", "utf8");
   const before = versionIn(json);

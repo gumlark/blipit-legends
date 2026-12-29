@@ -207,6 +207,17 @@ jobs:
             exit 1
           fi
 
+      - name: See whether an older release still can open today's saves
+        if: ${{ inputs.tag }}
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! node tools/scripts/release.ts saves "$TAG" 2> "$RUNNER_TEMP/why"; then
+            echo "::error::$(cat "$RUNNER_TEMP/why") blipit.net stays as it is."
+            exit 1
+          fi
+
       - name: Tag it
         if: ${{ !inputs.tag }}
         env:
