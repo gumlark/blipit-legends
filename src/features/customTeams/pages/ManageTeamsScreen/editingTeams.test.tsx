@@ -216,9 +216,21 @@ it("takes a team off the page that was deleted in another tab when Hide is press
     return CustomTeamStore.setTeamHidden(id, true);
   });
   fireEvent.click(button);
-  expect(await screen.findByText(/It may have been deleted in another tab/)).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Edit Bears" })).toHaveFocus());
-  expect(screen.queryByText("Otters")).toBeNull();
+  expect(await screen.findByText(/It may have been deleted in another tab/)).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Manage Teams" })).toHaveFocus();
+  await waitFor(() => expect(screen.queryByText("Otters")).toBeNull());
+});
+
+it("says so when a hidden team to bring back was deleted in another tab", async () => {
+  const otters = await makeTeam("Otters");
+  await CustomTeamStore.setTeamHidden(otters, true);
+  openAt("/teams");
+  const button = await screen.findByRole("button", { name: "Bring back Otters" });
+  await (await getDb()).teams.findOne(otters).remove();
+  fireEvent.click(button);
+  expect(await screen.findByText(/It may have been deleted in another tab/)).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Manage Teams" })).toHaveFocus();
+  await waitFor(() => expect(screen.queryByTestId("hidden-teams")).toBeNull());
 });
 
 it("says that a hidden team has the name, and how to get it back", async () => {

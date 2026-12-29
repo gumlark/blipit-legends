@@ -31,6 +31,7 @@ import {
   EditorShell,
   EditorShellHeader,
   EmptyState,
+  ErrorMessage,
   InfoBanner,
   ManageTeamsActionBtn,
   NotFoundMsg,
@@ -77,6 +78,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     null,
   );
   const [goneText, setGoneText] = React.useState("");
+  const [missingText, setMissingText] = React.useState("");
   const [filledText, setFilledText] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [page, setPage] = React.useState<number | null>(null);
@@ -111,11 +113,23 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     refresh();
   };
 
-  /** Takes a team off the list, for good or until it is brought back. */
-  const takeOffList = async (id: string, isForGood: boolean) => {
+  const clearMessages = () => {
     setDeleteError(null);
     setGoneText("");
+    setMissingText("");
     setFilledText("");
+  };
+
+  /** Another tab deleted the team, so its card goes away, and the button that was pressed. */
+  const showMissing = (err: CustomTeamGoneError) => {
+    setMissingText(err.message);
+    document.getElementById(TITLE_ID)?.focus();
+    refresh();
+  };
+
+  /** Takes a team off the list, for good or until it is brought back. */
+  const takeOffList = async (id: string, isForGood: boolean) => {
+    clearMessages();
     const at = teams.findIndex((team) => team.id === id);
     const filtered = matches.findIndex((team) => team.id === id);
     const neighbor = matches[filtered + 1] ?? matches[filtered - 1];
@@ -127,12 +141,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       // Clear this so a later deletion can announce the name again.
       if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
-      // Its card goes away, and with it the button that was pressed.
-      if (err instanceof CustomTeamGoneError) {
-        afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
-        setGoneText(err.message);
-        return refresh();
-      }
+      if (err instanceof CustomTeamGoneError) return showMissing(err);
       const isRefused =
         err instanceof CustomTeamLockedError || err instanceof CustomTeamHasHistoryError;
       // It has played in another tab since, so the card offers what isn't possible any more.
@@ -149,9 +158,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   };
 
   const bringBack = async (id: string) => {
-    setDeleteError(null);
-    setGoneText("");
-    setFilledText("");
+    clearMessages();
     const team = hiddenTeams.find((one) => one.id === id);
     try {
       await setTeamHidden(id, false);
@@ -159,15 +166,14 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       // The button that was pressed goes away with the card.
       document.getElementById(TITLE_ID)?.focus();
     } catch (err) {
-      if (err instanceof CustomTeamGoneError) refresh();
+      if (err instanceof CustomTeamGoneError) return showMissing(err);
       const message = problemText(err, "Failed to bring the team back. Please try again.");
       setDeleteError({ teamId: id, message });
     }
   };
 
   const handleFillTeam = async (id: string) => {
-    setDeleteError(null);
-    setFilledText("");
+    clearMessages();
     const team = teams.find((one) => one.id === id);
     try {
       const joined = await fillTeam(CustomTeamStore, id);
@@ -181,6 +187,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       document.getElementById(editButtonId(id))?.focus();
       refresh();
     } catch (err) {
+      if (err instanceof CustomTeamGoneError) return showMissing(err);
       if (err instanceof CustomTeamLockedError) refresh();
       const message =
         err instanceof CustomTeamLockedError
@@ -322,6 +329,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         {filledText && (
           <SuccessMessage data-testid="team-filled-message">{filledText}</SuccessMessage>
         )}
+        {missingText && <ErrorMessage>{missingText}</ErrorMessage>}
         {goneText && <SrOnly>{goneText}</SrOnly>}
       </div>
       {savedTeam && !isSavedHidden && (

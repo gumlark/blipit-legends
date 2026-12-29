@@ -301,7 +301,11 @@ function buildStore(getDbFn: GetDb) {
             }
           : null,
       );
-      if (!isThere) throw new CustomTeamGoneError(id);
+      if (!isThere) {
+        // Another tab deleted it in the meantime, and the players just written belong to nobody.
+        if (updates.roster !== undefined) await removeTeamPlayerRecords(db, id);
+        throw new CustomTeamGoneError(id);
+      }
     },
 
     /**

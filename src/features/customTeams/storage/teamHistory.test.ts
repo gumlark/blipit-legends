@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 /** A team that something still refers to can be hidden, but never erased. */
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
 import { findStoredDocs } from "@storage/storedDocs";
@@ -127,12 +127,14 @@ describe("hiding a team", () => {
 
 describe("in a tab that is behind another one", () => {
   let front: BallgameDb;
+  let backTeams: BallgameDb["teams"];
   let behind: ReturnType<typeof makeCustomTeamStore>;
 
   beforeEach(async () => {
     await db.close();
     const [first, back] = await openTwoTabs();
     front = first;
+    backTeams = back.teams;
     behind = makeCustomTeamStore(() => Promise.resolve(back));
     id = await behind.createCustomTeam({
       name: "Owls",
@@ -182,6 +184,35 @@ describe("in a tab that is behind another one", () => {
     expect(await inFront().getCustomTeam(id)).toMatchObject({
       ...{ name: "Eagles", metadata: { archived: true, notes: "mine" } },
     });
+  });
+
+  /** Runs this while the tab behind is saving a new name: after it read the team. */
+  const whileSaving = (act: () => Promise<void>) => {
+    const storage = backTeams.storageInstance;
+    const query = storage.query.bind(storage);
+    const spy = vi.spyOn(storage, "query").mockImplementationOnce(async (wanted) => {
+      await act();
+      return query(wanted);
+    });
+    onTestFinished(() => spy.mockRestore());
+  };
+
+  it("leaves a team hidden that the other one hides during the save", async () => {
+    whileSaving(() => inFront().setTeamHidden(id, true));
+    await behind.updateCustomTeam(id, { name: "Eagles", metadata: { notes: "mine" } });
+    expect(await inFront().getCustomTeam(id)).toMatchObject({
+      ...{ name: "Eagles", metadata: { archived: true, notes: "mine" } },
+    });
+  });
+
+  it("leaves no players behind when the other one deletes the team during the save", async () => {
+    const { roster } = (await behind.getCustomTeam(id))!;
+    whileSaving(() => inFront().deleteCustomTeam(id));
+    await expect(behind.updateCustomTeam(id, { name: "Eagles", roster })).rejects.toThrow(
+      CustomTeamGoneError,
+    );
+    expect(await findStoredDocs(front.teams, {})).toEqual([]);
+    expect(await findStoredDocs(front.players, { teamId: id })).toEqual([]);
   });
 
   it("doesn't bring back a team that the other one deleted", async () => {
