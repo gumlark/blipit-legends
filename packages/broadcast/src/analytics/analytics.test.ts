@@ -11,10 +11,10 @@ import { DEFAULT_BROADCAST_SETTINGS } from "../components/settings";
 import type { DirectorSnapshot } from "../director/Director";
 import { failureReason, GraphicsLost } from "../downloadProblem";
 import type { SceneStatus } from "../hooks/useBroadcastScene";
-import { downloadStep, playName } from "./events";
+import { downloadStep, type PictureReport, playName } from "./events";
 import { useBroadcastAnalytics } from "./useBroadcastAnalytics";
 import { useStuckReport } from "./useStuckReport";
-import { openVisit, visitFailed, visitFinished, visitReady } from "./visit";
+import { openVisit, visitDraws, visitFailed, visitFinished, visitReady } from "./visit";
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
@@ -240,6 +240,27 @@ describe("a visit to 3D", () => {
     leave();
     leave();
     expect(reports("broadcast_closed")).toEqual([{ visit_seconds: 5, finished: "no" }]);
+  });
+
+  it("says once when the page was put away before the picture appeared, and not after", () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const putAway = () => document.dispatchEvent(new Event("visibilitychange"));
+    leave = openVisit();
+    vi.advanceTimersByTime(15_000);
+    const drawn = { quality: "low", resolution: 100, loaded: 0, stage: "loading" } as const;
+    const picture: PictureReport = { ...drawn };
+    visitDraws(picture);
+    picture.loaded = 65;
+    putAway();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(reports("broadcast_left_loading")).toEqual([{ seconds: 15, ...drawn, loaded: 65 }]);
+
+    hidden.mockReturnValue(false);
+    leave = openVisit();
+    visitReady();
+    hidden.mockReturnValue(true);
+    putAway();
+    expect(reports("broadcast_left_loading")).toHaveLength(1);
   });
 
   it("counts time in the pop-out window without judging its frames", () => {
