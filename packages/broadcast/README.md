@@ -88,8 +88,8 @@ The engine puts whoever covers a bag on the middle of it, where the runner goes 
 
 Nobody throws out of a crouch: `throwTo` has the thrower up (`upBy` in `timeline/actorDraft.ts`) by the release, and the catcher tosses the ball back only once on his feet. A first baseman comes round to the throw over the last strides (`comesRound` in `timeline/followTrack.ts`), and from close by steps over to the bag sideways. He does the same for a throw that will get away from him (`expects` in `timeline/trackPlay.ts`), so his way to the bag gives nothing away. An infielder who takes the ball to a bag himself is told so with `keepsBall`, so he comes up square instead of setting up for a throw.
 
-
 A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
+
 When a ball in the air comes down between two fielders who both came for it, and neither touched it, `timeline/mixUp.ts` has them sort it out after the play: a shrug from the one who left it, and a hand on the chest from the one who picked it up. They first make room for each other's hands and turn so that the camera behind home plate sees both. It takes the place of the hitter's close-up, and is left out at Brisk and Fast, after an error, and on the last play of a half inning.
 
 On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
