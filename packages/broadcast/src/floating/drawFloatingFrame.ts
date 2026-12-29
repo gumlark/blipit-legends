@@ -70,7 +70,7 @@ export const floatingNotice = (info: FloatingInfo): string | null => {
 
 /** Sized to stay readable when the window is only a couple of hundred pixels wide. */
 const TEXT = 36;
-const BAR = 64;
+export const BAR = 64;
 const PAD = 14;
 
 type Part = { width: number; draw: (x: number) => void };

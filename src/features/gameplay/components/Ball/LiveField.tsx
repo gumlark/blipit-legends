@@ -22,7 +22,8 @@ function LiveField({ director, motion, paint }: Props) {
     let previous: ReturnType<Director["frame"]> = null;
     let wasMoving: boolean | undefined;
     const draw = () => {
-      if (document.hidden) return;
+      // The floating window copies this field, also with the page out of sight.
+      if (document.hidden && !document.pictureInPictureElement) return;
       const { canSkip, replaying, settled } = director.snapshot();
       const frame = director.frame();
       const manualReplay = frame?.replaying && director.snapshot().clip?.kind === "manual";

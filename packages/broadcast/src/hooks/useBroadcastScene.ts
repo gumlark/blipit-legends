@@ -271,9 +271,11 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       const now = performance.now();
       director.advance((now - last) / 1000);
       last = now;
-      if (draw && !document.hidden) latest.current.onFieldFrame?.();
+      // The floating window shows the field too, and that is seen with the page hidden.
+      if (draw ? !document.hidden : document.hidden && latest.current.floating)
+        latest.current.onFieldFrame?.();
     };
-    // The worker keeps audio current in the background. Only the page timer paints.
+    // The worker keeps audio current in the background. Only the page timer paints the page.
     overdue.current = () => tick(false);
     const ticker = window.setInterval(() => tick(true), SOUND_TICK_MS);
     // A game that waited while the page was away must not make up for it on return.
@@ -341,9 +343,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         elapsed = 0;
         return;
       }
-      // Deliberate pauses, caps and background frames say nothing about the device.
-      if (!document.hidden && !still && !scene.manualLow)
-        scene.measure(seconds, onTime && !floating);
+      // Deliberate pauses, caps, background and floating frames say nothing about the device.
+      if (!document.hidden && !floating && !still && !scene.manualLow)
+        scene.measure(seconds, onTime);
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);

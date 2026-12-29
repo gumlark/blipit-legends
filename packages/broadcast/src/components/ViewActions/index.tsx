@@ -20,6 +20,7 @@ const ViewActions: React.FunctionComponent<Props> = ({ fullscreen, floating, pan
         type="button"
         onClick={floating.onToggle}
         aria-pressed={floating.active}
+        data-pop-out
         title="Picture-in-Picture: keep watching in a small floating window"
       >
         <Icon name="float" />
