@@ -29,7 +29,7 @@ import { armOf } from "../../utils/livePitch";
 import { inOneUniform } from "../../utils/matchup";
 import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
-import { boardOf, NOTHING, withResult, withSwing } from "../../utils/tally";
+import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
 import { flicked, type Height, isSolid, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
@@ -187,7 +187,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     swung(shown);
     const at = landing && coneSpot(landing);
     if (at && status.phase === "ready") {
-      const mark = { at, isLongest: landing.feet > tally.longest };
+      const mark = { at, isLongest: isFarthest(tally, shown.event, landing) };
       marks.current.push(mark);
       status.scene.markPractice(mark.at, mark.isLongest);
     }
@@ -404,12 +404,15 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
         <Tool type="button" onClick={onLeave} data-testid="practice-leave">
           <Icon name="back" size={20} /> Players
         </Tool>
-        {!isAway && (
+        {(!isAway || tally.longest > 0) && (
           <Tally data-testid="practice-tally">
-            Level {settings.level + 1} of {LEVELS}
-            <span>{SPEED_WORDS[speed]}</span>
+            {!isAway && `Level ${settings.level + 1} of ${LEVELS}`}
+            {!isAway && <span>{SPEED_WORDS[speed]}</span>}
+            {tally.longest > 0 && (
+              <span data-testid="practice-farthest">Farthest: {tally.longest} ft</span>
+            )}
             {/* Sideways the park's own scoreboard is in the picture. */}
-            {!isWide && tally.swings > 0 && (
+            {!isAway && !isWide && tally.swings > 0 && (
               <span>
                 {tally.touched} of {tally.swings} hit
               </span>

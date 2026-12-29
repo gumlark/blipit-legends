@@ -12,6 +12,7 @@ import {
 import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { BULLPEN, distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
@@ -19,6 +20,7 @@ import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
+import { behindCenter } from "./behindCenter";
 import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
@@ -1018,6 +1020,12 @@ export class Defense {
     const { draft, contactAt } = this.live;
     const gone = this.clock(tick);
     const flies = legsThrough(this.batted);
+    const lies = behindCenter(flies, gone);
+    if (lies) {
+      draft.fly(...lies.flies);
+      draft.dead(lies.t, lies.at);
+      return gone;
+    }
     for (const [i, leg] of flies.entries()) {
       for (let t = Math.max(leg.t0, gone); t < leg.t1; t += 0.02) {
         const at = flightPosition(leg, t);
@@ -1028,8 +1036,13 @@ export class Defense {
         return gone;
       }
     }
-    // Down behind the wall, where nobody sits.
+    // Down behind the wall, where nobody sits: it lies in a bullpen, or is gone behind the stands.
     const last = flies[flies.length - 1];
+    if (-distanceToWall(last.to[0], last.to[2]) < BULLPEN.depth + 2) {
+      draft.fly(...flies);
+      draft.dead(last.t1, last.to);
+      return Math.max(gone, contactAt);
+    }
     const below: Vec3 = [last.to[0], -1.5, last.to[2]];
     draft.fly(...flies, flight(last.t1, last.t1 + 0.4, last.to, below));
     draft.dead(last.t1 + 0.4, below);

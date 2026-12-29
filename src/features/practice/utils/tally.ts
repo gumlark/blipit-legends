@@ -9,7 +9,7 @@ export interface Tally {
   swings: number;
   touched: number;
   homers: number;
-  /** Feet; 0 before the first ball that counts. */
+  /** Feet, home runs too; 0 before the first fair ball. */
   longest: number;
   last: { words: string; feet: number | null; mph: number | null } | null;
 }
@@ -26,6 +26,13 @@ export const withSwing = (tally: Tally, { event, touched, stopped }: Outcome): T
   last: { words: touched ? "Watch it" : resultWords(event, stopped), feet: null, mph: null },
 });
 
+/** Farther than any before it. A foul doesn't count. */
+export const isFarthest = (
+  { longest }: Tally,
+  { outcome }: Outcome["event"],
+  landing: Landing | null,
+): boolean => landing !== null && outcome === "in_play" && landing.feet > longest;
+
 /** Everybody has seen where the hit went. */
 export const withResult = (
   tally: Tally,
@@ -37,7 +44,7 @@ export const withResult = (
   return {
     ...tally,
     homers: tally.homers + (landing && event.result === "homerun" ? 1 : 0),
-    longest: Math.max(tally.longest, feet ?? 0),
+    longest: isFarthest(tally, event, landing) ? landing!.feet : tally.longest,
     last: {
       words: resultWords(event, stopped),
       feet,
@@ -56,6 +63,6 @@ export const boardOf = ({ swings, touched, homers, longest, last }: Tally): Prac
     { label: "Swings", value: String(swings) },
     { label: "Hit", value: String(touched) },
     { label: "Home runs", value: String(homers) },
-    { label: "Longest", value: longest ? `${longest} ft` : "-" },
+    { label: "Farthest", value: longest ? `${longest} ft` : "-" },
   ],
 });
