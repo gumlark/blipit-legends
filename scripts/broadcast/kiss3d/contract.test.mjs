@@ -1,3 +1,4 @@
+import { clipFrame, resolution } from "./clip.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { sequence } from "../webgpu/comparison.mjs";
@@ -69,4 +70,19 @@ test("one warm cycle, four measured cycles, last interval and loss cancellation"
     ),
     /lost/,
   );
+});
+test("frames 180 through 899 match the shared 30 fps cut exactly", () => {
+  for (const h of [720, 1080, 1440, 2160])
+    assert.deepEqual(resolution(String(h)), { width: (h / 9) * 16, height: h });
+  assert.throws(() => resolution("900"));
+  assert.throws(() => clipFrame(179));
+  assert.throws(() => clipFrame(900));
+  for (let i = 180; i < 900; i++) {
+    const frame = clipFrame(i);
+    const shot = Math.floor((i - 180) / 120);
+    assert.equal(frame.moment, ["pitch", "bat", "run", "catch", "force", "bounce"][shot]);
+    assert.equal(frame.light, ["day", "day", "sunset", "night", "night", "sunset"][shot]);
+    assert.equal(frame.lens, ["play", "close", "move", "play", "close", "detail"][shot]);
+    assert.equal(frame.offset, (((i - 180) % 120) - 60) / 12);
+  }
 });

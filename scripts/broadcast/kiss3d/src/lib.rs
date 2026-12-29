@@ -14,6 +14,7 @@ extern "C" {
 #[wasm_bindgen]
 pub struct Pilot {
     window: Window,
+    size: (u32, u32),
     scene: SceneNode3d,
     actors: SceneNode3d,
     levels: Vec<SceneNode3d>,
@@ -45,11 +46,19 @@ pub async fn open(
     field: Vec<u8>,
     fade: Vec<u8>,
     dpr: f64,
+    height: u32,
 ) -> Result<Pilot, JsValue> {
     console_error_panic_hook::set_once();
+    if !matches!(height, 720 | 1080 | 1440 | 2160) {
+        return Err("Unsupported surface size".into());
+    }
+    let width = height / 9 * 16;
     let attrs = winit::window::Window::default_attributes()
         .with_title("First base")
-        .with_inner_size(winit::dpi::LogicalSize::new(1280.0 / dpr, 720.0 / dpr));
+        .with_inner_size(winit::dpi::LogicalSize::new(
+            width as f64 / dpr,
+            height as f64 / dpr,
+        ));
     let mut window = Window::new_with_window_attributes(attrs).await;
     let context = Context::get();
     context
@@ -105,6 +114,7 @@ pub async fn open(
         .collect();
     let patches = contact::create(&mut scene, &fade);
     Ok(Pilot {
+        size: (width, height),
         window,
         scene,
         actors,
@@ -141,6 +151,11 @@ impl Pilot {
                 .to_cols_array()
             })
             .collect()
+    }
+
+    pub fn buffer_size(&self) -> Vec<u32> {
+        let size = self.window.size();
+        vec![size.x, size.y]
     }
 
     pub fn skins(&self) -> usize {
@@ -241,7 +256,7 @@ impl Pilot {
             return Err("Unexpected shadow configuration".into());
         }
         let size = self.window.size();
-        if size.x != 1280 || size.y != 720 {
+        if (size.x, size.y) != self.size {
             return Err(format!("Unexpected surface {size:?}").into());
         }
         Ok(())

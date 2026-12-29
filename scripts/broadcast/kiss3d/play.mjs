@@ -27,7 +27,7 @@ const torso = (poses) => {
 };
 const first = [bagX, 0.064, FIRST[1]];
 
-export async function prepare(open) {
+export async function prepare(open, { width, height }) {
   const fixture = await record();
   validate((moment, offset) => sample(fixture, moment, offset));
   const scene = new Scene();
@@ -37,7 +37,7 @@ export async function prepare(open) {
   const people = await binary(team.glb);
   const park = await field(fixture, scene, assets, team.players[1].player);
   const { ball, bat, card, landing } = park;
-  const pilot = await open(people, park.bytes, park.fade, devicePixelRatio);
+  const pilot = await open(people, park.bytes, park.fade, devicePixelRatio, height);
   const bones = team.players.flatMap((player) => player.bones);
   const joints = new Float32Array(bones.length * 10);
   const data = new Float32Array(42);
@@ -132,8 +132,8 @@ export async function prepare(open) {
         ...shot,
         offset,
         quality: "medium",
-        width: 1280,
-        height: 720,
+        width,
+        height,
         anchorPitchNo: 254,
         camera: {
           position: camera.position.toArray(),
@@ -150,6 +150,7 @@ export async function prepare(open) {
         skinPrimitives: pilot.skins(),
         contactTriangles: contact.length / 15,
         displayedBall: ball.position.toArray(),
+        ballNdc: ball.position.clone().project(camera).toArray(),
         ballScale: ball.scale.x,
         glow: ball.material.emissiveIntensity,
         rotation: ball.quaternion.toArray(),

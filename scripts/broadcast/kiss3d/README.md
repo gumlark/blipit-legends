@@ -85,3 +85,47 @@ Contact triangles reuse the clipped reference footprints with 16 opacity steps. 
 grouped by triangle, under-brim shade is quantized and the bat uses a single wood tint. There are
 no live feeds, crowd, zone, full uniform shaders or facial animation. No speed, hardware, pixel
 parity or phone-readiness claims follow from the source checks.
+
+## Pilot segment of the 30-second comparison
+
+The frame path is unverified. With a graphics slot, first inspect a single PNG using
+[2160p](http://127.0.0.1:5197/?height=2160), [1440p](http://127.0.0.1:5197/?height=1440),
+[1080p](http://127.0.0.1:5197/?height=1080) or 720p, in that order.
+These resize the actual Wasm surface. Capture rejects a dimension mismatch. Timing stays at 720p.
+Use the highest size that passes device, memory and visual checks. Do not upscale or substitute
+another backend. Check the adapter report before committing to a long run.
+
+On Windows with local Chrome, repository Playwright, FFmpeg with libx264, the Vite server above,
+and temporary directories redirected to task scratch, run one export from the repository root.
+Choose a fresh output directory on D. The command refuses to reuse it.
+
+```powershell
+node scripts/broadcast/kiss3d/export.mjs 1080 D:/AgentScratch/kiss3d-example-1080
+```
+
+The driver streams one actual canvas PNG at a time to FFmpeg and writes the frame metadata
+to frames.json beside the MP4. It monitors Windows physical and commit headroom and stops on
+low memory, browser errors or a 15-minute timeout. Treat a partial file without the completed
+manifest as a failed take. Inspect output before keeping it. Remove failed or superseded takes.
+The page also exposes `await window.exportKissFrame(i)` for frames 180 through 899, returning an
+object with base64 PNG data and per-frame metadata. It requires a visible, uninterrupted page.
+
+[clip.mjs](clip.mjs) supplies only frames 180–899. Keep 0–179 for the separate full broadcast
+on fd2c35869. Do not label those six seconds as Kiss3d. The reduced scene uses medium quality
+throughout. Each 120-frame shot samples offset (j − 60) / 12 ticks without clamping, or 1/20
+speed. The 24-second silent stream is H.264, yuv420p, CRF 15, BT.709, 30 fps CFR.
+
+| Start in final cut | Shot          | Lens        | Light  |
+| ------------------ | ------------- | ----------- | ------ |
+| 6 s                | Pitch         | Play        | Day    |
+| 10 s               | Bat           | Fixed close | Day    |
+| 14 s               | Run           | Moving      | Sunset |
+| 18 s               | Catch         | Play        | Night  |
+| 22 s               | Force         | Fixed close | Night  |
+| 26 s               | Bounce insert | Ball detail | Sunset |
+
+Check frames.json for each frame's actual sequence, tick, play clock, output time, adapter,
+canvas and Kiss3d buffer dimensions, camera and projected ball coordinates. Verify the bounce's
+own sequence. The bounds check tests the centre against the frustum only. Inspect occlusion and
+contact visibility in the footage. Reject any missing target, changed backend or unmatched shot.
+Clip frame rate says nothing about rendering speed.

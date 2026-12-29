@@ -1,3 +1,4 @@
+import { clipFrame, resolution } from "./clip.mjs";
 import { sequence } from "../webgpu/comparison.mjs";
 import { identity, measure } from "./contract.mjs";
 import { prepare } from "./play.mjs";
@@ -8,15 +9,20 @@ const controls = document.querySelector("fieldset");
 const report = document.querySelector("pre");
 const canvas = get("canvas");
 const params = new URLSearchParams(location.search);
+const { width, height } = resolution(params.get("height"));
+canvas.width = width;
+canvas.height = height;
+get("size").textContent = width + " × " + height;
+get("run").disabled = height !== 720;
 for (const menu of document.querySelectorAll("select")) {
   const value = params.get(menu.id);
   if (Array.from(menu.options).some((o) => o.value === value)) menu.value = value;
 }
 get("retry").onclick = () => location.reload();
-canvas.style.setProperty("--w", 1280 / devicePixelRatio + "px");
-canvas.style.setProperty("--h", 720 / devicePixelRatio + "px");
+canvas.style.setProperty("--w", width / devicePixelRatio + "px");
+canvas.style.setProperty("--h", height / devicePixelRatio + "px");
 new ResizeObserver(([entry]) => {
-  canvas.style.transform = "scale(" + (entry.contentRect.width * devicePixelRatio) / 1280 + ")";
+  canvas.style.transform = "scale(" + (entry.contentRect.width * devicePixelRatio) / width + ")";
 }).observe(get("stage"));
 let failure,
   interrupted = false;
@@ -50,7 +56,7 @@ async function start() {
   const wasm = await import("./pkg/first_base.js");
   await wasm.default();
   status.textContent = "Recording seed 37 and importing the skinned meshes…";
-  const { pilot, draw } = await prepare(wasm.open);
+  const { pilot, draw } = await prepare(wasm.open, { width, height });
   const actual = identity(pilot.adapter(), pilot.fallback());
   const label = "Kiss3d · " + actual.backend + " · " + actual.acceleration;
   let frame, name;
@@ -70,7 +76,11 @@ async function start() {
       lens: get("lens").value,
     };
     const offset = Number(get("offset").value);
-    history.replaceState(null, "", "?" + new URLSearchParams({ ...shot, offset: String(offset) }));
+    history.replaceState(
+      null,
+      "",
+      "?" + new URLSearchParams({ ...shot, height: String(height), offset: String(offset) }),
+    );
     report.textContent = "";
     try {
       let stats;
@@ -86,11 +96,12 @@ async function start() {
       }
       const facts = await draw(shot, offset, true, mode === "image");
       check();
-      if (canvas.width !== 1280 || canvas.height !== 720) throw Error("Canvas size changed");
+      if (canvas.width !== width || canvas.height !== height) throw Error("Canvas size changed");
       frame = { ...facts, ...actual, ...stats };
       name = [
         "kiss3d",
         shot.reference,
+        height,
         shot.light,
         shot.moment,
         shot.lens,
@@ -128,13 +139,79 @@ async function start() {
   get("json").onclick = () =>
     save(new Blob([report.textContent], { type: "application/json" }), name + ".json");
   await action();
+  if (failure) return;
+  globalThis.exportKissFrame = async (i) => {
+    if (controls.disabled) throw Error(failure ?? "Frame already pending");
+    controls.disabled = true;
+    try {
+      check();
+      const { offset, ...shot } = clipFrame(i);
+      snapshot = null;
+      const facts = await draw(shot, offset, true, true);
+      const png = await snapshot;
+      check();
+      if (!png || canvas.width !== width || canvas.height !== height)
+        throw Error("Invalid export surface");
+      const reader = new FileReader();
+      const url = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(png);
+      });
+      check();
+      const { seq, tick, time, camera, maxJointError, ballNdc, actors, batWorld } = facts;
+      if (![seq, tick, time, ...ballNdc].every(Number.isFinite))
+        throw Error("Invalid recorded frame");
+      const buffer = Array.from(pilot.buffer_size());
+      const bounds = { ballNdc, ballCenterInView: ballNdc.every((v) => Math.abs(v) <= 1) };
+      const subjects = actors.map(({ role, world, vertices, bones, joints }) => ({
+        role,
+        world,
+        vertices,
+        bones,
+        joints,
+      }));
+      return {
+        png: url.split(",")[1],
+        meta: {
+          ...actual,
+          ...shot,
+          offset,
+          i,
+          outputSeconds: i / 30,
+          seed: 37,
+          anchorPitchNo: 254,
+          seq,
+          tick,
+          time,
+          width,
+          height,
+          buffer,
+          canvas: [canvas.width, canvas.height],
+          camera,
+          maxJointError,
+          bounds,
+          subjects,
+          batWorld,
+          quality: "medium",
+          scope: "Kiss3d reduced scene",
+        },
+      };
+    } finally {
+      snapshot = null;
+      controls.disabled = !!failure;
+    }
+  };
 }
 // Copy the submitted texture before browser presentation clears the drawing buffer.
 let snapshot;
+let copy;
 globalThis.kissCapture = () => {
-  const copy = document.createElement("canvas");
-  copy.width = 1280;
-  copy.height = 720;
+  if (!copy) {
+    copy = document.createElement("canvas");
+    copy.width = width;
+    copy.height = height;
+  }
   copy.getContext("2d").drawImage(canvas, 0, 0);
   snapshot = new Promise((resolve) => copy.toBlob(resolve));
 };
