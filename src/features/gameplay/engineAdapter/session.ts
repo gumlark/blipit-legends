@@ -252,10 +252,12 @@ class Teller {
   private followUp(play: Play, before: State): void {
     const { managerCall, ...view } = this.view;
     if (!managerCall) return;
-    const signOn = this.game.now.going !== null;
-    const sidesChanged = view.atBat !== before.atBat || view.gameOver;
-    if (!isSettled(managerCall, play, { signOn, sidesChanged })) return;
-    const text = resultOf(managerCall, play);
+    const now = {
+      signOn: this.game.now.going !== null,
+      sidesChanged: view.atBat !== before.atBat || view.gameOver,
+    };
+    if (!isSettled(managerCall, play, now)) return;
+    const text = resultOf(managerCall, play, now);
     this.view = { ...view, managerCallResult: { pitchKey: view.pitchKey, text } };
   }
 

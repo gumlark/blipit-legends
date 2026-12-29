@@ -26,6 +26,7 @@ const pickoffResult = {
 const pitchResult = ({ call, over }: Play): string => {
   const { ruling, batter, pickoff } = over;
   if (pickoff) return pickoffResult[pickoff.result];
+  if (ruling.outs.length === 2) return "It was a double play.";
   if (ruling.outs.some(({ id }) => id === batter)) return "The batter is out.";
   if (ruling.batter === "strikeout")
     return "The batter struck out, but the ball got away and the batter reached base.";
@@ -34,6 +35,7 @@ const pitchResult = ({ call, over }: Play): string => {
     return ruling.batter === "walk" ? "The batter walked." : "The pitch was a ball.";
   if (call === "hitBatter") return "The pitch hit the batter.";
   if (call === "foul") return "The pitch was hit foul.";
+  if (ruling.batter === "homeRun") return "The batter hit a home run.";
   if (call === "inPlay")
     return hitOf(ruling.batter) === undefined
       ? "The batter reached base."
@@ -41,7 +43,8 @@ const pitchResult = ({ call, over }: Play): string => {
   return "The pitch was a strike.";
 };
 
-const stealResult = ({ call, over }: Play): string => {
+const stealResult = (play: Play): string => {
+  const { call, over } = play;
   const { steal, pickoff, away } = over;
   if (steal)
     return steal.safe
@@ -49,11 +52,13 @@ const stealResult = ({ call, over }: Play): string => {
       : "It didn't work: the runner was caught and is out.";
   if (pickoff?.result === "out") return "It didn't work: the pitcher picked the runner off.";
   if (pickoff?.result === "return") return "The runner went back to the base.";
+  if (pickoff?.result === "excessDisengagement")
+    return "The runner moved up because the pitcher threw over too often.";
   if (pickoff) return "The runner moved up on the pitcher's throw instead.";
   if (call === "inPlay") return "The batter hit the ball, so it didn't count as a steal.";
   if (call === "foul") return "The ball went foul, so the runner went back.";
   if (away) return "The pitch got away, so it didn't count as a steal.";
-  return "It didn't count as a steal.";
+  return `${pitchResult(play)} It didn't count as a steal.`;
 };
 
 /**
@@ -69,7 +74,11 @@ export const isSettled = (
   return answer === "yes" || over.ruling.batter !== null || sidesChanged;
 };
 
-export const resultOf = ({ kind, answer }: ManagerCall, play: Play): string => {
+export const resultOf = (
+  { kind, answer }: ManagerCall,
+  play: Play,
+  { sidesChanged = false } = {},
+): string => {
   if (kind === "steal") {
     if (answer === "yes") return `Your call: steal. ${stealResult(play)}`;
     const told = answer === "late" ? "Time ran out, so no steal." : "Your call: no steal.";
@@ -80,6 +89,6 @@ export const resultOf = ({ kind, answer }: ManagerCall, play: Play): string => {
     answer === "late"
       ? "Time ran out, so your pitcher faced the batter."
       : "Your call: pitch to the batter.";
-  const ended = play.over.ruling.batter === null ? " That ended the inning." : "";
+  const ended = sidesChanged ? " That ended the inning." : "";
   return `${told} ${pitchResult(play)}${ended}`;
 };

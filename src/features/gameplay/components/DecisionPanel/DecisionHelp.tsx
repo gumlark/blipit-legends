@@ -9,10 +9,10 @@ import { HelpText, HelpToggle } from "./styles";
 const helpFor = (decision: DecisionType): string | null => {
   if (decision.kind === "steal") {
     const next = decision.base === 0 ? "second" : "third";
-    return `The runner tries to reach ${next} base on a pitch. If it works, they are a base closer to scoring. If they are caught, you lose the runner and get an out. Skip, or let the time run out, and the runner doesn't try.`;
+    return `The runner tries for ${next} base on a pitch. Safe, and they are closer to scoring. Caught, and you lose the runner and get an out. If you skip or time runs out, they stay.`;
   }
   if (decision.kind === "ibb")
-    return "The batter goes to first base for free, and your pitcher faces the next one instead. The risk is one more runner who can score. Skip, or let the time run out, and your pitcher faces this batter.";
+    return "The batter goes to first base for free, and your pitcher faces the next one. The risk is one more runner who can score. If you skip or time runs out, your pitcher faces this batter.";
   return null;
 };
 
@@ -34,7 +34,7 @@ const DecisionHelp: React.FunctionComponent<{ decision: DecisionType }> = ({ dec
       </HelpToggle>
       {open && (
         <HelpText id={id} data-testid="decision-help">
-          {text} Pausing the game stops the clock.
+          {text} Pausing stops the clock.
         </HelpText>
       )}
     </>

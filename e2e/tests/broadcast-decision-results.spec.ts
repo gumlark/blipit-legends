@@ -6,9 +6,10 @@ import {
   openIn,
   playOn,
   pressDecision,
+  type Scenario,
   skipPlay,
 } from "../utils/broadcastManager";
-import type { Question } from "../utils/decisionMoments";
+import { type Question, runnerOn } from "../utils/decisionMoments";
 import { playbackButton, SOFTWARE_3D } from "../utils/helpers";
 
 /** What a steal or an intentional walk risks, and how the manager's answer turned out. */
@@ -22,9 +23,9 @@ const risks = (page: Page, open = false) =>
     name: open ? "Hide the risks" : "What are the risks?",
   });
 
-const ask = async (page: Page, question: Question) => {
+const ask = async (page: Page, question: Question, more: Scenario = {}) => {
   await openIn(page, "broadcast");
-  await loadScenario(page, { question });
+  await loadScenario(page, { question, ...more });
   await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
 };
 
@@ -64,7 +65,7 @@ test.describe(
   () => {
     const ANSWERS: [Question, string, RegExp][] = [
       ["steal", "Yes, steal!", /^Your call: steal\. /],
-      ["steal", "Skip", /^Your call: no steal\. The /],
+      ["steal", "Skip", /^Your call: no steal\. (The|It) /],
       [
         "intentional walk",
         "Yes, walk them",
@@ -88,7 +89,7 @@ test.describe(
           await expect(result(page)).toHaveCount(0);
           if (reading) {
             await risks(page).click();
-            await expect(page.getByTestId("decision-help")).toContainText("Pausing the game stops");
+            await expect(page.getByTestId("decision-help")).toContainText("Pausing stops");
           }
           await pressDecision(page, answer);
           const { lines } = await playOn(page, 8);
@@ -123,7 +124,7 @@ test.describe(
       await playbackButton(page).click();
       await expect(decisionPanel(page)).toHaveCount(0, { timeout: 20_000 });
       await waitForResult(page);
-      await expect(result(page)).toHaveText(/^Time ran out, so no steal\. The /);
+      await expect(result(page)).toHaveText(/^Time ran out, so no steal\. (The|It) /);
     });
 
     test("somebody who watches is told nothing", async ({ page }) => {
@@ -160,11 +161,20 @@ test.describe(
     ])
       test(`everything fits at ${width}x${height}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
-        await ask(page, "steal");
+        // The longer of the two questions about a steal.
+        await ask(page, "steal", {
+          state: runnerOn(1),
+          decisionValues: { buntEnabled: false, pinchHitterEnabled: false, stealMinOfferPct: 62 },
+        });
+        await expect(decisionPanel(page)).toContainText("from 2nd base");
         await risks(page).click();
         const buttons = [...(await decisionPanel(page).getByRole("button").all())];
         expect(buttons).toHaveLength(3);
-        for (const part of [...buttons, decisionPanel(page).getByRole("progressbar")])
+        for (const part of [
+          ...buttons,
+          decisionPanel(page).getByRole("progressbar"),
+          page.getByTestId("decision-help"),
+        ])
           await expect(part).toBeInViewport({ ratio: 1 });
         await pressDecision(page, "Yes, steal!");
         await waitForResult(page);

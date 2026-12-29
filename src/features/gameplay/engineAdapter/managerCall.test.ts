@@ -92,7 +92,9 @@ describe("what a manager decided and how it turned out", () => {
       if (!text!.endsWith("That ended the inning."))
         expect(text).not.toMatch(/The pitch was|threw to a base/);
     for (const { kind, text } of all("skip"))
-      expect(text).toMatch(kind === "ibb" ? /^Your call: pitch to/ : /^Your call: no steal\. The/);
+      expect(text).toMatch(
+        kind === "ibb" ? /^Your call: pitch to/ : /^Your call: no steal\. (The|It)/,
+      );
   }, 60_000);
 
   it("says when time ran out", () => {
@@ -176,9 +178,33 @@ describe("the words for a result", () => {
     expect(resultOf(noSteal, play({ ruling }, "swingingStrike"))).toMatch(/batter reached base\.$/);
   });
 
+  it("tells why a steal didn't count, and a balk from a throw", () => {
+    const hit = play({ ruling: { batter: "hitByPitch", outs: [] } }, "hitBatter");
+    expect(resultOf(steal, hit)).toBe(
+      "Your call: steal. The pitch hit the batter. It didn't count as a steal.",
+    );
+    expect(resultOf(steal, play({ pickoff: { result: "excessDisengagement" } }))).toMatch(
+      /threw over too often/,
+    );
+  });
+
+  it("tells a double play, a home run and a last out that let the batter on", () => {
+    const outs = [{ id: "A2" }, { id: "A1" }];
+    expect(resultOf(noSteal, play({ ruling: { batter: null, outs } }, "inPlay"))).toMatch(
+      /double play/,
+    );
+    expect(resultOf(pitchTo, play({ ruling: { batter: "homeRun", outs: [] } }, "inPlay"))).toMatch(
+      /home run/,
+    );
+    const choice = play({ ruling: { batter: "fieldersChoice", outs: [{ id: "A2" }] } }, "inPlay");
+    expect(resultOf(pitchTo, choice, { sidesChanged: true })).toBe(
+      "Your call: pitch to the batter. The batter reached base. That ended the inning.",
+    );
+  });
+
   it("tells an out on the bases rather than the pitch it came on", () => {
     const caught = play({ ruling: { batter: null, outs: [{ id: "A2" }] } }, "ball");
-    expect(resultOf(pitchTo, caught)).toBe(
+    expect(resultOf(pitchTo, caught, { sidesChanged: true })).toBe(
       "Your call: pitch to the batter. A runner was thrown out. That ended the inning.",
     );
   });
@@ -192,7 +218,7 @@ describe("the words for a result", () => {
     expect(isSettled(pitchTo, play({ ruling: { batter: "single", outs: [] } }), now)).toBe(true);
     const pickedOff = play({ pickoff: { result: "out" } });
     expect(isSettled(pitchTo, pickedOff, { ...now, sidesChanged: true })).toBe(true);
-    expect(resultOf(pitchTo, pickedOff)).toBe(
+    expect(resultOf(pitchTo, pickedOff, { sidesChanged: true })).toBe(
       "Your call: pitch to the batter. The pitcher picked a runner off. That ended the inning.",
     );
   });

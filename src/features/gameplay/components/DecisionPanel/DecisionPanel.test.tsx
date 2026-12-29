@@ -93,9 +93,7 @@ describe("DecisionPanel", () => {
     expect(screen.queryByTestId("decision-help")).toBeNull();
     fireEvent.click(toggle);
     const help = screen.getByTestId("decision-help");
-    expect(help).toHaveTextContent(
-      /tries to reach second base.*you lose the runner and get an out/,
-    );
+    expect(help).toHaveTextContent(/tries for second base.*you lose the runner and get an out/);
     const hide = screen.getByRole("button", { name: "Hide the risks" });
     expect(hide).toHaveAttribute("aria-controls", help.id);
     leave();

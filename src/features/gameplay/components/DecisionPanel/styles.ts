@@ -93,6 +93,8 @@ export const HelpToggle = styled.button`
 `;
 
 export const HelpText = styled.p`
+  /* Below the clock, which has to stay in view when the panel scrolls. */
+  order: 1;
   flex: 1 0 100%;
   margin: 0;
   color: ${({ theme }) => theme.colors.textLight};
