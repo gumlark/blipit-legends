@@ -20,7 +20,7 @@ pub fn create(scene: &mut SceneNode3d, fade: &[u8]) -> SceneNode3d {
     node.enable_backface_culling(false);
     node.set_casts_shadows(false);
     node.set_alpha_mode(AlphaMode::Blend);
-    node.set_color(Color::new(0., 0., 0., 0.42));
+    node.set_color(Color::new(0., 0., 0., 0.28));
     node
 }
 

@@ -28,7 +28,10 @@ export default {
       name: "pilot-field",
       enforce: "pre",
       transform(code, id) {
-        if (id.endsWith("/ballpark/ground.ts?kiss3d"))
+        if (
+          id.endsWith("/ballpark/ground.ts?kiss3d") &&
+          !code.includes("export const moundGeometry")
+        )
           return code + "\nexport { basesGeometry, moundGeometry };";
       },
     },
