@@ -29,7 +29,7 @@ describe("the hiss of a pitch", () => {
     expect(loudest).toMatchObject({ value: 1, at: seconds });
     const before = swell.filter(({ at }) => at <= seconds).map(({ value }) => value);
     expect(before).toEqual(before.toSorted((a, b) => a - b));
-    expect(before[4]).toBeLessThan(0.3);
+    expect(before[4]).toBeLessThan(0.05);
     expect(air.stopAt).toBeCloseTo(seconds + 0.05, 5);
   });
 
@@ -56,6 +56,22 @@ describe("the hiss of a pitch", () => {
     ctx.advance(0.5);
     hiss.lasts(0.1);
     expect(swell().find(({ kind, at }) => kind === "set" && at === 0.5)!.value).toBeCloseTo(was, 5);
+  });
+
+  it("has no beat in it, which sounded like a drone", () => {
+    const hiss = renderFieldSound("pitch_hiss", 0, RATE);
+    const STEP = RATE / 1000;
+    const loud = Array.from({ length: hiss.length / STEP }, (_, i) =>
+      Math.hypot(...hiss.subarray(i * STEP, (i + 1) * STEP)),
+    );
+    const mean = loud.reduce((sum, v) => sum + v, 0) / loud.length;
+    /** By how much of itself it gets louder and softer, so many times a second. */
+    const beats = (hz: number) => {
+      const along = (wave: (x: number) => number) =>
+        loud.reduce((sum, v, i) => sum + (v - mean) * wave((2 * Math.PI * hz * i) / 1000), 0);
+      return (2 * Math.hypot(along(Math.cos), along(Math.sin))) / loud.length / mean;
+    };
+    for (let hz = 5; hz <= 200; hz++) expect(beats(hz), `${hz} a second`).toBeLessThan(0.05);
   });
 
   it("stays well below the bat and the mitt", () => {

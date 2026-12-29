@@ -16,7 +16,7 @@ export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
 
 /** A sound that ends together with something else: a pitch as it arrives, a swing at the crack. */
 export interface Lasting {
-  /** It goes on for so many seconds from now. Does nothing once it is over. */
+  /** It goes on for at most so many seconds from now. Does nothing once it is over. */
   lasts(seconds: number): void;
 }
 
