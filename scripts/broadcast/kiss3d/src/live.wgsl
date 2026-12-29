@@ -1,6 +1,7 @@
 // Input matrices and light colours are from the current TV camera and park.
 struct Camera {
   vp:mat4x4f, eye:vec4f, fog:vec4f, sky:vec4f, earth:vec4f, lights:array<vec4f,6>,
+  sun:mat4x4f, shadow:vec4f, zenith:vec4f, horizon:vec4f,
 }
 struct Item {
   world:mat4x4f, tint:vec4f,
@@ -19,11 +20,10 @@ struct Surface {
   @location(2) color:vec4f, @location(3) uv:vec2f,
   @location(4) @interpolate(flat) flags:vec4f, @location(5) sheet:f32,
 }
-@vertex fn vertex(
- @location(0) p:vec4f,@location(1) n:vec4f,@location(2) c:vec4f,
- @location(3) joints:vec4f,@location(4) weights:vec4f,@location(5) uv:vec2f,
- @builtin(instance_index) index:u32
-) -> Surface {
+@group(2) @binding(0) var depthMap:texture_depth_2d;
+@group(2) @binding(1) var comparison:sampler_comparison;
+
+fn transform(index:u32, joints:vec4f, weights:vec4f)->mat4x4f{
   let item=items[index];
   var m=item.world;
   if(item.flags.x>0.0){
@@ -35,10 +35,44 @@ struct Surface {
     let other=item.world*(bones[j.x]*weights.x+bones[j.y]*weights.y);
     m=m*(1.0-item.extra.y)+other*item.extra.y;
   }
-  let pos=m*vec4f(p.xyz,1);
+  return m;
+}
+
+@vertex fn caster(@location(0) p:vec4f,@location(3) joints:vec4f,@location(4) weights:vec4f,
+ @builtin(instance_index) index:u32)->@builtin(position) vec4f{
+  var clip=camera.sun*transform(index,joints,weights)*vec4f(p.xyz,1);
+  clip.z=(clip.z+clip.w)*0.5;
+  return clip;
+}
+fn visibility(world:vec3f,n:vec3f)->f32{
+  if(camera.shadow.x==0.0){return 1.0;}
+  let clip=camera.sun*vec4f(world+n*camera.shadow.y,1.0);
+  let coord=clip.xyz/clip.w*vec3f(0.5,-0.5,0.5)+vec3f(0.5);
+  if(any(coord<vec3f(0))||any(coord>vec3f(1))){return 1.0;}
+  var sum=0.0;
+  for(var y=-1;y<=1;y++){
+    for(var x=-1;x<=1;x++){
+      let step=vec2f(f32(x),f32(y))*camera.shadow.w/2048.0;
+      sum+=textureSampleCompareLevel(depthMap,comparison,coord.xy+step,coord.z+camera.shadow.z);
+    }
+  }
+  return sum/9.0;
+}
+
+@vertex fn vertex(
+ @location(0) p:vec4f,@location(1) n:vec4f,@location(2) c:vec4f,
+ @location(3) joints:vec4f,@location(4) weights:vec4f,@location(5) uv:vec2f,
+ @builtin(instance_index) index:u32
+) -> Surface {
+  let item=items[index];
+  let m=transform(index,joints,weights);
+  var pos=m*vec4f(p.xyz,1);
+  if(item.flags.y==6.0){pos=vec4f(p.xyz+camera.eye.xyz,1);}
   var clip=camera.vp*pos;
   // Three uses WebGL clip depth [-w,w]. WebGPU uses [0,w].
   clip.z=(clip.z+clip.w)*0.5;
+  if(item.flags.y==6.0){clip.z=clip.w;}
+  if(item.flags.y==7.0){clip=vec4f(p.xy,0,1);}
   let normal=(m*vec4f(n.xyz,0)).xyz;
   var color=c*item.tint;
   if(item.flags.y==2.0){
@@ -67,6 +101,13 @@ fn field(xz:vec2f,grain:vec3f)->vec3f {
   let mode=in.flags.y;
   let uv=select(in.uv,in.world.xz*0.22,mode==1.0);
   let tex=textureSample(photo,repeatSampler,uv);
+  if(mode==6.0){
+    let ray=normalize(in.world-camera.eye.xyz);
+    let glow=pow(max(0.0,dot(ray,camera.lights[0].xyz)),1200.0);
+    let sky=mix(camera.horizon.rgb,camera.zenith.rgb,smoothstep(0.0,0.9,ray.y));
+    return vec4f(sky+camera.lights[1].rgb*glow,1);
+  }
+  if(mode==7.0){return in.color;}
   if(mode==2.0){
     let fade=max(0.0,1.0-dot(in.uv,in.uv));
     return vec4f(0,0,0,in.color.a*fade*fade);
@@ -80,7 +121,9 @@ fn field(xz:vec2f,grain:vec3f)->vec3f {
   if(dot(n,view)<0){n=-n;}
   var light=mix(camera.earth.rgb,camera.sky.rgb,0.5+0.5*n.y);
   for(var i=0;i<6;i+=2){
-    light+=camera.lights[i+1].rgb*max(0.0,dot(n,camera.lights[i].xyz));
+    var sun=1.0;
+    if(i==0){sun=visibility(in.world,n);}
+    light+=camera.lights[i+1].rgb*max(0.0,dot(n,camera.lights[i].xyz))*sun;
   }
   let diffuse=select(light*0.31831+0.08,vec3f(1),mode==4.0);
   let fog=distance(in.world,camera.eye.xyz)*camera.fog.w;

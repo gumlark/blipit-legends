@@ -8,8 +8,8 @@ game from the repository root with `VITE_KISS3D_LIVE=1 yarn vite` (PowerShell
 Riverside, Day, and type `37` in the seed box. This is the ordinary text seed. The numeric
 fixture below uses different teams. No special pitch, replay or game restart is required.
 
-Settings → Picture reports WebGL2 during initialization, then the actual Kiss3d browser
-backend after the first submitted frame. Hardware acceleration stays unverified unless a
+Settings → Picture reports the actual Kiss3d browser backend after a successful rehearsal.
+If initialization or a later submission fails the game opens a fresh WebGL2 picture. Hardware acceleration stays unverified unless a
 software path is detected. The same-origin child canvas isolates winit from the game's
 document. Inspect its iframe's `data-frame` for the sequence, clock, projection, actor and
 crowd counts, draw calls, adapter and real buffer size. It is part of the game, with no
@@ -18,10 +18,10 @@ standalone URL. Radio and ordinary builds do not request the bindings.
 This is an unverified source checkpoint. The custom Kiss3d Renderer3d pass consumes the
 live posed scene, lights, skin matrices, morph offsets, geometry and camera, including
 during replay. Warm-up, fallback, park preprocessing and auxiliary offscreen views
-still use WebGL2. Surface size currently stays at the initial drawing resolution. The
-WebGPU material translations are approximate. Crowd accessories, shirt decals, terrain,
-sky, live screen textures, cast shadows, the strike-zone overlay and finishing effects
-do not have full parity. Confirm fallback, orientation, memory, motion and visual fidelity
+still use WebGL2. The surface follows the TV drawing buffer. The
+WebGPU material translations are approximate. A 2048-pixel shadow map follows the TV key light and the strike zone reads the existing
+verdict and trajectory. Crowd accessories, shirt decals, terrain, sky, live screen textures,
+shadows, zone styling and finishing effects do not have full parity. Confirm fallback, orientation, memory, motion and visual fidelity
 in a browser before enabling any preview or drawing conclusions about performance.
 There is no preview build or deployment hook.
 

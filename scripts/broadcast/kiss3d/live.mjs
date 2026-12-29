@@ -4,7 +4,7 @@ import { stream } from "./stream.mjs";
 
 // Winit changes html/body styles and owns a global event loop. Only this same-origin
 // child hosts its canvas. The original TV surface still owns input and the Director.
-export function attach(renderer, signal, report, recover) {
+export async function attach(renderer, scene, camera, signal, report, recover) {
   const host = renderer.domElement;
   if (!window.isSecureContext || !navigator.gpu) throw Error("No WebGPU");
   const src = new URL("./pkg/first_base.js", import.meta.url);
@@ -15,14 +15,15 @@ export function attach(renderer, signal, report, recover) {
   frame.title = "Live TV · Kiss3d";
   frame.style.cssText =
     "position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none";
-  let stopped = false,
-    presented = false;
+  const cancelled = Promise.withResolvers();
+  let stopped = false;
   const deadline = window.setTimeout(() => fail(Error("Kiss3d startup timeout")), 30000);
   function dispose() {
     if (stopped) return;
     stopped = true;
     window.clearTimeout(deadline);
     queue.close();
+    cancelled.reject(Error("Kiss3d closed"));
     frame.onload = null;
     frame.remove();
   }
@@ -57,58 +58,73 @@ export function attach(renderer, signal, report, recover) {
       frame.srcdoc = `<!doctype html><style>body{margin:0}canvas{pointer-events:none;transform-origin:0 0;width:${width / dpr}px!important;height:${height / dpr}px!important}</style>
         <canvas id="canvas" width="${width}" height="${height}"></canvas>
         <script>
-         const surface=document.querySelector('canvas');
-         new ResizeObserver(()=>surface.style.transform='scale('+innerWidth*${dpr / width}+','+innerHeight*${dpr / height}+')').observe(document.documentElement);
          window.bindings=import(${JSON.stringify(src.href)});
         </script>`;
       host.after(frame);
     });
   }
-  const queue = latestOnly(async ({ scene, camera, clock }) => {
+  async function submit({ scene, camera, clock, show }, rehearsal = false) {
     const { tv, info, pack } = ready;
-    const { args, proof } = pack(scene, camera);
+    const canvas = frame.contentDocument.getElementById("canvas");
+    const { width, height } = host;
+    if (!width || !height) throw Error("Missing TV surface");
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.style.setProperty("width", width / devicePixelRatio + "px", "important");
+      canvas.style.setProperty("height", height / devicePixelRatio + "px", "important");
+      tv.resize(width, height);
+    }
+    canvas.style.transform =
+      "scale(" +
+      (frame.clientWidth * devicePixelRatio) / width +
+      "," +
+      (frame.clientHeight * devicePixelRatio) / height +
+      ")";
+    const { args, proof } = pack(scene, camera, show);
     await tv.draw(...args);
     if (stopped) return;
-    const canvas = frame.contentDocument.getElementById("canvas");
-    if (!canvas.width || !canvas.height) throw Error("Missing Kiss3d surface");
+    const [bufferWidth, bufferHeight] = tv.buffer_size();
+    if (
+      !canvas.width ||
+      !canvas.height ||
+      canvas.width !== bufferWidth ||
+      canvas.height !== bufferHeight
+    )
+      throw Error("Kiss3d surface mismatch");
     const evidence = { ...clock, ...proof, width: canvas.width, height: canvas.height, ...info };
     frame.dataset.frame = JSON.stringify(evidence);
-    if (!presented) {
-      presented = true;
-      window.clearTimeout(deadline);
-      frame.style.opacity = "1";
-      report(
-        "Kiss3d · WebGPU · " +
-          (info.acceleration === "software" ? "software" : "hardware unverified") +
-          " · preview",
-      );
-    }
-  }, fail);
-  let latest;
-  let started = false;
+    if (!rehearsal) frame.style.opacity = "1";
+  }
+  const queue = latestOnly(submit, fail);
   signal.addEventListener("abort", dispose, { once: true });
+  try {
+    ready = await Promise.race([open(), cancelled.promise]);
+    await Promise.race([
+      submit({ scene, camera, clock: null, show: null }, true),
+      cancelled.promise,
+    ]);
+    signal.throwIfAborted();
+    window.clearTimeout(deadline);
+    report(
+      "Kiss3d · WebGPU · " +
+        (ready.info.acceleration === "software" ? "software" : "hardware unverified") +
+        " · preview",
+    );
+  } catch (error) {
+    dispose();
+    throw error;
+  }
   return {
-    draw(scene, camera, sample) {
+    draw(scene, camera, sample, show) {
       if (stopped) return false;
-      latest = {
+      queue.offer({
         scene,
         camera,
+        show,
         clock: sample
           ? { seq: sample.script.event.seq, time: sample.time, replaying: sample.replaying }
           : null,
-      };
-      if (ready) queue.offer(latest);
-      else if (!started) {
-        started = true;
-        void open()
-          .then((result) => {
-            if (stopped) return;
-            ready = result;
-            queue.offer(latest);
-          })
-          .catch(fail);
-      }
-      return presented;
+      });
+      return true;
     },
     dispose,
   };

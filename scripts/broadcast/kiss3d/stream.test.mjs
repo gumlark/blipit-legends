@@ -3,7 +3,9 @@ import test from "node:test";
 import {
   Bone,
   BoxGeometry,
+  DirectionalLight,
   Float32BufferAttribute,
+  Mesh,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
@@ -52,7 +54,7 @@ test("the live packet follows a posed actor, a moving camera, instances and dirt
   assert.equal(items[2 * 32 + 12], -1);
   assert.equal(bones[12], 0);
   assert.equal(bones[13], 0.25);
-  assert.equal(view.length, 56);
+  assert.equal(view.length, 84);
   assert.equal(meshes.length, 2);
   camera.position.z = 6;
   bone.position.y = 0.75;
@@ -62,4 +64,41 @@ test("the live packet follows a posed actor, a moving camera, instances and dirt
   assert.equal(next.args[2][13], 0.75);
   assert.equal(meshes.length, 2);
   assert.deepEqual(updates, [meshes[0][0]]);
+});
+
+test("the shadow camera and strike overlay use only the current TV inputs", () => {
+  const scene = new Scene(),
+    camera = new PerspectiveCamera(27, 16 / 9, 0.05, 200);
+  camera.position.z = 6;
+  const sun = new DirectionalLight(0xffffff, 2);
+  sun.castShadow = true;
+  sun.position.set(2, 5, 1);
+  const ball = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+  ball.castShadow = true;
+  scene.add(sun, sun.target, ball);
+  const pack = stream(
+    { mesh() {}, update() {} },
+    {
+      properties: { get: () => ({}) },
+      shadowMap: { enabled: true },
+      domElement: { width: 1280, height: 720 },
+    },
+  );
+  const pitch = {
+    release: 1,
+    cross: 2,
+    zone: { left: -0.2, right: 0.2, z: 0, top: 1.2, bottom: 0.6 },
+    at: (t) => [0.1, t * 0.5, t - 2],
+  };
+  const first = pack(scene, camera, { pitch, opacity: 1, verdict: null, head: null });
+  assert.equal(first.proof.shadowMap, 2048);
+  assert.equal(first.args[1][30], 1);
+  assert.equal(first.args[3].at(-4), 24);
+  sun.position.x = 5;
+  const next = pack(scene, camera, { pitch, opacity: 1, verdict: "strike", head: 2 });
+  assert.notDeepEqual(next.args[0].slice(56, 72), first.args[0].slice(56, 72));
+  assert.equal(next.args[3].at(-4), (4 + 39 + 32) * 6);
+  const cleared = pack(scene, camera, null);
+  assert.equal(cleared.proof.zone, false);
+  assert.equal(cleared.proof.draws, 1);
 });

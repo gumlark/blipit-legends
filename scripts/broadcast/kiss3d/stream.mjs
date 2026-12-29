@@ -1,3 +1,4 @@
+import { zonePacket } from "./zone.mjs";
 import { Color, DataUtils, Frustum, Matrix4, Vector3 } from "three";
 
 // Geometry and photos stay resident. The frame packet contains only view, instance and joint data.
@@ -126,7 +127,8 @@ export function stream(tv, renderer) {
     }
     return entry;
   }
-  return (scene, camera) => {
+  const zone = zonePacket(tv);
+  return (scene, camera, show) => {
     epoch++;
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
@@ -136,7 +138,7 @@ export function stream(tv, renderer) {
       camera.matrixWorldInverse,
     );
     frustum.setFromProjectionMatrix(projection);
-    const view = new Float32Array(56);
+    const view = new Float32Array(84);
     projection.toArray(view);
     v.setFromMatrixPosition(camera.matrixWorld).toArray(view, 16);
     (scene.fog?.color ?? new Color(0x99bad1)).toArray(view, 20);
@@ -245,6 +247,14 @@ export function stream(tv, renderer) {
         }
       }
       if (o.isDirectionalLight && lights < 3) {
+        if (o.castShadow && lights === 0 && renderer.shadowMap?.enabled) {
+          const sun = o.shadow.camera.clone();
+          sun.position.setFromMatrixPosition(o.matrixWorld);
+          sun.lookAt(o.target.getWorldPosition(new Vector3()));
+          sun.updateMatrixWorld();
+          tmp.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse).toArray(view, 56);
+          view.set([1, o.shadow.normalBias, o.shadow.bias, o.shadow.radius], 72);
+        }
         const base = 32 + 8 * lights++;
         v.setFromMatrixPosition(o.matrixWorld)
           .sub(o.target.getWorldPosition(new Vector3()))
@@ -265,7 +275,12 @@ export function stream(tv, renderer) {
         : [{ start: 0, count: mesh.count, materialIndex: 0 }];
       for (const group of groups) {
         const m = Array.isArray(o.material) ? o.material[group.materialIndex] : o.material;
-        if (!m?.visible || m.opacity <= 0 || (!g.attributes.strength && m.isShaderMaterial))
+        const sky = m?.uniforms?.zenith && m.uniforms.horizon;
+        if (sky) {
+          m.uniforms.zenith.value.toArray(view, 76);
+          m.uniforms.horizon.value.toArray(view, 80);
+        }
+        if (!m?.visible || m.opacity <= 0 || (!sky && !g.attributes.strength && m.isShaderMaterial))
           continue;
         const start = Math.max(g.drawRange.start, group.start);
         const end = Math.min(
@@ -277,15 +292,17 @@ export function stream(tv, renderer) {
         if (!inputs.has(m)) inputs.set(m, uniforms(m, renderer));
         const u = inputs.get(m);
         const map = u.grassPhoto?.value ?? u.faceMap?.value ?? m.map;
-        const mode = u.grassPhoto
-          ? 1
-          : g.attributes.strength
-            ? 2
-            : u.faceMap
-              ? 3
-              : m.isMeshBasicMaterial
-                ? 4
-                : 0;
+        const mode = sky
+          ? 6
+          : u.grassPhoto
+            ? 1
+            : g.attributes.strength
+              ? 2
+              : u.faceMap
+                ? 3
+                : m.isMeshBasicMaterial
+                  ? 4
+                  : 0;
         const first = items.length / 32;
         if (g.attributes.rest && g.attributes.pose) spectators(o, u);
         else {
@@ -317,7 +334,7 @@ export function stream(tv, renderer) {
               map?.offset.y ?? 0,
               0,
               0,
-              0,
+              Number(o.castShadow),
               0,
             );
           }
@@ -339,10 +356,18 @@ export function stream(tv, renderer) {
         tv.remove(entry.id, entry.photo);
         cache.delete(key);
       }
+    if (show) zone(show, camera, renderer.domElement, items, alpha);
     const commands = new Uint32Array([...opaque, ...alpha]);
     return {
       args: [view, new Float32Array(items), new Float32Array(bones), commands],
-      proof: { actors, crowd, draws: commands.length / 6, projection: projection.toArray() },
+      proof: {
+        actors,
+        crowd,
+        shadowMap: view[72] ? 2048 : 0,
+        zone: !!show,
+        draws: commands.length / 6,
+        projection: projection.toArray(),
+      },
     };
   };
 }

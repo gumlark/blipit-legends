@@ -274,18 +274,23 @@ export class BroadcastScene {
         await warmUp(renderer, { scene, camera: opened.camera, into, signal });
         goOn();
         opened.rehearse();
+        if (
+          import.meta.env.DEV &&
+          import.meta.env.VITE_KISS3D_LIVE === "1" &&
+          options.experimental
+        ) {
+          const { report, recover } = options.experimental;
+          try {
+            const { attach } = await import("../../../../../scripts/broadcast/kiss3d/live.mjs");
+            signal.throwIfAborted();
+            opened.liveTV = await attach(renderer, scene, opened.camera, signal, report, recover);
+          } catch (error) {
+            recover(error);
+            throw error;
+          }
+        }
       });
       goOn();
-      if (import.meta.env.DEV && import.meta.env.VITE_KISS3D_LIVE === "1" && options.experimental) {
-        const { report, recover } = options.experimental;
-        try {
-          const { attach } = await import("../../../../../scripts/broadcast/kiss3d/live.mjs");
-          signal.throwIfAborted();
-          opened.liveTV = attach(renderer, signal, report, recover);
-        } catch (error) {
-          recover(error);
-        }
-      }
       onProgress?.(1);
       return opened;
     } catch (error) {
@@ -474,12 +479,12 @@ export class BroadcastScene {
     const awake =
       seated || inside ? this.blink.light(frame?.script ?? null, performance.now() / 1000) : 1;
     this.renderer.toneMappingExposure = awake;
-    const submitted = this.liveTV?.draw(this.scene, this.camera, frame);
+    const watching = { mode: seated || inside ? null : shot, calm: this.calm };
+    const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);
+    const submitted = this.liveTV?.draw(this.scene, this.camera, frame, show);
     if (!submitted) this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.autoUpdate = true;
-    const watching = { mode: seated || inside ? null : shot, calm: this.calm };
-    const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);
     if (show && !submitted) this.zone.draw(this.renderer, this.camera, show);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);

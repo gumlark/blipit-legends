@@ -122,13 +122,9 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       appLog.error("[broadcast] Kiss3d unavailable, restoring WebGL2", error);
       setFallback(true);
     };
+    let actual: string | undefined;
     const report = (renderer: string) => {
-      if (!failed && !abort.signal.aborted)
-        setStatus((current) =>
-          current.phase === "ready" && current.canvas === surface
-            ? { ...current, renderer }
-            : current,
-        );
+      actual = renderer;
     };
     const open = async () => {
       const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
@@ -171,11 +167,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           scene: created,
           canvas: surface,
           recover: preview && !fallback ? recover : undefined,
-          renderer: preview
-            ? fallback
-              ? "WebGL2 · Kiss3d unavailable"
-              : "WebGL2 · starting Kiss3d"
-            : undefined,
+          renderer: preview ? (fallback ? "WebGL2 · Kiss3d unavailable" : actual) : undefined,
         });
     }, fail);
     return () => {

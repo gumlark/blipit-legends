@@ -14,6 +14,10 @@ struct Geometry {
 struct Broadcast {
     pipeline: wgpu::RenderPipeline,
     resources: wgpu::BindGroup,
+    depth: wgpu::TextureView,
+    shadow_pipeline: wgpu::RenderPipeline,
+    shadow_inputs: wgpu::BindGroup,
+    shadows: wgpu::BindGroup,
     sampler: wgpu::Sampler,
     camera: wgpu::Buffer,
     items: wgpu::Buffer,
@@ -22,6 +26,45 @@ struct Broadcast {
     photos: HashMap<u32, wgpu::BindGroup>,
     commands: Vec<u32>,
     submitted: bool,
+}
+
+impl Broadcast {
+    fn cast_shadows(&self, ctx: &Context, items: &[f32]) {
+        let mut encoder = ctx.create_command_encoder(Some("TV key light"));
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("TV key light"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.shadow_pipeline);
+            pass.set_bind_group(0, &self.shadow_inputs, &[]);
+            for group in self.commands.chunks_exact(6) {
+                if items[32 * group[3] as usize + 30] == 0.0 {
+                    continue;
+                }
+                let mesh = &self.meshes[&group[0]];
+                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(
+                    group[1]..group[1] + group[2],
+                    0,
+                    group[3]..group[3] + group[4],
+                );
+            }
+        }
+        ctx.submit([encoder.finish()]);
+    }
 }
 
 impl Renderer3d for Broadcast {
@@ -34,6 +77,7 @@ impl Renderer3d for Broadcast {
     ) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.resources, &[]);
+        pass.set_bind_group(2, &self.shadows, &[]);
         for group in self.commands.chunks_exact(6) {
             let mesh = &self.meshes[&group[0]];
             pass.set_bind_group(1, &self.photos[&group[5]], &[]);
@@ -76,46 +120,111 @@ pub async fn live(width: u32, height: u32, dpr: f64) -> Result<Live, JsValue> {
             super::failed(&e.to_string())
         }));
     let shader = ctx.create_shader_module(Some("Live broadcast"), include_str!("live.wgsl"));
-    let pipeline=ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor{
-    label:Some("Live broadcast"),layout:None,
-    vertex:wgpu::VertexState{
-      module:&shader,entry_point:Some("vertex"),compilation_options:Default::default(),
-      buffers:&[wgpu::VertexBufferLayout{
-        array_stride:88,step_mode:wgpu::VertexStepMode::Vertex,
-        attributes:&wgpu::vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x2],
-      }]
-    },
-    fragment:Some(wgpu::FragmentState{
-      module:&shader,entry_point:Some("fragment"),compilation_options:Default::default(),
-      targets:&[Some(wgpu::ColorTargetState{
-        format:Context::render_format(),blend:Some(wgpu::BlendState::ALPHA_BLENDING),write_mask:wgpu::ColorWrites::ALL
-      })],
-    }),
-    primitive:Default::default(),
-    depth_stencil:Some(wgpu::DepthStencilState{
-      format:Context::depth_format(),depth_write_enabled:Some(true),
-      depth_compare:Some(wgpu::CompareFunction::LessEqual),stencil:Default::default(),bias:Default::default(),
-    }),
-    multisample:Default::default(),multiview_mask:None,cache:None,
-  });
-    let camera = ctx.create_buffer_simple(None, 56 * 4, Usage::UNIFORM | Usage::COPY_DST);
-    let items = ctx.create_buffer_simple(None, 128 * 65536, Usage::STORAGE | Usage::COPY_DST);
+    let attrs = wgpu::vertex_attr_array![
+        0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x2
+    ];
+    let targets = [Some(wgpu::ColorTargetState {
+        format: Context::render_format(),
+        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+        write_mask: wgpu::ColorWrites::ALL,
+    })];
+    let build = |shadow: bool| {
+        ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Live broadcast"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some(if shadow { "caster" } else { "vertex" }),
+                compilation_options: Default::default(),
+                buffers: &[wgpu::VertexBufferLayout {
+                    array_stride: 88,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &attrs,
+                }],
+            },
+            fragment: if shadow {
+                None
+            } else {
+                Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fragment"),
+                    compilation_options: Default::default(),
+                    targets: &targets,
+                })
+            },
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: Context::depth_format(),
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
+    let pipeline = build(false);
+    let shadow_pipeline = build(true);
+    let camera = ctx.create_buffer_simple(None, 84 * 4, Usage::UNIFORM | Usage::COPY_DST);
+    let items = ctx.create_buffer_simple(None, 128 * 196608, Usage::STORAGE | Usage::COPY_DST);
     let bones = ctx.create_buffer_simple(None, 64 * 65536, Usage::STORAGE | Usage::COPY_DST);
-    let resources = ctx.create_bind_group(&wgpu::BindGroupDescriptor {
+    let bind = |pipeline: &wgpu::RenderPipeline| {
+        ctx.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: camera.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: items.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: bones.as_entire_binding(),
+                },
+            ],
+        })
+    };
+    let resources = bind(&pipeline);
+    let shadow_inputs = bind(&shadow_pipeline);
+    let depth = ctx
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("TV shadows"),
+            size: wgpu::Extent3d {
+                width: 2048,
+                height: 2048,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: Context::depth_format(),
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&Default::default());
+    let compare = ctx.create_sampler(&wgpu::SamplerDescriptor {
+        compare: Some(wgpu::CompareFunction::LessEqual),
+        min_filter: wgpu::FilterMode::Linear,
+        mag_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    let shadows = ctx.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
-        layout: &pipeline.get_bind_group_layout(0),
+        layout: &pipeline.get_bind_group_layout(2),
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
-                resource: camera.as_entire_binding(),
+                resource: wgpu::BindingResource::TextureView(&depth),
             },
             wgpu::BindGroupEntry {
                 binding: 1,
-                resource: items.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: bones.as_entire_binding(),
+                resource: wgpu::BindingResource::Sampler(&compare),
             },
         ],
     });
@@ -127,6 +236,10 @@ pub async fn live(width: u32, height: u32, dpr: f64) -> Result<Live, JsValue> {
         ..Default::default()
     });
     let pass = Broadcast {
+        shadows,
+        depth,
+        shadow_pipeline,
+        shadow_inputs,
         pipeline,
         resources,
         sampler,
@@ -149,6 +262,13 @@ pub async fn live(width: u32, height: u32, dpr: f64) -> Result<Live, JsValue> {
 
 #[wasm_bindgen]
 impl Live {
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.window.canvas_mut().resize(width, height);
+    }
+    pub fn buffer_size(&self) -> Vec<u32> {
+        let size = self.window.size();
+        vec![size.x, size.y]
+    }
     pub fn adapter(&self) -> String {
         format!("{:?}", Context::get().adapter.get_info())
     }
@@ -252,9 +372,9 @@ impl Live {
         commands: Vec<u32>,
     ) -> Result<(), JsValue> {
         let pass = &mut self.pass;
-        if camera.len() != 56
+        if camera.len() != 84
             || items.len() % 32 != 0
-            || items.len() > 32 * 65536
+            || items.len() > 32 * 196608
             || bones.len() % 16 != 0
             || bones.len() > 16 * 65536
             || commands.is_empty()
@@ -279,6 +399,9 @@ impl Live {
         }
         self.window.set_background_color(super::rgb(&camera[20..]));
         pass.commands = commands;
+        if camera[72] > 0. {
+            pass.cast_shadows(&ctx, &items);
+        }
         pass.submitted = false;
         let ok = self
             .window
