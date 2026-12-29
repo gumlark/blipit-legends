@@ -28,7 +28,7 @@ const hit = world.castShape(
 - `witness1` and `normal1` are in world space and belong to what was hit. `witness2` and `normal2` belong to the moving shape, in its own space.
 - With `stopAtPenetration` true, a shape that starts inside something reports a hit at time 0. With false, it is ignored if it is moving out.
 - **A cast goes in a straight line and doesn't turn.** Cut a swing or a turning glove into short pieces, and check that twice as many pieces give the same answer.
-- **Casts see the world as of the last step.** Measured: before the first step a cast found nothing. After `setTranslation` it still found the old place, until a step or `world.propagateModifiedBodyPositionsToColliders()`.
+- **Casts see the world as of the last step.** Measured: before the first step a cast found nothing. After `setTranslation` it still found the old place, until a step or `world.propagateModifiedBodyPositionsToColliders()`. After small moves that call wasn't always enough, see the two people below. Only a step is sure.
 - A cast finds one hit. To pass through something, such as the runner's own body, give the collider, body, groups or a predicate to leave out.
 - A cast against a world of about 240 shapes took about 2 microseconds. Asking is cheap.
 - Ties are possible. Break them with our own id, never with the order in which hits arrive.
@@ -58,7 +58,7 @@ body.setNextKinematicTranslation(plus(body.translation(), moved));
 - `offset` is a small gap that it keeps around the shape. Never 0, and don't change it later.
 - `computedGrounded()` and `computedCollision(i)` say what it stood on and met.
 - It doesn't push dynamic bodies unless `setApplyImpulsesToDynamicBodies(true)`. It doesn't turn the body, and knows nothing of arms or legs. Animation stays ours.
-- **It moves one person at a time, against the others' last places.** Measured: two people with a radius of 0.3 m ran at each other at 7 m/s, 50 steps a second, and overlapped by 6 cm. Moving one with `setTranslation`, calling `world.propagateModifiedBodyPositionsToColliders()` and then moving the other kept them 1 cm apart. That way Rapier no longer works out their speed, so a ball that hits them needs it from us.
+- **It moves one person at a time, against the others' last places.** Measured from 14 starting distances: two people with a radius of 0.3 m ran at each other at 7 m/s, 50 steps a second, and overlapped by up to 12 cm. Moving one, calling `world.propagateModifiedBodyPositionsToColliders()` and then moving the other still let 5 of the 14 overlap, by up to 7 cm. Only a `world.step()` between the two moves kept all apart. For people, plan on a closer limit of our own.
 - Measured: 17 people on flat ground, with the step, 0.29 ms a tick on a cloud computer. A game has about 50 ticks for each second that is played, so count them before using it in skipped games.
 - It decides where a man can go. Who gives way, a slide into a base, a planned collision and a climb at the wall are decisions of the game.
 

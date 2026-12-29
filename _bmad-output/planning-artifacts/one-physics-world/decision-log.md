@@ -13,8 +13,8 @@ status: planned, nothing swapped yet
 - **Leagues in progress get the new physics,** as with every engine update so far.
 - **Rapier decides everything it can,** with walls, poles and other fixed things as hard bodies and grass tried as a soft one. Players move as Rapier characters if a trial supports it.
 - **Our own small build of Rapier** with the switch that lets a ball spin fast. It is pinned to the commit of release 0.21.0, made by a script that anybody can repeat, and dropped once the JavaScript package has the switch.
-- **Things are defined once and used many times,** so that another ball needs no new code.
-- **Players as jointed bodies are to be tried,** first with one swing, and dirt reacts to what hits it.
+- **Things are defined once and used many times,** so that another ball needs no new code. The general parts stay free of baseball, to be shared later.
+- **Players as jointed bodies are to be tried,** first with one swing. Clothing on their shapes belongs to that. Dirt reacts to what hits it.
 - **Before the ball swaps to Rapier, the owner sees both side by side.**
 
 ## The discussion: for and against
@@ -29,7 +29,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 - One system for everything, and one place to look when a bounce is wrong.
 - It would also handle a ball between two bodies, such as a glove and a runner, without extra code.
-- With enough steps the flight matches ours: within 0.6 m at first landing from 400 steps a second on, in six test hits. The ball then stops 2 to 5 m from where ours does.
+- With enough steps the flight matches ours: within 0.6 m at first landing from 400 steps a second on, in six test hits. At 800 the ball then stops 2 to 5 m from where ours does.
 
 **Against**
 
@@ -50,7 +50,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Against:** extra bodies can change solver results and step cost, so hair could change an out. Skipped games would have to work out hair to get the same score. A weak phone couldn't show less without playing a different game.
 
-**Outcome:** keep the picture apart from the world that decides, with shared shape definitions. (Later, one world for each head was considered for hair and dropped: it cost about 40% more, and hair could never touch another player.) The game architect had the draft changed: the picture's world gets only what soft things can touch, not a copy of the park.
+**Outcome:** keep the picture apart from the world that decides, with shared shape definitions. (Later, one world for each head was considered for hair and dropped: it cost 33 to 43% more, and hair could never touch another player.) The game architect had the draft changed: the picture's world gets only what soft things can touch, not a copy of the park.
 
 ### Hair
 
@@ -68,7 +68,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Only skipped games:** they are the ones that freeze the page, need no picture and no answer from a player, and the caller already takes only the result.
 
-**One worker or several?** Two workers finished 12 games 23% sooner, three hardly more than two. Each needs its own memory, and the results of a day are recorded in order.
+**One worker or several?** Two workers finished 12 games 24% sooner, three hardly more than two. Each needs its own memory, and the results of a day are recorded in order.
 
 **Outcome:** one worker, for skipped games. More only after measuring phones.
 

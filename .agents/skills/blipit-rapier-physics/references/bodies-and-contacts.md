@@ -15,7 +15,7 @@ Documented facts are from the [rigid body](https://rapier.rs/docs/user_guides/ja
 - Rapier works out the speed of a position-based kinematic body from its next position. That speed is what a bat passes on to a ball. `setTranslation` teleports, and passes on nothing.
 - Kinematic bodies push others and are never pushed. They go through walls. Keep them out with a character controller or your own check.
 - Two bodies that aren't dynamic don't notice each other, not even as sensors. For a glove touching a runner, set `setActiveCollisionTypes` on one of the colliders, or use a cast.
-- A body without a collider or a set mass has no mass and doesn't move.
+- A body without a collider or a set mass has no mass, so forces and gravity don't move it. A set speed does.
 - Bodies fall asleep. Changing one through its own methods with `wakeUp = true` wakes it.
 
 ## Forces
@@ -34,6 +34,8 @@ Measured with 0.21.0, normal and deterministic build, a ball spinning at 260 rad
 | Radians a second left | 39  | 47  | 79  | 157 | 260 |
 
 The limit is `MAX_ROTATION`, π/4 per step, in Rapier's [solver](https://github.com/dimforge/rapier/tree/master/src/dynamics/solver). The Rust engine lifts it for one body with `set_allow_fast_rotation`. The JavaScript package 0.21.0 doesn't pass that on.
+
+A body moved by a set velocity is cut in the same way. Rapier's source gives the reason: from a quarter turn a step, its sweep for fast things breaks. A ball looks the same however it turns, so only a ball should get the switch.
 
 What it means for a ball:
 
@@ -54,13 +56,15 @@ What it means for a ball:
 
 ## Fast things
 
-- Every fast dynamic body is swept against fixed colliders by itself. `setCcdEnabled(true)` on the ball adds the bodies that move. See [continuous collision detection](https://rapier.rs/docs/user_guides/javascript/rigid_body_ccd).
+- Every fast dynamic body is swept against fixed colliders by itself. `setCcdEnabled(true)` on the ball's description, or `enableCcd(true)` on the finished body, adds the bodies that move. See [continuous collision detection](https://rapier.rs/docs/user_guides/javascript/rigid_body_ccd).
 - Measured, a ball at 45 m/s, 50 steps a second, against a plate 4 cm thick: fixed plate, always stopped. Moving kinds of plate, passed through without the setting and stopped with it.
 - Measured, a ball at 40 m/s against a capsule turning like a bat at 40 radians a second, with the setting on, from 40 starting moments. The ball should meet the bat every time:
 
 | Steps a second | 50  | 100 | 200 | 400 | 800 |
 | -------------- | --- | --- | --- | --- | --- |
 | Met, of 40     | 24  | 26  | 27  | 30  | 40  |
+
+At 50 steps the bat itself is just over the spin limit.
 
 So don't leave bat on ball to one long step. Cut the swing into short pieces, as the game does today, or step finely around the moment of contact.
 
