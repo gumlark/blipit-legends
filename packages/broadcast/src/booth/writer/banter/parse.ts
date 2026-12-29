@@ -36,6 +36,9 @@ export const MOMENTS = [
   "break_runs",
   "break_quiet",
   "stretch",
+  "playoffs",
+  "the_final",
+  "last_game",
 ] as const;
 export type Moment = (typeof MOMENTS)[number];
 

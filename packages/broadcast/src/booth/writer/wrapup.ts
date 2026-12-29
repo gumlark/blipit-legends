@@ -7,6 +7,7 @@ import type { Booth } from "./context";
 import { color, pbp, PRIORITY } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
+import { finalThought } from "./thoughts";
 import type { Tokens } from "./tokens";
 import { teamTokens } from "./tokens";
 import { battingLines, largestDeficit } from "./view";
@@ -101,8 +102,14 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
   const goodbye = deck.draw(BREAK.SIGN_OFF, tokens);
   const close = pbp(goodbye, "calm", PRIORITY.setup);
   let farewell = close;
+  // Now and then he adds a thought about the game to the one about its star.
+  const jimSpoke = lines.some((line) => line.speaker === "color");
+  if (call && goodbye && state.gameOver && jimSpoke && deck.roll("last thought") < 0.6) {
+    const spent = secondsFor([...lines, ...close]) + 0.9;
+    lines.push(...finalThought(booth, state, booth.available - spent));
+  }
   // When Jim couldn't name a star or the comeback, let him explain one fact he can say.
-  if (call && goodbye && state.gameOver && !lines.some((line) => line.speaker === "color")) {
+  if (call && goodbye && state.gameOver && !jimSpoke) {
     const thoughts = [
       ...(deficit >= 3 ? [BREAK.COMEBACK_THOUGHT] : []),
       ...(Math.abs(away - home) === 1 ? [BREAK.CLOSE_THOUGHT] : []),
@@ -119,7 +126,10 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
         ? [...BREAK.SIGN_OFF_COLOR, ...BREAK.FAREWELLS]
         : BREAK.FAREWELLS;
     const thought = deck.draw(thoughts, {}, fit);
-    if (thought) lines.push(...color(thought, "calm", PRIORITY.insight));
+    const jim = thought
+      ? color(thought, "calm", PRIORITY.insight)
+      : finalThought(booth, state, fit.maxSeconds);
+    if (jim.length) lines.push(...jim);
     else farewell = [...color(deck.draw(goodbyeBank, {}, fit), "calm", PRIORITY.chatter), ...close];
   }
   // The sponsor gets the time that Jim leaves, never the other way round.
