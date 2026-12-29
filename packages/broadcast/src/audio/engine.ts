@@ -343,14 +343,16 @@ export const createEngine = (options: EngineOptions): Engine => {
       return Math.max(0, tuneEnds - ctx.currentTime);
     },
     playClapAlong: (seconds) => {
-      const lasts = engine.playOrgan("clap", { maxDuration: seconds });
-      if (!lasts) return;
-      clapping = true;
-      during(ctx.currentTime + lasts, () => {
-        clapping = false;
+      const until = ctx.currentTime + seconds;
+      const lead = (): void => {
+        const lasts = engine.playOrgan("clap", { maxDuration: until - ctx.currentTime });
+        clapping = lasts > 0;
+        if (clapping) return during(ctx.currentTime + lasts, lead);
+        // No time for one more: the organist goes back to the number for the break.
         const left = breakEnds - ctx.currentTime;
         if (left > MIN_MUSIC_AFTER_BREAK) engine.playOrgan("half_inning", { maxDuration: left });
-      });
+      };
+      lead();
     },
     playCommercial: (wanted, { maxDuration, onLine }) => {
       // Counted from here, however long the recordings take to arrive.

@@ -603,6 +603,17 @@ describe("createStadiumAudio", () => {
       expect(tunes[1]!.seconds).toBeLessThan(18);
     });
 
+    it("follows one number with another while there is time", async () => {
+      const ctx = await start();
+      const breaks = 5;
+      for (let i = 0; i < breaks; i++) {
+        audio.playClapAlong(13);
+        for (let t = 0; t < 15; t += 0.5) ctx.advance(0.5);
+      }
+      expect(claps().length).toBeGreaterThan(breaks);
+      expect(claps().every((clapped) => clapped === true)).toBe(true);
+    });
+
     it("takes over from that number when it is on already", async () => {
       const ctx = await start();
       audio.playOrgan("half_inning", { maxDuration: 30 });

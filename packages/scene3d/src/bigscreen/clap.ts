@@ -8,6 +8,8 @@ import type { Stage } from "./types";
 /** Seconds the hands take to come together and to part again. */
 const CLOSING = 0.17;
 const OPENING = 0.2;
+/** Longest wait between two claps, or between two of the organ's numbers. */
+const PATIENCE = 3;
 /** The beat when no organ sets one. */
 const STEADY = 0.5;
 
@@ -91,15 +93,17 @@ export const drawClap = (stage: Stage, time: number, duration: number): void => 
   sunburst(stage, time * 1.6, light ? ["#ff9f1c", "#ffc15e"] : ["#13315c", "#1d4e89"]);
 
   const started = time >= acts.start;
-  const done = time >= acts.thanks;
   const claps = frame.claps?.length ? frame.claps : steadyClaps(acts.start, acts.thanks);
+  // The organist may finish early, and hands that wait for a clap that never comes look lost.
+  const finished = Math.min(acts.thanks, claps.at(-1)! + PATIENCE);
+  const done = time >= finished;
   const { apart, since } = started ? handsAt(claps, time) : { apart: 1, since: Infinity };
   const size = Math.min(high / 432, wide / 760) * 1.02;
   const middle: Point = [wide / 2, high * 0.76];
   const reach = (62 + 130 * apart) * size;
   drawSmack(stage, [middle[0], middle[1] - 10 * size], since, size);
   for (const side of [-1, 1] as const) drawHand(stage, [middle[0] + side * reach, middle[1]], side, size); // prettier-ignore
-  if (done) confetti(stage, time - acts.thanks + 1);
+  if (done) confetti(stage, time - finished + 1);
 
   const cheer = Math.floor((time - acts.start) / CHEER);
   const words = !started ? "HANDS UP!" : done ? "THANK YOU!" : CHEERS[cheer % CHEERS.length]!;

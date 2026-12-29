@@ -89,6 +89,12 @@ describe("the big screen", () => {
     );
   });
 
+  it("says thank you once the organ has nothing more to clap to", () => {
+    const thanks = (time: number) =>
+      shows(callsFor({ show: "clap", duration: 16, time, claps: [3, 4, 8] }), "THANK YOU!");
+    expect([5, 7.9, 10.5, 11.5].map(thanks)).toEqual([false, false, false, true]);
+  });
+
   it("asks the crowd for more and more, while the needle climbs, sags and tops out", () => {
     expect(callsIn("derby", 16)).toEqual([]);
     expect(callsIn("caps", 16)).toEqual([]);
