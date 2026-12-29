@@ -30,10 +30,12 @@ export const getNotificationBody = (d: DecisionType): string => {
       return `Intentional walk or steal from ${d.base === 0 ? "1st" : "2nd"}? (${d.successPct}% steal success)`;
     case "pinch_hitter": {
       if (d.candidates.length === 0) return "Nobody is left on the bench. Pick a batting style.";
-      const vs = d.pitcherHandedness ? ` vs ${d.pitcherHandedness}HP` : "";
+      const vs = d.pitcherHandedness
+        ? ` against a ${d.pitcherHandedness === "R" ? "right" : "left"}-hander`
+        : "";
       const edge =
         d.currentBatterMatchupDeltaPct !== undefined
-          ? ` (current edge ${d.currentBatterMatchupDeltaPct >= 0 ? "+" : ""}${d.currentBatterMatchupDeltaPct}%)`
+          ? ` (matchup now ${d.currentBatterMatchupDeltaPct >= 0 ? "+" : ""}${d.currentBatterMatchupDeltaPct}%)`
           : "";
       return `Pinch hitter opportunity${vs}${edge}`;
     }

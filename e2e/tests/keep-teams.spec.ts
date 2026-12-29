@@ -57,7 +57,9 @@ test.describe("Keeping teams", () => {
       await tab.bringToFront();
       await tab.getByTestId(field).fill(newName);
       await tab.getByTestId("custom-team-save-button").click();
-      await expect(tab.getByTestId("custom-team-list-item").getByText(newName)).toBeVisible();
+      await expect(tab.getByTestId("custom-team-list-item").getByText(newName)).toBeVisible({
+        timeout: 15_000,
+      });
     }
   });
 

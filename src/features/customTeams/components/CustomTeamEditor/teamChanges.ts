@@ -80,13 +80,14 @@ export const problemsOf = (
 };
 
 /** Fields of `updateTeam` for a saved team. */
-export const updatesFor = (state: EditorState, changes: TeamChanges) => {
+export const updatesFor = (state: EditorState, changes: TeamChanges, saved: EditorState) => {
+  const seenIds = [...saved.lineup, ...saved.bench, ...saved.pitchers].map(({ id }) => id);
   const input = editorStateToCreateInput(state);
   return {
     ...changes.info,
     ...(changes.colors && { colors: input.colors }),
     ...(changes.logo && { logo: input.logo ?? null }),
     ...(changes.jersey && { jersey: input.jersey ?? null }),
-    ...(changes.roster && { roster: input.roster }),
+    ...(changes.roster && { roster: { ...input.roster, seenIds } }),
   };
 };

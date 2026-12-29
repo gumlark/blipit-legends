@@ -5,12 +5,13 @@ import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { sendEvent } from "@shared/utils/analytics";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeContextValue } from "@test/testHelpers";
 
 import DecisionPanel from ".";
+import { setChoosingTime, useAnswerTime } from "./answerTime";
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@feat/gameplay/analytics/timePlayed", () => ({ reportCommand: vi.fn() }));
@@ -240,6 +241,30 @@ describe("DecisionPanel", () => {
       expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
       wait(600);
       expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it("runs for a question that comes while Decision Tuning is already open", () => {
+      act(() => setChoosingTime(true));
+      const { dispatch, wait } = ask(10);
+      wait(10);
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
+      act(() => setChoosingTime(false));
+    });
+
+    it("stops when Decision Tuning is opened, and starts over with a new limit", () => {
+      const { dispatch, wait } = ask(30);
+      wait(25);
+      act(() => setChoosingTime(true));
+      wait(60);
+      expect(screen.getByText("timer paused")).toBeInTheDocument();
+      const { result } = renderHook(() => useAnswerTime());
+      act(() => result.current[1](10));
+      act(() => setChoosingTime(false));
+      expect(screen.getByText("auto-skip 10s")).toBeInTheDocument();
+      wait(9);
+      expect(dispatch).not.toHaveBeenCalled();
+      wait(1);
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "skip_decision" });
     });
   });
 

@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { seasonsCollectionConfig } from "@feat/league/storage/seasonsSchema";
 import { createRxDatabase, overwritable, type RxDatabase } from "rxdb";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -28,11 +29,10 @@ const openTab = async (name: string) => {
     await tab.addCollections({
       teams: teamsV1CollectionConfig,
       players: playersV1CollectionConfig,
+      seasons: seasonsCollectionConfig,
     });
     tabs.push(tab);
     const db = tab as unknown as BallgameDb;
-    // No season is on.
-    Object.assign(db, { seasons: { find: () => ({ exec: async () => [] }) } });
     return makeCustomTeamStore(async () => db);
   } finally {
     overwritable.isDevMode = isDevMode;
@@ -83,6 +83,32 @@ describe("a team that is open in two tabs", () => {
     const ids = (await second.getCustomTeam(id))!.roster.lineup.map((player) => player.id);
     expect(ids).toEqual([kept.id]);
     expect(ids).not.toContain(removed.id);
+  });
+
+  it("keeps a player whom the other tab added after this one read the team", async () => {
+    const { roster } = (await second.getCustomTeam(id))!;
+    const seenIds = roster.lineup.map((player) => player.id);
+    const [batter, pitcher] = [makePlayer(), makePlayer({ role: "pitcher" })];
+    await first.updateCustomTeam(id, {
+      roster: { ...roster, bench: [batter], pitchers: [pitcher] },
+    });
+    const lineup = [roster.lineup[0]];
+    await second.updateCustomTeam(id, { roster: { lineup, bench: [], pitchers: [], seenIds } });
+    const saved = (await second.getCustomTeam(id))!.roster;
+    const idsOf = (list: { id: string }[] = []) => list.map((player) => player.id);
+    expect(idsOf(saved.lineup)).toEqual(idsOf(lineup));
+    expect(idsOf(saved.bench)).toEqual([batter.id]);
+    expect(idsOf(saved.pitchers)).toEqual([pitcher.id]);
+  });
+
+  it("is read and listed as the other tab left it", async () => {
+    const { roster } = (await first.getCustomTeam(id))!;
+    const added = makePlayer();
+    await first.updateCustomTeam(id, { city: "Toledo", roster: { ...roster, bench: [added] } });
+    expect((await second.getCustomTeam(id))!.roster.bench?.map((p) => p.id)).toEqual([added.id]);
+    expect((await second.listCustomTeams()).map(({ city }) => city)).toEqual(["Toledo"]);
+    await first.deleteCustomTeam(id);
+    expect(await second.listCustomTeams()).toEqual([]);
   });
 
   it("can be deleted after the other tab changed it, and then says that it is gone", async () => {

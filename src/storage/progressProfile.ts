@@ -18,6 +18,7 @@ const localKeys = new Set([
   "managedTeam",
   "strategy",
   "managerDecisionValues",
+  "decisionSeconds",
   "gameDetailsOpen",
   "speed",
   "announcementVolume",

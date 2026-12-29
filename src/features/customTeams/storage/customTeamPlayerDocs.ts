@@ -1,7 +1,7 @@
 import { parseLook, playerLooks, shirtNumbersAfterMoves } from "@blipit/league";
 
 import type { BallgameDb } from "@storage/db";
-import { findStoredDocs, removeStoredDoc } from "@storage/storedDocs";
+import { findStoredDocs, removeStoredDoc, withoutMeta } from "@storage/storedDocs";
 import type { PlayerRecord, TeamPlayer, TeamRoster } from "@storage/types";
 
 import { ROSTER_SCHEMA_VERSION } from "./customTeamSanitizers";
@@ -10,8 +10,7 @@ export const PLAYER_SCHEMA_VERSION = 1;
 
 /** Returns all PlayerRecords for a team, sorted by section and orderIndex. */
 export async function fetchTeamPlayers(db: BallgameDb, teamId: string): Promise<PlayerRecord[]> {
-  const docs = await db.players.find({ selector: { teamId } }).exec();
-  return docs.map((d) => d.toJSON() as PlayerRecord);
+  return (await findStoredDocs(db.players, { teamId })).map(withoutMeta);
 }
 
 /** Strips storage-only fields from a PlayerRecord, returning a TeamPlayer shape. */

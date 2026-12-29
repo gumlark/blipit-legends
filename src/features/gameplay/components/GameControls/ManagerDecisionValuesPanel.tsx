@@ -1,6 +1,10 @@
 import * as React from "react";
 
-import { ANSWER_TIMES, useAnswerTime } from "@feat/gameplay/components/DecisionPanel/answerTime";
+import {
+  ANSWER_TIMES,
+  setChoosingTime,
+  useAnswerTime,
+} from "@feat/gameplay/components/DecisionPanel/answerTime";
 import { DECISION_TIMEOUT_SEC } from "@feat/gameplay/components/DecisionPanel/constants";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import {
@@ -92,6 +96,11 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     onOpenChange?.(open);
   }, [open, onOpenChange]);
+  React.useEffect(() => {
+    if (!open) return;
+    setChoosingTime(true);
+    return () => setChoosingTime(false);
+  }, [open]);
   // The panel can also go away while open, with the side panel it sits in.
   const goneRef = React.useRef<(() => void) | null>(null);
   goneRef.current = open ? () => onOpenChange?.(false) : null;

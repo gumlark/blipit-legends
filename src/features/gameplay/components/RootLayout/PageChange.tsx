@@ -7,6 +7,7 @@ import { SrOnly } from "./styles";
 
 /** Pages load their code first, and some take the focus themselves. */
 const SETTLE_MS = 400;
+const MAX_LOOKS = 50;
 
 /**
  * A new page here is only new content, so screen readers say nothing and a pressed button takes the
@@ -19,19 +20,27 @@ const PageChange: React.FunctionComponent = () => {
   React.useEffect(() => {
     if (shown.current === pathname) return;
     setTitle("");
-    const settled = setTimeout(() => {
-      shown.current = pathname;
+    let looks = 0;
+    const settled = setInterval(() => {
+      looks++;
       const isLost = !document.activeElement || document.activeElement === document.body;
       const heading = document.querySelector<HTMLElement>("h1");
+      const inGame = isGamePath(pathname);
+      // A page that is still loading has no heading yet.
+      if (isLost && !heading && !inGame && looks < MAX_LOOKS) return;
+      clearInterval(settled);
+      shown.current = pathname;
       // In a game, a manager question takes the focus only while nothing else has it.
-      if (!isLost || !heading || isGamePath(pathname)) {
+      if (!isLost || !heading || inGame) {
         setTitle(document.title);
         return;
       }
       if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+      // Nothing to press here, so no browser box around it either.
+      heading.style.outline = "none";
       heading.focus({ preventScroll: true });
     }, SETTLE_MS);
-    return () => clearTimeout(settled);
+    return () => clearInterval(settled);
   }, [pathname]);
   return <SrOnly aria-live="polite">{title}</SrOnly>;
 };

@@ -1,3 +1,5 @@
+import * as React from "react";
+
 import { useLocalStorage } from "usehooks-ts";
 
 import { DECISION_TIMEOUT_SEC } from "./constants";
@@ -17,3 +19,19 @@ export const useAnswerTime = (): [number, (seconds: number) => void] => {
   const isKnown = ANSWER_TIMES.some(({ seconds }) => seconds === stored);
   return [isKnown ? stored : DECISION_TIMEOUT_SEC, setSeconds];
 };
+
+let choosing = false;
+const listeners = new Set<() => void>();
+
+/** Decision Tuning says when it is open, since that is where to get more time for a question. */
+export const setChoosingTime = (open: boolean): void => {
+  choosing = open;
+  listeners.forEach((listener) => listener());
+};
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+export const useChoosingTime = (): boolean => React.useSyncExternalStore(subscribe, () => choosing);

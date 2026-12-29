@@ -650,7 +650,9 @@ describe("manager decisions", () => {
     replayButton.focus();
     update({ pendingDecision });
     expect(screen.getByRole("group", { name: "Manager decision" })).toHaveFocus();
-    expect(screen.getByRole("alert")).toHaveTextContent("Manager decision needed.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Manager decision: Sacrifice bunt opportunity",
+    );
     update({ pendingDecision: null });
     expect(replayButton).toHaveFocus();
   });

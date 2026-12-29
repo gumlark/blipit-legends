@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { SrOnly } from "@blipit/broadcast/components/shared.styles";
 import { useOutOfSight } from "@blipit/broadcast/components/useOutOfSight";
 import { type Strategy, useGameContext } from "@feat/gameplay/context/index";
 
@@ -23,7 +22,6 @@ const DecisionInView: React.FunctionComponent<Props> = ({ strategy, paused }) =>
 
   return (
     <DecisionArea>
-      <SrOnly role="alert">{pendingDecision ? "Manager decision needed." : ""}</SrOnly>
       <DecisionSheet ref={sheetRef}>
         <DecisionPanel strategy={strategy} countdownPaused={paused || outOfSight} />
       </DecisionSheet>

@@ -10,6 +10,9 @@ type Props = {
   teamIdx: 0 | 1;
   lineupIdx: number;
   pitcherHandedness?: "R" | "L";
+  currentBatterName?: string;
+  currentBatterContactMod?: number;
+  currentBatterPowerMod?: number;
   currentBatterMatchupDeltaPct?: number;
   currentBatterPlateAppearances?: number;
   currentBatterFatigueContactPenalty?: number;
@@ -20,37 +23,49 @@ type Props = {
 
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value}`;
 
-const candidateLabel = (c: PinchHitterCandidate): string => {
-  const contact = signed(c.effectiveContactMod ?? c.contactMod);
-  const power = signed(c.effectivePowerMod ?? c.powerMod);
-  return `${c.name}${c.position ? ` (${c.position})` : ""}: contact ${contact}, power ${power}`;
-};
-
-type HitterToday = {
+type Hitter = {
+  contact?: number;
+  power?: number;
   matchup?: number;
   timesUp?: number;
   lostContact?: number;
   lostPower?: number;
 };
 
-/** Such as "matchup +8%, 2 times up, tired (contact -1)". */
-const hitterToday = ({ matchup, timesUp = 0, lostContact = 0, lostPower = 0 }: HitterToday) => {
+/** Such as "contact +3, power -2, matchup -5%, 4 times up, tired (contact -1)". */
+const describeHitter = (hitter: Hitter): string => {
+  const { contact, power, matchup, timesUp = 0, lostContact = 0, lostPower = 0 } = hitter;
   const lost = [
     ...(lostContact > 0 ? [`contact -${lostContact}`] : []),
     ...(lostPower > 0 ? [`power -${lostPower}`] : []),
   ];
   return [
+    ...(contact === undefined ? [] : [`contact ${signed(contact)}`]),
+    ...(power === undefined ? [] : [`power ${signed(power)}`]),
     ...(matchup === undefined ? [] : [`matchup ${signed(matchup)}%`]),
-    timesUp === 0 ? "hasn't batted yet" : `${timesUp} ${timesUp === 1 ? "time" : "times"} up`,
+    ...(timesUp > 0 ? [`${timesUp} ${timesUp === 1 ? "time" : "times"} up`] : []),
     ...(lost.length > 0 ? [`tired (${lost.join(", ")})`] : []),
   ].join(", ");
 };
+
+const describeCandidate = (c: PinchHitterCandidate): string =>
+  describeHitter({
+    contact: c.effectiveContactMod ?? c.contactMod,
+    power: c.effectivePowerMod ?? c.powerMod,
+    matchup: c.matchupDeltaPct,
+    timesUp: c.plateAppearances,
+    lostContact: c.fatigueContactPenalty,
+    lostPower: c.fatiguePowerPenalty,
+  });
 
 const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
   candidates,
   teamIdx,
   lineupIdx,
   pitcherHandedness,
+  currentBatterName,
+  currentBatterContactMod,
+  currentBatterPowerMod,
   currentBatterMatchupDeltaPct,
   currentBatterPlateAppearances,
   currentBatterFatigueContactPenalty,
@@ -93,30 +108,28 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
 
   const selected = candidates.find((c) => c.id === selectedCandidateId) ?? candidates[0];
 
+  const batter = describeHitter({
+    contact: currentBatterContactMod,
+    power: currentBatterPowerMod,
+    matchup: currentBatterMatchupDeltaPct,
+    timesUp: currentBatterPlateAppearances,
+    lostContact: currentBatterFatigueContactPenalty,
+    lostPower: currentBatterFatiguePowerPenalty,
+  });
+
   return (
     <>
       <Prompt>
         Send up a pinch hitter
         {pitcherHandedness && ` against a ${pitcherHandedness === "R" ? "right" : "left"}-hander`}:
       </Prompt>
-      <Odds>
-        Batting now:{" "}
-        {hitterToday({
-          matchup: currentBatterMatchupDeltaPct,
-          timesUp: currentBatterPlateAppearances,
-          lostContact: currentBatterFatigueContactPenalty,
-          lostPower: currentBatterFatiguePowerPenalty,
-        })}
-      </Odds>
-      <Odds>
-        Your pick:{" "}
-        {hitterToday({
-          matchup: selected.matchupDeltaPct,
-          timesUp: selected.plateAppearances,
-          lostContact: selected.fatigueContactPenalty,
-          lostPower: selected.fatiguePowerPenalty,
-        })}
-      </Odds>
+      {batter && (
+        <Odds>
+          Batting now{currentBatterName && `, ${currentBatterName}`}: {batter}
+        </Odds>
+      )}
+      {/* A narrow list shows only the start of the chosen line. */}
+      <Odds>Your pick: {describeCandidate(selected)}</Odds>
       <CandidateSelect
         value={selectedCandidateId}
         onChange={(e) => setSelectedCandidateId(e.target.value)}
@@ -125,7 +138,7 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
       >
         {candidates.map((c) => (
           <option key={c.id} value={c.id}>
-            {candidateLabel(c)}
+            {`${c.name}${c.position ? ` (${c.position})` : ""}: ${describeCandidate(c)}`}
           </option>
         ))}
       </CandidateSelect>

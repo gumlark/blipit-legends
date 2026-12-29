@@ -11,7 +11,7 @@ import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
-import { NO_LIMIT, useAnswerTime } from "./answerTime";
+import { NO_LIMIT, useAnswerTime, useChoosingTime } from "./answerTime";
 import DecisionButtons from "./DecisionButtons";
 import DecisionHelp from "./DecisionHelp";
 import {
@@ -29,7 +29,13 @@ type Props = {
   countdownPaused?: boolean;
 };
 
-const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
+const DecisionPanel: React.FunctionComponent<Props> = ({
+  strategy,
+  countdownPaused: held = false,
+}) => {
+  const isChoosingTime = useChoosingTime();
+  const [isHeldForTime, setIsHeldForTime] = React.useState(false);
+  const countdownPaused = held || isHeldForTime;
   const game = useGameContext();
   const { dispatch, gameInstanceId, pitchKey } = game;
   const pendingDecision =
@@ -39,7 +45,13 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
   const [limit] = useAnswerTime();
   // Read by the interval, so that a new limit counts for the question that is waiting.
   const limitRef = React.useRef(limit);
-  limitRef.current = limit;
+  const waitedRef = React.useRef(0);
+  React.useEffect(() => {
+    // The question gets all of the new time, also when that is shorter than what has gone by.
+    limitRef.current = limit;
+    waitedRef.current = 0;
+    setWaited(0);
+  }, [limit]);
 
   // Read by the interval so that pausing does not restart the decision effect (and its chime).
   const countdownPausedRef = React.useRef(countdownPaused);
@@ -147,6 +159,10 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     return () => navigator.serviceWorker.removeEventListener("message", handler);
   }, [answer, skip]);
 
+  // Opening Decision Tuning stops the clock of the question that is waiting. Left open beside a
+  // running game, it doesn't hold up the questions that come later: see the next effect.
+  React.useEffect(() => setIsHeldForTime(isChoosingTime), [isChoosingTime]);
+
   // Countdown timer + chime + notification on new decision
   React.useEffect(() => {
     if (!pendingDecision) {
@@ -158,6 +174,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     appLog.log("pendingDecision set:", pendingDecision.kind);
     decisionShown(`${gameInstanceId} ${pitchKey} ${pendingDecision.kind}`);
     setWaited(0);
+    setIsHeldForTime(false);
 
     // Sound alert (respects mute)
     playDecisionChime();
@@ -179,10 +196,12 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
-    let seconds = 0;
+    waitedRef.current = 0;
     const id = setInterval(() => {
       if (countdownPausedRef.current || limitRef.current === NO_LIMIT) return;
-      seconds = seconds + 1 < limitRef.current ? seconds + 1 : 0;
+      const next = waitedRef.current + 1;
+      const seconds = next < limitRef.current ? next : 0;
+      waitedRef.current = seconds;
       setWaited(seconds);
       // The engine's log tells an answer that never came from a skip.
       if (seconds === 0) {
@@ -208,7 +227,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
         onSkip={skip}
         onDispatch={answer}
       />
-      <DecisionHelp decision={pendingDecision} />
+      <DecisionHelp decision={pendingDecision} isTimed={limit !== NO_LIMIT} />
       {limit === NO_LIMIT ? (
         <CountdownLabel>The game waits for your answer</CountdownLabel>
       ) : (

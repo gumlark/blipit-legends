@@ -6,6 +6,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import PageChange from "./PageChange";
 
+/** A page whose code is still on its way. */
+const Late: React.FunctionComponent = () => {
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
+  return ready && <h1>Late</h1>;
+};
+
 const open = () => {
   const router = createMemoryRouter([
     {
@@ -19,6 +29,7 @@ const open = () => {
       children: [
         { path: "/", element: <button>Play</button> },
         { path: "/teams", element: <h1>Teams</h1> },
+        { path: "/late", element: <Late /> },
         { path: "/game", element: <h1>Game</h1> },
       ],
     },
@@ -50,6 +61,15 @@ it("moves lost focus to the heading of the new page", async () => {
   await goTo("/teams");
   expect(screen.getByRole("heading")).toHaveFocus();
   expect(readOut()).toBeEmptyDOMElement();
+});
+
+it("waits for the heading of a page that is slow to load", async () => {
+  const goTo = open();
+  await goTo("/late");
+  expect(document.body).toHaveFocus();
+  act(() => void vi.advanceTimersByTime(3000));
+  act(() => void vi.advanceTimersByTime(400));
+  expect(screen.getByRole("heading")).toHaveFocus();
 });
 
 it("reads the title out when the focus is still somewhere", async () => {

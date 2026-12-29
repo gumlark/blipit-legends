@@ -320,12 +320,12 @@ test.describe("Manager Mode", () => {
     await expect(panel).toContainText("The game waits for your answer", { timeout: 10_000 });
     await page.clock.runFor(120_000);
     await expect(panel).toBeVisible();
-    await expect(panel).toContainText(/Batting now: .*tired \(/);
+    await expect(panel).toContainText(/Batting now.*tired \(/);
   });
 
   test("pinch hitter decision shows handedness matchup context", async ({ page }) => {
     // Worked out from the players, not taken from the save.
-    const [current, lefty] = ["-5%", "+8%"];
+    const [current, lefty, righty] = ["-5%", "+8%", "-5%"];
     await loadFixture(
       page,
       "pending-decision-pinch-hitter-handedness.json",
@@ -336,11 +336,15 @@ test.describe("Manager Mode", () => {
     await expect(panel).toBeVisible({ timeout: 10_000 });
 
     await expect(panel.getByText(/send up a pinch hitter against a right-hander/i)).toBeVisible();
-    await expect(panel.getByText(`Batting now: matchup ${current}`)).toBeVisible();
-    await expect(panel.getByText(`Your pick: matchup ${lefty}`)).toBeVisible();
+    await expect(
+      panel.getByText(new RegExp(`Batting now.*: contact .*matchup ${current}`)),
+    ).toBeVisible();
+    await expect(
+      panel.getByText(`Your pick: contact +10, power +0, matchup ${lefty}`),
+    ).toBeVisible();
 
     const pinchHitterSelect = page.getByTestId("pinch-hitter-select");
-    // Option format: "Name (Pos): contact +N, power +N"
+    // Option format: "Name (Pos): contact +N, power +N, matchup +N%"
     // Assert per-option to avoid false positives from cross-option regex matching.
     const jLeeOption = pinchHitterSelect.locator("option").filter({ hasText: /^J\. Lee \(LF\)/ });
     const kPatelOption = pinchHitterSelect
@@ -350,7 +354,9 @@ test.describe("Manager Mode", () => {
     await expect(jLeeOption).toHaveCount(1);
     await expect(kPatelOption).toHaveCount(1);
 
-    await expect(jLeeOption).toHaveText("J. Lee (LF): contact +10, power +0");
-    await expect(kPatelOption).toHaveText("K. Patel (DH): contact +0, power +10");
+    await expect(jLeeOption).toHaveText(`J. Lee (LF): contact +10, power +0, matchup ${lefty}`);
+    await expect(kPatelOption).toHaveText(
+      `K. Patel (DH): contact +0, power +10, matchup ${righty}`,
+    );
   });
 });

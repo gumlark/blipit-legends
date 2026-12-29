@@ -17,6 +17,10 @@ export type DecisionType =
       lineupIdx: number;
       /** Throwing side of the active pitcher the pinch hitter would face. */
       pitcherHandedness?: "R" | "L";
+      /** The current batter's name, and contact and power after tiredness, like the candidates'. */
+      currentBatterName?: string;
+      currentBatterContactMod?: number;
+      currentBatterPowerMod?: number;
       /** Current batter platoon edge (positive = batter edge). */
       currentBatterMatchupDeltaPct?: number;
       /** Completed plate appearances for the current batter this game. */
