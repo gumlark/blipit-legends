@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ScoreboardFeed } from "@blipit/scene3d/renderer/types";
 import type { BoothBeat, Cue } from "@blipit/scene3d/timeline/types";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
 
@@ -107,8 +108,9 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const [caption, setCaption] = React.useState<BoothLine | null>(null);
   const [voice, setVoice] = React.useState<VoiceEngineKind>("silent");
   const [voiceReason, setVoiceReason] = React.useState<string | null>(null);
-  const latest = React.useRef({ settings, musicMaster, state, paused, onMusic });
-  latest.current = { settings, musicMaster, state, paused, onMusic };
+  const { series } = useGamePlace();
+  const latest = React.useRef({ settings, musicMaster, state, paused, onMusic, series });
+  latest.current = { settings, musicMaster, state, paused, onMusic, series };
 
   const { onBreak, onSaid, onNumber, onOver, onCut, lineFor } = useCommercialLine();
   const onCaption = React.useCallback(
@@ -172,7 +174,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     let inUse: VoiceEngine | null = null;
     inUse = createVoice();
     const engine = createSwitchingEngine(inUse);
-    const writer = createCommentaryWriter(recordings);
+    const writer = createCommentaryWriter(recordings, () => latest.current.series);
     writer.reset(latest.current.state());
     engineRef.current = engine;
     boothRef.current = createBoothConductor({ writer, engine, onLine: onCaption });

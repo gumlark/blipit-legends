@@ -27,6 +27,7 @@ import * as PITCH from "./phrases/pitches";
 import * as RES from "./phrases/results";
 import type { Whereabouts } from "./pitchSpot";
 import { whereabouts } from "./pitchSpot";
+import { seriesWon, winsSeries } from "./series";
 import type { Tokens } from "./tokens";
 import { countWords, flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
@@ -297,12 +298,18 @@ const scoringLines = (
   return lines;
 };
 
-const finalCall = (booth: Booth, event: PitchEvent | StealEvent, tokens: Tokens): BoothLine[] => {
+const finalCall = (
+  booth: Booth,
+  event: PitchEvent | StealEvent,
+  tokens: Tokens,
+  room: number,
+): BoothLine[] => {
   const winner = event.after.score[0] > event.after.score[1] ? "away" : "home";
   const t: Tokens = { ...tokens };
   for (const [key, value] of Object.entries(tokens)) {
     if (key === winner || key.startsWith(`${winner}:`)) t[key.replace(winner, "winner")] = value;
   }
+  if (winsSeries(booth, event.after)) return seriesWon(booth, event.after, room);
   return pbp(booth.deck.draw(RES.FINAL_OUT, t), "electric", PRIORITY.score);
 };
 
@@ -538,12 +545,13 @@ export const pitchResult = (
       const words = [...lines.map(({ text }) => text), deck.draw(bank, tokens)];
       lines = pbp(words.filter(Boolean).join(" "), energy, PRIORITY.call);
     }
-    if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+    if (event.endsGame)
+      return [...lines, ...finalCall(booth, event, tokens, booth.available - secondsFor(lines))];
     // A tie or a new leader is worth running late for.
     const news = swings(event) ? deck.draw(scoreBank(event), tokens, SHORT) : null;
     return news && lines.length ? [{ ...lines[0], text: `${lines[0].text} ${news}` }] : lines;
   }
-  if (walkOff) return lines;
+  if (walkOff) return [...lines, ...seriesWon(booth, event.after, available - secondsFor(lines))];
   if (event.runs > 0) {
     booth.sinceReset = 0;
     if (isRunAndOut(event)) lines.push(...outBehindTheRun(booth, tokens));
@@ -552,7 +560,8 @@ export const pitchResult = (
   if (moved) {
     lines.push(...advanceLine(booth, view, event, tokens, available - secondsFor(lines)));
   }
-  if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+  if (event.endsGame)
+    return [...lines, ...finalCall(booth, event, tokens, booth.available - secondsFor(lines))];
   if (event.endsHalf) {
     const bank = tokens.left
       ? [...RES.LAST_OUT.stranded, ...RES.LAST_OUT.retired]
@@ -584,7 +593,8 @@ export const stealResult = (booth: Booth, event: StealEvent): BoothLine[] => {
           PRIORITY.call,
         )
       : homeOutCall(booth, tokens);
-  if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+  if (event.endsGame)
+    return [...lines, ...finalCall(booth, event, tokens, booth.available - secondsFor(lines))];
   if (event.endsHalf) {
     lines.push(
       ...pbp(booth.deck.draw(RES.LAST_OUT.retired, tokens), "engaged", PRIORITY.setup - 1),

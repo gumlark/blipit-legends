@@ -235,6 +235,7 @@ describe("LeagueGamePage", () => {
         number: 2,
         bestOf: 3,
         story: "Tied 1–1.",
+        series: { round: "semifinal", number: 2, bestOf: 3, wins: [1, 1] },
       },
       playersSide: null,
     });
@@ -263,6 +264,7 @@ describe("LeagueGamePage", () => {
           number: 2,
           bestOf: 3,
           story: "Owls lead 1–0.",
+          series: { round: "final", number: 2, bestOf: 3, wins: [1, 0] },
         },
         playersSide: 1,
       });
@@ -313,7 +315,14 @@ describe("LeagueGamePage", () => {
     it("doesn't ask when the player's team isn't in it", async () => {
       vi.mocked(loadLeagueGame).mockResolvedValue({
         ...openGame,
-        playoff: { round: "final", name: "The final, game 1", number: 1, bestOf: 3, story: "" },
+        playoff: {
+          round: "final",
+          name: "The final, game 1",
+          number: 1,
+          bestOf: 3,
+          story: "",
+          series: { round: "final", number: 1, bestOf: 3, wins: [0, 0] },
+        },
         playersSide: null,
       });
       openPage({ choice: "watch" });
