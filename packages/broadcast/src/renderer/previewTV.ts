@@ -74,6 +74,7 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
         previewPark(scene, renderer, { ...options, teams: options.looks, drawFieldLogo }),
       players: (options: Parameters<LoadCharacterLibrary>[0]) =>
         loadCharacterLibrary(options, {
+          prepareGeometry: playerNodes.prepareGeometry,
           kit: (...args) => moving(playerNodes.kit(...args)),
           skin: (...args) => moving(playerNodes.skin(...args)),
         }),

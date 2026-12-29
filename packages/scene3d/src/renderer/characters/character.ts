@@ -95,6 +95,8 @@ export const chooseLevel = (
 
 /** An alternative drawing path can dress the same rigs, including late LODs and bats. */
 export interface CharacterMaterials {
+  /** Prepare each newly assembled mesh once, before binding or uploading it. */
+  prepareGeometry?: (geometry: BufferGeometry) => void;
   kit: (...args: Parameters<typeof createKitMaterial>) => Material;
   skin: (...args: Parameters<typeof createSkinMaterial>) => Material;
 }
@@ -141,6 +143,7 @@ export const createCharacter = (
   const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
   const wear = (geometry: BufferGeometry, material: Material) => {
+    materials?.prepareGeometry?.(geometry);
     const mesh = new SkinnedMesh(geometry, material);
     // The skeleton's inverse matrices were taken in this same space.
     mesh.bind(rig.skeleton, new Matrix4());
@@ -292,6 +295,7 @@ export const createCharacter = (
         // Clay is laid on by height above the ground, which a bat in the hands does not have.
         const { rest } = geometry.attributes;
         for (let i = 0; i < rest.count; i++) rest.setY(i, rest.getY(i) + OFF_THE_GROUND);
+        materials?.prepareGeometry?.(geometry);
         bat = new Mesh(geometry, kit);
         bat.castShadow = bat.receiveShadow = true;
       }
