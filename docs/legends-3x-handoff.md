@@ -74,7 +74,7 @@ Legends owns host eligibility, route templates, ID and name redaction, baseball 
 
 **Midgame review.** [6113896df](https://github.com/gumlark/blipit-legends/commit/6113896df964685dcc0dd7273194d0ddd262ec00) added four Jim readings from seed 3629402 for the scoreless game, quick inning, pinch hitter and late tie. The coordinator verified all four audio hashes and manifest references at 9cb3a3a1b. The lead reports 111 focused Vitest and 16 planner checks passed. Retake “singing costs extra” with a fresh seed. Use the [updated seed walkthrough](https://github.com/gumlark/blipit-legends/blob/9cb3a3a1b4e2115c63d4bb729a708bc0f5351479/scripts/broadcast/voices/recorded/README.md#single-scene-recording-on-windows) and reconcile the existing 3629400 queue before selecting another scene.
 
-**Next for the audio lead.** Prioritize Jim overnight, Radio first. Review new analysis before existing alternate takes. Preserve Walt’s current calls and defer his new takes. All five pregame readings from 3629081 failed review. Retake those and the pitching change with current wording and fresh seeds. Use a single monitored scene per run. Release the shared slot between jobs and coordinate exclusive GPU time with the renderer team. Run recognition separately and listen for word and ending errors even when the transcript passes.
+**Next for the audio lead.** Prioritize Jim overnight, Radio first. Review new analysis before existing alternate takes. Preserve Walt’s current calls and defer his new takes. The original pregame pass at 3629081 failed review. Check which lines now have approved replacements before retrying with current wording and fresh seeds. Use a single monitored scene per run. Release the shared slot between jobs and coordinate exclusive GPU time with the renderer team. Run recognition separately and listen for word and ending errors even when the transcript passes.
 
 #### Jim and Walt on air
 
@@ -91,7 +91,9 @@ In a 283-event Realistic simulation (seed 4, 7–0), five of 18 proposed lines w
 
 #### Recording queue
 
-At 9cb3a3a1b the draft manifest includes 2,478 performances, 176 by Jim and 2,302 by Walt. Jim needs 295 more for three takes per line, including 48 new-script takes and 247 alternates on existing lines. Walt’s 3,572 remain deferred. [#646](https://github.com/gumlark/blipit-legends/pull/646#changes) owns the live counts and recording queue. Check starter and optional download sizes before scaling.
+**Latest verified audio.** [9cd196a7c](https://github.com/gumlark/blipit-legends/commit/9cd196a7c0e3a3d2f78af769f85a54f2119980dd) added the ninth spot, comeback, strong start and seat farewell from seeds 3629401 and 3629403. The coordinator verified all four MP3 hashes and Jim manifest references. The lead reports four installed-pack checks and 16 planner checks passed. Retake rushed greetings, unclear consonants and the flat farewell. Ten of 18 new Jim lines now have one take each. Prioritize the eight missing first takes.
+
+At 9cd196a7c the draft contains 2,482 performances, 180 by Jim and 2,302 by Walt. Jim needs 291 more for three takes per line, including 44 new-script takes and 247 alternates on existing lines. Walt’s 3,572 remain deferred. [#646](https://github.com/gumlark/blipit-legends/pull/646#changes) owns the live counts and queue. Verify the download budgets before scaling.
 
 For each batch, review the cuts and import approved recordings with `scripts/broadcast/voices/recorded/import_reviewed.py`. Check the dry run and hashes before `--apply`. Run `test_recorded.py`, the broadcast package’s recorded booth tests and a playback check. Avoid `publish.py`, which rebuilds the folder. Push the accepted MP3s and matching `public/broadcast/booth/manifest.json` together in one commit to #646. Update the draft’s remaining counts, tests and blockers, then record the checkpoint here.
 
