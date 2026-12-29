@@ -475,6 +475,13 @@ The ribbon boards cheer for the home team by name since 2.0.0. The owner also wa
 
 - **Done when:** The home team's logo stands beside its name in the cheer, readable from the TV cameras and from a seat, by day and at night. A team without a logo keeps the words alone.
 
+### Story 13.23: A full park looks full on every picture quality
+
+Low draws fewer fans, so a sold-out final can look half empty there. The owner asked in December for crowds that fit the game.
+
+- **Done when:** With a full share of fans, the stands look full from the usual TV cameras and from the seats on every picture quality, and a small crowd still looks small. Pictures of a final and of an ordinary day on each quality show it. The frame rate on Low doesn't drop, measured before and after.
+- **Owner:** Make the 3D picture look real
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
@@ -1493,6 +1500,13 @@ A backup file opens only in a version with the same database layout. After a rel
 - **Rule until then:** no release changes the layout of a saved collection before this story is in.
 - **Done when:** A backup made with an older layout is upgraded when it is opened, with the same steps that upgrade the saved data in the app, and the season ends the same. A file from every released layout is kept as a test. A file from a newer version changes nothing and says that the game must be updated. If an upgrade fails, the old data stays as it was.
 - **Depends on:** 19.13
+
+### Story 19.44: League crowds follow the season
+
+The owner asked in December for crowds that fit the point in the season, and for an easy way back to Leagues. Since 3.1.0 a crowd follows both teams and the playoffs.
+
+- **Done when:** A team's first home game draws a big crowd, an ordinary day a smaller one, and crowds grow late in the season for teams that win, never above a playoff game. On a phone, a league game shows Leagues in the header, one tap away.
+- **After it:** 13.23, so that a full park also looks full.
 
 ## Epic 20: Extra 3D features
 

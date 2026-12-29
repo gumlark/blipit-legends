@@ -392,6 +392,11 @@ development_status:
     priority: P3
     description: "Story 13.22: Small"
 
+  13-23-a-full-park-looks-full-on-every-picture-quality:
+    status: backlog
+    priority: P2
+    description: "Story 13.23: Next for Make the 3D picture look real, after its two current changes"
+
   epic-13-retrospective:
     status: optional
     description: "Epic 13 retrospective"
@@ -1039,6 +1044,11 @@ development_status:
     status: review
     priority: P1
     description: "Story 19.43: In PR 661, the sixth batch for staging. It also lets players who imported a team file before 2.1.0 make a backup again, which fails in 3.4.0"
+
+  19-44-league-crowds-follow-the-season:
+    status: review
+    priority: P2
+    description: "Story 19.44: Built at 4ce45f877, for the batch after PR 661. The crowds are reviewed, the phone header is not yet"
 
   epic-19-retrospective:
     status: optional

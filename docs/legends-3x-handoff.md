@@ -62,6 +62,7 @@ Last looked at on GitHub at 12:30 UTC on 2026-12-29.
 
 **Reviewed, for the next batches:**
 
+- League crowds that follow the season, and Leagues in the phone header (19.44, [`4ce45f877`](https://github.com/gumlark/blipit-legends/commit/4ce45f877)). The header is checked with the batch.
 - Earlier 3D files that really stay on staging ([`473199e9b`](https://github.com/gumlark/blipit-legends/commit/473199e9b)).
 - The sponsored play of the game (14.21, [`05304dff4`](https://github.com/gumlark/blipit-legends/commit/05304dff4)). The owner sees a picture first.
 - A grip for each pitch (12.29, [`74cd48b09`](https://github.com/gumlark/blipit-legends/commit/74cd48b09)).
