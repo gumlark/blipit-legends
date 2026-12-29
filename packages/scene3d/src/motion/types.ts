@@ -259,12 +259,28 @@ export interface MotionParams {
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
   clear?: boolean;
+  /** `pitch_windup` and `pitch_stretch`: whose delivery it is. */
+  form?: PitchingForm;
   /** `field_ground` and `field_backhand`: comes up facing the way he bent down, as somebody does who won't throw. */
   keeps?: boolean;
   /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */
   turn?: number;
   /** `field_shuffle`: metres to cover, radians to turn on the way, and how long it may take. */
   slide?: { x: number; z: number; yaw: number; seconds: number };
+}
+
+/** How one pitcher throws, the same for every pitch he ever makes. */
+export interface PitchingForm {
+  /** From -1, sidearm, through 0, three-quarters, to 1, straight over the top. */
+  slot: number;
+  /** How high the front knee comes up, from 0, a slide step, to 1, up at the chest. */
+  kick: number;
+  /** How far he turns his back to the plate with the knee up, 0 to 1. */
+  coil: number;
+  /** How high glove and ball go before the kick, from 0, at the belt, to 1, over the head. */
+  hands: number;
+  /** How far the throw carries him over the front leg afterward, 0 to 1. */
+  follow: number;
 }
 
 export type SampleMotion = (name: MotionName, t: number, params: MotionParams) => BodyPose;

@@ -1,3 +1,4 @@
+import type { ArmGoal } from "../arms";
 import { hand } from "../arms";
 import { styled } from "../clip";
 import {
@@ -12,7 +13,8 @@ import {
   tipped,
 } from "../recorded/fielding";
 import type { Keys } from "../tracks";
-import { lerp } from "../vec";
+import type { PitchingForm } from "../types";
+import { axisAngle, DEG, lerp, rotate } from "../vec";
 import type { AuthoredClip, ClipBuilder } from "./shared";
 import {
   at,
@@ -76,6 +78,7 @@ interface Tempo {
   end: number;
   /** Height of the lifted foot. */
   kick: number;
+  form: PitchingForm;
   /** Whose delivery it is. */
   style: number;
   /** Steps back off the rubber with the front foot before the leg kick. */
@@ -105,8 +108,8 @@ const setMoment: Moment = {
 };
 
 /** Glove and ball together in front of the chest while the knee is up. */
-const gathered = (style: number): Pick<Moment, "armL" | "armR"> => {
-  const high = styled(style, -0.14, 0.04);
+const gathered = (style: number, raised = 0): Pick<Moment, "armL" | "armR"> => {
+  const high = styled(style, -0.14, 0.04) + raised;
   const elbow = [0.75, -0.65, 0] as const;
   return {
     armL: hand("l", [-0.12, high, 0.34], { elbow, turn: 10, flex: 20 }),
@@ -129,6 +132,24 @@ const BOW = { pitchA: [12, 14], pitchB: [20, 22] } as const;
 const BACK_KICK = 0.42;
 /** Some throw themselves after the ball less than others. */
 const thrownAfter = (style: number): number => lerp(0.65, 1, (style * 2) % 1);
+/** Someone who throws in no way of his own, as the recorded men do. */
+const PLAIN: PitchingForm = { slot: 0, kick: 0.35, coil: 0, hands: 0, follow: 0.5 };
+/**
+ * The upper arm stays square to the trunk whatever the slot: a sidearmer is one who stands up
+ * straight as he throws. So the slot is mostly in the trunk's lean, degrees, and a little in the arm.
+ */
+const LEANS = 20;
+const ARM_DROPS = 14;
+/** Metres somebody straight over the top stands taller on the front leg. */
+const STANDS_TALL = 0.08;
+/** Degrees the hips turn on, away from the plate, with the knee up. */
+const TURNS_BACK = 30;
+/** Metres glove and ball go up before the kick. */
+const RAISED = 0.62;
+const lowered = (arm: ArmGoal, degrees: number): ArmGoal => {
+  const turn = axisAngle([0, 0, 1], degrees * DEG);
+  return { ...arm, at: rotate(turn, arm.at), elbow: rotate(turn, arm.elbow) };
+};
 /** How much taller they stand on the back leg than the recorded men while the knee is up. */
 const TALL = 0.05;
 /** What is left of the height of the recorded front foot on its way down the mound. */
@@ -136,7 +157,7 @@ const LOW_STEP = 0.4;
 
 /** A recorded pitcher from the set position to the fielding position in front of the mound. */
 const delivery = (tempo: Tempo): AuthoredClip => {
-  const { lift, plant, release: r, land, end, kick, rocker, style } = tempo;
+  const { lift, plant, release: r, land, end, kick, rocker, style, form } = tempo;
   // The same pitcher throws from both starts. Vary the time spent gathering
   // over the rubber, leaving the plant, release and follow-through on their marks.
   const take = style < 0.5 ? "pitchA" : "pitchB";
@@ -155,7 +176,7 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     [land, events.land],
     [end, events.land + 0.2],
   ];
-  const after = thrownAfter(style);
+  const after = thrownAfter(style) * lerp(0.75, 1.15, form.follow);
   const landed = recordedMoment(take, events.land);
   // The throw carries him on: the back foot comes down past the front one, which has to catch up.
   const exit = {
@@ -179,16 +200,25 @@ const delivery = (tempo: Tempo): AuthoredClip => {
         recorded.pelvis,
         LOWER * rise(t, top, plant - 0.14) * (1 - rise(t, r + 0.1, land)) -
           TALL * rise(t, lift, top - 0.1) * (1 - rise(t, top + 0.05, top + 0.3)) -
-          BRACED[take] * rise(t, plant - 0.02, r) * (1 - rise(t, r + 0.06, r + 0.3)),
+          (BRACED[take] + STANDS_TALL * Math.max(0, form.slot)) *
+            rise(t, plant - 0.02, r) *
+            (1 - rise(t, r + 0.06, r + 0.3)),
       ),
       footL: strided(recorded.footL),
       footR: strided(recorded.footR),
       armL: gloveArm(recorded.armL, t, { opens: handBreak, plant, release: r }),
-      armR: throwingWrist(recorded.armR, t - r),
+      armR: lowered(
+        throwingWrist(recorded.armR, t - r),
+        -form.slot * ARM_DROPS * rise(t, plant - 0.2, r - 0.02) * (1 - rise(t, r + 0.08, r + 0.4)),
+      ),
     };
     // Over the front leg as the arm comes round.
     const over = rise(t, plant - 0.06, r - 0.01) * (1 - rise(t, r + 0.08, r + 0.4));
-    moment = { ...moment, ...tipped(moment, OVER[take] * over) };
+    moment = { ...moment, ...tipped(moment, (OVER[take] + form.slot * LEANS) * over) };
+    // Some show the batter their back before they go.
+    const coiled = form.coil * rise(t, lift, top) * (1 - rise(t, top + 0.05, plant - 0.1));
+    const [facing, ...bent] = moment.hips;
+    moment = { ...moment, hips: [facing - TURNS_BACK * coiled, ...bent] };
     // The recorded men kick the leg out straight; the foot is brought in under the knee.
     const hung = 0.75 * rise(t, lift, top) * (1 - rise(t, top, plant - 0.08));
     moment = {
@@ -203,10 +233,11 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     const out = [outX, Math.max(low, Math.min(high, 0.05)), far - back, ...turnedOut];
     moment = { ...moment, footL: out };
     // The ball stays in the glove until the knee comes down.
+    const raised = rocker ? rise(t, 0.08, lift * 0.75) * (1 - rise(t, lift, top)) : 0;
     const together = rise(t, lift * 0.4, lift + 0.1) * (1 - rise(t, handBreak, handBreak + 0.22));
     moment = mixMoment(
       moment,
-      { ...moment, ...gathered(style) },
+      { ...moment, ...gathered(style, form.hands * RAISED * raised) },
       { armL: together, armR: together },
     );
     if (!rocker) {
@@ -285,7 +316,7 @@ const rockerStep = (recorded: Keys, lift: number): Keys => {
   ];
 };
 
-export const pitchWindup: ClipBuilder = ({ style }) =>
+export const pitchWindup: ClipBuilder = ({ style, form = PLAIN }) =>
   delivery({
     lift: 0.6,
     top: 1.12,
@@ -293,13 +324,14 @@ export const pitchWindup: ClipBuilder = ({ style }) =>
     release: 1.8,
     land: 2.38,
     end: 2.75,
-    kick: styled(style, 0.5, 0.66),
+    kick: styled(style, 0.5, 0.66) + (form.kick - PLAIN.kick) * 0.45,
+    form,
     style,
     rocker: true,
   });
 
 /** With runners on: straight from the set, a quicker and lower leg lift. */
-export const pitchStretch: ClipBuilder = ({ style }) =>
+export const pitchStretch: ClipBuilder = ({ style, form = PLAIN }) =>
   delivery({
     lift: 0.08,
     top: 0.42,
@@ -307,7 +339,8 @@ export const pitchStretch: ClipBuilder = ({ style }) =>
     release: 1.02,
     land: 1.6,
     end: 1.97,
-    kick: styled(style, 0.26, 0.4),
+    kick: styled(style, 0.26, 0.4) + (form.kick - PLAIN.kick) * 0.2,
+    form,
     style,
     rocker: false,
   });
