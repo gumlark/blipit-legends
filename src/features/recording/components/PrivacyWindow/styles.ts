@@ -36,7 +36,7 @@ export const Text = styled.p`
 export const Links = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 0 ${({ theme }) => theme.spacing.xl};
+  gap: 0 ${({ theme }) => theme.spacing.lg};
 
   a {
     display: inline-flex;
@@ -56,6 +56,10 @@ export const LinkButton = styled.button`
   text-decoration: underline;
   cursor: pointer;
   ${focusRing}
+`;
+
+export const Footer = styled.div`
+  width: 100%;
 `;
 
 /** Both answers look the same, so that neither is pushed. */

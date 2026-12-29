@@ -10,7 +10,7 @@ import {
   onAnswer,
 } from "@feat/recording/recording";
 
-import { Actions, LinkButton, Links, OpenButton, Text, Window } from "./styles";
+import { Actions, Footer, LinkButton, Links, OpenButton, Text, Window } from "./styles";
 
 const POLICY = "https://gumlark.com/privacy";
 export const PRIVACY_LINK_ID = "privacy-link";
@@ -40,7 +40,7 @@ const NotCounted: React.FunctionComponent = () => (
     <Text>
       {browserSaysNo()
         ? "Your browser asks sites not to track you, so we don\u2019t count or record you on this site."
-        : "Nobody is recorded here, and this visit isn\u2019t counted as a player\u2019s."}
+        : "This isn\u2019t the live game. Nobody is recorded here, and visits don\u2019t count as players\u2019."}
     </Text>
     <Links>
       <FullPolicy />
@@ -64,50 +64,57 @@ const Choice: React.FunctionComponent = () => {
   const answer = currentAnswer();
   return (
     <>
-      <Text>
-        If you say OK, we record your taps, clicks and scrolling in the game, to see what works.
-        Names and what you type stay hidden. You can change your answer here at any time. Under 16?
-        Please choose Don&rsquo;t count me.
-      </Text>
-      <Text>
-        Either way, we count visits, clicks and errors with PostHog and Vercel, and note your
-        country, browser, system and kind of device. We work out the country from your IP address,
-        and don&rsquo;t keep the address with our counts. The dates of your visits stay on this
-        device, so that we can count who comes back.
-      </Text>
       {answer && (
         <Text>
           <strong>
             {answer === "yes"
               ? "You said OK to recording."
-              : "You said No thanks, so we don\u2019t record you."}
+              : "We count your visits, but don\u2019t record you."}
           </strong>
         </Text>
       )}
-      <Links>
-        <FullPolicy />
-        <LinkButton type="button" onClick={() => answerQuestion("off")}>
-          Don&rsquo;t count me
-        </LinkButton>
-      </Links>
+      <Text>Under 16? Please choose Don&rsquo;t count me.</Text>
+      <Text>
+        If you say OK, we record your taps, clicks and scrolling in the game, to see what works.
+        Names and what you type stay hidden. You can change your answer here at any time.
+      </Text>
+      <Text>
+        Either way, we use PostHog and Vercel to count the pages you open, the games, leagues and
+        teams you start or save, how long you play, errors, and buttons that don&rsquo;t respond. We
+        note your country, browser, system and kind of device. We work out the country from your IP
+        address, and don&rsquo;t keep the address with our counts.
+      </Text>
+      <Text>
+        This device keeps the dates of your visits. We only send whether you&rsquo;ve been here
+        before, the week of your first visit, and whether this visit is the first of a day or week.
+      </Text>
     </>
   );
 };
 
+/** Always in view, also on a small screen where the text above scrolls. */
 const Answers: React.FunctionComponent = () => {
   const choose = (chosen: "yes" | "no") => {
     answerQuestion(chosen);
     closePrivacy();
   };
   return (
-    <Actions {...SHOWN_IN_RECORDINGS}>
-      <button type="button" onClick={() => choose("no")}>
-        No thanks
-      </button>
-      <button type="button" onClick={() => choose("yes")}>
-        OK
-      </button>
-    </Actions>
+    <Footer {...SHOWN_IN_RECORDINGS}>
+      <Links>
+        <FullPolicy />
+        <LinkButton type="button" onClick={() => answerQuestion("off")}>
+          Don&rsquo;t count me
+        </LinkButton>
+      </Links>
+      <Actions>
+        <button type="button" onClick={() => choose("no")}>
+          No thanks
+        </button>
+        <button type="button" onClick={() => choose("yes")}>
+          OK
+        </button>
+      </Actions>
+    </Footer>
   );
 };
 
@@ -124,12 +131,22 @@ const PrivacyWindow: React.FunctionComponent = () => {
     wasOff.current = answer === "off";
   }, [open, answer]);
 
+  // The question can be gone with the button that opened the window. Then focus goes to the link.
+  const wasOpen = React.useRef(open);
+  React.useEffect(() => {
+    if (wasOpen.current && !open && document.activeElement === document.body)
+      document.getElementById(PRIVACY_LINK_ID)?.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [open]);
+
   if (!open) return null;
   const asks = canAsk() && answer !== "off";
+  const notCounted = answer === "off" || browserSaysNo();
+  const title = notCounted ? "You\u2019re not being counted" : "Privacy";
   return (
     <Window
       open
-      title={asks ? "Can we record your visit?" : "You\u2019re not being counted"}
+      title={asks ? "Can we record your visit?" : title}
       onClose={closePrivacy}
       footer={asks ? <Answers /> : undefined}
     >

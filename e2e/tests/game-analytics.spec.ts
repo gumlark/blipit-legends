@@ -115,3 +115,33 @@ test("the question leaves the whole menu within reach on small screens", async (
     }
   }
 });
+
+test("the Privacy window keeps every choice in view on small screens", async ({ page }) => {
+  await page.addInitScript(() => {
+    const answered = Object.assign(() => {}, { answer: "no", setAnswer: () => {} });
+    Object.assign(window, { blipitReport: Object.assign(answered, { readAnswer: () => {} }) });
+  });
+  await page.goto("/#privacy");
+  const privacy = page.getByRole("dialog", { name: "Can we record your visit?" });
+  for (const [width, height, size] of [
+    [320, 568, "100%"],
+    [360, 640, "100%"],
+    [640, 360, "100%"],
+    [390, 844, "200%"],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((fontSize) => {
+      document.documentElement.style.fontSize = fontSize;
+    }, size);
+    await expect(privacy.getByText(/but don’t record you/)).toBeInViewport({ ratio: 0.99 });
+    for (const choice of [
+      privacy.getByRole("link", { name: "Full privacy policy" }),
+      privacy.getByRole("button", { name: "Don’t count me" }),
+      privacy.getByRole("button", { name: "No thanks" }),
+      privacy.getByRole("button", { name: "OK" }),
+    ]) {
+      await expect(choice).toBeInViewport({ ratio: 0.99 });
+      await choice.click({ trial: true });
+    }
+  }
+});

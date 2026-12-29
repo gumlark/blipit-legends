@@ -143,7 +143,7 @@ ORDER BY first_week, weeks_later LIMIT 64
 
 ## Recordings
 
-The home screen asks once, and offers recording separately from anonymous counting. **Privacy** at the bottom of the home screen, or `#privacy` on its address, opens a small window (`PrivacyWindow`) that says what is counted, links to the studio's policy and changes the answer. The choice belongs to this origin. What the window and the policy say must be true before a new report ships: tell the studio first.
+The home screen asks once, and again when the answer runs out after 180 days. It offers recording separately from anonymous counting. **Privacy** at the bottom of the home screen, or `#privacy` on its address, opens a small window (`PrivacyWindow`) that says what is counted, links to the studio's policy and changes the answer. The choice belongs to this origin. What the window and the policy say must be true before a new report ships: tell the studio first.
 
 - **No thanks** keeps anonymous counting and stops replay. **Allow recording** also loads the masked recorder. The game saves the answer for 180 days under `blipit:recordingAnswer`. Existing valid answers keep their original expiry and discard the old device ID.
 - **Don’t count me** stops both providers and recording. A separate flag in local storage (`blipit:countingOff`) survives the recording choice’s expiry and older builds clearing that choice. It applies to this origin until the player changes it or clears storage. Change the choice in the Privacy window. Open tabs follow changes. If storage is unavailable the choice may last only for this page.

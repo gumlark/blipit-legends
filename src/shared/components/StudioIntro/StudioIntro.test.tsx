@@ -203,6 +203,12 @@ describe("StudioIntro", () => {
     expect(localStorage.getItem(STUDIO_INTRO_SEEN_KEY)).toBeNull();
   });
 
+  it("stays away from the home screen's Privacy window", () => {
+    window.history.replaceState(null, "", "/#privacy");
+    showIntro();
+    expect(intro()).toBeNull();
+  });
+
   it("stays away when less motion is asked for", () => {
     preferReducedMotion(true);
     showIntro();
