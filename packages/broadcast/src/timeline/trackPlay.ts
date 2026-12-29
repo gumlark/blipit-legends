@@ -101,6 +101,10 @@ const TURNS = 1.1;
 /** Metres up from which a glove has to leave the ground, and below which it is held low. */
 const LEAPS = 2.45;
 const LOW = 0.95;
+/** Metres up to which a ball is taken in front of the chest; above it the glove goes over the head. */
+const CHEST = 1.6;
+/** Catches out of which an outfielder steps into the throw. */
+const GATHERS_FROM = new Set<MotionName>(["field_ground", "field_catch_high", "field_catch_chest"]);
 /** Seconds after a catch and after a throw at which someone is free to go somewhere else. */
 const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
 /** Seconds from a catch until they set off to a bag with the ball themselves. */
@@ -178,8 +182,8 @@ const takesWith = (
 ): MotionName => {
   if (height > LEAPS || (effort === "leap" && height > 2)) return "field_leap";
   if (effort === "dive" && height < 1.6) return gloveSide ? "field_dive" : "field_backhand";
-  if (inAir && height > LOW) return effort === "running" ? "field_catch_run" : "field_catch_high";
-  if (height > LOW) return "field_catch_high";
+  if (inAir && height > LOW && effort === "running") return "field_catch_run";
+  if (height > LOW) return height < CHEST ? "field_catch_chest" : "field_catch_high";
   return gloveSide ? "field_ground" : "field_backhand";
 };
 
@@ -329,7 +333,7 @@ export class Defense {
         ? "field_slide"
         : "field_dive"
       : drops
-        ? "field_catch_high"
+        ? takesWith({ inAir, effort: "routine" }, { height: at[1], gloveSide })
         : usual;
     const there = way.find(({ at: spot, t: when }) => when >= t || distance(spot, stands) < 0.5)!.t;
     pursue(draft, role, {
@@ -575,7 +579,8 @@ export class Defense {
       !role.endsWith("F") ||
       first?.role !== role ||
       first.control !== first.t ||
-      (first.motion !== "field_ground" && first.motion !== "field_catch_high")
+      !first.motion ||
+      !GATHERS_FROM.has(first.motion)
     )
       return;
     // Let the glove close. Finish a tick before the thrower turns and sets.

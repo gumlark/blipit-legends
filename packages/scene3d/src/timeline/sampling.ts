@@ -1005,6 +1005,12 @@ const onSlope = (pose: BodyPose, root: Root, scale: number, plant: number): Body
   };
 };
 
+/** Where a point is by `t` that has moved along with somebody since `from`. */
+const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 => {
+  const scale = track.physique.height;
+  return toWorld(sampleRoot(track, t), scale, toLocal(sampleRoot(track, from), scale, point));
+};
+
 /** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
   track: ActorTrack,
@@ -1018,7 +1024,10 @@ const pullsOn = (
     // A quick throw can start before the glove has released a pickup.
     // Keep the motion that owns the reach until its influence fades.
     const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
-    return [{ target: reach.target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
+    // Whoever catches it on the run takes it along: the glove isn't left behind where the ball was.
+    const past = motion === "field_catch_run" && t > reach.t;
+    const target = past ? carried(track, reach.target, reach.t, t) : reach.target;
+    return [{ target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
   });
 
 /** How far the fingers close on a ball; most clips describe an empty hand. */

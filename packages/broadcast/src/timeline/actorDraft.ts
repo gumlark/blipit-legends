@@ -65,6 +65,8 @@ interface MarkedMotion {
   clear?: boolean;
   /** Radians to the left between where the ball comes from and where it goes. */
   turn?: number;
+  /** Metres up at which a catch on the run is made. */
+  height?: number;
 }
 
 interface Move {
@@ -320,14 +322,24 @@ export class ActorDraft {
   }
 
   /** Plays a motion so that its marker falls exactly at `at`. Returns when it ends. */
-  sync({ motion, marker, at, then = "stand", target, running, clear, turn }: MarkedMotion): number {
+  sync({
+    motion,
+    marker,
+    at,
+    then = "stand",
+    target,
+    running,
+    clear,
+    turn,
+    height,
+  }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
     const t0 = Math.max(0, at - lead);
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
-    if (running || clear || turn) this.adjust({ running, clear, turn });
+    if (running || clear || turn || height) this.adjust({ running, clear, turn, height });
     this.finish(motion, { t0, end }, then);
     return end;
   }
