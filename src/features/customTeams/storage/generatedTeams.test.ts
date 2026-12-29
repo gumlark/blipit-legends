@@ -145,6 +145,44 @@ describe("saveGeneratedTeams", () => {
     expect((await readTeam(id)).playerIds).toHaveLength(20);
   });
 
+  it("counts a team whose players it filled in as unchanged", async () => {
+    const [id] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
+    await db.players.find({ selector: { teamId: id } }).remove();
+    await saveGeneratedTeams(db, generate("one", { count: 1 }));
+    expect(await saveGeneratedTeams(db, generate("one", { count: 1 }))).toEqual([id]);
+  });
+
+  it.each([
+    ["renamed", { name: "Otters" }],
+    ["given other players", { roster: { lineup: [makePlayer({ name: "New Player" })] } }],
+    ["recolored", { colors: { primary: "#e45c96", secondary: "#0b2a5b" } }],
+  ])("leaves a team that the user has %s alone and makes a new one", async (_, edit) => {
+    const [id] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
+    // An edit in the same millisecond can't be told from none.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await store.updateCustomTeam(id, edit);
+    const mine = await readTeam(id);
+    const [other] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
+    expect(other).not.toBe(id);
+    expect(await readTeam(id)).toEqual(mine);
+    expect((await readTeam(other)).playerIds).toHaveLength(20);
+  });
+
+  it("makes a new team when the edited one is playing in another season", async () => {
+    const [id] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await store.updateCustomTeam(id, { name: "Otters" });
+    await enroll([id]);
+    expect(await saveGeneratedTeams(db, generate("one", { count: 1 }))).not.toEqual([id]);
+  });
+
+  it("uses a hidden team again, which stays hidden until its season starts", async () => {
+    const [id] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
+    await store.setTeamHidden(id, true);
+    expect(await saveGeneratedTeams(db, generate("one", { count: 1 }))).toEqual([id]);
+    expect(await store.listCustomTeams()).toEqual([]);
+  });
+
   it("says so when the team is still playing in another season", async () => {
     const [id] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
     await enroll([id]);
@@ -180,10 +218,8 @@ describe("colors of generated teams", () => {
   it("leaves a team that is used again as it was", async () => {
     const ids = await saveGeneratedTeams(db, generate("again"));
     const before = await colorsOf(ids);
-    const picked = { primary: "#e45c96", secondary: "#0b2a5b" };
-    await store.updateCustomTeam(ids[0], { colors: picked });
     expect(await saveGeneratedTeams(db, generate("again"))).toEqual(ids);
-    expect(await colorsOf(ids)).toEqual([picked, before[1]]);
+    expect(await colorsOf(ids)).toEqual(before);
   });
 });
 

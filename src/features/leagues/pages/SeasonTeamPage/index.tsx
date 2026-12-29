@@ -23,6 +23,7 @@ import { playoffGameName, roundNames } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import ShirtNumber from "@shared/components/ShirtNumber";
@@ -103,10 +104,11 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     [seasonId, seasonTeamId],
   );
 
-  const { records: games, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
-    "seasonGames",
-    gamesQuery,
-  );
+  const {
+    records: games,
+    loading: gamesLoading,
+    error: gamesError,
+  } = useStoredRecords<SeasonGameRecord>("seasonGames", gamesQuery);
 
   const playerStateQuery = React.useMemo(
     () => ({
@@ -143,6 +145,23 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
   const numbers = useSeasonShirtNumbers(teamRecord);
   const numberOf = ({ id }: Record<string, unknown>): number | undefined =>
     typeof id === "string" ? numbers.get(id) : undefined;
+
+  if (gamesError !== null) {
+    return (
+      <PageContainer data-testid="season-team">
+        <PageHeader>
+          <BackBtn
+            type="button"
+            onClick={() => navigate(`/leagues/${seasonId}`)}
+            aria-label="Back to season"
+          >
+            ← Season
+          </BackBtn>
+        </PageHeader>
+        <CouldNotRead what="This team's games" />
+      </PageContainer>
+    );
+  }
 
   if (!allLoaded) {
     return (

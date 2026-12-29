@@ -125,4 +125,23 @@ describe("casting", () => {
     );
     expect(new Set(faces).size).toBe(3);
   });
+
+  it("gives an umpire the same face on any night, whichever base he has and whoever is seen first", () => {
+    const crew = ["ump:ump_05", "ump:ump_06", "ump:ump_07", "ump:ump_08"];
+    const others = ["ump:ump_01", "ump:ump_02", "ump:ump_03", "ump:ump_04"];
+    const night = (order: readonly string[], rehearsed = false) => {
+      const casting = new Casting();
+      // Another game was on in the same park.
+      if (rehearsed) for (const id of others) casting.lookOf({ id, kind: "umpire", crew: others });
+      if (rehearsed) casting.lookOf({ id: "rehearsal:mask", kind: "umpire", passing: true });
+      for (const id of order) casting.lookOf({ id, kind: "umpire", crew });
+      return crew.map((id) => casting.lookOf({ id, kind: "umpire", crew }).face);
+    };
+    const usual = night(crew);
+    expect(new Set(usual).size).toBe(4);
+    for (let turn = 1; turn < 4; turn++) {
+      const order = [...crew.slice(turn), ...crew.slice(0, turn)];
+      expect(night(order, turn % 2 === 0)).toEqual(usual);
+    }
+  });
 });

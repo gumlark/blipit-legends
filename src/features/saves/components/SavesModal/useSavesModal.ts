@@ -83,7 +83,7 @@ export const useSavesModal = ({
   const { saves, createSave, updateProgress, deleteSave } = useSaveStore();
 
   // Custom team docs for resolving human-readable labels on save names.
-  const { teams: customTeams } = useCustomTeams();
+  const { teams: customTeams } = useCustomTeams({ includeHidden: true });
 
   const logRef = React.useRef(dispatchLog);
   logRef.current = dispatchLog;

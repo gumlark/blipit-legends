@@ -52,11 +52,26 @@ export const TeamRow = styled.div`
   padding-right: ${({ theme }) => theme.spacing.md};
   padding-left: ${({ theme }) => theme.spacing.s6};
   font-size: ${({ theme }) => theme.fontSizes.display};
-  line-height: 30px;
+  line-height: 23px;
 
   ${cq.phone} {
     font-size: ${({ theme }) => theme.fontSizes.md};
-    line-height: 26px;
+  }
+`;
+
+export const Weather = styled.p`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.s6};
+  margin: 0;
+  padding: 0 ${({ theme }) => theme.spacing.s6};
+  color: ${({ theme }) => theme.colors.textBody};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  line-height: ${ROW};
+  white-space: nowrap;
+
+  span + span::before {
+    content: "·";
+    margin-right: ${({ theme }) => theme.spacing.s6};
   }
 `;
 

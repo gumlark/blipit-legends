@@ -39,6 +39,7 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
+        onHide={vi.fn()}
         onFill={vi.fn()}
       />,
     );
@@ -52,6 +53,7 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
+        onHide={vi.fn()}
         onFill={vi.fn()}
       />,
     );
@@ -68,6 +70,7 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={onEdit}
         onDelete={vi.fn()}
+        onHide={vi.fn()}
         onFill={vi.fn()}
       />,
     );
@@ -83,6 +86,9 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={vi.fn()}
         onDelete={onDelete}
+        onHide={vi.fn()}
+        isLocked={false}
+        hasPlayed={false}
         onFill={vi.fn()}
       />,
     );
@@ -101,6 +107,9 @@ describe("TeamListItem", () => {
         onCareerStats={vi.fn()}
         onEdit={vi.fn()}
         onDelete={onDelete}
+        onHide={vi.fn()}
+        isLocked={false}
+        hasPlayed={false}
         onFill={vi.fn()}
       />,
     );
@@ -108,5 +117,33 @@ describe("TeamListItem", () => {
     fireEvent.click(screen.getByTestId("confirm-window-way-out"));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  const renderCard = (props: Partial<React.ComponentProps<typeof TeamListItem>>) => {
+    const handlers = { onCareerStats: vi.fn(), onEdit: vi.fn(), onFill: vi.fn() };
+    const [onDelete, onHide] = [vi.fn(), vi.fn()];
+    render(<TeamListItem team={makeTeam()} {...handlers} {...{ onDelete, onHide }} {...props} />);
+    return { onDelete, onHide };
+  };
+  const hideButton = () => screen.queryByRole("button", { name: "Hide Test Team" });
+  const deleteButton = () => screen.queryByRole("button", { name: "Delete Test Team" });
+
+  it("offers to hide a team that has played, without a question, as that can be undone", () => {
+    const { onHide } = renderCard({ isLocked: false, hasPlayed: true });
+    expect(deleteButton()).toBeNull();
+    fireEvent.click(hideButton()!);
+    expect(onHide).toHaveBeenCalledWith("ct_test1");
+  });
+
+  it("waits with Delete until it is known whether the team has played", () => {
+    renderCard({ isLocked: false, hasPlayed: undefined });
+    expect(deleteButton()).toBeDisabled();
+    expect(hideButton()).toBeNull();
+  });
+
+  it.each([true, false])("offers neither during a season, played before: %s", (hasPlayed) => {
+    renderCard({ isLocked: true, hasPlayed });
+    expect(deleteButton()).toBeNull();
+    expect(hideButton()).toBeNull();
   });
 });

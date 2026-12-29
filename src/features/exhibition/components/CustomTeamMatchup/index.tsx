@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import CouldNotRead from "@shared/components/CouldNotRead";
 import Icon from "@shared/components/Icon";
 import { teamColorsOf } from "@shared/utils/teamColors";
 
@@ -12,6 +13,8 @@ import { Club, Empty, Matchup, Swap } from "./styles";
 
 type Props = {
   teams: TeamWithRoster[];
+  /** The teams couldn't be read. */
+  failed: boolean;
   awayTeamId: string;
   homeTeamId: string;
   onAwayChange: (id: string) => void;
@@ -21,12 +24,14 @@ type Props = {
 
 const CustomTeamMatchup: React.FunctionComponent<Props> = ({
   teams,
+  failed,
   awayTeamId,
   homeTeamId,
   onAwayChange,
   onHomeChange,
   onSwap,
 }) => {
+  if (failed && teams.length === 0) return <CouldNotRead what="Your teams" />;
   if (teams.length === 0) {
     return (
       <Empty>

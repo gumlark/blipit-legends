@@ -18,6 +18,7 @@ import {
   TeamRow,
   TeamRows,
   Total,
+  Weather,
   When,
 } from "./board.styles";
 
@@ -57,7 +58,7 @@ const Board: React.FunctionComponent<Props> = ({ board, teams, summary }) => {
         <SrOnly>{summary}</SrOnly>
         {SIDES.map((team) => (
           <TeamRow key={team}>
-            <TeamLogo team={teams[team].logo} size={26} />
+            <TeamLogo team={teams[team].logo} size={22} />
             <TeamChip team={team} teams={teams} />
             <Name>{board.teams[team].lead}</Name>
             <Starter>
@@ -66,6 +67,14 @@ const Board: React.FunctionComponent<Props> = ({ board, teams, summary }) => {
             </Starter>
           </TeamRow>
         ))}
+        {board.weather.length > 0 && (
+          // The summary says it in a sentence.
+          <Weather aria-hidden data-testid="title-weather">
+            {board.weather.map((fact) => (
+              <span key={fact}>{fact}</span>
+            ))}
+          </Weather>
+        )}
       </TeamRows>
     );
 

@@ -12,6 +12,7 @@ import type {
   BattedDirection,
   Cue,
   Fieldwork,
+  PitchGrip,
   Shot,
   SoundId,
 } from "@blipit/scene3d/timeline/types";
@@ -110,7 +111,7 @@ export class ScriptDraft {
   readonly quiet: Span[] = [];
 
   constructor(
-    private readonly state: State,
+    readonly state: State,
     private readonly saved?: SavedPlayerLooks,
     private readonly movement?: MovementSource,
   ) {}
@@ -164,17 +165,21 @@ export class ScriptDraft {
   passToHand(
     by: ActorRole,
     release: number,
-    { earliest = release - TRANSFER, ball = this.gameBall } = {},
+    {
+      earliest = release - TRANSFER,
+      ball = this.gameBall,
+      grip,
+    }: { earliest?: number; ball?: BallDraft; grip?: PitchGrip } = {},
   ): void {
     const last = ball.segments[ball.segments.length - 1];
     const has = last?.kind === "held" && last.by === by;
     const from = Math.max(0, earliest, has ? last.t0 : 0);
-    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing");
+    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing", grip);
     const until = Math.max(from, release - LET_GO);
     // The renderer blends both hands over HAND_CHANGE. Centre that
     // interval on the exchange, while the ball is still in the pocket.
     const meet = this.get(by).handsMeet(from, until);
-    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing");
+    ball.hold(Math.max(from, meet - HAND_CHANGE / 2), by, "throwing", grip);
   }
 
   fly(...segments: BallSegment[]): void {

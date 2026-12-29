@@ -118,7 +118,7 @@ export const keepOldCode = async (outDir: string, read: Read): Promise<string[]>
   return said;
 };
 
-/** The site a build replaces. Previews and builds at home replace none. */
+/** The site a build replaces. Builds at home replace none, nor do previews known as such. */
 export const siteFor = (
   env: Readonly<Record<string, string | undefined>>,
   subject: string,
@@ -129,7 +129,9 @@ export const siteFor = (
   // release.yml names every commit on `production` like this.
   if (ref === "production" || (!ref && /^Live: [\da-f]{7}\b/.test(subject)))
     return "https://blipit.net/";
-  return ref === "master" ? "https://staging.blipit.net/" : null;
+  // Vercel may not name the branch: that is a setting of the project. Then a preview counts as
+  // staging too, which only gives it a few files it doesn't need.
+  return !ref || ref === "master" ? "https://staging.blipit.net/" : null;
 };
 
 /** Reads from a site, three times if need be, and gives up on it after `limit`. */

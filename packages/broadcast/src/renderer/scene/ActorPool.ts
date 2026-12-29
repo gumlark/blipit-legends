@@ -47,6 +47,10 @@ const keyOf = (track: ActorTrack): string => {
   return [track.team ?? "ump", player, head, glove, earFlap, gloved].join(":");
 };
 
+/** The umpires of a game, as `CharacterSpec` ids. They always work together. */
+const crewOf = ({ event }: PlayScript): string[] =>
+  Object.values(event.before.umpires ?? {}).map(({ id }) => `ump:${id}`);
+
 /** Metres a second over the ground, measured across a moment so that it changes smoothly. */
 const PACE_SECONDS = 0.2;
 export const paceOf = (track: ActorTrack, time: number): number => {
@@ -82,15 +86,18 @@ export class ActorPool {
   private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
     const { team, playerId, equipment, throws } = track;
     const own = playerId ?? track.role;
-    const crew = track.role.startsWith("crew_");
+    const grounds = track.role.startsWith("crew_");
     const id =
-      team === null ? `${crew ? "crew" : "ump"}:${own}` : personId(script.event.before, team, own);
+      team === null
+        ? `${grounds ? "crew" : "ump"}:${own}`
+        : personId(script.event.before, team, own);
     const staff = track.role.startsWith("coach_") || isPenCatcher(track.role);
     return {
       id,
       physique: track.physique,
-      kind: crew ? "crew" : team === null ? "umpire" : staff ? "coach" : "player",
-      look: crew ? this.looks[1] : team === null ? null : this.looks[team],
+      ...(team === null && !grounds && { crew: crewOf(script) }),
+      kind: grounds ? "crew" : team === null ? "umpire" : staff ? "coach" : "player",
+      look: grounds ? this.looks[1] : team === null ? null : this.looks[team],
       ...this.shirts.wornBy(track, script),
       head: equipment.head,
       earFlap: equipment.earFlap,
@@ -223,7 +230,7 @@ export class ActorPool {
     if (!object.visible) return Infinity;
     const sample = this.sampled.get(track) ?? sampleActor(track, time);
     this.sampled.set(track, sample);
-    const { root, scale, pose, hasBat, onBall } = sample;
+    const { root, scale, pose, hasBat, onBall, grip } = sample;
     const ground = groundHeight(...root.at);
     object.position.set(root.at[0], ground, root.at[1]);
     object.rotation.y = root.yaw;
@@ -240,7 +247,7 @@ export class ActorPool {
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
-    character.setBall?.(track.throws === "R" ? "r" : "l", onBall);
+    character.setBall?.(track.throws === "R" ? "r" : "l", onBall, grip);
     return distance;
   }
 

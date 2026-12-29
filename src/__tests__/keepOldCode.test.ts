@@ -194,8 +194,10 @@ describe("the site a build replaces", () => {
     [vercel, "Live: 2d9b96f", "https://blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "master" }, "A change", "https://staging.blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "preview/pr-1" }, "Live: 2d9b96f", null],
-    [vercel, "A change", null],
+    [vercel, "Merge pull request #1", "https://staging.blipit.net/"],
+    [{ ...vercel, VERCEL_GIT_COMMIT_REF: "preview/pr-1" }, "A change", null],
     [{ ...vercel, VERCEL_GIT_REPO_OWNER: "someone" }, "Live: 2d9b96f", null],
     [{}, "Live: 2d9b96f", null],
+    [{}, "Merge pull request #1", null],
   ])("%j, %s", (env, subject, site) => expect(siteFor(env, subject)).toBe(site));
 });

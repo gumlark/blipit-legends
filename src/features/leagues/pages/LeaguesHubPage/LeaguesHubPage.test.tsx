@@ -11,6 +11,7 @@ import { sendEvent } from "@shared/utils/analytics";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
@@ -162,6 +163,32 @@ describe("LeaguesHubPage after a season", () => {
   afterEach(async () => {
     cleanup();
     await db.close();
+  });
+
+  it.each([
+    ["/leagues", "Your leagues could not be read"],
+    ["/leagues/a", "This season could not be read"],
+  ])("says so when the database can't be opened (%s)", async (path, title) => {
+    vi.mocked(getDb).mockRejectedValue(new Error("no space"));
+    open(path);
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent(title);
+    expect(within(notice).getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByText("Loading…")).toBeNull();
+  });
+
+  it.each([
+    ["/leagues", "seasons", "Your leagues could not be read", "Who wins the pennant?"],
+    ["/leagues", "teams", "Your leagues could not be read", "Who wins the pennant?"],
+    ["/leagues/a", "seasons", "This season could not be read", "Season not found"],
+    ["/leagues/a", "seasonTeams", "This season could not be read", "Season not found"],
+  ] as const)("on %s, doesn't take unread %s for none", async (path, unread, title, wrong) => {
+    vi.spyOn(db[unread], "find").mockReturnValue({
+      $: throwError(() => new Error("unreadable")),
+    } as unknown as never);
+    open(path);
+    expect(await screen.findByRole("alert")).toHaveTextContent(title);
+    expect(screen.queryByText(wrong)).toBeNull();
   });
 
   it("becomes the way back from a league, instead of home", async () => {
