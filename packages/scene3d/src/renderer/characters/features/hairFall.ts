@@ -80,3 +80,20 @@ export const keepOut = (at: Vector): boolean => {
   at[2] = MIDDLE[2] + ahead * wide;
   return true;
 };
+
+/** Share of how far out hair falls that the neck under it takes up at its lower end. */
+const SLIM = 0.6;
+/**
+ * What hair can't get into, as the corners of two bodies: head and neck, and the hat. Between the
+ * neck and hair that hangs there is room, for when somebody looks up with his back bent.
+ */
+export const headCorners = (): Float32Array[] => {
+  const ring = (y: number, share = 1, out = 0): Vector[] =>
+    Array.from({ length: 20 }, (_, i) =>
+      outward(i * 18, y, headFallAt(i * 18, y) * share + out - GIVE),
+    );
+  return [
+    [ring(NECK, SLIM), ring(FALLS - 0.01), ring(1.72)],
+    [1.74, 1.78, 1.82, 1.86].map((y) => ring(y, 1, 0.014)),
+  ].map((rings) => Float32Array.from(rings.flat(2)));
+};

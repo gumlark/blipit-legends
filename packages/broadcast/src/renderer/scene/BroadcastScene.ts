@@ -1,6 +1,7 @@
 import type { LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { NetHit } from "@blipit/scene3d/field/practiceNets";
+import { bringPhysics } from "@blipit/scene3d/physics/loadRapier";
 import {
   createPracticeGear,
   type PracticeGear,
@@ -351,6 +352,8 @@ export class BroadcastScene {
       ]);
       goOn();
       park.stockDugouts?.(library);
+      library.setWind?.(options.weather ?? null);
+      void bringPhysics(library);
       onProgress?.(LOADED.files, false);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;
@@ -509,6 +512,7 @@ export class BroadcastScene {
   setWeather(weather: ParkWeather | null): void {
     this.invalidate();
     this.park.setWeather(weather);
+    this.library.setWind?.(weather);
   }
 
   /** See `Ballpark.hearScreen`. */

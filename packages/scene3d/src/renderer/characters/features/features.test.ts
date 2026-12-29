@@ -6,6 +6,7 @@ import {
   type PlayerFeatures,
   USUAL_HAIR_LENGTH,
 } from "@blipit/league";
+import RAPIER from "@dimforge/rapier3d-compat";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -22,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { sampleMotion, solvePose } from "../../../motion";
 import { REST_SKELETON } from "../../../motion/skeleton";
+import { PicturePhysics } from "../../../physics/picturePhysics";
 import type { QualityLevel } from "../../types";
 import { loadCharacterLibrary } from "..";
 import { assemble, liningOf, SHEETS } from "../assemble";
@@ -282,6 +284,87 @@ describe("hair", () => {
       }
     },
   );
+
+  it.each(["bat_stance", "catcher_crouch", "slide_head"] as const)(
+    "stays out of the shirt by physics in %s, far from the middle of the park",
+    async (motion) => {
+      await RAPIER.init();
+      const physics = new PicturePhysics();
+      physics.use(RAPIER);
+      const rig = new CharacterRig();
+      const person = new Group().add(rig.root);
+      const back = new Shirt(shirtOf({}), rig.skeleton);
+      person.position.set(28, 0, -90);
+      for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
+        const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+        const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
+        for (let time = 0; time < 1.5; time += 1 / 60) {
+          person.position.z += Math.max(0, 0.6 - time) / 6;
+          rig.apply(solvePose(sampleMotion(motion, time, { side: "R", style: 0.5 }), REST_SKELETON)); // prettier-ignore
+          swing.update({ time, pace: 0 });
+          physics.move(time);
+        }
+        expect(physics.ready).toBe(true);
+        for (const link of swing.skeleton.bones.slice(HAIR_BONES.length)) {
+          link.updateWorldMatrix(true, false);
+          const at = new Vector3().setFromMatrixPosition(link.matrixWorld);
+          const off = at.clone();
+          back.push(off, 0, new Vector3());
+          // Not deeper than hair is thick.
+          expect(off.distanceTo(at)).toBeLessThan(0.01);
+        }
+        swing.dispose();
+      }
+      physics.dispose();
+    },
+  );
+
+  it("comes back from around the neck after a turn there and back", async () => {
+    await RAPIER.init();
+    for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
+      const physics = new PicturePhysics();
+      physics.use(RAPIER);
+      const rig = new CharacterRig();
+      const person = new Group().add(rig.root);
+      const back = new Shirt(shirtOf({}), rig.skeleton);
+      const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+      const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
+      rig.apply(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON));
+      const ends = () => {
+        person.updateMatrixWorld(true);
+        return swing.skeleton.bones
+          .slice(HAIR_BONES.length)
+          .map((bone) => new Vector3().setFromMatrixPosition(bone.matrixWorld));
+      };
+      let before: Vector3[] = [];
+      for (let i = 0; i < 360; i++) {
+        const turned = Math.min(1, i / 24) - Math.min(1, Math.max(0, i - 72) / 21);
+        person.rotation.y = Math.PI * turned;
+        swing.update({ time: i / 60, pace: 0 });
+        physics.move(i / 60);
+        if (i === 0) before = ends();
+      }
+      ends().forEach((at, k) => expect(at.distanceTo(before[k])).toBeLessThan(0.02));
+      physics.dispose();
+    }
+  });
+
+  it("is felt in one place, wherever its wearer stands", () => {
+    const rig = new CharacterRig();
+    const person = new Group().add(rig.root);
+    const back = new Shirt(shirtOf({}), rig.skeleton);
+    const which = back.within(0.4, [new Vector3(0, 1.6, -0.1)], 0.05);
+    const [near, far] = [0, 100].map((x) => {
+      person.position.x = x;
+      person.updateMatrixWorld(true);
+      back.pose();
+      const places = new Float64Array(which.length * 6);
+      back.placesOf(which, places);
+      return places;
+    });
+    expect(which.length).toBeGreaterThan(10);
+    near.forEach((value, i) => expect(far[i]).toBeCloseTo(value + (i % 6 ? 0 : 100), 3));
+  });
 
   it("comes out from under a helmet, not through it", () => {
     const parts = assets.levels.get("near")!;

@@ -18,6 +18,7 @@ import {
 import { armShift, REST_SKELETON, sampleMotion, shiftArms, solvePose } from "../motion";
 import { REFERENCE_HEIGHT, shapeOf } from "../motion/physique";
 import type { BodyPose } from "../motion/types";
+import { bringPhysics } from "../physics/loadRapier";
 import { loadCharacterLibrary } from "./characters";
 import { Casting } from "./characters/casting";
 import type { Character, CharacterLibrary, DrawLogos, TeamLook } from "./types";
@@ -183,8 +184,14 @@ export class UniformScene {
     });
     try {
       signal.throwIfAborted();
-      scene = new UniformScene(new WebGLRenderer({ canvas, antialias: true }), library);
-      return scene;
+      const opened = new UniformScene(new WebGLRenderer({ canvas, antialias: true }), library);
+      scene = opened;
+      void bringPhysics(library).then(() => {
+        if (opened.isClosed) return;
+        opened.stand();
+        opened.draw();
+      });
+      return opened;
     } catch (error) {
       library.dispose();
       throw error;
@@ -282,7 +289,10 @@ export class UniformScene {
     character.setDistance(MIDDLING);
     character.applyPose(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON)); // prettier-ignore
     character.object.rotation.y = yaw;
-    for (const time of [0, FRAME]) character.swing?.({ time, pace: 0 });
+    for (const time of [0, FRAME]) {
+      character.swing?.({ time, pace: 0 });
+      this.library.moveHair?.(time);
+    }
     studio.scene.add(character.object);
     studio.camera.position.set(0, at * character.scale, (tall * character.scale) / VIEW);
     studio.camera.lookAt(0, at * character.scale, 0);
@@ -385,7 +395,8 @@ export class UniformScene {
   private swing(seconds: number): boolean {
     this.clock += seconds;
     const carry = { time: this.clock, pace: 0 };
-    return this.cast.map((character) => character.swing?.(carry)).includes(true);
+    const swinging = this.cast.map((character) => character.swing?.(carry)).includes(true);
+    return this.library.moveHair?.(this.clock) || swinging;
   }
 
   /** Turns everybody further, and says whether there is more to come. */

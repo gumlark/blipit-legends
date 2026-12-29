@@ -1,8 +1,10 @@
 import { Bone, Matrix4, Quaternion, Skeleton, Vector3 } from "three";
 
+import type { HairBodies, HairSpec } from "../../../physics/hairBodies";
+import type { Mover, PicturePhysics } from "../../../physics/picturePhysics";
 import type { BatCarry } from "../../types";
 import { sinceLast } from "../clearance";
-import { keepOut, MIDDLE, type Vector } from "./hairFall";
+import { headCorners, keepOut, MIDDLE, type Vector } from "./hairFall";
 import type { Shirt } from "./shirt";
 
 /** The bones of the body that hair is on. Those of the chains come after them. */
@@ -19,6 +21,10 @@ export interface Sway {
   bend: number;
   /** How strongly it keeps its shape, at the root and at the tip, per second squared. */
   shape: readonly [root: number, tip: number];
+  /** With real physics: radians that it sags at the root if it is held out level. */
+  sags: number;
+  /** With real physics: radians that it can lift where it is fast. */
+  lifts: number;
 }
 
 /** Hair that swings, as a few links from the first, which is fast on the head, to the tip. */
@@ -135,15 +141,27 @@ const middle = new Vector3();
 const whole = new Matrix4();
 const inverse = new Matrix4();
 const ONE = new Vector3(1, 1, 1);
+const NOWHERE = new Vector3();
+let skull: Float32Array[] | null = null;
+/** Metres by which hair could get further than it is long, with a shirt that bulges. */
+const FURTHER = 0.1;
+/** Metres a second. Whoever goes slower has hair that hangs down when he is first seen. */
+const STROLLS = 0.5;
+/** Metres between the places that carry hair. They are round, and three times as large. */
+const SPOTS_APART = 0.05;
 
 const sideOf = (around: number): Vector3 =>
   new Vector3(Math.cos((around * Math.PI) / 180), 0, -Math.sin((around * Math.PI) / 180));
 
 /** Short hair only goes along with the body. */
-const STIFF: Chains = { chains: [], off: 0, sway: { air: 0, rub: 0, bend: 0, shape: [0, 0] } };
+const STIFF: Chains = {
+  chains: [],
+  off: 0,
+  sway: { air: 0, rub: 0, bend: 0, shape: [0, 0], sags: 1, lifts: 1 },
+};
 
 /** Hair that hangs, blows back at a run and swings on when the head stops. */
-export class HairSwing {
+export class HairSwing implements Mover {
   /** For everything on this head that has hair chains. */
   readonly skeleton: Skeleton;
   private readonly chains: { root: Vector3; links: Link[]; aside: Vector3 | null; away: Vector3 }[];
@@ -171,12 +189,22 @@ export class HairSwing {
   private readonly ahead: boolean;
   private time: number | null = null;
   private readonly spot: Vector = [0, 0, 0];
+  private readonly links: Link[];
+  readonly spec: HairSpec;
+  passed = 0;
+  /** Which places of the shirt it can lie on. */
+  private readonly reaches: readonly number[];
+  /** Those places at the last picture, at this one, and between the two. */
+  private readonly cloth: Record<"last" | "posed" | "now", Float64Array>;
+  /** Whether it was where physics left it, a picture ago. */
+  private followed = false;
 
   constructor(
     given: Chains | null,
     body: Skeleton,
     private readonly object: { matrixWorld: Matrix4; updateWorldMatrix(up: boolean, down: boolean): void }, // prettier-ignore
     private readonly shirt: Shirt | null = null,
+    private readonly physics: PicturePhysics | null = null,
   ) {
     const { chains, sway, off, ahead = false } = given ?? STIFF;
     this.off = off;
@@ -212,7 +240,22 @@ export class HairSwing {
         };
       }),
     }));
+    this.links = this.chains.flatMap(({ links }) => links);
     this.sway = sway;
+    const roots = this.chains.map(({ root }) => root);
+    const long = Math.max(0, ...this.chains.map(({ links }) => links.reduce((sum, l) => sum + l.long, 0))); // prettier-ignore
+    this.reaches = shirt?.within(long + FURTHER, roots, SPOTS_APART) ?? [];
+    const places = () => new Float64Array(this.reaches.length * 6);
+    this.cloth = { last: places(), posed: places(), now: places() };
+    this.spec = {
+      strands: this.chains.map(({ root, links }) => ({ root, ends: links.map((l) => l.rest) })),
+      thick: off * 0.8,
+      sags: sway.sags,
+      lifts: sway.lifts,
+      skull: ahead ? null : (skull ??= headCorners()),
+      spots: this.reaches.length,
+      size: 1,
+    };
     this.skeleton = new Skeleton(bones, inverses);
   }
 
@@ -224,7 +267,7 @@ export class HairSwing {
   update(carry: BatCarry, gradually = false): boolean {
     if (this.chains.length === 0) return false;
     this.let = null;
-    const { last, now, posed } = this;
+    const { last, posed } = this;
     this.object.updateWorldMatrix(true, false);
     this.head.updateWorldMatrix(true, false);
     this.shirt?.pose();
@@ -233,13 +276,31 @@ export class HairSwing {
     whole.decompose(posed.at, posed.turn, this.size);
     const passed = sinceLast(this.time, carry);
     this.time = carry.time;
-    const jumped = posed.at.distanceTo(last.at) > JUMP;
+    this.passed = passed;
+    const anew = passed > GAP || posed.at.distanceTo(last.at) > JUMP;
+    if (this.physics?.ready && this.follow(this.physics, anew, gradually)) return false;
+    // What physics let go of starts anew without it.
+    this.moveAlone(passed, anew || this.followed, gradually);
+    this.followed = false;
+    last.at.copy(posed.at);
+    last.turn.copy(posed.turn);
+    this.pose();
+    return this.moves(NOWHERE);
+  }
+
+  private moves(along: Vector3): boolean {
+    return this.links.some(({ speed }) => speed.distanceTo(along) > RESTS);
+  }
+
+  /** Without physics: by a few rules of our own. */
+  private moveAlone(passed: number, anew: boolean, gradually: boolean): void {
+    const { last, now, posed } = this;
     if (gradually) {
       now.at.copy(posed.at);
       now.turn.copy(posed.turn);
       this.takeUp();
       this.fresh = this.takenUp = true;
-    } else if (passed > GAP || jumped) {
+    } else if (anew) {
       for (const { root, links } of this.chains)
         for (const link of links) {
           link.stiff.copy(link.rest).applyMatrix4(whole);
@@ -274,15 +335,13 @@ export class HairSwing {
         this.step(passed / steps, this.sway.air);
       }
     }
-    last.at.copy(posed.at);
-    last.turn.copy(posed.turn);
-    this.pose();
-    return this.chains.some(({ links }) => links.some(({ speed }) => speed.length() > RESTS));
   }
 
   /** Lets the hair down for as long as nobody looks closely. That costs next to nothing. */
   hang({ time }: BatCarry): void {
     if (this.let === "hangs") return;
+    this.physics?.leave(this);
+    this.followed = false;
     // A replay goes back in time.
     const { from, at } = this.let && time >= this.let.at ? this.let : { from: time, at: time };
     const left = DROPS - (at - from);
@@ -295,6 +354,100 @@ export class HairSwing {
         bone.matrixWorldNeedsUpdate = true;
       }
     this.let = share === 1 ? "hangs" : { from, at: time };
+  }
+
+  /**
+   * Has physics move it on, together with everybody else's hair, or starts anew in it. Says whether
+   * there is any.
+   */
+  private follow(physics: PicturePhysics, anew: boolean, gradually: boolean): boolean {
+    const { last, now, posed, cloth, links, passed } = this;
+    const seen = gradually || (!this.followed && !anew);
+    this.spec.size = this.size.y;
+    this.shirt?.placesOf(this.reaches, cloth.posed);
+    if (!seen && !anew && !this.fresh) {
+      if (passed > 0) physics.ask(this);
+      return true;
+    }
+    if (!seen && !anew && passed === 0) return true;
+    const first = seen || anew;
+    // How fast the head goes, which only the second picture tells.
+    const goes = first ? NOWHERE : new Vector3().subVectors(posed.at, last.at).divideScalar(passed);
+    now.at.copy(posed.at);
+    now.turn.copy(posed.turn);
+    if (anew && !seen) this.holdOut();
+    else this.takeUp();
+    for (const { at } of links) this.shirt?.push(at, this.off, NOWHERE);
+    // From here on it is as if nothing had moved until now.
+    this.arrive();
+    // Hair that nobody saw fall is where the air it runs into has blown it.
+    const falls = first ? !seen : !this.takenUp && goes.length() > STROLLS;
+    if (falls && !physics.settle(this, physics.airAt(this.time!, this.wind).sub(goes)))
+      return false;
+    this.wind.set(0, 0, 0);
+    for (const { speed } of links) speed.copy(goes);
+    this.fresh = first;
+    this.takenUp = seen;
+    this.followed = true;
+    this.pose();
+    return true;
+  }
+
+  /** This picture is the last one from now on. */
+  private arrive(): void {
+    const { last, posed, cloth } = this;
+    last.at.copy(posed.at);
+    last.turn.copy(posed.turn);
+    cloth.last.set(cloth.posed);
+  }
+
+  put(bodies: HairBodies): void {
+    bodies.put(this.last.at, this.last.turn, this.links, this.cloth.last);
+  }
+
+  aim(bodies: HairBodies, share: number): void {
+    const { last, now, posed, cloth } = this;
+    now.at.lerpVectors(last.at, posed.at, share);
+    now.turn.slerpQuaternions(last.turn, posed.turn, share);
+    for (let i = 0; i < cloth.now.length; i++)
+      cloth.now[i] = cloth.last[i] + (cloth.posed[i] - cloth.last[i]) * share;
+    bodies.aim(now.at, now.turn, cloth.now);
+  }
+
+  show(bodies: HairBodies): boolean {
+    const { last, now, posed, passed } = this;
+    bodies.read(this.links);
+    const goes = passed > 0 ? middle.copy(posed.at).sub(last.at).divideScalar(passed) : NOWHERE;
+    now.at.copy(posed.at);
+    now.turn.copy(posed.turn);
+    this.arrive();
+    this.pose();
+    return this.moves(goes);
+  }
+
+  giveUp(): void {
+    this.moveAlone(Infinity, true, false);
+    this.followed = false;
+    this.arrive();
+    this.pose();
+  }
+
+  /** Holds every chain out from the head just as far as it takes to clear the shirt. */
+  private holdOut(): void {
+    for (const { root, links, away } of this.chains) {
+      sideways.set(away.z, 0, -away.x).negate();
+      for (let degrees = 0; degrees <= 90; degrees += 15) {
+        turn.setFromAxisAngle(sideways, (degrees * Math.PI) / 180);
+        let clear = true;
+        for (const { rest, at, speed } of links) {
+          this.place(at.copy(rest).sub(root).applyQuaternion(turn).add(root), at);
+          this.shirt?.push(point.copy(at), this.off, NOWHERE);
+          clear &&= point.distanceTo(at) < 1e-4;
+          speed.set(0, 0, 0);
+        }
+        if (clear) break;
+      }
+    }
   }
 
   private place(rest: Vector3, out: Vector3): Vector3 {
@@ -435,6 +588,7 @@ export class HairSwing {
   }
 
   dispose(): void {
+    this.physics?.leave(this);
     this.skeleton.dispose();
   }
 }
