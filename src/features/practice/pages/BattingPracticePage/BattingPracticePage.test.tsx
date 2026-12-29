@@ -410,11 +410,45 @@ describe("batting", () => {
     );
   });
 
-  it("says why when there is no 3D picture", async () => {
-    const failed = { phase: "failed", reason: "It could not be loaded." } as never;
-    vi.mocked(useBroadcastScene).mockReturnValue(failed);
+  it("offers another try when there is no 3D picture, and keeps the swings", async () => {
+    await start();
+    play(2.2);
+    fireEvent.keyDown(window, { code: "Space" });
+    play(0.6);
+    expect(swings()).toBe("1");
+    const ready = vi.mocked(useBroadcastScene).getMockImplementation()!;
+    vi.mocked(useBroadcastScene).mockReturnValue({ phase: "failed", reason: "Lost" } as never);
+    // The next pitch would come.
+    play(4);
+    // Nothing goes on behind the message.
+    expect(fireEvent.keyDown(window, { code: "Space" })).toBe(true);
+    fireEvent.keyDown(window, { code: "KeyP" });
+    const message = screen.getByTestId("practice-no-picture");
+    expect(within(message).getByRole("alert")).toHaveTextContent("3D picture isn't working");
+    expect(screen.queryByText("Paused")).not.toBeInTheDocument();
+    scene.setScoreboard.mockClear();
+    scene.setUpPractice.mockClear();
+    vi.mocked(useBroadcastScene).mockImplementation(ready);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(vi.mocked(useBroadcastScene).mock.lastCall![0].attempt).toBe(1);
+    // It waits for the player.
+    expect(screen.getByText("Paused")).toBeVisible();
+    expect(swings()).toBe("1");
+    expect(scene.setUpPractice).toHaveBeenCalled();
+  });
+
+  it("says why when the picture can't be downloaded", async () => {
+    vi.mocked(useBroadcastScene).mockReturnValue({
+      phase: "failed",
+      reason: "",
+      cause: "download",
+    } as never);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     open();
     fireEvent.click(screen.getByTestId("start-practice"));
-    expect(await screen.findByText(/It could not be loaded/)).toBeInTheDocument();
+    expect(await screen.findByText(/You're offline/)).toBeInTheDocument();
+    vi.mocked(vi.spyOn(navigator, "onLine", "get")).mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: "Choose another player" }));
+    expect(screen.getByTestId("start-practice")).toBeVisible();
   });
 });

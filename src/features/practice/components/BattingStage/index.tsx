@@ -3,7 +3,6 @@ import * as React from "react";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { useFullscreen } from "@blipit/broadcast/components/useFullscreen";
-import { useBroadcastScene } from "@blipit/broadcast/hooks/useBroadcastScene";
 import { isTouch } from "@blipit/broadcast/isTouch";
 import { loadingWords } from "@blipit/broadcast/loading";
 import { Laundry } from "@blipit/broadcast/renderer/scene/dirt";
@@ -34,6 +33,7 @@ import { flicked, type Height, isSolid, readAs, resultWords, SPEED_WORDS, timing
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
 import Swipe, { type SwipeLine } from "../Swipe";
+import NoPicture from "./NoPicture";
 import {
   Controls,
   Ends,
@@ -41,7 +41,6 @@ import {
   KeyLine,
   Lesson,
   Mark,
-  Paused,
   Said,
   Stage,
   SwingButton,
@@ -52,6 +51,7 @@ import {
   TopBar,
 } from "./styles";
 import { useBattingPicture } from "./useBattingPicture";
+import { useLastingScene } from "./useLastingScene";
 
 interface Props {
   games: PracticeGames;
@@ -167,7 +167,8 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     () => inOneUniform(teamLooks(games(0, "R").view, saved)),
     [games, saved],
   );
-  const status = useBroadcastScene({
+  const { status, tryAgain } = useLastingScene({
+    onLost: () => setPaused(true),
     canvas,
     settings: React.useMemo(() => ({ ...picture, watching: "tv" as const }), [picture]),
     timeOfDay: "day",
@@ -261,8 +262,9 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   }, [isPlaying]);
   /** Somebody goes through the buttons with Tab, so Space presses them. */
   const usesTab = React.useRef(false);
-  const keys = React.useRef({ swing, paused, setPaused });
-  keys.current = { swing, paused, setPaused };
+  const hasFailed = status.phase === "failed";
+  const keys = React.useRef({ swing, paused, setPaused, hasFailed });
+  keys.current = { swing, paused, setPaused, hasFailed };
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { code, type, repeat, timeStamp, target } = event;
@@ -275,7 +277,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       // The header and the footer are used as anywhere else.
       const isElsewhere = target instanceof Element && target.closest("header, footer") !== null;
-      if (isElsewhere) return;
+      if (isElsewhere || keys.current.hasFailed) return;
       // Choices in the pause screen use the arrows and Space themselves.
       if (keys.current.paused && code !== "KeyP") return;
       if (/^(Space|Arrow(Up|Down)|KeyP)$/.test(code)) setHasKeys(true);
@@ -345,18 +347,6 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const hasKeyboard = hasKeys || !touches;
   const showsKeys = settings.keys && hasKeyboard && !isAway;
 
-  if (status.phase === "failed")
-    return (
-      <Stage ref={stage} $fills={false} aria-label="Batting practice">
-        <Paused role="alert">
-          <span>Batting practice needs the 3D picture. {status.reason}</span>
-          <Tool type="button" onClick={onLeave}>
-            Back
-          </Tool>
-        </Paused>
-      </Stage>
-    );
-
   return (
     <Stage
       ref={stage}
@@ -373,7 +363,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     >
       <canvas ref={canvas} aria-hidden="true" />
       {settings.swipe && <Swipe ref={swipe} />}
-      <Controls hidden={paused} $isLeft={side === "left"}>
+      <Controls hidden={paused || hasFailed} $isLeft={side === "left"}>
         {!isAway && !outcome && (
           <PitchChoice
             kinds={round.game.kinds}
@@ -396,7 +386,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
           Swing
         </SwingButton>
       </Controls>
-      <TopBar data-tool hidden={paused}>
+      <TopBar data-tool hidden={paused || hasFailed}>
         <Tool type="button" onClick={onLeave} data-testid="practice-leave">
           <Icon name="back" size={20} /> Players
         </Tool>
@@ -426,7 +416,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
         </Tools>
       </TopBar>
       <Feedback
-        hidden={paused}
+        hidden={paused || hasFailed}
         $isLow={isAway}
         $side={standsOf(round.picture.script) < 0 ? "right" : "left"}
       >
@@ -487,7 +477,15 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
           reducedMotion={reducedMotion}
         />
       )}
-      {paused && (
+      {status.phase === "failed" && (
+        <NoPicture
+          cause={status.cause}
+          takesFocus={!isCovered}
+          onTryAgain={tryAgain}
+          onLeave={onLeave}
+        />
+      )}
+      {paused && !hasFailed && (
         <PauseMenu
           team={team}
           settings={settings}
