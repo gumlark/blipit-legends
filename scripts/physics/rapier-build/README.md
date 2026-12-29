@@ -28,6 +28,8 @@ The commit is the one that `@dimforge/rapier3d-deterministic-compat` 0.21.0 was 
 
 Rapier is Copyright 2020 Dimforge EURL, under the Apache License 2.0. The built file names the license, the commit and our change in its first line, and the full license lies beside it. Whoever ships the file has to ship both.
 
+The file also holds other Rust packages. Most may be used under the Apache License too, but some are under the MIT License only, such as bincode, libm, ordered-float, phf and slab, and the MIT License asks for its notice in every copy. Before the game ships the file, the build has to collect those notices.
+
 ## When to drop it
 
 As soon as the published package has the switch. Then the ball's code only needs the new package and the method's new name.
