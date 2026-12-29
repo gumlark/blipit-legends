@@ -1731,12 +1731,54 @@ The help page on saves still has a section "No backups or transfers yet", though
 
 ### Story 21.19: Choose a player's face, beard and features
 
-The owner on 2026-12-29 asked for more features to set on players' faces, "such as beards, eyes, mouth, nose, etc.", and that it works on the web. It is the first part of 23.15, the later screen for a player's whole look.
+The owner on 2026-12-29 asked for more features to set on players' faces, "such as beards, eyes, mouth, nose, etc.", and that it works on the web. The same day they added hair color, length and style, and said yes to the pieces in 21.20 to 21.25, which come after it one by one. It is the first part of 23.15, the later screen for a player's whole look.
 
-- **Done when:** In the team editor on a phone, a tablet and a computer, you can change a player's beard, eyes, nose and mouth, next to what can be chosen today, and see the player in 3D while you do. The game shows the same face in 3D, close up and from far away, on every picture quality, also under a cap and a helmet. The choice is saved with the player and survives a roster change, export, import and backup. Players from before keep their exact look, checked on a recorded database. Generated players may use the new features, but no player who exists changes. Every choice works with a keyboard and a screen reader. Size of the download and frame rate are measured before and after.
+- **Done when:** In the team editor on a phone, a tablet and a computer, you can change a player's beard, hair (color, length and style), eyes, eyebrows, nose and mouth, next to what can be chosen today, and see the player in 3D while you do. The game shows the same face in 3D, close up and from far away, on every picture quality, also under a cap and a helmet. The choice is saved with the player and survives a roster change, export, import and backup. Players from before keep their exact look, checked on a recorded database. Generated players may use the new features, but no player who exists changes. Every choice works with a keyboard and a screen reader. Size of the download and frame rate are measured before and after.
 - **Today:** You choose one of 30 faces, a skin shade, height and build. The saved look and the 3D model already know three beards (goatee, full, scruff), but the editor has no control for them. Eyes, nose and mouth come with the face and can't be changed.
-- **Watch out for:** A saved look counts as missing if a field is missing, so each new field needs a default. Face names are saved data and are never renamed.
+- **Watch out for:** A saved look counts as missing if a field is missing, so everything new goes into one optional part of the look, and nobody's look is redrawn. Face names are saved data and are never renamed.
 - **Checked with it:** 25.30 and 25.34, faces that look flat. **Owner:** Let players customize faces and beards.
+
+### Story 21.20: Gear on the face and arms
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can give a player eye black, sunglasses, a necklace, wristbands and one or two arm sleeves. Nothing goes through the face, cap, helmet, hands or sleeves while the player moves. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.19. **Owner:** Let players customize faces and beards.
+
+### Story 21.21: Age, freckles and scars
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can give a player wrinkles and age, freckles and scars. All of it is optional, and generated players get none unless the rule for them says so. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.20. **Owner:** Let players customize faces and beards.
+
+### Story 21.22: Tattoos on the arms
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can choose tattoos for a player's arms from our own designs, each with its source and license noted. They follow the arm as it bends and disappear under a sleeve. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.21. **Owner:** Let players customize faces and beards.
+
+### Story 21.23: How the cap is worn
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can choose how a player wears the cap, for example with a flat or curved brim, or pushed up. It never covers the eyes or goes through the head, also when the player runs or looks up. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.22. **Owner:** Let players customize faces and beards.
+
+### Story 21.24: Choose a batting stance
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can choose a hitter's stance and see it in 3D. The swing still starts and meets the ball at the same moment, so results don't change. Feet stay in the batter's box. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Order:** After 21.23, agreed with Make 3D players move naturally. **Owner:** Let players customize faces and beards.
+
+### Story 21.25: Choose a player's walk-up song
+
+One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+
+- **Done when:** You can choose the song that plays when a player of your team walks up at home, and listen to it first. Only songs that the game has, each with its source and license. Without a choice, the song follows the batting order as today. Saved in the same optional part of the look as 21.19, and nobody who exists changes.
+- **Order:** After 21.24, agreed with Improve sound and announcers. **Owner:** Let players customize faces and beards.
 
 ## Epic 22: Project tools and older open work
 

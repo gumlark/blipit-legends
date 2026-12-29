@@ -124,7 +124,12 @@ From the game review of story 16.18:
 
 - When the database can't be opened, the notice says so, but the teams and setup pages behind it still say "No custom teams yet", and a season page stays on "Loading…". Built at `4c6176976`, not merged yet: the pages say that the data can't be read and offer "Try again".
 - A league's card on the Leagues page shows no results when only its games can't be read, instead of saying so.
+- From the review of `4c6176976`: Manage Teams hides the teams it already read if a later refresh fails, and a team's season page shows no numbers, without saying why, when only the players' records can't be read.
 - On a 360 by 640 phone the notice covers part of Play Ball on the setup page until it is dismissed.
+
+## Play of the game
+
+- If the winners take the lead for good on a wild pitch, which isn't remembered as a play, an earlier lead that was lost can count as the deciding play (`decider` in `packages/broadcast/src/highlights/bestPlays.ts`).
 
 ## Ideas not picked yet
 

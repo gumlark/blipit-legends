@@ -1198,6 +1198,36 @@ development_status:
     priority: P2
     description: "Story 21.19: Asked for by the owner on 2026-12-29. Started in Let players customize faces and beards. First part of 23.15"
 
+  21-20-gear-on-the-face-and-arms:
+    status: backlog
+    priority: P3
+    description: "Story 21.20: Approved by the owner on 2026-12-29. After 21.19"
+
+  21-21-age-freckles-and-scars:
+    status: backlog
+    priority: P3
+    description: "Story 21.21: Approved by the owner on 2026-12-29. After 21.20"
+
+  21-22-tattoos-on-the-arms:
+    status: backlog
+    priority: P3
+    description: "Story 21.22: Approved by the owner on 2026-12-29. After 21.21"
+
+  21-23-how-the-cap-is-worn:
+    status: backlog
+    priority: P3
+    description: "Story 21.23: Approved by the owner on 2026-12-29. After 21.22"
+
+  21-24-choose-a-batting-stance:
+    status: backlog
+    priority: P3
+    description: "Story 21.24: Approved by the owner on 2026-12-29. After 21.23, with Make 3D players move naturally"
+
+  21-25-choose-a-players-walk-up-song:
+    status: backlog
+    priority: P3
+    description: "Story 21.25: Approved by the owner on 2026-12-29. After 21.24, with Improve sound and announcers"
+
   epic-21-retrospective:
     status: optional
     description: "Epic 21 retrospective"

@@ -30,7 +30,7 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 **New, at the same time:** a grounds crew before the game and in the breaks (13.24, thread "Add a grounds crew in 3D"), and a sunset that turns to night, then a sky and ground that match the weather (13.25, 13.26, thread "Make the 3D sky match the weather"). 13.24 and 13.26 both change the ground, so the two threads agree on that part first. Both threads close after their merge.
 
-Also new: players choose a face, beard, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"). It is the first part of 23.15.
+Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 
 **Alongside:** the WebGPU comparison ([#630](https://github.com/gumlark/blipit-legends/pull/630), [#633](https://github.com/gumlark/blipit-legends/pull/633), [#635](https://github.com/gumlark/blipit-legends/pull/635), story 15.13) goes on, but Jim's recordings come first on the graphics card. The owner confirmed this on 2026-12-29: a short comparison video, then Jim's most-used lines in small batches, while the faults from the independent WebGPU review are fixed without the card. After those fixes pass a review, WebGPU gets one fixed slot for full games, with a check on phones. The thread "Choose one WebGPU renderer" looks into keeping only one of the two. No previews, labels or merges until both trials pass.
 
