@@ -27,13 +27,17 @@ export async function prepare(mode: Mode, ceiling: number) {
   }
   const assets = await loadAssets();
   let failure: Error | undefined;
-  const lost = (reason: unknown) => { failure ??= new Error(String(reason)); };
+  const lost = (reason: unknown) => {
+    failure ??= new Error(String(reason));
+  };
   const { renderer, backend, adapter, capture } = await initialize(mode, lost);
   const canvas = renderer.domElement;
   const context = renderer.getContext();
   const gl = context instanceof WebGL2RenderingContext ? context : undefined;
-  const gpu = !gl && context && typeof context === "object" && "getCurrentTexture" in context
-    ? context as Presentation : undefined;
+  const gpu =
+    !gl && context && typeof context === "object" && "getCurrentTexture" in context
+      ? (context as Presentation)
+      : undefined;
   const backendInfo = renderer.backend as {
     isWebGPUBackend?: boolean;
     isWebGLBackend?: boolean;
@@ -46,21 +50,27 @@ export async function prepare(mode: Mode, ceiling: number) {
   const device = backendInfo.device;
   const assertHealthy = () => {
     if (failure) throw failure;
-    if (mode === "gpu" ? !gpu || !device || !backendInfo.isWebGPUBackend
-      : !gl || !backendInfo.isWebGLBackend || gl.isContextLost())
+    if (
+      mode === "gpu"
+        ? !gpu || !device || !backendInfo.isWebGPUBackend
+        : !gl || !backendInfo.isWebGLBackend || gl.isContextLost()
+    )
       throw Error("Backend mismatch or lost graphics device");
   };
   assertHealthy();
   const debug = gl?.getExtension("WEBGL_debug_renderer_info");
-  const graphics = gl ? {
-    renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
-    vendor: gl.getParameter(debug?.UNMASKED_VENDOR_WEBGL ?? gl.VENDOR),
-  } : { ...adapter, isFallbackAdapter: device?.adapterInfo?.isFallbackAdapter };
-  const max = gl ? Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE))
+  const graphics = gl
+    ? {
+        renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+        vendor: gl.getParameter(debug?.UNMASKED_VENDOR_WEBGL ?? gl.VENDOR),
+      }
+    : { ...adapter, isFallbackAdapter: device?.adapterInfo?.isFallbackAdapter };
+  const max = gl
+    ? Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE))
     : device!.limits.maxTextureDimension2D;
   const width = widths.find((w) => w <= ceiling && w <= max);
   if (!width) throw Error("No supported native comparison resolution");
-  const height = width * 9 / 16;
+  const height = (width * 9) / 16;
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -73,10 +83,21 @@ export async function prepare(mode: Mode, ceiling: number) {
   let expected = firstFrame;
   return {
     info: {
-      mode, backend, graphics, width, height, ceiling, max, quality: "medium",
+      mode,
+      backend,
+      graphics,
+      width,
+      height,
+      ceiling,
+      max,
+      quality: "medium",
       camera: { fov: 27, near: 0.05, far: 200 },
-      seed: 37, pitchNo: 254, playSeq: fixture.catch.seq, bounceSeq: fixture.bounce.seq,
-      scope: "Reduced field, two actors except bounce, simplified materials and sky. No crowd, broadcast finish, live feed, zone or overlays.",
+      seed: 37,
+      pitchNo: 254,
+      playSeq: fixture.catch.seq,
+      bounceSeq: fixture.bounce.seq,
+      scope:
+        "Reduced field, two actors except bounce, simplified materials and sky. No crowd, broadcast finish, live feed, zone or overlays.",
     },
     async frame(i: number) {
       if (i !== expected) throw Error("Missing or repeated capture frame");
@@ -87,10 +108,12 @@ export async function prepare(mode: Mode, ceiling: number) {
       const facts = scene.frame(camera, light, moment, offset, lens, "medium");
       if (j === 0) await renderer.compileAsync(scene.scene, camera);
       renderer.render(scene.scene, camera);
-      const native = gl ? [gl.drawingBufferWidth, gl.drawingBufferHeight] : (() => {
-        const { width, height } = gpu!.getCurrentTexture();
-        return [width, height];
-      })();
+      const native = gl
+        ? [gl.drawingBufferWidth, gl.drawingBufferHeight]
+        : (() => {
+            const { width, height } = gpu!.getCurrentTexture();
+            return [width, height];
+          })();
       renderer.getDrawingBufferSize(buffer);
       checkSize(width, [native, [buffer.x, buffer.y], [canvas.width, canvas.height]]);
       // Read synchronously before presentation can clear the drawing buffer.
@@ -101,15 +124,24 @@ export async function prepare(mode: Mode, ceiling: number) {
       assertHealthy();
       const geometry = scene.describe();
       const projected = new Vector3(...geometry.displayedBall).project(camera);
-      const inFrame = Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1 &&
-        projected.z >= (gpu ? 0 : -1) && projected.z <= 1;
+      const inFrame =
+        Math.abs(projected.x) <= 1 &&
+        Math.abs(projected.y) <= 1 &&
+        projected.z >= (gpu ? 0 : -1) &&
+        projected.z <= 1;
       if (j === 60 && moment === "bat" && !geometry.batWorld) throw Error("Missing bat at impact");
       if (j === 60 && moment !== "run" && !inFrame) throw Error("Ball outside anchor framing");
       expected++;
       return {
         png: png.slice(22),
         audit: {
-          ...shot, ...facts, native, backend, inFrame, ballNdc: projected.toArray(), eye: camera.position.toArray(),
+          ...shot,
+          ...facts,
+          native,
+          backend,
+          inFrame,
+          ballNdc: projected.toArray(),
+          eye: camera.position.toArray(),
           quaternion: camera.quaternion.toArray(),
           geometry: j === 0 || j === 60 || j === 119 ? geometry : undefined,
         },

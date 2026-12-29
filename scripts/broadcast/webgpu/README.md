@@ -140,14 +140,14 @@ It produces only the **24-second reduced-scene segment** of the 30-second compar
 coordinator supplies frames 0–179 from the full broadcast. The segment's own timestamps start
 at zero. The JSONL file uses absolute frame numbers and seconds in the assembled comparison.
 
-| Absolute frames | Moment | Lens | Light |
-| --- | --- | --- | --- |
-| 180–299 | Pitch | Play | Day |
-| 300–419 | Bat | Fixed close-up | Day |
-| 420–539 | Run | Moving camera | Sunset |
-| 540–659 | Catch | Play | Night |
-| 660–779 | Force | Fixed close-up | Night |
-| 780–899 | Bounce | Ball detail | Sunset |
+| Absolute frames | Moment | Lens           | Light  |
+| --------------- | ------ | -------------- | ------ |
+| 180–299         | Pitch  | Play           | Day    |
+| 300–419         | Bat    | Fixed close-up | Day    |
+| 420–539         | Run    | Moving camera  | Sunset |
+| 540–659         | Catch  | Play           | Night  |
+| 660–779         | Force  | Fixed close-up | Night  |
+| 780–899         | Bounce | Ball detail    | Sunset |
 
 Each shot has 120 frames. At index `j`, offset is `(j - 60) / 12` ticks. The anchor is always
 frame 60 within the shot. At 30 fps this plays at 1/20 speed. The original bounce sequence

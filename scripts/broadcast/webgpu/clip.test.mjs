@@ -6,8 +6,14 @@ import { checkSample, checkSize, endFrame, firstFrame, fps, shotFor, widths } fr
 test("six hard cuts occupy exactly 24 seconds after the six-second master lead", () => {
   assert.equal(firstFrame, 6 * fps);
   assert.equal(endFrame, 30 * fps);
-  const cuts = ["pitch/play/day", "bat/close/day", "run/move/sunset", "catch/play/night",
-    "force/close/night", "bounce/detail/sunset"];
+  const cuts = [
+    "pitch/play/day",
+    "bat/close/day",
+    "run/move/sunset",
+    "catch/play/night",
+    "force/close/night",
+    "bounce/detail/sunset",
+  ];
   for (let i = 180; i < 900; i++) {
     const { moment, lens, light, j, pts, offset } = shotFor(i);
     assert.equal([moment, lens, light].join("/"), cuts[Math.floor((i - 180) / 120)]);
@@ -20,12 +26,20 @@ test("six hard cuts occupy exactly 24 seconds after the six-second master lead",
 });
 
 test("mismatched clocks, hidden actors and wrong native resolutions abort capture", () => {
-  checkSample("run", 80, 130, 1, 3, [[0, 1], [1, 2]]);
+  checkSample("run", 80, 130, 1, 3, [
+    [0, 1],
+    [1, 2],
+  ]);
   assert.throws(() => checkSample("pitch", -9, 130, 1, 3, []));
   assert.throws(() => checkSample("bat", 0, 130, 1, 3, [[1.1, 2]]));
   assert.throws(() => checkSample("run", 80, 130, 3.2, 3, []));
   assert.throws(() => checkSample("force", 130, 130, NaN, 3, []));
-  for (const w of widths) checkSize(w, [[w, w * 9 / 16]]);
-  assert.throws(() => checkSize(3840, [[3840, 2160], [1920, 1080]]));
+  for (const w of widths) checkSize(w, [[w, (w * 9) / 16]]);
+  assert.throws(() =>
+    checkSize(3840, [
+      [3840, 2160],
+      [1920, 1080],
+    ]),
+  );
   assert.throws(() => checkSize(1280, []));
 });

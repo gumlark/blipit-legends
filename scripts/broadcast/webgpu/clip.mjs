@@ -53,7 +53,10 @@ export function checkSample(moment, tick, force, time, duration, windows) {
  * @param {number[][]} sizes
  */
 export function checkSize(width, sizes) {
-  if (!widths.includes(width) || !sizes.length ||
-    sizes.some(([w, h]) => w !== width || h !== width * 9 / 16))
+  if (
+    !widths.includes(width) ||
+    !sizes.length ||
+    sizes.some(([w, h]) => w !== width || h !== (width * 9) / 16)
+  )
     throw Error("Unexpected native drawing buffer");
 }
