@@ -19,6 +19,8 @@ uniform sampler2D grassPhoto;
 uniform sampler2D clayPhoto;
 uniform vec4 wallMapFrame;
 uniform float mowing;
+// Water left by the weather, from 0 to 1.
+uniform float wetness;
 varying vec3 vGround;
 #ifdef BULLPEN
 // Metres from the edge of the dirt, which no formula here knows about.
@@ -169,7 +171,12 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   worn = max(worn, 1.0 - smoothstep(0.0, 1.1, length((p - vec2(0.0, ${f(-RUBBER_DISTANCE + 0.5)})) * vec2(1.3, 0.8))));
   worn = max(worn, 0.7 - 0.7 * smoothstep(0.0, 1.0, length(p - vec2(0.0, 1.6))));
   clay *= 1.0 - 0.3 * worn * (0.6 + 0.8 * near.g);
+  // Rain wets everything, in patches.
+  float soaked = clamp(pow(wetness, 0.6) * (0.74 + 0.5 * mid.b), 0.0, 1.0) * step(0.001, wetness);
+  clay *= mix(vec3(1.0), vec3(0.58, 0.54, 0.52), soaked);
+  grass *= mix(vec3(1.0), vec3(0.72, 0.78, 0.7), soaked);
   vec3 cinder = mix(vec3(0.110, 0.049, 0.027), vec3(0.185, 0.086, 0.047), near.g) * (0.86 + 0.28 * mid.b) * grit;
+  cinder *= mix(vec3(1.0), vec3(0.6, 0.57, 0.55), soaked);
 
   vec3 color = mix(grass, cinder, track);
   color = mix(color, clay, dirt);
@@ -210,7 +217,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   color = mix(color, vec3(0.62, 0.58, 0.53), dust * 0.28 * thin);
   color = mix(color, vec3(0.80, 0.79, 0.76), clamp(chalk, 0.0, 0.94));
 
-  gRough = mix(0.93, 0.97, bare);
+  gRough = mix(0.93, 0.97, bare) - 0.22 * soaked * (1.0 - clamp(chalk, 0.0, 1.0));
   gBump = mix(min(blade, 0.8) * 0.8, min(grit.g, 1.6) * 0.16 + near.g * 0.3 - worn * near.b * 0.8, bare) ;
   return color;
 }

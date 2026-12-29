@@ -64,6 +64,7 @@ const park: Ballpark = {
   setReducedMotion: () => {},
   openGate: () => {},
   turnSign: (half: number) => turned.push(half),
+  setWeather: () => {},
   setPlayed: (halves: number) => played.push(halves),
   dispose: () => {},
 } as unknown as Ballpark;

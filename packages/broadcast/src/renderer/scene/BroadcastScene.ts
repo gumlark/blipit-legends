@@ -23,6 +23,7 @@ import type {
   CharacterLibrary,
   CreateBallpark,
   LoadCharacterLibrary,
+  ParkWeather,
   QualityLevel,
   ScoreboardFeed,
   TeamLook,
@@ -84,6 +85,8 @@ export interface SceneOptions {
   looks: readonly [TeamLook, TeamLook];
   identity: string;
   attendance?: Attendance;
+  /** When the picture opens; see `setWeather`. */
+  weather?: ParkWeather | null;
   /** Who may appear for each side. */
   rosters?: readonly TeamRoster[];
   baseUrl: string;
@@ -298,6 +301,7 @@ export class BroadcastScene {
           teams,
           identity,
           attendance: options.attendance,
+          weather: options.weather,
           baseUrl,
           drawFieldLogo,
           signal,
@@ -463,6 +467,12 @@ export class BroadcastScene {
   setScoreboard(feed: ScoreboardFeed): boolean {
     this.invalidate();
     return this.park.setScoreboard(feed);
+  }
+
+  /** The weather at the moment on screen, or null for a game without any. */
+  setWeather(weather: ParkWeather | null): void {
+    this.invalidate();
+    this.park.setWeather(weather);
   }
 
   /** See `Ballpark.hearScreen`. */

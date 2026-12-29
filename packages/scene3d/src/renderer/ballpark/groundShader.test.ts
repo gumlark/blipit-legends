@@ -129,3 +129,27 @@ describe("the logos painted on the grass", () => {
     dispose();
   });
 });
+
+describe("rain on the ground", () => {
+  it("wets the field, the mound and both bullpens at once, never more than soaked", () => {
+    const pictures = { grass: new Texture(), clay: new Texture(), logos: new Texture() };
+    const ground = createGround(new Texture(), pictures, designFor("x", home), false);
+    const wet = ground.group.children.flatMap((mesh) => {
+      const { vertexShader, fragmentShader } = ShaderLib.standard;
+      const shader = { vertexShader, fragmentShader, uniforms: {} as Record<string, unknown> };
+      const material = (mesh as Mesh).material as MeshStandardMaterial;
+      material.onBeforeCompile(shader as never, null as never);
+      return "wetness" in shader.uniforms ? [shader.uniforms.wetness as { value: number }] : [];
+    });
+    const all = (value: number) => wet.map(() => ({ value }));
+    expect(wet).toHaveLength(4);
+    expect(wet).toEqual(all(0));
+    ground.soak(0.5);
+    expect(wet).toEqual(all(0.5));
+    ground.soak(3);
+    expect(wet).toEqual(all(1));
+    ground.soak(0);
+    expect(wet).toEqual(all(0));
+    ground.dispose();
+  });
+});

@@ -379,10 +379,10 @@ export const createSurroundings = (
   group.add(land, skyline, wood, lamps);
   const halo = halos(banks);
   group.add(halo.points);
-  const light = ({ floodlights, night }: Atmosphere): void => {
+  const light = ({ floodlights, night, murk }: Atmosphere): void => {
     lamps.material.color.copy(lampColor(floodlights));
     halo.points.visible = floodlights > 0;
-    halo.points.material.opacity = 0.75 * floodlights;
+    halo.points.material.opacity = (0.75 + 0.25 * murk) * floodlights;
     // At night a building is its windows; the floodlights do not reach the walls. They hardly
     // reach the trees and the land behind them either.
     // Windows light up while there is still some light in the sky.

@@ -75,6 +75,7 @@ const park = {
   setScoreboard: () => false,
   turnSign: () => {},
   setPlayed: () => {},
+  setWeather: () => {},
   openGate: () => {},
   watchBall: () => {},
   dispose: () => log.push("free park"),

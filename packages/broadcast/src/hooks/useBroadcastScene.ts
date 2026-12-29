@@ -162,6 +162,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         looks,
         identity,
         attendance,
+        weather: game.weather,
         rosters: rostersOf(game, playerLooks.current),
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,

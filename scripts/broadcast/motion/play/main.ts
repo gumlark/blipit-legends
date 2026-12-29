@@ -82,6 +82,7 @@ const api = {
         quality,
         timeOfDay,
         looks: teamLooks(script.event.before),
+        weather: script.event.before.weather,
         identity: "motion-check",
         baseUrl: "/",
         reducedMotion: false,

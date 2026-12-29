@@ -61,6 +61,12 @@ asset without depending on the current directory or repository layout.
 
 `ballpark/evening.ts` has the times and colors. The park is photographed for three times of the evening while it loads, and `blendedLight.ts` mixes two of them. A change of light sets numbers and draws small textures, and must never add or remove a lamp or a shader define, which would stop the picture while shaders compile. To see it: `node scripts/broadcast/ballpark/preview/shoot.mjs --time sunset --played 0,4,8,13 high plate`.
 
+### Weather
+
+`setWeather(weather)` gives the ballpark the game's weather at the moment on screen, or null for a game from before there was any. `ballpark/weather.ts` turns it into light: a damp field has darker dirt and grass (`Ground.soak`), a cloudy sky and weaker sun, a hot day is hazy and warm, a cold one clear and blue. A mild, dry day changes nothing, and the lamps are never dimmed. `ballpark/flags.ts` flies the home team's flags the way the wind blows, from hanging in still air to straight out in a strong wind.
+
+The weather may change during a game, and that adds no shader. Pass the first weather to `createBallpark` too, since the light all around the park is photographed once, while it loads. To see some: `node scripts/broadcast/ballpark/preview/shoot.mjs --weather 90,12,45,0.5 flags plate center`, which is degrees, miles an hour, where the wind blows toward, and water on the ground.
+
 ### Uniform previews
 
 The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `frameOn(shot)`, `resize(width, height)` and `dispose()` control the picture and its lifetime. `frameOn` moves the camera to the face, the hair and beard (seen from the side), the hands, the legs, the waist or the whole of a single player, stays after a resize or a change of clothes, and leaves a pair alone. `photograph(team, player)` returns a small picture of anybody's head as a data URL, for lists. It borrows a corner of the canvas and puts the big picture back, also while the canvas is hidden. Take one at a time, in idle time. `library.rest()` then frees the faces that nobody wears.

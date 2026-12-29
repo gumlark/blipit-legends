@@ -311,6 +311,11 @@ export interface Ballpark {
    * a third of one. A game that starts at sunset gets darker with it. Cheap enough for any frame.
    */
   setPlayed(halves: number): void;
+  /**
+   * The weather at the moment on screen, or null for a game without any. The sky, the light and the
+   * flags follow it. Cheap when nothing changed.
+   */
+  setWeather(weather: ParkWeather | null): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**
@@ -343,6 +348,16 @@ export interface Ballpark {
   dispose(): void;
 }
 
+/** The game's own weather. Only shown here; what it does to the ball is up to the game. */
+export interface ParkWeather {
+  temperatureF: number;
+  windMph: number;
+  /** Where the wind blows toward: 0 center field, 90 the first-base side, 180 home plate. */
+  windTowardDeg: number;
+  /** Water on the ground, from 0 to 1. Dry when left out. */
+  wetness?: number;
+}
+
 /** Pre-game league crowd. The share is how much of the seats is taken, at any quality. */
 export interface Attendance {
   readonly seed: number;
@@ -354,6 +369,8 @@ export type CreateBallpark = (options: {
   renderer: WebGLRenderer;
   quality: QualityLevel;
   timeOfDay: TimeOfDay;
+  /** At the start. The light around the park is taken once, in this weather. */
+  weather?: ParkWeather | null;
   /** [away, home] */
   teams: readonly [TeamLook, TeamLook];
   /** Stable text; seeds signage and crowd variety without the game PRNG. */
