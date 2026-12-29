@@ -209,9 +209,9 @@ test.describe("Help during a game", () => {
     await page.getByTestId("instructions-help-button").click();
     const main = await loadedHelp(page);
     await main.getByRole("link", { name: "Start here" }).click();
-    await expect(main.getByText("Choose New Exhibition Game")).toBeVisible();
+    await expect(main.getByText("Choose Exhibition on the home page")).toBeVisible();
     await loadedHelp(page);
-    await expect(main.getByRole("link", { name: "New Exhibition Game" })).toBeHidden();
+    await expect(main.getByRole("link", { name: "Exhibition" })).toBeHidden();
     await expect(main.locator('a[href="/saves"]')).toBeHidden();
   });
 

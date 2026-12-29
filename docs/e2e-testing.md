@@ -99,7 +99,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 
 All stable test selectors added to the app:
 
-**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
+**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-practice-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
 **Footer:** `page-footer` (every page but home, where the footer is part of `home-screen`; in a game its links open in a new tab). `site-footer.spec.ts` checks every page.
 
@@ -107,7 +107,7 @@ All stable test selectors added to the app:
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `delete-save-button`
 
-**Home page's league card (`/`):** `league-play-teaser`, `home-browse-leagues-button` (none in play), `home-continue-season-button` (one in play), `home-league-row` (several in play), `home-leagues-button`
+**Home page's leagues and games in progress (`/`):** `league-play-teaser`, `home-browse-leagues-button` (Start a League), `home-leagues-button`, `home-continue-card` (what was played last), and the buttons to go on: `home-resume-current-game-button`, `home-resume-league-game`, `home-resume-exhibition`, `home-continue-season-button` (a next game or season)
 
 **Leagues hub (`/leagues`):** `leagues-hub`, `hub-continue-card` (one for every league in play), `hub-continue-link`, `hub-start-new-season`, `hub-idle-leagues`, `play-next-season`, `abandoned-season`, `abandon-season-button`, `confirm-abandon-season`, `short-rosters` (the window before a season with short teams), `short-team`
 

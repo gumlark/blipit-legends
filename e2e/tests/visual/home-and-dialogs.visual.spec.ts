@@ -164,7 +164,7 @@ test.describe("Visual — Saves page", () => {
   );
 });
 
-// When there is one active league, its progress and name appear in the primary action.
+// When there is one active league, its name and next game are in the card below the picture.
 test.describe("Visual — Returning to a league", { tag: "@desktop-only" }, () => {
   test("home keeps a long league name and its progress in view", async ({ page }) => {
     await resetAppState(page);
@@ -175,8 +175,7 @@ test.describe("Visual — Returning to a league", { tag: "@desktop-only" }, () =
     await expect(page.getByTestId("home-continue-season-button")).toHaveAccessibleName(
       new RegExp(name),
     );
-    await expect(page.getByTestId("home-continue-season-button")).toContainText("Day 1 / 14");
-    await expect(page.getByTestId("home-league-row")).toHaveCount(0);
+    await expect(page.getByTestId("home-continue-card")).toContainText("Day 1 of 14");
     // Release numbers change on every build. Keep the space without a bright mask.
     await page.getByTestId("home-version").evaluate((link) => {
       link.style.visibility = "hidden";
