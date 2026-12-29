@@ -76,7 +76,7 @@ Copilot-specific policy that remains in this file:
 - Use American English in user-facing copy and docs.
 - Ensure PR title/body describe the full branch scope, not just the latest commit.
 - For player-visible changes, add a note under `.changes/`; never edit the app version. Follow the versioning rules in `CONTRIBUTING.md`.
-- Keep releases small and frequent: "Small releases" in [`AGENTS.md`](../AGENTS.md#small-releases). Read it before you open or merge a pull request.
+- Keep releases small and frequent: "Small releases" in [`AGENTS.md`](../AGENTS.md#small-releases). The owner decides when one goes live. Read it before you open or merge a pull request.
 - Always follow `.github/pull_request_template.md` when writing or updating PR descriptions. The `prDescription` field passed to `report_progress` **must** include `## Summary`, `## Changes`, `## Testing`, and `## Risks` H2 sections with prose content. Checklist-only bodies fail the `pr-description-check` CI workflow.
 - **When you notice duplication**, fix it before adding more: extract first, then wire both consumers.
 - **Duplication in tests is acceptable** when it aids test readability, but shared test setup belongs in `@test/testHelpers`.
