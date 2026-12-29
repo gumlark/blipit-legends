@@ -11,18 +11,17 @@ interface Props {
   onChoose: (id: string) => void;
 }
 
-/** Everybody who can bat, to tap. On phones they are a row, so that the picture stays in view. */
+/** Everybody who can bat, to tap. Upright phones have them in the menu on the name plate. */
 const BatterList: React.FunctionComponent<Props> = ({ batters, chosen, onChoose }) => {
   const name = React.useId();
   const list = React.useRef<HTMLDivElement>(null);
-  // Last time's batter may be far along the row.
+  // The arrows beside the picture get to batters that are out of sight here.
   React.useLayoutEffect(() => {
-    const row = list.current;
-    const one = row?.querySelector<HTMLElement>("[data-chosen=true]");
-    if (!row || !one) return;
-    row.scrollLeft = one.offsetLeft - (row.clientWidth - one.offsetWidth) / 2;
-    row.scrollTop = one.offsetTop - (row.clientHeight - one.offsetHeight) / 2;
-  }, [batters]);
+    const box = list.current;
+    const one = box?.querySelector<HTMLElement>("[data-chosen=true]");
+    if (!box || !one) return;
+    box.scrollTop = one.offsetTop - (box.clientHeight - one.offsetHeight) / 2;
+  }, [batters, chosen]);
   return (
     <Group>
       <Legend>Batter</Legend>

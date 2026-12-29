@@ -11,6 +11,7 @@ import { type SavedLooks, teamLooks } from "@blipit/broadcast/renderer/scene/tea
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import Icon from "@shared/components/Icon";
+import { setGameMoment } from "@shared/utils/gameMoment";
 import { generateFreshSeed } from "@shared/utils/rng";
 import { useMediaQuery } from "usehooks-ts";
 
@@ -193,6 +194,14 @@ const BattingStage: React.FunctionComponent<Props> = ({
     const nothing = { inning: 1, half: 0, balls: 0, strikes: 0, outs: 0 } as const;
     status.scene.setScoreboard({ away, home, score: [0, 0], ...nothing, practice: boardOf(tally) });
   }, [status, looks, tally]);
+
+  // The notice of a new version waits until the player pauses or leaves.
+  const isBatting = status.phase === "ready" && !paused;
+  React.useLayoutEffect(() => {
+    if (!isBatting) return;
+    setGameMoment("play");
+    return () => setGameMoment(null);
+  }, [isBatting]);
 
   const onHeard = usePracticeSound(identity, paused);
   const drawnAt = useBattingPicture({

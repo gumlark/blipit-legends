@@ -1,5 +1,6 @@
 import { throwingHand } from "@blipit/broadcast/timeline/cast";
 import { parseLook, type PlayerLook } from "@blipit/league";
+import { positionName } from "@feat/customTeams/components/CustomTeamEditor/playerConstants";
 
 import type { TeamPlayer } from "@storage/types";
 
@@ -14,7 +15,8 @@ const inFeet = (cm: number): string => {
 interface Facts {
   /** Saved with the player. Whoever has none yet gets a body when their team is next saved. */
   look?: PlayerLook;
-  sides: string[];
+  /** Position, sides and height in one line. */
+  about: string;
   /** Only what makes a difference at the plate. */
   ratings: [what: string, value: number][];
 }
@@ -29,7 +31,12 @@ export const factsOf = (batter: TeamPlayer): Facts => {
       : "right";
   return {
     look,
-    sides: [position, BATS[handedness], `Throws ${throws}`, ...(look ? [inFeet(look.height)] : [])],
+    about: [
+      positionName(position) || position,
+      BATS[handedness].toLowerCase(),
+      `throws ${throws}`,
+      ...(look ? [inFeet(look.height)] : []),
+    ].join(", "),
     ratings: batting
       ? [
           ["Contact", batting.contact],

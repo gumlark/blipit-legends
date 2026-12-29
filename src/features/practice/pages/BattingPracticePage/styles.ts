@@ -1,16 +1,72 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
+/** One row on phones, where the batter should be near the top. */
+export const Head = styled.header`
+  h1 {
+    margin: 0;
+    color: ${({ theme }) => theme.colors.brandCream};
+    font-family: ${({ theme }) => theme.fonts.heading};
+    text-transform: uppercase;
+  }
+
+  ${mq.phone} {
+    display: flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.spacing.md};
+
+    button {
+      font-size: ${({ theme }) => theme.fontSizes.h1};
+      min-width: 44px;
+      min-height: 44px;
+      margin: 0;
+    }
+    button span {
+      display: none;
+    }
+    h1 {
+      font-size: ${({ theme }) => theme.fontSizes.h1};
+    }
+    h1 svg {
+      display: none;
+    }
+  }
+`;
+
+/** Beside each other on phones, to save height. */
+export const Levels = styled.section`
+  ${mq.phone} {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: ${({ theme }) => theme.spacing.md};
+
+    && > div {
+      margin: 0;
+    }
+  }
+`;
+
 /** Upright phones have it all in one column, and wider screens have the batter on the left. */
 export const Setup = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr;
   gap: ${({ theme }) => theme.spacing.lg};
   margin-block: ${({ theme }) => theme.spacing.md};
 
+  > p {
+    margin: 0;
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+
+  /* What gets the focus doesn't stop behind the Start button. */
+  :is(button, select, input) {
+    scroll-margin-bottom: 96px;
+  }
+
   > [data-testid="batter-stage"] {
-    grid-area: 1 / 1 / 4 / 2;
+    grid-area: 1 / 1 / 5 / 2;
+    align-self: start;
   }
 
   ${mq.phone} {

@@ -6,6 +6,11 @@ export const Group = styled.fieldset`
   margin: 0;
   padding: 0;
   border: 0;
+
+  /* There the name plate has them all, and nothing scrolls inside the page. */
+  ${mq.phone} {
+    display: none;
+  }
 `;
 
 export const Legend = styled.legend`
@@ -25,13 +30,6 @@ export const Choices = styled.div`
   /* Room for the outline of the one that has the focus. */
   margin-inline: -3px;
   padding: 3px;
-
-  ${mq.phone} {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(140px, max-content);
-    gap: ${({ theme }) => theme.spacing.sm};
-    padding-bottom: ${({ theme }) => theme.spacing.sm};
-  }
 `;
 
 export const Choice = styled.label`
@@ -66,11 +64,5 @@ export const Choice = styled.label`
   }
   strong {
     color: ${({ theme }) => theme.colors.textPrimary};
-  }
-
-  ${mq.phone} {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
   }
 `;

@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import { useBroadcastScene } from "@blipit/broadcast/hooks/useBroadcastScene";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { theme } from "@shared/theme";
+import { getGameMoment } from "@shared/utils/gameMoment";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { ThemeProvider } from "styled-components";
@@ -114,8 +115,8 @@ describe("choosing the players", () => {
     fireEvent.click(fourth);
     const { name, batting } = teams[0]!.roster.lineup[3]!;
     expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(`${name} with a bat`);
-    const about = screen.getByRole("list", { name: `About ${name}` });
-    expect(about).toHaveTextContent(/Bats (right|left|both ways)Throws (right|left)/);
+    const about = screen.getByTestId("batter-stage");
+    expect(about).toHaveTextContent(/bats (right|left|both ways), throws (right|left)/);
     expect(about).toHaveTextContent(`Contact ${batting!.contact}Power ${batting!.power}`);
     fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "3" } });
     fireEvent.change(screen.getByTestId("practice-climbs"), { target: { value: "stay" } });
@@ -128,6 +129,26 @@ describe("choosing the players", () => {
     const first = within(screen.getByTestId("practice-batter")).getAllByRole("radio")[0];
     expect(first).toBeChecked();
     expect(first).toHaveAttribute("value", expect.stringContaining("ct_b"));
+  });
+
+  it("goes through the batters with the arrows, round to the first again", () => {
+    open();
+    const { lineup, bench } = teams[0]!.roster;
+    const menu = screen.getByTestId<HTMLSelectElement>("practice-batter-menu");
+    const names = [...menu.options].map(({ text }) => text);
+    expect(names).toHaveLength(lineup.length + (bench ?? []).length);
+    const shown = () => screen.getByRole("status").textContent;
+    expect(shown()).toContain(names[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Next batter" }));
+    expect(shown()).toContain(names[1]);
+    for (const last of [names[0], names.at(-1)]) {
+      fireEvent.click(screen.getByRole("button", { name: "Previous batter" }));
+      expect(shown()).toContain(last);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Next batter" }));
+    expect(shown()).toContain(names[0]);
+    fireEvent.change(menu, { target: { value: menu.options[4]!.value } });
+    expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(names[4]!);
   });
 
   it("closes the note about real games for good", () => {
@@ -188,6 +209,17 @@ describe("batting", () => {
     expect(localStorage.getItem("practiceButton")).toBe('"left"');
     const controls = screen.getByTestId("swing-button").parentElement!;
     expect(getComputedStyle(controls).flexDirection).toBe("row-reverse");
+  });
+
+  it("holds the notice of a new version until the player pauses or leaves", async () => {
+    await start();
+    expect(getGameMoment()).toBe("play");
+    fireEvent.keyDown(window, { code: "KeyP" });
+    expect(getGameMoment()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    expect(getGameMoment()).toBe("play");
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    await waitFor(() => expect(getGameMoment()).toBeNull());
   });
 
   it("stands still while paused, and goes on", async () => {

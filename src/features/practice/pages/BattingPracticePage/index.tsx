@@ -3,7 +3,7 @@ import * as React from "react";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { validateCustomTeamForGame } from "@feat/customTeams/adapters/customTeamAdapter";
-import { BackBtn, PageHeader, PageTitle } from "@feat/exhibition/pages/ExhibitionSetupPage/styles";
+import { BackBtn, PageTitle } from "@feat/exhibition/pages/ExhibitionSetupPage/styles";
 import { PlayBallButton, TeamValidationError } from "@feat/exhibition/styles";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import CouldNotRead from "@shared/components/CouldNotRead";
@@ -23,7 +23,7 @@ import TeamPicker from "../../components/TeamPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
 import { battersOf, type Hitter, hitterFrom } from "../../utils/picks";
-import { InReach, PlayPage, Setup, Waiting } from "./styles";
+import { Head, InReach, Levels, PlayPage, Setup, Waiting } from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
@@ -76,6 +76,8 @@ const BattingPracticePage: React.FunctionComponent = () => {
   const batters = React.useMemo(() => (team ? battersOf(team) : []), [team]);
   const batter = batters.find(({ id }) => id === hitter?.batterId)!;
 
+  const choose = (batterId: string) => update({ picked: { teamId: team?.id, batterId } });
+
   if (playing)
     return (
       <PlayPage data-practice-page>
@@ -86,15 +88,14 @@ const BattingPracticePage: React.FunctionComponent = () => {
 
   return (
     <PageContainer data-testid="batting-practice-page">
-      <PageHeader>
+      <Head>
         <BackBtn type="button" onClick={() => navigate("/practice")} aria-label="Back to Practice">
-          ← Back to Practice
+          ← <span>Back to Practice</span>
         </BackBtn>
-      </PageHeader>
-      <PageTitle>
-        <Icon name="ball" /> Batting practice
-      </PageTitle>
-      <p>Your team&apos;s own pitchers throw. Nothing here counts in anybody&apos;s stats.</p>
+        <PageTitle>
+          <Icon name="ball" /> Batting practice
+        </PageTitle>
+      </Head>
       {failed && teams.length === 0 && <CouldNotRead what="Your teams" />}
       {!failed && !loading && !hitter && (
         <EmptyState
@@ -109,20 +110,17 @@ const BattingPracticePage: React.FunctionComponent = () => {
       {hitter && (
         <>
           <Setup>
+            <BatterStage team={hitter.team} batters={batters} batter={batter} onChoose={choose} />
             <TeamPicker
               teams={teams}
               team={hitter.team}
               onTeam={(teamId) => update({ picked: { teamId } })}
             />
-            <BatterList
-              batters={batters}
-              chosen={batter.id}
-              onChoose={(batterId) => update({ picked: { teamId: hitter.team.id, batterId } })}
-            />
-            <BatterStage team={hitter.team} batter={batter} />
-            <section>
+            <BatterList batters={batters} chosen={batter.id} onChoose={choose} />
+            <Levels>
               <LevelPicker settings={settings} update={update} />
-            </section>
+            </Levels>
+            <p>Your team&apos;s own pitchers throw. Nothing here counts in anybody&apos;s stats.</p>
           </Setup>
           {problem && (
             <TeamValidationError role="alert">
