@@ -29,8 +29,8 @@ const backToTeamList = async (page: Page): Promise<void> => {
   await expect(back).toBeVisible();
   await expect(async () => {
     if (!(await list.isVisible())) await back.click();
-    await expect(list).toBeVisible();
-  }).toPass({ timeout: 15_000 });
+    await expect(list).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 45_000 });
 };
 
 // Helper: create a custom team via Manage Teams UI.

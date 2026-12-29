@@ -3,8 +3,10 @@ import { expect, test } from "@playwright/test";
 import {
   createMixedManagedSeason,
   dismissUnseenPitch,
+  expectGameOnScreen,
   pitchesKept,
   playbackButton,
+  pressPlayBall,
   resetAppState,
   setFixturePacing,
 } from "../utils/helpers";
@@ -25,7 +27,7 @@ test(
     for (const index of [0, 1]) {
       await page.goto(schedule);
       await page.locator('[data-testid^="watch-game-"]').nth(index).click();
-      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 20_000 });
+      await expectGameOnScreen(page);
       await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
       addresses.push(page.url());
       await page.getByTestId("header-home").click();
@@ -33,10 +35,9 @@ test(
       await expect(current).toContainText(/\d+–\d+ · Inning \d+/);
     }
     await page.getByTestId("home-new-game-button").click();
-    await expect(page.getByTestId("new-game-custom-away-team-select")).not.toHaveValue("");
     await page.getByTestId("seed-input").fill("league-and-exhibition");
-    await page.getByTestId("play-ball-button").click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 20_000 });
+    await pressPlayBall(page);
+    await expectGameOnScreen(page);
     await expect(playbackButton(page)).toBeVisible();
     await page.getByTestId("back-to-home-button").click();
     await expect(leagueCards).toHaveCount(2);
@@ -44,12 +45,12 @@ test(
     await expect(current).toContainText("Resume Current Game");
     await leagueCards.last().click();
     await expect(page).toHaveURL(addresses[0]);
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+    await expectGameOnScreen(page);
     await dismissUnseenPitch(page);
     await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-resume-exhibition")).toBeVisible();
     await page.getByTestId("home-resume-exhibition").click();
     await expect(page).toHaveURL(/\/game$/);
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+    await expectGameOnScreen(page);
   },
 );

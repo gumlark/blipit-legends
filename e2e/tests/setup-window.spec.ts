@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { importTeamsFixture, preferClassic, resetAppState } from "../utils/helpers";
+import { importTeamsFixture, preferClassic, pressPlayBall, resetAppState } from "../utils/helpers";
 
 // Not tagged @league: those run in Chrome only, and it was Safari that shrank this window.
 test("the season setup shows its choices, and doesn't shrink to a strip", async ({ page }) => {
@@ -49,7 +49,7 @@ for (const { role, half, speed } of [
     await page.getByTestId("seed-input").fill("roleandspeed");
     await page.getByRole("radio", { name: role }).check();
     await page.getByRole("radio", { name: speed }).check();
-    await page.getByTestId("play-ball-button").click();
+    await pressPlayBall(page);
     const panel = page.getByTestId("manager-decision-panel");
     const situation = page
       .getByRole("region", { name: "Scoreboard" })

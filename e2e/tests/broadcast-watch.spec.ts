@@ -95,7 +95,8 @@ test.describe("Radio", { tag: "@desktop-only" }, () => {
     const decision = page.getByTestId("manager-decision-panel");
     await expect(decision).toBeVisible({ timeout: 30_000 });
     await decision.getByRole("button").last().click();
-    await expect(decision).toHaveCount(0);
+    // Shorter than the 10 seconds after which a decision goes away by itself.
+    await expect(decision).toHaveCount(0, { timeout: 5_000 });
     expect(requests.filter((url) => FOR_THE_PICTURE.test(url))).toEqual([]);
     expect(await page.evaluate(() => (window as unknown as { drawing: number }).drawing)).toBe(0);
   });
@@ -571,7 +572,8 @@ test(
     const decision = page.getByTestId("manager-decision-panel");
     await expect(decision).toBeVisible({ timeout: 60_000 });
     await decision.getByRole("button").last().dispatchEvent("click");
-    await expect(decision).toHaveCount(0);
+    // Shorter than the 10 seconds after which a decision goes away by itself.
+    await expect(decision).toHaveCount(0, { timeout: 5_000 });
 
     await press(page, "Change person");
     const picker = page.getByTestId("eyes-picker");

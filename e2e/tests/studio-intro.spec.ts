@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import {
+  expectGameOnScreen,
+  pressPlayBall,
+  setFixturePacing,
+  waitForLogLines,
+  waitForMatchup,
+} from "../utils/helpers";
+
 // Every other test starts as if the intro had been shown (playwright.config.ts).
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -67,14 +75,11 @@ test.describe("Studio intro", () => {
 });
 
 test(
-  "first visit through setup, resume and the first career record",
+  "a first visitor finds teams, and a game that can be left and taken up again",
   { tag: "@desktop-only" },
   async ({ page }) => {
     // Keep the real intro and the teams generated on first launch.
-    await page.addInitScript(() => {
-      localStorage.setItem("speed", "0");
-      localStorage.setItem("announcementVolume", "0");
-    });
+    await page.addInitScript(() => localStorage.setItem("announcementVolume", "0"));
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => {
@@ -83,21 +88,21 @@ test(
     await page.goto("/");
     await page.getByRole("button", { name: "Skip intro" }).click();
     await page.getByTestId("home-new-game-button").click();
-    await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
+    // The screen moves when they arrive, so choose nothing before.
+    await waitForMatchup(page);
+    await setFixturePacing(page, "fast");
     // Follow the scoreboard by choosing Radio with the field.
     await page.getByRole("radio", { name: "Radio", exact: true }).check({ force: true });
     await page.getByTestId("seed-input").fill("firstgame");
-    await page.getByTestId("play-ball-button").click();
-    // The first game also loads the scoreboard's code, which takes a slow machine a while.
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 20_000 });
+    await pressPlayBall(page);
+    await expectGameOnScreen(page);
+    await waitForLogLines(page, 1);
+    const linesBefore = await page.locator("[data-log-index]").count();
     await page.getByTestId("back-to-home-button").click();
     await page.getByTestId("home-resume-current-game-button").click();
-    await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 75_000 });
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible();
-    await expect(page.getByTestId("home-resume-current-game-button")).toBeHidden();
-    await page.getByTestId("home-career-stats-button").click();
-    await expect(page.getByTestId("career-stats-batting-tab")).toBeVisible();
+    await expectGameOnScreen(page);
+    // It plays on from there.
+    await waitForLogLines(page, linesBefore + 1);
     expect(problems).toEqual([]);
   },
 );

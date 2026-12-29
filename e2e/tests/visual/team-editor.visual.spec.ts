@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   disableAnimations,
+  expectGameOnScreen,
   pressSave,
   resetAppState,
   saveCurrentGame,
@@ -65,10 +66,14 @@ const TEAM_SAVE_NAVIGATION_TIMEOUT = 15_000;
 
 /** The editor's picture has the players in 3D, which take a while without a graphics card.
  *  On a phone the players step hides that picture, so it can be ready without being on screen. */
-const waitForPlayers = async (page: Page) => {
+const waitForModel = async (page: Page) => {
   const model = page.getByTestId("uniform-model");
   await expect(model).toBeAttached({ timeout: 15_000 });
   await expect(model).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+};
+
+const waitForPlayers = async (page: Page) => {
+  await waitForModel(page);
   // The players' small pictures come one after another.
   await expect(page.locator('[data-photo="coming"]')).toHaveCount(0, { timeout: 60_000 });
 };
@@ -415,7 +420,7 @@ test.describe("Visual — Stage 2B: saves modal with custom-team game rows", () 
       await setFixturePacing(page, "fast");
 
       await page.getByTestId("play-ball-button").click();
-      await expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 15_000 });
+      await expectGameOnScreen(page);
 
       // Wait for a few log lines so the game is progressing.
       await waitForLogLines(page, 5);
@@ -551,7 +556,9 @@ test.describe("Visual — /teams/new URL route", () => {
       await expect(page.getByTestId("team-editor-title")).toContainText("Route Edit Team");
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
-      await waitForPlayers(page);
+      // The 25 small pictures cover 2% of this page, less than the difference allowed, so waiting
+      // for them would check nothing. custom-team-editor.spec.ts checks that every one comes.
+      await waitForModel(page);
       await expect(page).toHaveScreenshot(
         "teams-id-edit-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
