@@ -1,5 +1,5 @@
 /** Tells us about errors on the help pages, the way the game does (`docs/analytics.md`). */
-import { setOpenRoute } from "@shared/utils/analytics";
+import { connectAnalytics, setOpenRoute } from "@shared/utils/analytics";
 import { reportErrors } from "@shared/utils/reportErrors";
 import { startWebAnalytics } from "@shared/utils/webAnalytics";
 
@@ -7,5 +7,6 @@ import { startWebAnalytics } from "@shared/utils/webAnalytics";
 const page = document.querySelector<HTMLScriptElement>('script[data-page="help"]')?.dataset;
 const route = page?.route ?? "/help/";
 setOpenRoute(route);
+connectAnalytics();
 reportErrors();
 if (page?.vercel === "yes") startWebAnalytics(route);
