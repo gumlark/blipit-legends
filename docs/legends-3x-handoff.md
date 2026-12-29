@@ -62,15 +62,15 @@ Last looked at on GitHub at 10:45 UTC on 2026-12-29.
 
 **Reviewed, for the next batches:**
 
-- "Green light" and the December 27 plays (18.26, 18.27, [`c319dc096`](https://github.com/gumlark/blipit-legends/commit/c319dc096)).
-- Checked swings and foul tips (18.21, [`b2024b901`](https://github.com/gumlark/blipit-legends/commit/b2024b901)), once the rest of the broadcast tests pass, with their announcer lines ([`122f02d42`](https://github.com/gumlark/blipit-legends/commit/122f02d42)).
+- "Green light", the December 27 plays, checked swings and foul tips with their announcer lines (18.26, 18.27, 18.21, [`2da203fa7`](https://github.com/gumlark/blipit-legends/commit/2da203fa7)), once the rest of the broadcast tests pass.
+- The sponsored play of the game (14.21, [`05304dff4`](https://github.com/gumlark/blipit-legends/commit/05304dff4)). The owner sees a picture first.
 - A grip for each pitch (12.29, [`74cd48b09`](https://github.com/gumlark/blipit-legends/commit/74cd48b09)).
 - A pause that survives a reload, and a message instead of a blank page ([`46f50a6a7`](https://github.com/gumlark/blipit-legends/commit/46f50a6a7)). On top of it: time to answer, two tabs and the other points of new users ([`03a4607fd`](https://github.com/gumlark/blipit-legends/commit/03a4607fd)), once its 3D decision tests pass.
 - The Privacy window (22.23, [`f39169e34`](https://github.com/gumlark/blipit-legends/commit/f39169e34)). It gets a pull request of its own that merges last.
 
 **With the merge thread, from Improve leagues, stats and saves:** older backups, a season's teams and a Save that waits for a slow device (19.43, 19.10, [`0c73bbc26`](https://github.com/gumlark/blipit-legends/commit/0c73bbc26)).
 
-**Being built or checked:** standing up to throw ([`aa94dd6be`](https://github.com/gumlark/blipit-legends/commit/aa94dd6be)), each pitcher's own form (12.30, [`488fad8fd`](https://github.com/gumlark/blipit-legends/commit/488fad8fd), the owner sees a clip first), the sponsored play of the game (14.21) and the removal of the old engine (18.7).
+**Being built or checked:** standing up to throw ([`aa94dd6be`](https://github.com/gumlark/blipit-legends/commit/aa94dd6be)), each pitcher's own form (12.30, [`488fad8fd`](https://github.com/gumlark/blipit-legends/commit/488fad8fd), the owner sees a clip first) and the removal of the old engine (18.7, [`85cd2f213`](https://github.com/gumlark/blipit-legends/commit/85cd2f213)). That one is reviewed. It waits for the whole-game 3D tests, which now play on the new engine and show faults that real games already have.
 
 **From the new-user test of December 22:** points 6, 18, 23, 25 and 26 are in `03a4607fd`, 12 and 27 in `46f50a6a7`. Points 5, 11, 13, 14, 16 and 17 were already fixed when they were checked again on December 29. Still open: 22, building a team by hand takes long.
 

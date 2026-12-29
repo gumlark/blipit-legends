@@ -63,6 +63,8 @@ File names are relative to `packages/broadcast/src/`.
 - When the player files fail to load, simple figures appear and usage reports count it as a normal start.
 - The opening leaves out the starters' ERA on phones, its dugout shot doesn't match the lineup shown, and skipping it also skips the first pitch. Not confirmed.
 - At Brisk speed the next play can cut "Due up" short. Not confirmed.
+- On a very small phone held sideways (568x320), "What are the risks?" opens its text just below the visible part of the question, so nothing seems to happen until you scroll. Scroll the text into view when it opens. From 640x360 up it shows without scrolling.
+- At that same size the second answer for 3-0 and 0-2 is also out of view until you scroll.
 - The seat picker needs scrolling on phones. Not confirmed.
 - On a computer without a graphics card, the page freezes on return from a hidden tab with Picture-in-Picture open. Not confirmed.
 

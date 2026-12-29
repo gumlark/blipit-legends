@@ -482,9 +482,9 @@ development_status:
     description: "Story 14.20: PR 522"
 
   14-21-a-sponsored-play-of-the-game:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 14.21: Built on claude/play-of-the-game-1798540000. Code review done, its fixes are being made, then the game review"
+    description: "Story 14.21: Built and reviewed at 05304dff4 on claude/play-of-the-game-1798540000, with the merge thread. The owner sees a picture first"
 
   14-22-promos-for-shows-that-do-not-exist:
     status: in-progress
@@ -746,9 +746,9 @@ development_status:
     description: "Story 18.6: PRs 456 and 506"
 
   18-7-remove-the-old-engine:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.7: Can start. Every new game has used the new engine since 1.1.0. The old one is still in src/features/gameplay/context"
+    description: "Story 18.7: Built and reviewed at 85cd2f213 on claude/remove-old-engine-1798533600, on top of 18.21. Waits for the whole-game 3D tests, which now play on the new engine"
 
   18-8-save-resume-and-count-exhibition-games:
     status: done
@@ -809,7 +809,7 @@ development_status:
   18-21-checked-swings-foul-tips-and-kinds-of-fouls:
     status: review
     priority: P2
-    description: "Story 18.21: Reviewed with its fixes at b2024b901, ready for a batch once the last broadcast tests pass. Its announcer lines are at 122f02d42. Then 18.7 can merge"
+    description: "Story 18.21: Reviewed at 2da203fa7 with 18.26, 18.27 and its announcer lines, ready for a batch once the last broadcast tests pass. Then 18.7 can merge"
 
   18-22-the-owner-watches-a-full-game-on-the-new-engine:
     status: done
@@ -831,12 +831,12 @@ development_status:
   18-26-a-green-light-at-three-balls-and-no-strikes:
     status: review
     priority: P1
-    description: "Story 18.26: Reviewed with its fixes at c319dc096, ready for a batch"
+    description: "Story 18.26: Reviewed at 2da203fa7 together with 18.21, ready for a batch"
 
   18-27-replay-the-plays-the-owner-reported-on-december-27:
     status: review
     priority: P1
-    description: "Story 18.27: Results are in the story. The fielding fixes were reviewed at c319dc096 with 18.26, ready for a batch"
+    description: "Story 18.27: Results are in the story. The fielding fixes were reviewed at 2da203fa7 with 18.21 and 18.26, ready for a batch"
 
   18-28-study-five-big-league-seasons-with-video:
     status: backlog
