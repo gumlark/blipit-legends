@@ -1,3 +1,4 @@
+import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { PartSet } from "@blipit/scene3d/renderer/characters/assets";
 import { BodyCheck, loadParts } from "@blipit/scene3d/renderer/characters/bodyCheck.testHelper";
 import { clearanceAt, sampleActor } from "@blipit/scene3d/timeline/sampling";
@@ -20,7 +21,7 @@ const WAYS = {
   batting: { motions: /^bat_(stance|swing|take|walk|step|loosen|recover)/, most: 0.04 },
   pitching: { motions: /^pitch_(windup|stretch|set|recover)/, most: 0.06 },
   walking: { motions: /^(walk|field_smooth|field_outs)/, most: 0.05 },
-  fielding: { motions: /^field_(ground|backhand|tag|throw|catch|wall|shrug|my_bad)/, most: 0.09 },
+  fielding: { motions: /^field_(ground|backhand|tag|throw|catch|wall)/, most: 0.09 },
   catching: { motions: /^catcher_(receive|throw|crouch)/, most: 0.055 },
   // One hand goes over the thigh and shows its fingers between them.
   signs: { motions: /^catcher_signs$/, most: 0.02 },
@@ -117,6 +118,34 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
     expect(deep).toEqual([]);
     expect(noticeable / Math.max(1, moments.length)).toBeLessThanOrEqual(OFTEN[way]);
   });
+});
+
+// Too rare for the games above: a ball that drops between two fielders.
+it.each(["field_shrug", "field_my_bad"] as const)("%s, by either hand", async (motion) => {
+  const check = new BodyCheck(await loadParts());
+  const fielders = filmGame(42)[0].actors.filter(({ role }) => role === "SS" || role === "CF");
+  expect(fielders).toHaveLength(2);
+  const deep: string[] = [];
+  for (const fielder of fielders)
+    for (const throws of ["R", "L"] as const) {
+      const { duration } = getMotionInfo(motion);
+      const track: ActorTrack = {
+        ...fielder,
+        throws,
+        path: [{ t: 0, at: [0, -80], yaw: 0 }],
+        segments: [
+          { motion, t0: 0, t1: duration, offset: 0, params: { side: throws }, watch: [4, -76] },
+        ],
+      };
+      for (let t = 0; t < duration; t += 0.1) {
+        await takeTurn();
+        const { pose, onBall } = sampleActor(track, t);
+        const wearing = { glove: track.equipment.glove, throws, onBall };
+        for (const { what, depth } of check.look(pose, track.physique, wearing))
+          if (depth > 0.05) deep.push(`${throws} ${what} ${(depth * 100).toFixed(1)} cm at ${t}`);
+      }
+    }
+  expect(deep).toEqual([]);
 });
 
 /** Metres by which the correction may change its pace from one picture to the next. */

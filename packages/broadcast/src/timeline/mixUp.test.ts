@@ -1,4 +1,4 @@
-import { distance } from "@blipit/scene3d/field/geometry";
+import { distance, fenceDistance } from "@blipit/scene3d/field/geometry";
 import { sampleMotion } from "@blipit/scene3d/motion";
 import { sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
@@ -66,6 +66,9 @@ it("leaves room for their hands, and shows both from the front", () => {
       expect(distance(at(asks.actor, t).at, at(answers.actor, t).at)).toBeGreaterThan(2);
     for (const { actor, t0 } of [asks, answers]) {
       const { at: here, yaw } = at(actor, t0 + 0.7);
+      // Reported in review: a hand went into the wall.
+      const wall = fenceDistance(Math.atan2(here[0], -here[1]));
+      expect(wall - Math.hypot(...here)).toBeGreaterThan(1.1);
       const home = Math.atan2(-here[0], -here[1]);
       expect(Math.cos(yaw - home)).toBeGreaterThan(Math.cos((70 * Math.PI) / 180));
     }
