@@ -27,6 +27,7 @@ import * as PITCH from "./phrases/pitches";
 import * as RES from "./phrases/results";
 import type { Whereabouts } from "./pitchSpot";
 import { whereabouts } from "./pitchSpot";
+import { askedCount, askedOut } from "./swingCheck";
 import type { Tokens } from "./tokens";
 import { countWords, flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
@@ -164,6 +165,8 @@ const countCall = (
   const tense = after.balls === 3 || after.strikes === 2;
   if (buntAttempt(event))
     return pbp(buntCall(deck, event, booth.available), full ? "engaged" : "calm", PRIORITY.call);
+  const asked = askedCount(booth, event, tense ? "engaged" : "calm");
+  if (asked.length) return asked;
   const quiet = !radio && !tense && deck.roll("quiet") < (outcome === "ball" ? 0.45 : 0.25);
   if (quiet) return [];
   const [plain, extra] =
@@ -392,6 +395,7 @@ const drawOutcome = (
     return buntCall(deck, event, maxSeconds);
   const caughtOff = outOnFly(event);
   return (
+    askedOut(deck, event, maxSeconds) ??
     (caughtOff && deck.draw(caughtOff, tokens, { maxSeconds })) ??
     deck.draw(outcomeBank(event), tokens, { maxSeconds })
   );

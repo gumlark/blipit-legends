@@ -13,8 +13,9 @@ import { GREAT_PLAY_REACTION } from "./phrases/greatPlays";
 import * as REACT from "./phrases/reactions";
 import { reactionTokens, settledState } from "./plays";
 import { once, react } from "./react";
+import { afarBank } from "./swingCheck";
 import type { Tokens } from "./tokens";
-import { viewTokens } from "./tokens";
+import { flag, viewTokens } from "./tokens";
 import { buildView, largestDeficit } from "./view";
 import { spell } from "./words";
 
@@ -122,6 +123,10 @@ export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
   if (event.endsHalf && event.runs === 0 && threat && close) return say(REACT.STRANDED_REACTION);
   if (event.outcome === "intentional_walk") return [];
   if (event.recorded?.call === "hitBatter") return say(REACT.HIT_BY_PITCH_REACTION);
+  const afar = say(afarBank(event) ?? undefined, {
+    ifOut: flag(event.moves.some((m) => m.from === "batter" && m.to === "out")),
+  });
+  if (afar.length) return afar;
   const moment = TALKED_ABOUT[event.result];
   const batter = spokenPlayer(before, team, event.batterId);
   const talk = moment
