@@ -80,9 +80,10 @@ const Choice: React.FunctionComponent = () => {
       </Text>
       <Text>
         Either way, we use PostHog and Vercel to count the pages you open, the games, leagues and
-        teams you start or save, how long you play, errors, and buttons that don&rsquo;t respond. We
-        note your country, browser, system and kind of device. We work out the country from your IP
-        address, and don&rsquo;t keep the address with our counts.
+        teams you start or save, the settings you choose, how long you play, how smoothly the game
+        and 3D run, errors, and buttons that don&rsquo;t respond. We note your country, browser,
+        system and kind of device. We work out the country from your IP address, and don&rsquo;t
+        keep the address with our counts.
       </Text>
       <Text>
         This device keeps the dates of your visits. We only send whether you&rsquo;ve been here
