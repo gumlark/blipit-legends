@@ -1941,7 +1941,7 @@ development_status:
   27-16-high-scores-in-practice:
     status: backlog
     priority: P3
-    description: "LATER. Asked for by the owner on 2026-12-29. After 27.14 and 27.15. The length of a round is proposed, not confirmed. Story 27.16"
+    description: "LATER. Asked for by the owner on 2026-12-29. After 27.14 and 27.15. Rounds are agreed: 10 swings, 10 pitches. Story 27.16"
 
   epic-27-retrospective:
     status: optional
