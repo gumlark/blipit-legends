@@ -54,7 +54,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
   const leagueCount = leagues?.inPlay.length ?? 0;
   const start = leagues?.hasPastSeasons ? onStartLeague : onOpenLeagues;
   return (
-    <HomeContainer data-testid="home-screen">
+    <HomeContainer id="blipit-home" data-testid="home-screen">
       <HomeHero
         title={<NameStamp $large />}
         name="BlipIt Baseball Legends"
@@ -79,7 +79,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
           shortcuts.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus()
         }
       />
-      <Shortcuts ref={shortcuts} {...SHOWN_IN_RECORDINGS}>
+      <Shortcuts id="blipit-shortcuts" ref={shortcuts} {...SHOWN_IN_RECORDINGS}>
         <Shortcut
           name="Leagues"
           icon={<Icon name="trophy" size={26} />}
