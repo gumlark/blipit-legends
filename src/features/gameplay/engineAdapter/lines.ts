@@ -209,7 +209,9 @@ const errorLines = (play: Play, before: State): string[] => {
   const hit = hitOf(play.over.ruling.batter) !== undefined;
   const dropped = hit ? "bobbles it" : wasInAir(play) ? "drops it" : "can't handle it";
   const did = how === "throw" ? "throws it away" : dropped;
-  const safe = play.over.ruling.batter === "error" ? " The batter is safe." : "";
+  const base = play.over.ruling.bases.findIndex((runner) => runner?.id === play.over.batter);
+  const at = base < 0 ? "" : ` at ${["first", "second", "third"][base]}`;
+  const safe = play.over.ruling.batter === "error" ? ` The batter is safe${at}.` : "";
   return [`${capital(name)} ${did}!`, `Error on ${name}.${safe}`];
 };
 
@@ -392,6 +394,8 @@ export const playLines = (play: Play, before: State): string[] => {
     if (play.bunt) lines.push("Batter squares to bunt...");
     const count = countLine(play, before);
     if (count) lines.push(count);
+    if (play.greenLight && (play.call === "ball" || play.call === "calledStrike"))
+      lines.push("He had the green light, but it wasn't his pitch, so he let it go.");
     lines.push(...(play.call === "inPlay" ? battedLines(play, before) : baseLines(play, before)));
   }
   if (ruling.outs.length > 0)

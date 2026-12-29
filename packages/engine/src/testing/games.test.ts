@@ -36,14 +36,24 @@ describe("whole games", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("preserves holds when the next reliever gives up the lead", () => {
-    const { book } = playGame(testSetup(1, { spread: TEAM_KINDS.generated }));
-    const { pitchers } = book.teams[1];
-    expect(book.teams.map((team) => team.runs)).toEqual([13, 9]);
-    expect(pitchers["home-R4-2"]).toMatchObject({ cameInWith: 1, outs: 3, decision: "hold" });
-    expect(pitchers["home-R2-2"]).toMatchObject({ lostLead: false, decision: "hold" });
-    expect(pitchers["home-R3-2"]?.decision).toBe("blownSave");
-    expect(pitchers["home-R6-2"]?.decision).toBe("loss");
+  it("preserves holds when the next reliever gives up the lead", async () => {
+    // Play on until a team has two holds and then a blown save.
+    for (let seed = 1; seed <= 400; seed++) {
+      if (seed % 10 === 0) await takeTurn();
+      const { book } = playGame(testSetup(seed, { spread: TEAM_KINDS.generated }));
+      for (const { pitchers } of book.teams) {
+        const lines = Object.values(pitchers);
+        const holds = lines.filter((p) => p.decision === "hold");
+        if (holds.length < 2 || !lines.some((p) => p.decision === "blownSave")) continue;
+        for (const hold of holds) {
+          expect(hold).toMatchObject({ lostLead: false });
+          expect(hold.outs).toBeGreaterThan(0);
+          expect(hold.cameInWith).toBeGreaterThan(0);
+        }
+        return;
+      }
+    }
+    throw new Error("no team had two holds and a blown save");
   });
 
   it("keep sacrifice bunts out of at-bats, and replaced hitters in the book", async () => {

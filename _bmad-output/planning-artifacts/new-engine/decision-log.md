@@ -270,3 +270,13 @@ Asked for by Gumlark, together with staying close to the majors.
 - The list of relievers in Manager Mode says who is fresh, tired or spent. The computer always knew.
 - Games outside a league that were over when the app closed, but not in the career stats yet, are counted three seconds after the next start. League games already were, when the league pages open.
 - The tests of a whole season (`seasonOverlap`, `seasonFinish`) run on both engines. On the new one the longest of them play three days instead of fourteen, because its games take about half a second each.
+
+## The December 27 game and the 3-0 swing (December 29, 2026, stories 18.27 and 18.26)
+
+The reported game was replayed from its save, on the engine it was played on (revision 8) and on this one.
+
+- **"Why didn't the guy on first run to second?"** He did. The record puts him on second (pitch 205). The camera stayed on the ball, and the line only said "The batter is safe". It names the base now. The picture is for the movement and camera stories.
+- **The right fielder who "seemed to pause".** He held the ball for 2.12 seconds. An outfielder's turn varied by half its length from play to play, and now varies by 15%, so the same play takes 1.62 seconds. The run scores either way. Holds of two seconds or more fell from 316 to 50 in 100 games.
+- **The double "the center fielder just missed".** Likely, not proven, the fault found while looking: an outfielder ran for the first spot he could only just reach, slowed for his last steps, and the ball rolled by. In 40 games there were 15 such balls before and 4 now.
+- **1,500 games, before and after, per team game (majors 2022 to 2026):** doubles 1.81 and 1.61 (1.61), triples .073 and .080 (.138), runs 4.12 and 4.10 (4.44), errors .60 and .62 (.52), one-run games 38.1% and 35.5% (28.3%). Runners go from first to third on a single more often. Errors, runs, double plays and close games are still outside the accepted range. Errors are lowered with story 18.21, the rest is part of 18.28.
+- **Gumlark chose "Green light" at 3-0** (card, December 29): he swings only if he likes the pitch. He does at about 36% of pitches, against about 7% when the question is skipped.

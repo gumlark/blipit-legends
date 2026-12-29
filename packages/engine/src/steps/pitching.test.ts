@@ -298,6 +298,16 @@ describe("pitches", () => {
       batterBrain({ ...sees(x), sign: "swing" }, "balanced", 0.4, 0.5, 0).swing;
     expect(swings(0)).toBe(true);
     expect(swings(1)).toBe(false);
+    // A thousand pitches in each part of the zone.
+    const share = (x: number) =>
+      Array.from({ length: 1000 }, (_, i) =>
+        batterBrain({ ...sees(x), sign: "swing" }, "balanced", 0.4, i / 1000, 0),
+      ).filter(({ swing }) => swing).length / 1000;
+    expect(share(0)).toBeGreaterThan(0.9);
+    expect(share(0.75)).toBeGreaterThan(0.4);
+    expect(share(0.75)).toBeLessThan(0.55);
+    expect(share(1)).toBeLessThan(0.25);
+    expect(share(1.4)).toBeLessThan(0.05);
   });
 
   it("are hit harder with more power", () => {

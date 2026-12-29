@@ -21,9 +21,10 @@ export const READY: Record<FieldSpot, GroundSpot> = {
   "2B": [11, -43.4],
   "3B": [-20.6, -28.2],
   SS: [-11.3, -43.4],
-  LF: [-39.8, -77.9],
-  CF: [0, -93.5],
-  RF: [39.8, -77.9],
+  // 298, 319 and 298 feet from the plate: the majors average 305 over the three.
+  LF: [-41.4, -81],
+  CF: [0, -97.2],
+  RF: [41.4, -81],
 };
 
 export const distance = (a: GroundSpot, b: GroundSpot): number => hypot(a[0] - b[0], a[1] - b[1]);

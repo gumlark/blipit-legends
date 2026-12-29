@@ -166,8 +166,8 @@ describe("DecisionPanel", () => {
       makeContextValue({ pendingDecision: { kind: "count30" } }),
     );
     expect(screen.getByText(/3-0/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /take/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /swing away/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^take the pitch/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^green light/i })).toBeInTheDocument();
   });
 
   it("renders count02 decision", () => {
@@ -176,8 +176,8 @@ describe("DecisionPanel", () => {
       makeContextValue({ pendingDecision: { kind: "count02" } }),
     );
     expect(screen.getByText(/0-2/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Short swing" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /normal swing/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^short swing/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^normal swing/i })).toBeInTheDocument();
   });
 
   it("renders ibb decision", () => {
@@ -242,17 +242,17 @@ describe("DecisionPanel", () => {
       <DecisionPanel strategy="balanced" />,
       makeContextValue({ pendingDecision: { kind: "count30" }, dispatch }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /take/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^take the pitch/i }));
     expect(dispatch).toHaveBeenCalledWith({ type: "set_one_pitch_modifier", payload: "take" });
   });
 
-  it("dispatches set_one_pitch_modifier: swing on count30 Swing click", () => {
+  it("dispatches set_one_pitch_modifier: swing on count30 Green light click", () => {
     const dispatch = vi.fn();
     renderWithContext(
       <DecisionPanel strategy="balanced" />,
       makeContextValue({ pendingDecision: { kind: "count30" }, dispatch }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /swing away/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^green light/i }));
     expect(dispatch).toHaveBeenCalledWith({ type: "set_one_pitch_modifier", payload: "swing" });
   });
 
@@ -262,7 +262,7 @@ describe("DecisionPanel", () => {
       <DecisionPanel strategy="balanced" />,
       makeContextValue({ pendingDecision: { kind: "count02" }, dispatch }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Short swing" }));
+    fireEvent.click(screen.getByRole("button", { name: /^short swing/i }));
     expect(dispatch).toHaveBeenCalledWith({ type: "set_one_pitch_modifier", payload: "protect" });
   });
 
@@ -272,7 +272,7 @@ describe("DecisionPanel", () => {
       <DecisionPanel strategy="balanced" />,
       makeContextValue({ pendingDecision: { kind: "count02" }, dispatch }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /normal swing/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^normal swing/i }));
     expect(dispatch).toHaveBeenCalledWith({ type: "set_one_pitch_modifier", payload: "normal" });
   });
 
