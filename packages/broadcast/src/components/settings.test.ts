@@ -10,8 +10,9 @@ import {
   chooseWatching,
   DEFAULT_BROADCAST_SETTINGS,
   effectiveVolume,
+  goesOnUnseen,
+  needsNoPicture,
   nextCamera,
-  playsAsRadio,
   type Presentation,
   presentationFor,
   qualityOptions,
@@ -125,25 +126,35 @@ describe("broadcast settings", () => {
     expect(localStorage.getItem("speed")).toBe("150");
   });
 
-  it("goes on unseen only for radio with a voice that may speak in the background", () => {
-    const radio: BroadcastSettings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "radio" };
-    expect(playsAsRadio(radio, "neural")).toBe(true);
-    expect(playsAsRadio(radio, "device")).toBe(false);
-    expect(playsAsRadio(radio, "silent")).toBe(false);
-    expect(playsAsRadio({ ...radio, pacing: "instant" }, "neural")).toBe(false);
-    expect(playsAsRadio(DEFAULT_BROADCAST_SETTINGS, "neural")).toBe(false);
-    const off = { ...radio, ...chooseAnnouncers(radio, "off") };
-    expect(playsAsRadio(off, "neural")).toBe(false);
+  it.each(["television", "radio"] as const)(
+    "goes on unseen on TV with the %s announcers, if their voice may speak in the background",
+    (commentary) => {
+      const tv: BroadcastSettings = { ...DEFAULT_BROADCAST_SETTINGS, commentary };
+      expect(tv.watching).toBe("tv");
+      expect(goesOnUnseen(tv, "neural")).toBe(true);
+      expect(goesOnUnseen(tv, "device")).toBe(false);
+      expect(goesOnUnseen(tv, "silent")).toBe(false);
+      expect(goesOnUnseen({ ...tv, pacing: "instant" }, "neural")).toBe(false);
+      const off = { ...tv, ...chooseAnnouncers(tv, "off") };
+      expect(goesOnUnseen(off, "neural")).toBe(false);
+    },
+  );
+
+  it("asks for a floating picture with the television's calls, not with the radio's", () => {
+    const tv: BroadcastSettings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "television" };
+    expect(needsNoPicture(tv)).toBe(false);
+    expect(needsNoPicture({ ...tv, commentary: "radio" })).toBe(true);
+    expect(needsNoPicture({ ...tv, watching: "radio" })).toBe(true);
   });
 
   it("goes on behind another app on the radio, whoever talks, but never from a seat", () => {
     const radio = { ...DEFAULT_BROADCAST_SETTINGS, watching: "radio" as const };
-    expect(playsAsRadio(radio, "neural")).toBe(true);
-    expect(playsAsRadio(radio, "device")).toBe(false);
+    expect(goesOnUnseen(radio, "neural")).toBe(true);
+    expect(goesOnUnseen(radio, "device")).toBe(false);
     const parkOnly = { ...radio, ...chooseAnnouncers(radio, "off") };
-    expect(playsAsRadio(parkOnly, "silent")).toBe(true);
+    expect(goesOnUnseen(parkOnly, "silent")).toBe(true);
     const seat = { ...radio, commentary: "radio" as const, watching: "seat" as const };
-    expect(playsAsRadio(seat, "neural")).toBe(false);
+    expect(goesOnUnseen(seat, "neural")).toBe(false);
   });
 });
 

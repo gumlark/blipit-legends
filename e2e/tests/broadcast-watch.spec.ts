@@ -137,12 +137,14 @@ test.describe("Radio", { tag: "@desktop-only" }, () => {
   });
 });
 
-for (const { watching, goesOn } of [
-  { watching: "radio", goesOn: true },
-  { watching: "seat", goesOn: false },
+for (const { watching, announcers, goesOn } of [
+  { watching: "radio", announcers: false, goesOn: true },
+  { watching: "tv", announcers: true, goesOn: true },
+  { watching: "tv", announcers: false, goesOn: false },
+  { watching: "seat", announcers: true, goesOn: false },
 ])
   test(
-    `${goesOn ? "goes on" : "waits"} while another app is in front (${watching})`,
+    `${goesOn ? "goes on" : "waits"} while another app is in front (${watching}, ${announcers ? "with announcers" : "the park alone"})`,
     { tag: "@desktop-only" },
     async ({ page }) => {
       await page.addInitScript(() => {
@@ -154,8 +156,9 @@ for (const { watching, goesOn } of [
           }
         };
       });
-      // The park alone, because this machine has only the device's voices, which may not go on.
-      await enter3D(page, { watching, pacing: "fast", muted: { booth: true } });
+      // Only recorded announcers may go on; the device's own voice may not.
+      if (announcers) await installVoices(page, undefined, { recordings: true });
+      await enter3D(page, { watching, pacing: "fast", muted: { booth: !announcers } });
       await startGameIn3D(page);
       const situation = () => page.getByTestId("broadcast-scorebug").textContent();
       await page.evaluate(() => {
@@ -229,28 +232,32 @@ test(
   },
 );
 
-test(
-  "a continued game goes on behind another app before anybody has spoken (radio)",
-  { tag: "@desktop-only" },
-  async ({ page }) => {
-    await installVoices(page, undefined, { recordings: true });
-    await enter3D(page, { watching: "radio", commentary: "radio", pacing: "realistic" });
-    // With a decision waiting nobody says a word, and the player has to be there all the same.
-    await loadDecision(page);
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    // Longer than the page waits before it calls the viewer gone.
-    await page.waitForTimeout(3000);
-    const player = () =>
-      page.evaluate(() => [
-        navigator.mediaSession.playbackState,
-        navigator.mediaSession.metadata?.artist,
-      ]);
-    await expect.poll(player).toEqual(["playing", expect.stringContaining("Your call")]);
-  },
-);
+for (const { watching, commentary } of [
+  { watching: "radio", commentary: "radio" },
+  { watching: "tv", commentary: "television" },
+])
+  test(
+    `a continued game goes on behind another app before anybody has spoken (${watching})`,
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await installVoices(page, undefined, { recordings: true });
+      await enter3D(page, { watching, commentary, pacing: "realistic" });
+      // With a decision waiting nobody says a word, and the player has to be there all the same.
+      await loadDecision(page);
+      await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      // Longer than the page waits before it calls the viewer gone.
+      await page.waitForTimeout(3000);
+      const player = () =>
+        page.evaluate(() => [
+          navigator.mediaSession.playbackState,
+          navigator.mediaSession.metadata?.artist,
+        ]);
+      await expect.poll(player).toEqual(["playing", expect.stringContaining("Your call")]);
+    },
+  );
 
 /** Names of the buttons over the picture that are cut off or too small to touch. */
 const badButtons = (page: Page) =>

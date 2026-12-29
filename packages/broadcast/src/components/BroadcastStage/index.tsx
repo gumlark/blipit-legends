@@ -55,9 +55,10 @@ import RadioScreen from "../RadioScreen/index";
 import ReplayWipe from "../ReplayWipe/index";
 import { scorebugView } from "../scorebugView";
 import {
+  goesOnUnseen,
   hearsShows,
   isInPark,
-  playsAsRadio,
+  needsNoPicture,
   settingsForPresentation,
   settingsPatchForPresentation,
   timeOfDayOf,
@@ -320,9 +321,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const earlier = reel ?? playOfTheGame;
   const past = earlier && scorebugThen(earlier.script.event as Highlight, earlier.revealed);
   const onScreen = earlier ? earlier.script.event[earlier.revealed ? "after" : "before"] : shown;
-  const asRadio = playsAsRadio(mix, sound.voice);
+  const byEar = goesOnUnseen(mix, sound.voice);
   const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
-  const playsUnseen = usePlaysUnseen(asRadio, silentAfterGame);
+  const playsUnseen = usePlaysUnseen(byEar, silentAfterGame);
   React.useEffect(() => {
     onPlaysUnseenChange(playsUnseen);
     return () => onPlaysUnseenChange(false);
@@ -340,7 +341,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       paused,
       replaying: show.replaying,
     },
-    opensItself: !asRadio && !onRadio && !shown.gameOver,
+    opensItself: !(byEar && needsNoPicture(mix)) && !onRadio && !shown.gameOver,
   });
   useLockScreen({
     playsUnseen,
