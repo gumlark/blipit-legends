@@ -10,6 +10,9 @@ Small leftovers from reviews and testing. Bigger items are stories in [epics.md]
 - Season setup: the groups of radio buttons and checkboxes have no names for screen readers.
 - League pages have no `main` landmark, every page has the same title, and a champion banner's label leaves out its record and date.
 
+- The Announcers menu shows white text on a near-white box in WebKit on Linux (`SelectBox` in `packages/broadcast/src/components/shared.styles.ts`, also used for picture quality and the player's eyes). Not confirmed on a real iPad or Mac. `appearance: none` with an arrow of our own would settle it. Owner: Improve screens for new users.
+- "Both" covers "Turn left" in the team editor's Look picture at 640x360 and 740x360.
+
 ## Saves
 
 - Importing a bundle with an active season checks for teams that are taken outside the season lock (`saveStore.ts`). No screen uses this import yet; fix it before one does.
@@ -26,6 +29,8 @@ File names are relative to `packages/broadcast/src/`.
 ### Players
 
 - Feet: ANIM-6 (no foot skating) is still open in `docs/broadcast/requirements.md`. Measure it over full games, now that batches 377 and 384 are in.
+- The pitcher can take the toss 3.3 m from first base and never touch it for the out (seed 201, play 229).
+- Runner and third baseman stand inside each other for 0.7 s after a tag (seed 204, play 164). Left and center fielder do for over 5 s after a double (seed 18, play 94).
 - Umpires, catchers and batters have few habits.
 - The hitter's front foot snaps on the turn into the box in a few plays. Not confirmed.
 - On a walk-off home run, infielders stay 0.5 to 0.6 m from the batter's way ([#392](https://github.com/maniator/blipit-legends/pull/392)). Check after story 12.16.
@@ -76,6 +81,8 @@ From the review of [#448](https://github.com/maniator/blipit-legends/pull/448):
 - A second tab that still has an old roster can leave two teammates in the same number until the app loads again.
 
 From the review of [#441](https://github.com/maniator/blipit-legends/pull/441), for the new engine: nobody leaps in vain for a ball out of reach, and the play-by-play doesn't tell about a leap that misses.
+
+- Vitest sometimes never ends when only a few files are selected, for example the home page with `RecordingQuestion`. Every test passes and the runner hangs between files. Use `timeout`.
 
 ## Usage reports
 

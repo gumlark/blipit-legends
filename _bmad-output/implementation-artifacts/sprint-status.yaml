@@ -339,9 +339,9 @@ development_status:
     description: "Story 13.10: 12.13 and 13.6 are in, so it can start"
 
   13-11-the-crowd-never-gives-a-play-away:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 13.11: Small. Still true on 2026-12-29: with two outs and two strikes the cheer starts before the result"
+    description: "Story 13.11: In PR 653, which waits for the owner to allow merging"
 
   13-12-fans-you-can-sit-next-to:
     status: done
@@ -501,29 +501,29 @@ development_status:
     description: "Story 14.24: Can start. The owner sees pictures first"
 
   14-25-more-to-hear-in-the-stadium-seat-between-innings:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 14.25: Can start, 14.20 is in. The owner hears a clip first"
+    description: "Story 14.25: PR 657, a draft, reviewed. Fifth batch for staging. Nobody has listened yet"
 
   14-26-a-call-for-a-runner-who-goes-from-first-to-third:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 14.26: After PR 646, which changes the same files"
+    description: "Story 14.26: PR 654, a draft. After PR 646"
 
   14-27-a-reaction-when-a-ball-drops-between-two-fielders:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 14.27: After PR 646, which changes the same files"
+    description: "Story 14.27: The call is in PR 654. The fielders react in the picture in the fourth batch for staging"
 
   14-28-playoff-and-finals-games-sound-like-it:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 14.28: After PR 646, which changes the same files"
+    description: "Story 14.28: PR 654, a draft. After PR 646, which changes the same files"
 
   14-29-three-takes-of-every-line-and-more-of-jim:
     status: in-progress
     priority: P1
-    description: "Story 14.29: PR 646, a draft. 10 of 18 new Jim lines recorded, 291 takes by Jim left, then 3,572 by Walt. Nothing more goes in until a person has listened"
+    description: "Story 14.29: PR 646, a draft. Reviewed at 264c9df9c: three fixes before it merges, and nobody has listened to the 10 new takes. 291 takes by Jim left, then 3,572 by Walt"
 
   14-30-classic-reads-plays-only-with-voices-on-the-device:
     status: backlog
@@ -789,9 +789,9 @@ development_status:
     description: "Story 18.15: PR 474"
 
   18-16-tell-sound-announcers-and-score-when-a-play-is-shown:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 18.16: 18.4 is in, so it can start"
+    description: "Story 18.16: In PR 653, which waits for the owner to allow merging"
 
   18-18-the-new-engine-becomes-the-default:
     status: done
@@ -807,9 +807,9 @@ development_status:
     description: "Story 18.20: PR 441"
 
   18-21-checked-swings-foul-tips-and-kinds-of-fouls:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 18.21: Built, being tested. Paused, no pull request yet"
+    description: "Story 18.21: Built at 448f6a2bf, on top of 18.26. Being reviewed. Then 18.7 can start"
 
   18-22-the-owner-watches-a-full-game-on-the-new-engine:
     status: done
@@ -829,14 +829,14 @@ development_status:
     description: "Story 18.25: After 18.12 and 18.7"
 
   18-26-a-green-light-at-three-balls-and-no-strikes:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 18.26: The owner chose Green light on 2026-12-29. Starts after 18.27"
+    description: "Story 18.26: Fixed after its review, at c319dc096. The fixes are being read"
 
   18-27-replay-the-plays-the-owner-reported-on-december-27:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 18.27: Can start. The team file is with the owner's report"
+    description: "Story 18.27: Results are in the story. The fielding fixes are at c319dc096 with 18.26, and are being read"
 
   18-28-study-five-big-league-seasons-with-video:
     status: backlog
@@ -909,9 +909,9 @@ development_status:
     description: "Story 19.12: Being started. Merges after 18.15 and 18.7"
 
   19-13-backup-and-restore:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 19.13: One .blipit file backs up and restores everything since 2.2.0 (PR 587). Left: prove that a season restored halfway ends the same"
+    description: "Story 19.13: In PR 656, which waits for the owner to allow merging"
 
   19-14-share-one-team-game-or-season:
     status: backlog
@@ -1026,9 +1026,14 @@ development_status:
     description: "Story 19.38: PR 504"
 
   19-42-a-league-game-has-no-saves-to-choose-from:
+    status: review
+    priority: P1
+    description: "Story 19.42: In PR 656, which waits for the owner to allow merging"
+
+  19-43-open-backups-from-older-versions:
     status: backlog
     priority: P1
-    description: "Story 19.42: Small"
+    description: "Story 19.43: Before any release that changes the database layout"
 
   epic-19-retrospective:
     status: optional
@@ -1130,9 +1135,9 @@ development_status:
     description: "Story 21.17: PR 525, release 1.3.0"
 
   21-18-the-help-tells-the-truth-about-backups:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 21.18: Small. The page says there are none"
+    description: "Story 21.18: In PR 653, which waits for the owner to allow merging"
 
   epic-21-retrospective:
     status: optional
@@ -1237,9 +1242,9 @@ development_status:
     description: "Story 22.22: PR 520"
 
   22-23-the-studios-privacy-text-and-window:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 22.23: The home screen asks, with a choice not to be counted, since 3.2.0. Left: the studio page as the only privacy page"
+    description: "Story 22.23: The Privacy window is built and reviewed, in the fourth batch for staging. NOT IN A RELEASE until the studio updated its policy at gumlark.com/privacy and the owner has seen the pictures"
 
   22-24-send-legends-events-through-posthog-sdk:
     status: in-progress
@@ -1368,14 +1373,14 @@ development_status:
     description: "A first game and a season players can trust. See first-run-qa.md and league-and-staging-qa.md."
 
   25-1-choose-a-role-and-game-speed:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 25.1: Explain role, pace, tips and the two settings menus before play."
+    description: "Story 25.1: Reviewed at 5ad734365, in the fourth batch for staging. Follow-up: the Announcers menu in deferred-work.md"
 
   25-2-explain-advance-season:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 25.2: Explain the next fixture and protect a game already in progress."
+    description: "Story 25.2: In PR 656, which waits for the owner to allow merging"
 
   25-3-show-required-team-fields-early:
     status: backlog
@@ -1398,9 +1403,9 @@ development_status:
     description: "Story 25.6: Keep queued destination, wait reason and cancellation reachable."
 
   25-7-explain-local-teams-and-backup:
-    status: backlog
+    status: in-progress
     priority: P1
-    description: "Story 25.7: Make the whole-profile backup discoverable without promising individual transfers."
+    description: "Story 25.7: Most of it is in PR 653: Help, Saves and Manage Teams explain the backup file and link to it"
 
   25-8-specify-safe-team-import:
     status: backlog
@@ -1408,9 +1413,9 @@ development_status:
     description: "Story 25.8: Design additive team files and compatibility tests under 19.14."
 
   25-9-explain-manager-consequences:
-    status: backlog
+    status: in-progress
     priority: P1
-    description: "Story 25.9: Make existing manager decisions and consequences legible."
+    description: "Story 25.9: Being built"
 
   25-10-test-reasons-to-return:
     status: backlog
@@ -1423,9 +1428,9 @@ development_status:
     description: "Story 25.11: Add repeatable exhibition, stats, recovery and highlight checks."
 
   25-12-regress-one-complete-season:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 25.12: Verify league continuity, recovery and season totals from setup through the final. Codex wrote a fix, on a wip/ branch, not reviewed or merged: eee863288 and d22eacb8d"
+    description: "Story 25.12: In PR 656, which waits for the owner to allow merging"
 
   25-13-qualify-access-sound-and-performance:
     status: backlog
@@ -1433,34 +1438,34 @@ development_status:
     description: "Story 25.13: Collect human audio, accessibility, mobile and lower-end device evidence."
 
   25-14-protect-final-after-speed-change:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 25.14: Prevent a speed change from replaying the ninth inning after FINAL. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 913ba6ad7, then 70a1ccd95"
+    description: "Story 25.14: In PR 656, which waits for the owner to allow merging"
 
   25-15-tell-the-truth-about-the-champion:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 25.15: Remove the unsupported claim of managing every game. Codex wrote a fix, on a wip/ branch, not reviewed or merged: c1ab0af63"
+    description: "Story 25.15: In PR 656, which waits for the owner to allow merging"
 
   25-16-identify-the-deployed-build:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 25.16: Separate deployed build identity from release version. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 7e43311e6"
+    description: "Story 25.16: In PR 652, which waits for the owner to allow merging"
 
   25-17-protect-saved-editor-changes:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 25.17: Lock in the passing editor checks with repeatable tests. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 6dccaea68"
+    description: "Story 25.17: In PR 653, which waits for the owner to allow merging"
 
   25-18-align-team-name-fields:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 25.18: PR 648 removes the bright frame. Left: line up the two inputs when a label wraps. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 96865e6a7, which overlaps PR 648"
+    description: "Story 25.18: In PR 653, which waits for the owner to allow merging"
 
   25-19-fit-editor-models-and-gloves:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 25.19: Check tall-player framing and glove-to-thigh clearance. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 480fc06e8"
+    description: "Story 25.19: In PR 653, which waits for the owner to allow merging"
 
   25-20-inspect-player-and-umpire-motion:
     status: in-progress
@@ -1473,9 +1478,9 @@ development_status:
     description: "Story 25.21: Investigate floating or merging spectators after a foul."
 
   25-22-make-pitch-history-discoverable:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 25.22: Review the default fold, seed location, heading styles and pitch filter. Codex wrote a fix, on a wip/ branch, not reviewed or merged: 87627a2f1"
+    description: "Story 25.22: In PR 653, which waits for the owner to allow merging"
 
   25-23-make-pitch-results-accessible:
     status: in-progress

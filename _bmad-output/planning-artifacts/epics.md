@@ -1161,6 +1161,7 @@ Three reports from the owner's own games were never replayed. A test with a made
 3. A double when the center fielder just missed the ball. No seed was sent.
 
 - **Done when:** The first two are replayed with the owner's team file, on the version they were played on and on `master`, and what happened is written down: the engine's record and the picture apart. What is still wrong gets a fix and a test. The third is searched for in many games, and either found or closed with the reason.
+- **Results on 2026-12-29 (938e34eb9):** 1. The engine put the batter on second. The play-by-play only says "The batter is safe", which leaves out the extra base. 2. The right fielder held the ball for 2.12 s, now 1.62 s, and the run scores either way. 3. A near miss by the center fielder is the likely cause. It is not proven, since there is no seed.
 
 ### Story 18.28: Study five big-league seasons, with video
 
@@ -1465,6 +1466,14 @@ The owner on 2026-12-22, about the career stats page: "it should be broken down 
 The owner said that league games shouldn't have saves. Saving by hand is gone from them, and the window says that the game is saved as you play. But Saves still opens in a league game and lists other games (`src/features/saves/components/SavesModal/index.tsx`).
 
 - **Done when:** A league game shows no Saves button and no list of other games. It still says that it is saved, and leaving and coming back keeps the count. Exhibition games keep their saves.
+
+### Story 19.43: Open backups from older versions
+
+A backup file opens only in a version with the same database layout. After a release that changes the layout, every older backup stops opening, and someone who kept a file for safety can lose a season. The leagues work found this on 2026-12-29. No released layout has changed since backups shipped in 2.2.0, so nobody has lost anything this way that we know of.
+
+- **Rule until then:** no release changes the layout of a saved collection before this story is in.
+- **Done when:** A backup made with an older layout is upgraded when it is opened, with the same steps that upgrade the saved data in the app, and the season ends the same. A file from every released layout is kept as a test. A file from a newer version changes nothing and says that the game must be updated. If an upgrade fails, the old data stays as it was.
+- **Depends on:** 19.13
 
 ## Epic 20: Extra 3D features
 
