@@ -101,15 +101,19 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   const { ask, confirmation } = useConfirmation();
   const pending = React.useRef<AbortController | null>(null);
-  /** What a change of the season calls off: the player's own game, or an open question. */
+  /** What new results call off: the player's own game, or an open question. */
   const answerTo = React.useRef<AbortController | null>(null);
   const wasCalledOff = React.useRef(false);
   const [checking, setChecking] = React.useState<"day" | "game" | null>(null);
   const busy = simulating || launchingGame || skippingAhead;
-  React.useLayoutEffect(() => () => pending.current?.abort(), [seasonId]);
+  // Which games are played depends on the player's team.
+  React.useLayoutEffect(
+    () => () => pending.current?.abort(),
+    [seasonId, season?.status, userSeasonTeamId],
+  );
   React.useLayoutEffect(
     () => () => answerTo.current?.abort(),
-    [season?.currentGameDay, season?.status, userSeasonTeamId, nextGameId],
+    [season?.currentGameDay, nextGameId],
   );
   // The button that asked may be gone along with the question.
   React.useEffect(() => {

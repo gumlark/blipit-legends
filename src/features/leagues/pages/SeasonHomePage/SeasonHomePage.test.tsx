@@ -165,6 +165,7 @@ describe("SeasonHomePage", () => {
       expect(question()).toBeNull();
       expect(simulation).not.toHaveBeenCalled();
       expect(screen.getByTestId(button)).toBeEnabled();
+      expect(screen.getByTestId(button)).toHaveFocus();
       expect(screen.getByTestId(button)).not.toHaveAttribute("aria-disabled");
       expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
     });
@@ -184,6 +185,16 @@ describe("SeasonHomePage", () => {
       expect(screen.getByTestId("simulate-day-button")).toBeEnabled();
       expect(document.activeElement).not.toBe(document.body);
     });
+  });
+
+  it("says why nothing was simulated when the games changed under the question", async () => {
+    vi.mocked(mayReplayLeftGames).mockRejectedValueOnce(new Error("Your games changed"));
+    games = [makeOwnGame("sg_1", 0), makeOwnGame("sg_2", 1)];
+    openSeason("ct_mine");
+    await click("simulate-day-button");
+    expect(screen.getByText(/Your games changed/)).toBeInTheDocument();
+    expect(advanceSeason).not.toHaveBeenCalled();
+    expect(screen.getByTestId("simulate-day-button")).toBeEnabled();
   });
 
   it("still advances when results come in while the left games are looked up", async () => {

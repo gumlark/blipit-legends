@@ -14,6 +14,7 @@ import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types"
 import { settleActiveSeasons, settleSeason } from "@feat/league/utils/settleSeason";
 import SeasonSchedulePage from "@feat/leagues/pages/SeasonSchedulePage";
 import SeasonTeamPage from "@feat/leagues/pages/SeasonTeamPage";
+import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { loadStarterChoices, setUpLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -248,6 +249,24 @@ describe("the final of a season", () => {
     const result = await screen.findByRole("link", { name: /^Game 1:/ }, { timeout: GAME_MS });
     await waitFor(() => expect(result).toHaveFocus());
   }, 90_000);
+
+  it("is not simulated over a game that was begun in another tab while the question was open", async () => {
+    await startSeason("Foxes");
+    await playRegularSeason();
+    openPage();
+    fireEvent.click(await screen.findByTestId("simulate-playoff-game"));
+    writeSeasonGameProgress({
+      seed: "final",
+      progressIdx: 7,
+      setup: { managedTeam: null, seasonGameId: FINAL[0] },
+      stateSnapshot: { state: { inning: 2, score: [0, 1], pitchKey: 7 }, rngState: null },
+    } as unknown as Parameters<typeof writeSeasonGameProgress>[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Simulate game" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Your games changed/);
+    expect(await statusOf(FINAL[0])).toBe("scheduled");
+    expect(screen.getByTestId("simulate-playoff-game")).toBeEnabled();
+    localStorage.clear();
+  });
 
   it("is added by Advance Season when the app was closed before that happened", async () => {
     await startSeason("Foxes");

@@ -96,9 +96,11 @@ const SkipAhead: React.FunctionComponent<Props> = ({
     if (result !== null) statusRef.current?.focus();
   }, [result]);
 
-  // The result is old news once something else is simulated.
+  // What came of it is old news once something else is simulated.
   React.useEffect(() => {
-    if (disabled) setResult(null);
+    if (!disabled) return;
+    setResult(null);
+    setError(null);
   }, [disabled]);
 
   const play = async (days?: number) => {
