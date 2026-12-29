@@ -96,20 +96,7 @@ export const useSavesModal = ({
   };
 
   const handleLoad = (slot: SaveRecord) => {
-    // Check snapshot availability for the error case.  The actual restore
-    // (dispatch, rng, localStorage) is handled by GameInner via onLoadSave so
-    // that the /saves-page and in-game-modal paths share identical logic.
-    const snap =
-      slot.stateSnapshot ??
-      saves
-        .filter((s) => s.seed === slot.seed && s.stateSnapshot != null)
-        .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.stateSnapshot;
-
-    if (!snap) {
-      log(`Unable to load save "${slot.name}". No state snapshot available yet.`);
-      return;
-    }
-
+    // GameInner restores the game, for the Saves page and for this window alike.
     const onLoaded = () => {
       onSaveIdChange(slot.id);
       log(`Loaded: ${slot.name}`);

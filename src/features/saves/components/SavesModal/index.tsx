@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useHeaderAction } from "@feat/gameplay/context/headerActions";
 import SaveSlotList from "@feat/saves/components/SaveSlotList";
+import { useTeamIds } from "@feat/saves/hooks/useTeamIds";
 import Icon from "@shared/components/Icon";
 
 import type { SaveRecord } from "@storage/types";
@@ -41,6 +42,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     handleDelete,
     resolveSaveName,
   } = useSavesModal(props);
+  const teamIds = useTeamIds() ?? null;
 
   const openingId = React.useId();
   const inHeader = useHeaderAction("saves", open);
@@ -112,6 +114,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
         ) : (
           <SaveSlotList
             saves={saves}
+            teamIds={teamIds}
             resolveName={resolveSaveName}
             onLoad={handleLoad}
             onDelete={handleDelete}

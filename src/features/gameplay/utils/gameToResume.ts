@@ -7,6 +7,7 @@ import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
 import { type LeftGame, readLeftGame, type ResumableGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { isTooOldToPlay } from "@feat/saves/utils/saveAge";
+import { readTeamIds, type TeamIds } from "@feat/saves/utils/teamIds";
 import { getSeed } from "@shared/utils/rng";
 
 import type { SaveRecord } from "@storage/types";
@@ -15,8 +16,8 @@ import type { SaveRecord } from "@storage/types";
  * A save of a league game needs a look at its season first, so it opens only when it is picked.
  * One that is too old to play on can't be opened at all.
  */
-export const canResume = (save: SaveRecord): boolean =>
-  save.stateSnapshot != null && leagueGameIdOfSave(save) === null && !isTooOldToPlay(save);
+export const canResume = (save: SaveRecord, teamIds: TeamIds): boolean =>
+  save.stateSnapshot != null && leagueGameIdOfSave(save) === null && !isTooOldToPlay(save, teamIds);
 
 /**
  * Finds the game to continue: the one this tab was playing, else a seed+snapshot match, else any
@@ -25,6 +26,7 @@ export const canResume = (save: SaveRecord): boolean =>
 export const findMatchedSave = (
   saves: SaveRecord[],
   left: LeftGame | null,
+  teamIds: TeamIds,
 ): ResumableGame | null => {
   const leftSave = left && saves.find(({ id }) => id === left.id);
   // The save is only ahead when the game went on somewhere else.
@@ -32,7 +34,7 @@ export const findMatchedSave = (
   const currentSeed = getSeed()?.toString(36);
   let anySnapshot: SaveRecord | null = null;
   for (const s of saves) {
-    if (!canResume(s)) continue;
+    if (!canResume(s, teamIds)) continue;
     if (currentSeed != null && s.seed === currentSeed) return s; // best match
     if (anySnapshot == null) anySnapshot = s; // first snapshot fallback
   }
@@ -49,6 +51,8 @@ export const hasGameToResume = async (): Promise<boolean> => {
   }
   // An engine session goes on without a save, unless it had one that was deleted.
   const needsNoSave = left?.engineGame?.stored === false;
-  const game = needsNoSave ? left : findMatchedSave(await SaveStore.listSaves(), left);
+  const game = needsNoSave
+    ? left
+    : findMatchedSave(await SaveStore.listSaves(), left, await readTeamIds());
   return game?.stateSnapshot != null && !game.stateSnapshot.state.gameOver;
 };

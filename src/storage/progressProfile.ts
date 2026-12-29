@@ -28,12 +28,7 @@ const localKeys = new Set([
   "announcementVolumeBeforeMute",
   "playByPlayEveryPitch",
 ]);
-const tabKeys = new Set([
-  "gameLeft",
-  "gameBeingSaved",
-  "league_wizard_v1",
-  "leagueGameChoicesFollowed",
-]);
+const tabKeys = new Set(["gameLeft", "league_wizard_v1", "leagueGameChoicesFollowed"]);
 const allowed = (key: string, tab: boolean) =>
   tab
     ? tabKeys.has(key) || /^teamDraft:.+$/.test(key)

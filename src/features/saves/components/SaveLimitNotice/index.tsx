@@ -5,7 +5,7 @@ import { engineGamesAsSaves } from "@feat/engineGames/storage/engineSaves";
 import type { EngineGameRecord } from "@feat/engineGames/storage/types";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { MAX_SAVES, savesToDelete } from "@feat/saves/storage/saveLimit";
-import { isTooOldToPlay, saveToPushOut } from "@feat/saves/utils/saveAge";
+import { savesThatCount, saveToPushOut } from "@feat/saves/utils/saveAge";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
 import { combineLatest } from "rxjs";
@@ -54,7 +54,7 @@ const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
 
   const oldest = saveToPushOut(saves);
   if (!oldest) return null;
-  const toDelete = savesToDelete(saves.filter((save) => !isTooOldToPlay(save)));
+  const toDelete = savesToDelete(savesThatCount(saves));
 
   const openSaves = (
     <ActionBtn type="button" onClick={onOpenSaves} data-testid="save-limit-open-saves">

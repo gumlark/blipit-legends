@@ -94,6 +94,8 @@ vi.mock("@feat/saves/storage/saveStore", () => ({
   },
 }));
 
+vi.mock("@feat/saves/utils/teamIds", () => ({ readTeamIds: async () => new Set() }));
+
 vi.mock("@feat/saves/hooks/useSaveStore", () => ({
   useSaveStore: vi.fn(() => ({
     saves: [],

@@ -49,9 +49,11 @@ import { isLeagueCopy, leagueCopyId, leagueGameIdOfSave } from "@feat/leagues/ut
 import { reportSaveFailed } from "@feat/saves/analytics/saveReports";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
+import { useTeamIds } from "@feat/saves/hooks/useTeamIds";
 import { forgetLeftGame, readLeftGame, type ResumableGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { SaveIsGone } from "@feat/saves/utils/savesMoved";
+import { readTeamIds } from "@feat/saves/utils/teamIds";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { unsavedText, unsavedTitle } from "@feat/space/unsavedText";
 import { useUnsaved } from "@feat/space/useUnsaved";
@@ -255,6 +257,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Used directly in restore callbacks and effects; no ref needed since
   // resolveRestoreLabels returns existing labels unchanged for new saves.
   const { teams: customTeams, loading: customTeamsLoading } = useCustomTeams();
+  const teamIds = useTeamIds();
 
   const [gameKey, setGameKey] = React.useState(0);
   const [gameActive, setGameActive] = React.useState(false);
@@ -373,7 +376,10 @@ const GameInner: React.FunctionComponent<Props> = ({
     const findGame = async (): Promise<ResumableGame | "saved" | null> => {
       if (seasonGameLeft === null) {
         const all = await SaveStore.listSaves();
-        return all.some((save) => canResume(save) || save.id === leftGame?.id) ? "saved" : null;
+        const teamIds = await readTeamIds();
+        return all.some((save) => canResume(save, teamIds) || save.id === leftGame?.id)
+          ? "saved"
+          : null;
       }
       const open = progress !== null && (await isSeasonGameOpen(progress.setup.seasonGameId));
       return open ? withId(progress) : null;
@@ -400,12 +406,12 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, [seasonGameLeft, leftGame, routedGame]);
 
   React.useEffect(() => {
-    if (restoredRef.current || seasonGameLeft !== null) return;
-    const matched = findMatchedSave(saves, leftGame);
+    if (restoredRef.current || seasonGameLeft !== null || teamIds === undefined) return;
+    const matched = findMatchedSave(saves, leftGame, teamIds);
     if (!matched) return;
     restoredRef.current = true;
     setRxAutoSave(matched);
-  }, [saves, seasonGameLeft, leftGame]);
+  }, [saves, teamIds, seasonGameLeft, leftGame]);
 
   const isMountedRef = React.useRef(false);
   React.useEffect(() => {

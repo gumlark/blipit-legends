@@ -71,10 +71,12 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-/** The engine needs nine batters and somebody to pitch. */
-const canPlay = ({ roster }: TeamWithRoster): boolean =>
-  new Set([...roster.lineup, ...(roster.bench ?? [])].map(({ id }) => id)).size >= 9 &&
-  roster.pitchers.length > 0;
+/** The engine needs nine batters. The starting pitcher isn't one of them from the bench. */
+const hasNineBatters = ({ roster }: TeamWithRoster, starterIdx: number): boolean => {
+  const { lineup, bench = [], pitchers } = roster;
+  const hitters = bench.filter(({ id }) => id !== pitchers[starterIdx]?.id);
+  return new Set([...lineup, ...hitters].map(({ id }) => id)).size >= 9;
+};
 
 /** When the engine can't be loaded this throws, and the game stays on the schedule. */
 const playToTheEnd = async (setup: HeadlessGameOptions["setup"]): Promise<State> => {
@@ -96,16 +98,20 @@ async function playAndRecord(
   awayTeam: SeasonTeamRecord,
   settleLater: boolean,
 ): Promise<{ homeScore: number; awayScore: number } | null> {
-  const rosters = await Promise.all([
+  const [away, home] = await Promise.all([
     loadSeasonTeamRoster(db, awayTeam),
     loadSeasonTeamRoster(db, homeTeam),
   ]);
-  const [away, home] = rosters.map((team) => team !== null && canPlay(team));
-  if (!away || !home) {
-    const forfeit = forfeitedBy(home ? "away" : "home");
-    return (await applySeasonGameResult(db, game.id, forfeit, { settleLater })) ? forfeit : null;
-  }
+  const forfeit = async (side: "home" | "away") => {
+    const result = forfeitedBy(side);
+    return (await applySeasonGameResult(db, game.id, result, { settleLater })) ? result : null;
+  };
+  if (!home?.roster.pitchers.length) return forfeit("home");
+  if (!away?.roster.pitchers.length) return forfeit("away");
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
+  const [awayStarter, homeStarter] = setup.playerOverrides.startingPitcherIdx ?? [];
+  if (!hasNineBatters(home, homeStarter ?? 0)) return forfeit("home");
+  if (!hasNineBatters(away, awayStarter ?? 0)) return forfeit("away");
 
   const finalState = await playToTheEnd({ ...setup, seed: game.derivedSeed });
   const summary = summarizeGame(finalState);

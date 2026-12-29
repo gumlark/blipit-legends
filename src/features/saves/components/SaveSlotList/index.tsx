@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { isLeagueSave } from "@feat/leagues/utils/leagueSave";
 import { isTooOldToPlay } from "@feat/saves/utils/saveAge";
+import type { TeamIds } from "@feat/saves/utils/teamIds";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
 import Icon from "@shared/components/Icon";
 
@@ -31,6 +32,7 @@ const whereItStood = ({ scoreSnapshot, inningSnapshot, stateSnapshot }: SaveReco
 
 interface Props {
   saves: SaveRecord[];
+  teamIds: TeamIds;
   /** Optional: transform a save name before display (e.g. resolve ct_* IDs). Defaults to identity. */
   resolveName?: (name: string) => string;
   onLoad: (slot: SaveRecord) => void;
@@ -41,6 +43,7 @@ interface Props {
 
 const SaveSlotList: React.FunctionComponent<Props> = ({
   saves,
+  teamIds,
   resolveName,
   onLoad,
   onDelete,
@@ -54,7 +57,7 @@ const SaveSlotList: React.FunctionComponent<Props> = ({
       <SaveList data-testid={listTestId}>
         {saves.map((s) => {
           const displayName = nameOf(s);
-          const isTooOld = isTooOldToPlay(s);
+          const isTooOld = isTooOldToPlay(s, teamIds);
           return (
             <SaveCard key={s.id} data-testid="saves-list-item">
               <SaveInfo>

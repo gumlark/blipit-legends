@@ -5,6 +5,7 @@ import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { onSavesMoved } from "@feat/saves/utils/savesMoved";
+import type { TeamIds } from "@feat/saves/utils/teamIds";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
@@ -31,15 +32,18 @@ const SavesPage: React.FunctionComponent = () => {
   const [loading, setLoading] = React.useState(true);
   const [teams, setTeams] = React.useState<TeamRecord[]>([]);
 
+  const [teamIds, setTeamIds] = React.useState<TeamIds>(null);
+
   const loadSaves = React.useCallback(() => {
     Promise.allSettled([SaveStore.listSaves(), teamsCollection().then((col) => col.find().exec())])
       .then(([saveResult, teamsResult]) => {
         setSaves(saveResult.status === "fulfilled" ? saveResult.value : []);
-        setTeams(
+        const found =
           teamsResult.status === "fulfilled"
             ? teamsResult.value.map((d) => d.toJSON() as unknown as TeamRecord)
-            : [],
-        );
+            : null;
+        setTeams(found ?? []);
+        setTeamIds(found && new Set(found.map(({ id }) => id)));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -102,6 +106,7 @@ const SavesPage: React.FunctionComponent = () => {
       ) : (
         <SaveSlotList
           saves={saves}
+          teamIds={teamIds}
           resolveName={(name) => resolveCustomIdsInString(name, teams)}
           onLoad={onLoadSave}
           onDelete={handleDelete}

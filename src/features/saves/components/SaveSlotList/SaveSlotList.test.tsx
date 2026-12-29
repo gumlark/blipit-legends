@@ -15,6 +15,7 @@ import SaveSlotList from "./index";
 
 const defaultProps = {
   saves: [makeSaveDoc()],
+  teamIds: new Set<string>(),
   onLoad: vi.fn(),
   onDelete: vi.fn(),
 };
@@ -49,6 +50,15 @@ describe("SaveSlotList", () => {
       );
       expect(screen.queryByTestId("load-save-button")).not.toBeInTheDocument();
       expect(screen.getByTestId("delete-save-button")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["its teams are still here", new Set(state.teams)],
+      ["the teams couldn't be read", null],
+    ])("can be loaded when %s", (_, teamIds) => {
+      render(<SaveSlotList {...defaultProps} saves={[old]} teamIds={teamIds} />);
+      expect(screen.getByTestId("load-save-button")).toBeInTheDocument();
+      expect(screen.queryByTestId("slot-too-old")).not.toBeInTheDocument();
     });
 
     it("still shows it when it was finished", () => {

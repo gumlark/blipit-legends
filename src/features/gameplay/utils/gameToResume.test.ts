@@ -13,6 +13,10 @@ vi.mock("@feat/leagues/storage/seasonGameProgress", () => ({
   readSeasonGameProgress: () => (season.kept ? { setup: { seasonGameId: season.last } } : null),
   isSeasonGameOpen: async () => season.open,
 }));
+const device = vi.hoisted(() => ({ teams: [] as { id: string }[] }));
+vi.mock("@storage/db", () => ({
+  teamsCollection: async () => ({ find: () => ({ exec: async () => device.teams }) }),
+}));
 vi.mock("@feat/saves/storage/saveStore", () => ({ SaveStore: { listSaves: vi.fn() } }));
 
 const saveAt = (id: string, gameOver: boolean, progressIdx = 9): SaveRecord => ({
@@ -40,6 +44,7 @@ describe("hasGameToResume", () => {
   beforeEach(() => {
     sessionStorage.clear();
     Object.assign(season, { last: null, kept: true, open: true });
+    device.teams = [];
     vi.mocked(SaveStore.listSaves).mockResolvedValue([]);
   });
 
@@ -63,6 +68,13 @@ describe("hasGameToResume", () => {
     vi.mocked(SaveStore.listSaves).mockResolvedValue([old]);
     expect(await hasGameToResume()).toBe(false);
     vi.mocked(SaveStore.listSaves).mockResolvedValue([old, saveAt("playable", false)]);
+    expect(await hasGameToResume()).toBe(true);
+  });
+
+  it("goes on with an old save that lacks its players while its teams are here", async () => {
+    const old = { ...saveAt("old", false), onEngine: undefined };
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([old]);
+    device.teams = old.stateSnapshot!.state.teams.map((id) => ({ id }));
     expect(await hasGameToResume()).toBe(true);
   });
 

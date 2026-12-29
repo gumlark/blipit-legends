@@ -204,11 +204,15 @@ describe("what a skipped game leaves behind", () => {
     expect((await buildSetup("sg_2")).playerOverrides.startingPitcherIdx).toEqual([1, 1]);
   });
 
-  it("is lost 9-0 by a team with too few hitters, with no pitcher tired", async () => {
+  it.each([
+    ["with too few hitters", false],
+    // He pitches, so he can't bat as the ninth.
+    ["whose ninth hitter is the starting pitcher", true],
+  ])("is lost 9-0 by a team %s, with no pitcher tired", async (_, pitcherOnBench) => {
     const snapshot = makeRosterSnapshot("home");
-    await db.seasonTeams
-      .findOne(HOME)
-      .patch({ rosterSnapshot: { ...snapshot, lineup: snapshot.lineup.slice(1), bench: [] } });
+    const [first, ...lineup] = snapshot.lineup;
+    const bench = pitcherOnBench ? [{ ...first, id: "home_sp1" }] : [];
+    await db.seasonTeams.findOne(HOME).patch({ rosterSnapshot: { ...snapshot, lineup, bench } });
     expect(await skip("sg_1")).toMatchObject({ status: "completed", awayScore: 9, homeScore: 0 });
     expect((await readRest("away_sp1")).starts).toBe(0);
   });
