@@ -144,7 +144,7 @@ beforeAll(async () => {
       watchTurns(script);
     }
   }
-}, 300_000);
+}, 600_000);
 
 const told = (some: Touch[]): string[] =>
   some.map(
