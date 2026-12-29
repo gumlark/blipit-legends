@@ -260,13 +260,14 @@ export class BroadcastScene {
     const scene = new Scene();
     let park: Ballpark | null = null;
     let library: CharacterLibrary | null = null;
+    let people: Promise<CharacterLibrary> | null = null;
     let created: BroadcastScene | null = null;
     try {
       const { looks: teams, timeOfDay, identity, baseUrl, rosters } = options;
       let arrived = 0;
-      let built = false;
-      const report = () => onProgress?.(arrived + (built ? LOADED.files - LOADED.people : 0));
-      const people = parts.loadCharacterLibrary
+      let built = 0;
+      const report = () => onProgress?.(arrived + built * (LOADED.files - LOADED.people));
+      people = parts.loadCharacterLibrary
         ? parts
             .loadCharacterLibrary({
               quality,
@@ -281,25 +282,24 @@ export class BroadcastScene {
             })
             // Missing character data should not cost the viewer the game.
             .catch(() => createSketchLibrary())
-        : createSketchLibrary();
+        : Promise.resolve(createSketchLibrary());
       [park, library] = await Promise.all([
-        parts
-          .createBallpark({
-            scene,
-            renderer,
-            quality,
-            timeOfDay,
-            teams,
-            identity,
-            attendance: options.attendance,
-            baseUrl,
-            drawFieldLogo,
-          })
-          .then((opened) => {
-            built = true;
+        parts.createBallpark({
+          scene,
+          renderer,
+          quality,
+          timeOfDay,
+          teams,
+          identity,
+          attendance: options.attendance,
+          baseUrl,
+          drawFieldLogo,
+          signal,
+          onProgress: (f) => {
+            built = f;
             report();
-            return opened;
-          }),
+          },
+        }),
         people,
       ]);
       goOn();
@@ -309,7 +309,15 @@ export class BroadcastScene {
       created = opened;
       await opened.actors.rehearse(async () => {
         const into = opened.finish?.exposure ?? null;
-        await warmUp(renderer, { scene, camera: opened.camera, into, signal });
+        const share = LOADED.ready - LOADED.files;
+        const onShaders = (f: number) => onProgress?.(LOADED.files + f * share);
+        await warmUp(renderer, {
+          scene,
+          camera: opened.camera,
+          into,
+          signal,
+          onProgress: onShaders,
+        });
         goOn();
         onProgress?.(LOADED.ready);
         await opened.rehearse();
@@ -321,7 +329,8 @@ export class BroadcastScene {
       if (created) created.dispose();
       else {
         park?.dispose();
-        library?.dispose();
+        // Still on their way when the park gave up first.
+        void people?.then((late) => late.dispose());
         renderer.dispose();
         renderer.forceContextLoss();
       }

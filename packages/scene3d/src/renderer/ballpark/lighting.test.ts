@@ -1,9 +1,27 @@
 import type { DirectionalLight, HemisphereLight, WebGLRenderer } from "three";
-import { Mesh, PerspectiveCamera, Scene } from "three";
-import { describe, expect, it } from "vitest";
+import { Group, Mesh, PerspectiveCamera, Scene, Texture } from "three";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createLighting } from "./lighting";
 import { ATMOSPHERES } from "./sky";
+
+/** What each picture of the park was lit by, and what the shaders were built for. */
+const log: { drawn: (Texture | null)[]; built: (Texture | null)[]; seen: boolean[] } = vi.hoisted(
+  () => ({ drawn: [], built: [], seen: [] }),
+);
+const freed = vi.hoisted(() => vi.fn());
+
+vi.mock("three", async (importOriginal) => {
+  const three = await importOriginal<typeof import("three")>();
+  class PMREMGenerator {
+    fromScene(scene: Scene) {
+      if (scene.children.length) log.drawn.push(scene.environment);
+      return { texture: new three.Texture(), dispose: () => {} };
+    }
+    dispose = freed;
+  }
+  return { ...three, PMREMGenerator };
+});
 
 const lightsAt = (time: keyof typeof ATMOSPHERES) => {
   const renderer = {
@@ -59,3 +77,53 @@ it.each(["low", "medium", "high", "ultra"] as const)(
     }
   },
 );
+
+describe("the light taken from the finished park", () => {
+  afterEach(() => {
+    log.drawn.length = log.built.length = log.seen.length = 0;
+    freed.mockClear();
+  });
+
+  const open = () => {
+    const scene = new Scene();
+    const [park, player] = [new Group(), new Group()];
+    scene.add(park, player);
+    const renderer = {
+      domElement: document.createElement("canvas"),
+      shadowMap: {},
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      compile: () => {
+        log.built.push(scene.environment);
+        log.seen.push(player.visible);
+        return new Set();
+      },
+    } as unknown as WebGLRenderer;
+    const sky = new Mesh() as Mesh;
+    sky.material = { uniforms: { disc: { value: 1 } } } as never;
+    const lighting = createLighting(scene, renderer, "high", ATMOSPHERES.day, sky);
+    return { scene, park, player, lighting };
+  };
+
+  /** Without light from around in one of them, every shader of the park was built twice. */
+  it("is drawn both times the way its shaders were built", async () => {
+    const { scene, park, player, lighting } = open();
+    await lighting.prepare(park, {});
+    expect(log.built).toEqual([expect.any(Texture)]);
+    expect(log.seen).toEqual([false]);
+    expect(player.visible).toBe(true);
+    expect(scene.environment).toBeNull();
+    lighting.settle(park);
+    expect(log.drawn).toEqual([expect.any(Texture), expect.any(Texture)]);
+    expect(log.drawn[0]).not.toBe(log.drawn[1]);
+    expect(scene.environment).toBeInstanceOf(Texture);
+  });
+
+  it("frees its tools when the viewer leaves before it is taken", async () => {
+    const { park, lighting } = open();
+    await lighting.prepare(park, {});
+    expect(freed).not.toHaveBeenCalled();
+    lighting.dispose();
+    expect(freed).toHaveBeenCalledOnce();
+  });
+});

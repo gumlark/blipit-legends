@@ -41,7 +41,7 @@ export const createBallpark: CreateBallpark = async (options) => {
     while (undo.length) undo.pop()!();
   };
   try {
-    return assemble(options, { library, photos, logos }, sharp, undo, dispose);
+    return await assemble(options, { library, photos, logos }, sharp, undo, dispose);
   } catch (error) {
     // Half a park would leak GPU memory and leave the scene lit for a stadium that is not there.
     dispose();
@@ -49,13 +49,13 @@ export const createBallpark: CreateBallpark = async (options) => {
   }
 };
 
-const assemble = (
+const assemble = async (
   options: Parameters<CreateBallpark>[0],
   { library, photos, logos }: { library: CrowdLibrary; photos: Photos; logos: Texture },
   anisotropy: number,
   undo: (() => void)[],
   dispose: () => void,
-): Ballpark => {
+): Promise<Ballpark> => {
   /** Remembers how to undo each piece as soon as it exists. */
   const own = <T extends { dispose(): void }>(part: T): T => {
     undo.push(() => part.dispose());
@@ -152,6 +152,7 @@ const assemble = (
   undo.push(() => scene.remove(root));
   crowd.update(0, OVERHEAD);
   seats.update(OVERHEAD);
+  await lighting.prepare(root, options);
   lighting.settle(root);
 
   let still = false;

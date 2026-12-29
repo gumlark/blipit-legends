@@ -4,7 +4,7 @@ import { Material, Texture } from "three";
 /** Longest stretch of work before the page gets a turn to respond. */
 const SLICE_MS = 24;
 
-const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const nextTask = (wait = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, wait));
 
 const texturesOf = (root: Object3D): Set<Texture> => {
   const found = new Set<Texture>();
@@ -19,28 +19,62 @@ const texturesOf = (root: Object3D): Set<Texture> => {
 interface WarmUpOptions {
   scene: Scene;
   camera: Camera;
-  /** What the scene is drawn into during play; null for straight to the screen. */
+  /** What the scene will be drawn into; null for straight to the screen. */
   into: WebGLRenderTarget | null;
-  signal: AbortSignal;
+  signal?: AbortSignal;
+  onProgress?: (fraction: number) => void;
 }
+
+/** Between looks at which shaders are ready. */
+const BUILDING_MS = 4;
+
+type Program = { isReady(): boolean; getUniforms(): unknown };
+
+/**
+ * Builds every shader the scene needs, all at the same time where the browser can, and in slices
+ * where it can't. Left to the first drawing, they are built in one go and the page stands still.
+ */
+export const buildShaders = async (
+  renderer: WebGLRenderer,
+  { scene, camera, into, signal, onProgress }: WarmUpOptions,
+): Promise<void> => {
+  // Shaders differ between the screen and an offscreen picture, so build the ones play will use.
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(into);
+  const materials = renderer.compile(scene, camera);
+  renderer.setRenderTarget(before);
+  // By now, since a material goes on to another program when the light changes.
+  const programs = new Set<Program>();
+  for (const material of materials) {
+    const { currentProgram } = renderer.properties.get(material) as { currentProgram?: Program };
+    if (currentProgram) programs.add(currentProgram);
+  }
+  const total = programs.size;
+  while (programs.size) {
+    await nextTask(BUILDING_MS);
+    signal?.throwIfAborted();
+    const since = performance.now();
+    for (const program of programs) {
+      if (!program.isReady()) continue;
+      // The first look at a program waits for it if the browser couldn't tell.
+      program.getUniforms();
+      programs.delete(program);
+      if (performance.now() - since > SLICE_MS) break;
+    }
+    onProgress?.(1 - programs.size / total);
+  }
+};
 
 /**
  * Builds shaders and uploads textures while the loading bar is still up, in slices, so the
  * first picture does not freeze the page.
  */
-export const warmUp = async (
-  renderer: WebGLRenderer,
-  { scene, camera, into, signal }: WarmUpOptions,
-): Promise<void> => {
-  // Shaders differ between the screen and an offscreen picture, so build the ones play will use.
-  const before = renderer.getRenderTarget();
-  renderer.setRenderTarget(into);
-  const compiled = renderer.compileAsync(scene, camera);
-  renderer.setRenderTarget(before);
-  await compiled;
+export const warmUp = async (renderer: WebGLRenderer, options: WarmUpOptions): Promise<void> => {
+  await buildShaders(renderer, options);
+  const { scene, signal } = options;
   let since = performance.now();
   for (const texture of texturesOf(scene)) {
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     if (texture.image) renderer.initTexture(texture);
     if (performance.now() - since < SLICE_MS) continue;
     await nextTask();
