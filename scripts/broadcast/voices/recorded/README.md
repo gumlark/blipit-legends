@@ -9,6 +9,7 @@ The TV announcers in `public/broadcast/booth/` are performances made ahead of ti
 | `walt-tv-big.flac`                   | Walt when something happens, from his own liveliest calls below                                                                                           | MIT (model)                    |
 | VibeVoice-1.5B, Transformers version | Performs our script in those two voices                                                                                                                   | MIT                            |
 | Parakeet, through sherpa-onnx        | Speech recognition, used only to find and check lines                                                                                                     | CC BY 4.0                      |
+| CAM++, from Chatterbox's weights     | Tells speakers apart, used only to leave out cuts that drift from the announcer's voice                                                                   | MIT, Apache-2.0                |
 
 No recording, name or catchphrase of a real announcer was used. Microsoft describes VibeVoice as meant for research and asks that listeners are told a voice is artificial; the project's owner chose to use it, and the credits page says that the announcers' voices are made by AI.
 
@@ -16,8 +17,9 @@ No recording, name or catchphrase of a real announcer was used. Microsoft descri
 
 1. `python perform.py takes.json model_dir` performs each take. Python needs `torch` and `transformers` 5.27 or later.
 2. `python cut.py takes.json clips_dir models_dir --report report.json` cuts the takes into lines and checks them. It needs `librosa`, `praat-parselmouth`, `sherpa-onnx`, `soundfile` and `ffmpeg`, and the recognizer's files in `models_dir/pk`.
-3. Perform the lines the report marks as bad again, with other seeds, until few are left.
-4. Review and import the approved recordings as described below.
+3. `python voice.py clips_dir s3gen.safetensors report.json` marks the cuts that sound least like their announcer. It needs `torch`, `safetensors` and `ffmpeg`, and the `s3gen.safetensors` file of `ResembleAI/chatterbox`. It runs on the processor, with one thread.
+4. Perform the lines the report marks as bad again, with other seeds, until few are left.
+5. Review and import the approved recordings as described below.
 
 `yarn booth:unrecorded` lists every written line that nobody has recorded, and the moments and conversations without a recording to choose from. The number is also in the summary of the broadcast tests, whenever a pull request runs them. A line with a name or a count in it passes when one such name is recorded.
 
@@ -38,6 +40,23 @@ restart. Keep the sheet and group size unchanged. Use `--sponsor-passes 3` with 
 separate directory to read the alternate spots and credits from the writer with Node 24. The
 actors record their parts separately. Check each complete exchange in Walt, Jim, Walt order.
 
+For Jim's pregame, midgame and postgame additions, plan the missing performances first.
+These commands only write sheets. They do not load a voice model or import audio.
+
+```sh
+python "$rec/plan.py" "$scratch/jim" --seed 3629700 --jim-analysis
+python "$rec/plan.py" "$scratch/catalog" --seed 3629200 --remaining-takes
+```
+
+When none are installed, the Jim analysis sheet has three passes of four scenes. Scene one
+pairs the mitt, pitching change and one-run final comments for a short trial. Completed
+performances drop out of subsequent plans. Keep the batch size at one so each scene
+uses its own seed. Listen before proceeding. For an interrupted render reuse the same sheet.
+After a partial import, reconcile pending cuts and choose a fresh directory and seeds. The
+catalog includes all installed lines, so finish Jim first and regenerate the catalog before
+rendering, or remove any overlapping work. Never run overlapping sheets blindly. Only the
+game's own fictional voices should be used. Run speech recognition separately from rendering.
+
 The catalog sheet starts from normalized words. Review punctuation, names, pitch, pace, endings
 and calls with a deadline against the original. Listen to ambiguous transcripts. Leave out any
 missed or uncertain line. A good cut alone does not select it. Make a JSON review list, one array
@@ -47,6 +66,7 @@ for a new occasional line such as a sponsor read or an exchange heard once. Use 
 a new starter line. The first stem of a new line becomes the original.
 
 ```sh
+python "$rec/voice.py" "$scratch/clips" "$weights" "$scratch/report.json"
 python "$rec/import_reviewed.py" "$scratch/review.json" "$scratch/clips" "$scratch/report.json"
 ```
 
@@ -55,6 +75,70 @@ The importer checks the allowlist against the reports, excludes guards, verifies
 preserves originals and enforces the download limits. Run `python "$rec/test_recorded.py"` and the
 broadcast package's recorded booth tests. The older `publish.py` rebuilds the entire folder and
 must stay out of an additive pass.
+
+## Single-scene recording on Windows
+
+Start with Jim and review Radio first. Keep the original Walt recordings. Use the existing local
+Transformers version of VibeVoice 1.5B (three BF16 safetensors shards, 1,204 tensors), its processor,
+PyTorch with CUDA, safetensors with `pread` support, the cutting tools above and an NVIDIA GPU.
+The reference run used Transformers 5.27.1 and an RTX 3060 with 12 GiB. Do not run recognition,
+other models or a browser test at the same time. This is an offline production tool.
+
+From the repository root in PowerShell, point `$model` at the local checkpoint, `$models` at
+the directory containing `pk` and `$scratch` at a fresh absolute folder outside the repository
+on the scratch drive. Use the existing recording environment. The first two commands below
+test the tools without loading a model.
+
+```powershell
+$rec = "scripts/broadcast/voices/recorded"
+python -B "$rec/test_recorded.py"
+python -B "$rec/test_compact.py"
+python -B "$rec/plan.py" "$scratch" --seed 3629400 --jim-only
+$sheet = "$scratch/takes.json"
+$scenes = Get-Content -Raw -LiteralPath $sheet | ConvertFrom-Json
+$number = 2
+$scenes[$number - 1] | ConvertTo-Json -Depth 6
+```
+
+Check the words and pending private reviews before recording. The example selects scene **2**
+on the original 3629400 sheet, five pregame comments starting with the lineup joke.
+Seeds 3629080 and 3629081 were already tried in the earlier walkthrough. Treat 3629400 as
+the start of an existing production queue. Check the latest PR pickup note and local reports
+before resuming. Use a new seed range for retakes. Scene numbers can change after imports.
+Jim-only mode fills new lines first, then other Jim lines. It excludes Walt and counts each installed
+new line once even though it also appears in the manifest. Do not combine it with a separate
+catalog run. Only installed approvals count, so reconcile pending cuts before regenerating.
+
+```powershell
+python -B "$rec/render_one.py" "$sheet" "$model" --scene $number
+if ($LASTEXITCODE -ne 0) { throw "Inspect the scene log before continuing" }
+$one = [IO.Path]::ChangeExtension($scenes[$number - 1].out, ".json")
+$env:EAR_THREADS = "1"
+$env:OMP_NUM_THREADS = "1"
+$env:MKL_NUM_THREADS = "1"
+$env:TEMP = $env:TMP = $scratch
+$env:NUMBA_CACHE_DIR = "$scratch/numba"
+python -B "$rec/cut.py" "$one" "$scratch/clips" "$models" --report "$scratch/report.json"
+```
+
+`render_one.py` reserves the shared Windows worker for one scene, sets offline cache paths in
+the child and captures both output streams beside the WAV. It refuses to overwrite a previous
+scene. On interruption, preserve the log and use a fresh directory after investigating the
+cause. Never loop on a memory stop. The CUDA worker in `compact.py` reads one tensor at a
+time and shares the final FP32 embedding with the output head. Only language blocks use BF16.
+The reference encoder runs once. Its GPU allocation is released before the language model loads, while the
+acoustic decoder and semantic encoder stay on the GPU. Each scene needs a fresh worker.
+
+The monitor logs MiB. Launch requires 9,000 free RAM, 11,700 free Windows commit and 9,770 free
+GPU memory. Torch can reserve at most 9,290 MiB and leaves a margin for the driver. The parent
+stops the child below 2,650 RAM or commit, below 770 GPU, or after two seconds below 3,150 RAM
+or 2,900 commit. Additional checks run before weight allocation and at each logged stage.
+The run is limited to eight minutes and a small diagnostic log. Sampling cannot guarantee a
+peak limit. Keep other heavy work paused and inspect the log before continuing.
+
+Listen to each cut alone and in context. Confirm the exact wording and speaker, trailing
+consonants, pace and fit before using the additive importer above. Keep guards and uncertain
+readings out. Commit each approved MP3 with its matching manifest entry in one checkpoint.
 
 ## What works
 

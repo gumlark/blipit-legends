@@ -81,7 +81,7 @@ def add_reviewed(pack, source, report, reviewed, *, apply=False):
     starter = metadata + sum(sizes[s] for s in originals.difference(manifest["names"]))
     full = metadata + sum(sizes[s] for s in originals)
     extra = sum(sizes[s] for s in extras)
-    if starter >= 5_000_000 or full >= 18_000_000 or extra >= 36_000_000:
+    if starter >= 5_000_000 or full >= 38_000_000 or extra >= 36_000_000:
         raise ValueError(f"Download budget exceeded: {starter}, {full}, {extra}")
 
     if apply:
