@@ -10,7 +10,7 @@ export const WHATS_NEW = "/help/whats-new/";
 const DECISION_HEADINGS: Record<DecisionType["kind"], string> = {
   steal: "steal-attempt",
   bunt: "sacrifice-bunt",
-  count30: "count-is-3-0-take-or-swing",
+  count30: "three-balls-no-strikes-3-0",
   count02: "two-strikes-0-2",
   pinch_hitter: "pinch-hitter",
   ibb: "issue-an-intentional-walk",

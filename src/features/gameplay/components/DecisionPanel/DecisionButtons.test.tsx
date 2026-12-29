@@ -115,7 +115,7 @@ describe("DecisionButtons", () => {
   describe("count30", () => {
     const decision: DecisionType = { kind: "count30" };
 
-    it("renders Take and Swing away buttons", () => {
+    it("renders Take and Green light, each with its meaning", () => {
       render(
         <DecisionButtons
           pendingDecision={decision}
@@ -124,9 +124,11 @@ describe("DecisionButtons", () => {
           onDispatch={noop}
         />,
       );
-      expect(screen.getByText(/count is 3-0/i)).toBeTruthy();
-      expect(screen.getByRole("button", { name: /take/i })).toBeTruthy();
-      expect(screen.getByRole("button", { name: /swing away/i })).toBeTruthy();
+      expect(screen.getByText(/three balls, no strikes/i)).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^take the pitch.*won't swing/i })).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: /^green light.*only if he likes the pitch/i }),
+      ).toBeTruthy();
       expect(screen.getByRole("button", { name: /skip/i })).toBeTruthy();
     });
 
@@ -140,14 +142,14 @@ describe("DecisionButtons", () => {
           onDispatch={onDispatch}
         />,
       );
-      await userEvent.click(screen.getByRole("button", { name: /take/i }));
+      await userEvent.click(screen.getByRole("button", { name: /^take the pitch.*won't swing/i }));
       expect(onDispatch).toHaveBeenCalledWith({
         type: "set_one_pitch_modifier",
         payload: "take",
       });
     });
 
-    it("calls onDispatch with swing modifier on Swing away click", async () => {
+    it("calls onDispatch with swing modifier on Green light click", async () => {
       const onDispatch = vi.fn();
       render(
         <DecisionButtons
@@ -157,7 +159,9 @@ describe("DecisionButtons", () => {
           onDispatch={onDispatch}
         />,
       );
-      await userEvent.click(screen.getByRole("button", { name: /swing away/i }));
+      await userEvent.click(
+        screen.getByRole("button", { name: /^green light.*only if he likes the pitch/i }),
+      );
       expect(onDispatch).toHaveBeenCalledWith({
         type: "set_one_pitch_modifier",
         payload: "swing",
@@ -181,7 +185,7 @@ describe("DecisionButtons", () => {
         />,
       );
       expect(screen.getByText(/two strikes .*0-2.*shorter swing for better contact/i)).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Short swing" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^short swing.*easier to hit/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /normal swing/i })).toBeTruthy();
     });
 
@@ -195,7 +199,7 @@ describe("DecisionButtons", () => {
           onDispatch={onDispatch}
         />,
       );
-      await userEvent.click(screen.getByRole("button", { name: "Short swing" }));
+      await userEvent.click(screen.getByRole("button", { name: /^short swing.*easier to hit/i }));
       expect(onDispatch).toHaveBeenCalledWith({
         type: "set_one_pitch_modifier",
         payload: "protect",

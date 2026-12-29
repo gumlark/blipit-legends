@@ -47,7 +47,7 @@ The original must survive every path unless the player deliberately verifies the
 
 Review each against current master before reusing code. Reproduce the reported issue before treating it as a release dependency.
 
-- [#528](https://github.com/gumlark/blipit-legends/pull/528) covers booth calls and league controls. Check hit batters and outs at home with sound and captions. Confirm the intended meaning of “Swing away” at 3–0 before changing the hitter’s choice.
+- [#528](https://github.com/gumlark/blipit-legends/pull/528) covers booth calls and league controls. Check hit batters and outs at home with sound and captions. The hitter’s choice at 3–0 is settled: “Green light” lets him swing if he likes the pitch.
 - [#490](https://github.com/gumlark/blipit-legends/pull/490) and [#516](https://github.com/gumlark/blipit-legends/pull/516) cover dugout transitions and catcher signs. Review them against the current player rig and the recorded pitch clock.
 - [#545](https://github.com/gumlark/blipit-legends/pull/545) covers a potential local database change. Keep it independent of the address handoff. Require a separate recovery and rollback rehearsal.
 

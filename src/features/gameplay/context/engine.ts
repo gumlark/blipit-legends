@@ -40,9 +40,18 @@ export interface PitchNote {
   seen: PlateSpot;
   crossed: PlateSpot;
   /** Null for a pitch that was let go. `lateMs` is negative for an early swing. */
-  swing: { bunt: true } | { bunt: false; lateMs: number; aim: PlateSpot } | null;
+  swing:
+    | { bunt: true }
+    | {
+        bunt: false;
+        lateMs: number;
+        aim: PlateSpot;
+        /** He tried to hold up: whether he did, as it was ruled. */
+        checked?: "held" | "went";
+      }
+    | null;
   /** The umpire's call, or what the swing came to. */
-  result: "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay" | "hitBatter";
+  result: "ball" | "calledStrike" | "swingingStrike" | "foulTip" | "foul" | "inPlay" | "hitBatter";
   /** How a ball that was put in play left the bat. */
   offTheBat: { milesPerHour: number; degreesUp: number } | null;
 }
@@ -73,8 +82,11 @@ export interface GameKeeper {
   readonly id: string;
   /** Call it with every new state of the game. */
   keep: (game: NewGame, labels: GameLabels) => void;
-  /** Stores the latest state right away. Never rejects. False when that failed. */
-  flush: () => Promise<boolean>;
+  /**
+   * Stores the latest state right away. Never rejects. False when that failed, or when it took
+   * longer than `maxWait` milliseconds. Without it, the game waits a few seconds and only once.
+   */
+  flush: (maxWait?: number) => Promise<boolean>;
   /** Whether the game was deleted while it was played, as far as writing to it has shown. */
   isGone: () => boolean;
   /** Whether the game is in the database now. */

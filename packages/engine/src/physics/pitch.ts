@@ -14,6 +14,7 @@ import { measured } from "./impact";
 import { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 import { earlyPitch } from "./pitchRead";
 import { gripSpeed } from "./pitchStyle";
+import { outsideBy } from "./umpire";
 
 /** Metres a second out of an average hand: 94.6, 93.5, 89.5, 85.5, 80.3, 86 and 86.8 mph. */
 const TYPICAL_SPEED: Record<PitchKind, number> = {
@@ -118,6 +119,12 @@ export const throwPitch = (
 /** Older saved pitches carry only the historical clock. */
 export const readTime = (flight: PitchFlight) => flight.readTime ?? flight.arrives;
 
+/** Share of what a batter got wrong at first that he has seen by then. As `tracking` leaves it. */
+const LATE = 0.42;
+/** Where the ball seems to be going once it is nearly there, too late for anything but holding up. */
+export const lateLook = ({ spot, seen, tracked }: PitchFlight): PlateSpot =>
+  tracked ?? { x: seen.x + (spot.x - seen.x) * LATE, y: seen.y + (spot.y - seen.y) * LATE };
+
 /** How far the last pitch pulls a batter's timing toward its own speed. */
 const LEAN = 0.08;
 /** Seconds a batter's timing is off, for a pitch of ordinary speed. */
@@ -155,3 +162,7 @@ export const hitsBatter = (spot: PlateSpot, side: Hand): boolean =>
 /** Chance that the catcher doesn't hold on to it. */
 export const getsAway = (spot: PlateSpot, catcher: Ratings): number =>
   (spot.y < -1.7 ? 0.12 : 0.0025) * (1 - catcher.fielding * 0.02);
+
+/** Chance that a tip stays in the catcher's glove. */
+export const holdsTip = (spot: PlateSpot, catcher: Ratings): number =>
+  (outsideBy(spot) > 0.5 ? 0.45 : 0.75) * (1 + catcher.fielding * 0.004);

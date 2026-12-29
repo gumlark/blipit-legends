@@ -25,15 +25,21 @@ export const nextSwing = (game: Game, physics?: BatPhysics): NextSwing | null =>
   return null;
 };
 
-const swingOf = (swing: NextSwing | null, arrives: number): PitchNote["swing"] => {
+const swingOf = (
+  swing: NextSwing | null,
+  arrives: number,
+  check: Play["check"],
+): PitchNote["swing"] => {
   if (!swing?.swing) return null;
   if (swing.swing === "bunt") return { bunt: true };
-  return { bunt: false, lateMs: Math.round((swing.at - arrives) * 1000), aim: swing.aim };
+  const lateMs = Math.round((swing.at - arrives) * 1000);
+  const { aim } = swing;
+  return { bunt: false, lateMs, aim, ...(check && { checked: check.went ? "went" : "held" }) };
 };
 
 /** Only a delivery produces a note. */
 export const pitchNote = (
-  { pitch, call, over }: Play,
+  { pitch, call, check, tip, over }: Play,
   before: State,
   swing: NextSwing | null,
 ): PitchNote | null => {
@@ -47,8 +53,8 @@ export const pitchNote = (
     milesPerHour: milesPerHour(flight.speed),
     seen: flight.seen,
     crossed: flight.spot,
-    swing: swingOf(swing, flight.arrives),
-    result: call ?? "inPlay",
+    swing: swingOf(swing, flight.arrives, check),
+    result: tip ? "foulTip" : (call ?? "inPlay"),
     offTheBat: launch && {
       milesPerHour: milesPerHour(launch.speed),
       degreesUp: Math.round(launch.angle),

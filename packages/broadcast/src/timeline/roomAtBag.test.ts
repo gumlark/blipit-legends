@@ -3,12 +3,10 @@ import { jointsOf } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
-import { recordedGame } from "@test/helpers/recordedGame";
+import { recordedGame, recordedPlay } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "./buildScript";
 
@@ -25,8 +23,8 @@ const body = (actor: ActorTrack, t: number) => {
 const playback = () => ({ stage: null, pacing: "realistic" as const, movement: currentMovement() });
 
 it("keeps the cover clear of a double, a late backup and runners coming back to the bags", async () => {
-  const game = startEngineGame(37, {}, await loadGameEngine());
-  // Sequence numbers in the public game, including the double on pitch 53.
+  const events = await recordedPlay("room-at-bags");
+  // Sequence numbers in that game, including the double on pitch 53.
   const checks = [
     [45, "runner_2", "P", 2],
     [48, "runner_2", "SS", 1],
@@ -35,9 +33,8 @@ it("keeps the cover clear of a double, a late backup and runners coming back to 
     [56, "batter", "2B", 1],
     [66, "batter", "1B", 0],
   ] as const;
-  for (let i = 0; i < 63; i++) game.pitch();
   for (const [seq, who, cover, base] of checks) {
-    const event = game.events().find((e) => e.seq === seq);
+    const event = events.find((e) => e.seq === seq);
     if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing pitch #" + seq);
     const { actors, duration, revealAt } = buildPlayScript(event, playback());
     const runner = actors.find((a) => a.role === who)!;
@@ -74,7 +71,7 @@ it("keeps the cover clear of a double, a late backup and runners coming back to 
 });
 
 it("lets the receiver finish the swipe before shuffling clear of the runner", async () => {
-  const event = recordedGame(66, 36, await loadGameEngine()).findLast((e) => e.kind === "pitch")!;
+  const event = (await recordedGame(66, 36)).findLast((e) => e.kind === "pitch")!;
   const { actors, revealAt, duration } = buildPlayScript(event, playback());
   const defender = actors.find((a) => a.segments.some((s) => s.motion === "field_tag"))!;
   const runner = actors.find((a) => a.role === "batter")!;

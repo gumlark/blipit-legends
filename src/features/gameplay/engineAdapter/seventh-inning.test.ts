@@ -17,9 +17,9 @@ vi.mock("@storage/db", async (importOriginal) => ({
   getDb: async () => disk.db,
 }));
 
-const labels: GameLabels = {
+const saveLabels: GameLabels = {
   name: "Seventh-inning stretch",
-  seed: "37",
+  seed: "1",
   createdAt: 10,
   setup: {
     strategy: "balanced",
@@ -49,23 +49,33 @@ const expectSamePosition = (actual: NewGame, expected: NewGame) => {
   expect(saved(actual)).toEqual(saved(expected));
 };
 
-it("resumes the bottom of the seventh before or just after the unseen first pitch", async () => {
-  // Play through the actual third out so the previous half’s last pitch is still on the chart.
-  const fixture = startEngineGame(Number(labels.seed));
-  for (let i = 0; i < 300; i++) {
-    const { inning, atBat } = fixture.view();
-    if (inning === 7 && atBat === 1) break;
-    fixture.pitch();
+/** The bottom of the seventh in the first of these games that opens it with a called strike. */
+const atTheStretch = () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    // Play through the actual third out so the previous half’s last pitch is still on the chart.
+    const fixture = startEngineGame(seed);
+    for (let i = 0; i < 300; i++) {
+      const { inning, atBat } = fixture.view();
+      if (inning === 7 && atBat === 1) break;
+      fixture.pitch();
+    }
+    const stretch = fixture.session();
+    if (stretch.view.inning !== 7 || stretch.view.atBat !== 1) continue;
+    const first = pitch(stretch);
+    if (first.game.view.atBatPitches?.at(-1)?.outcome === "called_strike")
+      return { stretch, first, labels: { ...saveLabels, seed: String(seed) } };
   }
-  const stretch = fixture.session();
+  throw Error("No bottom of the seventh opened with a called strike");
+};
+
+it("resumes the bottom of the seventh before or just after the unseen first pitch", async () => {
+  const { stretch, first, labels } = atTheStretch();
   expect(stretch.view).toMatchObject({ inning: 7, atBat: 1, outs: 0, balls: 0, strikes: 0 });
-  const first = pitch(stretch);
   expect(first.game.view).toMatchObject({
     pitchKey: stretch.view.pitchKey + 1,
     balls: 0,
     strikes: 1,
   });
-  expect(first.game.view.atBatPitches?.at(-1)?.outcome).toBe("called_strike");
 
   const db = await createTestDb(getRxStorageMemory());
   disk.db = db;

@@ -3,6 +3,8 @@ import type { MotionName } from "@blipit/scene3d/motion/types";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -39,8 +41,6 @@ interface Meeting {
 
 const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
 const GAMES = [6, 37].map((seed) => seed + OTHER_GAMES);
-/** Games in which infielders take the ball to a bag themselves; once just after the engine's out. */
-const UNASSISTED = [13, 2].map((seed) => seed + OTHER_GAMES);
 const meetings: Meeting[] = [];
 /** Degrees the first baseman who held a runner turns on his way after a hit. */
 const turns: { where: string; degrees: number }[] = [];
@@ -78,13 +78,17 @@ const showGame = async (
   seed: number,
   look: (script: PlayScript, event: PlayEvent) => void,
 ): Promise<void> => {
-  const game = startEngineGame(seed);
+  const game = startEngineGame(seed, {}, await loadGameEngine());
   const all = new Map<number, PlayEvent>();
   game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
   let stage: Stage | null = null;
   for (const event of [...all.values()].sort((a, b) => a.seq - b.seq)) {
     await takeTurn();
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
+    const script = buildPlayScript(event, {
+      stage,
+      pacing: "realistic",
+      movement: currentMovement,
+    });
     stage = stageAfter(script);
     measureSteppingOff(script);
     look(script, event);
@@ -92,7 +96,6 @@ const showGame = async (
 };
 
 beforeAll(async () => {
-  for (const seed of UNASSISTED) await showGame(seed, () => undefined);
   for (const seed of GAMES) {
     await showGame(seed, (script, event) => {
       // A pickoff is a tag from start to finish.
@@ -122,6 +125,9 @@ beforeAll(async () => {
       turns.push({ where: label(script, "1B", contact), degrees: Math.abs(degrees) });
     });
   }
+  // Infielders seldom take the ball to a bag themselves: on until there are enough of them.
+  for (let seed = 1 + OTHER_GAMES; seed < 21 + OTHER_GAMES && steppingOff.length < 5; seed++)
+    await showGame(seed, () => undefined);
 }, 300_000);
 
 it("no runner stands in the same place as a fielder", () => {

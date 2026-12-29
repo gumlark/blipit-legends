@@ -123,7 +123,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - **Who talks in Classic** — `useClassicBooth` loads the recorded announcers (`packages/broadcast/src/booth/classic`) once a game is on and the announcer's volume is up. They say all there is to say about a play in one go; `setBoothTalking` makes `isSpeechPending()` true until the last word, so the next pitch waits, 20 seconds at most. If the list of recordings can't be had, the Web Speech voice in `utils/tts.ts` calls that whole game. The two never mix.
 - **Route-aware pause** — `GamePage` unmounts when the user navigates away from `/game`, which cancels the scheduler's cleanup function. No `isRouteActive` flag needed — the component lifecycle handles it.
 - Manager Mode pausing — when `pendingDecision` is set, the scheduler returns early and restarts once the decision resolves.
-- All settings are persisted in `localStorage` (`speed`, `announcementVolume`, `alertVolume`, `managerMode`, `strategy`, `managedTeam`, `managerDecisionValues`, `gameView`) and restored on page load.
+- All settings are persisted in `localStorage` (`speed`, `announcementVolume`, `alertVolume`, `managerMode`, `strategy`, `managedTeam`, `managerDecisionValues`, `decisionSeconds`, `gameView`) and restored on page load.
 
 **Persistence split:**
 
@@ -138,7 +138,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 - `packages/engine/src/steps/decide.ts` determines when to ask the manager for a decision. Each side controls its own choices, such as a steal for the batting team or an intentional walk for the fielding team. `brains/manager.ts` handles computer decisions.
 - `src/features/gameplay/engineAdapter/prompts.ts` translates a question for the panel and maps button and notification actions back to an answer.
-- `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a 10-second countdown bar.
+- `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a countdown bar: 10 or 30 seconds, or none (`answerTime.ts`, stored as `decisionSeconds`; opening Decision Tuning stops it for the question that is waiting).
 
 ### The engine plugged in
 

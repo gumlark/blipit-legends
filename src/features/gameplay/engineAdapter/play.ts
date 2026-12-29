@@ -10,9 +10,15 @@ export interface Play {
   pitch: EventOf<"pitch"> | null;
   call: Call | null;
   deflection?: EventOf<"call">["deflection"];
+  /** The batter tried to hold up, and this is what the umpires ruled. */
+  check?: EventOf<"call">["check"];
+  /** The bat only brushed it, and the catcher held on. */
+  tip?: EventOf<"call">["tip"];
   swing: EventOf<"swing"> | null;
   /** Confirmed by the batter's swing event. A manager's sign alone is private. */
   bunt: boolean;
+  /** The manager let him swing at 3-0, if he liked the pitch. */
+  greenLight?: boolean;
   /** Base a runner left with the pitch. */
   goingFrom: 0 | 1 | null;
   misplayed: EventOf<"misplayed">[];
