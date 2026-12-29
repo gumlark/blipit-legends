@@ -875,10 +875,20 @@ development_status:
     priority: P2
     description: "Story 18.30: Approved by the owner on 2026-12-29. After 18.7"
 
-  18-31-rain-the-tarp-and-a-delay:
+  18-31-a-rain-delay-with-the-tarp:
     status: backlog
     priority: P3
-    description: "Story 18.31: Approved by the owner on 2026-12-29. After 18.30, engine first"
+    description: "Story 18.31: Approved by the owner on 2026-12-29. After 18.32, engine first"
+
+  18-32-light-rain-that-a-game-plays-through:
+    status: backlog
+    priority: P3
+    description: "Story 18.32: First of the rain stories, after 18.30. The owner has not confirmed this part yet"
+
+  18-33-the-umpires-can-call-a-rainy-game-early:
+    status: backlog
+    priority: P3
+    description: "Story 18.33: Approved by the owner on 2026-12-29. After 18.31"
 
   epic-18-retrospective:
     status: optional
@@ -1074,6 +1084,11 @@ development_status:
     status: review
     priority: P2
     description: "Story 19.44: Built at 4ce45f877, for the batch after PR 661. The crowds are reviewed, the phone header is not yet"
+
+  19-45-postponed-games-and-doubleheaders:
+    status: backlog
+    priority: P3
+    description: "Story 19.45: Approved by the owner on 2026-12-29. After 18.33"
 
   epic-19-retrospective:
     status: optional

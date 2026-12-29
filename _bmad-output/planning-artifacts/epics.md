@@ -1226,14 +1226,29 @@ Approved by the owner on 2026-12-29. Today a game keeps the weather of its first
 - **Done when:** The wind and the temperature shift slowly during a game, worked out from its seed, so the same game always has the same weather. A pitch or hit uses the weather of its own moment, and the record keeps it. The booth, the stats and the 3D picture (13.26) show the current weather. Runs and home runs per game stay within the current targets, measured over 10,000 games. Earlier saves still open and finish with their old weather.
 - **Order:** After 18.7. **Owner:** Switch to the new engine.
 
-### Story 18.31: Rain, the tarp and a delay
+### Story 18.31: A rain delay with the tarp
 
-Approved by the owner on 2026-12-29 as the last and biggest of the weather stories.
+Approved by the owner on 2026-12-29. A delay grows out of the light rain in 18.32, so that story comes first.
 
-- **Done when:** It rains in a few games, about as often as big-league games are delayed, with the source noted. Umpires stop play when it rains hard, and play goes on afterwards with the same count, outs and runners. Pitchers cool down during a long wait. A watching player never waits longer than a short scene, and can skip it. Leagues skip and simulate through rain without getting stuck. Before it is built, the owner decides whether a game may end early or be played on another day. Earlier saves still open.
-- **Picture:** Rain, umbrellas, the crew (13.24) rolling out the tarp and taking it off, wet ground (13.26). The owner added that the tarp's color can vary: each home park has its own, from the team's colors or a plain white, blue or green, and it is the same every time that team plays at home.
+- **Done when:** When the rain gets heavy or the field too wet, the umpires stop play. The game always goes on later, with the same count, outs and runners, and is finished. Delays are about as common as in the big leagues, with the source noted. The player can skip the delay, keep watching or listening, change pitchers when play goes on, or leave and come back. A long delay tires the pitcher. A watching player never waits longer than a short scene. Skipped and simulated league games have delays too and don't get stuck, and the schedule doesn't change. Earlier saves still open.
+- **Picture:** Heavy rain, umbrellas, the crew (13.24) rolling out the tarp and taking it off. The owner added that the tarp's color can vary: each home park has its own, from the team's colors or a plain white, blue or green, and it is the same every time that team plays at home.
 - **Sound:** Rain, thunder far away, and lines for the announcers. Owner: Improve sound and announcers.
-- **Order:** After 18.30, engine first, then picture and sound. **Owner:** Switch to the new engine.
+- **Order:** After 18.32, engine first, then picture and sound. **Owner:** Switch to the new engine.
+
+### Story 18.32: Light rain that a game plays through
+
+The owner asked on 2026-12-29 whether games go on in light rain, and what it does to the ball. It is planned as the first rain story; the owner hasn't confirmed that part yet.
+
+- **Done when:** Some games have light rain, and play goes on. The field gets wetter inning by inning, building on the damp field that the physics already has. A wet ball is a little harder to grip: slightly less spin and control, and a few more walks, wild pitches, drops and bad throws. It stays small, because the umpire hands out dry balls. A damp ball comes off the bat a little slower and carries less. Grounders skid on wet grass at first and slow down as it soaks. Players start and turn slower and slide farther. Each size has a public source or is marked as an estimate. Over 10,000 games, all totals stay within the current targets, and rainy games differ from dry ones only as much as planned. The same seed always gives the same rain. Earlier saves still open.
+- **Picture:** Light rain, a wet field (13.26) and a gray sky.
+- **Order:** After 18.30, before 18.31. **Owner:** Switch to the new engine.
+
+### Story 18.33: The umpires can call a rainy game early
+
+Approved by the owner on 2026-12-29.
+
+- **Done when:** If the rain doesn't stop, the umpires can make a game final once five innings are played and a team leads, or four and a half if the home team leads. Otherwise the game goes on after the delay. The umpires decide, never the player. Playoff games are always finished. The box score, standings, career stats, announcers and highlights treat the game as final and say that it was shortened.
+- **Order:** After 18.31. **Owner:** Switch to the new engine, with Improve leagues, stats and saves for the league side.
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -1545,6 +1560,13 @@ The owner asked in December for crowds that fit the point in the season, and for
 
 - **Done when:** A team's first home game draws a big crowd, an ordinary day a smaller one, and crowds grow late in the season for teams that win, never above a playoff game. On a phone, a league game shows Leagues in the header, one tap away.
 - **After it:** 13.23, so that a full park also looks full.
+
+### Story 19.45: Postponed games and doubleheaders
+
+Approved by the owner on 2026-12-29, who asked whether a rained-out game could be made up in a doubleheader. Today each team plays at most one game a day, and the next day opens only when every game of the day is final.
+
+- **Done when:** A regular-season game can be rained out before it counts. It is made up as a doubleheader the next time the two teams meet, or before the playoffs if they don't meet again. The league goes on past the unfinished game. The two games of a day have an order, and the second one knows what the first one used up: pitchers' rest is counted by day. The schedule, standings, skipping ahead and the player's own game show it clearly. The playoffs start only after every game that is made up. Playoff games are never postponed. Leagues from before this open as they were.
+- **Order:** After 18.33. **Owner:** Improve leagues, stats and saves.
 
 ## Epic 20: Extra 3D features
 
