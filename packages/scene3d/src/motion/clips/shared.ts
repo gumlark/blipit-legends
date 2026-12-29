@@ -26,7 +26,7 @@ export interface ClipContext {
   running?: boolean;
   clear?: boolean;
   turn?: number;
-  /** `pitch_set`, `pitch_windup` and `pitch_stretch`: whose delivery it is. */
+  /** Everything a pitcher does from the sign to the throw: whose delivery it is. */
   form?: PitchingForm;
   /** `field_ground` and `field_backhand`: stays square to where the ball came from instead of setting up to throw. */
   keeps?: boolean;
