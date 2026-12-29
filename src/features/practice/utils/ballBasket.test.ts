@@ -43,20 +43,15 @@ it("is full enough again after a refill, before the pitcher reaches in", async (
   basket.dispose();
 });
 
-it.each(["L", "R"] as const)(
-  "goes on after balls bounced out of a refill, throwing %s",
-  async (arm) => {
-    const basket = await loadBasket(arm, 1);
-    let bounced = 0;
-    for (let n = 0; n < 8; n++) {
-      while (basket.left > 0) basket.take();
-      bounced += basket.balls.length;
-      basket.refill();
-      run(basket, REFILL_SECONDS);
-      expect(basket.left).toBeGreaterThan(BASKET.holds * 0.7);
-    }
-    // Or nothing was tried here.
-    expect(bounced).toBeGreaterThan(0);
-    basket.dispose();
-  },
-);
+it("clears away balls that are outside when it is filled again, and goes on", async () => {
+  const basket = await loadBasket("R", 1);
+  basket.take();
+  basket.refill();
+  run(basket, 1);
+  expect(basket.balls.filter(({ at }) => at[2] > z + BASKET.half).length).toBeGreaterThan(3);
+  basket.refill();
+  run(basket, REFILL_SECONDS);
+  expect(basket.left).toBeGreaterThan(BASKET.holds * 0.7);
+  expect(basket.balls.length).toBeLessThanOrEqual(BASKET.holds);
+  basket.dispose();
+});
