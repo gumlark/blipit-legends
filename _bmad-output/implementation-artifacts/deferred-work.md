@@ -43,6 +43,8 @@ File names are relative to `packages/broadcast/src/`.
 - Two opponents can share a face, and teams of more than 20 can have twins. Not confirmed.
 - White flecks on the catcher's leg guards, a gray road uniform that is too light by day, and "Jr." and very long names on backs. Not confirmed.
 - A team imported without an abbreviation shows "BL" on its jersey in the team editor, but its initials in 3D (`scene/teamLooks.ts`), so the automatic stripes can differ too (story 21.15).
+- Long hair, after 13.38: a catcher's middle curls dip under the shirt and come out over the name; a strip of the collar shows through long hair on somebody who stands; hair bunches up under a batting helmet by the ear
+- Swinging hair costs the same for people far away. If a phone struggles, leave the shirt out for them
 
 ### Park and picture
 
@@ -69,6 +71,7 @@ File names are relative to `packages/broadcast/src/`.
 - At that same size the second answer for 3-0 and 0-2 is also out of view until you scroll.
 - The seat picker needs scrolling on phones. Not confirmed.
 - On a computer without a graphics card, the page freezes on return from a hidden tab with Picture-in-Picture open. Not confirmed.
+- Two BlipIt windows side by side on an iPad share one crash mark (`pageDeaths.ts`)
 
 ## Regular game
 
