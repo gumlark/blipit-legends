@@ -40,12 +40,13 @@ For Jim's pregame, midgame and postgame additions, plan the missing performances
 These commands only write sheets. They do not load a voice model or import audio.
 
 ```sh
-python "$rec/plan.py" "$scratch/jim" --seed 3629080 --jim-analysis
+python "$rec/plan.py" "$scratch/jim" --seed 3629700 --jim-analysis
 python "$rec/plan.py" "$scratch/catalog" --seed 3629200 --remaining-takes
 ```
 
-The initial Jim sheet has three passes of four scenes. Scene one pairs the mitt, pitching
-change and one-run final comments for a short trial. Keep the batch size at one so each scene
+When none are installed, the Jim analysis sheet has three passes of four scenes. Scene one
+pairs the mitt, pitching change and one-run final comments for a short trial. Completed
+performances drop out of subsequent plans. Keep the batch size at one so each scene
 uses its own seed. Listen before proceeding. For an interrupted render reuse the same sheet.
 After a partial import, reconcile pending cuts and choose a fresh directory and seeds. The
 catalog includes all installed lines, so finish Jim first and regenerate the catalog before
@@ -87,7 +88,7 @@ test the tools without loading a model.
 $rec = "scripts/broadcast/voices/recorded"
 python -B "$rec/test_recorded.py"
 python -B "$rec/test_compact.py"
-python -B "$rec/plan.py" "$scratch" --seed 3629080 --jim-only
+python -B "$rec/plan.py" "$scratch" --seed 3629400 --jim-only
 $sheet = "$scratch/takes.json"
 $scenes = Get-Content -Raw -LiteralPath $sheet | ConvertFrom-Json
 $number = 2
@@ -95,9 +96,11 @@ $scenes[$number - 1] | ConvertTo-Json -Depth 6
 ```
 
 Check the words and pending private reviews before recording. The example selects scene **2**
-on the initial Jim sheet, the five pregame comments starting with the lineup joke, seed 3629081.
-Use a new seed range for retakes. A regenerated sheet can change scene numbers. The Jim-only
-mode fills new lines first, then other Jim lines. It excludes Walt and counts each installed
+on the original 3629400 sheet, five pregame comments starting with the lineup joke.
+Seeds 3629080 and 3629081 were already tried in the earlier walkthrough. Treat 3629400 as
+the start of an existing production queue. Check the latest PR pickup note and local reports
+before resuming. Use a new seed range for retakes. Scene numbers can change after imports.
+Jim-only mode fills new lines first, then other Jim lines. It excludes Walt and counts each installed
 new line once even though it also appears in the manifest. Do not combine it with a separate
 catalog run. Only installed approvals count, so reconcile pending cuts before regenerating.
 
