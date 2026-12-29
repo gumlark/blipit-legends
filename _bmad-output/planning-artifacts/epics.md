@@ -2162,6 +2162,7 @@ Wishes and plans kept for later. Each needs its own requirements before work sta
 Pitch, swing, field and run yourself.
 
 - **Depends on:** 18.7
+- **Against another person:** After it works against the computer, over the connection of Epic 26.
 - **Done when:** Requirements written. The new engine already has a seat for a person.
 
 ### Story 23.2: More manager calls
@@ -2642,3 +2643,79 @@ See [the circled front view in the staging screenshot index](league-and-staging-
 - **Dependencies:** Use [the source and measurement handoff](league-and-staging-qa.md#what-gives-a-limb-its-shape) to support 25.20, 25.24, 25.33 and 25.36.
 - **Done when:** Record which geometry changes with the belly, muscle, leg shaping and joint controls. Distinguish animation bones from physics proxies and visible anatomy. Recommend a change only after matched comparisons.
 - **Tests:** Vary one influence at a time on a frozen skeleton. Compare bent and straight poses, normals, contact, contour and draw cost, then test motion without altering game outcomes.
+
+## Epic 26: Two managers, two phones
+
+The owner on 2026-12-29 asked for "nfc or Bluetooth games against another person", then said "QR codes sounds awesome" and "Take it to a proper planning swarm". Five BMAD roles planned it in two rounds. For later: only 26.1 can start once 18.7 is in, and the rest waits for its result.
+
+- **Why a QR code:** Web pages can't link two phones by NFC (Chrome on Android only, and only for tags) or by Bluetooth (not in Safari). A direct WebRTC connection works in all current browsers, and a QR code can start it.
+- **How it works:** Both phones play the game from the same setup and seed, and swap only decisions. The phone that invited keeps one numbered list of them and alone declares that time is up. Both store the list. After each pitch they compare a fingerprint of the game, and on a mismatch the second phone loads the first one's position.
+- **First version:** 26.1 to 26.7. One exhibition game between friends, no accounts, no leagues, no career stats.
+- **Room for later:** Every message names its seat (manager, pitcher or batter) and its pitch, so that playing it yourself (23.1) can use the same connection.
+
+### Story 26.1: Prove that two phones can play the same game
+
+- **Done when:** 100 whole games with physics and with decisions from both managers give the same record in Chrome, Firefox and Safari, and some of them on a real iPhone and a real Android phone. On December 22 that held for 100 games, but before the engine got its physics. `tagArm.ts` and `bodyRig.ts` in the app's `engineAdapter` use `Math.sin` and the like, which can differ between browsers. Two real phones connect over the same Wi-Fi and over the hotspot of each, with one scan and with two. The delay, a locked screen and the way back are measured and written down.
+- **If it fails:** Fix the numbers that differ. If that can't be done, one phone runs the game and the other shows it, and this epic is planned again.
+- **Depends on:** 18.7
+
+### Story 26.2: Two people's seats and one list of decisions
+
+Today the app knows one managed team. `choices.ts` in `engineAdapter` sends the settings of one phone for both teams, and substitutions for either team are accepted from anywhere.
+
+- **Done when:** Both manager's seats can belong to people. Each phone can send only its own team's settings, orders and answers. The numbered list works on a simulated line that delays, repeats, drops and swaps messages, and both games stay the same after every pitch. Only the inviting phone declares a timeout. A player who is on both teams is handled. The first message carries the finished setup, never the ID of a team that the other phone doesn't have. Games against the computer play exactly as before.
+- **Depends on:** 26.1
+
+### Story 26.3: Calls that two managers make at once
+
+With both seats held and nobody answering, 40 games had about 36 questions each, almost all for the team at bat. So these games use the fuller calls of 23.2 and the design of [#609](https://github.com/gumlark/blipit-legends/pull/609).
+
+- **Calls:** At bat: steal or hold, bunt, take, protect or normal, and a pinch hitter. In the field: intentional walk, new pitcher, new fielder. The engine needs orders for the ones that are only answers today.
+- **Done when:** Substitutions and walks show on both phones at once, and the other manager can respond. Then both choose signs at the same moment. A sign is sent sealed and opens only when both are in. There is a clock of about 12 seconds only for a new batter or a moved runner. Other pitches use the sign that was set during play, and Hold gives more time. When time runs out, take or protect stays, but a steal or a bunt never happens by itself. The other side sees only "Choosing" or "Ready". The picture, the announcers, the result card, the play-by-play and the fingerprint give nothing away. An untimed setting, a thumb on a small phone, a screen reader and a switch that hides your own signs are tested. A game can last three innings, and suggestions for late innings fit that length.
+- **Order:** Whichever comes first, this or 23.2, builds the calls for both. Not at the same time as #609.
+- **Depends on:** 26.2
+
+### Story 26.4: Throw over to first, for the team in the field
+
+Without it, the fielding manager mostly watches. In 100 three-inning games the computer changed pitchers 0.13 times a game and never walked anybody on purpose.
+
+- **Done when:** The manager in the field can call for a throw to a base with a runner on, by the major league limit of two free ones for each batter. It competes with a steal in a way that neither side can always win, measured over thousands of games. The computer uses it sensibly. Totals stay within the current targets, and earlier saves still open.
+- **Depends on:** 26.3
+
+### Story 26.5: Invite a friend with a QR code
+
+- **The owner decides first:** whether we may run a small server that only introduces the two phones.
+- **Done when:** One phone shows a QR code, a short code and a link. The friend opens it with the phone's camera and joins without an account, also without having played before. Someone who uses the installed app can type the code, because links open Safari on an iPhone. Both see the lineups and confirm. The server keeps two encrypted messages for at most ten minutes, deletes them after joining, and learns nothing about the game. A link preview doesn't use up the invitation. Different versions ask for an update before joining. If the phones can't reach each other, the page says so within 15 seconds and what to try. The privacy page covers it.
+- **Depends on:** 26.2
+
+### Story 26.6: Leave, come back and finish
+
+- **Done when:** A lost connection pauses the game on both phones, and it comes back by itself after a locked screen, a call or a reload. After 60 seconds the other person can keep waiting, let the computer manage that team, or save for later. The seat can be taken back between pitches. Nobody loses by leaving. Both phones keep the game and its box score, once each, and it stays out of career stats. Either can pause, speed changes need both, and the next pitch waits until both have shown the play. Each phone has its own view, camera and sound, and only one starts with the announcers on.
+- **Depends on:** 24.8, 26.5
+
+### Story 26.7: Two friends try it, then it is released
+
+- **Done when:** Two people play a whole game on an iPhone and an Android phone without help, in one room. What confused them is fixed and tried again. The help explains it. The question that counts: do both finish, and do they want another game?
+- **Depends on:** 26.3, 26.4, 26.6
+
+### Story 26.8: Join without internet, with two scans
+
+- **Done when:** Two phones that already have BlipIt connect without internet or a server. One shows a code, the other scans it and shows the answer, and the first scans that. It needs a small QR reader of our own, because Safari has none.
+- **Depends on:** 26.7
+
+### Story 26.9: Pitchout and the other calls
+
+- **Done when:** Pitchout, pinch runner and Green light can be called in games with a friend and against the computer. Challenges (17.4, 17.5) and the question about a checked swing (18.29) join when they are built. The balance is measured as in 26.4.
+- **Depends on:** 26.7
+
+### Story 26.10: Play a friend who is somewhere else
+
+- **The owner decides first:** the monthly cost. By older industry figures, 10 to 30% of connections over the internet need a relay server.
+- **Done when:** An invitation works between two homes and on mobile data, and a limit keeps the cost where the owner set it.
+- **Depends on:** 26.7
+
+### Story 26.11: Friend games in stats and leagues
+
+- **The owner decides first:** whether these games ever count.
+- **Done when:** Written once that is decided. League games need a rule for who may manage which team, and for cheating: a changed copy of the game could look ahead. Only a server that decides the results (23.14) prevents that.
+- **Depends on:** 26.7

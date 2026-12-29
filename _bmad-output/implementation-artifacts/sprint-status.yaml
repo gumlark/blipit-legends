@@ -1787,3 +1787,66 @@ development_status:
   25-40-test-garment-and-rig-contributions:
     status: done
     description: "Story 25.40: PR 659, on staging since 2026-12-29. No muscle or support was missing. See How the clothes stay together in packages/scene3d/README.md"
+
+  epic-26:
+    status: backlog
+    description: "Two managers, two phones. Planned on 2026-12-29"
+
+  26-1-prove-that-two-phones-can-play-the-same-game:
+    status: backlog
+    priority: P3
+    description: "LATER: first of its epic, after 18.7. Chrome, Firefox and Safari with physics, then real phones. Story 26.1"
+
+  26-2-two-people-s-seats-and-one-list-of-decisions:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.1. Story 26.2"
+
+  26-3-calls-that-two-managers-make-at-once:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.2, with the design of 23.2. Story 26.3"
+
+  26-4-throw-over-to-first-for-the-team-in-the-field:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.3. Story 26.4"
+
+  26-5-invite-a-friend-with-a-qr-code:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.2. The owner first decides about a small server. Story 26.5"
+
+  26-6-leave-come-back-and-finish:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.5 and 24.8. Story 26.6"
+
+  26-7-two-friends-try-it-then-it-is-released:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.3, 26.4 and 26.6. Ends the first version. Story 26.7"
+
+  26-8-join-without-internet-with-two-scans:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.7. Story 26.8"
+
+  26-9-pitchout-and-the-other-calls:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.7. Story 26.9"
+
+  26-10-play-a-friend-who-is-somewhere-else:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.7. The owner first decides about the cost. Story 26.10"
+
+  26-11-friend-games-in-stats-and-leagues:
+    status: backlog
+    priority: P3
+    description: "LATER: after 26.7. The owner first decides whether they count. Story 26.11"
+
+  epic-26-retrospective:
+    status: optional
+    description: "Epic 26 retrospective"

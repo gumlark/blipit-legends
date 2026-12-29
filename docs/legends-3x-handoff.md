@@ -1,6 +1,6 @@
 # Legends 3.x handoff for Claude
 
-Updated 2026-12-29, 9:15 AM Eastern (14:15 UTC). Start here. Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production 3.4.1 is live since 13:38 UTC (`c5f8d69a6`): 3.4.0 plus the fix for backups that fail, and builds that keep older 3D files. #665 brought it back to master. Staging also has #645, #649 and #650, and since 12:05 UTC the first five batches: #652, #653, #656, #658 and #659, then the sixth (#661) and Jim's new takes (#646). The owner allowed merging every reviewed batch of that night. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
+Updated 2026-12-29, 9:46 AM Eastern (14:46 UTC). Start here. Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production 3.4.1 is live since 13:38 UTC (`c5f8d69a6`): 3.4.0 plus the fix for backups that fail, and builds that keep older 3D files. #665 brought it back to master. Staging also has #645, #649 and #650, and since 12:05 UTC the first five batches: #652, #653, #656, #658 and #659, then the sixth (#661) and Jim's new takes (#646). The owner allowed merging every reviewed batch of that night. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
 
 **[BMAD review map](../_bmad-output/planning-artifacts/3x-review.md) · [Story acceptance criteria](../_bmad-output/planning-artifacts/epics.md#epic-25-a-first-game-and-a-season-players-can-trust) · [Sprint status](../_bmad-output/implementation-artifacts/sprint-status.yaml) · [Source checkpoints](../_bmad-output/planning-artifacts/league-and-staging-qa.md#source-checkpoints-and-reproduction-protocol)**
 
@@ -37,6 +37,8 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then hair that looks finer and moves (13.38), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 
+**Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). It starts with a proof on real phones (26.1), after 18.7.
+
 **Alongside:** the WebGPU trial (story 15.13). The owner chose "Three.js only, then test" on 2026-12-29: [#633](https://github.com/gumlark/blipit-legends/pull/633) goes on, on top of [#630](https://github.com/gumlark/blipit-legends/pull/630). Kiss3d ([#635](https://github.com/gumlark/blipit-legends/pull/635)) stops, and its branch stays. The review fixes come first, then the trial against today's picture on a good computer. Phones keep today's renderer. Jim's recordings still come first on the graphics card. No previews, labels or merges until the trial passes.
 
 **Set aside:** Walt's takes, balance runs (18.12, 18.13), Wasm threads (15.12), ballpark shapes (23.5), and look reports that were seen once (25.28, 25.31, 25.32, 25.38).
@@ -48,6 +50,7 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 - Closing [#609](https://github.com/gumlark/blipit-legends/pull/609), whose design story 23.2 keeps.
 - Who is the first-time player for 25.4.
 - 14.30, voices on the device only, proposed by the studio.
+- For Epic 26: a small server that introduces two phones (26.5), throwing over to first in the first version (26.4), three innings by default, and no career stats for these games.
 - Listening to Jim's finished takes. The recording thread can't hear them.
 
 Reviewed and tested work may merge to staging. Every release after 3.4.0 needs its own yes from the owner.
