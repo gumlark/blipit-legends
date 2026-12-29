@@ -40,6 +40,8 @@ export interface TeamLook {
 export interface CharacterSpec {
   /** Stable identity. Without a saved look, everything comes from this and who the teammates are. */
   id: string;
+  /** For an umpire: everybody in the same crew. They all look different. */
+  crew?: readonly string[];
   /** Only here while things are made ready; not worth fetching a face for. */
   passing?: boolean;
   kind: "player" | "umpire" | "coach";

@@ -8,7 +8,8 @@ export type GraphicKind =
   | "matchup"
   | "career"
   | "title"
-  | "lineup";
+  | "lineup"
+  | "umpire";
 
 export interface BoardPlayer {
   /** Position, or place in the batting order. */

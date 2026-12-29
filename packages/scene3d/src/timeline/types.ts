@@ -324,8 +324,14 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   acts?: readonly { from: number; script: PlayScript<Event> }[];
 }
 
-/** The matchup with its starting pitchers, or a batting order. `page` is the three hitters whose turn it is. */
-export type PregameBoard = { kind: "title" } | { kind: "lineup"; team: 0 | 1; page: number };
+/**
+ * The matchup with its starting pitchers, a batting order, or who calls balls and strikes. `page` is
+ * the three hitters whose turn it is.
+ */
+export type PregameBoard =
+  | { kind: "title" }
+  | { kind: "lineup"; team: 0 | 1; page: number }
+  | { kind: "umpire" };
 
 export interface PregameMoment {
   t: number;

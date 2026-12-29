@@ -106,7 +106,7 @@ export class ScriptDraft {
   readonly quiet: Span[] = [];
 
   constructor(
-    private readonly state: State,
+    readonly state: State,
     private readonly saved?: SavedPlayerLooks,
     private readonly movement?: MovementSource,
   ) {}
