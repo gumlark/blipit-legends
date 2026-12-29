@@ -323,4 +323,15 @@ describe("CareerStatsPage", () => {
     expect(await screen.findByTestId("summary-gp")).toHaveTextContent(`${summary.gamesPlayed}`);
     expect(screen.getByTestId("summary-wl")).toHaveTextContent(`${summary.wins}-${summary.losses}`);
   });
+
+  it("says that the teams could not be read, instead of that there are none", async () => {
+    vi.mocked(useCustomTeams).mockReturnValue({
+      teams: [],
+      loading: false,
+      failed: true,
+    } as unknown as ReturnType<typeof useCustomTeams>);
+    open("/stats");
+    expect(await screen.findByTestId("could-not-read")).toBeVisible();
+    expect(screen.queryByTestId("career-stats-no-teams")).toBeNull();
+  });
 });

@@ -57,6 +57,7 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
     loading: false,
+    failed: false,
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
     deleteTeam: vi.fn(),

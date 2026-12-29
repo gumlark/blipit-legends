@@ -235,7 +235,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   onGameOver,
 }) => {
   const { leadsTo, seasonGameId: routedGame } = useGamePlace();
-  const { dispatch, dispatchLog, teams, gameOver, gameInstanceId } = useGameContext();
+  const { dispatch, dispatchLog, teams, teamLabels, gameOver, gameInstanceId } = useGameContext();
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
@@ -888,7 +888,12 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   const details = (
     <>
-      <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
+      <TeamTabBar
+        teams={teams}
+        teamLabels={teamLabels}
+        activeTeam={activeTeam}
+        onSelect={setActiveTeam}
+      />
       <PlayerStatsPanel activeTeam={activeTeam} />
       <PlayByPlay />
       <UmpireCrew />
