@@ -30,6 +30,41 @@ async function audit(page: Page, screen: string) {
 }
 
 test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
+  test("a managed week can be declined with enlarged text on a narrow screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await resetAppState(page);
+    await createMixedManagedSeason(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+
+    const week = page.getByTestId("play-week-button");
+    await expect(week).toBeEnabled();
+    await week.press("Enter");
+    const question = page.getByRole("alertdialog", { name: "Play a week?", exact: true });
+    await expect(question).toHaveAccessibleDescription(/without you managing them/i);
+    const cancel = question.getByRole("button", { name: "Cancel", exact: true });
+    const play = question.getByRole("button", { name: "Play a week", exact: true });
+    await expect(cancel).toBeFocused();
+    await audit(page, "managed week");
+    await expect(question).toBeInViewport({ ratio: 1 });
+    for (const button of [cancel, play]) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const { width, height } = (await button.boundingBox())!;
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBeGreaterThanOrEqual(44);
+    }
+    await page.keyboard.press("Tab");
+    await expect(play).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(question).toHaveCount(0);
+    await expect(week).toBeFocused();
+    await expect(page.getByText("Day 1 / 14", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("skip-ahead-progress")).toBeHidden();
+  });
+
   for (const width of [390, 1440]) {
     test(`new player at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });

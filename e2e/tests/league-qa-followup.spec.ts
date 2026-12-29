@@ -9,6 +9,7 @@ import {
   openClassicPanel,
   resetAppState,
 } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 
 // ---------------------------------------------------------------------------
 // P0-1: watch-mode launches must not expose manager controls
@@ -207,9 +208,12 @@ test.describe("League QA — playing ahead", () => {
     async ({ page }) => {
       test.setTimeout(180_000);
       await createAutogenSeason(page);
-      page.on("dialog", (dialog) => void dialog.accept());
+      const playToFinal = async () => {
+        await page.getByTestId("play-to-end-button").click();
+        await answerQuestion(page, "Play to the final?", "Play to the final");
+      };
 
-      await page.getByTestId("play-to-end-button").click();
+      await playToFinal();
       const progress = page.getByTestId("skip-ahead-progress");
       await expect(progress).toContainText(/Played [1-9]\d* of 56 games/, { timeout: 30_000 });
       await page.getByTestId("skip-ahead-stop-button").click();
@@ -221,7 +225,7 @@ test.describe("League QA — playing ahead", () => {
 
       // What was played is still there after a reload.
       await page.reload();
-      await page.getByTestId("play-to-end-button").click();
+      await playToFinal();
       await expect(progress).toContainText(`of ${56 - played} games`, { timeout: 30_000 });
 
       // The final is left for the player, one game at a time.

@@ -109,6 +109,13 @@ export default tseslint.config(
     },
   },
 
+  // In-game questions need a labelled, keyboard-accessible window with an explicit way out.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "src/test/**"],
+    rules: { "no-alert": "error" },
+  },
+
   // Relax rules for test files
   {
     files: ["**/*.test.{ts,tsx}", "src/test/**"],
