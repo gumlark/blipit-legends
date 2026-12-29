@@ -93,83 +93,41 @@ test("historical rounded averages improve held-out balance without changing hist
   }
 });
 
-test("heavy jobs share non-replacing repository slots without serializing one PR", () => {
-  const parts = broadcastParts();
-  const browsers = [...browserJob.matchAll(/- browser: (\w+)\n\s+shardIndex: (\d+)/g)].map(
-    ([, name, index]) => ({ browser: name, shardIndex: index }),
-  );
-  const allGroups = [];
-  for (const [job, rows] of [
-    [broadcastJob, parts.map((part) => ({ part }))],
-    [browserJob, browsers],
+test("one ready PR cannot block another PR or master on a shared shard", () => {
+  for (const [source, job, prefix, size] of [
+    [workflow, broadcastJob, "ci-", 13],
+    [browserWorkflow, browserJob, "playwright-e2e-", 7],
   ]) {
-    const concurrency = job.match(/    concurrency:\n((?:      .*\n)+)/)?.[1];
-    assert.ok(concurrency, "missing job-level slots");
-    assert.match(concurrency, /^      queue: max$/m);
-    assert.doesNotMatch(concurrency, /cancel-in-progress:/);
-    const template = concurrency.match(/^      group: (.+)$/m)?.[1];
-    assert.ok(template);
-    let groups;
-    if (job === browserJob) {
-      assert.match(job, /^    needs: \[select-browser\]$/m);
-      assert.match(job, /^    if: \$\{\{ !cancelled\(\) && /m);
-      assert.match(
-        job,
-        /^    name: E2E \(\$\{\{ matrix\.browser \}\}-shard-\$\{\{ matrix\.shardIndex \}\}\)$/m,
-      );
-      assert.match(
-        job,
-        /PLAYWRIGHT_BLOB_OUTPUT_NAME: report-\$\{\{ matrix\.browser \}\}-\$\{\{ matrix\.shardIndex \}\}\.zip/,
-      );
-      assert.match(
-        template,
-        /needs\.select-browser\.result == 'success' && needs\.select-browser\.outputs\.browser == 'true'/,
-      );
-      assert.match(job, /name: Require successful browser selection[\s\S]*?run: exit 1/);
-      const sharedTemplate = template.match(
-        /format\('([^']+)', matrix\.browser, matrix\.shardIndex\)/,
-      )?.[1];
-      const noOpTemplate = template.match(
-        /format\('([^']+)', github\.run_id, matrix\.browser, matrix\.shardIndex\)/,
-      )?.[1];
-      assert.ok(sharedTemplate);
-      assert.ok(noOpTemplate);
-      const format = (pattern, ...values) =>
-        pattern.replace(/\{(\d+)\}/g, (_, index) => values[Number(index)]);
-      const sharedGroups = rows.map((row) => format(sharedTemplate, row.browser, row.shardIndex));
-      const noOpGroups = rows.map((row) =>
-        format(noOpTemplate, "run-id", row.browser, row.shardIndex),
-      );
-      assert.equal(new Set(sharedGroups).size, rows.length, "browser shards need distinct slots");
-      assert.equal(new Set(noOpGroups).size, rows.length, "no-op shards need unique slots");
-      assert.ok(noOpGroups.every((group) => group.includes("run-id")));
-      assert.deepEqual(
-        expectedPlaywrightReports.slice().sort(),
-        rows.map((row) => `report-${row.browser}-${row.shardIndex}.zip`).sort(),
-      );
-      groups = sharedGroups;
-    } else {
-      groups = rows.map((row) =>
-        template.replace(/\$\{\{ matrix\.(\w+) \}\}/g, (_, field) => {
-          assert.ok(Object.hasOwn(row, field), `unknown slot field ${field}`);
-          return row[field];
-        }),
-      );
-    }
-    // No ref, run ID, event or draft suffix: another PR, draft, push or rerun uses the same slots.
-    if (job !== browserJob) assert.ok(groups.every((group) => !group.includes("${{")));
-    assert.equal(new Set(groups).size, rows.length, "one PR must have distinct slots");
-    assert.equal(Number(job.match(/max-parallel: (\d+)/)?.[1]), rows.length);
-    allGroups.push(...groups);
+    // A run may supersede its own stale revision. Independent runs share only runner capacity.
+    assert.match(source, /^  push:\n    branches:\n      - master$/m);
+    const group = source.match(/^concurrency:\n  group: (.+)$/m)?.[1];
+    assert.ok(group?.startsWith(prefix));
+    assert.match(group, /github\.ref/);
+    assert.doesNotMatch(job, /^    concurrency:/m);
+    assert.match(job, /^      fail-fast: false$/m);
+    assert.equal(Number(job.match(/max-parallel: (\d+)/)?.[1]), size);
   }
-  assert.equal(
-    new Set(allGroups).size,
-    allGroups.length,
-    "broadcast and E2E slots must not collide",
+  assert.equal(new Set(broadcastParts()).size, 13);
+  assert.match(browserJob, /^    needs: \[select-browser\]$/m);
+  assert.match(browserJob, /^    if: \$\{\{ !cancelled\(\) && /m);
+  assert.match(
+    browserJob,
+    /^    name: E2E \(\$\{\{ matrix\.browser \}\}-shard-\$\{\{ matrix\.shardIndex \}\}\)$/m,
+  );
+  assert.match(
+    browserJob,
+    /PLAYWRIGHT_BLOB_OUTPUT_NAME: report-\$\{\{ matrix\.browser \}\}-\$\{\{ matrix\.shardIndex \}\}\.zip/,
+  );
+  assert.match(browserJob, /name: Require successful browser selection[\s\S]*?run: exit 1/);
+  const rows = [...browserJob.matchAll(/- browser: (\w+)\n\s+shardIndex: (\d+)/g)];
+  assert.equal(rows.length, 7);
+  assert.deepEqual(
+    expectedPlaywrightReports.slice().sort(),
+    rows.map(([, browser, index]) => "report-" + browser + "-" + index + ".zip").sort(),
   );
 });
 
-test("shared slot holders are bounded and merge inputs outlive the queue", () => {
+test("jobs time out and retain all merge inputs for retries", () => {
   for (const job of [broadcastJob, browserJob]) {
     assert.match(job, /^    timeout-minutes: 45$/m);
     assert.match(job, /retention-days: 30/);

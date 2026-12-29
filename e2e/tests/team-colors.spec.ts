@@ -47,7 +47,10 @@ test.describe("Team colors", () => {
     await page.reload();
     await expect.poll(() => drawingIn(logo), { timeout: 15_000 }).toBe(purpleFox);
     await row.getByTestId("custom-team-edit-button").click();
-    await page.getByTestId("team-step-look").click();
+    const look = page.getByTestId("team-step-look");
+    await look.click();
+    await expect(look).toHaveAttribute("aria-current", "page", { timeout: 15_000 });
+    await expect(page.getByRole("tabpanel", { name: "Colors" })).toBeVisible();
     const main = page.getByTestId("ct-color-main");
     await expect(main.getByRole("radio", { name: "Purple" })).toBeChecked();
     await page.getByTestId("look-tab-mascot").click();

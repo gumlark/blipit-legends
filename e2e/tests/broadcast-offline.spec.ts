@@ -88,15 +88,18 @@ const prepare = async (page: Page, view?: "broadcast", speed = "150"): Promise<v
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 };
 
-/** Imports the teams each time, because the fixture's are not listed after a reload. */
-const startGame = async (page: Page): Promise<void> => {
-  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+const playBall = async (page: Page): Promise<void> => {
   await page.getByTestId("home-new-game-button").click();
   await page.getByTestId("seed-input").fill("offline");
   await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("", {
     timeout: 20_000,
   });
   await page.getByTestId("play-ball-button").click();
+};
+
+const startGame = async (page: Page): Promise<void> => {
+  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+  await playBall(page);
 };
 
 /** A click, not a check: offline, the choice is back on Classic before a check could see it. */
@@ -153,13 +156,29 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await page.waitForTimeout(18_000);
     await waitForLogLines(page, 3);
     expect(requests.filter((path) => !sharedRadioAsset(path))).toEqual([]);
-    const stores = await page.evaluate(() => caches.keys());
-    expect(stores.filter((name) => name.includes("broadcast"))).toEqual([]);
-    const kept = await page.evaluate(async () => {
-      const stores = await Promise.all((await caches.keys()).map((name) => caches.open(name)));
-      const files = await Promise.all(stores.map((store) => store.keys()));
-      return files.flat().map(({ url }) => new URL(url).pathname);
-    });
+    // Radio shares the worker's caches with TV. Check every entry, even outside /broadcast/.
+    const stores = await page.evaluate(async () =>
+      Promise.all(
+        (await caches.keys()).map(async (name) => {
+          const store = await caches.open(name);
+          const paths = (await store.keys()).map(({ url }) => new URL(url).pathname);
+          return { name, paths };
+        }),
+      ),
+    );
+    for (const { name, paths } of stores) {
+      if (!name.includes("broadcast")) continue;
+      expect([
+        "ballgame-broadcast-booth",
+        "ballgame-broadcast-media",
+        "ballgame-broadcast-code",
+      ]).toContain(name);
+      expect(
+        paths.filter((path) => !sharedRadioAsset(path)),
+        name,
+      ).toEqual([]);
+    }
+    const kept = stores.flatMap(({ paths }) => paths);
     expect(kept).toContain("/index.html");
     expect(kept.filter((file) => FOR_3D.test(file) && !sharedRadioAsset(file))).toEqual([]);
     // The same watcher does see 3D once it is asked for.
@@ -344,8 +363,14 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     cable,
   }) => {
     await prepare(page, "broadcast");
+    // The fixture navigates twice and writes to IndexedDB between loads. Finish setup
+    // before disconnecting so the offline visit opens once with both teams in place.
+    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
     await goOffline(page, context, cable);
-    await startGame(page);
+    const home = await page.goto("/");
+    expect(home?.fromServiceWorker()).toBe(true);
+    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
+    await playBall(page);
     await expectClassicWithMessage(page);
     await goOnline(context, cable);
     await choose3D(page);

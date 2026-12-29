@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   createMixedManagedSeason,
+  dismissUnseenPitch,
   openGameDetails,
   pitchesKept,
   resetAppState,
@@ -10,17 +11,23 @@ import {
   startGameViaPlayBall,
 } from "../utils/helpers";
 
-/** Full names. Phones show short ones, which change once the teams have been read. */
-const teamNames = async (page: Page) => {
-  await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+const waitForScore = (page: Page) =>
+  expect(page.getByTestId("broadcast-scorebug")).toBeVisible({ timeout: 20_000 });
+
+// Let the game mount before polling for the names loaded from the team database.
+const openLineScore = async (page: Page) => {
+  await waitForScore(page);
+  await dismissUnseenPitch(page);
   await openGameDetails(page);
-  const rows = page.getByTestId("score-table").locator("tbody tr");
-  await expect(rows).toHaveCount(2);
-  return page
+  await expect(page.getByTestId("score-table").locator("tbody tr")).toHaveCount(2);
+};
+
+/** Full names. Phones show short ones, which change once the teams have been read. */
+const teamNames = (page: Page) =>
+  page
     .getByTestId("score-table")
     .locator("tbody tr td:first-child")
     .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("title")));
-};
 
 /**
  * A game must never open as a dead "Unknown Team" screen: every way back into /game either
@@ -33,11 +40,13 @@ test.describe("Stuck games", () => {
 
   test("a save made in the first moments of a game can be loaded", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "early1" });
+    await openLineScore(page);
     const teams = await teamNames(page);
     await page.getByTestId("back-to-home-button").click();
     await page.getByTestId("home-load-saves-button").click();
     await page.getByTestId("load-save-button").first().click();
 
+    await openLineScore(page);
     await expect.poll(() => teamNames(page)).toEqual(teams);
     await expect(page.getByTestId("no-game-new-game-button")).toHaveCount(0);
   });
@@ -80,11 +89,13 @@ test.describe("Stuck games", () => {
       };
     });
     await startGameViaPlayBall(page, { seed: "early-reload" });
+    await openLineScore(page);
     const teams = await teamNames(page);
     await page.evaluate(() => sessionStorage.setItem("savesWork", "1"));
 
     await page.reload();
 
+    await openLineScore(page);
     await expect.poll(() => teamNames(page)).toEqual(teams);
     await expect(page.getByTestId("no-game-new-game-button")).toHaveCount(0);
     // It is saved now, so another reload continues it.
@@ -94,20 +105,23 @@ test.describe("Stuck games", () => {
       })
       .toBeNull();
     await page.reload();
+    await openLineScore(page);
     await expect.poll(() => teamNames(page)).toEqual(teams);
   });
 
   test("a season game continues after the page is reloaded", async ({ page }) => {
+    await setFixturePacing(page, "fast");
     await createMixedManagedSeason(page);
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+    await openLineScore(page);
     const teams = await teamNames(page);
     expect(teams).toHaveLength(2);
     await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
 
     await page.reload();
 
+    await openLineScore(page);
     await expect.poll(() => teamNames(page)).toEqual(teams);
     // Continued, not started again: the first write after a fresh start is at pitch 0.
     expect(await pitchesKept(page)).toBeGreaterThan(0);
@@ -128,7 +142,7 @@ test.describe("Stuck games", () => {
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
 
-    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+    await waitForScore(page);
     expect(await pitchesKept(page)).toBeGreaterThan(5);
   });
 

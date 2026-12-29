@@ -1,9 +1,12 @@
+import * as React from "react";
+
 import { sendEvent } from "@shared/utils/analytics";
 import { renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
+import { openVisit } from "../analytics/visit";
 import { GraphicsLost } from "../downloadProblem";
 import { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import { teamLooks } from "../renderer/scene/teamLooks";
@@ -21,13 +24,17 @@ it("reports graphics lost while loading once, though loading fails as well", asy
   const host = document.body.appendChild(document.createElement("canvas"));
   const options = {
     canvas: { current: host },
-    settings: { quality: "low" },
+    settings: { watching: "tv", quality: "low" },
     timeOfDay: "day",
     looks: teamLooks(makeState()),
     identity: "park",
     state: () => makeState(),
   } as unknown as Parameters<typeof useBroadcastScene>[0];
-  const { result, unmount } = renderHook(() => useBroadcastScene(options));
+  const { result, unmount } = renderHook(() => {
+    // BroadcastGate opens the TV visit before the scene's effects run.
+    React.useLayoutEffect(openVisit, []);
+    return useBroadcastScene(options);
+  });
   // All of the 3D code is imported for real, which a busy machine takes a while over.
   await waitFor(() => expect(result.current.phase).toBe("failed"), { timeout: 20_000 });
   await Promise.resolve();
@@ -35,4 +42,10 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     ["broadcast_failed", { reason: "graphics_lost" }],
   ]);
   unmount();
+  host.remove();
+  expect(vi.mocked(sendEvent).mock.calls.map(([name]) => name)).toEqual([
+    "broadcast_opened",
+    "broadcast_failed",
+    "broadcast_closed",
+  ]);
 }, 300_000);
