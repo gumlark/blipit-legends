@@ -29,13 +29,20 @@ const trait = (id: PlayerId, key: string, kind?: PitchKind) =>
 export const gripSpeed = (id: PlayerId, kind: PitchKind): number =>
   1.738 * bounded(trait(id, "speed", kind), 1);
 
+const HIGHEST = 0.529;
+/** Feet by which someone lets go of the ball higher than others, whatever the pitch. */
+const heightOf = (id: PlayerId): number =>
+  bounded(0.248 * trait(id, "side") + 0.467 * trait(id, "height"), HIGHEST);
+/** A pitcher's arm slot, from -1, the lowest there is, to 1, the highest. For pictures of him. */
+export const armSlot = (id: PlayerId): number => heightOf(id) / (2 * HIGHEST);
+
 /** One arm slot and extension across a pitcher's repertoire, a different shape per grip.
  * No game seed, pitch number, team, name or handedness enters the profile. */
 export const pitchStyle = (id: PlayerId, kind: PitchKind) => {
   const side = trait(id, "side");
   const high = trait(id, "height");
-  const height = bounded(0.248 * side + 0.467 * high, 0.529);
-  const slot = height / 0.529;
+  const height = heightOf(id);
+  const slot = height / HIGHEST;
   const {
     rpm,
     run: [a, b],
