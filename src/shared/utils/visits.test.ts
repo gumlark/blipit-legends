@@ -301,6 +301,17 @@ it("keeps the published route list in sync with the game", () => {
   const { page } = visit(HOME);
   for (const [, route] of router.matchAll(/path: "([^"]+)"/g)) {
     if (["*", "help/*", "career-stats"].includes(route)) continue;
+    if (route === "game/*") {
+      // An invalid game link can contain private text. Keep it off both transports.
+      const missingPath = "/game/unavailable/secret";
+      const url = HOME + missingPath.slice(1);
+      const { page: missing, sent } = visit(url);
+      expect(missing.webAnalyticsBeforeSend!({ type: "pageview", url: HOME + route })).toBeNull();
+      expect(missing.webAnalyticsBeforeSend!({ type: "pageview", url })).toBeNull();
+      missing.blipitReport!("$pageview", {}, missingPath);
+      expect(sent()).toEqual([]);
+      continue;
+    }
     const url = HOME + route.replace(/:\w+/g, "secret");
     expect(page.webAnalyticsBeforeSend!({ type: "pageview", url })).toEqual({
       type: "pageview",
