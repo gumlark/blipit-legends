@@ -257,7 +257,12 @@ test.describe("A player's screen", () => {
     const styles = player.getByRole("radiogroup", { name: "Hair", exact: true });
 
     await page.getByTestId("player-tab-hair").click();
-    await expect(beards.getByLabel("Own")).toBeChecked();
+    // Players who are made up have a cut and a beard, or a shave, of their own.
+    for (const choices of [styles, beards]) {
+      await expect(choices.locator("input:checked")).toHaveCount(1);
+      await expect(choices.getByLabel("Own")).not.toBeChecked();
+    }
+    await styles.getByLabel("Own").check();
     await expect(player.getByLabel("Length")).toHaveCount(0);
     await styles.getByLabel("Dreadlocks").check();
     await player.getByLabel("Length").fill("0.8");
