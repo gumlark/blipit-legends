@@ -15,6 +15,14 @@ document. Inspect its iframe's `data-frame` for the sequence, clock, projection,
 crowd counts, draw calls, adapter and real buffer size. It is part of the game, with no
 standalone URL. Radio and ordinary builds do not request the bindings.
 
+The read-only live observer can deduplicate `data-frame` on `token` (surface lifetime
+and serial). The WebGPU row uses `phase="submitted"` after the Kiss3d pass and queue
+submission, before the animation-frame wait. It does not establish compositor display.
+On fallback, read the replacement TV canvas instead for `phase="draw-return"` and the
+WebGL2 adapter. Rows omit rehearsal. `atMs` uses the parent page's time origin plus
+its monotonic clock. `time` and `contactSec` are script seconds. No bat contact gives
+a null `contactSec`. No history or pixel copy is kept by these observations.
+
 This is an unverified source checkpoint. The custom Kiss3d Renderer3d pass consumes the
 live posed scene, lights, skin matrices, morph offsets, geometry and camera, including
 during replay. Warm-up, fallback, park preprocessing and auxiliary offscreen views

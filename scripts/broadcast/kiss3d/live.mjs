@@ -1,3 +1,5 @@
+import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { evidenceFor, frameClock } from "./evidence.mjs";
 import { identity } from "./contract.mjs";
 import { latestOnly } from "./flight.mjs";
 import { stream } from "./stream.mjs";
@@ -33,8 +35,7 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
     if (!signal.aborted) recover(error);
   }
   let ready, present, paint;
-  let stats = { calls: 0, triangles: 0 },
-    serial = 0;
+  let stats = { calls: 0, triangles: 0 };
   function open() {
     const width = host.width,
       height = host.height;
@@ -45,7 +46,7 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
           if (stopped) return;
           const win = frame.contentWindow;
           win.kissFailure = fail;
-          win.kissPresented = () => present?.();
+          win.kissSubmitted = () => present?.();
           win.addEventListener("error", fail);
           win.addEventListener("unhandledrejection", fail);
           const wasm = await win.bindings;
@@ -53,7 +54,12 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
           if (stopped) return;
           const tv = await wasm.live(width, height, dpr);
           const info = identity(tv.adapter());
-          resolve({ tv, info, pack: stream(tv, renderer) });
+          resolve({
+            tv,
+            info,
+            write: evidenceFor(frame, info, "submitted"),
+            pack: stream(tv, renderer),
+          });
         } catch (error) {
           reject(error);
         }
@@ -67,7 +73,7 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
     });
   }
   async function submit({ scene, camera, clock, show }, rehearsal = false) {
-    const { tv, info, pack } = ready;
+    const { tv, write, pack } = ready;
     const canvas = frame.contentDocument.getElementById("canvas");
     const { width, height } = host;
     if (!width || !height) throw Error("Missing TV surface");
@@ -86,16 +92,7 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
     present = () => {
       if (stopped || rehearsal) return;
       stats = { calls: proof.draws, triangles: proof.triangles };
-      const evidence = {
-        ...clock,
-        ...proof,
-        width: canvas.width,
-        height: canvas.height,
-        ...info,
-        frame: ++serial,
-        presentedAt: performance.now(),
-      };
-      frame.dataset.frame = JSON.stringify(evidence);
+      write(clock, canvas, proof);
       frame.style.opacity = "1";
       paint?.(canvas);
     };
@@ -144,9 +141,7 @@ export async function attach(renderer, scene, camera, signal, report, recover) {
         scene,
         camera,
         show,
-        clock: sample
-          ? { seq: sample.script.event.seq, time: sample.time, replaying: sample.replaying }
-          : null,
+        clock: frameClock(sample, contactOf),
       });
       return true;
     },

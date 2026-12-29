@@ -7,8 +7,8 @@ use wgpu::BufferUsages as Usage;
 
 #[wasm_bindgen]
 extern "C" {
-    #[wasm_bindgen(js_namespace=globalThis,js_name=kissPresented)]
-    fn presented();
+    #[wasm_bindgen(js_namespace=globalThis,js_name=kissSubmitted)]
+    fn submitted_frame();
 }
 
 struct Geometry {
@@ -408,8 +408,8 @@ impl Live {
         if camera[72] > 0. {
             pass.cast_shadows(&ctx, &items);
         }
-        // Kiss3d 0.47 presents synchronously, then parks the future until the next
-        // animation frame. Timestamp the actual image before yielding to the browser.
+        // Kiss3d 0.47 calls Context::submit after the custom pass and before its first
+        // rAF wait. This timestamps submission only. Compositor display is unobserved.
         let submitted = pass.submitted.clone();
         submitted.set(false);
         let mut announced = false;
@@ -425,7 +425,7 @@ impl Live {
             let outcome = render.as_mut().poll(cx);
             if !announced && submitted.get() {
                 announced = true;
-                presented();
+                submitted_frame();
             }
             outcome
         })

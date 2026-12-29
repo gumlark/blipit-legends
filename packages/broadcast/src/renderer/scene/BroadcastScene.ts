@@ -32,6 +32,7 @@ import type {
 import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
+import { contactOf } from "@blipit/scene3d/timeline/contact";
 import {
   gameBallShows,
   sampleBall,
@@ -122,6 +123,7 @@ export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, NEAR, 900);
   private readonly scene = new Scene();
   private liveTV?: LiveTV;
+  private recordFallback?: (sample: SceneFrame | null) => void;
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
@@ -291,6 +293,20 @@ export class BroadcastScene {
         }
       });
       goOn();
+      if (
+        import.meta.env.DEV &&
+        import.meta.env.VITE_KISS3D_LIVE === "1" &&
+        !options.experimental
+      ) {
+        try {
+          const { fallbackEvidence } =
+            await import("../../../../../scripts/broadcast/kiss3d/evidence.mjs");
+          opened.recordFallback = fallbackEvidence(renderer, contactOf);
+        } catch {
+          // Optional observations must never prevent the WebGL2 recovery picture.
+        }
+        goOn();
+      }
       onProgress?.(1);
       return opened;
     } catch (error) {
@@ -486,6 +502,7 @@ export class BroadcastScene {
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.autoUpdate = true;
     if (show && !submitted) this.zone.draw(this.renderer, this.camera, show);
+    if (import.meta.env.DEV && !submitted) this.recordFallback?.(frame);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
