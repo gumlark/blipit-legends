@@ -1,4 +1,4 @@
-import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
@@ -188,5 +188,61 @@ describe("the talk after a play at the plate", () => {
     const said = reactions(event).filter(Boolean);
     expect(said.length).toBeGreaterThan(10);
     expect(said.filter((text) => !HIT_BY_PITCH_REACTION.includes(text))).toEqual([]);
+  });
+});
+
+describe("a strike that was no clean miss", () => {
+  const strike = (strikes: number, more: Partial<RecordedPitch>): PitchEvent => {
+    const before = { ...sample.before, balls: 1, strikes, outs: 0 };
+    const out = strikes === 2;
+    return {
+      ...sample,
+      before,
+      after: { ...before, ...(out ? { balls: 0, strikes: 0, outs: 1 } : { strikes: strikes + 1 }) },
+      result: out ? "strikeout" : null,
+      outcome: "swinging_strike",
+      swung: true,
+      contact: null,
+      runs: 0,
+      outs: out ? 1 : 0,
+      endsHalf: false,
+      endsGame: false,
+      moves: out ? [{ playerId: sample.batterId, from: "batter", to: "out" }] : [],
+      recorded: {
+        ...{ flight: { spot: { x: 0.2, y: 0 } }, call: "swingingStrike", swing: { swing: true } },
+        ...more,
+      } as PitchEvent["recorded"],
+    };
+  };
+  const missed = /miss|nothing|swings? (right )?through|swung|came up empty|chased|blows|catch up/i;
+
+  it.each([
+    {
+      what: "a tip the catcher held",
+      more: { tip: true as const },
+      says: /foul tip|tipped|got a piece/i,
+    },
+    {
+      what: "a swing he couldn't hold back",
+      more: { check: { went: true, by: "plate" as const } },
+      says: /hold up|too far|in time|a swing|to stop|check it/i,
+    },
+    {
+      what: "a swing that first base ruled on",
+      more: { check: { went: true, by: "first" as const } },
+      says: /first base says yes|fist up/i,
+    },
+  ])("doesn't call $what a miss, at any count", ({ more, says }) => {
+    // Another play number draws another line.
+    const heard = (strikes: number) =>
+      Array.from({ length: 30 }, (_, seq) => say({ ...strike(strikes, more), seq })).filter(
+        Boolean,
+      );
+    for (const strikes of [0, 1, 2]) {
+      const lines = heard(strikes);
+      expect(lines.length).toBeGreaterThan(5);
+      expect(lines.filter((line) => missed.test(line))).toEqual([]);
+      expect(lines.some((line) => says.test(line))).toBe(true);
+    }
   });
 });

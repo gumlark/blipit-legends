@@ -30,6 +30,7 @@ import * as RES from "./phrases/results";
 import type { Whereabouts } from "./pitchSpot";
 import { whereabouts } from "./pitchSpot";
 import { seriesWon, winsSeries } from "./series";
+import { askedCount, askedOut } from "./swingCheck";
 import type { Tokens } from "./tokens";
 import { countWords, flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
@@ -148,6 +149,12 @@ const buntCall = (deck: Deck, event: PitchEvent, maxSeconds: number): string | n
   );
 };
 
+/** A swing he couldn't hold back and a tip the catcher held are strikes, but no clean misses. */
+const strikeBank = ({ recorded }: PitchEvent): string[] | null => {
+  if (recorded?.tip) return PITCH.TIPPED;
+  return recorded?.check ? PITCH.WENT : null;
+};
+
 const countCall = (
   booth: Booth,
   event: PitchEvent,
@@ -161,6 +168,8 @@ const countCall = (
   const tense = after.balls === 3 || after.strikes === 2;
   if (buntAttempt(event))
     return pbp(buntCall(deck, event, booth.available), full ? "engaged" : "calm", PRIORITY.call);
+  const asked = askedCount(booth, event, tense ? "engaged" : "calm");
+  if (asked.length) return asked;
   const quiet = !radio && !tense && deck.roll("quiet") < (outcome === "ball" ? 0.45 : 0.25);
   if (quiet) return [];
   const [plain, extra] =
@@ -170,7 +179,7 @@ const countCall = (
         ? [PITCH.FOUL, PITCH.FOUL_RADIO]
         : outcome === "called_strike"
           ? [PITCH.CALLED, PITCH.CALLED_RADIO]
-          : [PITCH.WHIFF, PITCH.WHIFF_RADIO];
+          : [strikeBank(event) ?? PITCH.WHIFF, strikeBank(event) ? [] : PITCH.WHIFF_RADIO];
   const same = before.balls === after.balls && before.strikes === after.strikes;
   const bank = full && !same ? PITCH.FULL_COUNT : radio ? [...plain, ...extra] : plain;
   const text = deck.draw(
@@ -377,6 +386,8 @@ const outcomeBank = (event: PitchEvent): readonly string[] => {
   }
   if (result === "strikeout") {
     if (outcome === "called_strike") return PITCH.STRIKEOUT_LOOKING;
+    if (recorded?.tip) return PITCH.STRIKEOUT_TIPPED;
+    if (recorded?.check) return PITCH.STRIKEOUT_WENT;
     return event.swung ? PITCH.STRIKEOUT_SWINGING : PITCH.STRIKEOUT_BUNT;
   }
   if (result === "homerun" && runs === 4) return RES.GRAND_SLAM;
@@ -393,6 +404,7 @@ const drawOutcome = (
     return buntCall(deck, event, maxSeconds);
   const caughtOff = outOnFly(event);
   return (
+    askedOut(deck, event, maxSeconds) ??
     (caughtOff && deck.draw(caughtOff, tokens, { maxSeconds })) ??
     deck.draw(outcomeBank(event), tokens, { maxSeconds })
   );

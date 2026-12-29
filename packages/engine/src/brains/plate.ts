@@ -154,10 +154,10 @@ const GOES: ByCount = [
 ];
 /** How far from the middle a pitch is as likely as not to be left alone. */
 const LIMIT: ByCount = [
-  [1.13, 1.27, 1.39],
-  [1.11, 1.27, 1.41],
-  [1.09, 1.27, 1.44],
-  [0.8, 1.18, 1.44],
+  [1.15, 1.29, 1.41],
+  [1.13, 1.29, 1.43],
+  [1.11, 1.29, 1.46],
+  [0.82, 1.2, 1.46],
 ];
 const TEMPER: Record<Strategy, { goes: number; limit: number }> = {
   balanced: { goes: 1, limit: 0 },
@@ -194,4 +194,24 @@ export const batterBrain = (
   const chance = Math.min(goes, 1) / (1 + exp((far - limit) / FALLS));
   if (mood >= chance) return { swing: false };
   return { swing: true, at: timing, aim: { x: seen.x, y: seen.y } };
+};
+
+/** How far past his limit a pitch has to look before a batter thinks better of a swing. */
+const REGRET = 0.2;
+/** Not everyone sees it in time, or has the wrists to stop. */
+const STOPS = 0.66;
+
+/**
+ * Whether a batter who has started tries to hold up, now that the ball is nearly there and `late`
+ * is where it seems to be going. `mood` runs from 0 up to 1.
+ */
+export const holdsUp = (
+  sees: AskMap["swing"]["context"],
+  strategy: Strategy,
+  late: PlateSpot,
+  mood: number,
+): boolean => {
+  const far = Math.max(Math.abs(late.x), Math.abs(late.y));
+  const limit = at(LIMIT, sees) + TEMPER[strategy].limit + REGRET;
+  return mood < STOPS / (1 + exp((limit - far) / 0.08));
 };

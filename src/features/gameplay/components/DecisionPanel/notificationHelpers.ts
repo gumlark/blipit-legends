@@ -21,7 +21,7 @@ export const getNotificationBody = (d: DecisionType): string => {
     case "bunt":
       return "Sacrifice bunt opportunity";
     case "count30":
-      return "Count is 3-0. Take or swing?";
+      return "Three balls, no strikes (3-0). A green light lets him swing if he likes the pitch.";
     case "count02":
       return "Two strikes (0-2). Try a shorter swing for better contact?";
     case "ibb":
@@ -30,10 +30,12 @@ export const getNotificationBody = (d: DecisionType): string => {
       return `Intentional walk or steal from ${d.base === 0 ? "1st" : "2nd"}? (${d.successPct}% steal success)`;
     case "pinch_hitter": {
       if (d.candidates.length === 0) return "Nobody is left on the bench. Pick a batting style.";
-      const vs = d.pitcherHandedness ? ` vs ${d.pitcherHandedness}HP` : "";
+      const vs = d.pitcherHandedness
+        ? ` against a ${d.pitcherHandedness === "R" ? "right" : "left"}-hander`
+        : "";
       const edge =
         d.currentBatterMatchupDeltaPct !== undefined
-          ? ` (current edge ${d.currentBatterMatchupDeltaPct >= 0 ? "+" : ""}${d.currentBatterMatchupDeltaPct}%)`
+          ? ` (matchup now ${d.currentBatterMatchupDeltaPct >= 0 ? "+" : ""}${d.currentBatterMatchupDeltaPct}%)`
           : "";
       return `Pinch hitter opportunity${vs}${edge}`;
     }
@@ -57,7 +59,7 @@ export const getNotificationActions = (d: DecisionType): { action: string; title
     case "count30":
       return [
         { action: "take", title: "Take" },
-        { action: "swing", title: "Swing" },
+        { action: "swing", title: "Green light" },
       ];
     case "count02":
       return [

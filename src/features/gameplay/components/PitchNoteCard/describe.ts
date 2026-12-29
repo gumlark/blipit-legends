@@ -25,6 +25,7 @@ const RESULTS: Record<PitchNote["result"], string> = {
   ball: "Ball",
   calledStrike: "Called strike",
   swingingStrike: "Swing and a miss",
+  foulTip: "Foul tip, and the catcher held it",
   foul: "Foul ball",
   inPlay: "In play",
   hitBatter: "Hit the batter",
@@ -35,6 +36,8 @@ const inZone = ({ x, y }: PitchNote["seen"]): boolean => Math.abs(x) <= 1 && Mat
 const swingLine = ({ swing, crossed }: PitchNote): string => {
   if (!swing) return "Let it go.";
   if (swing.bunt) return "Tried to bunt.";
+  if (swing.checked === "held") return "Started to swing, and held up.";
+  if (swing.checked === "went") return "Started to swing, and couldn't hold up in time.";
   const { lateMs, aim } = swing;
   const when =
     lateMs === 0 ? "right on time" : `${Math.abs(lateMs)} ms ${lateMs > 0 ? "late" : "early"}`;

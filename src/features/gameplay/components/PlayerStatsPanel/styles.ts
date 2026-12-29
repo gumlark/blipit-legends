@@ -24,6 +24,8 @@ export const DetailHeadingRow = styled.div`
 `;
 
 export const DetailToggle = styled.button`
+  min-width: ${({ theme }) => theme.sizes.btnLg};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;
   border: none;
   color: ${({ theme }) => theme.colors.textDisabled};
@@ -75,25 +77,27 @@ export const StatValue = styled.div`
 // ── PlayerStatsPanel (index.tsx) styled-components ─────────────────────────
 
 export const PanelToggle = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;
   border: none;
   color: ${({ theme }) => theme.colors.textDisabled};
   font-size: ${({ theme }) => theme.fontSizes.sm};
   cursor: pointer;
-  padding: 0 ${({ theme }) => theme.spacing.xxs};
+  padding: 0 ${({ theme }) => theme.spacing.xs};
   &:hover {
     color: ${({ theme }) => theme.colors.textMuted};
   }
 `;
 
 export const ModeToggle = styled.button<{ $active?: boolean }>`
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;
   border: 1px solid
     ${({ $active, theme }) => ($active ? theme.colors.textNav : theme.colors.borderLog)};
   color: ${({ $active, theme }) => ($active ? theme.colors.textNav : theme.colors.textDisabled)};
   font-size: ${({ theme }) => theme.fontSizes.xs};
   cursor: pointer;
-  padding: 1px ${({ theme }) => theme.spacing.s6};
+  padding: 0 ${({ theme }) => theme.spacing.s6};
   border-radius: ${({ theme }) => theme.radii.s3};
   margin-left: ${({ theme }) => theme.spacing.xs};
   &:hover {

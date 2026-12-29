@@ -23,8 +23,12 @@ describe("portable progress profiles", () => {
       expect(validName(bad)).toBe(false);
     localStorage.setItem("other", "private");
     localStorage.setItem("speed", "1");
+    localStorage.setItem("decisionSeconds", "30");
     sessionStorage.setItem("teamDraft:4", "{}");
-    expect(preferences()).toEqual({ local: { speed: "1" }, tab: { "teamDraft:4": "{}" } });
+    expect(preferences()).toEqual({
+      local: { speed: "1", decisionSeconds: "30" },
+      tab: { "teamDraft:4": "{}" },
+    });
     expect(() => validatePreferences({ local: { secret: "x" }, tab: {} })).toThrow();
     expect(() => selectProfile({ name: "wrong" }, prefs)).toThrow();
     selectProfile({ name }, prefs);

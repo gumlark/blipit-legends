@@ -97,6 +97,20 @@ export const WHIFF_RADIO = [
   "{batter} swings and misses at a {pitch}. The count is {count}.",
   "{pitch}, and {batter} waves right through it. {count}.",
 ];
+/** A foul tip that the catcher held. */
+export const TIPPED = [
+  "Foul tip, and it sticks in the mitt. {count}.",
+  "Tipped it, and the catcher hangs on. {count}.",
+  "Got a piece, but the catcher's got the rest. {count}.",
+  "Foul tip, straight back and held. {count}.",
+];
+/** He tried to check his swing, and the umpires ruled that he went. */
+export const WENT = [
+  "Couldn't hold up. {count}.",
+  "Tried to stop, and went too far. {count}.",
+  "Checked it, but not in time. {count}.",
+  "That's a swing, says the umpire. {count}.",
+];
 export const FOUL = [
   "Fouled away.",
   "Foul ball. {count}.",
@@ -155,6 +169,18 @@ export const STRIKEOUT_LOOKING = [
   "{ifRecorded}Strike three called! Didn't like it, but that's strike three.",
   "{ifRecorded}Caught looking!",
   "{ifRecorded}Took it for strike three.",
+];
+export const STRIKEOUT_TIPPED = [
+  ...STRIKEOUT_BY_NAME,
+  "Foul tip, and it sticks! Strike three!",
+  "Got a piece, but not enough of one! Strike three!",
+  "Foul tip into the mitt, and {batter} is gone. {outNumber}.",
+];
+export const STRIKEOUT_WENT = [
+  ...STRIKEOUT_BY_NAME,
+  "Couldn't hold up! Strike three!",
+  "Too late to stop that one! Strike three!",
+  "{batter} tried to check it, and couldn't. {outNumber}.",
 ];
 export const STRIKEOUT_BUNT = ["Strike three, and {batter} is out of there."];
 export const WALK = [

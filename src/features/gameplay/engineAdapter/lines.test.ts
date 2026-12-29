@@ -6,6 +6,7 @@ import { startEngineGame } from "@test/helpers/engine";
 
 import { changeLine, playLines } from "./lines";
 import { contactOf, type Play } from "./play";
+import { loadGameEngine } from "./session";
 
 /** The last line of a game that is played on from this situation in the ninth. */
 const lastLine = (seed: number, change: (now: Situation) => void) => {
@@ -55,6 +56,7 @@ describe("a bunt attempt at the plate", () => {
       safe: true,
       line: "missed the bunt. Strike three, but the ball gets away! The batter is safe.",
     },
+    { strikes: 1, foul: true, line: "bunted foul. Strike 2." },
     { strikes: 2, foul: true, line: "bunted foul. Strike three! He's out!" },
     { strikes: 1, swing: true, line: "swing and a miss. Strike 2." },
   ])("$line", ({ strikes, safe, foul, swing, line }) => {
@@ -80,6 +82,152 @@ describe("a bunt attempt at the plate", () => {
       `Fastball, ${line}`,
       ...(ruling.outs.length ? ["One out."] : []),
     ]);
+  });
+});
+
+describe("a green light at 3-0", () => {
+  const told = (call: string, greenLight: boolean) =>
+    playLines(
+      {
+        ...{ pitch: { flight: { kind: "fastball" } }, call, goingFrom: null, bunt: false },
+        ...(greenLight && { greenLight }),
+        over: { batter: "A1", ruling: { batter: null, outs: [], runs: [], bases: [] }, errors: [] },
+      } as unknown as Play,
+      { ...startEngineGame().view(), balls: 3 },
+    );
+  const LET_GO = "He had the green light, but it wasn't his pitch, so he let it go.";
+
+  it("tells the manager when the batter lets one go", () => {
+    expect(told("ball", true)).toEqual(["Fastball, ball four. Take your base!", LET_GO]);
+    expect(told("calledStrike", true)).toEqual(["Fastball, called strike 1.", LET_GO]);
+  });
+
+  it("says nothing after a swing, or without the sign", () => {
+    expect(told("swingingStrike", true)).not.toContain(LET_GO);
+    expect(told("ball", false)).not.toContain(LET_GO);
+  });
+});
+
+describe("how a pitch is told", () => {
+  const said = (change: Partial<Play>, launch?: { angle: number; spray: number }, strikes = 0) =>
+    playLines(
+      {
+        ...{ pitch: { flight: { kind: "fastball" } }, goingFrom: null, bunt: false },
+        ...change,
+        over: {
+          batter: "A1",
+          launch: launch && { ...launch, speed: 30 },
+          ruling: { batter: null, outs: [], runs: [], bases: [] },
+          errors: [],
+        },
+      } as unknown as Play,
+      { ...startEngineGame().view(), strikes },
+    )[0];
+
+  it.each([
+    [{ angle: 40, spray: 170 }, "straight back"],
+    [{ angle: 10, spray: 60 }, "down the first base side"],
+    [{ angle: 10, spray: -60 }, "down the third base side"],
+    [{ angle: 35, spray: 60 }, "up toward the seats on the first base side"],
+    [{ angle: 70, spray: -80 }, "popped up out of reach"],
+    [{ angle: -60, spray: 20 }, "off the dirt at the plate"],
+  ])("says where a foul went: %j %s", (launch, where) => {
+    expect(said({ call: "foul" }, launch)).toBe(`Fastball, foul ball, ${where}. Strike 1.`);
+    expect(said({ call: "foul" }, launch, 2)).toBe(
+      `Fastball, foul ball, ${where}. The count stays.`,
+    );
+  });
+
+  it("says who ruled on a checked swing, and how", () => {
+    const by = (went: boolean, umpire: "plate" | "first") => ({ reach: 0.5, went, by: umpire });
+    const tell = (call: Play["call"], went: boolean, umpire: "plate" | "first") =>
+      said({ call, check: by(went, umpire) });
+    expect(tell("ball", false, "plate")).toBe("Fastball, he checks his swing. Ball 1.");
+    expect(tell("calledStrike", false, "plate")).toBe(
+      "Fastball, he checks his swing. Called strike 1.",
+    );
+    expect(tell("swingingStrike", true, "plate")).toBe(
+      "Fastball, he tries to hold up, but he went. Strike 1.",
+    );
+    expect(tell("ball", false, "first")).toBe(
+      "Fastball, he checks his swing, and the first base umpire says he held up. Ball 1.",
+    );
+    expect(tell("swingingStrike", true, "first")).toBe(
+      "Fastball, he checks his swing, and the first base umpire says he went. Strike 1.",
+    );
+  });
+
+  it("tells all of them in real games, and counts a tip as a miss and a held swing as let go", async () => {
+    // As the app plays them. Without its physics most fouls don't say where they went.
+    const engine = await loadGameEngine();
+    const wanted = [
+      /he checks his swing\. Ball/,
+      /he tries to hold up, but he went\. Strike/,
+      /the (first|third) base umpire says he held up\. /,
+      /the (first|third) base umpire says he went\. Strike/,
+      /foul tip, into the glove\. Strike [12]\./,
+      /foul tip, into the glove\. Strike three! He's out!/,
+      /foul ball, straight back\. /,
+      /foul ball, down the (first|third) base side\. /,
+      /foul ball, up toward the seats on the (first|third) base side\. /,
+      /foul ball, popped up out of reach\. /,
+      /foul ball, off the dirt at the plate\. /,
+    ];
+    let missing = wanted;
+    let [tips, held] = [0, 0];
+    for (let seed = 1; seed <= 40 && missing.length > 0; seed++) {
+      const game = startEngineGame(seed, {}, engine);
+      let read = 0;
+      game.playOut(() => {
+        const lines = game.log.slice(read);
+        read = game.log.length;
+        const event = game.events().at(-1);
+        if (event?.kind !== "pitch") return;
+        // Only a dropped one, which has its own line, goes without.
+        const bare = lines.some((line) => line.includes(", foul ball. "));
+        if (bare) expect(lines.length).toBeGreaterThan(1);
+        if (lines.some((line) => line.includes("foul tip"))) {
+          tips++;
+          expect(event).toMatchObject({ outcome: "swinging_strike", swung: true });
+          expect(event.recorded?.tip).toBe(true);
+        }
+        if (lines.some((line) => /(checks his swing|held up)\. Ball/.test(line))) {
+          held++;
+          expect(event).toMatchObject({ outcome: "ball", swung: false });
+          expect(event.recorded?.swing).toEqual({ swing: false });
+          expect(event.recorded?.check?.went).toBe(false);
+        }
+      });
+      missing = missing.filter((words) => !game.log.some((line) => words.test(line)));
+    }
+    expect(missing).toEqual([]);
+    expect(tips).toBeGreaterThan(0);
+    expect(held).toBeGreaterThan(0);
+  }, 90_000);
+});
+
+describe("how an error is told", () => {
+  it.each([
+    [0, " The batter is safe at first."],
+    [1, " The batter is safe at second."],
+    [null, " The batter is safe."],
+  ])("names the base the batter got to: %s", (base, safe) => {
+    const before = startEngineGame().view();
+    const id = startEngineGame().session().running.game.now.teams[1].fielders.SS;
+    const bases = [0, 1, 2].map((bag) => (bag === base ? { id: "A1" } : null));
+    const lines = playLines(
+      {
+        ...{ pitch: { flight: { kind: "fastball" } }, call: "inPlay", goingFrom: null },
+        ...{ bunt: false, steps: [], misplayed: [] },
+        over: {
+          ...{ batting: 0, batter: "A1", errors: [id], launch: { angle: -5, spray: 0, speed: 30 } },
+          ...{ landing: [0, 20], ruling: { batter: "error", outs: [], runs: [], bases } },
+        },
+      } as unknown as Play,
+      before,
+    );
+    expect(lines.join(" ")).toMatch(/Error on .+\./);
+    expect(lines.find((line) => line.startsWith("Error on"))).toContain(safe);
   });
 });
 

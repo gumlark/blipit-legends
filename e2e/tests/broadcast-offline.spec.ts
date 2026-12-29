@@ -116,11 +116,15 @@ const choose3D = async (page: Page): Promise<void> => {
 
 const openSettings = async (page: Page): Promise<Locator> => {
   // The controls may fade out again before a slow machine gets to the click.
+  const settings = page.getByTestId("broadcast-settings");
   await expect(async () => {
+    // A slow click may have opened them all the same, and another would close them.
+    if (await settings.isVisible()) return;
     await page.keyboard.press("Shift");
-    await page.getByRole("button", { name: "Broadcast settings" }).click({ timeout: 2000 });
+    const button = page.getByRole("button", { name: "Broadcast settings", exact: true });
+    await button.click({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
-  return page.getByTestId("broadcast-settings");
+  return settings;
 };
 
 /** Cuts the connection. `setOffline` is what tells the page about it, as a real browser would. */

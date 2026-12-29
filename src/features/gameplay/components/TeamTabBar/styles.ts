@@ -8,6 +8,7 @@ export const Tabs = styled.div`
 
 export const TabBtn = styled.button<{ $active: boolean }>`
   flex: 1;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
   background: ${({ $active, theme }) => ($active ? theme.colors.bgInput : "transparent")};
   border: 1px solid
     ${({ $active, theme }) => ($active ? theme.colors.textNavDim : theme.colors.borderLog)};

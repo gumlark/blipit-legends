@@ -93,10 +93,14 @@ const throughEngine = (seed: number): PlayEvent[] => {
 describe.each([
   ["snapshot fixtures", (seed: number) => playGame(seed).events, [1, 2, 3, 4, 20, 22]],
   ["recorded sessions", throughEngine, [5, 6, 8, 10]],
-] as const)("with plays from %s", (_, play, seeds) => {
+] as const)("with plays from %s", (_, play, first) => {
   const seen: Seen[] = [];
   beforeAll(async () => {
-    for (const seed of seeds) {
+    // Few throws beat a runner to his bag. Play on until there are enough of them to judge.
+    const seeds: number[] = [...first];
+    for (let seed = 30; seed < 50; seed++) seeds.push(seed);
+    for (const [game, seed] of seeds.entries()) {
+      if (game >= first.length && seen.length > 3) break;
       let stage: Stage | null = null;
       for (const event of play(seed)) {
         await takeTurn();

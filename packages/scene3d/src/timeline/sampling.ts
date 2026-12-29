@@ -25,7 +25,7 @@ import {
 } from "../motion";
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
-import { palmPoint, solePoint } from "../motion/reach";
+import { openBy, palmPoint, solePoint } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
@@ -986,7 +986,7 @@ const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
   t: number,
-): { target: Vec3; share: number; motion: MotionName }[] =>
+): { target: Vec3; share: number; motion: MotionName; opens?: number }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
@@ -994,7 +994,7 @@ const pullsOn = (
     // A quick throw can start before the glove has released a pickup.
     // Keep the motion that owns the reach until its influence fades.
     const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
-    return [{ target: reach.target, share: smooth(1 - off / ease), motion }];
+    return [{ target: reach.target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
   });
 
 /** How far the fingers close on a ball; most clips describe an empty hand. */
@@ -1252,7 +1252,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     // crossfade their stances instead of changing at a clip boundary.
     const base = pose;
     let total = 0;
-    for (const { motion, share } of pulls) {
+    for (const { motion, share, opens } of pulls) {
       if (share <= 0) continue;
       let solved: BodyPose;
       if (hand === "glove" && motion === "field_slide") {
@@ -1273,6 +1273,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
         if (motion === "field_ground") solved = squat(solved);
       } else {
         solved = applyReach(base, hand, target, weight, throws);
+        if (opens) solved = openBy(solved, opens, weight, throws);
       }
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
       total += share;

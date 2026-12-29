@@ -190,7 +190,8 @@ describe("wood bat impact", () => {
       });
       return poses;
     };
-    expect(paths(1)).toHaveLength(3);
+    // The three sections of the bat, and each again for a ball that only brushes it.
+    expect(paths(1)).toHaveLength(6);
     expect(paths(1)).toEqual(paths(-1));
   });
 });

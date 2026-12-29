@@ -288,6 +288,8 @@ export interface UpdateCustomTeamInput {
     lineup?: TeamPlayer[];
     bench?: TeamPlayer[];
     pitchers?: TeamPlayer[];
+    /** Everyone who was on the team when the caller read it. Players who joined since then stay. */
+    seenIds?: readonly string[];
   };
   metadata?: Partial<CustomTeamMetadata>;
   statsProfile?: string;

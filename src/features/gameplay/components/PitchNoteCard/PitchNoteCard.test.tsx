@@ -85,4 +85,15 @@ describe("a pitch in words", () => {
     });
     expect(describePitch({ ...hit, swing: { bunt: true } }).swung).toBe("Tried to bunt.");
   });
+
+  it("tells a checked swing and a foul tip", () => {
+    const swing = { bunt: false as const, lateMs: 0, aim: note.seen };
+    const told = (checked: "held" | "went") =>
+      describePitch({ ...note, swing: { ...swing, checked } }).swung;
+    expect(told("held")).toBe("Started to swing, and held up.");
+    expect(told("went")).toBe("Started to swing, and couldn't hold up in time.");
+    expect(describePitch({ ...note, result: "foulTip" }).end).toBe(
+      "Foul tip, and the catcher held it.",
+    );
+  });
 });

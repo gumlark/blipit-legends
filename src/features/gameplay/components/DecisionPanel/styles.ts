@@ -15,6 +15,8 @@ export const Panel = styled.div`
 `;
 
 export const CountdownRow = styled.div`
+  /* Below the button that explains the risks, which comes after the choices. */
+  order: 1;
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -100,6 +102,27 @@ export const HelpText = styled.p`
   color: ${({ theme }) => theme.colors.textLight};
   font-size: ${({ theme }) => theme.fontSizes.base};
   line-height: 1.4;
+`;
+
+/** Skip beside the time left, where the choices need the rest of the panel. */
+export const SkipRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.s10};
+  width: 100%;
+
+  > button {
+    flex-shrink: 0;
+  }
+  ${CountdownRow},
+  & + [role="group"] {
+    margin-top: 0;
+  }
+`;
+
+export const SkipColumn = styled.div`
+  flex: 1;
+  min-width: 0;
 `;
 
 export const Prompt = styled.span`

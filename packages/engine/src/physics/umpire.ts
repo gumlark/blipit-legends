@@ -1,4 +1,4 @@
-import type { PlateSpot, Umpire } from "../contract";
+import type { CheckedSwing, Hand, PlateSpot, Setup, Umpire } from "../contract";
 import { hypot } from "../math";
 import type { Dice } from "../random";
 
@@ -41,4 +41,24 @@ export const umpireSeesStrike = (
   const { missRate, zone } = umpire ?? { missRate: AVERAGE_MISSES, zone: "average" };
   const { blur, edge } = EYE[zone];
   return margin + dice.normal("umpire") * blur * missRate <= edge * missRate;
+};
+
+/** How far off an umpire's eye is on how far a bat came, for each wrong call in 1,000 pitches. */
+const BAT_BLUR = 0.001;
+/** This near to half way, the plate umpire asks the one who can see the bat from the side. */
+const TOO_CLOSE = 0.16;
+
+/** Did the batter go? Whoever rules on it can be wrong, as often as their eye is. */
+export const ruleOnCheck = (
+  reach: number,
+  side: Hand,
+  umpires: Setup["umpires"],
+  dice: Dice,
+): CheckedSwing => {
+  const looks = (umpire: Umpire | undefined, key: string): number =>
+    reach - 0.5 + dice.normal(key) * BAT_BLUR * (umpire?.missRate ?? AVERAGE_MISSES);
+  const fromPlate = looks(umpires?.plate, "checkEye");
+  if (Math.abs(fromPlate) >= TOO_CLOSE) return { reach, went: fromPlate > 0, by: "plate" };
+  const by = side === "R" ? "first" : "third";
+  return { reach, went: looks(umpires?.[by], "appealEye") > 0, by };
 };
