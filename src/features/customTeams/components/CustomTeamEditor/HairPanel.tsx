@@ -28,13 +28,17 @@ const tailWords = (length: number): string => {
   return length < 0.7 ? "Medium" : "Long";
 };
 
+/** Some have a beard drawn on their face, whatever the picture shows. */
+const isDrawn = ({ beard: { goatee, full, scruff } }: PlayerLook): boolean =>
+  Math.max(goatee, full, scruff) > 0.05;
+
 /** Hair and beard: their style, length and color. "Own" is what the picture of the face has. */
 export const HairPanel: React.FunctionComponent<Props> = ({ look, onChange }) => {
   const { hair, beard, hairLength = USUAL_LENGTH, hairColor, beardColor } = look.features ?? {};
   const set = (patch: PlayerFeatures) => onChange(withFeatures(look, patch));
   const own = ownHairColor(look.face);
   const beardLikeHair = hairColor ?? own;
-  const hasBeard = beard ? beard !== "shaved" : hasOwnBeard(look.face);
+  const hasBeard = beard ? beard !== "shaved" : hasOwnBeard(look.face) || isDrawn(look);
 
   return (
     <>
