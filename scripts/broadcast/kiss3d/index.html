@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>First base · Kiss3d</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font: 16px system-ui;
+        background: #0b201f;
+        color: #f2edd7;
+      }
+      body {
+        overflow: auto !important;
+      }
+      main {
+        max-width: 1280px;
+        margin: auto;
+        padding: 1rem;
+      }
+      header,
+      fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.65rem;
+        border: 0;
+        padding: 0;
+      }
+      h1 {
+        font-size: 1.35rem;
+        margin-right: auto;
+      }
+      select,
+      button {
+        font: inherit;
+        border: 1px solid #8aab99;
+        background: #103432;
+        color: inherit;
+        padding: 0.48rem;
+        border-radius: 0.35rem;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      button:enabled {
+        cursor: pointer;
+      }
+      label {
+        display: grid;
+        gap: 0.25rem;
+        font-size: 0.86rem;
+      }
+      fieldset {
+        align-items: end;
+      }
+      [role="status"] {
+        color: #ffcf79;
+        overflow-wrap: anywhere;
+      }
+      #stage {
+        overflow: hidden;
+        background: #061716;
+        aspect-ratio: 16/9;
+      }
+      #canvas {
+        pointer-events: none;
+        width: var(--w) !important;
+        height: var(--h) !important;
+        transform-origin: top left;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>First base · Kiss3d</h1>
+        <span>Seed 37 · Pitch 254 · Medium · 1280 × 720</span
+        ><button id="retry">Reload shot</button>
+      </header>
+      <fieldset disabled>
+        <label
+          >Reference<select id="reference">
+            <option value="3534e1cbc">Original</option>
+            <option value="7e8ce4546">Expanded</option>
+          </select></label
+        >
+        <label
+          >Moment<select id="moment">
+            <option value="catch">Glove</option>
+            <option value="force">Cleat</option>
+            <option value="bounce">Bounce</option>
+            <option value="pitch">Pitch</option>
+            <option value="bat">Bat</option>
+            <option value="run">Run</option>
+          </select></label
+        >
+        <label
+          >Light<select id="light">
+            <option>day</option>
+            <option>sunset</option>
+            <option>night</option>
+          </select></label
+        >
+        <label
+          >Lens<select id="lens">
+            <option value="play">Play</option>
+            <option value="detail">Ball detail</option>
+            <option value="close">Fixed close</option>
+            <option value="move">Moving</option>
+          </select></label
+        >
+        <label
+          >Ticks<select id="offset">
+            <option>-2</option>
+            <option>-1</option>
+            <option selected>0</option>
+            <option>1</option>
+            <option>2</option>
+          </select></label
+        >
+        <button id="replay">Replay 45</button><button id="run">Measure 180 frames</button
+        ><button id="image">Save PNG</button><button id="json">Save JSON</button>
+      </fieldset>
+      <p role="status">Loading local Wasm…</p>
+      <div id="stage"><canvas id="canvas" width="1280" height="720"></canvas></div>
+      <p>
+        Reference shadow framing and bias are targets. Kiss3d fits its own map. Acceleration
+        requires separate verification.
+      </p>
+      <details>
+        <summary>Frame, adapter and joints</summary>
+        <pre></pre>
+      </details>
+    </main>
+    <script type="module" src="./main.mjs"></script>
+  </body>
+</html>
