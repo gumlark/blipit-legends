@@ -6,6 +6,8 @@ import type { BallgameDb } from "@storage/db";
 import type { PlayerRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 
+import { demoRoster } from "../generation/demoRoster";
+import { DEMO_TEAMS } from "../generation/demoTeams";
 import { fillLooks } from "./fillLooks";
 import { FREE_AGENT_TEAM_ID } from "./schemaV1";
 
@@ -107,6 +109,71 @@ describe("fillLooks", () => {
     expect(await fillLooks(db.players)).toBe(TEAM_SIZE - 1);
     expect(await fillLooks(db.players)).toBe(1);
     expect((await readAll())[0]).toMatchObject({ name: "Renamed" });
+  });
+
+  /** As they were saved until now: with a look, and nothing about hair. */
+  const saveOldLooks = async (extra: Partial<PlayerLook> = {}) => {
+    await fillLooks(db.players);
+    for (const { id, look } of await readAll()) {
+      const { features: _, groomed: __, ...old } = look!;
+      await db.players.findOne(id).patch({ look: { ...old, ...extra } });
+    }
+    return readAll();
+  };
+
+  it("gives everybody from before hair and a beard, once, and changes nothing else", async () => {
+    await db.players.bulkInsert([...team("ct_a"), ...team("ct_b")]);
+    const before = await saveOldLooks();
+    expect(await fillLooks(db.players)).toBe(2 * TEAM_SIZE);
+    const after = await readAll();
+    const withoutHair = after.map(({ look, ...rest }) => {
+      const { features, groomed, ...old } = look!;
+      expect(features).toMatchObject({ hair: expect.any(String), beard: expect.any(String) });
+      expect(groomed).toBe(true);
+      return { ...rest, look: old };
+    });
+    expect(withoutHair).toEqual(before);
+    expect(await fillLooks(db.players)).toBe(0);
+    expect(await readAll()).toEqual(after);
+  });
+
+  it("keeps hair that somebody chose, and leaves hair alone that was put back since", async () => {
+    await db.players.bulkInsert(team("ct_a"));
+    const features = { hair: "dreadlocks", hairLength: 0.8 } as const;
+    await saveOldLooks({ features });
+    await fillLooks(db.players);
+    expect((await readAll()).every(({ look }) => look!.features!.hairLength === 0.8)).toBe(true);
+    await saveOldLooks({ groomed: true });
+    expect(await fillLooks(db.players)).toBe(0);
+  });
+
+  it("goes on where it was stopped, with the same result", async () => {
+    await db.players.bulkInsert(team("ct_a"));
+    const before = await saveOldLooks();
+    await fillLooks(db.players);
+    const whole = (await readAll()).map(({ look }) => look);
+    // Only every other player had been written when the app was closed.
+    for (const [i, { id, look }] of before.entries())
+      if (i % 2) await db.players.findOne(id).patch({ look });
+    expect(await fillLooks(db.players)).toBe(TEAM_SIZE / 2);
+    expect((await readAll()).map(({ look }) => look)).toEqual(whole);
+  });
+
+  it("gives demo players the hair that is written down for them", async () => {
+    const [def] = DEMO_TEAMS;
+    const { lineup } = demoRoster(def);
+    await db.players.bulkInsert(
+      lineup.map(({ id, name, look }, i) => {
+        const { features: _, groomed: __, ...old } = look!;
+        // Somebody has given the last one another face.
+        const face = i === lineup.length - 1 ? "male-adult-20" : old.face;
+        return player(def.demoId, i, { id: `older_${id}`, name, look: { ...old, face } });
+      }),
+    );
+    expect(await fillLooks(db.players)).toBe(lineup.length);
+    const now = new Map((await readAll()).map(({ name, look }) => [name, look]));
+    for (const { name, look } of lineup.slice(0, -1)) expect(now.get(name)).toEqual(look);
+    expect(now.get(lineup.at(-1)!.name)).toMatchObject({ face: "male-adult-20", groomed: true });
   });
 
   it("reports a write that fails", async () => {

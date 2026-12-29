@@ -1,13 +1,24 @@
-import { parseLook, playerLooks } from "@blipit/league";
+import { hasChosenHair, parseLook, playerLooks } from "@blipit/league";
 import { getChangedDocumentsSince, type RxCollection, type RxDocumentData } from "rxdb";
 
-import type { PlayerRecord } from "@storage/types";
+import type { PlayerLook, PlayerRecord } from "@storage/types";
+
+import { DEMO_TEAMS } from "../generation/demoTeams";
+
+/** Demo players have the hair that is written down for them, on every device. */
+const withDemoHair = (player: PlayerRecord, look: PlayerLook): PlayerLook => {
+  const demo = DEMO_TEAMS.find(({ demoId }) => demoId === player.teamId)?.looks[player.name]?.look;
+  const saved = parseLook(player.look);
+  if (demo?.face !== look.face || (saved && hasChosenHair(saved))) return look;
+  return { ...look, features: { ...saved?.features, ...demo.features } };
+};
 
 /**
  * Gives every player who has none a look, and saves it with them. Players from before looks were
- * saved get the one that 3D drew for them until then.
+ * saved get the one that 3D drew for them until then. Then everybody gets hair and a beard, once:
+ * see `groom`. Demo players get those that are written down for them.
  *
- * A saved look is never changed. Nothing else on the player is either, `updatedAt` included.
+ * Nothing else about a saved look or a player ever changes here, `updatedAt` included.
  *
  * It is safe to stop halfway or to run again. A player whom another tab writes to in the meantime
  * is left for the next load.
@@ -28,7 +39,7 @@ export async function fillLooks(players: RxCollection<PlayerRecord>): Promise<nu
   }
 
   const writes = [...teams].flatMap(([teamId, team]) => {
-    const without = team.filter(({ look }) => !parseLook(look));
+    const without = team.filter(({ look }) => !parseLook(look)?.groomed);
     if (without.length === 0) return [];
     const ordered = [...team].sort((a, b) => a.orderIndex - b.orderIndex);
     const roster = {
@@ -38,7 +49,7 @@ export async function fillLooks(players: RxCollection<PlayerRecord>): Promise<nu
     const looks = playerLooks(teamId, roster, { seenBefore: true });
     return without.map((previous) => ({
       previous,
-      document: { ...previous, look: looks.get(previous.id) },
+      document: { ...previous, look: withDemoHair(previous, looks.get(previous.id)!) },
     }));
   });
   if (writes.length === 0) return 0;

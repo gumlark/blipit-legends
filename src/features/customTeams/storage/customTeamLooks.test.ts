@@ -1,5 +1,6 @@
 /** Every way onto a team must leave everybody with a saved look, and never change one. */
-import { parseLook, type PlayerLook } from "@blipit/league";
+import { generateDefaultCustomTeamDraft, parseLook, type PlayerLook } from "@blipit/league";
+import { generateSeasonTeams } from "@feat/league/autogen/generateSeasonTeams";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -8,8 +9,14 @@ import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
 
+import {
+  editorReducer,
+  editorStateToCreateInput,
+  initEditorState,
+} from "../components/CustomTeamEditor/editorState";
 import { exportCustomPlayer } from "./customTeamExportImport";
 import { makeCustomTeamStore } from "./customTeamStore";
+import { saveGeneratedTeams } from "./generatedTeams";
 
 let db: BallgameDb;
 let store: ReturnType<typeof makeCustomTeamStore>;
@@ -107,7 +114,7 @@ describe("looks of saved players", () => {
       eyeColor: "#4d7a3a",
     } as const;
     const measures = { height: 190, heightForGame: true, weightKg: 92, tint: 0.75 };
-    const look = { ...ann.look!, ...measures, features };
+    const look = { ...ann.look!, ...measures, features, groomed: true };
     await store.updateCustomTeam(id, { roster: { lineup: [{ ...ann, look }, bo] } });
     expect((await looksOf(id)).Ann).toEqual(look);
 
@@ -116,6 +123,70 @@ describe("looks of saved players", () => {
     await store.importCustomTeams(json);
     const [team] = (await store.listCustomTeams()) as TeamWithRoster[];
     expect((await looksOf(team.id)).Ann).toEqual(look);
+  });
+
+  /** Everybody has hair and a beard, and they aren't all alike. */
+  const expectOwnHair = async (teamId: string) => {
+    const { lineup, bench = [], pitchers = [] } = (await store.getCustomTeam(teamId))!.roster;
+    const looks = [...lineup, ...bench, ...pitchers].map(({ look }) => look!);
+    expect(looks.length).toBeGreaterThan(15);
+    for (const look of looks)
+      expect(look).toMatchObject({
+        groomed: true,
+        features: { hair: expect.any(String), beard: expect.any(String) },
+      });
+    const kinds = looks.map(({ features }) => `${features!.hair} ${features!.beard}`);
+    expect(new Set(kinds).size).toBeGreaterThan(5);
+  };
+
+  // "Make the whole team for me" and "Fill them for me" in the team editor.
+  it.each(["APPLY_DRAFT", "FILL_ROSTER"] as const)(
+    "have hair and beards when the editor makes them up: %s",
+    async (type) => {
+      const draft = generateDefaultCustomTeamDraft("made up");
+      const state = editorReducer(
+        { ...initEditorState(), name: "Pickles", abbreviation: "PIC" },
+        { type, draft },
+      );
+      await expectOwnHair(await store.createCustomTeam(editorStateToCreateInput(state)));
+    },
+  );
+
+  it("have hair and beards in the teams that are made up for a league", async () => {
+    const generated = generateSeasonTeams({
+      ...{ count: 4, theme: "classic", parity: "balanced" },
+      ...{ masterSeed: "league", autogenSubSeed: "hair" },
+    });
+    const ids = await saveGeneratedTeams(db, generated);
+    expect(ids).toHaveLength(4);
+    for (const id of ids) await expectOwnHair(id);
+  });
+
+  it("have hair and a beard when somebody adds them by hand", async () => {
+    const id = await create(["Ann"]);
+    const before = await looksOf(id);
+    await store.updateCustomTeam(id, { roster: { lineup: [batter("Ann"), batter("New")] } });
+    const { Ann, New } = await looksOf(id);
+    expect(Ann).toEqual(before.Ann);
+    expect(New).toMatchObject({
+      groomed: true,
+      features: { hair: expect.any(String), beard: expect.any(String) },
+    });
+  });
+
+  it("get hair and a beard in a team from before players had them", async () => {
+    const id = await create(["Ann", "Bo"]);
+    const { features: _, groomed: __, ...old } = (await looksOf(id)).Ann!;
+    const chosen = { ...old, features: { beard: "goatee" } as const };
+    await store.deleteCustomTeam(id);
+    const other = await store.createCustomTeam({
+      name: "Older",
+      roster: { lineup: [batter("Ann", { look: old }), batter("Bo", { look: chosen })] },
+    });
+    const { Ann, Bo } = await looksOf(other);
+    expect(Ann).toMatchObject({ ...old, groomed: true });
+    expect(Ann!.features).toMatchObject({ hair: expect.any(String), beard: expect.any(String) });
+    expect(Bo).toEqual({ ...chosen, groomed: true });
   });
 
   it("are given to players from a file without any", async () => {

@@ -27,6 +27,8 @@ export interface PlayerLook extends FaceLook, Body, PlayerKit {
   weightKg?: number;
   /** What somebody chose to change about the face and hair. Absent until they do. */
   features?: PlayerFeatures;
+  /** Has been given hair and a beard of their own (`groom`), which happens once. */
+  groomed?: boolean;
 }
 
 /** Batting statistics for a custom team player. */
