@@ -115,6 +115,47 @@ test.describe("PostHog delivery", { tag: "@desktop-only" }, () => {
     expect(unexpected).toEqual([]);
   });
 
+  test("a stalled button reports only its approved name without replay", async ({ page }) => {
+    const { matching, snapshots, unexpected } = await intercept(page, "legends.blipit.net");
+    await page.goto("/?private=keep-local");
+    await expect.poll(() => matching("$pageview").length).toBe(1);
+    await page.getByRole("button", { name: "No thanks" }).click();
+    const teams = page.getByTestId("home-manage-teams-button");
+    await expect(teams).toBeVisible();
+    // Keep the real nested content and simulate a missing route handler. The SDK
+    // watches clicks during capture and must see no DOM change after this click.
+    await teams.evaluate((button) => {
+      button.setAttribute("title", "keep-local");
+      button.addEventListener(
+        "click",
+        (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        },
+        { once: true },
+      );
+      button.focus();
+    });
+    await expect(teams).toBeFocused();
+    // PostHog treats focus changes within one second of the click as a response.
+    await page.waitForTimeout(1100);
+    await teams.press("Enter");
+    await expect.poll(() => matching("$dead_click").length, { timeout: 10_000 }).toBe(1);
+    const [click] = matching("$dead_click");
+    expect(click.properties).toMatchObject({
+      control: "home-manage-teams-button",
+      $host: "legends.blipit.net",
+      $pathname: "/",
+      $lib_custom_api_host: SERVER,
+    });
+    expect(click.properties).not.toHaveProperty("$elements");
+    expect(click.properties).not.toHaveProperty("$elements_chain");
+    expect(JSON.stringify(click)).not.toContain("keep-local");
+    expect(matching("$autocapture")).toEqual([]);
+    expect(snapshots).toEqual([]);
+    expect(unexpected).toEqual([]);
+  });
+
   test("sends numeric performance for a staging help topic without raw URLs or replay", async ({
     page,
   }) => {

@@ -226,6 +226,7 @@ describe("prompts", () => {
       game.pitch(VISITORS);
       const event = game.events().find((e) => e.kind === "pitch" && e.before.pitchKey === pitchKey);
       expect(event).toMatchObject({ kind: "pitch", swung: false });
+      expect(game.log.join(" ")).not.toMatch(/green light/);
     }
   });
 

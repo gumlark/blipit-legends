@@ -77,6 +77,27 @@ export const SkipButton = styled(ActionButton)`
   color: ${({ theme }) => theme.colors.textLight};
 `;
 
+/** Skip beside the time left, where the choices need the rest of the panel. */
+export const SkipRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.s10};
+  width: 100%;
+
+  > button {
+    flex-shrink: 0;
+  }
+  ${CountdownRow},
+  & + [role="group"] {
+    margin-top: 0;
+  }
+`;
+
+export const SkipColumn = styled.div`
+  flex: 1;
+  min-width: 0;
+`;
+
 export const Prompt = styled.span`
   flex: 1 1 auto;
   color: ${({ theme }) => theme.colors.textDecisionActive};
