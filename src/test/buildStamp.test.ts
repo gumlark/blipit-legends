@@ -59,6 +59,26 @@ describe("build identity", () => {
     expect(first.commit).toBe(next.commit);
     expect(first.deployment).not.toBe(next.deployment);
   });
+  it.each([
+    [`Preview of PR 672 at ${published}`, {}, "672"],
+    [`Preview of ${published}`, { VERCEL_GIT_COMMIT_REF: "preview/pr-672" }, "672"],
+    [`Preview of ${published}`, {}, null],
+  ])("names a preview after the commit it shows: %s, %j", (subject, env, pullRequest) => {
+    const stamp = identifyBuild({ sha: master, subject }, { VERCEL: "1", ...env });
+    expect(stamp).toMatchObject({
+      sha: "bbbbbbb",
+      pullRequest,
+      build: { channel: "preview", commit: master },
+    });
+  });
+  it("takes no other commit's message for a preview", () => {
+    const subject = `Preview of ${published} fixed`;
+    expect(identifyBuild({ sha: master, subject }, {})).toMatchObject({
+      sha: "aaaaaaa",
+      pullRequest: null,
+      build: { channel: "local" },
+    });
+  });
   it("keeps an actual checkout separate from mismatched provider data", () => {
     expect(
       identifyBuild(

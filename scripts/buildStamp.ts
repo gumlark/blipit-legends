@@ -5,7 +5,10 @@ import { version } from "../package.json";
 type Revision = { sha: string; subject: string };
 const fullSha = (value = "") => (/^[a-f0-9]{40}$/.test(value) ? value : undefined);
 
-/** The production branch contains a copy named after the release commit. */
+/**
+ * `production` and the `preview/` branches hold copies, whose messages name the commit they were
+ * made from (release.yml, preview.yml).
+ */
 export function identifyBuild(
   checkout: Revision | undefined,
   env: Readonly<Record<string, string | undefined>>,
@@ -15,6 +18,7 @@ export function identifyBuild(
   const commit = local ?? hosted;
   const subject = local ? checkout!.subject : (env.VERCEL_GIT_COMMIT_MESSAGE ?? "");
   const release = /^Live: ([\da-f]{7})\b/.exec(subject)?.[1];
+  const preview = /^Preview of (?:PR (\d+) at )?([\da-f]{40})$/.exec(subject);
 
   // A local checkout with stale provider metadata must never claim a deployment.
   const mismatch = !!(hosted && local && hosted !== local);
@@ -28,7 +32,7 @@ export function identifyBuild(
       ? "staging"
       : branch === "production"
         ? "production"
-        : branch || env.VERCEL_ENV === "preview"
+        : branch || preview || env.VERCEL_ENV === "preview"
           ? "preview"
           : env.VERCEL_ENV === "production"
             ? "production"
@@ -37,8 +41,9 @@ export function identifyBuild(
               : "local";
   return {
     version,
-    sha: commit ? (release ?? commit.slice(0, 7)) : "unknown",
+    sha: commit ? (release ?? (preview?.[2] ?? commit).slice(0, 7)) : "unknown",
     build: { channel, branch, commit: commit ?? null, deployment },
+    pullRequest: preview?.[1] ?? /^preview\/pr-(\d+)$/.exec(branch ?? "")?.[1] ?? null,
   };
 }
 

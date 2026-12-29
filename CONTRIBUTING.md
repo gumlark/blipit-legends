@@ -112,7 +112,7 @@ For QA, record the hostname, UTC time and the four `blipit-*` meta tags in the l
 
 - `build.commit` is the full commit used to build the app, including the wrapper on production. `build.deployment` identifies the individual Vercel deployment when available.
 - `build.branch` identifies the hosting ref for master, production and numbered previews. `build.channel` distinguishes staging on master from production, PR preview, local and unknown builds. An alias can be moved. Check the loaded identity before reporting a result.
-- The existing top-level `version`, `sha` and `releases` remain release fields. In particular a production commit named `Live: abc1234` still reports `abc1234` as the release source. Staging may share that version while running a newer commit.
+- The existing top-level `version`, `sha` and `releases` remain release fields. In particular a production commit named `Live: abc1234` still reports `abc1234` as the release source. A preview reports the pull request's own commit there and its number in `pullRequest`, and the home page says both. Staging may share that version while running a newer commit.
 
 ## Versioning
 
