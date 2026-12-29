@@ -1,0 +1,187 @@
+import type { BeardStyle } from "@blipit/league";
+
+/**
+ * Where things are on a face map. All the photographed men share one layout: `x` is how far from
+ * the middle, 0 to 0.5, and `v` how far up, 0 to 1. The nose tip is at 0, 0.65.
+ */
+export type Zone = (x: number, v: number) => number;
+
+type Line = readonly (readonly [x: number, v: number])[];
+
+const at = (line: Line, x: number): number => {
+  const next = line.findIndex(([end]) => end >= x);
+  if (next < 0) return line[line.length - 1][1];
+  if (next === 0) return line[0][1];
+  const [[x0, v0], [x1, v1]] = [line[next - 1], line[next]];
+  return v0 + ((v1 - v0) * (x - x0)) / (x1 - x0);
+};
+export const smooth = (from: number, to: number, value: number): number => {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+/** 1 inside an ellipse, fading out around its edge. */
+const oval = (x: number, v: number, [cx, cv, rx, rv]: readonly number[], fade = 0.2): number =>
+  1 - smooth(1 - fade, 1 + fade, Math.hypot((x - cx) / rx, (v - cv) / rv));
+
+const EAR = [0.253, 0.655, 0.039, 0.06];
+export const earZone: Zone = (x, v) => oval(x, v, EAR, 0.1);
+
+/** A barber's outline: across the forehead, down the sideburns, round the ears and the nape. */
+const HAIRLINE: Line = [
+  [0, 0.875],
+  [0.13, 0.85],
+  [0.15, 0.79],
+  [0.17, 0.735],
+  [0.187, 0.68],
+  [0.2, 0.655],
+  [0.212, 0.665],
+  [0.225, 0.715],
+  [0.285, 0.715],
+  [0.31, 0.63],
+  [0.35, 0.585],
+  [0.5, 0.562],
+];
+export const hairZone: Zone = (x, v) => {
+  const line = at(HAIRLINE, x);
+  // Clippers leave a soft edge at the nape and a sharper one at the forehead.
+  const soft = x > 0.28 ? 0.022 : 0.01;
+  return smooth(line - soft, line + soft, v) * (1 - earZone(x, v));
+};
+
+/** Everywhere any of the photographed men has hair on his head. */
+const WILD: Line = [
+  [0, 0.8],
+  [0.1, 0.8],
+  [0.135, 0.755],
+  [0.155, 0.68],
+  [0.18, 0.615],
+  [0.215, 0.585],
+  [0.27, 0.56],
+  [0.33, 0.5],
+  [0.5, 0.475],
+];
+export const wildHairZone: Zone = (x, v) => {
+  const line = at(WILD, x);
+  return smooth(line - 0.012, line + 0.012, v) * (1 - earZone(x, v));
+};
+
+const LIPS = [0, 0.596, 0.058, 0.02];
+export const lipsZone: Zone = (x, v) => oval(x, v, LIPS, 0.12);
+/** Hair grows right up to the red of the lips. */
+const bareLips: Zone = (x, v) => oval(x, v, [0, 0.596, 0.053, 0.0165], 0.12);
+
+export const browZone: Zone = (x, v) => oval(x, v, [0.07, 0.768, 0.062, 0.026], 0.25);
+/** The middle line of an eyebrow. */
+export const browLine = (x: number): number =>
+  at([[0.015, 0.757], [0.05, 0.765], [0.085, 0.772], [0.13, 0.752]], x); // prettier-ignore
+
+/** Everywhere a beard can grow. */
+const JAW_TOP: Line = [
+  [0, 0.643],
+  [0.03, 0.64],
+  [0.055, 0.63],
+  [0.08, 0.612],
+  [0.13, 0.625],
+  [0.18, 0.66],
+  [0.2, 0.7],
+  [0.21, 0.7],
+];
+const JAW_BOTTOM: Line = [
+  [0, 0.42],
+  [0.08, 0.43],
+  [0.14, 0.462],
+  [0.19, 0.51],
+  [0.215, 0.56],
+];
+const between =
+  (top: Line, bottom: Line, soft: number): Zone =>
+  (x, v) =>
+    smooth(at(bottom, x) - soft, at(bottom, x) + soft, v) *
+    (1 - smooth(at(top, x) - soft, at(top, x) + soft, v)) *
+    (1 - smooth(0.203, 0.217, x)) *
+    (1 - bareLips(x, v));
+export const jawZone: Zone = between(JAW_TOP, JAW_BOTTOM, 0.012);
+
+const mustache: Zone = (x, v) => {
+  // Above the lip, and a little way down beside the corners of the mouth.
+  const top = 0.64 - 1.9 * x * x - 0.12 * x;
+  const bottom = x < 0.05 ? 0.609 - 0.1 * x : 0.604 - 1.6 * (x - 0.05);
+  const across = 1 - smooth(0.062, 0.076, x);
+  const parting = 0.75 + 0.25 * smooth(0, 0.008, x);
+  return smooth(bottom - 0.004, bottom + 0.004, v) * (1 - smooth(top - 0.006, top + 0.004, v)) * across * parting; // prettier-ignore
+};
+const goatee: Zone = (x, v) => {
+  const ring = oval(x, v, [0, 0.568, 0.083, 0.082], 0.09) * (1 - smooth(0.6, 0.612, v));
+  // Bare skin beside the tuft under the lower lip.
+  const bare = oval(x, v, [0.026, 0.572, 0.016, 0.012], 0.4);
+  return Math.max(mustache(x, v), ring * (1 - 0.85 * bare) * (1 - bareLips(x, v)));
+};
+const NEAT_TOP: Line = [
+  [0, 0.572],
+  [0.045, 0.572],
+  [0.075, 0.6],
+  [0.12, 0.597],
+  [0.165, 0.63],
+  [0.19, 0.69],
+  [0.21, 0.71],
+];
+const NEAT_BOTTOM: Line = [
+  [0, 0.462],
+  [0.08, 0.468],
+  [0.14, 0.492],
+  [0.185, 0.535],
+  [0.21, 0.59],
+];
+const cheeks = between(NEAT_TOP, NEAT_BOTTOM, 0.011);
+const neat: Zone = (x, v) => Math.max(cheeks(x, v), goatee(x, v));
+const STRAP_TOP: Line = [
+  [0, 0.53],
+  [0.08, 0.538],
+  [0.13, 0.553],
+  [0.165, 0.6],
+  [0.183, 0.66],
+  [0.19, 0.7],
+  [0.21, 0.71],
+];
+const strap = between(STRAP_TOP, NEAT_BOTTOM, 0.006);
+
+/** Where each beard grows, and how thick, from 0 to 1. */
+export const BEARDS: Readonly<Record<BeardStyle, Zone>> = {
+  shaved: () => 0,
+  stubble: (x, v) => 0.42 * jawZone(x, v),
+  mustache,
+  goatee,
+  chinstrap: strap,
+  short: (x, v) => 0.85 * neat(x, v),
+  full: neat,
+  long: neat,
+};
+/** Metres that the hairs of each beard stand out. Shorter ones are only painted. */
+export const BEARD_DEPTH: Readonly<Partial<Record<BeardStyle, number>>> = {
+  mustache: 0.004,
+  goatee: 0.005,
+  chinstrap: 0.004,
+  short: 0.004,
+  full: 0.011,
+  long: 0.018,
+};
+
+const maps = new Map<Zone, Map<number, Uint8Array>>();
+
+/**
+ * A zone worked out for every pixel of the left half of a face map, from 0 to 255, one row after
+ * another. Every face shares the layout, so the next one that is painted needs no more geometry.
+ */
+export const zoneMap = (zone: Zone, size: number): Uint8Array => {
+  const sizes = maps.get(zone) ?? new Map<number, Uint8Array>();
+  maps.set(zone, sizes);
+  const known = sizes.get(size);
+  if (known) return known;
+  const half = size / 2;
+  const map = new Uint8Array(half * size);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < half; x++)
+      map[y * half + x] = Math.round(255 * zone(0.5 - (x + 0.5) / size, 1 - (y + 0.5) / size));
+  sizes.set(size, map);
+  return map;
+};

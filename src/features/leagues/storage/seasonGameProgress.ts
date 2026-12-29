@@ -88,12 +88,22 @@ const isStillChosen = ({ engineGame, setup }: SeasonGameProgress): boolean =>
   !engineGame &&
   parseProgress(localStorage.getItem(KEY_PREFIX + setup.seasonGameId))?.chosen === true;
 
-/** @returns False when there was no room for it, or storage is blocked. */
+const turnOf = ({ engineGame }: SeasonGameProgress): number => engineGame?.turn ?? 0;
+
+/** Whether another tab has taken the game since, and has noted it already. */
+const isLostGame = (progress: SeasonGameProgress): boolean => {
+  if (!progress.engineGame) return false;
+  const noted = parseProgress(localStorage.getItem(KEY_PREFIX + progress.setup.seasonGameId));
+  return noted !== null && turnOf(noted) > turnOf(progress);
+};
+
+/** @returns False when there was no room for it, storage is blocked, or another tab has the game. */
 export const writeSeasonGameProgress = (progress: SeasonGameProgress): boolean => {
   const { seasonGameId } = progress.setup;
   unwritten.delete(seasonGameId);
   try {
     moveSingleGame();
+    if (isLostGame(progress)) return false;
     const note = isStillChosen(progress) ? { ...progress, chosen: true } : { ...progress };
     if (!progress.engineGame) note.updated = Date.now();
     localStorage.setItem(KEY_PREFIX + seasonGameId, JSON.stringify(note));
@@ -190,7 +200,7 @@ const writeNoteOf = ({ id, body }: EngineGameRecord): void => {
     seed,
     setup: { ...setup, seasonGameId: id },
     stateSnapshot: { state: view, rngState: null },
-    engineGame: { game: body.game, stored: true, name, createdAt },
+    engineGame: { game: body.game, stored: true, name, createdAt, turn: body.turn },
   });
 };
 
@@ -213,7 +223,9 @@ export const noteKeptEngineGames = async (db: BallgameDb): Promise<void> => {
     const { view, setup, seed } = body.app;
     if (!view || !setup || seed === undefined) continue;
     const noted = readSeasonGameProgress(id);
-    if (noted && (noted.chosen || pitchOf(noted) >= view.pitchKey)) continue;
+    // One of a tab that lost the game can be further, but the game didn't go that way.
+    const isLost = noted?.engineGame && turnOf(noted) < (body.turn ?? 0);
+    if (noted && !isLost && (noted.chosen || pitchOf(noted) >= view.pitchKey)) continue;
     writeNoteOf(record);
     hasNoted = true;
   }

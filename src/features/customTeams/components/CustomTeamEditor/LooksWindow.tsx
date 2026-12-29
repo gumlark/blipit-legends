@@ -12,7 +12,7 @@ import { useQuestionWindow } from "@shared/components/ConfirmWindow/useQuestionW
 import type { PlayerLook } from "@storage/types";
 
 import type { EditorPlayer, EditorState, RosterSection } from "./editorState";
-import { LOOK_PARTS, type LookPart, withPart } from "./playerParts";
+import { LOOK_PARTS, type LookPart, withGear } from "./playerParts";
 import { Chip, Chips, WindowBody } from "./playerStyles";
 import { rollMany } from "./randomLooks";
 import { SaveBtn } from "./styles";
@@ -34,8 +34,12 @@ const WHO: readonly { id: Who; label: string }[] = [
   { id: "bench", label: "Bench" },
   { id: "pitchers", label: "Pitchers" },
 ];
-const PART_NAMES: Record<LookPart, string> = { face: "Faces", body: "Bodies", gear: "Gear" };
-const PARTS = Object.keys(LOOK_PARTS) as LookPart[];
+const PART_NAMES: Record<LookPart, string> = {
+  face: "Faces",
+  hair: "Hair",
+  body: "Bodies",
+  gear: "Gear",
+};
 
 const plural = (count: number): string => `${count} player${count === 1 ? "" : "s"}`;
 
@@ -70,7 +74,7 @@ export const LooksWindow: React.FunctionComponent<Props> = ({
       Object.fromEntries(
         ids.flatMap((one) => {
           const look = looks.get(one);
-          return look && source ? [[one, withPart(look, source, "gear")]] : [];
+          return look && source ? [[one, withGear(look, source)]] : [];
         }),
       );
     onChange(
@@ -92,7 +96,7 @@ export const LooksWindow: React.FunctionComponent<Props> = ({
         <WindowBody>
           {!copyFrom && (
             <Chips role="group" aria-label="What changes">
-              {PARTS.map((part) => (
+              {LOOK_PARTS.map((part) => (
                 <Chip
                   key={part}
                   type="button"
@@ -122,7 +126,7 @@ export const LooksWindow: React.FunctionComponent<Props> = ({
           </Chips>
           <p>
             {copyFrom
-              ? "Socks, sleeves, gloves, shoes and bat. Faces and bodies stay their own."
+              ? "Socks, sleeves, gloves, shoes and bat. Faces, hair and bodies stay their own."
               : "Names, positions and ratings stay. Free faces go first, so nobody has a twin."}
             {parts.includes("body") && " Bodies change power and speed a little."}
           </p>

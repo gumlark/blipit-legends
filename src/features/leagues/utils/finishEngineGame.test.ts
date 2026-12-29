@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { gameEngine } from "@feat/gameplay/engineAdapter";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import {
@@ -59,7 +60,10 @@ const keepGame = async (id: string, pitches: number) => {
   const teams: [string, string] = ["ct_away", "ct_home"];
   const game = startEngineGame(1, { teams, gameInstanceId: id });
   const labels = { name: id, seed: "a1", createdAt: 5, setup: { ...setup, seasonGameId: id } };
-  const keeper = gameEngine.begin(game.session(), labels, () => {})!;
+  const keeper = gameEngine.begin(game.session(), labels, {
+    onSaving: () => {},
+    onTaken: () => {},
+  })!;
   if (pitches === Infinity) game.playOut();
   else for (let i = 0; i < pitches; i++) game.pitch();
   keeper.keep(game.session(), labels);
@@ -215,6 +219,74 @@ describe("league engine sessions, when the league pages open", () => {
     expect(readSeasonGameProgress("sg_1")?.seed).toBe("noted");
     await countFinishedLeagueGames(db);
     expect(await statusOf("sg_1")).toBe("live");
+  });
+
+  it("has one result when a tab that lost the game plays it to another end", async () => {
+    await addGame("sg_1");
+    await addGame("sg_later");
+    const teams: [string, string] = ["ct_away", "ct_home"];
+    const labels = {
+      name: "",
+      seed: "a1",
+      createdAt: 5,
+      setup: { ...setup, seasonGameId: "sg_1" },
+    };
+    const begin = () => startEngineGame(1, { teams, gameInstanceId: "sg_1" });
+    const stale = begin();
+    for (let i = 0; i < 20; i++) stale.pitch();
+    const onTaken = vi.fn();
+    const keeper = gameEngine.begin(stale.session(), labels, { onSaving: () => {}, onTaken })!;
+    await keeper.flush();
+    const note = (from = stale) => {
+      const position = keeper.position(from.session(), labels)!;
+      return { ...position, setup: { ...position.setup, seasonGameId: "sg_1" } };
+    };
+    // Asleep, it noted a pitch that never reached the database.
+    stale.pitch();
+    const asleep = note();
+
+    // This is what a new tab does that got no answer.
+    await EngineGameStore.takeOver("sg_1");
+    const taken = await gameEngine.open(
+      { ...asleep, engineGame: { ...asleep.engineGame!, turn: 1 } },
+      { onSaving: () => {}, onTaken: () => {} },
+    );
+    if (!taken.ok) throw new Error(taken.why);
+    expect(taken.game.view.pitchKey).toBe(asleep.stateSnapshot!.state.pitchKey);
+    taken.keeper.keep(taken.game, labels);
+    await taken.keeper.stop();
+    await noteKeptEngineGames(db);
+    const kept = readSeasonGameProgress("sg_1")!;
+    expect(kept.engineGame?.turn).toBe(1);
+
+    // It wakes up. What it notes and stores from here on is of no use.
+    for (let i = 0; i < 30; i++) stale.pitch();
+    const late = note();
+    expect(writeSeasonGameProgress(late)).toBe(false);
+    localStorage.setItem("seasonGameInProgress:sg_1", JSON.stringify(late));
+    stale.playOut();
+    keeper.keep(stale.session(), labels);
+    expect(await keeper.flush()).toBe(false);
+    expect(onTaken).toHaveBeenCalledOnce();
+    expect(keeper.isTaken()).toBe(true);
+    expect(keeper.position(stale.session(), labels)).toBeNull();
+    await countFinishedLeagueGames(db);
+    expect(await statusOf("sg_1")).toBe("live");
+    expect(await db.completedGames.find().exec()).toHaveLength(0);
+
+    // Whoever opens the game next finds it where the new tab left it.
+    const opened = await gameEngine.open(
+      { ...late, id: "sg_1" },
+      { onSaving: () => {}, onTaken: () => {} },
+    );
+    if (!opened.ok) throw new Error(opened.why);
+    expect(opened.game.view.pitchKey).toBe(kept.stateSnapshot.state.pitchKey);
+    await opened.keeper.stop();
+    await noteKeptEngineGames(db);
+    expect(readSeasonGameProgress("sg_1")).toMatchObject({
+      engineGame: { turn: 1 },
+      stateSnapshot: { state: { pitchKey: kept.stateSnapshot.state.pitchKey } },
+    });
   });
 
   it("goes on with a game that the browser has no room to note", async () => {
