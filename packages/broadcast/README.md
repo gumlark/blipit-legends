@@ -84,6 +84,8 @@ When a pitcher takes a toss on the run and forces the batter at first in the sam
 
 A slide in the engine track specifies the motion and positions of the leading hand or foot. `timeline/baserunning.ts` lines up the animated pose with those points. Recorded steals and returns use the same clock. On a double, keep the hand or shoe at the recorded position through the tag attempt. An overslide can leave a gap before the runner reaches back.
 
+The engine puts whoever covers a bag on the middle of it, where the runner goes too. `timeline/outOfTheWay.ts` lets a fielder without a throw to take end the same run beside it. Only what happens before a catch can move anybody before that catch. A first baseman holds a runner at the bag, hops off it with the pitch, and `setOffFrom` in `timeline/followTrack.ts` joins him to the engine's track from there.
+
 On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
 
 ## 3D resolution

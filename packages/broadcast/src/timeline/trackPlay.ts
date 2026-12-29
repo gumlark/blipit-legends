@@ -9,7 +9,7 @@ import {
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
-import { getMotionInfo, sampleMotion } from "@blipit/scene3d/motion";
+import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
@@ -21,8 +21,8 @@ import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/con
 import type { ActorDraft } from "./actorDraft";
 import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
-import { bagSpot, inFrontOf, pursue } from "./fielding";
-import { follow, slideApproach, spotOn, type Stop, wayOf } from "./followTrack";
+import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
+import { follow, setOffFrom, slideApproach, spotOn, type Stop, wayOf } from "./followTrack";
 import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { REACT } from "./handling";
 import type { LiveBall, Shown } from "./inPlay";
@@ -34,11 +34,13 @@ import {
   MOVES_IN,
   pivotSpot,
   QUICK_TROT,
+  roleOf,
   roundTheBases,
   slideFor,
 } from "./inPlay";
 import { keepApart } from "./keepApart";
 import { cueOuts } from "./outCalls";
+import { outOfTheWay } from "./outOfTheWay";
 import type { Delivery } from "./pitchSequence";
 import type { BallKey } from "./recordedBall";
 import {
@@ -56,6 +58,10 @@ import { offsetBy } from "./route";
 import { type ScriptDraft, THROW_SET } from "./scriptDraft";
 import { directionOf } from "./toward";
 import { type BallAtBag, type OutOnBases, runAsRecorded } from "./trackRunners";
+
+/** Metres from the bag within which a runner makes it a close one, and seconds until its call. */
+const CLOSE_CALL = 6;
+const UNTIL_CALLED = 0.7;
 
 /** A ball in play that the engine recorded from start to end. */
 export interface RecordedPlay extends RecordedPitch {
@@ -183,8 +189,11 @@ export class Defense {
   ) {
     const { draft, contactAt } = live;
     for (const role of DEFENSIVE_POSITIONS) {
-      const { playerId } = draft.get(role).track;
-      this.ways.set(role, wayOf(play.track, playerId, contactAt));
+      const actor = draft.get(role);
+      const { playerId } = actor.track;
+      const way = wayOf(play.track, playerId, contactAt);
+      // Whoever holds a runner stands clear of them, a step or two from where the engine has him.
+      this.ways.set(role, role === "1B" ? setOffFrom(way, actor.where(contactAt).at) : way);
       this.free.set(role, contactAt + REACT);
       if (playerId) this.roles.set(playerId, role);
     }
@@ -791,7 +800,7 @@ export class Defense {
   private taken: RecordedStep | null = null;
 
   /** An out on the bases, and whoever had to carry the ball there. */
-  private retire({ out }: StepOf<"out">): void {
+  private retire({ out }: StepOf<"out">, rest: RecordedStep[]): void {
     if (out.how === "strikeout" || out.how === "caught" || out.how === "infieldFly") return;
     const t = this.clock(out.call?.contactTick ?? out.tick);
     this.outs.push({ id: out.id, t, how: out.how, bag: out.at && ((out.at - 1) as Bag) });
@@ -804,8 +813,21 @@ export class Defense {
     const metres = distance(actor.setsOffFrom(from).at, spot);
     if (metres > 0.4 && t > from + 0.15)
       actor.go({ t0: from, t1: Math.max(t, from + metres / 8), via: [spot] });
-    this.free.set(holder.role, Math.max(t + 0.1, from));
-    if (out.at) this.atBags.push({ bag: (out.at - 1) as Bag, t });
+    const done = Math.max(t + 0.1, from);
+    this.free.set(holder.role, done);
+    if (!out.at) return;
+    const bag = (out.at - 1) as Bag;
+    this.atBags.push({ bag, t });
+    // The runner still comes through at full speed: with nothing left to throw they get off the bag.
+    if (out.how !== "force" || rest.some((step) => step.type === "threw" || step.type === "out"))
+      return;
+    // On a close one they stay as they are until the call, as they would if the runner were safe.
+    const runner = spotOn(wayOf(this.play.track, out.id, this.live.contactAt), t);
+    const t0 = done + (distance(runner, bagSpot(bag)) < CLOSE_CALL ? UNTIL_CALLED : 0);
+    const to = offBag(bag);
+    const t1 = t0 + slideSeconds(distance(actor.where(done).at, to));
+    actor.shuffle({ t0, t1, to, yaw: actor.where(done).yaw });
+    this.free.set(holder.role, t1);
   }
 
   /** For a bunt they come in as soon as the bat is held out. */
@@ -827,7 +849,7 @@ export class Defense {
     if (this.live.event.contact === "bunt") this.comeIn();
     steps.forEach((step, i) => {
       if (step === this.taken) return;
-      if (step.type === "out") return this.retire(step);
+      if (step.type === "out") return this.retire(step, steps.slice(i + 1));
       if (step.type === "threw") return this.throwFrom(step, steps.slice(i + 1));
       if (step.type === "touched" || step.type === "ballOver") return;
       const role = this.roles.get(step.by);
@@ -892,6 +914,10 @@ export class Defense {
   goOn(): void {
     for (const role of DEFENSIVE_POSITIONS)
       follow(this.live.draft.get(role), this.wayFor(role), { from: this.free.get(role)! });
+    const { draft, contactAt } = this.live;
+    const ends = [...draft.actors.values()].map(({ track }) => track.path.at(-1)!.t);
+    const caught = this.first?.caught ? this.first.t : Infinity;
+    outOfTheWay(draft, { since: contactAt, until: Math.max(...ends) + 1, caught });
     roomAtBag(this.live, this.free);
   }
 }
@@ -949,6 +975,8 @@ export const playAsRecorded = (
       const over: Vec3 = [wall[0][1], wall[0][2], wall[0][3]];
       const segments = [flight(contactAt, gone, delivery.crossing, over)];
       const home = roundTheBases({ ...live, plan: { segments, fielder, clears: gone } });
+      // Until it is gone, as on any ball. After that the infield steps back from the trot.
+      outOfTheWay(draft, { since: contactAt, until: gone });
       return pacing === "fast" ? Math.min(home, gone + QUICK_TROT) : home;
     }
   } else defense.run();
@@ -998,6 +1026,13 @@ export const playAsRecorded = (
     since: contactAt,
     until: over,
     movable: (role) => still.has(role),
+  });
+  // Whoever was put out walks round the fielders at the bag on the way in.
+  const out = new Set(event.moves.filter(({ to }) => to === "out").map(roleOf));
+  keepApart(draft.actors.values(), {
+    since: contactAt,
+    until: over + 4,
+    movable: (role, motion) => out.has(role) && motion === "walk",
   });
   return over;
 };
