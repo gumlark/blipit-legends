@@ -1,9 +1,14 @@
 import * as React from "react";
 
+import { useMediaQuery } from "usehooks-ts";
+
 import { openVisit, visitFailed } from "../../analytics/visit";
 import { failureReason, whyFailed } from "../../downloadProblem";
+import { loadingWords } from "../../loading";
 import { fetchCode } from "../../offline/fetchCode";
 import type BroadcastStage from "../BroadcastStage";
+import { StageFrame } from "../BroadcastStage/styles";
+import LoadingPicture from "../LoadingPicture/index";
 import { useBroadcastSettings } from "../settings";
 import { TextButton } from "../shared.styles";
 import { loadStage } from "./loadStage";
@@ -44,7 +49,10 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
   const savedLooks = useSavedLooks(teams, players);
   const [Loaded, setLoaded] = React.useState<Stage | null>(null);
   const [stageFailed, setStageFailed] = React.useState(false);
+  /** The parent was told that there will be no picture. */
+  const [refused, setRefused] = React.useState(false);
   const [{ watching }] = useBroadcastSettings();
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   // The shared field stage ships with the app. Its 3D scene is still optional.
   // Retry with the field if the first visit could not fetch the TV picture.
   const picture = !props.showField && watching !== "radio";
@@ -56,6 +64,7 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
   React.useEffect(() => {
     if (Loaded || stageFailed) return;
     let wanted = true;
+    setRefused(false);
     const available = picture ? fetchCode({ picture: true }) : Promise.resolve();
     available.then(
       () => {
@@ -73,6 +82,7 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
         if (!wanted) return;
         const code = failureReason(error);
         visitFailed(code);
+        setRefused(true);
         report.current(whyFailed(error), code === "old_version");
       },
     );
@@ -90,7 +100,22 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
         <TextButton onClick={() => setStageFailed(false)}>Try again</TextButton>
       </>
     );
-  if (!Loaded || !savedLooks) return null;
+  if (!Loaded || !savedLooks) {
+    if (!picture || refused) return null;
+    // As large as the stage, so nothing on the page moves when that takes over. The page around it
+    // is laid out by the stage's test id, for example on a sideways phone.
+    return (
+      <StageFrame
+        $fills={false}
+        aria-label="3D broadcast"
+        aria-busy="true"
+        data-testid="broadcast-stage"
+        data-ready="false"
+      >
+        <LoadingPicture words={loadingWords(null)} reducedMotion={reducedMotion} />
+      </StageFrame>
+    );
+  }
   return (
     <ReportCrash>
       <Loaded {...props} savedLooks={savedLooks} />

@@ -1,3 +1,4 @@
+import { showBefore } from "@blipit/scene3d/timeline/shows";
 import type { Cue } from "@blipit/scene3d/timeline/types";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -120,6 +121,26 @@ it.each([
   const halfInning: Cue = { t: 0.4, kind: "organ", piece: "half_inning", maxDuration: 18 };
   await listen({ ...DEFAULT_BROADCAST_SETTINGS, watching }, [halfInning, script]);
   expect(played()).toEqual(expected);
+});
+
+it("does not begin the break's number at Brisk when a clap-along is about to start", async () => {
+  const halfInning: Cue = { t: 0.4, kind: "organ", piece: "half_inning", maxDuration: 6 };
+  const breaks = Array.from({ length: 40 }, (_, i) =>
+    makeState({ gameInstanceId: `game-${i}`, inning: 3, atBat: 0 }),
+  );
+  const next = (show: string | null) => {
+    const state = breaks.find(({ gameInstanceId }) => showBefore(gameInstanceId!, 3, 0) === show)!;
+    return [halfInning, { event: { seq: 1, before: state } } as PlayScript] as [Cue, PlayScript];
+  };
+  const muted = { ...DEFAULT_BROADCAST_SETTINGS.muted, booth: true };
+  const seat = { ...DEFAULT_BROADCAST_SETTINGS, watching: "seat", pacing: "brisk", muted } as const;
+  expect(await listen(seat, next("clap"))).toEqual([]);
+  expect(await listen(seat, next(null))).not.toEqual([]);
+  expect(
+    await listen({ ...seat, muted: DEFAULT_BROADCAST_SETTINGS.muted }, next("clap")),
+  ).not.toEqual([]);
+  expect(await listen({ ...seat, watching: "tv" }, next("clap"))).not.toEqual([]);
+  expect(await listen({ ...seat, pacing: "realistic" }, next("clap"))).not.toEqual([]);
 });
 
 it.each([

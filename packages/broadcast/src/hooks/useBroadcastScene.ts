@@ -186,6 +186,8 @@ interface LoopOptions {
   /** Sample the overhead field after the Radio clock advances. */
   onFieldFrame?: () => void;
   onFrame?: (scene: BroadcastScene) => void;
+  /** The game can be seen for the first time in this scene. */
+  onFirstPicture?: () => void;
 }
 
 /** Hidden tabs get no animation frames; a slow timer keeps the clock current instead. */
@@ -201,8 +203,9 @@ const LONGEST_WAIT = 6;
 
 export const useBroadcastLoop = (options: LoopOptions): void => {
   const { director, status, camera, floating = false, playsUnseen = false, onFrame } = options;
-  const latest = React.useRef({ camera, onFrame, onFieldFrame: options.onFieldFrame, floating });
-  latest.current = { camera, onFrame, onFieldFrame: options.onFieldFrame, floating };
+  const { onFieldFrame, onFirstPicture } = options;
+  const latest = React.useRef({ camera, onFrame, onFieldFrame, onFirstPicture, floating });
+  latest.current = { camera, onFrame, onFieldFrame, onFirstPicture, floating };
   const overdue = React.useRef<() => void>(() => {});
 
   // Timers instead of animation frames, which stop as soon as a phone looks at something else.
@@ -250,6 +253,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let unseen = 0;
     let waited = 0;
     let broken = false;
+    let pictured = false;
+    const opened = last;
     const show = (timestamp: number) => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.elapsed ?? 0) < scene.settingUp;
@@ -286,6 +291,13 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
+      if (pictured) return;
+      // Only while the game waits too. Later in a play, drawing builds whoever is in view, and
+      // the game must not run on unseen.
+      const waiting = building && (shown?.elapsed ?? 0) < scene.settingUp;
+      if (waiting && now - opened < LONGEST_WAIT * 1000) return;
+      pictured = true;
+      latest.current.onFirstPicture?.();
     };
     const draw = (timestamp = performance.now()) => {
       try {

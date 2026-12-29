@@ -1,7 +1,7 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { BALL_RADIUS, distance, GRAVITY } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance, GRAVITY, HOME, yawToward } from "@blipit/scene3d/field/geometry";
 import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
-import { batSweetSpot, getMotionInfo } from "@blipit/scene3d/motion";
+import { batSweetSpot, getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import {
   flight,
@@ -28,7 +28,7 @@ import {
   wasHit,
 } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
-import { castFor } from "./stage";
+import { castFor, holdsRunner, HOPS_OFF_TO } from "./stage";
 
 /** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
 const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
@@ -170,6 +170,13 @@ export const deliver = (
   draft.get("ump_plate").loop("umpire_ready", Math.max(0, assembly.ready - 0.5));
   for (const role of ["1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const)
     draft.get(role).loop("field_ready", Math.max(0, release - vary.range(1, 1.5)));
+  if (event.kind === "pitch" && holdsRunner(event.before)) {
+    // Off the bag as soon as the pitcher is bound for home, and set before the ball gets there.
+    const holder = draft.get("1B");
+    const t0 = Math.max(release - 0.7, holder.idleFrom);
+    const t1 = t0 + slideSeconds(distance(holder.where(t0).at, HOPS_OFF_TO));
+    holder.shuffle({ t0, t1, to: HOPS_OFF_TO, yaw: yawToward(HOPS_OFF_TO, HOME) });
+  }
   draft.get("batter").loop("bat_stance", Math.max(0, assembly.ready - 0.6));
   for (const role of ["runner_1", "runner_2", "runner_3"] as const)
     draft.actors.get(role)?.loop("runner_lead", Math.max(0, assembly.ready - 0.3));
