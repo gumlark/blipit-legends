@@ -219,7 +219,11 @@ export class HairBodies {
   /** Where the head and the shirt will be after the next step of the world. */
   aim(at: Vector3, facing: Quaternion, shirt: Float64Array): void {
     this.head.setNextKinematicTranslation(at);
-    this.head.setNextKinematicRotation(facing);
+    // The same way to face has two signs, and from one to the other the head would spin all round.
+    const flipped = facing.dot(this.head.rotation(turn) as Quaternion) < 0;
+    lean.copy(facing);
+    if (flipped) lean.set(-facing.x, -facing.y, -facing.z, -facing.w);
+    this.head.setNextKinematicRotation(lean);
     this.spots.forEach((spot, k) => spot.setNextKinematicTranslation(spotAt(shirt, k)));
   }
 

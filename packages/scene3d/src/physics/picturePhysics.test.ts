@@ -123,6 +123,26 @@ describe("the physics of the picture", () => {
     expect(furthest).toBeGreaterThan(0.02);
   });
 
+  it.each([60, -60, 170])(
+    "hangs calmly on a head that turns on and on, %i degrees a second",
+    (fast) => {
+      const person = new Person(physics);
+      let before = new Vector3();
+      let furthest = 0;
+      for (let i = 0; i < (400 / Math.abs(fast)) * 60; i++) {
+        person.object.rotation.y = ((fast * i) / 60) * (Math.PI / 180);
+        show(i / 60, person);
+        const tip = person.object.worldToLocal(
+          person.tip().add(new Vector3().setFromMatrixPosition(person.swing.skeleton.bones[0].matrixWorld)), // prettier-ignore
+        );
+        // It starts to turn at once, which hair takes a while to get used to.
+        if (i > 60) furthest = Math.max(furthest, tip.distanceTo(before));
+        before = tip;
+      }
+      expect(furthest).toBeLessThan(0.01);
+    },
+  );
+
   it("never folds up or stretches, whatever the head does", () => {
     const person = new Person(physics);
     let time = 0;
