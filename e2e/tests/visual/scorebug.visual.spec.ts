@@ -53,6 +53,12 @@ test("Radio scorebug keeps the park fixed with Turner on first and Jones on seco
   await expect(names.getByRole("listitem")).toHaveText([/^1st\s*Turner$/, /^2nd\s*Jones$/]);
   await expect(names).toBeInViewport({ ratio: 1 });
   expect(await parkGeometry(field)).toEqual(parked);
+  // No button may cover the end of a name.
+  const [list, actions] = await Promise.all([
+    names.boundingBox(),
+    stage.getByTestId("broadcast-view-actions").boundingBox(),
+  ]);
+  expect(list!.x + list!.width <= actions!.x || list!.y + list!.height <= actions!.y).toBe(true);
   // The names extend outside the scoreboard's own bounding box.
   const a = (await bug.boundingBox())!,
     b = (await names.boundingBox())!;
