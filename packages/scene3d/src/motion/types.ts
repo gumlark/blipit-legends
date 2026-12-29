@@ -250,7 +250,7 @@ export interface MotionParams {
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
   clear?: boolean;
-  /** `pitch_windup` and `pitch_stretch`: whose delivery it is. */
+  /** `pitch_set`, `pitch_windup` and `pitch_stretch`: whose delivery it is. */
   form?: PitchingForm;
   /** `field_ground` and `field_backhand`: comes up facing the way he bent down, as somebody does who won't throw. */
   keeps?: boolean;
@@ -272,6 +272,10 @@ export interface PitchingForm {
   hands: number;
   /** How far the throw carries him over the front leg afterward, 0 to 1. */
   follow: number;
+  /** Where the hands wait before the pitch: -1 at the belt, 0 before the chest, 1 under the chin. */
+  carries: number;
+  /** How straight the lifted leg is kicked out, from 0, the shin hanging, to 1. */
+  leg: number;
 }
 
 export type SampleMotion = (name: MotionName, t: number, params: MotionParams) => BodyPose;

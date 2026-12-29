@@ -5,7 +5,15 @@ import { momentOf } from "./testProbe";
 import type { MotionParams, PitchingForm } from "./types";
 import { sub } from "./vec";
 
-const USUAL: PitchingForm = { slot: 0, kick: 0.35, coil: 0, hands: 0, follow: 0.5 };
+const USUAL: PitchingForm = {
+  slot: 0,
+  kick: 0.35,
+  coil: 0,
+  hands: 0,
+  follow: 0.5,
+  carries: 0,
+  leg: 0,
+};
 const params = (form: Partial<PitchingForm>, style: number): MotionParams => ({
   side: "R",
   style,
@@ -17,6 +25,8 @@ const EXTREMES: Partial<PitchingForm>[] = [
   { slot: -1 },
   { slot: 1 },
   { slot: 1, hands: 1, kick: 1, coil: 1, follow: 1 },
+  { slot: 0, kick: 1, leg: 1, carries: 1, coil: 1 },
+  { slot: 0.5, kick: 0, leg: 1, carries: -1, hands: 1 },
   { slot: -1, hands: 1, kick: 0, coil: 1, follow: 0 },
 ];
 
@@ -46,8 +56,8 @@ describe.each(DELIVERIES)("%s in a pitcher's own form", (name) => {
         most = Math.max(most, sampleMotion(name, t, params({ kick }, 0.1)).footL[1]);
       return most;
     };
-    expect(highest(0.35)).toBeGreaterThan(highest(0) + 0.03);
-    expect(highest(1)).toBeGreaterThan(highest(0.35) + 0.05);
+    expect(highest(0.35)).toBeGreaterThan(highest(0) + 0.08);
+    expect(highest(1)).toBeGreaterThan(highest(0.35) + 0.15);
   });
 
   it.each(EXTREMES)("moves smoothly, with no hand through the head: %o", (form) => {
@@ -77,4 +87,27 @@ it("takes both hands over the head before the kick when that is his way", () => 
   };
   expect(over(0)).toBeLessThan(0);
   expect(over(1)).toBeGreaterThan(0.1);
+});
+
+it("kicks a straight leg out farther than one that hangs from the knee", () => {
+  const reach = (leg: number): number => {
+    let most = 0;
+    for (let t = 0; t < 1.4; t += 0.02) {
+      const { joints } = momentOf("pitch_windup", t, params({ leg }, 0.1));
+      const [x, , z] = sub(joints.foot_l, joints.thigh_l);
+      if (joints.foot_l[1] > 0.4) most = Math.max(most, Math.hypot(x, z));
+    }
+    return most;
+  };
+  expect(reach(1)).toBeGreaterThan(reach(0) + 0.12);
+});
+
+it("waits with the hands where he always has them, and starts from there", () => {
+  const height = (carries: number, name: "pitch_set" | "pitch_windup"): number =>
+    momentOf(name, 0, params({ carries }, 0.1)).joints.hand_l[1];
+  for (const name of ["pitch_set", "pitch_windup"] as const) {
+    expect(height(1, name)).toBeGreaterThan(height(0, name) + 0.12);
+    expect(height(-1, name)).toBeLessThan(height(0, name) - 0.12);
+  }
+  expect(Math.abs(height(1, "pitch_set") - height(1, "pitch_windup"))).toBeLessThan(0.04);
 });
