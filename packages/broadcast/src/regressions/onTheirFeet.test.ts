@@ -187,8 +187,11 @@ const measure = async (
 };
 
 beforeAll(async () => {
-  for (const seed of [6, 37].map((game) => game + OTHER_GAMES))
+  for (const seed of [6, 37].map((game) => game + OTHER_GAMES)) {
+    let before: PlayScript | null = null;
     await measure(seed, (script, event, stage) => {
+      measureSeam(script, before);
+      before = script;
       measureApart(script, event, stage);
       script.actors.forEach((track) => {
         measureThrows(script, track);
@@ -196,6 +199,7 @@ beforeAll(async () => {
         measureUnassisted(script, track);
       });
     });
+  }
   // Balls taken to the bag are rare: a few games more, and on until there are enough.
   for (let game = 1; game < 5 || (game < 20 && unassisted.length < 4); game++)
     await measure(game + OTHER_GAMES, (script) =>

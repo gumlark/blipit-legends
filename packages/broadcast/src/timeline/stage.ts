@@ -45,6 +45,8 @@ export interface StagePlayer {
   exitWalk?: { path: PathKey[]; step: ActorSegment; atDoor: number };
   /** Has a ball to warm up with. */
   hasBall?: boolean;
+  /** A catcher who is still down behind the plate. */
+  crouched?: boolean;
 }
 
 export interface Stage {
@@ -72,6 +74,9 @@ const STAYS_PUT = /^(bench|pen)_/;
 
 /** Farther than this from the root, metres, a body is not just leaning. */
 const CARRIED = 0.8;
+
+/** Hips lower than this, metres on the reference body, are a catcher's in his crouch. */
+const DOWN = 0.55;
 
 /** The next side's coaches take the names of the posts, so whoever goes in has another. */
 const leavingCoach = ({ role }: ActorTrack): Pick<StagePlayer, "role" | "playerId"> | null => {
@@ -124,6 +129,7 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     const [x, , z] = toWorld(root, scale, pose.pelvis);
     const at: GroundPoint = distance([x, z], root.at) > CARRIED ? [x, z] : root.at;
     const player: StagePlayer = { role, team, playerId, throws, equipment, at, yaw, hasBat };
+    if (role === "C") player.crouched = pose.pelvis[1] < DOWN;
     if (
       role === "P" &&
       event.kind === "pitch" &&
