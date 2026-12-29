@@ -34,6 +34,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │       ├── stats/              # Pitching lines, saves and holds, career totals, leaders
 │   │       ├── seasons/            # Schedule, standings, rest, starters, what a season is worth so far
 │   │       └── base/               # Hash and seeded numbers
+│   ├── physics/                    # @blipit/physics: how a ball flies, bounces and rolls in a Rapier world. Knows no game
 │   ├── scene3d/                    # @blipit/scene3d: 3D players, movements, ballpark and cameras, with their models and the scripts that build them
 │   └── testing/                    # @blipit/testing: shared Vitest setup modules
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
@@ -355,7 +356,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │           └── computeBattingStatsFromLogs.ts  # Batting stat aggregation (used by gameplay + careerStats)
 ```
 
-Code that runs without the app lives in `packages/`, and each package has a README: [engine](../packages/engine/README.md), [league](../packages/league/README.md), [scene3d](../packages/scene3d/README.md). See also [Packages](architecture.md#packages).
+Code that runs without the app lives in `packages/`, and each package has a README: [engine](../packages/engine/README.md), [league](../packages/league/README.md), [physics](../packages/physics/README.md), [scene3d](../packages/scene3d/README.md). See also [Packages](architecture.md#packages).
 
 Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/strategy.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/` and `src/test/safetyNet/`, which checks recorded leagues and old databases and must not move with the code it checks.
 

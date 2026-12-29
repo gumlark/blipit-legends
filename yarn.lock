@@ -1744,6 +1744,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@blipit/physics@workspace:*, @blipit/physics@workspace:packages/physics":
+  version: 0.0.0-use.local
+  resolution: "@blipit/physics@workspace:packages/physics"
+  dependencies:
+    "@dimforge/rapier3d-compat": "npm:0.21.0"
+  languageName: unknown
+  linkType: soft
+
 "@blipit/scene3d@workspace:*, @blipit/scene3d@workspace:packages/scene3d":
   version: 0.0.0-use.local
   resolution: "@blipit/scene3d@workspace:packages/scene3d"
@@ -5691,6 +5699,7 @@ __metadata:
     "@blipit/broadcast": "workspace:*"
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"
+    "@blipit/physics": "workspace:*"
     "@blipit/scene3d": "workspace:*"
     "@blipit/testing": "workspace:*"
     "@dimforge/rapier3d-compat": "npm:0.21.0"
