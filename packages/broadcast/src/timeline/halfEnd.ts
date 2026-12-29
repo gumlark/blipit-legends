@@ -4,7 +4,6 @@ import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { wayIn, wayOff } from "./dugoutWay";
-import { comeOut } from "./groundsCrew";
 import { keepApart } from "./keepApart";
 import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -46,7 +45,6 @@ export const retireSide = (
     if (position !== holder) actor.hide(t1);
   }
   keepApart(draft.actors.values(), { since: over, until: over + seconds });
-  comeOut(draft, event.before, { over, until: over + seconds, pacing });
   // Use the first two seconds of the existing exit for a reaction. Keep the whole
   // field in view when a runner or a call at a base still needs the picture.
   let wideAt = over;

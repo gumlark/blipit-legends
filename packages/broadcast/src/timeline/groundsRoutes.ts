@@ -37,7 +37,7 @@ type Side = 1 | -1;
 const DEG = Math.PI / 180;
 
 /** Metres a second with a mat behind, on the way with a hose, and behind the chalk cart. */
-const PULLS = 4.8;
+const PULLS = 5;
 const JOGS = 4.6;
 const CHALKS = 1.6;
 const PUSHES = 2.2;
@@ -45,8 +45,11 @@ const PUSHES = 2.2;
 const UNDER_WAY = 0.7;
 /** The one with the inner lanes goes first, and the other follows this much later. */
 const FOLLOWS = 1;
-/** Both sides of the field don't move like one. */
-const OTHER_SIDE = 0.45;
+/**
+ * Both sides of the field don't move like one. Where they go as far as second base, the first pair
+ * has turned round before the other gets there.
+ */
+const OTHER_SIDE = { drag: 0.45, stretch: 3 } as const;
 
 /** Angles at which they come onto the dirt and leave it. */
 const ENTERS = 12 * DEG;
@@ -55,8 +58,8 @@ const LEAVES = 11 * DEG;
 const ROUND = 7 * DEG;
 /** The middle between the lanes out and the lanes back, round which they turn. */
 const TURNS_ROUND = (LANES.outer[0] + LANES.inner[0]) / 2;
-/** An ordinary break has time for the corners and half the way to second base. */
-const REACH = { drag: 45 * DEG, stretch: 82 * DEG } as const;
+/** An ordinary break has time for the dirt round the corners, the seventh as far as second base. */
+const REACH = { drag: 31 * DEG, stretch: 82 * DEG, setup: 45 * DEG } as const;
 
 /** A spot by the foul line: metres along it from home, and metres outside it. */
 const byLine = (side: Side, along: number, outside: number): GroundPoint => [
@@ -119,7 +122,10 @@ const personAt = (
   );
 
 /** Two mats on each side of the field, from the first step until the last of them is gone. */
-const dragging = (reach: number, from: number): ActorTrack[] =>
+const dragging = (
+  reach: number,
+  { from, other = OTHER_SIDE.drag }: { from: number; other?: number },
+): ActorTrack[] =>
   ([1, -1] as const).flatMap((side, i) =>
     ([1, 0] as const).map((lane, place) => {
       const up = wayUp(side);
@@ -136,7 +142,7 @@ const dragging = (reach: number, from: number): ActorTrack[] =>
         yaw: yawToward(way[0], way[1]),
         tool: "mat",
       });
-      const t0 = from + place * FOLLOWS + i * OTHER_SIDE;
+      const t0 = from + place * FOLLOWS + i * other;
       const t1 = t0 + UNDER_WAY + routeLength(way) / PULLS;
       person.go({ t0, t1, via: way.slice(1), gait: "crew_pull" });
       person.track.visible = [t0, t1];
@@ -195,14 +201,17 @@ const planned = new Map<Fieldwork["kind"], CrewPlan>();
 export const crewPlan = (kind: Fieldwork["kind"]): CrewPlan => {
   let plan = planned.get(kind);
   if (!plan) {
-    const reach = REACH[kind === "stretch" ? "stretch" : "drag"];
-    const pulls = dragging(reach, 0);
+    const reach = REACH[kind];
+    const pulls = dragging(reach, {
+      from: 0,
+      other: OTHER_SIDE[kind === "stretch" ? "stretch" : "drag"],
+    });
     const length = Math.max(...pulls.map(({ visible }) => visible[1]));
     plan = { tracks: pulls, length, reach };
     if (kind === "setup") {
       const { track, waters } = watering();
       const { chalks } = chalking();
-      const tracks = [...dragging(reach, SETUP - length), track, chalks.track];
+      const tracks = [...dragging(reach, { from: SETUP - length }), track, chalks.track];
       plan = { tracks, length: SETUP, reach, waters, chalks };
     }
     planned.set(kind, plan);

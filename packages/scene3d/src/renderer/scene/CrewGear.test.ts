@@ -1,8 +1,9 @@
 import { InstancedMesh, Matrix4, Mesh, type Object3D, Scene, Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { matSpread } from "../../field/groundCare";
 import type { ActorSegment, ActorTrack } from "../../timeline/types";
-import { CrewGear, matSpread } from "./CrewGear";
+import { CrewGear } from "./CrewGear";
 
 type Tool = "mat" | "hose" | "cart";
 const worker = (n: number, tool: Tool, over: Partial<ActorTrack> = {}): ActorTrack => {

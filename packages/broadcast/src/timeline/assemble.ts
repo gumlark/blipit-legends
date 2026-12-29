@@ -12,7 +12,7 @@ import { getMotionExit, getMotionInfo, slideSeconds, turnSeconds } from "@blipit
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole, Pacing, ShotKind } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, Fieldwork, Pacing, ShotKind } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 
 import { type ActorDraft, runKeepsFacing } from "./actorDraft";
@@ -27,7 +27,7 @@ import {
   wayOff,
   wayOut,
 } from "./dugoutWay";
-import { workInBreak } from "./groundsCrew";
+import { workBefore } from "./groundsCrew";
 import { keepApart, spotAt } from "./keepApart";
 import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -83,6 +83,8 @@ export interface Assembly {
   after?: ShotKind;
   /** The booth may still be telling about a change. */
   announced?: boolean;
+  /** What the grounds crew does meanwhile. */
+  fieldwork?: Fieldwork | null;
 }
 
 const kindOf = (state: State, stage: Stage | null, batterId: string | null): PreKind => {
@@ -906,10 +908,6 @@ export const assemble = (
       movable: (role, motion) => motion !== "bat_walk" || (role !== "batter" && role !== "exit_0"),
     });
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
-  if (BREAKS.has(kind) && kind !== "first_pitch") {
-    const cut = workInBreak(draft, state, { ready, pacing, before: stage?.fieldwork });
-    edited ||= cut;
-  }
   const seen = { edited, after: stage?.shot, announced: stage?.announced };
   if (!BREAKS.has(kind))
     return {
@@ -922,7 +920,14 @@ export const assemble = (
   const posts = new Map(cast.map((member) => [member.role, member]));
   const occupied = state.baseLayout.some(Boolean);
   const crossing = coachCrosses(state.atBat, { ready, edits });
-  return { kind, ready, ...seen, ...warmUp(draft, { ready, posts, occupied, crossing, vary }) };
+  const fieldwork = kind === "first_pitch" ? null : workBefore(state, { ready, pacing });
+  return {
+    kind,
+    ready,
+    fieldwork,
+    ...seen,
+    ...warmUp(draft, { ready, posts, occupied, crossing, vary }),
+  };
 };
 
 /** Seconds before an unhurried throw at which the thrower stops. */

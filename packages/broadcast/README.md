@@ -120,11 +120,11 @@ On a tipped fly, the first glove touch lets runners leave. Wait for control befo
 
 ## The grounds crew at work
 
-`timeline/groundsRoutes.ts` holds three fixed plans, each on a clock of its own: getting the field ready before a game (drag, water, chalk), dragging in an ordinary break, and dragging farther round in the seventh-inning stretch. `timeline/groundsCrew.ts` puts the part of a plan that falls into a script in it, so the last out, a substitution and the wait for the first pitch each show the next stretch of the same work.
+`timeline/groundsRoutes.ts` holds three fixed plans, each on a clock of its own: getting the field ready before a game (drag, water, chalk), dragging round the corners in an ordinary break, and dragging as far as second base in the seventh-inning stretch. `timeline/groundsCrew.ts` puts a plan in the script that opens the next half, or in the warm-up before a game.
 
-- They never make anybody wait. A plan is moved so that the last of them is gone before the pitcher comes set. Where it doesn't fit, they stay in.
-- Players and umpires have the way, and the crew goes round them (`keepApart` with `movable`).
-- At Brisk they are picked up partway through. At Fast nobody comes out and the dirt is simply raked.
+- They set off a few seconds into a break, when the sides have mostly changed over, and never make anybody wait. The last of them is gone before the pitcher comes set. Where a break is too short for that, they stay in and the dirt is simply raked. The same goes for every break at Brisk and Fast.
+- Players and umpires have the way. The hose and the cart step aside (`keepApart` with `movable`). Whoever pulls a mat has more to keep clear: `timeline/clearMats.ts` looks for the cheapest way round everybody for him, the ropes and the mat at once, and tries setting off a little sooner or later if that is easier. It runs as a break begins, so keep it quick.
+- `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.test.ts` checks a whole game with it.
 - `timeline/groundCare.ts` works out what the dirt looks like from the inning, the outs and the plan alone. A reopened game and a replay get the same field, with nothing saved.
 - The crew has roles `crew_0` to `crew_5` and no team. Other jobs, such as pulling a tarp, can be further plans of the same kind.
 

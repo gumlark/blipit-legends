@@ -1,40 +1,44 @@
 import { dragsBefore, halfOf } from "@blipit/scene3d/timeline/groundsCrew";
-import { isLocomotion } from "@blipit/scene3d/timeline/sampling";
-import type { ActorSegment, Fieldwork, Pacing } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, ActorTrack, Fieldwork, Pacing } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 
+import { clearMats } from "./clearMats";
 import { crewPlan } from "./groundsRoutes";
 import { keepApart } from "./keepApart";
 import type { ScriptDraft } from "./scriptDraft";
 
 /**
  * The grounds crew in a script. They follow a fixed plan on a clock of its own (see
- * `groundsRoutes.ts`), so one script after another shows the next part of it: the last out, any
- * substitutions, and the wait for the first pitch. They never make anybody wait.
+ * `groundsRoutes.ts`), find their way round everybody else, and never make anybody wait.
  */
 
-const isCrew = (role: string): boolean => role.startsWith("crew_");
+/** Whoever has a mat finds a way for it as well: see `clearMats`. */
+const isCrewWithoutMat =
+  ({ actors }: ScriptDraft) =>
+  (role: ActorRole): boolean =>
+    role.startsWith("crew_") && actors.get(role)?.track.equipment.tool !== "mat";
 
-/** Nobody is asked to step aside in the first and last moments of a walk, so the plan goes on where a script ends. */
-const cutAt = (segment: ActorSegment, t: number): ActorSegment[] =>
-  !isLocomotion(segment.motion) || t <= segment.t0 || t >= segment.t1
-    ? [segment]
-    : [
-        { ...segment, t1: t },
-        { ...segment, t0: t, offset: segment.offset + (t - segment.t0) },
-      ];
+/** Their plan on the clock of a script. */
+const tracksOf = ({ kind, since }: Fieldwork): ActorTrack[] =>
+  crewPlan(kind).tracks.map((track) => ({
+    ...track,
+    path: track.path.map((key) => ({ ...key, t: key.t + since })),
+    segments: track.segments.map((segment) => ({
+      ...segment,
+      t0: segment.t0 + since,
+      t1: segment.t1 + since,
+    })),
+    visible: [Math.max(0, track.visible[0] + since), track.visible[1] + since],
+  }));
 
 /** Puts whoever is on the field between the start of a script and `until` in it. */
-export const addCrew = (
+const addCrew = (
   draft: ScriptDraft,
-  work: Fieldwork,
-  { until, ends = false }: { until: number; ends?: boolean },
+  { work, tracks, until }: { work: Fieldwork; tracks: readonly ActorTrack[]; until: number },
 ): void => {
   draft.fieldwork = work;
-  const { since } = work;
-  for (const { role, path, segments, equipment, visible } of crewPlan(work.kind).tracks) {
-    const [from, to] = [visible[0] + since, visible[1] + since];
-    if (to <= 0 || from >= until) continue;
+  for (const { role, path, segments, equipment, visible } of tracks) {
+    if (visible[1] <= 0 || visible[0] >= until) continue;
     const { track } = draft.add({
       role,
       team: null,
@@ -45,71 +49,66 @@ export const addCrew = (
       equipment,
       idle: "stand",
     });
-    track.path = path.map((key) => ({ ...key, t: key.t + since }));
-    track.segments = segments
-      .map((segment) => ({ ...segment, t0: segment.t0 + since, t1: segment.t1 + since }))
-      .flatMap((segment) => cutAt(segment, 0))
-      .flatMap((segment) => (ends ? cutAt(segment, until) : [segment]));
-    track.visible = [Math.max(0, from), to];
+    Object.assign(track, { path, segments, visible });
   }
-  // Players have the way; it is the crew who go round them.
-  keepApart(draft.actors.values(), { since: 0, until, movable: isCrew });
 };
 
-/** The work of the last script goes on in this one. */
-export const carryOn = (draft: ScriptDraft, work: Fieldwork | undefined, seconds: number): void => {
-  if (work) addCrew(draft, work, { until: seconds, ends: true });
-};
+const everybody = ({ actors }: ScriptDraft): ActorTrack[] =>
+  [...actors.values()].map(({ track }) => track);
 
-const kindFor = (inning: number, atBat: 0 | 1): Fieldwork["kind"] =>
-  inning === 7 && atBat === 1 ? "stretch" : "drag";
-
-/** Seconds before the picture leaves the last play that the crew are on their way. */
-const HEAD_START = 1.2;
-
-/** After the last out of a half: they set off with the side that goes in. */
-export const comeOut = (
-  draft: ScriptDraft,
-  state: State,
-  { over, until, pacing }: { over: number; until: number; pacing: Exclude<Pacing, "instant"> },
-): void => {
-  if (pacing !== "realistic") return;
-  const half = halfOf(state.inning, state.atBat) + 1;
-  const [inning, atBat] = [Math.floor(half / 2) + 1, (half % 2) as 0 | 1];
-  if (!dragsBefore(state.teams[1], inning, atBat)) return;
-  const since = Math.max(0, over - HEAD_START);
-  addCrew(draft, { kind: kindFor(inning, atBat), since, half }, { until, ends: true });
-};
-
+/** Seconds into a break at which they set off: one side is in by then, and the other out. */
+const SETS_OFF = 5;
+/** Any sooner, and they would come out among those who go in. */
+const SOONEST = 1;
 /** The last of them is out of sight this long before the pitcher comes set. */
 const GONE_BY = 0.4;
 
 /**
- * In the wait before the first pitch of a half. Returns whether they were picked up farther along
- * than the last play left them, which the picture must not show.
+ * What they do in the wait before the first pitch of a half, if anything. Faster breaks are over
+ * before a mat gets across the infield, so there the dirt is simply done.
  */
+export const workBefore = (
+  { inning, atBat, teams }: State,
+  { ready, pacing }: { ready: number; pacing: Pacing },
+): Fieldwork | null => {
+  if (pacing !== "realistic" || !dragsBefore(teams[1], inning, atBat)) return null;
+  const kind = inning === 7 && atBat === 1 ? "stretch" : "drag";
+  const latest = ready - GONE_BY - crewPlan(kind).length;
+  return latest < SOONEST
+    ? null
+    : { kind, since: Math.min(SETS_OFF, latest), half: halfOf(inning, atBat) };
+};
+
+/** Seconds sooner or later that may be easier, when a coach is on the same way just then. */
+const OR_THEN = [0, 0.8, -0.8, 1.6, -1.6];
+/** Trouble at which a way round everybody is good enough. */
+const EASY = 330;
+
+/** Once everybody else has a place to be, coaches and benches included. Players have the way. */
 export const workInBreak = (
   draft: ScriptDraft,
-  state: State,
-  { ready, pacing, before }: { ready: number; pacing: Pacing; before?: Fieldwork },
-): boolean => {
-  const { inning, atBat, teams } = state;
-  // At high speed the dirt is simply done.
-  if (pacing === "fast" || !dragsBefore(teams[1], inning, atBat)) return false;
-  const half = halfOf(inning, atBat);
-  const kind = kindFor(inning, atBat);
-  const started = before?.half === half && before.kind === kind ? before.since : null;
-  const latest = ready - GONE_BY - crewPlan(kind).length;
-  if (started === null && pacing === "realistic" && latest < 0) return false;
-  const since = Math.min(started ?? 0, latest);
-  addCrew(draft, { kind, since, half }, { until: ready });
-  return since < (started ?? 0);
+  { fieldwork, ready }: { fieldwork?: Fieldwork | null; ready: number },
+): void => {
+  if (!fieldwork) return;
+  const latest = ready - GONE_BY - crewPlan(fieldwork.kind).length;
+  const others = everybody(draft);
+  let best = { work: fieldwork, tracks: tracksOf(fieldwork), trouble: Infinity };
+  for (const by of OR_THEN) {
+    const work = { ...fieldwork, since: fieldwork.since + by };
+    if (work.since < SOONEST || work.since > latest + 1e-6) continue;
+    const tracks = tracksOf(work);
+    const trouble = clearMats([...others, ...tracks], ready, best.trouble);
+    if (trouble < best.trouble) best = { work, tracks, trouble };
+    if (trouble < EASY) break;
+  }
+  addCrew(draft, { ...best, until: ready });
 };
 
 /** Before the game, so that the last of them is gone as this part of it ends. */
-export const setUpField = (draft: ScriptDraft, seconds: number): void =>
-  addCrew(
-    draft,
-    { kind: "setup", since: seconds - GONE_BY - crewPlan("setup").length, half: 0 },
-    { until: seconds },
-  );
+export const setUpField = (draft: ScriptDraft, seconds: number): void => {
+  const since = seconds - GONE_BY - crewPlan("setup").length;
+  const work: Fieldwork = { kind: "setup", since, half: 0 };
+  addCrew(draft, { work, tracks: tracksOf(work), until: seconds });
+  keepApart(draft.actors.values(), { since: 0, until: seconds, movable: isCrewWithoutMat(draft) });
+  clearMats(everybody(draft), seconds);
+};

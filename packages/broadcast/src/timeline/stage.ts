@@ -16,7 +16,6 @@ import type {
   ActorRole,
   ActorSegment,
   ActorTrack,
-  Fieldwork,
   PathKey,
   ReachConstraint,
   ShotKind,
@@ -52,8 +51,7 @@ export interface Stage {
   players: StagePlayer[];
   /** Umpires who have left their posts for a play. */
   umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
-  /** The grounds crew, on the clock of the next play, and those of them on the field. */
-  fieldwork?: Fieldwork;
+  /** Whoever of the grounds crew is on the field, when somebody skips ahead while they work. */
   crew?: { role: ActorRole; at: GroundPoint }[];
   /** Whose coaches are in their boxes: nobody's between two halves, until the next one starts. */
   coaches?: 0 | 1;
@@ -98,7 +96,7 @@ const exitWalk = (track: ActorTrack, t: number, team: 0 | 1): StagePlayer["exitW
 };
 
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
-  const { event, fieldwork } = script;
+  const { event } = script;
   const last = script.ball[script.ball.length - 1];
   const halfOver = "endsHalf" in event && event.endsHalf;
   // Whoever has a ball at that moment, or is about to catch it.
@@ -175,7 +173,6 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   return {
     players,
     umpires,
-    fieldwork: fieldwork && { ...fieldwork, since: fieldwork.since - t },
     crew: script.actors
       .filter(({ role, visible }) => role.startsWith("crew_") && visible[0] <= t && t < visible[1])
       .map((track) => ({ role: track.role, at: sampleRoot(track, t).at })),

@@ -18,17 +18,12 @@ import {
 
 import type { Vec3 } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
-import { MAT_BEHIND, MAT_WIDTH } from "../../field/groundCare";
+import { MAT_BEHIND, MAT_LENGTH, MAT_WIDTH, matSpread } from "../../field/groundCare";
 import { draggedBehind, sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
 import type { ActorTrack } from "../../timeline/types";
 import { movesByItself } from "../finish/moving";
 
 const UP = new Vector3(0, 1, 0);
-const MAT_LENGTH = 1.15;
-/** Share of a mat's width that is left when it is folded to be carried across the grass. */
-const FOLDED = 0.45;
-/** Metres into fair ground over which it is unfolded. */
-const UNFOLDS = 1.6;
 
 /** Pieces the hose on the ground is made of, and their length. */
 const HOSE = { pieces: 26, each: 0.5 } as const;
@@ -40,12 +35,8 @@ const GRAVITY = 9.81;
 /** Moments of its flight at which the jet is looked up. */
 const JET_STEPS = 6;
 
-/** A mat is as wide as it goes on the dirt, and folded on the grass outside the lines. */
-export const matSpread = ([x, z]: readonly [number, number]): number => {
-  const fair = Math.min(1, Math.max(0, ((-z - Math.abs(x)) * Math.SQRT1_2) / UNFOLDS));
-  return FOLDED + (1 - FOLDED) * fair * fair * (3 - 2 * fair);
-};
-
+/** Times the pattern repeats across a mat, and along it. */
+const LINKS = [20, 13] as const;
 /** Rows of steel links, with the dirt showing between them. */
 const linkTexture = (): DataTexture => {
   const size = 8;
@@ -61,7 +52,7 @@ const linkTexture = (): DataTexture => {
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  texture.repeat.set(20, 13);
+  texture.repeat.set(...LINKS);
   texture.needsUpdate = true;
   return texture;
 };
@@ -69,11 +60,15 @@ const linkTexture = (): DataTexture => {
 /** What the grounds crew works with: mats and their ropes, a hose and its water, a chalk cart. */
 export class CrewGear {
   private readonly group = new Group();
-  private readonly mats: { mat: Mesh; bar: Mesh; ropes: readonly [Mesh, Mesh] }[] = [];
+  private readonly mats: {
+    mat: Mesh;
+    links: DataTexture;
+    bar: Mesh;
+    ropes: readonly [Mesh, Mesh];
+  }[] = [];
   private readonly hose: InstancedMesh;
   private readonly drops: InstancedMesh;
   private readonly cart = new Group();
-  private readonly links = linkTexture();
   private readonly paints: MeshStandardMaterial[] = [];
   private readonly water = new MeshStandardMaterial({
     color: 0xd5e0e6,
@@ -92,20 +87,12 @@ export class CrewGear {
   private readonly aim = new Vector3();
   private readonly steel: MeshStandardMaterial;
   private readonly rope: MeshStandardMaterial;
-  private readonly woven: MeshStandardMaterial;
 
   constructor(private readonly scene: Scene) {
-    const paint = (color: number, roughness: number, metalness = 0) => {
-      const material = movesByItself(new MeshStandardMaterial({ color, roughness, metalness }));
-      this.paints.push(material);
-      return material;
-    };
-    this.steel = paint(0x8d8a84, 0.5, 0.7);
-    this.rope = paint(0xc9b48a, 0.95);
-    this.woven = paint(0xffffff, 0.75, 0.35);
-    this.woven.map = this.links;
+    this.steel = this.paint(0x8d8a84, 0.5, 0.7);
+    this.rope = this.paint(0xc9b48a, 0.95);
     const { rod, drop } = this.shapes;
-    this.hose = new InstancedMesh(rod, paint(0x2f6b3a, 0.6), HOSE.pieces);
+    this.hose = new InstancedMesh(rod, this.paint(0x2f6b3a, 0.6), HOSE.pieces);
     this.drops = new InstancedMesh(drop, this.water, DROPS);
     this.paints.push(this.water);
     for (const many of [this.hose, this.drops]) {
@@ -115,10 +102,16 @@ export class CrewGear {
       this.group.add(many);
     }
     this.hose.castShadow = true;
-    this.buildCart(paint(0x6f2320, 0.75), paint(0x1d1e20, 0.8));
+    this.buildCart(this.paint(0x6f2320, 0.75), this.paint(0x1d1e20, 0.8));
     this.group.add(this.cart);
     this.group.visible = false;
     scene.add(this.group);
+  }
+
+  private paint(color: number, roughness: number, metalness = 0): MeshStandardMaterial {
+    const material = movesByItself(new MeshStandardMaterial({ color, roughness, metalness }));
+    this.paints.push(material);
+    return material;
   }
 
   private buildCart(body: MeshStandardMaterial, rubber: MeshStandardMaterial): void {
@@ -153,13 +146,16 @@ export class CrewGear {
   private matFor(n: number) {
     while (this.mats.length <= n) {
       const { box, rod } = this.shapes;
-      const [mat, bar] = [new Mesh(box, this.woven), new Mesh(rod, this.steel)];
+      const links = linkTexture();
+      const woven = this.paint(0xffffff, 0.75, 0.35);
+      woven.map = links;
+      const [mat, bar] = [new Mesh(box, woven), new Mesh(rod, this.steel)];
       const ropes = [new Mesh(rod, this.rope), new Mesh(rod, this.rope)] as const;
       for (const mesh of [mat, bar, ...ropes]) {
         mesh.castShadow = mesh.receiveShadow = true;
         this.group.add(mesh);
       }
-      this.mats.push({ mat, bar, ropes });
+      this.mats.push({ mat, links, bar, ropes });
     }
     return this.mats[n];
   }
@@ -207,7 +203,7 @@ export class CrewGear {
   }
 
   private placeMat(track: ActorTrack, time: number, n: number): void {
-    const { mat, bar, ropes } = this.matFor(n);
+    const { mat, links, bar, ropes } = this.matFor(n);
     const { at } = draggedBehind(track, time, MAT_BEHIND);
     const { at: front } = draggedBehind(track, time, MAT_BEHIND - MAT_LENGTH / 2);
     const [dx, dz] = [front[0] - at[0], front[1] - at[1]];
@@ -216,7 +212,8 @@ export class CrewGear {
     const floor = groundHeight(...at);
     mat.position.set(at[0], floor + 0.022, at[1]);
     mat.rotation.set(0, yaw, 0);
-    // Folded, it lies in layers.
+    // Folded, it lies in layers. The links stay as large as they are.
+    links.repeat.x = (LINKS[0] * wide) / MAT_WIDTH;
     mat.scale.set(wide, 0.028 * Math.min(1.5, MAT_WIDTH / wide), MAT_LENGTH);
     const ahead = MAT_LENGTH / 2;
     const edge = (side: number): Vec3 => [
@@ -317,7 +314,7 @@ export class CrewGear {
     this.scene.remove(this.group);
     this.hose.dispose();
     this.drops.dispose();
-    this.links.dispose();
+    for (const { links } of this.mats) links.dispose();
     for (const shape of Object.values(this.shapes)) shape.dispose();
     for (const material of this.paints) material.dispose();
   }

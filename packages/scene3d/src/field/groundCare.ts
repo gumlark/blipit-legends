@@ -60,3 +60,16 @@ export const FRESH_GROUND: GroundCare = {
   wet: [0, 0],
   chalkedFrom: 0,
 };
+
+/** Metres from the bar at the front of a mat to its end. */
+export const MAT_LENGTH = 1.15;
+/** Share of a mat's width that is left when it is folded to be pulled across the grass. */
+const FOLDED = 0.45;
+/** Metres into fair ground over which it is unfolded. */
+const UNFOLDS = 1.6;
+
+/** A mat is as wide as it goes on the dirt, and folded on the grass outside the lines. */
+export const matSpread = ([x, z]: GroundPoint): number => {
+  const fair = Math.min(1, Math.max(0, ((-z - Math.abs(x)) * Math.SQRT1_2) / UNFOLDS));
+  return FOLDED + (1 - FOLDED) * fair * fair * (3 - 2 * fair);
+};

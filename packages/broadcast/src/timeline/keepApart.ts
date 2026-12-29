@@ -42,7 +42,7 @@ const walkAt = ({ track }: ActorDraft, t: number): ActorSegment | undefined =>
 
 /** Metres between two keys below which a way has no heading to speak of. */
 const CREEPS = 0.12;
-const headingChange = (a: readonly GroundPoint[], b: readonly GroundPoint[]): number => {
+export const headingChange = (a: readonly GroundPoint[], b: readonly GroundPoint[]): number => {
   const [ax, az] = [a[1][0] - a[0][0], a[1][1] - a[0][1]];
   const [bx, bz] = [b[1][0] - b[0][0], b[1][1] - b[0][1]];
   if (Math.hypot(ax, az) < CREEPS || Math.hypot(bx, bz) < CREEPS) return 0;

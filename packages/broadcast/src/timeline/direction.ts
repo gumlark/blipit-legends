@@ -9,10 +9,11 @@ import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/p
 import type { Assembly } from "./assemble";
 import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
-import type { Occasion } from "./coverage";
+import type { Occasion, Raking } from "./coverage";
 import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK } from "./coverage";
 import { crowdWaits, looksDeep, tension } from "./crowdBefore";
 import type { Bag } from "./fielding";
+import { crewPlan } from "./groundsRoutes";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
 import type { ScriptDraft } from "./scriptDraft";
@@ -30,7 +31,13 @@ const BACK_BEFORE = { usual: 3, hurried: 2.3 };
 
 /** The one of the grounds crew whose mat the picture stays with: the camera by first base has a clear view. */
 const RAKER: ActorRole = "crew_2";
-const rakesUntil = ({ actors }: ScriptDraft): number => actors.get(RAKER)?.track.visible[1] ?? 0;
+/** Seconds until he has come from the dugout to the dirt. */
+const TO_THE_DIRT = 3.5;
+const raking = ({ fieldwork }: Assembly): Raking | null => {
+  if (!fieldwork) return null;
+  const track = crewPlan(fieldwork.kind).tracks.find(({ role }) => role === RAKER)!;
+  return { role: RAKER, from: fieldwork.since + track.visible[0] + TO_THE_DIRT };
+};
 
 /** Cameras, booth, crowd and organ for the time before the pitch. */
 export const directBuildUp = (
@@ -58,7 +65,7 @@ export const directBuildUp = (
     seconds: live,
     vary: cuts,
     away: edited,
-    crew: rakesUntil(draft) > MIN_LOOK * 2 ? RAKER : null,
+    crew: raking(assembly),
   });
   // From one picture to the same one, a jump would show.
   if (edited && looks[0].kind === after) looks[0] = crowdLook(cuts);
