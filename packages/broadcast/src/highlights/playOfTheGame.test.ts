@@ -34,6 +34,26 @@ describe("the play of the game", () => {
     }
   });
 
+  it.each([
+    [123, "single", 9],
+    [124, "double", 7],
+    [130, "single", 7],
+  ])(
+    "is the hit that decided game %i, not a homer in a lead that was lost",
+    (seed, result, inning) => {
+      expect(pick(playGame(seed).events)).toMatchObject({ result, inning });
+    },
+  );
+
+  it("is no error, walk or run-scoring out while there is anything better", () => {
+    for (const seed of [100, ...SEEDS]) {
+      const events = seed === 100 ? playGame(seed).events : games[SEEDS.indexOf(seed)];
+      const play = pick(events)!;
+      if (play.kind === "pitch" && play.runs > 0)
+        expect(["homerun", "triple", "double", "single", "sacrifice_fly"]).toContain(play.result);
+    }
+  });
+
   it("is never a run by the losers, even on an out", () => {
     const [events] = games;
     const { score } = lastOf(events).after;

@@ -13,6 +13,7 @@ export const Strip = styled.div`
 
 export const What = styled.strong`
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.lg};
   background: ${({ theme }) => theme.colors.accentPrimary};
@@ -21,6 +22,7 @@ export const What = styled.strong`
   font-weight: 900;
   line-height: 1.1;
   text-transform: uppercase;
+  white-space: nowrap;
 
   ${cq.phone} {
     padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
@@ -30,6 +32,7 @@ export const What = styled.strong`
 
 export const Sponsor = styled.div`
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.lg};
 
   ${cq.phone} {

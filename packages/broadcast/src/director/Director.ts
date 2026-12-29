@@ -58,8 +58,8 @@ export interface Clip {
   /** Draw the strike zone and the way of the pitch. */
   zone?: boolean;
   /**
-   * The biggest play of a finished game, shown as it stood then, under its sponsor's name. Like any
-   * replay it has no sounds of its own: the announcers say goodbye over it.
+   * The biggest play of a finished game, shown as it stood then, under its sponsor's name. It brings
+   * back the sounds of the field and crowd, as highlights do.
    */
   playOfTheGame?: boolean;
 }
@@ -780,7 +780,7 @@ export class Director {
   private advanceReplay(dt: number): void {
     const replay = this.replayState!;
     const time = replay.time + Math.min(dt, 0.25) * replay.rate;
-    if (this.clipKind === "highlights") this.emitClipCues(replay, time);
+    if (this.clipKind === "highlights" || replay.playOfTheGame) this.emitClipCues(replay, time);
     this.emitTalk(replay, replay.time, Math.min(time, replay.to));
     if (time < replay.to) this.replayState = { ...replay, time };
     else if (replay.held < (replay.hold ?? 0))
