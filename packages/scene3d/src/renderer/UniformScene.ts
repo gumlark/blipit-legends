@@ -65,10 +65,10 @@ export type UniformShot = "whole" | "waist" | "face" | "legs" | "hands";
 /** How high to look and how much height to show, in metres, for somebody of average height. */
 const SHOTS: Record<UniformShot, { at: number; tall: number; wide: number }> = {
   whole: { at: 0.98, tall: 2.2, wide: 1.2 },
-  waist: { at: 1.42, tall: 1.15, wide: 1.2 },
+  waist: { at: 1.42, tall: 1.15, wide: 1 },
   face: { at: 1.695, tall: 0.44, wide: 0.34 },
   legs: { at: 0.42, tall: 1.05, wide: 0.7 },
-  hands: { at: 1.05, tall: 1.25, wide: 1.2 },
+  hands: { at: 1.05, tall: 1.25, wide: 1 },
 };
 const FIELD_OF_VIEW = 20;
 /** Metres of height in the picture for every metre of distance. */
@@ -82,18 +82,19 @@ const facesOf = (players: readonly UniformPlayer[]): string[] => {
   return players.map(({ id }) => casting.lookOf({ id, kind: "player" }).face);
 };
 
-/** How much farther out the gloved hand hangs than in a game, metres. */
-const GLOVE_ASIDE = 0.13;
+/** How much farther out the gloved hand hangs than in a game, metres. A mitt is thicker. */
+const GLOVE_ASIDE = { none: 0, field: 0.01, mitt: 0.05 };
 
 /**
- * A glove at rest leans on the thigh and sinks into loose pants, which shows when somebody stands
- * alone and turns. Here the arm hangs a little away from the body.
+ * At rest a glove leans on the thigh, and its edge sinks into loose pants. Nobody sees that in a
+ * game, but here somebody stands alone and turns. Only just enough: farther out looks like a pose.
  */
-const gloveAside = (pose: BodyPose, throws: "L" | "R"): BodyPose => {
+const gloveAside = (pose: BodyPose, wears: keyof typeof GLOVE_ASIDE, throws: "L" | "R") => {
   const [x, y, z] = throws === "R" ? pose.handL : pose.handR;
+  const aside = GLOVE_ASIDE[wears];
   return throws === "R"
-    ? { ...pose, handL: [x + GLOVE_ASIDE, y, z] }
-    : { ...pose, handR: [x - GLOVE_ASIDE, y, z] };
+    ? { ...pose, handL: [x + aside, y, z] as const }
+    : { ...pose, handR: [x - aside, y, z] as const };
 };
 
 /** One player at home, or two in a team's home and road uniforms. Draws only when something changed, to spare the battery. */
@@ -190,6 +191,7 @@ export class UniformScene {
         ? rest
         : gloveAside(
             shiftArms(rest, armShift(rest, { build: physique, glove, throws: side })),
+            glove,
             side,
           );
       character.setDistance(4);

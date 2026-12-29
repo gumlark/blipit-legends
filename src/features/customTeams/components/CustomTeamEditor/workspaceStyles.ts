@@ -37,7 +37,7 @@ export const Workspace = styled.div<{ $layout: Layout }>`
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: auto;
+  min-height: 0;
 
   ${mq.twoColumns} {
     ${({ $layout }) =>
@@ -108,8 +108,7 @@ export const Main = styled.div`
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  /* At least the scroller's own least, so that the bar never lies over it. */
-  min-height: auto;
+  min-height: 0;
   ${clearOfTheBars}
 
   ${mq.desktop} {
@@ -123,10 +122,13 @@ const showWhole = ({ target }: React.FocusEvent) => {
   if (target.matches(":focus-visible")) target.scrollIntoView?.({ block: "nearest" });
 };
 
-/** The only part that scrolls up to a tablet. Very small screens scroll everything instead. */
+/**
+ * The only part that scrolls up to a tablet. Its least height has to fit above the buttons on a
+ * phone held sideways: they lie over whatever sticks out.
+ */
 export const Scroller = styled.div.attrs({ onFocus: showWhole })`
   flex: 1 1 0;
-  min-height: 140px;
+  min-height: 64px;
   padding: 0 ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.xs};
   overflow-y: auto;
   overscroll-behavior: contain;

@@ -95,8 +95,8 @@ const measure = (side: UniformPlayer["side"]) => {
   const actor = scene.getObjectByName("character-editor")!;
   const point = new Vector3();
   const color = new Color();
-  let glove = Infinity;
-  let pants = -Infinity;
+  const glove: Vector3[] = [];
+  const pants: Vector3[] = [];
   let extent = 0;
   let gloveSideways = 0;
   actor.traverseVisible((mesh) => {
@@ -111,18 +111,24 @@ const measure = (side: UniformPlayer["side"]) => {
       extent = Math.max(extent, (radius * projection[0]) / depth, (dy * projection[5]) / depth);
 
       if (!g.hasAttribute("decal")) continue;
-      const outward = side === "R" ? point.x : -point.x;
       // Only the glove and its laces wear this dye.
       color.fromBufferAttribute(g.attributes.color, i);
       if (color.getHex() === leather) {
-        glove = Math.min(glove, outward);
+        glove.push(point.clone());
         const sideways = (Math.abs(point.x) * projection[0]) / (camera.position.z - point.z);
         gloveSideways = Math.max(gloveSideways, sideways);
       }
-      if (g.attributes.sheet.getX(i) === SHEETS.kit.pants) pants = Math.max(pants, outward);
+      if (g.attributes.sheet.getX(i) === SHEETS.kit.pants) pants.push(point.clone());
     }
   });
-  return { gap: glove - pants, extent, gloveSideways };
+  // How far the glove is outside the cloth at the same height and depth. Overlapping only as
+  // seen from the front is how a glove rests on a thigh.
+  const outward = side === "R" ? 1 : -1;
+  let gap = Infinity;
+  for (const g of glove)
+    for (const p of pants)
+      if (Math.hypot(g.y - p.y, g.z - p.z) < 0.02) gap = Math.min(gap, (g.x - p.x) * outward);
+  return { gap, extent, gloveSideways };
 };
 
 it.each(builds)("fits the $height cm build with softness $softness", async (build) => {

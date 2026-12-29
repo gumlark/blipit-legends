@@ -3,12 +3,18 @@ import * as React from "react";
 import styled from "styled-components";
 
 const Link = styled.a`
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
+  position: relative;
+  white-space: nowrap;
   color: ${({ theme }) => theme.colors.textLink};
   font-weight: 600;
   text-decoration: underline;
+
+  /* A thumb's 44 px around one line of text, without pushing the lines apart. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -${({ theme }) => theme.spacing.md} 0;
+  }
 `;
 
 /** The way to the page that backs up or restores everything. A plain link: that page is a

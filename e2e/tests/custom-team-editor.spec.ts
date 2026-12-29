@@ -327,6 +327,7 @@ test.describe("The team editor on a phone", () => {
   for (const [width, height] of [
     [393, 659],
     [667, 375],
+    [640, 360],
     [1024, 600],
     [1280, 680],
   ])
@@ -347,6 +348,8 @@ test.describe("The team editor on a phone", () => {
             ? element.id || element.getAttribute("data-testid") || element.textContent
             : "";
         });
+      const buttonsShow = () =>
+        expect(page.getByTestId("custom-team-save-button")).toBeInViewport({ ratio: 1 });
       const walk = async (steps: number) => {
         for (const key of ["Tab", "Shift+Tab"])
           for (let i = 0; i < steps; i++) {
@@ -354,7 +357,10 @@ test.describe("The team editor on a phone", () => {
             await expect.poll(under, { timeout: 3_000 }).toBe("");
           }
       };
+      await page.getByTestId("team-step-look").click();
+      await buttonsShow();
       await page.getByTestId("team-step-players").click();
+      await buttonsShow();
       await walk(40);
       await openPlayer(page);
       for (const tab of ["info", "ratings"]) {
