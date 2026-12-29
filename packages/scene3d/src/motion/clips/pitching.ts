@@ -67,11 +67,8 @@ export const PLAIN: PitchingForm = {
 const CARRIED = 0.2;
 /** Glove and ball while he waits: at the belt, in front of the chest or under the chin. */
 export const waiting = ({ carries }: PitchingForm): { armL: ArmGoal; armR: ArmGoal } => {
-  const raise = (arm: ArmGoal): ArmGoal => ({
-    ...arm,
-    at: [arm.at[0], arm.at[1] + carries * CARRIED, arm.at[2]],
-  });
-  return { armL: raise(setArmL), armR: raise(setArmR) };
+  const by = carries * CARRIED;
+  return { armL: lifted(setArmL, by), armR: lifted(setArmR, by) };
 };
 
 export const pitchSet: ClipBuilder = ({ style, form = PLAIN }) => ({
@@ -161,6 +158,12 @@ const thrownAfter = (style: number): number => lerp(0.65, 1, (style * 2) % 1);
  * straight as he throws. So the slot is mostly in the trunk's lean, degrees, and a little in the arm.
  */
 const LEANS = 20;
+/** Metres by which his glove stays higher on the chest, or it would hang at the hips with him over it. */
+const TUCKED_HIGHER = 0.12;
+const lifted = (arm: ArmGoal, by: number): ArmGoal => ({
+  ...arm,
+  at: [arm.at[0], arm.at[1] + by, arm.at[2]],
+});
 const ARM_DROPS = 14;
 /** Metres somebody straight over the top stands taller on the front leg. */
 const STANDS_TALL = 0.08;
@@ -240,7 +243,13 @@ const delivery = (tempo: Tempo): AuthoredClip => {
       ),
       footL: strided(recorded.footL),
       footR: strided(recorded.footR),
-      armL: gloveArm(recorded.armL, t, { opens: handBreak, plant, release: r }),
+      armL: lifted(
+        gloveArm(recorded.armL, t, { opens: handBreak, plant, release: r }),
+        TUCKED_HIGHER *
+          Math.max(0, form.slot) *
+          rise(t, plant - 0.06, r - 0.01) *
+          (1 - rise(t, r + 0.08, r + 0.4)),
+      ),
       armR: lowered(
         throwingWrist(recorded.armR, t - r),
         -form.slot * ARM_DROPS * rise(t, plant - 0.2, r - 0.02) * (1 - rise(t, r + 0.08, r + 0.4)),

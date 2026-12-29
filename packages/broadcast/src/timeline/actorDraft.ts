@@ -97,6 +97,8 @@ interface Move {
 
 /** Metres between glove and hand at which a ball passes unseen. */
 const TOGETHER = 0.1;
+/** Metres two hands that hold on to each other move apart and together all the same. */
+const DRIFT = 0.004;
 
 /** With time to spare, people first turn round, radians, and then set off. */
 const TURN_FIRST = 1.7;
@@ -631,10 +633,11 @@ export class ActorDraft {
     return handPoint(this.fresh(), t, hand);
   }
 
-  /** Closest point of the last exchange before the throwing arm opens. */
+  /** When glove and hand are last together before the throwing arm opens. */
   handsMeet(from: number, until: number): number {
     const track = this.fresh();
     let [closest, nearest] = [Infinity, from];
+    const together: { t: number; metres: number }[] = [];
     // Backward, because the hands part only just before the end.
     for (let t = until; t >= from; ) {
       const { pose } = sampleActor(track, t);
@@ -642,12 +645,14 @@ export class ActorDraft {
         ballPoint(pose, hand, track.throws),
       );
       const metres = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (closest < TOGETHER && metres > closest) break;
+      if (closest < TOGETHER && metres > closest + DRIFT) break;
       if (metres < closest) [closest, nearest] = [metres, t];
+      if (metres < TOGETHER) together.push({ t, metres });
       // Hands far apart are not together a sixtieth of a second later either.
       t -= metres > 0.6 ? 1 / 30 : 1 / 60;
     }
-    return nearest;
+    // Held together for a while they still drift by a hair, and then the last of it counts.
+    return together.find(({ metres }) => metres <= closest + DRIFT)?.t ?? nearest;
   }
 
   hide(t: number): void {
