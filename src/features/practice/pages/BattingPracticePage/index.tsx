@@ -14,14 +14,16 @@ import PageFooter from "@shared/components/SiteFooter";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useNavigate } from "react-router";
 
+import BatterList from "../../components/BatterList";
+import BatterStage from "../../components/BatterStage";
 import BattingStage from "../../components/BattingStage";
 import ComingSoon from "../../components/ComingSoon";
 import LevelPicker from "../../components/LevelPicker";
-import PlayerPicker from "../../components/PlayerPicker";
+import TeamPicker from "../../components/TeamPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
 import { battersOf, type Hitter, hitterFrom } from "../../utils/picks";
-import { InReach, Pair, PlayPage, Waiting } from "./styles";
+import { InReach, PlayPage, Setup, Waiting } from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
@@ -70,6 +72,10 @@ const BattingPracticePage: React.FunctionComponent = () => {
   );
   const hitter = hitterFrom(teams, settings.picked);
 
+  const team = hitter?.team;
+  const batters = React.useMemo(() => (team ? battersOf(team) : []), [team]);
+  const batter = batters.find(({ id }) => id === hitter?.batterId)!;
+
   if (playing)
     return (
       <PlayPage data-practice-page>
@@ -102,19 +108,22 @@ const BattingPracticePage: React.FunctionComponent = () => {
       )}
       {hitter && (
         <>
-          <Pair>
-            <PlayerPicker
+          <Setup>
+            <TeamPicker
               teams={teams}
               team={hitter.team}
-              players={battersOf(hitter.team)}
-              playerId={hitter.batterId}
               onTeam={(teamId) => update({ picked: { teamId } })}
-              onPlayer={(batterId) => update({ picked: { teamId: hitter.team.id, batterId } })}
             />
+            <BatterList
+              batters={batters}
+              chosen={batter.id}
+              onChoose={(batterId) => update({ picked: { teamId: hitter.team.id, batterId } })}
+            />
+            <BatterStage team={hitter.team} batter={batter} />
             <section>
               <LevelPicker settings={settings} update={update} />
             </section>
-          </Pair>
+          </Setup>
           {problem && (
             <TeamValidationError role="alert">
               <Icon name="warning" /> Practice needs the 3D picture. {problem}

@@ -1,14 +1,26 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const Pair = styled.div`
+/** Upright phones have it all in one column, and wider screens have the batter on the left. */
+export const Setup = styled.div`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: ${({ theme }) => theme.spacing.md};
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  gap: ${({ theme }) => theme.spacing.lg};
   margin-block: ${({ theme }) => theme.spacing.md};
+
+  > [data-testid="batter-stage"] {
+    grid-area: 1 / 1 / 4 / 2;
+  }
 
   ${mq.phone} {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: ${({ theme }) => theme.spacing.md};
+
+    > [data-testid="batter-stage"] {
+      grid-area: auto;
+    }
   }
 `;
 
@@ -19,7 +31,9 @@ export const InReach = styled.div`
   z-index: 1;
   padding-block: ${({ theme }) => theme.spacing.sm}
     calc(${({ theme }) => theme.spacing.sm} + ${({ theme }) => theme.sizes.bottomRoom});
-  background: ${({ theme }) => theme.colors.bgVoid};
+  background: ${({ theme }) => theme.colors.bgGame};
+  /* Nothing shows between it and the edge of the screen. */
+  box-shadow: 0 ${({ theme }) => theme.spacing.lg} 0 ${({ theme }) => theme.colors.bgGame};
 
   button {
     margin: 0;

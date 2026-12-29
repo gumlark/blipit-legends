@@ -16,7 +16,17 @@ const sendEvent = vi.hoisted(() => vi.fn());
 const playSound = vi.hoisted(() => vi.fn());
 vi.mock("@shared/utils/analytics", async (load) => ({ ...(await load<object>()), sendEvent }));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
-vi.mock("@blipit/broadcast/support", () => ({ broadcastSupport: () => null }));
+vi.mock("@blipit/broadcast/support", () => ({
+  broadcastSupport: () => null,
+  canRun3D: () => true,
+}));
+vi.mock("@blipit/broadcast/components/UniformModel", () => ({
+  default: ({ label, players }: { label: string; players: object[] }) => (
+    <p data-testid="batter-in-3d" data-player={JSON.stringify(players)}>
+      {label}
+    </p>
+  ),
+}));
 vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => {
   const looks = {};
   return { useSavedLooks: () => looks };
@@ -99,17 +109,24 @@ beforeEach(() => {
 describe("choosing the players", () => {
   it("takes one team and its batter and remembers them", () => {
     open();
-    const batters = screen.getByTestId<HTMLSelectElement>("practice-batter");
-    fireEvent.change(batters, { target: { value: batters.options[3]!.value } });
+    const fourth = within(screen.getByTestId("practice-batter")).getAllByRole<HTMLInputElement>("radio")[3]!; // prettier-ignore
+    fireEvent.click(fourth);
+    const { name, batting } = teams[0]!.roster.lineup[3]!;
+    expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(`${name} with a bat`);
+    const about = screen.getByRole("list", { name: `About ${name}` });
+    expect(about).toHaveTextContent(/Bats (right|left|both ways)Throws (right|left)/);
+    expect(about).toHaveTextContent(`Contact ${batting!.contact}Power ${batting!.power}`);
     fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "3" } });
     fireEvent.change(screen.getByTestId("practice-climbs"), { target: { value: "stay" } });
     const saved = JSON.parse(localStorage.getItem("battingPractice")!);
     expect(saved).toMatchObject({
-      picked: { teamId: "ct_a", batterId: batters.options[3]!.value },
+      picked: { teamId: "ct_a", batterId: fourth.value },
       ...{ level: 3, climbs: false },
     });
     fireEvent.change(screen.getByTestId("practice-team"), { target: { value: "ct_b" } });
-    expect(screen.getByTestId<HTMLSelectElement>("practice-batter").value).toContain("ct_b");
+    const first = within(screen.getByTestId("practice-batter")).getAllByRole("radio")[0];
+    expect(first).toBeChecked();
+    expect(first).toHaveAttribute("value", expect.stringContaining("ct_b"));
   });
 
   it("closes the note about real games for good", () => {
