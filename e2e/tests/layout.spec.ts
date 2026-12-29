@@ -115,7 +115,7 @@ async function waitForStableBox(
 
 /**
  * Wait for the whole captured game surface to settle after pausing and
- * collapsing game details. Checking only `main` can pass between separate
+ * settling the game details. Checking only `main` can pass between separate
  * React/layout updates, leaving the field, score bug or transport at an
  * older/different position when the screenshot is taken.
  */

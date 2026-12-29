@@ -3,12 +3,12 @@ import * as React from "react";
 import { WizardPage } from "@gumlark/blipit-components/game/Wizard/Page";
 import PageFooter from "@shared/components/SiteFooter";
 import { useMediaQuery } from "@shared/hooks/useMediaQuery";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 /** Tall enough for the steps, their buttons and the site's footer at once. */
 const ROOM_FOR_FOOTER = "(min-height: 800px)";
 
-const Column = styled.div`
+const column = css`
   display: flex;
   flex-direction: column;
   height: ${({ theme }) => theme.sizes.page};
@@ -37,23 +37,24 @@ const Column = styled.div`
   }
 `;
 
+/** Without room it isn't a box at all. It stays, so that resizing never starts the step again. */
+const Column = styled.div<{ $hasRoom: boolean }>`
+  ${({ $hasRoom }) => ($hasRoom ? column : "display: contents;")}
+`;
 /** A step of the setup, with the site's footer below it, or at the end of it in a low window. */
 const SetupPage: React.FunctionComponent<React.ComponentProps<typeof WizardPage>> = ({
   children,
   ...rest
 }) => {
   const hasRoom = useMediaQuery(ROOM_FOR_FOOTER);
-  if (!hasRoom)
-    return (
+  const footer = <PageFooter newTab />;
+  return (
+    <Column $hasRoom={hasRoom}>
       <WizardPage {...rest}>
         {children}
-        <PageFooter newTab />
+        {!hasRoom && footer}
       </WizardPage>
-    );
-  return (
-    <Column>
-      <WizardPage {...rest}>{children}</WizardPage>
-      <PageFooter newTab />
+      {hasRoom && footer}
     </Column>
   );
 };

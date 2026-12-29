@@ -86,15 +86,8 @@ import type { GameSaveSetup, SaveRecord } from "@storage/types";
 import GameDetails from "./GameDetails";
 import GameElsewhere from "./GameElsewhere";
 import MissedPitch from "./MissedPitch";
-import {
-  FieldPanel,
-  GameBody,
-  GameDiv,
-  LogPanel,
-  LooseFooter,
-  NoteActions,
-  StealClampNotice,
-} from "./styles";
+import NoticeFooter from "./NoticeFooter";
+import { FieldPanel, GameBody, GameDiv, LogPanel, NoteActions, StealClampNotice } from "./styles";
 
 /**
  * Module-level flag: set to `true` the first time the steal-clamp toast fires
@@ -1150,11 +1143,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </FieldScreen.Provider>
         </GameDiv>
       )}
-      {!hasScreen && (
-        <LooseFooter data-loose-footer>
-          <PageFooter />
-        </LooseFooter>
-      )}
+      {!hasScreen && <NoticeFooter />}
     </PresentationProvider>
   );
 };

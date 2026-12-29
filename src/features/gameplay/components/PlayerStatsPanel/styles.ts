@@ -141,6 +141,7 @@ export const StatsTableTr = styled.tr<{ $selected?: boolean; $batting?: boolean 
     box-shadow: ${({ $batting, theme }) =>
       $batting ? `inset 3px 0 0 ${theme.colors.accentPrimary}` : "none"};
   }
+  ${({ $batting, theme }) => $batting && `td { color: ${theme.colors.textBody}; }`}
   cursor: pointer;
   background: ${({ $selected, $batting, theme }) =>
     $selected ? theme.colors.bgPlayerSelected : $batting ? theme.colors.bgInput : "transparent"};

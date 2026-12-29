@@ -1,9 +1,15 @@
 import styled from "styled-components";
 
 export const AtTheEnd = styled.div`
+  /* Keeps the hidden words inside whatever scrolls. Outside it, they would make the page longer. */
+  position: relative;
   flex: none;
   margin-top: auto;
   padding-top: ${({ theme }) => theme.spacing.lg};
+
+  a > span {
+    color: inherit;
+  }
 `;
 
 export const SrOnly = styled.span`

@@ -65,7 +65,6 @@ test.describe("Batting Stats — seed 30nl0i", () => {
       timeout: GAME_TIMEOUT - 60_000,
     });
 
-    // The team that batted last is shown.
     await page.getByTestId("team-tab-away").click();
     const table = page.getByTestId("batting-stats-table");
     await expect(table).toBeVisible();

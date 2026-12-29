@@ -17,7 +17,7 @@ const NOTICE = "var(--update-notice-height, 0px)";
 /** On phones the log moves above the notice, and gives up most of the room for it. */
 const MOBILE_LOG_ROOM = `max(${MOBILE_LOG_HEIGHT} - ${NOTICE}, min(${MOBILE_LOG_HEIGHT}, 120px))`;
 
-/** TV and both radio displays share one stage and a stats fold in the page. */
+/** TV and both radio displays share one stage, with the stats below it. */
 const broadcastFrame = css`
   /* Allow for the switcher, page padding and a possible TV support message. */
   --switch-room: 84px;
