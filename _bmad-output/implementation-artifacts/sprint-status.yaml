@@ -1745,6 +1745,11 @@ development_status:
     status: done
     description: "Story 24.14: Merged with PR 684 on 2026-12-29, not released yet"
 
+  24-15-main-buttons-in-settings-and-practice-match-the-rest-of-the-app:
+    status: backlog
+    priority: P2
+    description: "Story 24.15: Asked for by the owner on 2026-12-29. A follow-up to PR 704"
+
   epic-24-retrospective:
     status: optional
     description: "Epic 24 retrospective"

@@ -2648,6 +2648,14 @@ The owner on 2026-12-29 came back to batting practice on a phone, got the crash 
 - **State:** On `master` with PR 684. The crash itself, a phone that takes the 3D picture away in the background, was fixed in PR 677.
 - **Owner:** Improve screens for new users
 
+### Story 24.15: Main buttons in settings and practice match the rest of the app
+
+The owner on 2026-12-29, looking at the new settings and batting practice ([#704](https://github.com/gumlark/blipit-legends/pull/704)): the yellow main buttons there match no other part of the app.
+
+- **Done when:** The main buttons in the broadcast settings and on every batting practice screen look like the main buttons elsewhere, taken from the button rules in `docs/style-guide.md` and the shared colors, not from colors of their own. That includes how they look when pointed at, focused, pressed and switched off. Text on them is easy to read (contrast of at least 4.5 to 1). If the style guide and the app disagree, the difference is settled in the style guide first. The owner has seen pictures on a phone and a desktop, beside a button from another page.
+- **Order:** A follow-up, after 24.12 is in.
+- **Depends on:** 24.12. **Owner:** Improve screens for new users
+
 ## Shipped without a story
 
 Between 2026-12-23 and 2026-12-28 these went live without a story of their own. The [changelog](../../CHANGELOG.md) has the details.
