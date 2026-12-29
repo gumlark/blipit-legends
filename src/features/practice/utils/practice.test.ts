@@ -7,7 +7,16 @@ import { battingView, lookAfter } from "./battingView";
 import { hasClimbed, isTooHard, levelOf, SLOWER, speedOf } from "./ladder";
 import { chooseCall, familiesOf, isFamily } from "./pitches";
 import { PracticeReport } from "./practiceReport";
-import { hitWords, pitchWords, resultWords, timingWords, whyNot } from "./words";
+import {
+  flicked,
+  hitWords,
+  LOFT,
+  pitchWords,
+  readAs,
+  resultWords,
+  timingWords,
+  whyNot,
+} from "./words";
 
 const sendEvent = vi.hoisted(() => vi.fn());
 vi.mock("@shared/utils/analytics", () => ({ sendEvent }));
@@ -93,11 +102,33 @@ describe("the words", () => {
     expect(words(missed(1))).toBe("Swung over it");
     expect(words(missed(-1))).toBe("Swung under it");
     expect(words(missed(1, 0.6))).toBe("Missed");
+    expect(words(missed(0.05))).toBe("Missed");
+    const went = (angle: number, spray: number) =>
+      words({ outcome: "in_play", recorded: { launch: { angle, spray, speed: 40 } } });
+    expect(went(-5, -30)).toBe("Ground ball to left");
+    expect(went(15, 3)).toBe("Line drive to center");
+    expect(went(35, 30)).toBe("Fly ball to right");
     const hit = (angle: number) =>
       ({ outcome: "in_play", recorded: { launch: { angle, speed: 40 } } }) as PitchEvent;
     expect([-5, 20, 60].map((angle) => whyNot(hit(angle)))).toEqual([
       ...["On top of it", "", "Got under it"],
     ]);
+  });
+});
+
+describe("a flick", () => {
+  it("asks for more the farther it goes, up to a limit, and for nothing when it is short", () => {
+    expect([0, 13.9, -13.9].map(flicked)).toEqual([null, null, null]);
+    expect(flicked(42)).toBeCloseTo(LOFT.lift / 2);
+    expect(flicked(-42)).toBeCloseTo(LOFT.low / 2);
+    expect([70, 400, -70, -400].map(flicked)).toEqual([LOFT.lift, LOFT.lift, LOFT.low, LOFT.low]);
+    // The shortest one is a flick all the same.
+    expect(flicked(14)).toBeGreaterThan(0);
+    expect(flicked(-14)).toBeLessThan(0);
+  });
+
+  it("is said in words, and a plain tap says nothing", () => {
+    expect([2, 0, -4].map(readAs)).toEqual(["Swung up", "", "Swung down"]);
   });
 });
 

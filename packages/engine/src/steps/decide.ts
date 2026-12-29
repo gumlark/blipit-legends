@@ -29,6 +29,7 @@ import type {
   SwingAnswer,
 } from "../contract";
 import { playerOf } from "../people";
+import { isShape } from "../physics";
 import { awardFirst } from "../referee";
 import { MANUAL_BUNT } from "./bunt";
 import { stealChance } from "./forecast";
@@ -342,7 +343,8 @@ const isValid = (question: Question, value: unknown): boolean => {
         "at" in value &&
         isNumber(value.at) &&
         "aim" in value &&
-        isSpot(value.aim))
+        isSpot(value.aim) &&
+        (!("shape" in value) || isShape(value.shape)))
     );
   }
   const prompt = PROMPTS[question.kind] as Prompt<ManagerKind>;

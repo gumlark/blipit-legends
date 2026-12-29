@@ -31,7 +31,7 @@ import { inOneUniform } from "../../utils/matchup";
 import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
-import { flicked, type Height, hitWords, isSolid, pitchWords, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
+import { flicked, type Height, hitWords, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
 import Swipe, { type SwipeLine } from "../Swipe";
@@ -249,7 +249,6 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const finger = React.useRef<{
     id: number;
     y: number;
-    hasFlicked?: true;
     isDrawn?: true | undefined;
   } | null>(null);
   /** Says whether the bat came round. */
@@ -258,8 +257,9 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     const since = Math.min(0.1, Math.max(0, (stamp - drawnAt.current) / 1000));
     const tap = {
       since,
-      height: held.current ?? (settings.flicks ? "level" : settings.height),
-      mayFlick: settings.flicks && control !== "keyboard",
+      loft: LOFT[held.current ?? (settings.flicks ? "level" : settings.height)],
+      // An arrow key that comes a moment after Space still counts.
+      mayFlick: settings.flicks || control === "keyboard",
     };
     if (!round.swing({ ...tap, isTouch: control === "touch" })) return false;
     onSwing();
@@ -281,14 +281,15 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
   const usesTab = React.useRef(false);
   const hasFailed = status.phase === "failed";
   const scene = status.phase === "ready" ? status.scene : null;
-  const keys = React.useRef({ swing, paused, setPaused, hasFailed });
-  keys.current = { swing, paused, setPaused, hasFailed };
+  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed });
+  keys.current = { swing, round, paused, setPaused, hasFailed };
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { code, type, repeat, timeStamp, target } = event;
       // Wherever it is let go, a key is no longer held.
       if (type === "keyup") {
         if (/^Arrow(Up|Down)$/.test(code)) held.current = null;
+        if (code === "Space") keys.current.round.letGo();
         return;
       }
       if (code === "Tab" || code === "Enter") usesTab.current = true;
@@ -301,6 +302,7 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
       if (/^(Space|Arrow(Up|Down)|KeyP)$/.test(code)) setHasKeys(true);
       if (code === "ArrowUp" || code === "ArrowDown") {
         held.current = code === "ArrowUp" ? "lift" : "low";
+        if (!repeat) keys.current.round.steer(LOFT[held.current]);
         event.preventDefault();
       } else if (code === "Space" && !keys.current.paused) {
         // Reached with Tab, a button is pressed with Space as anywhere.
@@ -350,14 +352,13 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
       current.isDrawn = undefined;
       swipe.current?.end();
     }
-    const way = current.hasFlicked || !settings.flicks ? null : flicked(current.y - clientY);
-    if (!way) return;
-    round.steer(way);
-    current.hasFlicked = true;
+    if (settings.flicks) round.steer(flicked(current.y - clientY));
   };
-  const onPointerEnd = ({ pointerId }: React.PointerEvent) => {
+  const onPointerEnd = ({ pointerId, type }: React.PointerEvent) => {
     if (finger.current?.id !== pointerId) return;
-    if (!finger.current.hasFlicked) round.steer(null);
+    // The phone took the finger away, for a gesture of its own.
+    if (type === "pointercancel") round.steer(null);
+    round.letGo();
     if (finger.current.isDrawn) swipe.current?.end();
     finger.current = null;
   };
@@ -452,7 +453,9 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
             <>
               {landed === null ? timingWords(off) : `${landed} feet`}
               <small>
-                {isShown ? resultWords(outcome.event, outcome.stopped) : readAs(outcome.height)}
+                {[readAs(outcome.loft), isShown && resultWords(outcome.event, outcome.stopped)]
+                  .filter(Boolean)
+                  .join(". ")}
               </small>
               {isShown && <small>{hitWords(outcome.event)}</small>}
               {isShown && !news && whyNot(outcome.event) && <small>{whyNot(outcome.event)}</small>}

@@ -6,6 +6,7 @@ import type {
   Launch,
   PitchFlight,
   SwingAnswer,
+  SwungBat,
   Track,
 } from "@blipit/engine";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
@@ -75,6 +76,8 @@ export interface RecordedPitch {
   call: Call;
   /** Where the bat went and when, or that it was a bunt or a pitch taken. */
   swing: PictureSwing;
+  /** Where the bat was at that moment, hit or miss. Only for a swing that somebody shaped. */
+  bat?: SwungBat;
   /** He tried to hold up: what was ruled, and who ruled on it. */
   check?: Pick<CheckedSwing, "went" | "by">;
   /** He got a piece of it, and the catcher held on: a strike, but he didn't miss. */

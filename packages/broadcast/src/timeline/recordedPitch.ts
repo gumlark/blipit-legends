@@ -46,6 +46,15 @@ export const underneath = ({ flight, swing, launch }: RecordedPitch): number => 
   return Math.max(-1, Math.min(1, share));
 };
 
+/** Degrees of climb, more or less than usual, that are all an uppercut or a chop can be. */
+const STEEPEST = { up: 5, down: 10 };
+/** From -1, a chop, to 1, an uppercut, as somebody asked for it. Nobody asks the computer's hitters. */
+export const shapeOf = ({ swing }: RecordedPitch): number | undefined => {
+  if (swing.swing !== true || !swing.shape) return undefined;
+  const { loft } = swing.shape;
+  return loft / (loft > 0 ? STEEPEST.up : STEEPEST.down);
+};
+
 /** Seconds early or late at which a ball is pulled, or goes the other way, as far as it can. */
 const FULLY = 0.02;
 /** Degrees from center field to a line. */
