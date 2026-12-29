@@ -39,7 +39,8 @@ Phones and tablets don't get Ultra: it takes more memory than their browsers giv
 then ends without a word and loads again. A page that ends that way under its picture comes back
 with a lighter picture. The second time in a row, or when there is none, games open without 3D for
 a day unless the player chooses TV (`hooks/pageDeaths.ts`). On a phone, a picture that gets no
-further for a minute after its downloads is given up, with lighter settings ready.
+further for a minute after its downloads is given up, with lighter settings ready. While it
+downloads it gets five minutes without progress, and the settings stay.
 When Automatic has room to adapt, add “Automatic can lower sharpness if play stutters.”
 For a manual preset, hold resolution steady for the current window and display.
 
