@@ -20,6 +20,7 @@ const inningsWords = (outs: number): string => {
 interface Star {
   tokens: Tokens;
   bank: readonly string[];
+  starter?: boolean;
 }
 
 /** A dominant start beats a big day at the plate; otherwise the winners' most productive bat. */
@@ -32,6 +33,8 @@ const pickStar = (state: State, winner: 0 | 1): Star | null => {
       ace.runsAllowed === 0 ? "nothing across" : `only ${plural(ace.runsAllowed, "run")}`;
     return {
       bank: BREAK.STAR_PITCHER,
+      starter:
+        ace === state.pitcherGameLog[winner][0] && ace.pitcherId === state.officialScore?.winnerId,
       tokens: {
         star: spokenPlayer(state, winner, ace.pitcherId).full,
         starLine: `${inningsWords(ace.outsPitched)}, ${plural(ace.strikeoutsRecorded, "strikeout")}, ${runs}`,
@@ -95,14 +98,33 @@ export const final = (booth: Booth, state: State): BoothLine[] => {
   ];
   const goodbye = deck.draw(BREAK.SIGN_OFF, tokens);
   const close = pbp(goodbye, "calm", PRIORITY.setup);
-  let farewell = close;
-  // Jim joins this sign-off only if it costs neither a game fact nor Walt's last word.
-  if (call && goodbye === BREAK.BACK_AT_THE_PARK) {
-    const jim = deck.draw(BREAK.SIGN_OFF_COLOR, tokens, { by: "color" });
-    const both = [...color(jim, "calm", PRIORITY.chatter), ...close];
-    if (secondsFor([...lines, ...both]) <= booth.available) farewell = both;
-  }
   const thanks =
-    call && goodbye && state.gameOver ? credit(booth, state, "postgame", lines, farewell) : [];
+    call && goodbye && state.gameOver ? credit(booth, state, "postgame", lines, close) : [];
+  let farewell = close;
+  // When Jim couldn't name a star or the comeback, let him explain one fact he can say.
+  if (call && goodbye && state.gameOver && !lines.some((line) => line.speaker === "color")) {
+    const thoughts = [
+      ...(deficit >= 3 ? [BREAK.COMEBACK_THOUGHT] : []),
+      ...(Math.abs(away - home) === 1 ? [BREAK.CLOSE_THOUGHT] : []),
+      ...(low === 0 ? [BREAK.SHUTOUT_THOUGHT] : []),
+      ...(star?.starter ? [BREAK.START_THOUGHT] : []),
+    ];
+    const fit = {
+      by: "color" as const,
+      // A sponsor read may have its own earlier deadline.
+      maxSeconds: Math.min(
+        booth.available - secondsFor([...lines, ...thanks, ...close]) - 0.9,
+        (thanks[0]?.within ?? Infinity) / 1000 - secondsFor(lines) - 0.45,
+      ),
+      strict: true,
+    };
+    const goodbyeBank =
+      goodbye === BREAK.BACK_AT_THE_PARK
+        ? [...BREAK.SIGN_OFF_COLOR, ...BREAK.FAREWELLS]
+        : BREAK.FAREWELLS;
+    const thought = deck.draw(thoughts, {}, fit);
+    if (thought) lines.push(...color(thought, "calm", PRIORITY.insight));
+    else farewell = [...color(deck.draw(goodbyeBank, {}, fit), "calm", PRIORITY.chatter), ...close];
+  }
   return [...lines, ...thanks, ...farewell];
 };

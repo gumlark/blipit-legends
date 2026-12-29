@@ -30,6 +30,9 @@ export const LINEUP_UNNAMED = {
   1: "{ifRecorded}Here's the batting order for the home team.",
 } as const;
 export const LINEUP_END = ["{ifRecorded}And that's the lineup."];
+export const STARTER_REPLY = [
+  "First thing I watch is how often the catcher has to move that mitt.",
+];
 export const LINEUP_REPLY = [
   "That's a tough group to pitch to.",
   "I like the top of that order.",
@@ -37,6 +40,9 @@ export const LINEUP_REPLY = [
   "I'll be watching the first three.",
   "Let's see which one of them gets the first hit.",
   "The bottom of the order can hurt you too.",
+  "I always circled the guy hitting ninth. He can bring the whole order back around.",
+  "I want to see how they pitch to the top of that order.",
+  "That first trip through, I'm watching who takes a strike.",
 ];
 
 /** Where each hitter plays, the way it is read out. */

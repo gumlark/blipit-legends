@@ -76,7 +76,31 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
           priority: PRIORITY.setup + 1,
         })
       : [];
-  return [...pbp(deck.draw(recap, tokens), "calm", PRIORITY.setup), ...score, ...chat, ...upNext()];
+  const summary = [...pbp(deck.draw(recap, tokens), "calm", PRIORITY.setup), ...score];
+  const nextUp = upNext();
+  if (chat.length || !summary.length || sponsored.length) return [...summary, ...chat, ...nextUp];
+
+  // One thought in a free break. Rest each line for the rest of this game.
+  const [away, home] = presented.score;
+  const ideas = [
+    ...(inning >= 7 && away === home && where?.toLowerCase().includes(String(tokens.standing))
+      ? [BREAK.TIED_BREAK]
+      : []),
+    ...(presented.inning > 4 && away + home === 0 ? [BREAK.SCORELESS_BREAK] : []),
+    ...(quiet && booth.memory.retiredInARow(next) >= 3 ? [BREAK.QUIET_BREAK] : []),
+  ].filter((line) => !deck.hasTold(line));
+  if (!ideas.some((idea) => deck.offers([idea], "color"))) return [...summary, ...nextUp];
+  const thought = deck.draw(
+    ideas,
+    {},
+    {
+      by: "color",
+      maxSeconds: booth.available - secondsFor([...summary, ...nextUp]) - 0.9,
+      strict: true,
+    },
+  );
+  if (thought) deck.tell(thought);
+  return [...summary, ...reply(color(thought, "calm", PRIORITY.insight)), ...nextUp];
 };
 
 export const stretch = (booth: Booth): BoothLine[] => {

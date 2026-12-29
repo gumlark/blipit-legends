@@ -39,6 +39,10 @@ export const DUE_UP = [
   "Coming up for {next}, {due}.",
   "It'll be {due} for {next}.",
 ];
+export const SCORELESS_BREAK = "All those zeros. I'd settle for a run on a wild pitch.";
+export const QUIET_BREAK =
+  "I loved innings like that. You get to the dugout and your water's still cold.";
+export const TIED_BREAK = "Tie game, Walt. I'm checking who's left on the bench.";
 export const STRETCH = [
   "Everybody up. It's time for the seventh-inning stretch.",
   "On your feet, everybody. The seventh-inning stretch.",
@@ -47,6 +51,7 @@ export const STRETCH_REPLY = [
   "My favorite part of the day, Walt. And no, you don't want to hear me sing.",
   "I'll hum it, Walt. That's my final offer.",
   "Up you get, Walt. Doctor's orders.",
+  "I'll stand, Walt. Singing costs extra.",
 ];
 export const PITCHING_CHANGE = [
   "There's a change on the mound. {inFull} takes over for {out}.",
@@ -70,6 +75,7 @@ export const PITCHING_CHANGE_COLOR = [
   "Fresh arm, different look. That's the idea.",
   "The first pitch is a big one here. You want to get ahead.",
   "Nobody likes giving up the ball, but it's the right time to make a move.",
+  "I always asked the new guy, 'What feels good today?'",
 ];
 export const PINCH_HITTER = [
   "We've got a pinch-hitter. {inFull} will bat for {out}.",
@@ -86,6 +92,7 @@ export const PINCH_HITTER_COLOR = [
   "That's a hard job, Walt. You sit for hours, and then you get one chance.",
   "Coming in cold off the bench. I'd be swinging early.",
   "Fresh legs, fresh eyes. {pitcher} hasn't seen this bat today.",
+  "Off the bench, I'd get my timing watching from the steps.",
 ];
 export const PINCH_RUNNER = [
   "We've got a pinch-runner. {inFull} will run for {out} at {atBase}.",
@@ -167,6 +174,15 @@ export const STAR_PITCHER = [
 ];
 export const COMEBACK_FINAL = [
   "And {winner} trailed by {deficit} in this one. You just never know.",
+];
+export const COMEBACK_THOUGHT =
+  "When you're down that far, the dugout gets loud with every baserunner.";
+export const CLOSE_THOUGHT = "One run, Walt. You'll be going through that scorebook all night.";
+export const SHUTOUT_THOUGHT = "That last zero's the one you want to hang on to.";
+export const START_THOUGHT = "Give me a start like that and I'll carry the bags.";
+export const FAREWELLS = [
+  "Thanks for the company, Walt. I enjoyed that.",
+  "Save me this seat, Walt.",
 ];
 export const SIGN_OFF_COLOR = ["Another one in the book, Walt."];
 export const BACK_AT_THE_PARK =

@@ -18,6 +18,26 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
 
+## Jim's commentary in Radio and TV
+
+Walt leads the broadcast. Jim can comment on the starters and a complete batting order,
+react at a break, or offer a thought before the sign-off. A short clock keeps the essential
+calls first. The writer uses only the score on air and checks for a recording in recorded mode.
+
+To resume voice work, start with the scripts in `src/booth/writer/phrases`. Each row has six new lines.
+
+| When        | Where to look                                                                           |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Before play | `opening.ts` welcome replies and `pregame.ts` starter and lineup replies                |
+| During play | `breaks.ts` scoreless, quiet and tied breaks, pitching change, pinch hitter and stretch |
+| After play  | `breaks.ts` comeback, one-run final, shutout, starting pitcher and two farewells        |
+
+Check [the recording guide](../../scripts/broadcast/voices/recorded/README.md) before making takes.
+The manifest counts installed performances. A writer test with a simulated recording only checks
+selection and timing. Run `src/booth/writer/analysis.test.ts` for both styles, then check real
+playback with the installed pack, an older pack and a cold offline start. Let a live pitch
+interrupt a reply and check that speech and captions agree when switching views.
+
 ## What is in it
 
 | Folder            | Purpose                                           |
