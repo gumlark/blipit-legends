@@ -56,15 +56,18 @@ interface Seen {
   half: number;
   opens: boolean;
   script: PlayScript;
+  /** What it began with. */
+  stage: Stage | null;
 }
 const film = (events: PlayEvent[], pacing: Exclude<Pacing, "instant"> = "realistic"): Seen[] => {
   let stage: Stage | null = null;
   return events.map((event) => {
     const { inning, atBat } = event.before;
     const opens = stage !== null && (stage as Stage).coaches !== atBat;
+    const before = stage;
     const script = buildPlayScript(event, { stage, pacing });
     stage = stageAfter(script);
-    return { half: halfOf(inning, atBat), opens, script };
+    return { half: halfOf(inning, atBat), opens, script, stage: before };
   });
 };
 
@@ -117,21 +120,23 @@ describe("the grounds crew in a game", () => {
   });
 
   it("is out of sight before the pitcher comes set, and changes nothing about a play", () => {
-    for (const { park, seen } of games) {
-      off.crew = true;
-      const without = film(playedAt(events, park));
-      off.crew = false;
-      seen.forEach(({ half, opens, script }, i) => {
-        expect(crewOf(without[i].script)).toEqual([]);
-        expect(script.duration, `#${script.event.seq}`).toBe(without[i].script.duration);
-        expect(script.thrownAt).toBe(without[i].script.thrownAt);
-        expect(script.significance).toBe(without[i].script.significance);
-        expect(script.hit).toEqual(without[i].script.hit);
-        if (!opens || !dragsAt(park).includes(half) || script.thrownAt === undefined) return;
-        for (const { visible } of crewOf(script))
-          expect(visible[1], `#${script.event.seq}`).toBeLessThan(script.thrownAt - 1.5);
-      });
-    }
+    for (const { seen } of games)
+      for (const { script, stage } of seen) {
+        const crew = crewOf(script);
+        if (!crew.length) continue;
+        off.crew = true;
+        const without = buildPlayScript(script.event, { stage, pacing: "realistic" });
+        off.crew = false;
+        const where = `#${script.event.seq}`;
+        expect(crewOf(without)).toEqual([]);
+        expect(script.duration, where).toBe(without.duration);
+        expect(script.thrownAt).toBe(without.thrownAt);
+        expect(script.significance).toBe(without.significance);
+        expect(script.hit).toEqual(without.hit);
+        if (script.thrownAt === undefined) continue;
+        for (const { visible } of crew)
+          expect(visible[1], where).toBeLessThan(script.thrownAt - 1.5);
+      }
   });
 
   it("walks through nobody, and nobody stands on a mat", () => {
