@@ -1,33 +1,34 @@
 name: Cut release
 
-# Opens the release PR (CONTRIBUTING.md "Change notes and the release PR")
-# without anyone running `npm run release` by hand. Run it from the Actions
-# tab (Run workflow) on main: it cuts release/<version> from the pending notes
-# with scripts/release.ts, commits the result and opens the "Release <version>"
-# PR. Leave "app" empty for the levels the notes ask for, or name a headline
-# version such as 3.0.0 (a pending note must still ask for an app level).
+# Makes a release without anyone running `yarn release` by hand (CONTRIBUTING.md, "Versioning").
+# Run it from the Actions tab on master.
 #
-# Merging the PR is still a person's call: it is the production deploy
-# (scripts/vercel-ignore-build.sh holds production while a note is pending),
-# and release-tag.yml tags and publishes the release once it merges.
+# - Both fields empty, or only "app": everything on master. It cuts release/<version> from the
+#   waiting notes and opens the "Release <version>" pull request. Merging that is a person's call:
+#   it releases (release.yml).
+# - With "fixes": a hotfix. It takes only those commits, puts them on what is live, pushes
+#   release/<version> and starts the checks on that very commit. No pull request, because its
+#   checks would test a merge with master. Release is then run with that branch.
 #
-# It pushes and opens the PR with the default GITHUB_TOKEN, which needs
-# "Allow GitHub Actions to create and approve pull requests" (Settings,
-# Actions, General). A PR from that token starts no workflow runs on its own,
-# so a maintainer starts the required checks: with the run button on the PR when
-# GitHub shows one, or else by closing and reopening the PR, which a person's
-# reopen always does (pull_request: reopened).
+# It works with the default GITHUB_TOKEN, which needs "Allow GitHub Actions to create and approve
+# pull requests" (Settings, Actions, General). A pull request from that token starts no workflow
+# runs on its own, so a maintainer starts the required checks by closing and reopening it.
 on:
   workflow_dispatch:
     inputs:
       app:
-        description: "Name the app version (for example 3.0.0); leave empty for the levels the notes ask for"
+        description: "Name the version (for example 3.0.0); leave empty for the levels the notes ask for"
+        required: false
+        default: ""
+      fixes:
+        description: "Only for a hotfix: the commits on master to take, the oldest first, with spaces between"
         required: false
         default: ""
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: cut-release
@@ -35,6 +36,7 @@ concurrency:
 
 jobs:
   cut:
+    if: ${{ !inputs.fixes }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -62,7 +64,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           base=$(git rev-parse --short HEAD)
           git checkout -b release/pending
-          if [ -n "$APP" ]; then yarn release --app "$APP"; else yarn release; fi
+          if [ -n "$APP" ]; then yarn release "$APP"; else yarn release; fi
           app=$(node -p 'require("./package.json").version')
           branch="release/$app"
           if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
@@ -75,12 +77,88 @@ jobs:
           git commit -m "$title"
           git push origin "$branch"
           {
-            echo "Cut by the **Cut release** workflow from the pending change notes on main $base."
+            echo "Cut by the **Cut release** workflow from the pending change notes on master $base."
             echo
             echo "- App: $app"
             echo
             echo "**Start the checks:** this PR was opened by the workflow token, which starts no runs on its own. Start the required checks with the run button on this PR if GitHub shows one, or else close and reopen this PR."
             echo
-            echo "Review the changelog sections, then merge with a merge commit. Merging is the production deploy, and release-tag.yml tags and publishes the release."
+            echo "Review the changelog sections, then merge with a merge commit. Merging releases it: the Release workflow waits for the checks and for the owner's approval, then tags it and puts it live."
           } > "$RUNNER_TEMP/body.md"
           gh pr create --base master --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+
+  hotfix:
+    if: ${{ inputs.fixes }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      NODE_OPTIONS: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+      - name: Take the fixes and cut the release
+        id: cut
+        env:
+          APP: ${{ inputs.app }}
+          FIXES: ${{ inputs.fixes }}
+        run: |
+          set -euo pipefail
+          if [ -n "$APP" ]; then
+            echo "::error::A hotfix takes the next number by itself, so leave the version empty."
+            exit 2
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Master's script goes on working when the older release is checked out.
+          cp scripts/release.ts "$RUNNER_TEMP/release.ts"
+          live="$(git log -1 --format=%s origin/production)"
+          read -ra fixes <<< "$(tr ',\n' '  ' <<< "$FIXES")"
+          if ! node "$RUNNER_TEMP/release.ts" take "${fixes[@]}" > "$RUNNER_TEMP/taken" 2> "$RUNNER_TEMP/why"; then
+            echo "::error::$(tr '\n' ' ' < "$RUNNER_TEMP/why")"
+            exit 1
+          fi
+          app="$(node -p 'require("./package.json").version')"
+          branch="release/$app"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "::error::$branch already exists on origin; delete it first, or go on with it"
+            exit 1
+          fi
+          git add -A
+          git commit -m "Release $app"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          from="$(git rev-parse "${live#Live: }^{commit}")"
+          {
+            echo "## $branch"
+            echo
+            echo "Commit \`$(git rev-parse HEAD)\`, on top of what is live. [All of it](https://github.com/$GH_REPO/compare/$from...$branch)."
+            echo
+            echo "Taken from master:"
+            echo
+            sed '$d' "$RUNNER_TEMP/taken"
+            echo
+            echo "What players will read:"
+            echo
+            node "$RUNNER_TEMP/release.ts" notes "$app"
+            echo
+            echo "Next: someone who didn't write it reviews that commit. Then run **Release** from master with \`$branch\` as the branch."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Start the checks on it
+        env:
+          BRANCH: ${{ steps.cut.outputs.branch }}
+        run: |
+          set -euo pipefail
+          for workflow in ci.yml lint.yml playwright-e2e.yml playwright-3d.yml; do
+            if ! gh workflow run "$workflow" --ref "$BRANCH"; then
+              echo "::error::$workflow can't be started on $BRANCH, whose copy of it may be too old."
+              failed=true
+            fi
+          done
+          [ -z "${failed:-}" ]
