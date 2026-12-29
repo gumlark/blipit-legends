@@ -47,6 +47,15 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 
 **Career stats from March 17 to 20, 2026** had another layout under the same version number, 0. `convertEarlyStats` (`src/storage/earlyStats.ts`) converts them before the collections are added. Until December 21 such a database was erased instead, and from then until this conversion it could not be opened (DB6).
 
+**Everything from before March 17, 2026** was in collections with other names and with higher version numbers than today's, so it passed for data of a newer app. `src/storage/earlyDatabase.ts` handles it in two steps:
+
+1. `setEarlyRecordsAside`, before the collections are added, copies those records unchanged into a database of their own, `rxdb-dexie-<database>--0--before-march-17`, and then empties the early ones.
+2. `addEarlyRecords`, once the collections are up to date, converts the copies and adds them. A record that is there already stays as it is.
+
+The entry of `customTeams` in RxDB's list of collections says that this isn't finished, so either step can be cut short and starts over. The copy stays on the device until the player erases everything or removes the original after a move. If the device has teams of a newer app with the same ids, the early ones come in beside them under new ids. What a tab that still runs the early app writes after step 1 stays on the disk but isn't added.
+
+A collection with an early name must not reach its early version number again (saves 2, players 4, pitcherGameStats 1) unless `earlyCollections` also compares the layout. `earlyDatabase.test.ts` fails when one does.
+
 **When an upgrade fails** (`getDb()` in `src/storage/db.ts`): nothing is deleted. If `initDb()` throws `DB6` (hash mismatch at same version), `COL12` (missing strategy), `DM*` (migration failed), `UPGRADE_STOPPED` (the migration broke off, for example on a full disk) or `NEWER_DATA` (saved by a newer app version, so this one would show nothing), `getDb()` keeps rejecting until the page is reloaded and `getDbUpgradeError()` holds the reason. `RootLayout` then shows `DataUpgradeFailed` instead of the app: try again or, after a confirmation, erase everything. The screen no longer offers a data download. **No code may delete the database unless the player asks for it.** Every schema change still needs a migration strategy that never throws, because until a fixed version ships the player can't play.
 
 `restartUnfinishedUpgrades` (`src/storage/unfinishedUpgrades.ts`) runs before `addCollections` and makes RxDB start a failed or interrupted upgrade over, whether the fix ships at the same version or a later one. Don't remove it: RxDB would otherwise repeat the old failure forever, or skip the batch that failed and then delete the only complete copy. It empties an unfinished copy only if the version it was copied from still has every record in it, so a corrected strategy runs on all records. Tabs open the database one at a time (`navigator.locks`), so two of them don't upgrade the same data at once. Browsers without that API (Safari before 15.4) have no such protection.

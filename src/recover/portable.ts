@@ -15,6 +15,7 @@ import {
   validatePreferences,
 } from "@storage/progressProfile";
 import { copiedThrough, SHORTCUT_COPY } from "@storage/progressReminder";
+import { deleteRawDatabase, getEarlyOriginalsName } from "@storage/rawIndexedDb";
 
 type Key = keyof typeof COLLECTION_CONFIGS;
 type Row = { id: string };
@@ -323,6 +324,8 @@ export function removeOriginal(receipt: Receipt, verifyPeer: () => Promise<void>
       if (prefs !== canonical(preferences()))
         throw new Error("Settings changed. Keep the original.");
       await retireOriginal(receipt.name, async () => {
+        // First, because what is left after an interruption is found by the database's own name.
+        await deleteRawDatabase(getEarlyOriginalsName(receipt.name));
         await db.remove();
       });
     } finally {

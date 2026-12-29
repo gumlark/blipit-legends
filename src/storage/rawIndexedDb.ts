@@ -32,6 +32,10 @@ export const getRawDatabaseName = (
   database?: string,
 ): string => `${database ? prefixOf(database) : NAME_PREFIX}${version}--${collection}`;
 
+/** What an app from before March 17, 2026 left, unchanged. See earlyDatabase.ts. */
+export const getEarlyOriginalsName = (database?: string): string =>
+  getRawDatabaseName("before-march-17", 0, database);
+
 const INTERNAL_DATABASE = getRawDatabaseName("_rxdb_internal", 0);
 
 /** Opens a database only if it exists: a plain `open` would create it. */
@@ -74,7 +78,10 @@ export const listRawDatabases = async (): Promise<string[]> => {
     const collections = (rows ?? []).flatMap(({ context, data }) =>
       context === "collection" && data ? [getRawDatabaseName(data.name, data.version)] : [],
     );
-    return rows ? [...new Set([INTERNAL_DATABASE, ...collections])].sort() : [];
+    const early = await openExisting(getEarlyOriginalsName());
+    early?.close();
+    const others = early ? [getEarlyOriginalsName()] : [];
+    return rows ? [...new Set([INTERNAL_DATABASE, ...collections, ...others])].sort() : [];
   }
   return (await indexedDB.databases())
     .flatMap(({ name }) => (name?.startsWith(NAME_PREFIX) ? [name] : []))
@@ -87,6 +94,39 @@ export const readRawRecordIds = async (name: string): Promise<Set<string>> => {
     toPromise(tx.objectStore("docs").getAllKeys()),
   );
   return new Set((ids ?? []).map(String));
+};
+
+/** All records of a store, deleted ones included. Empty when there is no such database. */
+export const readRawRecords = async (name: string, store: string): Promise<unknown[]> =>
+  (await withDatabase(name, "readonly", (tx) =>
+    tx.objectStoreNames.contains(store)
+      ? toPromise<unknown[]>(tx.objectStore(store).getAll())
+      : Promise.resolve([]),
+  )) ?? [];
+
+/**
+ * Adds records to a database of our own that RxDB doesn't know, by store: all of them, or none if
+ * anything goes wrong. Creates the database, with these stores, if there is none.
+ */
+export const addRawRecords = async (
+  name: string,
+  stores: readonly string[],
+  records: Record<string, unknown[]>,
+): Promise<void> => {
+  const opening = indexedDB.open(name, 1);
+  opening.onupgradeneeded = () => {
+    for (const store of stores) opening.result.createObjectStore(store, { keyPath: "id" });
+  };
+  const db = await toPromise(opening);
+  try {
+    const tx = db.transaction(stores, "readwrite", { durability: "strict" });
+    const done = finished(tx);
+    for (const [store, rows] of Object.entries(records))
+      for (const row of rows) tx.objectStore(store).put(row);
+    await done;
+  } finally {
+    db.close();
+  }
 };
 
 /**
@@ -118,6 +158,25 @@ export const clearRawDatabase = async (name: string): Promise<void> => {
   });
 };
 
+/**
+ * Empties a collection's database, but only if it holds exactly `records` as `readRawRecords` read
+ * them. Answers false, with nothing changed, when another tab wrote to it since.
+ */
+export const clearRawDatabaseIfUnchanged = async (
+  name: string,
+  records: readonly unknown[],
+): Promise<boolean> => {
+  const cleared = await withDatabase(name, "readwrite", async (tx) => {
+    const done = finished(tx);
+    const unchanged =
+      JSON.stringify(await toPromise(tx.objectStore("docs").getAll())) === JSON.stringify(records);
+    if (unchanged) for (const store of tx.objectStoreNames) tx.objectStore(store).clear();
+    await done;
+    return unchanged;
+  });
+  return cleared ?? true;
+};
+
 export interface RawBackup {
   format: "ballgame-raw-backup";
   version: 1;
@@ -146,6 +205,15 @@ export const readRawBackup = async (): Promise<RawBackup> => {
   };
 };
 
+/** Another open tab can hold this up without harm. */
+export const deleteRawDatabase = (name: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onblocked = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+
 /**
  * Permanently deletes all of this app's records. Only ever call this when the player asks.
  *
@@ -158,15 +226,5 @@ export const deleteRawDatabases = async (): Promise<void> => {
   const names = (await listRawDatabases()).filter((name) => name !== INTERNAL_DATABASE);
   names.push(INTERNAL_DATABASE);
   for (const name of names) await clearRawDatabase(name);
-  await Promise.all(
-    names.map(
-      (name) =>
-        new Promise<void>((resolve, reject) => {
-          const request = indexedDB.deleteDatabase(name);
-          request.onsuccess = () => resolve();
-          request.onblocked = () => resolve();
-          request.onerror = () => reject(request.error);
-        }),
-    ),
-  );
+  await Promise.all(names.map(deleteRawDatabase));
 };
