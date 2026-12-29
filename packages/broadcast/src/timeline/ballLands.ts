@@ -1,6 +1,6 @@
-import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
-import { isAtFence, isOnDirt, isPastFence } from "@blipit/scene3d/field/surface";
+import { isAtFence, isFair, isOnDirt, isPastFence } from "@blipit/scene3d/field/surface";
 import type { BallSegment, Cue, SoundId } from "@blipit/scene3d/timeline/types";
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
@@ -12,6 +12,10 @@ const SPEED = { faintest: 1.5, loudest: 26 } as const;
 const LOUDNESS = { from: 0.15, to: 0.75 } as const;
 /** Metres that a ball lying on the ground is off it, with some to spare. */
 const LIES = 0.15;
+/** Metres a second along the ground at which no ball stops by itself. */
+const STILL_FAST = 5;
+/** Somebody up there mostly gets a hand on it first. */
+const IN_THE_SEATS = 0.6;
 /** Seconds after the crack from which on it is heard in full: a thud before that makes it hollow. */
 const CLEAR_OF_CRACK = 0.4;
 
@@ -34,23 +38,22 @@ const hits = (
   if (!next || next.kind === "held") return null;
   if (next.kind === "flight" && next.continuation) return null;
   const [x, y, z] = leg.to;
-  const at = [x, z] as const;
+  const at: GroundPoint = [x, z];
   const [dx, dy, dz] = speedAt(leg, "end");
-  const isDown = y - groundHeight(x, z) < LIES;
+  const up = y - groundHeight(x, z);
   // Behind the wall it sinks out of sight, and only its first knock there is heard.
-  if (y < groundHeight(x, z) - LIES) return null;
+  if (up < -LIES) return null;
+  const isDown = up < LIES;
+  const along = Math.hypot(dx, dz);
+  if (isPastFence(at)) return { sound: isDown ? "dirt" : "seats", speed: Math.hypot(along, dy) };
+  if (isAtFence(at, y) && turns(leg, next)) return { sound: "wall", speed: along };
   if (isDown) {
-    if (isAtFence([...at], y) && turns(leg, next))
-      return { sound: "wall", speed: Math.hypot(dx, dz) };
-    return {
-      sound: isOnDirt([...at]) || isPastFence([...at]) ? "dirt" : "grass",
-      speed: Math.max(0, -dy),
-    };
+    // Only a wall stops a fast one that dead, in front of the seats beside the field.
+    if (next.kind === "dead" && !isFair(at) && along > STILL_FAST)
+      return { sound: "wall", speed: along };
+    return { sound: isOnDirt(at) ? "dirt" : "grass", speed: Math.max(0, -dy) };
   }
-  if (next.kind === "dead") return { sound: "seats", speed: Math.hypot(dx, dy, dz) };
-  return isAtFence([...at], y) && turns(leg, next)
-    ? { sound: "wall", speed: Math.hypot(dx, dz) }
-    : null;
+  return next.kind === "dead" ? { sound: "seats", speed: Math.hypot(along, dy) } : null;
 };
 
 /** Whether it comes back or goes off to the side from here. No bounce off the ground does that. */
@@ -76,7 +79,10 @@ export const ballLands = (ball: readonly BallSegment[], hitAt: number): Heard[] 
     const { sound, speed } = hit;
     const hard = Math.min(1, (speed - SPEED.faintest) / (SPEED.loudest - SPEED.faintest));
     const clear = Math.min(1, Math.max(0.15, (leg.t1 - hitAt) / CLEAR_OF_CRACK));
-    const gain = (LOUDNESS.from + (LOUDNESS.to - LOUDNESS.from) * hard) * clear;
+    const gain =
+      (LOUDNESS.from + (LOUDNESS.to - LOUDNESS.from) * hard) *
+      clear *
+      (sound === "seats" ? IN_THE_SEATS : 1);
     return [{ t: leg.t1, kind: "sound", sound, at: leg.to, gain }];
   });
 };

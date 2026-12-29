@@ -17,7 +17,8 @@ const PAST_LINE = 2.3;
 const shareToFence = ([x, z]: GroundPoint): number =>
   Math.hypot(x, z) / fenceDistance(Math.atan2(x, -z));
 
-const isFair = ([x, z]: GroundPoint): boolean => Math.abs(x) <= -z;
+/** Whether it is between the foul lines. */
+export const isFair = ([x, z]: GroundPoint): boolean => Math.abs(x) <= -z;
 
 /** Whether the ground here is dirt and not grass, by the same lines as `groundColor` draws them. */
 export const isOnDirt = (at: GroundPoint): boolean => {

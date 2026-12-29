@@ -59,6 +59,21 @@ describe("a ball that comes down", () => {
     expect(soundsOf(fly(HIT, 15, BAT, seat), lies(15, seat))).toMatchObject([{ sound: "seats" }]);
   });
 
+  it("bangs off the wall beside the field when a fast foul stops there, not when it rolls out", () => {
+    const by: Vec3 = [30, 0.04, 4];
+    const rolls = (from: Vec3, t1: number) => ({ ...fly(11, t1, from, by), accel: [0, 0, 0] }) as BallSegment; // prettier-ignore
+    const first: Vec3 = [12, 0.04, 1];
+    const to = (t: number) => soundsOf(fly(HIT, 11, BAT, first), rolls(first, t), lies(t, by));
+    expect(to(12.2).map(({ sound }) => sound)).toEqual(["grass", "wall"]);
+    expect(to(30)).toHaveLength(1);
+  });
+
+  it("knocks once beyond the fence, also when the ball goes on from there", () => {
+    const [seat, sinks]: Vec3[] = [[0, 5, -130], [0, -1.5, -131]]; // prettier-ignore
+    const heard = soundsOf(fly(HIT, 14, BAT, seat), fly(14, 15, seat, sinks), lies(15, sinks));
+    expect(heard).toMatchObject([{ sound: "seats", t: 14 }]);
+  });
+
   it("is silent in a glove, behind the wall and on the way through the air", () => {
     const high: Vec3 = [0, 20, -50];
     const glove: Vec3 = [0, 2, -90];

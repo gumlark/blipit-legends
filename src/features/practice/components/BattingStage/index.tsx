@@ -187,7 +187,8 @@ const BattingStage: React.FunctionComponent<Props> = ({ games, looks: saved, tea
     setShown(true);
     swung(shown);
     const isGone = shown.event.result === "homerun";
-    if (landing) onLanded({ feet: landing.feet, isGone });
+    // After a tap for the next pitch it may still be in the air.
+    if (landing && round.time >= landing.t) onLanded({ feet: landing.feet, isGone });
     const at = landing && coneSpot(landing);
     if (at && status.phase === "ready") {
       const mark = { at, isLongest: isFarthest(tally, shown.event, landing) };
