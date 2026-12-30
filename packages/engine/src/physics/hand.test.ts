@@ -10,7 +10,7 @@ import {
   MOST_PRESS,
   padForce,
 } from "./hand";
-import { add, dot, RADIUS } from "./impact";
+import { add, dot, RADIUS, scale } from "./impact";
 
 const still = { x: 0, y: 0, z: 0 };
 const far = (a: typeof still, b: typeof still) => Math.sqrt(dot(add(a, b, -1), add(a, b, -1)));
@@ -51,9 +51,44 @@ describe("the hand", () => {
   });
 
   it("closes further on a thin handle than on a thick one", () => {
-    const round = (radius: number) =>
-      closeAround(right, { at: { x: 0, y: 0.05, z: -0.03 }, radius, along: { x: 1, y: 0, z: 0 } });
-    expect(round(0.012).bends.middle[1]).toBeGreaterThan(round(0.02).bends.middle[1]);
+    const bent = (radius: number) => {
+      const at = { x: 0, y: 0.05, z: -right.palm.z - radius };
+      const { middle } = closeAround(right, { at, radius, along: { x: 1, y: 0, z: 0 } }).bends;
+      return middle[0] + middle[1] + middle[2];
+    };
+    expect(bent(0.012)).toBeGreaterThan(bent(0.02) + 0.1);
+    expect(bent(0.02)).toBeGreaterThan(bent(0.035) + 0.1);
+  });
+
+  const inside = (cm: number, held: Parameters<typeof closeAround>[1]) => {
+    const build = handBuild(cm);
+    const pose = closeAround(build, held);
+    const joints = jointsOf(build, pose);
+    let deepest = 0;
+    for (const digit of DIGITS)
+      for (const bone of [0, 1, 2] as const)
+        for (let share = bone === 0 ? 0.4 : 0; share <= 1; share += 0.05) {
+          const at = add(scale(joints[digit][bone], 1 - share), joints[digit][bone + 1]!, share);
+          const away = add(at, held.at, -1);
+          const along = held.along ? dot(away, held.along) : 0;
+          const gap = Math.sqrt(dot(away, away) - along * along) - held.radius;
+          deepest = Math.max(deepest, build.digits[digit].thick - gap);
+        }
+    return { deepest, pose };
+  };
+  const handle = { at: { x: 0, y: 0.05, z: -0.03 }, radius: 0.0125, along: { x: 1, y: 0, z: 0 } };
+
+  it.each([165, 175, 188, 203])("never sinks into a ball or a handle, %i cm tall", (cm) => {
+    const deep = { at: { x: 0, y: 0.03, z: -0.055 }, radius: RADIUS };
+    for (const held of [ball, deep, handle]) {
+      const { deepest, pose } = inside(cm, held);
+      expect(pose.fits).toBe(true);
+      expect(deepest).toBeLessThan(0.001);
+    }
+  });
+
+  it("says when something doesn't fit", () => {
+    expect(closeAround(right, { at: { x: 0, y: 0.12, z: 0 }, radius: RADIUS }).fits).toBe(false);
   });
 
   it("is a palm and three parts for each digit", () => {

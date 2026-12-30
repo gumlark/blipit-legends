@@ -133,6 +133,8 @@ const SHUT: Record<Digit, Bends> = {
   ring: [1.5, 1.8, 1.1],
   pinky: [1.5, 1.7, 1.1],
 };
+const STRAIGHT: Bends = [0, 0, 0];
+const FLAT = Object.fromEntries(DIGITS.map((d) => [d, STRAIGHT])) as unknown as HandPose["bends"];
 const bentBy = (digit: Digit, share: number): Bends => {
   const [a, b, c] = SHUT[digit];
   return [a * share, b * share, c * share];
@@ -156,36 +158,85 @@ const gapTo = ({ at, radius, along }: Held, point: Vector, thick: number): numbe
   const across = along ? add(away, along, -dot(away, along)) : away;
   return Math.sqrt(dot(across, across)) - radius - thick;
 };
-/** Nearest that a digit's last two bones come. Its first one lies along the ball in any grip. */
-const nearest = (held: Held, chain: Chain, thick: number): number => {
+/** Nearest that one bone comes. The knuckle in the palm is where it is, so it doesn't count. */
+const nearest = (held: Held, chain: Chain, { bone, thick }: { bone: number; thick: number }) => {
+  const [from, to] = [chain[bone]!, chain[bone + 1]!];
   let least = Infinity;
-  for (const [a, b] of BONES.slice(1))
-    for (const share of [0.25, 0.5, 0.75, 1]) {
-      const point = add(scale(chain[a], 1 - share), chain[b], share);
-      least = Math.min(least, gapTo(held, point, thick));
-    }
+  for (let share = bone === 0 ? 0.4 : 0; share <= 1; share += 0.1)
+    least = Math.min(least, gapTo(held, add(scale(from, 1 - share), to, share), thick));
   return least;
 };
 
 const STEPS = 60;
-/** Closes each digit until it touches what is held, or is shut because it never does. */
-export const closeAround = (build: HandBuild, held: Held, thumbAcross = PI / 2): HandPose => {
+/** Halvings of the last step, after which a joint is within a hair of touching. */
+const HALVINGS = 8;
+/** The most from 0 to `most` that is `free`, coming from 0. */
+const farthest = (most: number, free: (value: number) => boolean): number => {
+  let good = 0;
+  let bad = most;
+  while (good < most) {
+    bad = Math.min(most, good + most / STEPS);
+    if (!free(bad)) break;
+    good = bad;
+  }
+  if (good === most) return most;
+  for (let i = 0; i < HALVINGS; i++) {
+    const middle = (good + bad) / 2;
+    if (free(middle)) good = middle;
+    else bad = middle;
+  }
+  return good;
+};
+
+/** A digit that is bent this way is outside of what is held, from its `first` bone to its tip. */
+const isFree = (
+  { build, held, thumbAcross }: { build: HandBuild; held: Held; thumbAcross: number },
+  digit: Digit,
+  { bends, first }: { bends: Bends; first: number },
+): boolean => {
+  const chain = chainOf(build, digit, { bends: { ...FLAT, [digit]: bends }, thumbAcross });
+  const { thick } = build.digits[digit];
+  // What a joint moves is only the bones after it.
+  return [0, 1, 2].every((bone) => bone < first || nearest(held, chain, { bone, thick }) >= 0);
+};
+
+/**
+ * Closes each digit as a hand does: at the first joint until something touches, then at the second,
+ * then at the third. A thumb that would be inside of what is held swings back out of its way first.
+ * `fits` is false where even that leaves something inside, for a thing too deep in the hand.
+ */
+export const closeAround = (
+  build: HandBuild,
+  held: Held,
+  wantedAcross = PI / 2,
+): HandPose & { fits: boolean } => {
+  const clear = (across: number): boolean =>
+    isFree({ build, held, thumbAcross: across }, "thumb", { bends: STRAIGHT, first: 0 });
+  const thumbAcross = farthest(wantedAcross, clear);
+  const grip = { build, held, thumbAcross };
+  let fits = clear(thumbAcross);
   const bends = {} as Record<Digit, Bends>;
   for (const digit of DIGITS) {
-    let share = 0;
-    while (share < 1) {
-      const next = { bends: { ...SHUT, [digit]: bentBy(digit, share) }, thumbAcross };
-      if (nearest(held, chainOf(build, digit, next), build.digits[digit].thick) <= 0) break;
-      share += 1 / STEPS;
-    }
-    bends[digit] = bentBy(digit, Math.min(1, share));
+    const now: [number, number, number] = [0, 0, 0];
+    fits = fits && isFree(grip, digit, { bends: now, first: 0 });
+    for (const joint of [0, 1, 2] as const)
+      now[joint] = farthest(SHUT[digit][joint], (bend) => {
+        const next: [number, number, number] = [...now];
+        next[joint] = bend;
+        return isFree(grip, digit, { bends: next, first: joint });
+      });
+    bends[digit] = now;
   }
-  return { bends, thumbAcross };
+  return { bends, thumbAcross, fits };
 };
 
 /** Newtons that a finger and a thumb can press with at most. */
 export const MOST_PRESS = { finger: 140, thumb: 110 };
-/** Newtons per metre, and newton-seconds per metre, of a digit that keeps its place. */
+/**
+ * Newtons per metre, and newton-seconds per metre, of a digit that keeps its place. Four of them on a
+ * baseball swing about a hundred times a second, so a world with a ball held this way needs 1,000 steps
+ * a second at the least.
+ */
 const HOLDS = { stiff: 16_000, damp: 14 };
 
 interface Pad {
