@@ -135,7 +135,10 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
     ({ at, fingers, shown }) => `${fingers}@${at.toFixed(2)}+${shown.toFixed(2)}`,
   );
   const reads = name === "pitch_sign_nod" ? twentieth(params.reads ?? 0) : undefined;
-  const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
+  const height =
+    name.startsWith("rail_") || name === "bucket_pour"
+      ? Math.round((params.height ?? 1) * 50) / 50
+      : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
   const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${shape}|${way}|${turn}|${level}|${height}|${given}|${reads}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
   const kept = slides || signs ? slideCache : form ? pitchCache : cache;
@@ -328,6 +331,9 @@ const watching = (frame: Frame, [x, y, z]: Vec3): Frame => {
   };
 };
 
+/** With something by the hip, in the right hand. */
+const BY_THE_HIP = new Set<LocomotionName>(["crew_carry", "bucket_walk", "bucket_jog"]);
+
 const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams, target?: Vec3) => {
   const gait = GAITS[name];
   const speed = params.speed ?? gait.speed;
@@ -350,7 +356,7 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     const armR = unpackArm(mixRow(packArm(frame.armR), packArm(GREETING.arm), GREETING.held));
     return finishFrame({ ...frame, armR, gripR: 0.05 });
   }
-  if (name === "crew_pull" || name === "crew_cart" || name === "crew_carry") {
+  if (name === "crew_pull" || name === "crew_cart" || BY_THE_HIP.has(name)) {
     const held = name === "crew_pull" ? PULLING : CARRYING;
     const { armL, armR } = name === "crew_cart" ? PUSHING : { armL: frame.armL, armR: held };
     return finishFrame({

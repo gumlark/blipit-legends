@@ -1,5 +1,7 @@
 import { BASKET, basketSpot, type LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { slerp } from "@blipit/scene3d/motion/vec";
+import { BUCKET, type BucketPose, inBucket } from "@blipit/scene3d/timeline/bucket";
 import type Rapier from "@dimforge/rapier3d-compat";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 
@@ -13,8 +15,12 @@ export interface BallBasket {
   take(): void;
   /** Picks up those that lie beside it, before more come. */
   tidy(): void;
-  /** Balls that somebody throws from where they are now. */
-  toss(from: readonly LooseBall[]): void;
+  /**
+   * Where the coach has the bucket at the end of the next step. The first time it comes full of
+   * balls. Without one it is gone, with whatever is still in it.
+   */
+  carry(bucket: BucketPose | null): void;
+  readonly hasBucket: boolean;
   /** Says whether any ball moved. */
   step(seconds: number): boolean;
   dispose(): void;
@@ -31,8 +37,15 @@ const GRASS = { friction: 0.4, bounce: 0.73 } as const;
 const WIRE = { friction: 0.3, bounce: 0.5 } as const;
 const GRAVITY = 9.81;
 const WALL = 0.02;
-/** Seconds that a ball is on its way from the catcher. */
-export const FLIES = 1.25;
+const PLASTIC = { friction: 0.25, bounce: 0.45 } as const;
+/** The wall of the bucket is made of this many boards. */
+const BOARDS = 12;
+/** Half as thick as its wall and its bottom. */
+const SHELL = 0.012;
+/** Balls that lie round the one in the middle, and how far from it. */
+const ROUND = { balls: 6, out: 0.082, each: 0.076 } as const;
+/** Metres more to every side in which a ball still is in the bucket. */
+const ABOUT = 0.03;
 
 export const createBasket = (
   rapier: typeof Rapier,
@@ -90,17 +103,69 @@ export const createBasket = (
   const aside = (n: number, by: number) => Math.sin(n * by) * half * 0.35;
   const isIn = (body: Rapier.RigidBody) => {
     const at = body.translation();
-    return Math.abs(at.x - x) < half && Math.abs(at.z - z) < half && at.y > ground + floor;
+    return (
+      Math.abs(at.x - x) < half &&
+      Math.abs(at.z - z) < half &&
+      at.y > ground + floor &&
+      at.y < ground + rim + 0.05
+    );
   };
-  let tossed = 0;
-  const throwIn = (from: Vec3) => {
-    const n = (tossed += 1);
-    const to: Vec3 = [x + aside(n, 2.4), ground + rim, z + aside(n, 5.1)];
-    add(from, [
-      (to[0] - from[0]) / FLIES,
-      (to[1] - from[1]) / FLIES + (GRAVITY * FLIES) / 2,
-      (to[2] - from[2]) / FLIES,
-    ]);
+  let bucket: { body: Rapier.RigidBody; was: BucketPose; now: BucketPose } | null = null;
+  const place3 = ([a, b, c]: Vec3) => ({ x: a, y: b, z: c });
+  const quat = ([a, b, c, w]: BucketPose["turn"]) => ({ x: a, y: b, z: c, w });
+  /** A bottom and boards all round, open at the top. Its middle is that of its rim. */
+  const buildBucket = (pose: BucketPose) => {
+    const { radius, deep } = BUCKET;
+    const body = world.createRigidBody(
+      rapier.RigidBodyDesc.kinematicPositionBased()
+        .setTranslation(...pose.at)
+        .setRotation(quat(pose.turn)),
+    );
+    const board = (desc: Rapier.ColliderDesc) =>
+      world.createCollider(desc.setFriction(PLASTIC.friction).setRestitution(PLASTIC.bounce), body);
+    board(rapier.ColliderDesc.cylinder(SHELL, radius).setTranslation(0, -deep - SHELL, 0));
+    const wide = (radius + SHELL) * Math.tan(Math.PI / BOARDS) + SHELL / 2;
+    for (let i = 0; i < BOARDS; i++) {
+      const angle = (i * 2 * Math.PI) / BOARDS;
+      const out = radius + SHELL;
+      board(
+        rapier.ColliderDesc.cuboid(wide, deep / 2, SHELL)
+          .setTranslation(Math.sin(angle) * out, -deep / 2, Math.cos(angle) * out)
+          .setRotation({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) }),
+      );
+    }
+    return body;
+  };
+  const isInBucket = (body: Rapier.RigidBody) => {
+    if (!bucket) return false;
+    const at = body.translation();
+    const { at: top } = bucket.now;
+    const down = inBucket({ ...bucket.now, at: [0, 0, 0] }, [0, 1, 0]);
+    const off: Vec3 = [at.x - top[0], at.y - top[1], at.z - top[2]];
+    const deep = off[0] * down[0] + off[1] * down[1] + off[2] * down[2];
+    const aside = Math.hypot(...off.map((v, i) => v - down[i]! * deep));
+    return deep > -ABOUT && deep < BUCKET.deep + ABOUT && aside < BUCKET.radius + ABOUT;
+  };
+  /** Settled before anybody sees it, like the basket. */
+  const fillBucket = (pose: BucketPose) => {
+    const { balls, out, each } = ROUND;
+    for (let n = 0; n < holds; n++) {
+      const layer = Math.floor(n / (balls + 1));
+      const i = n % (balls + 1);
+      const angle = (i * 2 * Math.PI) / balls + layer * 0.5;
+      const from = i === balls ? 0 : out;
+      const down = BUCKET.deep - BASEBALL.radius - 0.005 - layer * each;
+      add(inBucket(pose, [Math.cos(angle) * from, down, Math.sin(angle) * from]));
+    }
+    world.timestep = COARSE;
+    for (let t = 0; t < SETTLES / 2; t += COARSE) advance();
+    world.timestep = STEP;
+  };
+  const drop = (gone: (body: Rapier.RigidBody) => boolean) => {
+    // A body that is gone can't be asked where it is, so they are told apart first.
+    const away = new Set(bodies.filter(gone));
+    bodies = bodies.filter((body) => !away.has(body));
+    for (const body of away) world.removeRigidBody(body);
   };
   const advance = () => {
     world.step();
@@ -118,6 +183,9 @@ export const createBasket = (
     get left() {
       return bodies.filter(isIn).length;
     },
+    get hasBucket() {
+      return bucket !== null;
+    },
     take() {
       const inside = bodies.filter(isIn);
       if (!inside.length) return;
@@ -129,19 +197,46 @@ export const createBasket = (
       place();
     },
     tidy() {
-      // A body that is gone can't be asked where it is, so they are told apart first.
-      const outside = bodies.filter((body) => !isIn(body));
-      bodies = bodies.filter(isIn);
-      for (const body of outside) world.removeRigidBody(body);
+      drop((body) => !isIn(body) && !isInBucket(body));
       place();
     },
-    toss(from) {
-      for (const { at } of from) throwIn(at);
+    carry(pose) {
+      if (!pose) {
+        if (!bucket) return;
+        drop(isInBucket);
+        world.removeRigidBody(bucket.body);
+        bucket = null;
+      } else if (bucket) {
+        // Of the two ways to write down one turn, the one next to the last: else it would go all the
+        // way round in between, and fling the balls away.
+        const [a, b, c, w] = pose.turn;
+        const isSame = bucket.was.turn.reduce((sum, v, i) => sum + v * pose.turn[i]!, 0) >= 0;
+        bucket.now = isSame ? pose : { ...pose, turn: [-a, -b, -c, -w] };
+        const { was } = bucket;
+        if (Math.hypot(...pose.at.map((v, i) => v - was.at[i]!)) > 1e-5) isStill = false;
+        return;
+      } else {
+        bucket = { body: buildBucket(pose), was: pose, now: pose };
+        fillBucket(pose);
+      }
       place();
     },
     step(seconds) {
       if (isStill) return false;
-      for (owed += seconds; owed >= STEP; owed -= STEP) advance();
+      owed += seconds;
+      const steps = Math.floor(owed / STEP);
+      owed -= steps * STEP;
+      const { was, now } = bucket ?? {};
+      for (let i = 1; i <= steps; i++) {
+        if (bucket && was && now) {
+          const k = i / steps;
+          const at = was.at.map((v, n) => v + (now.at[n]! - v) * k) as unknown as Vec3;
+          bucket.body.setNextKinematicTranslation(place3(at));
+          bucket.body.setNextKinematicRotation(quat(slerp(was.turn, now.turn, k)));
+        }
+        advance();
+      }
+      if (bucket && steps) bucket.was = bucket.now;
       place();
       return true;
     },

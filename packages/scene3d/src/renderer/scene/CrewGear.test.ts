@@ -10,13 +10,21 @@ import {
   STENCIL_AHEAD,
 } from "../../field/groundCare";
 import { LAYING } from "../../motion/clips/groundsWork";
+import { bucketOf } from "../../timeline/bucket";
+import { handPoint } from "../../timeline/sampling";
 import type { ActorSegment, ActorTrack } from "../../timeline/types";
 import { CrewGear } from "./CrewGear";
 
 type Tool = NonNullable<ActorTrack["equipment"]["tool"]>;
 const worker = (n: number, tool: Tool, over: Partial<ActorTrack> = {}): ActorTrack => {
   const motion = (
-    { mat: "crew_pull", hose: "crew_hose", cart: "crew_cart", stencil: "crew_carry" } as const
+    {
+      mat: "crew_pull",
+      hose: "crew_hose",
+      cart: "crew_cart",
+      stencil: "crew_carry",
+      bucket: "bucket_walk",
+    } as const
   )[tool];
   const segment: ActorSegment = { t0: 0, t1: 10, motion, offset: 0, params: { side: "R" } };
   const moves = tool === "hose" ? 0 : 20;
@@ -179,6 +187,24 @@ describe("what the grounds crew works with", () => {
     );
     // Only the ties cross it.
     expect(covered.length / 600).toBeLessThan(0.05);
+  });
+
+  it("hangs a bucket from the hand by its bail, and tips it as it is poured", () => {
+    const segment = { t0: 0, t1: 10, offset: 0, params: { side: "R" } } as const;
+    const pours = worker(0, "bucket", { segments: [{ ...segment, motion: "bucket_pour" }] });
+    const opensTo = (time: number): number => {
+      const [bucket] = seen(show([pours], time));
+      const [pail] = bucket.children;
+      return new Vector3(0, 1, 0).applyQuaternion(pail.quaternion).y;
+    };
+    expect(opensTo(0.5)).toBeCloseTo(1);
+    // Farther over than on its side.
+    expect(opensTo(2.9)).toBeLessThan(-0.35);
+    expect(opensTo(4)).toBeCloseTo(1);
+    const { at } = bucketOf(pours, 0.5);
+    const hand = handPoint(pours, 0.5, "throwing");
+    expect(Math.hypot(at[0] - hand[0], at[2] - hand[2])).toBeLessThan(0.08);
+    expect(hand[1] - at[1]).toBeGreaterThan(0.1);
   });
 
   it("leaves nothing behind", () => {

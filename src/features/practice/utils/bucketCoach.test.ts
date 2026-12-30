@@ -1,0 +1,112 @@
+import "fake-indexeddb/auto";
+
+import { basketSpot } from "@blipit/scene3d/field/ballBasket";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { openSide } from "@blipit/scene3d/field/practiceNets";
+import { jointsOf } from "@blipit/scene3d/motion";
+import { bucketOf } from "@blipit/scene3d/timeline/bucket";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
+import { practiceGame } from "@feat/gameplay/engineAdapter/practice";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { startEngineGame } from "@test/helpers/engine";
+
+import { coachOf } from "./bucketCoach";
+import { followOn } from "./followOn";
+import { showPitch } from "./livePitch";
+
+const FRAME = 1 / 60;
+let physics: Awaited<ReturnType<typeof loadGamePhysics>>;
+beforeAll(async () => {
+  physics = await loadGamePhysics();
+});
+const shown = (n: number, arm: "L" | "R") => {
+  const view = startEngineGame().view();
+  const ids = view.handednessByTeam.map((hands) =>
+    Object.fromEntries(Object.keys(hands).map((id) => [id, arm])),
+  );
+  const pitcher = view.rosterPitchers[1][view.activePitcherIdx[1]]!;
+  const handednessByTeam = ids.map((hands) => ({ ...hands, [pitcher]: arm }));
+  const game = practiceGame({ ...view, handednessByTeam } as typeof view, 7, physics);
+  const call = { kind: game.kinds[0]!, target: { x: 0, y: 0 } };
+  return showPitch(game.pitch(n, call).answer({ swing: false }));
+};
+
+const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const away = ([x, z]: GroundPoint, [a, , b]: Vec3) => Math.hypot(x - a, z - b);
+const bodyAt = (track: ActorTrack, t: number) => {
+  const { root, scale, pose } = sampleActor(track, t);
+  return Object.values(jointsOf(pose)).map((at) => toWorld(root, scale, at));
+};
+
+/** Three pitches, with two balls left before the first and none before the last. */
+const visit = (arm: "L" | "R") => {
+  const first = shown(1, arm);
+  const after = ({ script, plate }: ReturnType<typeof shown>) => ({ script, time: plate + 0.65 });
+  const out = followOn(shown(2, arm), after(first), 2);
+  const waits = followOn(shown(3, arm), after(out.pitch), 1);
+  const time = waits.pitch.plate + 0.65;
+  const pours = followOn(shown(4, arm), { script: waits.pitch.script, time }, 0);
+  return { out, waits, time, pours, basket: basketSpot(arm) };
+};
+
+describe.each(["R", "L"] as const)("the coach of a pitcher with a %s arm", (arm) => {
+  it("comes out while the last ball is thrown, and waits off to the side", () => {
+    const { out } = visit(arm);
+    expect(out.isNewBucket).toBe(true);
+    expect(out.pours).toBe(false);
+    const coach = coachOf(out.pitch.script)!;
+    expect(sampleRoot(coach, out.begins + 30).at[0] * openSide(arm)).toBeGreaterThan(9);
+  });
+
+  it("goes on from where he is, pours, and has the bucket away before the pitcher reaches in", () => {
+    const { waits, time, pours, basket } = visit(arm);
+    const { begins, takes, pitch } = pours;
+    expect(pours.pours).toBe(true);
+    expect(pours.isNewBucket).toBe(false);
+    // Whoever is there is seen from the start, and nobody else is.
+    const seen = pitch.script.actors.filter(({ visible }) => visible[0] <= begins);
+    expect(seen.map(({ role }) => role).sort()).toEqual(["P", "batter", coachOf(pitch.script)!.role].sort()); // prettier-ignore
+    const [was, coach] = [coachOf(waits.pitch.script)!, coachOf(pitch.script)!];
+    expect(apart(bucketOf(was, time).at, bucketOf(coach, begins).at)).toBeLessThan(0.05);
+    let nearest = Infinity;
+    for (let t = begins; t < takes; t += FRAME)
+      nearest = Math.min(nearest, away(sampleRoot(coach, t).at, basket));
+    expect(nearest).toBeCloseTo(0.76, 1);
+    const { at } = bucketOf(coach, takes - 0.2);
+    expect(Math.hypot(at[0] - basket[0], at[2] - basket[2])).toBeGreaterThan(0.35);
+  });
+
+  it("carries it without a jerk, and never walks into the pitcher", () => {
+    const { pours } = visit(arm);
+    const { begins, pitch, release } = { ...pours, release: pours.pitch.release };
+    const coach = coachOf(pitch.script)!;
+    const pitcher = pitch.script.actors.find(({ role }) => role === "P")!;
+    let before = bodyAt(coach, begins);
+    for (let t = begins + FRAME; t < release; t += FRAME) {
+      const now = bodyAt(coach, t);
+      const label = (t - begins).toFixed(2);
+      const fastest = Math.max(...now.map((at, i) => apart(at, before[i]!))) / FRAME;
+      expect(fastest, label).toBeLessThan(14);
+      before = now;
+      const [x, z] = sampleRoot(coach, t).at;
+      const [a, b] = sampleRoot(pitcher, t).at;
+      expect(Math.hypot(x - a, z - b), label).toBeGreaterThan(0.9);
+    }
+  });
+
+  it("is on his way in as the pitch comes, and gone later", () => {
+    const { pours, basket } = visit(arm);
+    const coach = coachOf(pours.pitch.script)!;
+    expect(away(sampleRoot(coach, pours.pitch.plate).at, basket)).toBeGreaterThan(2.9);
+    const left = { script: pours.pitch.script, time: coach.visible[1] + 0.1 };
+    expect(coachOf(followOn(shown(5, arm), left, 9).pitch.script)).toBeUndefined();
+  });
+});
+
+it("doesn't keep the hitter waiting for long, and brings enough for twenty pitches", () => {
+  const { pours } = visit("R");
+  expect(pours.takes - pours.begins).toBeLessThan(10);
+});

@@ -1,8 +1,11 @@
 import { BASKET, basketSpot } from "@blipit/scene3d/field/ballBasket";
-import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { BUCKET, bucketOf } from "@blipit/scene3d/timeline/bucket";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { expect, it } from "vitest";
 
-import { type BallBasket, FLIES, loadBasket } from "./ballBasket";
+import { type BallBasket, loadBasket } from "./ballBasket";
+import { POURS } from "./bucketCoach";
 
 const [x, ground, z] = basketSpot("R");
 const isIn = ({ at }: BallBasket["balls"][number]) =>
@@ -34,34 +37,71 @@ it("has one less with every ball taken, and lies still again soon", async () => 
   basket.dispose();
 });
 
-const hand: Vec3 = [-3.5, 1.9, -1.2];
-const handful = [0, 1, 2, 3].map((n) => ({
-  at: [hand[0] + n * 0.08, hand[1], hand[2]] as Vec3,
-  turn: [0, 0, 0, 1] as const,
-}));
+/** Beside the basket he waits a second, pours, and stands with the empty bucket. */
+const pouringCoach = (arm: "L" | "R", height: number): ActorTrack => {
+  const side = arm === "R" ? -1 : 1;
+  const [bx, , bz] = basketSpot(arm);
+  const params = { side: "R", height } as const;
+  const { duration } = getMotionInfo("bucket_pour", params);
+  return {
+    role: "coach_third",
+    team: 0,
+    playerId: null,
+    physique: { height, heavy: 0, lean: 0, power: 0 },
+    throws: "R",
+    path: [{ t: 0, at: [bx + side * POURS, bz], yaw: (-side * Math.PI) / 2 }],
+    segments: [
+      { t0: 0, t1: 1, motion: "bucket_hold", offset: 0, params },
+      { t0: 1, t1: 1 + duration, motion: "bucket_pour", offset: 0, params },
+      { t0: 1 + duration, t1: 99, motion: "bucket_hold", offset: 0, params },
+    ],
+    reaches: [],
+    equipment: { glove: "none", head: "cap", tool: "bucket" },
+    visible: [0, 99],
+  };
+};
+const FPS = 30;
+const lowest = ({ balls }: BallBasket) => Math.min(...balls.map(({ at }) => at[1]));
 
-it("gets most of what is thrown to it", async () => {
-  const basket = await loadBasket("R", 1);
-  basket.take();
-  expect(basket.left).toBe(0);
-  for (let n = 0; n < 3; n++) {
-    basket.toss(handful);
-    run(basket, 1.8);
-  }
-  run(basket, FLIES);
-  expect(basket.left).toBeGreaterThan(8);
-  basket.dispose();
-});
+it.each([
+  ["R", 0.95],
+  ["L", 1],
+  ["R", 1.05],
+] as const)(
+  "is filled out of a bucket that tips, for a %s arm by a coach %d tall",
+  async (arm, height) => {
+    const basket = await loadBasket(arm, 0);
+    const coach = pouringCoach(arm, height);
+    const { touch } = getMotionInfo("bucket_pour").markers;
+    basket.carry(bucketOf(coach, 0));
+    expect(basket.balls).toHaveLength(BASKET.holds);
+    let was = basket.balls;
+    for (let t = 0; t < 1 + touch! + 0.45; t += 1 / FPS) {
+      const bucket = bucketOf(coach, t);
+      basket.carry(bucket);
+      basket.step(1 / FPS);
+      // Nothing falls out on the way up, and nothing goes through the bottom.
+      if (t < 2.1) expect(lowest(basket), t.toFixed(2)).toBeGreaterThan(bucket.at[1] - BUCKET.deep - 0.02); // prettier-ignore
+      // Every ball gets where it is by moving there: none appears, and none jumps.
+      for (const [i, { at }] of basket.balls.entries())
+        expect(Math.hypot(...at.map((v, n) => v - was[i]!.at[n]!)) * FPS).toBeLessThan(7);
+      was = basket.balls;
+    }
+    expect(basket.balls).toHaveLength(BASKET.holds);
+    expect(basket.left).toBeGreaterThanOrEqual(15);
+    basket.dispose();
+  },
+);
 
-it("clears away balls that lie outside, and goes on", async () => {
+it("goes on without the bucket, and clears away balls that lie outside", async () => {
   const basket = await loadBasket("R", 1);
-  basket.toss(handful);
-  run(basket, 0.5);
-  expect(basket.balls).toHaveLength(5);
+  const coach = pouringCoach("R", 1);
+  basket.carry(bucketOf(coach, 0));
+  expect(basket.hasBucket).toBe(true);
   basket.tidy();
+  expect(basket.balls).toHaveLength(1 + BASKET.holds);
+  basket.carry(null);
+  expect(basket.hasBucket).toBe(false);
   expect(basket.balls).toHaveLength(1);
-  basket.toss(handful);
-  run(basket, FLIES + 1);
-  expect(basket.left).toBeGreaterThan(2);
   basket.dispose();
 });
