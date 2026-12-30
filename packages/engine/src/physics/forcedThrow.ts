@@ -1,17 +1,21 @@
 import type { ArmForm, ForcedThrowName, Hand, PitchKind, PlayerId, Triple } from "../contract";
-import { cos, sin } from "../math";
+import { clamp, cos, sin } from "../math";
 import type { Vector } from "./batPhysics";
-import { armSlot } from "./pitchStyle";
+import { OTHER_GRIPS } from "./otherGrips";
+import { armSlot, gripOf } from "./pitchStyle";
 
 /**
  * A pitch that muscles and fingers threw, worked out offline: how the ball leaves the hand. Metres
  * from the middle of the rubber on the mound, for somebody 183 cm tall; metres and radians a second.
  */
-interface Leaves {
-  kind: PitchKind;
+export interface Release {
   at: Triple;
   velocity: Triple;
   spin: Triple;
+}
+
+interface Leaves extends Release {
+  kind: PitchKind;
 }
 
 /** By name, as recorded in `packages/scene3d/src/motion/throws`, where the body that threw them is. */
@@ -198,8 +202,33 @@ export const armFormOf = (id: PlayerId): ArmForm => {
 export const forcedThrowOf = (id: PlayerId, kind: PitchKind): ForcedThrowName =>
   `forces-${armFormOf(id)}-${kind}`;
 
+export interface Gripper {
+  id: PlayerId;
+  /** His rating for movement, from -20 to 20. */
+  movement: number;
+}
+
+/** How much it turns across its flight, which makes a pitch move. The rest spins like a bullet. */
+const moves = ({ spin: [x, y] }: Release): number => x * x + y * y;
+
+/**
+ * How this pitcher's own fingers let the pitch go. No two hold a ball alike: whoever has more movement
+ * has a grip that turns it more across its flight, and an average one that of the learned throw.
+ */
+const ownRelease = (name: ForcedThrowName, by?: Gripper): Release => {
+  const learned = FORCED_THROWS[name];
+  if (!by) return learned;
+  const all = [learned, ...OTHER_GRIPS[name]].sort((a, b) => moves(a) - moves(b));
+  const middle = all.indexOf(learned);
+  const better = clamp(gripOf(by.id, learned.kind) + by.movement / 20, -1, 1);
+  const steps = Math.round(better * (better > 0 ? all.length - 1 - middle : middle));
+  return all[middle + steps] ?? learned;
+};
+
 export interface Faced {
   throws: Hand;
+  /** Whose fingers let it go; without him, those that the throw was learned with. */
+  gripper?: Gripper;
   heightCm?: number;
   /** Radians the pitcher faces farther toward first base than home. */
   facing: number;
@@ -223,9 +252,9 @@ const FRONT_FOOT = 1.4;
  */
 export const leavesHand = (
   name: ForcedThrowName,
-  { throws, heightCm = 183, facing, bow = 0, pace = 1 }: Faced,
+  { throws, gripper, heightCm = 183, facing, bow = 0, pace = 1 }: Faced,
 ): { at: Vector; velocity: Vector; spin: Vector } => {
-  const { at, velocity, spin } = FORCED_THROWS[name];
+  const { at, velocity, spin } = ownRelease(name, gripper);
   const size = heightCm / 183;
   const mirror = throws === "R" ? 1 : -1;
   const [s, c] = [sin(facing), cos(facing)];
