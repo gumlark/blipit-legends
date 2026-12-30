@@ -287,6 +287,44 @@ describe("flyBall", () => {
     expect(highest(bowlingBall)).toBeLessThan(0.05);
   });
 
+  it("names the thing that was struck, not one whose box is nearer", () => {
+    // A long slanted beam: the ball strikes the small block in the empty corner of the beam's box.
+    const beam: Thing = {
+      id: "beam",
+      kind: "beam",
+      parts: [
+        {
+          shape: {
+            kind: "hull",
+            points: [
+              { x: 5, y: 0, z: -4 },
+              { x: 5.2, y: 0, z: -4 },
+              { x: 9, y: 0, z: 4 },
+              { x: 9.2, y: 0, z: 4 },
+              { x: 5, y: 3, z: -4 },
+              { x: 9, y: 3, z: 4 },
+            ],
+          },
+          surface: hard,
+        },
+      ],
+    };
+    const block: Thing = {
+      id: "block",
+      kind: "block",
+      parts: [
+        {
+          shape: { kind: "box", half: { x: 0.2, y: 2, z: 0.5 } },
+          pose: { position: { x: 5.5, y: 1, z: 3 } },
+          surface: hard,
+        },
+      ],
+    };
+    const thrown = at({ x: 30, y: 1, z: 0 }, { position: { x: 0, y: 1, z: 3 } });
+    const last = fly(hardball, thrown, { ...open, things: [beam, block] }, untilTouch).at(-1)!;
+    expect(last.touch).toEqual({ id: "block", kind: "block" });
+  });
+
   it("gives the same path again, whatever flew before", () => {
     const thrown = at({ x: 30, y: 8, z: -20 }, { spin: { x: 100, y: 20, z: 180 } });
     const first = fly(hardball, thrown);

@@ -1,6 +1,6 @@
 import type { Collider, ColliderDesc, RigidBody, World } from "@dimforge/rapier3d-compat";
 
-import { gapTo, inRapier, lengthOf, ORIGIN, placed } from "./shapes";
+import { gapTo, inRapier, lengthOf, ORIGIN, placed, type Round, roundThing } from "./shapes";
 import type { Ball, Mover, Name, Place, Pose, Surface, Thing, Vector } from "./things";
 
 /** The loaded package, handed in, so that there is only one. */
@@ -71,7 +71,8 @@ const keptBy = (ball: Ball, surface: Surface, into: Vector): number => {
  * Rapier limits the friction of a blow by the push that stops the ball, and adds the bounce after
  * that. In a real blow the push of the bounce rubs as well, so its share is added to the grip here.
  */
-const gripInBlow = (ball: Ball, { bounce, grip }: Surface) => grip * (1 + ball.bounce * bounce);
+export const gripInBlow = (ball: Ball, { bounce, grip }: Surface) =>
+  grip * (1 + ball.bounce * bounce);
 
 /** Every collider is made here: the two things that touch have to be multiplied. */
 const add = (
@@ -94,12 +95,20 @@ const add = (
 const gap = ({ parts }: Thing | Mover, pose: Pose, spot: Vector) =>
   Math.min(...parts.map((part) => gapTo(part, pose, spot)));
 
+/** Whether a spot is so far from something fixed that its parts needn't be looked at. */
+const isFar = ({ middle, radius }: Round, spot: Vector, reach: number): boolean => {
+  const [x, y, z] = [spot.x - middle.x, spot.y - middle.y, spot.z - middle.z];
+  return x * x + y * y + z * z > (radius + reach) * (radius + reach);
+};
+
 /** Something hard, which is put into the world when the ball first gets near: every shape costs time. */
 interface Obstacle {
   thing: Thing | Mover;
   colliders: Collider[] | null;
   /** Only for what moves. */
   body: RigidBody | null;
+  /** Only for what never moves. A park has hundreds of those, so the far ones are passed over. */
+  round: Round | null;
 }
 
 const poseOf = (thing: Thing | Mover, seconds: number): Pose =>
@@ -126,12 +135,15 @@ const putUp = (R: Rapier, world: World, ball: Ball, obstacle: Obstacle, seconds:
 };
 
 /** Which of the things that are up is nearest to a spot. The first of two that are as near. */
-const nearest = (obstacles: readonly Obstacle[], spot: Vector, seconds: number): Name => {
+const nearest = (obstacles: readonly Obstacle[], spot: Vector): Name => {
   let [name, least]: [Name, number] = [GROUND, Infinity];
   for (const { thing, colliders } of obstacles) {
-    if (!colliders) continue;
-    const far = gap(thing, poseOf(thing, seconds), spot);
-    if (far < least) [name, least] = [{ id: thing.id, kind: thing.kind }, far];
+    for (const collider of colliders ?? []) {
+      // Rapier knows the true shape of a hull. `gap` only knows the box around it.
+      const { point } = collider.projectPoint(spot, true)!;
+      const far = lengthOf({ x: point.x - spot.x, y: point.y - spot.y, z: point.z - spot.z });
+      if (far < least) [name, least] = [{ id: thing.id, kind: thing.kind }, far];
+    }
   }
   return name;
 };
@@ -163,6 +175,7 @@ export const flyBall = (
       thing,
       colliders: null,
       body: null,
+      round: "poseAt" in thing ? null : roundThing(thing),
     }));
     const body = world.createRigidBody(
       R.RigidBodyDesc.dynamic()
@@ -196,7 +209,8 @@ export const flyBall = (
       const now = steps / MEET_HZ;
       let [close, meets] = [false, false];
       for (const obstacle of obstacles) {
-        const { thing } = obstacle;
+        const { thing, round } = obstacle;
+        if (round && isFar(round, at, reach)) continue;
         const pose = poseOf(thing, now);
         let extra = 0;
         if ("poseAt" in thing) {
@@ -282,7 +296,7 @@ export const flyBall = (
         }) > BLOW &&
         close
       )
-        touch = nearest(obstacles, at, steps / MEET_HZ);
+        touch = nearest(obstacles, at);
       // One that comes down faster is about to bounce.
       if (down && !everDown && velocity.y > -MIN_HOP) {
         everDown = true;
