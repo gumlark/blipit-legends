@@ -29,6 +29,7 @@ import {
 } from "./dugoutWay";
 import { workBefore } from "./groundsCrew";
 import { keepApart, spotAt } from "./keepApart";
+import { fetchGear } from "./looseGear";
 import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
@@ -934,11 +935,26 @@ export const assemble = (
       movable: (role, motion) => motion !== "bat_walk" || (role !== "batter" && role !== "exit_0"),
     });
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
+  const covered = cast.map((member) => {
+    const { role } = member;
+    const lies = !edits && !BREAKS.has(kind) && origins.get(role)?.gear;
+    if (!lies) return 0;
+    const busy =
+      role === stage?.holder ? Math.max(0, thrownBackBy(draft, role)) : role === "P" ? armed : 0;
+    return fetchGear(draft.get(role), lies, { post: member, from: busy });
+  });
+  const fetched = Math.max(...covered);
+  if (fetched > 0)
+    keepApart(draft.actors.values(), {
+      until: fetched,
+      // Only who fetches something goes round the others: they had their ways already.
+      movable: (role) => Boolean(draft.actors.get(role)?.track.headgear),
+    });
   const seen = { edited, after: stage?.shot, announced: stage?.announced };
   if (!BREAKS.has(kind))
     return {
       kind,
-      ready: Math.max(ready, armed + 0.9, setAfterReturn),
+      ready: Math.max(ready, armed + 0.9, setAfterReturn, ...covered),
       armed,
       moments: [],
       ...seen,
@@ -954,6 +970,14 @@ export const assemble = (
     ...seen,
     ...warmUp(draft, { ready, posts, occupied, crossing, vary }),
   };
+};
+
+/** When the catcher is done throwing the ball back, if he had it. */
+const thrownBackBy = (draft: ScriptDraft, role: ActorRole): number => {
+  const throws = draft
+    .get(role)
+    .track.segments.findLast(({ motion }) => /_(?:throw|toss)/.test(motion));
+  return throws?.t1 ?? 0;
 };
 
 /** Seconds before an unhurried throw at which the thrower stops. */

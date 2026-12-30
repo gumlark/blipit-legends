@@ -1,7 +1,7 @@
 import type { IdleKind } from "@blipit/scene3d/motion";
-import { planIdle } from "@blipit/scene3d/motion";
+import { getMotionInfo, planIdle } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { personOf } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor, personOf } from "@blipit/scene3d/timeline/cosmetic";
 import type { ActorRole, ActorSegment, ActorTrack, Shot } from "@blipit/scene3d/timeline/types";
 
 /** Turns standing around into what ballplayers do while they stand around. */
@@ -106,4 +106,36 @@ export const fillWaits = (
       });
     });
   return { ...track, segments };
+};
+
+/** Besides the pitchers, one player in six wipes his forehead with his cap in his hand. */
+const WIPES = 1 / 6;
+const isWiper = (track: ActorTrack): boolean =>
+  track.equipment.head === "cap" &&
+  (track.role === "P" || cosmeticFor(`wipes:${personOf(track)}`).next() < WIPES);
+
+/**
+ * Whoever wipes his forehead has the cap in his hand meanwhile. One person in a play at most, the
+ * pitcher before anybody else, and nobody while another cap or helmet is off: each man without his
+ * cap has to be built once more for the picture.
+ */
+export const wipeForehead = (tracks: readonly ActorTrack[]): ActorTrack[] => {
+  const wipeOf = ({ segments }: ActorTrack) => segments.find(({ motion }) => motion === "cap_wipe");
+  const wipers = tracks.some(({ headgear }) => headgear)
+    ? []
+    : tracks.filter((track) => isWiper(track) && wipeOf(track));
+  const wiper = wipers.find(({ role }) => role === "P") ?? wipers[0];
+  return tracks.map((track) => {
+    const wipe = track === wiper ? wipeOf(track) : undefined;
+    if (!wipeOf(track)) return track;
+    const segments = track.segments.map(
+      (segment): ActorSegment =>
+        segment.motion === "cap_wipe" && segment !== wipe
+          ? { ...segment, motion: "stand" }
+          : segment,
+    );
+    if (!wipe) return { ...track, segments };
+    const { touch = 0, release = 0 } = getMotionInfo("cap_wipe", wipe.params).markers;
+    return { ...track, segments, headgear: { taken: wipe.t0 + touch, on: wipe.t0 + release } };
+  });
 };

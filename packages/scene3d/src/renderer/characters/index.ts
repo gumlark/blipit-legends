@@ -6,6 +6,7 @@ import { Barber } from "./features/growing";
 import { disposeHair } from "./features/hairMaterial";
 import { PaintedFaces } from "./features/paintedFaces";
 import { createIdentity } from "./identity";
+import { looseGear } from "./looseGear";
 import people from "./people.json";
 import { shelfGloves } from "./shelfGloves";
 import { disposePores } from "./skinMaterial";
@@ -59,6 +60,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
 
   return {
     shelfGloves: (places) => shelfGloves(assets, options.quality, places),
+    looseGear: (look, worn) => looseGear(assets, options.quality, { look, ...worn }),
     create: (spec) => {
       const known = casting.lookOf(spec);
       const look = spec.features ? { ...known, features: spec.features } : known;

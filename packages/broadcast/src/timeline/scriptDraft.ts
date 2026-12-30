@@ -30,7 +30,7 @@ import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
 import { backspin, throwCarry } from "./throwCarry";
 import type { Span } from "./waiting";
-import { fillWaits } from "./waiting";
+import { fillWaits, wipeForehead } from "./waiting";
 import { weariness } from "./weariness";
 
 /** Seconds before a throw comes in between which whoever it is for turns to it. */
@@ -317,7 +317,7 @@ export class ScriptDraft {
         worn: weariness(event.before),
       }),
     );
-    const { actors, ball, spareBalls } = handleBall(waited, {
+    const { actors, ball, spareBalls } = handleBall(wipeForehead(waited), {
       ball: this.ball,
       spareBalls: this.spares.map(({ segments }) => segments),
     });

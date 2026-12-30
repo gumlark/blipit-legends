@@ -1749,6 +1749,7 @@ __metadata:
   resolution: "@blipit/scene3d@workspace:packages/scene3d"
   dependencies:
     "@blipit/league": "workspace:*"
+    "@dimforge/rapier3d-compat": "npm:0.21.0"
     "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-components-0.8.0.tgz"
     "@types/three": "npm:0.188.0"
     three: "npm:0.188.0"
