@@ -31,6 +31,7 @@ import { MeshBuilder, type Point } from "./meshBuilder";
 import type { SignSheet } from "./signs";
 import { rowPath } from "./stands";
 import { pick } from "./variety";
+import { paintDistances } from "./wallDistances";
 
 const at = (u: number, out: number, y: number): Point => {
   const [x, z] = offsetPoint(u, out);
@@ -293,6 +294,7 @@ export const createFences = (
   };
   homeRun(0, line);
   homeRun(WALL_LENGTH - line, WALL_LENGTH);
+  paintDistances(painted);
 
   // The low wall runs from corner to corner except where the dugouts open onto the field.
   const gaps = ([1, 0] as const).map((team) => dugoutCentre(team));

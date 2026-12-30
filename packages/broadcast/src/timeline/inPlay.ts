@@ -699,8 +699,10 @@ export const playBall = (
     vary,
   );
   draft.get("batter").aimSwing(contactAt, {
-    pull: (plan.angle * pull) / (Math.PI / 5),
-    loft: LOFT[event.contact ?? "bunt"] ?? 0,
+    aim: {
+      pull: (plan.angle * pull) / (Math.PI / 5),
+      loft: LOFT[event.contact ?? "bunt"] ?? 0,
+    },
   });
   const great = greatPlayOf(event, plan, spots[plan.fielder]);
   const [firstLeg] = plan.segments;

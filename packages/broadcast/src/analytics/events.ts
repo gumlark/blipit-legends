@@ -3,7 +3,7 @@ import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
 
-import type { AnnouncerChoice, CameraChoice, QualityChoice } from "../components/settings"; // prettier-ignore
+import type { AnnouncerChoice, BroadcastSettings, CameraChoice, QualityChoice, RenderScale } from "../components/settings"; // prettier-ignore
 import type { GameView } from "../components/ViewSwitcher/index";
 
 export type FailureReason = "download" | "old_version" | "graphics_lost" | "never_came" | "crash";
@@ -39,6 +39,10 @@ export interface ViewerChoices {
   captions: "on" | "off";
   full_screen: "on" | "off";
   pop_out: "on" | "off";
+  /** Percent of the preset. */
+  resolution: RenderScale;
+  motion: BroadcastSettings["motion"];
+  sound: "on" | "off";
   manager: "on" | "off";
 }
 
@@ -85,6 +89,8 @@ export type BroadcastEvents = {
   /** The game stopped although nobody paused it and no decision was waiting. */
   broadcast_stuck: { waiting_for: "game" | "picture"; stage: "between_innings" | "mid_inning" };
   broadcast_choice: { setting: keyof ViewerChoices; choice: ViewerChoices[keyof ViewerChoices] };
+  /** Settings or the camera menu was closed again, with something in it changed or not. */
+  broadcast_panel: { panel: "settings" | "camera"; changed: "yes" | "no" };
   /** The viewer skipped a play or asked to see it again. */
   broadcast_moment: { moment: "skip" | "replay"; play: PlayName };
   broadcast_download: { item: "voices" | "offline_3d"; step: DownloadStep };

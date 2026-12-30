@@ -1,7 +1,8 @@
 import { BASKET, basketSpot } from "@blipit/scene3d/field/ballBasket";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { expect, it } from "vitest";
 
-import { type BallBasket, loadBasket, REFILL_SECONDS } from "./ballBasket";
+import { type BallBasket, FLIES, loadBasket } from "./ballBasket";
 
 const [x, ground, z] = basketSpot("R");
 const isIn = ({ at }: BallBasket["balls"][number]) =>
@@ -33,25 +34,34 @@ it("has one less with every ball taken, and lies still again soon", async () => 
   basket.dispose();
 });
 
-it("is full enough again after a refill, before the pitcher reaches in", async () => {
+const hand: Vec3 = [-3.5, 1.9, -1.2];
+const handful = [0, 1, 2, 3].map((n) => ({
+  at: [hand[0] + n * 0.08, hand[1], hand[2]] as Vec3,
+  turn: [0, 0, 0, 1] as const,
+}));
+
+it("gets most of what is thrown to it", async () => {
   const basket = await loadBasket("R", 1);
   basket.take();
   expect(basket.left).toBe(0);
-  basket.refill();
-  run(basket, REFILL_SECONDS);
-  expect(basket.balls.filter(isIn).length).toBeGreaterThan(BASKET.holds * 0.7);
+  for (let n = 0; n < 3; n++) {
+    basket.toss(handful);
+    run(basket, 1.8);
+  }
+  run(basket, FLIES);
+  expect(basket.left).toBeGreaterThan(8);
   basket.dispose();
 });
 
-it("clears away balls that are outside when it is filled again, and goes on", async () => {
+it("clears away balls that lie outside, and goes on", async () => {
   const basket = await loadBasket("R", 1);
-  basket.take();
-  basket.refill();
-  run(basket, 1);
-  expect(basket.balls.filter(({ at }) => at[2] > z + BASKET.half).length).toBeGreaterThan(3);
-  basket.refill();
-  run(basket, REFILL_SECONDS);
-  expect(basket.left).toBeGreaterThan(BASKET.holds * 0.7);
-  expect(basket.balls.length).toBeLessThanOrEqual(BASKET.holds);
+  basket.toss(handful);
+  run(basket, 0.5);
+  expect(basket.balls).toHaveLength(5);
+  basket.tidy();
+  expect(basket.balls).toHaveLength(1);
+  basket.toss(handful);
+  run(basket, FLIES + 1);
+  expect(basket.left).toBeGreaterThan(2);
   basket.dispose();
 });

@@ -18,7 +18,7 @@ import {
 import { DataUtils } from "three";
 
 import { penDirt, penEnds, penSpotAt } from "../../field/bullpen";
-import { BAG_HALF, bagInset, BASES, RUBBER } from "../../field/geometry";
+import { BAG_HALF, BAG_HEIGHT, bagInset, BASES, RUBBER } from "../../field/geometry";
 import { FRESH_GROUND, type GroundCare } from "../../field/groundCare";
 import type { ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
@@ -208,7 +208,7 @@ const basesGeometry = (): BufferGeometry => {
   const white = "#e9e6df";
   BASES.forEach(([x, z], i) => {
     const inward: Point = [x + bagInset(i + 1), 0, z];
-    b.box(inward, [BAG_HALF, 0.032, BAG_HALF], Math.PI / 4, white);
+    b.box(inward, [BAG_HALF, BAG_HEIGHT / 2, BAG_HALF], Math.PI / 4, white);
   });
   b.box(
     [RUBBER[0], groundHeight(...RUBBER) - 0.02, RUBBER[1] - 0.076],

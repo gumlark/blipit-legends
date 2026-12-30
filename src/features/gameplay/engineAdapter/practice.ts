@@ -65,11 +65,20 @@ const askedFor = <K extends "pitch" | "swing">({ game }: Waiting, kind: K) => {
 
 const isPitch = (event: GameEvent): event is EventOf<"pitch"> => event.type === "pitch";
 
+/** The same physics without a catcher and an umpire, because practice has neither. */
+const alone = (physics: BatPhysics): BatPhysics => ({
+  ...physics,
+  ...(physics.flyBall && {
+    flyBall: (ball, see) => physics.flyBall!({ ...ball, people: [] }, see),
+  }),
+});
+
 /**
  * Practice at the plate or on the mound with the real engine. Every pitch starts a game of its
  * own that ends with it, so nobody tires, no count runs, and there is nothing to store.
  */
-export const practiceGame = (teams: State, seed: number, physics?: BatPhysics): PracticeGame => {
+export const practiceGame = (teams: State, seed: number, loaded?: BatPhysics): PracticeGame => {
+  const physics = loaded && alone(loaded);
   const ready = (number: number) => {
     const session = start(teams, seed + number);
     const orders = seatsOf(session.view).map((seat) => ({ do: "takeSeat", seat }) as const);

@@ -1,4 +1,5 @@
-import type { BatPhysics, BodyMeasurements, BodyResponse } from "@blipit/engine";
+import type { Ballpark, BatPhysics, BodyMeasurements, BodyResponse } from "@blipit/engine";
+import type { Place } from "@blipit/physics";
 
 let cached: BatPhysics | undefined;
 
@@ -78,20 +79,39 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     { buildTagArm },
     { default: rapier },
     { buildBodyRig },
-    { bodyResponse },
+    { baseball, bodyResponse, placeOf },
+    { flyBall, strike, wall },
   ] = await Promise.all([
     import("@gumlark/blipit-physics"),
     import("./tagArm"),
     import("@dimforge/rapier3d-compat"),
     import("./bodyRig"),
     import("@blipit/engine"),
+    import("@blipit/physics"),
   ]);
   const solver = await loadPhysics();
   const bodyFor = profiles((fit) => bodyResponse(buildBodyRig(rapier, fit)));
+  /** The engine's ballpark as things to strike. It hands over the same park for a whole game. */
+  const things = new WeakMap<object, Place>();
+  const placeFor = (park?: Ballpark): Place => {
+    const place = placeOf(park);
+    let built = things.get(place);
+    if (!built) {
+      const walls = place.walls.map(({ id, kind, ...line }) => wall({ id, kind }, line));
+      things.set(place, (built = { ...place, things: [...walls, ...place.things] }));
+    }
+    return built;
+  };
   return (cached ??= {
     tagArm: buildTagArm(rapier),
     body: bodyFor({}),
     bodyFor,
+    flyBall: ({ weather, people = [], ...start }, see) => {
+      const place = placeFor(weather?.park);
+      const things = [...place.things, ...people];
+      flyBall(rapier, baseball(weather), start, { ...place, things }, see);
+    },
+    strike: (ball, met, bat) => strike(rapier, ball, met, bat),
     sweepSphereCapsule: (input) => solver.sweepSphereCapsule(input),
   });
 }

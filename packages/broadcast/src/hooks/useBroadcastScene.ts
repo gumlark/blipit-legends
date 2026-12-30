@@ -6,7 +6,7 @@ import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
-import type { FailureReason } from "../analytics/events";
+import type { FailureCause, FailureReason } from "../analytics/events";
 import { visitDraws, visitFailed } from "../analytics/visit";
 import type { BroadcastSettings } from "../components/settings";
 import type { Director } from "../director/Director";
@@ -33,7 +33,14 @@ export type SceneStatus =
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
-  | { phase: "failed"; reason: string; cause?: FailureReason; needsUpdate?: boolean };
+  | {
+      phase: "failed";
+      reason: string;
+      cause?: FailureReason;
+      /** More about the cause, for the reports. */
+      detail?: FailureCause;
+      needsUpdate?: boolean;
+    };
 
 /** The picture's code is on the page, so nothing needs to be fetched for it any more. */
 let arrived = false;
@@ -93,6 +100,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   const gaveUp = React.useRef(false);
   const lastAttempt = React.useRef(attempt);
   const picture = React.useRef<OpenPicture | null>(null);
+  /** Frees the scene's memory. */
+  const letGo = React.useRef(() => {});
   const reduced = React.useRef(reducedMotion);
   reduced.current = reducedMotion;
 
@@ -109,6 +118,10 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     if (!host || gaveUp.current) return;
     const abort = new AbortController();
     let scene: BroadcastScene | null = null;
+    letGo.current = () => {
+      scene?.dispose();
+      scene = null;
+    };
     const trial = new PictureTrial(quality, attempt > 0);
     const open3D = pictureOpens(trial.level, scale.current);
     picture.current = open3D;
@@ -147,11 +160,11 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       // Before anybody shows a page without the picture: React can only take away its own canvas.
       restore();
       const code = failureReason(error);
-      visitFailed(code, failureCause(error));
       setStatus({
         phase: "failed",
         reason: whyFailed(error, tooHeavy && lighterThan(open3D.drawn)),
         cause: code,
+        detail: failureCause(error),
         needsUpdate: code === "old_version",
       });
     };
@@ -214,10 +227,15 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       trial.end();
       stopWaiting();
       open3D.end();
-      scene?.dispose();
+      letGo.current();
       restore();
     };
   }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry, attempt]);
+
+  // A lost picture may wait in the background for long. By now nobody uses its scene any more.
+  React.useEffect(() => {
+    if (status.phase === "failed") letGo.current();
+  }, [status]);
 
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);

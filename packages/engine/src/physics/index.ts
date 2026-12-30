@@ -1,4 +1,5 @@
 export * from "./ball";
+export { baseball, placeOf } from "./ballpark";
 export type { BatPhysics } from "./batPhysics";
 export * from "./dives";
 export * from "./field";
@@ -10,8 +11,9 @@ export * from "./pitch";
 export { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 export { crossingFirst, FIRST_TOUCH, planted, plantTime } from "./slide";
 export * from "./spots";
-export { sweptSwingAt } from "./sweptSwing";
+export { sweptSwingAt, swungBat } from "./sweptSwing";
 export * from "./swing";
+export { isShape, keptShape } from "./swingShape";
 export { reachForTag, touchRunner } from "./tag";
 export { forecastBall } from "./track";
 export * from "./umpire";

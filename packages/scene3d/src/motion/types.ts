@@ -258,6 +258,11 @@ export interface MotionParams {
    * side; `loft` from -1, on the ground, to 1, in the air. Changes the turn, barrel and finish.
    */
   aim?: { pull: number; loft: number };
+  /**
+   * How somebody meant to swing, whatever came of it: from -1, a chop, to 1, an uppercut. Sets the
+   * finish of a swing and where the way back from it starts, instead of `aim.loft`.
+   */
+  shape?: number;
   /** Physical bat at contact in the hitter's local coordinates, before handedness mirroring. */
   impact?: { pivot: Vec3; direction: Vec3; omega: Vec3; gripOffset: number };
   /** Follows straight on from a run, so the body arrives with its speed. */

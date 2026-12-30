@@ -73,6 +73,16 @@ const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
   return aim && { pull: step(aim.pull), loft: step(aim.loft) };
 };
 
+/** Whoever means to go up or down at all goes at least most of the way, or nobody could tell. */
+const PLAIN_TO_SEE = 0.75;
+/** Quarters again. In between a finish and a level one the arms would have to cross the chest. */
+const stepShape = (shape: number | undefined): number | undefined => {
+  if (!shape) return shape;
+  const share = Math.round(Math.min(1, Math.abs(shape)) * 4) / 4;
+  return Math.sign(shape) * Math.max(PLAIN_TO_SEE, share);
+};
+const SHAPED = new Set<ClipName>(["bat_swing", "bat_recover"]);
+
 /** Any slide to the next 5 cm or hundredth, in the authored frame. */
 const stepSlide = ({ slide, side }: MotionParams): MotionParams["slide"] => {
   if (!slide) return undefined;
@@ -111,6 +121,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const style = Math.round(wanted * STYLE_STEPS) / STYLE_STEPS;
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
+  const shape = SHAPED.has(name) ? stepShape(params.shape) : undefined;
   const slide = slides ? stepSlide(params) : undefined;
   const way = slide && Object.values(slide).map((v) => v.toFixed(2));
   const turn = name === "field_pivot" ? stepTurn(params) : undefined;
@@ -126,7 +137,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const reads = name === "pitch_sign_nod" ? twentieth(params.reads ?? 0) : undefined;
   const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
-  const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${level}|${height}|${given}|${reads}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
+  const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${shape}|${way}|${turn}|${level}|${height}|${given}|${reads}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
   const kept = slides || signs ? slideCache : form ? pitchCache : cache;
   let ready = kept.get(id);
   if (!ready) {
@@ -135,6 +146,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       side,
       target: far ? [-1, 0, 0] : undefined,
       aim,
+      shape,
       slide,
       running,
       clear,

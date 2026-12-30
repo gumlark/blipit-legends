@@ -11,7 +11,7 @@ import { GraphicsLost } from "../downloadProblem";
 import { setPageOutdated } from "../offline/pageVersion";
 import { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import { teamLooks } from "../renderer/scene/teamLooks";
-import { useBroadcastScene } from "./useBroadcastScene";
+import { useLastingScene } from "./useLastingScene";
 
 vi.mock("../offline/fetchCode", () => ({ fetchCode: async () => {} }));
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
@@ -31,11 +31,11 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     looks: teamLooks(makeState()),
     identity: "park",
     state: () => makeState(),
-  } as unknown as Parameters<typeof useBroadcastScene>[0];
+  } as unknown as Parameters<typeof useLastingScene>[0];
   const { result, unmount } = renderHook(() => {
     // BroadcastGate opens the TV visit before the scene's effects run.
     React.useLayoutEffect(openVisit, []);
-    return useBroadcastScene(options);
+    return useLastingScene(options).status;
   });
   // All of the 3D code is imported for real, which a busy machine takes a while over.
   await waitFor(() => expect(result.current.phase).toBe("failed"), { timeout: 20_000 });

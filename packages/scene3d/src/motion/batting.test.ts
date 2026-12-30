@@ -294,4 +294,32 @@ describe("the end of a swing", () => {
       }
     },
   );
+
+  describe.each(["R", "L"] as const)("asked of a %s hitter", (side) => {
+    const shaped = (shape: number, style: number, t: number) =>
+      momentOf("bat_swing", t, { side, style, shape }).pose;
+
+    it("is high after an uppercut and low after a chop", () => {
+      for (const style of STYLES) {
+        const [low, level, high] = [-1, 0, 1].map((shape) => shaped(shape, style, duration));
+        const knob = side === "R" ? "handL" : "handR";
+        expect(high[knob][1] - level[knob][1]).toBeGreaterThan(0.05);
+        expect(level[knob][1] - low[knob][1]).toBeGreaterThan(0.2);
+      }
+    });
+
+    it("keeps one hand out of the other, and goes on from there with the same hands", () => {
+      for (const style of STYLES)
+        for (const shape of [-1, -0.75, 0.75, 1]) {
+          for (let t = contact; t <= duration; t += 1 / 60) {
+            const { handL, handR } = shaped(shape, style, t);
+            expect(distance(handL, handR), `${shape} ${style} ${t}`).toBeGreaterThan(0.05);
+          }
+          const end = shaped(shape, style, duration);
+          const { pose } = momentOf("bat_recover", 0, { side, style, shape });
+          expect(distance(end.handL, pose.handL)).toBeLessThan(0.01);
+          expect(distance(end.handR, pose.handR)).toBeLessThan(0.01);
+        }
+    });
+  });
 });

@@ -30,6 +30,15 @@ export const Bar = styled.div`
     width: 100%;
     justify-content: space-between;
   }
+  /* Seven buttons share the smallest phones' width. */
+  ${cq.slim} {
+    padding: 0;
+
+    > button {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
 `;
 
 /** Pace also lives in Settings, where narrow stages reach it. */
@@ -53,16 +62,26 @@ export const ManagerLabel = styled.span`
   }
 `;
 
+/** Only where the bar has room for a second word beside the view buttons. */
+export const CameraLabel = styled(ManagerLabel)`
+  ${cq.unworded} {
+    display: none;
+  }
+`;
+
+/** Seven buttons fill the bar of an upright phone, so the word gives way first. */
 export const SkipLabel = styled.span`
   padding-right: ${({ theme }) => theme.spacing.sm};
   font-size: ${({ theme }) => theme.fontSizes.md};
   font-weight: 700;
   white-space: pre;
 
-  ${cq.slim} {
-    padding-right: 0;
+  ${cq.upright} {
     span {
       display: none;
     }
+  }
+  ${cq.slim} {
+    display: none;
   }
 `;

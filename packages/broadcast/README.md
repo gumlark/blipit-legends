@@ -26,14 +26,24 @@ of its own, says with `helpHitter` how near the pitch is, and puts the cage and 
 
 ## Caption size and motion
 
-In Broadcast settings, Commentary lets you preview Standard or Larger captions. The Radio
+In Settings, **Captions and voices** lets you preview Standard or Larger captions. The Radio
 field keeps its space for calls. Long calls scroll with touch or the keyboard. Audio-only
 Radio also enlarges the transcript, including the last call held between speakers.
 
-Motion under Broadcast follows the device by default. Reduce uses the same presentation
+**Motion** follows the device by default. Reduce uses the same presentation
 path as the device preference, including steady cameras, fewer transitions and the Radio
 field without animated movement. Both choices live in `broadcastSettings` on this device.
 They leave the game's speed, replay choices and sound controls alone.
+
+## Settings and the camera menu
+
+The gear opens a short first page: one level for all sound, speed, announcers, and rows that say what is set and lead to a second page (`settingsPages` in `components/SettingsPanel`). A new setting goes on one of those pages. The first page must fit a phone without scrolling. `sound` and `soundOff` lie on top of the volume of each channel, so read a level with `effectiveVolume`, never from `volumes` alone.
+
+The parts of such a panel are in `components/panel`: the heading with its ways back and out, rows (`SelectField`, `SwitchField`, `VolumeField`, `SegmentField`, `ChoiceField`, `PageList`), the card itself and `usePages`, which keeps the focus right between pages. They know nothing about baseball or the broadcast. Batting practice builds its pause menu from them, with the picture and sound rows of `components/settingsFields.tsx` and `QualityField`. Add a new kind of row there, not in one of the panels.
+
+**Camera** has where the picture is taken from: the TV cameras, a seat, or somebody's eyes. The three ways stay on top at one place, and only what is below them changes. It has buttons, so that arrow keys never change a running game. Radio has no picture, and no Camera button.
+
+On a stage up to 640 px wide both open as a sheet at the bottom of the screen (`components/useSheet.ts`), at most three quarters of its height, so that the play stays in view. Escape goes one page back, then closes.
 
 ## What is in it
 
@@ -147,9 +157,9 @@ On a tipped fly, the first glove touch lets runners leave. Wait for control befo
 
 ## 3D resolution
 
-In **Broadcast settings → Picture**, **Graphics quality** controls detail such as shadows and spectators. **3D resolution** changes the width and height drawn for that preset. It leaves the score, captions and controls at the same size. Try 75% or 50% to draw fewer pixels. At 100%, the picture starts at the selected preset’s pixel dimensions. Those can differ from the screen’s native resolution. Automatic quality can still reduce resolution if frames slow down.
+In **Settings → Picture quality**, **Graphics quality** controls detail such as shadows and spectators. **3D resolution** changes the width and height drawn for that preset. It leaves the score, captions and controls at the same size. Try 75% or 50% to draw fewer pixels. At 100%, the picture starts at the selected preset’s pixel dimensions. Those can differ from the screen’s native resolution. Automatic quality can still reduce resolution if frames slow down.
 
-For the sharpest picture, choose Ultra and Up to 125%. The extra detail stops at three pixels per CSS pixel, the device limit or a 3840 × 2160 pixel budget. An already larger preset keeps its normal size. While open, the panel checks the actual drawing buffer once a second. It reports a reduction by Automatic separately from a device or boost limit, even when the displayed dimensions stay the same. The preference stays on this device and applies between games.
+For the sharpest picture, choose Ultra (not offered on iPhone and iPad) and Up to 125%. The extra detail stops at three pixels per CSS pixel, the device limit or a 3840 × 2160 pixel budget. An already larger preset keeps its normal size. While open, the panel checks the actual drawing buffer once a second. It reports a reduction by Automatic separately from a device or boost limit, even when the displayed dimensions stay the same. The preference stays on this device and applies between games.
 
 ## Opening the picture
 
@@ -158,6 +168,7 @@ For the sharpest picture, choose Ultra and Up to 125%. The extra detail stops at
 - `data-ready="true"` on the stage means that the scene is open and the clock may run. `data-picture="live"` means that the game can be seen.
 - The scene opens only when the graphics card has finished the rehearsal picture (`graphicsDone` in `@blipit/scene3d`). Drawing by itself only hands the work over.
 - Until the picture has all its files, the stadium sound fetches nothing but the crowd's hum (`holdClips`). Radio never waits.
+- Phones take the graphics away from pages in the background. `useLastingScene` starts the picture again on return, once. Until then a game that plays on unseen goes on as sound; any other waits. Graphics lost in plain view still end in Classic.
 
 ## TV drawing rate
 

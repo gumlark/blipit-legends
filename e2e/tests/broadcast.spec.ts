@@ -366,10 +366,18 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     for (const [name, width, height] of SCREENS) {
       await test.step(name, async () => {
         await page.setViewportSize({ width, height });
+        await stage(page).getByRole("button", { name: "Camera", exact: true }).click();
+        const from = page.getByRole("group", { name: "Watch from" }).getByRole("button");
+        const cameras = page.getByRole("group", { name: "Camera" }).getByRole("button");
+        await expect(from).toHaveCount(3);
+        await expect(cameras).toHaveCount(8);
+        for (const choice of [from.last(), cameras.last()]) {
+          await choice.scrollIntoViewIfNeeded();
+          await expect(choice).toBeInViewport({ ratio: 1 });
+          await choice.hover({ trial: true });
+        }
+        await page.getByRole("button", { name: "Close camera" }).click();
         await stage(page).getByRole("button", { name: "More", exact: true }).click();
-        const from = page.getByRole("combobox", { name: "Watch from" });
-        await expect(from).toBeInViewport({ ratio: 1 });
-        await from.hover({ trial: true });
         // Nothing to look back on yet, but there to be found.
         const highlights = page.getByRole("button", { name: /^Highlights/ });
         await highlights.scrollIntoViewIfNeeded();
@@ -798,7 +806,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
         picture.getExtension("WEBGL_lose_context")!.loseContext();
       });
       await expect(page.getByTestId("field-view")).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText(/3D Broadcast stopped working/)).toBeVisible();
+      await expect(page.getByText(/The 3D picture isn't working/)).toBeVisible();
       await page.getByRole("radio", { name: /3D/ }).click({ force: true });
       await expect(page.getByTestId("field-view")).toBeHidden({ timeout: 60_000 });
       await expect(stage(page).locator("canvas:not([hidden])")).toBeVisible({ timeout: 120_000 });

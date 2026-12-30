@@ -9,9 +9,11 @@ import {
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { BULLPEN, distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
@@ -19,6 +21,7 @@ import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
+import { behindCenter } from "./behindCenter";
 import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
@@ -923,9 +926,9 @@ export class Defense {
     const { at, yaw } = actor.where(t);
     const round = turnBy(0, yawToward(at, to) - yaw, 1);
     const over = Math.abs(round) - OPENS_UP;
-    if (over <= 0 || by - t < 0.1) return t;
+    if (over <= 0) return t;
     actor.loop("stand", t);
-    return actor.face(t, yaw + Math.sign(round) * over, by - t);
+    return actor.face(t, yaw + Math.sign(round) * over, Math.max(QUICK_STEP, by - t));
   }
 
   /** An out on the bases, and whoever had to carry the ball there. */
@@ -940,10 +943,11 @@ export class Defense {
     const spot = out.at ? edgeOf((out.at - 1) as Bag) : spotOn(this.wayFor(holder.role), t);
     const from = Math.min(this.free.get(holder.role)!, holder.since + GATHERS);
     const metres = distance(actor.setsOffFrom(from).at, spot);
-    if (metres > 0.4 && t > from + 0.15) {
+    if (metres > 0.4) {
       actor.keepsBall(from);
       const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
-      actor.go({ t0, t1: Math.max(t, t0 + metres / 8), via: [spot], turnIn: COMES_ROUND });
+      const quickest = t0 + metres / HURRIES;
+      actor.go({ t0, t1: Math.max(t, quickest), via: [spot], turnIn: COMES_ROUND });
     }
     // On screen a hard run to the bag can end just after the engine's out.
     const done = Math.max(t + 0.1, from, actor.arrival);
@@ -1026,6 +1030,12 @@ export class Defense {
     const { draft, contactAt } = this.live;
     const gone = this.clock(tick);
     const flies = legsThrough(this.batted);
+    const lies = behindCenter(flies, gone);
+    if (lies) {
+      draft.fly(...lies.flies);
+      draft.dead(lies.t, lies.at);
+      return gone;
+    }
     for (const [i, leg] of flies.entries()) {
       for (let t = Math.max(leg.t0, gone); t < leg.t1; t += 0.02) {
         const at = flightPosition(leg, t);
@@ -1036,8 +1046,15 @@ export class Defense {
         return gone;
       }
     }
-    // Down behind the wall, where nobody sits.
+    // Down behind the wall, where nobody sits: it lies in a bullpen, or is gone behind the stands.
     const last = flies[flies.length - 1];
+    if (-distanceToWall(last.to[0], last.to[2]) < BULLPEN.depth + 2) {
+      const [x, y, z] = last.to;
+      const at: Vec3 = [x, Math.max(y, groundHeight(x, z) + BALL_RADIUS), z];
+      draft.fly(...flies.slice(0, -1), { ...last, to: at });
+      draft.dead(last.t1, at);
+      return Math.max(gone, contactAt);
+    }
     const below: Vec3 = [last.to[0], -1.5, last.to[2]];
     draft.fly(...flies, flight(last.t1, last.t1 + 0.4, last.to, below));
     draft.dead(last.t1 + 0.4, below);
@@ -1128,8 +1145,10 @@ export const playAsRecorded = (
   const pull = batter.where(contactAt).at[0] < 0 ? -1 : 1;
   const angle = ((play.launch?.spray ?? 0) * Math.PI) / 180;
   batter.aimSwing(contactAt, {
-    pull: (angle * pull) / (Math.PI / 5),
-    loft: LOFT[event.contact ?? "bunt"] ?? 0,
+    aim: {
+      pull: (angle * pull) / (Math.PI / 5),
+      loft: LOFT[event.contact ?? "bunt"] ?? 0,
+    },
   });
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";

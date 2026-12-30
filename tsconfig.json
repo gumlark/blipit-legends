@@ -16,6 +16,7 @@
       "@shared/*": ["./src/shared/*"],
       "@blipit/engine": ["./packages/engine/src/index.ts"],
       "@blipit/engine/*": ["./packages/engine/src/*"],
+      "@blipit/physics": ["./packages/physics/src/index.ts"],
       "@blipit/league": ["./packages/league/src/index.ts"],
       "@blipit/league/*": ["./packages/league/src/*"],
       "@blipit/scene3d/*": ["./packages/scene3d/src/*"],

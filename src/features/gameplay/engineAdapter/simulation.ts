@@ -230,7 +230,9 @@ class Teller {
     }
     const bunt = play.swing?.answer.swing === "bunt";
     const launch = over.launch ?? play.deflection ?? null;
-    const path = launch && battedPath(launch, 0, this.game.setup.weather);
+    const { weather, tracks } = this.game.setup;
+    // The whole way of the ball, for the picture. A skipped game has none.
+    const path = launch && tracks ? battedPath(launch, 0, weather, this.physics) : null;
     const whole: Play = { ...play, bunt, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.followUp(whole, before);
@@ -396,8 +398,9 @@ export const act = (session: Session, action: GameAction, physics?: BatPhysics):
 export const tellPlay = (session: Session, result: Advance, physics?: BatPhysics): NewGameStep =>
   new Teller(session, physics).hear(result);
 
-export const start = (teams: State, seed: number): Session => {
+/** @param tracks Keep where everyone was, for a picture. */
+export const start = (teams: State, seed: number, tracks = true): Session => {
   const state = withNineSpots(teams);
-  const running = startRunning(createGame(setupFrom(state, seed)));
+  const running = startRunning(createGame({ ...setupFrom(state, seed), tracks }));
   return { running, view: show(state, running), closed: [], notes: [] };
 };
