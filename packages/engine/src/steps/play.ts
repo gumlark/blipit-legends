@@ -29,7 +29,7 @@ import {
   playerOf,
   runSpeed,
 } from "../people";
-import type { Alignment, BatPhysics } from "../physics";
+import type { Alignment, BatPhysics, OnTheMound } from "../physics";
 import {
   BAG_AT,
   ballAt,
@@ -222,7 +222,12 @@ export const startPlay = (
     };
   });
   const catcher = now.teams[def].fielders.C;
-  const batted = from.launch ? battedPath(from.launch, 0, setup.weather, physics, ON_GROUND) : null;
+  const batted = from.launch
+    ? battedPath(from.launch, 0, setup.weather, physics, {
+        onGround: ON_GROUND,
+        pitcher: onTheMound(game),
+      })
+    : null;
   const play: LivePlay = {
     tick: 0,
     start: from.start,
@@ -440,6 +445,12 @@ const sample = (play: LivePlay): void => {
   ]);
 };
 
+/** The pitcher as somebody whom a batted ball can strike. */
+const onTheMound = (game: Game): OnTheMound => {
+  const { throws, heightCm } = pitcherNow(game);
+  return { throws, heightCm };
+};
+
 const nobody = () => false;
 
 /** Seconds on the ground that are worked out at first. Most balls are in a glove by then. */
@@ -447,11 +458,14 @@ const ON_GROUND = 3;
 /** Ticks before the end of an unfinished path at which the rest is worked out. */
 const AHEAD = 10;
 /** The same launch gives the same path again, only longer, so nothing that happened changes. */
-const followBall = ({ ball, launch, tick }: LivePlay, { physics, weather }: Hands): void => {
+const followBall = (
+  { ball, launch, tick }: LivePlay,
+  { physics, weather, pitcher }: Hands,
+): void => {
   if (ball.mode !== "batted" || !ball.path.goesOn || !launch) return;
   const { startTick, points } = ball.path;
   if (tick + AHEAD >= startTick + points[points.length - 1]![0])
-    ball.path = battedPath(launch, startTick, weather, physics);
+    ball.path = battedPath(launch, startTick, weather, physics, { pitcher });
 };
 
 /** One tick: look, decide, move, rule. True when the play is over. */
@@ -477,7 +491,7 @@ export const stepPlay = (
 /** Chance of a mistake with the glove or the arm, by fielder. */
 export const handsOf = (game: Game, physical = false): Hands => {
   const def = fielding(game);
-  const hands: Hands = { drop: {}, wild: {}, hard: {} };
+  const hands: Hands = { drop: {}, wild: {}, hard: {}, pitcher: onTheMound(game) };
   if (physical && game.setup.weather) hands.weather = game.setup.weather;
   if (physical && game.setup.umpires) hands.umpires = game.setup.umpires;
   for (const spot of FIELD_SPOTS) {

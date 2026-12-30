@@ -1,6 +1,7 @@
 import type { BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { keep } from "../math";
 import type { BallMoment, BatPhysics, Vector } from "./batPhysics";
+import { inTheWay, isPitcher, type OnTheMound } from "./comebacker";
 import { alongLine, BEHIND, isFair, isSurelyIn, LEG, roomAt } from "./field";
 import { headgearAtPitch } from "./headgear";
 import { RADIUS } from "./impact";
@@ -18,6 +19,15 @@ const BEHIND_PLATE: readonly Thing[] = headgearAtPitch([{ who: "catcher" }, { wh
   ({ id, kind, parts, poseAt }) => ({ id, kind, parts, pose: poseAt(0), until: STAY }),
 );
 
+interface Following {
+  startTick: number;
+  weather?: Weather;
+  ticks: number;
+  /** Seconds to follow it after it comes down. */
+  onGround: number;
+  pitcher?: OnTheMound;
+}
+
 const spotOf = ({ x, z }: Vector): GroundSpot => [x, z];
 
 /** Where a ball on its way from one spot to another passes first or third. */
@@ -34,10 +44,7 @@ const passing = (from: Vector, to: Vector): GroundSpot => {
 export const movedPath = (
   flyBall: NonNullable<BatPhysics["flyBall"]>,
   launch: Launch,
-  startTick: number,
-  weather: Weather | undefined,
-  ticks: number,
-  onGround: number,
+  { startTick, weather, ticks, onGround, pitcher }: Following,
 ): BallPath => {
   const [x, y, z] = launch.origin ?? [0, 0.9 + RADIUS, 0];
   const start = { x, y: Math.max(RADIUS + moundHeight(x, z), y), z };
@@ -77,7 +84,8 @@ export const movedPath = (
       else if (beyond && lands !== null) judge(tick, passing(last, position));
       else if (beyond && grounded) judge(tick, spot);
     }
-    if (touch) lands ??= tick;
+    // Off a fielder it is still in flight, so whoever catches it has an out.
+    if (touch && !isPitcher(touch.id)) lands ??= tick;
     if (touch && !grounded) strikes.push({ tick, id: touch.id, kind: touch.kind });
     if (grounded || onBase) bounced = true;
     // On top of the wall it can still come back.
@@ -104,7 +112,7 @@ export const movedPath = (
       velocity: velocityOf(launch),
       spin: { x: sx, y: sy, z: sz },
       weather,
-      people: BEHIND_PLATE,
+      people: pitcher ? [...BEHIND_PLATE, ...inTheWay(pitcher)] : BEHIND_PLATE,
     },
     see,
   );

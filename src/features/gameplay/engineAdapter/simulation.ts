@@ -11,6 +11,7 @@ import {
   type GameEvent,
   keepUp,
   type Order,
+  playerOf,
   type Running,
   type Situation,
   startRunning,
@@ -232,7 +233,9 @@ class Teller {
     const launch = over.launch ?? play.deflection ?? null;
     const { weather, tracks } = this.game.setup;
     // The whole way of the ball, for the picture. A skipped game has none.
-    const path = launch && tracks ? battedPath(launch, 0, weather, this.physics) : null;
+    const pitcher = playerOf(this.game.setup, over.batting === 0 ? 1 : 0, over.pitcher);
+    const path =
+      launch && tracks ? battedPath(launch, 0, weather, this.physics, { pitcher }) : null;
     const whole: Play = { ...play, bunt, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.followUp(whole, before);

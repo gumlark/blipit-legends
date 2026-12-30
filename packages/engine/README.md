@@ -86,6 +86,8 @@ Revision 18 lets Rapier move throws and dived-for balls into [the glove](docs/pl
 
 Revision 19 lets flies and line drives land in the same glove. A ball that jumps out stays in the air, so a teammate can still catch it.
 
+Revision 20 puts the pitcher in the way of [a ball hit back at him](docs/play.md). Before, it went through him.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
