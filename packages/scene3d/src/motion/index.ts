@@ -4,6 +4,7 @@ export type { CarryKey } from "./carry";
 export { carriedArm } from "./carry";
 export type { ArmShift } from "./clearBody";
 export { armShift, shiftArms, UNMOVED } from "./clearBody";
+export { NUDGES } from "./clips/betweenBat";
 export { slideSeconds } from "./clips/fieldShuffle";
 export { WALL_BEHIND } from "./clips/fieldWall";
 export { TAG_BAG } from "./clips/running";

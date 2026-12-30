@@ -162,6 +162,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   bat_plunked_fall: plunked.batPlunkedFall,
   bat_plunked_fired: plunked.batPlunkedFired,
   bat_step_in: betweenBat.batStepIn,
+  bat_nudge: betweenBat.batNudge,
   bat_relax: betweenBat.batRelax,
   bat_leave: betweenBat.batLeave,
   bat_gloves: betweenBat.batGloves,

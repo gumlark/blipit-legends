@@ -164,6 +164,23 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
 
+### Replays for Walt's quips (27.33)
+
+- **Asked:** The owner on 2026-12-30, laughing at the clip of the hitter who knocks the ball away: replays like that one for Walt's quips too.
+- **Why a story of its own:** 27.26 is about great hits. This one is about funny moments, with other lines and a view from the side. They share the replay and its switch, so they are built together.
+- **Our limits, not asked for:** Rare, short, and one touch ends it. Practice is about the next pitch.
+
+### Bunts and bats after a playtest (18.72, 12.34)
+
+- **Asked:** The owner on 2026-12-30 passed on a tester's notes on the preview of batch 6: do with it as you will. **Open:** Whether a bunt may be called at any count and with nobody on. The tester recommends it, with a warning at two strikes and the manager's own choice, and says that the owner suggested the same but wasn't sure. We recommend it too, because real managers may do it. The owner tries it in a preview before it is settled.
+- **Why it was refused until now:** The button was made as a sacrifice sign, which only makes sense with a runner to move and an out to give.
+- **Bats:** The notes only suspect the same marks. The code confirms that all bats share one piece of painted wood. How much of it can be seen is checked before anything is made.
+- **Not here:** The pitcher who seems to slide backward in a crouch, and the points on batting practice, are with the areas that own them.
+
+### Node 26 (22.34)
+
+- **Asked:** The owner on 2026-12-30, with Node 26 on his own computer: should the app's Node version be updated? **Our proposal, not answered yet:** Yes, right after the first release of `next`. **Turned down for now:** Before it. Players get nothing from it, Node 24 has security fixes until April 2028, and a problem in that release should have as few possible causes as can be.
+
 ### Solid players with weight (18.47, 18.66, 18.71)
 
 - **Asked:** The owner on 2026-12-30: "The bodies need to be rigid inside with soft outside", and "their weight and frame should effect their running etc and it should show through their frame". **Decided:** One body with a firm inside and a soft outside, the same in the world and in the picture.
