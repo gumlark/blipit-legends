@@ -32,4 +32,10 @@ export const Note = styled.p`
     ${({ theme }) => theme.spacing.md};
   color: ${({ theme }) => theme.colors.textBody};
   font-size: ${({ theme }) => theme.fontSizes.sub};
+
+  a {
+    display: inline-block;
+    padding: ${({ theme }) => theme.spacing.md} 0;
+    color: ${({ theme }) => theme.colors.accentPrimary};
+  }
 `;
