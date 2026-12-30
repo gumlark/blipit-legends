@@ -56,29 +56,27 @@ export const FaceSizes: React.FunctionComponent<Props> = ({ look, onChange }) =>
       onChange={(value) => set({ [size.name]: value })}
     />
   );
-  const browsLikeHair = features.hairColor ?? ownHairColor(look.face);
   const isChanged = Object.keys(OWN_FACE).some((name) => name in features);
 
   return (
     <section>
       <SrOnly as="h3">Eyes, nose and mouth</SrOnly>
-      <SwatchesRow
+      <SwatchesRow<string | undefined>
         label="Eye color"
-        value={features.eyeColor ?? OWN_EYES}
-        options={[{ value: OWN_EYES, label: "Own color", color: OWN_EYES }, ...EYE_COLORS]}
-        onChange={(color) => set({ eyeColor: color === OWN_EYES ? undefined : color })}
+        value={features.eyeColor}
+        natural={{ label: "Own color", color: OWN_EYES }}
+        options={EYE_COLORS}
+        onChange={(eyeColor) => set({ eyeColor })}
         anyColor
       />
       {EYES.map(slider)}
       {BROWS.map(slider)}
-      <SwatchesRow
+      <SwatchesRow<string | undefined>
         label="Brow color"
-        value={features.browColor ?? browsLikeHair}
-        options={[
-          { value: browsLikeHair, label: "Like the hair", color: browsLikeHair },
-          ...HAIR_COLORS.filter(({ value }) => value !== browsLikeHair),
-        ]}
-        onChange={(color) => set({ browColor: color === browsLikeHair ? undefined : color })}
+        value={features.browColor}
+        natural={{ label: "Same as hair", color: features.hairColor ?? ownHairColor(look.face) }}
+        options={HAIR_COLORS}
+        onChange={(browColor) => set({ browColor })}
         anyColor
       />
       {REST.map(slider)}
