@@ -1,4 +1,5 @@
 import { SHARP } from "@blipit/scene3d/renderer/finish/optics";
+import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import type {
   Ballpark,
   Character,
@@ -119,6 +120,26 @@ const open = (
     parts ?? { loadCharacterLibrary: null, createBallpark: async () => park },
   );
 };
+
+/** A moment without players or a ball. */
+const QUIET = {
+  time: 1,
+  replaying: false,
+  script: {
+    event: {
+      kind: "session",
+      seq: 1,
+      before: { inning: 1, atBat: 0, outs: 0, teams: ["away", "home"] },
+    },
+    actors: [],
+    ball: [],
+    spareBalls: [],
+    cues: [],
+    shots: [],
+    duration: 5,
+    revealAt: 3,
+  },
+} as unknown as SceneFrame;
 
 beforeEach(() => {
   log.length = 0;
@@ -290,31 +311,30 @@ it("invalidates a paused Low picture on resize, park changes, reduced motion and
   scene.dispose();
 });
 
+it("tells the ball how many dots high the picture is, as drawn if those are larger than the page's", async () => {
+  const update = vi.spyOn(BallView.prototype, "update");
+  const scene = await open({ manualLow: true });
+  const dots = () => {
+    update.mockClear();
+    scene.render(QUIET, "center_field", 0);
+    return update.mock.calls[0]![1].dots;
+  };
+  expect(dots()).toBe(450);
+  scene.resize(400, 200);
+  expect(dots()).toBe(200);
+  scene.setResolution(50);
+  expect(dots()).toBeCloseTo(100);
+  scene.dispose();
+  update.mockRestore();
+});
+
 it("holds the paused shot only after the actual TV lens settles", async () => {
   const scene = await open();
   expect(scene.manualLow).toBe(false);
-  const picture = {
-    time: 1,
-    replaying: false,
-    script: {
-      event: {
-        kind: "session",
-        seq: 1,
-        before: { inning: 1, atBat: 0, outs: 0, teams: ["away", "home"] },
-      },
-      actors: [],
-      ball: [],
-      spareBalls: [],
-      cues: [],
-      shots: [],
-      duration: 5,
-      revealAt: 3,
-    },
-  } as unknown as SceneFrame;
   for (const camera of ["center_field", "behind_plate"] as const) {
-    scene.render(picture, camera, 0);
+    scene.render(QUIET, camera, 0);
     expect(scene.needsFrame).toBe(true);
-    scene.render(picture, camera, 0);
+    scene.render(QUIET, camera, 0);
     expect(scene.needsFrame).toBe(false);
   }
   scene.dispose();

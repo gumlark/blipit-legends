@@ -130,10 +130,12 @@ describe("ground contact under moving objects", () => {
     expect(wide).toBeGreaterThan(BALL_RADIUS);
     expect(wide).toBeLessThan(BALL_RADIUS + 0.006);
     expect(long / wide).toBeCloseTo(1 / sun.y, 1);
-    // One in a hand shades the hand, which only the shadow map can do.
+    // One in a hand has a shadow on the ground too. On the hand itself ballShade.ts draws it.
+    expect(show([{ kind: "held", t0: 0, t1: 9, by: "C", hand: "glove" }])).toHaveLength(2);
+    // On the wall only the park's shadow map can.
     const ball = scene.children.find((o) => o instanceof Mesh && o !== layer.mesh)!;
     expect(ball.castShadow).toBe(false);
-    expect(show([{ kind: "held", t0: 0, t1: 9, by: "C", hand: "glove" }])).toHaveLength(1);
+    view.update([0, 2, -121], { time: 2, ball: [lies] }, camera);
     expect(ball.castShadow).toBe(true);
     view.dispose();
     layer.dispose();
@@ -148,7 +150,8 @@ describe("ground contact under moving objects", () => {
       const at = [0, BALL_RADIUS, 0] as const;
       for (const z of [2, 90]) {
         camera.position.set(0, 2, z);
-        view.update(at, { time: 0, ball: [{ kind: "dead", t0: 0, t1: 1, at }] }, camera);
+        const ball: BallSegment[] = [{ kind: "dead", t0: 0, t1: 1, at }];
+        view.update(at, { time: 0, ball }, camera);
         expect(frame().at(-1)!.power).toBeCloseTo(shade, 2);
       }
       view.dispose();

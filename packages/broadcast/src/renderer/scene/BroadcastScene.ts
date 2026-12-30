@@ -42,6 +42,7 @@ import type {
 } from "@blipit/scene3d/renderer/types";
 import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
+import { sampleBallHold } from "@blipit/scene3d/timeline/ballHold";
 import { sampleBallTurn, turnFromNet } from "@blipit/scene3d/timeline/ballTurn";
 import { handInRapier } from "@blipit/scene3d/timeline/headgear";
 import {
@@ -577,8 +578,7 @@ export class BroadcastScene {
     if (this.gear) {
       this.scene.add(this.gear.group);
       while (this.spares.length < LEFT_LYING) this.spares.push(new BallView(this.scene));
-      // Those that were hit before are as large as they were, or they would seem to vanish.
-      for (const view of [this.ball, this.left, ...this.spares]) view.standOut();
+      this.ball.standOut();
       this.ball.overMarks();
     }
     this.invalidate();
@@ -666,9 +666,9 @@ export class BroadcastScene {
           viewer: this.camera,
           clock: this.clock,
           dt,
-          pose: (camera) => this.pose(frame, camera, FEED_IS_SMALLER),
+          pose: (camera, dots) => this.pose(frame, camera, dots, FEED_IS_SMALLER),
         });
-      this.pose(frame, this.camera);
+      this.pose(frame, this.camera, this.dots);
       const { script, time, rate = 1 } = frame;
       for (const team of [0, 1] as const) this.park.openGate(team, gateOpen(script, team, time));
       // The scoreboard follows the ball in play, never one that is only thrown to get loose.
@@ -716,8 +716,18 @@ export class BroadcastScene {
     this.camera.updateProjectionMatrix();
   }
 
+  /** How high the picture is, in dots of the page, or in the dots it is drawn with if they are larger. */
+  private get dots(): number | undefined {
+    return this.size ? this.size[1] * Math.min(1, this.governor.ratio) : undefined;
+  }
+
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
-  private pose({ script, time, rate }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
+  private pose(
+    { script, time, rate }: SceneFrame,
+    camera: PerspectiveCamera,
+    dots?: number,
+    smaller = 1,
+  ): void {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
@@ -731,7 +741,8 @@ export class BroadcastScene {
       ball: BallSegment[],
       turned: BallMoment["turned"] = () => sampleBallTurn(script, ball, time),
     ): void => {
-      view.update(at, { ball, time, turned, rate }, camera);
+      const hold = () => sampleBallHold(script, ball, time);
+      view.update(at, { ball, time, turned, hold, rate, dots }, camera);
     };
     show(this.ball, shows ? sampleBall(script, time) : null, script.ball);
     this.spares.forEach((view, n) =>

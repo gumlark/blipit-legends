@@ -45,8 +45,8 @@ const catches = async (seed: number) => {
  * line drive half a metre beside one, from where it slid back into it.
  */
 it.each([
-  { seed: 15, jumps: 0 },
-  { seed: 17, jumps: 1 },
+  { seed: 15, jumps: 1 },
+  { seed: 17, jumps: 0 },
 ])(
   "every ball is in the glove when it is caught, game $seed",
   async ({ seed, jumps }) => {

@@ -60,14 +60,41 @@ describe("a pitch that muscles and fingers threw", () => {
     // Air pushes a ball the way its front turns, so how it spins says where it will go.
     const moved = (form: ForcedThrowName) => {
       const { x, y, z } = leavesHand(form, { throws: "R", facing: 0 }).spin;
-      const all = Math.hypot(x, y, z);
-      return { up: -x / all, armSide: -y / all };
+      const pushes = Math.hypot(x, y);
+      return { up: -x / pushes, armSide: -y / pushes, ofItsSpin: pushes / Math.hypot(x, y, z) };
     };
     const [over, side] = [moved("forces-overhand-fastball"), moved("forces-sidearm-fastball")];
-    expect(over.up).toBeGreaterThan(0.85);
-    expect(over.armSide).toBeLessThan(0.4);
+    expect(over.up).toBeGreaterThan(0.95);
+    expect(Math.abs(over.armSide)).toBeLessThan(0.3);
     expect(side.armSide).toBeGreaterThan(0.8);
     expect(side.up).toBeLessThan(0.55);
+    // The rest turns like a bullet and moves nothing; for the majors' fastballs that is about a tenth.
+    for (const { ofItsSpin } of [over, side]) expect(ofItsSpin).toBeGreaterThan(0.8);
+  });
+
+  it("lets every pitcher hold it his own way, always the same, as fast and from the same place", () => {
+    const ids = Array.from({ length: 300 }, (_, i) => `pitcher-${i}`);
+    for (const form of names) {
+      const learned = leavesHand(form, { throws: "R", facing: 0 });
+      const own = (id: string, movement: number) =>
+        leavesHand(form, { throws: "R", facing: 0, gripper: { id, movement } });
+      for (const id of ids.slice(0, 40)) {
+        const his = own(id, 0);
+        expect(own(id, 0)).toEqual(his);
+        const [a, b] = [his.at, learned.at];
+        expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(0.021);
+        expect(speedOf(his.velocity) / speedOf(learned.velocity)).toBeCloseTo(1, 2);
+        // More movement never means less spin across the flight.
+        const across = [-20, -8, 0, 8, 20].map((n) => own(id, n).spin);
+        const pushes = across.map(({ x, y }) => Math.hypot(x, y));
+        expect(pushes).toEqual([...pushes].sort((p, q) => p - q));
+      }
+    }
+    const spins = ids.map((id) => {
+      const faced = { throws: "R", facing: 0, gripper: { id, movement: 0 } } as const;
+      return speedOf(leavesHand("forces-three-quarter-fastball", faced).spin);
+    });
+    expect(new Set(spins).size).toBeGreaterThan(2);
   });
 
   it("gives every pitcher an arm of his own, most of them three-quarter and few from far below", () => {

@@ -144,7 +144,22 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 ## How a ball is held
 
-A ball on its own draws its own shadow (`scene/contactShadows.ts`), because one dot of the shadow map is often larger than a ball. In a hand or a glove it goes into the map, so that it shades what holds it. `timeline/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines on the ground up close.
+One dot of the park's shadow map is often half as wide as a ball, and keeps a centimeter off whatever casts it. So the light close to a ball has its own code, and the ball isn't in that map, except near the outfield wall:
+
+- On the ground its shadow is an exact oval (`scene/contactShadows.ts`), for a ball that lies there, rolls, flies or is held.
+- `renderer/ballShade.ts` draws a small, fine shadow map round the ball, 56 cm wide, with only the players in it who are within 75 cm of it. The ball and every player's material read it, so the rim of a glove or a finger throws a real shadow. It is not drawn while nobody is close, or while the ball is a speck. What the ball itself hides from leather, skin and cloth is worked out exactly. It keeps one ball for the whole page: the held one in the picture, or the nearest.
+- `timeline/ballHold.ts` says which way the glove is open and how far it is shut. `scene/baseball.ts` lets the sky's light in only from there, and gives back the sun in the color of the player's glove or skin.
+- `timeline/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines by itself up close on the ground or in a hand.
+
+A ball has its real size, near and far, in the air and on the ground (`scene/BallView.ts`). Three things are larger, each with its own test in `scene/baseball.test.ts`:
+
+- One smaller than a dot of the page is drawn one dot high, or one of the dots that are really drawn if a low resolution makes them larger (`dots`). On an upright phone that begins about 180 feet from the camera and comes to twice the real size at the wall. On a wide screen it takes a low one, such as a phone on its side.
+- A pitch in batting practice is drawn a little larger until it is hit, since somebody has to time it. On an upright phone it grows to 1.9 times as it leaves the hand, and has its real size again from about 14 feet before the plate.
+- Whoever asked for less movement watches a hit from the plate, and sees it 1.5 dots high.
+
+What makes a hit easy to follow is the camera that flies along, the ball's shine against the sky and the streak it leaves while the shutter is open.
+
+The balls in the baskets of batting practice are the same ball with fewer corners, all in one draw call.
 
 `PitchGrip` (`timeline/types.ts`) names the seven ways to hold a pitch. A `held` stretch of the ball's way carries one; without it the hand uses a fastball's. `renderer/characters/rig.json` has the fingers for each, made by `GRIPS` in `scripts/characters/grip.py`, and `SEAMS` in `timeline/ballTurn.ts` says how the seams lie under them. Both were matched by eye to photos in [Pitching grips](https://commons.wikimedia.org/wiki/Category:Pitching_grips) on Wikimedia Commons, which are only a reference and don't ship.
 

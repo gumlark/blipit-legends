@@ -5,7 +5,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { frameOf, partsOf, Q, readAim, throwBall, V } from "./throw.mjs";
+import { frameOf, partsOf, Q, readAim, shoulderOf, throwBall, V, wristOf } from "./throw.mjs";
 
 const { add, len, mul, sub, unit, dot } = V;
 const [, , file, seq, kind, learned, out, after = 0.06] = process.argv;
@@ -82,19 +82,21 @@ const result = throwBall(readAim(recorded, { lean: Number(process.env.LEAN ?? 0)
       wrist: end(s.palm, [0, -0.05, 0]),
     });
     const palm = (v) => end(s.palm, add(v, [0, -0.05, 0]));
-    // Ring and little finger aren't in the trial: they lie curled beside the ball.
+    // Ring and little finger aren't in the trial: curled beside the ball, and loose once it is gone.
+    const open = s.gone === null ? 0 : Math.min(1, Math.max(0, (s.t - s.gone) / 0.05));
+    const eased = (curled, loose) => palm(add(mul(curled, 1 - open), loose, open));
     Object.assign(bones, {
       ring: [
         palm([0.021, 0.092, 0]),
-        palm([0.034, 0.128, -0.018]),
-        palm([0.034, 0.133, -0.046]),
-        palm([0.03, 0.118, -0.062]),
+        eased([0.034, 0.128, -0.018], [0.026, 0.134, -0.013]),
+        eased([0.034, 0.133, -0.046], [0.027, 0.157, -0.027]),
+        eased([0.03, 0.118, -0.062], [0.026, 0.172, -0.043]),
       ],
       pinky: [
         palm([0.04, 0.082, 0]),
-        palm([0.05, 0.11, -0.016]),
-        palm([0.049, 0.112, -0.038]),
-        palm([0.044, 0.1, -0.05]),
+        eased([0.05, 0.11, -0.016], [0.047, 0.116, -0.012]),
+        eased([0.049, 0.112, -0.038], [0.049, 0.134, -0.024]),
+        eased([0.044, 0.1, -0.05], [0.048, 0.146, -0.037]),
       ],
     });
     for (const [k, f] of Object.entries(s.fingers)) {
@@ -122,6 +124,8 @@ const result = throwBall(readAim(recorded, { lean: Number(process.env.LEAN ?? 0)
       hips: qh,
       chest: qc,
       palm: turn(s.palm.rotation()),
+      wrist: wristOf(turn(s.foreArm.rotation()), turn(s.palm.rotation())),
+      shoulder: shoulderOf(qc, turn(s.upperArm.rotation()), turn(s.foreArm.rotation())),
       gone: s.gone,
     });
   },

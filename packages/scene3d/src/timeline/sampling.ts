@@ -1564,8 +1564,9 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     track,
     t,
   );
-  /** A tag that keeps the glove as it was at the catch, and how much of that it has already. */
-  let kept: { opens: Opening; share: number } | null = null;
+  /** The reaches whose opening the glove has already, also halfway from one to the next, and how much. */
+  let kept: { opens: readonly Opening[]; share: number } | null = null;
+  const has = (opens: Opening): number => (kept?.opens.includes(opens) ? kept.share : 0);
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
     let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
@@ -1591,18 +1592,19 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const base = pose;
     let total = 0;
     // A catch and the tag right after it are of one kind: blended with itself, an arm can turn its wrist.
-    const kinds = pulls.reduce<{ motion: MotionName; share: number; opens?: Opening }[]>(
-      (soFar, { motion, share, opens }) => {
-        const same = soFar.find((one) => one.motion === motion);
-        if (!same) return [...soFar, { motion, share, opens }];
-        if (same.opens || opens)
-          same.opens = between(same.opens, opens, share / (same.share + share));
-        same.share += share;
-        return soFar;
-      },
-      [],
-    );
-    for (const { motion, share, opens } of kinds) {
+    const kinds = pulls.reduce<
+      { motion: MotionName; share: number; opens?: Opening; of: Opening[] }[]
+    >((soFar, { motion, share, opens }) => {
+      const same = soFar.find((one) => one.motion === motion);
+      const of = opens ? [opens] : [];
+      if (!same) return [...soFar, { motion, share, opens, of }];
+      same.of.push(...of);
+      if (same.opens || opens)
+        same.opens = between(same.opens, opens, share / (same.share + share));
+      same.share += share;
+      return soFar;
+    }, []);
+    for (const { motion, share, opens, of: blended } of kinds) {
       if (share <= 0) continue;
       let solved: BodyPose;
       if (hand === "glove" && motion === "field_slide") {
@@ -1626,7 +1628,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       }
       if (opens) {
         solved = openBy(solved, opens, weight, throws);
-        kept = { opens, share: weight };
+        kept = { opens: blended, share: weight };
       }
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
       total += share;
@@ -1637,12 +1639,12 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     // A glove that its movement brings to the ball only has to open to it.
     if (!reach.opens) continue;
     if (reach.target) {
-      const more = stillTurned(track, reach, t) - (kept?.opens === reach.opens ? kept.share : 0);
+      const more = stillTurned(track, reach, t) - has(reach.opens);
       if (more > 0) pose = openBy(pose, reach.opens, more, throws);
       continue;
     }
     const share = 1 - Math.abs(t - reach.t) / easeToward(track, reach, t);
-    const rest = smooth(clamp01(share)) - (kept?.opens === reach.opens ? kept.share : 0);
+    const rest = smooth(clamp01(share)) - has(reach.opens);
     if (rest > 0) pose = openBy(pose, reach.opens, rest, throws);
   }
   for (const reach of track.reaches) {
@@ -1782,13 +1784,19 @@ export const handPoints = (track: ActorTrack, t: number): Record<HandKind, Vec3>
   return { glove: at("glove"), throwing: at("throwing") };
 };
 
-/** Which way that hand is turned: x across it, y out of the palm, z toward the fingertips. */
-export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat => {
-  const { pose, root } = sampleActor(track, t);
-  const left = (hand === "glove") === (track.throws === "R");
+/** Which way a hand is turned: x across it, y out of the palm, z toward the fingertips. */
+export const turnOfHand = (
+  { pose, root }: ActorFrame,
+  throws: ActorTrack["throws"],
+  hand: HandKind,
+): Quat => {
+  const left = (hand === "glove") === (throws === "R");
   const [palm, dir] = left ? [pose.palmL, pose.handDirL] : [pose.palmR, pose.handDirR];
   return multiply(axisAngle([0, 1, 0], root.yaw), handFrame({ dir, palm }));
 };
+
+export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat =>
+  turnOfHand(sampleActor(track, t), track.throws, hand);
 
 /** Seconds a ball takes to pass between a player's own hands. */
 export const HAND_CHANGE = 0.07;
