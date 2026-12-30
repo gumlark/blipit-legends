@@ -242,6 +242,7 @@ const assemble = async (
     setLivePicture: board.setLivePicture,
     openGate: fences.openGate,
     pushNet: fences.pushNet,
+    usePhysics: fences.usePhysics,
     turnSign: fences.turnSign,
     tendGround: ground.tend,
     setPlayed,

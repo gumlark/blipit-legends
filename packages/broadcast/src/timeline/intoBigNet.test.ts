@@ -2,7 +2,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { bigNetBetween, netHolds, netPushed } from "@blipit/scene3d/renderer/ballpark/bigNet";
 import { createCordNet } from "@blipit/scene3d/renderer/ballpark/cordNet";
-import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { Mesh } from "three";
 import { describe, expect, it } from "vitest";
@@ -108,6 +108,17 @@ describe("a ball in the net behind the plate", () => {
       flight(t + 0.02, t + 0.6, after, [before[0], BALL_RADIUS, 17]),
     ];
     expect(stoppedByNet(ball)!.t).toBeCloseTo(touch.t, 2);
+  });
+
+  it("leaves the fall to the net, unless somebody still gets the ball", () => {
+    const touch = throughNet(straightBack)!;
+    const falls = dropFromNet(straightBack, touch);
+    const ball: BallSegment[] = [{ ...straightBack, t1: touch.t, to: touch.at }, ...falls];
+    const speed = flightVelocity(straightBack, touch.t);
+    stoppedByNet(ball)!.velocity!.forEach((v, n) => expect(v).toBeCloseTo(speed[n]!, 1));
+    const { t1 } = falls.at(-1)!;
+    const picked: BallSegment = { t0: t1, t1: t1 + 1, kind: "held", by: "C", hand: "glove" };
+    expect(stoppedByNet([...ball, picked])!.velocity).toBeUndefined();
   });
 
   it("starts out as fast as the ball and hangs still in the end", () => {

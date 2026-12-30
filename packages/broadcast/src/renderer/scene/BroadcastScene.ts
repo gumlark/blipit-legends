@@ -353,7 +353,7 @@ export class BroadcastScene {
       goOn();
       park.stockDugouts?.(library);
       library.setWind?.(options.weather ?? null);
-      void bringPhysics(library);
+      void bringPhysics(library, park);
       onProgress?.(LOADED.files, false);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;

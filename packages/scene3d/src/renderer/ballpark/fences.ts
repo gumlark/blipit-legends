@@ -12,6 +12,7 @@ import {
 
 import { penEnds, penGate } from "../../field/bullpen";
 import { FENCE_HEIGHT } from "../../field/geometry";
+import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
 import { NET_HEIGHT } from "./bigNet";
 import { shade } from "./bowl";
@@ -138,6 +139,7 @@ export interface Fences {
   openGate(team: 0 | 1, share: number): void;
   /** Pushes the big net out where a ball flew into it, `since` seconds ago. Null hangs it still. */
   pushNet(touch: BigNetTouch | null, since: number): void;
+  usePhysics(rapier: Rapier): void;
   /** Turns the board behind the plate to its sign for this half inning, counted from 0. */
   turnSign(half: number): void;
   dispose(): void;
@@ -435,6 +437,7 @@ export const createFences = (
     group,
     openGate: (team, share) => gates[team]!.open(share),
     pushNet: net.push,
+    usePhysics: net.usePhysics,
     turnSign: turning.turn,
     dispose: () => {
       turning.dispose();

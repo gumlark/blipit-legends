@@ -9,6 +9,8 @@ import {
   RepeatWrapping,
 } from "three";
 
+import { between, NET_WIDE, NetSwing } from "../../physics/netSwing";
+import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
 import {
   NET_HEIGHT,
@@ -98,8 +100,16 @@ const sheets = (all: readonly { us: readonly number[]; ys: readonly number[] }[]
 };
 
 /** Metres to each side of the ball that are drawn finely enough for folds, and the size of a piece. */
-const PATCH = 3.2;
+const PATCH = NET_WIDE;
 const FINE = 0.1;
+/** Half as wide as the round end of the pocket that the ball makes. */
+const ROUND = 0.04;
+/** The corners along one side of the fine piece. One is right at the ball, or the net would stop short of it. */
+const fineLines = (from: number, ball: number, to: number): number[] => [
+  ...stops(from, ball - ROUND, FINE),
+  ball,
+  ...stops(ball + ROUND, to, FINE),
+];
 /** Metres in which the fine piece takes over from the rest of the net. */
 const BLEND = 0.8;
 
@@ -126,12 +136,64 @@ interface Corner {
   shown: number;
 }
 
+interface Fine {
+  sheet: Sheet;
+  mesh: Mesh;
+  corners: Corner[];
+}
+
 const near = (value: number): number => {
   const k = Math.min(1, Math.max(0, value));
   return k * k * (3 - 2 * k);
 };
 const shownAt = (along: number, up: number): number =>
   near((PATCH - Math.max(Math.abs(along), Math.abs(up))) / BLEND);
+
+/** Milliseconds of a picture that go into working out a swing. */
+const WORKS = 2.5;
+/** Seconds that a swing on screen is worked out ahead, however long that takes. */
+const SOON = 0.05;
+/** Seconds from the touch until all of the net that moves has lit up. */
+const LIGHTS = 0.03;
+
+/** Metres that the net has to move to be lit up in full. */
+const LIT = 0.25;
+
+const light = ({ color }: Sheet, i: number, lit: number, seen: number): void => {
+  const [r, g, b, covers] = STILL.map((v, n) => v + (MOVING[n]! - v) * lit) as [number, number, number, number]; // prettier-ignore
+  color.setXYZW(i, r, g, b, covers * seen);
+};
+
+/** Hangs the drawn net on the knots of a swing, with smooth curves between them. */
+const weave = (net: NetSwing, { sheet, corners }: Fine, { at }: BigNetTouch) => {
+  const { us, ys } = net;
+  const [knots, shares]: [number[], number[]] = [[], []];
+  for (const { along, up } of corners)
+    for (const [row, high] of between(ys, at[1] + up))
+      for (const [i, wide] of between(us, net.u + along)) {
+        knots.push(3 * (row * us.length + i));
+        shares.push(high * wide);
+      }
+  const moved = new Float32Array(3 * us.length * ys.length);
+  const each = knots.length / corners.length;
+  return {
+    seconds: net.seconds,
+    show: (since: number): void => {
+      net.knots(since, moved);
+      corners.forEach(({ still, shown }, i) => {
+        let [x, y, z] = [0, 0, 0];
+        for (let k = i * each; k < (i + 1) * each; k++) {
+          const [knot, share] = [knots[k]!, shares[k]!];
+          x += moved[knot]! * share;
+          y += moved[knot + 1]! * share;
+          z += moved[knot + 2]! * share;
+        }
+        sheet.position.setXYZ(i, still[0] + x, still[1] + y, still[2] + z);
+        light(sheet, i, near(Math.hypot(x, y, z) / LIT), shown);
+      });
+    },
+  };
+};
 
 /** The big net, which gives way where a ball flies into it. */
 export const createCordNet = () => {
@@ -151,8 +213,14 @@ export const createCordNet = () => {
   group.add(rest);
   const places = whole.position.array;
 
-  let fine: { sheet: Sheet; mesh: Mesh; corners: Corner[] } | null = null;
+  let fine: Fine | null = null;
   let shown: BigNetTouch | null = null;
+
+  let rapier: Rapier | null = null;
+  /** The swing that Rapier works out for the play on screen. */
+  let swing: { net: NetSwing; of: BigNetTouch } | null = null;
+  /** The same on the net that is drawn. Null if it came too late, and the formula draws it. */
+  let woven: ReturnType<typeof weave> | null = null;
 
   const hangStill = (): void => {
     if (!fine) return;
@@ -165,8 +233,8 @@ export const createCordNet = () => {
 
   const start = ({ at }: BigNetTouch): void => {
     const { u, foot } = netPlaceOf(at);
-    const us = stops(u - PATCH, u + PATCH, FINE);
-    const ys = stops(Math.max(foot, at[1] - PATCH), Math.min(NET_HEIGHT, at[1] + PATCH), FINE);
+    const us = fineLines(u - PATCH, u, u + PATCH);
+    const ys = fineLines(Math.max(foot, at[1] - PATCH), at[1], Math.min(NET_HEIGHT, at[1] + PATCH));
     const sheet = sheets([{ us, ys }]);
     const corners = ys.flatMap((y) =>
       us.map((one, i): Corner => {
@@ -207,19 +275,24 @@ export const createCordNet = () => {
     whole.color.needsUpdate = true;
   };
 
-  const push = (touch: BigNetTouch | null, since: number): void => {
-    if (!touch || since <= 0 || since >= NET_STILL) {
-      if (shown) hangStill();
-      shown = null;
-      return;
+  /** Works on the swing, from the moment that the play is known until it is done. */
+  const prepare = (touch: BigNetTouch, since: number): void => {
+    const { velocity } = touch;
+    if (!rapier || !velocity) return;
+    try {
+      if (swing?.of !== touch) {
+        swing?.net.dispose();
+        swing = { net: new NetSwing(rapier, { ...touch, velocity }), of: touch };
+      }
+      swing.net.work(WORKS, shown === touch ? since + SOON : 0);
+    } catch (error) {
+      console.warn("[broadcast] The net does without physics:", error);
+      rapier = swing = null;
     }
-    if (shown !== touch) {
-      hangStill();
-      start(touch);
-      shown = touch;
-    }
-    const { sheet, corners } = fine!;
-    const { way, speed } = touch;
+  };
+
+  /** Where everything is by the formula. */
+  const pushByFormula = ({ way, speed }: BigNetTouch, since: number, { sheet, corners }: Fine) => {
     const calms = 1 - since / NET_STILL;
     corners.forEach(({ along, up, away, tent, held, still, fold, shown: seen }, i) => {
       const pushed = netPushed(speed, since - away / RUNS) * tent * held;
@@ -229,10 +302,30 @@ export const createCordNet = () => {
       // Along the net is a quarter turn from the way out of it.
       const across = along * gathered;
       sheet.position.setXYZ(i, still[0] + way[0] * out - way[2] * across, still[1] + up * gathered, still[2] + way[2] * out + way[0] * across); // prettier-ignore
-      const lit = near(Math.min(1, since / 0.03)) * calms * Math.exp(-((away / 2) ** 2));
-      const [r, g, b, covers] = STILL.map((v, n) => v + (MOVING[n]! - v) * lit) as [number, number, number, number]; // prettier-ignore
-      sheet.color.setXYZW(i, r, g, b, covers * seen);
+      light(sheet, i, near(since / LIGHTS) * calms * Math.exp(-((away / 2) ** 2)), seen);
     });
+  };
+
+  const push = (touch: BigNetTouch | null, since: number): void => {
+    // Once the formula draws a play, the swing would come too late.
+    if (touch && (shown !== touch || woven)) prepare(touch, since);
+    const lasts = shown === touch && woven ? woven.seconds : NET_STILL;
+    if (!touch || since <= 0 || since >= lasts) {
+      if (shown) hangStill();
+      shown = null;
+      return;
+    }
+    if (shown !== touch) {
+      hangStill();
+      start(touch);
+      shown = touch;
+      const ready = swing?.of === touch && swing.net.ready ? swing.net : null;
+      woven = ready && weave(ready, fine!, touch);
+      touch.falls = ready?.falls;
+    }
+    if (woven) woven.show(since);
+    else pushByFormula(touch, since, fine!);
+    const { sheet } = fine!;
     sheet.position.needsUpdate = sheet.color.needsUpdate = true;
     sheet.geometry.computeVertexNormals();
   };
@@ -240,7 +333,11 @@ export const createCordNet = () => {
   return {
     group,
     push,
+    usePhysics: (started: Rapier) => {
+      rapier = started;
+    },
     dispose: () => {
+      swing?.net.dispose();
       hangStill();
       whole.geometry.dispose();
       material.dispose();

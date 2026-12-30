@@ -1475,8 +1475,11 @@ export const gameBallShows = ({ spareBalls }: Pick<PlayScript, "spareBalls">, t:
     return t >= first.t0 && t <= ball[ball.length - 1].t1;
   });
 
-export const sampleBall = (script: PlayScript, t: number): Vec3 | null =>
-  sampleSegments(script, script.ball, t);
+export const sampleBall = (script: PlayScript, t: number): Vec3 | null => {
+  const { inNet } = script;
+  if (inNet?.falls && t > inNet.t) return inNet.falls(t - inNet.t);
+  return sampleSegments(script, script.ball, t);
+};
 
 const sampleSegments = (script: PlayScript, ball: BallSegment[], t: number): Vec3 | null => {
   let i = 0;

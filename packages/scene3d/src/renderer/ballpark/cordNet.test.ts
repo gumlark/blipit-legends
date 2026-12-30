@@ -1,6 +1,9 @@
+import R from "@dimforge/rapier3d-compat";
 import { Mesh } from "three";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
+import type { Vec3 } from "../../field/geometry";
+import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
 import { bigNetBetween, NET_STILL } from "./bigNet";
 import { createCordNet } from "./cordNet";
@@ -44,5 +47,55 @@ describe("the net behind the plate", () => {
     const places = ({ group }: typeof played) =>
       (group.children[1] as Mesh).geometry.attributes["position"]!.array;
     expect(places(played)).toEqual(places(sought));
+  });
+});
+
+describe("the same net with physics", () => {
+  beforeAll(() => R.init());
+  const hung = () => {
+    const net = createCordNet();
+    net.usePhysics(R as unknown as Rapier);
+    return net;
+  };
+  const thrown = (up = at[1]): BigNetTouch & { velocity: Vec3 } => ({
+    ...touch,
+    at: [at[0], up, at[2]],
+    velocity: [way[0] * 35, 4, way[2] * 35],
+  });
+
+  it.each([2.31, 4.07, 6.86])("holds the ball that it says falls out of it, %f m up", (up) => {
+    const net = hung();
+    const ball = thrown(up);
+    // Pictures before the pitch, in which it is worked out.
+    for (let picture = 0; picture < 1000; picture++) net.push(ball, -1);
+    for (let since = 0.01; since < 0.6; since += 0.01) {
+      net.push(ball, since);
+      const is = ball.falls!(since);
+      const { position } = (net.group.children[1] as Mesh).geometry.attributes;
+      const out = (x: number, z: number) => (x - at[0]) * way[0] + (z - at[2]) * way[2];
+      // The deepest cord around it, seen straight at the net, which may lie in folds. It can swing past by
+      // a ball for a moment after it let go.
+      let [cord, touches] = [-Infinity, Infinity];
+      for (let i = 0; i < position!.count; i++) {
+        const [x, y, z] = [position!.getX(i), position!.getY(i), position!.getZ(i)];
+        const beside = Math.hypot((x - is[0]) * way[2] - (z - is[2]) * way[0], y - is[1]);
+        if (beside < 0.1) cord = Math.max(cord, out(x, z));
+        touches = Math.min(touches, Math.hypot(x - is[0], y - is[1], z - is[2]));
+      }
+      expect(out(is[0], is[2]) - cord, `${since} s`).toBeLessThan(0.1);
+      if (since < 0.25) expect(touches).toBeLessThan(0.06);
+    }
+    net.dispose();
+  });
+
+  it("goes by the formula, ball and all, when it is asked for at once", () => {
+    const [net, plain] = [hung(), createCordNet()];
+    const ball = { ...thrown(), falls: () => at };
+    net.push(ball, 0.1);
+    plain.push(touch, 0.1);
+    expect(ball.falls).toBeUndefined();
+    expect(deepest(net)).toBe(deepest(plain));
+    net.dispose();
+    plain.dispose();
   });
 });

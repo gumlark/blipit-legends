@@ -169,6 +169,10 @@ export interface BigNetTouch {
   way: Vec3;
   /** Metres a second, straight into it. */
   speed: number;
+  /** How it came, for a ball that nobody touches any more. The net then decides how it falls. */
+  velocity?: Vec3;
+  /** Where the ball is, seconds after the touch, as soon as whoever draws the net worked it out. */
+  falls?: ((since: number) => Vec3) | undefined;
 }
 
 export type SoundId =

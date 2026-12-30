@@ -82,7 +82,9 @@ export const stoppedByNet = (ball: readonly BallSegment[]): BigNetTouch | null =
     const is = flightPosition(next, leg.t1 + dt);
     if (into < SLOWEST || dot(plus(is, hit.at, -1), hit.way) > 0) continue;
     const t = Math.max(leg.t1, leg.t1 - 0.002 + (dt + 0.002) * hit.share);
-    return { t, at: hit.at, way: hit.way, speed: into };
+    // A ball that is still in play goes where the engine says.
+    const isDone = !ball.slice(i + 1).some(({ kind }) => kind === "held");
+    return { t, at: hit.at, way: hit.way, speed: into, ...(isDone && { velocity: speed }) };
   }
   return null;
 };
