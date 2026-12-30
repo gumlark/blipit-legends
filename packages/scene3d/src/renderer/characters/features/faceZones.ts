@@ -145,6 +145,9 @@ export const razorZone: Zone = (x, v) => {
     (1 - bareLips(x, v))
   );
 };
+/** … and the same place where only the hair on his head goes: his own beard thins out toward it. */
+export const besideBeard: Zone = (x, v) =>
+  shavedZone(x, v) * (1 - razorZone(x, v) * (1 - smooth(0.575, 0.635, v)));
 
 const mustache: Zone = (x, v) => {
   // Above the lip, and a little way down beside the corners of the mouth.

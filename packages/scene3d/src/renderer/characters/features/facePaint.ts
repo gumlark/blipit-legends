@@ -3,6 +3,7 @@ import type { PlayerFeatures } from "@blipit/league";
 import { browAt, type BrowLine, type Brows, BROWS_WITHIN, browsOf, browZone } from "./brows";
 import {
   BEARDS,
+  besideBeard,
   earZone,
   hairZone,
   jawZone,
@@ -16,7 +17,7 @@ import {
   zoneMap,
 } from "./faceZones";
 import { colorAt, fillGaps } from "./skinFill";
-import { strandAt, strandsOf } from "./strands";
+import { strandAt, STRANDS, strandsOf } from "./strands";
 
 /** A square picture, four bytes to a pixel, from the upper left corner. */
 export interface Pixels {
@@ -80,6 +81,18 @@ const browOver = (brows: Brows, u: number, v: number): BrowLine | null =>
   v > BROWS_WITHIN.low && v < BROWS_WITHIN.high && Math.abs(u - 0.5) < BROWS_WITHIN.across
     ? brows[u < 0.5 ? 0 : 1]
     : null;
+
+/** The hairs of a brow stand up beside the nose and lie flat toward the temple. */
+const browHairAt = (tile: Float32Array, away: number, up: number): number => {
+  const lean = 1.1 - 1.2 * smooth(0.02, 0.09, away);
+  const [across, along] = [Math.sin(lean), Math.cos(lean)];
+  const [u, v] = [3 * (up * along - away * across), 3 * (away * along + up * across)];
+  // Between two pixels, or the brow of somebody close by is made of squares.
+  let hair = 0;
+  for (let k = 0; k < 4; k++)
+    hair += strandAt(tile, u + ((k & 1) - 0.5) / STRANDS, v + ((k >> 1) - 0.5) / STRANDS) / 4;
+  return hair;
+};
 
 /** The skin under all hair, small and soft. */
 const skinUnder = ({ data, size }: Pixels, shaves: boolean, brows?: Brows): Float32Array => {
@@ -296,7 +309,7 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
   colorAt(under, COARSE, 0.5 + 0.06, 1 - 0.82, forehead);
 
   const on = (active: unknown, zone: Zone) => (active ? zoneMap(zone, size) : null);
-  const wilds = on(hair || hairColor, shavedZone);
+  const wilds = on(hair || hairColor, hair && bearded && !beard ? besideBeard : shavedZone);
   const ears = on(hair || hairColor, earZone);
   const jaws = on(beard || dyesBeard, shaves ? razorZone : jawZone);
   const growths = grows ? zoneMap(grows, size) : null;
@@ -377,15 +390,25 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
         const row = Math.min(size - 1, Math.max(0, Math.floor((1 - from) * size)));
         colorAt(under, COARSE, u, 1 - from, behind);
         for (let k = 0; k < 3; k++) source[k] = data[(row * size + x) * 4 + k];
+        const strand = browHairAt(straight, Math.abs(u - 0.5), v - middle);
         if (brows)
           for (let k = 0; k < 3; k++) {
-            const worn = Math.min(1.1, source[k] / Math.max(1, behind[k])) ** dense;
+            // A brow that is stretched gets blurred, so single hairs are drawn into it.
+            const hairs = dense * (1 + Math.max(0, brows) * (0.9 * strand - 0.4));
+            const worn = Math.min(1.1, source[k] / Math.max(1, behind[k])) ** hairs;
             pixel[k] += (skin[k] * worn - pixel[k]) * brow;
           }
         if (browColor) {
           const within = 1 - smooth(1, 1.5, Math.abs(moved) / half);
           const dark = smooth(0.1, 0.6, darkness(source, behind) / usualBrow) * within;
-          mix(browColor, brow * dark * 0.85, 0.6 + (0.5 * luma(...source)) / luma(...behind));
+          const full = brow * dark;
+          mix(browColor, full * 0.5, 0.55);
+          // Hairs, with gaps between them, that get fewer toward the edge.
+          mix(
+            browColor,
+            full && 0.9 * smooth(1.05 - full, 1.45 - full, strand),
+            0.5 + 0.75 * strand,
+          );
         }
       }
       for (let k = 0; k < 3; k++) out[at + k] = pixel[k];
@@ -436,7 +459,7 @@ export const smoothNormals = (
   const data = new Uint8ClampedArray(bumps.data);
   const bare = bald?.size === size ? bald.data : null;
   const flat = [128, 128, 255];
-  const bared = features.hair ? shavedZone : collarZone;
+  const bared = features.hair ? (bearded && !features.beard ? besideBeard : shavedZone) : collarZone; // prettier-ignore
   const wilds = features.hair || features.hairColor ? zoneMap(bared, size) : null;
   const jaws = features.beard && bearded ? zoneMap(razorZone, size) : null;
   const half = size / 2;
