@@ -30,12 +30,14 @@ import { LooksWindow } from "./LooksWindow";
 import { positionName } from "./playerConstants";
 import { PlayerIndex } from "./PlayerIndex";
 import { PlayerMenu } from "./PlayerMenu";
+import type { LookPart as LookKind } from "./playerParts";
 import { openButtonId } from "./PlayerRow";
 import { PlayerScreen } from "./PlayerScreen";
+import { POINTS_ID } from "./PlayerStatFields";
 import { PictureActions, PictureButton, PictureMessage, Toast } from "./playerStyles";
 import { rolled } from "./randomLooks";
+import { rolledRatings } from "./randomRatings";
 import { RosterSections, sectionHeadingId } from "./RosterSections";
-import { Scroller } from "./Scroller";
 import { StepNav } from "./StepNav";
 import {
   ButtonRow,
@@ -70,6 +72,7 @@ import {
   Picture,
   RosterBar,
   RosterSwitch,
+  ScrollArea,
   Side,
   SrOnly,
   Workspace,
@@ -83,6 +86,8 @@ type Props = {
   onCareerStats?: () => void;
   onSave: (id: string) => void;
   onCancel: () => void;
+  /** False while another tab has this team's draft open. */
+  onDevice?: boolean;
 };
 
 const TITLE_ID = "team-editor-title";
@@ -110,8 +115,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   onCareerStats,
   onSave,
   onCancel,
+  onDevice = true,
 }) => {
   const isNew = !team;
+  const place = useEditorPlace(isNew ? "name" : "players");
+  const { part, go } = place;
   const {
     teamId,
     state: draft,
@@ -123,16 +131,20 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     nextStep: redoStep,
     isChanged,
     wasKept,
+    lostChanges,
     startOver,
     isSaved,
     forget,
-  } = useTeamDraft(team);
+  } = useTeamDraft(team, { part, onDevice });
+  const [cameBack] = React.useState(wasKept);
+  React.useEffect(() => {
+    if (cameBack) sendEvent("team_continued", { how: isNew ? "new" : "edit" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per open editor
+  }, []);
   const { state, resolve: resolveKeptMascot } = useKeptMascot(teamId, draft, team && savedState);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams({ includeHidden: true });
   const isDesktop = useMediaQuery(mq.desktop);
   const looks = usePlayerLooks(teamId, state);
-  const place = useEditorPlace(isNew ? "name" : "players");
-  const { part, go } = place;
 
   // ── Who is open ─────────────────────────────────────────────────────────────
   const everyone = SECTIONS.flatMap((section) =>
@@ -349,8 +361,16 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
       goTo({ part, playerId: one.playerId }, "", { replace: true });
   };
 
+  // Once per kind, because people often press these many times in a row.
+  const reported = React.useRef(new Set<string>());
+  const reportRandom = (what: LookKind | "ratings" | "many") => {
+    if (reported.current.has(what)) return;
+    reported.current.add(what);
+    sendEvent("random_used", { what });
+  };
   const roll = () => {
     if (!open || !view.part || !view.look) return;
+    reportRandom(view.part);
     const taken = [...looks].flatMap(([id, { face }]) => (id === open.player.id ? [] : [face]));
     dispatch({
       type: "UPDATE_PLAYER",
@@ -360,7 +380,17 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
       picked: view.part,
     });
   };
+  const canRollRatings = view.tab === "ratings" && !isExistingPlayer && !isLocked;
+  const rollRatings = () => {
+    if (!open) return;
+    reportRandom("ratings");
+    const { section, index, player } = open;
+    const { text, patch } = rolledRatings(player);
+    dispatch({ type: "UPDATE_PLAYER", section, index, player: patch, rolls: "ratings" });
+    setSaid(text);
+  };
   const changeMany = (next: Record<string, PlayerLook>, what: string) => {
+    if (openWindow === "roll") reportRandom("many");
     dispatch({ type: "SET_LOOKS", looks: next, what });
     setToast({ text: `Changed ${what}`, offers: "undo" });
   };
@@ -443,6 +473,18 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           >
             {team ? "Undo them" : "Start over"}
           </GenerateBtn>
+        </KeptNote>
+      )}
+      {!onDevice && !open && !isChanged && (
+        <KeptNote role="status" data-testid="custom-team-open-elsewhere">
+          {team
+            ? "This team is open in another tab or window too. Changes you haven’t saved there aren’t here."
+            : "You have a new team open in another tab or window. This is a second one."}
+        </KeptNote>
+      )}
+      {lostChanges && !open && !isChanged && (
+        <KeptNote role="status" data-testid="custom-team-lost-changes">
+          This team was saved again since, so the changes you hadn’t saved are gone.
         </KeptNote>
       )}
       {(error || shownProblems.length > 0) && (
@@ -575,7 +617,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         )}
         <Main>
           {layout === "name" && (
-            <Scroller>
+            <ScrollArea>
               {notesHere}
               <TeamInfoSection
                 state={state}
@@ -588,7 +630,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                 dispatch={dispatch}
               />
               {isNew && <WholeTeam state={state} takenNames={takenNames} dispatch={dispatch} />}
-            </Scroller>
+            </ScrollArea>
           )}
           {layout === "look" && (
             <LookPart
@@ -627,7 +669,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                   </GenerateBtn>
                 )}
               </RosterBar>
-              <Scroller>
+              <ScrollArea>
                 {notesHere}
                 {!isDesktop && !isLocked && (
                   <FillRoster state={state} savedNumbers={savedNumbers} dispatch={dispatch} />
@@ -644,7 +686,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                   onOpenPlayer={openPlayer}
                   onAddPlayer={addPlayer}
                 />
-              </Scroller>
+              </ScrollArea>
             </>
           )}
           {open && (
@@ -667,12 +709,31 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
             >
               {notesHere}
               <PictureActions>
-                <PictureMessage role="status" data-testid="picture-message">
+                <PictureMessage
+                  id={POINTS_ID}
+                  role="status"
+                  $warns={view.tooManyPoints}
+                  data-testid="picture-message"
+                >
+                  {view.tooManyPoints && (
+                    <>
+                      <Icon name="warning" />{" "}
+                    </>
+                  )}
                   {view.message}
                 </PictureMessage>
                 {view.part && view.look && !isLocked && (
                   <PictureButton type="button" onClick={roll} data-testid="roll-look-button">
                     <Icon name="random" /> Random {view.part}
+                  </PictureButton>
+                )}
+                {canRollRatings && (
+                  <PictureButton
+                    type="button"
+                    onClick={rollRatings}
+                    data-testid="roll-ratings-button"
+                  >
+                    <Icon name="random" /> Random ratings
                   </PictureButton>
                 )}
                 {view.part && view.isLookChanged && (

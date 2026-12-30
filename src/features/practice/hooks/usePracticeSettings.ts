@@ -33,6 +33,8 @@ export interface BattingSettings {
   box: boolean;
   /** The outline of the zone fills up until it is time to swing. */
   timing: boolean;
+  /** After a swing, when and where the bat met the ball. */
+  meters: boolean;
   /** The way of the finger is drawn. */
   swipe: boolean;
   /** The keys are named at the bottom, for whoever has some. */
@@ -50,6 +52,7 @@ const NEW: BattingSettings = {
   height: "level",
   box: true,
   timing: true,
+  meters: true,
   swipe: true,
   keys: true,
 };
@@ -75,6 +78,7 @@ export const useBattingSettings = (): [
       height: HEIGHTS.find(({ value }) => value === stored?.height)?.value ?? NEW.height,
       box: stored?.box !== false,
       timing: stored?.timing !== false,
+      meters: stored?.meters !== false,
       swipe: stored?.swipe !== false,
       keys: stored?.keys !== false,
     }),

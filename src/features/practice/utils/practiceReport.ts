@@ -1,3 +1,4 @@
+import type { Told } from "@blipit/broadcast/booth/practice";
 import { sendEvent } from "@shared/utils/analytics";
 
 import { type Speed } from "./ladder";
@@ -7,7 +8,19 @@ export type Control = "touch" | "mouse" | "keyboard";
 /** What decides how high a swing goes: the flick itself, or one choice for every tap. */
 export type SwingChoice = "flick" | "tap_up" | "tap_straight" | "tap_down";
 
+export interface Controlled {
+  control: Control;
+  /** Where the button for swinging is. */
+  side: "off" | "left" | "right";
+  swing: SwingChoice;
+  /** Whether a swing shows when and where the bat met the ball. */
+  meters: "on" | "off";
+}
+
 const NONE = { pitches: 0, swings: 0, contacts: 0 };
+
+/** The best that is known of the announcer. "quiet": nothing called for a word. */
+const TOLD: readonly (Told | "quiet")[] = ["quiet", "muted", "failed", "heard"];
 
 /**
  * Counts how much practice is played: totals and fixed words, never who or where. Each report has
@@ -16,7 +29,8 @@ const NONE = { pitches: 0, swings: 0, contacts: 0 };
 export class PracticeReport {
   private counts = { ...NONE };
   private seconds = 0;
-  private told: SwingChoice | null = null;
+  private told = "";
+  private announcer: Told | "quiet" = "quiet";
 
   constructor(
     private readonly mode: Mode,
@@ -31,16 +45,22 @@ export class PracticeReport {
   }
 
   /** Once a practice, and again after another choice was tried. */
-  controlled(control: Control, side: "off" | "left" | "right", swing: SwingChoice): void {
-    if (this.told === swing) return;
-    this.told = swing;
-    sendEvent("practice_controls", { mode: this.mode, control, side, swing });
+  controlled({ control, side, swing, meters }: Controlled): void {
+    const told = `${swing} ${meters}`;
+    if (this.told === told) return;
+    this.told = told;
+    sendEvent("practice_controls", { mode: this.mode, control, side, swing, meters });
   }
 
   pitched({ swung, touched }: { swung: boolean; touched: boolean }): void {
     this.counts.pitches += 1;
     if (swung) this.counts.swings += 1;
     if (touched) this.counts.contacts += 1;
+  }
+
+  /** Once a line was heard, that counts, whatever else went wrong. */
+  announced(told: Told): void {
+    if (TOLD.indexOf(told) > TOLD.indexOf(this.announcer)) this.announcer = told;
   }
 
   /** Each report has one speed, so what was played at the old one goes first. */
@@ -52,8 +72,12 @@ export class PracticeReport {
 
   send(): void {
     if (this.counts.pitches === 0) return;
-    const { mode, counts, speed, seconds } = this;
-    sendEvent("practice_played", { mode, ...counts, speed, seconds: Math.round(seconds) });
+    const { mode, counts, speed, announcer } = this;
+    const seconds = Math.round(this.seconds);
+    // Nobody talks at pitching practice.
+    const talk: Record<string, string> = mode === "batting" ? { announcer } : {};
+    sendEvent("practice_played", { mode, ...counts, speed, seconds, ...talk });
+    this.announcer = "quiet";
     this.counts = { ...NONE };
     this.seconds = 0;
   }

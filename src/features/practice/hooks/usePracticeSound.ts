@@ -2,6 +2,12 @@ import * as React from "react";
 
 import { createStadiumAudio } from "@blipit/broadcast/audio";
 import type { Lasting, StadiumAudio } from "@blipit/broadcast/audio/types";
+import {
+  createPracticeWalt,
+  type PracticeSwing,
+  type PracticeWalt,
+  type Told,
+} from "@blipit/broadcast/booth/practice";
 import { effectiveVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 
@@ -14,15 +20,38 @@ const EARLY_CROWD = 0.3;
 /** Feet from which on a ball that stays in the park gets a hand. */
 const LONG = 330;
 
+/** Sound that only a later tap allowed is too late for a welcome. */
+const AT_ONCE_MS = 1500;
+
+interface Visit {
+  /** Another one every time, so that Walt starts with other words. */
+  seed: number;
+  /** Whether it goes on with an earlier practice. */
+  isBack: boolean;
+  /** Whether Walt was heard, for the usage reports. */
+  onTold?: (told: Told) => void;
+}
+
 interface Heard {
   from: number;
   to: number;
   rate: number;
 }
 
-/** Pitch, bat and net, as loud as they are in the 3D broadcast. No announcers and no music. */
-export const usePracticeSound = (identity: string, paused: boolean) => {
+/**
+ * Pitch, bat and net, as loud as they are in the 3D broadcast, and now and then a word from Walt.
+ * No music.
+ */
+export const usePracticeSound = (
+  identity: string,
+  paused: boolean,
+  { seed, isBack, onTold }: Visit,
+) => {
   const audio = React.useRef<StadiumAudio | null>(null);
+  const walt = React.useRef<PracticeWalt | null>(null);
+  const reports = React.useRef(onTold);
+  reports.current = onTold;
+  const greets = React.useRef(isBack);
   /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
   const swish = React.useRef<Lasting | null>(null);
@@ -30,25 +59,45 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   React.useEffect(() => {
     const created = createStadiumAudio({ identity });
     audio.current = created;
+    const talker = createPracticeWalt({
+      seed,
+      output: () => created.boothInput(),
+      onTold: (told) => reports.current?.(told),
+    });
+    walt.current = talker;
     const unlock = () => void created.unlock();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
-    unlock();
+    const opened = performance.now();
+    // While the picture loads, or he would talk into the first pitch.
+    void created.unlock().then(() => {
+      if (!greets.current || walt.current !== talker) return;
+      greets.current = false;
+      if (performance.now() - opened < AT_ONCE_MS) talker.welcomeBack();
+    });
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       audio.current = null;
+      walt.current = null;
+      talker.dispose();
       created.dispose();
     };
-  }, [identity]);
+  }, [identity, seed]);
   React.useEffect(() => {
     const now = audio.current;
     now?.setVolume("effects", effectiveVolume(settings, "effects"));
     now?.setVolume("crowd", effectiveVolume(settings, "crowd") * EARLY_CROWD);
-    for (const channel of ["booth", "music", "pa"] as const) now?.setVolume(channel, 0);
+    const booth = effectiveVolume(settings, "booth");
+    now?.setVolume("booth", booth);
+    walt.current?.setOn(booth > 0);
+    for (const channel of ["music", "pa"] as const) now?.setVolume(channel, 0);
     now?.setExcitement(0);
-  }, [identity, settings]);
-  React.useEffect(() => audio.current?.setPaused(paused), [identity, paused]);
+  }, [identity, seed, settings]);
+  React.useEffect(() => {
+    audio.current?.setPaused(paused);
+    walt.current?.setPaused(paused);
+  }, [identity, seed, paused]);
 
   /** Every swing swishes, hit or miss, the moment it is made. */
   const onSwing = React.useCallback(() => {
@@ -84,5 +133,8 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
     else if (feet >= LONG) audio.current?.playCrowd("applause", 0.5, 1);
   }, []);
 
-  return { onHeard, onSwing, onLanded };
+  /** To be told of every swing once everybody has seen what came of it. */
+  const onSwung = React.useCallback((swing: PracticeSwing) => walt.current?.swung(swing), []);
+
+  return { onHeard, onSwing, onLanded, onSwung };
 };

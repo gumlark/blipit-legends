@@ -1,5 +1,5 @@
 /**
- * What a help page does differently inside the game's help window (`InstructionsModal`).
+ * What a help page does differently inside the app's help window (`HelpWindow`).
  * Leaving the game's page would end the game, so nothing here may navigate the outer window.
  */
 import { HELP_CLOSE_MESSAGE, HELP_FRAME_NAME } from "@feat/help/helpAddress";
@@ -28,9 +28,13 @@ const handleClick = (event: MouseEvent): void => {
  * teams and stats, so only pages without either stay links there.
  */
 const isInstalledOnIos = "standalone" in navigator && navigator.standalone === true;
-const PAGES_BESIDE_GAME = isInstalledOnIos
-  ? ["/contact", "/credits"]
-  : ["/contact", "/credits", "/teams", "/teams/new", "/stats"];
+/** Over a form (`HelpLink`) none stay: in an installed app, another tab can cost what was typed. */
+const isOverForm = window.frameElement?.hasAttribute("data-over-form") === true;
+const PAGES_BESIDE_GAME = isOverForm
+  ? []
+  : isInstalledOnIos
+    ? ["/contact", "/credits"]
+    : ["/contact", "/credits", "/teams", "/teams/new", "/stats"];
 
 const unlinkOtherAppPages = (): void => {
   for (const link of document.querySelectorAll<HTMLAnchorElement>("main a[href^='/']")) {

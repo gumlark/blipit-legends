@@ -25,7 +25,7 @@ yarn typecheck:help
 
 ## What it must not do
 
-- **Never leave the game from inside it.** The `?` button in a game frames these pages (`InstructionsModal`), because leaving `/game` would unmount the game. `src/scripts/inGame.ts` keeps help links inside the frame, opens a few pages of the app in a new tab, turns every other link into the app into plain text, and passes Escape on.
+- **Never leave the game from inside it.** The `?` button in a game frames these pages (`InstructionsModal`), because leaving `/game` would unmount the game. A form does the same with `HelpLink`, whose window is in the address, so that going back closes only the window. A link in a new tab closed the installed app instead, so over a form no link leads into the app. `src/scripts/inGame.ts` keeps help links inside the frame, opens a few pages of the app in a new tab, turns every other link into the app into plain text, and passes Escape on.
 - **Don't bring colors of its own.** They come from the app's `src/shared/theme.ts`, through `src/components/Head.astro`.
 
 ## How it fits with the app
