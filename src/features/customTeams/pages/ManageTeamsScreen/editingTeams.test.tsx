@@ -9,6 +9,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { getDb } from "@storage/db";
 import type { SeasonRecord } from "@storage/types";
+import { clearDrafts } from "@test/clearDrafts";
 import { makePlayer } from "@test/helpers/customTeams";
 import { rowOf, setScreen } from "@test/helpers/teamEditor";
 
@@ -63,7 +64,7 @@ const openAt = (path: string) => {
 
 beforeEach(async () => {
   setScreen(false);
-  sessionStorage.clear();
+  clearDrafts();
   for (const { id } of await CustomTeamStore.listCustomTeams({ includeArchived: true }))
     await CustomTeamStore.deleteCustomTeam(id);
 });

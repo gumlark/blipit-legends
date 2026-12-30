@@ -2,6 +2,7 @@ import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/gen
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearDrafts } from "@test/clearDrafts";
 import {
   click,
   openList,
@@ -14,6 +15,7 @@ import {
 
 import { makeBlankBatter, makeBlankPitcher } from "./blankPlayers";
 import { editorReducer, initEditorState, listEditorProblems, openSpots } from "./editorState";
+import { readDraft } from "./keptDraft";
 
 const createTeam = vi.fn();
 vi.mock("@shared/hooks/useCustomTeams", () => ({
@@ -167,7 +169,10 @@ describe("starting a team", () => {
 });
 
 describe("the form of a new team", () => {
-  beforeEach(() => createTeam.mockReset().mockResolvedValue("ct_1"));
+  beforeEach(() => {
+    clearDrafts();
+    createTeam.mockReset().mockResolvedValue("ct_1");
+  });
   const open = (onCancel = vi.fn()) => renderEditor({ onCancel });
 
   it("has no border of the browser's around the team's names", () => {
@@ -332,7 +337,7 @@ describe("the form of a new team", () => {
       click("custom-team-regenerate-defaults-button");
       click(button);
       click("confirm-window-go-ahead");
-      await vi.waitFor(() => expect(sessionStorage).toHaveLength(0));
+      await vi.waitFor(() => expect(readDraft(undefined, undefined)).toBeNull());
       unmount();
       open();
       expect(screen.queryByTestId("custom-team-kept-draft")).toBeNull();

@@ -125,6 +125,54 @@ test.describe("The guide for a new team", () => {
   });
 });
 
+test.describe("Work that isn't saved", () => {
+  test("is still there after the app was closed, until it is thrown away", async ({
+    page,
+    context,
+  }) => {
+    await openWholeNewTeam(page, "Closed App");
+    await openPlayer(page);
+    await page.getByTestId("player-tab-ratings").click();
+    await page.getByRole("slider", { name: "Power" }).fill("12");
+    // What a slider does is written a moment later.
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("teamDraft:new") ?? ""))
+      .toContain('"power":12');
+    await page.close();
+
+    const again = await context.newPage();
+    await again.goto("/");
+    const teams = again.getByTestId("home-manage-teams-button");
+    await expect(teams).toContainText("A new team isn’t saved yet");
+    await teams.click();
+    const goOn = again.getByRole("button", { name: "Continue your new team" });
+    await expect(goOn).toBeVisible();
+    // It is no team yet.
+    await expect(again.getByTestId("custom-team-list-item")).toHaveCount(0);
+    await goOn.click();
+    await expect(again.getByTestId("custom-team-kept-draft")).toBeVisible();
+    await expect(again.getByTestId("custom-team-open-player").first()).toBeVisible();
+    await openPlayer(again);
+    await again.getByTestId("player-tab-ratings").click();
+    await expect(again.getByRole("slider", { name: "Power" })).toHaveValue("12");
+    await again.getByTestId("custom-team-player-done").click();
+
+    // A second tab starts its own team, and doesn't touch this one.
+    const second = await context.newPage();
+    await second.goto("/teams/new");
+    await expect(second.getByTestId("custom-team-open-elsewhere")).toBeVisible();
+    await expect(second.getByTestId("custom-team-name-input")).toHaveValue("");
+    await second.getByTestId("custom-team-name-input").fill("Second");
+    await second.close();
+
+    await again.reload();
+    await again.getByTestId("custom-team-start-over-button").click();
+    await again.getByTestId("team-step-name").click();
+    await expect(again.getByTestId("custom-team-name-input")).toHaveValue("");
+    await expect.poll(() => again.evaluate(() => localStorage.getItem("teamDraft:new"))).toBeNull();
+  });
+});
+
 test.describe("A saved team's page", () => {
   test("opens each part, and keeps what was saved", async ({ page }) => {
     await openWholeNewTeam(page, "Page Team");
