@@ -64,9 +64,15 @@ For later or as research: jointed players (18.48), dirt that reacts (13.53), the
 
 1. Players with real weight and bodies: 18.47, 18.71, 18.66 (draft [#860](https://github.com/gumlark/blipit-legends/pull/860)). Cleats that grip (18.74) go with them.
 2. Batters who really swing: 18.68 (trial in draft [#880](https://github.com/gumlark/blipit-legends/pull/880)).
-3. One player page for practice and the team editor: 27.17.
+3. One player page for practice and the team editor: 27.17 (draft [#903](https://github.com/gumlark/blipit-legends/pull/903)).
 
-Beside them, also first priority: the dusty dirt, 13.61 and 13.53 (draft [#899](https://github.com/gumlark/blipit-legends/pull/899), on top of the real grass #870), and trails in the grass, 13.60.
+Beside them, also first priority: a live game without hitches. The hitches are measured first (15.16). Then watched and managed games move into the worker (18.50), which is made for a person's swing from the start, because batting in a game (27.1 to 27.7) is built on it. Batting practice, and pitching practice later, follow only if a tap is answered no slower than today.
+
+In the first follow-up release ([#902](https://github.com/gumlark/blipit-legends/pull/902)): the new traditional mask on every catcher (21.27, models in [#850](https://github.com/gumlark/blipit-legends/pull/850)).
+
+After 4.0.0 in the engine: doubles and one-run games (18.12), the spin of slider and curveball (18.57), and skipped games that work out only what counts (18.75).
+
+First priority too: the dusty dirt, 13.61 and 13.53 (draft [#899](https://github.com/gumlark/blipit-legends/pull/899), on top of the real grass #870), and trails in the grass, 13.60.
 
 **Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17). Fewer Home buttons (24.10) are live with 3.10.0. **Also started:** a window while a team is saved (24.13). **Next:** usage reports with every new feature (22.30). Live with 3.9.0: distances on the wall (13.55), main buttons that match the rest of the app (24.15), round legs from the side (25.41), Ultra again on Android (15.15) and faster updates (22.31). **Later:** replays of great hits with Walt (27.26).
 

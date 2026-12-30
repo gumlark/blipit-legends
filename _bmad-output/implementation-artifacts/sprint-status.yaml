@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T21:02:00.000Z"
+last_updated: "2026-12-30T21:25:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -807,6 +807,11 @@ development_status:
     status: done
     description: "Story 15.15: Live with 3.9.0 since 2026-12-29"
 
+  15-16-a-live-game-without-hitches:
+    status: backlog
+    priority: P1
+    description: "Story 15.16: First-priority follow-up to 4.0.0 (the owner, 2026-12-30). Measure the hitches first, then mend the worst. The worker is 18.50"
+
   epic-15-retrospective:
     status: optional
     description: "Epic 15 retrospective"
@@ -976,7 +981,7 @@ development_status:
   18-12-tune-the-whole-engine-to-mlb-averages:
     status: in-progress
     priority: P2
-    description: "Story 18.12: PR 833, for next, brings the majors' mix of batted balls and 4.5 runs a team. Left: a quarter too many doubles, and too many one-run games (about 40 percent against 28)"
+    description: "Story 18.12: Doubles (1.93 a game against 1.54) and one-run games (about 40 percent against 28) to the majors' level, asked for by the owner on 2026-12-30. Runs are right with 4.0.0 (4.44)"
 
   18-13-proof-at-full-size:
     status: backlog
@@ -1089,7 +1094,7 @@ development_status:
 
   18-38-play-skipped-games-in-a-web-worker:
     status: review
-    priority: P2
+    priority: P1
     description: "Story 18.38: The owner's idea. PR 697. On next since 2026-12-29, reaches master on the owner's word. Watched games are 18.50"
 
   18-39-one-definition-for-every-ball-bat-and-surface:
@@ -1149,8 +1154,8 @@ development_status:
 
   18-50-work-out-watched-and-managed-games-in-the-worker:
     status: backlog
-    priority: P2
-    description: "Story 18.50: Asked by the owner on 2026-12-29. After 18.38 and 18.41. Never works out a play before the manager has decided"
+    priority: P1
+    description: "Story 18.50: First-priority follow-up to 4.0.0 (the owner, 2026-12-30). Measured first. Made for a person's swing from the start; practice follows as a second part. Never works out a play before the manager has decided"
 
   18-51-offer-our-rapier-change-to-its-makers:
     status: in-progress
@@ -1271,6 +1276,11 @@ development_status:
     status: backlog
     priority: P1
     description: "Story 18.74: Asked for by the owner on 2026-12-30, with the dusty dirt. After the bodies of 18.47"
+
+  18-75-skipped-games-work-out-only-what-counts:
+    status: backlog
+    priority: P2
+    description: "Story 18.75: The owner's wish of 2026-12-30. The measuring of one skipped game has begun. Watched and skipped stay the same game"
 
   epic-18-retrospective:
     status: optional
@@ -1613,9 +1623,9 @@ development_status:
     description: "Story 21.25: Approved by the owner on 2026-12-29. After 21.24, with Improve sound and announcers"
 
   21-27-choose-the-catchers-mask:
-    status: backlog
-    priority: P2
-    description: "Story 21.27: The owner's wish of 2026-12-29: the one-piece helmet beside today's mask"
+    status: in-progress
+    priority: P1
+    description: "Story 21.27: First the new traditional mask on every catcher, in the follow-up release after 4.0.0 (the owner, 2026-12-30), then the one-piece helmet and the choice. Models in PR 850"
 
   21-28-choose-glasses-headbands-and-bandanas:
     status: backlog
@@ -2330,9 +2340,9 @@ development_status:
     description: "LATER. Asked for by the owner on 2026-12-29. After 27.14 and 27.15. Rounds are agreed: 10 swings, 10 pitches. Story 27.16"
 
   27-17-one-player-picker-for-practice-and-the-team-editor:
-    status: backlog
+    status: in-progress
     priority: P1
-    description: "Story 27.17: First-priority follow-up to 4.0.0, number 3 (the owner, 2026-12-30). Work has started, no pull request yet"
+    description: "Story 27.17: First-priority follow-up to 4.0.0, number 3 (the owner, 2026-12-30). Draft PR 903"
 
   27-18-a-funky-home-run-derby:
     status: backlog

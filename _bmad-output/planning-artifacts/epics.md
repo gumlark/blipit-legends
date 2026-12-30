@@ -1021,6 +1021,7 @@ The owner on 2026-12-29: put the names into the game, record them, and can't the
 - **Goes with:** 19.32, which puts the names into the game without waiting for the recordings.
 - **Runs next to** the work for the shared world, the owner's word of the same evening.
 - **State:** 102 names in eight calls each by Walt are live with 3.12.0 since 2026-12-30 ([#775](https://github.com/gumlark/blipit-legends/pull/775), [#831](https://github.com/gumlark/blipit-legends/pull/831)). The other 99 are listed in `namesToRecord.ts`, and Jim's follow.
+- **State:** Draft [#901](https://github.com/gumlark/blipit-legends/pull/901) collects the names as they pass the checks.
 - **Taking over:** The recordings are made on the owner's recording computer, folder announcer-voices, which holds the guide. The order of the lists, the scripts and what makes a good take are in [the handoff](../../docs/legends-3x-handoff.md#voice-recordings-taking-over).
 - **Depends on:** Nothing unfinished.
 
@@ -1155,6 +1156,16 @@ The owner on 2026-12-29 missed Ultra on an Android phone, where it had looked fi
 - **Keep in step:** `docs/broadcast/display-settings.md` and the help, which say that phones don't get Ultra.
 - **Order:** After 24.12, which changes the same settings.
 - **Depends on:** 24.12. **Owner:** Make the 3D picture look real
+
+### Story 15.16: A live game without hitches
+
+The owner on 2026-12-30: make the live game better and not janky.
+
+- **What it is:** Everything that makes a watched, managed or listened-to game stop for a moment, or a button answer late: between pitches, at contact, at a change of camera, at an inning break and when a menu opens.
+- **Measure first:** The engine's thread times the page's hitches in whole games on 4.0.0: how often, how long, and what the page was doing. The list is ranked by what a player would notice, and mended from the top.
+- **What is known:** Each play is worked out on the page itself, and real physics makes that heavier. That cause is 18.50. The pauses at inning breaks on a computer are 15.6.
+- **Done when:** The numbers before and after are in the pull requests, on a computer, an Android phone and an iPhone. In a complete game on High on a computer no picture takes longer than 100 ms after the first pitch (the goal of 15.6), and a tap shows its answer at once also while a play is worked out. Phones get a goal of their own once they are measured. Nothing is made uglier or left out to get there without the owner seeing it.
+- **Depends on:** Nothing. **Owner:** Switch to the new engine for the measuring and 18.50, with the 3D lead for the picture
 
 ## Epic 16: Regular game fixes
 
@@ -1405,7 +1416,9 @@ Scores are too close as well. Over all 12,148 major league games from 2021 to 20
 
 With Rapier's ball (18.67) too few balls fell in. [#833](https://github.com/gumlark/blipit-legends/pull/833) brings the majors' mix of grounders, line drives, flies and pop-ups. Hitters now put a small misread right and stay fooled by a big one. In 240 games of an independent check a team had 4.45 runs, 8.52 hits, 1.16 home runs and 22.3% strikeouts. The majors have 4.48, 8.20, 1.15 and 22.1%. It is reviewed and waits for its last tests, for `next`.
 
-Next in the tuning: a quarter too many doubles (1.9 a game for a team, majors 1.5), only 31% of the balls leave the bat at 95 mph or more, and about 40% of the games are won by one run. The share of hard-hit balls still has to be held against its source.
+**The owner wants these brought to the majors' level** (2026-12-30), without pushing runs off, in 600 games of 4.0.0: doubles 1.93 a game for a team against 1.54, and one-run games about 40% (from an earlier test of 4.0.0) against 28%. Runs are 4.44 against 4.48. Before 4.0.0 there were 1.61 doubles and about 36% one-run games. The whole spread of scores and the swings and misses for each kind of pitch are being measured against the majors.
+
+Also next: only 31% of the balls leave the bat at 95 mph or more. The share of hard-hit balls still has to be held against its source.
 
 - **Done when:** Each number in the table under "How real it must be" was read at its source page, with the date noted; 10,000 games between average teams are inside every row; shutouts, blowouts and one-run games have rows in that table too, with a source; stock, starter, generated and strong teams each keep strikeouts and walks in range; innings per start and the share of starts with 10 or more strikeouts have rows too, and generated league teams are inside them; steals are offered to the teams that ship, and each 5-point band with 5,000 tries succeeds within 2 points of its forecast (FR-19).
 - **In parts:** check the source numbers, which can start today; pitch and contact; how long starters last, right after 18.3; fielding; leads, running and steals. Lock each before the next
@@ -1744,9 +1757,11 @@ The owner asked on 2026-12-29 how a live game can use the worker of the skipped 
 
 - **How it works:** The worker holds the running game. The page asks for the next step and shows it. The page keeps the picture, the saving and the buttons.
 - **Never ahead of a person:** In a managed game, nothing is worked out past the next question to the manager. A play is worked out after the answer, never before and then thrown away, so nothing that hasn't happened can leak or be lost. A game that is only watched may be one step ahead.
-- **Batting and pitching yourself (Epic 27):** The moment of contact stays on the page, because a swing needs its answer at once.
-- **Measure first:** Slow pictures while a play is worked out, with Rapier moving the ball, on a computer, an Android phone and an iPhone. It is built only if that shows a gain.
-- **Done when:** The same seed and the same choices give the same game with and without the worker. Manager Mode keeps all it can do: every question comes in time and every answer counts. Speed changes, pausing, leaving the page, a second tab, saving and reopening work as before. Only what the page needs is sent, since the whole state of a game is about 700 KB. If the worker fails in the middle of a game, the page goes on from the last step without losing a pitch. It works offline and right after an update.
+- **A person's swing, planned in from the start:** Batting in a game (27.1, 27.4) is built on this worker, so the messages between page and worker have a place for a swing and for a pitch that is still in the air. The page notes the time of the tap itself, so a busy page or a slow message never makes a swing late. The worker works out what the bat did with it.
+- **Second part, practice:** Batting practice, and pitching practice later (27.15), use the same worker, so there is one of it. Practice moves over only if the time from the tap to the hit is measured to be no longer than today, on a phone too. Otherwise the moment of contact stays on the page there.
+- **Why now:** The owner on 2026-12-30: a live game that is smoother and not janky is a first priority, with the other follow-ups after 4.0.0. The page then only draws and takes taps, and the math runs beside it.
+- **Measure first:** Slow pictures while a play is worked out, with Rapier moving the ball, on a computer, an Android phone and an iPhone. The other causes of hitches are 15.16. The same numbers are taken after it.
+- **Done when:** The first part is done without the second. The same seed and the same choices give the same game with and without the worker. Manager Mode keeps all it can do: every question comes in time and every answer counts. Speed changes, pausing, leaving the page, a second tab, saving and reopening work as before. Only what the page needs is sent, since the whole state of a game is about 700 KB. If the worker fails in the middle of a game, the page goes on from the last step without losing a pitch. It works offline and right after an update.
 - **Depends on:** 18.38, 18.41. **Owner:** Switch to the new engine
 
 ### Story 18.51: Offer our Rapier change to its makers
@@ -1815,7 +1830,7 @@ Later that evening the owner widened it: the pitcher should push for real, with 
 - **Plan:** [The real throw](one-physics-world/the-throw.md), with the trial's numbers, comes with [#755](https://github.com/gumlark/blipit-legends/pull/755). A fastball of 91 mph and a curveball of 79 mph came out of forces alone. Working out one pitch takes about half a second, so each arm slot and pitch is worked out once and shipped as numbers.
 - **State:** Batting practice throws both ([#782](https://github.com/gumlark/blipit-legends/pull/782), [#800](https://github.com/gumlark/blipit-legends/pull/800)), on `next`. Overhand, three-quarter, sidearm and submarine at big league speed are in [#814](https://github.com/gumlark/blipit-legends/pull/814), on `next` with batch 4 too. Left, in this order:
   - The other pitches, and 20 different bodies against the full throw.
-  - The fastball spins about 15% too little, and the slider rises too much for one.
+  - The slider and the curveball spin about 10% too little: 2,199 against 2,411 turns a minute, and 2,270 against 2,531, at the usual arm angle in 4.0.0. The other five are within 2%. The owner wants them right, from the throw itself and never by adding spin (2026-12-30).
   - The overhand fastball loads the elbow more than the strongest pitchers measured.
   - Each pitcher keeps his own delivery: the throws are learned along the first recorded one too, not only along one form for each arm slot.
   - The games, in draft [#867](https://github.com/gumlark/blipit-legends/pull/867).
@@ -2042,6 +2057,16 @@ The owner on 2026-12-30, with the dusty dirt: cleats should grip.
 - **Done when:** Starts, stops and turns show planted feet on grass and on dirt, for a light and a heavy player, watched in slow motion. Steals, infield hits and extra bases stay in balance over many games, and watched and skipped games come out the same.
 - **Order:** With 18.47 and 18.71, whose bodies and weights it uses.
 - **Depends on:** 18.47. **Owner:** Give players real weight and bodies
+
+### Story 18.75: Skipped games work out only what counts
+
+The owner on 2026-12-30, about the time a simulated game takes: it should only need the things that matter.
+
+- **Today:** Four games at once bring a week of 28 games from 35 seconds down to 19 (#885), about as before 4.0.0. A single simulated game is still slower than it was.
+- **What changes:** A skipped game works out only what can change a result or a stat. What is just for the eye is left out: where a dead ball rolls to a stop, a net that swings, a cap that falls, a player's way back to the dugout.
+- **Measure first:** Where the time goes inside one skipped game. The numbers go to the owner.
+- **Done when:** With the same seed a watched and a skipped game have the same plays, score, stats and tiredness, over many games and also when one is opened again halfway and watched. The time for one game and for a week is measured before and after, on a computer and a phone. Saved games and leagues from before open and play on.
+- **Depends on:** 18.38. **Owner:** Switch to the new engine
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2595,11 +2620,12 @@ One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 The owner on 2026-12-29: consider the other kind of catcher's mask as an option too.
 
 - **Two kinds:** The traditional one of today, bars and pads over a skull cap, and the one-piece helmet that looks like a hockey goalie's.
+- **In steps** (the owner, 2026-12-30): First the new traditional mask goes on every catcher, as a small change of its own in the follow-up release right after 4.0.0. Then the one-piece helmet and the choice in the team editor, taking both off and putting them back on, and removing the old gear. Both models are in [#850](https://github.com/gumlark/blipit-legends/pull/850).
 - **Done when:** You can choose the kind for each catcher in the team editor, and see it in 3D there and in the game, in the team's colors, on every picture quality. Saved in the same optional part of the look as 21.19. Without a choice a catcher keeps what he has. Teams that the game makes get both kinds, about seven traditional masks to three of the other, as counted among professional catchers in 2015. The shape that a ball meets is the one that is drawn, so it leaves each of them in its own way. The head and beard fit inside.
 - **Taken off (18.63):** The traditional mask is flipped off and the skull cap stays on. The one-piece helmet comes off whole.
 - **Under both:** a whole head with hair, as in 18.63.
 - **Umpires:** They wear both kinds too, if it is the same work.
-- **Depends on:** 18.49. **Owner:** Let players customize faces and beards, with Switch to the new engine
+- **Depends on:** Nothing unfinished. It uses the shapes a ball meets, made with the fouls off the mask. **Owner:** Let players customize faces and beards, with Switch to the new engine
 
 ### Story 21.28: Choose glasses, headbands and bandanas
 
@@ -3642,7 +3668,7 @@ Today the 3D picture is built from a finished, recorded play. Here the flight ha
 - **Done when:** The picture shows the windup and the flight, the swing starts on the frame after the tap, and the recorded play takes over at contact without a visible jump, at the frame rate of a normal game. The tap means the moment the bat reaches the plate, which is what `at` means in the engine's answer. The data given to the picture has no field for the kind of pitch or its landing spot. Works at 1, 1.5, 2 and 2.5 times the real flight time, slowing the pitcher and batter along with the ball. A scripted answer stands in for a person.
 - **What practice already has:** Each practice pitch is a small game of its own whose picture is built twice, for a pitch let go and again at the tap. In a real game the count, runners, fielders and pitcher go on, so a finished game can't be thrown away. Start from that code (`engineAdapter/practice.ts`).
 - **Waits for:** The first release of `next`, since the pitch, the ball and the bat come from there. Removing the old engine (18.7) isn't needed: all games play on the new one since 18.18. The two change the same files, so they don't run at the same time.
-- **Depends on:** 18.18
+- **Depends on:** 18.18, 18.50 (the math runs beside the page, and the worker takes the swing)
 - **Owner:** 3D movement, with the engine
 
 ### Story 27.2: Measure real thumbs and real phones
@@ -3678,7 +3704,7 @@ You tap as the ball reaches the plate, or let it go by. The hitter's ratings dec
 - **Done when:** All of that works in an exhibition game behind a setting. Taps count from the time of the touch itself. Swiping never reloads or leaves the page. Fed the computer hitters' own timing, this path gives the same totals as today in 2,000 games. With timing errors of 10, 15, 20, 25 and 35 ms, 1,000 games each, results fall evenly, and good hitters beat poor ones at every step. Always guessing fastball isn't better than never guessing.
 - **The batter's own strength (18.68):** Not needed first. When it comes, this path asks for the same swing as the computer's hitters, so taps, screens and saves stay. The two measurements above are then repeated, because bat speed moves the results.
 - **Waits for:** 27.1 for a pitch in a real game, 27.2 for the starting speed.
-- **Depends on:** 27.1, 27.2
+- **Depends on:** 27.1, 27.2, 18.50 (the math runs beside the page, and the worker takes the swing)
 - **Owner:** Screens, with the engine
 
 ### Story 27.5: Pause, leave and come back in the middle of an at-bat
@@ -3789,6 +3815,7 @@ Agreed with the owner on 2026-12-29, as a follow-up to PR 677.
 - **Faces:** Plain faces show at once. Real ones are drawn on phones only after a real phone was timed.
 - **Done when:** Editing a team's players and batting practice use this one page. Every control works at 320 px, with doubled text, sideways, by keyboard and with a screen reader. Changes that aren't saved, and Undo, survive Done and switching players.
 - **One copy:** The component knows nothing about baseball, so that other games can use it, and there is one copy of it. The owner sees pictures before it is built.
+- **State:** Draft [#903](https://github.com/gumlark/blipit-legends/pull/903).
 - **Depends on:** 27.14, and PR [#876](https://github.com/gumlark/blipit-legends/pull/876). **Owner:** Improve screens for new users, with Plan live pitching and swinging for practice's side and Let players customize faces and beards for the Hair and Face tabs
 
 ### Story 27.18: A funky home run derby
