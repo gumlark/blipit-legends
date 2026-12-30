@@ -1,8 +1,9 @@
-import type { SwungBat } from "@blipit/engine";
+import type { PitchFlight, SwungBat } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, distance, GRAVITY, HOME, yawToward } from "@blipit/scene3d/field/geometry";
 import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
 import { batSweetSpot, getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
+import { FORCED } from "@blipit/scene3d/motion/forcedThrows";
 import type { MotionName, MotionParams } from "@blipit/scene3d/motion/types";
 import {
   flight,
@@ -27,14 +28,15 @@ import type { Assembly } from "./assemble";
 import { giveSigns, ROW } from "./catcherSigns";
 import { lobsWith } from "./lob";
 import { deliveryOf } from "./pitchingForm";
+import { stridesFor } from "./pitchRelease";
 import { pitchSounds } from "./pitchSounds";
 import {
   DAYLIGHT,
   LOWEST_BAT,
   meetsAfter,
   pulled,
-  recordedPitchOf,
   shapeOf,
+  shownPitchOf,
   underneath,
   wasHit,
 } from "./recordedPitch";
@@ -142,6 +144,25 @@ const takeSign = (draft: ScriptDraft, { set, armed, vary, ...coming }: TakesSign
 const turnedFrom = (a: number, b: number): number =>
   Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+/** Radians that a throw is turned from the way it was worked out, which is how a pitcher aims it. */
+const facingOf = ({ forced, releaseVelocity }: PitchFlight, throws: "L" | "R"): number => {
+  if (!forced || !releaseVelocity) return 0;
+  const [x, , z] = releaseVelocity;
+  const [own, , ahead] = FORCED[forced].release.velocity;
+  return Math.atan2(x, z) - Math.atan2(throws === "R" ? own : -own, ahead);
+};
+
+/** How much faster his arm is than the throw was worked out with, and how far he bends to aim it. */
+const forcedBy = ({ forced, releaseVelocity }: PitchFlight): { pace: number; bow: number } => {
+  if (!forced || !releaseVelocity) return { pace: 1, bow: 0 };
+  const { velocity } = FORCED[forced].release;
+  const downward = ([x, y, z]: Vec3) => Math.atan2(-y, Math.hypot(x, z));
+  return {
+    pace: Math.hypot(...releaseVelocity) / Math.hypot(...velocity),
+    bow: downward(releaseVelocity) - downward(velocity),
+  };
+};
+
 /** Pitcher comes set and throws; catcher, umpire and batter prepare; the ball is on its way. */
 export const deliver = (
   draft: ScriptDraft,
@@ -151,6 +172,9 @@ export const deliver = (
   const pitcher = draft.get("P");
   const catcher = draft.get("C");
   const runnersOn = event.before.baseLayout.some(Boolean);
+  const flown = shownPitchOf(event)?.flight;
+  const forced = flown?.forced && FORCED[flown.forced];
+  if (forced) pitcher.throwsAlong(forced.motion);
   const motion = runnersOn ? "pitch_stretch" : deliveryOf(personOf(pitcher.track));
   const lead = getMotionInfo(motion).markers.release ?? 1.2;
   const release = assembly.ready + vary.range(0.5, 1.1) + lead;
@@ -167,15 +191,19 @@ export const deliver = (
       actor.arrival,
     );
     const latest = role === "P" ? set : release;
-    if (turnedFrom(actor.where(t).yaw, yaw) > 0.12) actor.face(t, yaw, Math.max(0.2, latest - t));
+    const aims = role === "P" ? yaw + (forced ? facingOf(flown!, pitcher.track.throws) : 0) : yaw;
+    if (turnedFrom(actor.where(t).yaw, aims) > (aims === yaw ? 0.12 : 0))
+      actor.face(t, aims, Math.max(0.2, latest - t));
   }
-  const recorded = recordedPitchOf(event);
+  const recorded = shownPitchOf(event);
   // A steal is shown on its own, with the pitch it came on.
   const kind =
     event.recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
   const signing = takeSign(draft, { set, armed: assembly.armed, vary, event, pitch: kind });
   pitcher.loop("pitch_set", set);
-  pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
+  const letGo = recorded?.flight.releaseVelocity && recorded.flight.release;
+  const strides = letGo && !forced ? stridesFor(letGo[2], pitcher.scale) : 0;
+  pitcher.sync({ motion, marker: "release", at: release, then: "field_ready", strides });
   // Only once back from a throw to the mound: the way back takes steps.
   const down = Math.max(0, Math.min(assembly.ready - 0.9, set - 1.8), catcher.arrival);
   // Signs are given to the end: cut off, the hand would shoot back through the thigh.
@@ -197,7 +225,16 @@ export const deliver = (
   const grip: PitchGrip = kind in PITCHES ? (kind as PitchGrip) : "fastball";
   const pitch = PITCHES[grip];
   const measured = recorded?.flight;
-  if (measured?.release) pitcher.reach("throwing", release, measured.release, 0.18);
+  if (forced) pitcher.throwsByForce(forced, release, { at: flown?.release, ...forcedBy(flown!) });
+  else if (measured?.release && measured.releaseVelocity)
+    pitcher.letsGo({
+      t: release,
+      at: measured.release,
+      velocity: measured.releaseVelocity,
+      spin: measured.spin,
+      grip,
+    });
+  else if (measured?.release) pitcher.reach("throwing", release, measured.release, 0.18);
   const from = measured?.release ?? pitcher.hand("throwing", release);
   const located = locate(event, { batterScale: draft.get("batter").scale, vary });
   const crossing = measured?.position ?? located;
@@ -228,7 +265,9 @@ export const deliver = (
 
   draft.passToHand("P", release, { earliest: release - lead, grip });
   let ballAt = (t: number): Vec3 => flightPosition(path, t);
-  if (low === null) draft.fly(path);
+  // One that the catcher goes down for belongs to the play from here on.
+  if (recorded?.block) draft.fly({ ...path, t1: cross, to: flightPosition(path, cross) });
+  else if (low === null) draft.fly(path);
   else {
     // Off the dirt into the mitt; one that would only just land is scooped before it does.
     const lands = flightReaches(path, BALL_RADIUS);
@@ -267,7 +306,10 @@ export const receivePitch = (
     target: toLocal(root, catcher.scale, mitt),
   });
   catcher.reach("glove", caught, mitt, 0.22);
-  if (!holds) return draft.sound(caught, "glove_catch", mitt, GLANCES);
+  if (!holds) {
+    draft.drop(caught, "C");
+    return draft.sound(caught, "glove_catch", mitt, GLANCES);
+  }
   draft.hold(caught, "C", "glove");
   draft.sound(caught, "glove_pop", mitt, 0.9);
 };

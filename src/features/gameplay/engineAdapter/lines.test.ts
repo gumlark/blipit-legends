@@ -397,12 +397,15 @@ describe("how the end of a game is told", () => {
 describe("what happens on the bases", () => {
   const caught = { id: "A1", how: "caught", credit: ["H8"], at: null, tick: 280 };
   /** A line drive to center by A1, with A2 on first. */
-  const told = (ruling: object, { errors = [] as string[], outs = 0, others = {} } = {}) => {
+  const told = (
+    ruling: object,
+    { errors = [] as string[], outs = 0, others = {}, steps = [] as object[] } = {},
+  ) => {
     const view = startEngineGame(1).view();
     const before: State = { ...view, outs, baseRunnerIds: ["A2", null, null], ...others };
     const play = {
       ...{ pitch: {}, call: "inPlay", goingFrom: null, bunt: false },
-      ...{ misplayed: [], steps: [{ type: "fielded", by: "H8", effort: "routine" }] },
+      ...{ misplayed: [], steps: [{ type: "fielded", by: "H8", effort: "routine" }, ...steps] },
       over: {
         ruling: { outs: [], runs: [], bases: [null, null, null], ...ruling },
         ...{ batting: 0, batter: "A1", errors, fieldedBy: "CF", pitchNo: 1 },
@@ -412,6 +415,15 @@ describe("what happens on the bases", () => {
     return playLines(play, before);
   };
   const on = (...ids: (string | null)[]) => ids.map((id) => id && { id });
+
+  it("says that a throw hit a runner, and whose error it is if somebody moves up", () => {
+    const steps = [{ type: "struck", runner: "A2", by: "H8", tick: 200 }];
+    const ruling = { batter: "single", bases: on("A1", "A2", null) };
+    expect(told(ruling, { steps }).at(-1)).toBe("The throw hits a runner!");
+    const lines = told({ ...ruling, bases: on(null, "A1", "A2") }, { steps, errors: ["H8"] });
+    expect(lines.join(" ")).toMatch(/hits a runner with the throw! Error on/);
+    expect(lines).not.toContain("The throw hits a runner!");
+  });
 
   it.each([
     { bases: on(null, "A1", null), runs: [], says: "The batter takes another base." },

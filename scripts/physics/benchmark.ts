@@ -1,7 +1,7 @@
 /**
  * From the Legends root: yarn tsx scripts/physics/benchmark.ts 250 3001
  * Arguments are games per roster, first seed, and optional --historical for comparison.
- * One worker, no saved baselines. Sweep counts separate individual bat sections from glove checks.
+ * One worker, no saved baselines. Sweep counts are for bat sections, tags and slides; gloves are counted apart.
  * Angle groups cover non-bunts with initial spray within 45 degrees and a completed
  * batting result. Live base counts exclude automatic awards over the wall.
  */
@@ -159,15 +159,18 @@ const main = async () => {
     ["generated", TEAM_KINDS.generated],
   ] as const) {
     const sweeps = { hit: 0, miss: 0, uncertain: 0 };
-    const gloves = { hit: 0, miss: 0, uncertain: 0 };
+    const gloves = { touched: 0, missed: 0 };
     const physics: BatPhysics | undefined = solver
       ? {
           ...solver,
           sweepSphereCapsule(query) {
             const response = solver.sweepSphereCapsule(query);
-            const spin = query.capsule.angularVelocity;
-            const counter = spin.x === 0 && spin.y === 0 && spin.z === 0 ? gloves : sweeps;
-            counter[response.status]++;
+            sweeps[response.status]++;
+            return response;
+          },
+          flyInto(...asked) {
+            const response = solver.flyInto!(...asked);
+            gloves[response ? "touched" : "missed"]++;
             return response;
           },
         }

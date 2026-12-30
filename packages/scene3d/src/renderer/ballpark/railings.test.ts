@@ -77,6 +77,8 @@ const sheet = {
 };
 const fences = createFences(design, sheet, built.painted, built.metal);
 fences.group.updateMatrixWorld(true);
+const nets: Mesh[] = [];
+fences.group.traverse((part) => part instanceof Mesh && part.visible && nets.push(part));
 const park = [...solid(built.masonry), ...solid(built.painted)];
 
 /** Metres to the first thing hit, or Infinity. */
@@ -97,8 +99,7 @@ describe("railings", () => {
     );
     if (railAbove) return false;
     const inside: Vec3 = [x - away[0] * 0.3, y + 0.9, z - away[1] * 0.3];
-    const net = fences.group.children as Mesh[];
-    if (reach(inside, [away[0], 0, away[1]], 1.6, [...park, ...net]) < Infinity) return false;
+    if (reach(inside, [away[0], 0, away[1]], 1.6, [...park, ...nets]) < Infinity) return false;
     const drop = reach([x + away[0] * 0.9, y + 0.2, z + away[1] * 0.9], [0, -1, 0], 40, park) - 0.2;
     // Bare ground is not part of the stands.
     return Math.min(drop, y) > 0.55;

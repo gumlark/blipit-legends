@@ -30,6 +30,18 @@ const comesDown = (to: Vec3, [x, y, z]: Vec3): Flight => ({
 });
 const flights = (ball: BallSegment[]) => ball.filter((s): s is Flight => s.kind === "flight");
 
+/** How fast it still rolls at the end. Each stretch only has its average speed, which is that of its middle. */
+const endsAt = (ball: BallSegment[]) => {
+  const [before, last] = flights(ball)
+    .slice(-2)
+    .map(({ from, to, t0, t1 }) => ({
+      speed: Math.hypot(to[0] - from[0], to[2] - from[2]) / (t1 - t0),
+      lasts: t1 - t0,
+    }));
+  const slows = (before!.speed - last!.speed) / ((before!.lasts + last!.lasts) / 2);
+  return last!.speed - (slows * last!.lasts) / 2;
+};
+
 /** Joined without a jump, never quicker than before, and still at the end. */
 const isOneWay = (last: Flight, ball: BallSegment[]) => {
   const legs = flights(ball);
@@ -108,7 +120,7 @@ it("no foul in practice stops dead on the field or hangs in the air", async () =
     if (round.hitAt !== null && !stop && Math.abs(x) > -z && distanceToWall(x, z) > 0) {
       fouls++;
       expect(y, `hit ${n}`).toBeLessThan(0.1);
-      expect(across(flightVelocity(last, last.t1)), `hit ${n}`).toBeLessThan(0.5);
+      expect(endsAt(script.ball), `hit ${n}`).toBeLessThan(0.5);
     }
     round.next();
   }

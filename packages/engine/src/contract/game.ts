@@ -1,3 +1,4 @@
+import type { ParkLayout } from "./park";
 import type { Bag, FieldSpot, PlayerId, Side, TeamSheet } from "./people";
 import type {
   FieldIntent,
@@ -50,6 +51,8 @@ export interface Ballpark {
   warningTrackWidth?: number;
   /** Fair wall samples, ordered from -45 to +45 degrees. Distances and heights in metres. */
   fence?: readonly (readonly [spray: number, distance: number, height: number])[];
+  /** What else is built around the field. Each part that is left out is as in the usual park. */
+  layout?: Partial<ParkLayout>;
 }
 
 export interface Weather {
@@ -148,9 +151,20 @@ export interface SeenPitch {
   call: Call;
 }
 
+/**
+ * How a pitcher's arm comes round. Everybody's upper arm stays about square to his trunk; the lower
+ * he throws from, the less the trunk leans away from the arm, and a submariner leans toward it.
+ */
+export type ArmForm = "overhand" | "three-quarter" | "sidearm" | "submarine";
+
+/** Pitches that muscles and fingers threw, see `physics/forcedThrow.ts`. */
+export type ForcedThrowName = `forces-${ArmForm}-${PitchKind}`;
+
 export interface PitchPlan {
   kind: PitchKind;
   target: PlateSpot;
+  /** Throws this one, aimed to the side as `target` says. How high it comes is up to the throw. */
+  forced?: ForcedThrowName;
 }
 
 /** World axes. x toward first, y up, z toward the catcher. */
@@ -181,6 +195,8 @@ export interface PitchFlight {
   /** Ball centre at the centre of home plate, with time in seconds since release. */
   crossing?: Triple;
   crosses?: number;
+  /** Set when the throw itself was worked out from muscles and fingers. */
+  forced?: ForcedThrowName;
 }
 
 /** A bat on its way through the zone: a rigid turn about a point near the knob. */
@@ -314,6 +330,41 @@ export interface BallPath {
   arrives?: number;
   /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
   leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
+  /**
+   * What it struck besides the ground, such as a wall, a base or a mask, and when. The ticks count
+   * from the start of the path, like those of its points, while `leaves` counts the game's.
+   */
+  strikes?: { tick: number; id: string; kind: string }[];
+  /** It rolls on after the last point. `stepPlay` works out the rest if nobody has it by then. */
+  goesOn?: true;
+  /** A throw worked out only until just after it arrives, and how it left the hand to do the rest. */
+  leftHand?: LeftHand;
+}
+
+/** How a throw leaves the hand. The same start gives the same path again. */
+export interface LeftHand {
+  from: GroundSpot;
+  /** Of the ball's underside, in metres. */
+  height: number;
+  /** Metres a second. */
+  velocity: { x: number; y: number; z: number };
+  /** Radians a second. */
+  spin: { x: number; y: number; z: number };
+  /** Which way its target is, one metre long, and how far. */
+  dir: GroundSpot;
+  far: number;
+}
+
+/** A ball and the glove around it at one moment. */
+export interface GloveMoment {
+  /** Of the game, like the start of a path. */
+  tick: number;
+  /** The lowest point of the ball, like the points of a path. */
+  ball: Triple;
+  /** The middle of the palm. */
+  palm: Triple;
+  /** Which way the open side looks. */
+  opens: Triple;
 }
 
 /** Field ticks from the pitcher's first move. The throw path starts at release. */

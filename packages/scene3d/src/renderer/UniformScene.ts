@@ -18,6 +18,7 @@ import {
 import { armShift, REST_SKELETON, sampleMotion, shiftArms, solvePose } from "../motion";
 import { REFERENCE_HEIGHT, shapeOf } from "../motion/physique";
 import type { BodyPose } from "../motion/types";
+import { bringPhysics } from "../physics/loadRapier";
 import { loadCharacterLibrary } from "./characters";
 import { Casting } from "./characters/casting";
 import type { Character, CharacterLibrary, DrawLogos, TeamLook } from "./types";
@@ -39,8 +40,8 @@ export interface UniformPlayer {
   number: string;
   /** Saved with the player. Without it, it comes from the id. */
   look?: PlayerLook;
-  /** What they are shown with: a glove, a catcher's mitt or a bat. */
-  holds: "glove" | "mitt" | "bat";
+  /** What they are shown with: a glove, a catcher's or a first baseman's mitt, or a bat. */
+  holds: "glove" | "mitt" | "first" | "bat";
   /** The throwing arm, or the side they bat from. */
   side: "L" | "R";
   /** Without the cap or helmet. */
@@ -99,8 +100,8 @@ const facesOf = (players: readonly UniformPlayer[]): string[] => {
   return players.map(({ id }) => casting.lookOf({ id, kind: "player" }).face);
 };
 
-/** How much farther out the gloved hand hangs than in a game, metres. A mitt is thicker. */
-const GLOVE_ASIDE = { none: 0, field: 0.01, mitt: 0.05 };
+/** How much farther out the gloved hand hangs than in a game, metres. Mitts are thicker. */
+const GLOVE_ASIDE = { none: 0, field: 0.043, mitt: 0.05, first: 0.042 };
 
 /**
  * At rest a glove leans on the thigh, and its edge sinks into loose pants. Nobody sees that in a
@@ -188,8 +189,14 @@ export class UniformScene {
     });
     try {
       signal.throwIfAborted();
-      scene = new UniformScene(new WebGLRenderer({ canvas, antialias: true }), library);
-      return scene;
+      const opened = new UniformScene(new WebGLRenderer({ canvas, antialias: true }), library);
+      scene = opened;
+      void bringPhysics(library).then(() => {
+        if (opened.isClosed) return;
+        opened.stand();
+        opened.draw();
+      });
+      return opened;
     } catch (error) {
       library.dispose();
       throw error;
@@ -211,7 +218,7 @@ export class UniformScene {
     this.cast = players.map(({ id, lastName, number, look, holds, side, bareheaded }, i) => {
       const bats = holds === "bat";
       const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
-      const glove = bats ? "none" : holds === "mitt" ? "mitt" : "field";
+      const glove = bats ? "none" : holds === "glove" ? "field" : holds;
       const character = this.library.create({
         id,
         kind: "player",
@@ -287,7 +294,10 @@ export class UniformScene {
     character.setDistance(MIDDLING);
     character.applyPose(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON)); // prettier-ignore
     character.object.rotation.y = yaw;
-    for (const time of [0, FRAME]) character.swing?.({ time, pace: 0 });
+    for (const time of [0, FRAME]) {
+      character.swing?.({ time, pace: 0 });
+      this.library.moveHair?.(time);
+    }
     studio.scene.add(character.object);
     studio.camera.position.set(0, at * character.scale, (tall * character.scale) / VIEW);
     studio.camera.lookAt(0, at * character.scale, 0);
@@ -390,7 +400,8 @@ export class UniformScene {
   private swing(seconds: number): boolean {
     this.clock += seconds;
     const carry = { time: this.clock, pace: 0 };
-    return this.cast.map((character) => character.swing?.(carry)).includes(true);
+    const swinging = this.cast.map((character) => character.swing?.(carry)).includes(true);
+    return this.library.moveHair?.(this.clock) || swinging;
   }
 
   /** Turns everybody further, and says whether there is more to come. */

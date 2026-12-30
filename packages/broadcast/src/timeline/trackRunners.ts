@@ -36,6 +36,7 @@ import {
   slideFor,
   winningRun,
 } from "./inPlay";
+import { meetRunners } from "./meetRunner";
 import { TICKS } from "./recordedBall";
 
 /** A ball that got to a bag, in somebody's glove. */
@@ -558,5 +559,6 @@ export const runAsRecorded = (
         by: close && team === 1 ? PAST_PLATE : undefined,
       });
   }
+  meetRunners(live, play);
   return { settledAt, wonAt };
 };

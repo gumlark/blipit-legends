@@ -11,6 +11,8 @@ import type { Strategy } from "./playerTypes";
 import type { PlayEvent, SimulationState } from "./playEvents";
 import { PLAY_EVENT_BUFFER } from "./playEvents";
 
+export { throwPitch } from "./throwPitch";
+
 /*
  * The game page loads the engine separately. Keep runtime imports inside engineAdapter/.
  */
@@ -178,11 +180,6 @@ export interface GameEngine {
   ) => Promise<OpenedGame>;
 }
 
-/** Plays on until the next pitch is over or a manager has to decide something. */
-export const throwPitch = (payload: ManagerChoices): GameAction => ({
-  type: "engine_pitch",
-  payload,
-});
 /** Tells the engine about a changed setting without playing on. */
 export const applyChoices = (payload: ManagerChoices): GameAction => ({
   type: "engine_choices",

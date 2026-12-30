@@ -249,6 +249,7 @@ export class ActorPool {
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
     if (this.entries.size > this.keep(script)) this.evict(script);
+    this.library.moveHair?.(time);
     this.library.tend?.(TENDING);
   }
 

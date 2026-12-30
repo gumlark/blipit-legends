@@ -50,6 +50,7 @@ vi.mock("@blipit/broadcast/audio", () => ({
   createStadiumAudio: () => ({
     ...{ playSound, unlock: () => Promise.resolve(), dispose: vi.fn(), setVolume: vi.fn() },
     ...{ setExcitement: vi.fn(), setPaused: vi.fn(), playCrowd: vi.fn() },
+    ...{ prepareSounds: vi.fn() },
   }),
 }));
 

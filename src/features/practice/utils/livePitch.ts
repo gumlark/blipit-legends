@@ -15,6 +15,7 @@ import { bouncesOn } from "./bouncesOn";
 import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
 import { shakesItOff } from "./knocksAway";
+import { netBehind } from "./outOfBigNet";
 import { touchedIt } from "./words";
 
 /** The picture of a pitch, with the moments in it that a batter goes by, in seconds. */
@@ -67,6 +68,12 @@ const pastThePlate = (script: PlayScript): BallSegment[] => {
   ];
 };
 
+/** Nobody throws the ball back to him here, so his glove has nothing to shut around. */
+const getsNoneBack = (track: ActorTrack, { ball }: PlayScript): ActorTrack => {
+  const plate = ball.findLast(({ kind }) => kind === "flight")?.t0 ?? 0;
+  return { ...track, ballInGlove: track.ballInGlove?.filter(([from]) => from < plate) };
+};
+
 const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
   const script = buildPlayScript(event, {
     movement: currentMovement,
@@ -74,12 +81,15 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
     pacing: "brisk",
     saved,
   });
+  const isHit = touchedIt(event);
+  const ball = isHit ? script.ball : pastThePlate(script);
   return {
     ...script,
-    ball: touchedIt(event) ? script.ball : pastThePlate(script),
-    actors: script.actors.map((track) =>
-      isAbsent(track.role) ? { ...track, visible: NEVER } : track,
-    ),
+    ball,
+    actors: script.actors.map((track) => {
+      if (track.role === "P" && !isHit) return getsNoneBack(track, { ...script, ball });
+      return isAbsent(track.role) ? { ...track, visible: NEVER } : track;
+    }),
   };
 };
 
@@ -102,6 +112,8 @@ const fromAfar = <C extends Cue & { kind: "sound" }>(cue: C): C => ({
 
 /** The bat is heard at the tap itself. The clock may stand still then, waiting for the finger. */
 const isSwish = (cue: Cue): boolean => cue.kind === "sound" && cue.sound === "bat_miss";
+
+const isPole = (cue: Cue): boolean => cue.kind === "sound" && cue.sound.startsWith("pole");
 
 /** Nobody catches a pitch that gets by: instead of the mitt, the net behind the plate is heard. */
 const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: Stop | null }) => [
@@ -270,11 +282,17 @@ export const showSwing = (
     cue.kind === "sound" && cue.sound.startsWith("bat_")
       ? { ...cue, t: Math.max(cue.t, cracks) }
       : cue;
-  // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
+  // Of what the play sounds like only the bat, a foul pole and the seats are left: nobody throws or catches.
   const isHeard = (cue: Cue) =>
-    cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue) && !isLanding(cue));
+    cue.kind === "crowd" ||
+    isPole(cue) ||
+    (cue.t <= meets + CRACK && !isSwish(cue) && !isLanding(cue));
+  // A foul pole has a sound of its own.
+  const landings = ballLands(ball, meets).filter(
+    ({ t }) => !script.onPole || Math.abs(t - script.onPole.t) > 0.1,
+  );
   const cues = isHit
-    ? [...script.cues.filter(isHeard).map(soundsNow), ...ballLands(ball, meets).map(fromAfar)]
+    ? [...script.cues.filter(isHeard).map(soundsNow), ...landings.map(fromAfar)]
     : goesBy(script, { plate: pitch.plate, stop });
   return {
     ...pitch,
@@ -285,6 +303,7 @@ export const showSwing = (
     script: {
       ...script,
       ball,
+      inNet: netBehind(script, stop !== null),
       spareBalls: pitch.script.spareBalls,
       cues:
         isHit && stop

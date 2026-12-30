@@ -59,7 +59,7 @@ const slideCache = new Map<string, ReadyClip>();
 const PITCHES_KEPT = 96;
 const pitchCache = new Map<string, ReadyClip>();
 
-/** To the next twentieth of a second, so that like signs share a clip. */
+/** To the next twentieth of a second or metre, so that movements that are alike share a clip. */
 const twentieth = (seconds: number): number => Math.round(seconds * 20) / 20;
 const stepSigns = (signs: MotionParams["signs"]): MotionParams["signs"] =>
   signs?.map(({ at, fingers, shown }) => ({
@@ -114,23 +114,28 @@ const PITCHES = new Set<ClipName>([
   "pitch_windup",
   "pitch_stretch",
 ]);
+const DELIVERIES = new Set<ClipName>(["pitch_windup", "pitch_stretch"]);
 /** Those that otherwise come up ready to throw. */
 const KEEPS = new Set<ClipName>(["field_ground", "field_backhand"]);
+/** Those whose target is how far the body goes sideways, instead of something to touch or watch. */
+const GOES_ASIDE = new Set<ClipName>(["catcher_block"]);
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
   const slides = name === "field_shuffle";
   const wanted = slides ? 0.5 : clamp(params.style ?? 0.5, 0, 1);
   const style = Math.round(wanted * STYLE_STEPS) / STYLE_STEPS;
-  const far = target !== undefined && target[0] < 0;
+  const far = target !== undefined && target[0] < 0 && !GOES_ASIDE.has(name);
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
   const shape = SHAPED.has(name) ? stepShape(params.shape) : undefined;
   const slide = slides ? stepSlide(params) : undefined;
   const way = slide && Object.values(slide).map((v) => v.toFixed(2));
   const turn = name === "field_pivot" ? stepTurn(params) : undefined;
   const level = name === "catcher_receive" && target ? heightOf(target) : undefined;
+  const aside = GOES_ASIDE.has(name) ? twentieth(target?.[0] ?? 0) : undefined;
   const running = params.running && name === "field_backhand";
   const clear = params.clear && name === "catcher_throw";
   const keeps = params.keeps && KEEPS.has(name);
   const form = PITCHES.has(name) ? params.form : undefined;
+  const strides = DELIVERIES.has(name) ? Math.round((params.strides ?? 0) * 20) / 20 : 0;
   const signs = name === "catcher_signs" ? stepSigns(params.signs) : undefined;
   const given = signs?.map(
     ({ at, fingers, shown }) => `${fingers}@${at.toFixed(2)}+${shown.toFixed(2)}`,
@@ -141,7 +146,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       ? Math.round((params.height ?? 1) * 50) / 50
       : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
-  const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${shape}|${way}|${turn}|${level}|${height}|${given}|${reads}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
+  const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${shape}|${way}|${turn}|${level}|${aside}|${height}|${given}|${reads}|${strides}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
   const kept = slides || signs ? slideCache : form ? pitchCache : cache;
   let ready = kept.get(id);
   if (!ready) {
@@ -157,10 +162,12 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       keeps,
       turn,
       level,
+      aside,
       height,
       signs,
       reads,
       form,
+      strides,
     };
     ready = compileClip(CLIPS[name](context));
     const { reach, markers } = ready.clip;
@@ -287,6 +294,7 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
   const ready = clipFor(name, params, target);
   const t = localTime(ready.clip, time);
   let frame = sampleClip(ready, t);
+  if (GOES_ASIDE.has(name)) return finishFrame(frame);
   const { reach, markers } = ready.clip;
   if (!reach || !target || !ready.contact)
     return finishFrame(!reach && target ? watching(frame, target) : frame);

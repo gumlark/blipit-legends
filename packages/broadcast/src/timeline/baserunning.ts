@@ -458,8 +458,10 @@ const roundBag = (
  * leave the runner on the ground well before the first legal touch. */
 const slidePoseAt = ({ track, zero }: NonNullable<Run["recordedSlide"]>, arrive: number) => {
   const bag = track.bag - 1;
-  const [x, z] = bagSpot(bag as Bag);
+  const corner = bagSpot(bag as Bag);
   const [a, b] = bagSpot(((bag - track.way + 4) % 4) as Bag);
+  // The runner reaches for the base itself. Of first and third the path ends at a corner.
+  const [x, z] = [corner[0] + bagInset(track.bag), corner[1]];
   const half = ((bag === 3 ? 17 : 18) * 0.0254) / 2;
   const edge = half * Math.hypot(x - a, z - b);
   for (const [tick, sx, sz] of track.points) {
@@ -518,11 +520,7 @@ const slideInto = (
       if (t < down || t >= end - 0.08) return [];
       const { root, pose, scale } = actor.frame(t);
       const here = toWorld(root, scale, pose[limb]);
-      const at: GroundPoint = [
-        // The simulation uses a bag-local frame centred on the path vertex.
-        root.at[0] + x / 100 + bagInset(track.bag) - here[0],
-        root.at[1] + z / 100 - here[2],
-      ];
+      const at: GroundPoint = [root.at[0] + x / 100 - here[0], root.at[1] + z / 100 - here[2]];
       return [{ t, at, yaw: root.yaw }];
     });
     const last = keys.at(-1);
