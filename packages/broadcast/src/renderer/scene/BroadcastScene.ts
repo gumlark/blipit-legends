@@ -42,8 +42,10 @@ import type {
 import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
+import { handInRapier } from "@blipit/scene3d/timeline/headgear";
 import { gameBallShows, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
+import { loadGameRapier } from "@feat/gameplay/engineAdapter/physics";
 import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { theme } from "@shared/theme";
@@ -61,7 +63,7 @@ import type { PlayScript } from "../../timeline/playScript";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import type { Laundry } from "./dirt";
 import { LooseBat } from "./LooseBat";
-import { LooseMask } from "./LooseMask";
+import { LooseGear } from "./LooseGear";
 import { type SavedNumbers, Shirts } from "./shirts";
 
 /** The last drawing buffer in pixels, with the targets used for that frame. */
@@ -169,7 +171,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: BallView[];
   private readonly bat: LooseBat;
-  private readonly mask: LooseMask;
+  private readonly looseGear: LooseGear;
   private readonly crewGear: CrewGear;
   private readonly dust: DustView;
   private readonly zone: ZoneView;
@@ -237,7 +239,7 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene, options.playerLooks);
-    this.mask = new LooseMask(scene, library, options.looks);
+    this.looseGear = new LooseGear(scene, library, options.looks);
     this.crewGear = new CrewGear(scene);
     this.dust = new DustView(scene, options.quality === "low" ? 3 : undefined);
     this.zone = new ZoneView(scene, {
@@ -346,6 +348,8 @@ export class BroadcastScene {
           },
         }),
         people,
+        // Without it caps and helmets stay on.
+        loadGameRapier().then(handInRapier, () => undefined),
       ]);
       goOn();
       park.stockDugouts?.(library);
@@ -702,7 +706,7 @@ export class BroadcastScene {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
-    this.mask.update(script, time);
+    this.looseGear.update(script, time);
     this.crewGear.update(script.actors, time);
     this.dust.update(script, time, airOf(script), camera);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
@@ -749,7 +753,7 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
-    this.mask.dispose();
+    this.looseGear.dispose();
     this.crewGear.dispose();
     this.dust.dispose();
     this.zone.dispose();

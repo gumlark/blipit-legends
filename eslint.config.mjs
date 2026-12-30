@@ -345,9 +345,9 @@ export default tseslint.config(
           patterns: [
             {
               regex:
-                "^(?!\\.|three($|/)|@blipit/league$|@gumlark/blipit-components/boards$)|\\.\\./src/",
+                "^(?!\\.|three($|/)|@blipit/league$|@gumlark/blipit-components/boards$|@dimforge/rapier3d-compat$)|\\.\\./src/",
               message:
-                "The 3D package imports only local code, three, @blipit/league and the offline board renderer.",
+                "The 3D package imports only local code, three, Rapier, @blipit/league and the offline board renderer.",
             },
           ],
         },
