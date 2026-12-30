@@ -23,7 +23,13 @@ const PlayerSide: React.FunctionComponent<Props> = ({ groups, chosen, onChoose }
   }, [chosen]);
   return (
     <Side ref={box} aria-label="Players" data-testid="player-side">
-      <PlayerList groups={groups} chosen={chosen} onChoose={onChoose} chosenRef={one} />
+      <PlayerList
+        groups={groups}
+        chosen={chosen}
+        // Whoever is open already is nobody new.
+        onChoose={(id) => id !== chosen && onChoose(id)}
+        chosenRef={one}
+      />
     </Side>
   );
 };

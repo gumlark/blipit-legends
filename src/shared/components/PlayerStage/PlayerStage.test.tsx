@@ -6,6 +6,7 @@ import { ThemeProvider } from "styled-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import PlayerStage from ".";
+import PlayerSide from "./PlayerSide";
 
 const person = (id: string, name: string) => ({
   id,
@@ -153,5 +154,17 @@ describe("PlayerStage", () => {
     render(<Stage />);
     expect(screen.getByText("Ann")).toBeInTheDocument();
     expect(screen.queryByTestId("choose-player")).toBeNull();
+  });
+
+  it("does nothing when the open player is picked in the list beside the picture", () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <PlayerSide groups={groups} chosen="a" onChoose={onChoose} />
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Ann/ }));
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Bob/ }));
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith("b");
   });
 });
