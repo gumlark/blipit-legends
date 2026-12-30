@@ -92,7 +92,8 @@ const overthrowAtFirst = (script: PlayScript): Shot | null => {
   const miss = play.steps.find((s) => s.type === "misplayed" && s.how === "throw");
   if (!miss) return null;
   const pass = play.steps.findLast((s) => s.type === "threw" && s.tick <= miss.tick);
-  if (pass?.to !== 1 || pass.by !== miss.by || pass.path?.leaves !== null) return null;
+  if (pass?.to !== 1 || pass.by !== miss.by || !pass.path) return null;
+  if (pass.path.leaves && pass.path.leaves.how !== "outOfPlay") return null;
   return {
     t: contactOf(script) + miss.tick / 50,
     kind: "infield_action",

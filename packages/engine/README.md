@@ -106,7 +106,7 @@ Revision 27 has a ball that jumps out of a glove on its own from where and when 
 
 Revision 28 has the computer's hitters put a small misread right and stay fooled by a big one, and swing a little slower. Grounders, line drives, flies and pop-ups come in the shares of the majors, see [the balance notes](../../docs/realism-game-balance.md). A person's bat is as fast as before.
 
-Revision 29 has every pitcher in a game throw his pitches by the forces worked out in `physics/forcedThrow.ts`, picked by his arm slot. His own grip, one of up to five in `physics/otherGrips.ts`, comes from who he is and his movement rating. Release, speed and spin come from that throw, and the flight follows from them. His ratings and how tired he is say how strong the arm is and how far he misses his aim.
+Revision 29 has every pitcher in a game throw his pitches by the forces worked out in `physics/forcedThrow.ts`, picked by his arm slot. His own grip, one of up to five in `physics/otherGrips.ts`, comes from who he is and his movement rating. Release, speed and spin come from that throw, and the flight follows from them. His ratings and how tired he is say how strong the arm is and how far he misses his aim. A throw, a pitch or a loose ball that ends up in a dugout or among the seats is dead (`ballOver`, `outOfPlay`), and the runners get the bases that the rules give.
 
 ### Saving
 

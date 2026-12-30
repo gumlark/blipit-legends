@@ -9,7 +9,18 @@ import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
 import { heightAtPlate, seenFrom } from "./plate.mjs";
-import { inFull, KNOTS, layoutOf, partsOf, Q, readAim, SIZE, throwBall, V } from "./throw.mjs";
+import {
+  inFull,
+  KNOTS,
+  layoutOf,
+  partsOf,
+  Q,
+  REACH,
+  readAim,
+  SIZE,
+  throwBall,
+  V,
+} from "./throw.mjs";
 
 const { len, sub, unit } = V;
 const [, , file, seq, kind, out, seconds = "60", seed = "1"] = isMainThread
@@ -43,6 +54,10 @@ export const target = {
   all,
   at: [recorded.release[0], recorded.release[1], recorded.release[2] + 18.44],
 };
+/** Where this slot's fastball leaves the hand, from the file it was learned in: `FASTBALL`. */
+const fastball = process.env.FASTBALL
+  ? JSON.parse(readFileSync(process.env.FASTBALL)).result.at
+  : null;
 /** The middle of the strike zone of a batter 183 cm tall. */
 const MIDDLE = 0.74;
 
@@ -66,10 +81,13 @@ export const judge = (r) => {
       0.25 * (along - target.along) ** 2) /
       target.all ** 2) *
     SPIN;
-  // From another slot the ball leaves higher or lower and more or less to the side: only how far
-  // ahead stays asked for.
-  const miss = sub(r.at, target.at);
-  const place = (len(lean ? [0, 0, miss[2]] : miss) / 0.3) ** 2 * 2;
+  // From another slot the ball leaves higher or lower and more or less to the side. There the place is
+  // that of the slot's fastball, once it is known: pitches that leave from elsewhere give themselves
+  // away. Big leaguers let all of theirs go within a few inches.
+  const miss = sub(r.at, fastball ?? target.at);
+  const place = fastball
+    ? (Math.max(0, len(miss) - 0.06) / 0.1) ** 2 * 3
+    : (len(lean ? [0, 0, miss[2]] : miss) / 0.3) ** 2 * 2;
   const early = r.gone === null ? 0 : Math.max(0, -0.012 - r.gone) * 600;
   const never = r.held ? 25 : 0;
   // An elbow straightens at about 2,300 degrees a second in good pitchers, not at 3,600.
@@ -82,7 +100,9 @@ export const judge = (r) => {
   // 110. It grows about with the square of the speed.
   const strained = (Math.max(0, r.sideways - 85 * (speed / 40.7) ** 2) / 20) ** 2 * 2;
   // Nobody's hand goes farther than bone and ligament let it, thrown or followed through.
-  const past = (Math.max(0, r.farthest - 0.95) / 0.1) ** 2 * 5;
+  const past =
+    (Math.max(0, r.farthest - 0.98) / 0.1) ** 2 * 5 +
+    (Math.max(0, r.laidBack - REACH.shoulder.back) / 0.06) ** 2 * 3;
   // The quickest wrists of good pitchers bend at 2,600 to 3,000 degrees a second.
   const flung = (Math.max(0, r.rates["wrist bends"] - 55) / 15) ** 2 * 2;
   // A degree or two of bending over the front foot puts right what is left of this.

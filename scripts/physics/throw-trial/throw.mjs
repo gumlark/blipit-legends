@@ -664,6 +664,8 @@ export const throwBall = (
   let elbowBent = Math.PI / 2;
   // The farthest share of its reach that the hand went, thrown and followed through.
   let farthest = 0;
+  // How far the upper arm was laid back, in radians.
+  let laidBack = 0;
   // What bone and ligament of the elbow carry sideways, from how forearm, hand and ball speed up over
   // the last 4 ms. `numbers.mjs` measures the same on the recorded frames, more finely.
   let sideways = 0;
@@ -845,11 +847,8 @@ export const throwBall = (
     const behind = -lies.ahead - cap.starts[1];
     if (behind > 0) spring(cy, behind, cap.firm[1]);
     if (t > -0.12 && elbowBent > 0.35)
-      farthest = Math.max(
-        farthest,
-        (lies.back * 0.95) / cap.back,
-        (-lies.ahead * 0.95) / cap.behind,
-      );
+      farthest = Math.max(farthest, lies.back / cap.back, -lies.ahead / cap.behind);
+    if (t > -0.12 && elbowBent > 0.35) laidBack = Math.max(laidBack, lies.back);
 
     // Elbow: a hinge. What keeps it from bending sideways is bone and ligament, the joint itself.
     const h = Q.turn(qu, [1, 0, 0]);
@@ -1047,6 +1046,7 @@ export const throwBall = (
     bent,
     /** The farthest share of its reach that shoulder, wrist or forearm went. */
     farthest,
+    laidBack,
     /** Newton metres that bend the elbow sideways at most. */
     sideways,
     away: len(hand),

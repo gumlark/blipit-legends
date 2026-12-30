@@ -25,8 +25,10 @@ class FakeWorker {
 
 const load = async () => (await import("./skippedGameWorker")).playInWorker;
 /** The device the page runs on. */
-const device = (hardwareConcurrency: number, deviceMemory?: number) =>
+const device = (hardwareConcurrency: number, deviceMemory?: number, touch = false) => {
   vi.stubGlobal("navigator", { hardwareConcurrency, deviceMemory });
+  vi.stubGlobal("matchMedia", () => ({ matches: touch }));
+};
 const answers = (worker: FakeWorker, { setup }: PlayGame) =>
   worker.onmessage?.({ data: gameOf(setup.seed) });
 
@@ -116,14 +118,19 @@ describe("playInWorker", () => {
   });
 
   it.each([
+    { cores: 16, gigabytes: 8, games: 8 },
+    { cores: 16, gigabytes: 4, games: 2 },
     { cores: 8, gigabytes: 8, games: 4 },
     { cores: 8, gigabytes: 4, games: 2 },
     { cores: 8, gigabytes: 2, games: 1 },
     { cores: 2, gigabytes: 8, games: 1 },
     { cores: 6, gigabytes: undefined, games: 2 },
     { cores: 10, gigabytes: undefined, games: 4 },
-  ])("plays $games at once with $cores cores and $gigabytes GB", async (on) => {
-    device(on.cores, on.gigabytes);
+    { cores: 16, gigabytes: undefined, games: 8 },
+    { cores: 8, gigabytes: undefined, touch: true, games: 2 },
+    { cores: 8, gigabytes: 8, touch: true, games: 4 },
+  ])("plays $games at once with $cores cores, $gigabytes GB, touch $touch", async (on) => {
+    device(on.cores, on.gigabytes, on.touch);
     expect((await import("./skippedGameWorker")).gamesSideBySide()).toBe(on.games);
   });
 

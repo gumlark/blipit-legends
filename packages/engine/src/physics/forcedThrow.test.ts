@@ -59,9 +59,19 @@ describe("a pitch that muscles and fingers threw", () => {
   it("moves as its arm slot has it: from over the top up, from the side to his arm side", () => {
     // Air pushes a ball the way its front turns, so how it spins says where it will go.
     const moved = (form: ForcedThrowName) => {
-      const { x, y, z } = leavesHand(form, { throws: "R", facing: 0 }).spin;
-      const pushes = Math.hypot(x, y);
-      return { up: -x / pushes, armSide: -y / pushes, ofItsSpin: pushes / Math.hypot(x, y, z) };
+      const { spin, velocity: v } = leavesHand(form, { throws: "R", facing: 0 });
+      const speed = speedOf(v);
+      const along = (spin.x * v.x + spin.y * v.y + spin.z * v.z) / speed;
+      const all = speedOf(spin);
+      // The push: spin times the line of flight.
+      const up = (spin.z * v.x - spin.x * v.z) / speed;
+      const armSide = (spin.z * v.y - spin.y * v.z) / speed;
+      const pushes = Math.hypot(up, armSide);
+      return {
+        up: up / pushes,
+        armSide: armSide / pushes,
+        ofItsSpin: Math.sqrt(1 - (along / all) ** 2),
+      };
     };
     const [over, side] = [moved("forces-overhand-fastball"), moved("forces-sidearm-fastball")];
     expect(over.up).toBeGreaterThan(0.95);
@@ -69,7 +79,7 @@ describe("a pitch that muscles and fingers threw", () => {
     expect(side.armSide).toBeGreaterThan(0.8);
     expect(side.up).toBeLessThan(0.55);
     // The rest turns like a bullet and moves nothing; for the majors' fastballs that is about a tenth.
-    for (const { ofItsSpin } of [over, side]) expect(ofItsSpin).toBeGreaterThan(0.8);
+    for (const { ofItsSpin } of [over, side]) expect(ofItsSpin).toBeGreaterThan(0.85);
   });
 
   it("lets every pitcher hold it his own way, always the same, as fast and from the same place", () => {

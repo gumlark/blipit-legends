@@ -1,4 +1,5 @@
 /** The page's side of the workers that play skipped games. */
+import { isTouch } from "@blipit/broadcast/isTouch";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import type { HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { appLog } from "@shared/utils/logger";
@@ -11,10 +12,10 @@ const SILENCE_MS = 60_000;
 const IDLE_MS = 10_000;
 
 /**
- * How many games to play side by side here; a day of a small league has four. Each worker has its
- * own engine and physics, about 100 MB. A phone with little memory plays one after the other, one
- * with 4 GB two at once. Safari and Firefox don't tell the memory, so there only a computer, with
- * more cores than a phone tells of, plays them all at once.
+ * How many games to play side by side here; a day has four in a small league, eight in the biggest.
+ * Each worker has its own engine and physics, about 100 MB. A phone with little memory plays one
+ * after the other, one with 4 GB two at once. Safari and Firefox don't tell the memory, so there a
+ * phone or tablet plays two and a computer goes by its cores. Eight are for a big computer.
  */
 export const gamesSideBySide = (): number => {
   if (gaveUp || typeof Worker === "undefined") return 1;
@@ -22,7 +23,9 @@ export const gamesSideBySide = (): number => {
     deviceMemory?: number;
   };
   if (cores < 4 || (gigabytes !== undefined && gigabytes < 4)) return 1;
-  return (gigabytes === undefined ? cores >= 8 : gigabytes >= 8) ? 4 : 2;
+  const hasRoom = gigabytes === undefined ? cores >= 8 && !isTouch() : gigabytes >= 8;
+  if (!hasRoom) return 2;
+  return cores >= 12 ? 8 : 4;
 };
 
 /** Every worker plays one game at a time. The second one starts only when two games are asked for. */

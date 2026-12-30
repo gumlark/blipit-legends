@@ -1125,6 +1125,18 @@ const stillTurned = (track: ActorTrack, reach: ReachConstraint, t: number): numb
   const since = t - reach.t;
   if (!reach.opens || since <= 0) return 0;
   if (!onDive(track, reach.t)) return 0;
+  // Two in a row, as when the ball jumps out again: he turns back from the last one only.
+  const dive = segmentIndex(track.segments, reach.t);
+  const last = track.reaches.every(
+    ({ hand, target, opens, t: at }) =>
+      hand !== reach.hand ||
+      !target ||
+      !opens ||
+      at <= reach.t ||
+      at > t ||
+      segmentIndex(track.segments, at) !== dive,
+  );
+  if (!last) return 0;
   const { elbow, turn } = reach.opens;
   const lasts = Math.max(reach.ease, Math.max(Math.abs(elbow), Math.abs(turn)) / DIVE_TURNS_BACK);
   return smooth(clamp01(1 - since / easeToward(track, reach, t, lasts)));

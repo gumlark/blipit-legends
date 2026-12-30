@@ -102,6 +102,8 @@ export async function advanceToUserGame(
     }
 
     let madeProgress = false;
+    // `playGames` runs the games of one day together. The days themselves have to take turns: who
+    // pitched yesterday, and how tired he is, decides who starts today.
     for (const day of new Set(headlessBefore.map(({ gameDay }) => gameDay))) {
       await playGames(db, {
         seasonId,

@@ -73,6 +73,9 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `skeleton.py`, `athlete.py`, `rig.py`                   | Rest skeleton, reference body, 20 shapes, helper bones for joints and fingers                               |
 | `garments.py`                                           | Drapes the jersey and pants with Blender's cloth solver                                                     |
 | `clothing.py`, `headgear.py`, `equipment.py`, `skin.py` | Every wearable piece, plus head, hands and hair                                                             |
+| `hockey/build_mask.py`                                  | Builds the hockey kit at all three distances. Run `python -m hockey.build_mask` here.                       |
+| `hockey/build_classic.py`                               | Builds the classic kit from the batting dome. Run `python -m hockey.build_classic` here.                    |
+| `hockey/gear.py`                                        | Shared mesh, webbing and export helpers. Both kits use the existing helmet paint.                           |
 | `unwrap.py`, `lod.py`                                   | Texture layout and the near, mid and far levels                                                             |
 | `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                                                    |
 | `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle, hangs loose and makes a fist |
