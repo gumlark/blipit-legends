@@ -12,6 +12,7 @@ import {
 import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
@@ -50,6 +51,7 @@ import {
   slideFor,
 } from "./inPlay";
 import { keepApart } from "./keepApart";
+import { backOnField } from "./offThePole";
 import { ontoTheHill } from "./ontoTheHill";
 import { cueOuts } from "./outCalls";
 import { outOfTheWay } from "./outOfTheWay";
@@ -1031,7 +1033,8 @@ export class Defense {
       for (let t = Math.max(leg.t0, gone); t < leg.t1; t += 0.02) {
         const at = flightPosition(leg, t);
         const seat = handsNear(at[0], at[2]);
-        if (!seat || at[1] > seat[1]) continue;
+        // Nobody leans over the wall for one that a foul pole sent back.
+        if (!seat || at[1] > seat[1] || distanceToWall(at[0], at[2]) > 0) continue;
         draft.fly(...flies.slice(0, i), { ...leg, t1: t, to: seat });
         draft.dead(t, seat);
         return gone;
@@ -1042,6 +1045,12 @@ export class Defense {
     if (lying) {
       draft.fly(...flies, lying);
       draft.dead(lying.t1, lying.to);
+      return gone;
+    }
+    const back = backOnField(last);
+    if (back) {
+      draft.fly(...flies, back);
+      draft.dead(back.t1, back.to);
       return gone;
     }
     // Down behind the wall, where nobody sits.

@@ -45,6 +45,8 @@ Between each pole and the first corner of the side wall, the wall is as high as 
 
 `parkThings(park)` (`src/physics/parkThings.ts`) lists every solid thing in the park: walls, poles, dugouts, nets, bullpens, the hill and the dark wall behind center field, the stands and the big screen. It is plain numbers, always in the same order. `kind` says what was hit, and the rules decide what that means. The ground isn't in the list.
 
+A foul pole and its screen are fair. A ball that strikes them above the wall has left play there: a home run on the fly, two bases after a bounce. It moves on for up to four seconds if it comes back to the field, so that it can be shown. Lower down, it is a ball off the wall (`movedPath.ts`).
+
 - **The same park as in the picture.** `parkLine` follows the foot of the wall around the field, and everything stands so many metres along it and behind it, as in the 3D package's `ballpark/layout.ts`. The two packages can't import each other. Change both together: `packages/broadcast/src/regressions/parkAsHit.test.ts` looks around the park and compares what is drawn with what is hit.
 - **Straight pieces.** Curves are cut into boxes and blocks, within 4 cm where players play and more loosely in the stands. Every shape costs time for every ball, so add few.
 - **The net** is a thin box that takes nearly all of a ball's speed, and the ball drops. It never moves here. A net that bulges is only a picture.

@@ -152,6 +152,15 @@ export type BallSegment =
   | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }
   | { t0: number; t1: number; kind: "dead"; at: Vec3 };
 
+/** Where a batted ball strikes a foul pole: the round steel, or the screen on its fair side. */
+export interface FoulPoleTouch {
+  t: number;
+  at: Vec3;
+  /** Metres a second, straight into it. */
+  speed: number;
+  part: "steel" | "screen";
+}
+
 /** A ball in the net behind the plate, at a moment of the script. */
 export interface BigNetTouch {
   t: number;
@@ -362,6 +371,8 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   ball: BallSegment[];
   /** Where the ball flew into the net behind the plate, which gives way there. */
   inNet?: BigNetTouch | null;
+  /** Where the ball struck a foul pole. */
+  onPole?: FoulPoleTouch | null;
   /** Balls people warm up with, on the field and in the bullpens. Each is in the picture only while it has a segment. */
   spareBalls: BallSegment[][];
   cues: Cue[];

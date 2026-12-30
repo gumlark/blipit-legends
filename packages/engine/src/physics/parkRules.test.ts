@@ -50,6 +50,24 @@ describe("the rules in a park of solid things", () => {
     expect(seconds).toBeLessThan(6);
   });
 
+  it.each([1, -1])("calls a home run off either foul pole, wherever it goes from there", (side) => {
+    const off = (spray: number, speed = 43) => {
+      const { path, touched } = hit({ speed, angle: 22, spray: side * spray, spin: [180, 0, 0] });
+      const [, x, , z] = path.points.at(-1)!;
+      return { how: path.leaves?.how, touched: touched[0], fair: -z - Math.abs(x), path };
+    };
+    // Off the fair and the foul side of the steel, and off the screen beside it.
+    for (const spray of [43.29, 43.335, 43.2])
+      expect(off(spray)).toMatchObject({ how: "fence", touched: "pole" });
+    expect(off(43.29).fair).toBeGreaterThan(0);
+    expect(off(43.335).fair).toBeLessThan(0);
+    // It bounces on where everybody sees it.
+    const { path } = off(43.29);
+    expect(path.points.at(-1)![0] - path.leaves!.tick).toBeGreaterThan(TICKS);
+    // Low on the pole, in front of the wall, it is a ball off the wall.
+    expect(off(43.425, 42)).toMatchObject({ how: undefined, touched: "pole" });
+  });
+
   it("ends every ball in reasonable time, wherever it goes", () => {
     const long: string[] = [];
     for (let i = 0; i < 150; i++) {

@@ -1,7 +1,7 @@
 import type { BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { hypot, keep } from "../math";
 import type { BallMoment, BatPhysics, Vector } from "./batPhysics";
-import { alongLine, BEHIND, isFair, isSurelyIn, LEG, roomAt } from "./field";
+import { alongLine, BEHIND, isFair, isSurelyIn, LEG, roomAt, wallHeight } from "./field";
 import { RADIUS } from "./impact";
 import { velocityOf } from "./spinningPath";
 
@@ -12,6 +12,8 @@ const STEP = 5;
 const [STILL, RESTS] = [0.3, 0.3];
 /** Seconds that a ball is followed after its first touch out of play. */
 const AFTER = 2;
+/** And off a foul pole onto the field, where everybody sees it bounce. */
+const AFTER_POLE = 4;
 /** Out of play, a ball that gets there is somebody's, or never comes back. */
 const STAYS: ReadonlySet<string> = new Set(["seats", "roof", "board", "darkWall", "dugout"]);
 
@@ -67,7 +69,12 @@ export const movedPath = (
     const tick = seconds * ticks;
     const grounded = touch?.kind === "ground";
     const spot = spotOf(position);
-    if (!leaves && !fair) {
+    if (!leaves && touch?.kind === "pole") {
+      // A foul pole is fair. Above the wall it ends the play, wherever the ball goes from there.
+      fair = true;
+      const top = wallHeight([position.x, -Math.abs(position.x)], park);
+      if (position.y > top) leave(tick, bounced ? "bounce" : "fence");
+    } else if (!leaves && !fair) {
       const beyond = alongLine(position.x, position.z) >= LEG;
       if (touch && !grounded) judge(tick, spot);
       else if (beyond && lands !== null) judge(tick, passing(last, position));
@@ -86,12 +93,14 @@ export const movedPath = (
     if (lies && !down) leave(tick, fair || isFair(spot) ? "bounce" : "foul");
     [last, lastTick] = [position, tick];
     if (leaves && touch) goneAt ??= tick;
+    // Two bases or a home run already, and back where the fielders are: only a pole does that.
+    const back = leaves !== null && fair && roomAt(spot, park) > 0;
     const over =
       leaves !== null &&
-      (down ||
+      ((down && !back) ||
         lies ||
         (touch !== null && STAYS.has(touch.kind)) ||
-        (goneAt !== null && tick - goneAt > AFTER * ticks));
+        (goneAt !== null && tick - goneAt > (back ? AFTER_POLE : AFTER) * ticks));
     const whole = Math.abs(tick / STEP - Math.round(tick / STEP)) < 1e-9;
     if (touch || over || whole) {
       const height = grounded || down ? 0 : Math.max(0, position.y - RADIUS);

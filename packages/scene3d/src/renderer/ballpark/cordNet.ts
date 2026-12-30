@@ -35,7 +35,7 @@ const cordTexture = (): DataTexture => {
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 4;
+  texture.anisotropy = 16;
   texture.needsUpdate = true;
   return texture;
 };

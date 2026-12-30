@@ -74,6 +74,19 @@ describe("the rules for a ball that the physics moves", () => {
     expect(pathOf([[3, wide, 5, -20]]).leaves!.how).toBe("foul");
   });
 
+  it("calls a ball off a foul pole fair, and gone if it struck above the wall", () => {
+    const at = fenceDistance(45) * Math.SQRT1_2;
+    // On the foul side of the steel, and down in foul ground.
+    const off = (up: number, before: Told[] = []) =>
+      pathOf([...before, [3, at + 0.1, up, -at + 0.1, "pole"], [5, at - 3, 0, -at + 6, "ground"]])
+        .leaves;
+    expect(off(FENCE_HEIGHT + 0.1)).toEqual({ tick: 150, how: "fence" });
+    expect(off(FENCE_HEIGHT + 0.1, [[2, 50, 0, -60, "ground"]])).toEqual({ tick: 150, how: "bounce" }); // prettier-ignore
+    expect(off(1)).toBeNull();
+    // It was foul before it got there.
+    expect(off(9, [[2, 70, 0, -60, "ground"]])!.how).toBe("foul");
+  });
+
   it("lets a ball over the fence fly on until it touches something that keeps it", () => {
     const over: Told[] = [[3, 0, 9, -fence - 1]];
     const ends = (moments: Told[]) => pathOf([...over, ...moments]).points.at(-1)![0] / TICKS;
