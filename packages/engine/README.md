@@ -80,7 +80,7 @@ Revision 13 adds checked swings and foul tips. A batter who has started may see 
 
 Revision 14 lets Rapier move every batted ball: air, hops, rolling and walls. See [`@blipit/physics`](../physics/README.md).
 
-Revision 15 lets Rapier work out the blow of bat on ball. A struck bat now also tips along its own length, so mishits leave with up to a sixth more sidespin. Speeds and angles stay within 0.2 m/s and half a degree of the formula it replaces, which is still there for ports without `strike`.
+Revision 15 lets Rapier work out the blow of bat on ball. A struck bat now also tips along its own length, so mishits leave with up to a sixth more sidespin. Off the side of the wood, nine in ten balls leave within 0.2 m/s and half a degree up or down of the formula it replaces; off the round tip the two differ more. The formula is still there for ports without `strike`.
 
 ### Saving
 
