@@ -94,7 +94,7 @@ const bent = (legs: readonly Flight[], t: number, off: Vec3): Flight[] => {
         from: raised(add(part.from, at(part.t0))),
         to: raised(add(part.to, at(t1))),
         accel,
-        ...(i > 0 && leg.continuation !== undefined && { continuation: true }),
+        ...(i > 0 && { continuation: true }),
       };
     });
   });
@@ -125,6 +125,8 @@ export const offTheGlove = (
       for (let i = next; ball[i]?.kind === "flight"; i += step) {
         const leg = ball[i] as Flight;
         const near = found[found.length - 1];
+        // Another glove that it jumped out of has its own way through.
+        if (drops.some((other) => leg.t0 >= other.t && leg.t1 <= other.until)) break;
         if (near && Math.abs(step > 0 ? leg.t0 - near.t1 : near.t0 - leg.t1) > 1e-6) break;
         found.push(leg);
         if (Math.abs((step > 0 ? leg.t1 : leg.t0) - (step > 0 ? until : t)) >= BENDS) break;
@@ -140,7 +142,7 @@ export const offTheGlove = (
     ball.splice(
       first - before.length,
       before.length + inside.length + after.length,
-      ...bent(before, t, off).reverse(),
+      ...bent(before, t, off).sort((a, b) => a.t0 - b.t0),
       ...inside,
       ...bent(after, until, off),
     );

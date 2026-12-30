@@ -19,8 +19,10 @@ const CLOSE = 0.03;
 const ASIDE = 0.06;
 /** Cosine of 30 degrees between where the two gloves are open to. */
 const TURNED = 0.86;
-/** Metres a second by which a ball changes its way in the air as it leaves the glove. */
+/** Metres a second by which a ball may change its way in the air as it leaves the glove. */
 const TURNS = 1.5;
+/** Seconds between two looks at the ball. */
+const STEP = 0.004;
 
 interface Seen {
   event: PlayEvent;
@@ -64,17 +66,17 @@ it("a ball that jumps out of a glove goes through the drawn one as the engine ha
     );
     expect(first, `${event.seq}`).toBeGreaterThan(0);
     const t = script.ball[first].t0;
+    const name = (when: number) => `${event.seq}, ${(when - t).toFixed(3)} s`;
     glove.forEach((moment, i) => {
       const when = t + after[i];
-      const name = `${event.seq}, ${after[i]} s`;
       // The glove is where the engine has it, open the same way, and so is the ball.
       const pocket = handPoint(track, when, "glove");
-      expect(length(sub(pocket, pocketAt(moment))), name).toBeLessThan(CLOSE);
+      expect(length(sub(pocket, pocketAt(moment))), name(when)).toBeLessThan(CLOSE);
       const palm = rotate(handTurn(track, when, "glove"), [0, 1, 0]);
-      expect(dot(palm, moment.opens), name).toBeGreaterThan(TURNED);
+      expect(dot(palm, moment.opens), name(when)).toBeGreaterThan(TURNED);
       const [x, y, z] = moment.ball;
       const recorded: Vec3 = [x, Math.max(BALL_RADIUS, y), z];
-      expect(length(sub(sampleBall(script, when)!, recorded)), name).toBeLessThan(ASIDE);
+      expect(length(sub(sampleBall(script, when)!, recorded)), name(when)).toBeLessThan(ASIDE);
     });
     // It leaves as fast and in the direction that the engine has, with nothing there to turn it.
     const until = t + after[after.length - 1];
@@ -86,7 +88,13 @@ it("a ball that jumps out of a glove goes through the drawn one as the engine ha
         length(sub(speed(until, until + 0.01), speed(until - 0.01, until))),
         `${event.seq}`,
       ).toBeLessThan(TURNS);
-    // And from there on without a jump.
+    // One flight after the other, before the glove too, and nowhere a jump.
+    const air = script.ball.filter(({ t1, t0 }) => t1 > t - 0.7 && t0 < until + 0.7);
+    air.slice(1).forEach((leg, i) => expect(leg.t0, name(leg.t0)).toBeCloseTo(air[i].t1, 6));
+    const from = Math.max(air[0].t0, t - 0.6);
+    const fastest = length(speed(t - 0.02, t - 0.01)) * 1.5;
+    for (let when = from; when < t - STEP; when += STEP)
+      expect(length(speed(when, when + STEP)), name(when)).toBeLessThan(fastest);
     script.ball.slice(first).forEach((leg, i, legs) => {
       const next = legs[i + 1];
       if (leg.kind === "flight" && next?.kind === "flight" && next.t0 === leg.t1)
