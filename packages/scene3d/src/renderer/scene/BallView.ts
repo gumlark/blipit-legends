@@ -5,9 +5,11 @@ import type { Vec3 } from "../../field/geometry";
 import { BALL_RADIUS } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import { type Surface, surfaceAt } from "../../field/playingSurface";
+import type { BallHold } from "../../timeline/ballHold";
 import { soilOf } from "../../timeline/ballSoil";
 import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
+import { shadeHand } from "../ballShade";
 import { movesByItself } from "../finish/moving";
 import type { Smear, Surroundings } from "./baseball";
 import { baseballMaterial, baseballShape } from "./baseball";
@@ -80,6 +82,14 @@ const FROM_BELOW: Record<Surface, Vec3> = {
   dirt: [1.12, 0.92, 0.74],
   chalk: [1, 0.94, 0.86],
 };
+/**
+ * How much of the ball each hand is round, and how far the rim stands up past the middle of the
+ * ball, in its radii, with the hand open and shut. Fingers let far more light through than a glove.
+ */
+const HOLDS = {
+  glove: { round: 1, open: 0.5, shut: 2 },
+  throwing: { round: 0.5, open: -0.4, shut: 0.2 },
+} as const;
 /** Seconds a television camera's shutter is open for one picture of play at full speed. */
 const SHUTTER = 1 / 2000;
 
@@ -96,6 +106,8 @@ interface BallMoment {
   time: number;
   /** How it is turned. Asked only while somebody could see it: a hand takes time to work out. */
   turned?: () => BallTurn;
+  /** What is round it while somebody holds it. */
+  hold?: BallHold | null;
   /** Seconds of play in each second of the viewer's. */
   rate?: number;
 }
@@ -131,10 +143,11 @@ export class BallView {
 
   update(
     at: Vec3 | null,
-    { ball, time, turned, rate = 1 }: BallMoment,
+    { ball, time, turned, hold = null, rate = 1 }: BallMoment,
     camera: PerspectiveCamera,
   ): void {
     this.mesh.visible = at !== null;
+    shadeHand(this, hold && at, hold?.share);
     if (!at) return;
     const [x, y, z] = at;
     this.mesh.position.set(x, y, z);
@@ -161,11 +174,18 @@ export class BallView {
     const aloft = Math.min(1, up / (this.followed ? ALOFT.followed : ALOFT.usual));
     const speck = Math.min(1, Math.max(0, wanted - 1));
     const inAir = this.followed ? GLOW.followed : GLOW.near + (GLOW.far - GLOW.near) * far;
-    material.emissiveIntensity = GLOW.far * speck * (1 - aloft) + inAir * aloft;
+    // In a hand, as on the ground, it is no brighter than what is round it.
+    const shining = aloft * (1 - (hold?.share ?? 0));
+    material.emissiveIntensity = GLOW.far * speck * (1 - shining) + inAir * shining;
     const around = material.userData.around as Surroundings;
     around.ground.value = Math.max(0, 1 - up / NEAR_GROUND);
     around.below.value.set(...FROM_BELOW[surfaceAt([x, z])]);
     around.soil.value = soilOf(ball, time);
+    if (hold) {
+      const { round, open, shut } = HOLDS[hold.hand];
+      around.opens.value.set(...hold.opens, round * hold.share);
+      around.rim.value.set(open + (shut - open) * hold.shut, hold.shut);
+    } else around.opens.value.w = 0;
     // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
     // hand that far away nobody sees how it is turned.
     const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;
@@ -176,6 +196,7 @@ export class BallView {
   }
 
   dispose(): void {
+    shadeHand(this, null);
     this.scene.remove(this.mesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

@@ -41,6 +41,7 @@ import type {
 } from "@blipit/scene3d/renderer/types";
 import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
+import { sampleBallHold } from "@blipit/scene3d/timeline/ballHold";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { gameBallShows, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
@@ -704,7 +705,8 @@ export class BroadcastScene {
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
       const turned = () => sampleBallTurn(script, ball, time);
-      view.update(at, { ball, time, turned, rate }, camera);
+      const hold = at && sampleBallHold(script, ball, time);
+      view.update(at, { ball, time, turned, hold, rate }, camera);
     };
     show(this.ball, shows ? sampleBall(script, time) : null, script.ball);
     this.spares.forEach((view, n) =>

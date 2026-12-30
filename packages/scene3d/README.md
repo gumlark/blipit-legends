@@ -124,7 +124,7 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 ## How a ball is held
 
-A ball on its own draws its own shadow (`scene/contactShadows.ts`), because one dot of the shadow map is often larger than a ball. In a hand or a glove it goes into the map, so that it shades what holds it. `timeline/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines on the ground up close.
+A ball on its own draws its own shadow (`scene/contactShadows.ts`), because one dot of the shadow map is often larger than a ball. In a hand or a glove it goes into the map, and what the map is too coarse for is worked out exactly: `timeline/ballHold.ts` says which way the glove is open and how far it is shut, `scene/baseball.ts` lets light reach the ball only from there, and `renderer/ballShade.ts` darkens the leather, cloth and skin round the ball. That module keeps one held ball for the whole page. `timeline/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines on the ground up close.
 
 `PitchGrip` (`timeline/types.ts`) names the seven ways to hold a pitch. A `held` stretch of the ball's way carries one; without it the hand uses a fastball's. `renderer/characters/rig.json` has the fingers for each, made by `GRIPS` in `scripts/characters/grip.py`, and `SEAMS` in `timeline/ballTurn.ts` says how the seams lie under them. Both were matched by eye to photos in [Pitching grips](https://commons.wikimedia.org/wiki/Category:Pitching_grips) on Wikimedia Commons, which are only a reference and don't ship.
 

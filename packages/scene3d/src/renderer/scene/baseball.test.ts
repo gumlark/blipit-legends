@@ -11,6 +11,7 @@ import { BALL_RADIUS } from "../../field/geometry";
 import { seamPoint, STITCHES } from "../../field/seam";
 import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
+import { heldBall } from "../ballShade";
 import { BallView } from "./BallView";
 import { baseballMaterial, baseballShape } from "./baseball";
 
@@ -150,9 +151,34 @@ describe("the ball that is drawn", () => {
       "*= diffuseColor.rgb;",
       "soil *",
       "*= fromBelow",
+      "opens.w > 0.0",
+      "#define RE_Direct RE_Direct_Cupped",
     ])
       expect(shader.fragmentShader).toContain(part);
     expect(shader.uniforms.smear).toBe(material.userData.smear);
+  });
+
+  it("lies in the shade of the glove that holds it, and no longer once it is thrown", () => {
+    const scene = new Scene();
+    const view = new BallView(scene);
+    const { material } = scene.children[0] as Mesh<never, ReturnType<typeof baseballMaterial>>;
+    const { opens, rim } = material.userData.around;
+    const camera = new PerspectiveCamera(30, 1);
+    camera.position.set(0, 1, 2);
+    const ball = [{ t0: 0, t1: 9, kind: "held", by: "C", hand: "glove" }] as const;
+    const hold = { hand: "glove", opens: [0, 0, 1], shut: 0, share: 1 } as const;
+    view.update([0, 1, 0], { ball, time: 1, hold }, camera);
+    expect(opens.value.toArray()).toEqual([0, 0, 1, 1]);
+    expect(heldBall.heldBall.value.toArray()).toEqual([0, 1, 0, BALL_RADIUS]);
+    expect(material.emissiveIntensity).toBeLessThan(0.01);
+    const lowRim = rim.value.x;
+    view.update([0, 1, 0], { ball, time: 1, hold: { ...hold, shut: 1 } }, camera);
+    expect(rim.value.x).toBeGreaterThan(lowRim + 1);
+    view.update([0, 1, 0], { ball, time: 1, hold: { ...hold, hand: "throwing" } }, camera);
+    expect(opens.value.w).toBeLessThan(0.7);
+    view.update([0, 1, 0], { ball: DEAD, time: 1 }, camera);
+    expect(opens.value.w).toBe(0);
+    expect(heldBall.heldBall.value.w).toBe(0);
   });
 
   it("turns, blurs with its spin, and glows only from afar", () => {
