@@ -1,0 +1,126 @@
+* {
+  box-sizing: border-box;
+}
+html {
+  color-scheme: dark;
+  background: #061917;
+  color: #fcebc8;
+  font:
+    100%/1.55 "Inter Variable",
+    system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 42rem;
+  margin: auto;
+  padding: max(env(safe-area-inset-top), 1.5rem) max(env(safe-area-inset-right), 1rem)
+    max(env(safe-area-inset-bottom), 2rem) max(env(safe-area-inset-left), 1rem);
+  overflow-wrap: anywhere;
+}
+section {
+  background: #08221f;
+  border: 1px solid #285b55;
+  border-radius: 1rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  margin-block: 1rem;
+}
+h1,
+h2 {
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  line-height: 1.08;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(2rem, 7vw, 3rem);
+}
+h2 {
+  font-size: 1.6rem;
+}
+p {
+  color: #ecf4ee;
+}
+.sport {
+  margin: 0.25rem 0 1rem;
+  color: #ffd477;
+  font-weight: 800;
+}
+[role="status"]:empty {
+  display: none;
+}
+[role="status"] {
+  border-left: 4px solid #ffd477;
+  padding-left: 0.8rem;
+}
+a,
+button {
+  color: #ffd477;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+button,
+.primary {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid #36776b;
+  background: #0c3430;
+  border-radius: 0.65rem;
+  margin: 0.65rem 0;
+  padding: 0.65rem;
+  color: inherit;
+  cursor: pointer;
+}
+.primary {
+  background: #ffd477;
+  color: #061917;
+  text-align: center;
+}
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+button:disabled {
+  opacity: 0.65;
+}
+button:enabled:not([aria-disabled="true"]):hover,
+a:hover {
+  filter: brightness(1.15);
+}
+
+dialog {
+  background: #08221f;
+  color: inherit;
+  border: 1px solid #36776b;
+  border-radius: 1rem;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+dialog::backdrop {
+  background: rgba(0, 10, 10, 0.78);
+}
+
+.consent {
+  display: flex;
+  gap: 0.75rem;
+  min-height: 44px;
+  align-items: center;
+  cursor: pointer;
+  margin-block: 0.75rem;
+}
+.consent input {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  accent-color: #ffd477;
+}
