@@ -33,5 +33,5 @@ def sizes(path):
 if __name__ == "__main__":
     for level in ("near", "mid", "far"):
         for name, triangles, payload in sizes(EQUIPMENT / f"equipment-{level}.glb"):
-            if "mitt" in name or name == "glove":
+            if name in ("mitt", "first", "glove"):
                 print(level, name, triangles, "triangles,", payload, "bytes")

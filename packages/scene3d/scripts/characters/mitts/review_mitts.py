@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from budget import EQUIPMENT
 from patterns import BALL, RADIUS, STYLES
-from poses import HERE, LOOSE, pose, unpack
+from poses import HERE, pose, recorded, unpack
 from readback import local, read
 
 
@@ -147,7 +147,9 @@ def sheet(i, original, points, N=380, spp=32):
     txt(W - 306, 43, "LEFT HAND     /     NEAR", 21, "#f4ca8f", True)
     for j, label in enumerate(labels):
         txt(11, top + N * (j + 0.5), label, 18, bold=True)
-    for col, (label, grip) in enumerate(zip(["#772 open", "Open", "Half closed", "Shut"], [0, 0, LOOSE, 1])):
+    for col, (label, grip) in enumerate(
+        zip(["#772 open", "Open", "Half closed", "Shut"], [0, 0, recorded()["grips"][1], 1])
+    ):
         x0 = pad + col * N
         txt(x0 + N * 0.5, 116, label, 24, bold=True, center=True)
         scene = drawpart(i, grip, EQUIPMENT if col else original, points if col else None)

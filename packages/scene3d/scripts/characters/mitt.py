@@ -14,6 +14,7 @@ from part import Part
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "mitts"))
+from distance_mesh import distance_faces
 from finish import paint
 from patterns import STYLES
 from poses import broken_in, mounts
@@ -23,7 +24,7 @@ from shell import Shell
 class Panels:
     """Authored flat patterns keep each seam on the same line after folding."""
 
-    def __init__(self, pattern, mesh):
+    def __init__(self, pattern, mesh, shell):
         self.pattern = pattern
         # Split by surface only at the UV seams. Three small swatches along
         # the bottom of the sheet cover rawhide, binding and the dark lining.
@@ -39,8 +40,17 @@ class Panels:
             [1, 2, 3, 4, 5],
             0,
         )
-        keys, faces = np.unique(mesh.faces * 6 + chart[:, None], return_inverse=True)
-        self.faces = faces.reshape(-1, 3)
+        # A chart seam duplicates the UV, never the shape or its joint weights.
+        # Trimesh compacted the unused draft points in original-index order.
+        used = np.unique(shell.faces)
+        charts = [mesh.faces * 6 + chart[:, None]]
+        for far in (False, True):
+            f, tile = distance_faces(shell, far)
+            compact = np.searchsorted(used, f)
+            assert np.array_equal(used[compact], f)
+            charts.append(compact * 6 + tile[:, None])
+        keys = np.unique(np.concatenate(charts))
+        self.faces, self.middle, self.far = [np.searchsorted(keys, rows) for rows in charts]
         self.ids, tile = np.divmod(keys, 6)
         uv = mesh.vertex_attributes["uv"][self.ids]
         uv[:, 0] += tile
@@ -78,10 +88,11 @@ class Panels:
 
 
 def mitt(pattern, hand, names, shapes):
-    surface = Shell(pattern).mesh()
+    shell = Shell(pattern)
+    surface = shell.mesh()
     shares = mounts(pattern, surface.vertices)
     surface.vertices = broken_in(pattern, surface.vertices, shares)
-    panels = Panels(pattern, surface)
+    panels = Panels(pattern, surface, shell)
     ids = panels.ids
     return Part(
         pattern.role,

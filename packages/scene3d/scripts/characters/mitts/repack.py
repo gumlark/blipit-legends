@@ -4,8 +4,6 @@ Preserve all other meshes and their UVs, including the simulated clothes.
 Only the two released swatch areas in the shared kit sheets are reused.
 """
 
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -83,9 +81,3 @@ def rebuild(original, out):
         Image.fromarray(np.rint(255 * pixels[::-1]).astype("uint8")).save(
             out / (label + ".webp"), quality=quality, method=6
         )
-
-
-if __name__ == "__main__":
-    from budget import EQUIPMENT
-
-    rebuild(Path(sys.argv[1]), EQUIPMENT)

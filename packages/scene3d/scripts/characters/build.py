@@ -49,6 +49,11 @@ def normal_image(n):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--mitts-only":
+        from mitts.repack import rebuild
+
+        rebuild(Path(sys.argv[2]), OUT)
+        sys.exit(0)
     athlete, work = Athlete(sys.argv[1]), Path(sys.argv[2])
     parts = pickle.loads((work / "parts.pickle").read_bytes())
     OUT.mkdir(parents=True, exist_ok=True)

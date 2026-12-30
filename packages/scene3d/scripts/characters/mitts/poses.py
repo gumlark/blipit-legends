@@ -2,7 +2,9 @@
 
 import json
 import sys
+from functools import cache
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
@@ -10,7 +12,6 @@ from scipy.spatial.transform import Rotation, Slerp
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[2] / "src"
 sys.path.insert(0, str(HERE.parent))
-from types import SimpleNamespace
 
 import leather
 
@@ -23,14 +24,18 @@ AXES = np.array([np.cross(direction, palm), direction, palm])
 WRIST = np.array(rest["bones"]["hand_l"]["position"])
 SLOTS = [BONES.index(name + "_l") for name in ["hand", *leather.JOINTS]]
 AT = leather.joints(SimpleNamespace(origin=WRIST, axes=AXES))
-POSES = json.loads(leather.OUT.read_text())
-LOOSE = POSES["grips"][1]
+
+
+@cache
+def recorded():
+    # The initial character build can run before a joint track exists.
+    return json.loads(leather.OUT.read_text())
 
 
 def turns(kind, grip):
     # Quaternion interpolation in the actor's frame, then back to the left hand.
-    qs = POSES["turns"][kind]
-    rot = [Slerp(POSES["grips"], Rotation.from_quat(qs[k]))(grip).as_rotvec() for k in leather.JOINTS]
+    qs = recorded()["turns"][kind]
+    rot = [Slerp(recorded()["grips"], Rotation.from_quat(qs[k]))(grip).as_rotvec() for k in leather.JOINTS]
     return np.degrees(np.asarray(rot) @ AXES.T).reshape(5, 3, 3)
 
 
@@ -46,14 +51,10 @@ def unpack(a):
     return subset
 
 
-def kind(p):
-    return p.role
-
-
 def mounts(p, v):
     # Each strip of the hide blends the adjoining two finger rays. Along a
     # ray, hand, knuckle, middle and tip take turns. At most four influences.
-    x, y, z = v.T * 1000
+    x, y, _ = v.T * 1000
     row = x + 0.21 * y
     width = [-74, -1, 36, 76, 119]
     ray = np.interp(row, width, range(5))

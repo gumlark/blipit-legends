@@ -106,6 +106,10 @@ def kept(part, afar):
 
 
 def simplify(part, target, weights, names):
+    # Mitts have paired walls. Collapsing them independently tears the web
+    # and lets triangles cross the ball, so the pattern provides each cut.
+    if hasattr(part.scan, "middle") and target < NEAR[part.name]:
+        return part.scan.far if target < NEAR[part.name] * 0.2 else part.scan.middle
     f = part.f
     if target < NEAR.get(part.name, 0):  # studs are lost at a distance and only waste triangles
         f = f[~np.logical_or.reduce([m for label, m in part.patches if "studs" in label] or [np.zeros(len(f), bool)])]

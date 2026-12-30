@@ -61,6 +61,12 @@ class Shell:
     def disk(self, side):
         outside = side in ("palm", "back")
         levels = {"palm": range(12), "back": range(3, 12), "lining": range(12), "strap": range(3, 12)}[side]
+        # A short lined sleeve joins the wrist port to the opening under
+        # the strap. The rest of the padding can be solid.
+        if not outside:
+            levels = range(3, 12)
+        if self.p.catcher:
+            levels = [j for j in levels if j != 10 and (j not in (4, 5) or side != "back")]
         grid = self.panels[side] = {}
         hub = self.vertex((*BALL[:2], {"palm": 4.5, "back": -31, "lining": 1.7, "strap": -26}[side]))
         for j in levels:
@@ -68,6 +74,8 @@ class Shell:
             grid[j] = [self.point(side, i, j) for i in range(0, N, stride)]
         # Low curvature near the palm center needs fewer samples.
         for j, h in zip([None, *levels], levels):
+            if not outside:
+                break
             if h > 0 and len(grid[h]) == N and j is not None and len(grid[j]) == N:
                 break
             outer = grid[h]
@@ -84,7 +92,7 @@ class Shell:
             for j, h in pairwise(levels):
                 if len(grid[j]) < N:
                     continue
-                if not outside and j >= self.limit(i):
+                if not outside and not 25 <= i < 35:
                     continue
                 if outside and any(a <= i < b and c <= j < d for a, b, c, d in self.holes):
                     continue
@@ -92,15 +100,6 @@ class Shell:
                     continue
                 face = [grid[j][i], grid[j][k], grid[h][k], grid[h][i]]
                 self.patch(face, side)
-
-    def limit(self, i):
-        if 25 <= i < 35:
-            return 11
-        if 35 <= i < 40:
-            return 6
-        if 0 <= i < (6 if self.p.catcher else 7):
-            return 3
-        return 5
 
     def piping(self, palm, back):
         # Turn the hide through a half round at the outside. The two ends
@@ -170,23 +169,20 @@ class Shell:
         self.piping(palm[11], back[11])
         for i in range(N):
             k = (i + 1) % N
-            j = self.limit(i)
-            if j == 11:
+            if 25 <= i < 35:
                 for a, b in ((palm, lining), (back, strap)):
-                    self.patch([a[j][i], a[j][k], b[j][k], b[j][i]], "binding")
-            else:
-                self.patch([lining[j][i], lining[j][k], strap[j][k], strap[j][i]], "lining")
-
-            low, high = sorted([self.limit((i - 1) % N), j])
-            for j in range(low, high):
-                self.patch([lining[j][i], lining[j + 1][i], strap[j + 1][i], strap[j][i]], "lining")
-            if high == 11 and low < high:
-                self.patch([palm[11][i], back[11][i], strap[11][i], lining[11][i]], "binding")
+                    self.patch([a[11][i], a[11][k], b[11][k], b[11][i]], "binding")
+                self.patch([lining[3][i], lining[3][k], strap[3][k], strap[3][i]], "lining")
+        for i in (25, 35):
+            self.bridge([row[i] for row in lining.values()], [row[i] for row in strap.values()], "lining")
+            self.patch([palm[11][i], back[11][i], strap[11][i], lining[11][i]], "binding")
 
         def rim(first, last, low, high, skin, inner):
             for i in (first, last):
                 a = [row[i] for j, row in skin.items() if low <= j <= high]
                 b = [row[i] for j, row in inner.items() if low <= j <= high]
+                if len(a) < len(b):
+                    a, b = b, a
                 if len(b) == 2 and len(a) > 2:
                     self.patch([a[0], a[1], b[1], b[0]], "binding")
                     for u, v in pairwise(a[1:]):
@@ -201,6 +197,7 @@ class Shell:
                     self.bridge(skin[j][first : last + 1], inner[j][first : last + 1], "binding")
 
         rim(27, 33, 3, 6, back, strap)
+        self.web_start = len(self.faces)
         for gap in self.holes:
             rim(*gap, palm, back)
             self.weave(*gap, palm, back)

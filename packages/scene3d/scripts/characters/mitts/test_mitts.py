@@ -12,7 +12,7 @@ import trimesh
 from budget import EQUIPMENT, sizes
 from contacts import clearance, intersections
 from patterns import BALL, RADIUS, STYLES
-from poses import LOOSE, SLOTS, broken_in, mounts, pose, unpack
+from poses import SLOTS, broken_in, mounts, pose, unpack
 from readback import local, read
 from shell import Shell
 
@@ -58,7 +58,7 @@ class PackedLeather(unittest.TestCase):
                 rest, idx, weld = np.unique(a["POSITION"], axis=0, return_index=True, return_inverse=True)
                 w = unpack(a)
                 np.testing.assert_array_equal(w, w[idx][weld])
-                for grip in [0, 0.225, LOOSE, 0.725, 0.95, 1]:
+                for grip in np.linspace(0, 1, 21):
                     with self.subTest(part=name, level=level, grip=grip):
                         v = pose(local(rest), w[idx], name, grip)
                         m = trimesh.Trimesh(v, weld[f], process=False)
