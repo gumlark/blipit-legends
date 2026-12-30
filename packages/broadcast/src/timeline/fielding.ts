@@ -121,7 +121,8 @@ const BENDS_LATE = 0.25;
 
 /**
  * Radians between where somebody runs and where he faces as he goes down for a backhand on the run:
- * his hips are across his way by then. Who runs back for the ball faces less toward home for it.
+ * his hips are across his way by then. Who runs back for the ball faces less toward home for it, unless he runs so
+ * far away from home that he turns over the last strides instead.
  */
 const ACROSS = 1.65;
 
@@ -161,9 +162,12 @@ export const pursue = (
   // A catcher comes out after a ball in front of the plate with the field ahead of them.
   const layout = motion === "field_layout";
   const onward = traveling || layout || (who === "C" && LOW.has(motion));
-  const ahead = yawToward(from, ground);
-  const home = onward ? ahead : yawToward(ground, HOME);
-  const over = turnBy(0, ahead - home, 1);
+  const home = onward ? yawToward(from, ground) : yawToward(ground, HOME);
+  const over = turnBy(
+    0,
+    yawToward(from, actor.spotFor(motion, "catch", at, home, target)) - home,
+    1,
+  );
   const back =
     motion === "field_backhand" &&
     Math.abs(over) > ACROSS &&

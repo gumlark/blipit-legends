@@ -19,8 +19,12 @@ const LOOKS = [0.15, 0.05, 0.02];
 const SQUARE = 0.14;
 /** Radians off that are worth one radian of turning less. */
 const TURNING = 0.15;
-/** Radians that a wrist bends without looking forced. Past that the elbow and the forearm turn the glove. */
+/** Radians that a wrist bends without looking forced. Farther only if `openingTo` bends it so. */
 const BENDS = 0.8;
+/** As far as a wrist goes. */
+const BENDS_FAR = 1.13;
+/** Radians by which it may bend more than `openingTo` has it, to turn on with the ball. */
+const BENDS_ON = 0.3;
 /** Radians farther off that a glove may be to turn on from where it is, and not the other way round. */
 const NEAR_ENOUGH = 0.2;
 
@@ -47,11 +51,12 @@ const turnsOn = (
   { from, best, throws }: { from: Opening; best: Opening; throws: "L" | "R" },
 ): Opening => {
   const to = normalize(way);
+  const most = clamp(gloveBend(openBy(pose, best, 1, throws), throws) + BENDS_ON, BENDS, BENDS_FAR);
   /** How far off a glove is that is turned like that, and how much too far the wrist is bent for it. */
   const offBy = (by: Opening): number => {
     const next = openBy(pose, by, 1, throws);
     const off = Math.acos(clamp(dot(throws === "R" ? next.palmL : next.palmR, to), -1, 1));
-    return off + Math.max(0, gloveBend(next, throws) - BENDS);
+    return off + Math.max(0, gloveBend(next, throws) - most);
   };
   const costOf = (by: Opening): number =>
     Math.max(0, offBy(by) - SQUARE) +
