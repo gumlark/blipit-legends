@@ -171,9 +171,6 @@ export const Segments = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
   margin: ${({ theme }) => theme.spacing.sm} 0;
-  padding: 2px;
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.pill};
 `;
 
 const choice = css`
@@ -183,24 +180,6 @@ const choice = css`
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
   ${focusRing}
-`;
-
-export const Segment = styled.button`
-  ${choice}
-  flex: 1 1 auto;
-  padding: 0 ${({ theme }) => theme.spacing.s6};
-  background: transparent;
-  border: 0;
-  border-radius: ${({ theme }) => theme.radii.pill};
-  font-weight: 700;
-
-  &:hover {
-    background: ${({ theme }) => theme.colors.helpButtonBgHover};
-  }
-  &[aria-pressed="true"] {
-    background: ${({ theme }) => theme.colors.accentPrimary};
-    color: ${({ theme }) => theme.colors.btnPrimaryText};
-  }
 `;
 
 export const Choices = styled.div<{ $isList: boolean }>`
@@ -240,4 +219,12 @@ export const ChoiceButton = styled.button`
     color: ${({ theme }) => theme.colors.accentBright};
     font-weight: 700;
   }
+`;
+
+/** One of two or three that stand side by side. */
+export const Segment = styled(ChoiceButton)`
+  flex: 1 1 auto;
+  padding: 0 ${({ theme }) => theme.spacing.s6};
+  font-weight: 700;
+  text-align: center;
 `;
