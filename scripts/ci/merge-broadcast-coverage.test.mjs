@@ -89,7 +89,7 @@ test("requires every expected broadcast shard report and rejects extras", () => 
 });
 
 test("requires every Playwright shard report and rejects missing or extra blobs", () => {
-  assert.equal(expectedPlaywrightReports.length, 7);
+  assert.equal(expectedPlaywrightReports.length, 9);
   assertReportSet(expectedPlaywrightReports, expectedPlaywrightReports, "Playwright blob reports");
   assert.throws(
     () =>

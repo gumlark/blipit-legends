@@ -174,7 +174,7 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 `.github/workflows/playwright-e2e.yml` — pure test runner; does **not** regenerate or commit snapshots:
 
 1. `yarn build` — produces `dist/` for `vite preview`
-2. `node scripts/browser-tests.mjs 1/3 …` — runs a part of all projects except `broadcast` headlessly (browser binaries pre-installed in the container). It deals the tests out one by one, because Playwright's own `--shard` puts all the slow ones together
+2. `node scripts/browser-tests.mjs 1/3 …` — runs a part (Chromium has three, WebKit five) of all projects except `broadcast` headlessly (browser binaries pre-installed in the container). It deals the tests out one by one, because Playwright's own `--shard` puts all the slow ones together
 3. Uploads a blob report for the shard and raw `test-results/` when the shard fails; the merge job builds the HTML `playwright-report-merged` artifact
 
 A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose screens are nearly the same size as those of `pixel-7` and `iphone-15`. They run on `master` after the merge, in the pull request of a release (a `release/` branch), and when the workflow is started by hand, so look at that run on `master` too.
@@ -185,9 +185,15 @@ A video is recorded only when a failed test runs again: recording them all took 
 
 The broadcast package runs its counted tests and twelve parts of its long tests in parallel (`scripts/broadcast-tests.mjs`). Each part collects coverage; a separate job merges those reports and checks the package's usual thresholds, without installing the workspace. The required `build` waits for that check as well as every test part. `scripts/long-unit-tests.json` lists both app and broadcast files with their seconds. Add a new test file there once it takes more than about 20 seconds with coverage, and correct the numbers when one of the parts takes much longer than the others. Take those seconds from a GitHub-hosted run with coverage on: the same files finish sooner on a laptop, and the parts then pile onto one machine again. Forgetting it does no harm: a file that isn't listed runs in `counted`.
 
+#### What sets the length of a round
+
+On 2026-12-30 a round on `master` ([CI](https://github.com/gumlark/blipit-legends/actions/runs/52676267799), [browser tests](https://github.com/gumlark/blipit-legends/actions/runs/52676267745)) took 43 minutes. Waiting for machines was about 4 of them, and setup less than one per job. Two jobs were far behind the others: broadcast's `counted` part ran for 36 minutes, because 18 files of 20 seconds or more had never been added to `scripts/long-unit-tests.json`, and one of three WebKit parts ran for 33. The list now has those files, with the average seconds of that run and [run 52675891927](https://github.com/gumlark/blipit-legends/actions/runs/52675891927), and WebKit runs in five parts. The same test durations then give about 5 minutes of tests for `counted` and at most 16 for a long part. When a round gets long again, look at `counted` first.
+
+The rules for `master` name `E2E (webkit-shard-1)` to `3`. A small job answers to those names and fails unless every browser part has passed. When the rules ask for other names, that job can go.
+
 #### Ready-PR throughput and queue time
 
-The 89 existing broadcast weights now use `Math.round((first + second) / 2)` seconds from GitHub runs `52254294685` and `52287332091`; no file was added or removed, and app weights are unchanged. The samples contain 205 and 206 individual file durations. Run `52248559732` (203 durations) is held out from estimation; all 89 listed files appear in all three samples. `scripts/ci/fixtures/broadcast-timings.json` records those files as tuples of previous estimate, first sample, second sample, and held-out sample.
+On PR #627, the 89 broadcast weights of that time were set to `Math.round((first + second) / 2)` seconds from GitHub runs `52254294685` and `52287332091`; no file was added or removed, and app weights are unchanged. The samples contain 205 and 206 individual file durations. Run `52248559732` (203 durations) is held out from estimation; all 89 listed files appear in all three samples. `scripts/ci/fixtures/broadcast-timings.json` records those files as tuples of previous estimate, first sample, second sample, and held-out sample.
 
 The fixture is historical evidence, not a permanent specification of the live timing list. Projection tests derive historical proposed weights solely from its two training samples. Separately, current CLI selection tests compare the shards and counted exclusions to the current listed files. Future retuning and adding long files remain supported without rewriting historical measurements.
 
@@ -201,7 +207,7 @@ Applying the unchanged longest-first split to these observed file durations proj
 
 These are retrospective sums of test-file durations, **not measured job times or guaranteed speedups**. Rounded averages and deterministic filename tie-breaking matter: unrounded weights can produce a different allocation. The counted files still run unchanged; their summed durations in these samples are about 224s, 239s, and 232s. Total test work and coverage stay unchanged, with no added runner jobs or build-artifact dependency. Builds measured only 6–9 seconds per E2E job, too little to justify a new dependency/download path.
 
-Broadcast runs up to 13 parts in parallel and Playwright runs up to seven shards. A newer push to a PR replaces its stale run. Separate PRs and master can use available runners independently. GitHub's shared runner capacity can still queue jobs.
+Broadcast runs up to 13 parts in parallel and Playwright runs up to nine parts: three of Chromium, five of WebKit and one of the leagues. A newer push to a PR replaces its stale run. Separate PRs and master can use available runners independently. GitHub's shared runner capacity can still queue jobs.
 
 On [#627](https://github.com/gumlark/blipit-legends/actions/runs/52365259443), WebKit shard 3 waited about 72 minutes and ran for 21 minutes. On [the merge](https://github.com/gumlark/blipit-legends/actions/runs/52382458785), that shard started within a minute and ran for 44. The earlier repository-wide lock made every run wait for the same numbered shard to finish elsewhere. Removing that lock addresses queue time. Track test retries and job duration separately, especially on master where the extra device profiles run.
 
