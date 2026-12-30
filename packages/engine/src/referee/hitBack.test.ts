@@ -53,6 +53,24 @@ describe("a ball hit back at the pitcher", () => {
     expect(facts.filter(({ type }) => type === "fielded")).toEqual([]);
   });
 
+  it.each([
+    ["is in the reach of his glove", 0, true],
+    ["gets no second try right after he has missed it", 40, false],
+  ])("%s", (_, busyUntil, isHis) => {
+    const { x, y, z } = gloveHandOf(RIGHTY);
+    const path: BallPath = {
+      startTick: 0,
+      points: [
+        [0, 0, y, 0],
+        [20, x, y, z],
+        [30, x * 1.5, 0, z * 1.5],
+      ],
+      ...{ lands: 30, leaves: null },
+    };
+    const facts = ticks(play(path, 12, [{ ...fielder("P", 0, z - 1), busyUntil }]), 16);
+    expect(facts.some((fact) => "by" in fact && fact.by === "P")).toBe(isHis);
+  });
+
   /** Down in front of the mound, off him or not, and foul in front of first base. */
   const wide = (struck: boolean): BallPath => ({
     startTick: 0,

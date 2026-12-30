@@ -41,7 +41,7 @@ const catches = async (seed: number) => {
  */
 it.each([
   { seed: 113, jumps: 0 },
-  { seed: 42, jumps: 1 },
+  { seed: 52, jumps: 1 },
 ])(
   "every ball is in the glove when it is caught, game $seed",
   async ({ seed, jumps }) => {

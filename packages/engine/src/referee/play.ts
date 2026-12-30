@@ -718,7 +718,8 @@ const hitBack = (play: LivePlay, { pitcher }: Hands, path: BallPath) => {
   if (!pitcher || !by) return null;
   // A ball that has struck him already goes on past his glove.
   const isPast = !!by.skid || struckHim(path, tick - 1);
-  const part = isPast ? null : gloveMeets(path, tick, pitcher, TICKS);
+  // Somebody who has just missed it gets no second try before he is ready again.
+  const part = isPast || tick < by.busyUntil ? null : gloveMeets(path, tick, pitcher, TICKS);
   if (part !== null) return { by, part };
   if (strikesHim(path, tick)) {
     by.busyUntil = Math.max(by.busyUntil, tick + Math.round(SHAKEN * TICKS));
