@@ -59,6 +59,10 @@ asset without depending on the current directory or repository layout.
 
 `setPlayed(halves)` tells the ballpark how much of the game had been played at the moment on screen, in half innings, with each out as a third of one. A sunset game gets darker with it: the lamps warm up in the second inning, the sun is gone by the fifth, and from the bottom of the seventh it is a night game. Day and night games ignore it. The light depends on that number alone, so a replay or a reopened game has the light of its moment.
 
+What a ball hits is described a second time in the engine, in `packages/engine/src/physics/parkThings.ts`. If you move a wall, a net, a dugout, the hill or a row of seats in `ballpark/layout.ts`, `field/lawn.ts` or `ballpark/stands.ts`, change it there too: `packages/broadcast/src/regressions/parkAsHit.test.ts` compares the two.
+
+`ballpark/cordNet.ts` draws the tall net behind the plate as thin green cord in 44 mm squares ([a maker's sheet](https://www.sportsfield.com/download/971/bssnucg/28038/bssnucg-ultra-cross-knotless-dyneema-netting-1-75-square-mesh-green.pdf)). `pushNet(touch, time)` on the ballpark pushes it in where a ball hit it, and lets it swing out again; how deep is an estimate, in `ballpark/bigNet.ts`.
+
 `ballpark/practiceGear.ts` makes the batting cage, the pitcher's screen and the baskets of balls for the pitcher and the catcher (`field/ballBasket.ts` says where they stand), which only practice shows. Whoever draws practice says with `fill` where the pitcher's balls are.
 
 An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`. A movement may be cut in several segments with different rates; while the feet are still changing into it, `playingAt` finds the part whose clock counts.

@@ -19,6 +19,8 @@ export interface FieldPlayer {
   play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number, touch?: Touch): Lasting;
 }
 
+/** Far out, and heard after it is seen. */
+const LATE: ReadonlySet<SoundId> = new Set(["pole", "pole_bright", "pole_screen"]);
 /** Seconds in which a sound that is cut short fades, so that it doesn't click. */
 const ENDS = 0.02;
 /** How many sounds of particular blows are kept. More than any play has. */
@@ -109,7 +111,7 @@ export const createFieldPlayer = (
       const count = counts.get(sound) ?? 0;
       counts.set(sound, count + 1);
       const source = ctx.createBufferSource();
-      const { node, seconds } = stage.place(at);
+      const { node, seconds } = LATE.has(sound) ? stage.placeFar(at) : stage.place(at);
       const out = { gain, destination: node, when: ctx.currentTime + seconds };
       if (sound === "pitch_hiss") {
         source.buffer = take(sound, 0);

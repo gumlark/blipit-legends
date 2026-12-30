@@ -2,10 +2,11 @@ import type { BallPath, Launch } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, GRAVITY } from "@blipit/scene3d/field/geometry";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
-import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
-import type { BallSegment } from "@blipit/scene3d/timeline/types";
+import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import type { BallSegment, BigNetTouch } from "@blipit/scene3d/timeline/types";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 
+import { dropFromNet, stoppedByNet, throughNet } from "./intoBigNet";
 import { battedKeys, legsThrough, TICKS } from "./recordedBall";
 import { lateness, underneath } from "./recordedPitch";
 
@@ -17,8 +18,10 @@ export interface FoulPlan {
   hang: number;
   /** On from there along the ground, for one that stays on the field. */
   rolls?: { to: Vec3; seconds: number };
-  /** All of its way, when the engine recorded that. */
+  /** All of its way, when the engine recorded that or a net stopped it. */
   flies?: BallSegment[];
+  /** Where the net stopped it. */
+  net?: BigNetTouch;
 }
 
 /** Degrees from center field past which a ball goes back over the plate and not up a line. */
@@ -42,7 +45,7 @@ export const foulLaunch = (recorded: RecordedPitch, bats: "L" | "R"): Launch => 
   const side = Math.sign(turned) || pull;
   // The engine tells every other way for a bat this far under it: this one went back.
   if (under > NICKED)
-    return { speed: 30, angle: 30, spray: 180 - side * Math.min(25, Math.abs(turned) / 4) };
+    return { speed: 30, angle: 24, spray: 180 - side * Math.min(25, Math.abs(turned) / 4) };
   if (under < -0.95)
     return { speed: 24, angle: -35, spray: side * Math.max(50, Math.min(80, Math.abs(turned))) };
   const spray = side * Math.max(49, Math.min(85, Math.abs(turned)));
@@ -58,8 +61,6 @@ const toward = (spray: number, metres: number, height: number): Vec3 => {
 const DRAG = { carry: 0.68, hang: 0.93 };
 /** Metres above the ground that it leaves the bat. */
 const OFF_BAT = 0.9;
-/** The screen behind the plate: metres away, and high. */
-const SCREEN = { away: 17, high: 11 };
 /** Metres between two looks at where the ball has got to. */
 const STEP = 0.5;
 /** Seconds of its speed along the ground that a ball still rolls for after it lands. */
@@ -76,8 +77,30 @@ const firstRow = (spray: number, from: number): number => {
   return Infinity;
 };
 
+/** Up to the net, and down from it. */
+export const intoNet = (
+  before: BallSegment[],
+  leg: Extract<BallSegment, { kind: "flight" }>,
+  net: BigNetTouch,
+  t0: number,
+): FoulPlan => {
+  const drops = dropFromNet(leg, net);
+  const last = drops[drops.length - 1];
+  return {
+    kind: "back",
+    to: last.kind === "roll" ? last.to : net.at,
+    hang: net.t - t0,
+    flies: [...before, { ...leg, t1: net.t, to: net.at }, ...drops],
+    net,
+  };
+};
+
 /** Follows a foul until the screen, somebody in the seats or the ground stops it. */
-export const planFoul = ({ speed, angle, spray }: Launch): FoulPlan => {
+export const planFoul = (
+  { speed, angle, spray }: Launch,
+  t0 = 0,
+  from: Vec3 = [0, OFF_BAT, 0],
+): FoulPlan => {
   const [up, along] = [Math.sin, Math.cos].map((f) => speed * f((angle * Math.PI) / 180));
   const perSecond = Math.max(1, along * DRAG.carry);
   const falls = GRAVITY / DRAG.hang;
@@ -85,16 +108,18 @@ export const planFoul = ({ speed, angle, spray }: Launch): FoulPlan => {
   const back = Math.abs(spray) > BACKWARD;
   const lands = (up + Math.sqrt(up * up + 2 * falls * (OFF_BAT - BALL_RADIUS))) / falls;
   const carry = perSecond * lands;
+  const whole = flight(t0, t0 + lands, from, toward(spray, carry, BALL_RADIUS));
+  const net = throughNet(whole, true);
   let passed: Vec3 | null = null;
   for (let metres = STEP; metres < carry; metres += STEP) {
     const hang = metres / perSecond;
     const height = heightAt(hang);
-    if (back && metres >= SCREEN.away && metres < SCREEN.away + STEP && height < SCREEN.high)
-      return { kind: "back", hang, to: toward(spray, SCREEN.away, height) };
+    if (net && t0 + hang >= net.t) return intoNet([], whole, net, t0);
     const [x, , z] = toward(spray, metres, 0);
     passed = handsNear(x, z) ?? passed;
     if (passed && height <= passed[1]) return { kind: "stands", hang, to: passed };
   }
+  if (net) return intoNet([], whole, net, t0);
   // Came down over the seats where nobody sits.
   if (passed) return { kind: "stands", hang: lands, to: passed };
   const wall = firstRow(spray, carry) - WALL;
@@ -132,16 +157,17 @@ export const followFoul = (
       flies.push(leg);
       continue;
     }
+    const net = over ? null : throughNet(leg);
     const looks = Math.max(1, Math.ceil(metres / STEP));
     for (let n = 1; n <= looks; n++) {
       const t = leg.t0 + ((leg.t1 - leg.t0) * n) / looks;
+      if (net && t >= net.t) return intoNet(flies, leg, net, t0);
       const at = flightPosition(leg, t);
       const ends = (kind: FoulKind, to: Vec3): FoulPlan => {
         // The same way up to there, and straight into the hands.
         flies.push({ ...leg, t1: t, to });
         return { kind, to, hang: t - t0, flies };
       };
-      if (at[2] >= SCREEN.away && at[1] < SCREEN.high && !over) return ends("back", at);
       const seat = handsNear(at[0], at[2]);
       if (seat && isFoul(seat)) over = seat;
       if (over && at[1] <= over[1]) return ends("stands", over);
@@ -149,6 +175,9 @@ export const followFoul = (
     flies.push(leg);
   }
   const { t1, to } = legs[legs.length - 1];
+  // The engine's own net stopped it.
+  const net = stoppedByNet(legs);
+  if (net) return { kind: "back", to, hang: net.t - t0, flies, net };
   const hang = path.lands / TICKS;
   return { kind: "chopper", to, hang, rolls: { to, seconds: t1 - t0 - hang }, flies };
 };

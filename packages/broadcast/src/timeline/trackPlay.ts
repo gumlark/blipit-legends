@@ -6,6 +6,7 @@ import {
   DEFENSIVE_POSITIONS,
   distance,
   FIRST,
+  GRAVITY,
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
@@ -54,6 +55,7 @@ import {
   slideFor,
 } from "./inPlay";
 import { keepApart } from "./keepApart";
+import { backOnField, onFoulPole } from "./offThePole";
 import { cueOuts } from "./outCalls";
 import { outOfTheWay } from "./outOfTheWay";
 import type { Delivery } from "./pitchSequence";
@@ -141,6 +143,8 @@ const SLOWS_DOWN = 0.7;
 /** A later putout needs a separate carry after the catch (see retire). */
 const ONE_STRIDE = 0.3;
 
+/** Seconds after a ball strikes a foul pole until the crowd reacts. */
+const CLANGS = 0.5;
 const HANDLED = new Set<RecordedStep["type"]>(["fielded", "misplayed", "ballOver"]);
 
 const nearestBag = (at: GroundPoint): Bag | null =>
@@ -1043,19 +1047,31 @@ export class Defense {
       for (let t = Math.max(leg.t0, gone); t < leg.t1; t += 0.02) {
         const at = flightPosition(leg, t);
         const seat = handsNear(at[0], at[2]);
-        if (!seat || at[1] > seat[1]) continue;
+        // Nobody leans over the wall for one that a foul pole sent back.
+        if (!seat || at[1] > seat[1] || distanceToWall(at[0], at[2]) > 0) continue;
         draft.fly(...flies.slice(0, i), { ...leg, t1: t, to: seat });
         draft.dead(t, seat);
         return gone;
       }
     }
-    // Down behind the wall, where nobody sits: it lies in a bullpen, or is gone behind the stands.
     const last = flies[flies.length - 1];
+    const back = backOnField(last);
+    if (back) {
+      draft.fly(...flies, ...back);
+      const end = back[back.length - 1];
+      draft.dead(end.t1, end.kind === "roll" ? end.to : last.to);
+      return gone;
+    }
+    // Down behind the wall, where nobody sits: it lies in a bullpen, or is gone behind the stands.
     if (-distanceToWall(last.to[0], last.to[2]) < BULLPEN.depth + 2) {
       const [x, y, z] = last.to;
-      const at: Vec3 = [x, Math.max(y, groundHeight(x, z) + BALL_RADIUS), z];
-      draft.fly(...flies.slice(0, -1), { ...last, to: at });
-      draft.dead(last.t1, at);
+      const ground = groundHeight(x, z) + BALL_RADIUS;
+      const at: Vec3 = [x, ground, z];
+      const falls = Math.sqrt((2 * Math.max(0, y - ground)) / GRAVITY);
+      if (falls < 0.1) draft.fly(...flies.slice(0, -1), { ...last, to: at });
+      else draft.fly(...flies, flight(last.t1, last.t1 + falls, last.to, at));
+      const lies = falls < 0.1 ? last.t1 : last.t1 + falls;
+      draft.dead(lies, at);
       return Math.max(gone, contactAt);
     }
     const below: Vec3 = [last.to[0], -1.5, last.to[2]];
@@ -1181,7 +1197,8 @@ export const playAsRecorded = (
       .sort((a, b) => a.far - b.far)[0].role;
     draft.hit = { toward: directionOf(angle), fielder, chased: chasedBy(fielder), great: null };
     if (event.result === "homerun") {
-      draft.revealAt = gone;
+      // The pole is heard before the crowd is, as far out as it stands.
+      draft.revealAt = onFoulPole(draft.ball) ? gone + CLANGS : gone;
       draft.highlight = [start, gone + 1.5];
       const over: Vec3 = [wall[0][1], wall[0][2], wall[0][3]];
       const segments = [flight(contactAt, gone, delivery.crossing, over)];

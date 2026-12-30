@@ -113,6 +113,8 @@ const fromAfar = <C extends Cue & { kind: "sound" }>(cue: C): C => ({
 /** The bat is heard at the tap itself. The clock may stand still then, waiting for the finger. */
 const isSwish = (cue: Cue): boolean => cue.kind === "sound" && cue.sound === "bat_miss";
 
+const isPole = (cue: Cue): boolean => cue.kind === "sound" && cue.sound.startsWith("pole");
+
 /** Nobody catches a pitch that gets by: instead of the mitt, the net behind the plate is heard. */
 const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: Stop | null }) => [
   ...cues.filter((cue) => cue.kind !== "sound" || (cue.t < plate && !isSwish(cue))),
@@ -270,11 +272,17 @@ export const showSwing = (
     cue.kind === "sound" && cue.sound.startsWith("bat_")
       ? { ...cue, t: Math.max(cue.t, cracks) }
       : cue;
-  // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
+  // Of what the play sounds like only the bat, a foul pole and the seats are left: nobody throws or catches.
   const isHeard = (cue: Cue) =>
-    cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue) && !isLanding(cue));
+    cue.kind === "crowd" ||
+    isPole(cue) ||
+    (cue.t <= meets + CRACK && !isSwish(cue) && !isLanding(cue));
+  // A foul pole has a sound of its own.
+  const landings = ballLands(ball, meets).filter(
+    ({ t }) => !script.onPole || Math.abs(t - script.onPole.t) > 0.1,
+  );
   const cues = isHit
-    ? [...script.cues.filter(isHeard).map(soundsNow), ...ballLands(ball, meets).map(fromAfar)]
+    ? [...script.cues.filter(isHeard).map(soundsNow), ...landings.map(fromAfar)]
     : goesBy(script, { plate: pitch.plate, stop });
   return {
     ...pitch,

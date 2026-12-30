@@ -18,7 +18,7 @@ import type { SolvedPose } from "../motion/types";
 import type { Rapier } from "../physics/rapier";
 import type { Sponsor } from "../timeline/commercials";
 import type { ShowKind } from "../timeline/shows";
-import type { CrowdReaction, Pacing, PitchGrip } from "../timeline/types";
+import type { BigNetTouch, CrowdReaction, Pacing, PitchGrip } from "../timeline/types";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
 
@@ -328,6 +328,8 @@ export interface Ballpark {
   keepTime(music: CrowdMusic | null): void;
   /** Swings the gate of a team's bullpen: 0 is shut, 1 is wide open. */
   openGate(team: 0 | 1, share: number): void;
+  /** Pushes the net behind the plate out where a ball flew into it, `since` seconds ago. */
+  pushNet(touch: BigNetTouch | null, since: number): void;
   /**
    * Turns the board behind the plate to its sign for a half inning, counted from 0. Give it the
    * half of the play on screen, so that a replay has the sign the play had.
