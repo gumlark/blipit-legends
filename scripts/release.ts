@@ -540,20 +540,31 @@ const github = <T>(path: string): T =>
 
 type Trigger = "push" | "workflow_dispatch" | "pull_request";
 
-/** Every job that these triggers started on this commit, for this branch when there is one. */
-const jobsOn = (repo: string, commit: string, triggers: Trigger[], branch?: string) => {
+/**
+ * Every job that these triggers started on this commit, for this branch when there is one, and only
+ * from runs that started after a moment (in ms) when there is one.
+ */
+const jobsOn = (
+  repo: string,
+  commit: string,
+  triggers: Trigger[],
+  { branch, after }: { branch?: string; after?: number } = {},
+) => {
   interface Run {
     id: number;
     event: Trigger;
     head_branch: string | null;
     status: string;
     conclusion: string | null;
+    created_at: string;
   }
   const runs = github<{ workflow_runs: Run[] }>(
     `${repo}/actions/runs?head_sha=${commit}&per_page=100`,
   ).workflow_runs.filter(
-    ({ event, head_branch }) =>
-      triggers.includes(event) && (branch === undefined || head_branch === branch),
+    ({ event, head_branch, created_at }) =>
+      triggers.includes(event) &&
+      (branch === undefined || head_branch === branch) &&
+      (after === undefined || Date.parse(created_at) > after),
   );
   const jobs = runs
     // Closing a pull request, also by merging it, starts runs that skip every job.
@@ -606,7 +617,7 @@ const alreadyPassed = (repo: string, commit: string, required: string[]): string
     if (!checked) return undefined;
     const { missing, waiting, failed } = readChecks(
       required,
-      jobsOn(repo, checked.cut, ["pull_request"], checked.branch).jobs,
+      jobsOn(repo, checked.cut, ["pull_request"], { branch: checked.branch }).jobs,
     );
     return missing.length + waiting.length + failed.length === 0 ? checked.cut : undefined;
   } catch (error) {
@@ -672,6 +683,23 @@ const passedOn = (): void => {
   }
 };
 
+/** A run that starts within this time can still have been asked for before the change. */
+const SETTLES = 60_000;
+
+/** When a pull request surely pointed at the branch it points at now, or undefined for always. */
+const lastNewBase = (repo: string, pull: number): number | undefined => {
+  let last: number | undefined;
+  for (let page = 1; page <= 20; page++) {
+    const events = github<{ event: string; created_at: string }[]>(
+      `${repo}/issues/${pull}/events?per_page=100&page=${page}`,
+    );
+    for (const { event, created_at } of events)
+      if (event === "base_ref_changed") last = Math.max(last ?? 0, Date.parse(created_at));
+    if (events.length < 100) return last === undefined ? undefined : last + SETTLES;
+  }
+  throw new Error(`#${pull} has too many events to read.`);
+};
+
 /**
  * For the same workflows on a push to master. When a pull request brought exactly the files that its
  * required checks passed on, prints `tested-in` with the commit that they ran on, and
@@ -701,13 +729,10 @@ const testedIn = (): void => {
     );
     if (pulls.length !== 1 || pulls[0].base.ref !== "master")
       return everything("Another pull request can have run these checks");
-    // Checks from before it pointed at master tested a merge with another branch.
-    const events = github<{ event: string }[]>(
-      `${repo}/issues/${pulls[0].number}/events?per_page=100`,
-    );
-    if (events.length >= 100 || events.some(({ event }) => event === "base_ref_changed"))
-      return everything("The pull request can have pointed at another branch");
-    const { jobs } = jobsOn(repo, head, ["pull_request"]);
+    // Checks from before it pointed at master tested a merge with another branch, so only those
+    // that started after that count. Running one of those again keeps its old date.
+    const after = lastNewBase(repo, pulls[0].number);
+    const { jobs } = jobsOn(repo, head, ["pull_request"], { after });
     const { missing, waiting, failed } = readChecks(requiredChecks(repo), jobs);
     const open = [...missing, ...waiting, ...failed];
     if (open.length > 0) return everything(`${head.slice(0, 9)} hasn't passed ${open.join(", ")}`);

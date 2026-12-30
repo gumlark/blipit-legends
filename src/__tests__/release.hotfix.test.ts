@@ -345,6 +345,7 @@ describe("a release, in a real repository", () => {
       event: string;
       head_branch: string;
       conclusion: string | null;
+      created_at?: string;
       jobs: object[];
     };
     const passed = (name: string) => ({ name, status: "completed", conclusion: "success" });
@@ -523,15 +524,26 @@ console.log(JSON.stringify(answer));
         base: { ref: base },
         head: { sha: head },
       });
-      const green = checks(1, "pull_request");
+      const at = (minute: number) => `2026-12-30T21:0${minute}:00Z`;
+      const green = { ...checks(1, "pull_request"), created_at: at(5) };
       const tested = (
         head: string,
-        { runs = [green], pulls = [pull(head)], events = [{ event: "merged" }], on = "push" } = {},
+        {
+          runs = [green] as Run[],
+          pulls = [pull(head)],
+          events = [[{ event: "merged", created_at: at(9) }]],
+          on = "push",
+        } = {},
       ) => {
         const { status, stdout } = asking(["tested-in"], { [head]: runs }, undefined, {
           answers: {
             [`repos/o/r/commits/${head}/pulls?per_page=100`]: pulls,
-            "repos/o/r/issues/5/events?per_page=100": events,
+            ...Object.fromEntries(
+              events.map((page, i) => [
+                `repos/o/r/issues/5/events?per_page=100&page=${i + 1}`,
+                page,
+              ]),
+            ),
           },
           env: { GITHUB_EVENT_NAME: on },
         });
@@ -577,9 +589,26 @@ console.log(JSON.stringify(answer));
         expect(tested(head, { pulls: [] })).toBe(false);
         expect(tested(head, { pulls: [pull(head, "next")] })).toBe(false);
         expect(tested(head, { pulls: [pull(head), pull(head, "next")] })).toBe(false);
-        expect(tested(head, { events: [{ event: "base_ref_changed" }] })).toBe(false);
-        // There may be more than one page of them.
-        expect(tested(head, { events: Array(100).fill({ event: "labeled" }) })).toBe(false);
+      });
+
+      describe("into master, after it pointed at another branch", () => {
+        const moved = (minute: number) => ({ event: "base_ref_changed", created_at: at(minute) });
+        const labels = Array(100).fill({ event: "labeled", created_at: at(9) });
+
+        it("names the commit when the checks started well after that", () => {
+          const head = brings();
+          expect(tested(head, { events: [[moved(3)]] })).toBe(true);
+          expect(tested(head, { events: [labels, [moved(3)]] })).toBe(true);
+        });
+
+        it("names none when they can be from before", () => {
+          const head = brings();
+          expect(tested(head, { events: [[moved(4)]] })).toBe(false);
+          expect(tested(head, { events: [[moved(1), moved(6)]] })).toBe(false);
+          expect(tested(head, { events: [labels, [moved(6)]] })).toBe(false);
+          // The next page can't be read.
+          expect(tested(head, { events: [labels] })).toBe(false);
+        });
       });
 
       it("names none for the cut of a release, which can pass without a test", () => {
