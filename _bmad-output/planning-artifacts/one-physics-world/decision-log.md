@@ -20,9 +20,10 @@ status: in progress on the branch `next`
 ## Decided later on December 29, 2026
 
 - **Rapier moves the ball.** The trial (step 4) proved candidate A. The swap is on `next` and reaches players only after the owner has played it.
-- **One stadium world for everything,** hair, flags, nets and clothing included (story 18.52). A player is in the same world as their hair. This overrules the two worlds in [the discussion below](#one-world-or-two). The arguments against them still name what can go wrong, so they became conditions:
+- **One stadium world for everything,** hair, flags, nets and clothing included (story 18.52). A player is in the same world as their hair. This overrules the two worlds in [the discussion below](#one-world-or-two). The arguments against them still name what can go wrong, so they became conditions (the third came out of the review of this plan):
   1. Hair, flags and nets feel everything else and never push it.
   2. A skipped game, or a slow phone, that leaves them out ends the same to the last bit.
+  3. When Rapier crashes in a strand of hair, a net or a flag, the game goes on and ends the same. The world is set up again from the engine's own numbers, without the soft parts.
 - **The world stays all game.** What changes in the ground, such as a divot or loose dirt, is still there an inning later (18.53). To be tried: one world kept for nine innings, against one set up again at each play from a saved list of what changed. Both have to give the same game after a save, after skipping ahead and on two devices. If the kept one can't, the owner decides with the numbers.
 - **Clothing decides too.** A pitch that brushes the jersey hits the batter, and a tag on the shirt counts. A watched game and a skipped one have to make the same call. So the outline of the clothing that decides is a simple shape on the body, and the cloth that is drawn hangs on it.
 - **One source of weather for the whole world.** The same wind, rain, snow, sleet, hail or tornado acts on ball, cloth, hair, flags, players and ground. Wind can differ by place and moment, and a surface can be wet, snowy or icy. Nothing of this is built yet. Air and surfaces are asked for by place, so that there is room for it (18.54, then snow and sleet in 18.55, hail and tornadoes in 18.56).

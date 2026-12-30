@@ -18,7 +18,7 @@ The first versions of the stories (13.51, 18.36, 18.37, 18.38 and 26.1) are in t
 
 ## In short
 
-- **The direction to prove or disprove: one Rapier world decides everything it can,** with as few equations of our own as possible. It finds every touch (walls, bases, bat, gloves, tags, bodies) and also moves the ball. Drag, wind and lift from spin go in as a force. If the trial in step 4 fails, Rapier still finds every touch and our formulas keep moving the ball.
+- **One Rapier world decides everything it can,** with as few equations of our own as possible. It finds every touch (walls, bases, bat, gloves, tags, bodies) and also moves the ball. Drag, wind and lift from spin go in as a force. The trial in step 4 showed that it can move the ball.
 - **Hair, nets, flags and cloth are in the same world.** They feel everything and push nothing, so leaving them out of a skipped game doesn't change it.
 - **Skipped games play in one web worker.** The page keeps the schedule and does all the saving. Watched games and hand-played swings stay on the page.
 - **Eight steps in small releases,** each with a way back. Steps 5 and 7 are several releases, and the ball gets one of its own if the trial succeeds.
@@ -67,7 +67,7 @@ With both ground formulas gone and a damping of 0.6 instead, grounders stopped w
 1. **Can Rapier move the ball too?** That is the direction to prove. Decided after step 4, by speed, by distance from real balls and by side-by-side clips.
 2. **Which real phones are the test devices?** No iPhone is available yet. Work starts with Safari's engine (WebKit) on a computer, which isn't the same as a real iPhone, and the question comes back before step 3 ships. Nothing has been measured on a phone yet.
 3. **How far does a ball really roll on grass?** Our 4.2 m/s² has no source. Without measured rolls, step 4 can't say which code is closer.
-4. **Can a crash in the picture's world break the deciding one?** Both would share one WASM instance. In a first test, using a removed body broke only the world it came from. Other kinds of crash are untested.
+4. **Can a crash in the picture's world break the deciding one?** Both would share one WASM instance. In a first test, using a removed body broke only the world it came from. Other kinds of crash are untested. In one stadium world the soft parts are in the deciding world, so such a crash breaks it. What happens then is in the [decision log](decision-log.md#decided-later-on-december-29-2026).
 5. **Can the build ship Rapier once** for the page and the worker? It should, but nobody has tried it.
 
 ## Not doing
