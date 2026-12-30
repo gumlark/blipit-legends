@@ -2,7 +2,7 @@
 title: "One physics world: the real throw"
 created: 2026-12-29
 updated: 2026-12-29
-status: outline, trial running
+status: fastball thrown by forces alone, curveball still learning
 ---
 
 # The real throw
@@ -41,7 +41,7 @@ The same throw takes how the feet stand and how fast the body already moves. A f
 
 ## One hand
 
-`packages/engine/src/physics/hand.ts`, plain numbers without Rapier. Origin in the middle of the palm, fingers along +y, the thumb along +x, the palm looks toward -z, metres, right hand; the left one is its mirror. Joints have the names and order of the drawn hand: `thumb_1` to `thumb_3`, then index, middle, ring and pinky. A grip is a set of joint angles and one firmness, in newtons at the fingertip. Pitches, throws, the bat and the inside of a glove (0 open, 1 shut around a baseball) are grips of this one hand.
+`packages/engine/src/physics/hand.ts`, plain numbers without Rapier. Origin in the middle of the palm, fingers along +y, the palm looks toward -z and so the thumb is toward -x, metres, right hand; the left one is its mirror. Joints have the names and order of the drawn hand: `thumb_1` to `thumb_3`, then index, middle, ring and pinky. A grip is a set of joint angles and one firmness, in newtons at the fingertip. Pitches, throws, the bat and the inside of a glove (0 open, 1 shut around a baseball) are grips of this one hand.
 
 ## Two layers
 
@@ -76,7 +76,25 @@ One pitcher, one fastball and one curveball, by forces alone.
 | Break        | The flight the game already uses, fed with this speed and spin, against the measured averages                      |
 | Cost         | Milliseconds for one pitch on the server, and steps a second                                                       |
 
-The result, good or bad, goes into this page, with the joint forces over time. The clip with bones and muscles is made from those.
+### Result: the fastball
+
+A 95 kg pitcher whose joints turn by limited torques, and a ball that only touches his fingers. He learned the pitch in about 25 minutes by trying small changes of timing and keeping what threw better.
+
+| What                          | Trial                  | Real pitchers                                                                                                                                                                                           |
+| ----------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Speed                         | 86 mph                 | 90 to 97 mph. **Too slow.**                                                                                                                                                                             |
+| Spin                          | 1,810 to 1,870 rpm     | 2,200 to 2,300 rpm. **Too little.** Backspin with some side spin, the right way round                                                                                                                   |
+| When the ball starts to turn  | In the last 10 ms      | Just before release                                                                                                                                                                                     |
+| Elbow, load sideways          | 70 N m                 | 64 N m, and 73 ± 20 N m in another study. Nobody set this: it follows from the motion                                                                                                                   |
+| Elbow straightens             | 2,520 degrees a second | About 2,300 to 2,450 ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3445126/)). The learning was told not to go far beyond                                                                          |
+| Shoulder turns in             | 2,530 degrees a second | About 7,500. **Far too slow**, and most likely where the missing speed is: the recorded motion he aims at doesn't lay the arm back as far as a professional does                                        |
+| Rise and run from spin        | 36 cm up, 22 cm across | Worked out with the usual fit for lift by spin                                                                                                                                                          |
+| Longer or shorter time steps  | 86.0 to 86.6 mph       | 4,000 to 8,000 steps a second give the same pitch                                                                                                                                                       |
+| Cost of one pitch, once known | About half a second    | A skipped game has about 300, so **working out every pitch is out of the question**. It has to be worked out once for each pitcher, pitch and stage of tiredness (question 2), in watched games as well |
+
+How far a small error goes, at the plate: one degree at one joint moves the ball 5 to 25 cm, letting go half a millisecond earlier 11 cm. So misses by a real pitcher's size need errors of a degree or two, and no luck.
+
+The code is in `scripts/physics/throw-trial`. The recorded motion he aims at is too big for the repository.
 
 ## Then
 
@@ -90,5 +108,6 @@ The result, good or bad, goes into this page, with the joint forces over time. T
 ## What isn't known yet
 
 - The shares of body weight are quoted from de Leva's table as commonly reprinted. The paper itself couldn't be opened from here and has to be compared.
-- Nobody measured the torques of hips and trunk in a source found so far.
+- Nobody measured the torques of hips and trunk in a source found so far. The trial's limits for them (380 and 200 to 320 N m) are estimates.
+- Ring and little finger don't hold the ball in the trial, and the legs are one push at the hips, not joints.
 - How much each muscle works in each phase was measured by DiGiovine (1992), but only parts of the table were found. The muscles in the clip show the torque of their joint, not a measurement of the muscle.

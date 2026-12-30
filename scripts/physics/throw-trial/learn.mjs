@@ -1,0 +1,212 @@
+/**
+ * Teaches one pitcher one pitch: tries small changes to timing and effort, keeps what throws the ball
+ * better, and tries again (CMA-ES). Done once; a pitch in a game only needs the outcome.
+ *
+ *   node learn.mjs <recorded.json> <sequence> <fastball|curveball> <out.json> [seconds] [seed]
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+
+import { readAim, SIZE, throwBall, V } from "./throw.mjs";
+
+const { len, sub } = V;
+const [, , file, seq, kind, out, seconds = "60", seed = "1"] = isMainThread
+  ? process.argv
+  : [0, 0, ...workerData];
+const recorded = JSON.parse(readFileSync(file))[seq];
+const aim = readAim(recorded);
+export const target = {
+  v: recorded.v,
+  spin: recorded.spin,
+  at: [recorded.release[0], recorded.release[1], recorded.release[2] + 18.44],
+};
+
+export const judge = (r) => {
+  if (!r.v.every(Number.isFinite)) return 1e3;
+  const speed = len(target.v);
+  const wrongWay = (len(sub(r.v, target.v)) / speed) ** 2 * 100;
+  const spin = (len(sub(r.spin, target.spin)) / len(target.spin)) ** 2 * 12;
+  const place = (len(sub(r.at, target.at)) / 0.3) ** 2 * 2;
+  const early = r.gone === null ? 0 : Math.max(0, -0.012 - r.gone) * 600;
+  const never = r.held ? 25 : 0;
+  // An elbow straightens at about 2,300 degrees a second in good pitchers, not at 3,600.
+  const wild = (Math.max(0, r.rates["elbow straightens"] - 43) / 10) ** 2 * 2.5;
+  return wild + wrongWay + Math.min(spin, 40) + Math.min(place, 40) + early + never;
+};
+
+if (!isMainThread) {
+  parentPort.on("message", ({ i, x }) => {
+    let cost = 1e3;
+    let r = null;
+    try {
+      // Two lengths of step, so that he can't live off the rounding of one.
+      const tries = [4000, 6500].map((hz) => throwBall(aim, { x, kind, hz }));
+      [r] = tries;
+      let much = 0;
+      for (const v of x) much += Math.max(0, Math.abs(v) - 1) ** 2 + 0.004 * v * v;
+      cost = (judge(tries[0]) + judge(tries[1])) / 2 + much;
+    } catch {
+      /* A body that flies apart is a bad pitch. */
+    }
+    parentPort.postMessage({ i, cost, r });
+  });
+} else {
+  let s = Number(seed) * 7919;
+  const rand = () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const normal = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
+  const workers = Array.from(
+    { length: Number(process.env.WORKERS ?? 4) },
+    () => new Worker(fileURLToPath(import.meta.url), { workerData: process.argv.slice(2) }),
+  );
+  const measure = (xs) =>
+    new Promise((done) => {
+      const got = [];
+      let next = 0;
+      let left = xs.length;
+      const give = (w) => {
+        if (next < xs.length) {
+          w.postMessage({ i: next, x: xs[next] });
+          next += 1;
+        }
+      };
+      for (const w of workers) {
+        w.removeAllListeners("message");
+        w.on("message", (m) => {
+          got[m.i] = m;
+          left -= 1;
+          if (left === 0) done(got);
+          else give(w);
+        });
+        give(w);
+      }
+    });
+  const N = SIZE;
+  const many = 24;
+  const mu = many / 2;
+  const weight = Array.from({ length: mu }, (_, i) => Math.log(mu + 0.5) - Math.log(i + 1));
+  const sum = weight.reduce((a, b) => a + b);
+  weight.forEach((w, i) => {
+    weight[i] = w / sum;
+  });
+  const mueff = 1 / weight.reduce((a, w) => a + w * w, 0);
+  const cs = (mueff + 2) / (N + mueff + 5);
+  const ds = 1 + cs + 2 * Math.max(0, Math.sqrt((mueff - 1) / (N + 1)) - 1);
+  const cc = (4 + mueff / N) / (N + 4 + (2 * mueff) / N);
+  // Low-memory version of the full matrix: Cholesky factor kept up to date with rank-one changes.
+  const c1 = 2 / ((N + 1.3) ** 2 + mueff);
+  const cmu = Math.min(1 - c1, (2 * (mueff - 2 + 1 / mueff)) / ((N + 2) ** 2 + mueff));
+  const chi = Math.sqrt(N) * (1 - 1 / (4 * N) + 1 / (21 * N * N));
+  const before = existsSync(out) ? JSON.parse(readFileSync(out)) : null;
+  let mean = Float64Array.from(before?.x ?? new Array(N).fill(0));
+  let step = before?.step ?? 0.25;
+  let L =
+    before?.L?.map((r) => Float64Array.from(r)) ??
+    Array.from({ length: N }, (_, i) => {
+      const r = new Float64Array(N);
+      r[i] = 1;
+      return r;
+    });
+  let ps = new Float64Array(N);
+  let pc = new Float64Array(N);
+  let best =
+    before?.cost === undefined ? { cost: Infinity } : { cost: before.cost, x: before.best };
+  const until = Date.now() + Number(seconds) * 1000;
+  const change = (v, beta) => {
+    const w = Float64Array.from(v);
+    let b = 1;
+    for (let j = 0; j < N; j += 1) {
+      const d = L[j][j];
+      const r2 = d * d + (beta / b) * w[j] * w[j];
+      const r = Math.sqrt(Math.max(r2, 1e-20));
+      const g = d * d * b + beta * w[j] * w[j];
+      for (let k = j + 1; k < N; k += 1) {
+        w[k] -= (w[j] / d) * L[k][j];
+        L[k][j] = (r / d) * L[k][j] + ((r * beta * w[j]) / g) * w[k];
+      }
+      b += (beta * w[j] * w[j]) / (d * d);
+      L[j][j] = r;
+    }
+  };
+  let round = before?.round ?? 0;
+  const save = () =>
+    writeFileSync(
+      out,
+      JSON.stringify({
+        cost: best.cost,
+        best: best.x,
+        x: [...mean],
+        step,
+        L: L.map((r) => [...r]),
+        round,
+        result: best.r,
+      }),
+    );
+  while (Date.now() < until) {
+    round += 1;
+    const zs = Array.from({ length: many }, () => Float64Array.from({ length: N }, normal));
+    const ys = zs.map((z) =>
+      Float64Array.from({ length: N }, (_, i) => {
+        let v = 0;
+        for (let j = 0; j <= i; j += 1) v += L[i][j] * z[j];
+        return v;
+      }),
+    );
+    const xs = ys.map((y) => y.map((v, i) => mean[i] + step * v));
+    const got = await measure(xs);
+    const order = got.map((g) => g.i).sort((a, b) => got[a].cost - got[b].cost);
+    if (got[order[0]].cost < best.cost)
+      best = { cost: got[order[0]].cost, x: [...xs[order[0]]], r: got[order[0]].r };
+    const yw = new Float64Array(N);
+    const zw = new Float64Array(N);
+    for (let k = 0; k < mu; k += 1)
+      for (let i = 0; i < N; i += 1) {
+        yw[i] += weight[k] * ys[order[k]][i];
+        zw[i] += weight[k] * zs[order[k]][i];
+      }
+    let size = 0;
+    for (let i = 0; i < N; i += 1) {
+      mean[i] += step * yw[i];
+      ps[i] = (1 - cs) * ps[i] + Math.sqrt(cs * (2 - cs) * mueff) * zw[i];
+      size += ps[i] ** 2;
+    }
+    size = Math.sqrt(size);
+    const steady = size / chi < 1.4 + 2 / (N + 1) ? 1 : 0;
+    for (let i = 0; i < N; i += 1)
+      pc[i] = (1 - cc) * pc[i] + steady * Math.sqrt(cc * (2 - cc) * mueff) * yw[i];
+    const keep = Math.sqrt(1 - c1 - cmu);
+    for (const r of L) for (let j = 0; j < N; j += 1) r[j] *= keep;
+    change(pc, c1);
+    for (let k = 0; k < mu; k += 1) change(ys[order[k]], cmu * weight[k]);
+    step *= Math.exp((cs / ds) * (size / chi - 1));
+    if (round % 20 === 0) save();
+    if (round % 20 === 0 && best.r)
+      console.log(
+        round,
+        "cost",
+        best.cost.toFixed(1),
+        "median",
+        got[order[mu]].cost.toFixed(1),
+        "step",
+        step.toFixed(3),
+        best.r.mph.toFixed(1),
+        "mph",
+        best.r.rpm.toFixed(0),
+        "rpm",
+        "gone",
+        best.r.gone?.toFixed(3),
+        "v",
+        best.r.v.map((v) => v.toFixed(1)).join(","),
+        "spin",
+        best.r.spin.map((v) => v.toFixed(0)).join(","),
+      );
+  }
+  save();
+  console.log("rounds", round, "best", best.cost);
+  process.exit(0);
+}
