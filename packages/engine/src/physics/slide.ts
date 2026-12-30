@@ -2,7 +2,7 @@ import type { Bag, FielderNow, GroundSpot, RunnerNow, Weather } from "../contrac
 import { clamp, hypot } from "../math";
 import type { Dice } from "../random";
 import { TICKS } from "./ball";
-import { BASE_HALF, BASE_MIDDLE, fromBase, reachesBase, wayTo } from "./bases";
+import { BASE_HALF, BASE_MIDDLE, fromBase, reachesBase, reachOver, wayTo } from "./bases";
 import type { BatPhysics } from "./batPhysics";
 import { BAG_AT, LEG } from "./field";
 import { slideFriction } from "./surface";
@@ -135,7 +135,9 @@ const farSide = (physics: BatPhysics, slide: Slide): number => {
   const back = touches(physics, beyond, 0, -2 * PAST, 1);
   if (back !== undefined) return beyond.offset - back * 2 * PAST;
   // A cast that only grazes a corner can come back empty, and once in 100,000 any other.
-  return fromBase(slidePoint(slide), slide.bag) <= radius(slide.kind) ? Infinity : slide.offset;
+  return fromBase(slidePoint(slide), slide.bag) <= reachOver(slide.bag, radius(slide.kind))
+    ? Infinity
+    : slide.offset;
 };
 
 /** Where a defender's shoe is, who reaches for the middle of the base with it.
@@ -149,7 +151,7 @@ const shoe = (at: GroundSpot, bag: Bag, f: FielderNow): GroundSpot => {
   return [x + dx * left, z + dz * left];
 };
 
-const onBase = (at: GroundSpot, bag: Bag) => fromBase(at, bag) <= radius("feet");
+const onBase = (at: GroundSpot, bag: Bag) => fromBase(at, bag) <= reachOver(bag, radius("feet"));
 export const planted = (at: GroundSpot, bag: Bag, f: FielderNow) =>
   !f.lunge && !f.pocket && onBase(shoe(at, bag, f), bag);
 

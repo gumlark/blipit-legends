@@ -99,6 +99,13 @@ export const fromBase = ([x, z]: GroundSpot, bag: Bag): number => {
   return inside ? 0 : nearest;
 };
 
+/** How far a tip of that radius on the ground reaches sideways over the edge of a base: less at
+ * the plate, which is lower than the middle of a shoe. */
+export const reachOver = (bag: Bag, radius: number): number => {
+  const above = Math.max(0, radius - (bag === 4 ? PLATE_HEIGHT : BASE_HEIGHT));
+  return Math.sqrt(radius * radius - above * above);
+};
+
 const STILL: Vector = { x: 0, y: 0, z: 0 };
 
 /**
@@ -121,14 +128,18 @@ export const reachesBase = (
       ?.seconds;
   }
   // Without Rapier, against each side of the outline.
-  if (fromBase(from, bag) <= radius) return 0;
+  if (fromBase(from, bag) <= reachOver(bag, radius)) return 0;
   const [mx, mz] = BASE_MIDDLE[bag];
   const corners = cornersOf(bag);
   const times = corners.map(([x, z], i) => {
     const [bx, bz] = corners[(i + 1) % corners.length]!;
     const hit = physics.sweepSphereCapsule({
       duration: seconds,
-      sphere: { position: { ...position, y: 0 }, velocity: towards, radius },
+      sphere: {
+        position: { ...position, y: 0 },
+        velocity: towards,
+        radius: reachOver(bag, radius),
+      },
       capsule: {
         start: { x: mx + x, y: 0, z: mz + z },
         end: { x: mx + bx, y: 0, z: mz + bz },

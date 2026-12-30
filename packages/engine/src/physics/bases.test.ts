@@ -4,7 +4,7 @@ import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Bag, GroundSpot } from "../contract";
-import { BASE_MIDDLE, fromBase, reachesBase, wayTo } from "./bases";
+import { BASE_MIDDLE, fromBase, reachesBase, reachOver, wayTo } from "./bases";
 import type { BatPhysics } from "./batPhysics";
 import { BAG_AT, HOME } from "./field";
 
@@ -60,12 +60,33 @@ describe("the bases as they lie in the ballpark", () => {
             from[1] + velocity[1] * seconds!,
           ];
           // The rounded tip sinks a little over the flat plate before it touches.
-          const least = bag === 4 && physics === rapier ? 0.02 : 0.0425;
+          const least = bag === 4 ? 0.02 : 0.0425;
           expect(fromBase(at, bag)).toBeGreaterThan(least);
           expect(fromBase(at, bag)).toBeLessThan(0.0435);
           expect(reachesBase(physics, bag, limb, seconds! - 0.002)).toBeUndefined();
         }
       }
+    }
+  });
+
+  it("is touched by a shoe that stands beside it exactly as near as Rapier says", () => {
+    const radius = 0.055;
+    for (const bag of BAGS) {
+      const [mx, mz] = BASE_MIDDLE[bag];
+      const over = reachOver(bag, radius);
+      expect(over).toBeCloseTo(bag === 4 ? 0.0343 : radius, 4);
+      // Off the front of the plate, and off the corner of the others that looks at home.
+      const edge = bag === 4 ? 0.2159 : 0.2286 * Math.SQRT2;
+      for (const physics of [rapier, solver])
+        for (const [off, touched] of [
+          [over - 0.002, true],
+          [over + 0.002, false],
+        ] as const) {
+          const from: GroundSpot = [mx, bag === 4 ? mz - edge - off : mz + edge + off];
+          expect(fromBase(from, bag)).toBeCloseTo(off, 6);
+          const seconds = reachesBase(physics, bag, { from, velocity: [0, 0], radius }, 0.02);
+          expect(seconds !== undefined, `base ${bag}, ${off} m`).toBe(touched);
+        }
     }
   });
 
