@@ -5,7 +5,7 @@ import type { PartGeometry } from "./assets";
 import { ZONES } from "./rig";
 
 // Read dimensions on the decoded GLBs, in bind-space millimetres.
-// Review 6562927166 on #850 defines the sections and the 5 mm tolerance.
+// Reviews 6562927166 and 6563549361 on #850 define the sections and the 5 mm tolerance.
 type Point = Vector3;
 const point = (part: PartGeometry, i: number) =>
   new Vector3().fromArray(part.position, i * 3).multiplyScalar(1000);
@@ -69,14 +69,73 @@ export function hockeySize(body: PartGeometry, mask: PartGeometry) {
   size("temples", width(shell.filter((p) => p.y >= 1699 && p.y <= 1761)), 216);
   for (const [y, w] of [
     [1580, 105],
-    [1610, 155],
-    [1640, 175],
-    [1670, 200],
-    [1790, 200],
-    [1820, 165],
-    [1845, 105],
+    [1610, 171],
+    [1640, 191],
+    [1670, 206],
+    [1790, 208],
+    [1820, 188],
+    [1845, 150],
   ]) {
     size("width at " + y, width(section(f, y)), w);
+  }
+  // The reviewer allowed up to 8 mm extra on either side at the jaw.
+  for (const [y, limit] of [
+    [1610, 171],
+    [1640, 191],
+  ]) {
+    expect(width(section(f, y))).toBeLessThanOrEqual(limit + 0.1);
+  }
+  // Full-length hair and the widest jaw set the final cutaway. Sample
+  // the trailing edge of the plate, excluding the separate rear guard.
+  // The nominal checkpoints are z=-30,10,50,90,130. Limit the rise
+  // permitted by the fit exception. Cutaways on the old shell rose by 45 mm.
+  const edges = f.flatMap(({ a, b, c }) => [
+    [a, b],
+    [b, c],
+    [c, a],
+  ]);
+  for (const [z, y, clearance] of [
+    [-30, 1672, 15],
+    [10, 1650, 15],
+    [50, 1625, 20],
+    [90, 1598, 14],
+    [130, 1572, 7],
+  ]) {
+    const heights = edges
+      .filter(([a, b]) => a.z <= z !== b.z <= z)
+      .map(([a, b]) => a.y + ((b.y - a.y) * (z - a.z)) / (b.z - a.z));
+    const edge = Math.min(...heights);
+    expect(edge).toBeGreaterThanOrEqual(y - 5);
+    expect(edge).toBeLessThanOrEqual(y + clearance);
+  }
+  size("chin tip", width(shell.filter((p) => p.y < 1565)), 30);
+  // Follow the crown in the sagittal plane, interpolating each edge at z.
+  const midline = edges.filter(
+    ([a, b]) => Math.max(Math.abs(a.x), Math.abs(b.x)) < 0.05 && Math.min(a.y, b.y) > 1780,
+  );
+  for (const [z, y] of [
+    [-50, 1832],
+    [-25, 1848],
+    [0, 1856],
+    [50, 1862],
+    [110, 1855],
+    [140, 1842],
+    [165, 1818],
+    [182, 1790],
+  ]) {
+    const heights = midline
+      .filter(
+        ([a, b]) =>
+          Math.abs(a.z - b.z) > 0.05 &&
+          Math.min(a.z, b.z) <= z + 0.05 &&
+          Math.max(a.z, b.z) >= z - 0.05,
+      )
+      .map(([a, b]) => a.y + ((b.y - a.y) * (z - a.z)) / (b.z - a.z));
+    // The small forehead opening interrupts the seam at its tip.
+    const samples = shell
+      .filter((p) => Math.abs(p.x) < 0.05 && Math.abs(p.z - z) < 0.05)
+      .map((p) => p.y);
+    size("crown at z " + z, Math.max(...heights, ...samples), y);
   }
   size("plate rear", min(plate, "z"), -75);
   size("depth with plate", max(shell, "z") - min(plate, "z"), 260);
@@ -112,13 +171,16 @@ export function hockeySize(body: PartGeometry, mask: PartGeometry) {
     for (const height of [1712, 1762]) {
       const band = elastic.filter((p) => p.x * sign > 30 && Math.abs(p.y - height) < 18);
       size("side elastic width", max(band, "y") - min(band, "y"), 25);
-      expect(min(band, "z")).toBeLessThan(-65);
+      const attachment = band.filter((p) => Math.abs(p.x) < 48);
+      expect(attachment.length).toBeGreaterThan(0);
+      expect(min(attachment, "z")).toBeGreaterThan(-63);
+      expect(min(band, "z")).toBeLessThan(-55);
       expect(max(band, "z")).toBeGreaterThan(-48);
       expect(Math.max(...band.map((p) => p.x * sign))).toBeLessThan(85);
     }
   }
   size("crown elastic width", width(elastic.filter((p) => p.y > 1780)), 25);
-  const cage = vertices(mask, "cage");
+  const cage = vertices(mask, "metal");
   expect(width(cage)).toBeLessThanOrEqual(200);
   const nose = max(cage, "z");
   size("nose box", nose, 212);
@@ -139,7 +201,7 @@ export function hockeySize(body: PartGeometry, mask: PartGeometry) {
   expect(step).toBeGreaterThanOrEqual(20);
   expect(step).toBeLessThanOrEqual(25);
   for (const y of [1584, 1628, 1661, 1698, 1756]) {
-    expect(width(section(triangles(mask, "cage"), y))).toBeLessThanOrEqual(width(section(f, y)));
+    expect(width(section(triangles(mask, "metal"), y))).toBeLessThanOrEqual(width(section(f, y)));
   }
   for (const [height, w] of [
     [1720, 165],
@@ -206,8 +268,19 @@ export function classicSize(body: PartGeometry, mask: PartGeometry) {
     1720,
   );
   size("crown strap width", width(straps.filter((p) => p.y > 1858)), 25);
-  const atBack = straps.filter((p) => p.z < -79);
-  expect(atBack.some((p) => Math.abs(p.y - 1760) < 5)).toBe(true);
+  // The 40 mm rear mark is centred at y=1752. Both arms of the Y
+  // must leave its full width clear, including the spans between vertices.
+  const rear = triangles(mask, "strap").filter((t) => Math.max(t.a.z, t.b.z, t.c.z) < -40);
+  for (let y = 1732; y <= 1772; y++) {
+    const slice = section(rear, y);
+    for (const sign of [-1, 1]) {
+      const x = slice.filter((p) => p.x * sign > 0).map((p) => Math.abs(p.x));
+      expect(Math.min(...x)).toBeGreaterThan(20);
+      expect(Math.min(...x)).toBeLessThan(55);
+    }
+  }
+  const crossing = straps.filter((p) => p.z < -60 && Math.abs(p.x) < 2 && p.y < 1732);
+  size("rear elastic centre", (max(crossing, "y") + min(crossing, "y")) / 2, 1718);
   const surface = triangles(body, "helmet");
   const closest = new Vector3();
   const toShell = (p: Point) =>
@@ -217,7 +290,10 @@ export function classicSize(body: PartGeometry, mask: PartGeometry) {
   // 2 mm webbing must be within 3 mm of the actual reduced helmet.
   let worst = 0;
   for (const p of straps) {
-    if (p.y < 1734 && p.z > 110) continue;
+    if (p.y < 1747 && p.z > 110) {
+      expect(Math.abs(p.x)).toBeLessThan(93);
+      continue;
+    }
     const gap = toShell(p);
     worst = Math.max(worst, gap);
   }

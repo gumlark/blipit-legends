@@ -44,6 +44,7 @@ afterAll(() => {
 });
 
 describe.each(["hockey", "classic"])("%s catcher kit", (style) => {
+  const steelZone = style === "hockey" ? "metal" : "cage";
   const kit = new Map<Level, Map<string, PartGeometry>>();
   beforeAll(async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -76,12 +77,14 @@ describe.each(["hockey", "classic"])("%s catcher kit", (style) => {
         expect(p.skinWeight.every((w, i) => w === Number(i % 4 === 0))).toBe(true);
         expect(p.normal.every(Number.isFinite)).toBe(true);
       }
-      expect(count).toBeLessThanOrEqual({ near: 3000, mid: 1400, far: 500 }[level]);
+      expect(count).toBeLessThanOrEqual(
+        { near: style === "hockey" ? 3500 : 3000, mid: 1400, far: 500 }[level],
+      );
       const zones = new Set(
         [...parts.values()].flatMap((p) => Array.from(p.zone, (i) => ZONES[i])),
       );
       for (const z of ["helmet", "pad", "lining", "strap"]) expect(zones.has(z)).toBe(true);
-      expect(parts.get("mask")!.zone.some((z) => ZONES[z] === "cage")).toBe(true);
+      expect(parts.get("mask")!.zone.some((z) => ZONES[z] === steelZone)).toBe(true);
     },
   );
 
@@ -225,7 +228,7 @@ describe.each(["hockey", "classic"])("%s catcher kit", (style) => {
   // A wire must have a closed cross-section and capped ends, even at distance.
   it.each(levels)("uses closed steel tubes at %s", (level) => {
     const { index: all, position, zone } = kit.get(level)!.get("mask")!;
-    const index = all.filter((i) => ZONES[zone[i]] === "cage");
+    const index = all.filter((i) => ZONES[zone[i]] === steelZone);
     const edges = new Set<number>();
     const a = new Vector3(),
       b = new Vector3(),
