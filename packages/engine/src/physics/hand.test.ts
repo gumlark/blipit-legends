@@ -6,6 +6,7 @@ import {
   DIGITS,
   handBuild,
   handParts,
+  type Held,
   jointsOf,
   MOST_PRESS,
   padForce,
@@ -84,6 +85,16 @@ describe("the hand", () => {
       const { deepest, pose } = inside(cm, held);
       expect(pose.fits).toBe(true);
       expect(deepest).toBeLessThan(0.001);
+    }
+  });
+
+  it("closes a left hand on the mirrored ball or handle just as a right one", () => {
+    const flip = ({ x, y, z }: typeof still) => ({ x: -x, y, z });
+    const slanted = { at: { x: 0.01, y: 0.05, z: -0.03 }, radius: 0.0125, along: { x: 0.96, y: 0.28, z: 0 } }; // prettier-ignore
+    for (const held of [ball, slanted] as Held[]) {
+      const { at, along } = held;
+      const other = { ...held, at: flip(at), ...(along && { along: flip(along) }) };
+      expect(closeAround(handBuild(188, true), other)).toEqual(closeAround(right, held));
     }
   });
 

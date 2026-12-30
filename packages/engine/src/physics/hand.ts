@@ -207,9 +207,14 @@ const isFree = (
  */
 export const closeAround = (
   build: HandBuild,
-  held: Held,
+  given: Held,
   wantedAcross = PI / 2,
 ): HandPose & { fits: boolean } => {
+  // Bends are worked out for a right hand. What a left one holds is on the other side of that.
+  const { at, along } = given;
+  const held = build.left
+    ? { ...given, at: mirrored(at), ...(along && { along: mirrored(along) }) }
+    : given;
   const clear = (across: number): boolean =>
     isFree({ build, held, thumbAcross: across }, "thumb", { bends: STRAIGHT, first: 0 });
   const thumbAcross = farthest(wantedAcross, clear);
