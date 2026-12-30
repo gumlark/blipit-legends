@@ -44,3 +44,39 @@ export const maskOn: ClipBuilder = () =>
       [1, 0.1],
     ],
   });
+
+/** Stoops for the mask in the dirt, which lies ahead of the free hand (`touch`), and straightens up. */
+export const maskLift: ClipBuilder = () => {
+  const down = pin("r", [-0.23, 0.2, 0.42], { elbow: [0.6, 0.2, -0.7], turn: 40, flex: 0 });
+  return gesture({
+    from: STANDING,
+    duration: 1.7,
+    markers: { touch: 0.7 },
+    pelvis: [
+      [0.62, -0.02, 0.66, -0.12],
+      [0.8, -0.02, 0.66, -0.12],
+    ],
+    hips: [
+      [0.62, 8, 46, 0],
+      [0.8, 8, 46, 0],
+    ],
+    chest: [
+      [0.62, 6, 26, 0],
+      [0.8, 6, 26, 0],
+    ],
+    look: [
+      [0.4, -0.2, 0.1, 0.6],
+      [0.85, -0.2, 0.1, 0.6],
+      [1.4, 0, 1.3, 6],
+    ],
+    armR: [
+      [0.62, down],
+      [0.76, down],
+    ],
+    gripR: [
+      [0.5, 0.1],
+      [0.72, 0.75],
+      [1.6, 0.75],
+    ],
+  });
+};

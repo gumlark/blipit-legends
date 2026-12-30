@@ -130,6 +130,8 @@ Nobody throws to a base out of a crouch: `throwTo` has the thrower up (`upBy` in
 
 On a dive the glove goes wherever the ball is, so `openGloves` (`timeline/openGloves.ts`) works out once, for the moment of the catch, how far the forearm turns to show the ball the pocket (`ReachConstraint.opens`).
 
+Under a pop fly the catcher throws off his mask (`throwOffMask` in `timeline/maskOff.ts`), unless there is no time for it. `ActorTrack.headgear` says when he takes it, when he lets go, where it lies and when it is on again. The next play finds it there: `fetchMask` has him pick it up on his way back. Between two halves, and at Brisk and Fast, it is simply back on after the cut.
+
 A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
 
 Every pitcher has his own way of throwing, for good (`formOf` in `timeline/pitchingForm.ts`): how high his arm slot is, how high the knee comes up, whether he turns his back, kicks a straight leg or takes his hands over his head, where his hands wait (belt, chest or chin), and how far the throw carries him. The slot is the engine's `armSlot`, so the arm is where the ball leaves from. The rest is seeded by the player's ID. Never take any of it from the pitch: that would tell the viewer what is coming. One in four pitches from the stretch with nobody on, too.

@@ -27,9 +27,9 @@ export interface Loose {
 }
 
 /** The middle of the mask on the reference body, about which it turns. */
-export const MASK_CENTER: Vec3 = [0, 1.683, 0.158];
+export const MASK_CENTER: Vec3 = [0, 1.6575, 0.158];
 /** Metres from there down to the ground when it lies on its padding, the cage up. */
-const LYING = 0.065;
+export const MASK_LIES = 0.065;
 const ONTO_ITS_BACK = axisAngle([1, 0, 0], -Math.PI / 2);
 /** Seconds in the air, then sliding on. */
 const FLIES = 0.6;
@@ -58,7 +58,7 @@ const inHand = (track: ActorTrack, t: number, taken: number): Loose => {
 };
 
 const lying = ([x, z]: readonly [number, number], size: number): Loose => ({
-  at: [x, groundHeight(x, z) + LYING * size, z],
+  at: [x, groundHeight(x, z) + MASK_LIES * size, z],
   // Every one of them lies differently, but always the same way.
   turn: multiply(axisAngle([0, 1, 0], (x * 7 + z * 13) % (2 * Math.PI)), ONTO_ITS_BACK),
   scale: size,
@@ -67,7 +67,11 @@ const lying = ([x, z]: readonly [number, number], size: number): Loose => ({
 const flying = (from: Loose, to: Loose, age: number): Loose => {
   if (age >= FLIES + SLIDES) return to;
   const lands = mix(from.at, to.at, 1 - SLID);
-  const bounce: Vec3 = [lands[0], groundHeight(lands[0], lands[2]) + LYING * from.scale, lands[2]];
+  const bounce: Vec3 = [
+    lands[0],
+    groundHeight(lands[0], lands[2]) + MASK_LIES * from.scale,
+    lands[2],
+  ];
   const turn = slerp(from.turn, to.turn, smooth(age / (FLIES + SLIDES * 0.6)));
   if (age < FLIES) {
     const velocity = scale(

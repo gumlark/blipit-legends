@@ -127,6 +127,7 @@ export type MotionName =
   | "high_five"
   | "mask_off"
   | "mask_on"
+  | "mask_lift"
   | "clap"
   | "hop"
   | "handshake"

@@ -19,6 +19,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { Physique } from "../../motion/physique";
 import rest from "../../motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "../../motion/types";
+import { MASK_LIES } from "../../timeline/headgear";
 import { DUGOUT, dugoutCentre, offsetPoint, wallAt } from "../ballpark/layout";
 import { STATIONS } from "../cameras/stations";
 import type { CharacterLibrary, CharacterSpec } from "../types";
@@ -107,6 +108,17 @@ afterAll(() => {
   library.dispose();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it("lays a loose mask on its padding, not into the ground", () => {
+  const mesh = library.looseMask!(player.look!)!;
+  mesh.geometry.computeBoundingBox();
+  const { min, max } = mesh.geometry.boundingBox!;
+  expect(mesh.geometry.hasAttribute("skinWeight")).toBe(false);
+  // It lies on its back: what was behind is below.
+  expect(-min.z).toBeCloseTo(MASK_LIES, 2);
+  expect(Math.abs(max.x + min.x)).toBeLessThan(0.01);
+  expect(Math.abs(max.y + min.y)).toBeLessThan(0.03);
 });
 
 describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, %s out", (pose) => {

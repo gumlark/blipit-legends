@@ -1,8 +1,10 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 
+import type { ActorDraft } from "./actorDraft";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Catches of a ball that came down from high up. */
@@ -73,4 +75,53 @@ export const throwOffMask = (draft: ScriptDraft): void => {
   const to = spots.reduce((best, spot) => (room(spot) > room(best) + 0.05 ? spot : best));
   track.headgear = { taken, thrown: { t: thrown, to } };
   catcher.reach("throwing", taken, null, ARM, "mask_off");
+};
+
+/** Seconds after the last thing he did, or after the cut, before he goes for it. */
+const SETS_OFF = 0.4;
+/** Metres a second there and back. */
+const STROLLS = 1.9;
+/** How far beside his foot he picks it up, metres. */
+const BESIDE = 0.42;
+/** Seconds before he is back at the plate that the mask is on. */
+const ON_THE_WAY = 0.35;
+
+/** Where a mask lies at the end of a play, if its owner has not got it. */
+export const maskLeft = (track: ActorTrack, t: number): GroundPoint | undefined => {
+  const { headgear } = track;
+  if (!headgear || t >= (headgear.on ?? Infinity)) return undefined;
+  if (headgear.thrown) return t >= headgear.thrown.t ? headgear.thrown.to : undefined;
+  return headgear.lies && t < (headgear.taken ?? Infinity) ? headgear.lies : undefined;
+};
+
+/**
+ * Back from the last play he goes by his mask, picks it up and puts it on as he gets to the plate.
+ * Says when he is there.
+ */
+export const fetchMask = (
+  catcher: ActorDraft,
+  lies: GroundPoint,
+  { post, from }: { post: { at: GroundPoint; yaw: number }; from: number },
+): number => {
+  const { track } = catcher;
+  const start = from + SETS_OFF;
+  const here = catcher.where(start).at;
+  // He comes to it so that it lies ahead of his free hand.
+  const heading = yawToward(here, lies);
+  const out = (track.throws === "R" ? -1 : 1) * BESIDE * 0.6;
+  const spot: GroundPoint = [
+    lies[0] - Math.sin(heading) * BESIDE - Math.cos(heading) * out,
+    lies[1] - Math.cos(heading) * BESIDE + Math.sin(heading) * out,
+  ];
+  const walk = (a: GroundPoint, b: GroundPoint) => distance(a, b) / STROLLS + 0.6;
+  const there = start + walk(here, spot);
+  catcher.go({ t0: start, t1: there, via: [spot], yaw: heading });
+  const taken = there + catcher.markerOf("mask_lift", "touch");
+  const up = catcher.play("mask_lift", there);
+  const back = up + walk(spot, post.at) + 0.3;
+  catcher.go({ t0: up, t1: back, via: [post.at], yaw: post.yaw });
+  const on = back - ON_THE_WAY;
+  track.headgear = { lies, taken, on };
+  catcher.reach("throwing", on, null, ARM, "mask_on");
+  return on + ARM;
 };

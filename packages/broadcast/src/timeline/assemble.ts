@@ -29,6 +29,7 @@ import {
 } from "./dugoutWay";
 import { workBefore } from "./groundsCrew";
 import { keepApart, spotAt } from "./keepApart";
+import { fetchMask } from "./maskOff";
 import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
@@ -934,11 +935,19 @@ export const assemble = (
       movable: (role, motion) => motion !== "bat_walk" || (role !== "batter" && role !== "exit_0"),
     });
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
+  const lies = !edits && !BREAKS.has(kind) && origins.get("C")?.mask;
+  const catches = lies && cast.find(({ role }) => role === "C");
+  const masked = catches
+    ? fetchMask(draft.get("C"), lies, {
+        post: catches,
+        from: stage?.holder === "C" ? Math.max(0, thrownBackBy(draft)) : 0,
+      })
+    : 0;
   const seen = { edited, after: stage?.shot, announced: stage?.announced };
   if (!BREAKS.has(kind))
     return {
       kind,
-      ready: Math.max(ready, armed + 0.9, setAfterReturn),
+      ready: Math.max(ready, armed + 0.9, setAfterReturn, masked),
       armed,
       moments: [],
       ...seen,
@@ -954,6 +963,14 @@ export const assemble = (
     ...seen,
     ...warmUp(draft, { ready, posts, occupied, crossing, vary }),
   };
+};
+
+/** When the catcher is done throwing the ball back, if he had it. */
+const thrownBackBy = (draft: ScriptDraft): number => {
+  const throws = draft
+    .get("C")
+    .track.segments.findLast(({ motion }) => /_(?:throw|toss)/.test(motion));
+  return throws?.t1 ?? 0;
 };
 
 /** Seconds before an unhurried throw at which the thrower stops. */
