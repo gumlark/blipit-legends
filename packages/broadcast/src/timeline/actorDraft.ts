@@ -30,6 +30,8 @@ import type {
 } from "@blipit/scene3d/timeline/types";
 
 import { formOf } from "./pitchingForm";
+import type { Release } from "./pitchRelease";
+import { releaseOf } from "./pitchRelease";
 import { offsetBy, travel } from "./route";
 
 export const FOREVER = 1e6;
@@ -67,6 +69,8 @@ interface MarkedMotion {
   turn?: number;
   /** Metres up at which a catch on the run is made. */
   height?: number;
+  /** Metres farther down the mound that a throw takes the pitcher. */
+  strides?: number;
 }
 
 interface Move {
@@ -155,6 +159,8 @@ export class ActorDraft {
    * before its end once something interrupts it, and an earlier interruption may still follow.
    */
   private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
+
+  private release: Release | null = null;
 
   private isCarried(t: number): boolean {
     return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
@@ -348,6 +354,7 @@ export class ActorDraft {
     clear,
     turn,
     height,
+    strides,
   }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
@@ -355,7 +362,8 @@ export class ActorDraft {
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
-    if (running || clear || turn || height) this.adjust({ running, clear, turn, height });
+    if (running || clear || turn || height || strides)
+      this.adjust({ running, clear, turn, height, strides });
     this.finish(motion, { t0, end }, then);
     return end;
   }
@@ -650,6 +658,27 @@ export class ActorDraft {
     like?: ReachConstraint["like"],
   ): void {
     this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
+  }
+
+  /** Lets a pitch go, with the hand as fast as the ball and turned for its spin (`finished`). */
+  letsGo(release: Release): void {
+    this.release = release;
+    this.reach("throwing", release.t, release.at, 0.18);
+  }
+
+  /**
+   * `track` with the throw worked out. Only now, because what he does next, such as going after a ball
+   * that comes back at him, already changes how he stands as he lets go.
+   */
+  finished(track: ActorTrack): ActorTrack {
+    const { release } = this;
+    if (!release) return track;
+    const lets = track.reaches.findIndex((r) => r.t === release.t && r.hand === "throwing");
+    const others = track.reaches.filter((_, i) => i !== lets);
+    return {
+      ...track,
+      reaches: track.reaches.with(lets, releaseOf({ ...track, reaches: others }, release)),
+    };
   }
 
   hand(hand: HandKind, t: number): Vec3 {

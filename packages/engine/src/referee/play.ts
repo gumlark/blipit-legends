@@ -55,6 +55,7 @@ import {
   type OnTheMound,
   planted,
   REACH,
+  receiveFly,
   receiveThrow,
   roundBag,
   runnerPace,
@@ -589,6 +590,9 @@ const callFoul = (play: LivePlay, facts: PlayFact[]) => {
   facts.push({ type: "ballOver", how: "foul", tick: play.tick });
 };
 
+/** Ticks until somebody whose hand a ball has just left can reach for it again. */
+const PAST = Math.ceil(TICKS * 0.32);
+
 /** Tagging up is legal from first touch, even if a different glove completes the catch. */
 const retouches = (play: LivePlay, { tagged }: FlyTouch) => {
   for (const r of play.runners) {
@@ -598,7 +602,7 @@ const retouches = (play: LivePlay, { tagged }: FlyTouch) => {
 };
 
 /** A tip can still be caught. A ball jarred loose on landing is already down. */
-const loseDive = (
+const loseCatch = (
   play: LivePlay,
   f: FielderNow,
   inAir: boolean,
@@ -610,17 +614,19 @@ const loseDive = (
 ) => {
   const { tick } = play;
   const by = f.id;
-  f.busyUntil = f.skid!.stand;
-  play.errors.push({ id: by, tick, how: "drop", inAir, effort: "dive" });
+  const effort = f.skid ? "dive" : effortOf(play, f, inAir);
+  endLunge(play, f);
+  f.busyUntil = f.skid?.stand ?? tick + PAST;
+  play.errors.push({ id: by, tick, how: "drop", inAir, effort });
   play.firstUp ??= by;
   facts.push({
     type: "misplayed",
     by,
     how: "drop",
-    effort: "dive",
+    effort,
     tick,
     touchTick,
-    skid: f.skid,
+    ...(f.skid && { skid: f.skid }),
     ...(play.track && { deflection }),
   });
   if (tip) {
@@ -671,7 +677,7 @@ const moveBall = (
       if (tick < landing) return;
       const lost = landingDrop(f, ball.path, hands.weather);
       delete f.pocket;
-      if (lost) return loseDive(play, f, true, foul, touchTick, lost, facts);
+      if (lost) return loseCatch(play, f, true, foul, touchTick, lost, facts);
       if (clock) clock.possession = 1;
       return gather(hands, play, f, true, dice, facts, touchTick, tagged);
     }
@@ -810,7 +816,7 @@ const moveBall = (
       if (dive.kind === "deflected") {
         const path = freeFlight([touch.x, touch.z], touch.height, dive.exit, tick, hands.weather);
         const first = inAir ? (tip ?? { touchTick, foul: foulTouch, tagged: [] }) : undefined;
-        return loseDive(play, near, inAir, foulTouch, touchTick, path, facts, first);
+        return loseCatch(play, near, inAir, foulTouch, touchTick, path, facts, first);
       }
       if (!inAir) return gather(hands, play, near, false, dice, facts, touchTick);
       play.ball = {
@@ -876,8 +882,34 @@ const moveBall = (
               : {}),
         });
         endLunge(play, near);
-        near.busyUntil = tick + Math.ceil(TICKS * 0.32);
+        near.busyUntil = tick + PAST;
         release(play, result.kind === "missed" ? ball.path : result.path);
+        return;
+      }
+    }
+    // A fly or a line drive has to stay in the leather.
+    const inGlove = batted && inAir && hands.physics?.flyInto;
+    if (inGlove) {
+      const result = receiveFly(
+        hands.physics!,
+        ball.path,
+        touchTick,
+        near,
+        { running: effort === "running", careless: hands.hard[near.id] ?? 1 },
+        dice,
+        hands.weather,
+      );
+      if (result.kind === "deflected") {
+        const first = tip ?? { touchTick, foul: foulTouch, tagged: [] };
+        return loseCatch(play, near, inAir, foulTouch, touchTick, result.path, facts, first);
+      }
+      if (result.kind === "missed") {
+        // It flies on past the glove, still to be caught by somebody else.
+        play.errors.push({ id: near.id, tick, how: "drop", inAir, effort });
+        play.firstUp ??= near.id;
+        facts.push({ type: "misplayed", by: near.id, how: "drop", effort, tick, untouched: true });
+        endLunge(play, near);
+        near.busyUntil = tick + PAST;
         return;
       }
     }
@@ -885,7 +917,7 @@ const moveBall = (
       inAir && effort === "running"
         ? 0.07 * (hands.hard[near.id] ?? 0)
         : (hands.drop[near.id] ?? 0) * (inAir ? 0.25 : 1);
-    if (!batted || dice.chance("glove", near.spot, play.errors.length) >= slips)
+    if (!batted || inGlove || dice.chance("glove", near.spot, play.errors.length) >= slips)
       return gather(
         hands,
         play,

@@ -273,6 +273,11 @@ export interface MotionParams {
   clear?: boolean;
   /** Everything a pitcher does from the sign to the throw: whose delivery it is. */
   form?: PitchingForm;
+  /**
+   * `pitch_windup` and `pitch_stretch`: metres farther down the mound that this throw carries the
+   * reference athlete, for a ball that is let go farther out. No farther than legs go.
+   */
+  strides?: number;
   /** `field_ground` and `field_backhand`: comes up facing the way he bent down, as somebody does who won't throw. */
   keeps?: boolean;
   /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */

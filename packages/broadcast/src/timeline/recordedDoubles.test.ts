@@ -539,6 +539,16 @@ it("a loose relay skips away from second without a tag or possession until recov
       (s) => s.kind === "held" && s.by === receiver.role && Math.abs(s.t0 - recovery) < 1e-6,
     ),
   ).toBe(true);
+  // The glove gets half shut before the ball is out, and falls open again.
+  const hand = receiver.throws === "R" ? "gripL" : "gripR";
+  const shut = (t: number) => {
+    const empty = sampleActor({ ...receiver, ballInGlove: [] }, t).pose[hand];
+    return (sampleActor(receiver, t).pose[hand] - empty) / (1 - empty);
+  };
+  expect(shut(heldAt)).toBeCloseTo(0);
+  expect(shut(heldAt + 0.02)).toBeGreaterThan(0.2);
+  expect(shut(heldAt + 0.05)).toBeLessThan(0.7);
+  expect(shut(heldAt + 0.2)).toBeCloseTo(0);
   // Scrub in both directions. The sampled player track has no such rebound.
   for (const tickAfter of [18, 24, 32, 24, 18]) {
     const ball = sampleBall(script, heldAt + tickAfter / TICKS)!;
