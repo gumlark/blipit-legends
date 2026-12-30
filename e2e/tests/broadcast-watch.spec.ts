@@ -651,3 +651,25 @@ for (const [screen, [width, height]] of Object.entries(SCREENS))
       await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
     });
   });
+
+test(
+  "the seat's buttons stay clear of the score on a phone",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enter3D(page, { watching: "seat", muted: { booth: true } });
+    await startGameIn3D(page);
+    for (const full of [false, true]) {
+      if (full) {
+        await press(page, "Full screen");
+        // The screen takes a moment, and what is measured before then is the page again.
+        await page.waitForFunction(() => document.fullscreenElement !== null);
+      }
+      const bug = (await page.getByTestId("broadcast-scorebug").boundingBox())!;
+      const seat = (await page.getByTestId("broadcast-seat").boundingBox())!;
+      expect(seat.y, full ? "full screen" : "in the page").toBeGreaterThanOrEqual(
+        bug.y + bug.height,
+      );
+    }
+  },
+);
