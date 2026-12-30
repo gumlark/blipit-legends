@@ -30,6 +30,7 @@ import { LooksWindow } from "./LooksWindow";
 import { positionName } from "./playerConstants";
 import { PlayerIndex } from "./PlayerIndex";
 import { PlayerMenu } from "./PlayerMenu";
+import type { LookPart as LookKind } from "./playerParts";
 import { openButtonId } from "./PlayerRow";
 import { PlayerScreen } from "./PlayerScreen";
 import { POINTS_ID } from "./PlayerStatFields";
@@ -135,6 +136,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     isSaved,
     forget,
   } = useTeamDraft(team, { part, onDevice });
+  const [cameBack] = React.useState(wasKept);
+  React.useEffect(() => {
+    if (cameBack) sendEvent("team_continued", { how: isNew ? "new" : "edit" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per open editor
+  }, []);
   const { state, resolve: resolveKeptMascot } = useKeptMascot(teamId, draft, team && savedState);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams({ includeHidden: true });
   const isDesktop = useMediaQuery(mq.desktop);
@@ -355,8 +361,16 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
       goTo({ part, playerId: one.playerId }, "", { replace: true });
   };
 
+  // Once per kind, because people often press these many times in a row.
+  const reported = React.useRef(new Set<string>());
+  const reportRandom = (what: LookKind | "ratings" | "many") => {
+    if (reported.current.has(what)) return;
+    reported.current.add(what);
+    sendEvent("random_used", { what });
+  };
   const roll = () => {
     if (!open || !view.part || !view.look) return;
+    reportRandom(view.part);
     const taken = [...looks].flatMap(([id, { face }]) => (id === open.player.id ? [] : [face]));
     dispatch({
       type: "UPDATE_PLAYER",
@@ -369,12 +383,14 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   const canRollRatings = view.tab === "ratings" && !isExistingPlayer && !isLocked;
   const rollRatings = () => {
     if (!open) return;
+    reportRandom("ratings");
     const { section, index, player } = open;
     const { text, patch } = rolledRatings(player);
     dispatch({ type: "UPDATE_PLAYER", section, index, player: patch, rolls: "ratings" });
     setSaid(text);
   };
   const changeMany = (next: Record<string, PlayerLook>, what: string) => {
+    if (openWindow === "roll") reportRandom("many");
     dispatch({ type: "SET_LOOKS", looks: next, what });
     setToast({ text: `Changed ${what}`, offers: "undo" });
   };
