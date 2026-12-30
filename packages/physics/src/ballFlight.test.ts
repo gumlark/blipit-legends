@@ -364,6 +364,20 @@ describe("flyBall", () => {
     expect(touches[1].x).toBeGreaterThan(0.3);
   });
 
+  it.each([
+    [0.5, "wall"],
+    [0.2, "ground"],
+  ])("forgets a thing after its time: %d s, then it meets the %s", (until, met) => {
+    // The ball gets there after 0.3 seconds, and to the ground after 0.45.
+    const ahead = wall(
+      { id: "w", kind: "wall" },
+      { from: [6, 2], to: [6, -2], height: 3, surface: hard },
+    );
+    const place = { ...open, things: [{ ...ahead, until }] };
+    const last = fly(hardball, at({ x: 20, y: 0, z: 0 }), place, untilTouch).at(-1)!;
+    expect(last.touch!.kind).toBe(met);
+  });
+
   it("gives the same path again, whatever flew before", () => {
     const thrown = at({ x: 30, y: 8, z: -20 }, { spin: { x: 100, y: 20, z: 180 } });
     const first = fly(hardball, thrown);

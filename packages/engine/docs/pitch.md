@@ -128,7 +128,7 @@ A taken pitch can also hit the batter. Any other pitch that isn't fouled off or 
 
 ## A ball off a helmet, a mask or a face
 
-`strikesHead` (`src/physics/headgear.ts`) takes the ball's place, speed and spin, for example after a foul tip. It says whose helmet, mask or face the ball strikes first, how fast it came and how it leaves. Rapier does the work in `flyBall` of [`@blipit/physics`](../../physics/README.md), which the caller hands in. **No game asks it yet.** What a touch means stays with the referee.
+`strikesHead` (`src/physics/headgear.ts`) takes the ball's place, speed and spin, for example after a foul tip. It says whose helmet, mask or face the ball strikes first, how fast it came and how it leaves. Rapier does the work in `flyBall` of [`@blipit/physics`](../../physics/README.md), which the caller hands in. A batted ball doesn't need it: the masks of the catcher and the umpire are in its own way (see [play.md](play.md)). **No game asks it yet for a pitch.** What a touch means stays with the referee.
 
 - **Shapes** (`headgearPoints.ts`) are hulls made from the drawn models by `headgearShapes.test.ts` in the app. That test also lets a ball fly at both from 200 sides: for 9 in 10 the two agree within 6 mm, for all within 2 cm. After a change to a model, run it with `-u`. All players share one usual face, and ears and the peak of a cap are left out.
 - **Bounce and grip** (`HEADGEAR_SURFACES`) are guesses, each with the range that seems possible. No published measurement was found.

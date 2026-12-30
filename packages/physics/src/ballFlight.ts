@@ -107,6 +107,7 @@ interface Obstacle {
   colliders: Collider[] | null;
   /** Only for what moves. */
   body: RigidBody | null;
+  gone?: true;
   /** Only for what never moves. A park has hundreds of those, so the far ones are passed over. */
   round: Round | null;
 }
@@ -211,7 +212,13 @@ export const flyBall = (
       let [close, meets] = [false, false];
       for (const obstacle of obstacles) {
         const { thing, round } = obstacle;
-        if (round && isFar(round, at, reach)) continue;
+        if (obstacle.gone || (round && isFar(round, at, reach))) continue;
+        if ("until" in thing && now >= thing.until!) {
+          obstacle.colliders?.forEach((collider) => world.removeCollider(collider, false));
+          obstacle.colliders = null;
+          obstacle.gone = true;
+          continue;
+        }
         const pose = poseOf(thing, now);
         let extra = 0;
         if ("poseAt" in thing) {

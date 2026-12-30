@@ -23,6 +23,8 @@ In the app, Rapier moves the ball. `movedPath` hands `physics.flyBall` the speed
 
 First, second and third stand there as solid blocks, as high and as wide as the drawn ones. A ball that strikes one is fair, wherever it goes from there, and has bounced. Fielders see it coming off the base only once it has. The bounce and grip of a base are estimates.
 
+The masks of the catcher and the plate umpire are in the way of a ball that goes straight back, where [heads.ts](../src/physics/heads.ts) puts them. They are gone 0.4 seconds after contact, because by then both have moved. Batting practice has neither of them. The ball is foul either way. The path lists what it struck in `strikes`, with the tick, so that whoever draws the play can show the mask being hit.
+
 Compared with the formulas below, a ball in the air lands within a meter. On the ground it differs: Rapier lets a hard ground ball slide until it grips, so the hardest ones stop well before the fence. Fielders expect that: `forecastBall` lets a ball slide and slow down before it rolls.
 
 Most balls are fielded soon, so a path first ends 3 seconds after the ball came down and is marked `goesOn`. `stepPlay` works out the whole path when a play lasts that long. It is the same path, only longer.

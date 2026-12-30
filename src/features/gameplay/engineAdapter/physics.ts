@@ -106,8 +106,11 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     tagArm: buildTagArm(rapier),
     body: bodyFor({}),
     bodyFor,
-    flyBall: ({ weather, ...start }, see) =>
-      flyBall(rapier, baseball(weather), start, placeFor(weather?.park), see),
+    flyBall: ({ weather, people = [], ...start }, see) => {
+      const place = placeFor(weather?.park);
+      const things = [...place.things, ...people];
+      flyBall(rapier, baseball(weather), start, { ...place, things }, see);
+    },
     sweepSphereCapsule: (input) => solver.sweepSphereCapsule(input),
   });
 }

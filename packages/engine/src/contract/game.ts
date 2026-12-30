@@ -310,6 +310,8 @@ export interface BallPath {
   arrives?: number;
   /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
   leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
+  /** What it struck besides the ground, such as a wall, a base or a mask, and when. */
+  strikes?: { tick: number; id: string; kind: string }[];
   /** It rolls on after the last point. `stepPlay` works out the rest if nobody has it by then. */
   goesOn?: true;
 }
