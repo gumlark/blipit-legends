@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { Physique } from "../motion/physique";
+import type { Quat } from "../motion/types";
 import type { MotionName, MotionParams } from "../motion/types";
 
 /**
@@ -171,8 +172,12 @@ export interface BigNetTouch {
   speed: number;
   /** How it came, for a ball that nobody touches any more. The net then decides how it falls. */
   velocity?: Vec3;
+  /** Radians a second about each axis that it came with. */
+  spin?: Vec3;
   /** Where the ball is, seconds after the touch, as soon as whoever draws the net worked it out. */
   falls?: ((since: number) => Vec3) | undefined;
+  /** How it has turned since then, and radians a second about each axis. */
+  turns?: ((since: number) => { turn: Quat; spin: Vec3 }) | undefined;
 }
 
 export type SoundId =

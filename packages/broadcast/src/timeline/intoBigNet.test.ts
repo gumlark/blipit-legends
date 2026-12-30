@@ -3,12 +3,14 @@ import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { bigNetBetween, netHolds, netPushed } from "@blipit/scene3d/renderer/ballpark/bigNet";
 import { createCordNet } from "@blipit/scene3d/renderer/ballpark/cordNet";
 import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
-import type { BallSegment } from "@blipit/scene3d/timeline/types";
+import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
+import type { BallSegment, BigNetTouch, Cue } from "@blipit/scene3d/timeline/types";
 import type { Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
 import { planFoul } from "./foulBall";
-import { dropFromNet, pocketed, stoppedByNet, throughNet } from "./intoBigNet";
+import { dropFromNet, isOnTime, pocketed, stoppedByNet, throughNet, thudFromNet } from "./intoBigNet"; // prettier-ignore
+import type { PlayScript } from "./playScript";
 
 const straightBack = flight(0, 0.8, [0, 1, 0], [2, 6, 32]);
 const placeOf = (ball: BallSegment[], t: number): Vec3 => {
@@ -51,6 +53,43 @@ describe("a ball in the net behind the plate", () => {
     expect(deepest).toBeGreaterThan(0.4);
     expect(was[1]).toBeCloseTo(BALL_RADIUS, 5);
     expect(was[2]).toBeLessThan(touch.at[2] - 0.5);
+  });
+
+  it("spins on the way it came, less and less, until the net has stopped that", () => {
+    const touch = throughNet(straightBack)!;
+    const flown = [
+      { ...straightBack, t1: touch.t, to: touch.at },
+      ...dropFromNet(straightBack, touch),
+    ];
+    const seen = stoppedByNet(flown)!;
+    const ball = pocketed(flown, seen);
+    const script = { ball, actors: [], inNet: null } as unknown as PlayScript;
+    const spinAt = (t: number) => {
+      const { axis = [0, 0, 0], spin } = sampleBallTurn(script, ball, t);
+      return axis[0] * spin;
+    };
+    const came = spinAt(touch.t - 0.01);
+    expect(came).toBeLessThan(-100);
+    let was = came;
+    for (let t = touch.t; t < touch.t + 0.6; t += 0.005) {
+      expect(spinAt(t), `${t - touch.t} s`).toBeGreaterThan(was - 0.01);
+      expect(spinAt(t)).toBeLessThan(0.01);
+      was = spinAt(t);
+    }
+    expect(was).toBeCloseTo(0, 5);
+  });
+
+  it("follows the net's own ball in how it turns", () => {
+    const turns = () => ({ turn: [0, 0, 1, 0] as const, spin: [0, 0, 7] as Vec3 });
+    const ball = [straightBack];
+    const inNet = { t: 0.5, at: [0, 5, 18], way: [0, 0, 1], speed: 30, turns };
+    const script = { ball, actors: [], inNet } as unknown as PlayScript;
+    const { turn, spin, axis } = sampleBallTurn(script, ball, 0.6);
+    expect([spin, axis]).toEqual([7, [0, 0, 1]]);
+    // Turned halfway round from how it came.
+    const came = sampleBallTurn(script, ball, 0.5).turn;
+    expect(Math.abs(turn.reduce((sum, v, i) => sum + v * came[i], 0))).toBeLessThan(0.01);
+    expect(sampleBallTurn(script, ball, 0.4).spin).toBeGreaterThan(100);
   });
 
   it("stays in the pocket when it was still rising, and doesn't climb up the net", () => {
@@ -131,5 +170,32 @@ describe("a ball in the net behind the plate", () => {
   it("stops low fouls beside the dugouts too, and lets high ones into the seats", () => {
     expect(planFoul({ speed: 40, angle: 12, spray: 95 }).net).toBeDefined();
     expect(planFoul({ speed: 34, angle: 50, spray: 150 }).net).toBeUndefined();
+  });
+});
+
+describe("the sound of a ball that drops out of the net", () => {
+  const crack: Cue = { t: 1, kind: "sound", sound: "bat_foul", at: [0, 1, 0], gain: 1 };
+  const said: Cue = { t: 3.1, kind: "sound", sound: "dirt", at: [0, 0, 18], gain: 0.3 };
+  const touch: BigNetTouch = { t: 2, at: [0, 5, 18.6], way: [0, 0, 1], speed: 30 };
+  // Down after 0.8 s, and it hops once more.
+  const falls = (since: number): Vec3 => [0, BALL_RADIUS + (since < 0.8 ? 5 - since * 6.25 : Math.max(0, 0.1 - Math.abs(since - 0.95))), 18]; // prettier-ignore
+
+  it("comes when the net's own ball lands, not when the script says", () => {
+    const script = { cues: [crack, said], inNet: { ...touch, falls } };
+    expect(isOnTime(crack, script)).toBe(true);
+    expect(isOnTime(said, script)).toBe(false);
+    expect(thudFromNet(script, 1.5)).toBeNull();
+    expect(thudFromNet(script, 2.7)).toBeNull();
+    const thud = thudFromNet(script, 2.85)!;
+    expect(thud).toMatchObject({ sound: "dirt", gain: 0.3 });
+    expect(thud.t).toBeCloseTo(2.8, 1);
+  });
+
+  it("stays as the script says for every other ball", () => {
+    for (const inNet of [touch, null]) {
+      expect(isOnTime(said, { cues: [said], inNet })).toBe(true);
+      expect(thudFromNet({ cues: [said], inNet }, 4)).toBeNull();
+    }
+    expect(thudFromNet({ cues: [crack], inNet: { ...touch, falls } }, 4)).toBeNull();
   });
 });

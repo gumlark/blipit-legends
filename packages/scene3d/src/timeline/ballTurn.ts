@@ -98,6 +98,12 @@ const spinOf = (seg: Flight): { axis: Vec3; speed: number } => {
   return { axis: normalize(cross(way, up), [1, 0, 0]), speed: Math.min(FASTEST, speed) };
 };
 
+/** Radians a second about each axis that a ball turns with on its way. */
+export const flightSpin = (seg: Flight): Vec3 => {
+  const { axis, speed } = spinOf(seg);
+  return [axis[0] * speed, axis[1] * speed, axis[2] * speed];
+};
+
 /** How each stretch of the ball's way begins; kept, because every one depends on the one before. */
 const beginnings = new WeakMap<BallSegment, Quat>();
 
@@ -164,6 +170,13 @@ const turnIn = (script: PlayScript, ball: BallSegment[], i: number, t: number): 
 
 /** How the game ball or a spare is turned at a moment. Its place is `sampleBall`'s. */
 export const sampleBallTurn = (script: PlayScript, ball: BallSegment[], t: number): BallTurn => {
+  const { inNet } = script;
+  if (inNet?.turns && ball === script.ball && t > inNet.t) {
+    // The net knows how the ball in it turns, and how it rolls away.
+    const { turn, spin } = inNet.turns(t - inNet.t);
+    const came = sampleBallTurn(script, ball, inNet.t - 1e-6).turn;
+    return { turn: multiply(turn, came), spin: length(spin), axis: normalize(spin, [1, 0, 0]) };
+  }
   let i = 0;
   while (i < ball.length - 1 && ball[i + 1].t0 <= t) i++;
   return ball[i] ? turnIn(script, ball, i, t) : { turn: IDENTITY, spin: 0 };

@@ -1,6 +1,8 @@
 import type { ImpulseJoint, RigidBody, World } from "@dimforge/rapier3d-compat";
 
 import { BALL_RADIUS, type Vec3 } from "../field/geometry";
+import type { Quat } from "../motion/types";
+import { spinLeft } from "../renderer/ballpark/bigNet";
 import type { Rapier } from "./rapier";
 
 /** A piece of a hanging net as it is before anything hits it. */
@@ -21,6 +23,8 @@ export interface NetSpec {
 export interface Thrown {
   at: Vec3;
   velocity: Vec3;
+  /** Radians a second about each axis. */
+  spin?: Vec3 | undefined;
 }
 
 /**
@@ -50,6 +54,11 @@ const FLIES = 2;
 const GROUND = 4;
 const meeting = (is: number, meets: number): number => ((is << 16) | meets) >>> 0;
 const NOWHERE = { x: 0, y: 0, z: 0 };
+
+/** Metres a second that a ball loses in every second that it rolls, as in the game's own path of it. */
+const ROLL = 4.2;
+/** Metres above the ground up to which it rolls, and metres a second down or up at most. */
+const ROLLS = { over: 0.01, hops: 0.3 };
 
 /** Metres a second at most that a ball leaves with. One that hits near the cable would glance off. */
 const LEAVES = 4;
@@ -146,7 +155,7 @@ export class NetBodies {
   }
 
   /** Lets a ball fly into it. */
-  throwIn({ at, velocity }: Thrown): void {
+  throwIn({ at, velocity, spin = [0, 0, 0] }: Thrown): void {
     const { ColliderDesc, JointData, RigidBodyDesc } = this.rapier;
     const { spec } = this;
     const { us, ys, way } = spec;
@@ -156,6 +165,7 @@ export class NetBodies {
       RigidBodyDesc.dynamic()
         .setTranslation(at[0] - way[0] * back, at[1], at[2] - way[2] * back)
         .setLinvel(...velocity)
+        .setAngvel({ x: spin[0], y: spin[1], z: spin[2] })
         .setAdditionalSolverIterations(SOLVED)
         .setCanSleep(false),
     );
@@ -207,12 +217,43 @@ export class NetBodies {
     });
   }
 
+  /** The cords around the ball rub off its spin, as hard as the net presses on it. */
+  private grip(speed: number): void {
+    const { ball, seat } = this;
+    if (!ball || !seat) return;
+    const { x, y, z } = ball.angvel();
+    const k = spinLeft(Math.hypot(x, y, z), speed - this.into());
+    ball.setAngvel({ x: x * k, y: y * k, z: z * k }, true);
+  }
+
+  /** Metres a second at which the ball goes on into the net. */
+  private into(): number {
+    const { x, z } = this.ball?.linvel() ?? NOWHERE;
+    return x * this.spec.way[0] + z * this.spec.way[2];
+  }
+
+  /** Grass holds a ball that rolls. The flat ground of this world would let it roll forever. */
+  private roll(seconds: number): void {
+    const { ball } = this;
+    if (!ball || this.seat) return;
+    const { x, y, z } = ball.linvel();
+    if (ball.translation().y > BALL_RADIUS + ROLLS.over || Math.abs(y) > ROLLS.hops) return;
+    const speed = Math.hypot(x, z);
+    const k = speed > 0 ? Math.max(0, 1 - (ROLL * seconds) / speed) : 0;
+    const turns = ball.angvel();
+    ball.setLinvel({ x: x * k, y, z: z * k }, true);
+    ball.setAngvel({ x: turns.x * k, y: turns.y * k, z: turns.z * k }, true);
+  }
+
   step(seconds: number): void {
     this.world.numSolverIterations = SOLVED;
     this.world.timestep = seconds;
     this.slow();
+    const into = this.into();
     this.world.step();
+    this.grip(into);
     this.letGo();
+    this.roll(seconds);
   }
 
   /** Writes down where every knot is, three numbers each, row by row from the foot up. */
@@ -228,5 +269,12 @@ export class NetBodies {
   ballAt(): Vec3 {
     const { x, y, z } = this.ball!.translation();
     return [x, y, z];
+  }
+
+  /** How far it has turned since it was thrown in, and radians a second about each axis. */
+  ballTurn(): { turn: Quat; spin: Vec3 } {
+    const { x, y, z, w } = this.ball!.rotation();
+    const spin = this.ball!.angvel();
+    return { turn: [x, y, z, w], spin: [spin.x, spin.y, spin.z] };
   }
 }

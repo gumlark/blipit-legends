@@ -75,9 +75,31 @@ describe("a net that swings by its own weight", () => {
       const lies = falls(5);
       expect(out(lies)).toBeLessThan(0.3);
       expect(lies[1]).toBeLessThan(netPlaceOf(hit.at).foot + 0.15);
+      // It has rolled to a stop by then.
+      expect(Math.hypot(...falls(4.5).map((v, n) => v - lies[n]!))).toBeLessThan(0.02);
       caught++;
     }
   }, 60000);
+
+  it("rubs the spin off the ball quickly, and never turns it the other way", () => {
+    // Backspin of 2,400 turns a minute.
+    const came = 251;
+    const { turns, falls } = swingOf({ ...into(5, [1, 5, 32]), spin: [-came, 0, 0] });
+    const left = (since: number) => -turns(since).spin[0] / came;
+    expect(left(0.001)).toBeGreaterThan(0.9);
+    expect(left(0.06)).toBeLessThan(0.05);
+    let was = 1;
+    for (let since = 0; since < 0.5; since += 0.002) {
+      expect(left(since)).toBeGreaterThan(-0.001);
+      expect(left(since)).toBeLessThan(was + 0.001);
+      was = left(since);
+    }
+    // On the ground it rolls the way that it goes, and lies still with the ball.
+    const rolls = Array.from({ length: 300 }, (_, i) => 1 + i / 100).filter((t) => falls(t)[1] < BALL_RADIUS + 0.005); // prettier-ignore
+    const fast = rolls.find((t) => falls(t + 0.05)[2] - falls(t)[2] < -0.02);
+    if (fast) expect(turns(fast + 0.03).spin[0]).toBeLessThan(0);
+    expect(Math.hypot(...turns(5).spin)).toBeLessThan(0.5);
+  });
 
   it("gives way at the ball first, passes that on, and swings out", () => {
     const swing = swingOf(into(4, [1, 3, 30]));

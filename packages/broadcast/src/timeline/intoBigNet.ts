@@ -6,9 +6,14 @@ import {
   netHolds,
   netPlaceOf,
   netPushed,
+  spinLeft,
 } from "@blipit/scene3d/renderer/ballpark/bigNet";
 import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
-import type { BallSegment, BigNetTouch } from "@blipit/scene3d/timeline/types";
+import { flightSpin } from "@blipit/scene3d/timeline/ballTurn";
+import type { BallSegment, BigNetTouch, Cue } from "@blipit/scene3d/timeline/types";
+
+import { isLanding } from "./ballLands";
+import type { PlayScript } from "./playScript";
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 
@@ -17,6 +22,7 @@ const plus = (a: Vec3, b: Vec3, k: number): Vec3 => [
   a[1] + b[1] * k,
   a[2] + b[2] * k,
 ];
+const length = (a: Vec3): number => Math.hypot(...a);
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Metres between two looks at where the ball has got to. */
@@ -84,7 +90,7 @@ export const stoppedByNet = (ball: readonly BallSegment[]): BigNetTouch | null =
     const t = Math.max(leg.t1, leg.t1 - 0.002 + (dt + 0.002) * hit.share);
     // A ball that is still in play goes where the engine says.
     const isDone = !ball.slice(i + 1).some(({ kind }) => kind === "held");
-    return { t, at: hit.at, way: hit.way, speed: into, ...(isDone && { velocity: speed }) };
+    return { t, at: hit.at, way: hit.way, speed: into, spin: flightSpin(leg), ...(isDone && { velocity: speed }) }; // prettier-ignore
   }
   return null;
 };
@@ -133,15 +139,43 @@ export const pocketed = (ball: BallSegment[], touch: BigNetTouch): BallSegment[]
     // It was on its way still when the engine last wrote it down.
     before[before.length - 1] = { ...lead, t1: t0, to: keys[0].at };
   }
+  const goesOn = ball[last];
+  // The cords rub off its spin, down to what the engine lets it leave with.
+  const came = touch.spin ?? [0, 0, 0];
+  const leaves: Vec3 = (goesOn.kind === "flight" && goesOn.spin) || [0, 0, 0];
+  let kept = 1;
   const inside = keys.slice(1).map((key, i): BallSegment => {
     const from = keys[i];
-    return { t0: from.t, t1: key.t, kind: "flight", from: from.at, to: key.at, accel: [0, 0, 0], continuation: i > 0 }; // prettier-ignore
+    const into = dot(plus(key.at, from.at, -1), way) / (key.t - from.t);
+    kept = Math.min(kept, spinLeft(length(came), speed - into));
+    const spin = plus(leaves, plus(came, leaves, -1), kept);
+    return { t0: from.t, t1: key.t, kind: "flight", from: from.at, to: key.at, accel: [0, 0, 0], spin, continuation: i > 0 }; // prettier-ignore
   });
   const rest = ball.flatMap((s): BallSegment[] => {
     if (s.t1 <= t1) return [];
     if (s.t0 >= t1) return [s];
-    if (s.kind === "flight") return [{ ...s, t0: t1, from: end }];
+    if (s.kind === "flight") return [{ ...s, t0: t1, from: end, spin: leaves }];
     return s.kind === "roll" ? [{ ...s, t0: t1, from: end }] : [{ ...s, t0: t1 }];
   });
   return [...before, ...inside, ...rest];
+};
+
+type Netted = Pick<PlayScript, "cues" | "inNet">;
+
+/** Whether the script says when this is heard, which it can't of a ball that the net itself lets fall. */
+export const isOnTime = (cue: Cue, { inNet }: Netted): boolean =>
+  !inNet?.falls || cue.t <= inNet.t || !isLanding(cue);
+
+/** Metres above the ground at which it is heard to land. */
+const LANDS = BALL_RADIUS + 0.03;
+
+/** The landing of a ball that the net itself let fall, once it has come down by `time`. */
+export const thudFromNet = ({ cues, inNet }: Netted, time: number): Cue | null => {
+  const falls = inNet?.falls;
+  if (!falls || time <= inNet.t || falls(time - inNet.t)[1] > LANDS) return null;
+  const said = cues.find((cue) => cue.t > inNet.t && isLanding(cue));
+  if (said?.kind !== "sound") return null;
+  let since = 0;
+  while (since < time - inNet.t && falls(since)[1] > LANDS) since += 1 / RATE;
+  return { ...said, t: Math.min(time, inNet.t + since), at: falls(since) };
 };

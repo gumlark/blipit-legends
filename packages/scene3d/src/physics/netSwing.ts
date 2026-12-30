@@ -1,6 +1,8 @@
 import type { World } from "@dimforge/rapier3d-compat";
 
 import type { Vec3 } from "../field/geometry";
+import type { Quat } from "../motion/types";
+import { slerp } from "../motion/vec";
 import { NET_HEIGHT, NET_OUT, netPlaceOf } from "../renderer/ballpark/bigNet";
 import { offsetPoint } from "../renderer/ballpark/layout";
 import type { BigNetTouch } from "../timeline/types";
@@ -99,7 +101,7 @@ export class NetSwing {
   readonly seconds = LASTS;
   private readonly moments: Moment[] = [];
   /** Kept apart from the net, since a play is kept longer than how its net swung. */
-  private readonly balls: { t: number; ball: Vec3 }[] = [];
+  private readonly balls: { t: number; ball: Vec3; turn: Quat; spin: Vec3 }[] = [];
   private world: World | null;
   private readonly net: NetBodies;
   private readonly rest: Float32Array;
@@ -156,7 +158,7 @@ export class NetSwing {
       net.read(rest);
       net.throwIn(this.touch);
       this.moments.push({ t: 0, knots: new Float32Array(rest.length) });
-      this.balls.push({ t: 0, ball: this.touch.at });
+      this.balls.push({ t: 0, ball: this.touch.at, ...net.ballTurn() });
       return;
     }
     const { hz, keeps } = PACE.find(({ until }) => this.now < until - 1e-6)!;
@@ -167,7 +169,7 @@ export class NetSwing {
       net.read(knots);
       for (let i = 0; i < knots.length; i++) knots[i]! -= rest[i]!;
       this.moments.push({ t: this.now, knots });
-      this.balls.push({ t: this.now, ball: net.ballAt() });
+      this.balls.push({ t: this.now, ball: net.ballAt(), ...net.ballTurn() });
     }
     if (this.now >= LASTS - 1e-6) this.dispose();
   }
@@ -186,6 +188,15 @@ export class NetSwing {
     return (since) => {
       const [a, b, k] = around(balls, since);
       return a.ball.map((v, n) => v + (b.ball[n]! - v) * k) as unknown as Vec3;
+    };
+  }
+
+  /** How it has turned since the touch, and how fast it still spins. */
+  get turns(): NonNullable<BigNetTouch["turns"]> {
+    const { balls } = this;
+    return (since) => {
+      const [a, b, k] = around(balls, since);
+      return { turn: slerp(a.turn, b.turn, k), spin: k < 0.5 ? a.spin : b.spin };
     };
   }
 

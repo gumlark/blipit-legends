@@ -116,14 +116,17 @@ const sign = (
 
 /** A tiling grid of thin lines, for netting and chain link. */
 export const meshTexture = (): DataTexture => {
-  const size = 64;
+  // Four squares wide, with a line a sixteenth of a square thick and soft at its edges, or it shows
+  // steps from close by.
+  const [size, square, half] = [256, 64, 2];
+  const covers = (place: number): number => {
+    const beside = Math.abs(((((place + square / 2) % square) + square) % square) - square / 2);
+    return Math.min(1, Math.max(0, half + 0.5 - beside));
+  };
   const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const line = (x + y) % 16 < 1 || (x - y + size) % 16 < 1;
-      data.set([255, 255, 255, line ? 255 : 0], (y * size + x) * 4);
-    }
-  }
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++)
+      data.set([255, 255, 255, 255 * Math.max(covers(x + y), covers(x - y))], (y * size + x) * 4);
   const texture = new DataTexture(data, size, size);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.minFilter = LinearMipmapLinearFilter;

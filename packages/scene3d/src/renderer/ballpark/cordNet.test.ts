@@ -2,7 +2,7 @@ import R from "@dimforge/rapier3d-compat";
 import { Mesh } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { Vec3 } from "../../field/geometry";
+import { BALL_RADIUS, type Vec3 } from "../../field/geometry";
 import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
 import { bigNetBetween, NET_STILL } from "./bigNet";
@@ -32,7 +32,8 @@ describe("the net behind the plate", () => {
     expect(still).toBeLessThan(0.1);
     net.push(touch, 0.08);
     expect(deepest(net)).toBeGreaterThan(0.9);
-    expect(net.group.children).toHaveLength(2);
+    // The rest of the net, the piece around the ball and the threads in the middle of that.
+    expect(net.group.children).toHaveLength(3);
     net.push(touch, NET_STILL + 0.1);
     expect(net.group.children).toHaveLength(1);
     expect(deepest(net)).toBe(still);
@@ -84,6 +85,27 @@ describe("the same net with physics", () => {
       }
       expect(out(is[0], is[2]) - cord, `${since} s`).toBeLessThan(0.1);
       if (since < 0.25) expect(touches).toBeLessThan(0.06);
+    }
+    net.dispose();
+  });
+
+  it("lays its cords around the back of the ball, and none through it", () => {
+    const net = hung();
+    const ball = thrown();
+    for (let picture = 0; picture < 1000; picture++) net.push(ball, -1);
+    for (let since = 0.02; since < 0.5; since += 0.02) {
+      net.push(ball, since);
+      const is = ball.falls!(since);
+      const { position } = (net.group.children[2] as Mesh).geometry.attributes;
+      let [closest, behind] = [Infinity, 0];
+      for (let i = 0; i < position!.count; i++) {
+        const [x, y, z] = [position!.getX(i) - is[0], position!.getY(i) - is[1], position!.getZ(i) - is[2]]; // prettier-ignore
+        const away = Math.hypot(x, y, z);
+        closest = Math.min(closest, away);
+        if (away < BALL_RADIUS + 0.003 && x * way[0] + z * way[2] > 0) behind++;
+      }
+      expect(closest, `${since} s`).toBeGreaterThan(BALL_RADIUS);
+      if (since < 0.25) expect(behind, `${since} s`).toBeGreaterThan(10);
     }
     net.dispose();
   });
