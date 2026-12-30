@@ -18,12 +18,15 @@ import {
 } from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { Vec3 } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import type { Physique } from "../../motion/physique";
 import rest from "../../motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "../../motion/types";
+import { sub } from "../../motion/vec";
 import { fallAt, letFall } from "../../physics/gearFall";
 import { GEAR_SHAPES } from "../../physics/gearShapes";
+import { comingOn, movedBy, SETTLES } from "../../timeline/worn";
 import { DUGOUT, dugoutCentre, offsetPoint, wallAt } from "../ballpark/layout";
 import { STATIONS } from "../cameras/stations";
 import type { CharacterLibrary, CharacterSpec } from "../types";
@@ -49,9 +52,10 @@ import { settleHead } from "./head";
 import { createIdentity } from "./identity";
 import { contrasting, createOutfit, letterColor, trimmingOf } from "./outfit";
 import people from "./people.json";
-import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
+import { CharacterRig, MIRRORED_BONES, RIG_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
 import { shelfGloves } from "./shelfGloves";
+import { HatLining, SKULL } from "./tuck";
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const LEVELS: Level[] = ["near", "mid", "far"];
@@ -154,6 +158,35 @@ it.each([
   expect(Math.min(...heights)).toBeGreaterThan(-0.012);
   expect(Math.min(...heights)).toBeLessThan(0.012);
   expect(Math.max(...heights)).toBeLessThan(0.36);
+});
+
+it("brings the harness of a mask down around the helmet, and the cage past the face", () => {
+  const near = assets.levels.get("near")!;
+  const shell = near.get("catcher_helmet")!;
+  const outside = new HatLining(
+    shell.position,
+    shell.index.filter((_, i) => ZONES[shell.zone[shell.index[i - (i % 3)]]] === "helmet"),
+  );
+  const { position, index } = [...assets.faces.values()][0].heads.get("near")!;
+  const face = new HatLining(position, index);
+  const mask = near.get("mask")!;
+  for (let before = 0; before <= SETTLES; before += 0.02) {
+    const placed = comingOn("mask", before);
+    let [strap, bars] = [0, 0];
+    for (let i = 0; i < mask.count; i++) {
+      const spot = mask.position.subarray(3 * i, 3 * i + 3) as unknown as Vec3;
+      const [x, y, z] = sub(movedBy("mask", placed, spot), SKULL);
+      const inside = (what: HatLining) => {
+        const reach = what.reach(x, y, z);
+        return reach === Infinity ? 0 : reach - Math.hypot(x, y, z);
+      };
+      if (ZONES[mask.zone[i]] === "strap") strap = Math.max(strap, inside(outside));
+      else bars = Math.max(bars, inside(face));
+    }
+    // Elastic gives a little at the back of the helmet on its way.
+    expect(strap, `strap ${before.toFixed(2)} s before`).toBeLessThan(0.015);
+    expect(bars, `bars ${before.toFixed(2)} s before`).toBeLessThan(0.008);
+  }
 });
 
 describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, %s out", (pose) => {
@@ -638,8 +671,9 @@ describe("levels of detail", () => {
     expect(near).toBeLessThan(14000);
     expect(mid).toBeLessThan(5000);
     expect(far).toBeLessThan(1700);
-    expect(triangles(visible(library, catcher, 1).meshes)).toBeLessThan(17000);
-    expect(triangles(visible(library, catcher, 90).meshes)).toBeLessThan(2600);
+    // His helmet and mask, with its bars, pads and harness, take 2,860 of them.
+    expect(triangles(visible(library, catcher, 1).meshes)).toBeLessThan(18600);
+    expect(triangles(visible(library, catcher, 90).meshes)).toBeLessThan(2650);
   });
 });
 

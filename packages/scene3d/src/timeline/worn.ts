@@ -46,13 +46,13 @@ export interface Placed {
 
 /**
  * How it comes over the head: tilted back, from above and in front, and at last a pull at the bill.
- * A mask comes from the front, chin last. Each is an offset from how it sits, in the head's frame.
+ * A mask comes down over the helmet, so that its harness goes around it. Each is an offset from how it sits, in the head's frame.
  */
 export const SETTLES = 0.6;
 /** Seconds before it is on that it touches the head, and is pulled down from there. */
 const PULL = 0.2;
 const COMES: Readonly<Record<Gear, { from: Vec3; tip: number; loose: Vec3; tilt: number }>> = {
-  mask: { from: [0, 0.05, 0.16], tip: 0.35, loose: [0, 0.012, 0.022], tilt: 0.1 },
+  mask: { from: [0, 0.18, 0.015], tip: 0, loose: [0, 0.018, -0.004], tilt: 0 },
   helmet: { from: [0, 0.17, 0.05], tip: 0.55, loose: [0, 0.035, 0], tilt: 0.16 },
   cap: { from: [0, 0.13, 0.05], tip: 0.6, loose: [0, 0.02, -0.004], tilt: 0.2 },
 };
