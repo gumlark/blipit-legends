@@ -182,10 +182,12 @@ describe("the daily page", () => {
   });
 
   it("names the pull request that another goes into", () => {
+    const fork = pull(1, "batch", "next");
+    fork.head.repo = { full_name: "someone/r" };
     const [flight] = makePage({
       backlog: readBacklog(STATUS, STORIES),
       ranked: [],
-      open: [pull(2, "batch", "next"), pull(3, "piece", "batch")].map((one) => ({
+      open: [fork, pull(2, "batch", "next"), pull(3, "piece", "batch")].map((one) => ({
         pull: one,
         checks: "checks green",
       })),
@@ -195,6 +197,7 @@ describe("the daily page", () => {
       now: new Date(),
     }).sections;
     expect(flight.rows.map(({ note }) => note)).toEqual([
+      "Ready, into next, checks green",
       "Ready, into next, checks green",
       "Ready, into #2",
     ]);

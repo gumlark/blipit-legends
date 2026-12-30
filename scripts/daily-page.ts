@@ -98,13 +98,15 @@ export interface Pull {
   merged_at: string | null;
 }
 
+/** A fork's branch can have the name of one of ours, such as master. */
+const isOurs = ({ head, base }: Pull) => head.repo?.full_name === base.repo.full_name;
+
+/** Nothing is above master, also when master itself is being brought into another branch. */
+const goesInto = (one: Pull, above: Pull) =>
+  one.base.ref !== "master" && isOurs(above) && one.base.ref === above.head.ref;
+
 /** Every open pull request, the ones for master first, each followed by those that go into it. */
 export const inBatches = (pulls: Pull[]): { pull: Pull; depth: number }[] => {
-  // A fork's branch can have the name of one of ours, such as master.
-  const isOurs = ({ head, base }: Pull) => head.repo?.full_name === base.repo.full_name;
-  // Nothing is above master, also when master itself is being brought into another branch.
-  const into = (one: Pull, above: Pull) =>
-    one.base.ref !== "master" && isOurs(above) && one.base.ref === above.head.ref;
   const rank = ({ base }: Pull) => ["next", "master"].indexOf(base.ref);
   const sorted = [...pulls].sort((a, b) => rank(b) - rank(a) || a.number - b.number);
   // Branches can go into each other, so each pull request is listed where it is met first.
@@ -112,9 +114,11 @@ export const inBatches = (pulls: Pull[]): { pull: Pull; depth: number }[] => {
   const list = (pull: Pull, depth: number): void => {
     if (depths.has(pull)) return;
     depths.set(pull, depth);
-    pulls.filter((one) => into(one, pull)).forEach((one) => list(one, depth + 1));
+    pulls.filter((one) => goesInto(one, pull)).forEach((one) => list(one, depth + 1));
   };
-  sorted.filter((one) => !pulls.some((above) => into(one, above))).forEach((pull) => list(pull, 0));
+  sorted
+    .filter((one) => !pulls.some((above) => goesInto(one, above)))
+    .forEach((pull) => list(pull, 0));
   sorted.forEach((pull) => list(pull, 0));
   return [...depths].map(([pull, depth]) => ({ pull, depth }));
 };
@@ -252,10 +256,10 @@ export const makePage = (facts: Facts): Page => {
     text: `${id} ${title}`,
     note: [priority, about === title ? "" : about].filter(Boolean).join(". "),
   });
-  const into = ({ base }: Pull): string => {
-    if (["master", "next"].includes(base.ref)) return base.ref;
-    const above = open.find(({ pull }) => pull.head.ref === base.ref);
-    return above ? `#${above.pull.number}` : base.ref;
+  const into = (one: Pull): string => {
+    if (["master", "next"].includes(one.base.ref)) return one.base.ref;
+    const above = open.find(({ pull }) => goesInto(one, pull));
+    return above ? `#${above.pull.number}` : one.base.ref;
   };
   const next = comingUp(stories, ranked);
   const [top, later] = [next.slice(0, NEXT_UP), next.slice(NEXT_UP)];
