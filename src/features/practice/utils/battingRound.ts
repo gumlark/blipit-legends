@@ -2,10 +2,8 @@ import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import type { PitchCall, PracticeGame, PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 
-import { FLIES } from "./ballBasket";
-import type { Toss } from "./catcherThrows";
 import { CRAWLS, type Downswing, startsDown } from "./downswing";
-import { followOn, isDelivery } from "./followOn";
+import { followOn, isDelivery, type LeftAt } from "./followOn";
 import type { Stop } from "./intoTheNet";
 import { type Forgiving, ON_TIME } from "./ladder";
 import { type Landing, landingOf } from "./landing";
@@ -60,8 +58,8 @@ interface Options {
   slower: () => number;
   /** How much the bat makes up for. */
   forgiving?: () => Forgiving;
-  /** Whether the pitcher has no ball left to throw, so that the catcher throws him more first. */
-  isEmpty?: () => boolean;
+  /** How many balls the pitcher still has in his basket. With none left the coach pours him more. */
+  ballsLeft?: () => number | undefined;
   /** The bat has met the ball or missed it, or the ball has gone by. */
   onSettled: (outcome: Outcome) => void;
   /**
@@ -113,12 +111,17 @@ export class BattingRound {
   number = 0;
   /** When the pitcher has the ball in his hand. */
   takes = 0;
+  /** The coach has only just come out with a full bucket. */
+  isNewBucket = false;
+  private pours = false;
   private begins = 0;
-  /** What the catcher throws to the basket before this pitch. */
-  tosses: Toss[] = [];
   /** The pitcher on the mound. */
   game!: PracticeGame;
   private pitch!: PracticePitch;
+  /** What the pitcher was told to throw, and what the pitch goes on from. */
+  private call!: PitchCall;
+  private left: LeftAt | null = null;
+  private balls: number | undefined;
   private live!: LivePitch;
   private watched!: PitchEvent;
   private slow = 1;
@@ -162,10 +165,9 @@ export class BattingRound {
     return this.time < this.live.release;
   }
 
-  /** The catcher is at it, and what he threw is still on its way. */
+  /** The coach is on his way to the basket with more balls, or pours them in. */
   get isRefilling(): boolean {
-    const last = this.tosses.at(-1);
-    return last !== undefined && this.time < last.t + FLIES;
+    return this.pours && this.time < this.takes;
   }
 
   /** When the pitcher starts to throw. Until then there is time to read what came of the last one. */
@@ -214,23 +216,57 @@ export class BattingRound {
   }
 
   next(): void {
-    const { game, choose, saved, slower, isEmpty } = this.options;
-    const left = this.number > 0 ? { script: this.live.script, time: this.time } : null;
+    const { game, choose, ballsLeft } = this.options;
+    this.left = this.number > 0 ? { script: this.live.script, time: this.time } : null;
+    this.balls = ballsLeft?.();
     this.number += 1;
     this.game = game(this.number);
-    this.pitch = this.game.pitch(this.number, choose(this.number, this.game));
-    this.watched = this.pitch.answer({ swing: false });
-    const { pitch, begins, takes, tosses } = followOn(showPitch(this.watched, saved), left, isEmpty?.()); // prettier-ignore
-    this.live = pitch;
-    this.takes = takes;
-    this.tosses = tosses;
-    this.slow = slower();
-    this.forgiving = this.options.forgiving?.() ?? { timing: 1, read: 1 };
+    this.throws(choose(this.number, this.game));
     this.started = this.swung = null;
     this.landing = null;
     this.settled = this.isShown = false;
     this.leavesAt = null;
-    this.time = this.begins = begins;
+    this.time = this.begins;
+  }
+
+  private throws(call: PitchCall): void {
+    this.call = call;
+    this.pitch = this.game.pitch(this.number, call);
+    this.watched = this.pitch.answer({ swing: false });
+    const shown = showPitch(this.watched, this.options.saved);
+    const { pitch, begins, takes, pours, isNewBucket } = followOn(shown, this.left, this.balls);
+    this.live = pitch;
+    this.begins = begins;
+    this.takes = takes;
+    this.pours = pours;
+    this.isNewBucket = isNewBucket;
+    this.setsSpeed();
+  }
+
+  private setsSpeed(): void {
+    this.slow = this.options.slower();
+    this.forgiving = this.options.forgiving?.() ?? { timing: 1, read: 1 };
+  }
+
+  /**
+   * The player asked for other pitches or another speed. Until the pitcher winds up, that is for the
+   * pitch he is getting ready for. After that it is for the next one. Says whether it is for this one.
+   */
+  chooseAgain(): boolean {
+    if (this.time >= this.windsUpAt) return false;
+    const call = this.options.choose(this.number, this.game);
+    const isSame =
+      call.kind === this.call.kind &&
+      call.target.x === this.call.target.x &&
+      call.target.y === this.call.target.y;
+    if (isSame) {
+      this.setsSpeed();
+      return true;
+    }
+    const since = this.time - this.begins;
+    this.throws(call);
+    this.time = this.begins + since;
+    return true;
   }
 
   /** Has the first pitch take at least so many seconds to come. The pitcher jogs in meanwhile. */

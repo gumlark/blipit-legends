@@ -6,12 +6,16 @@ import { type Blow, SQUARE } from "./blow";
 import { cageNet, padding, screenNet } from "./cordNets";
 import { pole, poleBright, poleScreen } from "./foulPole";
 import { body, caught, chest, helmet, mask, pop, shin } from "./gearSounds";
+import type { Knock } from "./knocks";
 import { dirt, grass, seats, wall } from "./landingSounds";
 import { air, effort } from "./pitchSounds";
 import type { Recipe } from "./recipe";
 import { slide, steps } from "./runSounds";
 
-const RECIPES: Record<SoundId, Recipe> = {
+/** Every sound but the knocks of balls, which are recorded. */
+export type MadeSound = Exclude<SoundId, Knock>;
+
+const RECIPES: Record<MadeSound, Recipe> = {
   bat_solid: crack,
   bat_weak: weak,
   bat_foul: foul,
@@ -41,18 +45,18 @@ const RECIPES: Record<SoundId, Recipe> = {
   pitch_hiss: air,
 };
 /** Any bat that was measured is one and the same bat, and so is the glove: only the blow is another. */
-export const MEASURED: Partial<Record<SoundId, SoundId>> = {
+export const MEASURED: Partial<Record<MadeSound, MadeSound>> = {
   bat_weak: "bat_solid",
   bat_foul: "bat_solid",
   glove_catch: "glove_pop",
 };
 
 export const TAKES = 4;
-export const SOUND_IDS = Object.keys(RECIPES) as SoundId[];
+export const SOUND_IDS = Object.keys(RECIPES) as MadeSound[];
 
 /** One take of a field sound as raw samples. Same arguments, same sound. */
 export const renderFieldSound = (
-  sound: SoundId,
+  sound: MadeSound,
   take: number,
   rate: number,
   blow?: Blow | null,

@@ -24,6 +24,11 @@ class FakeWorker {
 }
 
 const load = async () => (await import("./skippedGameWorker")).playInWorker;
+/** The device the page runs on. */
+const device = (hardwareConcurrency: number, deviceMemory?: number, touch = false) => {
+  vi.stubGlobal("navigator", { hardwareConcurrency, deviceMemory });
+  vi.stubGlobal("matchMedia", () => ({ matches: touch }));
+};
 const answers = (worker: FakeWorker, { setup }: PlayGame) =>
   worker.onmessage?.({ data: gameOf(setup.seed) });
 
@@ -34,6 +39,7 @@ describe("playInWorker", () => {
     FakeWorker.made = [];
     FakeWorker.answer = answers;
     vi.stubGlobal("Worker", FakeWorker);
+    device(2);
     vi.spyOn(console, "warn").mockImplementation(() => {});
   });
   afterEach(() => {
@@ -66,6 +72,66 @@ describe("playInWorker", () => {
     await vi.advanceTimersByTimeAsync(0);
     waiting[1]();
     expect(await Promise.all(both)).toEqual([gameOf("a"), gameOf("b")]);
+  });
+
+  it("plays games side by side in workers of their own where the device has room", async () => {
+    device(8, 4);
+    const waiting = new Map<string, () => void>();
+    FakeWorker.answer = (worker, message) =>
+      waiting.set(message.setup.seed!, () => answers(worker, message));
+    const play = await load();
+    const all = ["a", "b", "c"].map((seed) => play(setupOf(seed)));
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...waiting.keys()]).toEqual(["a", "b"]);
+    // The last one is over first, and hands its worker to the game that waits.
+    waiting.get("b")!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...waiting.keys()]).toEqual(["a", "b", "c"]);
+    expect(FakeWorker.made).toHaveLength(2);
+    for (const seed of ["c", "a"]) waiting.get(seed)!();
+    expect(await Promise.all(all)).toEqual(["a", "b", "c"].map(gameOf));
+    vi.advanceTimersByTime(10_000);
+    for (const { terminate } of FakeWorker.made) expect(terminate).toHaveBeenCalledOnce();
+  });
+
+  it("starts no second worker for one game after the other", async () => {
+    device(8, 8);
+    const play = await load();
+    for (const seed of ["a", "b", "c"]) await play(setupOf(seed));
+    expect(FakeWorker.made).toHaveLength(1);
+  });
+
+  it("keeps the other games when one worker breaks, and starts no new ones", async () => {
+    device(8, 4);
+    const waiting = new Map<string, () => void>();
+    FakeWorker.answer = (worker, message) =>
+      waiting.set(message.setup.seed!, () => answers(worker, message));
+    const play = await load();
+    const all = ["a", "b", "c"].map((seed) => play(setupOf(seed)));
+    await vi.advanceTimersByTimeAsync(0);
+    FakeWorker.made[1].onerror?.({ message: "gone" });
+    await vi.advanceTimersByTimeAsync(0);
+    waiting.get("a")!();
+    expect(await Promise.all(all)).toEqual([gameOf("a"), null, null]);
+    expect(FakeWorker.made).toHaveLength(2);
+    for (const { terminate } of FakeWorker.made) expect(terminate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { cores: 16, gigabytes: 8, games: 8 },
+    { cores: 16, gigabytes: 4, games: 2 },
+    { cores: 8, gigabytes: 8, games: 4 },
+    { cores: 8, gigabytes: 4, games: 2 },
+    { cores: 8, gigabytes: 2, games: 1 },
+    { cores: 2, gigabytes: 8, games: 1 },
+    { cores: 6, gigabytes: undefined, games: 2 },
+    { cores: 10, gigabytes: undefined, games: 4 },
+    { cores: 16, gigabytes: undefined, games: 8 },
+    { cores: 8, gigabytes: undefined, touch: true, games: 2 },
+    { cores: 8, gigabytes: 8, touch: true, games: 4 },
+  ])("plays $games at once with $cores cores, $gigabytes GB, touch $touch", async (on) => {
+    device(on.cores, on.gigabytes, on.touch);
+    expect((await import("./skippedGameWorker")).gamesSideBySide()).toBe(on.games);
   });
 
   it("sends the manager settings, which a worker can't read", async () => {

@@ -8,6 +8,7 @@ import { fillBench } from "./bench";
 import { withBenchCall } from "./benchCalls";
 import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
+import { loseCap } from "./capOff";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { keepCoaches, postCoaches } from "./coaches";
@@ -17,8 +18,10 @@ import { withFieldCalls } from "./fieldCalls";
 import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
 import { workInBreak } from "./groundsCrew";
 import { retireSide } from "./halfEnd";
+import { loseHelmet } from "./helmetOff";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
+import { throwOffMask } from "./maskOff";
 import { mixUpOf, sortItOut } from "./mixUp";
 import type { SavedPlayerLooks } from "./physique";
 import { pickoffSetup, playPickoff } from "./pickoff";
@@ -182,6 +185,11 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   fillPens(draft, event, pens(duration));
   fillBench(draft, event, bench(duration));
   workInBreak(draft, assembly);
+  throwOffMask(draft);
+  if (event.kind === "pitch") {
+    loseHelmet(draft, event);
+    loseCap(draft, event);
+  }
   draft.quiet.push([relaxed, duration]);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.

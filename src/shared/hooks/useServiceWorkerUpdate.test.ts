@@ -9,7 +9,7 @@ vi.mock("virtual:pwa-register/react", () => ({
 
 import { useRegisterSW } from "virtual:pwa-register/react";
 
-import { CLOSED_KEY, useServiceWorkerUpdate } from "./useServiceWorkerUpdate";
+import { CLOSED_KEY, LET_GO_MS, useServiceWorkerUpdate } from "./useServiceWorkerUpdate";
 
 const mockUseRegisterSW = vi.mocked(useRegisterSW);
 
@@ -119,6 +119,18 @@ describe("useServiceWorkerUpdate", () => {
     expect(result.current.isNoticeOpen).toBe(false);
   });
 
+  it("only finishes the update on a page that is the new version already", () => {
+    vi.stubGlobal("navigator", { serviceWorker: { controller: null } });
+    vi.stubGlobal("fetch", vi.fn());
+    const { registration } = makeRegistration();
+    const postMessage = vi.fn();
+    registration.waiting = Object.assign(new EventTarget(), { postMessage });
+    const { result } = start(registration);
+    expect(postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(result.current.isWaiting).toBe(false);
+  });
+
   it("says nothing on the first visit", async () => {
     const { registration, install } = makeRegistration("first visit");
     const { result } = start(registration);
@@ -127,18 +139,55 @@ describe("useServiceWorkerUpdate", () => {
     expect(result.current.isWaiting).toBe(false);
   });
 
-  it("updateNow() lets the waiting version take over", () => {
-    const worker = { addEventListener: vi.fn() };
-    vi.stubGlobal("navigator", { serviceWorker: worker });
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    const { registration } = makeRegistration();
-    registration.waiting = new EventTarget();
-    const { result } = start(registration);
-    act(() => result.current.updateNow());
-    expect(worker.addEventListener).toHaveBeenCalledWith("controllerchange", expect.any(Function), {
-      once: true,
+  describe("updateNow()", () => {
+    const reload = vi.fn();
+    const setUp = (isOnline: boolean) => {
+      vi.useFakeTimers();
+      const container = new EventTarget();
+      vi.stubGlobal("navigator", { serviceWorker: container });
+      vi.stubGlobal("location", { reload, search: "" });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          if (!isOnline) throw new TypeError("offline");
+          return Response.json({ version: "99.0.0", sha: "aaaaaaa", releases: [] });
+        }),
+      );
+      const registration = Object.assign(makeRegistration().registration, {
+        waiting: new EventTarget(),
+        unregister: vi.fn().mockResolvedValue(true),
+      });
+      const { result } = start(registration);
+      act(() => void result.current.updateNow());
+      expect(result.current.step).toBe("updating");
+      expect(mockUpdateServiceWorker).toHaveBeenCalledWith(true);
+      return { container, registration, result };
+    };
+    const wait = () => act(() => vi.advanceTimersByTimeAsync(LET_GO_MS));
+    afterEach(() => vi.useRealTimers());
+
+    it("reloads once the waiting version has taken over", () => {
+      const { container, registration } = setUp(true);
+      expect(reload).not.toHaveBeenCalled();
+      container.dispatchEvent(new Event("controllerchange"));
+      expect(reload).toHaveBeenCalledOnce();
+      expect(registration.unregister).not.toHaveBeenCalled();
     });
-    expect(mockUpdateServiceWorker).toHaveBeenCalledWith(true);
+
+    it("goes around a version that doesn't let go", async () => {
+      const { registration } = setUp(true);
+      await wait();
+      expect(registration.unregister).toHaveBeenCalledOnce();
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it("keeps the version in use without a connection, and says so", async () => {
+      const { registration, result } = setUp(false);
+      await wait();
+      expect(registration.unregister).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(result.current.step).toBe("failed");
+    });
   });
 
   it("registers a visibilitychange listener and interval on mount", () => {

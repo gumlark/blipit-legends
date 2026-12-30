@@ -635,7 +635,8 @@ export class ActorDraft {
     const unhurried = left > LEISURE && (topSpeed * (t1 - t0)) / left < HURRY;
     if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
       const set = this.face(t0, heading);
-      this.loop("stand", t0);
+      // A bucket stays in the hand meanwhile.
+      this.loop(gait?.startsWith("bucket_") ? "bucket_hold" : "stand", t0);
       this.go({ t0: set, t1, via, yaw, then, carry, ramp, brake, behind, onward, gait });
       return;
     }
@@ -674,8 +675,23 @@ export class ActorDraft {
     }
   }
 
-  /** Low side steps to a spot, facing `yaw` there, ending in the ready stance. */
-  shuffle({ t0, t1, to, yaw }: { t0: number; t1: number; to: GroundPoint; yaw: number }): void {
+  /**
+   * Low side steps to a spot, facing `yaw` there, ending in the ready stance. `upright` takes him
+   * there on his feet, walking backward, and leaves him standing.
+   */
+  shuffle({
+    t0,
+    t1,
+    to,
+    yaw,
+    upright = false,
+  }: {
+    t0: number;
+    t1: number;
+    to: GroundPoint;
+    yaw: number;
+    upright?: boolean;
+  }): void {
     const here = this.cut(t0);
     const [dx, dz] = [to[0] - here.at[0], to[1] - here.at[1]];
     const [c, s] = [Math.cos(here.yaw), Math.sin(here.yaw)];
@@ -684,6 +700,7 @@ export class ActorDraft {
       z: (dx * s + dz * c) / this.scale,
       yaw: turnBy(0, yaw - here.yaw, 1),
       seconds: t1 - t0,
+      ...(upright && { upright }),
     };
     const params = { ...this.params("field_shuffle"), slide };
     const end = t0 + getMotionInfo("field_shuffle", params).duration;
@@ -699,7 +716,7 @@ export class ActorDraft {
     last.at = offsetBy(to, last.yaw, -exit.x * this.scale, -exit.z * this.scale);
     path.push({ t: end, at: to, yaw: last.yaw + exit.yaw });
     this.carrying = { t0, end, turns: exit.yaw, until: end };
-    this.loop("field_ready", end);
+    this.loop(upright ? "stand" : "field_ready", end);
   }
 
   /** Blends the last strides of a run into the facing wanted on arrival. */

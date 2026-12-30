@@ -4,12 +4,15 @@ import {
   Float32BufferAttribute,
   IcosahedronGeometry,
   MeshStandardMaterial,
+  ShaderChunk,
   Vector3,
+  Vector4,
 } from "three";
 
 import type { Vec3 } from "../../field/geometry";
 import { BALL_RADIUS } from "../../field/geometry";
 import { seamDirection, seamPoint, STITCHES } from "../../field/seam";
+import { FINE_SHADOW, nearBall, SHADOW_BEFORE } from "../ballShade";
 
 /**
  * A baseball: rubbed white leather and one raised seam with red stitches. Nothing is downloaded.
@@ -65,11 +68,12 @@ const evenly = (along: number): number => {
   return lengths[i] + (lengths[i + 1] - lengths[i]) * (at - i);
 };
 
-let shape: BufferGeometry | null = null;
+const shapes = new Map<number, BufferGeometry>();
 /** Its `seam` attribute: stitches along the seam, and radians beside it. `way` is where the seam goes. */
-export const baseballShape = (): BufferGeometry => {
-  if (shape) return shape;
-  const ball = new IcosahedronGeometry(1, DETAIL);
+export const baseballShape = (detail = DETAIL): BufferGeometry => {
+  const made = shapes.get(detail);
+  if (made) return made;
+  const ball = new IcosahedronGeometry(1, detail);
   const corners = ball.getAttribute("position");
   const known = new Map<string, { stitch: number; aside: number; way: Vec3 }>();
   const seam: number[] = [];
@@ -91,7 +95,7 @@ export const baseballShape = (): BufferGeometry => {
     seam.push(stitch, at.aside);
     ways.push(...at.way);
   }
-  shape = new BufferGeometry();
+  const shape = new BufferGeometry();
   shape.setAttribute(
     "position",
     new Float32BufferAttribute(
@@ -103,6 +107,7 @@ export const baseballShape = (): BufferGeometry => {
   shape.setAttribute("seam", new Float32BufferAttribute(seam, 2));
   shape.setAttribute("way", new Float32BufferAttribute(ways, 3));
   ball.dispose();
+  shapes.set(detail, shape);
   return shape;
 };
 
@@ -114,6 +119,19 @@ varying vec2 vBlur;
 
 const SEWING = /* glsl */ `
 ${VARYINGS}
+uniform float ground;
+uniform float soil;
+uniform vec3 below;
+float corner(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 4375.5); }
+float lumps(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f *= f * (3.0 - 2.0 * f);
+  vec2 o = vec2(0.0, 1.0);
+  return mix(
+    mix(mix(corner(i), corner(i + o.yxx), f.x), mix(corner(i + o.xyx), corner(i + o.yyx), f.x), f.y),
+    mix(mix(corner(i + o.xxy), corner(i + o.yxy), f.x), mix(corner(i + o.xyy), corner(i + o.yyy), f.x), f.y),
+    f.z);
+}
 // How much of a stretch from a to b a spot of this width covers.
 float within(float a, float b, float x, float width) {
   return clamp((x - a) / width + 0.5, 0.0, 1.0) * clamp((b - x) / width + 0.5, 0.0, 1.0);
@@ -148,8 +166,96 @@ export interface Smear {
   value: Vector3;
 }
 
+/** What lies around a ball. */
+export interface Surroundings {
+  /** 1 on the ground, 0 out of its reach. */
+  ground: { value: number };
+  /** The color that light has when it comes up from there. */
+  below: { value: Vector3 };
+  /** How dirty the leather is, 0 to 1. */
+  soil: { value: number };
+  /** In a hand: from the middle of the ball to where the light comes in, and how much of it is held. */
+  opens: { value: Vector4 };
+  /** How far what holds it stands up round it, in radii past its middle, how shut a glove is, and
+   * how much of it is in a bare hand. */
+  rim: { value: Vector3 };
+}
+
+/** On the ground it keeps the sky's light from its own underside; the little that is left is the ground's. */
+const RESTING = /* glsl */ `
+float facesDown = smoothstep(-0.55, 0.9, -transformDirectionByInverseViewMatrix(normal, viewMatrix).y);
+vec3 fromBelow = mix(vec3(1.0), below * mix(1.0, 0.3, facesDown), ground * facesDown);
+// All the park's grass is in the light around, but what comes up here is the color of this ground.
+reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(luminance(reflectedLight.indirectDiffuse)), 0.85 * ground * facesDown);
+reflectedLight.indirectDiffuse *= fromBelow;
+reflectedLight.indirectSpecular *= fromBelow;`;
+
+/**
+ * In a glove it lies in a cup of leather. Light from all around comes in only where that is open,
+ * and what is left deep inside has come off the leather.
+ */
+const CUPPED = /* glsl */ `
+if (opens.w > 0.0) {
+  float outward = dot(transformDirectionByInverseViewMatrix(normal, viewMatrix), opens.xyz);
+  float open = smoothstep(-0.55, 1.05, outward) * mix(1.0, 0.65, rim.y);
+  vec3 inside = 0.12 * vec3(1.0, 0.65, 0.42) + 0.88 * open * mix(vec3(1.0, 0.84, 0.68), vec3(1.0), open);
+  // The green of the grass doesn't get in there either.
+  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(luminance(reflectedLight.indirectDiffuse)), 0.8 * opens.w * (1.0 - open));
+  reflectedLight.indirectDiffuse *= mix(vec3(1.0), inside, opens.w);
+  // Its white is kept low so that the sun doesn't burn it out. In the shade of a hand it would be gray.
+  reflectedLight.indirectDiffuse *= 1.0 + 0.35 * rim.z;
+  reflectedLight.indirectSpecular *= mix(1.0, open, opens.w);
+#if NUM_DIR_LIGHTS > 0
+  // The sun that falls into the open glove comes back off the leather, in its color.
+  if (isFineBall)
+    reflectedLight.indirectDiffuse += opens.w * (1.0 - open) * max(0.0, dot(fineLamp.xyz, opens.xyz)) * 0.6 * sunHere * lining * BRDF_Lambert(material.diffuseColor);
+#endif
+}`;
+
+/** The sun reaches it only past the rim. The park's shadows are too coarse for one glove. */
+const PAST_RIM = /* glsl */ `
+${FINE_SHADOW}
+uniform vec4 heldBall;
+uniform vec3 lining;
+uniform vec4 opens;
+uniform vec3 rim;
+/** Whether this is the one ball that the fine map goes with. */
+bool isFineBall = false;
+/** What comes of its lamp to the place where the ball is. */
+vec3 sunHere = vec3(0.0);
+void RE_Direct_Cupped(const in IncidentLight lamp, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  IncidentLight directLight = lamp;
+  vec3 axis = (viewMatrix * vec4(opens.xyz, 0.0)).xyz;
+  if (isFineLamp(lamp.direction)) {
+    // The real shadow of the rim, the web or a finger.
+    directLight.color *= fineLight(geometryPosition, geometryNormal);
+    sunHere += lamp.color;
+  }
+  if (!isFineBall || !isFineLamp(lamp.direction)) {
+    float up = dot(lamp.direction, axis);
+    float height = dot(geometryNormal, axis) + 2.2 * up / sqrt(max(0.02, 1.0 - up * up));
+    directLight.color *= 1.0 - 0.9 * opens.w * (1.0 - smoothstep(rim.x - 0.5, rim.x + 0.5, height));
+  }
+  RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Cupped
+`;
+
+/** Scuffs and smudges, on the same places of the leather however it turns. */
+const DIRTY = /* glsl */ `
+if (soil > 0.0) {
+  float patches = lumps(vCover * 1.9 + 4.0) * 0.65 + lumps(vCover * 5.0) * 0.35;
+  // It slides a little as it hops, so the marks are short strokes and not dots.
+  float strokes = max(lumps(vCover * vec3(26.0, 5.0, 19.0)), lumps(vCover * vec3(6.0, 23.0, 21.0) + 9.0));
+  float rubbed = smoothstep(0.68 - 0.42 * soil, 0.95 - 0.3 * soil, patches);
+  float scuffs = smoothstep(0.66, 0.9, strokes) * smoothstep(0.3, 0.55, patches);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.31, 0.205, 0.135), clamp(soil * 0.14 + rubbed * 0.42 + soil * scuffs * 0.7, 0.0, 0.7));
+}`;
+
 function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUniforms): void {
   shader.uniforms.smear = this.userData.smear as Smear;
+  Object.assign(shader.uniforms, this.userData.around as Surroundings, nearBall);
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
@@ -177,7 +283,7 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
       diffuseColor.rgb *= 1.0 - 0.14 * felt * within(-0.14, 0.14, vSeam.y, max(0.05, seamWidth.y));
       // Run together, thread and leather would look as good as white: keep the seam in sight.
       float mixed = smoothstep(0.02, 0.09, seamWidth.y);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.012, 0.022), min(1.0, thread * (1.0 + 1.1 * mixed)));`,
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.012, 0.022), min(1.0, thread * (1.0 + 1.1 * mixed)));${DIRTY}`,
     )
     .replace(
       "#include <roughnessmap_fragment>",
@@ -188,6 +294,21 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
       /* glsl */ `#include <normal_fragment_maps>
       float ridge = 0.0009 * exp(-pow((side - 0.055) / 0.045, 2.0)) + 0.00045 * thread + 0.000006 * grain(vCover * 1.6);
       if (felt > 0.0) normal = normalize(mix(normal, bumped(-vViewPosition, normal, ridge), felt));`,
+    )
+    // The hand that holds it is in the fine map, so the coarse one only adds what is farther off.
+    .replace(
+      "#include <lights_fragment_begin>",
+      `isFineBall = fineLamp.w > 0.0 && heldBall.w > 0.0 && distance(heldBall.xyz, cameraPosition - vViewPosition * mat3(viewMatrix)) < 1.5 * heldBall.w;
+      float inHand = isFineBall ? min(1.0, 4.0 * opens.w) : 0.0;
+      ${ShaderChunk.lights_fragment_begin.replace(
+        "directionalLightShadow.shadowBias",
+        `directionalLightShadow.shadowBias - inHand * ${SHADOW_BEFORE.toFixed(6)}`,
+      )}`,
+    )
+    .replace("#include <aomap_fragment>", `#include <aomap_fragment>${RESTING}${CUPPED}`)
+    .replace(
+      "#include <lights_physical_pars_fragment>",
+      `#include <lights_physical_pars_fragment>${PAST_RIM}`,
     )
     .replace(
       "#include <emissivemap_fragment>",
@@ -202,6 +323,13 @@ export const baseballMaterial = (): MeshStandardMaterial => {
     roughness: 0.55,
   });
   material.userData.smear = { value: new Vector3() } satisfies Smear;
+  material.userData.around = {
+    ground: { value: 0 },
+    below: { value: new Vector3(1, 1, 1) },
+    soil: { value: 0 },
+    opens: { value: new Vector4(0, 1, 0, 0) },
+    rim: { value: new Vector3() },
+  } satisfies Surroundings;
   material.onBeforeCompile = sew;
   return material;
 };

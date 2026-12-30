@@ -143,7 +143,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The engine plugged in
 
-`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics, in a worker (`features/league/sim/skippedGameWorker.ts`). If the worker fails, the page plays the game itself from the same seed. A startup failure there leaves the scheduled game open for retry.
+`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics, in workers (`features/league/sim/skippedGameWorker.ts`). The games of one day are played side by side, up to eight at once where the device has the memory and cores for it. If a worker fails, the page plays the game itself from the same seed. A startup failure there leaves the scheduled game open for retry.
 
 - `src/features/gameplay/context/engine.ts` defines the interface between the screens and the adapter. Keep the implementation behind the dynamic import.
 - `engineAdapter/` is imported dynamically as `@feat/gameplay/engineAdapter` by `Game/index.tsx`. It translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
@@ -212,7 +212,7 @@ Rapier is our own build in [`vendor/rapier`](../vendor/rapier/README.md). `resol
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 
-**Updates**: `src/shared/utils/quickPrecache.ts` saves up to six files of a new version at a time, because one after the other took a phone up to a minute. Chrome itself allows three at once while a version installs. The version in use stays until every file is saved. What arrived before a lost connection is not fetched again.
+**Updates**: `src/shared/utils/quickPrecache.ts` saves up to six files of a new version at a time, because one after the other took a phone up to a minute. Chrome itself allows three at once while a version installs. The version in use stays until every file is saved. What arrived before a lost connection is not fetched again. Chrome lets the version in use go only once it has nothing left to do, for up to five minutes: one request that hangs, from any window, is enough, and a reload doesn't end it. So `useServiceWorkerUpdate` waits four seconds after **Update now**, then removes the registration and reloads, which gets the new version from the server. Without a connection it stays with the version in use and the notice says so.
 
 **Service worker must NOT initialize or use RxDB** — RxDB is window-only.
 

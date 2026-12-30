@@ -78,9 +78,15 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
-const playOnPage = async (options: HeadlessGameOptions): Promise<HeadlessGame | null> => {
-  const { runEngineGameSim } = await import("@feat/gameplay/engineAdapter");
-  return runEngineGameSim(options);
+/** On the page one game after the other, or a tap would wait for all of them. */
+let lastOnPage: Promise<unknown> = Promise.resolve();
+const playOnPage = (options: HeadlessGameOptions): Promise<HeadlessGame | null> => {
+  const played = lastOnPage.then(async () => {
+    const { runEngineGameSim } = await import("@feat/gameplay/engineAdapter");
+    return runEngineGameSim(options);
+  });
+  lastOnPage = played.catch(() => null);
+  return played;
 };
 
 /** A failed load releases the scheduled game for retry. Never score it with different physics. */

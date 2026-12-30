@@ -2,23 +2,19 @@ import * as React from "react";
 
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import { answerQuestion, canAsk, currentAnswer, onAnswer } from "@feat/recording/recording";
+import Icon from "@shared/components/Icon";
 
-import { Answer, Answers, ChangeButton, Question, Words } from "./styles";
+import { POLICY } from "../policy";
+import { Answer, Answers, CloseButton, Links, Question, Words } from "./styles";
 
-/** Anonymous visit counts and screen recording have separate controls. */
+/**
+ * The words are Verticopolis's, but for what BlipIt doesn't do: use cookies and note the language.
+ * Asks once, on the home screen. The answer can be changed in Settings (RecordingSetting).
+ * Nothing takes the focus after an answer, or the page would jump to wherever that is.
+ */
 const RecordingQuestion: React.FunctionComponent = () => {
   const answer = React.useSyncExternalStore(onAnswer, currentAnswer);
-  const [changing, setChanging] = React.useState(false);
   const [height, setHeight] = React.useState(0);
-  const title = React.useRef<HTMLHeadingElement>(null);
-  const change = React.useRef<HTMLButtonElement>(null);
-  const touched = React.useRef(false);
-  const asking = changing || answer === undefined;
-
-  // The button that was pressed is gone, so whoever uses a keyboard goes on from what replaced it.
-  React.useEffect(() => {
-    if (touched.current) (asking ? title : change).current?.focus();
-  }, [asking]);
 
   // The question lies over the page. Room below the menu lets all of it scroll into view.
   const measure = React.useCallback((question: HTMLElement | null) => {
@@ -28,29 +24,8 @@ const RecordingQuestion: React.FunctionComponent = () => {
     return () => observer.disconnect();
   }, []);
 
-  if (!canAsk()) return null;
+  if (!canAsk() || answer !== undefined) return null;
 
-  const choose = (chosen: "yes" | "no" | "off") => {
-    touched.current = true;
-    answerQuestion(chosen);
-    setChanging(false);
-  };
-  const askAgain = () => {
-    touched.current = true;
-    setChanging(true);
-  };
-
-  if (!asking)
-    return (
-      <ChangeButton ref={change} onClick={askAgain} {...SHOWN_IN_RECORDINGS}>
-        {answer === "off"
-          ? "Counting and recording are off"
-          : answer === "yes"
-            ? "Screen recording is on"
-            : "Screen recording is off"}
-        . Change
-      </ChangeButton>
-    );
   return (
     <>
       <div style={{ height }} />
@@ -61,25 +36,38 @@ const RecordingQuestion: React.FunctionComponent = () => {
         data-testid="recording-question"
         {...SHOWN_IN_RECORDINGS}
       >
+        {/* Closing is never a yes. */}
+        <CloseButton type="button" aria-label="Close" onClick={() => answerQuestion("no")}>
+          <Icon name="close" />
+        </CloseButton>
         <Words>
-          <h2 id="recording-question" ref={title} tabIndex={-1}>
-            May we record how you use BlipIt?
-          </h2>
+          <h2 id="recording-question">Can we record your visit?</h2>
           <p>
-            We count return visits using dates saved on this device. Screen recording is optional.
-            It helps us find problems. Names, what you type and the 3D picture stay hidden.{" "}
-            <a href="/help/saves/#privacy">What we collect</a>
+            If you say OK, we record your taps, clicks and scrolling in the game, to see what works.
+            Names and what you type stay hidden. You can change your answer in Settings at any time.
+            Under 16? Please choose No thanks.
           </p>
-          <p>Under 16? Choose Don’t count me.</p>
+          <p>
+            Either way, we count visits, clicks and errors with PostHog, and note your country,
+            browser, system and kind of device. We work out the country from your IP address, and
+            don’t keep the address with our counts.
+          </p>
         </Words>
         <Answers>
-          <Answer onClick={() => choose("no")}>
-            {answer === "off" ? "Count visits only" : "No thanks"}
+          <Links>
+            <a href={POLICY} target="_blank" rel="noopener noreferrer">
+              Full privacy policy
+            </a>
+            <button type="button" onClick={() => answerQuestion("off")}>
+              Don’t count me
+            </button>
+          </Links>
+          <Answer type="button" onClick={() => answerQuestion("no")}>
+            No thanks
           </Answer>
-          <Answer onClick={() => choose("yes")}>
-            {answer === "off" ? "Count and record" : "Allow recording"}
+          <Answer type="button" onClick={() => answerQuestion("yes")}>
+            OK
           </Answer>
-          <Answer onClick={() => choose("off")}>Don’t count me</Answer>
         </Answers>
       </Question>
     </>

@@ -78,9 +78,9 @@ describe("the park around batting practice", () => {
       const { flight, answer } = fastball(number);
       const { x, y } = flight.spot;
       for (const [off, under] of [
-        [-0.004, 0.02],
-        [0, 0.035],
-        [0.004, 0.02],
+        [-0.004, 0.045],
+        [0, 0.06],
+        [0.004, 0.045],
       ] as const) {
         const at = flight.arrives + off;
         const { recorded } = answer({ swing: true, at, aim: { x, y: y - under } });

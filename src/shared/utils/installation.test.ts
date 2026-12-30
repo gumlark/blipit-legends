@@ -28,6 +28,10 @@ describe("the staging installation", () => {
       name: "Staging · BlipIt Baseball Legends",
       short_name: "Staging Legends",
       description: expect.stringContaining("staging"),
+      related_applications: ["staging.blipit.net", LEGENDS_STAGING].map((host) => ({
+        platform: "webapp",
+        url: `https://${host}/staging.webmanifest`,
+      })),
     });
     expect(new URL(stage.id, "https://" + LEGENDS_STAGING).href).toBe(
       "https://staging.legends.blipit.net/",

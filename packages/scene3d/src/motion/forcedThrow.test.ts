@@ -10,10 +10,43 @@ import {
 import { FORCED } from "./forcedThrows";
 import { handFrame } from "./reach";
 import { sampleMotion } from "./sample";
-import { dot, fromYawPitchRoll, length, multiply, rotate, scale, sub } from "./vec";
+import { jointsOf } from "./solver";
+import type { BodyPose } from "./types";
+import {
+  cross,
+  dot,
+  fromYawPitchRoll,
+  length,
+  multiply,
+  normalize,
+  rotate,
+  scale,
+  sub,
+} from "./vec";
 
 const thrown = FORCED["forces-three-quarter-fastball"];
 const H = 0.0005;
+
+/** How far the drawn right wrist bends and leans, in degrees, and how far the forearm is rolled. */
+const wristOf = (pose: BodyPose) => {
+  const joints = jointsOf(pose);
+  const along = normalize(sub(joints.hand_r, joints.lowerarm_r));
+  const upper = normalize(sub(joints.lowerarm_r, joints.upperarm_r));
+  const hinge = cross(upper, along);
+  const across = normalize(hinge);
+  const front = cross(across, along);
+  const fingers = normalize(pose.handDirR);
+  const inward = scale(normalize(pose.palmR), -1);
+  const side = cross(fingers, inward);
+  const degrees = 180 / Math.PI;
+  const rolled = (Math.atan2(dot(inward, across), dot(inward, front)) * degrees + 450) % 360;
+  return {
+    elbow: Math.asin(Math.min(1, length(hinge))) * degrees,
+    forward: Math.asin(dot(inward, along)) * degrees,
+    toThumb: Math.atan2(dot(side, along), dot(fingers, along)) * degrees,
+    rolled: rolled - 180,
+  };
+};
 
 describe("a throw that came out of forces", () => {
   it.each(Object.entries(FORCED))("%s lets the ball go as the forces made it", (_, thrown) => {
@@ -34,6 +67,32 @@ describe("a throw that came out of forces", () => {
     for (let t = thrown.from; t < last; t += 0.005)
       expect(Math.abs(forcedShare(thrown, t + 0.005) - forcedShare(thrown, t))).toBeLessThan(0.08);
   });
+
+  // Measured in healthy wrists: 80 degrees forward, 70 back, 30 toward the little finger, 20 to the
+  // thumb, and the forearm rolls 80 either way. Drawn arms are a little longer than the thrower's.
+  // That is why it may go 15% past the wrist's reach here and 10 degrees past the forearm's. It looks
+  // as long as the throw has the whole body, until about 55 ms after the release.
+  it.each(Object.entries(FORCED))(
+    "%s asks nothing of a wrist that no wrist can do",
+    (_, thrown) => {
+      const { from, every, rows, motion } = thrown;
+      const last = from + every * (rows.length - 1);
+      for (let after = -0.1; after < last; after += 0.004) {
+        const share = forcedShare(thrown, after);
+        if (share < 0.99) continue;
+        const own = sampleMotion(motion.name, 1, { side: "R" });
+        const pose = throwByForce(own, forcedMoment(thrown, after), { share, throws: "R" });
+        const { elbow, forward, toThumb, rolled } = wristOf(pose);
+        const when = `${(after * 1000).toFixed(0)} ms from letting go`;
+        const bent = Math.hypot(
+          forward / (forward > 0 ? 80 : 70),
+          toThumb / (toThumb > 0 ? 20 : 30),
+        );
+        expect(bent, `${when}: ${forward.toFixed(0)}, ${toThumb.toFixed(0)}`).toBeLessThan(1.15);
+        if (elbow > 20) expect(Math.abs(rolled), `${when}: rolled`).toBeLessThan(90);
+      }
+    },
+  );
 
   it("starts a pitcher's pitches from the same movement, so that the hitter can't tell them apart", () => {
     expect(FORCED["forces-three-quarter-curveball"].motion).toEqual(

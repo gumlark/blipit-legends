@@ -20,6 +20,7 @@ import {
   battedPath,
   blockPitch,
   buntAt,
+  forcedThrowOf,
   freshness,
   getsAway,
   guessArrival,
@@ -132,10 +133,10 @@ const thrower = (game: Game): Pitcher3D => {
   };
 };
 
-// Fraction of the original location error remaining after the batter tracks
+// About the fraction of the original location error remaining after the batter tracks
 // the first part of the delivery. Calibrated across full games. See
 // docs/realism-game-balance.md. No second draw or adjustment after contact.
-const REMAINING_ERROR = 0.56;
+const REMAINING_ERROR = 0.54;
 
 export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysics): void => {
   const { game } = work;
@@ -143,8 +144,10 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
   const batter = batterNow(game);
   const team = game.now.teams[fielding(game)];
   const fresh = freshness(team.pitches, pitcher.ratings.stamina) * pitcherShape(pitcher);
+  // His own arm throws it: release, speed and spin come from the forces that were worked out for it.
+  const forced = physics && (plan.forced ?? forcedThrowOf(pitcher.id, plan.kind));
   const flight = throwPitch(
-    plan,
+    forced ? { ...plan, forced } : plan,
     {
       pitcherId: physics ? pitcher.id : undefined,
       pitcher: pitcher.ratings,
@@ -251,7 +254,9 @@ export const atThePlate = (
   const glove = playerOf(game.setup, fielding(game), catcher).ratings;
   const ratings = batterRatings(game);
   const strategy = now.style ?? now.teams[batting(game)].strategy;
-  const by = { batter: ratings, side, strategy, strikes, protect: now.order === "protect" };
+  const byHand = isHeld(game, playerSeat(batting(game), batter.id));
+  const protect = now.order === "protect";
+  const by = { batter: ratings, side, strategy, strikes, protect, byHand };
   const answer: SwingAnswer =
     "at" in swing
       ? {

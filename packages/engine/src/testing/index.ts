@@ -3,6 +3,7 @@ export * from "./atBats";
 export * from "./balance";
 export * from "./balanceChunks";
 export * from "./check";
+export * from "./gripPitch";
 export * from "./launches";
 export * from "./majors";
 export * from "./run";

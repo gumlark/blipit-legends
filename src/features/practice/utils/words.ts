@@ -13,6 +13,9 @@ export const SHAPES = [
   { below: Infinity, words: "Pop-up" },
 ] as const;
 
+/** Degrees up to which a hit is a grounder or a line drive, and bounces on. */
+const BOUNCES_BELOW = 25;
+
 /** Degrees from straight ahead up to which a ball goes to center field. */
 const CENTER = 15;
 const fieldOf = (spray: number): string =>
@@ -71,6 +74,7 @@ export const resultWords = (
   event: PitchEvent,
   stopped: "screen" | "cage" | null = null,
 ): string => {
+  if (event.recorded?.call === "hitBatter") return "That one hit you";
   if (stopped === "screen") return "Off the screen";
   if (stopped && event.outcome === "in_play") return "Into the cage";
   if (event.result === "homerun") return "Home run!";
@@ -85,9 +89,19 @@ export const resultWords = (
     : "That one was a strike";
 };
 
-/** What was thrown, for after it went by or was swung at. */
-export const pitchWords = ({ recorded }: PitchEvent): string =>
-  recorded ? `${pitchName(recorded.flight.kind)}, ${milesPerHour(recorded.flight.speed)} mph` : "";
+/** What was thrown, for after it went by or was swung at. A slower picture still shows a real pitch. */
+export const pitchWords = ({ recorded }: PitchEvent, isSlowed: boolean): string => {
+  if (!recorded) return "";
+  const { kind, speed } = recorded.flight;
+  return `${pitchName(kind)}, ${milesPerHour(speed)} mph${isSlowed ? " at full speed" : ""}`;
+};
+
+/** How far a fair ball went through the air. What it rolls after that doesn't count. */
+export const distanceWords = ({ result, recorded }: PitchEvent, feet: number): string => {
+  if (result === "homerun") return `${feet} feet`;
+  const isLow = (recorded?.launch?.angle ?? 0) < BOUNCES_BELOW;
+  return `${isLow ? "First bounce" : "Landed"} at ${feet} feet`;
+};
 
 /** How fast it came off the bat, fouls too. */
 export const hitWords = ({ recorded }: PitchEvent): string =>
@@ -113,8 +127,9 @@ export const HEIGHTS: readonly { value: Height; label: string; detail: string }[
 ];
 /** Degrees that an uppercut climbs more steeply than a level swing, and a chop less, at most. */
 export const LOFT: Record<Height, number> = { lift: 5, level: 0, low: -10 };
-/** The bat goes a little over the middle of the ball. Under it, every good swing would be a pop-up. */
-export const RAISED = 0.03;
+/** The bat aims a little under the ball by itself. This takes some of it back, or every good swing
+ * would be a pop-up. */
+export const RAISED = 0.005;
 
 /** How a swing was read, for a player to see that the flick got through. */
 export const readAs = (loft: number): string =>

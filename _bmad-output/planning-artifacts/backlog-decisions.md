@@ -71,7 +71,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** Pitching and swinging by hand, first against the computer and later against a friend, with ideas from 25 years of baseball games.
 - **Decided:** After trying a test page on a phone, the owner chose "Time it" for batting (tap as the ball arrives) and "Draw it" for pitching (draw the pitch's line). Swapping the sides of the controls is a must. The picture fills the screen, also sideways.
 - **Turned down:** The other two ways to pitch on the test page. Free aiming of the bat: in a measurement with a simulated person it broke the statistics.
-- **Recommended, not answered yet:** The first version in real games is batting only, in key moments, in exhibition games. In leagues, at-bats played by hand count but are marked, and records leave them out (27.9).
+- **When, 2026-12-30:** The owner asked to work on in-game batting for the managed team once the first version of `next` is in. **Decided:** 27.1, 27.2 and 27.4 to 27.7 move up to come right after that release, then leagues (27.9). Nothing is built before it.
+- **Before or after the batter's own strength (18.68)?** **Settled by us:** Batting yourself can come first. You choose when, the ratings and the engine's swing do the rest, so a better swing can take its place later without new taps, screens or saves. Waiting would put solid players (18.47), a trial and a new swing in front of it. **The price:** The measurements with thumbs and seasons are done twice.
+- **A tall picture (27.4):** The owner on 2026-12-30: the TV picture needs more height for it on a phone, as in batting practice. **Our proposal, not answered yet:** It is tall for the whole game when you bat, so it doesn't change size at each at-bat.
+- **Walt's quips (27.6):** The owner on 2026-12-30: "Also can incorporate walts practice quips too lol". **Settled by us:** Only those that fit a real game, after the call of the play.
+- **Single games first (27.9):** We asked whether leagues should come from the start. **Decided:** The owner agreed on 2026-12-30: single games first, then leagues once hitting feels fair, because at-bats played by hand change a league's stats and records.
+- **Recommended, not answered yet:** The first version is batting only, in key moments. In leagues, at-bats played by hand count but are marked, and records leave them out (27.9).
 
 ### Batting practice (27.14)
 
@@ -145,6 +150,13 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
   - Of 596 professional catchers in 2015, 71% wore the two-piece mask and 30% the hockey style ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC5983467)).
   - **Settled by us:** the first version is only for the eye, and headgear lands where the play doesn't go. **Turned down for now:** gear on the ground that a ball can touch, because that changes results and needs the shared world.
 
+### The ring finger and the elbow (18.73)
+
+- **Asked:** The owner on 2026-12-30, after hearing that the ring finger is only placed beside the ball: "Can we log that shortcut in the backlog to fix?"
+- **Joined the same day:** Real hands hold the ball deeper, with the thumb farther under it, seen beside photos of real grips.
+- **Why one round:** All three change speed and spin a little, and each would need all 28 throws learned again.
+- **Why later:** The games get today's throws first ([#867](https://github.com/gumlark/blipit-legends/pull/867)). What looks wrong about the two outer fingers is fixed before that, apart from this.
+
 ### Balls hit back at the pitcher, throws and the hand (18.43, 18.67, 18.58)
 
 - **Glove first:** The pitcher reacts after 0.2 seconds, measured on balls hit back at softball pitchers. What gets by his glove can strike his foot, leg, body or arm. A ball off him is still in flight, so a catch is an out. In 180 games he gloved 0.52 a game and was struck 0.23 times. Runs and double plays stayed within luck.
@@ -159,11 +171,71 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
 
+### A simpler question about recording (22.36)
+
+- **Asked:** The owner on 2026-12-30: two buttons and the words of Verticopolis, for the next release.
+- **Changed from those words:** BlipIt sets no cookies and doesn't note the language, so it doesn't say so. It does keep the dates of visits on the device.
+- **Kept:** "Don't count me", now as a link. Closing counts as No thanks.
+
+### A Pitching section in the team editor (21.34, 21.35)
+
+- **Asked:** The owner on 2026-12-30: "Can we set any of these options?", about the ways a pitcher throws. To a Pitching section, for after the first release of `next`: "Yes please and add to bmad backlog appropriately".
+- **Why two stories:** Windup, kick, turn and hands are only a look and can change at any time. The arm slot changes how the ball moves, so it belongs to the player's saved record and the engine, with the care that ratings get.
+- **Nobody changes:** A team saved without choices keeps exactly what it has now.
+- **Joined with what was planned:** The forms are 18.59, the pitches 18.34 and 18.35, the own grip 27.29. The section only gathers them in one place.
+- **Still the owner's to decide:** Whether the slot is locked after the first save, whether older teams may choose once, and whether an own grip may be used in real games.
+
+### The team editor after a test (21.30 to 21.33)
+
+- **Asked:** The owner passed on a test's notes on 2026-12-30 and would rather have face, height and skin fixed after saving. That is a wish, not a decision, so a preview comes first.
+- **Why old teams wait for their next save:** Their owners were told that looks can still change.
+- **Order:** The three faults now, the rest after the first release of `next`.
+- **Asked, not a story yet:** Do ratings change as a player plays in leagues? Today they don't, only a pitcher's tiredness goes from game to game. Whether players should get better or worse over seasons is the owner's to decide.
+
+### Replays for Walt's quips (27.33)
+
+- **Asked:** The owner on 2026-12-30, laughing at the clip of the hitter who knocks the ball away: replays like that one for Walt's quips too.
+- **Why a story of its own:** 27.26 is about great hits. This one is about funny moments, with other lines and a view from the side. They share the replay and its switch, so they are built together.
+- **Our limits, not asked for:** Rare, short, and one touch ends it. Practice is about the next pitch.
+
+### Bunts and bats after a playtest (18.72, 12.34)
+
+- **Asked:** The owner on 2026-12-30 passed on a tester's notes on the preview of batch 6: do with it as you will. **Open:** Whether a bunt may be called at any count and with nobody on. The tester recommends it, with a warning at two strikes and the manager's own choice, and says that the owner suggested the same but wasn't sure. We recommend it too, because real managers may do it. The owner tries it in a preview before it is settled.
+- **Why it was refused until now:** The button was made as a sacrifice sign, which only makes sense with a runner to move and an out to give.
+- **Bats:** The notes only suspect the same marks. The code confirms that all bats share one piece of painted wood. How much of it can be seen is checked before anything is made.
+- **Not here:** The pitcher who seems to slide backward in a crouch, and the points on batting practice, are with the areas that own them.
+
+### Node 26 (22.34)
+
+- **Asked:** The owner on 2026-12-30, with Node 26 on his own computer: should the app's Node version be updated? **Our proposal, not answered yet:** Yes, right after the first release of `next`. **Turned down for now:** Before it. Players get nothing from it, Node 24 has security fixes until April 2028, and a problem in that release should have as few possible causes as can be.
+
+### Solid players with weight (18.47, 18.66, 18.71)
+
+- **Asked:** The owner on 2026-12-30: "The bodies need to be rigid inside with soft outside", and "their weight and frame should effect their running etc and it should show through their frame". **Decided:** One body with a firm inside and a soft outside, the same in the world and in the picture.
+- **Players may touch:** **Replaces** the rule that nobody ever runs into anybody. It happens as rarely as in the majors, and an umpire rules on it.
+- **Running by weight is a story of its own (18.71):** **Settled by us:** It changes the engine and the balance of games, while 18.47 is about who can't go through whom. Together they would be too much for one step.
+- **The speed rating stays (18.71):** **Settled by us:** Weight changes how a player gets to his speed and stops, not how fast he is. **Turned down:** Weight that lowers the rating, because it would change every team that exists.
+- **What the soft outside may change:** **Settled by us:** A touch counts in the game (18.47). The wobble of a body that runs doesn't (18.66), so that a slow device can leave it out.
+- **Open:** How often players touch in the majors, and how much weight costs at the same top speed. Both are looked up first.
+
 ### Batters who swing with their own strength (18.68, 18.48, 27.21, 27.22)
 
 - **Asked:** The owner on 2026-12-30: do the batters use real muscle power yet? The answer was no, only the hit is real. **Decided:** "Whenever it makes sense to do it", so right after solid players (18.47).
 - **Why a story of its own:** 18.37 is the bat meeting the ball, and it is built. 18.48 is a question about everybody on the field. Neither builds a swing. The pitcher's throw (18.57) has shown that it works and how to pay for it.
 - **Changed with it:** 18.47 goes from P3 to P2, because 18.68 waits for it. Aiming and swinging hard by swipe wait for 18.68, no longer for a yes in 18.48. If the trial ends with a no, the owner decides again, as before. 18.48 comes after it.
+
+### Hitters and pitchers who learn each other (18.70)
+
+- **Asked:** Whether hitters learn over time how a pitcher pitches, so that he gets easier to hit. They hardly do: they only remember the current time at bat. **Decided:** The owner on 2026-12-30: "Sure. Dynamic learning basically. Add to backlog". It comes later, after the first release of `next`.
+- **Both sides learn:** Without an answer from pitcher and catcher, every starter would just get worse.
+- **A scouting card, not a trained model:** The owner asked whether it would be a machine learning algorithm that is stored somewhere. **Decided:** The owner on 2026-12-30: "Sounds like a plan stan", to simple counts for each hitter and pitcher, kept in the league's save on the device. **Turned down:** A trained model. It would be a bigger download and slower on phones, and it would be hard to tell why a hitter suddenly got too good. The card can be tuned to real numbers.
+- **Turned down:** A flat bonus for the third time through the order. It would jump at a line that studies of the majors don't clearly see, and would treat a pitcher with two kinds of pitches like one with five.
+- **Open:** How much of the real effect is learning and how much a tired arm. The sources disagree, so both get measured apart before the size is set.
+
+### A few pitchers who throw 102 or 103 (18.69)
+
+- **Asked:** Whether a handful of pitchers should reach 102 or 103 mph like the real ones. **Decided:** The owner on 2026-12-30: "Sure." It comes later, after the first release of `next`.
+- **Why not right away:** The first release of `next` only takes fixes now. The hardest throws already come near what a real elbow carries, so the load has to be worked out first, and more strikeouts can move the balance of whole leagues.
 
 ### The majors' mix of batted balls (18.12)
 
@@ -191,6 +263,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** The team editor should use the same player picker as batting practice, as one shared component that could also serve elsewhere.
 - **Decided:** A follow-up to PR 677. The component knows nothing about baseball. The owner sees pictures first.
 - **Turned down:** A copy for each screen.
+- **When, and which layout:** The owner on 2026-12-30: "Right after next next release we are making the batter page on practice consistent with the player page on team editor, ya?" From pictures the owner picked buttons at the sides of the 3D picture.
+- **Turned down:** The buttons in a row below the picture leave less room for the settings and are too wide for the narrowest phones. A big Next at the bottom would give orange two meanings. It is better for accessibility, so it comes back for the editor if people keep leaving by mistake.
+
+### A coach who refills the practice basket (27.32)
+
+- **Decided:** A coach pours a bucket of balls, in place of the catcher who threw them in from beside the cage. The balls are real bodies in Rapier. **Turned down:** Balls that appear in the basket or follow a drawn path. **The owner on 2026-12-30,** about the first clip: two balls dropped out before the pour. So the lift gets smoother.
 
 ## Two managers, two phones (Epic 26)
 

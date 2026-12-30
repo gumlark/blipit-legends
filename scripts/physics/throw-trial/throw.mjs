@@ -5,7 +5,7 @@
  * the ball is held by the push and friction of the fingers only. Recorded motion is just what the
  * torques aim at. Nothing sets the speed or the spin of the ball.
  *
- * World: x to first base for a pitcher looking home is negative, y up, z from the rubber to home.
+ * World: x to first base (a right-hander lets go at a negative x), y up, z from the rubber to home.
  */
 import R from "../../../vendor/rapier/rapier.mjs";
 
@@ -169,6 +169,69 @@ export const STRENGTH = {
   ),
 };
 
+const DEG = Math.PI / 180;
+/**
+ * How far a hand goes, in radians: the usual ranges of healthy adults (AAOS). Bone and ligament end
+ * it. They begin to push back at a share of the way and ever harder from there, bending and leaning
+ * together, since nobody leans the hand far while it is bent far.
+ */
+export const REACH = {
+  wrist: { forward: 80 * DEG, back: 70 * DEG, little: 30 * DEG, thumb: 20 * DEG },
+  forearm: { over: 80 * DEG, under: 80 * DEG },
+  /**
+   * The upper arm seen from the chest, shoulder blade included: laid back, about 175 degrees in good
+   * pitchers and never far over that, and drawn back behind the line of the shoulders. From `starts`
+   * on, tendons and the joint's capsule pull it back like a spring, in newton metres a radian: about
+   * as much as was measured in pitchers at the farthest.
+   */
+  shoulder: {
+    back: 185 * DEG,
+    behind: 45 * DEG,
+    starts: [160 * DEG, 20 * DEG],
+    firm: [150, 150],
+    slows: 0.6,
+  },
+  /** Joules a radian of share squared, the share where it starts, and newton metres a radian a second. */
+  ends: { firm: 100, starts: 0.8, slows: 0.08 },
+  /** The middle joint of index and middle finger, then the thumb's last one: hardly backward. */
+  finger: [-5 * DEG, 110 * DEG],
+  thumb: [-15 * DEG, 80 * DEG],
+};
+/** How a hand stands on its forearm: bent forward, leaned to the thumb's side, turned palm up. */
+export const wristOf = (fore, hand) => {
+  const q = Q.mul(Q.inv(fore), hand);
+  const [x, y, z] = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ].map((v) => Q.turn(q, v));
+  const under = Math.atan2(z[0], z[2]) - Math.PI / 2;
+  return {
+    forward: Math.asin(clamp(z[1], -1, 1)),
+    thumb: Math.atan2(x[1], y[1]),
+    under: under < -Math.PI ? under + 2 * Math.PI : under,
+  };
+};
+
+/** How the upper arm stands on the chest: laid back (90 is a forearm straight up), and drawn forward. */
+export const shoulderOf = (chest, upper, fore) => {
+  const [right, up, ahead] = [
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ].map((v) => Q.turn(chest, v));
+  const arm = Q.turn(upper, [0, 1, 0]);
+  const level = (v) => unit(sub(v, mul(arm, dot(v, arm))));
+  const front = level(ahead);
+  const lies = level(Q.turn(fore, [0, 1, 0]));
+  const back = Math.atan2(dot(lies, cross(arm, front)), dot(lies, front));
+  return {
+    back: back < -Math.PI / 2 ? back + 2 * Math.PI : back,
+    ahead: Math.atan2(dot(arm, ahead), dot(arm, right)),
+    out: Math.acos(clamp(-dot(arm, up), -1, 1)),
+  };
+};
+
 const MASS = { hips: 0.27, chest: 0.44, upper: 0.0271, fore: 0.0162, palm: 0.0043 };
 const BALL = { radius: 0.0366, mass: 0.1453 };
 const box3 = (v) => ({ x: v[0], y: v[1], z: v[2] });
@@ -251,6 +314,8 @@ const bend = (finger, ball, tip) => {
 const HZ = 5000;
 /** Newtons per metre of a finger holding on. */
 const PAD = 16000;
+/** A finger with nothing to hold: how much of that is gone, and radians it curls at the knuckle. */
+const LOOSE = { gives: 0.95, bent: 0.35 };
 /** Knots of what a pitcher has learned: how far each aim runs ahead of the recording, and when. */
 export const KNOTS = [-0.14, -0.1, -0.07, -0.045, -0.032, -0.021, -0.01, 0.005];
 /** The first throws were learned with fewer of them near the release. */
@@ -278,9 +343,20 @@ const TAIL = 6;
  * the thumb's, and how far out the ball lies.
  */
 const GRIP = 7;
-/** What was learned about moving, and about the grip. */
-export const partsOf = (x) =>
-  [83, 94, SIZE].includes(x.length - GRIP) ? [x.slice(0, -GRIP), x.slice(-GRIP)] : [x, null];
+/**
+ * And after that how index and middle finger pull through as the ball rolls off them: when it starts,
+ * and how far each bends at the knuckle. The pull has to come out of the same newtons as the push.
+ */
+const PULL = 3;
+/** What was learned about moving, about the grip and about the fingers' pull. */
+export const partsOf = (x) => {
+  const moves = [83, 94, SIZE].find(
+    (n) =>
+      x.length >= n && x.length <= n + GRIP + PULL && [0, GRIP, GRIP + PULL].includes(x.length - n),
+  );
+  const [grip, pull] = [x.slice(moves, moves + GRIP), x.slice(moves + GRIP)];
+  return [x.slice(0, moves), grip.length ? grip : null, pull.length ? pull : null];
+};
 const gripped = ({ ball, tips }, by) => {
   if (!by) return { ball, tips };
   const [ix, iy, mx, my, tx, ty, out] = Array.from(by, (v) => clamp(v, -2.5, 2.5) * 0.12);
@@ -322,6 +398,8 @@ export const throwBall = (
     from = -0.26,
     until = 0.03,
     stay = false,
+    /** Seconds he is watched after the ball is gone, for where his arm and hand go. */
+    follow = 0.004,
     see,
     hz = HZ,
     strength = STRENGTH,
@@ -334,7 +412,7 @@ export const throwBall = (
     bow = 0,
   } = {},
 ) => {
-  const [x, hold] = partsOf(learned);
+  const [x, hold, pull] = partsOf(learned);
   const world = new R.World({
     x: 0,
     y: (-9.81 / pace ** 2) * Math.cos(bow),
@@ -529,6 +607,7 @@ export const throwBall = (
         [1, 0, 0],
       ],
     );
+    on.setLimits(...(name === "thumb" ? REACH.thumb : REACH.finger));
     // The joints' own zero is a straight finger along the first axis; the grip is where they are now.
     fingers[name] = {
       links,
@@ -582,6 +661,11 @@ export const throwBall = (
     };
   };
   let bent = 0;
+  let elbowBent = Math.PI / 2;
+  // The farthest share of its reach that the hand went, thrown and followed through.
+  let farthest = 0;
+  // How far the upper arm was laid back, in radians.
+  let laidBack = 0;
   // What bone and ligament of the elbow carry sideways, from how forearm, hand and ball speed up over
   // the last 4 ms. `numbers.mjs` measures the same on the recorded frames, more finely.
   let sideways = 0;
@@ -615,7 +699,9 @@ export const throwBall = (
   for (let i = 0; i < steps; i += 1) {
     const t = from + i / hz;
     const [aim, next] = [aimAt(t), aimAt(t + 0.002)];
-    const ahead = (n) => knotAt(x, n, t) * LEARNED[n][1];
+    // Once the ball is gone there is nothing left to throw: he stops trying and lets the arm run out.
+    const after = gone === null ? 0 : clamp((t - gone) / 0.02, 0, 1);
+    const ahead = (n) => knotAt(x, n, t) * LEARNED[n][1] * (1 - after);
     const rate = (n) => mul(Q.log(Q.mul(next[n], Q.inv(aim[n]))), 500);
     const [qh, qc, qu, qf, qp] = [hips, chest, upperArm, foreArm, palm].map((b) =>
       arrQ(b.rotation()),
@@ -744,10 +830,30 @@ export const throwBall = (
       ["arm across", "arm turning in", "arm up"],
     );
     both(chest, upperArm, armTorque);
+    // And where its own joint ends it.
+    const lies = shoulderOf(qc, qu, qf);
+    const cap = REACH.shoulder;
+    const armGoes = sub(wu, wc);
+    const spring = (axis, past, firm) =>
+      both(
+        chest,
+        upperArm,
+        mul(axis, past * firm - dot(armGoes, axis) * cap.slows * Math.min(1, past / 0.1)),
+      );
+    const laid = lies.back - cap.starts[0];
+    // With the elbow nearly straight, how far the arm is turned about itself is hardly to be told.
+    if (laid > 0)
+      spring(mul(a, -1), laid, cap.firm[0] * Math.min(1, 2 * Math.sin(Math.max(0, elbowBent))));
+    const behind = -lies.ahead - cap.starts[1];
+    if (behind > 0) spring(cy, behind, cap.firm[1]);
+    if (t > -0.12 && elbowBent > 0.35)
+      farthest = Math.max(farthest, lies.back / cap.back, -lies.ahead / cap.behind);
+    if (t > -0.12 && elbowBent > 0.35) laidBack = Math.max(laidBack, lies.back);
 
     // Elbow: a hinge. What keeps it from bending sideways is bone and ligament, the joint itself.
     const h = Q.turn(qu, [1, 0, 0]);
     const is = Math.atan2(dot(cross(a, Q.turn(qf, [0, 1, 0])), h), dot(a, Q.turn(qf, [0, 1, 0])));
+    elbowBent = is;
     const aimBent = Math.acos(
       clamp(dot(Q.turn(aim.upper, [0, 1, 0]), Q.turn(aim.fore, [0, 1, 0])), -1, 1),
     );
@@ -800,20 +906,59 @@ export const throwBall = (
         ["wrist bend", "wrist side", "forearm turn"],
       ),
     );
+    // Where bone and ligament end it.
+    const { ends } = REACH;
+    const stands = wristOf(qf, qp);
+    const bendAxis = unit(cross(Q.turn(qf, [0, 1, 0]), pz));
+    const far = [
+      stands.forward / (stands.forward > 0 ? REACH.wrist.forward : REACH.wrist.back),
+      stands.thumb / (stands.thumb > 0 ? REACH.wrist.thumb : REACH.wrist.little),
+    ];
+    const share = Math.hypot(...far);
+    const turnedBy = Math.abs(stands.under) / REACH.forearm[stands.under > 0 ? "under" : "over"];
+    if (t > -0.1) farthest = Math.max(farthest, share, turnedBy);
+    const goes3 = sub(wp, wf);
+    const stop = (axis, push, now) => mul(axis, push - dot(goes3, axis) * ends.slows * now);
+    if (share > ends.starts) {
+      const firm = (ends.firm * (share - ends.starts)) / share;
+      const now = Math.min(1, (share - ends.starts) / 0.1);
+      const wide = [
+        stands.forward > 0 ? REACH.wrist.forward : REACH.wrist.back,
+        stands.thumb > 0 ? REACH.wrist.thumb : REACH.wrist.little,
+      ];
+      both(foreArm, palm, stop(bendAxis, (firm * far[0]) / wide[0], now));
+      both(foreArm, palm, stop(pz, (-firm * far[1]) / wide[1], now));
+    }
+    if (turnedBy > ends.starts) {
+      const much = (ends.firm * (turnedBy - ends.starts)) / REACH.forearm.over;
+      const now = Math.min(1, (turnedBy - ends.starts) / 0.1);
+      both(foreArm, palm, stop(Q.turn(qf, [0, 1, 0]), -Math.sign(stands.under) * much, now));
+    }
 
     // Fingers hold their pads where the grip has them, pressed a little into the ball: a firmness in
     // newtons, springy, never more than a finger can give. Moments at the knuckles do it.
     const wristAt = add(arr(palm.translation()), py, -palmAt);
     const palmGoes = (at) => add(arr(palm.linvel()), cross(wp, sub(at, arr(palm.translation()))));
     const loosen = tail[0] * 0.01 - 0.008;
+    const pulls = pull ? clamp((t - (pull[0] * 0.006 - 0.004)) / 0.012, 0, 1) : 0;
     for (const [n, name] of ["index", "middle", "thumb"].entries()) {
       const f = fingers[name];
       const [l1, l2] = f.links;
       const ready = 0.35 + 0.65 * clamp((t + 0.18) / 0.06, 0, 1);
       const thumb = name === "thumb";
       const lets = thumb ? 1 - clamp((t - loosen) / 0.006, 0, 1) : 1;
-      const firm = (thumb ? 85 : 55) * clamp(1 + tail[1 + n] * 0.4, 0.3, 1.8) * ready;
-      const target = add(wristAt, Q.turn(qp, add(f.touch, f.inward, -(1 - lets) * 0.03)));
+      const firm = (thumb ? 85 : 55) * clamp(1 + tail[1 + n] * 0.4, 0.3, 1.8) * ready * (1 - after);
+      const bends = thumb
+        ? 0
+        : (pull ? pulls * clamp(pull[1 + n], -2, 2) * 0.35 * (1 - after) : 0) - LOOSE.bent * after;
+      const bow = Q.about(f.axis, -bends);
+      const root0 = FINGERS[name].from;
+      const touch = bends ? add(root0, Q.turn(bow, sub(f.touch, root0))) : f.touch;
+      const inward = bends ? Q.turn(bow, f.inward) : f.inward;
+      const target = add(
+        wristAt,
+        Q.turn(qp, add(touch, inward, -(1 - lets) * 0.03 * (1 - 0.6 * after))),
+      );
       const q2 = arrQ(l2.link.rotation());
       const root = add(
         arr(l1.link.translation()),
@@ -825,8 +970,12 @@ export const throwBall = (
         arr(l2.link.linvel()),
         cross(arr(l2.link.angvel()), sub(pad, arr(l2.link.translation()))),
       );
-      let force = add(mul(sub(target, pad), PAD), sub(velocity, palmGoes(pad)), -14);
-      force = add(force, Q.turn(qp, f.inward), firm * lets);
+      let force = add(
+        mul(sub(target, pad), PAD * (1 - LOOSE.gives * after)),
+        sub(velocity, palmGoes(pad)),
+        -14,
+      );
+      force = add(force, Q.turn(qp, inward), firm * lets);
       const size = len(force);
       const top = strength.finger[thumb ? 1 : 0];
       if (size > top) force = mul(force, top / size);
@@ -879,7 +1028,7 @@ export const throwBall = (
     // How it left counts from here on, however long somebody watches the follow-through.
     if (gone === null) left = null;
     else if (!left && t - gone > 0.004) left = stateOf(ball);
-    if (left && !stay) break;
+    if (left && !stay && t - gone > follow) break;
     if (!Number.isFinite(ball.translation().x)) break;
   }
   const { v, spin: s, at: place2, hand } = left ?? stateOf(ball);
@@ -895,6 +1044,9 @@ export const throwBall = (
     held: gone === null,
     /** Radians that the elbow is bent as the ball leaves. */
     bent,
+    /** The farthest share of its reach that shoulder, wrist or forearm went. */
+    farthest,
+    laidBack,
     /** Newton metres that bend the elbow sideways at most. */
     sideways,
     away: len(hand),

@@ -23,7 +23,7 @@ const wordsFor = (wasShown: boolean, cause?: FailureReason): Words => {
   if (cause === "old_version")
     return [
       "BlipIt has a new version.",
-      "Choose Update now when it appears. If it doesn't, close every BlipIt window and open it again.",
+      "Choose Update now when it appears. If it doesn't, close BlipIt and open it again.",
     ];
   const again = "If this keeps happening, reload the page.";
   return wasShown

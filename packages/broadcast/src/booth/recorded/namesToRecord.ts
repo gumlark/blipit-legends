@@ -24,7 +24,6 @@ export const NAMES_TO_RECORD: readonly string[] = [
   "Klein",
   "Lambert",
   "Larson",
-  "Lubin",
   "Lucas",
   "Maddox",
   "Marshall",

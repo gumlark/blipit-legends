@@ -37,7 +37,7 @@ export interface BattingSettings {
   meters: boolean;
   /** The way of the finger is drawn. */
   swipe: boolean;
-  /** The keys are named at the bottom, for whoever has some. */
+  /** The keys are named at the bottom, or what a finger can do for whoever has none. */
   keys: boolean;
 }
 

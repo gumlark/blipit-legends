@@ -4,6 +4,7 @@ import * as betweenBat from "./clips/betweenBat";
 import * as betweenField from "./clips/betweenField";
 import * as battery from "./clips/betweenPitcher";
 import * as blocking from "./clips/blocking";
+import * as bucket from "./clips/bucket";
 import * as catching from "./clips/catching";
 import * as celebrating from "./clips/celebrating";
 import * as everyone from "./clips/everyone";
@@ -16,6 +17,7 @@ import { fieldShuffle } from "./clips/fieldShuffle";
 import * as wall from "./clips/fieldWall";
 import * as groundsWork from "./clips/groundsWork";
 import * as habits from "./clips/habits";
+import * as headgear from "./clips/headgear";
 import * as liveBall from "./clips/liveBall";
 import * as masked from "./clips/masked";
 import * as pitching from "./clips/pitching";
@@ -38,7 +40,9 @@ export type LocomotionName =
   | "crew_pull"
   | "crew_cart"
   | "crew_carry"
-  | "crew_chalk";
+  | "crew_chalk"
+  | "bucket_walk"
+  | "bucket_jog";
 
 export const GAITS: Record<LocomotionName, Gait> = {
   walk: WALK,
@@ -51,6 +55,8 @@ export const GAITS: Record<LocomotionName, Gait> = {
   crew_cart: WALK,
   crew_carry: JOG,
   crew_chalk: WALK,
+  bucket_walk: WALK,
+  bucket_jog: JOG,
 };
 export const isLocomotion = (name: MotionName): name is LocomotionName => name in GAITS;
 
@@ -110,6 +116,12 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   stand: everyone.stand,
   celebrate: celebrating.celebrate,
   dejected: celebrating.dejected,
+  mask_off: headgear.maskOff,
+  mask_on: headgear.maskOn,
+  helmet_on: headgear.helmetOn,
+  cap_on: headgear.capOn,
+  cap_wipe: headgear.capWipe,
+  mask_lift: headgear.maskLift,
   high_five: celebrating.highFive,
   clap: celebrating.clap,
   hop: celebrating.hop,
@@ -150,6 +162,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   bat_plunked_fall: plunked.batPlunkedFall,
   bat_plunked_fired: plunked.batPlunkedFired,
   bat_step_in: betweenBat.batStepIn,
+  bat_nudge: betweenBat.batNudge,
   bat_relax: betweenBat.batRelax,
   bat_leave: betweenBat.batLeave,
   bat_gloves: betweenBat.batGloves,
@@ -187,4 +200,6 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   crew_hose: groundsWork.crewHose,
   crew_lay: groundsWork.crewLay,
   crew_lift: groundsWork.crewLift,
+  bucket_hold: bucket.bucketHold,
+  bucket_pour: bucket.bucketPour,
 };

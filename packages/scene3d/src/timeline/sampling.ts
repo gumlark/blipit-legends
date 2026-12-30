@@ -37,6 +37,7 @@ import {
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
 import {
+  easeGlove,
   facingAfter,
   openBy,
   type Opening,
@@ -65,6 +66,7 @@ import {
   sub,
 } from "../motion/vec";
 import { flightPosition } from "./ballistics";
+import { knockAt } from "./knock";
 import { blendPoses, movePose } from "./poseBlend";
 import { loadStance } from "./stance";
 import type {
@@ -75,6 +77,7 @@ import type {
   PlayScript,
   ReachConstraint,
 } from "./types";
+import { type Gear, holdPoint, SETTLES } from "./worn";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
@@ -90,6 +93,8 @@ const LOCOMOTION: ReadonlySet<MotionName> = new Set([
   "crew_cart",
   "crew_carry",
   "crew_chalk",
+  "bucket_walk",
+  "bucket_jog",
 ]);
 export const isLocomotion = (motion: MotionName): boolean => LOCOMOTION.has(motion);
 
@@ -211,7 +216,8 @@ const strideGoesOn = (track: ActorTrack, before: ActorSegment, after: ActorSegme
  * last turn. Planting stopping steps here leaves the trail foot behind. */
 const slidesOn = (before: ActorSegment, after: ActorSegment): boolean =>
   after.motion === "field_slide" ||
-  (before.motion === "field_ready" && after.motion === "field_shuffle") ||
+  (after.motion === "field_shuffle" &&
+    (before.motion === "field_ready" || !!after.params.slide?.upright)) ||
   before.motion === "field_shuffle";
 
 /** All the runs and jogs that make up one journey with this one. */
@@ -492,12 +498,17 @@ const ridingRoot = (track: ActorTrack, endedAt: number, now: Root): Root => ({
 export type HandKind = "glove" | "throwing";
 
 /** A reach lets go in time for the same hand's neighbouring one: catch first, then tag. */
-const easeToward = (track: ActorTrack, reach: ReachConstraint, t: number): number =>
+const easeToward = (
+  track: ActorTrack,
+  reach: ReachConstraint,
+  t: number,
+  own = reach.ease,
+): number =>
   track.reaches.reduce((ease, other) => {
     if (other === reach || other.hand !== reach.hand) return ease;
     const gap = other.t - reach.t;
     return Math.sign(gap) === Math.sign(t - reach.t) ? Math.min(ease, Math.abs(gap)) : ease;
-  }, reach.ease);
+  }, own);
 
 /** Where a bat would hang in a motion that says nothing about it; the hand decides how nearly it can. */
 const CARRIED_BAT: Vec3 = [0.08, -0.9, 0.42];
@@ -685,7 +696,7 @@ const pushOff = (
   const falls = footfallsOf(track, seg, scale);
   const stands = standsOn(track, seg);
   const start = falls.findIndex((fall) => fall.at >= from.travelled / scale - 1e-3);
-  if (!stands || falls.length < start + 4) return undefined;
+  if (!stands || falls.length < start + 3) return undefined;
   /** When the body has gone this far; found on the path, which is straight between its keys. */
   const when = (distance: number): number => {
     const table = travelTable(track);
@@ -695,8 +706,11 @@ const pushOff = (
     const k = (distance - table[i - 1]) / Math.max(1e-6, table[i] - table[i - 1]);
     return a.t + (b.t - a.t) * clamp01(k);
   };
-  const [first, second] = [1, 2].map((n) => when(falls[start + n].at * scale) + 1e-3);
-  if (second > Math.min(next, seg.t1)) return undefined;
+  const [first, ends] = [1, 2].map((n) => when(falls[start + n].at * scale) + 1e-3);
+  const until = Math.min(next, seg.t1) - 1e-3;
+  // The second step of only two is the one he stops with. He settles as it comes down.
+  const second = falls.length === start + 3 ? Math.min(ends, until) : ends;
+  if (second > until + 1e-3 || second <= first) return undefined;
   if (Math.abs(turnedSince(track, seg.t0, second)) > ABOUT) return undefined;
   const soon = sampleRoot(track, seg.t0 + SOON);
   const way = toLocal(from, scale, [soon.at[0], groundHeight(...from.at), soon.at[1]]);
@@ -899,6 +913,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     watching: seg.watch !== undefined,
     stopping,
     running,
+    stretching: seg.motion === "field_stretch_first",
     progress: (t - change.t0) / (change.t1 - change.t0),
     seconds: change.t1 - change.t0,
   });
@@ -906,6 +921,21 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
 
 /** Seconds before and after a greeting that a hand is led to the other one. */
 const AIMED = 0.26;
+/** What a hand takes off or puts on in these. */
+const HELD: Partial<Record<NonNullable<ReachConstraint["like"]>, Gear>> = {
+  mask_off: "mask",
+  mask_on: "mask",
+  helmet_on: "helmet",
+  cap_on: "cap",
+};
+/** Seconds in which an arm leaves what it was doing to put on a hat. */
+const COMES_UP = 0.4;
+/** Seconds in which the hand that brings it up comes to be led along the head. */
+const LED = 0.65;
+/** Radians that somebody dips his head into a hat, or a mask. */
+const DIPS = 0.2;
+/** Seconds after which a hand that has taken the mask goes its own way with it. */
+const PULLS = 0.1;
 
 /** A nearby bobble after a feet-first stop is one recovery. Start the
  * scoop as the cleat plants, retaining the skid's feet and the turn's steps. */
@@ -1057,6 +1087,12 @@ const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 
 const CATCHES = new Set<MotionName>(["field_catch_high", "field_catch_chest", "field_catch_run"]);
 
 /** The points a hand is on its way to or from, and how much each has of it. */
+const onDive = (track: ActorTrack, t: number): boolean =>
+  track.segments[segmentIndex(track.segments, t)].motion === "field_dive";
+
+/** Seconds before a catch on a dive in which the glove turns to it: nearly from his jump on. */
+const DIVE_REACHES = 0.42;
+
 const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
@@ -1064,7 +1100,8 @@ const pullsOn = (
 ): { target: Vec3; share: number; motion: MotionName; reach: ReachConstraint; opens?: Opening }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
-    const ease = easeToward(track, reach, t);
+    const early = t < reach.t && onDive(track, reach.t) ? DIVE_REACHES : 0;
+    const ease = easeToward(track, reach, t, Math.max(reach.ease, early));
     if (reach.hand !== hand || reach.like || reach.carries || !reach.target || off >= ease)
       return [];
     // A quick throw can start before the glove has released a pickup.
@@ -1076,6 +1113,34 @@ const pullsOn = (
       motion === "field_catch_run" ? carried(track, reach.target, reach.t, t) : reach.target;
     return [{ target, share: smooth(1 - off / ease), motion, reach, opens: reach.opens }];
   });
+
+/** Radians a second a gloved arm turns back after a dive. */
+const DIVE_TURNS_BACK = 6;
+
+/**
+ * How much a glove is still turned to the ball it caught on a dive. An arm that lies stretched out
+ * on the ground turns back as he gets up, not as soon as its reach is over.
+ */
+const stillTurned = (track: ActorTrack, reach: ReachConstraint, t: number): number => {
+  const since = t - reach.t;
+  if (!reach.opens || since <= 0) return 0;
+  if (!onDive(track, reach.t)) return 0;
+  // Two in a row, as when the ball jumps out again: he turns back from the last one only.
+  const dive = segmentIndex(track.segments, reach.t);
+  const last = track.reaches.every(
+    ({ hand, target, opens, t: at }) =>
+      hand !== reach.hand ||
+      !target ||
+      !opens ||
+      at <= reach.t ||
+      at > t ||
+      segmentIndex(track.segments, at) !== dive,
+  );
+  if (!last) return 0;
+  const { elbow, turn } = reach.opens;
+  const lasts = Math.max(reach.ease, Math.max(Math.abs(elbow), Math.abs(turn)) / DIVE_TURNS_BACK);
+  return smooth(clamp01(1 - since / easeToward(track, reach, t, lasts)));
+};
 
 const UNTURNED: Opening = { elbow: 0, turn: 0, bend: 0 };
 
@@ -1516,8 +1581,9 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     track,
     t,
   );
-  /** A tag that keeps the glove as it was at the catch, and how much of that it has already. */
-  let kept: { opens: Opening; share: number } | null = null;
+  /** The reaches whose opening the glove has already, also halfway from one to the next, and how much. */
+  let kept: { opens: readonly Opening[]; share: number } | null = null;
+  const has = (opens: Opening): number => (kept?.opens.includes(opens) ? kept.share : 0);
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
     let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
@@ -1543,18 +1609,19 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const base = pose;
     let total = 0;
     // A catch and the tag right after it are of one kind: blended with itself, an arm can turn its wrist.
-    const kinds = pulls.reduce<{ motion: MotionName; share: number; opens?: Opening }[]>(
-      (soFar, { motion, share, opens }) => {
-        const same = soFar.find((one) => one.motion === motion);
-        if (!same) return [...soFar, { motion, share, opens }];
-        if (same.opens || opens)
-          same.opens = between(same.opens, opens, share / (same.share + share));
-        same.share += share;
-        return soFar;
-      },
-      [],
-    );
-    for (const { motion, share, opens } of kinds) {
+    const kinds = pulls.reduce<
+      { motion: MotionName; share: number; opens?: Opening; of: Opening[] }[]
+    >((soFar, { motion, share, opens }) => {
+      const same = soFar.find((one) => one.motion === motion);
+      const of = opens ? [opens] : [];
+      if (!same) return [...soFar, { motion, share, opens, of }];
+      same.of.push(...of);
+      if (same.opens || opens)
+        same.opens = between(same.opens, opens, share / (same.share + share));
+      same.share += share;
+      return soFar;
+    }, []);
+    for (const { motion, share, opens, of: blended } of kinds) {
       if (share <= 0) continue;
       let solved: BodyPose;
       if (hand === "glove" && motion === "field_slide") {
@@ -1578,7 +1645,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       }
       if (opens) {
         solved = openBy(solved, opens, weight, throws);
-        kept = { opens, share: weight };
+        kept = { opens: blended, share: weight };
       }
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
       total += share;
@@ -1587,9 +1654,14 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   pose = letItGo(track, pose, t);
   for (const reach of track.reaches) {
     // A glove that its movement brings to the ball only has to open to it.
-    if (!reach.opens || reach.target) continue;
+    if (!reach.opens) continue;
+    if (reach.target) {
+      const more = stillTurned(track, reach, t) - has(reach.opens);
+      if (more > 0) pose = openBy(pose, reach.opens, more, throws);
+      continue;
+    }
     const share = 1 - Math.abs(t - reach.t) / easeToward(track, reach, t);
-    const rest = smooth(clamp01(share)) - (kept?.opens === reach.opens ? kept.share : 0);
+    const rest = smooth(clamp01(share)) - has(reach.opens);
     if (rest > 0) pose = openBy(pose, reach.opens, rest, throws);
   }
   for (const reach of track.reaches) {
@@ -1599,13 +1671,41 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     if (off >= ease) continue;
     const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
     const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
-    pose = borrowArm(pose, model, side, Math.min(1, smooth(1 - off / ease) * 1.4));
+    const held = HELD[reach.like];
+    // An arm that goes up over the head is all in it while it still hangs down: halfway into it,
+    // the shortest way up from there would lead behind his back.
+    const takes = reach.like === "mask_off";
+    const share =
+      held && !takes
+        ? smooth(clamp01((ease - off) / (t < reach.t ? COMES_UP : ease * 0.6)))
+        : Math.min(1, smooth(1 - off / ease) * 1.4);
+    pose = borrowArm(pose, model, side, share);
+    if (held) {
+      // The head goes along with a running body, and turns up to the ball.
+      // It is led all the way from above the head until it sits.
+      const before = takes ? 0 : reach.t - t;
+      if (!takes) {
+        const dip = DIPS * smooth(clamp01(1 - Math.abs(before - 0.2) / 0.5));
+        const [yaw, pitch, tilt] = pose.headRot;
+        pose = { ...pose, headRot: [yaw, pitch + dip, tilt] };
+      }
+      const aim =
+        before > 0
+          ? smooth(clamp01((SETTLES + LED - before) / LED))
+          : smooth(clamp01(1 - off / (takes === t < reach.t ? AIMED : PULLS)));
+      const grip = holdPoint(pose, { gear: held, throws, before });
+      if (aim > 0) pose = reachWithArm(pose, reach.hand, grip, { side, weight: aim, throws });
+      continue;
+    }
     if (!reach.target) continue;
     // The arm comes up by itself; only the last bit is aimed, and nothing drags it back after.
     const aim = smooth(clamp01(1 - off / Math.min(ease, AIMED)));
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
+  pose = knockedBack(track, pose, t);
+  pose = easeGlove(pose, nearCatch(track, t), throws);
+  pose = wipesBrow(track, pose, t);
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
@@ -1614,6 +1714,48 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return { root, scale, pose: closeHands(pose, track, t, onBall), ...holding };
 };
+
+/** Seconds either side of a glove's reach in which its wrist is kept to what one does, and of ease. */
+const HANDLES = { all: 0.3, ease: 0.3 };
+
+/**
+ * How much a glove is busy with a ball or a tag, and free to turn round the ball in it. Under a man
+ * who lies on it after a dive it isn't: the arm would look for its way from one picture to the next.
+ */
+const nearCatch = (track: ActorTrack, t: number): number => {
+  let [busy, exact] = [0, 0];
+  for (const { hand, t: at, opens } of track.reaches) {
+    if (hand !== "glove" || onDive(track, at)) continue;
+    const left = HANDLES.all + HANDLES.ease - Math.abs(t - at);
+    const share = smooth(clamp01(left / HANDLES.ease));
+    busy = Math.max(busy, share);
+    if (opens?.exact) exact = Math.max(exact, share);
+  }
+  return busy * (1 - exact);
+};
+
+/** The ball drives the glove back, arm and all, until the muscles have stopped it and bring it back. */
+function knockedBack(track: ActorTrack, pose: BodyPose, t: number): BodyPose {
+  return (track.knocks ?? []).reduce((soFar, knock) => {
+    const by = knockAt(knock, t - knock.t);
+    if (!by) return soFar;
+    const local = rotate(axisAngle([0, 1, 0], -sampleRoot(track, t).yaw), by);
+    const wrist = track.throws === "R" ? "handL" : "handR";
+    return { ...soFar, [wrist]: addScaled(soFar[wrist], local, 1 / track.physique.height) };
+  }, pose);
+}
+
+/** The hand stays at the bill of a cap as it takes it off to wipe the forehead, and puts it on. */
+function wipesBrow({ headgear, equipment, throws }: ActorTrack, pose: BodyPose, t: number) {
+  const { taken, on, lies, thrown } = headgear ?? {};
+  if (taken === undefined || on === undefined || lies || thrown) return pose;
+  const before = Math.min(t - taken, on - t);
+  const aim = smooth(clamp01(before > 0 ? (SETTLES + AIMED - before) / AIMED : 1 + before / PULLS));
+  if (aim <= 0) return pose;
+  const grip = holdPoint(pose, { gear: equipment.head as Gear, throws, before });
+  const side = throws === "R" ? "r" : "l";
+  return reachWithArm(pose, "throwing", grip, { side, weight: aim, throws });
+}
 
 /** Follow the observed carom after a reaction delay, never the future pickup. */
 function followSpill(track: ActorTrack, root: Root, scale: number, pose: BodyPose, t: number) {
@@ -1659,13 +1801,19 @@ export const handPoints = (track: ActorTrack, t: number): Record<HandKind, Vec3>
   return { glove: at("glove"), throwing: at("throwing") };
 };
 
-/** Which way that hand is turned: x across it, y out of the palm, z toward the fingertips. */
-export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat => {
-  const { pose, root } = sampleActor(track, t);
-  const left = (hand === "glove") === (track.throws === "R");
+/** Which way a hand is turned: x across it, y out of the palm, z toward the fingertips. */
+export const turnOfHand = (
+  { pose, root }: ActorFrame,
+  throws: ActorTrack["throws"],
+  hand: HandKind,
+): Quat => {
+  const left = (hand === "glove") === (throws === "R");
   const [palm, dir] = left ? [pose.palmL, pose.handDirL] : [pose.palmR, pose.handDirR];
   return multiply(axisAngle([0, 1, 0], root.yaw), handFrame({ dir, palm }));
 };
+
+export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat =>
+  turnOfHand(sampleActor(track, t), track.throws, hand);
 
 /** Seconds a ball takes to pass between a player's own hands. */
 export const HAND_CHANGE = 0.07;

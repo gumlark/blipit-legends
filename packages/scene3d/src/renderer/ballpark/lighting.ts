@@ -20,6 +20,7 @@ import {
   type WebGLRenderer,
 } from "three";
 
+import { SHADOW_DEPTH } from "../ballShade";
 import { loadFilm } from "../finish/filmCurve";
 import { buildShaders } from "../scene/warmUp";
 import type { QualityLevel } from "../types";
@@ -32,8 +33,13 @@ const SHADOW_SIZE: Record<QualityLevel, number> = {
   high: 2048,
   ultra: 4096,
 };
-const SHADOW_DEPTH = 220;
 const LOW_NIGHT = 1.7;
+/** What reaches the ground from the sky and the park, next to as much straight down from a light.
+ * Measured on the dirt, in a player's shadow and beside it. */
+const FROM_SKY = 1.42;
+/** What a light that isn't in the scene gives the ground, and one that is, by how high it stands. */
+const downFrom = (light: DirectionalLight): number =>
+  light.parent ? (light.intensity * light.position.y) / light.position.length() : 0;
 /** How bright one time of the evening is next to the one before. */
 const DARKER = 0.5;
 const LAMPS = ATMOSPHERES.night;
@@ -61,6 +67,10 @@ export interface Lighting {
   surround(time: number, share: number): void;
   /** Points at the main light, and goes on doing so when that moves. */
   readonly toSun: Vector3;
+  /** How much of the light from there casts shadows, 0 to 1. The haze of the evening sky doesn't. */
+  readonly direct: number;
+  /** How much darker the ground is where the main light doesn't reach, 0 to 1. */
+  readonly shade: number;
   /** From 0 by day to 1 under the lights. */
   readonly night: number;
   update(camera: Camera): void;
@@ -182,6 +192,7 @@ export const createLighting = (
   const fromLight = new Matrix4();
   const toSun = new Vector3();
   let current = a;
+  let skyShare = 0;
   const light = (now: Atmosphere): void => {
     current = now;
     key.color.set(now.sunColor);
@@ -200,7 +211,8 @@ export const createLighting = (
     fog.density = now.fogDensity;
     // Low goes without the far banks; more light from all around keeps its stands visible.
     const more = quality === "low" ? 1 + (LOW_NIGHT - 1) * now.banks : 1;
-    scene.environmentIntensity = now.environment * more;
+    skyShare = now.environment * more;
+    scene.environmentIntensity = skyShare;
     toSun.copy(now.sun);
     toLight.lookAt(toSun, new Vector3(), new Vector3(0, 1, 0));
     fromLight.copy(toLight).invert();
@@ -326,6 +338,14 @@ export const createLighting = (
     settle,
     light,
     surround,
+    get shade() {
+      const straight = key.intensity * toSun.y;
+      const others = downFrom(fill) + downFrom(back) + downFrom(haze);
+      return straight / (straight + others + FROM_SKY * skyShare);
+    },
+    get direct() {
+      return key.intensity / Math.max(1e-6, key.intensity + haze.intensity);
+    },
     get night() {
       return current.night;
     },

@@ -4,6 +4,7 @@ import { baseball } from "./ballpark";
 import type { BatPhysics, Vector } from "./batPhysics";
 import { RADIUS } from "./impact";
 import { moundHeight } from "./mound";
+import { isOutOfPlay } from "./movedPath";
 
 /** Ticks between two points of a path in the air, besides the touches. */
 const STEP = 5;
@@ -71,8 +72,8 @@ export const throwFor = (aim: Aim): Ball => {
 };
 
 /**
- * The path of a ball that isn't hit: thrown, or loose after somebody touched it. It can't be foul and
- * it can't go out, so nothing but the park decides where it ends up.
+ * The path of a ball that isn't hit: thrown, or loose after somebody touched it. It can't be foul,
+ * so nothing but the park decides where it ends up. In a dugout or among the seats it is dead.
  */
 export const movedLoose = (
   flyBall: NonNullable<BatPhysics["flyBall"]>,
@@ -85,6 +86,7 @@ export const movedLoose = (
   const strikes: NonNullable<BallPath["strikes"]> = [];
   let lands: number | null = null;
   let arrives: number | null = null;
+  let leaves: BallPath["leaves"] = null;
   let [before, gone] = [0, 0];
   let stopped = false as boolean;
 
@@ -101,6 +103,8 @@ export const movedLoose = (
     const grounded = touch?.kind === "ground";
     if (touch) lands ??= tick;
     if (touch && !grounded) strikes.push({ tick, id: touch.id, kind: touch.kind });
+    if (!leaves && isOutOfPlay(moment, weather?.park))
+      leaves = { tick: startTick + Math.ceil(tick), how: "outOfPlay" };
     const hill = moundHeight(position.x, position.z);
     const whole = (every: number) => Math.abs(tick / every - Math.round(tick / every)) < 1e-9;
     // Over the mound a few ticks are too long for a straight line between two points.
@@ -118,7 +122,7 @@ export const movedLoose = (
     points,
     spins,
     lands: lands ?? end,
-    leaves: null,
+    leaves,
     ...(toward && { arrives: arrives ?? end }),
     ...(strikes.length > 0 && { strikes }),
     ...(stopped &&
