@@ -1,7 +1,7 @@
 """Hockey-style catcher kit. Run python -m hockey.build_mask from scripts/characters.
 
 Original geometry, GPL-3.0-only. Measurements and wearer references in PR 850,
-reviews 6562927166 and 6563549361. Product photos for observation only, no redistribution:
+reviews 6562927166, 6563549361 and 6564069151. Product photos for observation only, no redistribution:
 https://all-starsports.com/products/mvp-pro-helmet-large
 https://smashitsports.com/products/all-star-mvp-pro-catchers-helmet
 https://spcsports.com/products/all-star-mvp-pro-series-baseball-catchers-helmet-mvp5-m
@@ -9,52 +9,118 @@ See docs/broadcast/assets.md for rig, wearer and review picture credits.
 """
 
 import numpy as np
+from meshops import normals
 
 from .gear import LEVELS, Mesh, band, grid, rim, save, unit
 
+# Cross sections from the brow up. The tighter vertical spacing near the
+# pole keeps successive rings roughly equally spaced *along* the surface.
+# Height, half width, front z, half width of opening, rear z.
+CROWN = [
+    (1774, 106.3, 182, 70, -55),
+    (1790, 104.3, 182, 65, -55),
+    (1804, 100.5, 174.16, 58, -55),
+    (1815, 96, 168, 56, -50),
+    (1832, 85, 154, 0, -50),
+    (1839, 79, 143.77, 0, -39.77),
+    (1845, 72.7, 135, 0, -31),
+    (1852, 59, 117.5, 0, -12.1),
+    (1855, 50, 110, 0, -4),
+    (1857, 44, 99.2, 0, 6),
+    (1860, 28, 83, 0, 21),
+    (1861.5, 14, 66.5, 0, 35.5),
+]
 
-def shoulders(skin, triangles, index, n):
-    """Round the flanks of the two raised rails without moving the centre line."""
-    surface = skin.tolist()
-    replaced = set()
-    strips = []
-    for row, t in [(9, 0.65), (10, 0.79), (11, 0.35)]:
-        for sign in (-1, 1):
-            middle = {}
-            for k in range(1, n):
-                a, b = index[row, sign * k], index[row + 1, sign * k]
-                v = skin[a] * (1 - t) + skin[b] * t
-                relief = (
-                    3.6
-                    * min(1, (k - 1) / 2, (n - k - 1) / 2)
-                    * (0.42 if k in [6, 7, 8] else 1)
-                )
-                middle[sign * k] = len(surface)
-                surface.append(v - unit(v - [0, 1730, 45]) * relief)
-            for j in range(1, n - 1) if sign > 0 else range(1 - n, -1):
-                a, b = index[row, j], index[row, j + 1]
-                c, d = index[row + 1, j], index[row + 1, j + 1]
-                e, f = middle[j], middle[j + 1]
-                replaced.update([(a, b, c), (b, d, c)])
-                strips.extend([[a, b, e], [e, b, f], [e, f, c], [c, f, d]])
-    return np.asarray(surface), np.asarray(
-        [f for f in triangles if tuple(f) not in replaced] + strips
+
+def crown_point(row, column, n, split):
+    y, width, front, opening, rear = row
+    # An elliptical brow and a fuller curve around the occiput. Above
+    # the rear opening both halves share the same centreline vertex.
+    if column <= split:
+        a = np.pi * column / (2 * split)
+        return width * np.sin(a), 50 + (front - 50) * np.cos(a)
+    t = (column - split) / (n - split)
+    if opening:
+        return width - (width - opening) * t**2, 50 + (rear - 50) * t
+    # Carry the rear grid past the opening, avoiding a long diagonal
+    # between the temple and the centre of the back.
+    a = 1.04 * t if column <= n else 1.04 + (np.pi / 2 - 1.04) * (column - n) / 2
+    x = width * np.cos(a)
+    flatten = 0.13 * np.clip((1854 - y) / 22, 0, 1)
+    z = 50 + (rear - 50) * np.sin(a) * (1 + flatten * np.cos(a) ** 2)
+    return x, z
+
+
+def shell_normals(points, faces):
+    """Use one smooth dome field across ring diagonals and texture seams."""
+    normal = normals(points, faces)
+    x, y, z = points.T
+    dome = y >= 1756
+    rise = np.maximum((y[dome] - 1756) / 106, 0)
+    length = np.where(z[dome] > 50, 133, 127)
+    normal[dome] = unit(
+        np.stack(
+            [
+                x[dome] / 107**2,
+                rise**1.3 / 106,
+                (z[dome] - 50) / length**2,
+            ],
+            1,
+        )
     )
+    return normal
+
+
+def vents(mesh, shell, lod):
+    """Lay two slim, round-ended dark inserts per side on the actual LOD.
+    Keep the lacquer intact so the vents never pinch its highlights.
+    """
+    angle = np.radians(15)
+    along = np.array([np.sin(angle), -np.cos(angle)])
+    up = np.array([np.cos(angle), np.sin(angle)])
+    # Intersect the outer triangles along x to follow the shell in y/z.
+    a, b, c = shell.transpose(1, 0, 2)
+    u, v = b - a, c - a
+    det = u[:, 1] * v[:, 2] - u[:, 2] * v[:, 1]
+    inv = 1 / np.where(np.abs(det) > 1e-6, det, np.inf)
+
+    def on_shell(y, z, side):
+        j = ((y - a[:, 1]) * v[:, 2] - (z - a[:, 2]) * v[:, 1]) * inv
+        k = ((z - a[:, 2]) * u[:, 1] - (y - a[:, 1]) * u[:, 2]) * inv
+        hits = (inv != 0) & (j >= 0) & (k >= 0) & (j + k <= 1)
+        x = side * (a[:, 0] + j * u[:, 0] + k * v[:, 0])
+        return [side * (x[hits].max() + (0.65 if lod == 0 else 1.2)), y, z]
+
+    for side in [-1, 1]:
+        for y, z, length, width in [(1788, 81, 60, 10), (1806, 12, 40, 9)]:
+            r = width / 2
+            span = length / 2 - r
+            samples = np.linspace(-span, span, 8 if lod == 0 else 4)
+            profile = [(t, r) for t in samples]
+            if lod == 0:
+                for angle_end in np.radians([30, 60]):
+                    extent = span + r * np.sin(angle_end)
+                    profile.insert(0, (-extent, r * np.cos(angle_end)))
+                    profile.append((extent, r * np.cos(angle_end)))
+            strip = [
+                on_shell(*([y, z] + along * t + up * h * s), side)
+                for t, h in profile
+                for s in [-1, 1]
+            ]
+            f = grid(len(profile), 2).tolist()
+            end = len(strip)
+            strip.extend(
+                on_shell(*([y, z] + along * (span + r) * s), side) for s in [-1, 1]
+            )
+            f.extend([[end, 1, 0], [end - 2, end - 1, end + 1]])
+            mesh.add("lining", strip, np.array(f)[:, ::-side])
 
 
 def apertures(mesh, points, faces, index, lod):
-    """Replace four panels around each opening with a painted lip and a recessed dark well."""
+    """Inset the square jaw vents below the ears."""
     # Row, column, length and height. Columns run over the side from front to back.
-    slots = [(8, 0, 24, 11)]
-    temple, rear, cheek = (6, 11, 9) if lod == 0 else (3, 6, 5)
-    for sign in [-1, 1]:
-        slots.extend(
-            [
-                (8, sign * temple, 60, 14),
-                (8, sign * rear, 40, 12),
-                (4, sign * cheek, 14, 18),
-            ]
-        )
+    cheek = 9 if lod == 0 else 5
+    slots = [(4, -cheek, 14, 18), (4, cheek, 14, 18)]
     panels = set()
     skin = points.tolist()
     bezel = []
@@ -83,53 +149,20 @@ def apertures(mesh, points, faces, index, lod):
                 )
                 panels.update([(a, b, c), (b, d, c)])
         centre = points[index[row, col]].copy()
-        # The slots taper to sharp tips. A slightly raked square sits below the ear.
-        if row == 4:
-            centre[2] = 62
-            centre[1] = 1676
-            shape = [
-                (-1, -1),
-                (0, -1),
-                (1, -1),
-                (1, 0),
-                (1, 1),
-                (0, 1),
-                (-1, 1),
-                (-1, 0),
-            ]
-        else:
-            shape = [
-                (-0.57, -0.67),
-                (0, -1),
-                (0.57, -0.67),
-                (1, 0),
-                (0.57, 0.65),
-                (0, 1),
-                (-0.57, 0.65),
-                (-1, 0),
-            ]
-        if col == 0:
-            centre[1] += 5.5
-            centre[2] -= 2.65
-        elif row == 8:
-            centre[1] += 4 if length == 60 else -2
+        centre[2] = 62
+        centre[1] = 1676
+        shape = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)]
         tangent = unit(points[around[3]] - points[around[7]])
         vertical = unit(points[around[5]] - points[around[1]])
         normal = unit(np.cross(tangent, vertical))
-        vertical = np.cross(normal, tangent)
-        if row == 4:
-            vertical = unit(np.array([0, 1, -0.14]))
-        if col == 0:
-            vertical = unit(np.array([0, 1, -0.55]))
-        ring = []
-        for u, v in shape:
-            skew = u * np.sign(col) * (3.5 if length == 60 else 1.5)
-            ring.append(
-                centre
-                + tangent * u * length / 2
-                + vertical * (v * height / 2 + skew)
-                - normal * (u * u * length**2 / 900)
-            )
+        vertical = unit(np.array([0, 1, -0.14]))
+        ring = [
+            centre
+            + tangent * u * length / 2
+            + vertical * v * height / 2
+            - normal * (u * u * length**2 / 900)
+            for u, v in shape
+        ]
         start = len(skin)
         skin.extend(ring)
         floor = np.asarray(ring) - normal * 3
@@ -176,46 +209,34 @@ def shell(mesh, lod):
         (1700, 108, 84, 98, 24 if lod == 2 else 44, 78, -55),
         (1730, 108, 82, 92, 21 if lod == 2 else 39, 73, -55),
         (1756, 107, 0, 182, 41, 73, -55),
-        (1790, 104, 0, 182, 46, 66, -55),
-        (1815, 96, 0, 168, 51, 56, -55),
-        (1832, 88, 0, 154, 52, 36, -50),
-        (1845, 75, 0, 135, 52, 0, -31),
-        (1855, 50, 0, 110, 52, 0, -4),
     ]
-    if lod == 0:
-        rows.append((1860, 27, 0, 83, 50, 0, 21))
+    # The far mesh uses a single last ring before the pole.
+    samples = [[*range(9), 10, 11], [1, 3, 4, 6, 7, 10], [1, 3, 4, 6, 9]][lod]
+    for i in samples:
+        y, w, z, x1, z1 = CROWN[i]
+        rows.append((y, w, 0, z, 50, x1, z1))
+    shoulder = 8 + samples.index(3)
     flank = [8, 5, 2][lod]
     front = [6, 3, 2][lod]
     n = flank + front
+    split = max(1, round(flank * 0.43))
     points, faces, index = [], [], {}
     for r, (y, width, x0, z0, mid, x1, z1) in enumerate(rows):
+        extent = n + 2 if r >= shoulder else n
         open_face = 2 < r < 7
         lip = {0: (12, 175), 1: (39, 169), 2: (69, 151), 7: (86, 102)}.get(r, (x0, z0))
-        for j in range(-n, n + 1):
+        for j in range(-extent, extent + 1):
             k = abs(j)
             h = y
             if open_face and k < front:
                 continue
-            if r >= 11 and j == -n:
+            if r >= shoulder and j == -extent:
                 continue
             if r >= 8:
-                # Elliptical sections around the long arc of the crown.
-                split = n // 2
-                if k <= split:
-                    a = k / split * np.pi / 2
-                    x = width * np.sin(a)
-                    z = mid + (z0 - mid) * np.cos(a)
+                if r == shoulder and k > n:
+                    x, z = (40 if k == n + 1 else 0), -55
                 else:
-                    a = (k - split) / (n - split) * np.pi / 2
-                    x = width * np.cos(a)
-                    z = mid + (z1 - mid) * np.sin(a)
-                    if r == 11:
-                        z -= 4 * np.sin(a * 2) ** 2
-                    if r <= 10:
-                        x = width - (width - x1) * ((k - split) / (n - split)) ** (
-                            2.4 if r == 10 else 2
-                        )
-                        z = mid + (z1 - mid) * (k - split) / (n - split)
+                    x, z = crown_point(CROWN[samples[r - 8]], k, n, front + split)
             elif k <= front:
                 u = k / front
                 x = lip[0] * np.sin(u * 1.06) / np.sin(1.06)
@@ -224,8 +245,9 @@ def shell(mesh, lod):
                     h -= 5 * (1 - u * u)
                 if r == 7:
                     h += 3 * (1 - u * u)
+                    # Ease into the brow rail without moving the centreline.
+                    z += 11 * np.sin(np.pi * u) ** 2
             else:
-                split = max(1, round(flank * 0.43))
                 if k <= front + split:
                     t = (k - front) / split
                     x = width - (width - lip[0]) * (1 - t) ** 2
@@ -236,10 +258,10 @@ def shell(mesh, lod):
                     z = mid + t * (z1 - mid)
             index[r, j] = len(points)
             points.append([np.sign(j) * x, h, z])
-        if r >= 11:
-            index[r, -n] = index[r, n]
+        if r >= shoulder:
+            index[r, -extent] = index[r, extent]
         if r:
-            for j in range(-n, n):
+            for j in range(-n, n) if r <= shoulder else range(-extent, extent):
                 if 3 <= r <= 7 and -front <= j < front:
                     continue
                 a, b, c, d = [
@@ -247,25 +269,23 @@ def shell(mesh, lod):
                     for key in [(r - 1, j), (r - 1, j + 1), (r, j), (r, j + 1)]
                 ]
                 faces.extend([[a, b, c], [b, d, c]])
-    spine = len(points)
-    points.extend([[0, 1815, -55], [0, 1832, -50]])
-    for s in [-1, 1]:
-        a, b = index[9, s * n], index[10, s * n]
-        faces.extend(
-            [
-                face[::s]
-                for face in [
-                    [a, spine, b],
-                    [b, spine, spine + 1],
-                    [b, spine + 1, index[11, n]],
-                ]
-            ]
-        )
+    # Return the edge around a 20 mm radius into the roof of the opening.
+    for sign in (-1, 1):
+        outside = index[shoulder, sign * n]
+        edge = index[shoulder - 1, sign * n]
+        for x, y in (
+            [(58, 1802), (55, 1808), (49, 1813)] if lod else [(55, 1808), (49, 1813)]
+        ):
+            points.append([sign * x, y, -55])
+            corner = len(points) - 1
+            faces.append([edge, corner, outside][::sign])
+            edge = corner
+        faces.append([edge, index[shoulder, sign * (n + 1)], outside][::sign])
     # Fan over the plate and spine of the crown.
     top = len(points)
     points.append([0, 1862, 50])
     last = len(rows) - 1
-    for j in range(-n, n):
+    for j in range(-extent, extent):
         faces.append([index[last, j], index[last, j + 1], top])
     p = np.array(points, float)
     # Split the lower edge to bow the plate over the ears without
@@ -279,35 +299,25 @@ def shell(mesh, lod):
         faces[i] = [c if x == a else x for x in tri]
         faces.append([c if x == b else x for x in tri])
     if lod < 2:
-        # Form a soft valley between each pair of raised mouldings.
-        # Interpolate along the length so the crests flow into the brow.
-        for sign in (-1, 1):
-            for col in range(1, n):
-                k = index[10, col * sign]
-                p[k] -= unit(p[k] - [0, 1710, 45]) * min(
-                    1.0, col * 0.5, (n - col) * 0.5
-                )
-                p[index[9, col * sign], 1] -= max(0, 8 - abs(col - 3) * 2)
         if lod == 0:
             for sign in [-1, 1]:
-                for col, depth in [(5, 115), (7, 39), (10, 13), (12, -36)]:
-                    v = p[index[8, sign * col]]
-                    v[2] = depth
-                    if col == 5:
-                        v[0] = sign * 89
-                    if col == 12:
-                        v[0] = sign * 79
                 # Shift the grid with the jaw so its inset has an even border.
                 p[index[4, sign * 8], 2] = 84
                 p[index[4, sign * 10], 2] = 40
                 p[index[5, sign * 8], 2] = 79
                 p[index[3, sign * 10], 2] = 79
         skin, triangles = apertures(mesh, p, faces, index, lod)
-        if lod == 0:
-            skin, triangles = shoulders(skin, triangles, index, n)
-        mesh.add("helmet", skin, triangles)
     else:
-        mesh.add("helmet", p, faces)
+        skin, triangles = p, np.asarray(faces)
+    if lod < 2:
+        vents(mesh, skin[triangles], lod)
+    mesh.add(
+        "helmet",
+        skin,
+        triangles,
+        shell_normals(skin, triangles),
+        crown=np.min(skin[triangles, 1], axis=1) >= 1756,
+    )
     f = np.array(faces)
     inside = p - unit(p - [0, 1710, 45]) * 4
     for sign in (-1, 1):
@@ -318,8 +328,8 @@ def shell(mesh, lod):
     if lod < 2:
         rim(mesh, p, faces, inside)
         if lod == 0:
-            # The dark liner ends above the vents, under the opaque crown.
-            lower = f[np.min(p[f, 1], axis=1) < 1815]
+            # Keep a full ring of foam above the brow to tuck in long hair.
+            lower = f[np.min(p[f, 1], axis=1) < 1774]
             mesh.add("lining", inside, lower[:, ::-1])
 
     # Handed foam wedges taper down toward the chin cup.
@@ -389,38 +399,25 @@ def back(mesh, lod):
     if lod == 0:
         rim(mesh, p, f.tolist(), p + [0, 0, 4], "lining")
         mesh.add("lining", p + [0, 0, 4], f[:, ::-1])
-    # Start each band behind the plate liner, then turn into the shell.
+    # Single straight spans recessed under both edges. The long edges
+    # are parallel so a change in viewing angle never exposes a square tab.
     for sign in (-1, 1):
-        for y, z in [(1712, -60), (1762, -58)]:
+        for y in (1712, 1762):
+            width = 77 if y == 1712 else 72
+            anchor = -60.8 if y == 1712 else -58.5
             path = np.array(
                 [
-                    [sign * x, y, d]
-                    for x, d in [
-                        (42, z),
-                        (55, z),
-                        (70, -54),
-                        (80 if y == 1712 else 74, -35),
-                    ]
+                    [sign * 42, y, anchor],
+                    [sign * (width - 6), y, -54],
+                    [sign * width, y, -40],
                 ]
             )
-            band(
-                mesh,
-                path - [0, 12.5, 0],
-                path + [0, 12.5, 0],
-                unit(path - [0, y, 44]),
-                lod == 0,
-            )
-    path = np.array([[0, 1781, -59], [0, 1791, -60], [0, 1811, -52], [0, 1815, -33]])
-    band(
-        mesh,
-        path - [12.5, 0, 0],
-        path + [12.5, 0, 0],
-        unit(path - [0, 1730, 44]),
-        lod == 0,
-    )
+            band(mesh, path - [0, 12.5, 0], path + [0, 12.5, 0], [0, 0, -1], lod == 0)
+    path = np.array([[0, 1782, -59], [0, 1819, -49]])
+    band(mesh, path - [12.5, 0, 0], path + [12.5, 0, 0], [0, 0, -1], lod == 0)
 
 
-def round_bends(path, steps):
+def round_bends(path, steps, radius=14):
     """Tangential circular fillets on the uprights. Dimensions in millimetres."""
     p = np.asarray(path, float)
     if not steps:
@@ -432,7 +429,6 @@ def round_bends(path, steps):
         if turn < 0.09:
             curve.append(b)
             continue
-        radius = 14
         run = radius * np.tan(turn / 2)
         start = b + run * u
         centre = b + unit(u + v) * radius / np.cos(turn / 2)
@@ -453,28 +449,30 @@ def cage(mesh, lod):
         (1623, 82, 149, 209, 6),
         (1660, 89, 119, 209, 10),
         (1698, 95, 98, 209, 13),
-        (1759, 96, 87, 186, 2),
     ]
     if lod == 2:
         rails.pop(1)
     sides = [5, 4, 3][lod]
+    # The far mesh uses a single last ring before the pole.
     samples = [6, 4, 2][lod]
     ends = []
+    t = np.linspace(-np.pi / 2, np.pi / 2, 2 * samples + 1)
+    v = 1 - np.cos(t)
     for y, w, z, d, lift in rails:
-        t = np.linspace(-np.pi / 2, np.pi / 2, 2 * samples + 1)
-        v = 1 - np.cos(t)
         bars = np.stack([w * np.sin(t), y + lift * v, d - (d - z) * v**1.35], axis=1)
         mesh.sweep("metal", bars, 2.8, sides)
         ends.append(bars[-1])
+    # Run the side rails and brow in one continuous tube. Keep the nose
+    # step and lower turns, then roll the two upper corners through 12 mm.
+    corner = np.array([96, 1761, 87])
+    brow = np.stack([96 * np.sin(t), 1759 + 2 * v, 186 - 99 * v**1.35], axis=1)
+    upright = round_bends([*ends, corner], [2, 0, 0][lod])[:-1]
+    turn = round_bends([ends[-1], corner, brow[-2]], [4, 2, 1][lod], 12)[1:-1]
+    side_rail = np.vstack([upright, turn])
+    hoop = np.vstack([side_rail * [-1, 1, 1], brow[1:-1], side_rail[::-1]])
+    mesh.sweep("metal", hoop, 2.7, sides, axis=[1, 0.4, 0])
     for sign in (-1, 1):
         mirror = [sign, 1, 1]
-        mesh.sweep(
-            "metal",
-            round_bends(ends, [2, 0, 0][lod]) * mirror,
-            2.7,
-            sides,
-            axis=[1, 0, 0],
-        )
         # Swept side of the window bends out below eye level, then under the chin.
         side = [
             [16, 1577, 201],
@@ -491,10 +489,8 @@ def cage(mesh, lod):
             axis=[1, 0, 0],
         )
         if lod == 0:
-            for w, y, z in (ends[-1], ends[1]):
-                mesh.sweep(
-                    "metal", [[sign * (w - 6), y, z], [sign * (w + 3), y, z]], 5, 6
-                )
+            w, y, z = ends[1]
+            mesh.sweep("metal", [[sign * (w - 6), y, z], [sign * (w + 3), y, z]], 5, 6)
     if lod < 2:
         guard = [[-24, 1660, 207], [-12, 1698, 209], [12, 1698, 209], [24, 1660, 207]]
         mesh.sweep(

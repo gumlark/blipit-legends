@@ -18,13 +18,14 @@ def unit(v):
     return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
-def unwrap(p, faces, zones):
+def unwrap(p, faces, zones, crown):
     """Box unwrap the painted parts. Split at chart boundaries but retain smooth normals."""
     a, b, c = p[faces].transpose(1, 0, 2)
     axis = np.abs(np.cross(b - a, c - a)).argmax(axis=1)
     # Project each triangle along its dominant normal so even the plate returns
     # and the raised vent edges have a nonzero UV derivative.
     chart = np.where(zones[faces[:, 0]] == ZONES.index("helmet"), axis, -1)
+    chart[crown] = 3
     pairs = np.column_stack([faces.ravel(), np.repeat(chart, 3)])
     keys, remap = np.unique(pairs, axis=0, return_inverse=True)
     source, planes = keys.T
@@ -35,6 +36,12 @@ def unwrap(p, faces, zones):
     for axis, columns in enumerate(((2, 1), (0, 2), (0, 1))):
         mask = planes == axis
         uv[mask] = ([1034, 1725] + 80 * local[mask][:, columns]) / 2048
+    # A continuous projection over the hockey crown keeps tangent-space
+    # detail from changing direction at the edges of the box charts.
+    # Use a quiet 18 px patch of the same glossy helmet swatch.
+    dome = planes == 3
+    cap = p[source[dome]] - [0, 1.756, 0.05]
+    uv[dome] = ([1063, 1701] + 9 * cap[:, [0, 2]] / (0.14 + cap[:, 1:2])) / 2048
     return source, remap.reshape(-1, 3), uv
 
 
@@ -44,8 +51,10 @@ class Mesh:
     def __init__(self):
         self.parts = []
         self.shading = []
+        self.crown = []
 
-    def add(self, zone, points, triangles, shading=None):
+    def add(self, zone, points, triangles, shading=None, *, crown=False):
+        self.crown.extend(np.broadcast_to(crown, len(triangles)))
         self.shading.append(shading)
         self.parts.append((zone, np.array(points, float), np.array(triangles, int)))
 
@@ -86,7 +95,7 @@ class Mesh:
             start += len(p)
         p, f = np.array(vertices) * 0.001, np.array(faces)
         zones = np.array(zones)
-        source, triangles, uv = unwrap(p, f, zones)
+        source, triangles, uv = unwrap(p, f, zones, self.crown)
         start = len(source)
         n = normals(p, f)
         start_at = 0
