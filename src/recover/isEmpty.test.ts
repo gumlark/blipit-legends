@@ -23,6 +23,7 @@ const clear = async () => {
   await _resetDbSingletonForTests();
   for (const { name } of await indexedDB.databases()) await Dexie.delete(name!);
   localStorage.clear();
+  sessionStorage.clear();
 };
 const addTeam = async (id: string, name: string) => {
   // Reading for a copy closes the database, as it would on the page that does it.
@@ -54,3 +55,28 @@ it("is never empty where an earlier copy is kept", async () => {
   );
   expect(await isEmpty()).toBe(false);
 });
+
+it("counts a team of the game's that the player changed", async () => {
+  await addTeam("ct_demo_lak", "Lakewood");
+  await _resetDbSingletonForTests();
+  await new Promise((later) => setTimeout(later, 5));
+  await CustomTeamStore.updateCustomTeam("ct_demo_lak", { name: "My Own Nine" });
+  await _resetDbSingletonForTests();
+  expect(await isEmpty()).toBe(false);
+});
+
+it.each(["teamDraft:new", "seasonGameInProgress", "seasonGameInProgress:s1"])(
+  "counts what was begun and not saved: %s",
+  async (key) => {
+    localStorage.setItem(key, "{}");
+    expect(await isEmpty()).toBe(false);
+  },
+);
+
+it.each(["gameBeingSaved", "gameLeft", "teamDraft:new"])(
+  "counts it in the tab too: %s",
+  async (key) => {
+    sessionStorage.setItem(key, "{}");
+    expect(await isEmpty()).toBe(false);
+  },
+);

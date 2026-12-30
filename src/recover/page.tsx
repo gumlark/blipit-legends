@@ -54,6 +54,7 @@ const installed =
 const fallback = "Use a backup file if the other window cannot connect.";
 /** A page of the game on the old address, where "/" is now the sports picker. */
 const OLD_GAME = "/saves";
+const GAME = from ? OLD_GAME : "/";
 
 type Copy = Awaited<ReturnType<typeof review>>;
 function App() {
@@ -403,7 +404,7 @@ function App() {
               {viaTab && <p>Continue here to play on this site. Changes won’t sync.</p>}
             </section>
           )}
-          <a ref={continueLink} className="primary" href="/">
+          <a ref={continueLink} className="primary" href={GAME}>
             Continue to Legends
           </a>
           {to && <InstalledApp oldHost={new URL(to.from).hostname} />}
@@ -585,7 +586,7 @@ function App() {
               ))}
             </section>
           )}
-          {!pending && !busy && <a href="/">Back to home</a>}
+          {!pending && !busy && <a href={GAME}>Back to home</a>}
         </>
       )}
     </main>

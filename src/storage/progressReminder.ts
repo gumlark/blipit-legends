@@ -12,7 +12,7 @@ const MONTH = 30 * DAY;
 /** Set once the new address has tried to copy the games by itself. */
 const TRIED_BY_ITSELF = "blipit:copied-on-first-visit";
 
-/** True only the first time, so that a copy which fails never sends the player back here. */
+/** True only the first time, so that a copy which fails never sends the player there again. */
 export function mayCopyByItself(): boolean {
   try {
     if (localStorage.getItem(TRIED_BY_ITSELF)) return false;

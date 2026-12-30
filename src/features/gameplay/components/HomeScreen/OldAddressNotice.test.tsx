@@ -24,9 +24,9 @@ const answers = (played: boolean | null) =>
     confirm: vi.fn(),
     close,
   });
-const assign = vi.fn();
+const replace = vi.fn();
 const open = async (origin: string) => {
-  vi.stubGlobal("location", Object.assign(new URL(origin), { assign }));
+  vi.stubGlobal("location", Object.assign(new URL(origin), { replace }));
   const onDismiss = vi.fn();
   render(<OldAddressNotice onDismiss={onDismiss} />);
   await act(() => vi.advanceTimersByTimeAsync(3000));
@@ -79,7 +79,7 @@ it("sends a first visit with nothing played here to copy the games, once only", 
   vi.mocked(hasPlayed).mockResolvedValueOnce(false);
   answers(true);
   await open("https://legends.blipit.net");
-  expect(assign).toHaveBeenCalledWith("/recover/#first-visit");
+  expect(replace).toHaveBeenCalledWith("/recover/#first-visit");
   expect(screen.queryByRole("heading")).toBeNull();
 
   // The copy didn't work out: from then on the player is asked, never sent away.
@@ -87,6 +87,6 @@ it("sends a first visit with nothing played here to copy the games, once only", 
   localStorage.removeItem(ASK_OLD_AFTER);
   vi.mocked(hasPlayed).mockResolvedValueOnce(false);
   await open("https://legends.blipit.net");
-  expect(assign).toHaveBeenCalledTimes(1);
+  expect(replace).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("heading")).toHaveTextContent("You have games on blipit.net");
 });

@@ -39,7 +39,7 @@ export default function OldAddressNotice({ onDismiss }: { onDismiss: () => void 
       if (answer) {
         const empty = !(await hasPlayed().catch(() => true));
         if (!active) return;
-        if (empty && mayCopyByItself()) window.location.assign("/recover/" + FIRST_VISIT);
+        if (empty && mayCopyByItself()) window.location.replace("/recover/" + FIRST_VISIT);
         else setPlayed(true);
       } else askOldAddressAgainIn(answer === null ? NO_ANSWER_DAYS : NOTHING_THERE_DAYS);
     }, 2000);
