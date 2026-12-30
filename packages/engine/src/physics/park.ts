@@ -87,6 +87,10 @@ export const layoutOf = (park?: Ballpark): ParkLayout => {
   return layout;
 };
 
+/** A park that sets its own fence or what is built around it, and describes it rightly. */
+export const ownPark = (park?: Ballpark): Ballpark | undefined =>
+  park && (park.fence || park.layout) && validPark(park) ? park : undefined;
+
 const profile = (park?: Ballpark) => (park?.fence && validPark(park) ? park.fence : undefined);
 
 /** Linear interpolation in spray angle. At a vertex take the segment on its left. */
@@ -161,7 +165,9 @@ export const roomAt = (spot: GroundSpot, park?: Ballpark): number => {
   if (shape) up = ANCHOR + ((up - ANCHOR) * (standard - ANCHOR)) / (poleOf(x, shape) - ANCHOR);
   // The high end piece runs from the pole to the first corner of the rail.
   const [last, first] = corners[0]!;
-  const end = standard - ((standard - last) * out) / first - up;
+  // Of a park's own side wall it stops at that corner: carried on, it would cut off a wider rail.
+  const along = own ? Math.min(out, first) : out;
+  const end = standard - ((standard - last) * along) / first - up;
   const next = corners.findIndex(([far]) => far <= up);
   if (next <= 0) return Math.min(first - out, end);
   const [far, wide] = corners[next - 1]!;

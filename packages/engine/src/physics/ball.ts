@@ -2,7 +2,7 @@ import type { Bag, Ballpark, BallPath, BallPoint, GroundSpot, Launch, Weather } 
 import { clamp, cos, hypot, keep, radians, sin } from "../math";
 import type { BatPhysics, Vector } from "./batPhysics";
 import type { OnTheMound } from "./comebacker";
-import { intoWall, isFair, roomAt, validPark, wallHeight } from "./field";
+import { intoWall, isFair, ownPark, roomAt, wallHeight } from "./field";
 import { movedPath } from "./movedPath";
 import { spinningPath } from "./spinningPath";
 import { adjustThrow } from "./throwFlight";
@@ -163,7 +163,7 @@ export const battedPath = (
       pitcher,
     });
   if (launch.spin) return spinningPath(launch, startTick, weather, TICKS);
-  const park = weather?.park?.fence && validPark(weather.park) ? weather.park : undefined;
+  const park = ownPark(weather?.park);
   const angle = radians(launch.angle);
   const spray = radians(launch.spray);
   const across = launch.speed * cos(angle);
@@ -388,6 +388,7 @@ export const thrownPath = (
       hang,
     );
   }
+  const park = ownPark(weather?.park);
   const path = trace(
     {
       from,
@@ -396,10 +397,9 @@ export const thrownPath = (
       carry: far,
       peak: (GRAVITY * hang * hang) / 8,
       roll: 12,
-      wall:
-        weather?.park?.fence && validPark(weather.park)
-          ? roomAhead(from, dir, far + 14, weather.park)
-          : Math.max(far, roomAhead(from, dir, far + 14)),
+      wall: park
+        ? roomAhead(from, dir, far + 14, park)
+        : Math.max(far, roomAhead(from, dir, far + 14)),
     },
     startTick,
   );
