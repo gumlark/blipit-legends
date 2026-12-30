@@ -116,10 +116,13 @@ const isLike = (given: unknown, usual: unknown, [of, key]: [of: string, key: str
 
 const goesAlong = ({ from, to }: { from: number; to: number }) => from < to && to <= 45;
 
-/** Whether what a park says of itself can be built, with its foul poles so far from the plate. */
+/**
+ * Whether what a park says of itself can be built, with its foul poles so far from the plate, and
+ * with these side walls if it has none of its own.
+ */
 export const validLayout = (
   layout: Partial<ParkLayout>,
-  poles: { right: number; left: number },
+  usual: { poles: { right: number; left: number }; sides: ParkLayout["sides"] },
 ): boolean => {
   if (!layout || typeof layout !== "object" || Array.isArray(layout)) return false;
   for (const [name, part] of Object.entries(layout))
@@ -128,10 +131,10 @@ export const validLayout = (
       !isLike(part, USUAL_LAYOUT[name as keyof ParkLayout], ["park", name])
     )
       return false;
-  const { sides, dugouts, pens, stands, materials, poles: pole, screen, net } = { ...USUAL_LAYOUT, ...layout }; // prettier-ignore
+  const { sides, dugouts, pens, stands, materials, poles: pole, screen, net } = { ...USUAL_LAYOUT, sides: usual.sides, ...layout }; // prettier-ignore
   const ends = (["right", "left"] as const).map((side) => {
     const corners = sides[side];
-    if (!corners || corners[0]![0] >= poles[side] || corners.at(-1)![0] !== 0) return NaN;
+    if (!corners || corners[0]![0] >= usual.poles[side] || corners.at(-1)![0] !== 0) return NaN;
     if (corners.some(([up, out], i) => out < 1 || (i > 0 && up >= corners[i - 1]![0]))) return NaN;
     // The dugouts fit between the plate and the corner by the pole.
     if (dugouts.up + dugouts.half > corners[0]![0]) return NaN;

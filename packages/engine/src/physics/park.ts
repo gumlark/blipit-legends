@@ -67,8 +67,11 @@ export const validPark = (park: Ballpark): boolean => {
   let isValid = checked.get(park);
   if (isValid === undefined) {
     const usual = fenceDistance(45);
+    // The usual side walls reach to where the park's own fence ends.
+    const bare = { fence: park.fence };
+    const sides = { right: foulCorners(1, bare), left: foulCorners(-1, bare) };
     const poles = { right: park.fence?.at(-1)?.[1] ?? usual, left: park.fence?.[0]?.[1] ?? usual };
-    checked.set(park, (isValid = validLayout(park.layout, poles)));
+    checked.set(park, (isValid = validLayout(park.layout, { poles, sides })));
   }
   return isValid;
 };
