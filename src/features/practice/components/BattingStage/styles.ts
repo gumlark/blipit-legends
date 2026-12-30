@@ -35,23 +35,6 @@ export const Stage = styled.section<{ $fills: boolean }>`
   }
 `;
 
-/** The way out, and under it what the air is like. */
-export const Corner = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: ${({ theme }) => theme.spacing.sm};
-`;
-
-export const Weather = styled.p`
-  max-width: 132px;
-  margin: 0;
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
-  background: ${({ theme }) => theme.colors.overlayDark};
-  border-radius: ${({ theme }) => theme.radii.card};
-  font: 500 ${({ theme }) => theme.fontSizes.sm} ${({ theme }) => theme.fonts.sans};
-`;
-
 /** Clear of a camera cut-out at either end. */
 export const EDGE = "max(12px, env(safe-area-inset-left), env(safe-area-inset-right))";
 
@@ -100,38 +83,57 @@ export const Tool = styled.button`
   }
 `;
 
-export const Tally = styled.p`
-  margin: 0;
-  padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.md};
-  background: ${({ theme }) => theme.colors.overlayDark};
-  border-radius: ${({ theme }) => theme.radii.card};
-  font: 700 ${({ theme }) => theme.fontSizes.bodyLg} ${({ theme }) => theme.fonts.heading};
-  text-align: center;
+/** Told to screen readers. It stands beside its button, inside one many of them stay silent. */
+export const Told = styled.div.attrs({ role: "status" })`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+`;
 
-  span {
-    display: block;
-    color: ${({ theme }) => theme.colors.textMuted};
+/** What there is to know, in the middle. Presses go through it, to a swing. */
+export const Strip = styled.p`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+
+  && {
+    pointer-events: none;
+  }
+
+  > span {
+    padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+    background: ${({ theme }) => theme.colors.overlayDark};
+    border-radius: ${({ theme }) => theme.radii.card};
     font: 500 ${({ theme }) => theme.fontSizes.sm} ${({ theme }) => theme.fonts.sans};
+    text-align: center;
+  }
+
+  > span + span {
+    margin-top: ${({ theme }) => theme.spacing.xs};
   }
 `;
 
-/** The level itself opens the choice of another. */
-export const LevelTool = styled.button`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: ${({ theme }) => theme.spacing.s6};
-  min-height: 32px;
-  padding: 0 ${({ theme }) => theme.spacing.xs};
-  background: none;
-  color: inherit;
-  border: 0;
-  font: inherit;
-  cursor: pointer;
+/** Everything to press, at the right edge. */
+export const Rail = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: ${({ theme }) => theme.spacing.sm};
+`;
 
-  &:focus-visible {
-    outline: 3px solid ${({ theme }) => theme.colors.accentBright};
-    outline-offset: 2px;
+/** Words that a phone has no room for. */
+export const Wide = styled.span`
+  ${mq.phone} {
+    display: none;
+  }
+  ${mq.phoneLandscape} {
+    display: none;
   }
 `;
 
@@ -174,9 +176,9 @@ export const KeyLine = styled.p`
 
 /** What a finger can do, beside the choice of pitches. */
 export const FlickLine = styled.p`
-  max-width: 190px;
+  max-width: 200px;
   margin: 0;
-  margin-inline-start: auto;
+  margin-inline: auto;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
   background: ${({ theme }) => theme.colors.overlayDark};
   border-radius: ${({ theme }) => theme.radii.card};
@@ -197,7 +199,7 @@ export const Heights = styled.div`
 
 export const Choice = styled.button`
   padding: ${({ theme }) => theme.spacing.xs};
-  background: color-mix(in srgb, ${({ theme }) => theme.colors.bgVoid} 55%, transparent);
+  background: ${({ theme }) => theme.colors.overlayDark};
   color: ${({ theme }) => theme.colors.textBody};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   border-radius: ${({ theme }) => theme.radii.card};
@@ -205,9 +207,8 @@ export const Choice = styled.button`
   cursor: pointer;
 
   &[aria-pressed="true"] {
-    background: ${({ theme }) => theme.colors.accentPrimary};
     border-color: ${({ theme }) => theme.colors.accentPrimary};
-    color: ${({ theme }) => theme.colors.btnPrimaryText};
+    color: ${({ theme }) => theme.colors.accentBright};
   }
 
   &:focus-visible {
@@ -270,7 +271,7 @@ export const Feedback = styled.div<{
   /* While a hit flies, the ball is in the middle and the scoreboard above it. */
   top: ${({ $isLow, $isLifted }) => ($isLow ? `calc(100% - ${resultHeight($isLifted)}px)` : "17%")};
   left: 50%;
-  width: min(320px, 66vw);
+  width: min(320px, calc(100% - 136px));
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
@@ -288,7 +289,7 @@ export const Feedback = styled.div<{
 
   ${mq.phoneLandscape} {
     inset: 72px auto auto auto;
-    ${({ $side }) => $side}: ${EDGE};
+    ${({ $side }) => $side}: ${({ $side }) => ($side === "right" ? `calc(${EDGE} + 56px)` : EDGE)};
     width: 236px;
     transform: none;
   }

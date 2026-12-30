@@ -1,14 +1,29 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
-export const Options = styled.div`
+export const Options = styled.div<{ $isWide: boolean }>`
   display: grid;
-  grid-template-columns: 96px 96px;
-  grid-auto-rows: minmax(50px, auto);
   gap: ${({ theme }) => theme.spacing.sm};
+  ${({ $isWide }) =>
+    $isWide
+      ? css`
+          grid-auto-flow: column;
+          grid-auto-columns: 96px;
+          grid-template-rows: 48px;
+        `
+      : css`
+          grid-template-columns: 96px;
+          grid-auto-rows: 48px;
+        `}
 `;
 
-export const Later = styled.small`
-  display: block;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-weight: 500;
+/** What it is, small, over what is chosen. */
+export const Two = styled.span`
+  min-width: 56px;
+  text-align: center;
+
+  small {
+    display: block;
+    color: ${({ theme }) => theme.colors.textMuted};
+    font-weight: 500;
+  }
 `;
