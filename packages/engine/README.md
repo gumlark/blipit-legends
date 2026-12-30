@@ -115,6 +115,8 @@ Each folder in `src/` may use only the ones below it:
 | `math`                 | Sines, roots, and logs that come out the same everywhere                                                             |
 | `contract`             | The shared types. Start here: `game.ts`, `seats.ts`, `events.ts`                                                     |
 
+`physics/hand.ts` is the one hand for whoever holds a ball, a bat or the inside of a glove: bone lengths by body height, a grip as bent joints and newtons at the fingertip, `closeAround` something round, and the shapes a ball can touch. A right hand's thumb is toward -x, its palm looks toward -z. It knows no baseball words, so names of pitches and gloves stay with whoever calls it. Nothing in a game uses it yet.
+
 `book` (the box score) uses only `contract`. `testing` is for tests and may use everything.
 
 **Chance is looked up, not drawn in order.** `draw(seed, [pitchNo, "glove", "SS"])` always gives the same number. A new kind of draw therefore leaves every other number alone, and there is no random state to save.
