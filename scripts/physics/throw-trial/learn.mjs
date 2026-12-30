@@ -32,7 +32,9 @@ export const judge = (r) => {
   const never = r.held ? 25 : 0;
   // An elbow straightens at about 2,300 degrees a second in good pitchers, not at 3,600.
   const wild = (Math.max(0, r.rates["elbow straightens"] - 43) / 10) ** 2 * 2.5;
-  return wild + wrongWay + Math.min(spin, 40) + Math.min(place, 40) + early + never;
+  // The shoulder of a good pitcher turns in at about 7,500 degrees a second. Less is a lazy whip.
+  const lazy = (Math.max(0, 125 - r.rates["shoulder turns in"]) / 125) ** 2 * 5;
+  return wild + lazy + wrongWay + Math.min(spin, 40) + Math.min(place, 40) + early + never;
 };
 
 if (!isMainThread) {

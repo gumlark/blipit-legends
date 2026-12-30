@@ -96,6 +96,16 @@ How far a small error goes, at the plate: one degree at one joint moves the ball
 
 The code is in `scripts/physics/throw-trial`. The recorded motion he aims at is too big for the repository.
 
+### What follows from the cost
+
+Agreed with the lead of the physics world:
+
+- **Not on the device.** Ten pitchers with five pitches and three stages of tiredness would take over a minute before one game. Each form and pitch is worked out once, offline, and shipped as data: the release, and how it changes with height, arm length, strength, tiredness, aim and timing.
+- **What the shortcut costs gets measured.** 20 random bodies, shortcut against a full throw: speed, spin and place at the plate. A body that is too far off is worked out once in the worker when the player is made, and kept with the engine's number.
+- **Aim.** One degree already moves the ball up to 25 cm, so high and tight and low and away may need targets of their own with a blend between them.
+- **Where it lives.** The body in `packages/physics`, the hand in the engine, names of pitches and ratings in the engine's baseball code. The flight after the release stays as it is and starts from place, velocity and spin.
+- Fielders' throws fly in Rapier with one guessed backspin of 1,800 rpm. The hand replaces that guess later.
+
 ## Then
 
 1. The hand (18.58), as a pull request of its own.

@@ -580,7 +580,7 @@ export const throwBall = (
     ].map((v) => Q.turn(qp, v));
     if (gone === null) {
       fastest("wrist bends", Math.abs(dot(sub(wp, wf), px)));
-      fastest("shoulder turns in", Math.abs(dot(sub(wu, wc), a)));
+      fastest("shoulder turns in", -dot(sub(wu, wc), a));
     }
     const handIn = Q.mul(qf, Q.mul(Q.inv(aim.fore), aim.hand));
     const handAim = Q.mul(
