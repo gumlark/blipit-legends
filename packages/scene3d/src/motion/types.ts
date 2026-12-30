@@ -43,6 +43,8 @@ export interface BodyPose {
   /** 0 open hand … 1 fist. */
   gripL: number;
   gripR: number;
+  /** How far the bare hand is held in the glove, 0 to 1. */
+  inGlove?: number;
   /** Fingers of the left and right hand held out on their own, whatever the grip. */
   fingers?: readonly [left: Fingers, right: Fingers];
   /** Unit direction from knob to barrel when a bat is held; null otherwise. */

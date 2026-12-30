@@ -22,8 +22,10 @@ import {
   axisAngle,
   cross,
   DEG,
+  dot,
   length,
   lerp,
+  mix,
   normalize,
   rotate,
   scale,
@@ -197,8 +199,8 @@ const freeArm = (
   return { wrist, pole };
 };
 
-/** Wrists nearer than this belong together, on a bat or with one hand in the glove; from `APART` on, not. */
-const [TOGETHER, APART] = [0.36, 0.5];
+/** Wrists nearer than this belong together, on a bat or around a ball; from `APART` on, not. */
+const [TOGETHER, APART] = [0.2, 0.32];
 
 /**
  * How far a pose's arms have to go to be out of the body: twelve numbers, for the left and right
@@ -210,6 +212,21 @@ export const UNMOVED: ArmShift = new Float64Array(12);
 
 const aboutUp = (yaw: number): Quat => axisAngle([0, 1, 0], yaw);
 
+/** Metres two joined hands may go beyond the middle of where each has to go. */
+const BEYOND = 0.05;
+/** Goes on from `way` until it is as far as each arm has to go, in that arm's direction. */
+const farEnough = (way: Vec3, arms: readonly Vec3[]): Vec3 => {
+  let out = way;
+  for (let round = 0; round < 4; round += 1)
+    for (const go of arms) {
+      const far = length(go);
+      if (far > 1e-9) out = addScaled(out, go, max(0, far - dot(out, go) / far) / far);
+    }
+  const more = sub(out, way);
+  const far = length(more);
+  return far > BEYOND ? addScaled(way, more, BEYOND / far) : out;
+};
+
 export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
   const torso = solveTorso(pose, REST_SKELETON);
   const body = placeBody(pose, torso, wearer.build, wearer.glove === "mitt");
@@ -219,9 +236,12 @@ export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
   const goL = left ? sub(left.wrist, pose.handL) : ORIGIN;
   const goR = right ? sub(right.wrist, pose.handR) : ORIGIN;
   const [farL, farR] = [length(goL), length(goR)];
-  const pair = 1 - smooth(ramp(length(sub(pose.handL, pose.handR)), TOGETHER, APART));
-  const both =
+  const inGlove = pose.inGlove ?? 0;
+  // A hand in the glove stays where it is in there, however far the wrists are from each other.
+  const pair = max(inGlove, 1 - smooth(ramp(length(sub(pose.handL, pose.handR)), TOGETHER, APART)));
+  const middle =
     farL + farR > 1e-9 ? scale(add(scale(goL, farL), scale(goR, farR)), 1 / (farL + farR)) : ORIGIN;
+  const both = inGlove > 0 ? mix(middle, farEnough(middle, [goL, goR]), inGlove) : middle;
   const hand = (go: Vec3): Vec3 => {
     const own = addScaled(scale(go, 1 - pair), both, pair);
     const far = length(own);

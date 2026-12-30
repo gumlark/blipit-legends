@@ -302,6 +302,7 @@ export const finishFrame = (frame: Frame): BodyPose => {
     footR: ankleOver(frame.footR),
     footRotL: [frame.footL.yaw, frame.footL.pitch],
     footRotR: [frame.footR.yaw, frame.footR.pitch],
+    ...(frame.inGlove && { inGlove: frame.inGlove.share }),
     ...((frame.footL.loose || frame.footR.loose) && {
       footLoose: [frame.footL.loose ?? 0, frame.footR.loose ?? 0] as const,
     }),
