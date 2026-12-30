@@ -32,6 +32,8 @@ const CHAIN_LINK: Surface = { bounce: 0.2, grip: 0.5 };
 const NETTING: Surface = { bounce: 0.06, grip: 0.3 };
 
 const THICK = 0.34;
+/** Metres: nothing that is lower than this is worth a shape. */
+const LOWEST = 0.02;
 const degrees = (angle: number) => (angle * 180) / PI;
 
 const POLE = { top: 24, radius: 0.09 };
@@ -244,6 +246,7 @@ const builder = (line: ParkLine, padding: Surface) => ({
       // A corner takes up some of the line but no ground.
       if (hypot(a[0] - b[0], a[1] - b[1]) < 0.01) return [];
       const top = typeof height === "number" ? height : height((start + end) / 2);
+      if (top - (bottom ?? 0) < LOWEST) return [];
       // The line has the field on its right, and a wall has its open side on the left.
       return [wall({ ...name(kind, of, i), from: b, to: a, height: top, bottom, depth, surface })];
     });
@@ -421,7 +424,10 @@ const build = (park?: Ballpark): Thing[] => {
   const fence = (of: string, from: number, to: number) =>
     b.upright({ kind: "wall", of, from, to }, { height });
   const penFence = ({ of, from, to }: Omit<Stretch, "kind">) => [
-    ...b.upright({ kind: "wall", of: `${of} pen padding`, from, to }, { height: PEN.padding }),
+    ...b.upright(
+      { kind: "wall", of: `${of} pen padding`, from, to },
+      { height: (u) => Math.min(height(u), PEN.padding) },
+    ),
     ...b.upright(
       { kind: "wall", of: `${of} pen chain link`, from, to },
       { height, bottom: PEN.padding, depth: 0.07, surface: CHAIN_LINK },

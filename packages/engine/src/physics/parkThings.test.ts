@@ -79,6 +79,27 @@ describe("what a ball in the park can strike", () => {
     expect(ids.length).toBeLessThan(300);
   });
 
+  it("stays as low as a park's own fence, with nothing above it", () => {
+    const heights = (fence: number) => {
+      const park: Ballpark = { fence: [[-45, 100, fence], [45, 100, fence]] }; // prettier-ignore
+      return parkThings(park).flatMap(({ id, pose, parts }) =>
+        parts.flatMap(({ shape }) => {
+          if (shape.kind !== "box") return [];
+          expect(Math.min(shape.half.x, shape.half.y, shape.half.z), id).toBeGreaterThan(0);
+          return / pen /.test(id) ? [{ id, top: pose!.position.y + shape.half.y }] : [];
+        }),
+      );
+    };
+    // The padding in front of a bullpen is 1.25 m high, and chain link stands on it.
+    const low = heights(1);
+    expect(low.length).toBeGreaterThan(1);
+    expect(low.some(({ id }) => id.includes("chain link"))).toBe(false);
+    for (const { id, top } of low) expect(top, id).toBeCloseTo(1);
+    const high = heights(3).filter(({ id }) => id.includes("chain link"));
+    expect(high.length).toBeGreaterThan(1);
+    for (const { id, top } of high) expect(top, id).toBeCloseTo(3);
+  });
+
   it("lets no ball through or under the wall, at any speed and on any side", () => {
     const lost: string[] = [];
     for (let i = 0; i < 360; i++) {
