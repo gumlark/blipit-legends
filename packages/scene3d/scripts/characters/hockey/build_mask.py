@@ -34,6 +34,26 @@ def unit(v):
     return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
+def unwrap(p, faces, zones):
+    """Box unwrap the painted parts. Split at chart boundaries but retain smooth normals."""
+    a, b, c = p[faces].transpose(1, 0, 2)
+    axis = np.abs(np.cross(b - a, c - a)).argmax(axis=1)
+    # Project each triangle along its dominant normal so even the plate returns
+    # and the raised vent edges have a nonzero UV derivative.
+    chart = np.where(zones[faces[:, 0]] == ZONES.index("helmet"), axis, -1)
+    pairs = np.column_stack([faces.ravel(), np.repeat(chart, 3)])
+    keys, remap = np.unique(pairs, axis=0, return_inverse=True)
+    source, planes = keys.T
+    uv = np.zeros((len(keys), 2))
+    # Reuse the unmarked interior of the existing catcher's helmet island.
+    # All three charts tile the same lacquer, 80 px square plus a mip margin.
+    local = (p[source] - [0, 1.710, 0.05]) / 0.32
+    for axis, columns in enumerate(((2, 1), (0, 2), (0, 1))):
+        mask = planes == axis
+        uv[mask] = ([1034, 1725] + 80 * local[mask][:, columns]) / 2048
+    return source, remap.reshape(-1, 3), uv
+
+
 class Mesh:
     """Millimetres, +Z toward the pitcher. Keep material seams split."""
 
@@ -75,16 +95,18 @@ class Mesh:
             zones.extend([ZONES.index(zone)] * len(p))
             start += len(p)
         p, f = np.array(vertices) * 0.001, np.array(faces)
-        # Neutral corner of the kit atlas. Colour comes from the outfit.
+        zones = np.array(zones)
+        source, triangles, uv = unwrap(p, f, zones)
+        start = len(source)
         writer.mesh(
             name,
-            f,
-            p,
-            normals(p, f),
-            np.zeros((start, 2)),
+            triangles,
+            p[source],
+            normals(p, f)[source],
+            uv,
             np.tile([HEAD, 0, 0, 0], (start, 1)),
             np.tile([1.0, 0, 0, 0], (start, 1)),
-            np.array(zones),
+            zones[source],
             np.empty((start, 0, 3)),
             [],
         )
@@ -94,8 +116,8 @@ class Mesh:
 def shell(mesh, lod):
     # Each section runs from the centreline (or the sight opening) around
     # to the nape. Lift the lower edge behind the jaw to clear the neck.
-    half = [10, 9, 6][lod]
-    cut = [4, 3, 2][lod]
+    half = [10, 11, 6][lod]
+    cut = [4, 4, 2][lod]
     rows = [
         # height, width radius, front, rear, rear lift, opening angle
         (1558, 120, 184, -84, 124, 0),
@@ -103,12 +125,16 @@ def shell(mesh, lod):
         (1649, 115, 200, -86, 74, 66),
         (1719, 119, 193, -86, 25, 81),
         (1762, 116, 187, -85, 0, 0),
-        (1798, 101, 165, -72, 0, 0),
+        (1798, 104, 166, -73, 0, 0),
         (1826, 81, 139, -51, 0, 0),
-        (1847, 49, 100, -15, 0, 0),
+        (1845, 53, 104, -18, 0, 0),
+        (1854, 27, 74, 12, 0, 0),
     ]
     if lod == 2:
+        rows.pop()
         rows.pop(6)
+    else:
+        rows.insert(5, (1781, 112, 178, -81, 0, 0))
     points, faces, ids, lining = [], [], {}, []
     for r, (height, width, front, rear, lift, opening) in enumerate(rows):
         for i in range(-half + 1, half + 1):
@@ -116,7 +142,9 @@ def shell(mesh, lod):
             if opening and j < cut:
                 continue
             # Match the aperture corners to the temples.
-            angle = np.deg2rad(np.interp(j, [0, cut, half], [0, opening or [34, 44, 66, 81, 76, 64, 62, 62][r], 180]))
+            angle = np.deg2rad(
+                np.interp(j, [0, cut, half], [0, opening or [34, 44, 66, 81, 76, 72, 68, 66, 66, 66][r], 180])
+            )
             c = np.cos(angle)
             x = np.sign(i) * width * np.sin(angle)
             if lod == 2 and r < 4 and c < 0:
@@ -130,8 +158,8 @@ def shell(mesh, lod):
                 y -= 4 * (1 - c * c)
             if lod == 2 and r == 0:
                 y += 23 * (1 - c * c)
-            if r == 5 and j in (1, 2):
-                y += 6
+            if r == 6 and j in (1, 2):
+                y += 2
             ids[r, i] = len(points)
             points.append([x, y, z])
         if r:
@@ -154,13 +182,14 @@ def shell(mesh, lod):
     if lod < 2:
         # Dark inside of the chin and cheek wings, visible from behind.
         used, index = np.unique(lining, return_inverse=True)
-        mesh.add("lining", np.array(points)[used], index.reshape(-1, 3))
+        inside = np.array(points)[used]
+        mesh.add("lining", inside - unit(inside - [0, 1710, 50]) * 4, index.reshape(-1, 3))
     p = np.array(points)
     if lod < 2:
         # Swept ventilation insets, with a raised leading edge.
         for s in (-1, 1):
             for j in (2, 4):
-                a, b, c = p[[ids[5, s * j], ids[5, s * (j + 1)], ids[6, s * j]]]
+                a, b, c = p[[ids[6, s * j], ids[6, s * (j + 1)], ids[7, s * j]]]
                 n = unit(np.cross(b - a, c - a)) * s
                 vent = (
                     np.array(
@@ -181,7 +210,43 @@ def shell(mesh, lod):
     # Foam bolsters follow both sides of the opening and the brow.
     for sign in (-1, 1):
         if lod < 2:
-            mesh.sweep("lining", [inner[ids[i, sign * cut]] for i in range(1, 5)], 7, 4)
+            # Taper the cheek pad to the jaw. Keep the front edge behind the
+            # cage rail and the outside tucked under the hard shell.
+            pad = []
+            for y, left, right, front in [
+                (1641, 77, 94, 140),
+                (1667, 68, 101, 120),
+                (1700, 66, 108, 100),
+                (1759, 73, 108, 82),
+            ]:
+                pad.extend(
+                    [
+                        [sign * x, y, z]
+                        for x, z in [(left, front), (right, front - 12), (right, front - 42), (left, front - 26)]
+                    ]
+                )
+            # The front flap overlaps the chin cushion below the cheekbone.
+            pad.extend([[sign * 54, 1616, 174], [sign * 55, 1650, 151]])
+            triangles = [
+                [0, 16, 17],
+                [0, 17, 4],
+                [4, 17, 8],
+                [0, 1, 16],
+                [0, 2, 1],
+                [0, 3, 2],
+                [12, 13, 14],
+                [12, 14, 15],
+            ]
+            for row in (0, 4, 8):
+                for j in range(4):
+                    a, b = row + j, row + (j + 1) % 4
+                    triangles.extend([[a, b, a + 4], [a + 4, b, b + 4]])
+            mesh.add("lining", pad, np.array(triangles)[:, ::sign])
+        else:
+            # At distance a folded foam panel closes the same ear opening.
+            edge = p[[ids[i, sign * cut] for i in (1, 2, 3, 4)]]
+            foam = [[sign * 71, 1615, 150], [sign * 64, 1695, 95], [sign * 70, 1762, 84]]
+            mesh.add("lining", [*edge, *foam], [[0, 1, 4], [4, 1, 5], [5, 1, 2], [5, 2, 6], [6, 2, 3]])
     for row in (1, 4):
         line = inner[[ids[row, i] for i in range(-cut, cut + 1)]]
         line[:, 1] += 6 if row == 1 else 0
@@ -201,6 +266,8 @@ def harness(mesh, lod):
     # Return the edges of the plate into the cap.
     loop = [0, 5, 10, 11, 12, 13, 14, 9, 4, 3, 2, 1]
     for i, j in zip(loop, loop[1:] + loop[:1]):
+        if lod == 2 and i < 5 and j < 5:
+            continue
         f.extend([[j, i, i + 15], [j, i + 15, j + 15]])
     mesh.add("helmet", p + [(x, y, z + 11) for x, y, z in p], f)
     if lod < 2:
@@ -235,14 +302,14 @@ def harness(mesh, lod):
 
 
 def cage(mesh, lod):
-    sides = [5, 4, 3][lod]
+    sides = 3 if lod == 2 else 4
     steps = [6, 6, 4][lod]
 
     def bar(y):
         ys = [1600, 1640, 1685, 1758]
         depth = np.interp(y, ys, [207, 218, 224, 198])
         side = np.interp(y, ys, [154, 124, 84, 65])
-        width = np.interp(y, ys, [89, 106, 119, 119])
+        width = np.interp(y, ys, [89, 106, 114, 111])
         x = np.interp(y, ys, [44, 55, 67, 70])
         half = [[0, y, depth], [x, y, depth - 14], [width, y, side]]
         if steps == 6:

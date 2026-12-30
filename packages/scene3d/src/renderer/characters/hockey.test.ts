@@ -225,3 +225,40 @@ it.each(levels)("uses closed steel tubes at %s", (level) => {
   expect(edges.size).toBe(0);
   expect(volume).toBeGreaterThan(0.00001);
 });
+
+it.each(levels)("has no coincident triangles across the double-sided kit at %s", (level) => {
+  const seen = new Set<string>();
+  let duplicates = 0;
+  for (const part of kit.get(level)!.values()) {
+    const corners = Array.from({ length: part.count }, (_, i) =>
+      part.position.subarray(i * 3, i * 3 + 3).join(","),
+    );
+    for (let i = 0; i < part.index.length; i += 3) {
+      // Compare decoded positions across both slots, regardless of winding or UV seams.
+      const key = Array.from(part.index.subarray(i, i + 3), (j) => corners[j])
+        .sort()
+        .join("/");
+      if (seen.has(key)) duplicates++;
+      seen.add(key);
+    }
+  }
+  expect(duplicates).toBe(0);
+});
+
+it.each(levels)("unwraps every shell triangle inside the glossy helmet swatch at %s", (level) => {
+  const { index, uv, zone } = kit.get(level)!.get("catcher_helmet")!;
+  for (let i = 0; i < index.length; i += 3) {
+    if (ZONES[zone[index[i]]] !== "helmet") continue;
+    const [a, b, c] = Array.from(index.subarray(i, i + 3), (j) => [
+      uv[2 * j] * 2048,
+      uv[2 * j + 1] * 2048,
+    ]);
+    for (const [u, v] of [a, b, c]) {
+      expect(Math.abs(u - 1034)).toBeLessThan(41);
+      expect(Math.abs(v - 1725)).toBeLessThan(41);
+    }
+    expect(Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))).toBeGreaterThan(
+      0,
+    );
+  }
+});
