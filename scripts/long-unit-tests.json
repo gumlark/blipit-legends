@@ -42,6 +42,7 @@
   "packages/broadcast/src/regressions/reported.test.ts": 321,
   "packages/broadcast/src/regressions/running.test.ts": 66,
   "packages/broadcast/src/regressions/sameStory.test.ts": 198,
+  "packages/broadcast/src/regressions/shortChase.test.ts": 60,
   "packages/broadcast/src/regressions/sidesteps.test.ts": 42,
   "packages/broadcast/src/regressions/slideIntoTheBase.test.ts": 110,
   "packages/broadcast/src/regressions/struckBodies.test.ts": 50,
