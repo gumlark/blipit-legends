@@ -226,7 +226,7 @@ if __name__ == "__main__":
     a.add_argument("--cores", type=int, default=4)
     o = a.parse_args()
     real = o.squeeze > 0
-    h = Hitter(o.cm, o.kg, o.strong, fingers=real, step=0.001)
+    h = Hitter(o.cm, o.kg, o.strong, fingers=real, step=0.0005 if real else 0.001)
     ref, path = S.load(o.pitch, h)
     s = S.Swing(h, path)
     if o.release is not None:

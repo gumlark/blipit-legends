@@ -47,7 +47,7 @@ def pose(m, d, scale):
 def play(o, squeeze=0, release=None):
     """Runs a learned swing and keeps the whole body at every tick."""
     real = squeeze > 0
-    h = Hitter(o["cm"], o["kg"], o["strong"], fingers=real, step=0.001)
+    h = Hitter(o["cm"], o["kg"], o["strong"], fingers=real, step=0.0005 if real else 0.001)
     _, path = S.load(o["pitch"], h)
     s = S.Swing(h, path)
     if release is not None:
