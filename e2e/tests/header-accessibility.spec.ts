@@ -88,7 +88,7 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       ).toBeFocused();
       for (const name of width === 320
         ? ["teams", "leagues", "home"]
-        : ["help", "stats", "saves", "teams", "leagues", "home"]) {
+        : ["help", "stats", "saves", "practice", "teams", "leagues", "home"]) {
         await page.keyboard.press("Shift+Tab");
         await expect(page.getByTestId("header-" + name)).toBeFocused();
       }

@@ -7,6 +7,7 @@ import { resultWords } from "./words";
 /** What was done since practice began. It is no part of anybody's stats. */
 export interface Tally {
   swings: number;
+  /** Fouls too. */
   touched: number;
   homers: number;
   /** Feet, home runs too; 0 before the first fair ball. */
@@ -66,7 +67,7 @@ export const boardOf = ({ swings, touched, homers, longest, last }: Tally): Prac
   small: last?.mph ? `${last.mph} mph off the bat` : undefined,
   totals: [
     { label: "Swings", value: String(swings) },
-    { label: "Hit", value: String(touched) },
+    { label: "Contact", value: String(touched) },
     { label: "Home runs", value: String(homers) },
     { label: "Farthest", value: longest ? `${longest} ft` : "-" },
   ],

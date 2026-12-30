@@ -135,6 +135,12 @@ class Hand:
             self.flesh[name] = [v[weight[k] > 0.7] - at[k] for k in range(3)]
             ahead = (at[2] - at[1]) / np.linalg.norm(at[2] - at[1])
             self.points[name] = [*at, at[2] + ahead * (self.flesh[name][2] @ ahead).max()]
+        # The little finger has so few corners that a handle can lie between them: its whole skin.
+        share = [(i / 4, j / 4, 1 - (i + j) / 4) for i in range(5) for j in range(5 - i)]
+        whole = lambda a: np.concatenate([sum(a[part.t[:, n]] * s[n] for n in range(3)) for s in share])  # noqa: E731
+        weight = whole(part.w)[:, [names.index(f"pinky_{k}_l") for k in (1, 2, 3)]]
+        own = weight.sum(1) > 0.5
+        self.little = whole(v)[own], weight[own]
 
     def local(self, p):
         return (p - self.wrist) @ self.axes
@@ -159,6 +165,17 @@ class Hand:
             at = at + r @ (p[k + 1] - p[k])
             joints.append(at)
         return np.array(joints), skin
+
+    def bend_little(self, x):
+        """The whole skin of the little finger after bending, and the segment that each point belongs to."""
+        p, r, at = self.points["pinky"], np.eye(3) * SCALE["pinky"], self.points["pinky"][0]
+        skin, weight = self.little
+        out = skin * (1 - weight.sum(1, keepdims=True))
+        for k, turn in enumerate(self.turns("pinky", x)):
+            r = r @ turn
+            out = out + weight[:, k : k + 1] * ((skin - p[k]) @ r.T + at)
+            at = at + r @ (p[k + 1] - p[k])
+        return out, weight.argmax(1)
 
     def world(self, turns):
         return [quaternion(self.axes @ r @ self.axes.T) for r in turns]
@@ -227,6 +244,50 @@ def hold(hand, lean, before):
     out["thumb"] = min((least_squares(miss_thumb, s, bounds=limits) for s in starts), key=lambda r: r.cost).x
     print(f"{lean:4} thumb  ", (out["thumb"] / DEGREE).round())
     return out
+
+
+def hold_little(hand, lean, ring, before):
+    """Bends that bring the little finger around a handle, not through it, beside the ring finger.
+
+    Its knuckle lies so low in the hand that it has to stretch out over the handle first.
+    """
+    from scipy.optimize import least_squares
+
+    along = np.array([np.sin(lean * DEGREE), np.cos(lean * DEGREE), 0])
+    steps = np.linspace(0, 1, 7)[:, None]
+    core = lambda j: np.concatenate([j[k] + (j[k + 1] - j[k]) * steps for k in range(3)])  # noqa: E731
+    beside, easy = core(hand.bend("ring", ring)[0]), np.array(EASY["pinky"]) * DEGREE
+
+    def gaps(x):
+        skin, segment = hand.bend_little(x)
+        away = skin - hand.grip
+        gap = (np.linalg.norm(away - np.outer(away @ along, along), axis=1) - HANDLE) * 1000
+        return [np.sort(gap[segment == k]) for k in range(3)]
+
+    def bones(joints):
+        away = core(joints)[:14] - hand.grip
+        return (np.linalg.norm(away - np.outer(away @ along, along), axis=1) - HANDLE) * 1000
+
+    def miss(x):
+        joints, _ = hand.bend("pinky", x)
+        soft = np.array([g[:12].mean() for g in gaps(x)])
+        space = np.linalg.norm(core(joints)[:, None] - beside[None], axis=2).min(1) * 1000
+        tip = joints[3] - hand.grip
+        tip = tip - along * (tip @ along)
+        around = np.arctan2(tip @ np.cross(along, [0, 0, 1]), -tip[2]) % (2 * np.pi) / DEGREE
+        return np.r_[
+            soft * np.where(soft < 0, [1.2, 3, 3], [0.2, 1, 1]), np.minimum(0, space - 16) * 0.6, np.maximum(0, space - 20) * 0.12,
+            min(0, around - 205) * 0.35, (x[:3] - easy) * 1.2, (x[2] - 0.55 * x[1]) * 3, x[3:] * 2, 5 * (x - before) if before is not None else 0,
+            np.minimum(0, bones(joints) - 2) * 2,
+        ]  # fmt: skip
+
+    limits = ([-35 * DEGREE, 0, 0, -0.6, -0.6], [80 * DEGREE, 105 * DEGREE, 70 * DEGREE, 0.6, 0.6])
+    starts = [np.r_[np.array(b) * DEGREE, 0.01, 0.01] for b in ((5, 60, 35), (20, 75, 45), (-5, 90, 40), (35, 70, 50), (-25, 85, 45))]
+    if before is not None:
+        starts.append(before)
+    x = min((least_squares(miss, s, bounds=limits) for s in starts), key=lambda r: r.cost).x
+    print(f"{lean:4} pinky  ", (x / DEGREE).round(), "gap mm", [round(float(g[0]), 1) for g in gaps(x)])
+    return x
 
 
 def hold_ball(hand, center, held):
@@ -311,6 +372,9 @@ def holds(hand):
     """For every finger bone: how it is turned when loose, in a fist, and on a handle at each of `LEANS`."""
     square = hold(hand, 0, None)
     held = [square if lean == 0 else hold(hand, lean, square) for lean in LEANS]
+    little = hold_little(hand, 0, square["ring"], None)
+    for lean, bent in zip(LEANS, held):
+        bent["pinky"] = little if lean == 0 else hold_little(hand, lean, bent["ring"], little)
     span = [np.concatenate(hand.bend(n, held[LEANS.index(12)][n])[1])[:, 1] for n in FINGERS[1:]]
     print("fist, little finger to index, mm", round(min(s.min() for s in span) * 1000), round(max(s.max() for s in span) * 1000))
     thumb = square["thumb"]
