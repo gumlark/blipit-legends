@@ -28,11 +28,15 @@ Keep the apex and www serving Legends. Keep staging.blipit.net working. Publishi
 
 On blipit.net and staging.blipit.net, Home offers a one-time copy when this browser has saved games or a season. You can keep playing or postpone the reminder for 30 days. Each address can inspect only its own storage. No automatic redirect or transfer happens. A confirmed handoff suppresses the reminder until this profile has new game or season writes.
 
-Keep both windows open. On the receiving site, check the season names, saved game and score after **Use this copy**. **Continue to Legends** keeps the original. To remove the old copy instead, choose **I checked my copy**, then return to the original window. **Remove original…** opens a separate confirmation with **Keep original** focused. Escape cancels. Check the separate acknowledgment to enable the final delete button. It resets every time you open the dialog. A .blipit backup is useful insurance before moving.
+On the receiving site, check the season names, saved game and score, then choose **Use this copy**. The original always stays: neither address offers to delete it, and nothing here deletes a game that was in use. Ways to remove an original existed until 3.14.2 and are in the history (`src/recover/recheck.ts`).
 
-Removal applies only to the transferred active Legends profile and its portable preferences on this browser’s source origin. Earlier profiles, unrelated site data, installed apps and downloads stay. The feature needs both live documents, an uninterrupted private channel and exclusive access on each origin. It compares current records and preferences against the handoff again. Changes, unavailable locks, stale windows, reloads and file-only restores never authorize removal. If a tab holds a draft or other tab-only progress, continue in the receiving window and keep the original. A reminder timestamp is never a deletion credential.
+When there is already a game on the receiving address, the review shows it beside the copy, with when each was last played. Nothing is merged. What was there stays under **Earlier progress**.
 
-The two browsers’ databases cannot participate in an atomic transaction. A device or browser failure during physical cleanup may leave a partially removed old profile. Check the verified destination before doing anything further. This flow never deletes the destination.
+## When a copy is cut off
+
+- **Too little room.** `src/recover/room.ts` compares the size of the copy with what the browser allows this site, before anything is written. Browsers don't say how much the device itself has left, so a write can still fail. Then the half copy is deleted and the old game stays in use.
+- **The app is closed while it copies.** The name of the new database is noted before the first write (`blipit:unfinished-copy`). The next visit to the page deletes that one database, unless it came into use. It never goes by what looks unused: were the list of games lost, a player's only game would look unused too.
+- **The answer gets lost.** If the new address has the copy in use but the old one never heard, sending it again confirms it, and what was played since stays.
 
 ## Installed launch in 3.1
 

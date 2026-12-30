@@ -17,6 +17,8 @@ import { noteVerifiedCopy, resetVerifiedCopy } from "@storage/progressReminder";
 import {
   backupFile,
   canForwardShortcut,
+  current,
+  isInUse,
   prepareHandoff,
   type Receipt,
   restore,
@@ -24,7 +26,7 @@ import {
   reviewFile,
   switchBack,
 } from "./portable";
-import { allowRecheck, removeAfterRecheck } from "./recheck";
+import { dropUnfinishedCopy } from "./unfinishedCopy";
 
 installIdentity();
 const pair = transferPair(location.origin);
@@ -52,22 +54,19 @@ function App() {
   const [previous, setPrevious] = React.useState<ReturnType<typeof directory>["previous"]>([]);
   const [done, setDone] = React.useState(false);
   const [sent, setSent] = React.useState(false);
-  const [received, setReceived] = React.useState<Receipt | null>(null);
-  const [understood, setUnderstood] = React.useState(false);
-  const [checked, setChecked] = React.useState(false);
+  const [received, setReceived] = React.useState<Pick<Copy, "summary" | "created"> | null>(null);
+  const [here, setHere] = React.useState<Awaited<ReturnType<typeof current>>>(null);
   const [disconnected, setDisconnected] = React.useState(false);
-  const [removed, setRemoved] = React.useState(false);
-  const channel = React.useRef<MessagePort | null>(null);
   const original = React.useRef<Receipt | null>(null);
   const captured = React.useRef(0);
   const returnButton = React.useRef<HTMLButtonElement>(null);
-  const confirmRemoval = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => {
     if (sent && disconnected) document.querySelector<HTMLAnchorElement>("a.primary")?.focus();
     else if (sent) returnButton.current?.focus();
-  }, [sent, removed, disconnected]);
+  }, [sent, disconnected]);
   const [viaTab, setViaTab] = React.useState(false);
   const [download, setDownload] = React.useState("");
+  const [shared, setShared] = React.useState<File | null>(null);
   const delivered = React.useRef(false);
   const peer = React.useRef<Window | null>(null);
   const reviewHeading = React.useRef<HTMLHeadingElement>(null);
@@ -95,6 +94,13 @@ function App() {
       setBusy(false);
       running.current = false;
     }
+  }, []);
+
+  // A copy next to what is here now, so that nobody swaps a newer game for an older one unseen.
+  const show = React.useCallback(async (copy: Copy) => {
+    // A game that can't be read is no reason to refuse a backup of it.
+    setHere(await current().catch(() => null));
+    setPending(copy);
   }, []);
 
   // Disabling a busy control can return keyboard focus to the document body.
@@ -131,7 +137,10 @@ function App() {
         setStatus(
           "This is the original Legends shortcut. Check your progress here before using the new address.",
         );
-      await exclusive(async () => setPrevious(directory().previous));
+      await exclusive(async () => {
+        await dropUnfinishedCopy().catch(() => undefined);
+        setPrevious(directory().previous);
+      });
     };
     void begin()
       .catch(() =>
@@ -151,9 +160,8 @@ function App() {
         typeof event.data.payload === "string"
       ) {
         accepted = true;
-        channel.current = event.ports[0] ?? null;
         void run(async () => {
-          setPending(await review(event.data.payload));
+          await show(await review(event.data.payload));
           setViaTab(true);
           setStatus("Review the copy before using it.");
         });
@@ -167,13 +175,7 @@ function App() {
           if (target.closed || peer.current !== target) throw new Error(fallback);
           delivered.current = true;
           original.current = receipt;
-          const { port1, port2 } = new MessageChannel();
-          channel.current = port1;
-          port1.onmessage = ({ data }) => {
-            if (channel.current === port1 && receipt.canRemove && data === "checked")
-              setChecked(true);
-          };
-          target.postMessage(transferMessage("progress", payload), from.to, [port2]);
+          target.postMessage(transferMessage("progress", payload), from.to);
           setStatus("Confirm the copy in the new window. " + fallback);
         });
       } else if (delivered.current && matchesTransfer(event, target, from.to, "confirmed")) {
@@ -183,8 +185,6 @@ function App() {
           "The new game verified your copy. Keep playing in that window. Your original progress is still here.",
         );
       } else if (matchesTransfer(event, target, from.to, "cancel")) {
-        channel.current?.close();
-        channel.current = null;
         delivered.current = false;
         peer.current = null;
         setStatus("Transfer canceled. Your progress is still here.");
@@ -195,10 +195,10 @@ function App() {
     return () => {
       active = false;
       window.removeEventListener("message", message);
-      channel.current?.close();
     };
-  }, [run]);
+  }, [run, show]);
 
+  const filename = "BlipIt-Legends-" + new Date().toISOString().slice(0, 10);
   function send() {
     if (!from || busy) return;
     if (peer.current && !peer.current.closed) {
@@ -206,9 +206,6 @@ function App() {
       setStatus(fallback);
       return;
     }
-    channel.current?.close();
-    channel.current = null;
-    setChecked(false);
     const destination = window.open(from.to + "/recover/#receive", "_blank");
     delivered.current = false;
     peer.current = destination;
@@ -221,8 +218,10 @@ function App() {
   function save() {
     void run(async () => {
       const bytes = await backupFile();
-      const link = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-      setDownload(link);
+      const file = new File([bytes], filename + extension, { type: "application/octet-stream" });
+      setDownload(URL.createObjectURL(file));
+      // An installed iPhone app may have nowhere to put a download, but it can hand a file on.
+      setShared(navigator.canShare?.({ files: [file] }) ? file : null);
       setStatus(
         "Your file is ready. Keep it private and save it before removing an installed game.",
       );
@@ -234,58 +233,28 @@ function App() {
       if (picked.size > maxFileBytes) throw new Error("Choose a file no larger than 128 MiB.");
       setViaTab(false);
       setDownload("");
-      setPending(await reviewFile(await picked.arrayBuffer()));
+      await show(await reviewFile(await picked.arrayBuffer()));
       setStatus("Review your backup before using it.");
     });
   }
   function confirm() {
     if (!pending) return;
     void run(async () => {
-      const name = await restore(pending);
-      resetVerifiedCopy();
-      const { summary, fingerprint, stored, created, canRemove } = pending;
-      setReceived({ name, summary, fingerprint, stored, created, canRemove });
+      const again = viaTab && (await isInUse(pending));
+      if (!again) {
+        await restore(pending);
+        resetVerifiedCopy();
+      }
+      const { summary, created } = pending;
+      setReceived({ summary, created });
       setPending(null);
       setDone(true);
-      setStatus("Your copy was saved and verified. Continue in this window to resume your game.");
-      if (to && opener && viaTab) opener.postMessage(transferMessage("confirmed"), to.from);
-    });
-  }
-  function erase() {
-    const receipt = original.current;
-    const target = peer.current;
-    const port = channel.current;
-    if (
-      !understood ||
-      !confirmRemoval.current?.open ||
-      !from ||
-      !checked ||
-      !receipt ||
-      !target ||
-      !port ||
-      removed ||
-      busy
-    )
-      return;
-    confirmRemoval.current?.close();
-    void run(async () => {
-      try {
-        await removeAfterRecheck(receipt, target, port);
-      } catch (error) {
-        setDisconnected(true);
-        port.close();
-        if (target.closed) throw new Error("The copy window closed. The original was kept.");
-        throw error;
-      }
-      port.postMessage("removed");
-      resetVerifiedCopy();
-      port.close();
-      setRemoved(true);
       setStatus(
-        "Original removed from " +
-          location.hostname +
-          " in this browser. Your verified copy and earlier profiles are unchanged.",
+        again
+          ? "This copy was already here and is in use. What you played since is safe."
+          : "Your copy was saved and verified. Continue in this window to resume your game.",
       );
+      if (to && opener && viaTab) opener.postMessage(transferMessage("confirmed"), to.from);
     });
   }
   function cancel() {
@@ -302,7 +271,6 @@ function App() {
         <p role="status">Checking this device for progress…</p>
       </main>
     );
-  const filename = "BlipIt-Legends-" + new Date().toISOString().slice(0, 10);
   return (
     <main>
       <img width={58} height={54} src="/images/logo-mark.svg" alt="" />
@@ -337,30 +305,6 @@ function App() {
           <a ref={continueLink} className="primary" href="/">
             Continue to Legends
           </a>
-          {viaTab && !checked && received?.canRemove && channel.current && opener && (
-            <section>
-              <h2>Want to remove the original?</h2>
-              <p>
-                Check the details above. Keep this window open and return to{" "}
-                {new URL(to!.from).hostname} to decide. Nothing is deleted here.
-              </p>
-              <button
-                type="button"
-                disabled={checked}
-                onClick={() => {
-                  allowRecheck(channel.current!, received, () =>
-                    setStatus("Original removed. Continue here to play your verified game."),
-                  );
-                  setChecked(true);
-                  setStatus("Copy checked. Removal is managed in the original window.");
-                  continueLink.current?.focus();
-                  opener.focus();
-                }}
-              >
-                I checked my copy
-              </button>
-            </section>
-          )}
         </>
       ) : sent && from && original.current ? (
         <section>
@@ -391,55 +335,7 @@ function App() {
               Return to the copied game
             </button>
           )}
-          {!removed && !disconnected && checked && (
-            <>
-              <p>Keeping the original is safest. The two copies won’t sync.</p>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setUnderstood(false);
-                  confirmRemoval.current?.showModal();
-                }}
-              >
-                Remove original…
-              </button>
-              <dialog ref={confirmRemoval} aria-labelledby="remove-title" aria-describedby="scope">
-                <h2 id="remove-title">Remove the original?</h2>
-                <p>{original.current.summary}</p>
-                <p id="scope">
-                  This permanently deletes the active Legends games, leagues, teams, stats and
-                  settings on {location.hostname} in this browser. Your copy on{" "}
-                  {new URL(from.to).hostname} and earlier profiles stay. You can’t undo this.
-                </p>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => confirmRemoval.current?.close()}
-                >
-                  Keep original
-                </button>
-                <label className="consent">
-                  <input
-                    type="checkbox"
-                    checked={understood}
-                    onChange={(event) => setUnderstood(event.target.checked)}
-                  />
-                  I understand this permanently removes the original from this browser.
-                </label>
-                <button type="button" disabled={!understood || busy} onClick={erase}>
-                  Delete original from {location.hostname}
-                </button>
-              </dialog>
-            </>
-          )}
-          {!removed && !disconnected && !checked && (
-            <p>
-              {original.current.canRemove
-                ? "If you want to remove the original, check your copy in the new window first."
-                : "Keep the original. Some progress may only be available in this tab."}
-            </p>
-          )}
+          <p>Your original stays here. The two copies won’t sync.</p>
           <a href="/">Back to home</a>
         </section>
       ) : (
@@ -475,6 +371,17 @@ function App() {
                     summary: pending.summary,
                     warning: (
                       <>
+                        {here && (
+                          <b>
+                            {here.played > pending.played
+                              ? "The game on this address was played more recently than this copy. "
+                              : "There is already a game on this address. "}
+                            Here now: {here.summary}, last played{" "}
+                            {new Date(here.played).toLocaleString()}.{" "}
+                            {pending.played > 0 &&
+                              `The copy was last played ${new Date(pending.played).toLocaleString()}. `}
+                          </b>
+                        )}
                         Only open a backup you trust. This copy will become active. Your current
                         progress stays separate and you can switch back here. You can also save a
                         file of it first.{" "}
@@ -498,6 +405,14 @@ function App() {
             onConfirm={confirm}
             onCancel={cancel}
           >
+            {download && shared && (
+              <button
+                type="button"
+                onClick={() => void navigator.share({ files: [shared] }).catch(() => undefined)}
+              >
+                Save or share the file
+              </button>
+            )}
             {from && <a href={from.to + "/recover/"}>Open the new game to restore a file</a>}
           </BackupPanel>
           {!pending && previous.length > 0 && (

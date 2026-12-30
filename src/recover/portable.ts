@@ -11,12 +11,13 @@ import {
   exclusive,
   type Preferences,
   preferences,
-  retireOriginal,
   selectProfile,
   validatePreferences,
 } from "@storage/progressProfile";
 import { copiedThrough, SHORTCUT_COPY } from "@storage/progressReminder";
-import { deleteRawDatabase, getEarlyOriginalsName } from "@storage/rawIndexedDb";
+
+import { noRoomFor } from "./room";
+import { dropUnfinishedCopy, noteUnfinishedCopy } from "./unfinishedCopy";
 
 type Key = keyof typeof COLLECTION_CONFIGS;
 type Row = { id: string };
@@ -153,8 +154,8 @@ export async function prepareHandoff() {
   const capture = async () => ({ name: databaseName(), data: await snapshot() });
   const { name, data } = navigator.locks ? await exclusive(capture) : await capture();
   const payload = await encodeBackup(stamp.game, data);
-  const { fingerprint, stored, summary, created, canRemove } = await review(payload);
-  return { payload, receipt: { name, fingerprint, stored, summary, created, canRemove } };
+  const { fingerprint, summary, created } = await review(payload);
+  return { payload, receipt: { name, fingerprint, summary, created } };
 }
 export type Receipt = Awaited<ReturnType<typeof prepareHandoff>>["receipt"];
 export const backupFile = async () => encodeFile({ ...stamp, data: await readProgress() });
@@ -166,13 +167,23 @@ async function digest(data: unknown): Promise<string> {
   return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, "0")).join("");
 }
 
+/** When something was last played or changed, or 0. Teams that came with the game don't count. */
+function lastPlayed(rows: Tables): number {
+  const times = [
+    ...rows.engineGames.records.map((row) => (row as { updated?: number }).updated),
+    ...rows.saves.records.map((row) => (row as { updatedAt?: number }).updatedAt),
+    ...rows.completedGames.records.map((row) => (row as { playedAt?: number }).playedAt),
+    ...rows.seasonGames.records.map((row) => (row as { completedAt?: number }).completedAt),
+    ...rows.seasons.records.map((row) => (row as { createdAt?: number }).createdAt),
+  ];
+  return times.reduce<number>((latest, time) => Math.max(latest, Number(time) || 0), 0);
+}
+
 async function checkProgress({ data, created }: { data: unknown; created: string }) {
   const progress = await upgrade(data as Data);
   validate(progress);
   // Of the records as they came, so that a file stays the same copy after a later upgrade.
   const fingerprint = await digest(data);
-  // What the database holds once this copy is in use.
-  const stored = await digest(progress);
   const rows = progress.tables;
   const count = (n: number, word: string) => n + " " + word + (n === 1 ? "" : "s");
   const games = rows.engineGames.records.filter((row) => "status" in row && row.status === "live");
@@ -241,11 +252,7 @@ async function checkProgress({ data, created }: { data: unknown; created: string
       );
     }
   }
-  const canRemove =
-    Object.keys(progress.prefs.tab).length === 0 &&
-    (keys.some((key) => rows[key].records.length > 0) ||
-      Object.keys(progress.prefs.local).some((key) => key.startsWith("seasonGameInProgress")));
-  return { progress, created, fingerprint, stored, summary: items.join(" · "), canRemove };
+  return { progress, created, fingerprint, summary: items.join(" · "), played: lastPlayed(rows) };
 }
 
 /** Never import into the active database. Close and reopen the copy so verification
@@ -258,7 +265,11 @@ export function restore(request: Awaited<ReturnType<typeof review>>) {
       throw new Error("This copy is already in use. Your newer progress is safe.");
     if (current.previous.some((p) => p.fingerprint === fingerprint))
       throw new Error("You already have this copy. Select it from earlier progress.");
+    await dropUnfinishedCopy();
+    const problem = await noRoomFor(canonical(progress.tables).length);
+    if (problem) throw new Error(problem);
     const name = "ballgameimport" + crypto.randomUUID().replaceAll("-", "");
+    noteUnfinishedCopy(name);
     let db = await openTransferDatabase(name);
     try {
       for (const key of keys) {
@@ -282,7 +293,30 @@ export function restore(request: Awaited<ReturnType<typeof review>>) {
       throw error;
     } finally {
       await db.close().catch(() => undefined);
+      await dropUnfinishedCopy().catch(() => undefined);
     }
+  });
+}
+
+/**
+ * Whether this very copy is the game in use here, from a move whose answer never reached the old
+ * address. Then the old address can be told now. It may have been played on since.
+ */
+export function isInUse({ progress, fingerprint }: Awaited<ReturnType<typeof review>>) {
+  return exclusive(async () => {
+    if (directory().active.fingerprint !== fingerprint) return false;
+    // The note alone proves nothing: the browser can lose the records and keep it.
+    const { tables } = await snapshot();
+    return keys.every((key) => !progress.tables[key].records.length || tables[key].records.length);
+  });
+}
+
+/** What is on this address now, to set beside a copy. Null when nothing was played. */
+export function current() {
+  return exclusive(async () => {
+    const data = await snapshot();
+    const { summary, played } = await checkProgress({ data, created: "" });
+    return played ? { summary, played } : null;
   });
 }
 
@@ -297,41 +331,6 @@ export async function switchBack(name: string) {
         throw new Error("This earlier copy is no longer available on your device.");
     }
     selectProfile(saved, saved.prefs);
-  });
-}
-
-/** Stored fingerprints identify a past import, not the contents today. Reopen
- * the active game and compare every collection and portable preference under
- * the same lock used by the game. Never accept a tab-only copy for removal. */
-export function withVerifiedProfile<T>(receipt: Receipt, use: () => Promise<T>) {
-  return exclusive(async () => {
-    const changed =
-      "Progress changed or could not be verified. Keep the original and check both games.";
-    if (!receipt.canRemove || databaseName() !== receipt.name) throw new Error(changed);
-    const data = await snapshot();
-    const current = await checkProgress({ data, created: receipt.created });
-    if (!current.canRemove || current.stored !== receipt.stored || databaseName() !== receipt.name)
-      throw new Error(changed);
-    return use();
-  });
-}
-
-export function removeOriginal(receipt: Receipt, verifyPeer: () => Promise<void>) {
-  return withVerifiedProfile(receipt, async () => {
-    const prefs = canonical(preferences());
-    const db = await openTransferDatabase(receipt.name);
-    try {
-      await verifyPeer();
-      if (prefs !== canonical(preferences()))
-        throw new Error("Settings changed. Keep the original.");
-      await retireOriginal(receipt.name, async () => {
-        // First, because what is left after an interruption is found by the database's own name.
-        await deleteRawDatabase(getEarlyOriginalsName(receipt.name));
-        await db.remove();
-      });
-    } finally {
-      await db.close().catch(() => undefined);
-    }
   });
 }
 

@@ -1,0 +1,176 @@
+import { expect, type Page, test as base } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { resolve, sep } from "node:path";
+
+import { seedSaveFixture } from "../utils/helpers";
+
+const test = base.extend<{ seedGame: boolean }>({ seedGame: [true, { option: true }] });
+
+const from = "https://staging.blipit.net";
+const to = "https://staging.legends.blipit.net";
+const root = resolve("dist");
+const timeout = 30_000;
+const useCopy = (page: Page) => page.getByRole("button", { name: "Use this copy" });
+const speed = (page: Page) => page.evaluate(() => localStorage.getItem("speed"));
+
+// Only these two simulated origins can load, both exclusively from the local production build.
+test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
+test.beforeEach(async ({ page, context, seedGame }) => {
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (![from, to].includes(url.origin)) return route.abort();
+    const file = resolve(root, "." + url.pathname.replace(/^\/recover\/?$/, "/recover/index.html"));
+    if (!file.startsWith(root + sep) || !existsSync(file)) return route.abort();
+    return route.fulfill({ path: file });
+  });
+  await page.goto(from + "/recover/");
+  await page.evaluate(() => {
+    localStorage.setItem("speed", "3");
+    localStorage.setItem("unrelated", "leave alone");
+  });
+  // Initialize the source databases without starting the game or creating demonstration teams.
+  await page.getByRole("button", { name: "Prepare backup" }).click();
+  await expect(page.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
+  if (seedGame) await seedSaveFixture(page, "pr-regression-inning8-save.json");
+  await page.reload();
+});
+
+async function copy(page: Page, touch = false) {
+  const popup = page.waitForEvent("popup");
+  const send = page.getByRole("button", { name: /Copy to/ });
+  if (touch) await send.tap();
+  else await send.click();
+  const receiver = await popup;
+  await expect(receiver).toHaveURL(to + "/recover/#receive");
+  await useCopy(receiver).click({ timeout });
+  await expect(page.getByRole("status")).toContainText(/verified your copy/i, { timeout });
+  return receiver;
+}
+
+test("the old address offers no way to remove the original", async ({ page }) => {
+  const receiver = await copy(page);
+  await expect(page.getByText("Your original stays here.")).toBeVisible();
+  for (const side of [page, receiver])
+    await expect(side.getByRole("button", { name: /remove|delete/i })).toHaveCount(0);
+  await page.reload();
+  expect(await speed(page)).toBe("3");
+});
+
+test("a copy whose answer got lost can be confirmed by trying again", async ({ page }) => {
+  // The old window is gone at the moment the new one answers.
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /Copy to/ }).click();
+  const first = await popup;
+  await expect(useCopy(first)).toBeVisible({ timeout });
+  await page.reload();
+  await useCopy(first).click();
+  await expect(first.getByRole("status")).toContainText("saved and verified", { timeout });
+  await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
+  // Played on since, so the copy must not come back over it.
+  await first.evaluate(() => localStorage.setItem("speed", "8"));
+  await first.close();
+
+  const second = await copy(page);
+  await expect(second.getByRole("status")).toContainText("already here");
+  expect(await speed(second)).toBe("8");
+  await second.reload();
+  await expect(second.getByRole("button", { name: /Switch to/ })).toHaveCount(1);
+});
+
+test("shows what is already on the new address beside the copy", async ({ page }) => {
+  const other = await page.context().newPage();
+  await other.goto(to + "/recover/");
+  await other.getByRole("button", { name: "Prepare backup" }).click();
+  await expect(other.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
+  await seedSaveFixture(other, "sample-save.json");
+  await other.close();
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /Copy to/ }).click();
+  const receiver = await popup;
+  await expect(useCopy(receiver)).toBeVisible({ timeout });
+  await expect(receiver.getByText(/Here now: .*1 saved game.*last played/)).toBeVisible();
+});
+
+test.describe("Original installed icons after cutover", { tag: "@desktop-only" }, () => {
+  const launch = from + "/recover/#installed";
+  const install = async (page: Page, ios: boolean) => {
+    await page.addInitScript((ios) => {
+      if (ios) Object.defineProperty(navigator, "standalone", { value: true });
+      else {
+        const match = window.matchMedia.bind(window);
+        window.matchMedia = (query) =>
+          query === "(display-mode: standalone)" ? match("all") : match(query);
+      }
+    }, ios);
+    await page.route(to + "/", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Legends destination</h1>" }),
+    );
+  };
+  test.describe("Portable settings without games", () => {
+    test.use({ seedGame: false });
+    test("a verified shortcut can forward", async ({ page }) => {
+      const receiver = await copy(page);
+      expect(await speed(receiver)).toBe("3");
+      await receiver.close();
+      await install(page, false);
+      await page.goto(launch);
+      await page.reload();
+      await expect(page).toHaveURL(to + "/", { timeout });
+      await page.goto(from + "/recover/");
+      await page.evaluate(() => localStorage.setItem("speed", "4"));
+      await page.goto(launch);
+      await page.reload();
+      await expect(page.getByRole("status")).toContainText("original Legends shortcut", {
+        timeout,
+      });
+      expect(await speed(page)).toBe("4");
+    });
+  });
+
+  for (const ios of [true, false])
+    test(
+      (ios ? "iOS" : "display-mode") + " reopens a verified and unchanged copy only",
+      async ({ page }) => {
+        const receiver = await copy(page);
+        await receiver.close();
+        // Even a current receipt may not redirect an ordinary tab.
+        await page.goto(launch);
+        await page.reload();
+        await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
+        await install(page, ios);
+        await page.goto(from + "/recover/");
+        await page.reload();
+        await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
+        await page.goto(launch);
+        await page.reload();
+        await expect(page).toHaveURL(to + "/", { timeout });
+        await page.goto(from + "/recover/");
+        await page.evaluate(() => localStorage.setItem("speed", "4"));
+        await page.goto(launch);
+        await page.reload();
+        await expect(page.getByRole("status")).toContainText("original Legends shortcut", {
+          timeout,
+        });
+        expect(await speed(page)).toBe("4");
+      },
+    );
+  test("a stale hostname, interrupted draft or offline device stays at recovery", async ({
+    page,
+  }) => {
+    await install(page, true);
+    await page.evaluate((to) => localStorage.setItem("blipit:verified-destination", to), to);
+    await page.goto(launch);
+    await page.reload();
+    await expect(page.getByRole("status")).toContainText("original Legends shortcut");
+    const receiver = await copy(page);
+    await receiver.close();
+    await page.evaluate(() => sessionStorage.setItem("teamDraft:3", "{}"));
+    await page.reload();
+    await expect(page.getByRole("status")).toContainText("original Legends shortcut");
+    await page.evaluate(() => sessionStorage.removeItem("teamDraft:3"));
+    await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { value: false }));
+    await page.reload();
+    await expect(page.getByRole("status")).toContainText("original Legends shortcut");
+    await expect(page.getByRole("button", { name: "Prepare backup" })).toBeVisible();
+  });
+});

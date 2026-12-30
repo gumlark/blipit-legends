@@ -1,0 +1,17 @@
+const MB = 1024 * 1024;
+/** The database keeps its own indexes and notes beside the records. */
+const OVERHEAD = 2;
+
+/**
+ * What to tell the player when a copy of `size` characters surely doesn't fit, or null. Browsers
+ * only say what a site may use, not what the device has left, so a copy can still run out of room.
+ */
+export async function noRoomFor(size: number): Promise<string | null> {
+  const { quota, usage } = (await navigator.storage?.estimate?.().catch(() => null)) ?? {};
+  if (quota === undefined || usage === undefined) return null;
+  const needed = size * OVERHEAD;
+  const free = quota - usage;
+  if (free >= needed) return null;
+  const missing = Math.ceil((needed - free) / MB);
+  return `There isn't enough room for a second copy. Free about ${missing} MB on this device, then try again. Nothing has changed.`;
+}
