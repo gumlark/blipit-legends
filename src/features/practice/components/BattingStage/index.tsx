@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { Told } from "@blipit/broadcast/booth/practice";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { useFullscreen } from "@blipit/broadcast/components/useFullscreen";
@@ -204,7 +205,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
     playerLooks,
   });
   const marks = React.useRef<Landmark[]>(progress?.marks ?? []);
-  const visit = { seed, isBack: progress !== null };
+  const visit = {
+    ...{ seed, isBack: progress !== null },
+    onTold: (told: Told) => report.current?.announced(told),
+  };
   const { onHeard, onSwing, onLanded, onSwung } = usePracticeSound(identity, paused, visit);
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);

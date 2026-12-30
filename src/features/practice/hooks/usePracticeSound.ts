@@ -6,6 +6,7 @@ import {
   createPracticeWalt,
   type PracticeSwing,
   type PracticeWalt,
+  type Told,
 } from "@blipit/broadcast/booth/practice";
 import { effectiveVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
@@ -27,6 +28,8 @@ interface Visit {
   seed: number;
   /** Whether it goes on with an earlier practice. */
   isBack: boolean;
+  /** Whether Walt was heard, for the usage reports. */
+  onTold?: (told: Told) => void;
 }
 
 interface Heard {
@@ -39,9 +42,15 @@ interface Heard {
  * Pitch, bat and net, as loud as they are in the 3D broadcast, and now and then a word from Walt.
  * No music.
  */
-export const usePracticeSound = (identity: string, paused: boolean, { seed, isBack }: Visit) => {
+export const usePracticeSound = (
+  identity: string,
+  paused: boolean,
+  { seed, isBack, onTold }: Visit,
+) => {
   const audio = React.useRef<StadiumAudio | null>(null);
   const walt = React.useRef<PracticeWalt | null>(null);
+  const reports = React.useRef(onTold);
+  reports.current = onTold;
   const greets = React.useRef(isBack);
   /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
@@ -50,7 +59,11 @@ export const usePracticeSound = (identity: string, paused: boolean, { seed, isBa
   React.useEffect(() => {
     const created = createStadiumAudio({ identity });
     audio.current = created;
-    const talker = createPracticeWalt({ seed, output: () => created.boothInput() });
+    const talker = createPracticeWalt({
+      seed,
+      output: () => created.boothInput(),
+      onTold: (told) => reports.current?.(told),
+    });
     walt.current = talker;
     const unlock = () => void created.unlock();
     window.addEventListener("pointerdown", unlock);

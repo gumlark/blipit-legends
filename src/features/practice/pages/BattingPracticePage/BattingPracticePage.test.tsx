@@ -18,6 +18,7 @@ import BattingPracticePage from ".";
 
 const sendEvent = vi.hoisted(() => vi.fn());
 const playSound = vi.hoisted(() => vi.fn());
+const tellReport = vi.hoisted(() => vi.fn<(told: string) => void>());
 const walt = vi.hoisted(() => ({
   ...{ welcomeBack: vi.fn(), swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
   dispose: vi.fn(),
@@ -52,7 +53,12 @@ vi.mock("@blipit/broadcast/audio", () => ({
   }),
 }));
 
-vi.mock("@blipit/broadcast/booth/practice", () => ({ createPracticeWalt: () => walt }));
+vi.mock("@blipit/broadcast/booth/practice", () => ({
+  createPracticeWalt: (options: { onTold: (told: string) => void }) => {
+    tellReport.mockImplementation(options.onTold);
+    return walt;
+  },
+}));
 
 const scene = {
   prepare: vi.fn(() => false),
@@ -609,11 +615,18 @@ describe("batting", () => {
   it("reports what was played on the way back to the players", async () => {
     await start();
     play(6);
+    tellReport("heard");
     fireEvent.click(screen.getByTestId("practice-leave"));
     await waitFor(() => expect(screen.getByTestId("start-practice")).toBeInTheDocument());
     expect(sendEvent).toHaveBeenCalledWith(
       "practice_played",
-      expect.objectContaining({ mode: "batting", pitches: 1, swings: 0, speed: "slow" }),
+      expect.objectContaining({
+        mode: "batting",
+        pitches: 1,
+        swings: 0,
+        speed: "slow",
+        announcer: "heard",
+      }),
     );
   });
 

@@ -11,6 +11,7 @@ vi.mock("../recorded/engine", () => ({
 
 const library = {
   ready: () => Promise.resolve(),
+  covers: () => true,
   find: (_: string, text: string) => [`${text}.mp3`],
 } as unknown as ClipLibrary;
 const sound = (state: AudioContextState) => () => ({ context: { state } }) as unknown as AudioNode;
@@ -93,5 +94,35 @@ describe("createPracticeWalt", () => {
     await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
     expect(speak.mock.calls[0]![0].within).toBeCloseTo(500);
     vi.restoreAllMocks();
+  });
+
+  it("tells the usage reports whether he was heard, failed or was turned off", async () => {
+    const onTold = vi.fn();
+    const told = () => onTold.mock.calls.flat();
+    const options = { seed: 1, output: sound("running"), onTold };
+    const walt = createPracticeWalt({ ...options, library });
+    walt.swung(LONG_ONE);
+    await vi.waitFor(() => expect(told()).toEqual(["heard"]));
+    speak.mockResolvedValue(false);
+    walt.swung(LONG_ONE);
+    await vi.waitFor(() => expect(told()).toEqual(["heard", "failed"]));
+    walt.setOn(false);
+    walt.swung(LONG_ONE);
+    expect(told()).toEqual(["heard", "failed", "muted"]);
+    onTold.mockClear();
+    // Without the list there is nothing to pick from.
+    const none = { ...library, covers: () => false, find: () => null };
+    createPracticeWalt({ ...options, library: none }).swung(LONG_ONE);
+    await vi.waitFor(() => expect(told()).toEqual(["failed"]));
+    // Not every swing needs words, and leaving in the middle of them is no failure.
+    onTold.mockClear();
+    const one = { ...library, find: () => null };
+    createPracticeWalt({ ...options, library: one }).swung(LONG_ONE);
+    const left = createPracticeWalt({ ...options, library });
+    left.swung(LONG_ONE);
+    left.dispose();
+    await settle();
+    await new Promise((done) => setTimeout(done, 5));
+    expect(told()).toEqual([]);
   });
 });
