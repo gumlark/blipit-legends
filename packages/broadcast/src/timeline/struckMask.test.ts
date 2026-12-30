@@ -1,3 +1,4 @@
+import type { BallPath } from "@blipit/engine";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { ActorSegment, SoundId } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
@@ -7,7 +8,6 @@ import { playUntil } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { TICKS } from "./recordedBall";
-import type { StrikingPath } from "./struckMask";
 
 const wanted = (e: PlayEvent): e is PitchEvent => e.kind === "pitch" && e.outcome === "foul";
 const play = playUntil(2, { wanted, count: 1 }).flat().find(wanted)!;
@@ -17,7 +17,7 @@ const LATER = 0.05;
 /** A foul straight back that strikes what `id` says, and comes down in front of the plate. */
 const film = (id?: string) => {
   const spot = { x: 0, y: 0 };
-  const path: StrikingPath = {
+  const path: BallPath = {
     startTick: 0,
     points: [
       [0, 0, 0.9, -0.5],
@@ -27,7 +27,7 @@ const film = (id?: string) => {
     ],
     lands: 30,
     leaves: null,
-    ...(id && { strikes: [{ tick: LATER * TICKS, id }] }),
+    ...(id && { strikes: [{ tick: LATER * TICKS, id, kind: "mask" }] }),
   };
   const recorded: RecordedPitch = {
     flight: { kind: "fastball", speed: 40, arrives: 0.42, spot, seen: spot },

@@ -3,16 +3,6 @@ import type { BallPath } from "@blipit/engine";
 import { TICKS } from "./recordedBall";
 import type { ScriptDraft } from "./scriptDraft";
 
-/** What a ball ran into on its way, and when. */
-export interface Strike {
-  /** Counted from the start of the path. */
-  tick: number;
-  /** Whose and what, such as `catcher:mask`. */
-  id: string;
-}
-/** A path as an engine that knows about masks records it. */
-export type StrikingPath = BallPath & { strikes?: readonly Strike[] };
-
 /** Seconds the umpire takes to get over it before he signals anything. */
 const UMPIRE_CLEAR = 1;
 /** Seconds until a catcher has his mask straight again. */
@@ -29,7 +19,7 @@ export interface Felt {
  */
 export const feelStrikes = (
   draft: ScriptDraft,
-  { strikes = [] }: StrikingPath,
+  { strikes = [] }: BallPath,
   contactAt: number,
 ): Felt | null => {
   let felt: Felt | null = null;
