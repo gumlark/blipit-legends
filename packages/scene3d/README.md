@@ -145,6 +145,8 @@ A glove shuts around the ball by itself. An actor's `ballInGlove` says from when
 
 `MotionParams.form` shapes `pitch_windup` and `pitch_stretch` for one pitcher (`PitchingForm` in `src/motion/types.ts`). A sidearmer stands up straight as he throws and somebody over the top leans away from his arm, so `slot` mostly moves the trunk. The markers stay where they are, whatever the form.
 
+`ActorTrack.forced` is a pitch that muscles and fingers threw, worked out offline ([throws](src/motion/throws/README.md)). `motion/forcedThrow.ts` puts body, arm, hand and ball where the forces had them, joins the windup and the finish to that, and mirrors it for a left-hander. No reach may lead the throwing hand meanwhile.
+
 A `ReachConstraint` with `carries` and `leans` is a throw that doesn't stop at its target. `motion/carry.ts` swings the arm round the shoulder through its keys, at their speeds. The lean of the body is worked out once, for the release: hips that followed a hand as fast as a pitch would jerk. `turned` turns the hand round the ball. Without these fields a reach works as it always did. `timeline/ballTurn.ts` builds the spin of a pitch up over the last 8 milliseconds in the fingers.
 
 `ActorTrack.kneeThrows` carries release times in seconds. The sampler lowers the hips, plants the opposite foot and moves the hands with the torso. This keeps the release in the throwing hand when a replay seeks to the middle of the throw.

@@ -1,6 +1,7 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { distance, yawToward } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
+import type { ForcedThrow } from "@blipit/scene3d/motion";
 import type { IdleKind } from "@blipit/scene3d/motion";
 import {
   ballPoint,
@@ -161,6 +162,8 @@ export class ActorDraft {
   private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
 
   private release: Release | null = null;
+  /** The form of a throw that fits no other, instead of the pitcher's own. */
+  private own: ForcedThrow["motion"] | null = null;
 
   private isCarried(t: number): boolean {
     return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
@@ -265,8 +268,8 @@ export class ActorDraft {
   private params(motion: MotionName, target?: Vec3): MotionParams {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
     const person = personOf(this.track);
-    const params: MotionParams = { side, style: styleOf(person) };
-    if (DELIVERIES.has(motion)) params.form = formOf(person);
+    const params: MotionParams = { side, style: this.own?.style ?? styleOf(person) };
+    if (DELIVERIES.has(motion)) params.form = this.own?.form ?? formOf(person);
     return target ? { ...params, target } : params;
   }
 
@@ -658,6 +661,16 @@ export class ActorDraft {
     like?: ReachConstraint["like"],
   ): void {
     this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
+  }
+
+  /** Pitches in this form from now on, because the throw to come was worked out in it. */
+  throwsLike(form: ForcedThrow["motion"]): void {
+    this.own = form;
+  }
+
+  /** Muscles and fingers do the throw that lets the ball go at `t`; nothing has to lead the hand. */
+  throwsByForce(thrown: ForcedThrow, t: number, at?: Vec3): void {
+    this.track.forced = { t, thrown, at };
   }
 
   /** Lets a pitch go, with the hand as fast as the ball and turned for its spin (`finished`). */

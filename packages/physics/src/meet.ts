@@ -14,9 +14,35 @@ export interface Moving {
 export interface Meeting {
   /** From the start. Zero if they already touch. */
   seconds: number;
+  /** The spot where they touch. */
+  at: Vector;
   /** Which part of each it was. */
   parts: readonly [number, number];
 }
+
+/** Where a spot of a shape is after some seconds. */
+const onTheWay = (whole: Pose, spot: Vector, { x, y, z }: Vector, seconds: number): Vector => {
+  const { position } = placed(whole, { position: spot });
+  return { x: position.x + x * seconds, y: position.y + y * seconds, z: position.z + z * seconds };
+};
+
+interface Placed {
+  shape: RapierShape;
+  at: Pose & Required<Pick<Pose, "turn">>;
+}
+
+/** Where two shapes touch already. Rapier's cast finds nothing between two that move alike. */
+const touching = (one: Placed, other: Placed): Vector | null => {
+  const contact = one.shape.contactShape(
+    one.at.position,
+    one.at.turn,
+    other.shape,
+    other.at.position,
+    other.at.turn,
+    0,
+  );
+  return contact && contact.distance <= 0 ? contact.point1 : null;
+};
 
 /**
  * Whether two things on their way will touch, and when. Only a question: nothing bounces or stops.
@@ -33,6 +59,12 @@ export const meet = (R: Rapier, a: Moving, b: Moving, seconds: number): Meeting 
   let first: Meeting | null = null;
   ours.forEach((one, i) =>
     theirs.forEach((other, j) => {
+      if (first?.seconds === 0) return;
+      const spot = touching(one, other);
+      if (spot) {
+        first = { seconds: 0, at: spot, parts: [i, j] };
+        return;
+      }
       const hit = one.shape.castShape(
         one.at.position,
         one.at.turn,
@@ -46,7 +78,11 @@ export const meet = (R: Rapier, a: Moving, b: Moving, seconds: number): Meeting 
         true,
       );
       if (hit && (!first || hit.time_of_impact < first.seconds))
-        first = { seconds: hit.time_of_impact, parts: [i, j] };
+        first = {
+          seconds: hit.time_of_impact,
+          at: onTheWay(one.at, hit.witness1, a.velocity, hit.time_of_impact),
+          parts: [i, j],
+        };
     }),
   );
   return first;

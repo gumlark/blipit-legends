@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { CarryKey } from "../motion/carry";
+import type { ForcedThrow } from "../motion/forcedThrow";
 import type { Physique } from "../motion/physique";
 import type { Lean, Opening } from "../motion/reach";
 import type { GloveKind } from "../motion/skeleton";
@@ -106,6 +107,11 @@ export interface ActorTrack {
   kneeThrows?: number[];
   /** Seconds at which a pitcher runs through first with the ball. */
   firstBaseTouch?: number;
+  /**
+   * A pitch that comes out of forces, let go at `t`: body, arm and ball follow it around then. The
+   * ball leaves from `at`, which is off a little where the engine doesn't know how tall somebody is.
+   */
+  forced?: { t: number; thrown: ForcedThrow; at?: Vec3 };
   /** Zero-based bag and time of the final standing step, in script seconds. */
   standingPlant?: { bag: 1 | 2; at: number };
   /** Observed positions after the glove loses a sliding catch. */

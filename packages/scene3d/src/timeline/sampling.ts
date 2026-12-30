@@ -15,9 +15,12 @@ import {
   closeOnBat,
   easeLegs,
   footworkSeconds,
+  forcedMoment,
+  forcedShare,
   getMotionInfo,
   handFrame,
   leanFor,
+  mirroredMoment,
   needsSteps,
   placeBatArm,
   planMotionSteps,
@@ -25,6 +28,7 @@ import {
   reachWithArm,
   sampleMotion,
   shiftArms,
+  throwByForce,
   throwThrough,
   turnRoundBall,
   UNMOVED,
@@ -1421,6 +1425,31 @@ const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
   return raised;
 };
 
+/** What the forces of a pitch have the body do at `t`, or null for somebody whose pitch has none. */
+export const forcedAt = (track: ActorTrack, t: number) => {
+  const { forced, throws, physique } = track;
+  if (!forced) return null;
+  const { thrown, at } = forced;
+  const share = forcedShare(thrown, t - forced.t);
+  if (share <= 0) return null;
+  const own = (after: number) => {
+    const moment = forcedMoment(thrown, after);
+    return throws === "R" ? moment : mirroredMoment(moment);
+  };
+  const moment = own(t - forced.t);
+  if (!at) return { share, moment };
+  const off = sub(toLocal(sampleRoot(track, forced.t), physique.height, at), own(0).ball);
+  return {
+    share,
+    moment: { ...moment, wrist: add(moment.wrist, off), ball: add(moment.ball, off) },
+  };
+};
+const forcedInto = (track: ActorTrack, pose: BodyPose, t: number): BodyPose => {
+  const now = forcedAt(track, t);
+  if (!now) return pose;
+  return throwByForce(pose, now.moment, { share: now.share, throws: track.throws });
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
@@ -1503,6 +1532,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
+  pose = forcedInto(track, pose, t);
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return { root, scale, pose: closeHands(pose, track, t, onBall), ...holding };
@@ -1559,7 +1589,12 @@ export const HAND_CHANGE = 0.07;
 const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null => {
   if (seg.kind !== "held") return null;
   const holder = script.actors.find((a) => a.role === seg.by);
-  return holder ? handPoint(holder, t, seg.hand) : null;
+  if (!holder) return null;
+  const own = handPoint(holder, t, seg.hand);
+  const now = seg.hand === "throwing" ? forcedAt(holder, t) : null;
+  if (!now) return own;
+  const ball = toWorld(sampleRoot(holder, t), holder.physique.height, now.moment.ball);
+  return mix(own, ball, now.share);
 };
 
 /** Where a spare ball is, or null while it is out of the picture. */
