@@ -11,13 +11,14 @@ const PLATE = [0, 0.9, 0] as const;
 const lasts = vi.fn();
 const setVolume = vi.fn();
 const playSound = vi.fn(() => ({ lasts }));
+const prepareSounds = vi.fn();
 const playCrowd = vi.fn();
 let clock = 0;
 
 beforeEach(() => {
   vi.spyOn(performance, "now").mockImplementation(() => clock * 1000);
   vi.spyOn(stadium, "createStadiumAudio").mockReturnValue({
-    ...{ playSound, playCrowd, unlock: () => Promise.resolve(), dispose: () => {} },
+    ...{ prepareSounds, playSound, playCrowd, unlock: () => Promise.resolve(), dispose: () => {} },
     ...{ setVolume, setExcitement: () => {}, setPaused: () => {} },
   } as unknown as StadiumAudio);
 });
@@ -25,6 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   lasts.mockClear();
   playSound.mockClear();
+  prepareSounds.mockClear();
 });
 
 const comesIn = (seconds: number) =>
@@ -75,7 +77,13 @@ it("ends the swish at the crack, and lets that of a miss go on", () => {
   expect(playSound).toHaveBeenLastCalledWith("bat_miss", PLATE, 1);
   result.current.onHeard(hears("net"), step);
   expect(lasts).not.toHaveBeenCalled();
-  result.current.onHeard(hears("bat_solid"), step);
+  const hit = hears("bat_solid");
+  result.current.onHeard(hit, step);
+  result.current.onHeard(hit, { ...step, from: 2.01, to: 2.02 });
+  // Once for every pitch and every swing, from the moment that is shown.
+  expect(prepareSounds.mock.calls.filter(([cues]) => cues === hit.cues)).toEqual([
+    [hit.cues, step.from],
+  ]);
   expect(lasts).toHaveBeenCalledExactlyOnceWith(0);
   expect(playSound).toHaveBeenLastCalledWith("bat_solid", PLATE, 1, undefined, TOUCH);
   unmount();

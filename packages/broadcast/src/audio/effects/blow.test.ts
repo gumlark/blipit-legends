@@ -33,10 +33,27 @@ const SHAPED: SoundId[] = [
 ];
 const LEVELLED_BY_GAIN = new Set<SoundId>(["grass", "dirt", "wall"]);
 
+/** Peak and height of each, measured from the sounds that were approved. */
+const APPROVED = {
+  bat_solid: [0.95, 4925.4],
+  glove_pop: [0.8, 5203.3],
+  grass: [0.45, 398.3],
+  dirt: [0.55, 747.2],
+  wall: [0.75, 1044.6],
+  mask: [0.75, 4681.1],
+  helmet: [0.75, 1030.3],
+  body: [0.6, 482.2],
+  chest: [0.65, 623.7],
+  shin: [0.65, 1231.7],
+} as Partial<Record<SoundId, readonly [peak: number, pitch: number]>>;
+
 describe("a sound that follows the blow", () => {
   it.each(SHAPED)("%s is what it always was for a hard, square one", (sound) => {
-    for (const take of takes)
-      expect(heard(sound, {}, take)).toEqual(renderFieldSound(sound, take, RATE));
+    const samples = renderFieldSound(sound, 0, RATE);
+    expect(heard(sound)).toEqual(samples);
+    const [peak, pitch] = APPROVED[sound]!;
+    expect(peakOf(samples)).toBeCloseTo(peak, 3);
+    expect(Math.abs(pitchOf(samples) / pitch - 1)).toBeLessThan(0.001);
   });
 
   it.each(SHAPED)("%s is duller the softer it is, and never louder", (sound) => {
@@ -113,6 +130,25 @@ describe("the blow that a touch makes", () => {
     expect(blow("bat_foul", 20)!.hard).toBeLessThan(0.3);
     expect(blow("bat_foul", 60, { off: -0.2 })!.miss).toBe(-1);
     expect(blow("bat_foul", 60, { off: 0.15 })!.miss).toBe(1);
+  });
+
+  it("makes a weak grounder duller than a line drive, though the bat was as fast", () => {
+    // The middle ones of three whole games.
+    const weak = blow("bat_weak", 63, { slip: 25, off: 0.06, out: 35.7 })!;
+    const drive = blow("bat_solid", 69, { slip: 14, off: 0.033, out: 43 })!;
+    expect(drive).toEqual(SQUARE);
+    expect(weak.hard).toBeLessThan(0.8);
+    for (const take of takes)
+      expect(pitchOf(heard("bat_weak", weak, take))).toBeLessThan(
+        0.9 * pitchOf(heard("bat_solid", drive, take)),
+      );
+  });
+
+  it("leaves the usual landings as they are, and only dulls a ball that hardly hops", () => {
+    expect(blow("grass", 3.8, { slip: 7 })).toEqual(SQUARE);
+    expect(blow("dirt", 9, { slip: 15 })).toEqual(SQUARE);
+    expect(blow("grass", 1)!.hard).toBeLessThan(0.5);
+    expect(blow("dirt", 5, { slip: 40 })!.brush).toBe(1);
   });
 
   it("hears a toss, a throw and a fastball in the same glove", () => {

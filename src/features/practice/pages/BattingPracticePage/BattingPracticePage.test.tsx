@@ -39,7 +39,7 @@ vi.mock("@blipit/broadcast/hooks/useBroadcastScene", () => ({ useBroadcastScene:
 vi.mock("@blipit/broadcast/audio", () => ({
   createStadiumAudio: () => ({
     ...{ playSound, unlock: vi.fn(), dispose: vi.fn(), setVolume: vi.fn() },
-    ...{ setExcitement: vi.fn(), setPaused: vi.fn() },
+    ...{ setExcitement: vi.fn(), setPaused: vi.fn(), prepareSounds: vi.fn() },
   }),
 }));
 

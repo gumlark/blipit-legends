@@ -252,6 +252,8 @@ export interface Touch {
   slip: number;
   /** From the liveliest spot of a bat: toward the tip, or below zero toward the hands. */
   off?: number;
+  /** How fast the ball leaves a bat. */
+  out?: number;
 }
 
 export type Cue = { t: number } &

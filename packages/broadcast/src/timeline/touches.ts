@@ -69,6 +69,7 @@ export const onBat = (
   const closing = minus(flight.velocity as Triple, surfaceVelocity);
   return {
     ...touchOn(closing, normal, flight.spin),
+    out: launch.speed,
     off: BAT.pivot + dot(minus(point, pivot), direction) - BAT.sweet,
   };
 };

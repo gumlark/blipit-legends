@@ -31,11 +31,13 @@ const HUM = { hands: { level: 1.3, decay: 1.3 }, tip: { level: 0.7, decay: 0.6 }
 export const crack: Recipe = (rate, noise, { hard, brush, miss }) => {
   const out = silence(0.4, rate);
   const off = Math.abs(miss);
+  // The bright part of it goes first when the bat gets less of the ball.
+  const bright = hard ** 3;
   const hum = miss < 0 ? HUM.hands : HUM.tip;
   addNoise(out, rate, noise, {
     ...{ at: 0, attack: 0.0003, decay: between(0.018, 0.01, brush) },
     low: between(700, 1200, brush),
-    high: between(2400, 9000, hard) * (1 - 0.4 * off),
+    high: between(1600, 9000, bright) * (1 - 0.4 * off),
     gain: 1,
   });
   addNoise(out, rate, noise, {
@@ -52,7 +54,7 @@ export const crack: Recipe = (rate, noise, { hard, brush, miss }) => {
       : {
           hz,
           decay: decay * (1 - 0.4 * brush),
-          level: level * (1 - 0.65 * off) * between((BENDS / hz) ** 0.8, 1, hard),
+          level: level * (1 - 0.65 * off) * between((BENDS / hz) ** 1.4, 1, bright),
         },
   );
   addModes(out, rate, { at: 0, modes, gain: 0.8 });
@@ -61,7 +63,7 @@ export const crack: Recipe = (rate, noise, { hard, brush, miss }) => {
     ...{ at: 0.14, attack: 0.01, decay: 0.2, low: 500, high: 2500 },
     gain: 0.07 * hard * (1 - brush) * (1 - off),
   });
-  return finish(out, rate, 0.95 * between(0.3, 1, hard) * (1 - 0.3 * brush) * (1 - 0.25 * off));
+  return finish(out, rate, 0.95 * between(0.45, 1, hard) * (1 - 0.3 * brush) * (1 - 0.25 * off));
 };
 
 /** For a bat that nobody measured. */

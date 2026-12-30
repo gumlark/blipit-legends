@@ -25,6 +25,8 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   const audio = React.useRef<StadiumAudio | null>(null);
   /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
+  /** The pitch whose sounds are made already. A swing makes another one of it. */
+  const heard = React.useRef<PlayScript | null>(null);
   const swish = React.useRef<Lasting | null>(null);
   const [settings] = useBroadcastSettings();
   React.useEffect(() => {
@@ -58,6 +60,8 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   /** Plays what is heard between two moments. `rate` is how fast the picture runs. */
   const onHeard = React.useCallback((script: PlayScript, { from, to, rate }: Heard) => {
     const now = performance.now() / 1000;
+    if (heard.current !== script) audio.current?.prepareSounds(script.cues, from);
+    heard.current = script;
     for (const cue of script.cues) {
       if (cue.kind !== "sound" || cue.t > to) continue;
       const left = cue.seconds && Math.max(0, cue.t + cue.seconds - to) / rate;

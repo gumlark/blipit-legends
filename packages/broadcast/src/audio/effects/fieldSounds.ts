@@ -37,7 +37,10 @@ const RECIPES: Record<SoundId, Recipe> = {
   pitch_hiss: air,
 };
 /** Any bat that was measured is one and the same bat: only the blow is another. */
-const MEASURED: Partial<Record<SoundId, Recipe>> = { bat_weak: crack, bat_foul: crack };
+export const MEASURED: Partial<Record<SoundId, SoundId>> = {
+  bat_weak: "bat_solid",
+  bat_foul: "bat_solid",
+};
 
 export const TAKES = 4;
 export const SOUND_IDS = Object.keys(RECIPES) as SoundId[];
@@ -49,6 +52,6 @@ export const renderFieldSound = (
   rate: number,
   blow?: Blow | null,
 ): Float32Array => {
-  const recipe = (blow && MEASURED[sound]) ?? RECIPES[sound];
+  const recipe = RECIPES[(blow && MEASURED[sound]) ?? sound];
   return recipe(rate, createNoise(`${sound}|${take}`), blow ?? SQUARE);
 };
