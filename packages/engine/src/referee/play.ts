@@ -46,6 +46,7 @@ import {
   landingDrop,
   leaveFeet,
   LEG,
+  lineBeside,
   loosePath,
   LUNGE_LASTS,
   lungeReach,
@@ -322,7 +323,7 @@ const moveRunner = (
     const challenged =
       !r.sliding && target !== 0 && (way < 0 || (way > 0 && target > 1)) && contested(play, target);
     if (r.mustReturn && r.pace > 0) delete r.sliding;
-    if (challenged && hands.physics && way && target && gap <= Math.abs(r.pace) * 0.38) {
+    if (challenged && hands.physics && way && target && gap <= Math.abs(r.pace) * 0.38 + 0.25) {
       const room =
         way > 0
           ? !ahead || ahead.along >= target * LEG + 0.5
@@ -1033,7 +1034,11 @@ export const tickPlay = (
         const beforeSlide =
           clock.slides?.get(runner) ??
           (afterSlide?.start === play.tick
-            ? { ...afterSlide, lateral: 0, offset: -afterSlide.entry }
+            ? {
+                ...afterSlide,
+                lateral: lineBeside(afterSlide.bag, afterSlide.way),
+                offset: -afterSlide.entry,
+              }
             : undefined);
         if (beforeSlide && afterSlide) {
           const end = clock.arrivals.find((a) => a.runner === runner)?.when ?? 1;
