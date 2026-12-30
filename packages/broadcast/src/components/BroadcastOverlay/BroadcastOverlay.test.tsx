@@ -841,6 +841,33 @@ describe("controls", () => {
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ quality: "ultra" });
   });
 
+  it.each([
+    ["a computer", false, "Mozilla/5.0 (Windows NT 10.0)", "Ultra", /fullest crowd\.$/],
+    [
+      "an Android phone",
+      true,
+      "Mozilla/5.0 (Linux; Android 16)",
+      "Ultra (heavy)",
+      /battery and memory/,
+    ],
+    ["an iPhone", true, "Mozilla/5.0 (iPhone)", undefined, /older phones\.$/],
+  ])("offers Ultra as it suits %s", (_, matches, userAgent, name, hint) => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    vi.stubGlobal("CSS", { supports: () => userAgent.includes("iPhone") });
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+    setup();
+    openPage(/^Picture quality/);
+    const quality = screen.getByRole<HTMLSelectElement>("combobox", { name: "Graphics quality" });
+    expect([...quality.options].find(({ value }) => value === "ultra")?.text).toBe(name);
+    expect(quality).toHaveAccessibleDescription(hint);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it("refreshes the cause of a size limit at the same dimensions without moving focus", () => {
     const { props } = setup();
     const preset = { width: 1000, height: 500 };

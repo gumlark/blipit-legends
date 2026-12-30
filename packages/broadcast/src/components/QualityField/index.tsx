@@ -2,6 +2,7 @@ import * as React from "react";
 
 import styled from "styled-components";
 
+import { isTouch } from "../../isTouch";
 import type { PictureSize } from "../../renderer/scene/BroadcastScene";
 import { Field } from "../panel/styles";
 import { Note } from "../panel/styles";
@@ -40,6 +41,9 @@ const readout = (size: PictureSize | null) => {
   return parts.join(" ");
 };
 
+const ULTRA_ON_A_PHONE =
+  " Ultra draws the fullest crowd but uses a lot of battery and memory. If it's too much for this device, 3D goes back to a lighter picture.";
+
 const PictureField = styled(Field)`
   display: flex;
   flex-wrap: wrap;
@@ -70,7 +74,14 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
   }, []);
 
   const offered = qualityOptions();
+  const isUltraOffered = offered.some(({ value }) => value === "ultra");
+  const ultra =
+    isUltraOffered && (isTouch() ? ULTRA_ON_A_PHONE : " Ultra draws the fullest crowd.");
   const levelName = QUALITY_OPTIONS.find(({ value }) => value === autoLevel)?.label;
+  const nameOf = (value: QualityChoice, label: string) => {
+    if (value === "auto") return `Automatic (${levelName})`;
+    return value === "ultra" && isTouch() ? `${label} (heavy)` : label;
+  };
   return (
     <>
       <PictureField>
@@ -82,14 +93,14 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         >
           {offered.map(({ value, label }) => (
             <option key={value} value={value}>
-              {value === "auto" ? `Automatic (${levelName})` : label}
+              {nameOf(value, label)}
             </option>
           ))}
         </SelectBox>
       </PictureField>
       <Note id={qualityHint}>
         Automatic picks what runs smoothly on this device and adjusts as you play. Low suits older
-        phones.{offered.length === QUALITY_OPTIONS.length && " Ultra draws the fullest crowd."}
+        phones.{ultra}
       </Note>
       <PictureField>
         3D resolution

@@ -25,19 +25,28 @@ import {
 describe("broadcast settings", () => {
   beforeEach(() => localStorage.clear());
 
-  it("takes Ultra, and the resolution chosen for it, off a phone", () => {
+  it.each([
+    ["iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X)"],
+    ["iPad", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"],
+    ["iPhone in an app that hides it", "SomeApp/1.0"],
+  ])("takes Ultra, and the resolution chosen for it, off an %s", (_, apple) => {
     const ultra = { quality: "ultra", renderScale: 125, captions: false };
-    const open = (touch: boolean) => {
+    const open = (touch: boolean, userAgent = "Mozilla/5.0 (Linux; Android 16; Pixel 9)") => {
+      vi.stubGlobal("navigator", { ...navigator, userAgent });
+      vi.stubGlobal("CSS", { supports: () => userAgent === apple });
       localStorage.setItem("broadcastSettings", JSON.stringify(ultra));
       vi.stubGlobal("matchMedia", () => ({ matches: touch }));
       return renderHook(useBroadcastSettings).result.current[0];
     };
     expect(open(false)).toMatchObject(ultra);
     expect(qualityOptions().map(({ value }) => value)).toContain("ultra");
-    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 100, captions: false });
+    // Android phones and tablets keep it, as their player's own choice.
+    expect(open(true)).toMatchObject(ultra);
+    expect(qualityOptions().map(({ value }) => value)).toContain("ultra");
+    expect(open(true, apple)).toMatchObject({ quality: "auto", renderScale: 100, captions: false });
     expect(qualityOptions().map(({ value }) => value)).toEqual(["auto", "low", "medium", "high"]);
     ultra.renderScale = 75;
-    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 75 });
+    expect(open(true, apple)).toMatchObject({ quality: "auto", renderScale: 75 });
     vi.unstubAllGlobals();
   });
 
