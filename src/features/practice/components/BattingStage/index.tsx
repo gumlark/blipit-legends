@@ -133,6 +133,12 @@ const BattingStage: React.FunctionComponent<Props> = ({
       update({ level: level + 1 });
     } else if (level > 0 && offer === "later" && isTooHard(swings.current)) setOffer("now");
   };
+  /** The player asks for it, here or in the pause menu. */
+  const choose = (patch: Parameters<typeof update>[0]) => {
+    if (patch.level !== undefined) report.current?.chose("level");
+    if (patch.family !== undefined) report.current?.chose("pitches");
+    update(patch);
+  };
   const onSettled = (settled: Outcome) => {
     const { touched, off } = settled;
     setOutcome(settled);
@@ -344,9 +350,14 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const usesTab = React.useRef(false);
   const hasFailed = status.phase === "failed";
   const scene = status.phase === "ready" ? status.scene : null;
-  const nextFamily = () => update({ family: familyAfter(family, round.game.kinds) });
-  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed, nextFamily });
-  keys.current = { swing, round, paused, setPaused, hasFailed, nextFamily };
+  /** L and M do what a button does, too. */
+  const shortcut = (code: "KeyL" | "KeyM") => {
+    report.current?.chose("shortcut");
+    if (code === "KeyL") setPaused("level");
+    else choose({ family: familyAfter(family, round.game.kinds) });
+  };
+  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed, shortcut });
+  keys.current = { swing, round, paused, setPaused, hasFailed, shortcut };
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { code, type, repeat, timeStamp, target } = event;
@@ -376,9 +387,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
         event.preventDefault();
         if (!repeat) keys.current.swing(timeStamp, "keyboard");
       } else if (repeat) return;
+      else if (code === "KeyL" || code === "KeyM") keys.current.shortcut(code);
       else if (code === "KeyP") keys.current.setPaused((was) => (was ? false : "menu"));
-      else if (code === "KeyL") keys.current.setPaused("level");
-      else if (code === "KeyM") keys.current.nextFamily();
     };
     const onVisibility = () => document.hidden && keys.current.setPaused((was) => was || "menu");
     const onBlur = () => (held.current = null);
@@ -477,7 +487,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
             kinds={round.game.kinds}
             value={family}
             isLater={countsFrom > round.number}
-            onChange={(wanted) => update({ family: wanted })}
+            onChange={(wanted) => choose({ family: wanted })}
           />
         )}
         {showsKeys && (
@@ -599,7 +609,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
               type="button"
               onClick={() => {
                 setOffer("over");
-                update({ level: settings.level - 1 });
+                choose({ level: settings.level - 1 });
               }}
             >
               Slower pitches
@@ -648,7 +658,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
           isLoading={status.phase === "loading"}
           team={hitter.team}
           settings={settings}
-          update={update}
+          update={choose}
           hasKeyboard={hasKeyboard}
           takesFocus={!isCovered}
           startsAt={paused}

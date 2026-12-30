@@ -664,6 +664,29 @@ describe("batting", () => {
     );
   });
 
+  it("reports whether the level, the pitches and the keys were used", async () => {
+    const played = () => sendEvent.mock.calls.filter(([name]) => name === "practice_played");
+    const leave = async () => {
+      fireEvent.click(screen.getByTestId("practice-leave"));
+      await waitFor(() => expect(screen.getByTestId("start-practice")).toBeInTheDocument());
+    };
+    await start();
+    play(6);
+    await leave();
+    const kept = { level_choice: "kept", pitch_choice: "kept", shortcuts: "none" };
+    expect(played().at(-1)?.[1]).toMatchObject(kept);
+    fireEvent.click(screen.getByTestId("start-practice"));
+    await waitFor(() => expect(screen.getByTestId("batting-stage")).toBeInTheDocument());
+    play(6);
+    fireEvent.keyDown(window, { code: "KeyM" });
+    fireEvent.keyDown(window, { code: "KeyL" });
+    fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    await leave();
+    const used = { level_choice: "changed", pitch_choice: "changed", shortcuts: "used" };
+    expect(played().at(-1)?.[1]).toMatchObject(used);
+  });
+
   it("offers another try when there is no 3D picture, and keeps the swings", async () => {
     await start();
     play(2.2);

@@ -206,6 +206,8 @@ describe("the reports", () => {
     report.announced("failed");
     report.announced("heard");
     report.announced("muted");
+    report.chose("level");
+    report.chose("shortcut");
     report.changeSpeed("slow");
     report.changeSpeed("medium");
     report.pitched({ swung: true, touched: false });
@@ -220,6 +222,9 @@ describe("the reports", () => {
         speed: "slow",
         seconds: 12,
         announcer: "heard",
+        level_choice: "changed",
+        pitch_choice: "kept",
+        shortcuts: "used",
       },
       {
         mode: "batting",
@@ -229,12 +234,16 @@ describe("the reports", () => {
         speed: "medium",
         seconds: 0,
         announcer: "quiet",
+        level_choice: "kept",
+        pitch_choice: "kept",
+        shortcuts: "none",
       },
     ]);
     const pitching = new PracticeReport("pitching", "slow");
     pitching.pitched({ swung: false, touched: false });
     pitching.send();
     expect(played().at(-1)![1]).not.toHaveProperty("announcer");
+    expect(played().at(-1)![1]).not.toHaveProperty("level_choice");
   });
 
   it("say once how it is played", () => {
