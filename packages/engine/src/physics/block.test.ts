@@ -79,4 +79,11 @@ describe("a block", () => {
     const far: Block = { aside: -0.6, path };
     expect(upAgain(near)).toBeLessThan(upAgain(far));
   });
+
+  it("doesn't wait for a ball that goes by him to strike the backstop", () => {
+    const { path } = block(drops);
+    const wall = { tick: 60, id: "wall 66", kind: "wall" } as const;
+    const missed: Block = { aside: -0.6, path: { ...path, strikes: [wall] } };
+    expect(upAgain(missed)).toBeLessThan(60);
+  });
 });

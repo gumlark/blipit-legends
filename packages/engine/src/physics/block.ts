@@ -127,7 +127,8 @@ const REACHES = 0.55;
 
 /** The tick at which he can go after it. */
 export const upAgain = ({ aside, path: { points, strikes } }: Block): number => {
-  const struck = strikes?.[0]?.tick ?? 4;
+  // One that goes by him strikes the backstop first, long after he has seen it go.
+  const struck = strikes?.find(({ id }) => id.startsWith("catcher:"))?.tick ?? 4;
   const soon = struck + AT_HIS_KNEES * TICKS;
   const [, x, , z] = points.find(([tick]) => tick >= soon) ?? points.at(-1)!;
   const near = hypot(x - aside, z - MITT_AT) < REACHES;

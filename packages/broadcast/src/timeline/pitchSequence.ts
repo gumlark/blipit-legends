@@ -35,8 +35,8 @@ import {
   LOWEST_BAT,
   meetsAfter,
   pulled,
-  recordedPitchOf,
   shapeOf,
+  shownPitchOf,
   underneath,
   wasHit,
 } from "./recordedPitch";
@@ -161,7 +161,7 @@ export const deliver = (
   const pitcher = draft.get("P");
   const catcher = draft.get("C");
   const runnersOn = event.before.baseLayout.some(Boolean);
-  const flown = recordedPitchOf(event)?.flight;
+  const flown = shownPitchOf(event)?.flight;
   const forced = flown?.forced && FORCED[flown.forced];
   if (forced) pitcher.throwsLike(forced.motion);
   const motion = forced
@@ -188,7 +188,7 @@ export const deliver = (
     if (turnedFrom(actor.where(t).yaw, aims) > (aims === yaw ? 0.12 : 0))
       actor.face(t, aims, Math.max(0.2, latest - t));
   }
-  const recorded = recordedPitchOf(event);
+  const recorded = shownPitchOf(event);
   // A steal is shown on its own, with the pitch it came on.
   const kind =
     event.recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
