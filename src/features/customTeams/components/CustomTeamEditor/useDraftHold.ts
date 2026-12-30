@@ -1,4 +1,5 @@
 import * as React from "react";
+import { flushSync } from "react-dom";
 
 import { writeDrafts } from "./keptDraft";
 
@@ -49,9 +50,13 @@ export const useDraftHold = (editedId: string | undefined): DraftHold => {
 
     let stop = ask();
     const onHide = () => stop();
-    // The browser can bring a page back as it was, for instance with the back button.
+    // The browser can bring a page back as it was, for instance with the back button. Another tab may
+    // have gone on with the draft meanwhile, so the editor starts again from what is kept, as after
+    // a reload. It has to close first, before the lock can be there again.
     const onShow = ({ persisted }: PageTransitionEvent) => {
-      if (persisted) stop = ask();
+      if (!persisted) return;
+      flushSync(() => setHold("asking"));
+      stop = ask();
     };
     window.addEventListener("pagehide", onHide);
     window.addEventListener("pageshow", onShow);

@@ -79,6 +79,26 @@ it("lets go as its page goes away, and asks again if that page is brought back",
   await waitFor(() => expect(before.result.current).toBe("elsewhere"));
 });
 
+it("starts again from the draft on the device when its page is brought back", async () => {
+  vi.stubGlobal("navigator", { locks: makeLocks() });
+  const holds: string[] = [];
+  const { result } = renderHook(() => {
+    const hold = useDraftHold(undefined);
+    holds.push(hold);
+    return hold;
+  });
+  await waitFor(() => expect(result.current).toBe("mine"));
+  holds.length = 0;
+  const onScreen = (type: "pagehide" | "pageshow") =>
+    window.dispatchEvent(Object.assign(new Event(type), { persisted: true }));
+  await act(async () => {
+    onScreen("pagehide");
+    onScreen("pageshow");
+  });
+  // "asking" closes the editor, so that it doesn't write what it had over another tab's changes.
+  expect(holds).toEqual(["asking", "mine"]);
+});
+
 it("goes on at once in a browser without locks", () => {
   vi.stubGlobal("navigator", {});
   expect(renderHook(() => useDraftHold(undefined)).result.current).toBe("mine");
