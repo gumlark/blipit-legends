@@ -52,7 +52,6 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: ".nvmrc"
@@ -117,7 +116,6 @@ jobs:
         env:
           APP: ${{ steps.cut.outputs.app }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
           NODE_OPTIONS: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
         run: |
           set -euo pipefail
@@ -130,8 +128,6 @@ jobs:
           git push origin "$branch"
           {
             echo "Cut by the **Cut release** workflow from master ${GITHUB_SHA:0:9}, which has passed the required checks. It differs only by the version and the change notes, and it has been built."
-            echo
-            echo "[Master's own checks](https://github.com/$GH_REPO/commit/$GITHUB_SHA/checks) can still be running: when a pull request has tested exactly these files, its checks count. Only master's own run tests two more phones, so look at it before you merge."
             echo
             if [ "$(git rev-parse origin/master)" != "$GITHUB_SHA" ]; then
               echo "**Something else was merged to master since.** Merging this brings that to players too, once all checks have run again."

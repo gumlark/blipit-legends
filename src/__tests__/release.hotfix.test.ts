@@ -364,18 +364,13 @@ describe("a release, in a real repository", () => {
       git("merge", "--quiet", "--no-ff", "-m", "Merge the release", "release/1.2.0");
       return { cut, merged: git("rev-parse", "HEAD") };
     };
-    interface Pull {
-      base: { ref: string };
-      head: { sha: string; ref: string };
-      merge_commit_sha: string;
-    }
-    const pullOf = (at: { cut: string; merged: string }, ref = "release/1.2.0"): Pull => ({
+    const pullOf = ({ cut, merged }: { cut: string; merged: string }) => ({
       base: { ref: "master" },
-      head: { sha: at.cut, ref },
-      merge_commit_sha: at.merged,
+      head: { sha: cut },
+      merge_commit_sha: merged,
     });
     /** Runs a command with a `gh` that knows only these answers. */
-    const asking = (args: string[], runs: Record<string, Run[]>, pulls?: Pull[]) => {
+    const asking = (args: string[], runs: Record<string, Run[]>, pulls?: object[]) => {
       const answers: Record<string, unknown> = {
         "repos/o/r/rules/branches/master": [
           { type: "deletion" },
@@ -392,13 +387,7 @@ describe("a release, in a real repository", () => {
         for (const { id, jobs } of list)
           answers[`repos/o/r/actions/runs/${id}/jobs?per_page=100`] = { jobs };
       }
-      for (const pull of pulls ?? []) {
-        const { merge_commit_sha: merged, head } = pull;
-        answers[`repos/o/r/commits/${merged}/pulls`] = [pull];
-        answers[`repos/o/r/pulls?state=all&head=o:${head.ref}&per_page=100`] = pulls!.filter(
-          (one) => one.head.ref === head.ref,
-        );
-      }
+      if (pulls) answers["repos/o/r/pulls?state=all&head=o:release/1.2.0&per_page=100"] = pulls;
       const bin = join(home, "bin");
       mkdirSync(bin, { recursive: true });
       writeFileSync(join(bin, "answers.json"), JSON.stringify(answers));
@@ -414,7 +403,7 @@ console.log(JSON.stringify(answer));
       return runWith(args, { GH_REPO: "o/r", PATH: `${bin}:${process.env.PATH}` });
     };
     /** Runs the gate without waiting. */
-    const gate = (commit: string, runs: Record<string, Run[]>, pulls?: Pull[]) =>
+    const gate = (commit: string, runs: Record<string, Run[]>, pulls?: object[]) =>
       asking(["gate", commit, "0"], runs, pulls);
 
     it("doesn't wait when the pull request's checks passed on the same files", () => {
@@ -430,7 +419,7 @@ console.log(JSON.stringify(answer));
       expect(status).toBe(0);
     });
 
-    const waits = (at: { cut: string; merged: string }, runs: Run[], pulls: Pull[]) => {
+    const waits = (at: { cut: string; merged: string }, runs: Run[], pulls: object[]) => {
       const { status, stderr } = gate(at.merged, { [at.merged]: [], [at.cut]: runs }, pulls);
       expect(stderr).toContain("Still not done: lint, build");
       expect(status).toBe(1);
@@ -461,13 +450,10 @@ console.log(JSON.stringify(answer));
       waits(at, [checks(1, "pull_request"), checks(2, "pull_request", "cancelled")], [pullOf(at)]);
     });
 
-    it.each<[string, (pull: Pull) => Pull[]]>([
+    it.each<[string, (pull: ReturnType<typeof pullOf>) => object[]]>([
       ["there is none", () => []],
       ["it went elsewhere", (pull) => [{ ...pull, base: { ref: "next" } }]],
-      [
-        "it ended at another commit",
-        (pull) => [{ ...pull, head: { ...pull.head, sha: pull.merge_commit_sha } }],
-      ],
+      ["it ended at another commit", (pull) => [{ ...pull, head: { sha: pull.merge_commit_sha } }]],
       ["it was merged as another commit", (pull) => [{ ...pull, merge_commit_sha: pull.head.sha }]],
       ["there are two", (pull) => [pull, { ...pull, base: { ref: "next" } }]],
     ])("waits when, of pull requests, %s", (_what, pulls) => {
@@ -515,62 +501,6 @@ console.log(JSON.stringify(answer));
       const { status, stdout } = gate(fixed, { [fixed]: [checks(5, "workflow_dispatch")] });
       expect(stdout).toContain(`have passed on ${fixed.slice(0, 9)}`);
       expect(status).toBe(0);
-    });
-
-    describe("on master, from an ordinary pull request", () => {
-      const onBranch = (one: Run, branch: string): Run => ({ ...one, head_branch: branch });
-      const going = { ...checks(9, "push"), conclusion: null, jobs: [passed("lint")] };
-      /** Merges a branch that has all of master, or only what was there before. */
-      const mergeOf = (branch: string, isBehind = false) => {
-        const base = git("rev-parse", "HEAD");
-        git("checkout", "--quiet", "-b", branch);
-        const cut = commit(branch, { [`src/${branch}.ts`]: "new\n" });
-        git("checkout", "--quiet", "master");
-        if (isBehind) commit("Else", { "src/else.ts": "else\n" });
-        git("merge", "--quiet", "--no-ff", "-m", `Merge ${branch}`, branch);
-        const at = { cut, merged: git("rev-parse", "HEAD") };
-        const own = [onBranch(checks(7, "pull_request"), branch)];
-        return { base, ...at, own, pull: pullOf(at, branch) };
-      };
-
-      it("doesn't wait for master's own run on the same files", () => {
-        const one = mergeOf("bats");
-        const two = mergeOf("hats");
-        const runs = {
-          [one.base]: [checks(1, "push")],
-          [one.merged]: [going],
-          [one.cut]: one.own,
-          [two.merged]: [],
-          [two.cut]: [{ ...two.own[0], id: 8 }],
-        };
-        const pulls = [one.pull, two.pull];
-        const { status, stdout } = gate(two.merged, runs, pulls);
-        expect(stdout).toContain(`in the pull request at ${two.cut.slice(0, 9)}`);
-        expect(status).toBe(0);
-        // A pull request tests only what it can change, so all before it has to have passed.
-        const before = { ...runs, [one.base]: [checks(1, "push", "failure")] };
-        expect(gate(two.merged, before, pulls).stderr).toContain("Still not done");
-      });
-
-      it("waits when the branch lacked something of master", () => {
-        const one = mergeOf("bats", true);
-        const runs = {
-          [git("rev-parse", "HEAD^1")]: [checks(1, "push")],
-          [one.merged]: [],
-          [one.cut]: one.own,
-        };
-        expect(gate(one.merged, runs, [one.pull]).stderr).toContain("Still not done");
-      });
-
-      it("stops at what is red on master, whatever the pull request said", () => {
-        const one = mergeOf("bats");
-        const runs = {
-          [one.base]: [checks(1, "push")],
-          [one.merged]: [checks(2, "push", "failure")],
-          [one.cut]: one.own,
-        };
-        expect(gate(one.merged, runs, [one.pull]).stderr).toContain("Not passed: build (failure)");
-      });
     });
 
     describe("which is only the cut of a release", () => {

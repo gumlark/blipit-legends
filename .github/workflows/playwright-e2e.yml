@@ -34,14 +34,13 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pull-requests: read
     outputs:
       browser: ${{ steps.changes.outputs.browser }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
 
       # First, so that no slow test starts for a pull request that still needs a push.
       - name: Use Node.js
