@@ -196,10 +196,10 @@ export const GRIPS = {
     ball: [-0.004, 0.134, -0.046],
     tips: { index: [-0.55, 0.55, 0.55], middle: [-0.12, 0.72, 0.68], thumb: [0.1, -0.78, -0.55] },
   },
-  // Off the middle of the ball, on its outer side, so that the fingers go past it more than behind it.
+  // Farther out on the ball than a cutter's, so that the fingers go past it more than behind it.
   slider: {
-    ball: [-0.005, 0.138, -0.0465],
-    tips: { index: [-0.42, 0.6, 0.66], middle: [0.06, 0.68, 0.72], thumb: [0, -0.77, -0.58] },
+    ball: [-0.006, 0.141, -0.047],
+    tips: { index: [-0.06, 0.63, 0.72], middle: [0.44, 0.52, 0.7], thumb: [0, -0.76, -0.6] },
   },
   // Deep in the hand and fingers apart: the arm goes as fast as ever and the ball doesn't.
   changeup: {
@@ -571,6 +571,16 @@ export const throwBall = (
   };
   const steps = Math.round((until - from) * hz);
   let gone = null;
+  let left = null;
+  const stateOf = (thing) => {
+    const at = arr(thing.translation());
+    return {
+      at,
+      v: arr(thing.linvel()),
+      spin: arr(thing.angvel()),
+      hand: sub(at, arr(palm.translation())),
+    };
+  };
   let bent = 0;
   // What bone and ligament of the elbow carry sideways, from how forearm, hand and ball speed up over
   // the last 4 ms. `numbers.mjs` measures the same on the recorded frames, more finely.
@@ -866,13 +876,13 @@ export const throwBall = (
           elbow: onto(upperArm, [0, upper - uc, 0]),
         },
       });
-    if (!stay && gone !== null && t - gone > 0.004) break;
+    // How it left counts from here on, however long somebody watches the follow-through.
+    if (gone === null) left = null;
+    else if (!left && t - gone > 0.004) left = stateOf(ball);
+    if (left && !stay) break;
     if (!Number.isFinite(ball.translation().x)) break;
   }
-  const v = arr(ball.linvel());
-  const s = arr(ball.angvel());
-  const place2 = arr(ball.translation());
-  const hand = sub(place2, arr(palm.translation()));
+  const { v, spin: s, at: place2, hand } = left ?? stateOf(ball);
   const result = {
     gone,
     v,

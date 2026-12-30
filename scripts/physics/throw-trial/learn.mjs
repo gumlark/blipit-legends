@@ -70,7 +70,8 @@ export const judge = (r) => {
   // Pitchers of 85 mph loaded the elbow with 64 to 73 newton metres sideways, the strongest about
   // 110. It grows about with the square of the speed.
   const strained = (Math.max(0, r.sideways - 85 * (speed / 40.7) ** 2) / 20) ** 2 * 2;
-  const high = Math.min(30, ((heightAtPlate(r) - MIDDLE) / 0.2) ** 2 * 1.5);
+  // A degree or two of bending over the front foot puts right what is left of this.
+  const high = Math.min(30, ((heightAtPlate(r) - MIDDLE) / 0.5) ** 2 * 1.5);
   return (
     high +
     strained +
@@ -159,8 +160,9 @@ if (!isMainThread) {
     before?.x ? (before.x.length === N ? before.x : inFull(before.x)) : new Array(N).fill(0),
   );
   let step = before?.step ?? 0.25;
+  // What was learned about directions only fits the same numbers.
   let L =
-    before?.L?.map((r) => Float64Array.from(r)) ??
+    (before?.L?.length === N ? before.L.map((r) => Float64Array.from(r)) : null) ??
     Array.from({ length: N }, (_, i) => {
       const r = new Float64Array(N);
       r[i] = 1;

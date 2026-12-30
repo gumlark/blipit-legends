@@ -89,7 +89,7 @@ A 95 kg pitcher whose joints turn by limited torques, and a ball that only touch
 | Elbow bent at the release     | 33 degrees                                               | 33 degrees                                  | About 25                                                                                                                                                 |
 | Elbow straightens             | 2,780 degrees a second                                   | 2,410 degrees a second                      | About 2,300 to 2,450 ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3445126/)). A little too fast                                                    |
 | Shoulder turns in             | 2,340 degrees a second                                   | 3,890 degrees a second                      | About 7,500. **Far too slow**                                                                                                                            |
-| Moved by spin                 | 35 cm up, 21 cm to his arm side                          | 29 cm down, 25 cm to his glove side         | Worked out with the usual fit for lift by spin                                                                                                           |
+| Moved by spin                 | 44 cm up, 27 cm to his arm side                          | 36 cm down, 31 cm to his glove side         | Worked out with the usual fit for lift by spin                                                                                                           |
 | Longer or shorter time steps  | 90.6 to 91.1 mph                                         | 79.4 to 79.8 mph                            | 4,000 to 8,000 steps a second give the same pitch                                                                                                        |
 | Cost of one pitch, once known | About half a second                                      | The same                                    | A skipped game has about 300, so **working out every pitch is out of the question**. It has to be worked out once (question 2), in watched games as well |
 
@@ -101,7 +101,7 @@ The two recorded movements they aim at, windup and stretch, are the same to a fe
 
 Not tried to the end: a shoulder blade that swings forward round the ribs. Thorax, then shoulder blade, then arm is the order found in 72 pitchers (2023), and the trial can carry it, but its strength in pitchers was found nowhere.
 
-How far a small error goes, at the plate: one degree at one joint moves the ball 5 to 25 cm, letting go half a millisecond earlier 11 cm. So misses by a real pitcher's size need errors of a degree or two, and no luck.
+How far a small error goes, at the plate: one degree at one joint moves the ball 5 to 25 cm. Opening the fingers a millisecond earlier or later changes nothing: by then the ball is already leaving them. So misses by a real pitcher's size need errors of a degree or two, and no luck.
 
 The code is in `scripts/physics/throw-trial`. The recorded motion he aims at is too big for the repository.
 
@@ -119,6 +119,8 @@ Two rules replace most of the tables planned below, both checked against the ful
 | Bending the whole body by a degree or two aims higher or lower                                                              | Weight pulls almost the same way             | Speed under 1%, up to 0.03 radians            |
 
 So ratings, tiredness and big league speed set the pace, the way he faces and bends sets the aim, and one throw for each slot and pitch is enough. Height scales places, as before. 20 random bodies are still to be compared.
+
+What the elbow has to carry sideways grows with the square of the pace. The number that counts is the one from the forces while he throws, because he learned with that one as his limit: 87 N m at 91 mph is about 95 at 94.7 mph, and the strongest pitchers measured carried about 113. The finest measurement of the finished motion peaks higher, 101 at 91 mph and about 110 at 94.7, and stays under that as well. A table for every slot and pitch comes with the pull request that brings them into the game.
 
 Where the fingertips lie decides the spin: the same movement gave 1,280 to 1,970 rpm for tips a few millimeters apart. So the grip is learned together with the timing now.
 
