@@ -93,7 +93,7 @@ SELECT week, count() AS visits, countIf(played_before) AS returning_visits,
        countIf(week_start) AS active_devices,
        countIf(week_start AND first_week != toString(week)) AS returning_devices
 FROM (
-  SELECT distinct_id, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
+  SELECT properties.$session_id AS visit, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
          argMin(properties.returning = true, timestamp) AS played_before,
          argMin(properties.new_week = true, timestamp) AS week_start,
          argMin(toString(properties.first_week), timestamp) AS first_week
@@ -105,12 +105,14 @@ FROM (
     AND properties.new_week IS NOT NULL
     AND timestamp >= toDateTime(toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1), 'UTC')
     AND timestamp <= now()
-  GROUP BY distinct_id
+  GROUP BY visit
 )
 GROUP BY week ORDER BY week LIMIT 8
 ```
 
 ## First-week return curve
+
+A player who said OK keeps one `distinct_id`, so both queries group by the visit (`$session_id`).
 
 Group the first visit of each device this week by the week it first visited. Week zero gives the starting number of devices. Later rows show the percentage seen again. This estimate excludes earlier devices with no known first week. A missing later row may reflect an incomplete week or no observed returns.
 
@@ -122,7 +124,7 @@ FROM (
   SELECT first_week, dateDiff('week', toDateOrNull(first_week), week) AS weeks_later,
          count() AS devices
   FROM (
-    SELECT distinct_id, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
+    SELECT properties.$session_id AS visit, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
            argMin(properties.new_week = true, timestamp) AS week_start,
            argMin(toString(properties.first_week), timestamp) AS first_week
     FROM events
@@ -133,7 +135,7 @@ FROM (
       AND properties.new_week IS NOT NULL
       AND timestamp >= toDateTime(toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1), 'UTC')
       AND timestamp <= now()
-    GROUP BY distinct_id
+    GROUP BY visit
 )
   WHERE week_start AND toDateOrNull(first_week) IS NOT NULL
     AND toDateOrNull(first_week) >= toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1)
@@ -160,10 +162,10 @@ The "something went wrong" page (`CrashScreen`) also offers a report to copy, wr
 
 ## Recordings
 
-The home screen offers recording separately from anonymous counting. The choice belongs to this origin.
+The home screen offers recording separately from anonymous counting. One choice covers every BlipIt sports game on blipit.net and its subdomains.
 
 - **No thanks** keeps anonymous counting and stops replay. **OK** also loads the masked recorder. An OK or a No thanks lasts a year from the day it was given. An earlier No thanks keeps its own day and loses any old device ID. An earlier OK, from before the question mentioned the ID, is asked again. Closing the question the first time counts as **No thanks**; when changing an answer it changes nothing.
-- **Don’t count me** stops both providers and recording. A separate flag in local storage (`blipit:countingOff`) survives the recording choice’s expiry and older builds clearing that choice. It applies to this origin until the player changes it or clears storage. Players change the choice in Settings (`RecordingSetting`). Open tabs follow changes. If storage is unavailable the choice may last only for this page.
+- **Don’t count me** stops both providers and recording. A separate flag in local storage (`blipit:countingOff`) survives the recording choice’s expiry and older builds clearing that choice. It applies to every BlipIt sports game, through the shared cookie, until the player changes it or clears cookies and storage. Players change the choice in Settings (`RecordingSetting`). Open tabs follow changes. If storage is unavailable the choice may last only for this page.
 - `QUESTION_IS_ON` in `src/features/recording/switch.ts` controls the question and recording. The SDK uses memory only.
 - `masking.ts` hides all text but numbers (scores, counts, averages; no more than three digits in one piece of text), all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
 

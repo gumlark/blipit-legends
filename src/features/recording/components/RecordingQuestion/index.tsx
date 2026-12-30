@@ -8,7 +8,8 @@ import { POLICY } from "../policy";
 import { Answer, Answers, CloseButton, Links, Question, Words } from "./styles";
 
 /**
- * The words are Verticopolis's, but for what BlipIt doesn't do: use cookies and note the language.
+ * The words are Verticopolis's, naming all BlipIt sports games and leaving out the language,
+ * which BlipIt doesn't note.
  * Asks once, on the home screen. The answer can be changed in Settings (RecordingSetting).
  * Nothing takes the focus after an answer, or the page would jump to wherever that is.
  */

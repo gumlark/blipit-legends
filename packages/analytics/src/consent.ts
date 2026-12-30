@@ -1,9 +1,20 @@
-import { type Choice, readChoice, readId, renewId, validAge, writeChoice } from "./choice";
+import {
+  type Choice,
+  forgetId,
+  readChoice,
+  readId,
+  renewId,
+  validAge,
+  writeChoice,
+} from "./choice";
 import type { Answer, Reporter } from "./types";
 const ANSWER_KEY = "blipit:recordingAnswer";
 // Older builds discard answers they don't recognize. Keep the full opt-out separate.
 const OPT_OUT = "blipit:countingOff";
-/** Set once this site's own older answer has been merged into the shared one. */
+/**
+ * Set once this site's own answer has been merged into the shared one: "off" while its flag above
+ * only mirrors the shared opt-out. An older build in another tab writes the flag without it.
+ */
 const SHARED = "blipit:choiceShared";
 
 const PRIVATE: Record<Answer, number> = { off: 2, no: 1, yes: 0 };
@@ -34,53 +45,63 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
   };
   const keepNo = (at: number) => put(ANSWER_KEY, JSON.stringify({ version: 3, answer: "no", at }));
   /** A no or an opt-out kept on this site. A yes is never kept here: older ones are asked again. */
-  const localChoice = (): Choice | undefined => {
-    if (get(OPT_OUT) === "1") return { answer: "off", at: Date.now() };
+  const freshOptOut = () => get(OPT_OUT) === "1" && get(SHARED) !== "off";
+  const localChoice = (): (Choice & { fresh?: boolean }) | undefined => {
+    if (get(OPT_OUT) === "1") return { answer: "off", at: Date.now(), fresh: freshOptOut() };
     try {
       const kept = JSON.parse(get(ANSWER_KEY) ?? "null");
       if (!kept) return;
-      if (kept.answer === "off") return { answer: "off", at: Date.now() };
+      if (kept.answer === "off") return { answer: "off", at: Date.now(), fresh: !get(SHARED) };
       if (kept.answer === "no" && validAge(kept.at)) {
         // Older records may hold more, such as a device id. Keep the answer and its day only.
+        const fresh = kept.version !== 3 || !get(SHARED);
         if (kept.version !== 3) keepNo(kept.at);
-        return { answer: "no", at: kept.at };
+        return { answer: "no", at: kept.at, fresh };
       }
     } catch {
       /* Corrupt. Never infer recording permission. */
     }
     drop(ANSWER_KEY);
   };
-  /** The shared answer. It takes in this site's older one once, and the more private one wins. */
+  /** The shared answer. It takes in this site's own once, and the more private one wins. */
   const sharedChoice = (): Choice | undefined => {
     const shared = readChoice(win);
     const own = localChoice();
     const keep =
-      own && (!shared || (!get(SHARED) && PRIVATE[own.answer] > PRIVATE[shared.answer]))
+      own && (!shared || (own.fresh && PRIVATE[own.answer] > PRIVATE[shared.answer]))
         ? own
         : shared;
     if (keep && (keep !== shared || keep.answer === "off")) writeChoice(win, keep);
     if (keep) {
-      put(SHARED, "1");
+      put(SHARED, keep.answer === "off" ? "off" : "1");
       // A browser may drop the cookie early, so "Don't count me" is kept on this site as well.
       if (keep.answer === "off") put(OPT_OUT, "1");
       else drop(OPT_OUT);
     }
-    if (keep?.answer === "yes") renewId(win, keep.at);
     return keep;
   };
-  const optedOut = () =>
-    environment === "production" &&
-    (readChoice(win)?.answer ?? (get(OPT_OUT) === "1" ? "off" : undefined)) === "off";
-  const keptAnswer = (): Answer | undefined => {
-    if (mayRemember) return sharedChoice()?.answer;
+  const optedOut = () => {
+    if (environment !== "production") return false;
+    const shared = readChoice(win)?.answer;
+    return shared === "off" || (get(OPT_OUT) === "1" && (!shared || freshOptOut()));
   };
+  const keptAnswer = (): Answer | undefined => {
+    if (!mayRemember) return;
+    const kept = sharedChoice();
+    if (kept?.answer === "yes") renewId(win, kept.at);
+    return kept?.answer;
+  };
+  /** Hands this site's older answer to the shared cookie, and makes no ID. */
+  const share = () => void sharedChoice();
   /** Only a player who said OK has one. */
   const playerId = () => (mayRemember ? readId(win) : undefined);
   const keep = (answer: Answer) => {
     const at = Date.now();
+    // A new OK starts a new ID, also where only the answer's cookie was lost.
+    if (answer === "yes" && readChoice(win)?.answer !== "yes") forgetId(win);
     writeChoice(win, { answer, at });
     if (answer === "yes") renewId(win, at);
-    put(SHARED, "1");
+    put(SHARED, answer === "off" ? "off" : "1");
     if (answer === "no") keepNo(at);
     else drop(ANSWER_KEY);
   };
@@ -94,7 +115,11 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
       // Nothing after a yes is taken back is to be joined to what came before.
       if (answer === "off" || before === "off" || before === "yes") restart();
     };
-    report.readAnswer = () => applyAnswer(keptAnswer());
+    report.readAnswer = () => {
+      const kept = keptAnswer();
+      // Where the browser keeps nothing, "Don't count me" holds until the page is gone.
+      if (kept || report.answer !== "off") applyAnswer(kept);
+    };
     report.setAnswer = (answer) => {
       if (!mayRemember || !["yes", "no", "off"].includes(answer)) return;
       if (answer === "off") {
@@ -112,5 +137,5 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
     };
     report.readAnswer();
   };
-  return { attach, optedOut, playerId, share: keptAnswer };
+  return { attach, optedOut, playerId, share };
 }

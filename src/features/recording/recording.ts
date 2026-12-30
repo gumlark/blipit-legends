@@ -61,6 +61,8 @@ export const startRecordingIfAllowed = (): void => {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") lookAgain();
   });
+  // Two windows side by side are both in view.
+  window.addEventListener("focus", lookAgain);
   // A page that comes back as it was left has missed those messages.
   window.addEventListener("pageshow", (event) => event.persisted && lookAgain());
   follow();

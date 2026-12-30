@@ -54,7 +54,8 @@ const writeCookie = (win: Window, name: string, value: string, lastsMs: number):
 export const readChoice = (win: Window): Choice | undefined => {
   try {
     const { a, at } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
-    if (a === "off" || ((a === "yes" || a === "no") && validAge(at))) return { answer: a, at };
+    if (a === "off") return { answer: a, at: Date.now() };
+    if ((a === "yes" || a === "no") && validAge(at)) return { answer: a, at };
   } catch {
     /* No answer yet, or a damaged one. */
   }
@@ -67,10 +68,14 @@ export const readId = (win: Window): string | undefined => {
 
 /** Only a yes has an ID: any other answer deletes it. */
 export const writeChoice = (win: Window, { answer, at }: Choice): void => {
-  const lasts = answer === "off" ? OFF_LASTS_MS : at + ANSWER_LASTS_MS - Date.now();
-  writeCookie(win, ANSWER, encodeURIComponent(JSON.stringify({ a: answer, at })), lasts);
-  if (answer !== "yes") writeCookie(win, PLAYER, "", 0);
+  // The day only: a time to the millisecond would nearly single out a player who declined.
+  const day = answer === "off" ? undefined : Math.floor(at / DAY_MS) * DAY_MS;
+  const lasts = day === undefined ? OFF_LASTS_MS : day + ANSWER_LASTS_MS - Date.now();
+  writeCookie(win, ANSWER, encodeURIComponent(JSON.stringify({ a: answer, at: day })), lasts);
+  if (answer !== "yes") forgetId(win);
 };
+
+export const forgetId = (win: Window): void => writeCookie(win, PLAYER, "", 0);
 
 /** On each visit after a yes. An ID that lapsed under a yes that still holds is replaced. */
 export const renewId = (win: Window, at: number): void => {

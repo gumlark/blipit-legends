@@ -443,8 +443,9 @@ it("tells the game about a new visit before anything is sent to it", () => {
 
 it("sets no cookie and removes those Google Analytics left", () => {
   const { cookies } = visit("https://blipit.net/", { doNotTrack: "1" });
-  expect(cookies).toHaveLength(2);
-  for (const cookie of cookies) expect(cookie).toMatch(/^_ga\w*=; Max-Age=0; /);
+  // Nothing is set: the two Google Analytics cookies and any player ID are deleted.
+  expect(cookies).toHaveLength(3);
+  for (const cookie of cookies) expect(cookie).toMatch(/^(_ga\w*|blipit_id)=; Max-Age=0; /);
 });
 
 const HOME = "https://blipit.net/";
@@ -789,4 +790,74 @@ it("shares an older opt-out without counting anything", () => {
   shareChoice({ location: new URL(HOME), localStorage, document: fakeDocument() } as never);
   localStorage.clear();
   expect(visit("https://legends.blipit.net/").page.blipitReport!.answer).toBe("off");
+});
+
+const yes = () => visit(HOME).page.blipitReport!.setAnswer("yes");
+
+it("A1 opt-out given in a tab still on 3.15.0 survives", () => {
+  yes();
+  // what 3.15.0 does on Don't count me
+  localStorage.removeItem("blipit:recordingAnswer");
+  localStorage.setItem("blipit:countingOff", "1");
+  expect(visit(HOME).page.blipitReport!.answer).toBe("off");
+});
+
+it("A2 No thanks given in a tab still on 3.15.0 survives", () => {
+  yes();
+  localStorage.setItem(
+    "blipit:recordingAnswer",
+    JSON.stringify({ version: 2, answer: "no", at: Date.now() + 0 }),
+  );
+  expect(visit(HOME).page.blipitReport!.answer).toBe("no");
+});
+
+it("B off with all storage blocked survives looking again", () => {
+  const { page, kept, sent } = visit(HOME);
+  const boom = () => {
+    throw new DOMException("x", "SecurityError");
+  };
+  vi.spyOn(kept, "getItem").mockImplementation(boom);
+  vi.spyOn(kept, "setItem").mockImplementation(boom);
+  vi.spyOn(kept, "removeItem").mockImplementation(boom);
+  const r = page.blipitReport!;
+  r.setAnswer("off");
+  jar.clear(); // cookies blocked
+  expect(r.answer).toBe("off");
+  r.readAnswer(); // now on every return to the tab
+  r("$pageview", {}, "/");
+  expect([r.answer, sent().length]).toEqual(["off", 0]);
+});
+
+it("C shareChoice does not make an id for GPC", () => {
+  yes();
+  jar.delete("blipit_id");
+  shareChoice({
+    location: new URL(HOME),
+    localStorage,
+    document: fakeDocument(),
+    navigator: { globalPrivacyControl: true },
+  } as never);
+  expect(jar.has("blipit_id")).toBe(false);
+});
+
+it("D GPC turned on later removes the id", () => {
+  yes();
+  visit(HOME, { globalPrivacyControl: true });
+  expect(jar.has("blipit_id")).toBe(false);
+});
+
+it("E new OK after the answer was lost starts a new id", () => {
+  yes();
+  const id = visit(HOME).page.blipitReport!.tabId;
+  jar.delete("blipit_player");
+  const r = visit(HOME).page.blipitReport!;
+  expect(r.answer).toBeUndefined();
+  r.setAnswer("yes");
+  expect(r.tabId).not.toBe(id);
+});
+
+it("F what a declined player's cookie holds", () => {
+  visit(HOME).page.blipitReport!.setAnswer("no");
+  const at = JSON.parse(decodeURIComponent(jar.get("blipit_player")!.value)).at;
+  expect(at % DAY_MS).toBe(0);
 });
