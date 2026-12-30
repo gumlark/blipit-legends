@@ -123,7 +123,9 @@ test.describe("Smoke", () => {
       // There are no screenshots, voice checks or human decisions in this game.
       await fastForward(page);
       await page.addInitScript(() => localStorage.setItem("_e2eNoInningPause", "1"));
-      await startGameViaPlayBall(page, { seed: "smoke-final1", pacing: "fast" });
+      // A game of usual length: a high-scoring one takes almost half as long again. If a new
+      // engine makes this one long, take a seed whose game is short, not a longer timeout.
+      await startGameViaPlayBall(page, { seed: "smoke-final4", pacing: "fast" });
 
       // Expand the play-by-play log so [data-log-index] elements are in the DOM.
       // Without this the log is collapsed and the stall watchdog below always sees
@@ -133,9 +135,8 @@ test.describe("Smoke", () => {
       // Wait for FINAL with a progress watchdog that distinguishes a slow CI runner
       // from a frozen game. If no new log lines appear for 15 s, fail immediately with
       // actionable diagnostics so the failure is easy to triage.
-      // timeout is 160_000 to handle seeds that go to extra innings (smoke-final1 ties
-      // 3-3 after 9 innings); combined with the 20 s waitForLogLines above this stays
-      // within the 180 s test.setTimeout budget.
+      // Combined with the 20 s waitForLogLines above, 160 s stays within the 180 s
+      // test.setTimeout budget.
       let lastLogCount = 0;
       let lastLogChangeTime = Date.now();
       await expect(async () => {
